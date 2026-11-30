@@ -29,6 +29,7 @@ import {
 } from '@kition/sdk/editor'
 import { engineManifest } from './engine'
 import { CATALOGS } from './strings'
+import { TESSERA_CATALOGS } from '@kition/tessera/ui'
 import { withDeclaredLabels } from './i18n/phrases'
 import { IMPORT_TYPES, MEDIA_TYPES, VIDEO_TYPES, TICKS_PER_SECOND, describe, projectItems, type FilmInfo } from './film'
 import { jobStatus } from './session/jobPump'
@@ -748,12 +749,15 @@ function UiReader({ into }: { into: MutableRefObject<ReturnType<typeof useUi>['s
   return null
 }
 
+/** Tessera's own strings (`inputClear`), which Tessera's catalog answers in the page's locale. */
+const TESSERA_KEYS: ReadonlySet<string> = new Set(Object.keys(TESSERA_CATALOGS['en-US'] ?? {}))
+
 /**
  * `phrase` draws labels (and, in development builds, notes any its catalog lacks); `quietPhrase`
  * draws engine and error text, translated when the catalog has it and shown as it is otherwise.
  */
 export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnection; phrase: Phrases; quietPhrase?: Phrases }) {
-  const t = useMemo(() => withDeclaredLabels(createKitStrings(CATALOGS, host.init.locale), phrase), [host, phrase])
+  const t = useMemo(() => withDeclaredLabels(createKitStrings(CATALOGS, host.init.locale), phrase, TESSERA_KEYS), [host, phrase])
   const manifest = useMemo(engineManifest, [])
   // Every command runs through the targeted session (see `useFilmSession`), the editor's menus too.
   // The engine's events (toasts, the panels to show), handled with this render's workspace and Project panel.

@@ -26,11 +26,12 @@ type Strings = (key: string, values?: Record<string, string | number>) => string
 /**
  * `t` that translates, through `phrase`, a text no catalog has as a key: the Kit UI declaration's
  * labels (`filmUi.ts`) are upstream's English, which kit-editor's catalog shows a host through `t`.
- * A key of the editor's or kit-editor's strings reads as before.
+ * A key of the editor's or kit-editor's strings reads as before, and a key of `ownKeys` (Tessera's
+ * strings, `inputClear`) comes back as it is, so the catalog that has it answers it.
  */
-export function withDeclaredLabels(t: Strings, phrase: Phrases): Strings {
+export function withDeclaredLabels(t: Strings, phrase: Phrases, ownKeys: ReadonlySet<string> = new Set()): Strings {
   return (key, values) => {
     const text = t(key, values)
-    return text === key && values === undefined ? phrase(key) : text
+    return text === key && values === undefined && !ownKeys.has(key) ? phrase(key) : text
   }
 }

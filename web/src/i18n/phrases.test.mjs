@@ -40,6 +40,10 @@ test('the recorder notes a label its catalog lacks once, and never an id or a sy
   const t = withDeclaredLabels((key) => (key === 'close' ? 'Close!' : key), (text) => `<${text}>`)
   assert.equal(t('close'), 'Close!')
   assert.equal(t('Audio Meters'), '<Audio Meters>')
+  // A key of another catalog (Tessera's `inputClear`) comes back as it is, for that catalog to answer.
+  const own = withDeclaredLabels((key) => key, (text) => `<${text}>`, new Set(['inputClear']))
+  assert.equal(own('inputClear'), 'inputClear')
+  assert.equal(own('Audio Meters'), '<Audio Meters>')
 })
 
 test('the check reads source without comments, keeping `//` and `/*` inside strings', () => {
