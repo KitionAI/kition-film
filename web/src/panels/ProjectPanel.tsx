@@ -1311,6 +1311,11 @@ function IconView({ rows, size, font, hoverScrub, touchScrub, ui, ...props }: Vi
  * lets go and commits, and a button pressed before (a footer button, focused in Chromium) does not
  * keep them. Tessera gap (stage.18): Gallery `keepFocus` leaves the keyboard where it was, field or
  * button, and has no `pressEndsEdit` as Tabs has. A press in the card's rename field is its own.
+ *
+ * A left press can start the card's drag, so it only lets go of the field or button at once and
+ * gives the keys home when the press ends (released, or the drag dropped): Gallery `keepFocus`
+ * puts the keys back where they were when the card takes them on the press, and keys moved while
+ * the card takes them stop its drag before it starts.
  */
 function pressGivesKeysHome(event: ReactPointerEvent<HTMLDivElement>) {
   if (event.button !== 0 && event.button !== 2) return
@@ -1319,7 +1324,19 @@ function pressGivesKeysHome(event: ReactPointerEvent<HTMLDivElement>) {
   if (!target || !card || target.closest('input, textarea, button')) return
   const home = card.closest<HTMLElement>('.kui-floating-panel') ?? card.closest<HTMLElement>('.kui-app')
   const active = document.activeElement
-  if (home && active !== home && !(active instanceof Node && card.contains(active))) home.focus({ preventScroll: true })
+  if (!home || active === home || (active instanceof Node && card.contains(active))) return
+  if (event.button === 2) {
+    home.focus({ preventScroll: true })
+    return
+  }
+  if (active instanceof HTMLElement) active.blur()
+  const ended = new AbortController()
+  const settle = () => {
+    ended.abort()
+    const now = document.activeElement
+    if (now == null || now === document.body || card.contains(now)) home.focus({ preventScroll: true })
+  }
+  for (const type of ['pointerup', 'dragend']) window.addEventListener(type, settle, { capture: true, signal: ended.signal })
 }
 
 /** A card's picture, drawn again only when its own props change. */

@@ -2215,9 +2215,14 @@
   overflow-x: hidden;
 }
 
-.film-project-grid {
+/* The kit editor's styles give `.kui-gallery` and `.kui-gallery-item` the look of a ribbon's
+   gallery (60 px high and clipped, cells at most 92 px wide, a surface and a border): the Icon
+   view's grid grows with its rows, and its cards are as wide as the icon size. */
+.kui-gallery.film-project-grid {
   flex: none;
+  height: auto;
   padding: 8px 0 0 12px;
+  overflow: visible;
 }
 
 /* The Gallery's cards drawn as Film's: no hover, border or picture frame of Tessera's (the
@@ -2225,8 +2230,12 @@
 .film-project-grid > .kui-gallery-cell > .film-project-card {
   flex: none;
   gap: 2px;
+  min-width: 0;
+  max-width: none;
   border: 0;
   border-radius: var(--kui-radius-sm);
+  background: transparent;
+  white-space: normal;
   cursor: default;
 }
 
