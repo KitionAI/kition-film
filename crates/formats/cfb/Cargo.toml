@@ -1,0 +1,13 @@
+[package]
+name = "kition-film-cfb"
+description = "Compound File Binary (Microsoft structured storage) reader and writer, the container of AAF files, written from the public specification ([MS-CFB])"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

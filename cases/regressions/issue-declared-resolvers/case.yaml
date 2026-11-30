@@ -1,0 +1,13 @@
+format: 1
+id: regressions/issue-declared-resolvers
+feature: film.agent.premises
+intent: Nested ids and mixer references hold their resolved objects, moves hold their destinations and affected transitions and captions, batch bounds and stored precision agree with the file, and caption and automation premises describe the observed target.
+layer: gate
+source: { kind: synthetic, from: bindings/headless/tests/declared_resolvers.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: declared_resolvers }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-11-17"
+timeout_s: 60

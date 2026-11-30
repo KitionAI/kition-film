@@ -1,0 +1,17 @@
+[package]
+name = "kition-film-ac3"
+description = "AC-3 (Dolby Digital) audio decoder, written from the public specification (ATSC A/52)"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror = { workspace = true }
+
+[dev-dependencies]
+kition-film-testkit = { workspace = true }

@@ -1,0 +1,13 @@
+format: 1
+id: regressions/issue-identity-destinations
+feature: film.agent.premises
+intent: Content-copying and ripple edits hold their actual source and destination dependencies while local authored edits permit independent appearance changes.
+layer: gate
+dimension: collab
+source: { kind: synthetic, from: the agent premise tests, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: identity_destinations }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-11-17"

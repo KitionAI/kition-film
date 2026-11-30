@@ -1,0 +1,16 @@
+[package]
+name = "kition-film-ogg"
+description = "Ogg demuxer with Ogg Opus and Ogg Vorbis stream mapping, written from the public specifications (RFC 3533, RFC 7845, Vorbis I)"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+kition-film-testkit = { workspace = true }

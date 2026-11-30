@@ -1,0 +1,582 @@
+format: 1
+kit: film
+updated: "2026-11-22"
+gate_budget_s: 600
+protected: ["crates/render/render/src/transitions/expected_fingerprints.txt"]
+features:
+  - id: film.agent.observe
+    title: An agent reads the timeline and marks what it finds
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [film.agent.observe/gap-in-out, regressions/issue-10]
+    since: "2026-11-17"
+  - id: film.agent.act
+    title: An agent trims clips in frames
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [film.agent.act/trim-frames, regressions/issue-agent-state-refresh, regressions/issue-schema-additional-properties]
+    since: "2026-11-17"
+  - id: film.agent.recover
+    title: An agent fixes what the check reports
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [film.agent.recover/close-gap, regressions/issue-unknown-params]
+    since: "2026-11-17"
+  - id: film.agent.draft
+    title: An agent works in a draft over a conversation
+    dimension: [ai]
+    priority: P1
+    status: has
+    requirements: [AX13]
+    cases: [film.agent.draft/red-matte, regressions/issue-undo-two-histories, regressions/issue-undo-passed-over-history]
+    since: "2026-11-17"
+  - id: film.agent.preview
+    title: An agent previews a sequence at a time, or a contact sheet over a range, whatever the editor shows
+    dimension: [ai]
+    priority: P1
+    status: has
+    commands: [file.render]
+    paths: [bindings/wasm/src/render.rs, crates/render/render/src/label.rs, bindings/headless/src/main.rs, kit.json, agent/guide.md]
+    cases: [film.agent.preview/explicit-view, film.agent.preview/headless-agent-view]
+    since: "2026-11-17"
+  - id: film.agent.context
+    title: An agent's call names the sequence, time and clips it acts on, and leaves the editor's playhead, open sequence, targets and selection as they were
+    dimension: [ai]
+    priority: P0
+    status: has
+    commands: [timeline.razor, timeline.select, playhead.set, sequence.open]
+    paths: [bindings/wasm/src/lib.rs, bindings/wasm/src/acts.rs, bindings/wasm/src/reads.json, bindings/wasm/src/collab.rs, crates/engine/engine/src/context.rs, bindings/headless/src/main.rs, bindings/headless/tests/context.rs, bindings/wasm/tests/context.rs, bindings/wasm/tests/typed_failure.rs, agent/guide.md]
+    requirements: [AX13]
+    cases: [film.agent.context/explicit-call-context, film.agent.context/reads-declared, film.agent.context/two-sequences-one-run, regressions/issue-inspect-editor-state, film.agent.context/typed-failure]
+    since: "2026-11-17"
+  - id: film.agent.ids
+    title: Receipts, others and the premise guard name bins, items, tracks, clips and transitions by the ids film_inspect lists, which the file keeps
+    dimension: [ai]
+    priority: P0
+    status: has
+    paths: [crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/read.rs, crates/kdm/kdm-model/src/write.rs, crates/kdm/kdm-model/src/validate.rs, kit.json, bindings/headless/tests/ids.rs, bindings/headless/tests/outside.rs, agent/guide.md]
+    requirements: [AX13]
+    cases: [film.agent.ids/one-id-space, film.agent.ids/tool-ids-in-replicas, film.agent.ids/outside-file]
+    since: "2026-11-17"
+  - id: film.agent.places
+    title: A write by time or track has as premise the clips under that place, and a clip's start and duration are its place, not its content
+    dimension: [ai]
+    priority: P0
+    status: has
+    paths: [crates/engine/engine/src/place.rs, bindings/wasm/src/acts.rs, bindings/wasm/src/lib.rs, crates/kdm/kdm-model/model/schema.json, bindings/wasm/tests/places.rs, bindings/headless/tests/outside.rs, agent/guide.md]
+    requirements: [AX13]
+    cases: [film.agent.places/time-premise]
+    since: "2026-11-17"
+  - id: film.agent.premises
+    title: A write with basis is refused only for others' changes to what its command reads, and a place in time is replayed exactly
+    dimension: [ai]
+    priority: P0
+    status: partial
+    paths: [crates/engine/engine/src/commands.rs, crates/engine/engine/src/lib.rs, crates/engine/engine/src/clip_ops.rs, crates/engine/engine/src/mixer.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/context.rs, crates/engine/engine/src/kdm_bridge.rs, crates/engine/engine/src/project_tools.rs, crates/engine/project/src/lib.rs, crates/formats/format/src/lib.rs, crates/kdm/kdm-model/src/read.rs, crates/engine/engine/src/premise.rs, crates/engine/engine/src/place.rs, crates/engine/engine/src/masks.rs, crates/engine/engine/src/masks_tests.rs, crates/kdm/kdm-model/model/schema.json, bindings/wasm/src/lib.rs, bindings/wasm/src/rests_*.rs, crates/engine/edit/src/through.rs, crates/engine/engine/src/sequence_extras.rs, bindings/wasm/src/reads.json, bindings/wasm/tests/acts.rs, bindings/wasm/tests/declarations_independent*.rs, bindings/wasm/tests/declarations_independent/*.rs, bindings/headless/tests/read_*.rs, bindings/headless/tests/premises.rs, bindings/headless/tests/outside.rs, agent/guide.md]
+    requirements: [AX13]
+    cases: [regressions/issue-repin-snap, regressions/issue-repin-automate, regressions/issue-repin-placement-sources, regressions/issue-repin-scan-and-range, regressions/issue-pin-project-management, regressions/issue-pin-range-gap, regressions/issue-pin-transition-creation, regressions/issue-pin-direct-move, regressions/issue-pin-placement, regressions/issue-pin-nest-flatten, regressions/issue-pin-cut-inputs, regressions/issue-pin-direct-edits, regressions/issue-pin-project-sources, film.agent.premises/track-transition-comparison, film.agent.premises/join-path-comparison, regressions/issue-pin-edit-geometry, regressions/issue-pin-composites, regressions/issue-pin-clipboard, regressions/issue-pin-graphic-placement, regressions/issue-pin-frame-lookups, regressions/issue-pin-analysis, regressions/issue-pin-media-targets, regressions/issue-pin-audio-channels, regressions/issue-pin-root-actions, regressions/issue-pin-graphic-metadata, regressions/issue-pin-project-queries, regressions/issue-pin-attribute-stream, regressions/issue-pin-subclip-parent, regressions/issue-pin-frame-hold-inputs, regressions/issue-pin-keyboard-moves, regressions/issue-pin-selection-steps, regressions/issue-pin-caption-creation, regressions/issue-pin-trim-neighbours, regressions/issue-pin-transcript-inputs, regressions/issue-pin-trim-targets,regressions/issue-pin-trim-playback,regressions/issue-pin-submix-delete, regressions/issue-pin-mixer-recording, regressions/issue-pin-slip-inputs, regressions/issue-pin-search-results, regressions/issue-pin-editor-input-values, regressions/issue-pin-loudness-rate, regressions/issue-pin-ducking-membership, regressions/issue-pin-sequence-source-facts, regressions/issue-pin-selection-follow, regressions/issue-pin-automation-mode, regressions/issue-pin-gap-selection, regressions/issue-pin-volume-partners, regressions/issue-pin-targeted-flags, regressions/issue-pin-camera-state, regressions/issue-pin-camera-pass, regressions/issue-pin-camera-recording, regressions/issue-pin-camera-map, regressions/issue-pin-camera-pages, regressions/issue-pin-camera-lookup, regressions/issue-pin-navigation-order, regressions/issue-pin-source-markers, regressions/issue-pin-geometry-marks, regressions/issue-pin-marker-navigation, regressions/issue-pin-navigation, regressions/issue-pin-color-settings, regressions/issue-pin-preference-reset, regressions/issue-pin-nudge-lane, regressions/issue-pin-nudge-recipient, regressions/issue-pin-gap-timebase, regressions/issue-pin-file-params, regressions/issue-pin-graphic-defaults, regressions/issue-pin-keyboard-motion, regressions/issue-pin-fact-projection, regressions/issue-pin-caption-routes, regressions/issue-pin-file-boundaries, regressions/issue-pin-caption-split, regressions/issue-pin-mask-tracking, regressions/issue-pin-effect-inputs, regressions/issue-pin-arrangement-keys, regressions/issue-pin-column-empty, regressions/issue-pin-sync-parent, regressions/issue-pin-service-state, regressions/issue-pin-marker-timebase, regressions/issue-pin-editor-settings, regressions/issue-pin-graphic-limits, regressions/issue-pin-clip-scope, regressions/issue-pin-targeting, regressions/issue-pin-generators, regressions/issue-pin-scopes, regressions/issue-pin-private, film.agent.premises/call-premises, regressions/issue-pin-reread, regressions/issue-pin-sdk, regressions/issue-pin-camera, regressions/issue-pin-bounded-window, regressions/issue-pin-track-names, regressions/issue-pin-content-region, regressions/issue-incomplete-media-premises, regressions/issue-declared-resolvers, regressions/issue-identity-destinations, regressions/issue-insertion-positions, regressions/issue-model-creations-reread, regressions/issue-dense-time-addresses, regressions/issue-read-core, regressions/issue-read-captions, regressions/issue-read-masks, regressions/issue-read-graphics, regressions/issue-read-graphics-track, regressions/issue-read-clip-fields, regressions/issue-read-media, regressions/issue-read-markers, regressions/issue-read-join, regressions/issue-read-join-narrow, film.agent.premises/independent-readings, regressions/issue-read-core-writers, regressions/issue-read-effects-writers, regressions/issue-read-media-writers, regressions/issue-read-sequences-writers, regressions/issue-read-core-assigned, regressions/issue-read-derived, regressions/issue-read-effects-probes, regressions/issue-read-luts, regressions/issue-read-markers-stored-range, regressions/issue-read-sequences-consumed, regressions/issue-read-through, regressions/issue-read-schema-version, regressions/issue-read-membership-size, regressions/issue-read-core-recheck, regressions/issue-read-editor-scan, regressions/issue-read-editor-inputs, regressions/issue-read-source, regressions/issue-read-mask-inputs, regressions/issue-read-metadata, regressions/issue-read-mask-mapping, regressions/issue-read-join-members, regressions/issue-read-source-sequence, regressions/issue-read-source-members, regressions/issue-read-nested-bounds, regressions/issue-read-nested-placement, regressions/issue-read-modes, regressions/issue-read-editor-bindings, regressions/issue-read-linked-mode, regressions/issue-read-new-sequence, regressions/issue-read-placement-channels, regressions/issue-read-target-active, regressions/issue-read-marker-modes, regressions/issue-read-split-destinations, regressions/issue-read-unsorted-copy, regressions/issue-read-new-seq-atomic, regressions/issue-read-sequence-parents, regressions/issue-read-graphic-selection, regressions/issue-read-mixer-modes, regressions/issue-read-camera-wrappers, regressions/issue-read-ripple-fields, regressions/issue-read-poster-targets, regressions/issue-read-preset-reread, regressions/issue-read-split-copy, regressions/issue-read-text-source-fields, regressions/issue-read-equal-split, regressions/issue-read-mode-scan, regressions/issue-read-camera-reread, regressions/issue-read-preset-size, regressions/issue-read-mixer-order, regressions/issue-read-id-counter, regressions/issue-read-object-context, regressions/issue-read-replacement-source, regressions/issue-read-label-owners, regressions/issue-read-numeric]
+    since: "2026-11-17"
+  - id: film.text.add-font
+    title: A program adds a font file for text the bundled faces do not cover
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [bindings/wasm/src/lib.rs, crates/support/text/src/fonts.rs]
+    cases: [film.text.add-font/cjk-face, regressions/issue-11]
+    since: "2026-11-17"
+  - id: film.platform.engine-contract-2
+    title: Engine contract 2 with the KDM schema, served headless with the replica methods and the object model
+    dimension: [collab, ai, platform]
+    priority: P1
+    status: has
+    requirements: [E2, K3]
+    paths: [kit.json, agent/guide.md, bindings/wasm/src/collab.rs, bindings/headless/src/main.rs, crates/kdm/kdm-model/model/schema.json]
+    cases: [film.platform.engine-contract-2/replica-room, regressions/issue-read-schema-version]
+    since: "2026-11-17"
+  - id: film.collab.drafts
+    title: "Drafts merge in and earlier versions restore as one undo step; receipts, replies in tool ids and the object model come from the engine"
+    dimension: [collab, ai, data-safety]
+    priority: P1
+    status: partial
+    paths: [bindings/wasm/src/drafts.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src/session.rs, crates/kdm/kdm-model/src/validate.rs, crates/kdm/kdm-model/tests/drafts.rs, crates/formats/format/src/lib.rs, web/package.json, web/tests/drafts.mjs]
+    target: "Kit UI protocol section 7 (replica/restore); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
+    gap: "The browser case covers a draft accepted over the person's edits, its Undo and Redo, and a restored checkpoint's Undo; a refused (conflicting) draft and a reload after a save are covered by engine tests only."
+    cases: [film.collab.drafts/engine-members, film.collab.drafts/in-the-editor, film.collab.drafts/merge-repairs-and-ids, regressions/issue-draft-sequence-length, regressions/issue-merge-changing-nothing]
+    since: "2026-11-25"
+  - id: film.platform.document-text
+    title: "file.text: titles and captions as plain text for a host's search, cut at a limit"
+    dimension: [platform]
+    priority: P1
+    status: has
+    paths: [kit.json, bindings/wasm/src/text.rs, bindings/wasm/src/lib.rs]
+    cases: [film.platform.document-text/titles-and-captions]
+    since: "2026-11-17"
+  - id: film.platform.document-identity
+    title: "A host asks the document id a .kfilm carries and forks a copied project (file.identity, file.fork; Kit Process Protocol 5.6): a .kfilm embeds no replica, so it carries none and forks into the same bytes"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [bindings/headless/src/main.rs, kit.json]
+    cases: [film.platform.document-identity/no-replica]
+    since: "2026-11-20"
+  - id: film.view.state
+    title: "The person's view (the open sequence tabs, the active one, the nest toggle, each sequence's zoom and scroll) is their view state, kept by the host (Kit UI protocol 7n, capability view-state), never in the .kfilm: two sessions that open the same file and save without an edit write the same bytes"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [crates/formats/format/src/lib.rs, bindings/wasm/src/view_state.rs, bindings/wasm/tests/view_state.rs, web/src/session/viewState.ts, web/src/main.tsx]
+    cases: [film.view.state/two-sessions-same-bytes]
+    since: "2026-11-24"
+  - id: film.sequence.add-edit
+    title: "Cut linked clips at a time (Add Edit); the cut survives undo, redo, saving and reopening"
+    dimension: [function, data-safety]
+    priority: P0
+    status: has
+    commands: [sequence.addEdit]
+    paths: [crates/engine/engine/src/project_tools.rs]
+    target: "Premiere Pro"
+    cases: [film.sequence.add-edit/linked-cut]
+    since: "2026-11-17"
+  - id: film.timeline.basics
+    title: "Razor cuts, trims, track settings, clip names and speed survive saving and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [timeline.razor, timeline.trim, timeline.setTrack, clip.rename, clip.speedDuration]
+    paths: [bindings/wasm/tests/round_trip.rs]
+    target: "Premiere Pro"
+    gap: "The playhead is not saved: a reopened project starts at 0."
+    cases: [film.timeline.basics/save-reopen, regressions/issue-6]
+    since: "2026-11-17"
+  - id: film.markers.basics
+    title: "Sequence markers with names, comments, colours and durations, and In/Out points survive saving and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [marker.add, marker.markIn, marker.markOut]
+    paths: [bindings/wasm/tests/round_trip.rs, web/src/i18n/zh-hans.tsv, web/parity/check.test.mjs]
+    target: "Premiere Pro"
+    cases: [regressions/issue-pin-marker-labels, film.markers.basics/save-reopen, regressions/issue-7, regressions/issue-17, regressions/issue-18]
+    since: "2026-11-17"
+  - id: film.transitions.basics
+    title: "Video and audio transitions survive saving and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [sequence.applyVideoTransition, sequence.applyAudioTransition]
+    paths: [bindings/wasm/tests/round_trip.rs]
+    target: "Premiere Pro"
+    cases: [film.transitions.basics/save-reopen, regressions/issue-4, regressions/issue-16]
+    since: "2026-11-17"
+  - id: film.graphics.text-basics
+    title: "A title with CJK text, its fill, scale and rotation survives saving and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [graphics.newText, graphics.set, graphics.setText, graphics.list]
+    paths: [bindings/wasm/tests/round_trip.rs]
+    target: "Premiere Pro"
+    cases: [film.graphics.text-basics/save-reopen]
+    since: "2026-11-17"
+  - id: film.effects.basics
+    title: "Applied effects, parameter values, keyframes and masks survive saving and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [effect.apply, effect.setParam, effect.addKeyframe, mask.add]
+    paths: [bindings/wasm/tests/round_trip.rs]
+    target: "Premiere Pro"
+    cases: [film.effects.basics/save-reopen, regressions/issue-5, regressions/issue-1, regressions/issue-effect-menu-stale-order]
+    since: "2026-11-17"
+  - id: film.audio.basics
+    title: "Clip gain, clip volume keyframes, track volume and pan, and the mix level survive saving and reopening"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [clip.audioGain, clipMixer.set, mixer.setStrip, mixer.inspect]
+    paths: [bindings/wasm/tests/round_trip.rs]
+    target: "Premiere Pro"
+    cases: [film.audio.basics/save-reopen]
+    since: "2026-11-17"
+  - id: film.file.recovery
+    title: "Auto-save and recovery of projects"
+    dimension: [data-safety, function]
+    priority: P1
+    status: partial
+    commands: [file.recover, file.discardRecovery, file.recoveryList, file.autoSaveNow, file.autoSaveStatus, file.listAutoSaves]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.file.projects
+    title: "Create, open, close, save, save as, save a copy and revert projects; project settings"
+    dimension: [data-safety, function]
+    priority: P1
+    status: partial
+    commands: [file.newProject, file.openDemoProject, file.open, file.close, file.closeProject, file.closeAllProjects, file.closeAllOtherProjects, file.save, file.saveAs, file.saveCopy, file.saveAsTemplate, file.saveAll, file.revert, file.projectSettings.general, file.projectSettings.scratchDisks]
+    paths: [crates/engine/engine/src/project_tools.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/lib.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-demo-ids]
+    since: "2026-11-17"
+  - id: film.file.interchange
+    title: "EDL, AAF, OMF, ALE, OTIO and Final Cut XML interchange"
+    dimension: [conversion, function]
+    priority: P1
+    status: partial
+    commands: [file.exportInterchange, file.exportEdl, file.exportSelectionProject, file.exportAle, file.exportOtio, file.exportFcp7Xml, file.exportFcpxml, file.exportAaf, file.exportOmf, file.importAaf]
+    paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/aaf_omf.rs, crates/engine/engine/src/interchange.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.file.new-items
+    title: "New sequences, bins and synthetic media (bars and tone, mattes, leaders)"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [sequence.new, sequence.newFromClip, bin.add, bin.addFromSelection, bin.addSearch, item.newOfflineFile, item.newAdjustmentLayer, item.newBarsAndTone, item.newBlackVideo, item.newColorMatte, item.newCountingLeader, item.newTransparentVideo, file.newProjectFromTemplate]
+    paths: [crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/panels.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.export.presets
+    title: "Export presets"
+    dimension: [function]
+    priority: P2
+    status: partial
+    commands: [export.presets.list, export.presets.get, export.presets.save, export.presets.delete, export.presets.favorite, export.presets.import, export.presets.export]
+    paths: [crates/engine/engine/src/export_tools.rs, bindings/wasm/src/files.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.export.media
+    title: "Export media and graphics templates; the export queue and background jobs"
+    dimension: [conversion, function]
+    priority: P1
+    status: partial
+    commands: [file.exportMedia, job.list, job.cancel, file.exportGraphicsTemplate, export.formats, export.resolve, export.queue.add, export.queue.list, export.queue.start, export.queue.stop, export.queue.cancel, export.queue.retry, export.queue.remove, export.queue.move, export.queue.clear, export.quick]
+    paths: [crates/engine/engine/src/export_tools.rs, bindings/wasm/src/files.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/graphic_templates.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.file.import
+    title: "Import, replace and other File menu commands"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [file.importDemoFootage, file.replaceFonts, file.importFromMediaBrowser, file.import, file.importImageSequence, file.mediaPropertiesFile, file.mediaProperties, file.projectManager, file.exportFrame, file.templates]
+    paths: [crates/engine/engine/src/project_tools.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/keyboard.rs, bindings/headless/src/main.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.edit.history
+    title: "Undo, redo, history, cut, copy, paste, paste attributes, clear and ripple delete"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.undo, edit.redo, edit.cut, edit.copy, edit.paste, edit.pasteInsert, edit.pasteAttributes, edit.removeAttributes, edit.delete, edit.rippleDelete, edit.duplicate, history.list]
+    paths: [bindings/wasm/src/dialogs.rs, crates/engine/engine/src/clip_ops.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/panels.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.edit.labels
+    title: "Label colours"
+    dimension: [function]
+    priority: P2
+    status: partial
+    commands: [edit.selectLabelGroup, edit.label.violet, edit.label.iris, edit.label.caribbean, edit.label.lavender, edit.label.cerulean, edit.label.forest, edit.label.rose, edit.label.mango, edit.label.purple, edit.label.blue, edit.label.teal, edit.label.magenta, edit.label.tan, edit.label.green, edit.label.brown, edit.label.yellow, edit.label]
+    paths: [crates/engine/engine/src/clip_ops.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.edit.select-find
+    title: "Select, find, remove unused, consolidate duplicates and edit original"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.selectAll, edit.selectAllMatching, edit.deselectAll, edit.find, edit.findNext, edit.removeUnused, edit.consolidateDuplicates, edit.editOriginal]
+    paths: [crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/panels.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.timeline.edit
+    title: "Place, move, trim, roll, slip, slide, rate stretch and razor clips; track targeting"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [timeline.place, timeline.select, timeline.move, timeline.roll, timeline.slip, timeline.slide, timeline.rateStretch, timeline.setTargeting, timeline.selectClipAtPlayhead, timeline.selectNextClip, timeline.selectPrevClip, timeline.nudgeLeft, timeline.nudgeRight, timeline.nudgeLeft5, timeline.nudgeRight5, timeline.nudgeUp, timeline.nudgeDown, timeline.slipLeft, timeline.slipRight, timeline.slipLeft5, timeline.slipRight5, timeline.slideLeft, timeline.slideRight, timeline.slideLeft5, timeline.slideRight5, timeline.toggleAllVideoTargets, timeline.toggleAllAudioTargets, timeline.toggleAllSourceVideo, timeline.toggleAllSourceAudio, timeline.moveVideoTargetsUp, timeline.moveVideoTargetsDown, timeline.moveAudioTargetsUp, timeline.moveAudioTargetsDown, timeline.toggleMuteTargetedAudio, timeline.toggleSoloTargetedAudio, timeline.toggleOutputTargetedVideo, timeline.toggleTargetV1, timeline.toggleTargetV2, timeline.toggleTargetV3, timeline.toggleTargetV4, timeline.toggleTargetV5, timeline.toggleTargetV6, timeline.toggleTargetV7, timeline.toggleTargetV8, timeline.toggleTargetA1, timeline.toggleTargetA2, timeline.toggleTargetA3, timeline.toggleTargetA4, timeline.toggleTargetA5, timeline.toggleTargetA6, timeline.toggleTargetA7, timeline.toggleTargetA8]
+    paths: [crates/engine/engine/src/keyboard.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/panels.rs, crates/engine/engine/src/trim.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.trim.mode
+    title: "Trim mode and edit points"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [trim.edit, trim.applyDefaultTransition, trim.selectEditPoint, trim.selectNearest, trim.clear, trim.toggleType, trim.backward, trim.forward, trim.backwardMany, trim.forwardMany, trim.shuttle, trim.shuttleStop, trim.cancelDynamic, trim.playAround, trim.tick, trim.monitor, trim.nudge, trim.extendToPlayhead, trim.ripplePrevious, trim.rippleNext, trim.previous, trim.next, trim.extendPreviousEdit, trim.extendNextEdit]
+    paths: [crates/engine/engine/src/lib.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/shortcuts.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.sequence.manage
+    title: "Sequences: tabs, settings, render, match frame, transitions, gaps, tracks, nesting and through edits"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [sequence.revealInProject, sequence.open, sequence.close, sequence.closeOthers, sequence.moveTab, sequence.settings, sequence.renderEffectsInToOut, sequence.renderInToOut, sequence.renderSelection, sequence.renderAudio, sequence.deleteRenderFiles, sequence.deleteRenderFilesInToOut, sequence.matchFrame, sequence.reverseMatchFrame, sequence.addEditAllTracks, sequence.lift, sequence.extract, sequence.closeGap, sequence.goToNextGap, sequence.goToPrevGap, sequence.goToNextGapInTrack, sequence.goToPrevGapInTrack, sequence.snap, sequence.linkedSelection, sequence.selectionFollowsPlayhead, sequence.showThroughEdits, sequence.normalizeMixTrack, sequence.makeSubsequence, sequence.transcribe, sequence.simplify, sequence.addTracks, sequence.deleteTracks, sequence.colorSettings, sequence.setTransition, sequence.removeTransition, sequence.joinThroughEdits, sequence.throughEdits, sequence.nestSequences, sequence.deleteTrack, sequence.renderBar, sequence.inspect, sequence.revealNested]
+    paths: [crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/sequence_extras.rs, bindings/wasm/src/dialogs.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-14]
+    since: "2026-11-17"
+  - id: film.source.playhead
+    title: "Source monitor and playhead navigation"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [playhead.set, playhead.step, playhead.stepForward, playhead.stepBack, playhead.stepForward5, playhead.stepBack5, playhead.nextEdit, playhead.prevEdit, playhead.start, playhead.end, source.open, source.setPlayhead, source.inspect, source.insert, source.overwrite, playhead.nextEditAnyTrack, playhead.prevEditAnyTrack, playhead.selectedClipStart, playhead.selectedClipEnd]
+    paths: [crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/lib.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.markers.in-out
+    title: "In and out points, markers, chapters and flash cues"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [marker.markClip, marker.markSelection, marker.markSplitVideoIn, marker.markSplitVideoOut, marker.markSplitAudioIn, marker.markSplitAudioOut, marker.goToIn, marker.goToOut, marker.goToSplitVideoIn, marker.goToSplitVideoOut, marker.goToSplitAudioIn, marker.goToSplitAudioOut, marker.clearIn, marker.clearOut, marker.clearInOut, marker.addRange, marker.addRangeInOut, marker.goNext, marker.goPrev, marker.clearCurrent, marker.clearAll, marker.showAllMarkerColors, marker.filterColors, marker.edit, marker.addChapter, marker.addFlashCue, marker.rippleSequenceMarkers, marker.copyPasteIncludesSequenceMarkers]
+    paths: [crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/panels.rs, crates/engine/engine/src/project_tools.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.clip.properties
+    title: "Clip properties, subclips, speed, frame hold, audio gain, linking, nesting and multicam clips"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [clip.makeSubclip, clip.editSubclip, clip.editOffline, clip.sourceSettings, clip.audioChannels, clip.interpretFootage, clip.setTimecode, clip.frameHoldOptions, clip.frameHold, clip.insertFrameHoldSegment, clip.fieldOptions, clip.timeInterpolation.frameSampling, clip.timeInterpolation.frameBlending, clip.timeInterpolation.opticalFlow, clip.scaleToFrameSize, clip.fitToFrame, clip.fillFrame, clip.breakoutToMono, clip.extractAudio, clip.sceneEditDetection, clip.enable, clip.link, clip.group, clip.ungroup, clip.audioPeak, clip.nest, clip.revealInProject, clip.replaceFromSource, clip.replaceFromSourceMatchFrame, clip.replaceFromBin, clip.restoreCaptionsFromSource, clip.updateMetadata, clip.generateAudioWaveform, clip.automateToSequence, clip.synchronize, clip.mergeClips, clip.addMulticam, clip.multicamEnable, clip.multicamFlatten, clip.remix.enable, clip.remix.properties, clip.remix.revert, clip.remix, clip.volumeUp, clip.volumeDown, clip.volumeUpMany, clip.volumeDownMany, clip.nudgeVolumeUp1, clip.nudgeVolumeUp3, clip.nudgeVolumeDown1, clip.nudgeVolumeDown3, clip.setPosterFrame, clip.clearPosterFrame, clip.setTimeInterpolation]
+    paths: [crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/project_tools.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.multicam.edit
+    title: "Multi-camera editing"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [multicam.switchAngle, multicam.recordStart, multicam.cut, multicam.recordStop, multicam.audioFollowsVideo, multicam.editCameras, multicam.cutToCamera, multicam.gridLayout, multicam.page, multicam.nextPage, multicam.prevPage, multicam.selectionTopDown, multicam.showPreviewMonitor, multicam.autoAdjustQuality, multicam.transmitView, multicam.grid, multicam.inspect, multicam.selectCamera1, multicam.cutToCamera1, multicam.selectCamera2, multicam.cutToCamera2, multicam.selectCamera3, multicam.cutToCamera3, multicam.selectCamera4, multicam.cutToCamera4, multicam.selectCamera5, multicam.cutToCamera5, multicam.selectCamera6, multicam.cutToCamera6, multicam.selectCamera7, multicam.cutToCamera7, multicam.selectCamera8, multicam.cutToCamera8, multicam.selectCamera9, multicam.cutToCamera9]
+    paths: [crates/engine/engine/src/multicam.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-9]
+    since: "2026-11-17"
+  - id: film.captions.edit
+    title: "Caption tracks, captions, styles, import and export"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [caption.newTrack, caption.deleteTrack, caption.setTrack, caption.setStyle, caption.add, caption.split, caption.merge, caption.setText, caption.setTimes, caption.trim, caption.move, caption.delete, caption.select, caption.goTo, caption.next, caption.previous, caption.showAll, caption.showActiveOnly, caption.hideAll, caption.import, caption.export, caption.list]
+    paths: [crates/engine/engine/src/captions.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_extras.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-8]
+    since: "2026-11-17"
+  - id: film.transcript.edit
+    title: "Transcripts, text-based editing and captions from transcripts"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [transcript.generate, transcript.set, transcript.delete, transcript.inspect, transcript.search, transcript.models, transcript.downloadModel, transcript.select, transcript.extract, transcript.lift, transcript.renameSpeaker, transcript.removePauses, transcript.removeFillers, transcript.addCaptions]
+    paths: [crates/engine/engine/src/transcript.rs, web/src/commandIcons.ts, crates/engine/engine/src/media_pool.rs, crates/engine/engine/src/sequence_extras.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.graphics.template
+    title: "Motion graphics templates"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [graphics.template.list, graphics.template.apply, graphics.template.export, graphics.template.install, graphics.template.remove, graphics.template.set, graphics.template.controls, graphics.template.thumbnail]
+    paths: [crates/engine/engine/src/graphic_templates.rs, bindings/wasm/src/files.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.graphics.titles
+    title: "Graphics and titles: text, shapes, layers, alignment and fonts"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [graphics.newShape, graphics.setTextType, graphics.selectLayer, graphics.deleteLayer, graphics.arrangeLayer, graphics.align, graphics.distribute, font.list, graphics.newVerticalText, graphics.newRectangle, graphics.newEllipse, graphics.newPolygon, graphics.newFromFile, graphics.alignFrame.left, graphics.alignFrame.hcenter, graphics.alignFrame.right, graphics.alignFrame.top, graphics.alignFrame.vcenter, graphics.alignFrame.bottom, graphics.alignGroup.left, graphics.alignGroup.hcenter, graphics.alignGroup.right, graphics.alignGroup.top, graphics.alignGroup.vcenter, graphics.alignGroup.bottom, graphics.alignSelection.left, graphics.alignSelection.hcenter, graphics.alignSelection.right, graphics.alignSelection.top, graphics.alignSelection.vcenter, graphics.alignSelection.bottom, graphics.distributeVertically, graphics.distributeSpaceVertically, graphics.distributeHorizontally, graphics.distributeSpaceHorizontally, graphics.bringToFront, graphics.bringForward, graphics.sendBackward, graphics.sendToBack, graphics.selectNextGraphic, graphics.selectPreviousGraphic, graphics.selectNextLayer, graphics.selectPreviousLayer, graphics.resetAllParameters, graphics.resetDuration, graphics.setRoll, graphics.setResponsiveTime, graphics.pin, graphics.setCharStyle, graphics.upgradeCaption, graphics.upgradeToSourceGraphic, graphics.fonts.used, graphics.fontSizeUp, graphics.fontSizeDown, graphics.fontSizeUp5, graphics.fontSizeDown5, graphics.leadingUp, graphics.leadingDown, graphics.leadingUp5, graphics.leadingDown5, graphics.alignTextLeft, graphics.alignTextCenter, graphics.alignTextRight, graphics.nudgeLeft, graphics.nudgeRight, graphics.nudgeUp, graphics.nudgeDown, graphics.nudgeLeft5, graphics.nudgeRight5, graphics.nudgeUp5, graphics.nudgeDown5]
+    paths: [crates/engine/engine/src/graphics.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/graphic_templates.rs, bindings/wasm/src/panels.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-2, regressions/issue-3]
+    since: "2026-11-17"
+  - id: film.effects.keyframes
+    title: "Effects, keyframes, transitions and masks"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [effect.remove, effect.move, effect.toggleAnimation, effect.toggleEnabled, effect.reset, effect.deleteKeyframe, effect.moveKeyframe, effect.setInterpolation, effect.setKeyframe, effect.list, effect.setDefaultTransition, mask.remove, mask.set, mask.moveVertex, mask.translate, mask.addVertex, mask.removeVertex, mask.track, mask.toggleVertexSmooth, mask.select, mask.list]
+    paths: [crates/engine/engine/src/masks.rs, bindings/wasm/src/panels.rs, bindings/wasm/src/files.rs, bindings/wasm/src/sound.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-13, regressions/issue-19]
+    since: "2026-11-17"
+  - id: film.color.grade
+    title: "Colour grading, LUTs, colour spaces and scopes"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [color.spaces, color.presets, color.applyPreset, color.presetThumbnails, lut.import, lut.list, lut.remove, lut.export, color.setInputLut, color.setLook, color.applyMatch, color.setSection, scope.read]
+    paths: [crates/engine/engine/src/color.rs, bindings/wasm/src/files.rs, web/src/commandIcons.ts, bindings/wasm/src/picture.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-12]
+    since: "2026-11-17"
+  - id: film.audio.mixing
+    title: "Audio track and clip mixers, the Audio Mixing panel, scrubbing and voice-over"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [mixer.addSubmix, mixer.setValue, mixer.touch, mixer.release, mixer.recordStart, mixer.recordStop, clipMixer.setMode, clipMixer.touch, clipMixer.release, mixer.deleteSubmix, mixer.addInsert, mixer.removeInsert, mixer.setInsert, mixer.addSend, mixer.setSend, mixer.removeSend, mixer.setKeyframe, mixer.deleteKeyframe, mixer.moveKeyframe, mixer.clearLane, mixer.writeAutomation, audioMixing.inspect, audioMixing.setType, audioMixing.clearType, audioMixing.set, audioMixing.applyPreset, audioMixing.savePreset, audioMixing.deletePreset, audioMixing.autoMatch, audioMixing.generateDucking, audio.voiceover.settings, audio.voiceover.start, audio.voiceover.sync, audio.voiceover.stop, audio.toggleScrubbing]
+    paths: [crates/engine/engine/src/mixer.rs, crates/engine/engine/src/audio_mixing.rs, crates/engine/engine/src/voiceover.rs, crates/engine/engine/src/promo.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.project.panel
+    title: "Project panel: bins, views, columns, freeform layout, metadata and the media browser"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [project.matteColor, project.select, project.delete, project.moveToBin, project.setMarks, file.inspect, project.ingestSettings, metadata.get, metadata.set, project.view.get, project.view.set, project.columns.list, project.columns.set, project.columns.resize, project.sort, project.items, project.viewPreset.list, project.viewPreset.save, project.viewPreset.saveAs, project.viewPreset.restore, project.viewPreset.rename, project.viewPreset.delete, project.freeform.layout, project.freeform.move, project.freeform.resize, project.freeform.alignToGrid, project.freeform.reset, project.freeform.stack, project.freeform.unstack, project.freeform.saveArrangement, project.freeform.restoreArrangement, project.freeform.deleteArrangement, project.freeform.arrangements, project.freeform.options, project.renameBin, project.selectAll, project.deselectAll, mediaBrowser.roots, mediaBrowser.list, mediaBrowser.navigate, mediaBrowser.select, mediaBrowser.favorite, mediaBrowser.clearRecent, mediaBrowser.settings, mediaBrowser.import, mediaBrowser.openInSource, mediaBrowser.probe, project.searchBinItems, project.searchBins, project.editSearchBin, project.deleteSearchBin]
+    paths: [crates/engine/engine/src/project_panel.rs, crates/engine/engine/src/media_browser.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/project_tools.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.media.management
+    title: "Media status, relink, offline, proxies and the media cache"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [mediaCache.info, mediaCache.clean, media.colorInfo, media.findMissing, media.status, media.linkMedia, media.relink, media.replaceFootage, media.autoRelink, media.search, media.makeOffline, media.offlineAll, media.addProxies, media.attachProxies, media.detachProxies, media.reconnectFullRes, media.toggleProxies, media.proxyPresets]
+    paths: [crates/engine/engine/src/relink.rs, crates/engine/engine/src/proxies.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/settings.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-media-outside-workspace, regressions/issue-writes-outside-workspace, regressions/issue-intra-decode-once]
+    since: "2026-11-17"
+  - id: film.app.presets
+    title: "Effect presets"
+    dimension: [function]
+    priority: P2
+    status: partial
+    commands: [preset.list, preset.save, preset.apply, preset.delete, preset.rename, preset.export, preset.import]
+    paths: [crates/engine/engine/src/presets.rs, bindings/wasm/src/files.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.app.shortcuts
+    title: "Keyboard shortcuts, preferences, help and diagnostics"
+    dimension: [function]
+    priority: P2
+    status: partial
+    commands: [prefs.get, prefs.set, prefs.reset, perf.stats, command.list, state.inspect, prefs.schema, shortcut.registerExternal, shortcut.list, shortcut.get, shortcut.set, shortcut.clear, shortcut.undo, shortcut.redo, shortcut.conflicts, shortcut.forKey, shortcut.resolve, shortcut.presets, shortcut.loadPreset, shortcut.savePreset, shortcut.deletePreset, shortcut.export, shortcut.import, shortcut.audit, event.list, event.clear, help.systemReport]
+    paths: [crates/engine/engine/src/shortcuts.rs, bindings/wasm/src/files.rs, bindings/wasm/src/prefs.rs, crates/engine/engine/src/panels.rs]
+    target: "Premiere Pro"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: film.editor.display-modes
+    title: The editor in each display mode (Menus, Single line, Classic, Focus); Focus shows the Program monitor alone
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/HomeTab.tsx, web/src/monitors/Monitor.tsx, web/src/monitors/ProgramMonitor.tsx, web/tests/modes.mjs]
+    cases: [regressions/issue-focus-shows-workspace, regressions/issue-resize-observer-loop]
+    since: "2026-11-17"
+  - id: film.editor.program-scroll
+    title: "Scrolling the Program monitor's picture stops a margin past the frame; a view larger than the frame and its margin keeps it centred, so a fitted picture does not scroll; a scrollbar is over the picture's right or bottom edge only while the frame and its margin are longer than the view there"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/monitors/ProgramMonitor.tsx, web/src/film.ts, web/src/CanvasScrollbars.tsx, web/tests/scroll.mjs]
+    gap: "The margin is 32 screen pixels on every side."
+    cases: [regressions/issue-scroll-past-frame]
+    since: "2026-11-22"
+  - id: film.editor.no-dead-ends
+    title: "The editor shows a person only what works: panels it draws, menu rows and buttons that act; a refusal says why in the person's language, never with a command id; Shift+Delete ripple-deletes; Close Gap closes the gap at the playhead"
+    dimension: [function]
+    priority: P0
+    status: has
+    paths: [web/src/menus/hidden.ts, web/src/workspace/presets.ts, web/src/workspace/panels.ts, web/src/session/errors.ts, web/src/session/keys.ts, web/src/timeline/closeGap.ts, web/src/monitors/Monitor.tsx, web/tests/deadends.mjs]
+    gap: "Hidden, not built: the 15 panels, the Preferences pages, interchange export, Export mode, Remix, Multi-Camera display (left for after the launch); the engine keeps their commands for agents."
+    cases: [regressions/issue-shift-delete-ripple, regressions/issue-dead-ends]
+    since: "2026-11-24"
+  - id: film.editor.effects-panel
+    title: "The Effects panel: effects, transitions and presets as a searchable folder tree; double-click applies to the selected clips, a drag to a clip in the Timeline or to the clip Effect Controls shows; an applied effect's parameters change in Effect Controls, where its selected header and Delete remove it, and a drag of its header or its menu's Move Effect Up / Down reorders the standard effects (effect.move, one undo step)"
+    dimension: [function]
+    priority: P0
+    status: partial
+    paths: [web/src/panels/EffectsPanel.tsx, web/src/panels/effectsTree.ts, web/src/timeline/effectDrag.ts, web/src/panels/EffectControls.tsx, web/src/panels/effectOrder.ts, web/src/session/localSelection.ts, web/tests/effects.mjs]
+    gap: "Color Presets (they wait for the Color panel), importing presets and saving a preset."
+    cases: [film.editor.effects-panel/by-hand, film.editor.effects-panel/reorder]
+    since: "2026-11-24"
+  - id: film.timeline.transitions
+    title: "Transitions by hand on the Timeline: drag one from the Effects panel onto a cut (left of it ends there, on it centres, right of it starts there, named on the preview), click to select, drag an end to change its length with snapping and a live preview (a centred one on both sides, one moved off centre on that side only), drag its middle to move it over its cut, double-click or its menu for Set Transition Duration with its alignment, Delete, Backspace or its menu's Clear Transition to remove it; each one undo step"
+    dimension: [function]
+    priority: P0
+    status: partial
+    paths: [web/src/timeline/transitions.ts, web/src/timeline/useGestures.ts, web/src/timeline/TransitionControls.tsx, web/src/timeline/TimelinePanel.tsx, web/src/App.tsx, crates/engine/edit/src/transitions.rs, crates/engine/engine/src/commands.rs, web/tests/effects.mjs, web/tests/transitions.mjs]
+    gap: "Effect Controls does not show a transition's settings or its A/B timeline. Selection of a transition is the editor's own (not timeline.select), so an agent names transitions by id. A transition may cover at most the clips it joins: media handles beyond the clips are not checked, as upstream."
+    cases: [film.timeline.transitions/by-hand, film.timeline.transitions/move-align-clear]
+    since: "2026-11-24"
+  - id: film.timeline.by-hand
+    title: "The Timeline by hand: a short Timeline shows every video track whole (heights fitted when a sequence is shown); the playhead's line through the tracks is dragged like the ruler; an audio clip's Volume line dragged up or down sets its level with the level shown at the pointer, Cmd/Ctrl-click (or the Pen) adds a keyframe, a keyframe dragged moves freely, its level up or down and its time sideways at once (one undo step), the line between two keyframes moves both, Delete removes a chosen keyframe; fade handles at a free clip end's top corner drag a fade in or out (a transition from or to nothing) shown as a ramp, longer, shorter or cleared; the ruler's In and Out marks are dragged, a marker is dragged along the ruler to a new time and double-clicked for its dialog; an Option/Alt-drag of a clip copies it where it is dropped (drawn as a copy, the copy cursor), the original staying; right-click menus on the ruler (Mark In, Mark Out, Add Marker where it was opened, Clear In and Out; on a marker Edit Marker… and Clear Selected Marker) and on empty track space (Paste there, Close Gap, select this track's clips from there, Add Track); each gesture one undo step"
+    dimension: [function]
+    priority: P0
+    status: partial
+    paths: [web/src/timeline/volumeBand.ts, web/src/timeline/fades.ts, web/src/timeline/menusAt.ts, web/src/timeline/TimelineMenus.tsx, web/src/timeline/Ruler.tsx, web/src/timeline/useGestures.ts, web/src/timeline/ClipView.tsx, web/src/timeline/TimelinePanel.tsx, web/src/timeline/layout.ts, web/src/timeline/view.ts, web/src/App.tsx, web/tests/timeline.mjs]
+    gap: "Keyframes on a clip played at another speed or reversed are not dragged on the line (Effect Controls edits them). The line is drawn straight between keyframes whatever their interpolation. Fades are transitions at free clip ends only (a cut gets a transition from the Effects panel); video clips have no opacity line. Paste from the track menu pastes at the time right-clicked onto the tracks the clips were copied from, as Paste does at the playhead. An Option/Alt-drag copy takes no transition with it (a move leaves them behind too)."
+    cases: [film.timeline.by-hand/tracks-playhead-volume-fades, film.timeline.by-hand/ruler-and-menus]
+    since: "2026-11-24"
+  - id: film.monitor.picture-by-hand
+    title: "On the Program picture by hand: a click selects the top-most video clip there; the selected clip's Motion box moves, scales (also non-uniformly, Uniform Scale off), rotates and moves its anchor point, live and one undo step per drag (effect.setParam merged by the drag's key), Escape undoing it, at any magnification and resolution; a Chinese title typed with the Type tool draws real glyphs, and the Properties panel styles it (font, size, fill, alignment, faux bold and italic)"
+    dimension: [function]
+    priority: P0
+    status: partial
+    paths: [web/src/monitors/clipTransform.ts, web/src/monitors/useProgramGraphics.tsx, web/src/panels/PropertiesPanel.tsx, web/src/engine.ts, web/scripts/build-engine.sh, web/tests/picture.mjs]
+    gap: "The box assumes Scale to Frame Size is off and, for a clip whose item is not media (a nested sequence, a subclip), the sequence's frame size: the engine gives the page neither. Graphics and adjustment layers have no Motion box (a graphic's layers keep their own handles). The box does not follow the picture during playback. No Crop handles."
+    cases: [film.monitor.picture-by-hand/by-hand, film.monitor.picture-by-hand/two-parameter-drags, regressions/issue-undo-during-drag-release]
+    since: "2026-11-24"
+  - id: film.monitor.scrub
+    title: "Scrubbing the program playhead by hand (the ruler, the timecode, the Program monitor's scrub bar): the timecode and the playhead line follow the pointer at once; pictures land while the pointer moves, approximate (the nearest frame decoded on the way) when the frame is far from a keyframe and asked for again until exact while the pointer rests; the release shows the exact frame; a drag renders at the playback resolution"
+    dimension: [function, performance]
+    priority: P0
+    status: partial
+    paths: [web/src/session/scrub.ts, web/src/session/playback.ts, web/src/App.tsx, web/src/monitors/ProgramMonitor.tsx, web/src/timeline/TimelinePanel.tsx, bindings/wasm/src/program.rs, crates/media/codecs/src/gop.rs, crates/media/media/src/cancel.rs, .cargo/config.toml, web/tests/scrub.mjs]
+    gap: "Single-threaded WebAssembly decodes on the editor's worker: a frame seconds from a keyframe of 1080p H.264 still takes about a second to become exact (decoding in a worker pool or with the browser's WebCodecs would cut it). Playback is a seek and a render per frame, with no prefetch."
+    cases: [film.monitor.scrub/by-hand, regressions/issue-keys-before-state]
+    since: "2026-11-24"
+  - id: film.media.in-out
+    title: "Media in and film out by hand: File ▸ Export ▸ Media… opens an Export dialog on the active sequence (named), with the range (the whole sequence or In to Out), the frame size (the sequence's or a preset of its shape), the frame rate, the quality (default, constant quality or a bitrate) and the file it writes beside the project; its progress with the percentage and time left, Cancel that stops the job, and the result or the failure in the person's language; the app bar's Export MP4 still exports at once. The Project panel's Import… and a double-click on its empty space take several files at once and import them in one go, with one status message that names each file that did not come in and why; files dropped from the computer on the Project panel are written beside the project and imported, on the Timeline also placed where they landed; F2 renames the selected item in the Project panel"
+    dimension: [function]
+    priority: P0
+    status: partial
+    paths: [web/src/dialogs/ExportDialog.tsx, web/src/dialogs/exportModel.ts, web/src/movie.ts, web/src/session/imports.ts, web/src/panels/ProjectPanel.tsx, web/src/timeline/useGestures.ts, web/src/App.tsx, web/tests/media.mjs]
+    gap: "File ▸ Import… and Cmd+I still pick one file: they ask with the Kit UI protocol's host/pick, which the protocol has replaced and which answers one path; the multiple choice goes through links/pick (the scenario F06 holds host/pick by name). A file dropped from the computer is read whole into the page and written through the host's write of a new file beside the project (host/write mode export), which the protocol has replaced with files/create and files/write; those answer a handle, and the engine needs a path it can lend. A desktop host's files/dropped (read handles) is not taken for the same reason. The engine keeps one undo step per imported file. The export is H.264 MP4 only, named after the project."
+    cases: [film.media.in-out/export-dialog, film.media.in-out/import-and-drop]
+    since: "2026-11-24"
+  - id: film.audio.track-mixer
+    title: "The Audio Track Mixer by hand (Window ▸ Audio Track Mixer): one strip per audio track and the Mix, each named, with its fader on upstream's taper (dragged, the level shown as it moves, heard live and one undo step on release; a double-click back to 0 dB), its pan (one undo step), Mute and Solo (the tracks' own, the same as the Timeline's track headers, both ways), and on the Mix a meter that moves while the program plays"
+    dimension: [function]
+    priority: P1
+    status: partial
+    paths: [web/src/panels/AudioTrackMixer.tsx, web/src/panels/mixerModel.ts, web/src/App.tsx, web/src/menus/hidden.ts, web/tests/mixer.mjs]
+    gap: "The tracks' strips have no meter: the engine mixes the sequence in one pass and reports no level per track (only the Mix is metered, from the sound output). Automation modes and recording, track effects and sends, submixes, input mapping and output routing are not drawn. The Audio workspace stays hidden: its Audio Clip Mixer and Audio Mixing panels are not drawn."
+    cases: [film.audio.track-mixer/by-hand]
+    since: "2026-11-24"

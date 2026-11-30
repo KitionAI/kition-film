@@ -1,0 +1,2858 @@
+# Simplified Chinese (zh-hans: zh-CN, zh-SG, zh-Hans, zh) catalog. Same format as `es.tsv`: context <TAB> source <TAB> translation
+# (the context column is always empty here).
+#
+# Kition Film's own catalog: the upstream editor ships none for Chinese. It covers every label the
+# web editor draws through `phrase()` (web/parity/i18n.mjs and the flow test check that). Terms
+# are the standard Simplified Chinese video-editing terms (源, 节目, 项目, 素材箱, 效果控件,
+# 音频剪辑混合器, 播放指示器…), written from the plain meaning of each English label. Keyboard
+# shortcuts, units (px, fps, dB, Hz), `{name}` placeholders, and product and format names
+# (Kition Film, ProRes, AAF, EDL…) stay as they are.
+#
+# Glossary, applied everywhere (standard Simplified Chinese video-editing terms):
+#   Source 源 · Program 节目 · Project 项目 · Bin 素材箱 · Sequence 序列 · Clip 剪辑 · Track 轨道
+#   Timeline 时间轴 · Playhead 播放指示器 · In/Out Point 入点/出点 · Marker 标记
+#   Effect Controls 效果控件 · Effects 效果 · Audio Clip Mixer 音频剪辑混合器
+#   Audio Track Mixer 音频轨道混合器 · Metadata 元数据 · Properties 属性 · Graphics Templates 图形模板
+#   Audio Mixing 音频混合 · Text 文本 · Media Browser 媒体浏览器 · Libraries 库 · Info 信息
+#   History 历史记录 · Tools 工具 · Audio Meters 音频仪表 · Color 颜色 · Scopes 示波器 · Mix 混合
+#   Workspaces: Editing 编辑 · Assembly 组件 · Color 颜色 · Audio 音频 · Captions and Graphics 字幕和图形
+#   · Learning 学习 · Review 审阅 · All Panels 所有面板
+#   Tools: Selection 选择 · Ripple Edit 波纹编辑 · Rolling Edit 滚动编辑 · Rate Stretch 比率拉伸
+#   · Razor 剃刀 · Slip 外滑 · Slide 内滑 · Pen 钢笔 · Hand 手形 · Type 文字
+#   Edits: Nest 嵌套 · Subclip 子剪辑 · Frame Hold 帧定格 · Lift 提升 · Extract 提取 · Insert 插入
+#   · Overwrite 覆盖 · Ripple Delete 波纹删除 · Offline 脱机 · Proxy 代理 · Interpret Footage 解释素材
+#   · Safe Areas 安全区域 · Guides 参考线 · Undo 撤消 · OK 确定 · Cancel 取消 · "{name} - Edited" "{name} - 已编辑"
+# Names stored in a document (Video 1, Sequence 01) are not labels: they stay as stored, as upstream draws them.
+
+	 · {time} left	· 剩余 {time}
+	(no audio)	（无音频）
+	(no clip selected)	（未选择剪辑）
+	(no clips)	（无剪辑）
+	(no sequence)	（无序列）
+	(no sequences)	（无序列）
+	1 item	1 个项目
+	AAF	AAF
+	AAF…	AAF…
+	About	关于
+	About Kition Film	关于 Kition Film
+	Action and Title Safe Areas	动作和字幕安全区域
+	Action Safe Area	动作安全区域
+	Action Safe Area horizontal	动作安全区域（水平）
+	Action Safe Area vertical	动作安全区域（垂直）
+	Action:	操作：
+	Adaptive	自适应
+	Add Audio Submix Track	添加音频子混合轨道
+	Add audio submix tracks	添加音频子混合轨道
+	Add audio tracks	添加音频轨道
+	Add Caption at Playhead	在播放指示器处添加字幕
+	Add Chapter Marker	添加章节标记
+	Add Chapter Marker…	添加章节标记…
+	Add Edit	添加编辑
+	Add Edit to All Tracks	添加编辑到所有轨道
+	Add Flash Cue Marker	添加 Flash 提示标记
+	Add Flash Cue Marker…	添加 Flash 提示标记…
+	Add Frame Hold	添加帧定格
+	Add Guide	添加参考线
+	Add Guide…	添加参考线…
+	Add keyframe	添加关键帧
+	Add Marker	添加标记
+	Add Marker (M)	添加标记 (M)
+	Add Mask Vertex	添加蒙版顶点
+	Add New Caption Track	添加新字幕轨道
+	Add New Caption Track…	添加新字幕轨道…
+	Add Property…	添加属性…
+	Add Range Marker	添加范围标记
+	Add Range Marker to In and Out	在入点和出点之间添加范围标记
+	Add Send	添加发送
+	Add to Favorites	添加到收藏夹
+	Add Track Effect	添加轨道效果
+	Add Track Keyframe	添加轨道关键帧
+	Add Tracks	添加轨道
+	Add Tracks…	添加轨道…
+	Add video tracks	添加视频轨道
+	Add/Remove Keyframe	添加/移除关键帧
+	Adjust Gain by:	调整增益值：
+	Adjustment Layer	调整图层
+	Adjustment Layer…	调整图层…
+	Advance Trim Playback	推进修剪回放
+	After {name}	在 {name} 之后
+	Align Layers	对齐图层
+	Align Timecode	对齐时间码
+	Align to Grid	对齐网格
+	Align to Selection	对齐到选区
+	Align to Video Frame	对齐到视频帧
+	Align to Video Frame as Group	作为组对齐到视频帧
+	Alignment	对齐
+	All	全部
+	All Caps	全部大写字母
+	All Empty Tracks	所有空轨道
+	All markers are hidden by the colour filter.	所有标记均被颜色过滤器隐藏。
+	All media is online.	所有媒体均已联机。
+	All Panels	所有面板
+	Alpha	Alpha
+	Always Deinterlace	始终反交错
+	Amount	数量
+	Analyze	分析
+	Anchor Point	锚点
+	Anchor point	锚点
+	anchor point	锚点
+	Anti-flicker Filter	防闪烁滤镜
+	Any	任意
+	Appearance…	外观…
+	Application	应用程序
+	Apply	应用
+	Apply a cut at each detected cut point	在检测到的每个剪切点处应用剪切
+	Apply Audio Transition	应用音频过渡
+	Apply Default Audio Transition	应用默认音频过渡
+	Apply Default Transitions to Selection	将默认过渡应用到所选项
+	Apply Default Video Transition	应用默认视频过渡
+	Apply Effect	应用效果
+	Apply Graphics Template	应用图形模板
+	Apply Guide Template	应用参考线模板
+	Apply Color Preset	应用颜色预设
+	Apply Match	应用匹配
+	Apply Preset	应用预设
+	Apply Sound Preset	应用声音预设
+	Apply Video Transition	应用视频过渡
+	Arrange	排列
+	Arrange Graphic Layer	排列图形图层
+	Aspect	长宽比
+	Assembly	组件
+	Assign Shortcut	分配快捷键
+	At Unnumbered Markers	在未编号标记
+	Attach Proxies	附加代理
+	Attach Proxies…	附加代理…
+	Audio	音频
+	Audio Attributes	音频属性
+	Audio Channels	音频声道
+	Audio Channels…	音频声道…
+	Audio Clip Mixer	音频剪辑混合器
+	Audio Clip Mixer Adjust	音频剪辑混合器调整
+	Audio Clip Mixer Automation Mode	音频剪辑混合器自动化模式
+	Audio Clip Peak Amplitude	音频剪辑峰值振幅
+	Audio Codec	音频编解码器
+	Audio Duration	音频持续时间
+	Audio during scrubbing off	擦洗时的音频：关
+	Audio during scrubbing on	擦洗时的音频：开
+	Audio effects	音频效果
+	Audio Gain	音频增益
+	Audio Gain…	音频增益…
+	Audio Hardware…	音频硬件…
+	Audio In	音频入点
+	Audio In Point	音频入点
+	Audio Info	音频信息
+	Audio Meters	音频仪表
+	Audio Only	仅音频
+	Audio Options	音频选项
+	Audio Out	音频出点
+	Audio Out Point	音频出点
+	Audio output failed: playing without sound (check Settings ▸ Audio Hardware)	音频输出失败：正在无声播放（请检查“设置 ▸ 音频硬件”）
+	Audio output is not responding: playing without sound (check Settings ▸ Audio Hardware)	音频输出无响应：正在无声播放（请检查“设置 ▸ 音频硬件”）
+	Audio Samples	音频采样
+	Audio Track Mixer	音频轨道混合器
+	Audio Tracks	音频轨道
+	Audio Usage	音频使用情况
+	Audio Waveform	音频波形
+	audio waveform	音频波形
+	Audio Waveforms	音频波形
+	Audio {n}:	音频 {n}：
+	Audio:	音频：
+	Audio…	音频…
+	Auto Bezier	自动贝塞尔曲线
+	Auto Save Now	立即自动保存
+	Auto Save Status	自动保存状态
+	Auto Save…	自动保存…
+	Auto tone map	自动色调映射
+	Auto Tone Map Media (HDR and log into SDR)	自动色调映射媒体（HDR 和 Log 转为 SDR）
+	Auto tone map media (HDR and log into SDR)	自动色调映射媒体（HDR 和 Log 转为 SDR）
+	Auto-Adjust Multi-Camera Playback Quality	自动调整多机位回放质量
+	Auto-Match Loudness	自动匹配响度
+	Automate To Sequence	自动匹配序列
+	Automate to Sequence	自动匹配序列
+	Automate to Sequence…	自动匹配序列…
+	Average Data Rate	平均数据速率
+	Avid Log Exchange	Avid Log Exchange
+	Avid Log Exchange…	Avid Log Exchange…
+	Background	背景
+	Background Color	背景颜色
+	Background Corner Radius	背景圆角半径
+	Background Opacity	背景不透明度
+	Background Size	背景大小
+	Bars and Tone	彩条和音调
+	Bars and Tone…	彩条和音调…
+	Baseline Shift	基线偏移
+	Beat Cut Transitions	卡点转场
+	Before First Track	第一条轨道之前
+	Begin Text Editing for a Graphic Layer	开始编辑图形图层的文本
+	Begins With	开头为
+	Bezier	贝塞尔曲线
+	Bin	素材箱
+	Bin From Selection	来自选择项的素材箱
+	Bin: {name}	素材箱：{name}
+	Black Video	黑场视频
+	Black Video…	黑场视频…
+	Blend Mode	混合模式
+	Blue	蓝色
+	Bottom	底部
+	Breakout to Mono	拆分为单声道
+	Bring Forward	前移一层
+	Bring to Front	移到最前
+	Brown	棕色
+	Browse Auto-Saves	浏览自动保存
+	Button Editor	按钮编辑器
+	Camera Angle	摄像机角度
+	Cancel	取消
+	Cancel Dynamic Trim	取消动态修剪
+	Cancel Job	取消作业
+	Cancel Queued Export	取消队列中的导出
+	Capitalisation	大小写
+	Caption track options	字幕轨道选项
+	Caption Track Settings	字幕轨道设置
+	Caption Track Style	字幕轨道样式
+	Captions	字幕
+	Captions and Graphics	字幕和图形
+	Captions…	字幕…
+	Capture	捕捉
+	Capture Format:	捕捉格式：
+	Captured View:	捕获的视图：
+	Caribbean	加勒比海蓝色
+	Case Sensitive	区分大小写
+	Center	居中
+	Center align text	居中对齐文本
+	Center Horizontally	水平居中
+	Center Vertically	垂直居中
+	Cerulean	天蓝色
+	Ch. {n}	声道 {n}
+	Change Effect Parameter	更改效果参数
+	Change Mask	更改蒙版
+	Channel Format:	声道格式：
+	Channel level	声道电平
+	Channel Volume	声道音量
+	Character Style	字符样式
+	Clear	清除
+	Clear (Delete)	清除（删除）
+	Clear All Events	清除所有事件
+	Clear Audio Type	清除音频类型
+	Clear Edit Point Selection	清除编辑点选择
+	Clear Finished Exports	清除已完成的导出
+	Clear Guides	清除参考线
+	Clear In	清除入点
+	Clear In and Out	清除入点和出点
+	Clear Markers	清除标记
+	Clear Out	清除出点
+	Clear Poster Frame	清除标识帧
+	Clear Recent Directories	清除最近使用的目录
+	Clear Selected Marker	清除所选标记
+	Clear Shortcut	清除快捷键
+	Clear Track Keyframes	清除轨道关键帧
+	Click to select all clips to the left in all tracks. Shift-click for a single track.	单击以选择所有轨道中左侧的全部剪辑。按住 Shift 单击可只选择单个轨道。
+	Click to select all clips to the right in all tracks. Shift-click for a single track.	单击以选择所有轨道中右侧的全部剪辑。按住 Shift 单击可只选择单个轨道。
+	Click to select, or click in empty space and drag to marquee select. Use Shift, Alt, and Ctrl for other options.	单击以选择，或在空白处单击并拖动以框选。使用 Shift、Alt 和 Ctrl 可获得其他选项。
+	Click to select, or click in empty space and drag to marquee select. Use Shift, Opt, and Cmd for other options.	单击以选择，或在空白处单击并拖动以框选。使用 Shift、Opt 和 Cmd 可获得其他选项。
+	Click to split a clip. Shift-click to split all tracks.	单击以拆分剪辑。按住 Shift 单击可拆分所有轨道。
+	Click to zoom in; Alt-click to zoom out.	单击以放大；按住 Alt 单击以缩小。
+	Click to zoom in; Opt-click to zoom out.	单击以放大；按住 Opt 单击以缩小。
+	Client	客户端
+	Clip	剪辑
+	Clip Channel Format:	剪辑声道格式：
+	Clip ID (fingerprint)	剪辑 ID（指纹）
+	Clip Marker	剪辑标记
+	Clip Name	剪辑名称
+	Clip Name:	剪辑名称：
+	Clip Names	剪辑名称
+	Clip Names and Markers	剪辑名称和标记
+	Clip Overlap:	剪辑重叠：
+	Clip Size	剪辑大小
+	Clip Speed / Duration	剪辑速度/持续时间
+	Clip {n}	剪辑 {n}
+	Clips	剪辑
+	Close	关闭
+	Close All Other Projects	关闭所有其他项目
+	Close All Projects	关闭所有项目
+	Close Bin	关闭素材箱
+	Close Gap	封闭间隙
+	Close Other Timeline Panels	关闭其他时间轴面板
+	Close Panel	关闭面板
+	Close Project	关闭项目
+	Close Sequence	关闭序列
+	close sequence	关闭序列
+	Codec:	编解码器：
+	Codec: {codec}	编解码器：{codec}
+	Color	颜色
+	Color Burn	颜色加深
+	Color Dodge	颜色减淡
+	Color Management	颜色管理
+	Color Management · {n} item	颜色管理 · {n} 个项目
+	Color Management · {n} items	颜色管理 · {n} 个项目
+	Color Management…	颜色管理…
+	Color Matte	颜色遮罩
+	Color Matte Color	颜色遮罩颜色
+	Color Matte…	颜色遮罩…
+	Color Space	色彩空间
+	Color:	颜色：
+	Color…	颜色…
+	Colour	颜色
+	Colour space	色彩空间
+	Column	列
+	Column order	列顺序
+	Comment	注释
+	Comments:	注释：
+	Comparison	比较
+	Comparison View	比较视图
+	Composite	合成
+	Composite in Linear Color	以线性颜色合成
+	Composite Video	合成视频
+	Configure…	配置…
+	Consolidate Duplicates	合并重复项
+	Contains	包含
+	Contains:	包含：
+	Continue	继续
+	Continuous Bezier	连续贝塞尔曲线
+	Contributors	贡献者
+	Convert Mask Vertex	转换蒙版顶点
+	Convert to Master Clip	转换为主剪辑
+	Copy	复制
+	Copy and Create Proxies	复制并创建代理
+	Copy Paste Includes Sequence Markers	复制粘贴包括序列标记
+	Create a subclip for each detected cut point	为检测到的每个剪切点创建子剪辑
+	Create Captions from Transcript	从转录文本创建字幕
+	Create Captions from Transcript…	从转录文本创建字幕…
+	Create Mask	创建蒙版
+	Create Multi-Camera Source Sequence	创建多机位源序列
+	Create Multi-Camera Source Sequence…	创建多机位源序列…
+	Create Proxies	创建代理
+	Create Search Bin	创建搜索素材箱
+	Crop	裁剪
+	Custom	自定义
+	Custom ({n} points)	自定义（{n} 个点）
+	Cut	剪切
+	Cut to Camera	切换到摄像机
+	Cut to Camera 1	切换到摄像机 1
+	Cut to Camera 2	切换到摄像机 2
+	Cut to Camera 3	切换到摄像机 3
+	Cut to Camera 4	切换到摄像机 4
+	Cut to Camera 5	切换到摄像机 5
+	Cut to Camera 6	切换到摄像机 6
+	Cut to Camera 7	切换到摄像机 7
+	Cut to Camera 8	切换到摄像机 8
+	Cut to Camera 9	切换到摄像机 9
+	Darken	变暗
+	Darker Color	深色
+	Date Created	创建日期
+	dB	dB
+	Decrease Audio Tracks Height	降低音频轨道高度
+	Decrease Clip Volume	降低剪辑音量
+	Decrease Clip Volume Many	大幅降低剪辑音量
+	Decrease Font Size by Five Units	将字体大小减小五个单位
+	Decrease Font Size by One Unit	将字体大小减小一个单位
+	Decrease Leading by Five Units	将行距减小五个单位
+	Decrease Leading by One Unit	将行距减小一个单位
+	Decrease Video Tracks Height	降低视频轨道高度
+	Default	默认
+	Default clip size	默认剪辑大小
+	Default clip size:	默认剪辑大小：
+	Delete	删除
+	Delete Arrangement	删除排列
+	Delete Audio Tracks	删除音频轨道
+	Delete Caption Track	删除字幕轨道
+	Delete Captions	删除字幕
+	Delete Export Preset	删除导出预设
+	Delete Graphic Layer	删除图形图层
+	Delete Guide Template	删除参考线模板
+	Delete Keyframe	删除关键帧
+	Delete Mask	删除蒙版
+	Delete Mask Vertex	删除蒙版顶点
+	Delete Media Cache Files	删除媒体缓存文件
+	Delete Preset	删除预设
+	Delete Render Files	删除渲染文件
+	Delete Render Files In to Out	删除入点到出点的渲染文件
+	Delete Search Bin	删除搜索素材箱
+	Delete Shortcut Preset	删除快捷键预设
+	Delete Sound Preset	删除声音预设
+	Delete Submix Track	删除子混合轨道
+	Delete Track	删除轨道
+	Delete Track Keyframe	删除轨道关键帧
+	Delete Tracks	删除轨道
+	Delete Tracks…	删除轨道…
+	Delete Transcript	删除转录文本
+	Delete Video Tracks	删除视频轨道
+	Delete View Preset	删除视图预设
+	Demo Footage	演示素材
+	Demo Project	演示项目
+	Descending	降序
+	Description	描述
+	Description:	描述：
+	Deselect All	取消全选
+	Deselect All Project Items	取消选择所有项目项
+	Detect Beats	检测节拍
+	Detach Proxies	分离代理
+	Difference	差值
+	Disabled clips	已停用的剪辑
+	Discard Unsaved Changes	放弃未保存的更改
+	Display Format:	显示格式：
+	Display Mode	显示模式
+	Dissolve	溶解
+	Distribute	分布
+	Distribute Horizontally	水平分布
+	Distribute Layers	分布图层
+	Distribute Space Horizontally	水平分布间距
+	Distribute Space Vertically	垂直分布间距
+	Distribute Vertically	垂直分布
+	Divide	相除
+	Does Not Contain	不包含
+	Done	完成
+	Double-click a sequence in the Project panel to open it here.	在“项目”面板中双击序列可在此处打开。
+	Download Speech Model	下载语音模型
+	Drag a clip to slide it between its neighbours.	拖动剪辑，使其在相邻剪辑之间内滑。
+	Drag a clip to slip its source in/out without moving it.	拖动剪辑可外滑其源入点/出点，而不移动剪辑。
+	Drag an edge to change the clip's speed so it fills the new duration.	拖动边缘可更改剪辑的速度，使其填满新的持续时间。
+	Drag an edit point to ripple trim; later clips move to keep the gap closed.	拖动编辑点以进行波纹修剪；后面的剪辑随之移动，不留间隙。
+	Drag an edit point to roll it: the out of one clip and the in of the next move together.	拖动编辑点以进行滚动编辑：前一剪辑的出点和后一剪辑的入点一起移动。
+	Drag Audio Only	仅拖动音频
+	Drag In point	拖动入点
+	Drag Out point	拖动出点
+	Drag the edge of a music clip to remix it to the new duration at musically matching beats.	拖动音乐剪辑的边缘，在节拍吻合处将其重新混合为新的持续时间。
+	Drag to resize the track	拖动以调整轨道大小
+	Drag to scroll the timeline.	拖动以滚动时间轴。
+	Drag to share the height between video and audio tracks	拖动以在视频轨道和音频轨道之间分配高度
+	Drag Video and Audio	拖动视频和音频
+	Drag Video Only	仅拖动视频
+	Drop media here to create sequence.	将媒体拖放到此处以创建序列。
+	Duplicate	复制
+	Duration	持续时间
+	Duration:	持续时间：
+	DV	DV
+	Dynamic Audio Waveforms	动态音频波形
+	Dynamic Trim (Shuttle)	动态修剪（穿梭）
+	Dynamic Trim Stop	停止动态修剪
+	Ease In	缓入
+	Ease Out	缓出
+	Edit	编辑
+	Edit Cameras	编辑摄像机
+	Edit Caption Text	编辑字幕文本
+	Edit Keyframe	编辑关键帧
+	Edit Marker	编辑标记
+	Edit Metadata	编辑元数据
+	Edit Offline	脱机编辑
+	Edit Offline File	编辑脱机文件
+	Edit Offline…	脱机编辑…
+	Edit Original	编辑原始
+	Edit Search Bin	编辑搜索素材箱
+	Edit Subclip	编辑子剪辑
+	Edit Subclip…	编辑子剪辑…
+	Edit Text	编辑文本
+	Edit Transition Settings	编辑过渡设置
+	Edit Workspaces	编辑工作区
+	Edit Workspaces…	编辑工作区…
+	Editing	编辑
+	Editing Mode:	编辑模式：
+	EDL	EDL
+	EDL…	EDL…
+	Effect	效果
+	Effect Controls	效果控件
+	Effects	效果
+	Ellipse	椭圆
+	Ellipse Tool	椭圆工具
+	Empty area	空白区域
+	Empty tracks	空轨道
+	Enable	启用
+	Enable Remix	启用重新混合
+	End:	结束：
+	Ends With	结尾为
+	Graphics Templates	图形模板
+	Audio Mixing	音频混合
+	Audio Mixing Setting	音频混合设置
+	Events	事件
+	Exclusion	排除
+	Existing XMP files written by other applications are left unchanged.	其他应用程序写入的现有 XMP 文件将保持不变。
+	Expand	展开
+	Expand All Tracks	展开所有轨道
+	Export	导出
+	Export As Motion Graphics Template	导出为动态图形模板
+	Export As Motion Graphics Template…	导出为动态图形模板…
+	Export Export Presets	导出导出预设
+	Export Frame	导出帧
+	Export Interchange	导出交换文件
+	Export Keyboard Shortcuts	导出键盘快捷键
+	Export LUT	导出 LUT
+	Export Presets	导出预设
+	Export progress	导出进度
+	Exporting	正在导出
+	Extend Next Edit To Playhead	将下一编辑点扩展到播放指示器
+	Extend Previous Edit To Playhead	将上一编辑点扩展到播放指示器
+	Extend Selected Edit to Playhead	将所选编辑点扩展到播放指示器
+	Extend Selection Down	向下扩展选区
+	Extend Selection Left	向左扩展选区
+	Extend Selection Right	向右扩展选区
+	Extend Selection Up	向上扩展选区
+	Extra Large	特大
+	Extract	提取
+	Extract (')	提取 (')
+	Extract Audio	提取音频
+	Extract Selected Text	提取所选文本
+	Faux Bold	仿粗体
+	Faux Italic	仿斜体
+	Favorite Export Preset	收藏导出预设
+	FCPXML	FCPXML
+	FCPXML…	FCPXML…
+	Feet + Frames 16mm	英尺 + 帧 16 毫米
+	Feet + Frames 35mm	英尺 + 帧 35 毫米
+	Field Options	场选项
+	Field Options…	场选项…
+	Fields:	场：
+	File	文件
+	File Extension	文件扩展名
+	File Name	文件名
+	File Name:	文件名：
+	File Path	文件路径
+	File Size	文件大小
+	File…	文件…
+	Fill	填充
+	Fill Color	填充颜色
+	Fill frame	填满帧
+	Final Cut Pro XML	Final Cut Pro XML
+	Final Cut Pro XML…	Final Cut Pro XML…
+	Find	查找
+	Find in:	查找范围：
+	Find Missing Media	查找缺失的媒体
+	Find Next	查找下一个
+	Find What	查找内容
+	Find:	查找：
+	Find…	查找…
+	Finish or cancel the dialog first	请先完成或取消对话框
+	first marker	第一个标记
+	Fit	适合
+	Fit to frame	适合帧
+	Flash Cue Marker	Flash 提示标记
+	Flatten	拼合
+	Flicker Removal	消除闪烁
+	Font	字体
+	Font Size	字体大小
+	Font Style	字体样式
+	Forest	森林绿色
+	fps	fps
+	Frame Blending	帧混合
+	Frame Hold Options	帧定格选项
+	Frame Hold Options…	帧定格选项…
+	Frame Rate	帧速率
+	Frame Rate:	帧速率：
+	Frame Sampling	帧采样
+	Frame Size / Rate	帧大小/速率
+	Frame Size:	帧大小：
+	Frame Size: horizontal	帧大小：水平
+	Frame Size: vertical	帧大小：垂直
+	Frames	帧
+	frames	帧
+	Frames per Still:	每张静止图像的帧数：
+	Freeform	自由格式
+	Freeform canvas	自由格式画布
+	Freeform Layout	自由格式布局
+	Freeform View	自由格式视图
+	Freeform View Options	自由格式视图选项
+	Freeform View Options…	自由格式视图选项…
+	From Bin	来自素材箱
+	From file	来自文件
+	From file…	来自文件…
+	From Source Monitor	来自源监视器
+	From Source Monitor, Match Frame	来自源监视器，匹配帧
+	Full	完整
+	Gaps	间隙
+	General	常规
+	General…	常规…
+	Generate Audio Waveform	生成音频波形
+	Generate clip markers at each detected cut point	在检测到的每个剪切点处生成剪辑标记
+	Generate Ducking Keyframes	生成回避关键帧
+	Generating waveform…	正在生成波形…
+	Get Export Preset	获取导出预设
+	Get Media File Properties for	获取媒体文件属性
+	Get Metadata	获取元数据
+	Get Preferences	获取首选项
+	Get Shortcuts of a Command	获取命令的快捷键
+	Go to Caption	转到字幕
+	Go to Directory	转到目录
+	Go to Gap	转到间隙
+	Go to In	转到入点
+	Go to In (Shift+I)	转到入点 (Shift+I)
+	Go to Next Caption Segment	转到下一个字幕段
+	Go to Next Edit Point	转到下一个编辑点
+	Go to Next Edit Point on Any Track	转到任意轨道上的下一个编辑点
+	Go to next keyframe	转到下一关键帧
+	Go to Next Marker	转到下一个标记
+	Go to Out	转到出点
+	Go to Out (Shift+O)	转到出点 (Shift+O)
+	Go to Previous Caption Segment	转到上一个字幕段
+	Go to Previous Edit Point	转到上一个编辑点
+	Go to Previous Edit Point on Any Track	转到任意轨道上的上一个编辑点
+	Go to previous keyframe	转到上一关键帧
+	Go to Previous Marker	转到上一个标记
+	Go to Selected Clip End	转到所选剪辑结尾
+	Go to Selected Clip Start	转到所选剪辑开头
+	Go to Sequence End	转到序列结尾
+	Go to Sequence Start	转到序列开头
+	Go to Split	转到拆分点
+	Good	良好
+	Graphic layer	图形图层
+	Graphics	图形
+	Graphics and Titles	图形和标题
+	Graphics Template Thumbnail	图形模板缩览图
+	Graphics…	图形…
+	Green	绿色
+	Grid spacing	网格间距
+	Grid spacing:	网格间距：
+	Group	编组
+	guide	参考线
+	Guide template	参考线模板
+	Guide Templates	参考线模板
+	Guides	参考线
+	gutter	分隔条
+	Hand Tool	手形工具
+	Hard Light	强光
+	Hard Mix	实色混合
+	HDV	HDV
+	Height:	高度：
+	Help	帮助
+	Hide All Caption Tracks	隐藏所有字幕轨道
+	High Quality Playback	高品质回放
+	History	历史记录
+	History step	历史记录步骤
+	Hold	定格
+	Hold Filters	定格滤镜
+	Hold On	定格位置
+	Horizontal	水平
+	horizontal	水平
+	Hover Scrub	悬停擦洗
+	Hue	色相
+	Icon	图标
+	Icon View	图标视图
+	Ignore Audio	忽略音频
+	Ignore Hours	忽略小时
+	Ignore Options	忽略选项
+	Ignore Video	忽略视频
+	Import	导入
+	Import AAF	导入 AAF
+	Import Captions	导入字幕
+	Import Export Presets	导入导出预设
+	Import From	导入自
+	Import from Media Browser	从媒体浏览器导入
+	Import Image Sequence	导入图像序列
+	Import Keyboard Shortcuts	导入键盘快捷键
+	Import LUT	导入 LUT
+	Import Presets	导入预设
+	Import Transcript	导入转录文本
+	Import…	导入…
+	In Point	入点
+	In Points	入点
+	In/Out	入点/出点
+	Increase Audio Tracks Height	增加音频轨道高度
+	Increase Clip Volume	提高剪辑音量
+	Increase Clip Volume Many	大幅提高剪辑音量
+	Increase Font Size by Five Units	将字体大小增加五个单位
+	Increase Font Size by One Unit	将字体大小增加一个单位
+	Increase Leading by Five Units	将行距增加五个单位
+	Increase Leading by One Unit	将行距增加一个单位
+	Increase Video Tracks Height	增加视频轨道高度
+	Info	信息
+	Ingest	收录
+	Ingest Settings	收录设置
+	Ingest Settings…	收录设置…
+	Inner	内侧
+	Insert	插入
+	Insert (,)	插入 (,)
+	Insert and overwrite sequences as nests or individual clips	以嵌套或单个剪辑形式插入和覆盖序列
+	Insert Edit	插入编辑
+	Insert Frame Hold Segment	插入帧定格分段
+	Inspect Audio Track Mixer	检查音频轨道混合器
+	Inspect Editor State	检查编辑器状态
+	Inspect Audio Mixing	检查音频混合
+	Inspect Multi-Camera	检查多机位
+	Inspect Project	检查项目
+	Inspect Sequence	检查序列
+	Inspect Source Monitor	检查源监视器
+	Inspect Transcript	检查转录文本
+	Install Motion Graphics Template	安装动态图形模板
+	Install Motion Graphics Template…	安装动态图形模板…
+	Interpret Footage	解释素材
+	Interpret Footage…	解释素材…
+	Iris	鸢尾花色
+	Join Through Edits	连接直通编辑点
+	Justify	两端对齐
+	Keep:	保留：
+	Keyboard Shortcut Presets	键盘快捷键预设
+	Keyboard Shortcuts	键盘快捷键
+	Keyboard Shortcuts…	键盘快捷键…
+	keyframe	关键帧
+	Keyframe Interpolation	关键帧插值
+	keyframe lane	关键帧轨道
+	Kition Film always composites in linear light	Kition Film 始终以线性光合成
+	Kition Film GPU Acceleration (wgpu)	Kition Film GPU 加速 (wgpu)
+	Kition Film Software Only (CPU)	Kition Film 仅软件 (CPU)
+	Label	标签
+	Labels…	标签…
+	Large	大
+	Larger	较大
+	Lavender	淡紫色
+	Layer handle	图层控制柄
+	Layer Name	图层名称
+	Layout:	布局：
+	Leading	行距
+	Learning	学习
+	Left	左
+	Left align text	左对齐文本
+	left ruler	左侧标尺
+	Level	电平
+	Libraries	库
+	Lift	提升
+	Lift (;)	提升 (;)
+	Lift Selected Text	提升所选文本
+	Ligatures	连字
+	Lighten	变亮
+	Lighter Color	浅色
+	Linear	线性
+	Linear Burn	线性加深
+	Linear Dodge (Add)	线性减淡（添加）
+	Linear Light	线性光
+	Link	链接
+	Link Media	链接媒体
+	Link Media…	链接媒体…
+	Linked Selection	链接选择项
+	Linked {n} clip(s)	已链接 {n} 个剪辑
+	List	列表
+	List Arrangements	列出排列
+	List Captions	列出字幕
+	List Colour Spaces	列出色彩空间
+	List Commands	列出命令
+	List Directory	列出目录
+	List Effect Presets	列出效果预设
+	List Effects	列出效果
+	List Events	列出事件
+	List Export Formats	列出导出格式
+	List Export Presets	列出导出预设
+	List Export Queue	列出导出队列
+	List Fonts	列出字体
+	List Fonts Used	列出已用字体
+	List Graphic Layers	列出图形图层
+	List Graphics Templates	列出图形模板
+	List History	列出历史记录
+	List Jobs	列出作业
+	List Keyboard Shortcuts	列出键盘快捷键
+	List Color Presets	列出颜色预设
+	List LUTs	列出 LUT
+	List Masks	列出蒙版
+	List Project Columns	列出项目列
+	List Project Panel Rows	列出项目面板行
+	List Project Templates	列出项目模板
+	List Recoverable Sessions	列出可恢复的会话
+	List Search Bins	列出搜索素材箱
+	List Speech Models	列出语音模型
+	List Template Properties	列出模板属性
+	List Through Edits	列出直通编辑点
+	List View	列表视图
+	List View Presets	列出视图预设
+	Load Shortcut Preset	载入快捷键预设
+	Locate…	查找…
+	Lock Guides	锁定参考线
+	Log Note	日志注释
+	Log Note:	日志注释：
+	Loop	循环
+	Loop marked range	循环播放标记范围
+	lowest (V1…)	最低（V1…）
+	Color Presets	颜色预设
+	Color Preset Thumbnails	颜色预设缩览图
+	Scopes	示波器
+	Luminosity	明度
+	Magenta	洋红色
+	Magnification	放大率
+	Make Offline	设为脱机
+	Make Offline…	设为脱机…
+	Make Subclip	制作子剪辑
+	Make Subclip…	制作子剪辑…
+	Make Subsequence	制作子序列
+	Make {n} selected clip(s) offline. Their clips show the offline slate until you link them again.	将所选的 {n} 个剪辑设为脱机。在重新链接之前，这些剪辑显示脱机画面。
+	Manage Guides	管理参考线
+	Manage Guides…	管理参考线…
+	Manage Saved View Presets	管理已保存的视图预设
+	Mango	芒果黄色
+	Mark	标记
+	Mark Clip	标记剪辑
+	Mark In	标记入点
+	Mark In (Hover Scrub)	标记入点（悬停擦洗）
+	Mark In (I)	标记入点 (I)
+	Mark Out	标记出点
+	Mark Out (Hover Scrub)	标记出点（悬停擦洗）
+	Mark Out (O)	标记出点 (O)
+	Mark Selected Text	标记所选文本
+	Mark Selection	标记选择项
+	Mark Split	标记拆分
+	Marker	标记
+	Marker Colour Filter	标记颜色过滤器
+	marker name	标记名称
+	Markers	标记
+	Master volume: use the Audio Track Mixer	主音量：请使用音频轨道混合器
+	Match file properties:	匹配文件属性：
+	Match Frame	匹配帧
+	Match:	匹配：
+	Matches	匹配项
+	Maximize Frame	最大化帧
+	Maximize or Restore Active Frame	最大化或恢复活动帧
+	Maximize or Restore Frame Under Cursor	最大化或恢复光标下的帧
+	Maximum Bit Depth	最高位深度
+	Maximum Render Quality	最高渲染质量
+	Media	媒体
+	Media Analysis & Transcription…	媒体分析和转录…
+	Media Browser	媒体浏览器
+	Media Browser Locations	媒体浏览器位置
+	Media Browser Settings	媒体浏览器设置
+	Media Cache Info	媒体缓存信息
+	Media Cache…	媒体缓存…
+	Media Colour Info	媒体颜色信息
+	Media colour space (from file metadata): {detected}	媒体色彩空间（来自文件元数据）：{detected}
+	Media Duration	媒体持续时间
+	Media End	媒体结束
+	Media File Properties	媒体文件属性
+	Media files remain on disk	媒体文件保留在磁盘上
+	Media Name:	媒体名称：
+	Media Source Channels	媒体源声道
+	Media Start	媒体开始
+	Media Start:	媒体开始：
+	Media Status	媒体状态
+	Media Type	媒体类型
+	MediaBrowser	媒体浏览器
+	Media…	媒体…
+	Medium (default)	中（默认）
+	Memory…	内存…
+	Merge Captions	合并字幕
+	Merge Clips	合并剪辑
+	Merge Clips…	合并剪辑…
+	Metadata	元数据
+	Metadata Display	元数据显示
+	Metadata Display…	元数据显示…
+	Method:	方法：
+	Metrics Kerning	度量标准字偶间距
+	Milliseconds	毫秒
+	Minimize All Tracks	最小化所有轨道
+	Missing	缺失
+	Mix	混合
+	Mode	模式
+	Models	模型
+	Modify	修改
+	Modify Clip: Audio Channels	修改剪辑：音频声道
+	Modify Clip: Timecode	修改剪辑：时间码
+	Mono	单声道
+	Monoscopic	单像
+	more tabs	更多选项卡
+	Motion	运动
+	Motion Graphics Template	动态图形模板
+	Motion Graphics Template…	动态图形模板…
+	Move	移动
+	Move All Audio Targets Down	将所有音频目标下移
+	Move All Audio Targets Up	将所有音频目标上移
+	Move All Video Targets Down	将所有视频目标下移
+	Move All Video Targets Up	将所有视频目标上移
+	Move Captions	移动字幕
+	Move Clip Cards	移动剪辑卡片
+	Move Clips	移动剪辑
+	Move clips to the lowest track possible	将剪辑移到尽可能低的轨道
+	Move down	下移
+	Move Keyframe	移动关键帧
+	Move marked range	移动标记范围
+	Move Mask	移动蒙版
+	Move Mask Vertex	移动蒙版顶点
+	Move Selection Down	向下移动选区
+	Move Selection End	将选区移到末尾
+	Move Selection Home	将选区移到开头
+	Move Selection Left	向左移动选区
+	Move Selection Page Down	将选区向下翻页
+	Move Selection Page Up	将选区向上翻页
+	Move Selection Right	向右移动选区
+	Move Selection Up	向上移动选区
+	Move Sequence Tab	移动序列选项卡
+	Move to Bin	移至素材箱
+	Move Track Keyframe	移动轨道关键帧
+	Move up	上移
+	Movie	影片
+	Multi-Camera	多机位
+	Multi-Camera Audio Follows Video	多机位音频跟随视频
+	Multi-Camera Grid	多机位网格
+	Multi-Camera Layout	多机位布局
+	Multi-Camera Page	多机位页面
+	Multi-Camera Record On/Off Toggle	多机位录制开/关切换
+	Multi-Camera Selection Top Down	多机位自上而下选择
+	Multi-Camera View	多机位视图
+	Multicam	多机位
+	Multiply	正片叠底
+	Music Bed	背景音乐铺底
+	Mute Track	静音轨道
+	Name	名称
+	Name:	名称：
+	Navigate to End of Segment	导航到分段结尾
+	Navigate to Next Line	导航到下一行
+	Navigate to Next Word	导航到下一个单词
+	Navigate to Previous Line	导航到上一行
+	Navigate to Previous Word	导航到上一个单词
+	Navigate to Start of Segment	导航到分段开头
+	Navigation	导航
+	Nest	嵌套
+	Nested Sequence Name	嵌套序列名称
+	Nest…	嵌套…
+	New	新建
+	New Bin	新建素材箱
+	New Bin From Selection	从所选项新建素材箱
+	New Black Video	新建黑场视频
+	New Color Matte	新建颜色遮罩
+	New Graphic	新建图形
+	New Item	新建项
+	New Layer	新建图层
+	New Offline File	新建脱机文件
+	New Project from Template	从模板新建项目
+	New Project Panel	新建项目面板
+	New Project Shortcut	新建项目快捷方式
+	New Search Bin	新建搜索素材箱
+	New Sequence	新建序列
+	New Sequence From Clip	从剪辑新建序列
+	New Workspace	新建工作区
+	Next in Sequence	序列中的下一个
+	Next in Track	轨道中的下一个
+	Next Multi-Camera Page	下一个多机位页面
+	No candidates yet — Search a folder or Locate the file.	尚无候选项 — 搜索文件夹或查找文件。
+	No clips yet. Import media to start.	尚无剪辑。请导入媒体以开始。
+	No contributor data was built into this copy.	此副本未内置贡献者数据。
+	No effects	无效果
+	No Fields (Progressive Scan)	无场（逐行扫描）
+	no guide template `{name}`	没有名为 `{name}` 的参考线模板
+	No markers. Press M to add one.	无标记。按 M 添加标记。
+	No model credits were built into this copy.	此副本未内置模型致谢信息。
+	No saved guide templates.	没有已保存的参考线模板。
+	None	无
+	Normal	正常
+	Normalize All Peaks to:	标准化所有峰值为：
+	Normalize Max Peak to:	标准化最大峰值为：
+	Normalize Mix Track	标准化混合轨道
+	Normalize Mix Track to:	标准化混合轨道为：
+	Normalize Mix Track…	标准化混合轨道…
+	Not available in this editor yet	此编辑器尚不支持
+	Not supported in Kition Film yet	Kition Film 尚不支持
+	Nudge Clip Selection Down	将所选剪辑向下微移
+	Nudge Clip Selection Left Five Frames	将所选剪辑向左微移五帧
+	Nudge Clip Selection Left One Frame	将所选剪辑向左微移一帧
+	Nudge Clip Selection Right Five Frames	将所选剪辑向右微移五帧
+	Nudge Clip Selection Right One Frame	将所选剪辑向右微移一帧
+	Nudge Clip Selection Up	将所选剪辑向上微移
+	Nudge Selected Object down by five	将所选对象向下微移五个单位
+	Nudge Selected Object down by one	将所选对象向下微移一个单位
+	Nudge Selected Object to left by five	将所选对象向左微移五个单位
+	Nudge Selected Object to left by one	将所选对象向左微移一个单位
+	Nudge Selected Object to right by five	将所选对象向右微移五个单位
+	Nudge Selected Object to right by one	将所选对象向右微移一个单位
+	Nudge Selected Object up by five	将所选对象向上微移五个单位
+	Nudge Selected Object up by one	将所选对象向上微移一个单位
+	Nudge Volume +1dB	微调音量 +1dB
+	Nudge Volume +3dB	微调音量 +3dB
+	Nudge Volume -1dB	微调音量 -1dB
+	Nudge Volume -3dB	微调音量 -3dB
+	Number of Audio Clips	音频剪辑数
+	Number of Audio Clips:	音频剪辑数：
+	Number of Channels:	声道数：
+	Offline	脱机
+	Offline All	全部脱机
+	Offline File	脱机文件
+	Offline File…	脱机文件…
+	offset	偏移
+	Offset Audio by:	音频偏移：
+	Offset:	偏移：
+	OK	确定
+	OMF	OMF
+	OMF…	OMF…
+	Opacity	不透明度
+	Open	打开
+	Open Bin	打开素材箱
+	Open in New Tab	在新选项卡中打开
+	Open in New Window	在新窗口中打开
+	Open in Place	在当前位置打开
+	Open In Source Monitor	在源监视器中打开
+	Open in Source Monitor	在源监视器中打开
+	Open in Timeline	在时间轴中打开
+	Open Project	打开项目
+	Open Search	打开搜索
+	OpenTimelineIO	OpenTimelineIO
+	OpenTimelineIO…	OpenTimelineIO…
+	Operator	运算符
+	Optical Flow	光流法
+	Ordering:	排序：
+	Orientation:	方向：
+	Out Point	出点
+	Out Points	出点
+	Outer	外侧
+	Overlay	叠加
+	Override media colour space:	覆盖媒体色彩空间：
+	Overwrite	覆盖
+	Overwrite (.)	覆盖 (.)
+	Overwrite Edit	覆盖编辑
+	Overwrite with Current View	用当前视图覆盖
+	Pan	平移
+	Panel	面板
+	panel menu	面板菜单
+	Panner	声像器
+	Paste	粘贴
+	Paste Attributes	粘贴属性
+	Paste Attributes…	粘贴属性…
+	Paste Insert	粘贴插入
+	Paused Resolution	暂停分辨率
+	Peak Amplitude	峰值振幅
+	Peak Amplitude: {peak}	峰值振幅：{peak}
+	Pen Tool	钢笔工具
+	Performance Statistics	性能统计信息
+	picture	画面
+	Pin Light	点光
+	Pixel Aspect Ratio:	像素长宽比：
+	Place Clip	放置剪辑
+	Place Sounds	放置音效
+	Placement	放置
+	Placement:	放置：
+	Play	播放
+	Play Around	播放邻近区域
+	Play Around Edit	播放编辑点邻近区域
+	Play from Playhead to Out Point	从播放指示器播放到出点
+	Play In to Out	从入点播放到出点
+	Play In to Out with Preroll/Postroll	从入点播放到出点（含前滚/后滚）
+	Play Source	播放源
+	Play-Stop Toggle (Space)	播放-停止切换 (Space)
+	Play/Stop	播放/停止
+	Playback	回放
+	Playback Resolution	回放分辨率
+	Playback…	回放…
+	Playhead	播放指示器
+	playhead	播放指示器
+	Playhead:	播放指示器：
+	Plugins…	增效工具…
+	Polygon	多边形
+	Position	位置
+	Position:	位置：
+	Preferences	首选项
+	Preview	预览
+	Preview Area	预览区域
+	Preview File Format:	预览文件格式：
+	Previous in Sequence	序列中的上一个
+	Previous in Track	轨道中的上一个
+	Previous Multi-Camera Page	上一个多机位页面
+	Processing Options	处理选项
+	Program	节目
+	Progress	进度
+	Project	项目
+	Project Manager	项目管理器
+	Project Metadata	项目元数据
+	Project Panel View	项目面板视图
+	Project Settings	项目设置
+	Project View Preset {n}	项目视图预设 {n}
+	Project:	项目：
+	Project: {name}	项目：{name}
+	Projection:	投影：
+	ProjectPanel	项目面板
+	Properties	属性
+	ProRes 422	ProRes 422
+	Proxy	代理
+	Proxy attached	已附加代理
+	Proxy Presets	代理预设
+	Purple	紫色
+	px	px
+	Quick Export	快速导出
+	QuickTime	QuickTime
+	Rate Stretch	比率拉伸
+	Rate Stretch Tool	比率拉伸工具
+	Razor	剃刀
+	Razor Tool	剃刀工具
+	Read Scopes	读取示波器
+	Rec. 2100 HLG	Rec. 2100 HLG
+	Rec. 2100 PQ	Rec. 2100 PQ
+	Rec. 709	Rec. 709
+	Reconnect Full Resolution Media	重新连接全分辨率媒体
+	Reconnect Full Resolution Media…	重新连接全分辨率媒体…
+	Recover Unsaved Changes	恢复未保存的更改
+	Rectangle	矩形
+	Rectangle Tool	矩形工具
+	Red	红色
+	Redo	重做
+	Redo Shortcut Change	重做快捷键更改
+	Reference  {tc}	参考  {tc}
+	reference frame	参考帧
+	Reference Monitor	参考监视器
+	reference track	参考轨道
+	Reference track:	参考轨道：
+	Reference: next frame	参考：下一帧
+	Reference: previous frame	参考：上一帧
+	Refresh Sort Order	刷新排序顺序
+	Register Frontend Commands	注册前端命令
+	Release Clip Mixer Control	释放剪辑混合器控件
+	Release Mixer Control	释放混合器控件
+	Relink Media	重新链接媒体
+	Relink Moved Media	重新链接已移动的媒体
+	Relink others automatically	自动重新链接其他项
+	Remix	重新混合
+	Remix Properties	重新混合属性
+	Remix Properties…	重新混合属性…
+	Remix Tool	重新混合工具
+	Remove	移除
+	Remove Attributes	删除属性
+	Remove Attributes…	删除属性…
+	Remove Audio from AV Clip	从音视频剪辑中移除音频
+	Remove Effect	移除效果
+	Remove Filler Words	移除填充词
+	Remove Graphics Template	移除图形模板
+	Remove keyframe	移除关键帧
+	Remove LUT	移除 LUT
+	Remove Pauses	移除停顿
+	Remove Queued Export	移除队列中的导出
+	Remove Send	移除发送
+	Remove Track Effect	移除轨道效果
+	Remove Unused	移除未使用资源
+	Rename	重命名
+	Rename Bin	重命名素材箱
+	Rename Preset	重命名预设
+	Rename Speaker	重命名发言者
+	Rename View Preset	重命名视图预设
+	Rename…	重命名…
+	Render Audio	渲染音频
+	Render Bar	渲染栏
+	Render bar	渲染栏
+	Render Effects In to Out	渲染入点到出点的效果
+	Render In to Out	渲染入点到出点
+	Render Preview	渲染预览
+	Render Selection	渲染选择项
+	Rendered preview	已渲染预览
+	Renderer:	渲染程序：
+	Reorder Queued Export	重新排列队列中的导出
+	Replace Fonts in Projects	替换项目中的字体
+	Replace Fonts in Projects…	替换项目中的字体…
+	Replace Footage	替换素材
+	Replace With Clip	替换为剪辑
+	Replace With Clip From Source Monitor	替换为源监视器中的剪辑
+	Reset	重置
+	Reset All Parameters	重置所有参数
+	Reset Duration	重置持续时间
+	Reset Effect	重置效果
+	Reset Preferences	重置首选项
+	Reset to Grid	重置为网格
+	Reset to Saved Layout	重置为保存的布局
+	Resize Column	调整列宽
+	Resize column	调整列宽
+	resize handle	调整大小控制柄
+	Resolve Export Settings	解析导出设置
+	Resolve Shortcut	解析快捷键
+	Responsive Design - Position	响应式设计 - 位置
+	Responsive Design - Time	响应式设计 - 时间
+	Restore	恢复
+	Restore Arrangement	恢复排列
+	Restore Captions from Source Clip	从源剪辑恢复字幕
+	Restore Original	恢复原始
+	Restore View Preset	恢复视图预设
+	Restore Workspace	恢复工作区
+	Restrict Trims To Subclip Boundaries	将修剪限制为子剪辑边界
+	Retry Queued Export	重试队列中的导出
+	Reveal in Project	在项目中显示
+	Reveal Nested Sequence	显示嵌套序列
+	Reveal Sequence in Project	在项目中显示序列
+	Reverse Field Dominance	反转场序
+	Reverse Match Frame	反向匹配帧
+	Reverse Speed	倒放速度
+	Revert	还原
+	Revert Remix	还原重新混合
+	Review	审阅
+	RGBA Channels	RGBA 通道
+	Right	右
+	Right align text	右对齐文本
+	Ripple Delete	波纹删除
+	Ripple Edit Tool	波纹编辑工具
+	Ripple Edit, Shifting Trailing Clips	波纹编辑，移动尾部剪辑
+	Ripple Sequence Markers	波纹序列标记
+	Ripple Trim Next Edit to Playhead	波纹修剪下一个编辑点到播放指示器
+	Ripple Trim Previous Edit to Playhead	波纹修剪上一个编辑点到播放指示器
+	Roll/Crawl Options	滚动/游动选项
+	Rolling Edit	滚动编辑
+	Rolling Edit Tool	滚动编辑工具
+	Rose	玫瑰红色
+	Rotation	旋转
+	Safe Margins	安全边距
+	Sample Rate:	采样率：
+	Saturation	饱和度
+	Save	保存
+	Save a Copy	保存副本
+	Save All	全部保存
+	Save Arrangement	保存排列
+	Save Arrangement…	保存排列…
+	Save As	另存为
+	Save As New View Preset	另存为新视图预设
+	Save as New Workspace…	另存为新工作区…
+	Save as Template	另存为模板
+	Save Changes to this Workspace	保存对此工作区所做的更改
+	Save Current View Preset	保存当前视图预设
+	Save Export Preset	保存导出预设
+	Save Guides as Template	将参考线存储为模板
+	Save Guides as Template…	将参考线存储为模板…
+	Save Preset	保存预设
+	Save Preset…	保存预设…
+	Save Project	保存项目
+	Save Shortcut Preset As	快捷键预设另存为
+	Save Sound Preset	保存声音预设
+	Saves the view, columns, sort, thumbnail and font size.	保存视图、列、排序、缩览图和字体大小。
+	Scale	缩放
+	Scale Attribute Times	缩放属性时间
+	scale handle	缩放控制柄
+	Scale motion effects proportionally when changing frame size	更改帧大小时按比例缩放运动效果
+	Scale to Frame Size	缩放为帧大小
+	Scale Width	缩放宽度
+	Scene	场景
+	Scene Edit Detection	场景编辑检测
+	Scene Edit Detection: analysing in the background (see Progress)	场景编辑检测：正在后台分析（参见“进度”）
+	Scene Edit Detection: {n} cut point(s)	场景编辑检测：{n} 个剪切点
+	Scene Edit Detection…	场景编辑检测…
+	Scene:	场景：
+	Scratch Disks	暂存盘
+	Screen	滤色
+	scrub bar	擦洗条
+	Scrub playhead	擦洗播放指示器
+	Search	搜索
+	Search Bin	搜索素材箱
+	Search bin	搜索素材箱
+	Search Bin Contents	搜索素材箱内容
+	Search fields	搜索字段
+	Search for Media	搜索媒体
+	Search Transcript	搜索转录文本
+	Search:	搜索：
+	Seconds	秒
+	Section	部分
+	Select	选择
+	select a clip in the Project panel	请在“项目”面板中选择剪辑
+	Select a clip to see its properties	选择剪辑以查看其属性
+	select a graphic clip	请选择图形剪辑
+	select a nested sequence clip	请选择嵌套序列剪辑
+	Select All	全选
+	Select All Matching	选择所有匹配项
+	Select All Project Items	选择所有项目项
+	Select an item to preview it	选择项目以预览
+	Select Camera 1	选择摄像机 1
+	Select Camera 2	选择摄像机 2
+	Select Camera 3	选择摄像机 3
+	Select Camera 4	选择摄像机 4
+	Select Camera 5	选择摄像机 5
+	Select Camera 6	选择摄像机 6
+	Select Camera 7	选择摄像机 7
+	Select Camera 8	选择摄像机 8
+	Select Camera 9	选择摄像机 9
+	Select Captions	选择字幕
+	Select Clip at Playhead	选择播放指示器处的剪辑
+	Select Clips	选择剪辑
+	Select Edit Point	选择编辑点
+	Select Files	选择文件
+	Select Find Box	选择查找框
+	Select Graphic Layer	选择图形图层
+	Select items to clear	选择要清除的项目
+	Select Label Group	选择标签组
+	Select Mask	选择蒙版
+	Select Nearest Edit Point	选择最近的编辑点
+	Select Next Clip	选择下一个剪辑
+	Select Next Graphic	选择下一个图形
+	Select Next Layer	选择下一个图层
+	Select Next Panel	选择下一个面板
+	Select Playback Resolution	选择回放分辨率
+	Select Previous Clip	选择上一个剪辑
+	Select Previous Graphic	选择上一个图形
+	Select Previous Layer	选择上一个图层
+	Select Previous Panel	选择上一个面板
+	Select Project Items	选择项目项
+	Select to Next Line	选择到下一行
+	Select to Next Word	选择到下一个单词
+	Select to Previous Line	选择到上一行
+	Select to Previous Word	选择到上一个单词
+	Select to Segment End	选择到分段结尾
+	Select to Segment Start	选择到分段开头
+	Select Zoom Level	选择缩放级别
+	Selection	选择
+	Selection as Kition Film Project	将所选项导出为 Kition Film 项目
+	Selection as Kition Film Project…	将所选项导出为 Kition Film 项目…
+	Selection Follows Playhead	选择跟随播放指示器
+	Selection Order	选择顺序
+	Selection Tool	选择工具
+	Selection…	选择项…
+	Send Backward	后移一层
+	Send Settings	发送设置
+	Send to Back	移到最后
+	Send to Export Queue	发送到导出队列
+	Sensitivity	灵敏度
+	Sensitivity:	灵敏度：
+	Sequence	序列
+	Sequence Color Management	序列颜色管理
+	Sequence From Clip	从剪辑新建序列
+	Sequence Name:	序列名称：
+	Sequence Settings	序列设置
+	Sequence Settings…	序列设置…
+	Sequence Time	序列时间
+	Sequence…	序列…
+	Sequentially	顺序
+	Set	设置
+	Set Audio Type	设置音频类型
+	Set Caption In/Out	设置字幕入点/出点
+	Set Comparison Reference	设置比较参考
+	Set Creative Look	设置创意外观
+	Set Effect Parameter	设置效果参数
+	Set Gain to:	将增益设置为：
+	Set Graphic Properties	设置图形属性
+	Set Input LUT	设置输入 LUT
+	Set Mixer Control	设置混合器控件
+	Set Playhead	设置播放指示器
+	Set Poster Frame	设置标识帧
+	Set Preferences	设置首选项
+	Set Project Panel View	设置项目面板视图
+	Set Selected as Default Transition	将所选过渡设置为默认过渡
+	Set Source In/Out	设置源入点/出点
+	Set Source Playhead	设置源播放指示器
+	Set Template Property	设置模板属性
+	Set the reference to the playhead	将参考设置为播放指示器
+	Set Time Interpolation	设置时间插值
+	Set Timecode:	设置时间码：
+	Settings	设置
+	Settings Schema	设置架构
+	Settings:	设置：
+	Shadow	阴影
+	Shadow Angle	阴影角度
+	Shadow Blur	阴影模糊
+	Shadow Color	阴影颜色
+	Shadow Distance	阴影距离
+	Shadow Opacity	阴影不透明度
+	Shadow Size	阴影大小
+	Shape	形状
+	Shortcut Audit	快捷键审查
+	Shortcut Conflicts	快捷键冲突
+	Shortcuts on a Key	按键上的快捷键
+	Shot	镜头
+	Shot/Take:	镜头/拍摄：
+	Show Active Caption Tracks Only	仅显示活动字幕轨道
+	Show All Caption Tracks	显示所有字幕轨道
+	Show All Marker Colors	显示所有标记颜色
+	Show Audio Waveform	显示音频波形
+	Show clip names	显示剪辑名称
+	Show durations	显示持续时间
+	Show Guides	显示参考线
+	Show Multi-Camera Preview Monitor	显示多机位预览监视器
+	Show Next Screen	显示下一屏
+	Show or hide marker colour	显示或隐藏标记颜色
+	Show or hide {color} markers	显示或隐藏{color}标记
+	Show Previous Screen	显示上一屏
+	Show Program Transcript	显示节目转录文本
+	Show Rulers	显示标尺
+	Show Through Edits	显示直通编辑点
+	Show Transport Controls	显示传输控件
+	Show Video Thumbnails	显示视频缩览图
+	Show:	显示：
+	Shuttle Left	向左穿梭
+	Shuttle Right	向右穿梭
+	Shuttle Slow Left	向左慢速穿梭
+	Shuttle Slow Right	向右慢速穿梭
+	Shuttle Stop	停止穿梭
+	Simplify	简化
+	Simplify Sequence	简化序列
+	Simplify Sequence…	简化序列…
+	Slide	内滑
+	Slide Clip Selection Left Five Frames	将所选剪辑向左内滑五帧
+	Slide Clip Selection Left One Frame	将所选剪辑向左内滑一帧
+	Slide Clip Selection Right Five Frames	将所选剪辑向右内滑五帧
+	Slide Clip Selection Right One Frame	将所选剪辑向右内滑一帧
+	Slide Tool	内滑工具
+	Slip	外滑
+	Slip Clip Selection Left Five Frames	将所选剪辑向左外滑五帧
+	Slip Clip Selection Left One Frame	将所选剪辑向左外滑一帧
+	Slip Clip Selection Right Five Frames	将所选剪辑向右外滑五帧
+	Slip Clip Selection Right One Frame	将所选剪辑向右外滑一帧
+	Slip Tool	外滑工具
+	Small	小
+	Small Caps	小型大写字母
+	Smaller	较小
+	Snap in Program Monitor	在节目监视器中对齐
+	Snap in Timeline	在时间轴中对齐
+	Snap in Timeline (S)	在时间轴中对齐 (S)
+	Snap to grid	对齐网格
+	Soft Light	柔光
+	Solo Track	独奏轨道
+	Something went wrong while drawing the window. Your project is still open; save it to be safe.	绘制窗口时出错。项目仍处于打开状态；为安全起见，请保存项目。
+	Sort Icons	排序图标
+	Sort Icons column	排序图标列
+	Sort Order	排序顺序
+	Sort Project Items	排序项目项
+	Sound Phrase	音效句式
+	Sound Phrase (click)	音效句式（点击）
+	Sound Phrase (closing)	音效句式（收尾）
+	Sound Phrase (hitRun)	音效句式（连击）
+	Sound Phrase (sceneIn)	音效句式（场景切入）
+	Sound Phrase (titleIn)	音效句式（字卡入场）
+	Source	源
+	Source audio output stopped responding: playing without sound (check Settings ▸ Audio Hardware)	源音频输出已停止响应：正在无声播放（请检查“设置 ▸ 音频硬件”）
+	Source channels the selected audio clips play:	所选音频剪辑播放的源声道：
+	Source patch	源修补
+	Source Play/Stop	源播放/停止
+	Source Settings	源设置
+	Source Settings…	源设置…
+	Source Text	源文本
+	Source Timecode	源时间码
+	Source · {name}	源 · {name}
+	Speed	速度
+	Speed {n}%	速度 {n}%
+	Speed/Duration	速度/持续时间
+	Speed/Duration…	速度/持续时间…
+	Speed:	速度：
+	Split Caption	拆分字幕
+	Square Pixels (1.0)	方形像素 (1.0)
+	Stack	堆叠
+	Stack Clips	堆叠剪辑
+	Stack of {n}	{n} 个堆叠
+	Standard	标准
+	Start Automation Pass	开始自动化处理
+	Start Export Queue	启动导出队列
+	Start Multi-Camera Recording	开始多机位录制
+	Start Voice-over Recording	开始画外音录制
+	Start:	开始：
+	Status	状态
+	Step Back 1 Frame (Left)	后退 1 帧（左箭头）
+	Step Back Five Frames	后退五帧
+	Step Back One Frame	后退一帧
+	Step Forward 1 Frame (Right)	前进 1 帧（右箭头）
+	Step Forward Five Frames	前进五帧
+	Step Forward One Frame	前进一帧
+	Step Frames	步进帧
+	Stereo	立体声
+	Stop Export Queue	停止导出队列
+	Stop Multi-Camera Recording	停止多机位录制
+	Stop Source	停止源
+	Stop Voice-over Recording	停止画外音录制
+	Stroke	描边
+	Stroke 2	描边 2
+	Stroke 2 Color	描边 2 颜色
+	Stroke 2 Type	描边 2 类型
+	Stroke 2 Width	描边 2 宽度
+	Stroke Color	描边颜色
+	Stroke Type	描边类型
+	Stroke Width	描边宽度
+	Subclip End	子剪辑结束
+	Subclip Start	子剪辑开始
+	Subclip:	子剪辑：
+	Subtract	相减
+	Switch Multi-Camera Angle	切换多机位角度
+	Sync Voice-over Capture	同步画外音捕捉
+	Synchronize	同步
+	Synchronize Clips	同步剪辑
+	Synchronize Point	同步点
+	Synchronize…	同步…
+	System Compatibility Report	系统兼容性报告
+	System Compatibility Report…	系统兼容性报告…
+	Tan	棕褐色
+	Tape Name	磁带名称
+	Tape Name:	磁带名称：
+	Teal	蓝绿色
+	Temporal Interpolation	时间插值
+	Text	文本
+	Text (graphics and captions)	文本（图形和字幕）
+	Text Box Height	文本框高度
+	Text Box Width	文本框宽度
+	Text layer	文本图层
+	Text Layer Type	文本图层类型
+	TextPanel	文本面板
+	the clip has no proxy attached	该剪辑未附加代理
+	the graphic has no text layer	该图形没有文本图层
+	the template needs a name	模板需要名称
+	The text layer is not in the Program monitor at the playhead	播放指示器处的节目监视器中没有该文本图层
+	there are no guides to save	没有可保存的参考线
+	Through edit	直通编辑点
+	Thumbnail controls for all pointing devices	所有指针设备的缩览图控件
+	Thumbnail Size Next	下一个缩览图大小
+	Thumbnail Size Previous	上一个缩览图大小
+	Thumbnails	缩览图
+	Thumbnails show effects applied	缩览图显示已应用的效果
+	Time Interpolation	时间插值
+	Time Remapping	时间重映射
+	time ruler	时间标尺
+	Timebase:	时基：
+	Timecode	时间码
+	Timecode:	时间码：
+	Timecode…	时间码…
+	Timeline	时间轴
+	Timeline Display Settings	时间轴显示设置
+	Timeline: (no sequences)	时间轴：（无序列）
+	Timeline…	时间轴…
+	Title Safe Area	字幕安全区域
+	Title Safe Area horizontal	字幕安全区域（水平）
+	Title Safe Area vertical	字幕安全区域（垂直）
+	To	至
+	Toggle All Audio Targets	切换所有音频目标
+	Toggle All Source Audio	切换所有源音频
+	Toggle All Source Video	切换所有源视频
+	Toggle All Video Targets	切换所有视频目标
+	Toggle Animation	切换动画
+	Toggle animation	切换动画
+	Toggle Audio During Scrubbing	切换擦洗时的音频
+	Toggle Effect	切换效果
+	Toggle Color Section	切换颜色部分
+	Toggle Mute for All Targeted Audio Tracks	切换所有目标音频轨道的静音
+	Toggle Proxies	切换代理
+	Toggle Solo for All Targeted Audio Tracks	切换所有目标音频轨道的独奏
+	Toggle Source/Program Monitor Focus	切换源/节目监视器焦点
+	Toggle Sync Lock	切换同步锁定
+	Toggle Target Audio 1	切换目标音频 1
+	Toggle Target Audio 2	切换目标音频 2
+	Toggle Target Audio 3	切换目标音频 3
+	Toggle Target Audio 4	切换目标音频 4
+	Toggle Target Audio 5	切换目标音频 5
+	Toggle Target Audio 6	切换目标音频 6
+	Toggle Target Audio 7	切换目标音频 7
+	Toggle Target Audio 8	切换目标音频 8
+	Toggle Target Video 1	切换目标视频 1
+	Toggle Target Video 2	切换目标视频 2
+	Toggle Target Video 3	切换目标视频 3
+	Toggle Target Video 4	切换目标视频 4
+	Toggle Target Video 5	切换目标视频 5
+	Toggle Target Video 6	切换目标视频 6
+	Toggle Target Video 7	切换目标视频 7
+	Toggle Target Video 8	切换目标视频 8
+	Toggle Track Lock	切换轨道锁定
+	Toggle Track Output	切换轨道输出
+	Toggle Track Output for All Targeted Video Tracks	切换所有目标视频轨道的输出
+	Toggle track targeting	切换轨道定位
+	Toggle Trim Type	切换修剪类型
+	Toggle View	切换视图
+	Tools	工具
+	Top	顶部
+	top ruler	顶部标尺
+	Total Duration	总持续时间
+	Touch Clip Mixer Control	触动剪辑混合器控件
+	Touch Mixer Control	触动混合器控件
+	Track Effect Settings	轨道效果设置
+	Track Mixer Settings	轨道混合器设置
+	Track Select Backward Tool	向后选择轨道工具
+	Track Select Forward Tool	向前选择轨道工具
+	Track Selected Mask	跟踪所选蒙版
+	Track Settings	轨道设置
+	Track Targeting	轨道定位
+	Track type	轨道类型
+	Tracking	字距
+	Tracks	轨道
+	tracks	轨道
+	Transcode	转码
+	Transcribe	转录
+	Transcribe Sequence	转录序列
+	Transcribe Sequence…	转录序列…
+	Transcribe…	转录…
+	Transcript	转录文本
+	Transform	变换
+	Transition	过渡
+	Transitions	过渡
+	Transmit Multi-Camera View	传输多机位视图
+	Transparent Video	透明视频
+	Transparent Video…	透明视频…
+	Trim Backward	向后修剪
+	Trim Backward Many	大幅向后修剪
+	Trim by Frames	按帧修剪
+	Trim Caption	修剪字幕
+	Trim Edit	修剪编辑
+	Trim Forward	向前修剪
+	Trim Forward Many	大幅向前修剪
+	Trim Monitor State	修剪监视器状态
+	Trim Next Edit to Playhead	将下一个编辑点修剪到播放指示器
+	Trim Previous Edit to Playhead	将上一个编辑点修剪到播放指示器
+	Trimming	修剪
+	Trim…	修剪…
+	true	是
+	Turn on animation and add keyframe	打开动画并添加关键帧
+	Type	类型
+	Type Tool	文字工具
+	Type:	类型：
+	Underline	下划线
+	Undo	撤消
+	Undo Shortcut Change	撤消快捷键更改
+	Ungroup	取消编组
+	Uniform Scale	等比缩放
+	Universal Counting Leader	通用倒计时片头
+	Universal Counting Leader…	通用倒计时片头…
+	Unlink	取消链接
+	Unrendered: render to play back in real time	未渲染：渲染后可实时回放
+	Unrendered: should play back in real time	未渲染：应可实时回放
+	Unstack	取消堆叠
+	Unstack Clips	取消堆叠剪辑
+	Untitled Workspace	未命名工作区
+	Up One Level	向上一级
+	Up one level	向上一级
+	Update Metadata	更新元数据
+	Update Metadata…	更新元数据…
+	Upgrade Caption to Graphic	将字幕升级为图形
+	Upgrade to Source Graphic	升级为源图形
+	Use file metadata	使用文件元数据
+	Use the file's timecode	使用文件的时间码
+	User Order	用户顺序
+	Value	值
+	Vertical	垂直
+	vertical	垂直
+	Vertical Text	直排文本
+	Vertical Type Tool	直排文字工具
+	Video	视频
+	Video and Audio	视频和音频
+	Video and Audio Waveform Split	视频和音频波形分开
+	Video and Waveform	视频和波形
+	Video Attributes	视频属性
+	Video Codec	视频编解码器
+	Video Duration	视频持续时间
+	Video effects	视频效果
+	Video In	视频入点
+	Video In Point	视频入点
+	Video Info	视频信息
+	Video Only	仅视频
+	Video Options	视频选项
+	Video Out	视频出点
+	Video Out Point	视频出点
+	Video Previews	视频预览
+	Video Rendering and Playback	视频渲染和回放
+	Video Thumbnails	视频缩览图
+	Video Tracks	视频轨道
+	Video Usage	视频使用情况
+	Video Usage: {vu}  Audio Usage: {au}	视频使用情况：{vu}  音频使用情况：{au}
+	Video {n}:	视频 {n}：
+	Video:	视频：
+	View	视图
+	View preset	视图预设
+	Violet	紫罗兰色
+	Vivid Light	亮光
+	Voice-Over Record Settings	画外音录制设置
+	Volume	音量
+	VR Properties	VR 属性
+	Wide gamut	宽色域
+	Wide gamut color (composite in BT.2020)	宽色域颜色（以 BT.2020 合成）
+	Width:	宽度：
+	Window	窗口
+	Working Color Space	工作色彩空间
+	Working Color Space:	工作色彩空间：
+	Workspace	工作区
+	Workspaces	工作区
+	Write Automation	写入自动化
+	Write Automation Points	写入自动化点
+	Write the metadata of the selected clip(s) ({n}) to XMP files next to their media?	是否将所选剪辑（{n} 个）的元数据写入其媒体旁边的 XMP 文件？
+	Yellow	黄色
+	Zoom	缩放
+	Zoom In	放大
+	Zoom Out	缩小
+	Zoom Program Monitor to 100%	将节目监视器缩放到 100%
+	Zoom Program Monitor to Fit	将节目监视器缩放到适合
+	zoom scroll bar	缩放滚动条
+	zoom scroll bar track	缩放滚动条轨道
+	Zoom Source Monitor to 100%	将源监视器缩放到 100%
+	Zoom Source Monitor to Fit	将源监视器缩放到适合
+	Zoom to Sequence	缩放到序列
+	Zoom Tool	缩放工具
+	{codec} · {rate} Hz · {n} channel(s)	{codec} · {rate} Hz · {n} 个声道
+	{name} - Edited	{name} - 已编辑
+	{n} clip(s) can't find their media. Locate them, search a folder, or leave them offline.	{n} 个剪辑找不到其媒体。请查找它们、搜索文件夹，或让它们保持脱机。
+	{n} clip(s) selected; the clip on the reference track stays put.	已选择 {n} 个剪辑；参考轨道上的剪辑保持不动。
+	{n} clip(s): {names}	{n} 个剪辑：{names}
+	{n} items	{n} 个项目
+	{n}. (empty)	{n}.（空）
+	{rate} fps Drop-Frame Timecode	{rate} fps 丢帧时间码
+	{rate} fps Non Drop-Frame Timecode	{rate} fps 无丢帧时间码
+	{rate} fps Timecode	{rate} fps 时间码
+	{rate} frames/second	{rate} 帧/秒
+	{rate} Hz	{rate} Hz
+	{sel} of 1 item selected	已选择 {sel} 项，共 1 项
+	{sel} of {total} items selected	已选择 {sel} 项，共 {total} 项
+	{tc}  Chapter	{tc}  章节
+	{total} items	{total} 个项目
+	Orange	橙色
+	Cyan	青色
+	nothing selected	没有选中任何片段
+	no clips selected	没有选中片段
+	no edit points selected	没有选中编辑点
+	no edit point at the playhead on targeted tracks	目标轨道上播放指示器处没有编辑点
+	no edit point on the targeted tracks	目标轨道上没有编辑点
+	no sequence is open	没有打开的序列
+	no active sequence	没有打开的序列
+	track is locked	轨道已锁定：请先在轨道头上解锁
+	nothing to undo	没有可撤消的操作
+	nothing to redo	没有可重做的操作
+	clipboard is empty	剪贴板是空的
+	mark an In or Out point first	请先标记入点或出点
+	select an item in the Project panel	请先在“项目”面板中选择一项
+	no clip in the Source monitor	源监视器中没有剪辑
+	not enough media (handles) for this trim	媒体余量不够，不能这样修剪
+	edit would make a clip shorter than one frame	这样会让片段短于一帧
+	nothing to do	没有需要做的
+	select a clip	请先选择一个剪辑
+	select clips	请先选择剪辑
+	select a clip with audio	请先选择带音频的剪辑
+	select nested sequence or multi-camera clips	请先选择嵌套序列或多机位剪辑
+	select multi-camera clips to flatten	请先选择要拼合的多机位剪辑
+	the clip's media is offline	剪辑的媒体已脱机
+	the media is offline	媒体已脱机
+	select an item or bin to rename	请先在“项目”面板中选择要重命名的项目或素材箱
+	Open a Source clip first	请先在源监视器中打开一个剪辑
+	In to Out duration	入点到出点的时长
+# The Effects panel (the plan "Film usable by hand", phase 3): its folders, the engine's effects, transitions and presets
+# (effect.list, preset.list), and the transition controls on the Timeline. Effect names follow the
+# Simplified Chinese names video editors use (过渡 for transitions, 溶解, 擦除, 划像, 键…).
+	Search effects	搜索效果
+	Set Transition Duration…	设置过渡持续时间…
+	Set Transition Duration	设置过渡持续时间
+	Folder	文件夹
+	Preset	预设
+	Audio Effects	音频效果
+	Audio Transitions	音频过渡
+	Video Effects	视频效果
+	Video Transitions	视频过渡
+	Legacy	旧版
+	Presets	预设
+	Center at Cut	中心切入
+	Start at Cut	起点切入
+	End at Cut	终点切入
+	Custom Start	自定义起点
+	Clear Transition	删除转场
+	Move Effect Up	上移效果
+	Move Effect Down	下移效果
+	Move Effect	移动效果
+	Effect drop	效果放置位置
+	Blur In	模糊入
+	Gaussian Blur from 60 to 0 over the first second	高斯模糊在第一秒内从 60 降到 0
+	Blur Out	模糊出
+	Gaussian Blur from 0 to 60 over the last second	高斯模糊在最后一秒内从 0 升到 60
+	Fade In	淡入
+	Opacity 0 → 100 % over the first second	不透明度在第一秒内从 0 升到 100%
+	Fade Out	淡出
+	Opacity 100 → 0 % over the last second	不透明度在最后一秒内从 100% 降到 0
+	Mosaic In	马赛克入
+	Large blocks resolving to the picture over the first second	第一秒内由大色块逐渐还原成画面
+	Soft Vignette	柔和暗角
+	Darkens outside a feathered oval mask	压暗羽化椭圆蒙版之外的部分
+	Spotlight	聚光灯
+	Brightens inside a feathered circular mask	提亮羽化圆形蒙版之内的部分
+	Warm Tint	暖色调
+	Warm highlights, brown shadows	暖色高光，棕色阴影
+	PiP 35% Upper Right	画中画 35% 右上
+	Picture-in-picture: 35 % scale in the upper right	画中画：缩放到 35%，放在右上角
+	Amplitude and Compression	振幅与压限
+	Amplify	增幅
+	Channel Mixer	通道混合器
+	DeEsser	消除齿音
+	Dynamics	动态
+	Dynamics Processing	动态处理
+	Hard Limiter	强制限幅
+	Multiband Compressor	多频段压缩器
+	Single-band Compressor	单频段压缩器
+	Tube-modeled Compressor	电子管建模压缩器
+	Delay and Echo	延迟与回声
+	Analog Delay	模拟延迟
+	Delay	延迟
+	Multitap Delay	多功能延迟
+	Filter and EQ	滤波器和 EQ
+	Bandpass	带通
+	Bass	低音
+	FFT Filter	FFT 滤波器
+	Graphic Equalizer (10 Bands)	图形均衡器（10 段）
+	Graphic Equalizer (20 Bands)	图形均衡器（20 段）
+	Graphic Equalizer (30 Bands)	图形均衡器（30 段）
+	Highpass	高通
+	Lowpass	低通
+	Notch Filter	陷波滤波器
+	Parametric Equalizer	参数均衡器
+	Scientific Filter	科学滤波器
+	Simple Notch Filter	简单的陷波滤波器
+	Simple Parametric EQ	简单的参数均衡
+	Treble	高音
+	Modulation	调制
+	Chorus/Flanger	和声/镶边
+	Flanger	镶边
+	Phaser	移相器
+	Noise Reduction/Restoration	降杂/恢复
+	Automatic Click Remover	自动咔嗒声移除
+	DeHummer	消除嗡嗡声
+	DeNoise	降噪
+	DeReverb	减少混响
+	Enhance Speech	增强语音
+	Reverb	混响
+	Convolution Reverb	卷积混响
+	Studio Reverb	室内混响
+	Surround Reverb	环绕声混响
+	Special	特殊效果
+	Binauralizer - Ambisonics	双耳化 - 全景声
+	Distortion	失真
+	Fill Left with Right	用右侧填充左侧
+	Fill Right with Left	用左侧填充右侧
+	GuitarSuite	吉他套件
+	Invert	反转
+	Loudness Meter	响度计
+	Mastering	母带处理
+	Panner - Ambisonics	声像器 - 全景声
+	Swap Channels	互换声道
+	Vocal Enhancer	人声增强
+	Stereo Imagery	立体声声像
+	Stereo Expander	立体声扩展器
+	Stereo Width	立体声宽度
+	Time and Pitch	时间与变调
+	Pitch Shifter	音高换档器
+	Balance	平衡
+	Mute	静音
+	Crossfade	交叉淡化
+	Constant Power	恒定功率
+	Constant Gain	恒定增益
+	Exponential Fade	指数淡化
+	Adjust	调整
+	Levels	色阶
+	Lighting Effects	光照效果
+	ProcAmp	ProcAmp
+	Blur & Sharpen	模糊与锐化
+	Bokeh Blur	散景模糊
+	Channel Blur	通道模糊
+	Compound Blur	复合模糊
+	Directional Blur	方向模糊
+	Focus Blur	焦点模糊
+	Gaussian Blur	高斯模糊
+	Reduce Interlace Flicker	减少交错闪烁
+	Sharpen	锐化
+	Unsharp Mask	钝化蒙版
+	Color Correction	颜色校正
+	ASC CDL	ASC CDL
+	Brightness & Contrast	亮度与对比度
+	Tint	色彩
+	Video Limiter	视频限制器
+	Vignette	暗角
+	Distort	扭曲
+	Corner Pin	边角定位
+	Lens Distortion	镜头扭曲
+	Magnify	放大
+	Mirror	镜像
+	Spherize	球面化
+	Turbulent Displace	湍流置换
+	Twirl	旋转扭曲
+	Warp Stabilizer	变形稳定器
+	Wave Warp	波形变形
+	Generate	生成
+	4-Color Gradient	四色渐变
+	Gradient	梯度渐变
+	Image Control	图像控制
+	Black & White	黑白
+	Channel Mix	通道混合
+	Color Pass	颜色过滤
+	Color Replace	颜色替换
+	Gamma Correction	灰度系数校正
+	Rounded Crop	圆角裁剪
+	Immersive Video	沉浸式视频
+	VR Blur	VR 模糊
+	VR Chromatic Aberrations	VR 色差
+	VR Color Gradients	VR 颜色渐变
+	VR De-Noise	VR 降噪
+	VR Digital Glitch	VR 数字故障
+	VR Fractal Noise	VR 分形杂色
+	VR Glow	VR 发光
+	VR Plane to Sphere	VR 平面到球面
+	VR Projection	VR 投影
+	VR Rotate Sphere	VR 旋转球面
+	VR Sharpen	VR 锐化
+	Keying	键控
+	Alpha Adjust	Alpha 调整
+	Color Key	颜色键
+	Logo Cutout	标志抠像
+	Luma Key	亮度键
+	Track Matte Key	轨道遮罩键
+	Ultra Key	超级键
+	Lights & Glows	光效与发光
+	Echo Glow	回声发光
+	Edge Glow	边缘发光
+	Glint	闪光点
+	Lens Flare	镜头光晕
+	Light Leaks	漏光
+	RGB Split	RGB 分离
+	Volumetric Rays	体积光
+	Wonder Glow	奇幻发光
+	Noise & Grain	杂色与颗粒
+	Noise	杂色
+	Perspective	透视
+	Basic 3D	基本 3D
+	Drop Shadow	投影
+	Long Shadow	长投影
+	Stylize	风格化
+	Brush Strokes	画笔描边
+	Color Emboss	彩色浮雕
+	Find Edges	查找边缘
+	Mosaic	马赛克
+	Posterize	色调分离
+	Roughen Edges	粗糙边缘
+	Strobe Light	闪光灯
+	Time	时间
+	Posterize Time	抽帧时间
+	3D Rotate	3D 旋转
+	Auto Reframe	自动重构
+	Camera Shake	摄像机抖动
+	Grow	放大入场
+	Horizontal Flip	水平翻转
+	Offset	位移
+	Shrink	缩小离场
+	Spin	旋转
+	Spacer	间隔
+	Vertical Flip	垂直翻转
+	Wiggle	摆动
+	Utility	实用程序
+	Auto Align	自动对齐
+	Cineon Converter	Cineon 转换器
+	Clone	克隆
+	Simple Text	简单文本
+	Metadata & Timecode Burn-in	元数据和时间码刻录
+	Obsolete	过时
+	Bevel Alpha	斜面 Alpha
+	Cell Pattern	单元格图案
+	Change to Color	更改为颜色
+	Checkerboard	棋盘
+	Circle	圆形
+	Color Balance	颜色平衡
+	Echo	残影
+	Emboss	浮雕
+	Grid	网格
+	Leave Color	保留颜色
+	Lightning	闪电
+	Median	中间值
+	Paint Bucket	油漆桶
+	Write-on	书写
+	Animation	动画
+	Block Motion	方块运动
+	Flip Motion	翻转运动
+	Fold Motion	折叠运动
+	Pop Motion	弹出运动
+	Pull Motion	拉动运动
+	Spin Motion	旋转运动
+	Spring Motion	弹簧运动
+	Travel Motion	穿行运动
+	Additive Dissolve	叠加溶解
+	Blur Dissolve	模糊溶解
+	Burn Alpha	烧灼 Alpha
+	Cross Dissolve	交叉溶解
+	Dip to Black	黑场过渡
+	Dip to Color	颜色过渡
+	Dip to White	白场过渡
+	Film Dissolve	胶片溶解
+	Luma Fade	亮度淡化
+	Morph Cut	变形剪切
+	Grunge & Distort	做旧与扭曲
+	Chaos	混乱
+	Earthquake	地震
+	Flicker	闪烁
+	Glass	玻璃
+	Glitch	故障
+	Grunge	做旧
+	Kaleidoscope	万花筒
+	Liquid Distortion	液体扭曲
+	TV Power	电视开关机
+	VHS Damage	VHS 损坏
+	VR Chroma Leaks	VR 色度泄漏
+	VR Gradient Wipe	VR 渐变擦除
+	VR Iris Wipe	VR 光圈擦除
+	VR Light Leaks	VR 漏光
+	VR Light Rays	VR 光线
+	VR Mobius Zoom	VR 默比乌斯缩放
+	VR Random Blocks	VR 随机块
+	VR Spherical Blur	VR 球形模糊
+	Lights & Blurs	光效与模糊
+	Burn Chroma	烧灼色度
+	Chroma Leak	色度泄漏
+	Cross Zoom	交叉缩放
+	Flare	光晕
+	Flash	闪白
+	Glow	发光
+	Lens Blur	镜头模糊
+	Light Leak	漏光过渡
+	Light Sweep	扫光
+	Phosphor	荧光
+	Radial Blur	径向模糊
+	Ray	光线
+	Solarize	曝光过度
+	Stripe	条纹
+	Zoom Blur	缩放模糊
+	3D Roll	3D 滚动
+	Film Roll	胶片滚动
+	Push	推
+	Roll	滚动
+	Split	拆分
+	Stretch	伸展
+	Whip	急摇
+	Smart Tools	智能工具
+	Motion Camera	运动摄像机
+	Motion Tween	运动补间
+	Shape Dissolve	形状溶解
+	Shape Flow	形状流动
+	Text Animator	文本动画器
+	Typewriter	打字机
+	Transformers	变换器
+	3D Spin	3D 旋转过渡
+	3D Spinback	3D 回旋
+	Frame	画框
+	Louver	百叶
+	Page Peel	页面剥落
+	Slice	切片
+	Wave	波浪
+	Wipe	擦除
+	Clock Wipe	时钟式擦除
+	Linear Wipe	线性擦除
+	Neon Wipe	霓虹擦除
+	Panel Wipe	面板擦除
+	Plateau Wipe	平台擦除
+	Radial Wipe	径向擦除
+	Soft Wipe	柔和擦除
+	Star Wipe	星形擦除
+	Stretch Wipe	伸展擦除
+	Alpha Glow	Alpha 发光
+	Block Dissolve	块溶解
+	Camera Blur	相机模糊
+	Directional Blur (Legacy)	方向模糊（旧版）
+	Edge Feather	边缘羽化
+	Gaussian Blur (Legacy)	高斯模糊（旧版）
+	Gradient Wipe (Legacy)	渐变擦除（旧版）
+	Linear Wipe (Legacy)	线性擦除（旧版）
+	Magnify (Legacy)	放大（旧版）
+	Mosaic (Legacy)	马赛克（旧版）
+	Noise (Legacy)	杂色（旧版）
+	Ramp	渐变
+	Replicate	复制
+	Twirl (Legacy)	旋转扭曲（旧版）
+	Additive Dissolve (Legacy)	叠加溶解（旧版）
+	Barn Doors	划出
+	Center Split	中心拆分
+	Clock Wipe (Legacy)	时钟式擦除（旧版）
+	Cross Dissolve (Legacy)	交叉溶解（旧版）
+	Cross Zoom (Legacy)	交叉缩放（旧版）
+	Dip to Black (Legacy)	黑场过渡（旧版）
+	Dip to White (Legacy)	白场过渡（旧版）
+	Film Dissolve (Legacy)	胶片溶解（旧版）
+	Inset	内滑
+	Iris Box	盒形划像
+	Iris Cross	交叉划像
+	Iris Diamond	菱形划像
+	Iris Round	圆划像
+	Non-Additive Dissolve	非叠加溶解
+	Push (Legacy)	推（旧版）
+	Radial Wipe (Legacy)	径向擦除（旧版）
+	Slide (Legacy)	滑动（旧版）
+	Split (Legacy)	拆分（旧版）
+	Whip (Legacy)	急摇（旧版）
+# Effect Controls: the engine's effect parameter names and choice options (effect.list with detail),
+# which an applied effect shows (phase 3). Units, abbreviations and font names stay as they are.
+	Bypass	旁路
+	Brightness	亮度
+	Contrast	对比度
+	Map Black To	将黑色映射到
+	Map White To	将白色映射到
+	Amount to Tint	着色量
+	Shadow Red Balance	阴影红色平衡
+	Shadow Green Balance	阴影绿色平衡
+	Shadow Blue Balance	阴影蓝色平衡
+	Midtone Red Balance	中间调红色平衡
+	Midtone Green Balance	中间调绿色平衡
+	Midtone Blue Balance	中间调蓝色平衡
+	Highlight Red Balance	高光红色平衡
+	Highlight Green Balance	高光绿色平衡
+	Highlight Blue Balance	高光蓝色平衡
+	Preserve Luminosity	保持发光度
+	Amount to Decolor	脱色量
+	Color To Leave	要保留的颜色
+	Tolerance	容差
+	Edge Softness	边缘柔和度
+	From	源颜色
+	Hue Tolerance	色相容差
+	Softness	柔和度
+	Basic Correction	基本校正
+	Input LUT	输入 LUT
+	Temperature	色温
+	Exposure	曝光
+	Highlights	高光
+	Shadows	阴影
+	Whites	白色
+	Blacks	黑色
+	HDR White	HDR 白色
+	HDR Specular	HDR 镜面高光
+	Creative	创意
+	Look	外观
+	Teal & Orange	青橙
+	Warm Film	暖调胶片
+	Cool Blue	冷蓝
+	Bleach Bypass	漂白旁路
+	Faded Matte	褪色哑光
+	Monochrome	单色
+	Golden Hour	黄金时刻
+	Night	夜晚
+	Look LUT	外观 LUT
+	Intensity	强度
+	Faded Film	淡化胶片
+	Vibrance	自然饱和度
+	Shadow Tint	阴影色彩
+	Highlight Tint	高光色彩
+	Curves	曲线
+	Luma Curve	亮度曲线
+	Red Curve	红色曲线
+	Green Curve	绿色曲线
+	Blue Curve	蓝色曲线
+	Hue vs Sat	色相与饱和度
+	Hue vs Hue	色相与色相
+	Hue vs Luma	色相与亮度
+	Luma vs Sat	亮度与饱和度
+	Sat vs Sat	饱和度与饱和度
+	HDR Range	HDR 范围
+	Color Wheels & Match	色轮和匹配
+	Shadows Lightness	阴影明度
+	Midtones	中间调
+	Midtones Lightness	中间调明度
+	Highlights Lightness	高光明度
+	Enable HSL Secondary	启用 HSL 辅助
+	Hue Center	色相中心
+	Hue Range	色相范围
+	Saturation Min	饱和度最小值
+	Luma Min	亮度最小值
+	Luma Max	亮度最大值
+	Soften	柔化
+	Show Mask	显示蒙版
+	Off	关
+	Color/Gray	彩色/灰色
+	Color/Black	彩色/黑色
+	White/Black	白色/黑色
+	Denoise	降噪
+	Blur	模糊
+	Hue Shift	色相偏移
+	Midpoint	中点
+	Roundness	圆度
+	Feather	羽化
+	Blurriness	模糊度
+	Blur Dimensions	模糊尺寸
+	Horizontal and Vertical	水平和垂直
+	Repeat Edge Pixels	重复边缘像素
+	Direction	方向
+	Blur Length	模糊长度
+	Sharpen Amount	锐化量
+	Radius	半径
+	Threshold	阈值
+	Percent Blur	模糊百分比
+	Similarity	相似性
+	Reverse	反向
+	Gamma	Gamma
+	Channel	通道
+	RGB	RGB
+	Blend With Original	与原始图像混合
+	(RGB) Input Black Level	(RGB) 输入黑色阶
+	(RGB) Input White Level	(RGB) 输入白色阶
+	(RGB) Output Black Level	(RGB) 输出黑色阶
+	(RGB) Output White Level	(RGB) 输出白色阶
+	(RGB) Gamma	(RGB) Gamma
+	Black Input Level	黑色输入色阶
+	White Input Level	白色输入色阶
+	Horizontal Blocks	水平块
+	Vertical Blocks	垂直块
+	Sharp Colors	锐化颜色
+	Relief	起伏
+	Count	计数
+	Strobe Color	闪光颜色
+	Strobe Duration (secs)	闪光持续时间（秒）
+	Strobe Period (secs)	闪光周期（秒）
+	Amount of Noise	杂色数量
+	Use Color Noise	使用彩色杂色
+	Clipping	剪切
+	Grain Size	颗粒大小
+	Scale Height	缩放高度
+	Skew	偏斜
+	Skew Axis	偏斜轴
+	Shutter Angle	快门角度
+	Reflection Center	反射中心
+	Reflection Angle	反射角度
+	Shift Center To	将中心移位到
+	Curvature	曲率
+	Vertical Decentering	垂直偏心
+	Horizontal Decentering	水平偏心
+	Angle	角度
+	Twirl Radius	旋转扭曲半径
+	Twirl Center	旋转扭曲中心
+	Wave Height	波形高度
+	Wave Width	波形宽度
+	Wave Speed	波形速度
+	Pinning	固定
+	All Edges	全部边缘
+	Left Edge	左边缘
+	Top Edge	上边缘
+	Right Edge	右边缘
+	Bottom Edge	下边缘
+	Horizontal Edges	水平边缘
+	Vertical Edges	垂直边缘
+	Swivel	旋转
+	Tilt	倾斜
+	Distance to Image	与图像的距离
+	Distance	距离
+	Shadow Only	仅阴影
+	Edge Thickness	边缘厚度
+	Light Angle	光照角度
+	Light Color	光照颜色
+	Light Intensity	光照强度
+	Key Color	键控颜色
+	Output	输出
+	Alpha Channel	Alpha 通道
+	Color Channel	颜色通道
+	Setting	设置
+	Relaxed	宽松
+	Aggressive	强效
+	Transparency	透明度
+	Highlight	高光保留
+	Pedestal	基底
+	Choke	阻塞
+	Spill	溢出抑制
+	Mid Point	中点
+	Desaturate	去饱和
+	Range	范围
+	Luma	明亮度
+	Luminance	明亮度
+	Matte	遮罩
+	Video 1	视频 1
+	Video 2	视频 2
+	Video 3	视频 3
+	Video 4	视频 4
+	Video 5	视频 5
+	Video 6	视频 6
+	Video 7	视频 7
+	Video 8	视频 8
+	Composite Using	合成方式
+	Matte Alpha	遮罩 Alpha
+	Matte Luma	遮罩亮度
+	Color Tolerance	颜色容差
+	Edge Thin	边缘变薄
+	Cutoff	截止
+	Color 1	颜色 1
+	Color 2	颜色 2
+	Color 3	颜色 3
+	Color 4	颜色 4
+	Blend	混合
+	Start of Ramp	渐变起点
+	Start Color	起始颜色
+	End of Ramp	渐变终点
+	End Color	结束颜色
+	Ramp Shape	渐变形状
+	Linear Ramp	线性渐变
+	Radial Ramp	径向渐变
+	Width	宽度
+	Border	边框
+	Flare Center	光晕中心
+	Flare Brightness	光晕亮度
+	Lens Type	镜头类型
+	50-300mm Zoom	50-300mm 变焦
+	35mm Prime	35mm 定焦
+	105mm Prime	105mm 定焦
+	Anamorphic	变形宽银幕
+	Flare Color	光晕颜色
+	Size	大小
+	Ghosts	鬼影
+	Inter	Inter
+	JetBrains Mono	JetBrains Mono
+	Gain	增益
+	Left - Left	左 - 左
+	Left - Right	左 - 右
+	Invert Left	反转左声道
+	Right - Left	右 - 左
+	Right - Right	右 - 右
+	Invert Right	反转右声道
+	Frequency	频率
+	Maximum Reduction	最大降低量
+	Auto Gate	自动门限
+	Attack	启动
+	Release	释放
+	Compressor	压缩器
+	Ratio	比率
+	Auto Makeup	自动补偿
+	Makeup	补偿增益
+	Expander	扩展器
+	Limiter	限幅器
+	Soft Clip	软削波
+	Output Gain	输出增益
+	Maximum Amplitude	最大振幅
+	Input Boost	输入提升
+	Look-Ahead Time	预读时间
+	Release Time	释放时间
+	Low	低
+	Mid	中
+	High	高
+	Solo	独奏
+	Limiter Threshold	限幅器阈值
+	Limiter Release	限幅器释放
+	Link Channels	链接声道
+	Tape	磁带
+	Tape/Tube	磁带/电子管
+	Analog	模拟
+	Dry Out	干声输出
+	Wet Out	湿声输出
+	Feedback	反馈
+	Trash	破坏
+	Spread	扩散
+	Delay 1	延迟 1
+	Feedback 1	反馈 1
+	Level 1	电平 1
+	Delay 2	延迟 2
+	Feedback 2	反馈 2
+	Level 2	电平 2
+	Delay 3	延迟 3
+	Feedback 3	反馈 3
+	Level 3	电平 3
+	Delay 4	延迟 4
+	Feedback 4	反馈 4
+	Level 4	电平 4
+	Q	Q
+	Boost	提升
+	Interpolation	插值
+	Smooth	平滑
+	31.5 Hz	31.5 Hz
+	63 Hz	63 Hz
+	125 Hz	125 Hz
+	250 Hz	250 Hz
+	500 Hz	500 Hz
+	1 kHz	1 kHz
+	2 kHz	2 kHz
+	4 kHz	4 kHz
+	8 kHz	8 kHz
+	16 kHz	16 kHz
+	Master Gain	主增益
+	44 Hz	44 Hz
+	88 Hz	88 Hz
+	177 Hz	177 Hz
+	355 Hz	355 Hz
+	710 Hz	710 Hz
+	1.4 kHz	1.4 kHz
+	2.8 kHz	2.8 kHz
+	5.6 kHz	5.6 kHz
+	11.2 kHz	11.2 kHz
+	22.4 kHz	22.4 kHz
+	25 Hz	25 Hz
+	40 Hz	40 Hz
+	50 Hz	50 Hz
+	80 Hz	80 Hz
+	100 Hz	100 Hz
+	160 Hz	160 Hz
+	200 Hz	200 Hz
+	315 Hz	315 Hz
+	400 Hz	400 Hz
+	630 Hz	630 Hz
+	800 Hz	800 Hz
+	1.25 kHz	1.25 kHz
+	1.6 kHz	1.6 kHz
+	2.5 kHz	2.5 kHz
+	3.15 kHz	3.15 kHz
+	5 kHz	5 kHz
+	6.3 kHz	6.3 kHz
+	10 kHz	10 kHz
+	12.5 kHz	12.5 kHz
+	20 kHz	20 kHz
+	On	开
+	Notch Width	陷波宽度
+	Narrow	窄
+	Very Narrow	很窄
+	Super Narrow	超窄
+	Slope	斜率
+	12 dB/oct	12 dB/oct
+	24 dB/oct	24 dB/oct
+	36 dB/oct	36 dB/oct
+	48 dB/oct	48 dB/oct
+	Bessel	贝塞尔
+	Butterworth	巴特沃斯
+	Chebyshev	切比雪夫
+	Elliptical	椭圆
+	Low Pass	低通
+	High Pass	高通
+	Band Pass	带通
+	Band Stop	带阻
+	Order	阶数
+	High Cutoff	高频截止
+	Passband Ripple	通带纹波
+	Stopband Attenuation	阻带衰减
+	Chorus	合唱
+	Transience	瞬态
+	Initial Delay	初始延迟
+	Final Delay	最终延迟
+	Stereo Phasing	立体声相位
+	Modulation Rate	调制速率
+	Inverted	反相
+	Special Effects	特殊效果
+	Sinusoidal	正弦
+	Stages	级数
+	Depth	深度
+	Phase Difference	相位差
+	Upper Frequency	上限频率
+	Complexity	复杂度
+	60 Hz	60 Hz
+	Number of Harmonics	谐波数
+	Decay Time (RT60)	衰减时间 (RT60)
+	Voice	人声
+	Low Tone	低音调
+	High Tone	高音调
+	Impulse	脉冲
+	Small Room	小房间
+	Medium Room	中等房间
+	Large Hall	大厅
+	Cathedral	大教堂
+	Plate	板式
+	Ambience	环境
+	Vocal Booth	人声录音间
+	Room Size	房间大小
+	Damping LF	低频阻尼
+	Damping HF	高频阻尼
+	Pre-Delay	预延迟
+	Decay	衰减
+	High Frequency Damping	高频阻尼
+	Dry	干声
+	Wet	湿声
+	Center Input	中置输入
+	Damping	阻尼
+	Early Reflections	早期反射
+	Low Frequency Cut	低频切除
+	High Frequency Cut	高频切除
+	Speaker Angle	扬声器角度
+	Head Size	头部大小
+	Drive	驱动
+	Curve	曲线形状
+	Hard Clip	硬削波
+	Tube	电子管
+	Foldback	折返
+	Asymmetry	不对称
+	Tone	音色
+	Distortion Type	失真类型
+	Soft	软
+	Hard	硬
+	Fuzz	法兹
+	Amplifier	放大器
+	Clean Combo	清音组合音箱
+	British Stack	英式堆叠音箱
+	Tweed	Tweed 音箱
+	Modern High Gain	现代高增益
+	Filter	滤波器
+	Filter Frequency	滤波器频率
+	Filter Resonance	滤波器共振
+	Target Loudness	目标响度
+	Low Shelf Gain	低架增益
+	Peak Frequency	峰值频率
+	Peak Gain	峰值增益
+	High Shelf Gain	高架增益
+	Reverb Amount	混响量
+	Exciter Amount	激励量
+	Exciter Mode	激励模式
+	Retro	复古
+	Widener	声场拓宽
+	Loudness Maximizer	响度最大化
+	Male	男声
+	Female	女声
+	Music	音乐
+	Center Channel Pan	中置声道声像
+	Stereo Expand	立体声扩展
+	Semi-tones	半音
+	Cents	音分
+	Light Type	灯光类型
+	Directional	平行光
+	Omni	全向光
+	Major Radius	主半径
+	Minor Radius	次半径
+	Focus	焦点
+	Ambience Light Color	环境光颜色
+	Ambience Intensity	环境光强度
+	Surface Gloss	表面光泽
+	Surface Material	表面材质
+	Bump Height	凹凸高度
+	White Is High	白色为高
+	Blur Amount	模糊量
+	Iris Shape	光圈形状
+	Triangle	三角形
+	Square	正方形
+	Pentagon	五边形
+	Hexagon	六边形
+	Octagon	八边形
+	Iris Rotation	光圈旋转
+	Highlight Brightness	高光亮度
+	Highlight Threshold	高光阈值
+	Red Blurriness	红色模糊度
+	Green Blurriness	绿色模糊度
+	Blue Blurriness	蓝色模糊度
+	Alpha Blurriness	Alpha 模糊度
+	Blur Layer	模糊图层
+	Maximum Blur	最大模糊
+	Stretch Map to Fit	伸缩映射以适合
+	Invert Blur	反转模糊
+	Focus Shape	焦点形状
+	Radial	径向
+	Focus Point	焦点位置
+	Focus Size	焦点大小
+	Show Focus Area	显示焦点区域
+	Red Slope	红色斜率
+	Red Offset	红色偏移
+	Red Power	红色幂
+	Green Slope	绿色斜率
+	Green Offset	绿色偏移
+	Green Power	绿色幂
+	Blue Slope	蓝色斜率
+	Blue Offset	蓝色偏移
+	Blue Power	蓝色幂
+	Clip Level	剪切电平
+	100 IRE	100 IRE
+	101 IRE	101 IRE
+	102 IRE	102 IRE
+	103 IRE	103 IRE
+	104 IRE	104 IRE
+	105 IRE	105 IRE
+	106 IRE	106 IRE
+	107 IRE	107 IRE
+	108 IRE	108 IRE
+	109 IRE	109 IRE
+	Compression Before Clipping	剪切前压缩
+	3%	3%
+	5%	5%
+	10%	10%
+	20%	20%
+	Reduce Axis	缩减轴
+	Chroma	色度
+	Luma and Chroma	亮度和色度
+	Smart Limit	智能限制
+	Gamut Warning	色域警告
+	Gamut Warning Color	色域警告颜色
+	Upper Left	左上
+	Upper Right	右上
+	Lower Left	左下
+	Lower Right	右下
+	Blending Mode	混合模式
+	Add	相加
+	Center of Sphere	球面中心
+	Displacement	置换
+	Turbulent	湍流
+	Bulge	凸出
+	Twist	扭转
+	Turbulent Smoother	湍流较平滑
+	Bulge Smoother	凸出较平滑
+	Twist Smoother	扭转较平滑
+	Vertical Displacement	垂直置换
+	Horizontal Displacement	水平置换
+	Cross Displacement	交叉置换
+	Offset (Turbulence)	偏移（湍流）
+	Evolution	演化
+	Cycle Evolution	循环演化
+	Cycle (in Revolutions)	循环（圈数）
+	Random Seed	随机种子
+	Pin All	全部固定
+	Pin Horizontal	水平固定
+	Pin Vertical	垂直固定
+	Antialiasing for Best Quality	最佳品质抗锯齿
+	Result	结果
+	Smooth Motion	平滑运动
+	No Motion	无运动
+	Smoothness	平滑度
+	Method	方法
+	Position, Scale, Rotation	位置、缩放、旋转
+	Subspace Warp	子空间变形
+	Preserve Scale	保持缩放
+	Framing	取景
+	Stabilize Only	仅稳定
+	Stabilize, Crop	稳定、裁切
+	Stabilize, Crop, Auto-scale	稳定、裁切、自动缩放
+	Stabilize, Synthesize Edges	稳定、合成边缘
+	Maximum Scale	最大缩放
+	Action-Safe Margin	动作安全边距
+	Additional Scale	附加缩放
+	Detailed Analysis	详细分析
+	Crop Less <-> Smooth More	较少裁切 <-> 较多平滑
+	Gradient Start	渐变开始
+	Gradient End	渐变结束
+	Gradient Shape	渐变样式
+	Reflected	反射
+	Diamond	菱形
+	Gradient Scatter	渐变散布
+	Red-Red	红-红
+	Red-Green	红-绿
+	Red-Blue	红-蓝
+	Red-Const	红-常量
+	Green-Red	绿-红
+	Green-Green	绿-绿
+	Green-Blue	绿-蓝
+	Green-Const	绿-常量
+	Blue-Red	蓝-红
+	Blue-Green	蓝-绿
+	Blue-Blue	蓝-蓝
+	Blue-Const	蓝-常量
+	Solid Colors	纯色
+	Target Color	目标颜色
+	Replace Color	替换颜色
+	Border Width	边框宽度
+	Border Color	边框颜色
+	Ignore Alpha	忽略 Alpha
+	Invert Alpha	反转 Alpha
+	Mask Only	仅蒙版
+	White	白
+	Black	黑
+	Custom Color	自定义颜色
+	Remove Fringe	去除边缘杂色
+	Echoes	回声
+	Glow Color	发光颜色
+	Edge Threshold	边缘阈值
+	Edge Width	边缘宽度
+	Glow Radius	发光半径
+	Glow Only	仅发光
+	Rays	光线数
+	2	2
+	4	4
+	6	6
+	8	8
+	Length	长度
+	Colorize	着色
+	Source Point	源点
+	Ray Length	光线长度
+	Ray Color	光线颜色
+	Rays Only	仅光线
+	Use Glow Color	使用发光颜色
+	Fade	淡化
+	Stroke Angle	描边角度
+	Brush Size	画笔大小
+	Stroke Length	描边长度
+	Stroke Density	描边浓度
+	Stroke Randomness	描边随机性
+	Paint Surface	绘画表面
+	Paint On Original Image	在原始图像上绘画
+	Paint On Transparent	在透明背景上绘画
+	Paint On White	在白色上绘画
+	Paint On Black	在黑色上绘画
+	Edge Type	边缘类型
+	Roughen	粗糙化
+	Roughen Color	粗糙化颜色
+	Spiky	尖刺
+	Rusty	生锈
+	Rusty Color	生锈颜色
+	Photocopy	影印
+	Photocopy Color	影印颜色
+	Edge Color	边缘颜色
+	Edge Sharpness	边缘锐度
+	Fractal Influence	分形影响
+	Stretch Width or Height	伸缩宽度或高度
+	X Rotation	X 轴旋转
+	Y Rotation	Y 轴旋转
+	Z Rotation	Z 轴旋转
+	Z Position	Z 位置
+	Hide Back Face	隐藏背面
+	Motion Preset	运动预设
+	Slower Motion	较慢运动
+	Faster Motion	较快运动
+	Reframe Offset	重构偏移
+	Reframe Zoom	重构变焦
+	Target Aspect	目标长宽比
+	Vertical 9:16	竖屏 9:16
+	Square 1:1	方形 1:1
+	Vertical 4:5	竖屏 4:5
+	Horizontal 16:9	横屏 16:9
+	Position Amount	位置幅度
+	Rotation Amount	旋转幅度
+	Zoom Amount	变焦幅度
+	Motion Blur	运动模糊
+	Scale From	起始缩放
+	Scale To	结束缩放
+	Easing	缓动
+	Ease In and Out	缓入缓出
+	Offset From	起始偏移
+	Offset To	结束偏移
+	Uniform Spacing	均匀间距
+	Corner Radius	圆角半径
+	Fill Background	填充背景
+	Scale Amount	缩放幅度
+	Dimensions	维度
+	Horizontal Alignment	水平对齐
+	Vertical Alignment	垂直对齐
+	Horizontal Margin	水平边距
+	Vertical Margin	垂直边距
+	Conversion Type	转换类型
+	Log to Linear	对数到线性
+	Linear to Log	线性到对数
+	Log to Log	对数到对数
+	10 Bit Black Point	10 位黑场
+	Internal Black Point	内部黑场
+	10 Bit White Point	10 位白场
+	Internal White Point	内部白场
+	Highlight Rolloff	高光滚降
+	Columns	列数
+	Rows	行数
+	Gap	间隙
+	Mirror Alternate	交替镜像
+	Outside	外部
+	Inside	内部
+	Stroke Only	仅描边
+	Sequence Timecode	序列时间码
+	Media Timecode	媒体时间码
+	Frame Count	帧计数
+	Sequence Name	序列名称
+	Bottom Center	底部居中
+	Bottom Left	底部靠左
+	Bottom Right	底部靠右
+	Top Center	顶部居中
+	Top Left	顶部靠左
+	Top Right	顶部靠右
+	Text Color	文本颜色
+	Prefix	前缀
+	Echo Time (seconds)	回声时间（秒）
+	Number Of Echoes	回声数量
+	Starting Intensity	起始强度
+	Echo Operator	回声运算符
+	Maximum	最大值
+	Minimum	最小值
+	Composite In Back	在后面合成
+	Composite In Front	在前面合成
+	Start Point	起始点
+	End Point	结束点
+	Segments	分段
+	Amplitude	振幅
+	Detail Level	细节级别
+	Detail Amplitude	细节振幅
+	Branching	分支
+	Core Width	核心宽度
+	Outside Color	外部颜色
+	Inside Color	内部颜色
+	Bubbles	气泡
+	Crystals	晶体
+	Plates	板块
+	Static Plates	静态板块
+	Crystallize	晶格化
+	Pillow	枕状
+	Mixed Crystals	混合晶体
+	Tubular	管状
+	Overflow	溢出
+	Soft Clamp	柔和限制
+	Wrap Back	反绕
+	Disperse	分散
+	Anchor	锚点
+	Height	高度
+	Square (Width Only)	正方形（仅宽度）
+	Thickness	厚度
+	Composite on Original	与原始图像合成
+	Fill Point	填充点
+	Fill Selector	填充选择器
+	Color & Alpha	颜色和 Alpha
+	Straight Color	直接颜色
+	Invert Fill	反转填充
+	Behind	背后
+	Brush Position	画笔位置
+	Brush Hardness	画笔硬度
+	Brush Opacity	画笔不透明度
+	Stroke Length (secs)	描边长度（秒）
+	Brush Spacing (secs)	画笔间距（秒）
+	Paint Style	绘画样式
+	On Original Image	在原始图像上
+	On Transparent	在透明背景上
+	Reveal Original Image	显示原始图像
+	Use End Color	使用结束颜色
+	Transition Completion	过渡完成
+	Block Width	块宽度
+	Block Height	块高度
+	Soft Edges (Best Quality)	柔化边缘（最佳品质）
+	Transition Softness	过渡柔和度
+	Gradient Layer	渐变图层
+	Gradient Placement	渐变放置
+	Tile Gradient	平铺渐变
+	Center Gradient	居中渐变
+	Stretch Gradient to Fit	伸缩渐变以适合
+	Invert Gradient	反转渐变
+	Wipe Angle	擦除角度
+	Frame Layout	帧布局
+	Stereoscopic - Over/Under	立体 - 上下
+	Stereoscopic - Side by Side	立体 - 左右
+	Chromatic Aberration (Red)	色差（红色）
+	Chromatic Aberration (Green)	色差（绿色）
+	Chromatic Aberration (Blue)	色差（蓝色）
+	Center Point (Longitude)	中心点（经度）
+	Center Point (Latitude)	中心点（纬度）
+	Falloff	衰减范围
+	Inverse Falloff	反向衰减范围
+	Point 1 Color	点 1 颜色
+	Point 1 Longitude	点 1 经度
+	Point 1 Latitude	点 1 纬度
+	Point 2 Color	点 2 颜色
+	Point 2 Longitude	点 2 经度
+	Point 2 Latitude	点 2 纬度
+	Point 3 Color	点 3 颜色
+	Point 3 Longitude	点 3 经度
+	Point 3 Latitude	点 3 纬度
+	Noise Level	杂色级别
+	Noise Type	杂色类型
+	Fast	快速
+	Slow	慢速
+	Show Only Noise	仅显示杂色
+	Master Amplitude	主振幅
+	Distortion Complexity	扭曲复杂度
+	Distortion Rate	扭曲速率
+	Color Distortion	颜色扭曲
+	Scan Lines	扫描线
+	Fractal Type	分形类型
+	Basic	基本
+	Turbulent Smooth	平滑湍流
+	Turbulent Sharp	锐利湍流
+	Luminance Threshold	明亮度阈值
+	Glow Brightness	发光亮度
+	Glow Saturation	发光饱和度
+	Use Tint Color	使用色调颜色
+	Tint Color	色调颜色
+	Scale (Degrees)	缩放（度）
+	Target Field of View	目标视野
+	Tilt (X Axis)	倾斜（X 轴）
+	Pan (Y Axis)	平移（Y 轴）
+	Roll (Z Axis)	滚动（Z 轴）
+	Stretch to Fit Frame	伸缩以适合帧
+	From North	从北
+	From East	从东
+	From South	从南
+	From West	从西
+	Blocks	块数
+	Overshoot	过冲
+	Spin Direction	旋转方向
+	Clockwise	顺时针
+	Counter-clockwise	逆时针
+	Bounce	弹跳
+	Burn Color	灼烧颜色
+	Luma Source	亮度源
+	Outgoing	前一剪辑
+	Incoming	后一剪辑
+	Maximum Block Size	最大块大小
+	Dissolve Blocks	溶解块
+	Shake	抖动
+	Flickers	闪烁次数
+	Shard Size	碎片大小
+	Refraction	折射
+	Line Thickness	线条粗细
+	Anti-aliasing Quality	抗锯齿品质
+	Medium	中等
+	Block Size	块大小
+	Zoom Strength	变焦强度
+	Iris Radius	光圈半径
+	Phosphor Color	荧光颜色
+	Blur Angle	模糊角度
+	Stripes	条纹数
+	Strength	力度
+	Gap Color	间隙颜色
+	Orientation	朝向
+	Scale Match	缩放匹配
+	Star	星形
+	Heart	心形
+	Shape Size	形状大小
+	Random	随机
+	Left to Right	从左到右
+	Center Out	从中心向外
+	Cursor	光标
+	Frame Width	画框宽度
+	Frame Color	画框颜色
+	Slats	叶片数
+	Corner	角
+	Curl Radius	卷曲半径
+	Slices	切片数
+	Wavelength	波长
+	Start Angle	起始角度
+	Neon Color	霓虹颜色
+	Glow Width	发光宽度
+	Panels	面板数
+	Plateaus	平台数
+	Points	点数
+	Inner Radius	内半径
+	Path	路径
+	Polygon Sides	多边形边数
+	Path Points	路径点
+	Left Align Text	左对齐文本
+	Center Align Text	居中对齐文本
+	Right Align Text	右对齐文本
+	Style	样式
+	Volume keyframe	音量关键帧
+	Edit Marker…	编辑标记…
+	Add Track	添加轨道
+	Frame Size	画面大小
+	Quality	质量
+	Bitrate	码率
+	Hide	隐藏

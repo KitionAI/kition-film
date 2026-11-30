@@ -1,0 +1,17 @@
+[package]
+name = "kition-film-mpegts"
+description = "MPEG-2 Systems demuxer, written from the public specification (ISO/IEC 13818-1): Transport Stream (188-byte, 192-byte M2TS) and Program Stream (MPEG-1/2 PS, VOB, MOD)"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror = { workspace = true }
+
+[dev-dependencies]
+kition-film-testkit = { workspace = true }

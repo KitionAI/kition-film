@@ -1,0 +1,13 @@
+format: 1
+id: regressions/issue-pin-range-gap
+feature: film.agent.premises
+intent: Range edits retain transitions and assigned marks; closing a gap retains searched edges and shifted sync-lane material.
+layer: gate
+dimension: collab
+source: {kind: synthetic, from: the agent premise tests, license: owned}
+input: []
+steps:
+  - cargo-test: {package: kition-film-kit, test: declarations_independent, filter: range_gap_compare}
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-11-17"

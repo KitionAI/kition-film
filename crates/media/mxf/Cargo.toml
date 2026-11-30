@@ -1,0 +1,16 @@
+[package]
+name = "kition-film-mxf"
+description = "MXF demuxer and writer, written from the public specifications (SMPTE ST 377-1 and its mappings): OP1a and OP-Atom, index tables, AVC/VC-3/ProRes/MPEG-2/PCM essence"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+kition-film-testkit = { workspace = true }

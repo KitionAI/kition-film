@@ -1,0 +1,22 @@
+[package]
+name = "kition-film-mpeg2v"
+description = "MPEG-2 video and MPEG-1 video decoder, written from the public specifications (ITU-T H.262 | ISO/IEC 13818-2, ISO/IEC 11172-2)"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["threads"]
+threads = ["dep:rayon"]
+
+[dependencies]
+thiserror = { workspace = true }
+rayon = { workspace = true, optional = true }
+
+[dev-dependencies]
+kition-film-testkit = { workspace = true }

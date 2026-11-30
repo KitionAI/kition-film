@@ -1,0 +1,22 @@
+[package]
+name = "kition-film-dnx"
+description = "Avid DNxHD / DNxHR decoder and encoder, written from the public specification (SMPTE ST 2019-1 VC-3)"
+version.workspace = true
+publish.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["threads"]
+threads = ["dep:rayon"]
+
+[dependencies]
+thiserror = { workspace = true }
+rayon = { workspace = true, optional = true }
+
+[dev-dependencies]
+kition-film-testkit = { workspace = true }
