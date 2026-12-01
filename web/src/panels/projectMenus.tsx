@@ -264,7 +264,7 @@ function BackgroundRows({ invoke, phrase, bin }: { invoke: Invoke; phrase: Phras
     <>
       <MenuItem label={phrase('New Bin')} uiId="control:project.backgroundMenu.newBin" testId="film-project-background-new-bin" onSelect={() => void invoke('bin.add', { name: phrase('New Bin'), parent: bin })} />
       <MenuItem label={phrase('New Search Bin')} uiId="control:project.backgroundMenu.newSearchBin" testId="film-project-background-search-bin" onSelect={() => void invoke('bin.addSearch', {})} />
-      <MenuItem label={phrase('Find…')} uiId="control:project.backgroundMenu.find" testId="film-project-background-find" onSelect={() => void invoke('edit.find', {})} />
+      <MenuItem label={phrase('Find…')} uiId="control:project.backgroundMenu.find" testId="film-project-background-find" onSelect={() => void invoke('project.find', {})} />
       <MenuItem label={phrase('Automate to Sequence…')} uiId="control:project.backgroundMenu.automateToSequence" testId="film-project-background-automate" onSelect={() => void invoke('clip.automateToSequence', {})} />
       <MenuItem label={phrase('Import…')} uiId="control:project.backgroundMenu.import" testId="film-project-background-import" onSelect={() => void invoke('file.import', bin != null ? { bin } : {})} />
       <SubMenu label="New Item" path="New Item" uiId="control:project.backgroundMenu.newItem" testId="film-project-background-new-item">
@@ -339,7 +339,7 @@ export function ProjectMenu({ close, view, mode, selection, ui, parent, invoke, 
       <MenuItem label={phrase('Delete')} shortcut="Backspace" disabled={!any} uiId="control:project.menu" testId="film-project-menu-delete" onSelect={() => run('project.delete')} />
       <MenuSeparator />
       <MenuItem label={phrase('Automate to Sequence…')} disabled={!any} uiId="control:project.menu" testId="film-project-menu-automateToSequence" onSelect={() => run('clip.automateToSequence')} />
-      <MenuItem label={phrase('Find…')} shortcut="Cmd+F" uiId="control:project.menu" testId="film-project-menu-find" onSelect={() => run('edit.find')} />
+      <MenuItem label={phrase('Find…')} shortcut="Cmd+F" uiId="control:project.menu" testId="film-project-menu-find" onSelect={() => run('project.find')} />
       <MenuSeparator />
       <MenuItem label={phrase('List')} shortcut="Cmd+PageUp" checked={mode === 'list'} uiId="control:project.menu.view" testId="film-project-menu-view-list" onSelect={() => setMode('list')} />
       <MenuItem label={phrase('Icon')} shortcut="Cmd+PageDown" checked={mode === 'icon'} uiId="control:project.menu.view" testId="film-project-menu-view-icon" onSelect={() => setMode('icon')} />

@@ -1,5 +1,5 @@
 import { type IconComponent } from '@kition/tessera/icons/react'
-import { ArrowLeftToLineIcon as ArrowLeftToLine, ArrowRightToLineIcon as ArrowRightToLine, AudioLinesIcon as AudioLines, BetweenHorizontalStartIcon as BetweenHorizontalStart, BlendIcon as Blend, CircleIcon as Circle, ClapperboardIcon as Clapperboard, ClipboardPasteIcon as ClipboardPaste, CopyIcon as Copy, DeleteIcon as Delete, DownloadIcon as Download, FileInputIcon as FileInput, MagnetIcon as Magnet, MapPinIcon as MapPin, ReplaceIcon as Replace, ScissorsIcon as Scissors, SquareSplitHorizontalIcon as SquareSplitHorizontal, SquareIcon as Square, TypeIcon as Type } from '@kition/tessera/icons/react'
+import { ArrowLeftToLineIcon as ArrowLeftToLine, ArrowRightToLineIcon as ArrowRightToLine, AudioLinesIcon as AudioLines, BetweenHorizontalStartIcon as BetweenHorizontalStart, BlendIcon as Blend, CircleIcon as Circle, ClapperboardIcon as Clapperboard, ClipboardPasteIcon as ClipboardPaste, CopyIcon as Copy, DeleteIcon as Delete, FileInputIcon as FileInput, MagnetIcon as Magnet, MapPinIcon as MapPin, ReplaceIcon as Replace, ScissorsIcon as Scissors, SquareSplitHorizontalIcon as SquareSplitHorizontal, SquareIcon as Square, TypeIcon as Type } from '@kition/tessera/icons/react'
 import { CommandButton, RibbonButton, RibbonGroup, RibbonStack, useKitEditor, useUi } from '@kition/sdk/editor'
 import { FILM_TOOLS } from './tools/catalog'
 import { KIT_TAKEOVERS } from './menus/kitMenus'
@@ -29,14 +29,14 @@ function HomeTool({ id, tool, onTool, primary }: { id: string; tool: string; onT
 }
 
 /**
- * A command Kition serves another way (File ▸ Import's picker, Export ▸ Media's MP4 export): it
+ * A command Kition serves another way (File ▸ Import's picker): it
  * always runs through `invoke`, even though the engine's command wants values, and it is the
  * same element as its menu row (`control:<command>`), so a host that hides the row hides it too.
  */
 function TakeoverButton({ upstream, label, icon, onInvoke, size, primary }: { upstream: keyof typeof KIT_TAKEOVERS & string; label?: string; icon: IconComponent; onInvoke: (command: string) => void; size?: 'large' | 'small'; primary?: boolean }) {
   const { phrase, byId, enabled } = useKitEditor()
   const ui = useUi()
-  // The row's command under the engine's id (upstream's File ▸ Export ▸ Media is `file.export`).
+  // The row's command under the engine's id.
   const command = KIT_TAKEOVERS[upstream].slice('kit:'.length)
   const id = `control:${command}`
   const state = ui.state(id)
@@ -70,11 +70,8 @@ export function HomeTab({ tool, onTool, onInvoke }: { tool: string; onTool: (id:
     <>
       <RibbonGroup label={p('File')} icon={FileInput}>
         <TakeoverButton upstream="file.import" icon={FileInput} onInvoke={onInvoke} size="large" primary />
-        {/* Upstream's rows read "Sequence…" and "Media" under File ▸ New and File ▸ Export; on their own they need the verb. */}
-        <RibbonStack>
-          {small('sequence.new', Clapperboard, t('home.newSequence'))}
-          <TakeoverButton upstream="file.exportMedia" label={t('home.exportMedia')} icon={Download} onInvoke={onInvoke} />
-        </RibbonStack>
+        {/* Upstream's row reads "Sequence…" under File ▸ New; on its own it needs the verb. Export is the frame's (KitCommon CM-F9). */}
+        {small('sequence.new', Clapperboard, t('home.newSequence'))}
       </RibbonGroup>
 
       <RibbonGroup label={p('Edit')} icon={Scissors}>

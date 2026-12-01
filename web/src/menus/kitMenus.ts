@@ -4,13 +4,10 @@ import { isHiddenCommand } from './hidden.ts'
 /**
  * Upstream's rows that Kition serves another way, in place, keeping upstream's label and key:
  * upstream command → Kition row. File ▸ Import picks media through the host (upstream's
- * `file_dialog`), and File ▸ Export ▸ Media opens Kition's Export dialog, which runs `file.export`
- * as the stepped MP4 export (`movie.ts`) until Export mode arrives. Both run through `invoke`'s
- * `fileDialog` route.
+ * `file_dialog`), through `invoke`'s `fileDialog` route.
  */
 export const KIT_TAKEOVERS: Readonly<Record<string, string>> = {
   'file.import': 'kit:file.import',
-  'file.exportMedia': 'kit:file.export',
 }
 
 /** Kition's Help rows (upstream's Help links to its former websites, which are hidden); their labels are phrases. */

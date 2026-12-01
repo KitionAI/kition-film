@@ -57,34 +57,34 @@
   },
   "menu:File/Export/file.exportEdl": {
     "status": "hidden",
-    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
+    "reason": "Upstream's row for one interchange format runs file.export: File ▸ Export… opens the one export dialog, which offers every format the kit writes."
   },
   "menu:File/Export/file.exportSelectionProject": {
     "status": "todo"
   },
   "menu:File/Export/file.exportAle": {
     "status": "hidden",
-    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
+    "reason": "Upstream's row for one interchange format runs file.export: File ▸ Export… opens the one export dialog, which offers every format the kit writes."
   },
   "menu:File/Export/file.exportOtio": {
     "status": "hidden",
-    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
+    "reason": "Upstream's row for one interchange format runs file.export: File ▸ Export… opens the one export dialog, which offers every format the kit writes."
   },
   "menu:File/Export/file.exportFcp7Xml": {
     "status": "hidden",
-    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
+    "reason": "Upstream's row for one interchange format runs file.export: File ▸ Export… opens the one export dialog, which offers every format the kit writes."
   },
   "menu:File/Export/file.exportFcpxml": {
     "status": "hidden",
-    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
+    "reason": "Upstream's row for one interchange format runs file.export: File ▸ Export… opens the one export dialog, which offers every format the kit writes."
   },
   "menu:File/Export/file.exportAaf": {
     "status": "hidden",
-    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
+    "reason": "Upstream's row for one interchange format runs file.export: File ▸ Export… opens the one export dialog, which offers every format the kit writes."
   },
   "menu:File/Export/file.exportOmf": {
     "status": "hidden",
-    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
+    "reason": "Upstream's row for one interchange format runs file.export: File ▸ Export… opens the one export dialog, which offers every format the kit writes."
   },
   "menu:File/file.open": {
     "status": "hidden",
@@ -115,8 +115,7 @@
     "reason": "The host opens, saves, and closes documents."
   },
   "menu:File/file.saveCopy": {
-    "status": "hidden",
-    "reason": "The host opens, saves, and closes documents."
+    "status": "done"
   },
   "menu:File/file.saveAsTemplate": {
     "status": "hidden",
@@ -1098,7 +1097,7 @@
   },
   "menu:File/Export/mode.export": {
     "status": "hidden",
-    "reason": "Export mode is not drawn yet; File ▸ Export ▸ Media and Export MP4 export the sequence."
+    "reason": "Export mode is not drawn yet; File ▸ Export… exports the sequence."
   },
   "menu:Help/help.discord": {
     "status": "hidden",

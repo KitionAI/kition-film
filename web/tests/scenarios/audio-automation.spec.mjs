@@ -9,7 +9,7 @@ test('F54 Latch automation holds after release, changes gain at the next touch, 
   const { item } = await film.command('item.newBarsAndTone', { seconds: 0.5 })
   await film.command('timeline.place', { item, seconds: 0 })
   const exportWindows = async (path, name) => {
-    await film.kit.getByTestId('film-export').click()
+    await film.exportMovie()
     await expect.poll(() => page.evaluate(path => window.devHost.files.has(path), path), { timeout: 30_000 }).toBe(true)
     const movie = testInfo.outputPath(name)
     writeFileSync(movie, Buffer.from(await page.evaluate(path => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), path)))

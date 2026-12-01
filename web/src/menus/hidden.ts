@@ -9,7 +9,7 @@ const FORMER_SITE = "Links to upstream's former website."
 const PREVIEWS = 'Renders previews into a local preview folder.'
 const CREATE_PROXIES = 'Writes proxy files into a local folder next to the media, which the web engine cannot write.'
 const NOT_DRAWN = 'The Preferences window is not drawn yet; its page said only "Not available in this editor yet".'
-const INTERCHANGE = "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
+const INTERCHANGE = "Upstream's row for one interchange format runs file.export: File ▸ Export… opens the one export dialog, which offers every format the kit writes."
 const REMIX = 'Remix is not in scope before the launch; it refused on most music ("no beat found").'
 const MULTICAM = 'Multi-Camera display is not drawn yet.'
 const PANEL_LATER = 'The editor does not draw this panel yet; its tab said only "Not available in this editor yet".'
@@ -28,7 +28,6 @@ const HIDDEN: Readonly<Record<string, string>> = {
   'file.closeAllOtherProjects': HOST_FILE,
   'file.save': HOST_FILE,
   'file.saveAs': HOST_FILE,
-  'file.saveCopy': HOST_FILE,
   'file.saveAll': HOST_FILE,
   'file.revert': 'The host reverts a document to its saved copy.',
   'app.quit': 'The host owns the window and quitting.',
@@ -85,8 +84,8 @@ const HIDDEN_PREFIXES: ReadonlyArray<readonly [string, string]> = [
  * parameters); only the menus, keys, and panels a person sees leave them out.
  */
 const DEAD_ENDS: Readonly<Record<string, string>> = {
-  // Export mode (File ▸ Export ▸ Export, Cmd+M) is not drawn; Export Media and the app bar's Export MP4 export.
-  'mode.export': 'Export mode is not drawn yet; File ▸ Export ▸ Media and Export MP4 export the sequence.',
+  // Export mode (File ▸ Export ▸ Export, Cmd+M) is not drawn; File ▸ Export… opens the one export dialog.
+  'mode.export': 'Export mode is not drawn yet; File ▸ Export… exports the sequence.',
   'graphics.newFromFile': 'Places a picture file at a path no dialog asks for; File ▸ Import brings pictures into the project.',
   'graphics.template.install': 'Installs a Motion Graphics template from a path no dialog asks for; templates are not in scope before the launch.',
   'file.replaceFonts': 'Needs the font to replace, which no dialog asks for; not in scope before the launch.',
@@ -153,9 +152,9 @@ export function isHiddenCommand(command: string) {
 }
 
 /**
- * Upstream's File ▸ Export rows of the interchange formats, by label. Each runs `file.export`, as
- * File ▸ Export ▸ Media does, so the row, not its command, is hidden: Media… opens the one Export
- * dialog.
+ * Upstream's File ▸ Export rows of the interchange formats, by label. Each runs `file.export`, so
+ * the row, not its command, is hidden: File ▸ Export… opens the one export dialog, which offers
+ * every format.
  */
 const INTERCHANGE_ROWS: ReadonlySet<string> = new Set(['EDL…', 'Avid Log Exchange…', 'OpenTimelineIO…', 'Final Cut Pro XML…', 'FCPXML…', 'AAF…', 'OMF…'])
 

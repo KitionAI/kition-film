@@ -32,7 +32,7 @@ test('F25 Nest preserves two colored shots through history, reopen, and actual e
   await film.command('sequence.open', { item: outer })
   await film.saveReopen()
   expect(editState(await film.sequence())).toEqual(editState(after))
-  await film.kit.getByTestId('film-export').click()
+  await film.exportMovie()
   await expect.poll(() => page.evaluate(() => window.devHost.files.has('films/Sample.mp4')), { timeout: 30_000 }).toBe(true)
   const movie = testInfo.outputPath('nested-colors.mp4')
   writeFileSync(movie, Buffer.from(await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('films/Sample.mp4').bytes)))))

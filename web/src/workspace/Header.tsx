@@ -17,8 +17,6 @@ const MODES = [
 ] as const
 
 export type HeaderProps = {
-  /** The project's name (upstream adds " - Edited" while it has unsaved changes). */
-  title: string
   names: readonly string[]
   current: string
   /** Runs a command through `invoke`. */
@@ -30,13 +28,13 @@ export type HeaderProps = {
 }
 
 /**
- * The header bar (upstream `header.rs`): the Import, Edit, and Export modes, the document title
- * in the middle, and at the right the workspace name and menu, Progress, Search, and Volume. It
- * is the row under the menu bar, as upstream's header is under macOS's own menu bar (in-window
- * menus beside the modes leave no room for the title in a 1100 px window). Home (the host's start screen), Discord (upstream's former community), full screen
- * (the host's window), and Quick Export are not drawn.
+ * The header bar (upstream `header.rs`): the Import, Edit, and Export modes, and at the right the
+ * workspace name and menu, Progress, Search, and Volume. It is the row under the menu bar, as
+ * upstream's header is under macOS's own menu bar. The document's name is not drawn: the host's tab
+ * names the file. Home (the host's start screen), Discord (upstream's former community), full
+ * screen (the host's window), and Quick Export are not drawn.
  */
-export function Header({ title, names, current, onInvoke, status, phrase, notAvailable }: HeaderProps) {
+export function Header({ names, current, onInvoke, status, phrase, notAvailable }: HeaderProps) {
   const [popup, setPopup] = useState<ContextMenuPoint | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   /**
@@ -63,9 +61,8 @@ export function Header({ title, names, current, onInvoke, status, phrase, notAva
         activeKey="edit"
         onChange={(mode) => onInvoke(`mode.${mode}`)}
       />
-      <div className="film-title" data-testid="film-title" title={title}>
-        {title}
-      </div>
+      {/* The host's tab names the document: the header shows no file name (two display modes, 2026-12-01). */}
+      <div className="film-title" aria-hidden="true" />
       <div className="film-header-end">
         <Button
           ref={button}

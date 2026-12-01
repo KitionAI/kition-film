@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { DIALOGS } from '../dialogs/registry.ts'
 import assert from 'node:assert/strict'
-import { FILM_MENUS, KIT_ROWS, MENUS, menuChecked, withLabelNames, withLiveShortcuts, withWorkspaces } from './catalog.ts'
+import { FILM_MENUS, KIT_ROWS, MENUS, fileMenuRows, menuChecked, withLabelNames, withLiveShortcuts, withWorkspaces } from './catalog.ts'
 import { hiddenReason, hiddenRowReason, isHiddenOnWeb } from './hidden.ts'
 import { KIT_TAKEOVERS, relativePath, shortcutList } from './kitMenus.ts'
 import { reservedKeys } from '../session/keys.ts'
@@ -80,8 +80,9 @@ test('every kit: row has a route in invoke, and every engine row runs in the ses
   // Rename… starts the Project panel's inline rename; Get Media File Properties for ▸
   // File… picks a file through the host first, and so do Attach Proxies… and Reconnect
   // Full Resolution Media…; upstream's interchange rows under File ▸ Export are file.export, which
-  // without a format opens Kition's Export dialog (they are hidden); the others run at once.
-  const PICKS = new Set(['file.mediaPropertiesFile', 'media.attachProxies', 'media.reconnectFullRes', 'file.export'])
+  // without a format opens the SDK's export dialog (they are hidden); Save a Copy… asks the host
+  // where; the others run at once.
+  const PICKS = new Set(['file.mediaPropertiesFile', 'media.attachProxies', 'media.reconnectFullRes', 'file.export', 'file.saveCopy'])
   const routeFor = (command) => (DIALOGS.has(command) ? 'dialog' : command === 'clip.rename' ? 'projectPanel' : PICKS.has(command) ? 'fileDialog' : 'session')
   for (const row of FILM_MENUS.filter((item) => !item.command.startsWith('kit:'))) assert.equal(routeOf(row.command, {}, 'timeline'), routeFor(row.command), row.command)
   assert.equal(routeOf('clip.speedDuration', {}, 'timeline'), 'dialog')
@@ -95,16 +96,31 @@ test("upstream's UI rows become kit: rows, keeping their parity key's command", 
   assert.deepEqual(at('marker.markIn')[0].path, ['Markers'])
 })
 
-test('File ▸ Import and File ▸ Export ▸ Media are taken over by Kition, in place', () => {
-  assert.deepEqual(KIT_TAKEOVERS, { 'file.import': 'kit:file.import', 'file.exportMedia': 'kit:file.export' })
+test("File ▸ Import is taken over by Kition, in place; File ▸ Export ▸ Media… is file.export, which opens the SDK's export dialog", () => {
+  assert.deepEqual(KIT_TAKEOVERS, { 'file.import': 'kit:file.import' })
   assert.equal(at('file.import').length, 0)
   assert.deepEqual([at('kit:file.import')[0].label, at('kit:file.import')[0].shortcut], ['Import…', 'Cmd+I'])
-  assert.deepEqual(at('kit:file.export')[0].path, ['File', 'Export'])
-  assert.equal(at('kit:file.export')[0].label, 'Media…')
+  assert.deepEqual(at('file.export').filter((row) => row.label === 'Media…').map((row) => row.path), [['File', 'Export']])
   assert.equal(routeOf('file.import', {}, 'timeline'), 'fileDialog')
   assert.equal(routeOf('file.import', { paths: ['a.mp4'] }, 'timeline'), 'session')
   assert.equal(routeOf('file.export', {}, 'timeline'), 'fileDialog')
   assert.equal(routeOf('file.export', { format: 'edl' }, 'timeline'), 'session')
+  // Save a Copy… (KitCommon CM-F6) asks the host where, unless the call names its path.
+  assert.equal(routeOf('file.saveCopy', {}, 'timeline'), 'fileDialog')
+  assert.equal(routeOf('file.saveCopy', { path: 'Copy.kfilm' }, 'timeline'), 'session')
+})
+
+test("the File menu's own rows (KitCommon CM-S1's fourth group) are Film's rows in their submenus, without the shared rows or the hidden ones", () => {
+  const own = fileMenuRows(FILM_MENUS.filter((row) => row.path[0] === 'File'))
+  const flat = (rows, path = []) => rows.flatMap((row) => ('rows' in row ? flat(row.rows, [...path, row.label]) : [{ path, label: row.label, command: row.command }]))
+  const rows = flat(own)
+  const commands = rows.map((row) => row.command.replace(/^kit:/, ''))
+  // Import…, Save a Copy… and Export… are fileMenu's, with the shared labels; Media… and the interchange rows are Export….
+  for (const shared of ['file.import', 'file.saveCopy', 'file.export']) assert.equal(commands.includes(shared), false, shared)
+  for (const row of rows) assert.equal(isHiddenOnWeb({ ...row, path: ['File', ...row.path] }), false, row.label)
+  assert.deepEqual(own.filter((row) => 'rows' in row).map((row) => row.label), ['New', 'Import From', 'Export', 'Get Media File Properties for', 'Project Settings'])
+  assert.deepEqual(rows.filter((row) => row.path.join('/') === 'New').map((row) => row.command)[0], 'sequence.new')
+  assert.ok(commands.includes('caption.export') && commands.includes('file.exportSelectionProject') && commands.includes('media.linkMedia'), commands.join(', '))
 })
 
 test('Help ends with Keyboard Shortcuts and About', () => {

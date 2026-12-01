@@ -2,10 +2,10 @@ format: 1
 id: regressions/issue-focus-shows-workspace
 feature: film.editor.display-modes
 intent: >-
-  Focus shows the Program monitor's picture alone, with the Focus bar naming the active tool:
-  the whole workspace (Source, Project, Tools, the Timeline, the meters, and the monitor's own
-  row, scrub bar, and transport) stayed in Focus, and the Focus bar covered the Timeline's track
-  buttons above its Mix row. Classic stays Classic at Kition's editor widths (1165 and 749 px).
+  Classic stays Classic at Kition's editor widths (1165 and 749 px), and Menus and Classic each
+  show through the mode smoke. The case began with Focus, a display mode the SDK has since removed:
+  Focus showed the whole workspace (Source, Project, Tools, the Timeline, the meters, and the
+  monitor's own row, scrub bar, and transport) instead of the Program monitor's picture alone.
 layer: gate
 source:
   kind: probe

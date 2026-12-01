@@ -76,6 +76,14 @@ export const test = base.extend({
         await page.evaluate(() => window.devHost.connection().elements())
       },
       async focus() { await this.kit.locator('.kui-app').focus() },
+      /**
+       * File ▸ Export… as the person does it: the frame's export button opens the export dialog
+       * (unless it is open), and its Export writes the file with the values it shows (MP4 first).
+       */
+      async exportMovie() {
+        if (!(await this.kit.getByTestId('film-export-dialog').count())) await this.kit.getByTestId('film-export').click()
+        await this.kit.getByTestId('film-export-dialog-export').click()
+      },
       async menu(command) {
         const row = menuRows.find(each => each.command === command)
         expect(row, `menu route for ${command}`).toBeTruthy()
@@ -167,13 +175,14 @@ export async function holdHostRequest(film, method) {
   }
 }
 
-/** Hold one real Worker call before submission, including its transfer list. */
+/** Hold one real Worker call (an engine extra by name, or a worker request such as `takeOutput`) before submission, including its transfer list. */
 export async function holdWorkerCall(film, name) {
   await film.frame().evaluate(name => {
     const original = Worker.prototype.postMessage
     let held = null
     Worker.prototype.postMessage = function(message, ...rest) {
-      if (!held && message?.request?.method === 'invoke' && message.request.name === name) {
+      // An engine extra (`invoke` of `name`), or a request of the worker's own (`takeOutput`).
+      if (!held && ((message?.request?.method === 'invoke' && message.request.name === name) || message?.request?.method === name)) {
         held = { worker: this, message, rest }
         Worker.prototype.postMessage = original
         return

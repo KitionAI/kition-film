@@ -74,12 +74,15 @@ try {
   assert.equal(await kit.locator('[data-kit-ui-id="menu:Edit/Preferences"]').count(), 0, 'Edit ▸ Preferences is gone')
   await page.keyboard.press('Escape')
   await kit.getByTestId('film-menu-File').click()
+  await kit.locator('[role="menu"] [data-kit-ui-id$="file.export"]').first().waitFor({ timeout: 5000 })
+  // The File menu and its Export submenu (Film's own rows: Captions…, Selection as Kition Film Project…, …).
   await kit.locator('[data-kit-ui-id="menu:File/Export"]').hover()
-  await kit.getByTestId('film-control-file.export').waitFor({ timeout: 5000 })
+  await page.waitForTimeout(200)
   const exportRows = await kit.locator('[role="menu"] [data-kit-ui-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-kit-ui-id')))
   await page.keyboard.press('Escape')
-  // Upstream's interchange rows (EDL…, AAF…, …) run file.export as Media… does: only Media… is drawn.
-  assert.equal(exportRows.filter((id) => id.endsWith('file.export')).length, 1, `File ▸ Export draws one file.export row (Media…), not the interchange rows: ${exportRows.join(', ')}`)
+  await page.keyboard.press('Escape')
+  // Upstream's interchange rows (EDL…, AAF…, …) run file.export: File's one Export… row is drawn (KitCommon CM-S1), not them.
+  assert.equal(exportRows.filter((id) => id.endsWith('file.export')).length, 1, `File draws one file.export row (Export…), not the interchange rows: ${exportRows.join(', ')}`)
   assert.ok(!exportRows.some((id) => id.endsWith('mode.export')), 'File ▸ Export ▸ mode.export is gone')
 
   // Buttons that did nothing are not drawn.

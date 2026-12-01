@@ -272,7 +272,7 @@ export function useFilmSession<S extends Session>(session: S, hostShortcuts: rea
     if (doc) jobs.kick()
     return () => jobs.reset()
   }, [doc, jobs])
-  const cancelJob = useCallback((id: number) => void docNow.current?.invoke('cancelJob', id).catch(() => undefined), [])
+  const cancelJob = useCallback((id: number) => void docNow.current?.invoke('exportCancel', id).catch(() => undefined), [])
 
   // Another document starts from nothing: the last one's state is not shown for it.
   useEffect(() => {

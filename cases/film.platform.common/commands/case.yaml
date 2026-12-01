@@ -1,0 +1,27 @@
+format: 1
+id: film.platform.common/commands
+feature: film.platform.common
+intent: >-
+  The common commands of KitCommon 1.0 (section 3.1, CM-F2, CM-F3, CM-F5, CM-S10): file.export
+  requires its format, names in each parameter's description the formats it applies to and refuses
+  it for the others; without a path a media export answers its job, exportStep reports its progress
+  and then the file as an output named after the document, and a short export (EDL) and Save a Copy
+  answer their files as outputs taken once; file.properties answers the project's facts and no
+  metadata, changes nothing, and refuses `set`.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: "KitCommon 1.0 adoption"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, filter: file_export_names_the_formats_of_each_parameter_and_refuses_the_others }
+  - cargo-test: { package: kition-film-kit, filter: exports_step_by_step_with_progress }
+  - cargo-test: { package: kition-film-kit, filter: a_short_export_and_a_copy_answer_their_files }
+  - cargo-test: { package: kition-film-kit, filter: file_properties_answers_the_projects_facts_and_no_metadata }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-01"

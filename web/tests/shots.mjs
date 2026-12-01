@@ -362,12 +362,13 @@ const STATES = [
       await kit.getByTestId('film-timeline-show-thumbnails').waitFor()
     },
   },
-  // The status bar while an export runs (upstream `job_status`): its progress and Cancel at the right.
+  // File ▸ Export… while an export runs: the export dialog's progress and Stop, the job on the status bar.
   {
     name: 'status-export',
     show: async (page, kit) => {
       await kit.getByTestId('film-export').click()
-      await kit.getByTestId('film-exporting-progress').waitFor({ timeout: 10000 })
+      await kit.getByTestId('film-export-dialog-export').click()
+      await kit.getByTestId('film-export-dialog-progress').waitFor({ timeout: 10000 })
     },
   },
   // The Source and Program monitors with a clip and a sequence, marks, and markers.
@@ -1115,7 +1116,7 @@ const STATES = [
     show: async (page, kit) => {
       await timelineProject(page, kit)
       await fromMenu(page, kit, 'window.panel.Timeline')
-      await fromMenu(page, kit, 'edit.find')
+      await fromMenu(page, kit, 'project.find')
       await kit.getByTestId('film-dialog-find').waitFor({ timeout: 10000 })
       await kit.getByTestId('film-dialog-find-row-0-text').fill('bars')
       await kit.locator('[data-testid^="film-clip-"][data-preview-selected]').nth(1).waitFor({ timeout: 10000 })

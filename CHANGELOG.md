@@ -9,6 +9,19 @@
   `file.exportAaf`, `file.exportOmf` and `file.exportAle`; AAF and OMF's `audio` is `audioMedia`,
   the log's `items` is `ids`, and a movie's encoder is `codec`. `kit.json` `exports` lists the
   sixteen formats.
+- KitCommon 1.0 (`kit.json` `"common": "1.0"`): `file.export`'s time span is `timeSpan` (it was
+  `range`; also in `export.resolve` and `export.queue.add`, whose several spans are `timeSpans`),
+  each parameter's description names its formats (`Formats: mp4, mov, mxf.`), and in the web kit a
+  call without `path` is named after the document and answers its files as outputs (a media export
+  through `exportStep`, stopped by `exportCancel`, which replaces the extra `cancelJob`);
+  `file.saveCopy` answers its file as an output too. `export.quick` is gone: File ▸ Export… keeps
+  the last values. New `file.properties` (the project's facts). Edit ▸ Find… and Find Next are
+  `project.find` and `project.findNext` (they search the project's items, not text).
+- The editor uses the SDK's export dialog (File ▸ Export…, the top bar's export button, Cmd+Shift+E)
+  with every format, the sequence to export and each format's options; the app bar's one-press
+  Export MP4, the Home tab's Export Media and Film's own Export dialog are gone. The File menu
+  follows CM-S1 (Import…, Save a Copy…, Export…, Film's own rows, Properties…). The header no
+  longer shows the project's name. Focus and Single line went with the SDK's display modes.
 
 ## 0.1.0
 

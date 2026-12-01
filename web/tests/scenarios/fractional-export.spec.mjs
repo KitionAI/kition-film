@@ -21,7 +21,7 @@ for (const num of [30000, 60000]) {
     expect(before.durationFrames).toBe(frames)
     await film.saveReopen()
     expect(editState(await film.sequence())).toEqual(editState(before))
-    await film.kit.getByTestId('film-export').click()
+    await film.exportMovie()
     await expect.poll(() => page.evaluate(() => window.devHost.files.has('films/Sample.mp4')), { timeout: 30_000 }).toBe(true)
     const movie = testInfo.outputPath(`original-${num}-1001.mp4`)
     writeFileSync(movie, Buffer.from(await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('films/Sample.mp4').bytes)))))

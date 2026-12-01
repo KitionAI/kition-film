@@ -17,7 +17,7 @@ import { FILM_WORKSPACES } from '../workspace/presets.ts'
 
 const blank = { column: 'Name', operator: 'contains', text: '' }
 const answers = {
-  'edit.find': { params: { scope: 'project', rows: [{ column: 'Media Type', operator: 'beginsWith', text: 'Aud' }, blank], matchAll: true, caseSensitive: false, in: 'all' }, info: {} },
+  'project.find': { params: { scope: 'project', rows: [{ column: 'Media Type', operator: 'beginsWith', text: 'Aud' }, blank], matchAll: true, caseSensitive: false, in: 'all' }, info: {} },
   'clip.automateToSequence': {
     params: { ordering: 'sort', placement: 'sequentially', method: 'insert', overlapFrames: 30, stillFrames: 150, videoTransition: true, audioTransition: true, ignoreAudio: false, ignoreVideo: false },
     info: { sequence: 'Sequence 01' },
@@ -37,7 +37,7 @@ const opened = (id, ctx = context()) => Promise.resolve(spec(id).defaults(ctx))
 const ok = async (id, changes = [], ctx = context()) => dialogSteps(spec(id), setAll(id, await opened(id, ctx), changes, ctx), ctx)
 
 test("Find's two rows with Match Any send upstream's params; the Timeline sends only the first row", async () => {
-  const [step] = await ok('edit.find', [
+  const [step] = await ok('project.find', [
     ['row.0.column', 'Name'],
     ['row.0.operator', 'contains'],
     ['row.0.text', 'tone'],
@@ -48,7 +48,7 @@ test("Find's two rows with Match Any send upstream's params; the Timeline sends 
     ['caseSensitive', true],
   ])
   assert.deepEqual(step, {
-    command: 'edit.find',
+    command: 'project.find',
     params: {
       scope: 'project',
       rows: [
@@ -60,38 +60,38 @@ test("Find's two rows with Match Any send upstream's params; the Timeline sends 
       in: 'all',
     },
   })
-  const [timeline] = await ok('edit.find', [['scope', 'timeline'], ['row.0.text', 'city'], ['in', 'markers']])
+  const [timeline] = await ok('project.find', [['scope', 'timeline'], ['row.0.text', 'city'], ['in', 'markers']])
   assert.deepEqual(timeline.params, { scope: 'timeline', rows: [{ column: 'Media Type', operator: 'beginsWith', text: 'city' }], matchAll: true, caseSensitive: false, in: 'markers' })
   // The Match radios show the draft's matchAll.
-  const draft = setAll('edit.find', await opened('edit.find'), [['match', 'any']], context())
+  const draft = setAll('project.find', await opened('project.find'), [['match', 'any']], context())
   assert.equal(draft.matchAll, false)
-  assert.equal(shownValue(rowsOf('edit.find').get('match'), draft, context()), 'any')
+  assert.equal(shownValue(rowsOf('project.find').get('match'), draft, context()), 'any')
 })
 
 test('Find opens on the last project rows, on the Timeline only with the Timeline focused and a sequence open', async () => {
-  const draft = await opened('edit.find')
+  const draft = await opened('project.find')
   assert.equal(draft.scope, 'project')
-  assert.deepEqual(draft.rows, answers['edit.find'].params.rows)
-  assert.equal((await opened('edit.find', context({ focused: 'timeline' }))).scope, 'timeline')
-  assert.equal((await opened('edit.find', context({ focused: 'timeline', on: { ...film, activeSequence: null } }))).scope, 'project')
+  assert.deepEqual(draft.rows, answers['project.find'].params.rows)
+  assert.equal((await opened('project.find', context({ focused: 'timeline' }))).scope, 'timeline')
+  assert.equal((await opened('project.find', context({ focused: 'timeline', on: { ...film, activeSequence: null } }))).scope, 'project')
   // Without the engine: two blank rows.
-  assert.deepEqual((await opened('edit.find', context({ reads: {} }))).rows, [blank, blank])
+  assert.deepEqual((await opened('project.find', context({ reads: {} }))).rows, [blank, blank])
 })
 
 test("Find with no text previews nothing, and OK still runs it for the engine's error; it stays open with Find and Done", async () => {
   const ctx = context({ reads: {} })
-  const draft = await opened('edit.find', ctx)
-  assert.deepEqual(previewSteps(spec('edit.find'), draft, ctx), [])
-  assert.equal(dialogSteps(spec('edit.find'), draft, ctx).length, 1)
-  const typed = setAll('edit.find', draft, [['row.1.text', 'x']], ctx)
-  assert.equal(previewSteps(spec('edit.find'), typed, ctx).length, 1, 'the second row has text')
+  const draft = await opened('project.find', ctx)
+  assert.deepEqual(previewSteps(spec('project.find'), draft, ctx), [])
+  assert.equal(dialogSteps(spec('project.find'), draft, ctx).length, 1)
+  const typed = setAll('project.find', draft, [['row.1.text', 'x']], ctx)
+  assert.equal(previewSteps(spec('project.find'), typed, ctx).length, 1, 'the second row has text')
   // In the Timeline only the first row counts.
-  assert.deepEqual(previewSteps(spec('edit.find'), { ...typed, scope: 'timeline' }, ctx), [])
-  const find = spec('edit.find')
+  assert.deepEqual(previewSteps(spec('project.find'), { ...typed, scope: 'timeline' }, ctx), [])
+  const find = spec('project.find')
   assert.deepEqual([find.keepOpen, find.okLabel, find.cancelLabel, find.preview], [true, 'Find', 'Done', ['selection']])
   // No match is the preview's answer, shown in the strip, not a failed preview that turns it off.
   assert.equal(find.quietError('no matches'), true)
-  assert.equal(find.quietError('command `edit.find` failed: `scope` is project or timeline'), false)
+  assert.equal(find.quietError('command `project.find` failed: `scope` is project or timeline'), false)
 })
 
 test("Find's strip says upstream's Match n of total, and its highlight is every match of the answer", () => {
@@ -112,7 +112,7 @@ test('the preview publishes the highlight of its answer, and closing drops it', 
   }
   const preview = createPreview({ engine: () => engine, schedule: (task) => (task(), () => undefined) })
   const handle = preview.handle()
-  await handle.begin({ kinds: ['selection'], steps: [{ command: 'edit.find', params: {} }], highlight: findMatches })
+  await handle.begin({ kinds: ['selection'], steps: [{ command: 'project.find', params: {} }], highlight: findMatches })
   assert.deepEqual(preview.get().highlight, { items: [4, 6], clips: [], markers: [] })
   await handle.end()
   assert.equal(preview.get().highlight, null)
@@ -215,7 +215,7 @@ test("Automate's ordering, placement, and method map to upstream's values, its f
 })
 
 test('the dialogs open with no params and run at once with them', () => {
-  for (const id of ['edit.find', 'bin.addSearch', 'clip.automateToSequence']) {
+  for (const id of ['project.find', 'bin.addSearch', 'clip.automateToSequence']) {
     assert.equal(routeOf(id, {}, 'project'), 'dialog', id)
     assert.equal(routeOf(id, { text: 'x' }, 'project'), 'session', id)
   }

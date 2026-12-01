@@ -13,7 +13,7 @@ test('F36 Audio Gain preview cancels cleanly; committed +6 dB survives history/r
   const before = await film.sequence()
   const audio = clips(before, 'audio')[0].clip
   const exportRms = async (path, name) => {
-    await film.kit.getByTestId('film-export').click()
+    await film.exportMovie()
     await expect.poll(() => page.evaluate(path => window.devHost.files.has(path), path), { timeout: 30_000 }).toBe(true)
     const movie = testInfo.outputPath(name)
     writeFileSync(movie, Buffer.from(await page.evaluate(path => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), path)))

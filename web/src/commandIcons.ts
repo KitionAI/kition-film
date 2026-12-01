@@ -7,7 +7,6 @@ import { TesseraIcons, registerCommandIcons } from '@kition/sdk/editor'
 
 registerCommandIcons({
   "effect.setDefaultTransition": TesseraIcons.StarIcon,
-  "export.quick": TesseraIcons.ZapIcon,
   "help.systemReport": TesseraIcons.ClipboardListIcon,
   "color.setInputLut": TesseraIcons.SwatchBookIcon,
   "color.setLook": TesseraIcons.ApertureIcon,

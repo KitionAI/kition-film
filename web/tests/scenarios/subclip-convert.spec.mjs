@@ -32,7 +32,7 @@ test('F64 converting a subclip to a master preserves its source range after dele
   await expect.poll(async () => (await film.history()).undo.length).toBe(history.undo.length + 2)
   await film.saveReopen()
   expect(editState(await film.sequence())).toEqual(timeline)
-  await film.kit.getByTestId('film-export').click()
+  await film.exportMovie()
   await expect.poll(() => page.evaluate(() => window.devHost.files.has('films/Sample.mp4')), { timeout: 30_000 }).toBe(true)
   const output = testInfo.outputPath('excerpt.mp4')
   writeFileSync(output, Buffer.from(await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('films/Sample.mp4').bytes)))))

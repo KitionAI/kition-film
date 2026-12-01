@@ -610,7 +610,8 @@ export const OTHER_PATHS: Readonly<Record<string, string>> = {
   'media.reconnectFullRes': 'media_dialogs.rs: a file picker',
   'graphics.newFromFile': 'lib.rs file_dialog: a file picker',
   'file.import': 'lib.rs file_dialog: a file picker (the host picks on the web)',
-  'file.export': 'Export mode (Kition runs its MP4 export)',
+  'file.export': "the SDK's export dialog (File ▸ Export…, KitCommon CM-F7)",
+  'file.saveCopy': "the host's save dialog (KitFiles), then the copy is written there (KitCommon CM-F6)",
   'window.workspace.saveAs': 'workspaces.rs dialogs',
   'window.workspace.edit': 'workspaces.rs dialogs',
 }

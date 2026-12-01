@@ -285,7 +285,7 @@ test("a refused relink's reason shows in the strip (Link Media has no answer lin
   assert.deepEqual(stripResults(link, { open: true, result: { relinked: [] }, quiet: null, answered: null }, t), [])
   assert.equal(stripHasLines(link, null), false)
   // Find's lines are unchanged: its answer while open, then its refusal or OK's answer.
-  const find = spec('edit.find')
+  const find = spec('project.find')
   assert.deepEqual(stripResults(find, { open: false, result: null, quiet: 'no matches', answered: null }, t), ['no matches'])
 })
 

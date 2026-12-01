@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { createPreviewGate, previewAllows } from './previewGate.ts'
 
 test('a preview allows the playhead, transport, selection, view, and queries, and no edit', () => {
-  for (const id of ['playhead.set', 'playhead.stepForward', 'playback.toggle', 'source.playback.play', 'source.setPlayhead', 'source.open', 'timeline.select', 'project.select', 'edit.selectAll', 'edit.deselectAll', 'trim.selectEditPoint', 'edit.find', 'marker.goNext', 'sequence.open', 'sequence.snap', 'view.zoomIn', 'project.view.set', 'marker.filterColors']) assert.equal(previewAllows(id, true), true, id)
+  for (const id of ['playhead.set', 'playhead.stepForward', 'playback.toggle', 'source.playback.play', 'source.setPlayhead', 'source.open', 'timeline.select', 'project.select', 'edit.selectAll', 'edit.deselectAll', 'trim.selectEditPoint', 'project.find', 'marker.goNext', 'sequence.open', 'sequence.snap', 'view.zoomIn', 'project.view.set', 'marker.filterColors']) assert.equal(previewAllows(id, true), true, id)
   for (const id of ['edit.delete', 'edit.rippleDelete', 'edit.undo', 'edit.redo', 'timeline.move', 'timeline.razor', 'timeline.setTrack', 'marker.add', 'marker.markIn', 'project.setMarks', 'clip.rename', 'project.moveToBin', 'file.import', 'bin.add', 'file.save', 'effect.setParam', 'sequence.close', 'sequence.moveTab', 'sequence.closeOthers', 'timeline.place']) assert.equal(previewAllows(id, true), false, id)
   assert.equal(previewAllows('clip.audioPeak', false), true, 'a query writes no journal entry')
 })
@@ -19,6 +19,6 @@ test("the gate refuses an edit while a preview is open, except the open dialog's
   open = true
   assert.equal(gate.refusal('edit.delete'), 'Finish or cancel the dialog first')
   assert.equal(gate.refusal('playhead.set'), null)
-  own = new Set(['edit.find', 'clip.speedDuration'])
+  own = new Set(['project.find', 'clip.speedDuration'])
   assert.equal(gate.refusal('clip.speedDuration'), null, "the dialog's OK (a dialog that keeps its preview open)")
 })

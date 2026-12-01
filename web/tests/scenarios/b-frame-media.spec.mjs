@@ -34,7 +34,7 @@ test('F44 real H.264 B-frames decode in presentation order after a source trim, 
     await film.command('playhead.set', { frame: 11 })
     await film.command('playhead.set', { frame: 0 })
     const path = reversed ? 'films/Sample 2.mp4' : 'films/Sample.mp4'
-    await film.kit.getByTestId('film-export').click()
+    await film.exportMovie()
     await expect.poll(() => page.evaluate(path => window.devHost.files.has(path), path), { timeout: 30_000 }).toBe(true)
     const movie = testInfo.outputPath(reversed ? 'b-frames-reversed.mp4' : 'b-frames-trimmed.mp4')
     writeFileSync(movie, Buffer.from(await page.evaluate(path => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), path)))

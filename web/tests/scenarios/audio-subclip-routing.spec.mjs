@@ -38,7 +38,7 @@ for (const split of [false, true]) {
     await expect.poll(async () => editState(await film.sequence())).toEqual(placed)
     if (split) await film.command('timeline.setTrack', { track: 'A2', muted: true })
     await film.saveReopen()
-    await film.kit.getByTestId('film-export').click()
+    await film.exportMovie()
     await expect.poll(() => page.evaluate(() => window.devHost.files.has('films/Sample.mp4')), { timeout: 30_000 }).toBe(true)
     const output = testInfo.outputPath('routed-subclip.mp4')
     writeFileSync(output, Buffer.from(await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('films/Sample.mp4').bytes)))))

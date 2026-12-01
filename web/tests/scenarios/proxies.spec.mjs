@@ -41,7 +41,7 @@ test('F52 attached proxy changes the monitor, full-resolution export stays origi
   await film.command('media.toggleProxies', { enabled: true })
   await film.command('playhead.set', { frame: 3 })
   await expect.poll(dominant).toBe(2)
-  await film.kit.getByTestId('film-export').click()
+  await film.exportMovie()
   await expect.poll(() => page.evaluate(() => window.devHost.files.has('films/Sample.mp4')), { timeout: 30_000 }).toBe(true)
   const movie = testInfo.outputPath('full-resolution.mp4')
   writeFileSync(movie, Buffer.from(await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('films/Sample.mp4').bytes)))))

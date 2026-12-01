@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
-import { Button, FrameChrome, IconButton, MenuButton, MenuItem, MenuSeparator, SubMenu, TimecodeField, TransportBar, formatTimecode, useUi, type Phrases, type TransportButton } from '@kition/sdk/editor'
+import { Button, IconButton, MenuButton, MenuItem, MenuSeparator, SubMenu, TimecodeField, TransportBar, formatTimecode, useUi, type Phrases, type TransportButton } from '@kition/sdk/editor'
 import { TICKS_PER_SECOND } from '../film'
 import { RESOLUTIONS, ZOOMS, type MonitorView, type Resolution } from './monitorView'
 import type { DisplayMode } from './displayModes'
@@ -148,8 +148,6 @@ export function Monitor(props: MonitorProps) {
   return (
     <div ref={props.rootRef} className="film-monitor" data-monitor={which} data-testid={`film-monitor-${which}`}>
       <div className="film-monitor-picture-area">{picture}</div>
-      {/* Focus shows the picture alone: the row, the scrub bar, and the transport are the monitor's bars. */}
-      <FrameChrome>
       <div className="film-monitor-row">
         <PlayheadTimecode clock={clock} fps={fps} dropFrame={dropFrame} label={phrase('Timecode')} testId={which === 'program' ? 'film-timecode' : 'film-source-time'} onSeek={props.onSeek} />
         <MenuButton trigger={({ open, toggle }) => <Dropdown text={phrase(zoomLabel(zoom))} label={phrase('Select Zoom Level')} uiId="control:monitor.zoom" testId={`${testId}-zoom`} open={open} toggle={toggle} />}>
@@ -242,7 +240,6 @@ export function Monitor(props: MonitorProps) {
           <ButtonEditor label={phrase('Button Editor')} />
         </div>
       ) : null}
-      </FrameChrome>
     </div>
   )
 }

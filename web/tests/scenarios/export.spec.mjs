@@ -5,15 +5,16 @@ import { test, expect, holdWorkerCall, tinyMovie } from './fixtures.mjs'
 test('F08 cancelling while finished export bytes are being collected writes no movie and allows another export', async ({ film, page }) => {
   await film.open()
   await tinyMovie(film)
-  const gate = await holdWorkerCall(film, 'takeFile')
-  await film.kit.getByTestId('film-export').click()
+  const gate = await holdWorkerCall(film, 'takeOutput')
+  await film.exportMovie()
   await gate.wait()
-  await film.kit.getByTestId('film-exporting-cancel').click()
+  // Stop in the export dialog (KitCommon CM-F13).
+  await film.kit.getByTestId('film-export-dialog-stop').click()
   await gate.release()
-  await expect(film.kit.getByTestId('film-exporting')).toHaveCount(0)
+  await expect(film.kit.getByTestId('film-export-dialog-progress')).toHaveCount(0)
   const movies = () => page.evaluate(() => [...window.devHost.files.keys()].filter(path => path.startsWith('films/') && path.endsWith('.mp4')))
   expect(await movies()).toEqual([])
-  await film.kit.getByTestId('film-export').click()
+  await film.exportMovie()
   await expect.poll(movies, { timeout: 30_000 }).toEqual(['films/Sample.mp4'])
   const bytes = await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('films/Sample.mp4').bytes)))
   expect(String.fromCharCode(...bytes.slice(4, 8))).toBe('ftyp')
@@ -24,7 +25,7 @@ test('F08 cancelling while finished export bytes are being collected writes no m
 test('F12 exported original six-frame movie has the expected codec, size, rate and red pixels', async ({ film, page }, testInfo) => {
   await film.open()
   await tinyMovie(film)
-  await film.kit.getByTestId('film-export').click()
+  await film.exportMovie()
   await expect.poll(() => page.evaluate(() => window.devHost.files.has('films/Sample.mp4')), { timeout: 30_000 }).toBe(true)
   const bytes = Buffer.from(await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('films/Sample.mp4').bytes))))
   const movie = testInfo.outputPath('six-red-frames.mp4')
@@ -45,7 +46,7 @@ test('F12 exported original six-frame movie has the expected codec, size, rate a
     expect(mean[1], `frame ${frame} green channel`).toBeLessThan(25)
     expect(mean[2], `frame ${frame} blue channel`).toBeLessThan(25)
   }
-  await film.kit.getByTestId('film-export').click()
+  await film.exportMovie()
   await expect.poll(() => page.evaluate(() => window.devHost.files.has('films/Sample 2.mp4')), { timeout: 30_000 }).toBe(true)
   const first = Buffer.from(await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('films/Sample.mp4').bytes))))
   expect(first).toEqual(bytes)
@@ -61,7 +62,7 @@ test('F20 exported sound is a 1 kHz stereo tone; muting its track produces silen
   const ffprobe = process.env.KITION_FILM_FFPROBE ?? 'ffprobe'
   for (const muted of [false, true]) {
     if (muted) await film.command('timeline.setTrack', { track: 'A1', muted: true })
-    await film.kit.getByTestId('film-export').click()
+    await film.exportMovie()
     const exported = muted ? 'films/Sample 2.mp4' : 'films/Sample.mp4'
     await expect.poll(() => page.evaluate(path => window.devHost.files.has(path), exported), { timeout: 30_000 }).toBe(true)
     const bytes = Buffer.from(await page.evaluate(path => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), exported))

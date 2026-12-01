@@ -52,7 +52,7 @@ const searched = (draft: Draft) => (timeline(draft) ? findRows(draft).slice(0, 1
 
 type Translate = (key: string, values?: Record<string, string | number>) => string
 
-/** What the strip says of a Find: upstream's "Match n of total", from the answer of `edit.find`. */
+/** What the strip says of a Find: upstream's "Match n of total", from the answer of `project.find`. */
 export function findLines(result: unknown, t: Translate): string[] {
   const answer = result as { index?: unknown; matches?: unknown } | null
   if (!answer || typeof answer.matches !== 'number') return []
@@ -75,7 +75,7 @@ export function findMatches(result: unknown) {
  * n of total"; Done closes it. The preview highlights every match, not only the one selected.
  */
 const find: DialogSpec = {
-  id: 'edit.find',
+  id: 'project.find',
   family: 'find',
   title: 'Find',
   prefix: 'find',
@@ -144,7 +144,7 @@ const find: DialogSpec = {
   // What it finds follows the draft, the document (its revision), and the sequence shown.
   dependsOn: (ctx) => ({ sequence: ctx.film?.activeSequence ?? null }),
   defaults: async (ctx) => {
-    const read = await engineDefaults(ctx, 'edit.find')
+    const read = await engineDefaults(ctx, 'project.find')
     const params = read?.params ?? { scope: 'project', rows: [{ ...BLANK }, { ...BLANK }], matchAll: true, caseSensitive: false, in: 'all' }
     // Upstream opens on the Timeline while the Timeline has focus and a sequence is open.
     const scope = ctx.focused === 'timeline' && ctx.film?.activeSequence != null ? 'timeline' : 'project'

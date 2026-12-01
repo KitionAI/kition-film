@@ -66,14 +66,16 @@ const DIALOG_IDS = new Set(['app.about', 'app.keyboardShortcuts', 'help.shortcut
  * Upstream's file dialogs (`menus.rs` `invoke`, `lib.rs` `file_dialog`, `menu_dialogs.rs` and
  * `media_dialogs.rs` `route`) that Kition serves: File ▸ Import with no `paths` or `path` picks
  * media through the host, File ▸ Get Media File Properties for ▸ File… with no `path` picks one
- * and shows its Properties, `file.export` with no `format` and no `path` opens Kition's Export
- * dialog (its stepped MP4 export), and Clip ▸ Proxy ▸ Attach Proxies… and Reconnect Full
- * Resolution Media… with no `path` pick a video file for the Project selection's item. Each id with the parameters that skip the dialog.
+ * and shows its Properties, `file.export` with no `format` and no `path` opens the SDK's export
+ * dialog (KitCommon CM-F7), `file.saveCopy` with no `path` asks the host where to write the copy,
+ * and Clip ▸ Proxy ▸ Attach Proxies… and Reconnect Full Resolution Media… with no `path` pick a
+ * video file for the Project selection's item. Each id with the parameters that skip the dialog.
  */
 const FILE_DIALOGS: Readonly<Record<string, readonly string[]>> = {
   'file.import': ['paths', 'path'],
   'file.mediaPropertiesFile': ['path'],
   'file.export': ['format', 'path'],
+  'file.saveCopy': ['path'],
   'media.attachProxies': ['path', 'paths'],
   'media.reconnectFullRes': ['path'],
 }

@@ -34,7 +34,7 @@ test('F31 imported H.264 reverses and retimes real frames through Speed Duration
     await expect.poll(async () => editState(await film.sequence())).toEqual(editState(after))
     await film.saveReopen()
     expect(editState(await film.sequence())).toEqual(editState(after))
-    await film.kit.getByTestId('film-export').click()
+    await film.exportMovie()
     await expect.poll(() => page.evaluate(path => window.devHost.files.has(path), exported), { timeout: 30_000 }).toBe(true)
     const movie = testInfo.outputPath(`reversed-${speed}.mp4`)
     writeFileSync(movie, Buffer.from(await page.evaluate(path => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), exported)))

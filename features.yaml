@@ -1,6 +1,6 @@
 format: 1
 kit: film
-updated: "2026-11-22"
+updated: "2026-12-01"
 gate_budget_s: 600
 protected: ["crates/render/render/src/transitions/expected_fingerprints.txt"]
 features:
@@ -117,6 +117,15 @@ features:
     paths: [kit.json, bindings/wasm/src/text.rs, bindings/wasm/src/lib.rs]
     cases: [film.platform.document-text/titles-and-captions]
     since: "2026-11-17"
+  - id: film.platform.common
+    title: "Film conforms to KitCommon 1.0: the common commands (file.inspect, file.render, file.export with every format and its parameters' formats, file.saveCopy, file.properties), long exports through exportStep and exportCancel with their files as outputs, and the SDK's export dialog, File menu and properties"
+    dimension: [function, platform]
+    priority: P1
+    status: has
+    commands: [file.inspect, file.render, file.export, file.saveCopy, file.properties]
+    paths: [kit.json, bindings/wasm/src/lib.rs, bindings/wasm/src/params.rs, crates/engine/engine/src/export_tools.rs, crates/engine/engine/src/commands.rs, web/src/App.tsx, web/src/exportOptions.ts, web/src/menus/catalog.ts, web/tests/common.mjs]
+    cases: [film.platform.common/commands, film.platform.common/editor]
+    since: "2026-12-01"
   - id: film.platform.document-identity
     title: "A host asks the document id a .kfilm carries and forks a copied project (file.identity, file.fork; Kit Process Protocol 5.6): a .kfilm embeds no replica, so it carries none and forks into the same bytes"
     dimension: [platform, data-safety]
@@ -259,7 +268,7 @@ features:
     dimension: [conversion, function]
     priority: P1
     status: partial
-    commands: [file.export, job.list, job.cancel, file.exportGraphicsTemplate, export.formats, export.resolve, export.queue.add, export.queue.list, export.queue.start, export.queue.stop, export.queue.cancel, export.queue.retry, export.queue.remove, export.queue.move, export.queue.clear, export.quick]
+    commands: [file.export, job.list, job.cancel, file.exportGraphicsTemplate, export.formats, export.resolve, export.queue.add, export.queue.list, export.queue.start, export.queue.stop, export.queue.cancel, export.queue.retry, export.queue.remove, export.queue.move, export.queue.clear]
     paths: [crates/engine/engine/src/export_tools.rs, bindings/wasm/src/files.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/graphic_templates.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -299,7 +308,7 @@ features:
     dimension: [function]
     priority: P1
     status: partial
-    commands: [edit.selectAll, edit.selectAllMatching, edit.deselectAll, edit.find, edit.findNext, edit.removeUnused, edit.consolidateDuplicates, edit.editOriginal]
+    commands: [edit.selectAll, edit.selectAllMatching, edit.deselectAll, project.find, project.findNext, edit.removeUnused, edit.consolidateDuplicates, edit.editOriginal]
     paths: [crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -492,7 +501,7 @@ features:
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: film.editor.display-modes
-    title: The editor in each display mode (Menus, Single line, Classic, Focus); Focus shows the Program monitor alone
+    title: The editor in each display mode (Menus and Classic); Classic stays Classic at Kition's editor widths
     dimension: [function]
     priority: P1
     status: has
@@ -563,12 +572,12 @@ features:
     cases: [film.monitor.scrub/by-hand, regressions/issue-keys-before-state]
     since: "2026-11-24"
   - id: film.media.in-out
-    title: "Media in and film out by hand: File ▸ Export ▸ Media… opens an Export dialog on the active sequence (named), with the range (the whole sequence or In to Out), the frame size (the sequence's or a preset of its shape), the frame rate, the quality (default, constant quality or a bitrate) and the file it writes beside the project; its progress with the percentage and time left, Cancel that stops the job, and the result or the failure in the person's language; the app bar's Export MP4 still exports at once. The Project panel's Import… and a double-click on its empty space take several files at once and import them in one go, with one status message that names each file that did not come in and why; files dropped from the computer on the Project panel are written beside the project and imported, on the Timeline also placed where they landed; F2 renames the selected item in the Project panel"
+    title: "Media in and film out by hand: File ▸ Export… and the frame's export button open the export dialog of KitCommon 1.0 with every format the kit writes, the sequence to export, the time span (the whole sequence, In to Out, the work area or a custom span), each format's options (codec and profile, frame size, rate, quality and bitrate, sound, captions, a preset) and the file it writes beside the project; its progress, Stop that stops the job, and the result or the failure in the person's language. The Project panel's Import… and a double-click on its empty space take several files at once and import them in one go, with one status message that names each file that did not come in and why; files dropped from the computer on the Project panel are written beside the project and imported, on the Timeline also placed where they landed; F2 renames the selected item in the Project panel"
     dimension: [function]
     priority: P0
     status: partial
-    paths: [web/src/dialogs/ExportDialog.tsx, web/src/dialogs/exportModel.ts, web/src/movie.ts, web/src/session/imports.ts, web/src/panels/ProjectPanel.tsx, web/src/timeline/useGestures.ts, web/src/App.tsx, web/tests/media.mjs]
-    gap: "File ▸ Import… and Cmd+I still pick one file: they ask with the Kit UI protocol's host/pick, which the protocol has replaced and which answers one path; the multiple choice goes through links/pick (the scenario F06 holds host/pick by name). A file dropped from the computer is read whole into the page and written through the host's write of a new file beside the project (host/write mode export), which the protocol has replaced with files/create and files/write; those answer a handle, and the engine needs a path it can lend. A desktop host's files/dropped (read handles) is not taken for the same reason. The engine keeps one undo step per imported file. The export is H.264 MP4 only, named after the project."
+    paths: [web/src/exportOptions.ts, bindings/wasm/src/lib.rs, web/src/session/imports.ts, web/src/panels/ProjectPanel.tsx, web/src/timeline/useGestures.ts, web/src/App.tsx, web/tests/media.mjs]
+    gap: "File ▸ Import… and Cmd+I still pick one file: they ask with the Kit UI protocol's host/pick, which the protocol has replaced and which answers one path; the multiple choice goes through links/pick (the scenario F06 holds host/pick by name). A file dropped from the computer is read whole into the page and written through the host's write of a new file beside the project (host/write mode export), which the protocol has replaced with files/create and files/write; those answer a handle, and the engine needs a path it can lend. A desktop host's files/dropped (read handles) is not taken for the same reason. The engine keeps one undo step per imported file. The export dialog has no size estimate or preview, and offers the frame size as a width and height (or a scale), not as presets of the sequence's shape."
     cases: [film.media.in-out/export-dialog, film.media.in-out/import-and-drop]
     since: "2026-11-24"
   - id: film.audio.track-mixer

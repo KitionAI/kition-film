@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MutableRefObject, type ReactNode, type RefObject } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
 import {
-  Button,
   FloatingPanels,
   MenuItem,
   MenuSeparator,
@@ -11,10 +10,10 @@ import {
   WorkspaceLayout,
   createKitStrings,
   editsDocument,
+  fileTab,
   isMac,
   toast,
   useKitEditorState,
-  useFrameMode,
   useKitSession,
   useUi,
   useWorkspaces,
@@ -35,13 +34,13 @@ import { IMPORT_TYPES, MEDIA_TYPES, VIDEO_TYPES, TICKS_PER_SECOND, describe, pro
 import { jobStatus } from './session/jobPump'
 import { FilmAudioPlayer } from './audio'
 import { FaultBoundary } from './FaultBoundary'
-import { exportMovie, exportTarget, type ExportOptions, type ExportProgress } from './movie'
-import { ExportDialog, type ExportJob } from './dialogs/ExportDialog'
+import { filmExportOptions, sequenceScopes, type FilmExportContext } from './exportOptions'
 import { SequenceRows, SequenceTabs, TimelinePanel } from './timeline/TimelinePanel'
 import { createTimelineView, useTimelineView, type TimelineViewStore } from './timeline/view'
 import { createTimelineMedia, type TimelineMedia } from './timeline/media'
 import { isHiddenCommand } from './menus/hidden'
 import { useFilmMenuTabs } from './menus/filmMenus'
+import { fileMenuRows } from './menus/catalog'
 import { HelpDialog, type HelpTopic } from './menus/AboutDialog'
 import { DIALOGS, dialogRefusal, editorOpens, previewsInEngine, specProblems, type DialogContext, type DialogSpec } from './dialogs/registry'
 import { documentReplaced, playbackRefresh } from './dialogs/preview'
@@ -102,12 +101,13 @@ import { cancelFilmDrag } from './timeline/drop'
 import { DEFAULT_TOOL, FILM_TOOLS } from './tools/catalog'
 import { toolHint } from './tools/hints'
 
-
-const Download = TesseraIcons.DownloadIcon
 const X = TesseraIcons.XIcon
 
 /** Help's own dialog for each `dialog` route id that is not a registry dialog: upstream's Keyboard Shortcuts, and Kition's Help row. */
 const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = { 'app.keyboardShortcuts': 'shortcuts', 'help.shortcuts': 'shortcuts' }
+
+/** The File menu's rows that open the SDK's own dialogs (KitCommon CM-S1): run without parameters through the editor. */
+const SHARED_FILE_ROWS: ReadonlySet<string> = new Set(['file.saveCopy', 'file.export', 'file.print', 'file.properties'])
 
 /** The status bar's open time, render time, and frames shown per second while playing; it alone renders per frame. */
 function StatsReadout({ stats, openMs, playing, t }: { stats: StatsStore; openMs: number | null; playing: boolean; t: (key: string, values?: Record<string, string | number>) => string }) {
@@ -144,19 +144,21 @@ function etaText(seconds: number) {
   return `${Math.floor(s / 3600)}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`
 }
 
+/** A running job's progress: the fraction done, and the seconds left when the engine can tell. */
+type JobProgress = { fraction: number; secondsLeft: number | null }
+
 /**
  * The status bar's running job (upstream `lib.rs` `job_status`): "Exporting… 42% · 12 s left",
  * a 120 px progress bar, and Cancel. `verb` is upstream's: a render's label, else Exporting (the
  * document's own jobs, Scene Edit Detection's, say it too, as upstream's do).
  */
-function StatusJob({ progress, verb, subject, onCancel, phrase }: { progress: ExportProgress; verb?: string; subject?: string | null; onCancel: () => void; phrase: Phrases }) {
+function StatusJob({ progress, verb, onCancel, phrase }: { progress: JobProgress; verb?: string; onCancel: () => void; phrase: Phrases }) {
   const fraction = Math.min(1, Math.max(0, progress.fraction))
   const left = progress.secondsLeft != null ? phrase(' · {time} left').replace('{time}', etaText(progress.secondsLeft)) : ''
   const percent = `${Math.round(fraction * 100)}%`
   return (
     <span className="film-status-job" data-testid="film-exporting">
-      {/* `subject`: what is exported (the sequence's name), so the person knows which sequence the file will hold. */}
-      <span className="film-status-job-text">{`${verb ?? phrase('Exporting')}… ${percent}${left}${subject ? ` · ${subject}` : ''}`}</span>
+      <span className="film-status-job-text">{`${verb ?? phrase('Exporting')}… ${percent}${left}`}</span>
       <span className="film-status-job-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)} aria-label={`${percent}${left}`} data-kit-ui-id="control:status.job.progress" data-testid="film-exporting-progress">
         <span style={{ width: `${fraction * 100}%` }} />
       </span>
@@ -301,31 +303,6 @@ function ProgramPanel() {
       guidePreview={live.guidePreview}
       onGuides={(guides, show) => live.setGuides('program', guides, show)}
     />
-  )
-}
-
-/**
- * The workspace in every display mode but Focus. Focus shows the Program monitor's picture alone
- * (kit-editor's display modes: the canvas and the Focus bar): no other panel, no frame's tab
- * strip, no bin window. The workspace's tree is kept, so leaving Focus shows it as it was.
- */
-function FocusProgram({ children }: { children: ReactNode }) {
-  const live = useLive()
-  const focus = useFrameMode() === 'focus'
-  const hidden = useUi().state('panel:program').hidden === true
-  // Focus's picture is far larger than the panel's: it is placed on its own (fitted, or at the
-  // magnification chosen), and the panel's view is there as it was on leaving.
-  const panelMemory = live.viewMemory
-  const focusMemory = useMemo<MutableRefObject<RasterView | null>>(() => ({ current: null }), [panelMemory, focus])
-  if (!focus) return <>{children}</>
-  return (
-    <div className="film-focus-program" data-testid="film-focus-program">
-      {hidden ? null : (
-        <LiveContext.Provider value={{ ...live, viewMemory: focusMemory }}>
-          <ProgramPanel />
-        </LiveContext.Provider>
-      )}
-    </div>
   )
 }
 
@@ -812,12 +789,6 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const runQuietly = session.run
   // Every playhead move the editor asks for (a command through `invoke`, a seek) counts here.
   const moves = useRef(0)
-  const [progress, setProgress] = useState<ExportProgress | null>(null)
-  // The name of the sequence an export in progress writes, which the status bar shows with its progress.
-  const [exporting, setExporting] = useState<string | null>(null)
-  const abort = useRef<AbortController | null>(null)
-  // File ▸ Export ▸ Media…'s dialog and where its export is (null: closed).
-  const [exportDialog, setExportDialog] = useState<ExportJob | null>(null)
   const canPick = host.init.capabilities.includes('pick-file')
   // The host's chooser of workspace files to link, several at once (`links/pick`, UI-N2).
   const canPickMany = host.init.capabilities.includes('links-pick')
@@ -840,8 +811,10 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     return () => window.clearTimeout(timer)
   }, [message])
   const query = editor.query
-  // The Export dialog reads the sequence it is to export (its size, rate, In and Out).
-  const inspectSequence = useCallback((sequence: number) => query('sequence.inspect', { item: sequence }).catch(() => null), [query])
+  // File ▸ Export…'s presets (`export.presets.list`): the person's own change with their preferences.
+  const [exportPresets, setExportPresets] = useState<ReadonlyArray<{ name: string; extension: string }>>([])
+  const exportPresetsNow = useRef(exportPresets)
+  exportPresetsNow.current = exportPresets
   // Guide templates: in the engine's preferences (`prefs.guides.templates`, as upstream's), kept
   // across reloads and pages with every preference (`session/prefsSync.ts`).
   // Read and written with the preferences' revision (`prefsValue`, the conditional `loadPrefs`), so
@@ -871,13 +844,58 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   }, [session.doc, projectView, guideTemplates])
   const docNow = useRef(session.doc)
   docNow.current = session.doc
+  useEffect(() => {
+    if (!session.doc) return undefined
+    let live = true
+    void query<{ presets?: Array<{ name: string; extension: string }> }>('export.presets.list')
+      .then((answer) => {
+        if (live && answer?.presets) setExportPresets(answer.presets.map((preset) => ({ name: preset.name, extension: preset.extension })))
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [session.doc, projectView, query])
   // File operations may outlive the permissions that opened them. A later configuration
   // restoration starts new intent; it never revives an outstanding picker or export.
   const fileIntentEpoch = useRef(0)
+  // File ▸ Export… (KitCommon CM-F): the SDK's export dialog over `file.export`, with the project's
+  // sequences as its scope (the active one first) and Film's fields for each format.
+  const sessionRun = session.run
+  // The job File ▸ Export… runs: its progress and Stop are the dialog's, not the status bar's.
+  const [dialogJob, setDialogJob] = useState<number | null>(null)
+  const exportContext = useMemo<FilmExportContext>(
+    () => ({
+      sequences: () => {
+        return [...projectItems(stateNowForExport.current?.root ?? null).values()].filter((item) => item.type === 'Sequence').map((item) => ({ id: item.item, name: item.name }))
+      },
+      active: () => {
+        const film = stateNowForExport.current
+        return { id: film?.activeSequence ?? null, inOut: film?.in != null && film.out != null }
+      },
+      presets: () => exportPresetsNow.current,
+      engine: () => docNow.current,
+      run: (params) => sessionRun('file.export', params),
+      intent: () => fileIntentEpoch.current,
+      phrase: quietPhrase,
+      activeLabel: (name) => t('export.active', { name }),
+      onJob: setDialogJob,
+    }),
+    [sessionRun, quietPhrase, t],
+  )
+  const stateNowForExport = useRef(state)
+  stateNowForExport.current = state
+  const exportRoot = state?.root ?? null
+  const exportActive = state?.activeSequence ?? null
+  const exportOptions = useMemo(
+    () => ({ ...filmExportOptions(exportContext), scopes: sequenceScopes(exportContext), ...(exportActive != null ? { defaultScope: String(exportActive) } : {}) }),
+    // The scopes follow the project's sequences and the active one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exportContext, exportRoot, exportActive],
+  )
   useLayoutEffect(() => host.ui.subscribe(() => {
     fileIntentEpoch.current += 1
     cancelFilmDrag()
-    abort.current?.abort()
   }), [host])
   // HTML drags can survive a project/sequence replacement, even while the Timeline is hidden.
   const dragProjectEpoch = (session.info?.inspected as { project?: { epoch?: number } } | null)?.project?.epoch
@@ -1441,38 +1459,6 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           }),
     })
 
-  /**
-   * Runs the stepped MP4 export: the one-click Export MP4 with no options (the active sequence,
-   * In to Out when marked, else all of it), the Export dialog with its own (`ExportOptions`,
-   * `sequence` the name it shows). `report` hears how it ended, for the dialog.
-   */
-  const exportStart = async (options: ExportOptions = {}, named?: string, report?: (job: ExportJob) => void) => {
-    if (!session.doc || abort.current) return
-    const controller = new AbortController()
-    abort.current = controller
-    const sequence = named ?? stateNow.current?.name ?? ''
-    setExporting(sequence || null)
-    setProgress({ fraction: 0, secondsLeft: null })
-    report?.({ phase: 'running', progress: { fraction: 0, secondsLeft: null } })
-    try {
-      const written = await exportMovie(session.doc, host, (next) => {
-        setProgress(next)
-        report?.({ phase: 'running', progress: next })
-      }, controller.signal, options)
-      const name = written.split('/').pop() ?? written
-      status(t('exported', { sequence, name }))
-      report?.({ phase: 'done', name })
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (!controller.signal.aborted) errorStatus(`${t('exportFailed')}: ${message}`)
-      report?.(controller.signal.aborted ? { phase: 'cancelled' } : { phase: 'failed', message: personMessage(message, t, phrase) })
-    } finally {
-      abort.current = null
-      setProgress(null)
-      setExporting(null)
-    }
-  }
-  useEffect(() => () => abort.current?.abort(), [])
   // Files dropped where no panel takes them are refused, so the browser never opens one in place
   // of the editor (UI-K4: the frame stays on its entry).
   useEffect(() => {
@@ -1564,8 +1550,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         await session.doc?.execute(id, {})
         throw new Error(id === 'file.export' ? t('exportUnavailable') : t('notAvailable'))
       }
-      // The app bar's Export MP4 exports at once; the menu, its key and the Home tab open the Export dialog.
-      if (id === 'file.export') return params.quick === true ? exportStart() : setExportDialog((shown) => shown ?? (abort.current ? { phase: 'running', progress: { fraction: 0, secondsLeft: null } } : { phase: 'setup' }))
+      // File ▸ Export…, the Home tab and the palette open the SDK's export dialog (KitCommon CM-F7);
+      // Save a Copy… (and its key) asks the host where, then writes the project's copy there.
+      if (id === 'file.export' || id === 'file.saveCopy') return kitEditor.run(id)
       // The Project panel's Import… and its empty space ask for several files at once: the host's
       // chooser of files to link (`links/pick`, `multiple`), whose paths are already the project's.
       if (id === 'file.import' && params.multiple === true && canPickMany) {
@@ -1738,19 +1725,26 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     meterFeed,
     mixerFeed,
   }
-  // Upstream's title: the project's name, and " - Edited" while it has unsaved changes.
-  const title = state ? (session.dirty ? phrase('{name} - Edited').replace('{name}', state.project) : state.project) : ''
   // Upstream's status bar shows the tool's hint while there is no message (`lib.rs` `hint_text`).
   const hint = toolHint(tool, isMac())
   const runWorkspace = (command: string, params: Record<string, unknown>) => invoke(command, params)
   const onMenuInvoke = useCallback((command: string) => void invoke(command, {}), [invoke])
   const menuTabs = useFilmMenuTabs({ labels, shortcuts, workspaces: workspaces.names, state: { workspace: workspaces.current, views, focused }, timelineView, reserved: isReserved, onInvoke: onMenuInvoke, phrase })
-  // Home first (its own ribbon; a drop-down panel in Menus), then upstream's menus.
+  // The File menu (KitCommon CM-S1): Import…; Save a Copy…, Export…; Film's own rows (New, Export's
+  // Captions and templates, media and project settings) in their submenus; Properties…. Its shared
+  // rows open the SDK's dialogs, the others run through `invoke` as the other menus' rows do.
+  const runKitEditor = kitEditor.run
+  const fileRunsShared = useCallback((command: string) => (SHARED_FILE_ROWS.has(command) ? void runKitEditor(command) : onMenuInvoke(command)), [runKitEditor, onMenuInvoke])
+  const filmFileTab = useMemo(() => {
+    const own = menuTabs.find((tab) => tab.id === 'File')?.menu
+    return fileTab(kitEditor, { own: fileMenuRows(own?.rows ?? []), hidden: own?.hidden, onKitCommand: own?.onKitCommand, onCommand: fileRunsShared, checked: own?.checked })
+  }, [menuTabs, kitEditor, fileRunsShared])
+  // Home first (its own ribbon; a drop-down panel in Menus), then upstream's menus with the File menu of KitCommon.
   const homeLabel = t('homeTab')
-  // The Focus bar names the active tool: the Tools panel, which shows it otherwise, is not drawn there.
-  const toolEntry = FILM_TOOLS.find((each) => each.id === tool)
-  const focusTool = useMemo(() => (toolEntry ? { label: phrase(toolEntry.label), icon: toolEntry.icon } : null), [toolEntry, phrase])
-  const tabs = useMemo<FrameTab[]>(() => [{ id: 'home', label: homeLabel, ribbon: <HomeTab tool={tool} onTool={chooseTool} onInvoke={onMenuInvoke} /> }, ...menuTabs], [homeLabel, tool, chooseTool, onMenuInvoke, menuTabs])
+  const tabs = useMemo<FrameTab[]>(
+    () => [{ id: 'home', label: homeLabel, ribbon: <HomeTab tool={tool} onTool={chooseTool} onInvoke={onMenuInvoke} /> }, ...menuTabs.map((tab) => (tab.id === 'File' ? filmFileTab : tab))],
+    [homeLabel, tool, chooseTool, onMenuInvoke, menuTabs, filmFileTab],
+  )
 
   return (
     <KitEditorProvider editor={editor}>
@@ -1762,10 +1756,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         <EditorFrame
           tabs={tabs}
           defaultTab="home"
-          focusTool={focusTool}
+          exportOptions={exportOptions}
           options={
             <Header
-              title={title}
               names={workspaces.names}
               current={workspaces.current}
               onInvoke={(command) => void invoke(command, {})}
@@ -1773,12 +1766,6 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
               phrase={phrase}
               notAvailable={t('notAvailable')}
             />
-          }
-          actions={
-            <Button variant="ghost" loading={progress != null} disabled={!state?.duration || progress != null} onClick={() => void invoke('file.export', { quick: true })} data-testid="film-export" data-kit-ui-id="control:appBar.exportMovie">
-              {progress ? null : <Download size={14} aria-hidden="true" />}
-              {t('exportMovie')}
-            </Button>
           }
           canvas={canvas}
           onKeyDown={keyDown}
@@ -1800,18 +1787,13 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           }
           statusEnd={
             <>
-              {progress ? (
-                <StatusJob progress={progress} subject={exporting} onCancel={() => abort.current?.abort()} phrase={phrase} />
-              ) : job ? (
-                <StatusJob progress={{ fraction: jobStatus(job, phrase).fraction, secondsLeft: job.etaSeconds }} verb={jobStatus(job, phrase).verb} onCancel={() => cancelJob(job.id)} phrase={phrase} />
-              ) : null}
+              {job && job.id !== dialogJob ? <StatusJob progress={{ fraction: jobStatus(job, phrase).fraction, secondsLeft: job.etaSeconds }} verb={jobStatus(job, phrase).verb} onCancel={() => cancelJob(job.id)} phrase={phrase} /> : null}
               <StatsReadout stats={stats} openMs={session.openMs} playing={clocks.program.playing || clocks.source.playing} t={t} />
             </>
           }
         >
           <FaultBoundary place="workspace" title={t('error.title')} phrase={phrase} onSave={() => void editor.save()} onFault={playback.stopProgram}>
             <LiveContext.Provider value={live}>
-              <FocusProgram>
               {/* The floating bin windows stay inside the workspace's area, over its frames. */}
               <div className="film-workspace-area">
                 <WorkspaceLayout
@@ -1827,7 +1809,6 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
                 />
                 <BinWindows />
               </div>
-              </FocusProgram>
             </LiveContext.Provider>
           </FaultBoundary>
           {workspaceDialog ? (
@@ -1839,19 +1820,6 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
               run={runWorkspace}
               onClose={() => setWorkspaceDialog(null)}
               phrase={phrase}
-            />
-          ) : null}
-          {exportDialog ? (
-            <ExportDialog
-              sequences={state?.root ? [...projectItems(state.root).values()].filter((item) => item.type === 'Sequence').map((item) => ({ id: item.item, name: item.name })) : []}
-              active={state?.activeSequence ?? null}
-              inspect={inspectSequence}
-              target={exportTarget(host.init.document.path).split('/').pop() ?? ''}
-              job={exportDialog.phase === 'running' && progress ? { phase: 'running', progress } : exportDialog}
-              onStart={(options, name) => void exportStart(options, name, (job) => setExportDialog((shown) => (shown ? job : shown)))}
-              onCancel={() => abort.current?.abort()}
-              onClose={() => setExportDialog(null)}
-              t={t}
             />
           ) : null}
           {help ? <HelpDialog topic={help} reserved={isReserved} onClose={() => setHelp(null)} /> : null}

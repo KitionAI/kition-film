@@ -9,16 +9,6 @@ import type { TimelineViewStore } from '../timeline/view'
 /** Menus kept in a read-only document. */
 const VIEW_MENUS = ['View', 'Window', 'Help']
 
-/** The rows each menu tab shows in Single line's row (the most-used), by menu; `kit:` rows keep their prefix. */
-const FILM_PRIMARY: Record<string, readonly string[]> = {
-  File: ['kit:file.import', 'sequence.new', 'kit:file.export', 'bin.add'],
-  Edit: ['edit.undo', 'edit.redo', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.rippleDelete', 'edit.delete', 'edit.duplicate'],
-  Clip: ['source.insert', 'source.overwrite'],
-  Sequence: ['sequence.addEdit', 'sequence.applyVideoTransition', 'sequence.applyAudioTransition', 'sequence.lift', 'sequence.extract', 'sequence.snap'],
-  Markers: ['marker.add', 'marker.markIn', 'marker.markOut', 'marker.markClip', 'marker.goNext', 'marker.goPrev'],
-  'Graphics and Titles': ['graphics.newText', 'graphics.newRectangle', 'graphics.newEllipse'],
-}
-
 /**
  * Film's menus as the editor frame's tabs, as upstream's `menus.rs` `menu_bar`: upstream's nine
  * menus without the rows a browser hides, every row run through `invoke` (`onInvoke`, with no
@@ -33,5 +23,5 @@ export function useFilmMenuTabs({ labels, shortcuts, workspaces, state, timeline
   // Only Dynamic Audio Waveforms of the Timeline's view: its zoom frames do not build the menus again.
   const dynamicWaveforms = useSyncExternalStore(timelineView.subscribe, () => timelineView.get().dynamicWaveforms)
   const checked = useMemo(() => menuChecked({ workspace, views, focused, dynamicWaveforms }), [workspace, views, focused, dynamicWaveforms])
-  return useMemo(() => catalogTabs(catalog, { phrase, hidden: isHiddenOnWeb, onKitCommand: (command) => onInvoke(command.slice('kit:'.length)), onCommand: onInvoke, checked, view: VIEW_MENUS, primary: FILM_PRIMARY }), [catalog, checked, onInvoke, phrase])
+  return useMemo(() => catalogTabs(catalog, { phrase, hidden: isHiddenOnWeb, onKitCommand: (command) => onInvoke(command.slice('kit:'.length)), onCommand: onInvoke, checked, view: VIEW_MENUS }), [catalog, checked, onInvoke, phrase])
 }

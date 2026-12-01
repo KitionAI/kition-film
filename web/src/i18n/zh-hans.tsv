@@ -2855,3 +2855,53 @@
 	Quality	质量
 	Bitrate	码率
 	Hide	隐藏
+# File ▸ Export…: the export dialog's fields (exportOptions.ts), and File ▸ Properties…'s facts.
+	Video codec	视频编码
+	ProRes profile	ProRes 配置
+	DNxHR profile	DNxHR 配置
+	APV profile	APV 配置
+	OP-Atom (picture and each sound channel in files of their own)	OP-Atom（画面和每个声道各存一个文件）
+	Time span	时间范围
+	Entire sequence	整个序列
+	In to Out	入点到出点
+	Work area	工作区
+	Start	开始
+	End	结束
+	Frame rate	帧率
+	Keep transparency	保留透明度
+	Bitrate mode	码率模式
+	Constant bitrate	固定码率
+	Variable bitrate, 1 pass	可变码率，一次编码
+	Variable bitrate, 2 passes	可变码率，两次编码
+	Constant quality	固定质量
+	Maximum bitrate	最大码率
+	Keyframe distance	关键帧间隔
+	Hardware encoding	硬件编码
+	When available	可用时
+	Tone-map HDR to SDR	HDR 色调映射为 SDR
+	Sound	声音
+	Loudness	响度
+	Burn in captions	将字幕烧录到画面
+	Caption file	字幕文件
+	Sound media	声音媒体
+	Embedded	嵌入
+	Separate files	单独的文件
+	Linked	链接
+	Sound file type	声音文件类型
+	Sample rate	采样率
+	Bit depth	位深度
+	16-bit	16 位
+	24-bit	24 位
+	Only the used ranges and handles	只保留用到的范围和余量
+	Handles	余量
+	Render clip effects	渲染剪辑效果
+	One mono file per channel	每个声道一个单声道文件
+	Video mixdown	视频混合输出
+	Mixdown file type	混合输出文件类型
+	512-byte sectors	512 字节扇区
+	Composition name	合成名称
+	Sequences	序列数
+	Frame size	画面大小
+	APV	APV
+	AIFF	AIFF
+	Save a Copy…	保存副本…

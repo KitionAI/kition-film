@@ -1,9 +1,10 @@
 // Imports carry `.ts` and the JSON its import attribute so `node --test` loads these modules as they are.
-import type { MenuRow } from '@kition/sdk/editor'
+import type { FileMenuRow, MenuRow } from '@kition/sdk/editor'
 import upstream from '../../parity/film-upstream.json' with { type: 'json' }
 import { kitCommand } from '../../parity/renames.ts'
 import { monitorViewChecked, type MonitorViews } from '../monitors/monitorView.ts'
 import { HELP_ROWS, KIT_TAKEOVERS } from './kitMenus.ts'
+import { isHiddenOnWeb } from './hidden.ts'
 
 /** Upstream's `menus.rs` `MENUS`: the menu bar, in order. */
 export const MENUS = ['File', 'Edit', 'Clip', 'Sequence', 'Markers', 'Graphics and Titles', 'View', 'Window', 'Help'] as const
@@ -134,4 +135,36 @@ export function menuChecked({ workspace, views, focused, dynamicWaveforms = true
     }
     return id.startsWith('view.') ? monitorViewChecked(views, id, focused) : undefined
   }
+}
+
+/** The File menu's rows that are KitCommon's own (CM-S1): `fileMenu` draws them, with the shared labels. */
+const SHARED_FILE_COMMANDS: ReadonlySet<string> = new Set(['file.import', 'file.saveCopy', 'file.export', 'file.print', 'file.properties'])
+
+/**
+ * Film's own rows of the File menu (KitCommon CM-S1's fourth group), from the catalog's File rows:
+ * every row but the shared ones (Import…, Save a Copy…, Export…, which `fileMenu` draws) and those
+ * a browser hides, in the catalog's order, with their submenus (New ▸, Import From ▸, Export ▸,
+ * Get Media File Properties for ▸, Project Settings ▸). A submenu is where its first row is.
+ */
+export function fileMenuRows(rows: readonly MenuRow[]): FileMenuRow[] {
+  type Node = { label: string; rows: Node[] } | { label: string; command: string; shortcut?: string | null }
+  const top: Node[] = []
+  const submenus = new Map<string, Node[]>()
+  for (const row of rows) {
+    const command = row.command.startsWith('kit:') ? row.command.slice('kit:'.length) : row.command
+    if (row.command === '---' || SHARED_FILE_COMMANDS.has(command) || isHiddenOnWeb(row)) continue
+    let into = top
+    for (let depth = 1; depth < row.path.length; depth += 1) {
+      const key = row.path.slice(0, depth + 1).join('/')
+      let found = submenus.get(key)
+      if (!found) {
+        found = []
+        submenus.set(key, found)
+        into.push({ label: row.path[depth]!, rows: found })
+      }
+      into = found
+    }
+    into.push({ label: row.label, command: row.command, ...(row.shortcut ? { shortcut: row.shortcut } : {}) })
+  }
+  return top as FileMenuRow[]
 }

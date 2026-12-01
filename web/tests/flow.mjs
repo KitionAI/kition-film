@@ -1363,25 +1363,28 @@ try {
     await until(async () => (await kit.getByTestId('film-header-workspaces').textContent()).trim() === workspaceFrom, 20)
     step('the engine binds the registered UI commands: Shift+L shuttles slowly, Alt+= makes audio tracks taller, Alt+Shift+9 shows All Panels', slowPlayed && taller && allPanels && workspaceFrom === zh('Editing').toUpperCase(), JSON.stringify({ slowPlayed, taller, heightFrom, allPanels, workspaceFrom }))
   }
-  // The running export shows on the status bar's right, with a progress bar and Cancel (upstream
-  // `lib.rs` `job_status`); Cancel stops it, and no movie is written.
+  // The running export shows its progress in the export dialog (File ▸ Export…, the frame's export
+  // button), with Stop (KitCommon CM-F13); Stop stops it, and no movie is written.
   {
     const movies = () => page.evaluate(() => [...window.devHost.files.keys()].filter((name) => name.endsWith('.mp4')).length)
     const moviesBefore = await movies()
     await kit.getByTestId('film-export').click()
-    const shown = await until(async () => (await kit.getByTestId('film-exporting').count()) === 1, 100)
-    const label = shown ? await kit.getByTestId('film-exporting').textContent() : null
-    const bar = shown ? await kit.getByTestId('film-exporting-progress').getAttribute('aria-valuenow') : null
-    const buttonBusy = await kit.getByTestId('film-export').isDisabled()
-    await kit.getByTestId('film-exporting-cancel').click().catch(() => undefined)
-    const gone = await until(async () => (await kit.getByTestId('film-exporting').count()) === 0, 100)
+    await kit.getByTestId('film-export-dialog-export').click()
+    const progress = kit.getByTestId('film-export-dialog-progress')
+    const shown = await until(async () => (await progress.count()) === 1, 100)
+    const label = shown ? await progress.textContent() : null
+    const bar = shown && (await until(async () => (await progress.locator('[role="progressbar"]').getAttribute('aria-valuenow').catch(() => null)) != null, 100)) ? await progress.locator('[role="progressbar"]').getAttribute('aria-valuenow') : null
+    const buttonBusy = await kit.getByTestId('film-export-dialog-export').isDisabled()
+    await kit.getByTestId('film-export-dialog-stop').click().catch(() => undefined)
+    const gone = await until(async () => (await progress.count()) === 0, 100)
     await hold(300)
     const moviesAfter = await movies()
     await checkIds()
-    step('the running export shows on the status bar with its progress and Cancel, which stops it', shown && new RegExp(`^${escapeRegExp(zh('Exporting'))}… \\d+%`).test(label ?? '') && bar != null && buttonBusy && gone && moviesAfter === moviesBefore, JSON.stringify({ shown, label, bar, buttonBusy, gone, moviesBefore, moviesAfter }))
-    if (await kit.getByTestId('film-message').count()) await kit.getByTestId('film-message').click()
+    await kit.getByTestId('film-export-dialog-cancel').click().catch(() => undefined)
+    step('the running export shows in the export dialog with its progress and Stop, which stops it', shown && (label ?? '').trim().length > 0 && bar != null && buttonBusy && gone && moviesAfter === moviesBefore, JSON.stringify({ shown, label, bar, buttonBusy, gone, moviesBefore, moviesAfter }))
   }
   await kit.getByTestId('film-export').click()
+  await kit.getByTestId('film-export-dialog-export').click()
   await until(async () => (await page.evaluate(() => [...window.devHost.files.keys()])).some((name) => name.startsWith('films/') && name.endsWith('.mp4')), 1200)
   const movie = await page.evaluate(() => {
     const name = [...window.devHost.files.keys()].find((key) => key.startsWith('films/') && key.endsWith('.mp4'))
@@ -4098,7 +4101,7 @@ try {
         let hits = null
         const timelineCancel = await previewThenCancel({
           open: async () => {
-            await fromMenu('edit.find')
+            await fromMenu('project.find')
             await kit.getByTestId('film-dialog-find').waitFor({ timeout: 10000 })
           },
           // It opens on the last project Find's text, "tone", which no clip matches: the strip says
@@ -5457,7 +5460,7 @@ try {
       const realBefore = (await waitForEngine(page, (state) => state.details?.sequence?.selection?.includes(B.clip))).details.sequence.selection
       let shown = null
       const result = await previewThenCancel({
-        open: openFake({ id: 'edit.find', family: 'find', title: 'Find', prefix: 'find', preview: ['selection'], draft: { scope: 'timeline', text: A.name ?? 'bars' } }),
+        open: openFake({ id: 'project.find', family: 'find', title: 'Find', prefix: 'find', preview: ['selection'], draft: { scope: 'timeline', text: A.name ?? 'bars' } }),
         change: null,
         expectPreview: async () => {
           const drawn = await until(async () => (await kit.locator('[data-testid^="film-clip-"][data-preview-selected]').count()) > 0, 60)
@@ -5543,7 +5546,7 @@ try {
       const stateBefore = JSON.stringify((await person([{ command: 'state.inspect', params: {} }])).completed[0].result?.project_selection ?? [])
       let shown = null
       const result = await previewThenCancel({
-        open: openFake({ id: 'edit.find', family: 'find', title: 'Find', prefix: 'find', preview: ['selection'], draft: { scope: 'project', text: findText } }),
+        open: openFake({ id: 'project.find', family: 'find', title: 'Find', prefix: 'find', preview: ['selection'], draft: { scope: 'project', text: findText } }),
         change: null,
         expectPreview: async () => {
           const drawn = await until(async () => (await kit.locator('[data-testid="film-project"] [data-preview-selected]').count()) > 0, 60)

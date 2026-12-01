@@ -32,7 +32,7 @@ test('F40 opacity keyframes blend two video tracks in linear light; disabling th
       await expect.poll(async () => (await film.sequence()).video[1].items[0].enabled).toBe(false)
     }
     const path = disabled ? 'films/Sample 2.mp4' : 'films/Sample.mp4'
-    await film.kit.getByTestId('film-export').click()
+    await film.exportMovie()
     await expect.poll(() => page.evaluate(path => window.devHost.files.has(path), path), { timeout: 30_000 }).toBe(true)
     const movie = testInfo.outputPath(disabled ? 'upper-disabled.mp4' : 'animated-opacity.mp4')
     writeFileSync(movie, Buffer.from(await page.evaluate(path => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), path)))

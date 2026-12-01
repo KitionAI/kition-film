@@ -131,7 +131,7 @@ test('F51 multicam camera cuts and Flatten retain all exported red/blue frames a
       await film.saveReopen()
     }
     const path = flattened ? 'films/Sample 2.mp4' : 'films/Sample.mp4'
-    await film.kit.getByTestId('film-export').click()
+    await film.exportMovie()
     await expect.poll(() => page.evaluate(path => window.devHost.files.has(path), path), { timeout: 30_000 }).toBe(true)
     const movie = testInfo.outputPath(flattened ? 'flattened.mp4' : 'multicam.mp4')
     writeFileSync(movie, Buffer.from(await page.evaluate(path => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), path)))
