@@ -1314,8 +1314,8 @@ function IconView({ rows, size, font, hoverScrub, touchScrub, ui, ...props }: Vi
  *
  * A left press can start the card's drag, so it only lets go of the field or button at once and
  * gives the keys home when the press ends (released, or the drag dropped): Gallery `keepFocus`
- * puts the keys back where they were when the card takes them on the press, and keys moved while
- * the card takes them stop its drag before it starts.
+ * puts the keys back where they were (the editor too) when the card takes them on the press, and
+ * keys moved while the card takes them stop its drag before it starts.
  */
 function pressGivesKeysHome(event: ReactPointerEvent<HTMLDivElement>) {
   if (event.button !== 0 && event.button !== 2) return
@@ -1324,11 +1324,12 @@ function pressGivesKeysHome(event: ReactPointerEvent<HTMLDivElement>) {
   if (!target || !card || target.closest('input, textarea, button')) return
   const home = card.closest<HTMLElement>('.kui-floating-panel') ?? card.closest<HTMLElement>('.kui-app')
   const active = document.activeElement
-  if (!home || active === home || (active instanceof Node && card.contains(active))) return
+  if (!home || (active instanceof Node && card.contains(active))) return
   if (event.button === 2) {
-    home.focus({ preventScroll: true })
+    if (active !== home) home.focus({ preventScroll: true })
     return
   }
+  // The editor itself lets go too: Gallery would give the keys back to it as the card takes them.
   if (active instanceof HTMLElement) active.blur()
   const ended = new AbortController()
   const settle = () => {
