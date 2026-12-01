@@ -578,7 +578,8 @@ fn file_export_refuses_parameters_of_other_formats() {
     let mut s = demo();
     for (params, says) in [
         (json!({"format": "edl", "path": path("a.edl"), "quality": 50}), "`quality` does not apply to edl"),
-        (json!({"format": "wav", "path": path("a.wav"), "width": 640, "height": 360}), "`width` does not apply to wav"),
+        (json!({"format": "wav", "path": path("a.wav"), "width": 640}), "`width` does not apply to wav"),
+        (json!({"format": "wav", "path": path("a.wav"), "height": 360}), "`height` does not apply to wav"),
         (json!({"format": "png", "path": path("a.png"), "codec": "h264"}), "`codec` does not apply to png"),
         (json!({"format": "mp4", "path": path("a.mp4"), "alpha": true}), "`alpha` does not apply to mp4"),
         (json!({"format": "mp4", "path": path("a.mp4"), "opAtom": true}), "`opAtom` does not apply to mp4"),

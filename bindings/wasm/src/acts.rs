@@ -202,6 +202,8 @@ fn object_type(id: &str, name: &str) -> Option<&'static str> {
         "clip" | "clips" | "left" | "right" => "Clip",
         "reference" if id == "clip.synchronize" => "Clip",
         "item" | "items" | "fromItem" | "sequence" | "sequences" => "Item",
+        // the media items an Avid Log Exchange lists
+        "ids" if id == "file.export" => "Item",
         "reference" if id == "clip.addMulticam" => "Item",
         "bin" if matches!(id, "project.searchBinItems" | "project.editSearchBin" | "project.deleteSearchBin") => return None,
         "bin" => "Bin",
