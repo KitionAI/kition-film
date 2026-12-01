@@ -46,7 +46,7 @@ pub const LINKED_MODE_COMMANDS: &[&str] = &[
     "edit.removeAttributes",
     "edit.delete",
     "edit.rippleDelete",
-    "edit.findNext",
+    "project.findNext",
     "clip.audioGain",
     "clip.speedDuration",
     "clip.audioPeak",
@@ -144,7 +144,7 @@ pub const LINKED_MODE_COMMANDS: &[&str] = &[
 pub const TRACK_TARGET_ACTIVE_COMMANDS: &[&str] = &[
     "edit.paste",
     "edit.pasteInsert",
-    "edit.findNext",
+    "project.findNext",
     "clip.frameHold",
     "clip.insertFrameHoldSegment",
     "clip.revealInProject",

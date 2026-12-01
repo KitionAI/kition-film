@@ -61,7 +61,7 @@ pub const PREVIEW_COMMANDS: &[&str] = &[
     "sequence.simplify",
     // Find, search bins, and Automate to Sequence
     "clip.automateToSequence",
-    "edit.find",
+    "project.find",
     "bin.addSearch",
     // Scene Edit Detection, markers, and Project Settings
     "clip.sceneEditDetection",
@@ -604,7 +604,7 @@ mod tests {
             "clip.nest" => json!({ "name": "Nested Sequence 01" }),
             "clip.speedDuration" => json!({ "speed": 50.0 }),
             "clip.synchronize" => json!({ "method": "in", "clips": [ids.red, ids.blue] }),
-            "edit.find" => json!({ "text": "Color" }),
+            "project.find" => json!({ "text": "Color" }),
             "item.newColorMatte" => json!({ "color": "#00ff00", "seconds": 5.0 }),
             "bin.addSearch" => json!({ "column": "Name", "operator": "contains", "text": "tone" }),
             "sequence.new" => json!({ "name": "Sequence 02" }),
@@ -1181,7 +1181,7 @@ mod tests {
             assert!(listed(&diff, "clips", "added").is_empty() && listed(&diff, "clips", "removed").is_empty());
 
             // Find: the selection only
-            doc.preview_begin("edit.find", json!({ "text": "tone" })).unwrap();
+            doc.preview_begin("project.find", json!({ "text": "tone" })).unwrap();
             let diff = doc.preview_diff().unwrap();
             for part in ["sequences", "tracks", "clips", "items", "bins", "markers", "captions"] {
                 assert!(quiet(&diff, part), "{part} in {diff}");
@@ -1501,7 +1501,7 @@ mod tests {
         timed("previewDiff after Add Tracks", &mut || drop(doc.preview_diff().unwrap()));
         timed("previewBegin marker.addFlashCue", &mut || drop(doc.preview_begin("marker.addFlashCue", json!({ "name": "Cue" })).unwrap()));
         timed("previewDiff after a marker", &mut || drop(doc.preview_diff().unwrap()));
-        timed("previewBegin edit.find (selection only)", &mut || drop(doc.preview_begin("edit.find", json!({ "text": "Color" })).unwrap()));
+        timed("previewBegin project.find (selection only)", &mut || drop(doc.preview_begin("project.find", json!({ "text": "Color" })).unwrap()));
         timed("previewDiff after Find (the project shared)", &mut || drop(doc.preview_diff().unwrap()));
         let size = |value: &Value| value.to_string().len();
         eprintln!("project: {clips} clips, inspect {} bytes, undo steps {undo}", size(&doc.inspect().unwrap()));

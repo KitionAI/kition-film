@@ -598,8 +598,8 @@ multi-camera clip = nested source + TrackItem::multicam {enabled, angle}
 ## 6. Export jobs (`kition-film-export`)
 
 ```text
-file.export {format, path?, preset?, codec?, settings?, range?, …}  export.quick {preset?, path?}
-  → engine::export_tools: preset ⊕ settings JSON ⊕ flat overrides → ExportSettings; range resolved
+file.export {format, path?, sequence?, preset?, codec?, settings?, timeSpan?, …}
+  → engine::export_tools: preset ⊕ settings JSON ⊕ flat overrides → ExportSettings; time span resolved
   → a Job {id, label, progress, result} on a background thread (export.queue.* runs them in order)
   → export: per output frame render (output rate) → fit into the output frame → overlays → limiter
             → encode in order → mux; audio mixed at the output rate, folded to mono/stereo,
@@ -653,7 +653,12 @@ formats and merges the result into the project as one undoable step (AAF / OMF e
 written next to the document first), and `file.export` writes them: its `format` is `edl`, `xml`,
 `fcpxml`, `otio`, `aaf` or `omf` here, beside the media formats (`mp4`, `mov`, `mxf`, `png`, `tif`,
 `bmp`, `gif`, `wav`, `aif`) and `ale` (a log of media). `format` is required; any other value, and
-a parameter that belongs to another format, is a parameter error and nothing is written. For AAF and
+a parameter that belongs to another format, is a parameter error and nothing is written; each
+parameter's description names its formats (`Formats: mp4, mov, mxf.`, KitCommon 1.0 CM-F3). In the
+web kit (`bindings/wasm`) the files come back as outputs (engine contract E16): a call without `path`
+is named after the document, a media export answers its `job`, which the extra `exportStep(job, ms)`
+advances (`{finished, progress, phrase, result | error}`, the files under `result.outputs`) and
+`exportCancel(job)` stops; the editor takes each file with `takeOutput` and the host writes it. For AAF and
 OMF the engine (`engine::aaf_omf`) first prepares the audio the document references: it lists the
 used ranges (`interchange::essence::audio_needs`), decodes or renders them (clip effects through the
 export audio pipeline), embeds them or writes WAV / AIFF files, and optionally renders a video

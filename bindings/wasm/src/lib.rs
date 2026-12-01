@@ -62,6 +62,33 @@ use kition_kit::raster::{self, Frame};
 use kition_kit::{CallContext, KitCommand, KitDocument};
 use serde_json::{Value, json};
 
+/// The formats `file.export` encodes from the sequence as a job (the engine's media formats).
+const MEDIA_FORMATS: &[&str] = &["mp4", "mov", "mxf", "png", "tif", "bmp", "gif", "wav", "aif"];
+
+/// The MIME type of a file the kit writes, by extension: the manifest's `exports` and `formats`, and
+/// the caption files beside a movie.
+fn mime_of(extension: &str) -> &'static str {
+    match extension {
+        "mp4" => "video/mp4",
+        "mov" => "video/quicktime",
+        "mxf" => "application/mxf",
+        "png" => "image/png",
+        "tif" | "tiff" => "image/tiff",
+        "bmp" => "image/bmp",
+        "gif" => "image/gif",
+        "wav" => "audio/wav",
+        "aif" | "aiff" => "audio/aiff",
+        "edl" => "text/plain",
+        "xml" | "fcpxml" => "application/xml",
+        "otio" => "application/json",
+        "ale" => "text/plain",
+        "srt" => "application/x-subrip",
+        "vtt" => "text/vtt",
+        "kfilm" => "application/vnd.kition.film+json",
+        _ => "application/octet-stream",
+    }
+}
+
 /// The project file lives in memory; everything else the project names is a lent file.
 struct KitServices {
     restoring_reread: AtomicBool,
@@ -83,6 +110,18 @@ struct KitServices {
     loudness: Mutex<Option<sound::Loudness>>,
     /// The strips' levels of the last chunks the document and its previews mixed ([`crate::sound`]).
     levels: sound::LevelRing,
+    /// The files `file.export` and `file.saveCopy` made, until the editor takes them (engine
+    /// contract E16, [`FilmDocument::write_files`]).
+    outputs: Mutex<kition_kit::outputs::Outputs>,
+    /// The background exports whose files are handed over when [`FilmDocument::export_step`]
+    /// reports them finished, by job.
+    exports: Mutex<HashMap<u64, PendingFiles>>,
+}
+
+/// What a background export will write: the memory's file names before it began, and its file.
+struct PendingFiles {
+    before: std::collections::HashSet<String>,
+    main: String,
 }
 
 impl Default for KitServices {
@@ -96,6 +135,8 @@ impl Default for KitServices {
             journal_seen: AtomicUsize::new(0),
             loudness: Mutex::default(),
             levels: Mutex::default(),
+            outputs: Mutex::default(),
+            exports: Mutex::default(),
         }
     }
 }
@@ -227,13 +268,116 @@ impl FilmDocument {
         self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).remove(path).map(|bytes| bytes.to_vec())
     }
 
-    /// Advances a background export (`file.export` of a media format without `wait` returns its
-    /// job id) for up to `budget_ms`, and reports it: progress 0 to 1, seconds left, finished,
-    /// result or error.
-    /// The engine has no threads in WebAssembly, so the host calls this until it is finished.
+    /// Advances a background export (`file.export` of a media format without `path` answers its
+    /// `job`) for up to `budget_ms`, and reports it as KitCommon 1.0 section 3.1 says: `{finished,
+    /// progress, phrase, etaSeconds}`, and once finished either `result` (what a short export
+    /// answers: the files as `outputs`, with the encoder's report) or `error`.
+    /// The engine has no threads in WebAssembly, so the editor calls this until it is finished.
     pub fn export_step(&mut self, job: u64, budget_ms: u32) -> Result<Value, String> {
         self.session.pump_jobs(std::time::Duration::from_millis(u64::from(budget_ms.clamp(1, 1_000))));
-        self.session.jobs.iter().find(|candidate| candidate.id == job).map(kition_film_engine::Job::to_json).ok_or_else(|| format!("no export {job}"))
+        let report = self
+            .session
+            .jobs
+            .iter()
+            .find(|candidate| candidate.id == job)
+            .map(kition_film_engine::Job::to_json)
+            .ok_or_else(|| format!("no export {job}"))?;
+        let finished = report["finished"] == true;
+        let mut answer = json!({ "finished": finished, "progress": report["progress"], "etaSeconds": report["etaSeconds"] });
+        if let Some(phrase) = report["status"].as_str().filter(|phrase| !phrase.is_empty()) {
+            answer["phrase"] = json!(phrase);
+        }
+        if finished {
+            let pending = self.services.exports.lock().unwrap_or_else(PoisonError::into_inner).remove(&job);
+            if let Some(error) = report["result"]["error"].as_str() {
+                // What the failed export left behind (a caption file) is not handed out.
+                if let Some(pending) = pending {
+                    self.written(&pending.before, &pending.main);
+                }
+                answer["error"] = json!(error);
+            } else {
+                let mut result = report["result"].clone();
+                if let (Some(pending), Some(object)) = (pending, result.as_object_mut()) {
+                    object.insert("outputs".to_owned(), json!(self.keep_outputs(&pending.before, &pending.main)));
+                }
+                answer["result"] = result;
+            }
+        }
+        Ok(answer)
+    }
+
+    /// `file.export` and `file.saveCopy`: the engine writes into this document's memory, and the
+    /// files come back as outputs (engine contract E16) for the editor to write through its host.
+    /// Without `path`, `file.export` names the file after the document (`Edit.kfilm` exports
+    /// `Edit.mp4`); a media export then answers its `job`, whose files [`Self::export_step`] hands
+    /// over. With `path` a media export finishes before it answers (KitCommon 1.0 section 3.1).
+    fn write_files(&mut self, command: &str, mut params: Value) -> Result<Value, String> {
+        let format = params.get("format").and_then(Value::as_str).map(str::to_ascii_lowercase);
+        let media = format.as_deref().is_some_and(|format| MEDIA_FORMATS.contains(&format));
+        let stem = std::path::Path::new(&self.name).file_stem().map_or_else(|| "Untitled".to_owned(), |stem| stem.to_string_lossy().into_owned());
+        if let Some(object) = params.as_object_mut() {
+            let named = object.get("path").is_some_and(|path| !path.is_null());
+            if command == "file.export" && !named {
+                if let Some(format) = &format {
+                    object.insert("path".to_owned(), json!(format!("{stem}.{format}")));
+                }
+            } else if media && named && !object.contains_key("wait") {
+                object.insert("wait".to_owned(), json!(true));
+            }
+        }
+        let main = params.get("path").and_then(Value::as_str).unwrap_or_default().to_owned();
+        let before: std::collections::HashSet<String> = self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).keys().cloned().collect();
+        let mut answer = self.run(command, params)?;
+        let main = answer.get("path").and_then(Value::as_str).map_or(main, str::to_owned);
+        if let Some(job) = answer.get("job").and_then(Value::as_u64)
+            && answer.get("result").is_none()
+        {
+            self.services.exports.lock().unwrap_or_else(PoisonError::into_inner).insert(job, PendingFiles { before, main });
+            return Ok(answer);
+        }
+        let outputs = self.keep_outputs(&before, &main);
+        if let Some(object) = answer.as_object_mut() {
+            object.insert("outputs".to_owned(), json!(outputs));
+        }
+        Ok(answer)
+    }
+
+    /// The files written into memory since `before` (named after `main`: a movie, its numbered
+    /// stills, its caption file, OP-Atom's sound files), and `main` itself, taken out of memory.
+    fn written(&self, before: &std::collections::HashSet<String>, main: &str) -> Vec<(String, Arc<[u8]>)> {
+        let path = std::path::Path::new(main);
+        let stem = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
+        let folder = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+        let mut memory = self.services.memory.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut names: Vec<String> = memory
+            .keys()
+            .filter(|name| {
+                let file = std::path::Path::new(name.as_str());
+                *name != &self.name
+                    && (name.as_str() == main
+                        || (!before.contains(name.as_str())
+                            && file.parent().map(std::path::Path::to_path_buf).unwrap_or_default() == folder
+                            && file.file_name().is_some_and(|file| file.to_string_lossy().starts_with(&stem))))
+            })
+            .cloned()
+            .collect();
+        names.sort();
+        names.into_iter().filter_map(|name| memory.remove(&name).map(|bytes| (name, bytes))).collect()
+    }
+
+    /// [`Self::written`] kept as outputs, each named by its file name, with its type.
+    fn keep_outputs(&self, before: &std::collections::HashSet<String>, main: &str) -> Vec<kition_kit::outputs::OutputInfo> {
+        let files = self.written(before, main);
+        let mut outputs = self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner);
+        files
+            .into_iter()
+            .map(|(name, bytes)| {
+                let file = std::path::Path::new(&name).file_name().map_or_else(|| name.clone(), |file| file.to_string_lossy().into_owned());
+                let extension =
+                    std::path::Path::new(&file).extension().map(|extension| extension.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+                outputs.keep(bytes.to_vec(), &file, mime_of(&extension))
+            })
+            .collect()
     }
 
     /// Advances the document's background jobs (Scene Edit Detection, which a host without threads
@@ -256,8 +400,23 @@ impl FilmDocument {
         json!({ "pending": pending, "revision": session.revision, "job": running.map_or(Value::Null, kition_film_engine::Job::to_json) })
     }
 
-    /// Asks a background export to stop; the next step reports it finished with an error.
-    pub fn cancel_job(&self, job: u64) {
+    /// Runs `command` on the session, then lets the Program monitor and background work settle.
+    fn run(&mut self, command: &str, params: Value) -> Result<Value, String> {
+        let revision = self.session.revision;
+        let result = self.session.execute(command, params);
+        // An edit puts the Program monitor back at rest: a scrub's approximate pictures never
+        // outlive the scrub, whatever the editor does.
+        if self.session.revision != revision {
+            self.services.program.settle();
+        }
+        let result = result.map_err(command_failure)?;
+        self.settle();
+        Ok(result)
+    }
+
+    /// Stops a background job of the document (an export, or a render of preview files): the next
+    /// step reports it finished with an error (KitCommon 1.0's `exportCancel`).
+    pub fn export_cancel(&self, job: u64) {
         if let Some(found) = self.session.jobs.iter().find(|candidate| candidate.id == job) {
             found.progress.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         }
@@ -405,16 +564,14 @@ impl KitDocument for FilmDocument {
         if command == render::RENDER {
             return render::render(&self.session, &params);
         }
-        let revision = self.session.revision;
-        let result = self.session.execute(command, params);
-        // An edit puts the Program monitor back at rest: a scrub's approximate pictures never
-        // outlive the scrub, whatever the editor does.
-        if self.session.revision != revision {
-            self.services.program.settle();
+        if matches!(command, "file.export" | "file.saveCopy") {
+            return self.write_files(command, params);
         }
-        let result = result.map_err(command_failure)?;
-        self.settle();
-        Ok(result)
+        self.run(command, params)
+    }
+
+    fn take_output(&mut self, id: &str, max: Option<usize>) -> Result<Vec<u8>, String> {
+        self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner).take(id, max)
     }
 
     /// The project, the active sequence (tracks, clips, playhead, duration), and history state.
@@ -496,7 +653,7 @@ impl KitDocument for FilmDocument {
             "mode":{
                 "prefs":self.session.prefs,"presets":self.session.presets.user,"exportPresets":self.session.export_presets.user,
                 "exportFavorites":self.session.export_presets.favorites,
-                "exportQueue":{"items":self.session.export_queue.items,"running":self.session.export_queue.running,"quickPreset":self.session.export_queue.quick_preset},
+                "exportQueue":{"items":self.session.export_queue.items,"running":self.session.export_queue.running},
                 "shortcuts":{
                     "revision":self.session.shortcuts.revision,"bindings":self.session.shortcuts.bindings,
                     "preset":self.session.shortcuts.preset,"modified":self.session.shortcuts.modified,
@@ -1415,11 +1572,11 @@ pub mod web {
             self.0.jobs_step(budget_ms).to_string()
         }
 
-        /// Asks an export to stop (see [`FilmDocument::cancel_job`]); an id that is not a whole
-        /// number is an error.
-        #[wasm_bindgen(js_name = cancelJob)]
-        pub fn cancel_job(&self, job: f64) -> Result<(), JsError> {
-            self.0.cancel_job(id(job, "export")?);
+        /// Stops a job (see [`FilmDocument::export_cancel`]); an id that is not a whole number is
+        /// an error.
+        #[wasm_bindgen(js_name = exportCancel)]
+        pub fn export_cancel(&self, job: f64) -> Result<(), JsError> {
+            self.0.export_cancel(id(job, "export")?);
             Ok(())
         }
 
@@ -1786,14 +1943,20 @@ pub(crate) mod tests {
     fn exports_the_sequence_as_mp4() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         let started = std::time::Instant::now();
-        doc.execute(
-            "file.export",
-            json!({ "path": "Edit.mp4", "format": "mp4", "wait": true, "range": "custom", "startSeconds": 0.0, "endSeconds": 1.0 }),
-        )
-        .unwrap();
-        let bytes = doc.take_file("Edit.mp4").expect("the export is in memory");
+        let answer = doc
+            .execute(
+                "file.export",
+                json!({ "path": "Edit.mp4", "format": "mp4", "wait": true, "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 1.0 }),
+            )
+            .unwrap();
+        // The file comes back as an output (engine contract E16), taken once.
+        assert_eq!(answer["outputs"][0]["suggestedName"], "Edit.mp4", "{answer}");
+        assert_eq!(answer["outputs"][0]["mime"], "video/mp4", "{answer}");
+        let id = answer["outputs"][0]["id"].as_str().unwrap().to_owned();
+        let bytes = doc.take_output(&id, None).unwrap();
         assert_eq!(&bytes[4..8], b"ftyp", "an MP4");
-        assert!(doc.take_file("Edit.mp4").is_none(), "taken once");
+        assert!(doc.take_output(&id, None).is_err(), "taken once");
+        assert!(doc.take_file("Edit.mp4").is_none(), "the export is no longer in memory");
         assert!(doc.take_file("Edit.kfilm").is_none(), "the project itself is not handed out");
         eprintln!("exported {} bytes in {:?}", bytes.len(), started.elapsed());
     }
@@ -1801,23 +1964,73 @@ pub(crate) mod tests {
     #[test]
     fn exports_step_by_step_with_progress() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
-        let started = doc
-            .execute("file.export", json!({ "path": "Step.mp4", "format": "mp4", "range": "custom", "startSeconds": 0.0, "endSeconds": 1.0 }))
-            .unwrap();
-        let job = started.get("job").or_else(|| started.get("id")).and_then(Value::as_u64).unwrap_or_else(|| panic!("no job in {started}"));
+        // Without a path the file is named after the document, and the export is a job.
+        let started = doc.execute("file.export", json!({ "format": "mp4", "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 1.0 })).unwrap();
+        let job = started.get("job").and_then(Value::as_u64).unwrap_or_else(|| panic!("no job in {started}"));
         let mut report = json!({});
         // Natively the export runs on a thread; in WebAssembly each step encodes frames.
         for _ in 0..1_000 {
             report = doc.export_step(job, 20).unwrap();
+            assert!(report["progress"].is_number(), "{report}");
             if report["finished"] == true {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         assert_eq!(report["finished"], true, "{report}");
-        assert!(report["result"].get("error").is_none(), "{report}");
-        assert_eq!(&doc.take_file("Step.mp4").unwrap()[4..8], b"ftyp");
+        assert!(report.get("error").is_none(), "{report}");
+        let output = &report["result"]["outputs"][0];
+        assert_eq!(output["suggestedName"], "Edit.mp4", "{report}");
+        let id = output["id"].as_str().unwrap().to_owned();
+        assert_eq!(&doc.take_output(&id, None).unwrap()[4..8], b"ftyp");
         assert!(doc.export_step(9_999, 1).is_err());
+    }
+
+    #[test]
+    fn a_short_export_and_a_copy_answer_their_files() {
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let edl = doc.execute("file.export", json!({ "format": "edl" })).unwrap();
+        assert_eq!(edl["outputs"][0]["suggestedName"], "Edit.edl", "{edl}");
+        let id = edl["outputs"][0]["id"].as_str().unwrap().to_owned();
+        assert!(String::from_utf8(doc.take_output(&id, None).unwrap()).unwrap().contains("TITLE:"), "an EDL");
+        let copy = doc.execute("file.saveCopy", json!({ "path": "Copy.kfilm" })).unwrap();
+        assert_eq!(copy["outputs"][0]["suggestedName"], "Copy.kfilm", "{copy}");
+        let id = copy["outputs"][0]["id"].as_str().unwrap().to_owned();
+        assert!(FilmDocument::open("Copy.kfilm", &doc.take_output(&id, None).unwrap()).is_ok(), "a project");
+    }
+
+    #[test]
+    fn file_export_names_the_formats_of_each_parameter_and_refuses_the_others() {
+        let doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let commands = doc.commands();
+        let export = commands.iter().find(|command| command.id == "file.export").unwrap();
+        let schema = export.schema.as_ref().and_then(Value::as_object).unwrap();
+        for (name, node) in schema {
+            let described = node["description"].as_str().unwrap_or_default();
+            match kition_film_engine::export_tools::export_param_formats(name) {
+                Some(formats) if formats.len() < kition_film_engine::export_tools::EXPORT_FORMATS.len() => {
+                    assert!(described.starts_with(&format!("Formats: {}.", formats.join(", "))), "{name}: {described}");
+                }
+                _ => assert!(!described.contains("Formats:"), "{name}: {described}"),
+            }
+        }
+        assert_eq!(schema["format"]["required"], true);
+        let mut doc = doc;
+        let refused = doc.execute("file.export", json!({ "format": "wav", "codec": "h264" })).unwrap_err();
+        assert!(refused.contains("codec") && refused.contains("wav"), "{refused}");
+    }
+
+    #[test]
+    fn file_properties_answers_the_projects_facts_and_no_metadata() {
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let revision = doc.revision();
+        let answer = doc.execute("file.properties", json!({})).unwrap();
+        let facts = answer["facts"].as_array().unwrap();
+        let fact = |label: &str| facts.iter().find(|fact| fact["label"] == label).map(|fact| fact["value"].clone());
+        assert!(fact("Project").is_some() && fact("Sequences").is_some() && fact("Frame size").is_some(), "{answer}");
+        assert_eq!(answer["metadata"], json!({}));
+        assert_eq!(doc.revision(), revision, "a read");
+        assert!(doc.execute("file.properties", json!({ "set": { "title": "x" } })).is_err(), "a project has no metadata to set");
     }
 
     #[test]

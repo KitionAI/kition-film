@@ -45,7 +45,6 @@ pub const PATHS: &[(&str, &str)] = &[
     ("file.exportFrame", "source snapshot, optional import"),
     ("file.exportFrame", "program snapshot, optional import"),
     ("file.export", "render snapshot / queue snapshot"),
-    ("export.quick", "render snapshot / queue snapshot"),
     ("export.queue.add", "render snapshot / queue snapshot"),
     ("file.export", "external snapshot"),
     ("file.export", "external audio/interchange snapshot"),
@@ -62,7 +61,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../src/files.rs")) == 0x456cb8daefd097e2
+        && hash(include_str!("../../src/files.rs")) == 0xde652c9d4c7ce4b4
         && hash(include_str!("../../../headless/src/main.rs")) == 0x6fb9589514356e99
         && hash(include_str!("../../src/collab.rs")) == 0xb76d71ab06b797e4
 }

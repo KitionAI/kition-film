@@ -189,7 +189,7 @@ pub const PREMIERE: &[Entry] = &[
     ("export.queue.add", "Alt+Shift+M", ""),
     ("file.mediaProperties", "Cmd+Shift+H", ""),
     ("edit.pasteAttributes", "Cmd+Alt+V", ""),
-    ("edit.find", "Cmd+F", ""),
+    ("project.find", "Cmd+F", ""),
     ("edit.editOriginal", "Cmd+E", ""),
     ("clip.makeSubclip", "Cmd+U", ""),
     ("clip.audioChannels", "Shift+G", ""),

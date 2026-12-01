@@ -13,25 +13,25 @@ pub const PATHS: &[(&str, &str)] = &[
     ("edit.selectLabelGroup", "project selection"),
     ("edit.removeUnused", "global"),
     ("edit.consolidateDuplicates", "global"),
-    ("edit.find", "project scope"),
-    ("edit.find", "timeline scope"),
-    ("edit.findNext", "last find"),
+    ("project.find", "project scope"),
+    ("project.find", "timeline scope"),
+    ("project.findNext", "last find"),
 ];
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xc694e5f50447828d
-        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xa5131c839bf170b7
+        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xc6de3c9456be1602
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     let mut out = vec!["whole-query-container"];
     if matches!(command, "edit.selectAllMatching" | "edit.selectLabelGroup" | "edit.consolidateDuplicates") {
         out.push("coarse-selection-state");
     }
-    if matches!(command, "edit.find" | "edit.findNext" | "edit.removeUnused" | "edit.consolidateDuplicates") {
+    if matches!(command, "project.find" | "project.findNext" | "edit.removeUnused" | "edit.consolidateDuplicates") {
         out.push("coarse-active-state");
     }
-    if matches!(command, "edit.find" | "edit.findNext") {
+    if matches!(command, "project.find" | "project.findNext") {
         out.extend(["coarse-time-state", "coarse-mode-state"]);
     }
     out
@@ -66,11 +66,12 @@ fn project_queries_hold_complete_candidates_including_empty_and_off_playhead_set
                 assert!(spec.name_field.is_none() && spec.index.is_none() && !spec.index_numbers && !spec.index_reversed);
                 for scope in ["project", "timeline"] {
                     for within in ["all", "clips", "markers"] {
-                        if command == "edit.findNext" {
-                            let _ = doc.execute("edit.find", json!({"scope":scope,"text":"Candidate","in":within}));
+                        if command == "project.findNext" {
+                            let _ = doc.execute("project.find", json!({"scope":scope,"text":"Candidate","in":within}));
                         }
                         for named in [None, Some(json!([])), Some(json!([clip])), Some(json!([clip as f64]))] {
-                            let mut params = if command == "edit.find" { json!({"scope":scope,"text":"Candidate","in":within}) } else { json!({}) };
+                            let mut params =
+                                if command == "project.find" { json!({"scope":scope,"text":"Candidate","in":within}) } else { json!({}) };
                             if command == "edit.selectAllMatching"
                                 && let Some(named) = named
                             {

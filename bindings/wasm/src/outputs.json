@@ -2836,6 +2836,31 @@
   },
   "type": "object"
  },
+ "file.properties": {
+  "additionalProperties": false,
+  "properties": {
+   "facts": {
+    "items": {
+     "additionalProperties": false,
+     "properties": {
+      "label": {
+       "type": "string"
+      },
+      "value": {
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "type": "array"
+   },
+   "metadata": {
+    "additionalProperties": true,
+    "type": "object"
+   }
+  },
+  "type": "object"
+ },
  "project.items": {
   "additionalProperties": true,
   "properties": {

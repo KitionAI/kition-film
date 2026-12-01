@@ -56,7 +56,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     } else if command.starts_with("marker.") || command == "sequence.showThroughEdits" {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/sequence_tools.rs")), 0xf1446837204154ad)
     } else {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")), 0x2d5f7331ec172697)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")), 0xa50aa43e1e5e3b6c)
     };
     hash(source) == reviewed
 }

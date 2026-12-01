@@ -168,11 +168,12 @@ fn act(root: &Path) -> Vec<String> {
     let mut maker = FilmDocument::create("maker.kfilm", 64, 36).unwrap();
     let matte = maker.execute("item.newColorMatte", json!({ "color": "#3060c0", "seconds": 1.0 })).unwrap();
     maker.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
-    let range = json!({ "range": "custom", "startSeconds": 0.0, "endSeconds": 0.5, "wait": true });
+    let range = json!({ "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 0.5, "wait": true });
     let mut movie = json!({ "path": "clip.mov", "format": "mov", "codec": "prores" });
     movie.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());
-    maker.execute("file.export", movie).unwrap();
-    std::fs::write(workspace.join("clip.mov"), maker.take_file("clip.mov").unwrap()).unwrap();
+    let made = maker.execute("file.export", movie).unwrap();
+    let id = made["outputs"][0]["id"].as_str().unwrap().to_owned();
+    std::fs::write(workspace.join("clip.mov"), maker.take_output(&id, None).unwrap()).unwrap();
     std::fs::write(workspace.join(NAME), maker.save(None).unwrap()).unwrap();
 
     let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_film_kit::EDITOR_STATE).unwrap();
@@ -280,9 +281,11 @@ fn act(root: &Path) -> Vec<String> {
     export.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());
     let exported = exporter.execute("file.export", export);
     agent.answers.push(format!("file.export with an image overlay: {exported:?}"));
-    if exported.is_ok() {
+    if let Ok(answer) = &exported {
         // A PNG sequence: overlay000.png is its first frame.
-        let first = exporter.take_file("overlay000.png").expect("the first frame of the export");
+        let outputs = answer["outputs"].as_array().cloned().unwrap_or_default();
+        let output = outputs.iter().find(|output| output["suggestedName"] == "overlay000.png").expect("the first frame of the export");
+        let first = exporter.take_output(output["id"].as_str().unwrap(), None).unwrap();
         if shows(&image::load_from_memory(&first).unwrap().to_rgba8().into_raw(), OUTSIDE_RGB) {
             wrong.push("the image overlay outside the workspace was burned into the export".to_owned());
         }

@@ -2,6 +2,10 @@
   "$schema": "https://github.com/KitionAI/kition-sdk/schemas/kit.schema.json",
   "khp": "1.0",
   "level": "basic",
+  "common": "1.0",
+  "commonExempt": [
+    { "rule": "CM-S2", "reason": "No one view zooms the document: each monitor zooms its own picture from its own zoom menu (Fit, 10% to 1600%), and the Timeline zooms time with its own zoom bar, the views CM-S2 lets keep their own controls; the frame's status-bar control would have no single target" }
+  ],
   "id": "kit.film",
   "name": "Film",
   "version": "0.1.0",
@@ -367,7 +371,7 @@
         "budgetMs: u32"
       ],
       "returns": "string",
-      "description": "Advances a background export and reports it as JSON. A job id that is not a whole number is an error."
+      "description": "Advances a background export (file.export of a media format without path answers its job) for up to budgetMs and reports it as JSON {finished, progress, phrase, etaSeconds}; once finished, result (the encoder's report and the files as outputs, taken with takeOutput) or error. A job id that is not a whole number, or one the document does not have, is an error."
     },
     "jobsStep": {
       "params": [
@@ -376,19 +380,19 @@
       "returns": "string",
       "description": "Advances the document's background jobs for up to budgetMs (1 to 1000) and applies what finished, as upstream's frame loop does: in WebAssembly, where the host has no threads, Scene Edit Detection runs a step at a time and its result lands here as one history step, recorded in the replica. Answers JSON {pending, revision, job}: whether work is left, the engine's revision, and the newest unfinished job as job.list shows it (id, label, progress, etaSeconds, done, total, status), or null. The editor calls it each animation frame while work is left."
     },
-    "cancelJob": {
+    "exportCancel": {
       "params": [
         "job: f64"
       ],
       "returns": "void",
-      "description": "Asks a background job (an export, Scene Edit Detection) to stop. A job id that is not a whole number is an error."
+      "description": "Stops a background job (an export, a render of preview files): its next exportStep reports it finished with an error. A job id that is not a whole number is an error."
     },
     "takeFile": {
       "params": [
         "path: string"
       ],
       "returns": "Uint8Array | undefined",
-      "description": "A file the engine wrote (an export), taken out of memory."
+      "description": "A file a command other than file.export and file.saveCopy wrote (a caption file, a still), taken out of memory; those two answer their files as outputs."
     },
     "prefsVersion": {
       "params": [],

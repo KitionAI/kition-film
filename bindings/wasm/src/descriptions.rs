@@ -235,10 +235,10 @@ pub fn description(id: &str) -> &'static str {
         "edit.editOriginal" => {
             "Answers the media file paths of the selected clips or `items` so the host opens them in their original applications; changes nothing."
         }
-        "edit.find" => {
+        "project.find" => {
             "Finds project items (`scope` project) or timeline clips (timeline) by `column` and `operator` with `text`, or several `rows` (`matchAll`); selects and reveals the first match. Answers it and the match count."
         }
-        "edit.findNext" => "Selects and reveals the next match of the last edit.find search. Needs a previous edit.find.",
+        "project.findNext" => "Selects and reveals the next match of the last project.find search. Needs a previous project.find.",
         "edit.label" => "Sets the color `label` (Violet, Iris, Caribbean…) of the selected timeline clips and Project panel items.",
         "edit.label.blue" => "Sets the Blue color label on the selected (or listed `clips`) timeline clips and Project panel (`items`) items.",
         "edit.label.brown" => "Sets the Brown color label on the selected (or listed `clips`) timeline clips and Project panel (`items`) items.",
@@ -367,9 +367,6 @@ pub fn description(id: &str) -> &'static str {
         "export.queue.retry" => "Re-queues failed or cancelled export `id`; `start` starts the queue.",
         "export.queue.start" => "Starts encoding the queued exports in order; `wait` blocks until the queue finishes.",
         "export.queue.stop" => "Pauses the export queue after the current job.",
-        "export.quick" => {
-            "Exports the active sequence immediately with `preset` (default the Quick Export preset) to `path` (default next to the project); `wait` blocks."
-        }
         "export.resolve" => "Answers the full export settings a preset plus overrides would use, and the output path, without exporting.",
         "file.autoSaveNow" => "Writes an auto-save of the current project immediately (sessions with auto-save running). Answers the file written.",
         "file.autoSaveStatus" => "Reads the auto-save state: whether it runs, its preferences, data folder and the last save time.",
@@ -915,6 +912,9 @@ pub fn description(id: &str) -> &'static str {
         "project.freeform.unstack" => "Splits the stack holding the listed or selected `items` back into separate cards.",
         "project.ingestSettings" => {
             "Reads or sets the project's ingest settings: `enabled`, `action` copy|transcode|createProxies|copyAndCreateProxies, `destination` folder and transcode `preset`."
+        }
+        "file.properties" => {
+            "Reads the project's facts for File ▸ Properties: its name, how many sequences and media items it has, and the active sequence's frame size, rate, duration and tracks; a project has no metadata to change."
         }
         "file.inspect" => {
             "Reads the whole project: bins and items with ids, kinds (media, sequence, generators), durations, frame rates and media paths. Read first to find item ids."

@@ -12,7 +12,7 @@
 //! | `file.export {format: "ale"}` | an Avid Log Exchange of the selected or listed media (`export_ale`) |
 //! | `file.mediaPropertiesFile` / `file.mediaProperties` | File ▸ Get Media File Properties for ▸ File… / Selection… (⇧⌘H) |
 //! | `file.projectSettings.general` / `.scratchDisks` | File ▸ Project Settings ▸ General… / Scratch Disks… |
-//! | `edit.find` / `edit.findNext` | Edit ▸ Find… (⌘F) / Find Next |
+//! | `project.find` / `project.findNext` | Edit ▸ Find… (⌘F) / Find Next |
 //! | `edit.editOriginal` | Edit ▸ Edit Original (⌘E): the frontend opens the files |
 //! | `clip.editOffline` | Clip ▸ Edit Offline… |
 //! | `clip.sourceSettings` | Clip ▸ Source Settings… |
@@ -179,8 +179,8 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             project_settings_scratch,
         ),
         // ---------------- Edit ----------------
-        spec("edit.find", "Find…", &["Edit"], Some("Cmd+F"), FIND_PARAMS, always, find),
-        spec("edit.findNext", "Find Next", &["Edit"], None, "{}", has_find, find_next),
+        spec("project.find", "Find…", &["Edit"], Some("Cmd+F"), FIND_PARAMS, always, find),
+        spec("project.findNext", "Find Next", &["Edit"], None, "{}", has_find, find_next),
         query("edit.editOriginal", "Edit Original", &["Edit"], Some("Cmd+E"), r#"{"items":[id]?}"#, has_original, edit_original),
         // ---------------- Clip ----------------
         spec(
@@ -257,7 +257,7 @@ pub(crate) fn apply_layout(v: &mut Vec<CommandSpec>) {
                 "project.ingestSettings",
             ],
         ),
-        (At::After("edit.deselectAll"), vec!["edit.find", "edit.findNext"]),
+        (At::After("edit.deselectAll"), vec!["project.find", "project.findNext"]),
         (At::After("edit.consolidateDuplicates"), vec!["edit.editOriginal"]),
         (At::After("clip.editSubclip"), vec!["clip.editOffline", "clip.sourceSettings"]),
         (At::After("clip.speedDuration"), vec!["clip.sceneEditDetection"]),
@@ -620,19 +620,19 @@ fn show_result(s: &mut Session, f: &FindState) -> Result<Value> {
 fn find(s: &mut Session, p: &Value) -> Result<Value> {
     let scope = str_p(p, "scope").unwrap_or("project").to_ascii_lowercase();
     if !matches!(scope.as_str(), "project" | "timeline") {
-        return Err(bad("edit.find", "`scope` is project or timeline"));
+        return Err(bad("project.find", "`scope` is project or timeline"));
     }
     let within = str_p(p, "in").unwrap_or("all").to_ascii_lowercase();
     if scope == "timeline" {
         has_seq(s).map_err(EngineError::Other)?;
     }
-    let mut query = query_p(p, "edit.find")?;
+    let mut query = query_p(p, "project.find")?;
     // timeline Find searches names: an `All` / empty column is fine
     if scope == "timeline" {
         query.rows.iter_mut().for_each(|r| r.column = "Name".into());
     }
     if query.is_empty() {
-        return Err(bad("edit.find", "enter text to find"));
+        return Err(bad("project.find", "enter text to find"));
     }
     let f = FindState { scope, query, within, index: 0 };
     s.state.find = Some(f.clone());

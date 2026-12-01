@@ -241,4 +241,27 @@ pub fn complete(id: &str, schema: &mut Value) {
             }
         }
     }
+    if id == "file.export" {
+        name_export_formats(properties);
+    }
+}
+
+/// `file.export`'s parameters say which formats each applies to, as KitCommon 1.0 CM-F3 asks: the
+/// sentence `Formats: mp4, mov.` first in the description of a parameter that does not apply to
+/// every format (the engine refuses it for the others), so an editor shows its field only there.
+fn name_export_formats(properties: &mut serde_json::Map<String, Value>) {
+    let every = kition_film_engine::export_tools::EXPORT_FORMATS.len();
+    for (name, node) in properties.iter_mut() {
+        let Some(formats) = kition_film_engine::export_tools::export_param_formats(name) else { continue };
+        let Some(fields) = node.as_object_mut() else { continue };
+        if formats.len() >= every {
+            continue;
+        }
+        let said = fields.get("description").and_then(Value::as_str).unwrap_or_default();
+        let mut rest = said.chars();
+        let rest = rest.next().map_or_else(String::new, |first| first.to_uppercase().chain(rest).collect());
+        let sentence = format!("Formats: {}.", formats.join(", "));
+        let description = if rest.is_empty() { sentence } else { format!("{sentence} {}{}", rest, if rest.ends_with('.') { "" } else { "." }) };
+        fields.insert("description".to_owned(), json!(description));
+    }
 }

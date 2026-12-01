@@ -19,9 +19,9 @@ fn repeated_find_changes_the_declared_mode_input() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     doc.execute("item.newColorMatte", json!({"name":"Needle","seconds":1})).unwrap();
     doc.execute("item.newColorMatte", json!({"name":"Needle second","seconds":1})).unwrap();
-    doc.execute("edit.find", json!({"text":"Needle"})).unwrap();
+    doc.execute("project.find", json!({"text":"Needle"})).unwrap();
     let before = doc.editor_state()["mode"].clone();
-    doc.execute("edit.findNext", json!({})).unwrap();
+    doc.execute("project.findNext", json!({})).unwrap();
     assert_ne!(doc.editor_state()["mode"], before, "Find Next consumes the prior result index");
 }
 

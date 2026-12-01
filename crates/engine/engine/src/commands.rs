@@ -3131,6 +3131,7 @@ fn build() -> Vec<CommandSpec> {
             ))
         }),
         query!("file.inspect", "Inspect Project", "{}", |s, _| Ok(crate::commands::inspect_project(s))),
+        query!("file.properties", "Properties", "{}", |s, _| Ok(file_properties(s))),
         query!("sequence.inspect", "Inspect Sequence", r#"{"item":id?}"#, |s, p| {
             let id = item_p(p, "item").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
             let q = s.project.sequence(id).ok_or(EngineError::NoSequence)?;
@@ -4216,6 +4217,37 @@ fn project_name_for(path: &str) -> Option<String> {
 fn name_project(p: &mut kition_film_project::Project, name: String) {
     p.root.name.clone_from(&name);
     p.name = name;
+}
+
+/// File ▸ Properties… (KitCommon CM-S10): the project's facts, in the order a person reads them
+/// (the project, its sequences and media, then the active sequence's frame, rate, length and
+/// tracks); a project has no metadata to change, so `metadata` is empty.
+pub(crate) fn file_properties(s: &Session) -> Value {
+    use kition_film_project::ItemKind;
+    let project = &s.project;
+    let count = |pick: fn(&ItemKind) -> bool| project.items.values().filter(|item| pick(&item.kind)).count();
+    let sequences = count(|kind| matches!(kind, ItemKind::Sequence(_)));
+    let media = count(|kind| matches!(kind, ItemKind::Media(_) | ItemKind::Subclip { .. }));
+    let mut facts = vec![
+        json!({"label": "Project", "value": project.name}),
+        json!({"label": "Sequences", "value": sequences.to_string()}),
+        json!({"label": "Media", "value": media.to_string()}),
+    ];
+    if let Some(id) = s.state.active_sequence
+        && let Some(q) = project.sequence(id)
+    {
+        let name = project.item(id).map(|item| item.name.clone()).unwrap_or_default();
+        let rate = q.settings.frame_rate;
+        let length = kition_film_time::format_timecode_frames(rate.frame_at(q.duration()), rate, q.settings.drop_frame);
+        facts.extend([
+            json!({"label": "Sequence", "value": name}),
+            json!({"label": "Frame size", "value": format!("{} × {}", q.settings.width, q.settings.height)}),
+            json!({"label": "Frame rate", "value": format!("{} fps", rate.label())}),
+            json!({"label": "Duration", "value": length}),
+            json!({"label": "Tracks", "value": format!("{} video, {} audio", q.video_tracks.len(), q.audio_tracks.len())}),
+        ]);
+    }
+    json!({"facts": facts, "metadata": {}})
 }
 
 /// Serialize the project and write it (atomically, compact) to `path`. `adopt` = Save / Save As

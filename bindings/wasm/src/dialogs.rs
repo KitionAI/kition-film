@@ -49,7 +49,7 @@ pub const DIALOG_DEFAULTS: &[&str] = &[
     "item.newColorMatte",
     "project.matteColor",
     // Find and Automate to Sequence
-    "edit.find",
+    "project.find",
     "clip.automateToSequence",
     // Project Settings (General, and Ingest Settings on its tab)
     "file.projectSettings.general",
@@ -109,7 +109,7 @@ impl FilmDocument {
     /// - `project.matteColor`: the one Color Matte selected in the Project panel, `{item, color}`
     ///   (`#rrggbb`); `info` `{current: {color}}`. With anything else selected it is upstream's
     ///   error, "select one Color Matte".
-    /// - `edit.find` (upstream `menu_dialogs.rs` `defaults`): `{scope: "project", rows, matchAll:
+    /// - `project.find` (upstream `menu_dialogs.rs` `defaults`): `{scope: "project", rows, matchAll:
     ///   true, caseSensitive: false, in: "all"}`, the rows the last project Find searched (blank
     ///   Name / contains rows otherwise), at least two; `info` is `{}`. The editor picks the scope:
     ///   upstream opens on the Timeline while the Timeline panel has focus and a sequence is open.
@@ -151,7 +151,7 @@ impl FilmDocument {
             "sequence.simplify" => simplify(s),
             "item.newColorMatte" => new_color_matte(s),
             "project.matteColor" => matte_color(s)?,
-            "edit.find" => (find(s), json!({})),
+            "project.find" => (find(s), json!({})),
             "clip.automateToSequence" => automate(s),
             "file.projectSettings.general" | "project.ingestSettings" => project_settings(s, command == "project.ingestSettings"),
             _ => return Err(format!("`{command}` has no dialog defaults here (only {})", DIALOG_DEFAULTS.join(", "))),
@@ -914,19 +914,19 @@ mod tests {
         with_clips(|doc, _, _| {
             let blank = json!({ "column": "Name", "operator": "contains", "text": "" });
             let before = state(doc);
-            let shown = doc.dialog_defaults("edit.find").unwrap();
+            let shown = doc.dialog_defaults("project.find").unwrap();
             assert_eq!(state(doc), before, "a read changes nothing");
             assert_eq!(shown["params"], json!({ "scope": "project", "rows": [blank, blank], "matchAll": true, "caseSensitive": false, "in": "all" }));
             assert_eq!(shown["info"], json!({}));
             // The last project Find's rows come back (upstream's `s.state.find`); its match and case do not.
             let rows = json!([{ "column": "Name", "operator": "beginsWith", "text": "tone" }]);
-            doc.execute("edit.find", json!({ "rows": rows, "matchAll": false, "caseSensitive": true })).unwrap();
-            let shown = doc.dialog_defaults("edit.find").unwrap();
+            doc.execute("project.find", json!({ "rows": rows, "matchAll": false, "caseSensitive": true })).unwrap();
+            let shown = doc.dialog_defaults("project.find").unwrap();
             assert_eq!(shown["params"]["rows"], json!([rows[0], blank]));
             assert_eq!((shown["params"]["matchAll"].clone(), shown["params"]["caseSensitive"].clone()), (json!(true), json!(false)));
             // A timeline Find's rows are not a project query: the dialog opens blank.
-            doc.execute("edit.find", json!({ "scope": "timeline", "text": "Color" })).unwrap();
-            assert_eq!(doc.dialog_defaults("edit.find").unwrap()["params"]["rows"], json!([blank, blank]));
+            doc.execute("project.find", json!({ "scope": "timeline", "text": "Color" })).unwrap();
+            assert_eq!(doc.dialog_defaults("project.find").unwrap()["params"]["rows"], json!([blank, blank]));
         });
     }
 

@@ -59,7 +59,6 @@ pub const FILES: &[FileParam] = &[
     FileParam::create("export.presets.export", "path", &[]),
     FileParam::create("export.resolve", "path", &[]),
     FileParam::create("export.queue.add", "path", &[]),
-    FileParam::create("export.quick", "path", &[]),
     FileParam::folder("audio.voiceover.stop", "dir"),
     FileParam::create("file.exportFrame", "path", &[]),
     FileParam::folder("mediaBrowser.list", "path"),

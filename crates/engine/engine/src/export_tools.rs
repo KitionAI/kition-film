@@ -1,5 +1,5 @@
 //! Export mode for every client: export presets (built-in + the user's), building
-//! [`ExportSettings`] from a preset plus overrides, the export queue and Quick Export.
+//! [`ExportSettings`] from a preset plus overrides, and the export queue.
 //!
 //! - **Presets.** Built-ins come from [`kition_film_export::presets`]; user presets and favourites
 //!   persist in `<data dir>/export-presets.json`
@@ -9,17 +9,16 @@
 //! - **Settings.** Every export command takes `preset` (a name), `settings` (an
 //!   [`ExportSettings`] JSON object in camelCase, merged over the preset) and a few flat
 //!   overrides (`format`, `width`/`height`, `fps`, `bitrateKbps`, …), plus `path`, `sequence` and
-//!   `range` (`entire` | `inOut` | `workArea` | `custom` with `start…` / `end…` times).
+//!   `timeSpan` (`entire` | `inOut` | `workArea` | `custom` with `start…` / `end…` times), with
+//!   `file.export`'s parameter names.
 //! - **Queue** (session state, not saved with the project). `export.queue.add` snapshots the
 //!   project and resolves the settings; `export.queue.start` encodes the ready items one after
 //!   another as ordinary background jobs ([`crate::Job`], visible in `job.list`); the frontend's
 //!   per-frame [`Session::poll_persistence`] (or `export.queue.list`) advances it.
-//! - **Quick Export** (`export.quick`): the active sequence with a preset (the last one used,
-//!   initially Match Source – Adaptive High Bitrate) to a default path next to the project.
 //!
 //! Commands: `export.presets.{list,get,save,delete,favorite,import,export}`, `export.formats`,
-//! `export.resolve`, `export.queue.{add,list,start,stop,cancel,retry,remove,move,clear}`,
-//! `export.quick`; `file.export` uses the same settings builder for its media formats.
+//! `export.resolve`, `export.queue.{add,list,start,stop,cancel,retry,remove,move,clear}`;
+//! `file.export` uses the same settings builder for its media formats.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -273,9 +272,9 @@ pub fn sequence_param(s: &Session, p: &Value, cmd: &str) -> Result<ItemId> {
     }
 }
 
-/// Export ▸ Range: `entire` | `inOut` | `workArea` | `custom` (`start…` / `end…` times).
-/// None = the default (In/Out when set, else the whole sequence); bare `start…` / `end…` times
-/// without a `range` mean `custom`.
+/// Export ▸ Range, the `timeSpan` parameter: `entire` | `inOut` | `workArea` | `custom` (`start…` /
+/// `end…` times). None = the default (In/Out when set, else the whole sequence); bare `start…` /
+/// `end…` times without a `timeSpan` mean `custom`.
 pub fn range_param(s: &Session, project: &Project, seq: ItemId, v: Option<&Value>, p: &Value, cmd: &str) -> Result<Option<TimeRange>> {
     let q = project.sequence(seq).ok_or(EngineError::NoSequence)?;
     q.check_bounds().map_err(|e| bad(cmd, e))?;
@@ -286,7 +285,7 @@ pub fn range_param(s: &Session, project: &Project, seq: ItemId, v: Option<&Value
         None | Some(Value::Null) => return Ok(None),
         Some(Value::String(m)) => m.to_ascii_lowercase().replace(['-', '_', ' ', '/'], ""),
         Some(o @ Value::Object(_)) => return range_param(s, project, seq, o.get("mode").or(Some(&json!("custom"))), o, cmd),
-        Some(other) => return Err(bad(cmd, format!("range: unexpected {other}"))),
+        Some(other) => return Err(bad(cmd, format!("timeSpan: unexpected {other}"))),
     };
     let range = match mode.as_str() {
         "entire" | "entiresequence" | "sequence" | "all" => whole,
@@ -304,7 +303,7 @@ pub fn range_param(s: &Session, project: &Project, seq: ItemId, v: Option<&Value
             let duration = b.0.checked_sub(a.0).ok_or_else(|| bad(cmd, "custom range: duration overflows"))?;
             TimeRange::new(a, Tick(duration))
         }
-        other => return Err(bad(cmd, format!("range `{other}`: entire | inOut | workArea | custom"))),
+        other => return Err(bad(cmd, format!("timeSpan `{other}`: entire | inOut | workArea | custom"))),
     };
     kition_film_export::validate_range(range).map_err(|e| bad(cmd, e.to_string()))?;
     Ok(Some(range))
@@ -517,7 +516,7 @@ const EXPORT_PARAM_FORMATS: &[(&str, &[&str])] = &[
     ("sequence", SEQUENCES),
     ("preset", MEDIA),
     ("settings", MEDIA),
-    ("range", MEDIA),
+    ("timeSpan", MEDIA),
     ("startTime", MEDIA),
     ("startFrame", MEDIA),
     ("startSeconds", MEDIA),
@@ -563,42 +562,48 @@ const EXPORT_PARAM_FORMATS: &[(&str, &[&str])] = &[
     ("ids", &["ale"]),
 ];
 
-/// `file.export`'s parameters in kit command notation; each note names the formats the parameter
-/// applies to.
+/// `file.export`'s parameters in kit command notation. The formats each applies to are
+/// [`EXPORT_PARAM_FORMATS`]'s: the kit's binding writes them into each description as the sentence
+/// `Formats: mp4, mov.` (KitCommon 1.0 CM-F3), so the notes here say only what the value is.
 pub const EXPORT_PARAMS: &str = concat!(
     // `format` has no note: a key with a note is not required (kit command notation); the
     // command's description names what each format is.
     r#"{"format":"mp4|mov|mxf|png|tif|bmp|gif|wav|aif|edl|xml|fcpxml|otio|aaf|omf|ale","#,
-    r#""path":str (every format: the file to write; absent: the export's default name beside the project, which the result names, and the bytes stay with the caller's host)?,"#,
-    r#""sequence":id (every format but ale: the sequence to export; default the active one)?,"#,
-    r#""preset":str (media formats mp4 mov mxf png tif bmp gif wav aif: an export preset whose container is the format)?,"#,
-    r#""settings":ExportSettings (media formats: export settings merged over the preset)?,"#,
-    r#""range":"entire|inOut|workArea|custom" (media formats: the part of the sequence; default In to Out when both are set, else all)?,"#,
-    r#""startSeconds":f64 (media formats: start of a custom range)?,"endSeconds":f64 (media formats: end of a custom range)?,"#,
-    r#""wait":bool=false (media formats: encode before answering instead of as a background job)?,"#,
-    r#""captionSidecar":"srt|vtt" (media formats: a caption file beside the export)?,"#,
-    r#""codec":"h264|hevc|prores|dnxhr|apv|mjpeg" (mp4 mov mxf: the video codec; mp4 h264 or hevc, default h264; mov prores dnxhr apv mjpeg h264 or hevc, default prores; mxf dnxhr prores or h264, default dnxhr)?,"#,
-    r#""opAtom":bool=false (mxf: OP-Atom, picture and each sound channel in files of their own, instead of OP1a)?,"#,
-    r#""width":u32 (mp4 mov mxf png tif bmp gif: frame width, with height)?,"height":u32 (mp4 mov mxf png tif bmp gif: frame height, with width)?,"#,
-    r#""fps":f64 (mp4 mov mxf png tif bmp gif: frame rate; default the sequence's)?,"scale":f32=1 (mp4 mov mxf png tif bmp gif: frame size as a factor of the sequence's)?,"#,
-    r#""burnCaptions":bool=false (mp4 mov mxf png tif bmp gif: draw the captions into the picture)?,"#,
-    r#""quality":0..100 (mp4 mov mxf: H.264 constant quality unless a bitrate is given; Motion JPEG quality)?,"#,
-    r#""bitrateKbps":u32 (mp4 mov mxf: H.264 or HEVC average bitrate)?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality" (mp4 mov mxf: H.264 or HEVC rate control)?,"#,
-    r#""maxBitrateKbps":u32 (mp4 mov mxf: H.264 or HEVC maximum bitrate)?,"keyframeDistance":u32 (mp4 mov mxf: frames between key frames)?,"#,
-    r#""hardwareEncoding":"off|auto" (mp4 mov mxf: a platform encoder when there is one)?,"audio":bool=true (mp4 mov mxf: sound beside the picture)?,"#,
-    r#""sdr":bool (mp4 mov mxf: tone-map an HDR sequence to SDR)?,"#,
-    r#""proresProfile":"proxy|lt|standard|hq" (mov mxf: ProRes flavour)?,"dnxProfile":"lb|sq|hq|hqx" (mov mxf: DNxHR profile)?,"#,
-    r#""apvProfile":"422-10|422-12|444-10|444-12" (mov: APV profile)?,"alpha":bool=false (png tif: keep transparency)?,"#,
-    r#""loudnessLufs":f64 (mp4 mov mxf wav aif: normalize the mix to this loudness)?,"#,
-    r#""mixdownVideo":bool=false (aaf: render the picture to one file beside the document)?,"mixdownFormat":"mov|mxf" (aaf: the video mixdown's file type)?,"#,
-    r#""smallSectors":bool=false (aaf: 512-byte sectors)?,"title":str (omf: the composition's name; default the sequence's)?,"#,
-    r#""audioMedia":"embedded|separate|linked" (aaf omf: where the sound goes; linked aaf only; default embedded)?,"#,
-    r#""audioFormat":"wav|aiff|mxf" (aaf omf: separate sound files; mxf aaf only)?,"sampleRate":int (aaf omf: default the sequence's)?,"#,
-    r#""bitDepth":"16|24" (aaf omf)?,"trimAudio":bool (aaf omf: only the used ranges plus handles; default on for omf)?,"#,
-    r#""handles":frames (aaf omf: frames kept around each used range)?,"renderAudioEffects":bool=false (aaf omf: clip effects rendered in)?,"#,
-    r#""breakoutToMono":bool=false (aaf omf: one mono file per channel)?,"#,
-    r#""ids":[id] (ale: the media items to log; default the Project panel selection, else every clip)?}"#
+    r#""path":str (the file to write; absent: the export's default name beside the project, which the result names, and the bytes stay with the caller's host)?,"#,
+    r#""sequence":id (the sequence to export; default the active one)?,"#,
+    r#""preset":str (an export preset whose container is the format)?,"#,
+    r#""settings":ExportSettings (export settings merged over the preset)?,"#,
+    r#""timeSpan":"entire|inOut|workArea|custom" (the part of the sequence; default In to Out when both are set, else all)?,"#,
+    r#""startSeconds":f64 (start of a custom time span)?,"endSeconds":f64 (end of a custom time span)?,"#,
+    r#""wait":bool=false (encode before answering instead of as a background job)?,"#,
+    r#""captionSidecar":"srt|vtt" (a caption file beside the export)?,"#,
+    r#""codec":"h264|hevc|prores|dnxhr|apv|mjpeg" (the video codec: mp4 h264 or hevc, default h264; mov prores, dnxhr, apv, mjpeg, h264 or hevc, default prores; mxf dnxhr, prores or h264, default dnxhr)?,"#,
+    r#""opAtom":bool=false (OP-Atom, picture and each sound channel in files of their own, instead of OP1a)?,"#,
+    r#""width":u32 (frame width, with height)?,"height":u32 (frame height, with width)?,"#,
+    r#""fps":f64 (frame rate; default the sequence's)?,"scale":f32=1 (frame size as a factor of the sequence's)?,"#,
+    r#""burnCaptions":bool=false (draw the captions into the picture)?,"#,
+    r#""quality":0..100 (H.264 constant quality unless a bitrate is given; Motion JPEG quality)?,"#,
+    r#""bitrateKbps":u32 (H.264 or HEVC average bitrate)?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality" (H.264 or HEVC rate control)?,"#,
+    r#""maxBitrateKbps":u32 (H.264 or HEVC maximum bitrate)?,"keyframeDistance":u32 (frames between key frames)?,"#,
+    r#""hardwareEncoding":"off|auto" (a platform encoder when there is one)?,"audio":bool=true (sound beside the picture)?,"#,
+    r#""sdr":bool (tone-map an HDR sequence to SDR)?,"#,
+    r#""proresProfile":"proxy|lt|standard|hq" (ProRes flavour)?,"dnxProfile":"lb|sq|hq|hqx" (DNxHR profile)?,"#,
+    r#""apvProfile":"422-10|422-12|444-10|444-12" (APV profile)?,"alpha":bool=false (keep transparency)?,"#,
+    r#""loudnessLufs":f64 (normalize the mix to this loudness)?,"#,
+    r#""mixdownVideo":bool=false (render the picture to one file beside the document)?,"mixdownFormat":"mov|mxf" (the video mixdown's file type)?,"#,
+    r#""smallSectors":bool=false (512-byte sectors)?,"title":str (the composition's name; default the sequence's)?,"#,
+    r#""audioMedia":"embedded|separate|linked" (where the sound goes; linked for aaf only; default embedded)?,"#,
+    r#""audioFormat":"wav|aiff|mxf" (separate sound files; mxf for aaf only)?,"sampleRate":int (default the sequence's)?,"#,
+    r#""bitDepth":"16|24" (the sound's bits per sample)?,"trimAudio":bool (only the used ranges plus handles; default on for omf)?,"#,
+    r#""handles":frames (frames kept around each used range)?,"renderAudioEffects":bool=false (clip effects rendered in)?,"#,
+    r#""breakoutToMono":bool=false (one mono file per channel)?,"#,
+    r#""ids":[id] (the media items to log; default the Project panel selection, else every clip)?}"#
 );
+
+/// The formats `file.export`'s parameter `name` applies to; `None` for one it does not have.
+pub fn export_param_formats(name: &str) -> Option<&'static [&'static str]> {
+    EXPORT_PARAM_FORMATS.iter().find(|(param, _)| *param == name).map(|(_, formats)| *formats)
+}
 
 /// `file.export` runs while there is a sequence to export or media to log.
 pub fn can_export(s: &Session) -> std::result::Result<(), String> {
@@ -757,7 +762,7 @@ fn export_media(s: &mut Session, p: &Value, format: &str) -> Result<Value> {
         return Err(bad(EXPORT, format!("{what} .{}, not .{format}", settings.extension())));
     }
     let project = s.project.clone();
-    settings.range = range_param(s, &project, seq, p.get("range"), p, EXPORT)?;
+    settings.range = range_param(s, &project, seq, p.get("timeSpan"), p, EXPORT)?;
     settings.path = output_path(s, p, seq, &settings, None);
     let wait = bool_p(p, "wait").unwrap_or(false);
     let path = settings.path.clone();
@@ -816,8 +821,6 @@ pub struct ExportQueue {
     /// Started: ready items are encoded one after another.
     pub running: bool,
     next_id: u64,
-    /// Quick Export's preset (the last one used).
-    pub quick_preset: Option<String>,
 }
 
 impl ExportQueue {
@@ -927,9 +930,9 @@ fn queue_add(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad(cmd, format!("{} is not a sequence", q.0)));
         }
     }
-    let ranges: Vec<Option<&Value>> = match p.get("ranges").and_then(Value::as_array) {
+    let ranges: Vec<Option<&Value>> = match p.get("timeSpans").and_then(Value::as_array) {
         Some(a) if !a.is_empty() => a.iter().map(Some).collect(),
-        _ => vec![p.get("range")],
+        _ => vec![p.get("timeSpan")],
     };
     let project = s.project.clone();
     let many = seqs.len() * ranges.len() > 1;
@@ -1089,36 +1092,15 @@ fn queue_clear(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// quick export, resolve, presets commands
+// resolve, presets commands
 // ---------------------------------------------------------------------------------------------
-
-fn quick(s: &mut Session, p: &Value) -> Result<Value> {
-    let cmd = "export.quick";
-    let name = str_p(p, "preset").map(str::to_string).or_else(|| s.export_queue.quick_preset.clone()).unwrap_or_else(|| DEFAULT_PRESET.to_string());
-    let mut q = p.clone();
-    if !q.is_object() {
-        q = json!({});
-    }
-    q["preset"] = json!(name);
-    let seq = sequence_param(s, &q, cmd)?;
-    let (preset, mut settings) = settings_from_params(s, &q, cmd)?;
-    let project = s.project.clone();
-    settings.range = range_param(s, &project, seq, q.get("range"), &q, cmd)?;
-    settings.path = output_path(s, &q, seq, &settings, None);
-    let wait = bool_p(p, "wait").unwrap_or(false);
-    let path = settings.path.clone();
-    let id = spawn_export(s, project, seq, settings, format!("Quick Export {}", file_name(&path)), wait)?;
-    let used = preset.map(|x| x.name).unwrap_or(name);
-    s.export_queue.quick_preset = Some(used.clone());
-    Ok(json!({"job": id, "path": path, "preset": used}))
-}
 
 fn resolve(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "export.resolve";
     let seq = sequence_param(s, p, cmd)?;
     let (preset, mut settings) = settings_from_params(s, p, cmd)?;
     let project = s.project.clone();
-    settings.range = range_param(s, &project, seq, p.get("range"), p, cmd)?;
+    settings.range = range_param(s, &project, seq, p.get("timeSpan"), p, cmd)?;
     settings.path = output_path(s, p, seq, &settings, None);
     let q = project.sequence(seq).ok_or(EngineError::NoSequence)?;
     let range = kition_film_export::export_range(&project, seq, &settings).map_err(|e| EngineError::Other(e.to_string()))?;
@@ -1316,10 +1298,10 @@ macro_rules! settings_notation {
     };
 }
 
-/// The sequence and range keys `sequence_param` and `range_param` read.
+/// The sequence and time span keys `sequence_param` and `range_param` read.
 macro_rules! range_notation {
     () => {
-        r#""sequence":id?,"range":"entire|inOut|workArea|custom"|{mode,start…,end…}?,"startSeconds":f64?,"endSeconds":f64?"#
+        r#""sequence":id?,"timeSpan":"entire|inOut|workArea|custom"|{mode,start…,end…}?,"startSeconds":f64?,"endSeconds":f64?"#
     };
 }
 
@@ -1370,7 +1352,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "export.queue.add",
             "Send to Export Queue",
             concat!(
-                r#"{"preset":str?,"path":str|dir?,"sequence":id?,"sequences":[id]?,"range":"entire|inOut|workArea|custom"?,"ranges":[range]?,"start":bool?,"wait":bool?,"#,
+                r#"{"preset":str?,"path":str|dir?,"sequence":id?,"sequences":[id]?,"timeSpan":"entire|inOut|workArea|custom"?,"timeSpans":[range]?,"start":bool?,"wait":bool?,"#,
                 settings_notation!(),
                 "}"
             ),
@@ -1386,14 +1368,6 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         spec("export.queue.remove", "Remove Queued Export", r#"{"id":id}"#, always, queue_remove, true),
         spec("export.queue.move", "Reorder Queued Export", r#"{"id":id,"to":index?,"by":int?}"#, always, queue_move, true),
         spec("export.queue.clear", "Clear Finished Exports", r#"{"all":bool=false}"#, always, queue_clear, true),
-        spec(
-            "export.quick",
-            "Quick Export",
-            concat!(r#"{"preset":str?,"path":str?,"wait":bool?,"#, settings_notation!(), ",", range_notation!(), "}"),
-            has_seq,
-            quick,
-            true,
-        ),
     ]
 }
 

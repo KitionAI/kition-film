@@ -373,7 +373,7 @@ pub const ROWS: &[Row] = &[
         blind: true,
     },
     Row {
-        command: "edit.find",
+        command: "project.find",
         path: "project scope",
         resolves: "query to project items via FindQuery.find",
         reads: "matching column facts across project",
@@ -383,7 +383,7 @@ pub const ROWS: &[Row] = &[
         blind: true,
     },
     Row {
-        command: "edit.find",
+        command: "project.find",
         path: "timeline scope",
         resolves: "clips by matching own name or source item name; markers by name/comment sorted time",
         reads: "active sequence exists; all clip names,item refs,source item names,starts; marker name/comment/start",
@@ -393,10 +393,10 @@ pub const ROWS: &[Row] = &[
         blind: true,
     },
     Row {
-        command: "edit.findNext",
+        command: "project.findNext",
         path: "last find",
         resolves: "last FindState.query,scope,index; repeat result resolution",
-        reads: "has find eligibility; same column/name facts as edit.find; hit time for timeline",
+        reads: "has find eligibility; same column/name facts as project.find; hit time for timeline",
         editor: "mode(find),part",
         writes: "editor find index/selection/playhead",
         proof: "crates/engine/engine/src/project_tools.rs (find)",
@@ -1790,16 +1790,6 @@ pub const ROWS: &[Row] = &[
         editor: "part,mode(export presets)",
         writes: "external render",
         proof: "crates/engine/engine/src/export_tools.rs (export, export_media)",
-        blind: true,
-    },
-    Row {
-        command: "export.quick",
-        path: "render snapshot / queue snapshot",
-        resolves: "sequence IDs else active; preset name local export library (quick default last preset); path defaults project dir and seq name; ranges entire/inOut/workArea/custom",
-        reads: "active seq eligibility even explicit sequence; chosen sequence exists; bounds valid; seq size/fps/sampleRate and in/out/workArea/duration by range; full render dependency closure (clips,tracks,effects,captions,nests,source items/settings/luts); local preset settings",
-        editor: "part,mode(export presets/quick)",
-        writes: "external render or queued snapshot; quick records preset",
-        proof: "crates/engine/engine/src/export_tools.rs (export_media, queue_add, quick)",
         blind: true,
     },
     Row {

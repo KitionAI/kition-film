@@ -60,7 +60,7 @@ fn file_edit_clip_menu_order_and_shortcuts() {
         menu_ids(&["File", "Project Settings"]),
         vec!["file.projectSettings.general", "file.projectSettings.scratchDisks", "project.ingestSettings"]
     );
-    assert_order(&menu_ids(&["Edit"]), &["edit.deselectAll", "edit.find", "edit.findNext", "edit.consolidateDuplicates", "edit.editOriginal"]);
+    assert_order(&menu_ids(&["Edit"]), &["edit.deselectAll", "project.find", "project.findNext", "edit.consolidateDuplicates", "edit.editOriginal"]);
     let clip: Vec<&str> = crate::commands::command_specs().iter().filter(|c| c.menu.first() == Some(&"Clip")).map(|c| c.id).collect();
     assert_order(
         &clip,
@@ -83,7 +83,7 @@ fn file_edit_clip_menu_order_and_shortcuts() {
         ("file.mediaProperties", "Selection…", Some("Cmd+Shift+H")),
         ("file.exportSelectionProject", "Selection as Kition Film Project…", None),
         ("file.export", "Export…", None),
-        ("edit.find", "Find…", Some("Cmd+F")),
+        ("project.find", "Find…", Some("Cmd+F")),
         ("edit.editOriginal", "Edit Original", Some("Cmd+E")),
         ("clip.sceneEditDetection", "Scene Edit Detection…", None),
         ("clip.automateToSequence", "Automate to Sequence…", None),
@@ -93,7 +93,7 @@ fn file_edit_clip_menu_order_and_shortcuts() {
     }
     // the default shortcut set binds them (no conflicts with existing keys)
     let s = Session::default();
-    assert_eq!(s.shortcuts.primary("edit.find").as_deref(), Some("Cmd+F"));
+    assert_eq!(s.shortcuts.primary("project.find").as_deref(), Some("Cmd+F"));
     assert_eq!(s.shortcuts.primary("edit.editOriginal").as_deref(), Some("Cmd+E"));
 }
 
@@ -141,29 +141,29 @@ fn search_bins_update_live() {
 #[test]
 fn find_and_find_next_in_the_project_and_timeline() {
     let mut s = demo();
-    assert!(!s.is_enabled("edit.findNext"));
-    let r = s.execute("edit.find", json!({"column": "Name", "operator": "endsWith", "text": ".mp4"})).unwrap();
+    assert!(!s.is_enabled("project.findNext"));
+    let r = s.execute("project.find", json!({"column": "Name", "operator": "endsWith", "text": ".mp4"})).unwrap();
     let n = r["matches"].as_u64().unwrap();
     assert_eq!(n, 5, "{r}");
     let first = r["item"].as_u64().unwrap();
     assert_eq!(s.state.project_selection, vec![ItemId(first)]);
-    let r2 = s.execute("edit.findNext", json!({})).unwrap();
+    let r2 = s.execute("project.findNext", json!({})).unwrap();
     assert_ne!(r2["item"], r["item"]);
     for _ in 0..(n - 1) {
-        s.execute("edit.findNext", json!({})).unwrap();
+        s.execute("project.findNext", json!({})).unwrap();
     }
     assert_eq!(s.state.project_selection, vec![ItemId(first)], "Find Next wraps around");
     // two rows, match any
     let r = s
         .execute(
-            "edit.find",
+            "project.find",
             json!({"rows": [{"column": "Name", "operator": "beginsWith", "text": "Neon"}, {"column": "Label", "operator": "matches", "text": "Caribbean"}], "matchAll": false}),
         )
         .unwrap();
     assert_eq!(r["matches"], 2);
-    assert!(s.execute("edit.find", json!({"text": "zzz"})).is_err());
+    assert!(s.execute("project.find", json!({"text": "zzz"})).is_err());
     // timeline: clip names, then markers
-    let r = s.execute("edit.find", json!({"scope": "timeline", "text": "city"})).unwrap();
+    let r = s.execute("project.find", json!({"scope": "timeline", "text": "city"})).unwrap();
     let c = kition_film_project::ClipId(r["clip"].as_u64().unwrap());
     assert_eq!(s.state.selection, vec![c]);
     assert_eq!(s.playhead(), s.active_sequence().unwrap().find_item(c).unwrap().1.start);
@@ -174,7 +174,7 @@ fn find_and_find_next_in_the_project_and_timeline() {
     assert_eq!(hits[0], r["clip"], "the first hit is the one selected: {r}");
     assert_eq!(r["markers"], json!([]), "{r}");
     s.execute("marker.add", json!({"seconds": 3.0, "name": "Pickup line"})).unwrap();
-    let r = s.execute("edit.find", json!({"scope": "timeline", "text": "pickup", "in": "markers"})).unwrap();
+    let r = s.execute("project.find", json!({"scope": "timeline", "text": "pickup", "in": "markers"})).unwrap();
     assert!(r.get("marker").is_some());
     assert_eq!(r["markers"], json!([r["marker"].clone()]), "{r}");
     assert_eq!(r["clips"], json!([]), "markers only: {r}");

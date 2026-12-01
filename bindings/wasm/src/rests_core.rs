@@ -516,7 +516,7 @@ fn poster_dependencies(session: &Session, command: &str, params: &Value) -> Opti
 pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> {
     if matches!(
         command,
-        "edit.selectAllMatching" | "edit.selectLabelGroup" | "edit.removeUnused" | "edit.consolidateDuplicates" | "edit.find" | "edit.findNext"
+        "edit.selectAllMatching" | "edit.selectLabelGroup" | "edit.removeUnused" | "edit.consolidateDuplicates" | "project.find" | "project.findNext"
     ) {
         let timeline = command == "edit.selectAllMatching" || command == "edit.selectLabelGroup" && !session.state.selection.is_empty();
         let premise = if timeline {
