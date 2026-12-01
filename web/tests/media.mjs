@@ -158,7 +158,9 @@ try {
     return (await dialog.count()) === 0
   }, 60_000)
   assert.ok(done, `the export finishes and the dialog closes: ${await kit.getByTestId('film-export-dialog-error').textContent().catch(() => null)}`)
-  assert.ok(await until(async () => (await kit.getByText('已导出 Sample.mp4').count()) > 0, 5_000), 'and says where it went, in Chinese')
+  // The notice (KitCommon CM-F12), "已导出 {name}".
+  const notices = () => kit.locator('.kui-toast').allTextContents().catch(() => [])
+  assert.ok(await until(async () => (await notices()).some((text) => text.includes('已导出') && text.includes('Sample.mp4')), 5_000), `and says where it went, in Chinese: ${JSON.stringify(await notices())}`)
   assert.ok(sawProgress == null || /^\d+$/.test(sawProgress), `the progress shows its percentage: ${sawProgress}`)
   assert.ok(!moviesBefore.includes('films/Sample.mp4') && (await files()).includes('films/Sample.mp4'), 'the movie is written beside the project, under the project\'s name')
   const movie = mp4Video(await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('films/Sample.mp4').bytes))))

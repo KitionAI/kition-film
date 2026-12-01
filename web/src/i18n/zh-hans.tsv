@@ -2905,3 +2905,57 @@
 	APV	APV
 	AIFF	AIFF
 	Save a Copy…	保存副本…
+# File ▸ Export…: the names the SDK gives file.export's parameters and choices before Film's own labels (exportFields).
+	Apv profile	APV 配置
+	Audio format	声音格式
+	Wav	WAV
+	Aiff	AIFF
+	Mxf	MXF
+	Audio media	声音媒体
+	Separate	单独
+	Bitrate kbps	码率 (kb/s)
+	Cbr	CBR
+	Vbr1 pass	VBR 一次
+	Vbr2 pass	VBR 两次
+	Breakout to mono	拆分为单声道
+	Burn captions	烧录字幕
+	Caption sidecar	字幕文件
+	Srt	SRT
+	Vtt	VTT
+	Codec	编码
+	Hevc	HEVC
+	Prores	ProRes
+	Dnxhr	DNxHR
+	Apv	APV
+	Mjpeg	Motion JPEG
+	Dnx profile	DNxHR 配置
+	Lb	LB
+	Sq	SQ
+	Hq	HQ
+	Hqx	HQX
+	End frame	结束帧
+	End seconds	结束秒数
+	End time	结束时间
+	End timecode	结束时间码
+	Fps	帧率
+	Auto	自动
+	Loudness lufs	响度 (LUFS)
+	Max bitrate kbps	最大码率 (kb/s)
+	Mixdown format	混合输出格式
+	Mov	MOV
+	Mixdown video	视频混合输出
+	Op atom	OP-Atom
+	Prores profile	ProRes 配置
+	Lt	LT
+	Render audio effects	渲染声音效果
+	Sdr	SDR
+	Small sectors	小扇区
+	Start frame	开始帧
+	Start seconds	开始秒数
+	Start time	开始时间
+	Start timecode	开始时间码
+	Entire	整个
+	In out	入点到出点
+	Title	标题
+	Trim audio	裁剪声音
+	Wait	等待

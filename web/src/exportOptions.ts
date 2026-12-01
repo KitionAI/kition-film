@@ -217,6 +217,7 @@ export function sequenceScopes(context: Pick<FilmExportContext, 'sequences' | 'a
     id: String(sequence.id),
     label: sequence.id === active ? context.activeLabel(sequence.name) : sequence.name,
     formats: SEQUENCE_FORMATS,
-    params: () => ({ sequence: sequence.id }),
+    // The active sequence is the engine's own default; another is named.
+    params: () => (sequence.id === context.active().id ? {} : { sequence: sequence.id }),
   }))
 }
