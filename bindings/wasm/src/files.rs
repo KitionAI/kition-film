@@ -18,22 +18,14 @@ const MEDIA: &[&str] = &[
 ];
 
 pub const FILES: &[FileParam] = &[
-    FileParam::create("file.exportInterchange", "path", &[]),
-    FileParam::create("file.exportEdl", "path", &[]),
+    FileParam::create("file.export", "path", &[]),
     FileParam::create("file.exportSelectionProject", "path", &[]),
-    FileParam::create("file.exportAle", "path", &[]),
-    FileParam::create("file.exportOtio", "path", &[]),
-    FileParam::create("file.exportFcp7Xml", "path", &[]),
-    FileParam::create("file.exportFcpxml", "path", &[]),
-    FileParam::create("file.exportAaf", "path", &[]),
-    FileParam::create("file.exportOmf", "path", &[]),
     FileParam::read("file.importAaf", "path", &[]),
     FileParam::read("file.open", "path", &[]),
     FileParam::write("file.save", "path", &[]),
     FileParam::create("file.saveAs", "path", &[]),
     FileParam::create("file.saveCopy", "path", &[]),
     FileParam::create("file.saveAsTemplate", "path", &[]),
-    FileParam::create("file.exportMedia", "path", &[]),
     FileParam::folder("clip.extractAudio", "dir"),
     FileParam::read("caption.import", "path", &[]),
     FileParam::create("caption.export", "path", &[]),

@@ -67,7 +67,7 @@ function Row<V extends string>({ label, value, choices, disabled, onChange, fiel
  * File ▸ Export ▸ Media…: which sequence (the active one
  * first, by name), the whole sequence or In to Out, the frame size and rate (the sequence's, or a
  * preset of the same shape), the quality (the default, constant quality, or a bitrate), and the
- * file it writes beside the project. Export starts `file.exportMedia` with those parameters; while
+ * file it writes beside the project. Export starts `file.export` (`mp4`) with those parameters; while
  * it runs the dialog shows its progress, percentage and time left, and Cancel stops the job; then
  * it says the file was written or why not. The app bar's Export MP4 keeps its one click.
  */

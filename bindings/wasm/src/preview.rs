@@ -104,16 +104,9 @@ pub const PREVIEW_EXTERNAL: &[&str] = &[
     "media.addProxies",
     // exports
     "caption.export",
-    "file.exportAaf",
-    "file.exportAle",
-    "file.exportEdl",
-    "file.exportFcp7Xml",
-    "file.exportFcpxml",
+    "file.export",
     "file.exportFrame",
     "file.exportGraphicsTemplate",
-    "file.exportMedia",
-    "file.exportOmf",
-    "file.exportOtio",
     "file.exportSelectionProject",
     "graphics.template.export",
     // saves and other projects
@@ -744,7 +737,7 @@ mod tests {
         assert_eq!(tracks, own + 3);
         assert_eq!(doc.inspect().unwrap()["sequence"]["video"].as_array().unwrap().len(), own);
         assert!(doc.preview_begin_steps(json!([{ "params": {} }])).is_err(), "a step names its command");
-        assert!(doc.preview_begin_steps(json!([{ "command": "sequence.addTracks" }, { "command": "file.exportMedia" }])).is_err());
+        assert!(doc.preview_begin_steps(json!([{ "command": "sequence.addTracks" }, { "command": "file.export" }])).is_err());
         assert!(doc.preview_frame(0.0, 64).is_err(), "a refused step leaves no preview open");
     }
 

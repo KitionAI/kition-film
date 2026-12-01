@@ -139,7 +139,7 @@ pub const ROWS: &[Row] = &[
         reads: "bin existence; ingest project.settings; media preferences labels,timebase,sequence detection,transcription; host bytes",
         editor: "mode",
         writes: "new items; optional ingest/transcription",
-        proof: "crates/engine/engine/src/commands.rs (build: file.import); commands.rs (build: file.import to file.exportFcpxml);commands.rs (import_source to set_matte_color)",
+        proof: "crates/engine/engine/src/commands.rs (build: file.import); commands.rs (build: file.import to file.export);commands.rs (import_source to set_matte_color)",
         blind: true,
     },
     Row {

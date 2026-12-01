@@ -229,8 +229,8 @@ features:
     dimension: [conversion, function]
     priority: P1
     status: partial
-    commands: [file.exportInterchange, file.exportEdl, file.exportSelectionProject, file.exportAle, file.exportOtio, file.exportFcp7Xml, file.exportFcpxml, file.exportAaf, file.exportOmf, file.importAaf]
-    paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/aaf_omf.rs, crates/engine/engine/src/interchange.rs]
+    commands: [file.export, file.exportSelectionProject, file.importAaf]
+    paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/export_tools.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/aaf_omf.rs, crates/engine/engine/src/interchange.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -259,7 +259,7 @@ features:
     dimension: [conversion, function]
     priority: P1
     status: partial
-    commands: [file.exportMedia, job.list, job.cancel, file.exportGraphicsTemplate, export.formats, export.resolve, export.queue.add, export.queue.list, export.queue.start, export.queue.stop, export.queue.cancel, export.queue.retry, export.queue.remove, export.queue.move, export.queue.clear, export.quick]
+    commands: [file.export, job.list, job.cancel, file.exportGraphicsTemplate, export.formats, export.resolve, export.queue.add, export.queue.list, export.queue.start, export.queue.stop, export.queue.cancel, export.queue.retry, export.queue.remove, export.queue.move, export.queue.clear, export.quick]
     paths: [crates/engine/engine/src/export_tools.rs, bindings/wasm/src/files.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/graphic_templates.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."

@@ -139,7 +139,7 @@ fn attach_checks_duration_and_export_ignores_proxies() {
     s.execute("media.toggleProxies", json!({"enabled": true})).unwrap();
     assert!(psnr(&frame_rgba(&mut s, 4, 1.0).2, &full.2) < 20.0, "monitors show the (different) proxy");
     let png = root.join("out.png").to_string_lossy().into_owned();
-    s.execute("file.exportMedia", json!({"path": png, "format": "png", "wait": true})).unwrap();
+    s.execute("file.export", json!({"path": png, "format": "png", "wait": true})).unwrap();
     let jobs = s.execute("job.list", json!({})).unwrap();
     assert!(jobs.as_array().unwrap().iter().all(|j| j["result"].get("error").is_none()), "{jobs}");
     let f = image::open(root.join("out004.png")).unwrap().to_rgba8();

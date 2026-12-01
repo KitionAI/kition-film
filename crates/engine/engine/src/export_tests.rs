@@ -86,7 +86,7 @@ fn files_in(dir: &Path) -> Vec<String> {
 }
 
 /// Every built-in preset: a quarter second of the demo sequence (seven frames at 23.976) exported
-/// with `file.exportMedia {preset}`; ffprobe checks container, codec, profile, frame size, frame
+/// with `file.export {format, preset}`; ffprobe checks container, codec, profile, frame size, frame
 /// rate and audio format, and the data rate where the codec fixes it.
 #[test]
 fn every_builtin_preset_exports_and_ffprobe_confirms() {
@@ -101,9 +101,13 @@ fn every_builtin_preset_exports_and_ffprobe_confirms() {
         let path = sub.join("Demo").to_string_lossy().to_string();
         let params = json!({"preset": name, "path": path, "range": "custom", "startSeconds": 1.0, "endSeconds": 1.25, "wait": true});
         let frames = s.execute("export.resolve", params.clone()).unwrap()["frames"].as_u64().unwrap();
-        let r = s.execute("file.exportMedia", params).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let out = r["path"].as_str().unwrap().to_string();
         let settings = s.execute("export.presets.get", json!({"name": name})).unwrap()["settings"].clone();
+        // file.export names the file type: the preset's container
+        let container = serde_json::from_value::<kition_film_export::ExportSettings>(settings.clone()).unwrap().extension();
+        let mut params = params;
+        params["format"] = json!(container);
+        let r = s.execute("file.export", params).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let out = r["path"].as_str().unwrap().to_string();
         let fmt = settings["format"].as_str().unwrap().to_string();
         let (w, h) = match settings["frameSize"].as_array() {
             Some(a) => (a[0].as_u64().unwrap(), a[1].as_u64().unwrap()),
@@ -254,8 +258,8 @@ fn h264_presets_hit_their_bitrates() {
     ] {
         let path = dir.path(&format!("{}.mp4", kition_film_export::presets::preset_key(preset)));
         s.execute(
-            "file.exportMedia",
-            json!({"preset": preset, "path": path, "range": "custom", "startSeconds": 0.0, "endSeconds": 3.0, "audio": false, "wait": true}),
+            "file.export",
+            json!({"format": "mp4", "preset": preset, "path": path, "range": "custom", "startSeconds": 0.0, "endSeconds": 3.0, "audio": false, "wait": true}),
         )
         .unwrap();
         let Some(j) = probe(&path) else { return };
@@ -306,8 +310,8 @@ fn user_presets_persist_with_favourites_import_and_export() {
     // and it exports
     let out = dir.path("review.mp4");
     s2.execute(
-        "file.exportMedia",
-        json!({"preset": "Review 720p", "path": out, "range": "custom", "startSeconds": 0, "endSeconds": 0.25, "wait": true}),
+        "file.export",
+        json!({"format": "mp4", "preset": "Review 720p", "path": out, "range": "custom", "startSeconds": 0, "endSeconds": 0.25, "wait": true}),
     )
     .unwrap();
     if let Some(j) = probe(&out) {
@@ -442,7 +446,7 @@ fn jobs_and_queue_items_report_the_time_they_have_left() {
 fn hardware_encoding_is_off_unless_asked_for() {
     use kition_film_export::HardwareEncoding::{Auto, Off};
     let s = demo();
-    let setting = |p: Value| crate::export_tools::settings_from_params(&s, &p, "file.exportMedia").map(|(_, st)| st.hardware_encoding);
+    let setting = |p: Value| crate::export_tools::settings_from_params(&s, &p, "file.export").map(|(_, st)| st.hardware_encoding);
     assert_eq!(setting(json!({"path": "x.mp4"})).unwrap(), Off);
     assert_eq!(setting(json!({"path": "x.mp4", "hardwareEncoding": "auto"})).unwrap(), Auto);
     assert_eq!(setting(json!({"path": "x.mp4", "hardwareEncoding": "off"})).unwrap(), Off);
@@ -556,14 +560,16 @@ fn ranges_resolve_and_sidecar_captions_are_written() {
     // caption sidecar next to the output
     s.execute("caption.add", json!({"seconds": 1.5, "durationSeconds": 1.0, "text": "Hello sidecar"})).unwrap();
     let out = dir.path("cap.wav");
-    s.execute("file.exportMedia", json!({"preset": "Waveform Audio 48 kHz 16-bit", "path": out, "captionSidecar": "srt", "wait": true})).unwrap();
+    s.execute("file.export", json!({"format": "wav", "preset": "Waveform Audio 48 kHz 16-bit", "path": out, "captionSidecar": "srt", "wait": true}))
+        .unwrap();
     let srt = std::fs::read_to_string(dir.path("cap.srt")).unwrap();
     // timed from the start of the export range (In at 1 s; the caption starts on frame 35)
     assert!(srt.contains("Hello sidecar") && srt.contains("00:00:00,460 --> 00:00:01,461"), "{srt}");
-    s.execute("file.exportMedia", json!({"preset": "Waveform Audio 48 kHz 16-bit", "path": out, "captionSidecar": "vtt", "wait": true})).unwrap();
+    s.execute("file.export", json!({"format": "wav", "preset": "Waveform Audio 48 kHz 16-bit", "path": out, "captionSidecar": "vtt", "wait": true}))
+        .unwrap();
     assert!(std::fs::read_to_string(dir.path("cap.vtt")).unwrap().starts_with("WEBVTT"));
     // a bad preset name is a clean error
-    assert!(s.execute("file.exportMedia", json!({"preset": "Nope", "path": out})).is_err());
+    assert!(s.execute("file.export", json!({"format": "wav", "preset": "Nope", "path": out})).is_err());
 }
 
 /// Export mode asks for a default folder as soon as it opens. With no saved project and no

@@ -1,4 +1,4 @@
-//! promo.rs (place_sound to commands), commands.rs (build: file.import to file.exportFcpxml) and voiceover.rs (record_track to record_dir).
+//! promo.rs (place_sound to commands), commands.rs (build: file.import to file.export) and voiceover.rs (record_track to record_dir).
 //! Compound sound commands search free lanes and can analyse other clips.
 //! Import dispatches by host bytes; its scope must cover each format route.
 use super::sync_compare::normalized;

@@ -6,7 +6,7 @@ import test from 'node:test'
 import { DIALOGS } from '../dialogs/registry.ts'
 import assert from 'node:assert/strict'
 import { FILM_MENUS, KIT_ROWS, MENUS, menuChecked, withLabelNames, withLiveShortcuts, withWorkspaces } from './catalog.ts'
-import { hiddenReason, isHiddenOnWeb } from './hidden.ts'
+import { hiddenReason, hiddenRowReason, isHiddenOnWeb } from './hidden.ts'
 import { KIT_TAKEOVERS, relativePath, shortcutList } from './kitMenus.ts'
 import { reservedKeys } from '../session/keys.ts'
 import { routeOf } from '../session/invoke.ts'
@@ -79,8 +79,9 @@ test('every kit: row has a route in invoke, and every engine row runs in the ses
   // A "…" row with a Film dialog (dialogs/registry.ts) opens it, as upstream's routes do; Clip ▸
   // Rename… starts the Project panel's inline rename; Get Media File Properties for ▸
   // File… picks a file through the host first, and so do Attach Proxies… and Reconnect
-  // Full Resolution Media…; the others run at once.
-  const PICKS = new Set(['file.mediaPropertiesFile', 'media.attachProxies', 'media.reconnectFullRes'])
+  // Full Resolution Media…; upstream's interchange rows under File ▸ Export are file.export, which
+  // without a format opens Kition's Export dialog (they are hidden); the others run at once.
+  const PICKS = new Set(['file.mediaPropertiesFile', 'media.attachProxies', 'media.reconnectFullRes', 'file.export'])
   const routeFor = (command) => (DIALOGS.has(command) ? 'dialog' : command === 'clip.rename' ? 'projectPanel' : PICKS.has(command) ? 'fileDialog' : 'session')
   for (const row of FILM_MENUS.filter((item) => !item.command.startsWith('kit:'))) assert.equal(routeOf(row.command, {}, 'timeline'), routeFor(row.command), row.command)
   assert.equal(routeOf('clip.speedDuration', {}, 'timeline'), 'dialog')
@@ -95,13 +96,15 @@ test("upstream's UI rows become kit: rows, keeping their parity key's command", 
 })
 
 test('File ▸ Import and File ▸ Export ▸ Media are taken over by Kition, in place', () => {
-  assert.deepEqual(KIT_TAKEOVERS, { 'file.import': 'kit:file.import', 'file.exportMedia': 'kit:file.exportMedia' })
+  assert.deepEqual(KIT_TAKEOVERS, { 'file.import': 'kit:file.import', 'file.exportMedia': 'kit:file.export' })
   assert.equal(at('file.import').length, 0)
   assert.deepEqual([at('kit:file.import')[0].label, at('kit:file.import')[0].shortcut], ['Import…', 'Cmd+I'])
-  assert.deepEqual(at('kit:file.exportMedia')[0].path, ['File', 'Export'])
+  assert.deepEqual(at('kit:file.export')[0].path, ['File', 'Export'])
+  assert.equal(at('kit:file.export')[0].label, 'Media…')
   assert.equal(routeOf('file.import', {}, 'timeline'), 'fileDialog')
   assert.equal(routeOf('file.import', { paths: ['a.mp4'] }, 'timeline'), 'session')
-  assert.equal(routeOf('file.exportMedia', {}, 'timeline'), 'fileDialog')
+  assert.equal(routeOf('file.export', {}, 'timeline'), 'fileDialog')
+  assert.equal(routeOf('file.export', { format: 'edl' }, 'timeline'), 'session')
 })
 
 test('Help ends with Keyboard Shortcuts and About', () => {
@@ -205,11 +208,20 @@ test('no drawn row opens a panel the editor does not draw, a Preferences page, a
   const panels = commands.filter((command) => command.startsWith('window.panel.'))
   assert.deepEqual(panels, ['Project', 'Info', 'Effects', 'Markers', 'History', 'Source', 'EffectControls', 'Program', 'Timeline', 'Tools', 'AudioMeters', 'AudioTrackMixer', 'Properties'].map((kind) => `window.panel.${kind}`))
   assert.deepEqual(commands.filter((command) => command.startsWith('app.settings.')), [])
-  for (const command of ['file.exportEdl', 'file.exportAle', 'file.exportOtio', 'file.exportFcp7Xml', 'file.exportFcpxml', 'file.exportAaf', 'file.exportOmf', 'mode.export', 'graphics.newFromFile', 'graphics.template.install', 'file.replaceFonts', 'clip.remix.enable', 'view.display.multicam', 'multicam.toggleView', 'help.systemCompatibilityReport', 'edit.editOriginal', 'clip.generateAudioWaveform']) {
+  // Upstream's interchange rows run file.export too: each is hidden by its row, and only Media… is drawn under File ▸ Export.
+  const interchange = FILM_MENUS.filter((row) => row.path.join('/') === 'File/Export' && ['EDL…', 'Avid Log Exchange…', 'OpenTimelineIO…', 'Final Cut Pro XML…', 'FCPXML…', 'AAF…', 'OMF…'].includes(row.label))
+  assert.equal(interchange.length, 7)
+  for (const row of interchange) {
+    assert.equal(row.command, 'file.export', row.label)
+    assert.equal(drawn.includes(row), false, row.label)
+    assert.ok(hiddenRowReason(row), row.label)
+  }
+  assert.deepEqual(drawn.filter((row) => row.path.join('/') === 'File/Export' && row.command.replace(/^kit:/, '') === 'file.export').map((row) => row.label), ['Media…'])
+  for (const command of ['mode.export', 'graphics.newFromFile', 'graphics.template.install', 'file.replaceFonts', 'clip.remix.enable', 'view.display.multicam', 'multicam.toggleView', 'help.systemCompatibilityReport', 'edit.editOriginal', 'clip.generateAudioWaveform']) {
     assert.equal(commands.includes(command), false, command)
     assert.ok(hiddenReason(command), command)
   }
   for (const slug of ['color', 'audio', 'captionsandgraphics']) assert.equal(commands.includes(`window.workspace.${slug}`), false, slug)
-  // What a person still uses stays: Export Media, Close Gap, Multi-Camera's rows (a scenario flattens through the menu).
-  for (const command of ['file.exportMedia', 'sequence.closeGap', 'clip.multicamFlatten', 'window.workspace.editing', 'window.workspace.effects']) assert.ok(commands.includes(command), command)
+  // What a person still uses stays: Export (Media…), Close Gap, Multi-Camera's rows (a scenario flattens through the menu).
+  for (const command of ['file.export', 'sequence.closeGap', 'clip.multicamFlatten', 'window.workspace.editing', 'window.workspace.effects']) assert.ok(commands.includes(command), command)
 })

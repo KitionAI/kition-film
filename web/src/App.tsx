@@ -1562,10 +1562,10 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       if (!editor.enabled(id)) {
         // The engine says why (`command … is not available right now: …`).
         await session.doc?.execute(id, {})
-        throw new Error(id === 'file.exportMedia' ? t('exportUnavailable') : t('notAvailable'))
+        throw new Error(id === 'file.export' ? t('exportUnavailable') : t('notAvailable'))
       }
       // The app bar's Export MP4 exports at once; the menu, its key and the Home tab open the Export dialog.
-      if (id === 'file.exportMedia') return params.quick === true ? exportStart() : setExportDialog((shown) => shown ?? (abort.current ? { phase: 'running', progress: { fraction: 0, secondsLeft: null } } : { phase: 'setup' }))
+      if (id === 'file.export') return params.quick === true ? exportStart() : setExportDialog((shown) => shown ?? (abort.current ? { phase: 'running', progress: { fraction: 0, secondsLeft: null } } : { phase: 'setup' }))
       // The Project panel's Import… and its empty space ask for several files at once: the host's
       // chooser of files to link (`links/pick`, `multiple`), whose paths are already the project's.
       if (id === 'file.import' && params.multiple === true && canPickMany) {
@@ -1775,7 +1775,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
             />
           }
           actions={
-            <Button variant="ghost" loading={progress != null} disabled={!state?.duration || progress != null} onClick={() => void invoke('file.exportMedia', { quick: true })} data-testid="film-export" data-kit-ui-id="control:appBar.exportMovie">
+            <Button variant="ghost" loading={progress != null} disabled={!state?.duration || progress != null} onClick={() => void invoke('file.export', { quick: true })} data-testid="film-export" data-kit-ui-id="control:appBar.exportMovie">
               {progress ? null : <Download size={14} aria-hidden="true" />}
               {t('exportMovie')}
             </Button>

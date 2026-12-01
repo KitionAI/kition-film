@@ -192,8 +192,8 @@ fn graphic_renders_in_the_program_and_survives_save() {
     assert!(fonts.as_array().unwrap().iter().any(|f| f["family"] == "Inter"));
 }
 
-/// `file.exportInterchange` wrote a title out of the document without saying so: the command's
-/// report names every graphic clip a format cannot carry.
+/// `file.export` of an interchange format wrote a title out of the document without saying so:
+/// the command's report names every graphic clip a format cannot carry.
 #[test]
 fn interchange_export_reports_the_title_it_cannot_carry() {
     let d = std::env::temp_dir().join(format!("fc-title-report-{}", std::process::id()));
@@ -206,7 +206,7 @@ fn interchange_export_reports_the_title_it_cannot_carry() {
     let want = format!("graphic clip \"{}\" at frame {frame}", it.name);
     for format in ["xml", "fcpxml", "otio", "aaf"] {
         let path = d.join(format!("cut.{format}")).to_string_lossy().to_string();
-        let r = s.execute("file.exportInterchange", json!({"format": format, "path": path})).unwrap();
+        let r = s.execute("file.export", json!({"format": format, "path": path})).unwrap();
         let named = r["report"].as_array().unwrap().iter().filter(|l| l.as_str().is_some_and(|l| l.starts_with(&want))).count();
         assert_eq!(named, 1, "{format}: {}", r["report"]);
     }
@@ -214,7 +214,7 @@ fn interchange_export_reports_the_title_it_cannot_carry() {
     let q = s.active_sequence().unwrap();
     assert_ne!(q.video_tracks[0].id, track, "the title sits above the footage");
     let path = d.join("cut.edl").to_string_lossy().to_string();
-    let r = s.execute("file.exportInterchange", json!({"format": "edl", "path": path})).unwrap();
+    let r = s.execute("file.export", json!({"format": "edl", "path": path})).unwrap();
     assert!(r["report"].to_string().contains("one video track"), "{}", r["report"]);
     let _ = std::fs::remove_dir_all(&d);
 }

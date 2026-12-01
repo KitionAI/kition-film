@@ -471,7 +471,7 @@ fn rendered_mix_is_identical_however_requests_are_cut_and_matches_export() {
     let dir = std::env::temp_dir().join(format!("fc-es-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("es.wav");
-    s.execute("file.exportMedia", json!({"path": path.to_string_lossy(), "format": "wav", "wait": true})).unwrap();
+    s.execute("file.export", json!({"path": path.to_string_lossy(), "format": "wav", "wait": true})).unwrap();
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
     let src = kition_film_media::open_bytes("es.wav", bytes, &[]).unwrap();
     let back = src.audio(0, n, SR).unwrap();

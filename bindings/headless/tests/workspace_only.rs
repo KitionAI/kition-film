@@ -169,9 +169,9 @@ fn act(root: &Path) -> Vec<String> {
     let matte = maker.execute("item.newColorMatte", json!({ "color": "#3060c0", "seconds": 1.0 })).unwrap();
     maker.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
     let range = json!({ "range": "custom", "startSeconds": 0.0, "endSeconds": 0.5, "wait": true });
-    let mut movie = json!({ "path": "clip.mov", "format": "prores" });
+    let mut movie = json!({ "path": "clip.mov", "format": "mov", "codec": "prores" });
     movie.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());
-    maker.execute("file.exportMedia", movie).unwrap();
+    maker.execute("file.export", movie).unwrap();
     std::fs::write(workspace.join("clip.mov"), maker.take_file("clip.mov").unwrap()).unwrap();
     std::fs::write(workspace.join(NAME), maker.save(None).unwrap()).unwrap();
 
@@ -278,8 +278,8 @@ fn act(root: &Path) -> Vec<String> {
     let overlay = json!({ "enabled": true, "path": at("overlay.bmp"), "size_percent": 100.0, "opacity": 100.0 });
     let mut export = json!({ "path": "overlay.png", "format": "png", "settings": { "effects": { "image_overlay": overlay } } });
     export.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());
-    let exported = exporter.execute("file.exportMedia", export);
-    agent.answers.push(format!("file.exportMedia with an image overlay: {exported:?}"));
+    let exported = exporter.execute("file.export", export);
+    agent.answers.push(format!("file.export with an image overlay: {exported:?}"));
     if exported.is_ok() {
         // A PNG sequence: overlay000.png is its first frame.
         let first = exporter.take_file("overlay000.png").expect("the first frame of the export");

@@ -25,7 +25,7 @@ test('a frame height keeps the sequence shape with an even width', () => {
   assert.deepEqual(exportSize({ ...initialDraft(seq), size: '540' }, seq), { width: 960, height: 540 })
 })
 
-test('size, rate, quality and bitrate become file.exportMedia parameters', () => {
+test('size, rate, quality and bitrate become file.export parameters', () => {
   const draft = { ...initialDraft(seq), size: '360', rate: '25', quality: 'high' }
   assert.deepEqual(exportOptions(draft, seq), { sequence: 7, range: 'entire', width: 640, height: 360, fps: 25, quality: 90 })
   assert.deepEqual(exportOptions({ ...initialDraft(seq), quality: 'bitrate', bitrateMbps: 8.5 }, seq), { sequence: 7, range: 'entire', bitrateKbps: 8500 })

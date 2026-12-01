@@ -5,7 +5,7 @@ const EXPORT_STEP_MS = 150
 export type ExportProgress = { fraction: number; secondsLeft: number | null }
 
 /**
- * What the Export dialog chooses (`file.exportMedia`'s own parameters): the sequence (else the
+ * What the Export dialog chooses (`file.export`'s own parameters for `mp4`): the sequence (else the
  * active one), the range (`entire` or `inOut`; none: In to Out when both are set, else the whole
  * sequence), the frame size and rate (none: the sequence's), and H.264 constant quality (0 to 100)
  * or an average bitrate in kb/s (none: the engine's default, as the one-click export). The file's
@@ -26,7 +26,7 @@ export async function exportMovie(doc: KitEngine, host: HostConnection, onProgre
   if (signal.aborted) throw new DOMException('Export cancelled', 'AbortError')
   const target = exportTarget(host.init.document.path)
   const fileName = target.split('/').pop() ?? target
-  const started = JSON.parse(await doc.execute('file.exportMedia', { path: fileName, format: 'h264', ...options })) as { job?: number }
+  const started = JSON.parse(await doc.execute('file.export', { format: 'mp4', path: fileName, ...options })) as { job?: number }
   if (started.job == null) throw new Error('the export did not start')
   let report: ExportReport
   do {

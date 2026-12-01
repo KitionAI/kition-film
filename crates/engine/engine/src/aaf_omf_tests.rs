@@ -58,7 +58,9 @@ fn path_of(s: &Session, item: ItemId) -> String {
 fn aaf_embedded_trimmed_audio_round_trips_sample_exact() {
     let (mut s, items, seq, dir) = setup("aaf-embed");
     let path = dir.join("cut.aaf").to_string_lossy().into_owned();
-    let r = s.execute("file.exportAaf", json!({"path": path, "audio": "embedded", "trimAudio": true, "handles": 6, "sequence": seq.0})).unwrap();
+    let r = s
+        .execute("file.export", json!({"format": "aaf", "path": path, "audioMedia": "embedded", "trimAudio": true, "handles": 6, "sequence": seq.0}))
+        .unwrap();
     assert!(r["mediaFiles"].as_array().unwrap().is_empty(), "{r}");
     let r = s.execute("file.import", json!({"paths": [path]})).unwrap();
     let n = imported_seq(&r);
@@ -94,8 +96,8 @@ fn aaf_separate_aiff_breakout_and_linked() {
     let path = dir.join("sep.aaf").to_string_lossy().into_owned();
     let r = s
         .execute(
-            "file.exportAaf",
-            json!({"path": path, "audio": "separate", "audioFormat": "aiff", "bitDepth": 24, "breakoutToMono": true, "trimAudio": true, "handles": 0}),
+            "file.export",
+            json!({"format": "aaf", "path": path, "audioMedia": "separate", "audioFormat": "aiff", "bitDepth": 24, "breakoutToMono": true, "trimAudio": true, "handles": 0}),
         )
         .unwrap();
     let files: Vec<String> = r["mediaFiles"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
@@ -116,7 +118,10 @@ fn aaf_separate_aiff_breakout_and_linked() {
     // Avid-style consolidated OP-Atom MXF audio: our MXF reader opens every file
     let path = dir.join("mxf.aaf").to_string_lossy().into_owned();
     let r = s
-        .execute("file.exportAaf", json!({"path": path, "audio": "separate", "audioFormat": "mxf", "breakoutToMono": true, "trimAudio": true}))
+        .execute(
+            "file.export",
+            json!({"format": "aaf", "path": path, "audioMedia": "separate", "audioFormat": "mxf", "breakoutToMono": true, "trimAudio": true}),
+        )
         .unwrap();
     let files: Vec<String> = r["mediaFiles"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
     assert_eq!(files.len(), 4);
@@ -135,7 +140,7 @@ fn aaf_separate_aiff_breakout_and_linked() {
 
     // linked: no media is written, the document points at the original movies
     let path = dir.join("linked.aaf").to_string_lossy().into_owned();
-    let r = s.execute("file.exportAaf", json!({"path": path, "audio": "linked", "sequence": seq.0})).unwrap();
+    let r = s.execute("file.export", json!({"format": "aaf", "path": path, "audioMedia": "linked", "sequence": seq.0})).unwrap();
     assert!(r["mediaFiles"].as_array().unwrap().is_empty());
     let r = s.execute("file.import", json!({"paths": [path]})).unwrap();
     let n = imported_seq(&r);
@@ -151,7 +156,8 @@ fn aaf_separate_aiff_breakout_and_linked() {
 fn aaf_video_mixdown() {
     let (mut s, _items, seq, dir) = setup("aaf-mixdown");
     let path = dir.join("mix.aaf").to_string_lossy().into_owned();
-    let r = s.execute("file.exportAaf", json!({"path": path, "mixdownVideo": true, "audio": "linked", "sequence": seq.0})).unwrap();
+    let r =
+        s.execute("file.export", json!({"format": "aaf", "path": path, "mixdownVideo": true, "audioMedia": "linked", "sequence": seq.0})).unwrap();
     let files = r["mediaFiles"].as_array().unwrap();
     assert_eq!(files.len(), 1);
     let mov = files[0].as_str().unwrap();
@@ -179,7 +185,7 @@ fn omf_renders_clip_effects_into_embedded_audio() {
     s.project = Arc::new(p);
     let orig = s.project.sequence(seq).unwrap().clone();
     let path = dir.join("mix.omf").to_string_lossy().into_owned();
-    let r = s.execute("file.exportOmf", json!({"path": path, "renderAudioEffects": true, "handles": 0, "sequence": seq.0})).unwrap();
+    let r = s.execute("file.export", json!({"format": "omf", "path": path, "renderAudioEffects": true, "handles": 0, "sequence": seq.0})).unwrap();
     assert!(r["bytes"].as_u64().unwrap() > 48_000 * 2 * 2, "audio is encapsulated: {r}");
     let r = s.execute("file.importAaf", json!({"path": path})).unwrap();
     let n = imported_seq(&r);
@@ -234,7 +240,7 @@ fn omf_renders_the_sound_of_a_nested_sequence() {
     let (mut s, items, seq, inner, dir) = setup_nested("omf-nest");
     let nest = s.project.sequence(seq).unwrap().audio_tracks[0].items[0].clone();
     let path = dir.join("nest.omf").to_string_lossy().into_owned();
-    let r = s.execute("file.exportOmf", json!({"path": path, "handles": 0, "sequence": seq.0})).unwrap();
+    let r = s.execute("file.export", json!({"format": "omf", "path": path, "handles": 0, "sequence": seq.0})).unwrap();
     assert!(!r["report"].to_string().contains("nested"), "{r}");
     let r = s.execute("file.importAaf", json!({"path": path})).unwrap();
     let q = s.project.sequence(imported_seq(&r)).unwrap().clone();
@@ -267,7 +273,9 @@ fn omf_renders_the_sound_of_a_nested_sequence() {
 fn aaf_keeps_a_nested_sequence_as_a_sequence() {
     let (mut s, items, seq, inner, dir) = setup_nested("aaf-nest");
     let path = dir.join("nest.aaf").to_string_lossy().into_owned();
-    let r = s.execute("file.exportAaf", json!({"path": path, "audio": "embedded", "trimAudio": true, "handles": 6, "sequence": seq.0})).unwrap();
+    let r = s
+        .execute("file.export", json!({"format": "aaf", "path": path, "audioMedia": "embedded", "trimAudio": true, "handles": 6, "sequence": seq.0}))
+        .unwrap();
     assert!(!r["report"].to_string().contains("gap"), "{r}");
     let r = s.execute("file.import", json!({"paths": [path]})).unwrap();
     let q = s.project.sequence(imported_seq(&r)).unwrap().clone();
@@ -302,15 +310,15 @@ fn aaf_keeps_a_nested_sequence_as_a_sequence() {
 
 #[test]
 fn commands_are_registered_with_menus_and_validate_params() {
-    for (id, menu) in [("file.exportAaf", &["File", "Export"][..]), ("file.exportOmf", &["File", "Export"][..]), ("file.importAaf", &[][..])] {
+    for (id, menu) in [("file.export", &["File", "Export"][..]), ("file.importAaf", &[][..])] {
         let c = crate::commands::find(id).unwrap_or_else(|| panic!("{id}"));
         assert_eq!(c.menu, menu);
     }
     let (mut s, _, seq, dir) = setup("aaf-params");
     let path = dir.join("x.aaf").to_string_lossy().into_owned();
-    assert!(s.execute("file.exportAaf", json!({"sequence": seq.0})).is_err(), "path is required");
-    assert!(s.execute("file.exportAaf", json!({"path": path, "bitDepth": 20})).is_err());
-    assert!(s.execute("file.exportOmf", json!({"path": path, "audio": "linked"})).is_err(), "OMF has no linked mode");
+    assert!(s.execute("file.export", json!({"sequence": seq.0, "path": path})).is_err(), "format is required");
+    assert!(s.execute("file.export", json!({"format": "aaf", "path": path, "bitDepth": 20})).is_err());
+    assert!(s.execute("file.export", json!({"format": "omf", "path": path, "audioMedia": "linked"})).is_err(), "OMF has no linked mode");
     assert!(s.execute("file.importAaf", json!({"path": dir.join("a.mov").to_string_lossy()})).is_err());
     let _ = std::fs::remove_dir_all(dir);
 }

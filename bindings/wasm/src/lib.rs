@@ -218,8 +218,8 @@ impl FilmDocument {
         session_audio(&self.session, &self.services.levels, start_seconds, frames)
     }
 
-    /// Takes a file the engine wrote, such as an export (`file.exportMedia` with a `path`), out of
-    /// memory; the host saves it to the workspace.
+    /// Takes a file the engine wrote, such as an export (`file.export`, at the `path` its result
+    /// names), out of memory; the host saves it to the workspace.
     pub fn take_file(&self, path: &str) -> Option<Vec<u8>> {
         if path == self.name {
             return None;
@@ -227,8 +227,9 @@ impl FilmDocument {
         self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).remove(path).map(|bytes| bytes.to_vec())
     }
 
-    /// Advances a background export (`file.exportMedia` without `wait` returns its job id) for up
-    /// to `budget_ms`, and reports it: progress 0 to 1, seconds left, finished, result or error.
+    /// Advances a background export (`file.export` of a media format without `wait` returns its
+    /// job id) for up to `budget_ms`, and reports it: progress 0 to 1, seconds left, finished,
+    /// result or error.
     /// The engine has no threads in WebAssembly, so the host calls this until it is finished.
     pub fn export_step(&mut self, job: u64, budget_ms: u32) -> Result<Value, String> {
         self.session.pump_jobs(std::time::Duration::from_millis(u64::from(budget_ms.clamp(1, 1_000))));
@@ -437,6 +438,8 @@ impl KitDocument for FilmDocument {
                         description: descriptions::description(spec.id).to_owned(),
                         output_schema: output_schema(spec.id, spec.journal),
                         reads: acts::reads(spec.id),
+                        // `file.export`'s `format` is required (P8); other commands' notation marks none
+                        notation_required: spec.id == "file.export",
                         ..Default::default()
                     }
                     .with_kit_schema()
@@ -1784,8 +1787,8 @@ pub(crate) mod tests {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         let started = std::time::Instant::now();
         doc.execute(
-            "file.exportMedia",
-            json!({ "path": "Edit.mp4", "format": "h264", "wait": true, "range": "custom", "startSeconds": 0.0, "endSeconds": 1.0 }),
+            "file.export",
+            json!({ "path": "Edit.mp4", "format": "mp4", "wait": true, "range": "custom", "startSeconds": 0.0, "endSeconds": 1.0 }),
         )
         .unwrap();
         let bytes = doc.take_file("Edit.mp4").expect("the export is in memory");
@@ -1799,7 +1802,7 @@ pub(crate) mod tests {
     fn exports_step_by_step_with_progress() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         let started = doc
-            .execute("file.exportMedia", json!({ "path": "Step.mp4", "format": "h264", "range": "custom", "startSeconds": 0.0, "endSeconds": 1.0 }))
+            .execute("file.export", json!({ "path": "Step.mp4", "format": "mp4", "range": "custom", "startSeconds": 0.0, "endSeconds": 1.0 }))
             .unwrap();
         let job = started.get("job").or_else(|| started.get("id")).and_then(Value::as_u64).unwrap_or_else(|| panic!("no job in {started}"));
         let mut report = json!({});

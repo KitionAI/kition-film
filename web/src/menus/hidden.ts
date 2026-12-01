@@ -9,7 +9,7 @@ const FORMER_SITE = "Links to upstream's former website."
 const PREVIEWS = 'Renders previews into a local preview folder.'
 const CREATE_PROXIES = 'Writes proxy files into a local folder next to the media, which the web engine cannot write.'
 const NOT_DRAWN = 'The Preferences window is not drawn yet; its page said only "Not available in this editor yet".'
-const INTERCHANGE = 'Writes an interchange file at a path no dialog asks for; interchange export is not in scope before the launch (agents run it with a path).'
+const INTERCHANGE = "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
 const REMIX = 'Remix is not in scope before the launch; it refused on most music ("no beat found").'
 const MULTICAM = 'Multi-Camera display is not drawn yet.'
 const PANEL_LATER = 'The editor does not draw this panel yet; its tab said only "Not available in this editor yet".'
@@ -85,14 +85,6 @@ const HIDDEN_PREFIXES: ReadonlyArray<readonly [string, string]> = [
  * parameters); only the menus, keys, and panels a person sees leave them out.
  */
 const DEAD_ENDS: Readonly<Record<string, string>> = {
-  // Interchange formats write a file at a path no dialog asks for (not in scope before the launch).
-  'file.exportEdl': INTERCHANGE,
-  'file.exportAle': INTERCHANGE,
-  'file.exportOtio': INTERCHANGE,
-  'file.exportFcp7Xml': INTERCHANGE,
-  'file.exportFcpxml': INTERCHANGE,
-  'file.exportAaf': INTERCHANGE,
-  'file.exportOmf': INTERCHANGE,
   // Export mode (File ▸ Export ▸ Export, Cmd+M) is not drawn; Export Media and the app bar's Export MP4 export.
   'mode.export': 'Export mode is not drawn yet; File ▸ Export ▸ Media and Export MP4 export the sequence.',
   'graphics.newFromFile': 'Places a picture file at a path no dialog asks for; File ▸ Import brings pictures into the project.',
@@ -160,9 +152,23 @@ export function isHiddenCommand(command: string) {
   return hiddenReason(command) != null
 }
 
-/** Whether a catalog row is never shown on the web (`catalogTabs`'s `hidden`): its command's, a Kition `kit:` row's by the upstream id it carries. */
+/**
+ * Upstream's File ▸ Export rows of the interchange formats, by label. Each runs `file.export`, as
+ * File ▸ Export ▸ Media does, so the row, not its command, is hidden: Media… opens the one Export
+ * dialog.
+ */
+const INTERCHANGE_ROWS: ReadonlySet<string> = new Set(['EDL…', 'Avid Log Exchange…', 'OpenTimelineIO…', 'Final Cut Pro XML…', 'FCPXML…', 'AAF…', 'OMF…'])
+
+/** Why a browser editor hides the catalog row `row`, or null when it shows it: its own reason (an interchange format's row), else its command's. */
+export function hiddenRowReason(row: MenuRow): string | null {
+  const command = row.command.startsWith('kit:') ? row.command.slice('kit:'.length) : row.command
+  if (command === 'file.export' && row.path.join('/') === 'File/Export' && INTERCHANGE_ROWS.has(row.label)) return INTERCHANGE
+  return hiddenReason(command)
+}
+
+/** Whether a catalog row is never shown on the web (`catalogTabs`'s `hidden`): an interchange format's File ▸ Export row, its command's, a Kition `kit:` row's by the upstream id it carries. */
 export function isHiddenOnWeb(row: MenuRow) {
-  return isHiddenCommand(row.command.startsWith('kit:') ? row.command.slice('kit:'.length) : row.command)
+  return hiddenRowReason(row) != null
 }
 
 const SCRATCH_DISKS = 'Sets local folders for captures, previews, and auto-saves.'

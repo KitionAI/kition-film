@@ -33,7 +33,7 @@ test('F28 permission revoke/restore during export byte transfer cancels the old 
   const gate = await holdWorkerCall(film, 'takeFile')
   await film.kit.getByTestId('film-export').click()
   await gate.wait()
-  await film.configure({ disable: ['command:file.exportMedia'] })
+  await film.configure({ disable: ['command:file.export'] })
   await film.configure({ disable: [] })
   await gate.release()
   await expect(film.kit.getByTestId('film-exporting')).toHaveCount(0)

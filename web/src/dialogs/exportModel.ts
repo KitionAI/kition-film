@@ -4,7 +4,7 @@ import type { ExportOptions } from '../movie.ts'
 /**
  * The Export dialog's choices, pure so `node --test`
  * runs them: which sequence, which range, the frame size and rate, and the quality, each turned
- * into `file.exportMedia`'s own parameters by `exportOptions`. "As the sequence" and "Default"
+ * into `file.export`'s own parameters by `exportOptions`. "As the sequence" and "Default"
  * send nothing, so the dialog left as it opens exports what the one-click Export MP4 does
  * (except the range, which the dialog always names).
  */
@@ -23,7 +23,7 @@ export type ExportDraft = { sequence: number | null; range: ExportRange; size: E
 export const EXPORT_HEIGHTS: readonly Exclude<ExportSize, 'sequence'>[] = ['2160', '1080', '720', '540', '360']
 /** The frame rates offered besides the sequence's own (the engine's `fps`, NTSC rates as decimals). */
 export const EXPORT_RATES: readonly Exclude<ExportRate, 'sequence'>[] = ['23.976', '24', '25', '29.97', '30', '50', '59.94', '60']
-/** H.264 constant quality for each quality choice (`file.exportMedia` `quality`, 0 to 100). */
+/** H.264 constant quality for each quality choice (`file.export` `quality`, 0 to 100). */
 export const QUALITY_VALUES: Readonly<Record<'high' | 'medium' | 'small', number>> = { high: 90, medium: 70, small: 45 }
 /** The bitrate field's bounds, in Mb/s, and its starting value (the engine's default H.264 bitrate). */
 export const BITRATE_MIN_MBPS = 1
@@ -51,7 +51,7 @@ export function exportRate(draft: ExportDraft, sequence: ExportSequence): number
   return draft.rate === 'sequence' ? sequence.fps : Number(draft.rate)
 }
 
-/** `file.exportMedia`'s parameters for the draft (the path and format are the export's own). */
+/** `file.export`'s parameters for the draft (the path and format are the export's own). */
 export function exportOptions(draft: ExportDraft, sequence: ExportSequence): ExportOptions {
   const options: ExportOptions = { sequence: sequence.id, range: draft.range === 'inOut' && sequence.hasInOut ? 'inOut' : 'entire' }
   if (draft.size !== 'sequence') Object.assign(options, frameOf(sequence, Number(draft.size)))

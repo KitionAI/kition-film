@@ -4,7 +4,7 @@ How a model writes Kition Film documents: the steps it sends, how it names what 
 what a new document starts with, the named values commands accept, and worked examples.
 The package ships the short version for models as [agent/guide.md](../agent/guide.md); this file is
 the complete reference it is drawn from. Everything below comes from the engine itself
-(its 677 commands and their parameter schemas, and what `inspect` reports) and from the guide.
+(its 669 commands and their parameter schemas, and what `inspect` reports) and from the guide.
 
 ## What a model writes
 
@@ -40,7 +40,7 @@ Commands by namespace (the part of the id before the first dot):
 | `effects` | 13 | 12 | 13 | `effect.apply`, `effect.remove`, `effect.setParam` |
 | `events` | 2 | 1 | 2 | `event.list`, `event.clear` |
 | `export` | 19 | 13 | 19 | `export.presets.list`, `export.presets.get`, `export.presets.save` |
-| `file` | 56 | 49 | 56 | `file.newProject`, `file.openDemoProject`, `sequence.new` |
+| `file` | 48 | 41 | 48 | `file.newProject`, `file.openDemoProject`, `sequence.new` |
 | `fonts` | 1 | 0 | 1 | `font.list` |
 | `graphics` | 82 | 77 | 82 | `graphics.newText`, `graphics.newShape`, `graphics.setText` |
 | `help` | 1 | 0 | 1 | `help.systemReport` |
@@ -267,21 +267,21 @@ schema says which.
 | `align` | `left`, `center`, `right` | `caption.setStyle` |
 | `align` | `left`, `hcenter`, `right`, `top`, `vcenter`, `bottom` | `graphics.align` |
 | `anchor` | `top`, `middle`, `bottom` | `caption.setStyle` |
-| `audioFormat` | `wav`, `aiff`, `mxf` | `file.exportAaf` |
-| `audioFormat` | `wav`, `aiff` | `file.exportOmf` |
+| `audioFormat` | `wav`, `aiff`, `mxf` | `file.export` |
+| `audioMedia` | `embedded`, `separate`, `linked` | `file.export` |
 | `audioType` | `standard`, `5.1`, `adaptive`, `mono` | `sequence.addTracks` |
-| `bitrateMode` | `cbr`, `vbr1Pass`, `vbr2Pass` | `file.exportMedia` |
+| `bitrateMode` | `cbr`, `vbr1Pass`, `vbr2Pass` | `file.export` |
 | `caps` | `normal`, `all caps`, `small caps` | `graphics.setCharStyle` |
-| `captionSidecar` | `srt`, `vtt` | `file.exportMedia` |
+| `captionSidecar` | `srt`, `vtt` | `file.export` |
 | `captureFormat` | `DV`, `HDV` | `file.projectSettings.general` |
+| `codec` | `h264`, `hevc`, `prores`, `dnxhr`, `apv`, `mjpeg` | `file.export` |
 | `direction` | `forward`, `reverse` | `trim.shuttle` |
 | `direction` | `forward`, `backward` | `mask.track` |
 | `effect` | `volume`, `panner` | `clipMixer.set` |
 | `effect` | `constant_power`, `constant_gain`, `exponential_fade`, `<video transition>` | `effect.setDefaultTransition` |
 | `fileTypes` | `all`, `video`, `audio`, `image`, `project`, `caption`, `<ext>` | `mediaBrowser.settings` |
 | `fontSize` | `small`, `medium`, `large`, `extraLarge` | `project.view.set` |
-| `format` | `edl`, `xml`, `fcpxml`, `otio`, `aaf`, `omf` | `file.exportInterchange` |
-| `format` | `h264`, `hevc`, `prores`, `dnxhr`, `apv`, `mjpeg`, `mxf-op1a`, `mxf-opatom`, `png`, `tiff`, `bmp`, `gif`, `wav`, `aiff` | `file.exportMedia` |
+| `format` | `mp4`, `mov`, `mxf`, `png`, `tif`, `bmp`, `gif`, `wav`, `aif`, `edl`, `xml`, `fcpxml`, `otio`, `aaf`, `omf`, `ale` | `file.export` |
 | `format` | `mono`, `stereo`, `5.1`, `adaptive` | `clip.audioChannels` |
 | `format` | `Subtitle`, `CEA-608`, `CEA-708`, `Teletext` | `caption.newTrack` |
 | `format` | `srt`, `vtt`, `scc`, `mcc`, `stl`, `ttml`, `dfxp` | `caption.export` |
@@ -292,7 +292,7 @@ schema says which.
 | `kind` | `rippleIn`, `rippleOut`, `roll`, `trimIn`, `trimOut` | `trim.selectNearest` |
 | `kind` | `Video`, `Audio`, `VideoTransition`, `AudioTransition` | `effect.list` |
 | `layout` | `auto`, `2x2`, `3x3`, `4x4` | `multicam.gridLayout` |
-| `mixdownFormat` | `mov`, `mxf` | `file.exportAaf` |
+| `mixdownFormat` | `mov`, `mxf` | `file.export` |
 | `mode` | `Off`, `Read`, `Latch`, `Touch`, `Write` | `clipMixer.setMode`, `mixer.setStrip` |
 | `mode` | `set`, `adjust`, `normalizeMax`, `normalizeAll` | `clip.audioGain` |
 | `mode` | `regular`, `ripple` | `timeline.trim` |

@@ -57,34 +57,34 @@
   },
   "menu:File/Export/file.exportEdl": {
     "status": "hidden",
-    "reason": "Writes an interchange file at a path no dialog asks for; interchange export is not in scope before the launch (agents run it with a path)."
+    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
   },
   "menu:File/Export/file.exportSelectionProject": {
     "status": "todo"
   },
   "menu:File/Export/file.exportAle": {
     "status": "hidden",
-    "reason": "Writes an interchange file at a path no dialog asks for; interchange export is not in scope before the launch (agents run it with a path)."
+    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
   },
   "menu:File/Export/file.exportOtio": {
     "status": "hidden",
-    "reason": "Writes an interchange file at a path no dialog asks for; interchange export is not in scope before the launch (agents run it with a path)."
+    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
   },
   "menu:File/Export/file.exportFcp7Xml": {
     "status": "hidden",
-    "reason": "Writes an interchange file at a path no dialog asks for; interchange export is not in scope before the launch (agents run it with a path)."
+    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
   },
   "menu:File/Export/file.exportFcpxml": {
     "status": "hidden",
-    "reason": "Writes an interchange file at a path no dialog asks for; interchange export is not in scope before the launch (agents run it with a path)."
+    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
   },
   "menu:File/Export/file.exportAaf": {
     "status": "hidden",
-    "reason": "Writes an interchange file at a path no dialog asks for; interchange export is not in scope before the launch (agents run it with a path)."
+    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
   },
   "menu:File/Export/file.exportOmf": {
     "status": "hidden",
-    "reason": "Writes an interchange file at a path no dialog asks for; interchange export is not in scope before the launch (agents run it with a path)."
+    "reason": "Upstream's row for one interchange format runs file.export, whose dialog offers MP4 only before the launch; agents export these formats with file.export and its format."
   },
   "menu:File/file.open": {
     "status": "hidden",

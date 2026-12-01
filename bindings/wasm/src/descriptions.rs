@@ -378,29 +378,15 @@ pub fn description(id: &str) -> &'static str {
         "file.closeAllProjects" => "Closes the project, as file.closeProject; `force` discards unsaved changes.",
         "file.closeProject" => "Closes the project; refused with unsaved changes unless `force` discards them.",
         "file.discardRecovery" => "Deletes recoverable unsaved sessions: one by `id`, or `all`.",
-        "file.exportAaf" => {
-            "Writes the active (or `sequence`) sequence as AAF at `path` for Avid/Pro Tools, with audio embedded or separate, sample rate, bit depth, handles and optional video mixdown."
+        "file.export" => {
+            "Writes the project's content in another format, named by `format` (an extension): a movie (mp4, mov, mxf), numbered stills (png, tif, bmp), an animated gif or a sound file (wav, aif) of the active (or `sequence`) sequence, In to Out when set, through the export settings (`preset`, `codec`, size, `fps`, `quality`, bitrate, captions, loudness), as a background job unless `wait`; a timeline for another editor (edl, xml, fcpxml, otio, aaf, omf); or an Avid Log Exchange of media `ids` (ale). Each parameter names the formats it applies to; one given for another format is refused. Without `path` the file gets its default name beside the project; the result names it (and the job of a media export)."
         }
-        "file.exportAle" => "Writes an Avid Log Exchange (ALE) file at `path` listing the selected or listed media `items` with their metadata.",
-        "file.exportEdl" => "Writes the active sequence as a CMX 3600 EDL at `path` (video track V1 and its edits).",
-        "file.exportFcp7Xml" => "Writes the active sequence as Final Cut Pro 7 XML at `path` (an interchange format other editors read).",
-        "file.exportFcpxml" => "Writes the active sequence as FCPXML at `path` for Final Cut Pro.",
         "file.exportFrame" => {
             "Writes one frame to an image file at `path` (`format` png|jpeg|tiff|bmp, `depth` 8 or 16) from the program (or Source monitor with target \"source\") at `time`; `import` adds it to the project."
         }
         "file.exportGraphicsTemplate" => {
             "Writes graphic `clip` as a Motion Graphics Template named `name` in `category`, exposing the listed `controls` (layer parameters) as editable fields."
         }
-        "file.exportInterchange" => {
-            "Writes the active (or `sequence`) sequence in an interchange `format`: edl, xml (FCP7), fcpxml, otio, aaf or omf, at `path`."
-        }
-        "file.exportMedia" => {
-            "Renders the active sequence (In–Out when set) to a media file at `path`: `format` (h264, hevc, prores, dnxhr, png, wav…), size, fps, bitrate, quality, captions, loudness; or a `preset`. For H.264 a `quality` (0–100) without `bitrateKbps` or `bitrateMode` encodes at constant quality (CRF 51 at 0 to 12 at 100; 90 is CRF 15.9); otherwise the bitrate settings apply. Long jobs run in the background."
-        }
-        "file.exportOmf" => {
-            "Writes the active (or `sequence`) sequence's audio as OMF at `path` for Pro Tools, embedded or separate audio, sample rate, bit depth, handles."
-        }
-        "file.exportOtio" => "Writes the active sequence as OpenTimelineIO (.otio) at `path`.",
         "file.exportSelectionProject" => "Writes the selected or listed project `items` (and what they use) as a new Kition Film project at `path`.",
         "file.import" => {
             "Imports media files at `paths` into the project (into `bin` when given); `imageSequence` treats numbered stills as one clip. Answers the new item ids."

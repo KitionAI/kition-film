@@ -124,7 +124,7 @@ fn kind(id: &str) -> Kind {
         | "shortcut.redo"
         | "edit.findNext"
         | "file.openDemoProject"
-        | "file.exportMedia"
+        | "file.export"
         | "export.queue.add"
         | "export.quick"
         | "export.resolve"

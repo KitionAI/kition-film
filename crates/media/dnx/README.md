@@ -94,7 +94,7 @@ the prose of §7.3.1.2; we follow the prose (normative text takes precedence).
   Rate control binary-searches the smallest uniform `qsf` whose frame fits the payload
   (including the 4-byte scan-line alignment), starting from the previous frame's value, then
   gives macroblocks one finer step, spread evenly over the frame, while the budget allows.
-- `export::Format::DnxHr` (`file.exportMedia {"format":"dnxhr","dnxProfile":"lb|sq|hq|hqx"}`)
+- `export::Format::DnxHr` (`file.export {"format":"mov","codec":"dnxhr","dnxProfile":"lb|sq|hq|hqx"}`)
   writes QuickTime `AVdh` + PCM. The Avid-specific `ACLR`/`ADHR` sample-entry atoms are not
   written (ffmpeg and our reader don't need them).
 

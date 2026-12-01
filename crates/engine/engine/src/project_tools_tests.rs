@@ -54,10 +54,7 @@ fn file_edit_clip_menu_order_and_shortcuts() {
             "file.projectManager",
         ],
     );
-    assert_order(
-        &menu_ids(&["File", "Export"]),
-        &["file.exportEdl", "file.exportSelectionProject", "file.exportAle", "file.exportOtio", "file.exportFcp7Xml"],
-    );
+    assert_order(&menu_ids(&["File", "Export"]), &["file.export", "file.exportSelectionProject"]);
     assert_eq!(menu_ids(&["File", "Get Media File Properties for"]), vec!["file.mediaPropertiesFile", "file.mediaProperties"]);
     assert_eq!(
         menu_ids(&["File", "Project Settings"]),
@@ -85,7 +82,7 @@ fn file_edit_clip_menu_order_and_shortcuts() {
         ("file.importFromMediaBrowser", "Import from Media Browser", Some("Cmd+Alt+I")),
         ("file.mediaProperties", "Selection…", Some("Cmd+Shift+H")),
         ("file.exportSelectionProject", "Selection as Kition Film Project…", None),
-        ("file.exportAle", "Avid Log Exchange…", None),
+        ("file.export", "Export…", None),
         ("edit.find", "Find…", Some("Cmd+F")),
         ("edit.editOriginal", "Edit Original", Some("Cmd+E")),
         ("clip.sceneEditDetection", "Scene Edit Detection…", None),
@@ -235,7 +232,7 @@ fn export_selection_project_and_ale() {
     // ALE of the selection, or of the whole project
     let ale = dir.join("log.ale").to_string_lossy().to_string();
     s.execute("project.select", json!({"items": []})).unwrap();
-    let r = s.execute("file.exportAle", json!({"path": ale})).unwrap();
+    let r = s.execute("file.export", json!({"format": "ale", "path": ale})).unwrap();
     let doc = kition_film_interchange::ale::parse(&std::fs::read_to_string(&ale).unwrap()).unwrap();
     assert_eq!(r["clips"].as_u64().unwrap() as usize, doc.rows.len());
     assert!(doc.rows.len() >= 9, "{}", doc.rows.len());

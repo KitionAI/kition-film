@@ -598,7 +598,7 @@ multi-camera clip = nested source + TrackItem::multicam {enabled, angle}
 ## 6. Export jobs (`kition-film-export`)
 
 ```text
-file.exportMedia {path, preset?, settings?, format?, range?, …}     export.quick {preset?, path?}
+file.export {format, path?, preset?, codec?, settings?, range?, …}  export.quick {preset?, path?}
   → engine::export_tools: preset ⊕ settings JSON ⊕ flat overrides → ExportSettings; range resolved
   → a Job {id, label, progress, result} on a background thread (export.queue.* runs them in order)
   → export: per output frame render (output rate) → fit into the output frame → overlays → limiter
@@ -606,6 +606,11 @@ file.exportMedia {path, preset?, settings?, format?, range?, …}     export.qui
             loudness-normalized (measuring pass + gain + true-peak limiter) per batch
   → job.list shows progress; job.cancel sets the shared cancel flag
 ```
+
+`file.export`'s `format` is the file type (`mp4`, `mov`, `mxf`, `png`, `tif`, `bmp`, `gif`, `wav`,
+`aif`); `codec` picks the encoder inside a movie container (`mp4`: `h264` or `hevc`; `mov`: `prores`,
+`dnxhr`, `apv`, `mjpeg`, `h264` or `hevc`; `mxf`: `dnxhr`, `prores` or `h264`, and `opAtom` for
+OP-Atom). The encoders, as `ExportSettings.format` (presets, `export.queue.*`) names them:
 
 | Format | Encoder | Container |
 |---|---|---|
@@ -645,10 +650,10 @@ Video encoders implement `export::VideoEncoder`. Codec crates plug in with `regi
 
 Timelines can be exchanged as EDL, FCP7 XML, FCPXML, OTIO, AAF or OMF. `file.import` detects these
 formats and merges the result into the project as one undoable step (AAF / OMF embedded audio is
-written next to the document first), and `file.exportInterchange`, `file.exportEdl`,
-`file.exportFcpxml`, `file.exportOtio`, `file.exportAaf` and `file.exportOmf` write them.
-`file.exportInterchange {format}` takes `edl`, `xml` (the default), `fcpxml`, `otio`, `aaf` or `omf`;
-any other value is a parameter error and nothing is written. For AAF and
+written next to the document first), and `file.export` writes them: its `format` is `edl`, `xml`,
+`fcpxml`, `otio`, `aaf` or `omf` here, beside the media formats (`mp4`, `mov`, `mxf`, `png`, `tif`,
+`bmp`, `gif`, `wav`, `aif`) and `ale` (a log of media). `format` is required; any other value, and
+a parameter that belongs to another format, is a parameter error and nothing is written. For AAF and
 OMF the engine (`engine::aaf_omf`) first prepares the audio the document references: it lists the
 used ranges (`interchange::essence::audio_needs`), decodes or renders them (clip effects through the
 export audio pipeline), embeds them or writes WAV / AIFF files, and optionally renders a video

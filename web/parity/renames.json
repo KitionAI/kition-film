@@ -123,5 +123,13 @@
   "transcript.createCaptions": "transcript.addCaptions",
   "events.list": "event.list",
   "events.clear": "event.clear",
-  "scopes.read": "scope.read"
+  "scopes.read": "scope.read",
+  "file.exportEdl": "file.export",
+  "file.exportAle": "file.export",
+  "file.exportOtio": "file.export",
+  "file.exportFcp7Xml": "file.export",
+  "file.exportFcpxml": "file.export",
+  "file.exportAaf": "file.export",
+  "file.exportOmf": "file.export",
+  "file.exportMedia": "file.export"
 }

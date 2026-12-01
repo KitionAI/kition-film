@@ -40,7 +40,82 @@
     {
       "extension": "mp4",
       "mime": "video/mp4",
-      "command": "file.exportMedia"
+      "command": "file.export"
+    },
+    {
+      "extension": "mov",
+      "mime": "video/quicktime",
+      "command": "file.export"
+    },
+    {
+      "extension": "mxf",
+      "mime": "application/mxf",
+      "command": "file.export"
+    },
+    {
+      "extension": "png",
+      "mime": "image/png",
+      "command": "file.export"
+    },
+    {
+      "extension": "tif",
+      "mime": "image/tiff",
+      "command": "file.export"
+    },
+    {
+      "extension": "bmp",
+      "mime": "image/bmp",
+      "command": "file.export"
+    },
+    {
+      "extension": "gif",
+      "mime": "image/gif",
+      "command": "file.export"
+    },
+    {
+      "extension": "wav",
+      "mime": "audio/wav",
+      "command": "file.export"
+    },
+    {
+      "extension": "aif",
+      "mime": "audio/aiff",
+      "command": "file.export"
+    },
+    {
+      "extension": "edl",
+      "mime": "text/plain",
+      "command": "file.export"
+    },
+    {
+      "extension": "xml",
+      "mime": "application/xml",
+      "command": "file.export"
+    },
+    {
+      "extension": "fcpxml",
+      "mime": "application/xml",
+      "command": "file.export"
+    },
+    {
+      "extension": "otio",
+      "mime": "application/json",
+      "command": "file.export"
+    },
+    {
+      "extension": "aaf",
+      "mime": "application/octet-stream",
+      "command": "file.export"
+    },
+    {
+      "extension": "omf",
+      "mime": "application/octet-stream",
+      "command": "file.export"
+    },
+    {
+      "extension": "ale",
+      "mime": "text/plain",
+      "command": "file.export"
     }
   ],
   "imports": [

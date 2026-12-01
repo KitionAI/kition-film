@@ -75,10 +75,12 @@ try {
   await page.keyboard.press('Escape')
   await kit.getByTestId('film-menu-File').click()
   await kit.locator('[data-kit-ui-id="menu:File/Export"]').hover()
-  await kit.getByTestId('film-control-file.exportMedia').waitFor({ timeout: 5000 })
+  await kit.getByTestId('film-control-file.export').waitFor({ timeout: 5000 })
   const exportRows = await kit.locator('[role="menu"] [data-kit-ui-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-kit-ui-id')))
   await page.keyboard.press('Escape')
-  for (const gone of ['file.exportEdl', 'file.exportAle', 'file.exportOtio', 'file.exportFcp7Xml', 'file.exportFcpxml', 'file.exportAaf', 'file.exportOmf', 'mode.export']) assert.ok(!exportRows.some((id) => id.endsWith(gone)), `File ▸ Export ▸ ${gone} is gone`)
+  // Upstream's interchange rows (EDL…, AAF…, …) run file.export as Media… does: only Media… is drawn.
+  assert.equal(exportRows.filter((id) => id.endsWith('file.export')).length, 1, `File ▸ Export draws one file.export row (Media…), not the interchange rows: ${exportRows.join(', ')}`)
+  assert.ok(!exportRows.some((id) => id.endsWith('mode.export')), 'File ▸ Export ▸ mode.export is gone')
 
   // Buttons that did nothing are not drawn.
   assert.equal(await kit.getByTestId('film-timeline-captions').count(), 0, 'the Timeline has no Caption track options button')

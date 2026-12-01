@@ -47,9 +47,9 @@ test('routes each id to the part of the editor that owns it', () => {
     ['help.about', 'dialog'],
     ['help.shortcuts', 'dialog'],
     ['projectPanel.viewList', 'projectPanel'],
-    // Upstream's `file_dialog`: File ▸ Import without paths picks them; Export Media without a path is Kition's MP4 export.
+    // Upstream's `file_dialog`: File ▸ Import without paths picks them; file.export without a format or a path is Kition's Export dialog.
     ['file.import', 'fileDialog'],
-    ['file.exportMedia', 'fileDialog'],
+    ['file.export', 'fileDialog'],
     ['marker.markIn', 'session'],
     ['sequence.addEdit', 'session'],
     ['playhead.stepBack', 'session'],
@@ -317,13 +317,13 @@ test("a handler's own serves leaves the ids it does not run to the browser and t
   assert.deepEqual(statuses, ['not yet'])
 })
 
-test('File ▸ Import with paths, or Export Media with a path, runs in the session; without, the file dialog takes it', async () => {
+test('File ▸ Import with paths, or file.export with a format, runs in the session; without, the file dialog takes it', async () => {
   const fileDialog = (id, params) => ({ dialog: id, params })
   const { invoke, ran } = harness({ fileDialog })
   assert.deepEqual(await invoke('file.import', { bin: 3 }), { dialog: 'file.import', params: { bin: 3 } })
   assert.equal(await invoke('file.import', { paths: ['a.mp4'] }), 'ok')
-  assert.equal(await invoke('file.exportMedia', { path: 'a.mp4' }), 'ok')
-  assert.deepEqual(ran.map((item) => item.id), ['file.import', 'file.exportMedia'])
+  assert.equal(await invoke('file.export', { format: 'mp4', path: 'a.mp4' }), 'ok')
+  assert.deepEqual(ran.map((item) => item.id), ['file.import', 'file.export'])
   assert.equal(invoke.serves('file.import'), true)
   assert.equal(harness().invoke.serves('file.import'), false)
 })

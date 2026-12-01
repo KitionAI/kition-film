@@ -1,4 +1,4 @@
-//! File ▸ Export ▸ AAF… / OMF… and File ▸ Import of AAF / OMF documents.
+//! AAF and OMF export (`file.export` with `format` `aaf` or `omf`) and File ▸ Import of AAF / OMF documents.
 //!
 //! The interchange crate writes the documents; this module prepares their audio essence the way
 //! the AAF and OMF export dialogs offer it: embedded in the document or written as separate
@@ -6,12 +6,13 @@
 //! plus handles (or whole), with clip effects rendered in, broken out to mono; and for AAF an
 //! optional video mixdown rendered to one file.
 //!
-//! `file.exportAaf {path, sequence?, mixdownVideo?, breakoutToMono?, audio?: "embedded"|"separate"|
-//! "linked", audioFormat?: "wav"|"aiff"|"mxf" (OP-Atom, AAF only), sampleRate?, bitDepth?, trimAudio?, handles? (frames),
-//! renderAudioEffects?, smallSectors?}`
+//! `file.export {format: "aaf", path?, sequence?, mixdownVideo?, mixdownFormat?, breakoutToMono?,
+//! audioMedia?: "embedded"|"separate"|"linked", audioFormat?: "wav"|"aiff"|"mxf" (OP-Atom, AAF only),
+//! sampleRate?, bitDepth?, trimAudio?, handles? (frames), renderAudioEffects?, smallSectors?}`
 //!
-//! `file.exportOmf {path, sequence?, audio?: "embedded"|"separate", audioFormat?, sampleRate?,
-//! bitDepth?, trimAudio? (default on), handles?, renderAudioEffects?, breakoutToMono?}`
+//! `file.export {format: "omf", path?, sequence?, title?, audioMedia?: "embedded"|"separate",
+//! audioFormat?, sampleRate?, bitDepth?, trimAudio? (default on), handles?, renderAudioEffects?,
+//! breakoutToMono?}`
 //!
 //! `file.importAaf {path}` (also `file.import` of `.aaf` / `.omf` files).
 
@@ -60,7 +61,7 @@ pub struct AudioPlan {
 
 fn plan_from(s: &Session, p: &Value, seq: ItemId, cmd: &str, omf: bool) -> Result<AudioPlan> {
     let q = s.project.sequence(seq).ok_or(EngineError::NoSequence)?;
-    let mode = match str_p(p, "audio").unwrap_or("embedded") {
+    let mode = match str_p(p, "audioMedia").unwrap_or("embedded") {
         "embedded" | "embed" | "encapsulate" => AudioMode::Embedded,
         "separate" | "separateAudio" => AudioMode::Separate,
         "linked" | "link" if !omf => AudioMode::Linked,
@@ -382,10 +383,9 @@ fn join(dir: &str, name: &str) -> String {
     if dir.is_empty() { name.to_string() } else { format!("{dir}/{name}") }
 }
 
-/// `file.exportAaf`
-pub fn export_aaf(s: &mut Session, p: &Value) -> Result<Value> {
-    let cmd = "file.exportAaf";
-    let path = str_p(p, "path").ok_or_else(|| bad(cmd, "need `path`"))?.to_string();
+/// `file.export {format: "aaf"}`: the document at `path`, its media beside it.
+pub fn export_aaf(s: &mut Session, p: &Value, path: String) -> Result<Value> {
+    let cmd = "file.export";
     let seq = crate::export_tools::sequence_param(s, p, cmd)?;
     let plan = plan_from(s, p, seq, cmd, false)?;
     let (dir, stem) = split(&path);
@@ -414,10 +414,9 @@ pub fn export_aaf(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"path": path, "bytes": bytes.len(), "mediaFiles": files, "report": report_json(&report)}))
 }
 
-/// `file.exportOmf`
-pub fn export_omf(s: &mut Session, p: &Value) -> Result<Value> {
-    let cmd = "file.exportOmf";
-    let path = str_p(p, "path").ok_or_else(|| bad(cmd, "need `path`"))?.to_string();
+/// `file.export {format: "omf"}`: the document at `path`, separate audio files beside it.
+pub fn export_omf(s: &mut Session, p: &Value, path: String) -> Result<Value> {
+    let cmd = "file.export";
     let seq = crate::export_tools::sequence_param(s, p, cmd)?;
     let plan = plan_from(s, p, seq, cmd, true)?;
     let (dir, stem) = split(&path);

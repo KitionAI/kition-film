@@ -42,12 +42,12 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     }
     let (source, reviewed) = match command {
         id if id.starts_with("shortcut.") => (include_str!("../../../../crates/engine/engine/src/shortcuts.rs"), 0xd79017e9d0cde75d),
-        id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0xe7d18a9ef8fde06f),
+        id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0x1b690c399fa093cf),
         "audio.toggleScrubbing" => (include_str!("../../../../crates/engine/engine/src/keyboard.rs"), 0xfd792e10d5e6441a),
         "audio.voiceover.settings" => (include_str!("../../../../crates/engine/engine/src/voiceover.rs"), 0x029816409e803e7a),
         "audioMixing.deletePreset" => (include_str!("../../../../crates/engine/engine/src/audio_mixing.rs"), 0xbe8afb7b10083874),
         "multicam.gridLayout" => (include_str!("../../../../crates/engine/engine/src/multicam.rs"), 0xa1dcbba6eeb1b9c4),
-        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0xf020ce9a18436d7a),
+        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0x2d5f7331ec172697),
     };
     source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)) == reviewed
 }

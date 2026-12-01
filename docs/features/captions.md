@@ -70,7 +70,7 @@ also splits captions.
 
 ## Burn-in
 
-The Program monitor shows the visible caption tracks. On export, `file.exportMedia`
+The Program monitor shows the visible caption tracks. On export, `file.export`
 `{"burnCaptions": true}` (Export mode: **Burn Captions Into Video**) draws them into every frame.
 Captions are set in Inter SemiBold (OFL, bundled) by the text engine (`crates/support/text`: shaping,
 kerning, bidi); italics/bold markup is not yet drawn differently. The captions of a nested sequence

@@ -19,7 +19,7 @@
 //!
 //! Commands: `export.presets.{list,get,save,delete,favorite,import,export}`, `export.formats`,
 //! `export.resolve`, `export.queue.{add,list,start,stop,cancel,retry,remove,move,clear}`,
-//! `export.quick`; `file.exportMedia` uses the same settings builder.
+//! `export.quick`; `file.export` uses the same settings builder for its media formats.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -178,7 +178,7 @@ pub fn settings_from_params(s: &Session, p: &Value, cmd: &str) -> Result<(Option
         merge(&mut v, patch);
         settings = serde_json::from_value(v).map_err(|e| bad(cmd, format!("settings: {e}")))?;
     }
-    // flat overrides (the original file.exportMedia parameters and a few common ones)
+    // flat overrides (file.export's media parameters and a few common ones)
     if let Some(f) = str_p(p, "format") {
         settings.format = Format::from_name(f).ok_or_else(|| bad(cmd, format!("unknown format `{f}`")))?;
     }
@@ -489,16 +489,275 @@ fn file_name(path: &str) -> String {
     Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string())
 }
 
-/// `file.exportMedia`: export the active (or `sequence`) sequence now.
-pub fn export_media(s: &mut Session, p: &Value) -> Result<Value> {
-    let cmd = "file.exportMedia";
-    let seq = sequence_param(s, p, cmd)?;
-    let (preset, mut settings) = settings_from_params(s, p, cmd)?;
-    if str_p(p, "path").is_none() {
-        return Err(bad(cmd, "need `path`"));
+// ---------------------------------------------------------------------------------------------
+// file.export
+// ---------------------------------------------------------------------------------------------
+
+/// The formats `file.export` writes, by extension: the manifest's `exports`, in its order.
+pub const EXPORT_FORMATS: &[&str] =
+    &["mp4", "mov", "mxf", "png", "tif", "bmp", "gif", "wav", "aif", "edl", "xml", "fcpxml", "otio", "aaf", "omf", "ale"];
+
+/// The formats the encoder writes (a movie, numbered stills, a picture loop or a sound file).
+const MEDIA: &[&str] = &["mp4", "mov", "mxf", "png", "tif", "bmp", "gif", "wav", "aif"];
+/// Movies: a video codec with its rate controls, and sound beside the picture.
+const MOVIES: &[&str] = &["mp4", "mov", "mxf"];
+/// The media formats with a picture.
+const PICTURES: &[&str] = &["mp4", "mov", "mxf", "png", "tif", "bmp", "gif"];
+/// The media formats with sound.
+const SOUND: &[&str] = &["mp4", "mov", "mxf", "wav", "aif"];
+/// Every format written from a sequence (all but the media log).
+const SEQUENCES: &[&str] = &["mp4", "mov", "mxf", "png", "tif", "bmp", "gif", "wav", "aif", "edl", "xml", "fcpxml", "otio", "aaf", "omf"];
+const AAF_OMF: &[&str] = &["aaf", "omf"];
+
+/// Every parameter of `file.export` and the formats it applies to (CM-F3: a parameter given for
+/// another format is refused, not ignored).
+const EXPORT_PARAM_FORMATS: &[(&str, &[&str])] = &[
+    ("format", EXPORT_FORMATS),
+    ("path", EXPORT_FORMATS),
+    ("sequence", SEQUENCES),
+    ("preset", MEDIA),
+    ("settings", MEDIA),
+    ("range", MEDIA),
+    ("startTime", MEDIA),
+    ("startFrame", MEDIA),
+    ("startSeconds", MEDIA),
+    ("startTimecode", MEDIA),
+    ("endTime", MEDIA),
+    ("endFrame", MEDIA),
+    ("endSeconds", MEDIA),
+    ("endTimecode", MEDIA),
+    ("wait", MEDIA),
+    ("captionSidecar", MEDIA),
+    ("codec", MOVIES),
+    ("opAtom", &["mxf"]),
+    ("width", PICTURES),
+    ("height", PICTURES),
+    ("fps", PICTURES),
+    ("scale", PICTURES),
+    ("burnCaptions", PICTURES),
+    ("quality", MOVIES),
+    ("bitrateKbps", MOVIES),
+    ("bitrateMode", MOVIES),
+    ("maxBitrateKbps", MOVIES),
+    ("keyframeDistance", MOVIES),
+    ("hardwareEncoding", MOVIES),
+    ("audio", MOVIES),
+    ("sdr", MOVIES),
+    ("proresProfile", &["mov", "mxf"]),
+    ("dnxProfile", &["mov", "mxf"]),
+    ("apvProfile", &["mov"]),
+    ("alpha", &["png", "tif"]),
+    ("loudnessLufs", SOUND),
+    ("mixdownVideo", &["aaf"]),
+    ("mixdownFormat", &["aaf"]),
+    ("smallSectors", &["aaf"]),
+    ("title", &["omf"]),
+    ("audioMedia", AAF_OMF),
+    ("audioFormat", AAF_OMF),
+    ("sampleRate", AAF_OMF),
+    ("bitDepth", AAF_OMF),
+    ("trimAudio", AAF_OMF),
+    ("handles", AAF_OMF),
+    ("renderAudioEffects", AAF_OMF),
+    ("breakoutToMono", AAF_OMF),
+    ("ids", &["ale"]),
+];
+
+/// `file.export`'s parameters in kit command notation; each note names the formats the parameter
+/// applies to.
+pub const EXPORT_PARAMS: &str = concat!(
+    // `format` has no note: a key with a note is not required (kit command notation); the
+    // command's description names what each format is.
+    r#"{"format":"mp4|mov|mxf|png|tif|bmp|gif|wav|aif|edl|xml|fcpxml|otio|aaf|omf|ale","#,
+    r#""path":str (every format: the file to write; absent: the export's default name beside the project, which the result names, and the bytes stay with the caller's host)?,"#,
+    r#""sequence":id (every format but ale: the sequence to export; default the active one)?,"#,
+    r#""preset":str (media formats mp4 mov mxf png tif bmp gif wav aif: an export preset whose container is the format)?,"#,
+    r#""settings":ExportSettings (media formats: export settings merged over the preset)?,"#,
+    r#""range":"entire|inOut|workArea|custom" (media formats: the part of the sequence; default In to Out when both are set, else all)?,"#,
+    r#""startSeconds":f64 (media formats: start of a custom range)?,"endSeconds":f64 (media formats: end of a custom range)?,"#,
+    r#""wait":bool=false (media formats: encode before answering instead of as a background job)?,"#,
+    r#""captionSidecar":"srt|vtt" (media formats: a caption file beside the export)?,"#,
+    r#""codec":"h264|hevc|prores|dnxhr|apv|mjpeg" (mp4 mov mxf: the video codec; mp4 h264 or hevc, default h264; mov prores dnxhr apv mjpeg h264 or hevc, default prores; mxf dnxhr prores or h264, default dnxhr)?,"#,
+    r#""opAtom":bool=false (mxf: OP-Atom, picture and each sound channel in files of their own, instead of OP1a)?,"#,
+    r#""width":u32 (mp4 mov mxf png tif bmp gif: frame width, with height)?,"height":u32 (mp4 mov mxf png tif bmp gif: frame height, with width)?,"#,
+    r#""fps":f64 (mp4 mov mxf png tif bmp gif: frame rate; default the sequence's)?,"scale":f32=1 (mp4 mov mxf png tif bmp gif: frame size as a factor of the sequence's)?,"#,
+    r#""burnCaptions":bool=false (mp4 mov mxf png tif bmp gif: draw the captions into the picture)?,"#,
+    r#""quality":0..100 (mp4 mov mxf: H.264 constant quality unless a bitrate is given; Motion JPEG quality)?,"#,
+    r#""bitrateKbps":u32 (mp4 mov mxf: H.264 or HEVC average bitrate)?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality" (mp4 mov mxf: H.264 or HEVC rate control)?,"#,
+    r#""maxBitrateKbps":u32 (mp4 mov mxf: H.264 or HEVC maximum bitrate)?,"keyframeDistance":u32 (mp4 mov mxf: frames between key frames)?,"#,
+    r#""hardwareEncoding":"off|auto" (mp4 mov mxf: a platform encoder when there is one)?,"audio":bool=true (mp4 mov mxf: sound beside the picture)?,"#,
+    r#""sdr":bool (mp4 mov mxf: tone-map an HDR sequence to SDR)?,"#,
+    r#""proresProfile":"proxy|lt|standard|hq" (mov mxf: ProRes flavour)?,"dnxProfile":"lb|sq|hq|hqx" (mov mxf: DNxHR profile)?,"#,
+    r#""apvProfile":"422-10|422-12|444-10|444-12" (mov: APV profile)?,"alpha":bool=false (png tif: keep transparency)?,"#,
+    r#""loudnessLufs":f64 (mp4 mov mxf wav aif: normalize the mix to this loudness)?,"#,
+    r#""mixdownVideo":bool=false (aaf: render the picture to one file beside the document)?,"mixdownFormat":"mov|mxf" (aaf: the video mixdown's file type)?,"#,
+    r#""smallSectors":bool=false (aaf: 512-byte sectors)?,"title":str (omf: the composition's name; default the sequence's)?,"#,
+    r#""audioMedia":"embedded|separate|linked" (aaf omf: where the sound goes; linked aaf only; default embedded)?,"#,
+    r#""audioFormat":"wav|aiff|mxf" (aaf omf: separate sound files; mxf aaf only)?,"sampleRate":int (aaf omf: default the sequence's)?,"#,
+    r#""bitDepth":"16|24" (aaf omf)?,"trimAudio":bool (aaf omf: only the used ranges plus handles; default on for omf)?,"#,
+    r#""handles":frames (aaf omf: frames kept around each used range)?,"renderAudioEffects":bool=false (aaf omf: clip effects rendered in)?,"#,
+    r#""breakoutToMono":bool=false (aaf omf: one mono file per channel)?,"#,
+    r#""ids":[id] (ale: the media items to log; default the Project panel selection, else every clip)?}"#
+);
+
+/// `file.export` runs while there is a sequence to export or media to log.
+pub fn can_export(s: &Session) -> std::result::Result<(), String> {
+    if has_seq(s).is_ok() || crate::project_tools::has_loggable(s).is_ok() { Ok(()) } else { has_seq(s) }
+}
+
+/// `file.export`: writes the project's content as `format` (an extension of [`EXPORT_FORMATS`]).
+/// Media formats encode the sequence (a background job unless `wait`); the timeline interchange
+/// formats write the sequence's edit; `ale` logs media. Without `path` the file gets its default
+/// name beside the project (the host's own folder when the host owns every file) and the result
+/// names it.
+pub fn export(s: &mut Session, p: &Value) -> Result<Value> {
+    let format = export_format(p)?;
+    refuse_other_params(p, format)?;
+    match format {
+        "edl" | "xml" | "fcpxml" | "otio" => {
+            let kind = kition_film_interchange::Format::ALL
+                .into_iter()
+                .find(|f| f.extension() == format)
+                .ok_or_else(|| EngineError::Other(format!("{format} is not an interchange format")))?;
+            let seq = sequence_param(s, p, EXPORT)?;
+            let path = target_path(s, p, &sequence_name(s, seq), format);
+            crate::interchange::export(s, p, kind, path)
+        }
+        "aaf" => {
+            let seq = sequence_param(s, p, EXPORT)?;
+            let path = target_path(s, p, &sequence_name(s, seq), format);
+            crate::aaf_omf::export_aaf(s, p, path)
+        }
+        "omf" => {
+            let seq = sequence_param(s, p, EXPORT)?;
+            let path = target_path(s, p, &sequence_name(s, seq), format);
+            crate::aaf_omf::export_omf(s, p, path)
+        }
+        "ale" => {
+            let name = if s.project.name.trim().is_empty() { "Media".to_string() } else { s.project.name.clone() };
+            let path = target_path(s, p, &name, format);
+            crate::project_tools::export_ale(s, p, path)
+        }
+        _ => export_media(s, p, format),
+    }
+}
+
+const EXPORT: &str = "file.export";
+
+/// The `format` of a `file.export` call: one of [`EXPORT_FORMATS`], in either case.
+fn export_format(p: &Value) -> Result<&'static str> {
+    let names = EXPORT_FORMATS.join(", ");
+    match p.get("format") {
+        None | Some(Value::Null) => Err(bad(EXPORT, format!("need `format`: one of {names}"))),
+        Some(v) => v
+            .as_str()
+            .and_then(|name| EXPORT_FORMATS.iter().copied().find(|f| f.eq_ignore_ascii_case(name)))
+            .ok_or_else(|| bad(EXPORT, format!("unknown format {v}: use one of {names}"))),
+    }
+}
+
+/// Refuses a parameter `file.export` does not have, and one that does not apply to `format`.
+fn refuse_other_params(p: &Value, format: &str) -> Result<()> {
+    let Some(params) = p.as_object() else { return Ok(()) };
+    for key in params.keys() {
+        match EXPORT_PARAM_FORMATS.iter().find(|(name, _)| name == key) {
+            None => return Err(bad(EXPORT, format!("`{key}` is not a parameter of file.export"))),
+            Some((_, formats)) if !formats.contains(&format) => {
+                return Err(bad(EXPORT, format!("`{key}` does not apply to {format}: it is for {}", formats.join(", "))));
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+fn sequence_name(s: &Session, seq: ItemId) -> String {
+    s.project.item(seq).map(|i| i.name.clone()).unwrap_or_else(|| "Sequence".into())
+}
+
+/// The `path` given, else `<default dir>/<name>.<ext>`.
+fn target_path(s: &Session, p: &Value, name: &str, ext: &str) -> String {
+    match str_p(p, "path") {
+        Some(path) => path.to_string(),
+        None => default_export_dir(s).join(format!("{}.{ext}", file_safe(name))).to_string_lossy().to_string(),
+    }
+}
+
+/// The encoder's settings for the media `format` (an extension) and its `codec` / `opAtom`.
+fn media_codec(p: &Value, format: &str) -> Result<(Format, Option<kition_film_export::Multiplexer>, Option<kition_film_export::MxfVideoCodec>)> {
+    use kition_film_export::{Multiplexer, MxfVideoCodec};
+    let codec = match p.get("codec") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_str().ok_or_else(|| bad(EXPORT, "codec must be a string"))?.to_ascii_lowercase()),
+    };
+    let wrong = |c: &str, offered: &str| bad(EXPORT, format!("{format} has no codec `{c}`: use {offered}"));
+    Ok(match (format, codec.as_deref()) {
+        ("mp4", None | Some("h264")) => (Format::H264, Some(Multiplexer::Mp4), None),
+        ("mp4", Some("hevc")) => (Format::Hevc, Some(Multiplexer::Mp4), None),
+        ("mp4", Some(c)) => return Err(wrong(c, "h264 or hevc")),
+        ("mov", None | Some("prores")) => (Format::ProRes, None, None),
+        ("mov", Some("dnxhr")) => (Format::DnxHr, None, None),
+        ("mov", Some("apv")) => (Format::Apv, None, None),
+        ("mov", Some("mjpeg")) => (Format::Mjpeg, None, None),
+        ("mov", Some("h264")) => (Format::H264, Some(Multiplexer::Mov), None),
+        ("mov", Some("hevc")) => (Format::Hevc, Some(Multiplexer::Mov), None),
+        ("mov", Some(c)) => return Err(wrong(c, "prores, dnxhr, apv, mjpeg, h264 or hevc")),
+        ("mxf", c) => {
+            let video = match c {
+                None => None,
+                Some("dnxhr") => Some(MxfVideoCodec::Dnxhr),
+                Some("prores") => Some(MxfVideoCodec::ProRes),
+                Some("h264") => Some(MxfVideoCodec::H264),
+                Some(c) => return Err(wrong(c, "dnxhr, prores or h264")),
+            };
+            let atom = match p.get("opAtom") {
+                None | Some(Value::Null) => false,
+                Some(v) => v.as_bool().ok_or_else(|| bad(EXPORT, "opAtom must be true or false"))?,
+            };
+            (if atom { Format::MxfOpAtom } else { Format::MxfOp1a }, None, video)
+        }
+        ("png", _) => (Format::PngSequence, None, None),
+        ("tif", _) => (Format::TiffSequence, None, None),
+        ("bmp", _) => (Format::BmpSequence, None, None),
+        ("gif", _) => (Format::Gif, None, None),
+        ("wav", _) => (Format::Wav, None, None),
+        ("aif", _) => (Format::Aiff, None, None),
+        _ => return Err(bad(EXPORT, format!("{format} is not a media format"))),
+    })
+}
+
+/// `file.export` of a media format: encodes the active (or `sequence`) sequence now.
+fn export_media(s: &mut Session, p: &Value, format: &str) -> Result<Value> {
+    let seq = sequence_param(s, p, EXPORT)?;
+    let (codec, multiplexer, mxf_video) = media_codec(p, format)?;
+    // The settings builder's own `format` is the encoder's; a preset keeps its codec unless a
+    // codec is asked for.
+    let chosen = p.get("codec").is_some_and(|v| !v.is_null()) || p.get("opAtom").is_some_and(|v| !v.is_null());
+    let mut q = p.clone();
+    if let Some(o) = q.as_object_mut() {
+        o.remove("codec");
+        o.remove("opAtom");
+        if p.get("preset").is_some() && !chosen {
+            o.remove("format");
+        } else {
+            o.insert("format".into(), json!(codec.id()));
+        }
+    }
+    let (preset, mut settings) = settings_from_params(s, &q, EXPORT)?;
+    if p.get("preset").is_none() || chosen {
+        if let Some(m) = multiplexer {
+            settings.multiplexer = m;
+        }
+        if let Some(v) = mxf_video {
+            settings.mxf_video_codec = v;
+        }
+    }
+    if settings.extension() != format {
+        let what = preset.as_ref().map_or_else(|| "these settings write".to_string(), |pr| format!("the preset `{}` writes", pr.name));
+        return Err(bad(EXPORT, format!("{what} .{}, not .{format}", settings.extension())));
     }
     let project = s.project.clone();
-    settings.range = range_param(s, &project, seq, p.get("range"), p, cmd)?;
+    settings.range = range_param(s, &project, seq, p.get("range"), p, EXPORT)?;
     settings.path = output_path(s, p, seq, &settings, None);
     let wait = bool_p(p, "wait").unwrap_or(false);
     let path = settings.path.clone();

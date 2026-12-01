@@ -11,7 +11,7 @@ const VIEW_MENUS = ['View', 'Window', 'Help']
 
 /** The rows each menu tab shows in Single line's row (the most-used), by menu; `kit:` rows keep their prefix. */
 const FILM_PRIMARY: Record<string, readonly string[]> = {
-  File: ['kit:file.import', 'sequence.new', 'kit:file.exportMedia', 'bin.add'],
+  File: ['kit:file.import', 'sequence.new', 'kit:file.export', 'bin.add'],
   Edit: ['edit.undo', 'edit.redo', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.rippleDelete', 'edit.delete', 'edit.duplicate'],
   Clip: ['source.insert', 'source.overwrite'],
   Sequence: ['sequence.addEdit', 'sequence.applyVideoTransition', 'sequence.applyAudioTransition', 'sequence.lift', 'sequence.extract', 'sequence.snap'],

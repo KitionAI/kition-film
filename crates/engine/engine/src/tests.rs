@@ -501,9 +501,9 @@ fn interchange_roundtrip_through_files() {
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = demo();
     let n0 = clip_ids(&s, 0).len();
-    for (cmd, ext) in [("file.exportFcp7Xml", "xml"), ("file.exportOtio", "otio"), ("file.exportFcpxml", "fcpxml"), ("file.exportEdl", "edl")] {
+    for ext in ["xml", "otio", "fcpxml", "edl"] {
         let path = dir.join(format!("demo.{ext}")).to_string_lossy().to_string();
-        s.execute(cmd, json!({"path": path})).unwrap();
+        s.execute("file.export", json!({"format": ext, "path": path})).unwrap();
         let r = s.execute("file.import", json!({"paths": [path]})).unwrap();
         let seq = r["sequences"][0].as_u64().unwrap_or_else(|| panic!("{ext}: no sequence in {r}"));
         assert_eq!(s.state.active_sequence, Some(ItemId(seq)), "{ext}: imported sequence is opened");
@@ -516,39 +516,88 @@ fn interchange_roundtrip_through_files() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `file.exportInterchange {format: "<unknown>"}` used to write FCP7 XML without a word.
+/// `file.export {format: "<unknown>"}` is refused with the list of formats, and writes nothing.
 #[test]
-fn export_interchange_refuses_an_unknown_format() {
+fn file_export_refuses_an_unknown_format() {
     let d = std::env::temp_dir().join(format!("fc-ix-format-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     let path = |n: &str| d.join(n).to_string_lossy().to_string();
     let mut s = demo();
-    // unknown names, values that are not names, and spellings that are not the documented ones
-    for bad in [json!("premiere"), json!("mp4"), json!(""), json!(7), json!(["xml"]), json!(".xml"), json!("fcpxmld"), json!("omfi"), json!("xml ")] {
-        let e = s.execute("file.exportInterchange", json!({"format": bad, "path": path("bad.out")})).unwrap_err();
-        assert!(matches!(&e, EngineError::BadParams { cmd, .. } if cmd == "file.exportInterchange"), "{bad}: {e:?}");
+    // unknown names, values that are not names, encoder names that are not file types, and
+    // spellings that are not the documented ones
+    for bad in [
+        json!("premiere"),
+        json!("h264"),
+        json!("mxf-op1a"),
+        json!(""),
+        json!(7),
+        json!(["xml"]),
+        json!(".xml"),
+        json!("fcpxmld"),
+        json!("omfi"),
+        json!("xml "),
+    ] {
+        let e = s.execute("file.export", json!({"format": bad, "path": path("bad.out")})).unwrap_err();
+        assert!(matches!(&e, EngineError::BadParams { cmd, .. } if cmd == "file.export"), "{bad}: {e:?}");
         let e = e.to_string();
         assert!(
-            e.contains("unknown format") && e.ends_with("use one of edl, xml, fcpxml, otio, aaf, omf"),
+            e.contains("unknown format")
+                && e.ends_with("use one of mp4, mov, mxf, png, tif, bmp, gif, wav, aif, edl, xml, fcpxml, otio, aaf, omf, ale"),
             "the error lists exactly the accepted names: {e}"
         );
         assert!(!d.join("bad.out").exists(), "nothing is written for {bad}");
     }
-    // the documented formats still export (in either case), and no format still means FCP7 XML
+    // no format is refused: it is required
+    let e = s.execute("file.export", json!({"path": path("default.xml")})).unwrap_err().to_string();
+    assert!(e.contains("need `format`"), "{e}");
+    assert!(!d.join("default.xml").exists());
+    // the documented formats export (in either case)
     let text = |n: &str| String::from_utf8_lossy(&std::fs::read(d.join(n)).unwrap()).into_owned();
-    s.execute("file.exportInterchange", json!({"path": path("default.xml")})).unwrap();
-    s.execute("file.exportInterchange", json!({"format": "xml", "path": path("a.xml")})).unwrap();
-    assert!(text("default.xml").contains("<xmeml") && text("a.xml").contains("<xmeml"));
-    s.execute("file.exportInterchange", json!({"format": "fcpxml", "path": path("a.fcpxml")})).unwrap();
+    s.execute("file.export", json!({"format": "xml", "path": path("a.xml")})).unwrap();
+    assert!(text("a.xml").contains("<xmeml"));
+    s.execute("file.export", json!({"format": "fcpxml", "path": path("a.fcpxml")})).unwrap();
     assert!(text("a.fcpxml").contains("<fcpxml"));
-    s.execute("file.exportInterchange", json!({"format": "otio", "path": path("a.otio")})).unwrap();
+    s.execute("file.export", json!({"format": "otio", "path": path("a.otio")})).unwrap();
     assert!(text("a.otio").contains("OTIO_SCHEMA"));
-    s.execute("file.exportInterchange", json!({"format": "EDL", "path": path("a.edl")})).unwrap();
+    s.execute("file.export", json!({"format": "EDL", "path": path("a.edl")})).unwrap();
     assert!(text("a.edl").contains("TITLE:"));
     for (format, magic) in [("aaf", "aaf"), ("omf", "omf")] {
-        let r = s.execute("file.exportInterchange", json!({"format": format, "path": path(&format!("a.{magic}"))})).unwrap();
+        let r = s.execute("file.export", json!({"format": format, "path": path(&format!("a.{magic}"))})).unwrap();
         assert!(r["bytes"].as_u64().unwrap() > 0, "{format}");
     }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// CM-F3: a parameter of another format, or one `file.export` does not have, is refused before
+/// anything is written; a codec the container cannot hold and a preset of another container too.
+#[test]
+fn file_export_refuses_parameters_of_other_formats() {
+    let d = std::env::temp_dir().join(format!("fc-export-params-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let path = |n: &str| d.join(n).to_string_lossy().to_string();
+    let mut s = demo();
+    for (params, says) in [
+        (json!({"format": "edl", "path": path("a.edl"), "quality": 50}), "`quality` does not apply to edl"),
+        (json!({"format": "wav", "path": path("a.wav"), "width": 640, "height": 360}), "`width` does not apply to wav"),
+        (json!({"format": "png", "path": path("a.png"), "codec": "h264"}), "`codec` does not apply to png"),
+        (json!({"format": "mp4", "path": path("a.mp4"), "alpha": true}), "`alpha` does not apply to mp4"),
+        (json!({"format": "mp4", "path": path("a.mp4"), "opAtom": true}), "`opAtom` does not apply to mp4"),
+        (json!({"format": "aaf", "path": path("a.aaf"), "ids": [1]}), "`ids` does not apply to aaf"),
+        (json!({"format": "ale", "path": path("a.ale"), "sequence": 1}), "`sequence` does not apply to ale"),
+        (json!({"format": "omf", "path": path("a.omf"), "smallSectors": true}), "`smallSectors` does not apply to omf"),
+        (json!({"format": "mp4", "path": path("a.mp4"), "mxfVideoCodec": "h264"}), "`mxfVideoCodec` is not a parameter of file.export"),
+        (json!({"format": "aaf", "path": path("a.aaf"), "audio": "separate"}), "`audio` does not apply to aaf"),
+        (json!({"format": "mp4", "path": path("a.mp4"), "codec": "prores"}), "mp4 has no codec `prores`"),
+        (json!({"format": "mov", "path": path("a.mov"), "preset": "YouTube 1080p Full HD"}), "writes .mp4, not .mov"),
+    ] {
+        let e = s.execute("file.export", params.clone()).unwrap_err();
+        assert!(matches!(&e, EngineError::BadParams { cmd, .. } if cmd == "file.export"), "{params}: {e:?}");
+        assert!(e.to_string().contains(says), "{params}: {e}");
+    }
+    assert!(std::fs::read_dir(&d).unwrap().next().is_none(), "nothing is written");
+    // what a parameter is for is named in the refusal
+    let e = s.execute("file.export", json!({"format": "gif", "path": path("a.gif"), "loudnessLufs": -23.0})).unwrap_err().to_string();
+    assert!(e.ends_with("it is for mp4, mov, mxf, wav, aif"), "{e}");
     let _ = std::fs::remove_dir_all(&d);
 }
 

@@ -33,10 +33,12 @@ function HomeTool({ id, tool, onTool, primary }: { id: string; tool: string; onT
  * always runs through `invoke`, even though the engine's command wants values, and it is the
  * same element as its menu row (`control:<command>`), so a host that hides the row hides it too.
  */
-function TakeoverButton({ command, label, icon, onInvoke, size, primary }: { command: keyof typeof KIT_TAKEOVERS & string; label?: string; icon: IconComponent; onInvoke: (command: string) => void; size?: 'large' | 'small'; primary?: boolean }) {
+function TakeoverButton({ upstream, label, icon, onInvoke, size, primary }: { upstream: keyof typeof KIT_TAKEOVERS & string; label?: string; icon: IconComponent; onInvoke: (command: string) => void; size?: 'large' | 'small'; primary?: boolean }) {
   const { phrase, byId, enabled } = useKitEditor()
   const ui = useUi()
-  const id = `control:${KIT_TAKEOVERS[command].slice('kit:'.length)}`
+  // The row's command under the engine's id (upstream's File ▸ Export ▸ Media is `file.export`).
+  const command = KIT_TAKEOVERS[upstream].slice('kit:'.length)
+  const id = `control:${command}`
   const state = ui.state(id)
   if (state.hidden) return null
   return (
@@ -67,11 +69,11 @@ export function HomeTab({ tool, onTool, onInvoke }: { tool: string; onTool: (id:
   return (
     <>
       <RibbonGroup label={p('File')} icon={FileInput}>
-        <TakeoverButton command="file.import" icon={FileInput} onInvoke={onInvoke} size="large" primary />
+        <TakeoverButton upstream="file.import" icon={FileInput} onInvoke={onInvoke} size="large" primary />
         {/* Upstream's rows read "Sequence…" and "Media" under File ▸ New and File ▸ Export; on their own they need the verb. */}
         <RibbonStack>
           {small('sequence.new', Clapperboard, t('home.newSequence'))}
-          <TakeoverButton command="file.exportMedia" label={t('home.exportMedia')} icon={Download} onInvoke={onInvoke} />
+          <TakeoverButton upstream="file.exportMedia" label={t('home.exportMedia')} icon={Download} onInvoke={onInvoke} />
         </RibbonStack>
       </RibbonGroup>
 

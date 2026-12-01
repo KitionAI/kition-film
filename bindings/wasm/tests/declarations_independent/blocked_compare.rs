@@ -31,7 +31,7 @@ pub const PATHS: &[(&str, &str)] = &[
     ("file.importFromMediaBrowser", "delegate"),
     ("file.importImageSequence", "delegate"),
     ("file.exportSelectionProject", "external project write"),
-    ("file.exportAle", "external ALE write"),
+    ("file.export", "external ALE write"),
     ("mediaBrowser.import", "explicit files or dirs"),
     ("mediaBrowser.openInSource", "already imported file"),
     ("mediaBrowser.openInSource", "file not yet imported"),
@@ -44,16 +44,11 @@ pub const PATHS: &[(&str, &str)] = &[
     ("mediaCache.clean", "cache deletion"),
     ("file.exportFrame", "source snapshot, optional import"),
     ("file.exportFrame", "program snapshot, optional import"),
-    ("file.exportMedia", "render snapshot / queue snapshot"),
+    ("file.export", "render snapshot / queue snapshot"),
     ("export.quick", "render snapshot / queue snapshot"),
     ("export.queue.add", "render snapshot / queue snapshot"),
-    ("file.exportInterchange", "external snapshot"),
-    ("file.exportEdl", "external snapshot"),
-    ("file.exportFcp7Xml", "external snapshot"),
-    ("file.exportFcpxml", "external snapshot"),
-    ("file.exportOtio", "external snapshot"),
-    ("file.exportAaf", "external audio/interchange snapshot"),
-    ("file.exportOmf", "external audio/interchange snapshot"),
+    ("file.export", "external snapshot"),
+    ("file.export", "external audio/interchange snapshot"),
     ("file.importAaf", "merge fragment"),
     ("sequence.renderEffectsInToOut", "external preview job"),
     ("sequence.renderInToOut", "external preview job"),
@@ -67,7 +62,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../src/files.rs")) == 0x2ef4a075cbc73e1f
+        && hash(include_str!("../../src/files.rs")) == 0x456cb8daefd097e2
         && hash(include_str!("../../../headless/src/main.rs")) == 0x6fb9589514356e99
         && hash(include_str!("../../src/collab.rs")) == 0xb76d71ab06b797e4
 }

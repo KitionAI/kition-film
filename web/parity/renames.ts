@@ -5,6 +5,10 @@
 // Everything that joins the manifest or the status file with the kit's own commands goes through
 // this file.
 //
+// Several of the manifest's ids may name one command: upstream's File ▸ Export rows are all
+// `file.export` (KitCommon CM-F1), and `upstreamCommand` answers the last of them in the table,
+// `file.exportMedia`, the row the editor draws.
+//
 // Element ids (`project.newItem.file.newBarsAndTone`) are interface ids, not command ids: they stay
 // as the manifest has them, and a control that builds one from its command uses `upstreamCommand`.
 import renames from './renames.json' with { type: 'json' }

@@ -132,7 +132,7 @@ try {
   const inOutSeconds = (marked.out - marked.in) / 254_016_000_000 + 1 / fps
   await kit.getByTestId('film-menu-File').click()
   await kit.locator('[data-kit-ui-id="menu:File/Export"]').hover()
-  await kit.getByTestId('film-control-file.exportMedia').click()
+  await kit.getByTestId('film-control-file.export').click()
   const dialog = kit.getByTestId('film-export-dialog')
   await dialog.waitFor({ timeout: 5000 })
   const sequenceShown = await kit.getByTestId('film-export-sequence').evaluate((select) => select.selectedOptions[0]?.textContent ?? '')
