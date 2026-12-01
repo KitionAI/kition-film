@@ -153,13 +153,19 @@ try {
   const moviesBefore = (await files()).filter((name) => name.endsWith('.mp4'))
   await kit.getByTestId('film-export-dialog-export').click()
   let sawProgress = null
+  // The notices shown meanwhile, in the editor and on the host's page (a host may show a kit's notices itself).
+  const seen = new Set()
+  const notices = async () => {
+    for (const text of [...(await kit.locator('.kui-toast').allTextContents().catch(() => [])), ...(await page.locator('.kui-toast').allTextContents().catch(() => []))]) seen.add(text)
+    return [...seen]
+  }
   const done = await until(async () => {
     if (sawProgress == null && (await kit.getByTestId('film-export-dialog-progress').count())) sawProgress = await kit.getByTestId('film-export-dialog-progress').locator('[role="progressbar"]').getAttribute('aria-valuenow')
+    await notices()
     return (await dialog.count()) === 0
   }, 60_000)
   assert.ok(done, `the export finishes and the dialog closes: ${await kit.getByTestId('film-export-dialog-error').textContent().catch(() => null)}`)
   // The notice (KitCommon CM-F12), "已导出 {name}".
-  const notices = () => kit.locator('.kui-toast').allTextContents().catch(() => [])
   assert.ok(await until(async () => (await notices()).some((text) => text.includes('已导出') && text.includes('Sample.mp4')), 5_000), `and says where it went, in Chinese: ${JSON.stringify(await notices())}`)
   assert.ok(sawProgress == null || /^\d+$/.test(sawProgress), `the progress shows its percentage: ${sawProgress}`)
   assert.ok(!moviesBefore.includes('films/Sample.mp4') && (await files()).includes('films/Sample.mp4'), 'the movie is written beside the project, under the project\'s name')
