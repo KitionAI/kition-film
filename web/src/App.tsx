@@ -855,7 +855,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     return () => {
       live = false
     }
-  }, [session.doc, projectView, query])
+    // Read once per document: the list does not change while the person edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.doc])
   // File operations may outlive the permissions that opened them. A later configuration
   // restoration starts new intent; it never revives an outstanding picker or export.
   const fileIntentEpoch = useRef(0)
@@ -885,7 +887,8 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   )
   const stateNowForExport = useRef(state)
   stateNowForExport.current = state
-  const exportRoot = state?.root ?? null
+  // The sequences by id and name: the scopes change only when they do (the root is new on every refresh).
+  const exportRoot = useMemo(() => JSON.stringify([...projectItems(state?.root ?? null).values()].filter((item) => item.type === 'Sequence').map((item) => [item.item, item.name])), [state?.root])
   const exportActive = state?.activeSequence ?? null
   const exportOptions = useMemo(
     () => ({ ...filmExportOptions(exportContext), scopes: sequenceScopes(exportContext), ...(exportActive != null ? { defaultScope: String(exportActive) } : {}) }),
@@ -1735,10 +1738,13 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // rows open the SDK's dialogs, the others run through `invoke` as the other menus' rows do.
   const runKitEditor = kitEditor.run
   const fileRunsShared = useCallback((command: string) => (SHARED_FILE_ROWS.has(command) ? void runKitEditor(command) : onMenuInvoke(command)), [runKitEditor, onMenuInvoke])
+  // Built again only when what it reads changes (the editor object is new on every render).
+  const { byId: commandsById, host: editorHost, t: editorT } = kitEditor
+  const ownFileRows = useMemo(() => fileMenuRows(menuTabs.find((tab) => tab.id === 'File')?.menu?.rows ?? []), [menuTabs])
   const filmFileTab = useMemo(() => {
     const own = menuTabs.find((tab) => tab.id === 'File')?.menu
-    return fileTab(kitEditor, { own: fileMenuRows(own?.rows ?? []), hidden: own?.hidden, onKitCommand: own?.onKitCommand, onCommand: fileRunsShared, checked: own?.checked })
-  }, [menuTabs, kitEditor, fileRunsShared])
+    return fileTab({ byId: commandsById, host: editorHost, t: editorT }, { own: ownFileRows, hidden: own?.hidden, onKitCommand: own?.onKitCommand, onCommand: fileRunsShared, checked: own?.checked })
+  }, [menuTabs, ownFileRows, commandsById, editorHost, editorT, fileRunsShared])
   // Home first (its own ribbon; a drop-down panel in Menus), then upstream's menus with the File menu of KitCommon.
   const homeLabel = t('homeTab')
   const tabs = useMemo<FrameTab[]>(
