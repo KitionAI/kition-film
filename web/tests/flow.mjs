@@ -1051,7 +1051,8 @@ try {
   await kit.getByTestId('film-menu-File').click()
   const fileRows = await kit.locator('[role="menu"] [data-kit-ui-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-kit-ui-id')))
   await page.keyboard.press('Escape')
-  step('File draws no row a browser hides', fileRows.includes('control:file.import') && !fileRows.some((id) => /file\.(save|open|close|newProject|revert)$/.test(id)), JSON.stringify(fileRows.slice(0, 12)))
+  // Import… is KitCommon's row of the File menu (CM-S1), `command:file.import`, which Film's own import serves.
+  step('File draws no row a browser hides', fileRows.includes('command:file.import') && !fileRows.some((id) => /file\.(save|open|close|newProject|revert)$/.test(id)), JSON.stringify(fileRows.slice(0, 12)))
   await personRun([{ command: 'marker.clearInOut', params: {} }, { command: 'playhead.set', params: { seconds: 1 } }])
   await until(async () => (await details()).sequence.in == null)
   await kit.getByTestId('film-menu-Markers').click()
@@ -1109,7 +1110,7 @@ try {
   const itemsBefore = await projectItems()
   const clipsBefore = (await clips('video')).length
   await kit.getByTestId('film-menu-File').click()
-  await kit.getByTestId('film-control-file.import').click()
+  await kit.getByTestId('film-cmd-file.import').click()
   await until(async () => (await projectItems()) === itemsBefore + 1)
   step('File ▸ Import adds the picked media to the project, not the timeline', (await projectItems()) === itemsBefore + 1 && (await clips('video')).length === clipsBefore, JSON.stringify({ itemsBefore, items: await projectItems(), said: await kit.getByTestId('film-message').textContent({ timeout: 300 }).catch(() => null) }))
   // The Project panel (upstream `panels/project.rs`, `project_views.rs`): the imported item is
