@@ -58,7 +58,8 @@ for (const scheme of ['light', 'dark']) {
     await expect.poll(() => page.evaluate(() => window.devHost.presences.at(-1)?.selection)).toContain(clipId(first))
     const monitor = film.kit.locator('[data-testid="film-program"] canvas').first()
     const frame = await monitor.evaluate(canvas => canvas.toDataURL())
-    const thumbnail = film.kit.getByTestId('film-clip-' + first).locator('canvas').first()
+    // The Sample's video clip draws a thumbnail (titles draw none).
+    const thumbnail = film.kit.getByTestId('film-clip-thumbnail').first()
     const thumb = await thumbnail.evaluate(canvas => canvas.toDataURL())
     const saved = await version(page)
     const held = object(trackId(track), clipId(second))
@@ -171,6 +172,9 @@ test('film.collab.live incoming clip edits preserve the drag and composed title 
   await send('clip.rename', { clip: second, name: 'Remote clip' })
   await page.mouse.up()
   await expect.poll(async () => (await film.sequence()).video.flatMap(t => t.items).find(c => c.clip === first).start).not.toBe(start)
+  // The dragged title is in the picture again where it now starts.
+  const moved = (await film.sequence()).video.flatMap(t => t.items).find(c => c.clip === first)
+  await film.command('playhead.set', { time: moved.start + Math.floor(moved.duration / 2) })
   await film.command('timeline.select', { clips: [first] })
   await film.focus()
   await page.keyboard.press("ControlOrMeta+Alt+'")

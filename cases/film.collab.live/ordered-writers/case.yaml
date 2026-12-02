@@ -1,0 +1,26 @@
+format: 1
+id: film.collab.live/ordered-writers
+feature: film.collab.live
+intent: >-
+  Two and three engines joined from one saved checkpoint, driven through the live ports in server
+  order: joining changes nothing (no unsaved mark, nothing to submit, the same version, snapshot
+  and file bytes); two people typing in one title both keep their characters; edits of different
+  clips are both kept; each person's Undo takes back only their own change, also of a command on
+  several clips; a late joiner from a checkpoint matches; a clip deleted by another leaves the
+  other selected clip selected and the playhead where it was; seeded random renames and title
+  edits end byte-identical on every engine and after a cold reopen. The lease scopes the engine
+  names follow the schema: a clip by id under its track and sequence, the track for a ripple, the
+  sequence for adding or deleting tracks, nothing for typing, selection or the playhead.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/live_editing.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: live_editing }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-02"

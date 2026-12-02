@@ -1,0 +1,33 @@
+format: 1
+id: film.collab.live/peer-colours
+feature: film.collab.live
+intent: >-
+  Through the real editor under the development host with replica, live editing, leases and
+  presence: another person's selected clip, held clip and caret and text range in an open title
+  are drawn in their colour in light and dark (counted in screenshot pixels), and none of it
+  reaches the render, the Program monitor's picture, a clip thumbnail, the replica or print. A
+  clip, track or sequence held by another refuses rename, delete, ripple delete, track deletion,
+  track addition and enable, and a drag, with the holder's name in their colour, changing neither
+  the replica nor the person's history; an edit of another clip still runs. A change received
+  from another engine during a timeline drag or a title's composition leaves the drag, the
+  field's focus, text, selection and the shared viewport alone; the edited title deleted by the
+  other closes the field and says so. A saved checkpoint reopens without a change or a
+  replica/changed notice. In chromium.
+layer: gate
+dimension: collab
+source:
+  kind: probe
+  from: web/tests/scenarios/live-editing.spec.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, playwright, test, tests/scenarios/live-editing.spec.mjs, --project=chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-02"

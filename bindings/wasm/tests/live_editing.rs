@@ -152,3 +152,57 @@ fn live_editing_remote_deletion_preserves_surviving_selection_and_playhead() {
     assert!(read(&mut docs[0], LiveRequest::Export).is_empty());
     reopen(&mut docs[0], 1);
 }
+
+fn object(page: &str, id: &str) -> String {
+    format!(r#"{{"type":"object","page":"{page}","id":"{id}"}}"#)
+}
+
+fn container(page: &str) -> String {
+    format!(r#"{{"type":"page","page":"{page}"}}"#)
+}
+
+#[test]
+fn live_editing_lease_scopes_follow_the_schema() {
+    let (mut doc, clips) = project();
+    let view = doc.inspect().unwrap();
+    let sequence = format!("sequence:{}", view["sequence"]["id"]);
+    let track_of = |clip: &Value| {
+        let track =
+            view["sequence"]["video"].as_array().unwrap().iter().find(|t| t["items"].as_array().unwrap().iter().any(|c| c["clip"] == *clip)).unwrap();
+        format!("track:{}", track["id"])
+    };
+    let (t0, t1) = (track_of(&clips[0]), track_of(&clips[1]));
+    let (c0, c1) = (format!("clip:{}", clips[0]), format!("clip:{}", clips[1]));
+    let scopes = |doc: &FilmDocument, id: &str, params: Value| doc.lease_scopes(id, params);
+
+    // A clip edit takes the clip under its track and sequence, nothing else.
+    let rename = scopes(&doc, "clip.rename", json!({"clip":clips[0],"name":"x"}));
+    assert!(rename.contains(&object(&t0, &c0)) && rename.contains(&object(&sequence, &c0)), "{rename:?}");
+    assert!(!rename.iter().any(|s| s.contains(&c1) || s.contains(r#""type":"page""#)), "{rename:?}");
+    // Several clips: each of them.
+    let enable = scopes(&doc, "clip.enable", json!({"clips":clips}));
+    assert!(enable.contains(&object(&t0, &c0)) && enable.contains(&object(&t1, &c1)), "{enable:?}");
+    // Deleting takes the object; a ripple delete takes the track it shifts.
+    let delete = scopes(&doc, "edit.delete", json!({"clips":[clips[0]]}));
+    assert!(delete.contains(&object(&t0, &c0)) && !delete.contains(&container(&t0)), "{delete:?}");
+    let ripple = scopes(&doc, "edit.rippleDelete", json!({"clips":[clips[0]]}));
+    assert!(ripple.contains(&container(&t0)), "{ripple:?}");
+    // Track order, additions and deletions take the sequence.
+    let add = scopes(&doc, "sequence.addTracks", json!({"video":1,"audio":0,"videoAfter":"first"}));
+    assert!(add.contains(&container(&sequence)), "{add:?}");
+    let gone = scopes(&doc, "sequence.deleteTrack", json!({"track":view["sequence"]["video"][1]["id"]}));
+    assert!(gone.contains(&container(&sequence)), "{gone:?}");
+    // Typing into a title merges and takes no lease; personal state takes none.
+    assert!(scopes(&doc, "graphics.setText", json!({"clip":clips[0],"layer":0,"text":"Typed"})).is_empty());
+    assert!(scopes(&doc, "timeline.select", json!({"clips":[clips[1]]})).is_empty());
+    assert!(scopes(&doc, "playhead.set", json!({"frame":4})).is_empty());
+    // A failed command needs nothing and the scratch run leaves the document alone.
+    let version = doc.version().unwrap();
+    assert!(scopes(&doc, "clip.rename", json!({"clip":999_999,"name":"x"})).is_empty());
+    assert_eq!(doc.version().unwrap(), version);
+    // The containers a container lease covers.
+    let parents = doc.lease_parents();
+    assert_eq!(parents[&c0], json!([t0]));
+    assert_eq!(parents[&t0], json!([sequence]));
+    edit(&mut doc, "clip.rename", json!({"clip":clips[1],"name":"kept"}));
+}
