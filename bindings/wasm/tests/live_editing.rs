@@ -1,0 +1,154 @@
+//! The same ports the browser and the headless host use for ordered batches.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+
+use kition_film_kit::FilmDocument;
+use kition_kit::{KitDocument, kdm::live_port::LiveRequest};
+use serde_json::{Value, json};
+
+fn edit(doc: &mut FilmDocument, id: &str, params: Value) -> Value {
+    doc.execute(id, params).unwrap_or_else(|e| panic!("{id}: {e}"))
+}
+
+fn write(doc: &mut FilmDocument, request: LiveRequest) {
+    request.through(|ticket| doc.import_changes(ticket), |e| e.to_owned()).unwrap();
+}
+
+fn read(doc: &mut FilmDocument, request: LiveRequest) -> Vec<u8> {
+    request.through(|ticket| doc.export_changes(ticket), |e| e.to_owned()).unwrap()
+}
+
+fn reopen(doc: &mut FilmDocument, seq: u64) -> FilmDocument {
+    let file = doc.save(None).unwrap();
+    let snapshot = doc.snapshot().unwrap();
+    let version = doc.version().unwrap();
+    let mut joined = FilmDocument::open_with_replica("Cut.kfilm", &file, &snapshot, &doc.blobs().unwrap()).unwrap();
+    assert_eq!(joined.version().unwrap(), version);
+    assert!(joined.snapshot().unwrap() == snapshot, "the saved replica reopens exactly");
+    assert!(joined.save(None).unwrap() == file, "the saved file reopens exactly");
+    assert!(!joined.dirty());
+    write(&mut joined, LiveRequest::Start(seq));
+    assert!(!joined.dirty(), "joining the room leaves the file clean");
+    assert!(read(&mut joined, LiveRequest::Export).is_empty(), "a matching checkpoint has nothing to submit");
+    joined
+}
+
+fn submit(docs: &mut [FilmDocument], writer: usize, seq: u64) {
+    let batch = read(&mut docs[writer], LiveRequest::Export);
+    assert!(!batch.is_empty(), "writer {writer} has an edit for server batch {seq}");
+    for (i, doc) in docs.iter_mut().enumerate() {
+        write(doc, if i == writer { LiveRequest::Accept(seq, batch.clone()) } else { LiveRequest::Receive(seq, batch.clone(), None) });
+    }
+}
+
+fn title(doc: &mut FilmDocument, clip: &Value) -> String {
+    edit(doc, "graphics.list", json!({"clip":clip}))["layers"][0]["text"].as_str().unwrap().to_owned()
+}
+
+fn project() -> (FilmDocument, Vec<Value>) {
+    let mut doc = FilmDocument::create("Cut.kfilm", 128, 72).unwrap();
+    // create opens the first sequence, which is also the one a cold checkpoint opens.
+    let clips =
+        (0..2).map(|i| edit(&mut doc, "graphics.newText", json!({"text":"T","track":i,"frame":i*130,"newClip":true}))["clip"].clone()).collect();
+    (doc, clips)
+}
+
+#[test]
+fn live_editing_checkpoint_titles_and_personal_undo() {
+    let (mut seed, clips) = project();
+    let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
+    for (doc, text) in docs.iter_mut().zip(["AT", "TB"]) {
+        edit(doc, "graphics.setText", json!({"clip":clips[0],"layer":0,"text":text}));
+    }
+    submit(&mut docs, 0, 1);
+    submit(&mut docs, 1, 2);
+    for doc in &mut docs {
+        assert_eq!(title(doc, &clips[0]), "ATB");
+    }
+    let third = reopen(&mut docs[1], 2);
+    docs.push(third);
+    assert!(docs[0].undo().unwrap().0);
+    submit(&mut docs, 0, 3);
+    for doc in &mut docs {
+        assert_eq!(title(doc, &clips[0]), "TB");
+    }
+    for (i, doc) in docs[..2].iter_mut().enumerate() {
+        edit(doc, "clip.rename", json!({"clip":clips[i],"name":format!("cut{i}")}));
+    }
+    submit(&mut docs, 1, 4);
+    submit(&mut docs, 0, 5);
+    edit(&mut docs[0], "clip.enable", json!({"clips":clips}));
+    submit(&mut docs, 0, 6);
+    edit(&mut docs[1], "graphics.setText", json!({"clip":clips[1],"layer":0,"text":"peer"}));
+    submit(&mut docs, 1, 7);
+    assert!(docs[0].undo().unwrap().0);
+    submit(&mut docs, 0, 8);
+    for doc in &mut docs {
+        assert_eq!(title(doc, &clips[1]), "peer");
+        let view = doc.inspect().unwrap();
+        let items: Vec<_> = view["sequence"]["video"].as_array().unwrap().iter().flat_map(|t| t["items"].as_array().unwrap()).collect();
+        for (i, clip) in clips.iter().enumerate() {
+            let item = items.iter().find(|x| x["clip"] == *clip).unwrap();
+            assert_eq!(item["name"], format!("cut{i}"));
+            assert_eq!(item["enabled"], true);
+        }
+    }
+}
+
+#[test]
+fn live_editing_three_engine_soak_and_history_objects() {
+    let (mut seed, clips) = project();
+    let mut docs: Vec<_> = (0..3).map(|_| reopen(&mut seed, 0)).collect();
+    let mut rng = 91_u32;
+    let mut seq = 0;
+    for round in 0..18 {
+        for (i, doc) in docs.iter_mut().enumerate() {
+            rng = rng.wrapping_mul(1664525).wrapping_add(1013904223);
+            let clip = &clips[(rng >> 16) as usize % 2];
+            let (id, p) = if rng & 4 == 0 {
+                ("clip.rename", json!({"clip":clip,"name":format!("take{round}-{i}")}))
+            } else {
+                ("graphics.setText", json!({"clip":clip,"text":format!("title{round}-{i}"),"layer":0}))
+            };
+            edit(doc, id, p);
+        }
+        for i in 0..3 {
+            let writer = (i + round) % 3;
+            if seq == 0 {
+                let batch = read(&mut docs[writer], LiveRequest::Export);
+                let ids: Vec<Vec<String>> = serde_json::from_slice(&read(&mut seed, LiveRequest::TouchedObjects(vec![batch]))).unwrap();
+                assert!(!ids[0].is_empty());
+            }
+            seq += 1;
+            submit(&mut docs, writer, seq);
+        }
+    }
+    let snapshot = docs[0].snapshot().unwrap();
+    let bytes = docs[0].save(None).unwrap();
+    for doc in &mut docs {
+        assert!(doc.snapshot().unwrap() == snapshot);
+        assert!(doc.save(None).unwrap() == bytes);
+        reopen(doc, seq);
+    }
+}
+
+#[test]
+fn live_editing_remote_deletion_preserves_surviving_selection_and_playhead() {
+    let (mut seed, clips) = project();
+    let mut docs = vec![reopen(&mut seed, 0), reopen(&mut seed, 0)];
+    edit(&mut docs[0], "timeline.select", json!({"clips":clips,"linked":false}));
+    edit(&mut docs[0], "playhead.set", json!({"frame":8}));
+    let before = docs[0].inspect().unwrap();
+    let time = before["playhead"].as_i64().unwrap();
+    assert!(time > 0);
+    assert_eq!(before["sequence"]["selection"].as_array().unwrap().len(), 2);
+    assert!(read(&mut docs[0], LiveRequest::Export).is_empty());
+    edit(&mut docs[1], "timeline.select", json!({"clips":[clips[0]],"linked":false}));
+    edit(&mut docs[1], "edit.delete", json!({"clips":[clips[0]]}));
+    submit(&mut docs, 1, 1);
+    let after = docs[0].inspect().unwrap();
+    assert_eq!(after["sequence"]["selection"], json!([clips[1]]));
+    assert_eq!(after["playhead"], time);
+    assert!(!docs[0].undo().unwrap().0, "a remote deletion has no local undo entry");
+    assert!(read(&mut docs[0], LiveRequest::Export).is_empty());
+    reopen(&mut docs[0], 1);
+}

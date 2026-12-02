@@ -1,0 +1,220 @@
+import { expect, test } from './fixtures.mjs'
+
+const room = '&replica=1&live=1&leases=1&presence=1'
+const peer = { principal: 'film-peer', name: 'Ada', color: '#bd4776' }
+const clipId = id => 'clip:' + id
+const trackId = id => 'track:' + id
+const object = (page, id) => JSON.stringify({ type: 'object', page, id })
+const container = page => JSON.stringify({ type: 'page', page })
+const setPeers = (page, presence, scopes) => page.evaluate(([presence, leases]) => {
+  window.devHost.setPeers(presence, leases)
+}, [presence, scopes.map(scope => ({ scope, holder: { principalId: peer.principal, name: peer.name, color: peer.color, self: false } }))])
+const version = page => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+
+async function twoTitles(film) {
+  const { clip: first } = await film.command('graphics.newText', { text: 'Opening title', newClip: true, track: 0, frame: 0, seconds: 1 })
+  const { clip: second } = await film.command('graphics.newText', { text: 'Credits', newClip: true, track: 0, frame: 48, seconds: 1 })
+  const sequence = await film.sequence()
+  const track = sequence.video.find(t => t.items.some(c => c.clip === second))
+  return { first, second, track: track.id, sequence: sequence.id }
+}
+
+async function titles(film) {
+  // Retain the dev host's open document and its agreed replica identity.
+  await film.command('sequence.addTracks', { video: 1, audio: 0, videoAfter: 'first' })
+  return twoTitles(film)
+}
+
+// Count actual peer-coloured pixels in the Playwright capture, including the dashed outline.
+// A computed CSS colour alone cannot detect a mark drawn behind the clip or outside its lane.
+async function colouredPixels(page, locator) {
+  const bytes = await locator.screenshot()
+  return page.evaluate(async base64 => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + base64
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(image, 0, 0)
+    const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+    let count = 0
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (rgba[i] === 189 && rgba[i + 1] === 71 && rgba[i + 2] === 118) count++
+    }
+    return count
+  }, bytes.toString('base64'))
+}
+
+for (const scheme of ['light', 'dark']) {
+  test('film.collab.live peer colours and clean output in ' + scheme, async ({ film, page }) => {
+    await film.open(room + '&scheme=' + scheme)
+    const { first, second, track, sequence } = await titles(film)
+    const render = async () => (await film.agent('file.render', { target: { sequence, time: 0 }, maxSize: 128 })).png
+    const exported = await render()
+    expect(exported).toMatch(/^iVBORw0KGgo/)
+    await film.command('timeline.select', { clips: [first] })
+    await expect.poll(() => page.evaluate(() => window.devHost.presences.at(-1)?.selection)).toContain(clipId(first))
+    const monitor = film.kit.locator('[data-testid="film-program"] canvas').first()
+    const frame = await monitor.evaluate(canvas => canvas.toDataURL())
+    const thumbnail = film.kit.getByTestId('film-clip-' + first).locator('canvas').first()
+    const thumb = await thumbnail.evaluate(canvas => canvas.toDataURL())
+    const saved = await version(page)
+    const held = object(trackId(track), clipId(second))
+    const pane = film.kit.locator('.kui-collaboration-overlay')
+    const mark = kind => pane.locator('[data-mark="' + kind + '"]').first()
+    await setPeers(page, [{ ...peer, selection: [clipId(first)] }], [held])
+    for (const kind of ['selection', 'lease']) {
+      await expect(mark(kind)).toBeVisible()
+      expect(await colouredPixels(page, mark(kind))).toBeGreaterThan(8)
+    }
+    await film.focus()
+    await page.keyboard.press("ControlOrMeta+Alt+'")
+    const field = film.kit.getByTestId('film-program-text-edit')
+    await expect(field).toHaveValue('Opening title')
+    await field.evaluate(el => { el.setSelectionRange(1, 4); el.dispatchEvent(new Event('select', { bubbles: true })) })
+    await expect.poll(() => page.evaluate(() => window.devHost.presences.at(-1)?.textRange?.focus.offset)).toBe(4)
+    const range = await page.evaluate(() => window.devHost.presences.at(-1).textRange)
+    await setPeers(page, [{ ...peer, selection: [], textRange: range, caret: range.focus }], [])
+    await expect(mark('caret')).toContainText(peer.name)
+    expect(await colouredPixels(page, mark('caret'))).toBeGreaterThan(3)
+    await expect(mark('range')).toBeVisible()
+    expect(await version(page)).toEqual(saved)
+    expect(await render()).toBe(exported)
+    expect(await monitor.evaluate(canvas => canvas.toDataURL())).toBe(frame)
+    expect(await thumbnail.evaluate(canvas => canvas.toDataURL())).toBe(thumb)
+    await page.emulateMedia({ media: 'print' })
+    await expect(mark('caret')).toBeHidden()
+  })
+}
+
+test('film.collab.live clip, track and sequence refusal is atomic', async ({ film, page }) => {
+  await film.open(room)
+  const { first, second, track, sequence } = await titles(film)
+  await film.command('timeline.select', { clips: [first] })
+  const before = await version(page)
+  const history = await film.history()
+  const clip = object(trackId(track), clipId(first))
+  for (const [scope, cmd, params] of [
+    [clip, 'clip.rename', { clip: first, name: 'Blocked' }],
+    [clip, 'edit.delete', { clips: [first] }],
+    [clip, 'edit.rippleDelete', { clips: [second] }],
+    [clip, 'sequence.deleteTrack', { track }],
+    [clip, 'sequence.addTracks', { video: 1, audio: 0, videoAfter: 'first' }],
+    [container(trackId(track)), 'clip.rename', { clip: first, name: 'Blocked' }],
+    [container('sequence:' + sequence), 'clip.enable', { clips: [first, second] }],
+  ]) {
+    await setPeers(page, [peer], [scope])
+    await film.attempt(cmd, params)
+    await expect(page.locator('#status')).toContainText(peer.name)
+    await expect(page.locator('#status span')).toHaveCSS('color', 'rgb(189, 71, 118)')
+    expect(await version(page), cmd).toEqual(before)
+    expect(await film.history(), cmd).toEqual(history)
+  }
+  await setPeers(page, [peer], [clip])
+  const box = await film.kit.getByTestId('film-clip-' + first).boundingBox()
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 65, y, { steps: 6 })
+  await page.mouse.up()
+  expect(await version(page)).toEqual(before)
+  expect(await film.history()).toEqual(history)
+  await film.command('clip.rename', { clip: second, name: 'Allowed' })
+  expect(await version(page)).not.toEqual(before)
+})
+
+async function startPeer(page, sequence) {
+  const capabilities = await page.evaluate(() => window.devHost.connection().capabilities)
+  expect(capabilities).toContain('live-editing')
+  expect(capabilities).toContain('touched-objects')
+  await page.evaluate(async sequence => {
+    const host = window.devHost
+    const c = host.connection()
+    const pending = await c.live.export()
+    await c.live.accept(1, pending.changes)
+    await c.save()
+    const name = 'films/Sample.kfilm'
+    const saved = host.history.replica(name)
+    const { default: init, FilmDocument } = await import('/engine/kition_film_kit.js')
+    await init()
+    const writer = FilmDocument.openWithReplica(name, new Uint8Array(host.files.get(name).bytes), new Uint8Array(saved.snapshot), new Uint8Array(saved.blobs))
+    writer.startLive(1n)
+    writer.execute('sequence.open', JSON.stringify({ item: sequence }))
+    let seq = 1
+    window.receiveFilmCommand = async (cmd, params) => {
+      if (cmd === 'edit.delete') writer.execute('timeline.select', JSON.stringify({ clips: params.clips, linked: false }))
+      writer.execute(cmd, JSON.stringify(params))
+      const changes = writer.exportLive()
+      if (!changes.length) throw Error('peer edit produced no changes')
+      writer.acceptLive(BigInt(++seq), changes)
+      await c.live.receive(seq, changes.slice().buffer, writer.blobs().slice().buffer)
+    }
+  }, sequence)
+  return (cmd, params) => page.evaluate(([cmd, params]) => window.receiveFilmCommand(cmd, params), [cmd, params])
+}
+
+test('film.collab.live incoming clip edits preserve the drag and composed title until removal', async ({ film, page }) => {
+  await film.open(room)
+  const { first, second, sequence } = await titles(film)
+  const send = await startPeer(page, sequence)
+  const clip = film.kit.getByTestId('film-clip-' + first)
+  const box = await clip.boundingBox()
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const start = (await film.sequence()).video.flatMap(t => t.items).find(c => c.clip === first).start
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 55, y, { steps: 6 })
+  await send('clip.rename', { clip: second, name: 'Remote clip' })
+  await page.mouse.up()
+  await expect.poll(async () => (await film.sequence()).video.flatMap(t => t.items).find(c => c.clip === first).start).not.toBe(start)
+  await film.command('timeline.select', { clips: [first] })
+  await film.focus()
+  await page.keyboard.press("ControlOrMeta+Alt+'")
+  const field = film.kit.getByTestId('film-program-text-edit')
+  await expect(field).toBeFocused()
+  await field.evaluate(el => { el.setSelectionRange(1, 4); el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '序' })) })
+  const viewport = await page.evaluate(() => window.devHost.presences.at(-1)?.viewport)
+  await send('graphics.setText', { clip: second, text: 'End', layer: 0 })
+  await expect(field).toBeFocused()
+  expect(await field.evaluate(el => [el.value, el.selectionStart, el.selectionEnd])).toEqual(['Opening title', 1, 4])
+  expect(await page.evaluate(() => window.devHost.presences.at(-1)?.viewport)).toEqual(viewport)
+  await field.evaluate(el => el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '序' })))
+  await send('edit.delete', { clips: [first] })
+  await expect(field).toHaveCount(0)
+  expect((await film.sequence()).selection).not.toContain(first)
+  await expect(page.locator('#status')).toContainText(/removed|deleted/i)
+})
+
+test('film.collab.live a saved checkpoint reopens without notifying another edit', async ({ film, page }) => {
+  // Count before the editor module loads. A subscriber attached after open could miss the defect.
+  await page.addInitScript(() => {
+    window.filmReplicaChanges = 0
+    window.filmOpenInstance = crypto.randomUUID()
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function(message, ...args) {
+      if (message?.method === 'replica/changed') window.filmReplicaChanges++
+      return post.call(this, message, ...args)
+    }
+  })
+  await film.open(room)
+  await titles(film)
+  await expect.poll(() => film.frame().evaluate(() => window.filmReplicaChanges)).toBeGreaterThan(0)
+  const saved = await page.evaluate(async () => {
+    const c = window.devHost.connection()
+    const batch = await c.live.export()
+    await c.live.accept(1, batch.changes)
+    await c.save()
+    return Array.from(new Uint8Array(await c.replica.version()))
+  })
+  const instance = await film.frame().evaluate(() => window.filmOpenInstance)
+  await page.evaluate(() => window.devHost.reload())
+  await expect.poll(() => film.kit.locator('body').evaluate(() => window.filmOpenInstance)).not.toBe(instance)
+  await film.kit.getByTestId('film-program-zoom').waitFor()
+  expect(await version(page)).toEqual(saved)
+  expect(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength)).toBe(0)
+  expect(await film.frame().evaluate(() => window.filmReplicaChanges)).toBe(0)
+})
