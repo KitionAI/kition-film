@@ -235,7 +235,7 @@ impl FilmDocument {
     /// Checks the public export quality range and refuses a parameter `command` does not take (a typo or a guessed name) before it runs,
     /// naming the one it resembles, instead of running without it (engine rule E7a). The schemas
     /// are the ones the catalogue offers agents, read once.
-    fn validate_parameters(&self, command: &str, params: &Value) -> Result<(), String> {
+    fn refuse_unknown(&self, command: &str, params: &Value) -> Result<(), String> {
         if command == "file.export" && params.get("quality").is_some_and(|q| !q.as_u64().is_some_and(|n| (1..=100).contains(&n))) {
             return Err(params_failure("file.export quality must be an integer from 1 to 100"));
         }
@@ -564,7 +564,7 @@ impl KitDocument for FilmDocument {
     }
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
-        self.validate_parameters(command, &params)?;
+        self.refuse_unknown(command, &params)?;
         if files::AGENT_EXCLUDED.contains(&command) {
             files::refuse_for_agent(command)?;
         }

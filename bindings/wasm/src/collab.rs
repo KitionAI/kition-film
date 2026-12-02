@@ -138,7 +138,7 @@ impl FilmDocument {
         if origin.kind != kition_kit::kdm::OriginKind::Person || crate::files::AGENT_EXCLUDED.contains(&command) {
             crate::files::refuse_for_agent(command)?;
         }
-        self.validate_parameters(command, &params)?;
+        self.refuse_unknown(command, &params)?;
         if command == crate::render::RENDER {
             return crate::render::render(&self.session, &params);
         }
