@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { HAND_TOOL, oneInFlight, useUi, type KitCanvasView, type KitEngine, type KitPointer, type KitTool, type Phrases } from '@kition/sdk/editor'
+import { HAND_TOOL, oneInFlight, useKitEditor, useUi, type KitCanvasView, type KitEngine, type KitPointer, type KitTool, type Phrases } from '@kition/sdk/editor'
 import { documentReplaced } from '../dialogs/preview'
+import { localEdits, merge3, textField } from '../collab/textField'
 import { CLICK_MS, DRAG_THRESHOLD } from '../timeline/gestures'
 import {
   GRAPHICS_TOOLS,
@@ -268,6 +269,13 @@ export function useProgramGraphics(options: Options) {
   granted.current = grants
   const grantsKey = Object.values(grants).map((grant) => `${grant.shown}${grant.usable}`).join()
   const field = useRef<HTMLTextAreaElement>(null)
+  // Co-editing (`collab/textField.ts`): the title's text as the document last had it under the
+  // field, whether an input method is composing, and the sends on their way.
+  const { host } = useKitEditor()
+  const base = useRef('')
+  const composing = useRef(false)
+  const sending = useRef(0)
+  const rebaseNow = useRef<(text: string) => void>(() => undefined)
 
   // ---- the overlay: drawn from the refs, at most once per animation frame
   const frame = useRef(0)
@@ -447,8 +455,15 @@ export function useProgramGraphics(options: Options) {
         setGraphicSelected(next.selected != null)
         const edit = editingNow.current
         // The layer being edited is gone (undone, deleted, the playhead left it): the edit ends, as upstream's.
-        if (edit && edit.clip != null && generation > edit.since && !next.layers.some((each) => each.clip === edit.clip && each.layer === edit.layer)) endEditNow.current()
-        else placeField()
+        const editedLayer = edit && edit.clip != null ? next.layers.find((each) => each.clip === edit.clip && each.layer === edit.layer) : undefined
+        if (edit && edit.clip != null && generation > edit.since && !editedLayer) {
+          // Someone else deleted it: the field closes, what it held goes with it, and the person is told.
+          if (localEdits.isRemote(open.info.revision)) host.notify({ level: 'info', title: latest.current.phrase('The title you were editing was removed by someone else') })
+          endEditNow.current()
+        } else {
+          if (editedLayer) rebaseNow.current(editedLayer.text ?? '')
+          placeField()
+        }
         draw()
       }),
     [placeField, draw],
@@ -758,16 +773,54 @@ export function useProgramGraphics(options: Options) {
     },
     [endEdit, openPending, run, setEditing],
   )
+  /** Puts `next` in the field, its selection moved past what changed before it (`was` is the field's text). */
+  const setFieldText = useCallback((next: string, was: string) => {
+    const element = field.current
+    if (!element || element.value === next) return
+    let start = 0
+    while (start < was.length && start < next.length && was[start] === next[start]) start++
+    const shift = next.length - was.length
+    const map = (at: number) => (at <= start ? at : Math.max(start, at + shift))
+    const [from, to, direction] = [map(element.selectionStart), map(element.selectionEnd), element.selectionDirection]
+    element.value = next
+    element.setSelectionRange(from, to, direction)
+    textField.changed()
+  }, [])
+  /** The document's text of the title being edited changed: another person typed in it. */
+  const rebase = useCallback(
+    (text: string) => {
+      const element = field.current
+      if (!element || text === base.current || composing.current || sending.current > 0) return
+      const merged = merge3(base.current, element.value, text)
+      setFieldText(merged, element.value)
+      base.current = text
+      if (merged !== text) sendTextNow.current(merged)
+    },
+    [setFieldText],
+  )
+  const sendTextNow = useRef<(text: string) => void>(() => undefined)
+  rebaseNow.current = rebase
   /** The field's text to the layer (`graphics.setText`, one undo step per edit), or kept until the layer exists. */
   const sendText = useCallback(
     (text: string) => {
       const edit = editingNow.current
       if (!edit) return
       if (edit.clip == null || edit.layer == null) typedEarly.current.set(edit.session, text)
-      else void run('graphics.setText', { clip: edit.clip, layer: edit.layer, text, merge: true })
+      else {
+        // Another person's typing that arrived meanwhile stays: this field's change goes onto it.
+        const known = layers.current.layers.find((each) => each.clip === edit.clip && each.layer === edit.layer)?.text
+        const merged = known == null || known === base.current ? text : merge3(base.current, text, known)
+        if (merged !== text) setFieldText(merged, text)
+        base.current = merged
+        sending.current += 1
+        void run('graphics.setText', { clip: edit.clip, layer: edit.layer, text: merged, merge: true }).finally(() => {
+          sending.current -= 1
+        })
+      }
     },
-    [run],
+    [run, setFieldText],
   )
+  sendTextNow.current = sendText
   const finishPen = useCallback(() => {
     const params = penShapeParams(pen.current, layers.current.target)
     setPen([])
@@ -1373,6 +1426,35 @@ export function useProgramGraphics(options: Options) {
     // Begin Text Editing selects the whole text, so typing replaces it (upstream's anchor 0).
     element.setSelectionRange(editingNow.current?.selectAll ? 0 : element.value.length, element.value.length)
   }, [session, placeField])
+  // The field in co-editing: its text as the document has it, its selection shared as presence.
+  const editClip = editing?.clip ?? null
+  const editLayer = editing?.layer ?? null
+  useEffect(() => {
+    const element = field.current
+    if (session == null || !element) return undefined
+    base.current = element.value
+    composing.current = false
+    if (editClip != null && editLayer != null) textField.set({ element, clip: editClip, layer: editLayer })
+    const changed = () => textField.changed()
+    const start = () => {
+      composing.current = true
+    }
+    const end = () => {
+      composing.current = false
+    }
+    const events = ['select', 'input', 'keyup', 'mouseup', 'focus'] as const
+    for (const name of events) element.addEventListener(name, changed)
+    element.addEventListener('compositionstart', start)
+    element.addEventListener('compositionend', end)
+    element.ownerDocument.addEventListener('selectionchange', changed)
+    return () => {
+      for (const name of events) element.removeEventListener(name, changed)
+      element.removeEventListener('compositionstart', start)
+      element.removeEventListener('compositionend', end)
+      element.ownerDocument.removeEventListener('selectionchange', changed)
+      if (textField.get()?.element === element) textField.set(null)
+    }
+  }, [session, editClip, editLayer])
   // A new text's field moves onto its layer once the engine has made it.
   useEffect(() => {
     placeField()

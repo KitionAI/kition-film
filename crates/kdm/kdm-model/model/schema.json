@@ -299,6 +299,7 @@
       "batchOps": { "*": { "direct": true } },
       "fields": {
         "value": { "kind": "json" },
+        "text": { "kind": "text", "optional": true },
         "keyframes": { "kind": "json", "optional": true }
       }
     },

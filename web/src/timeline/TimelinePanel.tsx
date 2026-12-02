@@ -371,7 +371,7 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
               phrase={phrase}
               previewing={previewing}
             />
-            <div className="film-tl-lane" data-alt={row.index % 2 === 1 || undefined} style={{ top: row.top, height: row.height, left: headerWidth, width: contentWidth }} data-testid={`film-track-${track.name}`}>
+            <div className="film-tl-lane" data-alt={row.index % 2 === 1 || undefined} style={{ top: row.top, height: row.height, left: headerWidth, width: contentWidth }} data-track-id={track.id} data-testid={`film-track-${track.name}`}>
               {inOut ? <span className="film-tl-inout" style={{ left: Math.max(0, xOf(view, inOut.from)), width: Math.max(0, Math.min(contentWidth, xOf(view, inOut.to)) - Math.max(0, xOf(view, inOut.from))) }} /> : null}
               <div className="film-tl-layer" style={{ transform: `translateX(${shift}px)` }}>
                 {/* Under the clips: a moved clip covers its old place where they overlap. */}

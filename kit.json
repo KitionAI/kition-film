@@ -502,10 +502,7 @@
     "schemaVersion": 1
   },
   "collaboration": {
-    "merge": [
-      "timeline"
-    ],
-    "leases": [],
+    "leases": ["page", "object"],
     "serverValidation": false
   },
   "objectModel": {

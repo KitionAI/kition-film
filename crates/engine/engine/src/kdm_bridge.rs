@@ -209,7 +209,9 @@ impl Session {
         let before = kdm.version();
         match kdm.import_changes(bytes) {
             Ok(damage) => {
-                self.follow_kdm();
+                if damage != Damage::None {
+                    self.follow_kdm();
+                }
                 Ok(damage)
             }
             Err(error) => {

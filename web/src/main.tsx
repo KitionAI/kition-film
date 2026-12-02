@@ -24,7 +24,7 @@ const TSV_CATALOGS = import.meta.glob('./i18n/*.tsv', { query: '?raw', import: '
 // collaboration) across saves; elsewhere the editor opens and saves files as before.
 // `checkpoints`: the host's named versions of the document (kit-editor's history). `view-state`:
 // the person's view (open sequences, how each is shown) is kept by the host, never in the file.
-void connectHost({ id: 'kit.film', version: '0.1.0', capabilities: ['ai', 'replica', 'checkpoints', 'view-state'], brand: manifest.ui.brand, display: manifest.ui.display, ui: FILM_UI, exports: manifest.exports }).then(async (host) => {
+void connectHost({ id: 'kit.film', version: '0.1.0', capabilities: ['ai', 'replica', 'checkpoints', 'view-state', 'lease', 'presence', 'history-authors'], brand: manifest.ui.brand, display: manifest.ui.display, ui: FILM_UI, exports: manifest.exports }).then(async (host) => {
   window.clearTimeout(alone)
   const locale = host.init.locale
   // `quiet` translates engine and error text when the catalog has it, and is never recorded (`errorStatus`).

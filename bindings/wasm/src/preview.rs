@@ -265,6 +265,43 @@ impl FilmDocument {
         scratch
     }
 
+    /// The lease scopes the person's `command` needs before its first write (`docs/architecture.md`,
+    /// Co-editing), as One's JSON scope strings: the command runs on a scratch copy, so linked
+    /// partners, displaced clips and selection-based targets are found as the real command finds
+    /// them, and [`diff::lease_scopes`] names what it changed. Empty for typing into a title,
+    /// caption or marker comment (merged text, no lease), for commands that change only the
+    /// person's own state, for Undo and Redo (one's own changes), and for a command that fails.
+    pub fn lease_scopes(&self, command: &str, params: Value) -> Vec<String> {
+        let text_only = match command {
+            "graphics.setText" | "caption.setText" => true,
+            "marker.edit" => params.as_object().is_some_and(|p| p.keys().all(|k| matches!(k.as_str(), "marker" | "comment" | "merge"))),
+            _ => false,
+        };
+        if text_only
+            || PREVIEW_EXTERNAL.contains(&command)
+            || matches!(command, "edit.undo" | "edit.redo" | "clip.sceneEditDetection")
+            || !kition_film_engine::find_command(command).is_some_and(|spec| spec.journal)
+        {
+            return Vec::new();
+        }
+        let lower = command.to_ascii_lowercase();
+        let flag = |name: &str| params.get(name).and_then(Value::as_bool).unwrap_or(false);
+        let displaces = ["ripple", "insert", "extract", "closegap"].iter().any(|word| lower.contains(word))
+            || flag("ripple")
+            || flag("insert")
+            || params.get("mode").and_then(Value::as_str) == Some("ripple");
+        let mut scratch = self.scratch();
+        if scratch.execute(command, params).is_err() || Arc::ptr_eq(&scratch.project, &self.session.project) {
+            return Vec::new();
+        }
+        diff::lease_scopes(&self.session.project, &scratch.project, displaces).into_iter().collect()
+    }
+
+    /// What contains what for lease comparison (see [`diff::lease_parents`]): `{child: [container]}`.
+    pub fn lease_parents(&self) -> Value {
+        json!(diff::lease_parents(&self.session.project))
+    }
+
     /// Runs `steps` on a new scratch copy and keeps it as the open preview (ending the previous
     /// one first). A refused command, or one that fails, leaves no preview open.
     fn begin(&self, steps: &[(String, Value)]) -> Result<Vec<Value>, String> {

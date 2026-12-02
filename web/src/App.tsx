@@ -23,6 +23,7 @@ import {
   type ExportValue,
   type HostConnection,
   type KitCanvasHandle,
+  type KitEngine,
   type Phrases,
   type FloatingPanel,
   type RasterView,
@@ -62,6 +63,8 @@ import { GuideDialogs, type GuideDialogState } from './monitors/guideDialogs'
 import { ProgramMonitor } from './monitors/ProgramMonitor'
 import { createProxiesRead, useProxies, useSourceView, type ProxiesRead } from './monitors/useMonitorReads'
 import { createInvoke, type InvokeOptions } from './session/invoke'
+import { filmScope, useLeasedSession } from './collab/leases'
+import { FilmCollaboration } from './collab/Collaboration'
 import { personMessage } from './session/errors'
 import { importMessage, importReport, type ImportFailure, type ImportReport } from './session/imports'
 import { closeGapTrack } from './timeline/closeGap'
@@ -142,7 +145,9 @@ function StatsReadout({ stats, openMs, playing, t }: { stats: StatsStore; openMs
  * `import` change (`openWithReplica`), so the project keeps its identity and history. The person's
  * view is kept by the host after each save (`viewState`, see `session/viewState.ts`).
  */
-const sessionOptions = (view: FilmViewStateKeeper) => ({ agentSkipsUnchangedPaint: true, viewState: view.option }) as const
+// An agent's step takes the same leases as the person's command (`collab/leases.ts`).
+const sessionOptions = (view: FilmViewStateKeeper) =>
+  ({ agentSkipsUnchangedPaint: true, viewState: view.option, agentLeaseScope: (command: string, params: Record<string, unknown>, engine: KitEngine) => filmScope(engine, command, params) }) as const
 
 /** How long a status message shows; the flow test shortens it in development builds (`window.filmStatusMs`). */
 /** The `file` group's queries a dialog may read through `ask` (Properties'): they read media and write nothing. */
@@ -266,6 +271,7 @@ type Live = {
 
 const LiveContext = createContext<Live | null>(null)
 const NO_LAYERS: readonly number[] = []
+const NO_CLIPS: readonly number[] = []
 const NO_NAMES: readonly string[] = []
 const NO_COMMANDS: ReadonlySet<string> = new Set()
 /** A refresh's damage that repaints nothing: the editor's model is brought up to date, a render in flight is kept. */
@@ -761,7 +767,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const prefsError = useRef<(message: string) => void>(() => undefined)
   const viewState = useMemo(() => createFilmViewState(host), [host])
   const options = useMemo(() => sessionOptions(viewState), [viewState])
-  const { session, focused, setFocused, focusedNow, filmState, labels, keys, earlyKeys, shortcuts, isReserved, job, cancelJob, projectView, checkPrefs } = useFilmSession(useKitSession(host, manifest, describe, options), host.init.shortcuts, onEngineEvents, previewGate, prefsError, viewState)
+  const { session, focused, setFocused, focusedNow, filmState, labels, keys, earlyKeys, shortcuts, isReserved, job, cancelJob, projectView, checkPrefs } = useFilmSession(useLeasedSession(host, useKitSession(host, manifest, describe, options)), host.init.shortcuts, onEngineEvents, previewGate, prefsError, viewState)
   // The status bar's message (upstream's `app.ui.status`): why the last command failed, or what
   // an export did. As upstream, it clears after 8 seconds or when the status bar is clicked;
   // kit-editor's failures (menus, dialogs, panels) come here too. Only the engine's own toasts
@@ -1848,6 +1854,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
                   testId="film-workspace"
                 />
                 <BinWindows />
+                <FilmCollaboration selection={state?.selection ?? NO_CLIPS} sequence={state?.activeSequence ?? null} revision={session.info?.revision ?? null} />
               </div>
             </LiveContext.Provider>
           </FaultBoundary>

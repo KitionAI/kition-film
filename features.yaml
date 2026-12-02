@@ -109,6 +109,16 @@ features:
     gap: "The browser case covers a draft accepted over the person's edits, its Undo and Redo, and a restored checkpoint's Undo; a refused (conflicting) draft and a reload after a save are covered by engine tests only."
     cases: [film.collab.drafts/engine-members, film.collab.drafts/in-the-editor, film.collab.drafts/merge-repairs-and-ids, regressions/issue-draft-sequence-length, regressions/issue-merge-changing-nothing]
     since: "2026-11-25"
+  - id: film.collab.live
+    title: "People edit one project live: clips leased by id, ripples by track, tracks by sequence, titles merged as text, peers drawn in their colours"
+    dimension: [collab, data-safety]
+    priority: P1
+    status: has
+    paths: [bindings/wasm/src/preview.rs, bindings/wasm/src/preview/diff.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src/objects.rs, crates/kdm/kdm-model/model/schema.json, kit.json, web/src/main.tsx, web/src/collab/leases.ts, web/src/collab/textField.ts, web/src/collab/Collaboration.tsx, web/src/monitors/useProgramGraphics.tsx, bindings/wasm/tests/live_editing.rs, web/tests/scenarios/live-editing.spec.mjs]
+    target: "Kit UI protocol live-editing, leases and presence (CollaborationOverlay)"
+    gap: "History authors (history/showAuthors) name KDM object ids, which the Timeline does not place; marker and caption marks are not drawn."
+    cases: [film.collab.live/ordered-writers, film.collab.live/peer-colours, film.collab.live/peer-colours-webkit]
+    since: "2026-12-02"
   - id: film.platform.document-text
     title: "file.text: titles and captions as plain text for a host's search, cut at a limit"
     dimension: [platform]

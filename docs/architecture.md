@@ -702,6 +702,53 @@ Both run the engine's commands by the same ids.
 
 Agent guide: [agent/guide.md](../agent/guide.md).
 
+### 7.1 Co-editing
+
+Several people edit one project at once when the host offers live editing (Kit UI protocol
+`live-editing`, leases and presence). The engine takes the host's ordered batches through the SDK's
+live ports (`replica/liveStart`, `liveExport`, `liveReceive`, `liveAccept`, `touchedObjects`), and
+the editor announces `live-editing` when its engine has them. Joining from the saved checkpoint
+changes nothing: a start or acknowledgement that damages nothing leaves the project alone
+(`kdm_bridge.rs`). Each person's Undo takes back only their own changes.
+
+Text merges: a title's text (the `text` field of its `Param` object), a caption's text and a
+marker's comment are KDM text, and an edit writes only the characters that differ, so two people
+typing in one of them both keep their characters. Typing takes no lease. The Program monitor's
+field puts another person's typing that arrives while it composes onto its own change
+(`web/src/collab/textField.ts`).
+
+Everything else is leased before its first write, by durable id, as One's JSON scopes. The engine
+names a command's scopes (`leaseScopes`: it runs the command on a scratch copy, so linked partners,
+displaced clips and selection-based targets are the real command's) and what contains what
+(`leaseParents`); the editor takes them all through `withObjectLease` and holds a drag's leases from
+its first step to its end (`web/src/collab/leases.ts`). A refused edit changes nothing and says who
+holds it, in their colour.
+
+| Edit | Scope |
+|---|---|
+| Move, trim, rename, enable, restyle, apply effects to, or delete a clip | the clip, `{"type":"object","page":"track:T","id":"clip:C"}` and the same under `sequence:S` |
+| Insert, ripple, extract, close a gap, or place clips over existing ones | the track, `{"type":"page","page":"track:T"}`, and the track under its sequence |
+| Add, delete or reorder tracks; delete a sequence | the sequence, `{"type":"page","page":"sequence:S"}` |
+| A track's own settings (name, lock, mute, volume) | the track under its sequence |
+| A transition, caption, marker | its id under its track or owner (`clip:C`, `item:I`, `sequence:S`) |
+| A project item's settings, its deletion | the item under its bin (`bin:root` for the root) |
+| Move or delete a bin; rename a bin | the bin as a container; the bin under its parent |
+| Sequence settings; the project's own settings | `sequence:S`, `project` under `project` |
+| Typing in a title, caption or marker comment; adding objects; selection, playhead, zoom, scroll | nothing |
+
+A container's lease collides with every lease inside it, in either order: a sequence with its
+tracks and their clips, a track with its clips, a bin with what it holds. Two object leases collide
+only when they are the same object. Undo and Redo take no lease. A duplicated sequence keeps its
+clips' ids, so a clip's scope may also cover its copy: that refuses more, never less.
+
+The editor shares the person's selected clips (`clip:C`) and the text range in an open title
+(object `clip:C`, field `text:<layer>`, offsets in Unicode scalar values) as presence, and draws
+the others' selected and held clips, carets and text ranges through the SDK's
+`CollaborationOverlay` over the workspace (`web/src/collab/Collaboration.tsx`). Exports, renders,
+the monitors' pictures, thumbnails and prints never show them. A received change never moves the
+person's drag, focus, field text, selection, playhead, zoom or scroll; a title deleted by another
+while its field is open closes the field and says so.
+
 ## 8. Not built yet
 
 Keyframes and effect definitions live in `project`, effects and the audio mix in `render`, and

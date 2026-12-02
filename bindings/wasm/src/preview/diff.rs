@@ -316,6 +316,10 @@ fn track_fields(a: &TrackRef, b: &TrackRef) -> Vec<&'static str> {
 }
 
 fn clip_fields((x, tx): &(&TrackItem, u64), (y, ty): &(&TrackItem, u64)) -> Vec<&'static str> {
+    // Auto positions contain NaNs. Equal serialized clips have equal document content.
+    if tx == ty && (x == y || serde_json::to_value(x).ok() == serde_json::to_value(y).ok()) {
+        return Vec::new();
+    }
     fields(
         x != y || tx != ty,
         &[
@@ -363,6 +367,10 @@ fn marker_fields(x: &&Marker, y: &&Marker) -> Vec<&'static str> {
 }
 
 fn caption_fields((x, tx): &(&Caption, u64), (y, ty): &(&Caption, u64)) -> Vec<&'static str> {
+    // Auto positions contain NaNs. Equal serialized clips have equal document content.
+    if tx == ty && (x == y || serde_json::to_value(x).ok() == serde_json::to_value(y).ok()) {
+        return Vec::new();
+    }
     fields(
         x != y || tx != ty,
         &[
@@ -487,4 +495,196 @@ pub(crate) fn project_diff(before: &Arc<Project>, before_state: &EditorState, af
     out.insert("selection".to_owned(), selection.json());
     out.insert("projectSelection".to_owned(), project_selection.json());
     Value::Object(out)
+}
+
+/// One's object scope (`{"type":"object","page","id"}`), in the key order the editor writes.
+fn object_scope(page: &str, id: &str) -> String {
+    format!(r#"{{"type":"object","page":{},"id":{}}}"#, json!(page), json!(id))
+}
+
+/// One's container scope (`{"type":"page","page"}`).
+fn container_scope(page: &str) -> String {
+    format!(r#"{{"type":"page","page":{}}}"#, json!(page))
+}
+
+/// The leases an edit from `before` to `after` needs (`docs/architecture.md`, Co-editing): each
+/// existing clip, caption, transition, marker, item, track or bin it changes or deletes, by its
+/// durable id under its container; the track when the edit displaces clips (`displaces`, or an
+/// insert on a track that also changed existing clips); the sequence when tracks are added,
+/// removed or reordered; the bin when a bin moves or is deleted. Objects the edit only adds take
+/// nothing. Ids are qualified by kind (`clip:7`); a duplicated sequence keeps its clips' ids, so
+/// a scope may also cover the copy's clip, which only ever refuses more, never less.
+pub(crate) fn lease_scopes(before: &Project, after: &Project, displaces: bool) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let none = BTreeSet::new();
+    let (old, new) = (Entities::of(before, &none), Entities::of(after, &none));
+    let (mut old_bins, mut new_bins) = (BTreeMap::new(), BTreeMap::new());
+    bins(&before.root, None, &mut old_bins);
+    bins(&after.root, None, &mut new_bins);
+    let (old_homes, new_homes) = (item_bins(&old_bins), item_bins(&new_bins));
+    let seq = |s: u64| format!("sequence:{s}");
+    let track = |t: u64| format!("track:{t}");
+    let root = before.root.id.0;
+    let bin_name = |b: u64| if b == root { "bin:root".to_owned() } else { format!("bin:{b}") };
+    // Tracks with existing clips changed or removed, and tracks that received new clips.
+    let mut touched: BTreeSet<(u64, u64)> = BTreeSet::new();
+    let mut added: BTreeSet<(u64, u64)> = BTreeSet::new();
+    for (&(s, c), &(clip, t)) in &old.clips {
+        let clip_id = format!("clip:{c}");
+        let changed = match new.clips.get(&(s, c)) {
+            None => true,
+            Some(&(next, nt)) => {
+                if nt != t {
+                    out.insert(object_scope(&track(nt), &clip_id));
+                    touched.insert((s, nt));
+                }
+                !clip_fields(&(clip, t), &(next, nt)).is_empty()
+            }
+        };
+        if changed {
+            out.insert(object_scope(&track(t), &clip_id));
+            out.insert(object_scope(&seq(s), &clip_id));
+            touched.insert((s, t));
+        }
+    }
+    for (&(s, c), &(_, t)) in &new.clips {
+        if !old.clips.contains_key(&(s, c)) {
+            added.insert((s, t));
+        }
+    }
+    for &(s, t) in touched.iter().chain(&added) {
+        if (displaces && (touched.contains(&(s, t)) || added.contains(&(s, t)))) || (touched.contains(&(s, t)) && added.contains(&(s, t))) {
+            out.insert(container_scope(&track(t)));
+            out.insert(object_scope(&seq(s), &track(t)));
+        }
+    }
+    for (&(s, t), old_track) in &old.tracks {
+        let Some(new_track) = new.tracks.get(&(s, t)) else { continue };
+        if track_fields(old_track, new_track).iter().any(|f| !matches!(*f, "clips" | "transitions" | "captions")) {
+            out.insert(object_scope(&seq(s), &track(t)));
+        }
+        if let (TrackRef::Media(x), TrackRef::Media(y)) = (old_track, new_track) {
+            for transition in &x.transitions {
+                if y.transitions.iter().find(|n| n.id == transition.id) != Some(transition) {
+                    out.insert(object_scope(&track(t), &format!("transition:{}", transition.id.0)));
+                }
+            }
+        }
+    }
+    // Track order, additions and removals take the sequence.
+    let order = |s: &Sequence| {
+        s.video_tracks
+            .iter()
+            .chain(&s.audio_tracks)
+            .chain(&s.submix_tracks)
+            .map(|t| t.id.0)
+            .chain(s.caption_tracks.iter().map(|t| t.id.0))
+            .collect::<Vec<_>>()
+    };
+    for (&s, (old_item, old_sequence)) in &old.sequences {
+        match new.sequences.get(&s) {
+            None => {
+                out.insert(container_scope(&seq(s)));
+            }
+            Some((new_item, new_sequence)) => {
+                if order(old_sequence) != order(new_sequence) {
+                    out.insert(container_scope(&seq(s)));
+                }
+                let own = sequence_fields(old_item, new_item, old_sequence, new_sequence)
+                    .into_iter()
+                    .any(|f| !matches!(f, "tracks" | "clips" | "duration" | "markers" | "captions"));
+                if own {
+                    out.insert(object_scope("project", &seq(s)));
+                }
+            }
+        }
+    }
+    for (key @ &(kind, _, owner, m), marker) in &old.markers {
+        if new.markers.get(key) != Some(marker) {
+            out.insert(object_scope(&format!("{kind}:{owner}"), &format!("marker:{m}")));
+        }
+    }
+    for (&(s, x), &(caption, t)) in &old.captions {
+        if new.captions.get(&(s, x)).is_none_or(|&(next, nt)| !caption_fields(&(caption, t), &(next, nt)).is_empty()) {
+            out.insert(object_scope(&track(t), &format!("caption:{x}")));
+            out.insert(object_scope(&seq(s), &format!("caption:{x}")));
+        }
+    }
+    for (&i, item) in &old.items {
+        let home = old_homes.get(&i).map_or_else(|| "bin:root".to_owned(), |&b| bin_name(b));
+        let changed = match new.items.get(&i) {
+            None => true,
+            Some(next) => item_fields(item, next, old_homes.get(&i), new_homes.get(&i))
+                .into_iter()
+                .any(|f| !(matches!(item.kind, ItemKind::Sequence(_)) && matches!(f, "contents" | "duration" | "other"))),
+        };
+        if changed {
+            out.insert(object_scope(&home, &format!("item:{i}")));
+        }
+    }
+    for (&b, (bin, parent, _)) in &old_bins {
+        match new_bins.get(&b) {
+            None => {
+                out.insert(container_scope(&bin_name(b)));
+            }
+            Some((next, next_parent, _)) => {
+                if parent != next_parent {
+                    out.insert(container_scope(&bin_name(b)));
+                } else if bin.name != next.name {
+                    out.insert(object_scope(&parent.map_or_else(|| "bin:root".to_owned(), bin_name), &bin_name(b)));
+                }
+            }
+        }
+    }
+    if !project_fields(before, after).is_empty() {
+        out.insert(object_scope("project", "project"));
+    }
+    out
+}
+
+/// What contains what, for comparing a container's lease with leases inside it: each track's
+/// sequences, each clip's, caption's and transition's tracks, each marker's owner, each item's
+/// and bin's bin (`bin:root` for the root's). Ids repeat across a duplicated sequence, so a child
+/// may have several containers.
+pub(crate) fn lease_parents(project: &Project) -> BTreeMap<String, BTreeSet<String>> {
+    let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut add = |child: String, parent: String| {
+        out.entry(child).or_default().insert(parent);
+    };
+    let none = BTreeSet::new();
+    let entities = Entities::of(project, &none);
+    for &(s, t) in entities.tracks.keys() {
+        add(format!("track:{t}"), format!("sequence:{s}"));
+    }
+    for (&(_, c), &(_, t)) in &entities.clips {
+        add(format!("clip:{c}"), format!("track:{t}"));
+    }
+    for (&(_, x), &(_, t)) in &entities.captions {
+        add(format!("caption:{x}"), format!("track:{t}"));
+    }
+    for (&(_, t), track) in &entities.tracks {
+        if let TrackRef::Media(track) = track {
+            for transition in &track.transitions {
+                add(format!("transition:{}", transition.id.0), format!("track:{t}"));
+            }
+        }
+    }
+    for &(kind, _, owner, m) in entities.markers.keys() {
+        add(format!("marker:{m}"), format!("{kind}:{owner}"));
+    }
+    let mut all = BTreeMap::new();
+    bins(&project.root, None, &mut all);
+    let root = project.root.id.0;
+    let name = |b: u64| if b == root { "bin:root".to_owned() } else { format!("bin:{b}") };
+    for (&b, (bin, parent, _)) in &all {
+        if let Some(parent) = parent {
+            add(name(b), name(*parent));
+        }
+        for entry in &bin.children {
+            if let BinEntry::Item(item) = entry {
+                add(format!("item:{}", item.0), name(b));
+            }
+        }
+    }
+    out
 }

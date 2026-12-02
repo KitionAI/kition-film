@@ -4180,3 +4180,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Other people's marks are the editor's, never a printed page's. */
+@media print {
+  .kui-collaboration-overlay { display: none !important; }
+}

@@ -176,7 +176,8 @@ pub(crate) fn param_registers(param: &Param) -> KdmResult<Map<String, Value>> {
 /// A `Param` object's registers as stored (`keyframes` only when set).
 pub(crate) fn stored_param_registers(tx: &Tx<'_>, object: &ObjectId) -> KdmResult<Map<String, Value>> {
     let mut fields = Map::new();
-    fields.insert("value".into(), tx.get(object, "value")?);
+    let value = tx.get(object, "value")?;
+    fields.insert("value".into(), if value == "text" { json!({"Text": tx.text(object, "text")?}) } else { value });
     let keyframes = tx.get(object, "keyframes")?;
     if !keyframes.is_null() {
         fields.insert("keyframes".into(), keyframes);
@@ -184,8 +185,17 @@ pub(crate) fn stored_param_registers(tx: &Tx<'_>, object: &ObjectId) -> KdmResul
     Ok(fields)
 }
 
-fn create_param(tx: &mut Tx<'_>, param: &Param) -> KdmResult<ObjectId> {
-    tx.create("Param", param_registers(param)?)
+fn create_param(tx: &mut Tx<'_>, name: &str, param: &Param) -> KdmResult<ObjectId> {
+    let mut fields = param_registers(param)?;
+    let title = (name == "text").then(|| fields["value"]["Text"].as_str()).flatten().map(str::to_owned);
+    if title.is_some() {
+        fields.insert("value".into(), json!("text"));
+    }
+    let object = tx.create("Param", fields)?;
+    if let Some(text) = title {
+        write_text(tx, &object, "text", "", &text)?;
+    }
+    Ok(object)
 }
 
 /// The live `Param` objects an effect's `params` map holds, by parameter id.
@@ -206,7 +216,7 @@ pub(crate) fn param_objects(tx: &Tx<'_>, effect: &ObjectId) -> KdmResult<BTreeMa
 pub(crate) fn create_effect(tx: &mut Tx<'_>, effect: &EffectInstance) -> KdmResult<ObjectId> {
     let object = tx.create("Effect", effect_registers(effect)?)?;
     for (name, param) in &effect.params {
-        let child = create_param(tx, param)?;
+        let child = create_param(tx, name, param)?;
         tx.map_set(&object, "params", name, json!(child.as_str()))?;
     }
     Ok(object)
@@ -219,19 +229,32 @@ pub(crate) fn update_effect(tx: &mut Tx<'_>, object: &ObjectId, before: &EffectI
     let mut wrote = set_changed(tx, object, &effect_registers(before)?, &effect_registers(after)?)?;
     let held = param_objects(tx, object)?;
     for (name, param) in &after.params {
-        let new = param_registers(param)?;
+        let mut new = param_registers(param)?;
         match held.get(name) {
             Some(child) => {
-                let old = match before.params.get(name) {
+                let mut old = match before.params.get(name) {
                     Some(old) => param_registers(old)?,
                     None => stored_param_registers(tx, child)?,
                 };
+                if name == "text"
+                    && old.get("value") != new.get("value")
+                    && let Some(text) = new["value"]["Text"].as_str()
+                {
+                    let stored = tx.text(child, "text")?;
+                    write_text(tx, child, "text", &stored, text)?;
+                    if tx.get(child, "value")? != "text" {
+                        tx.set(child, "value", json!("text"))?;
+                    }
+                    wrote = true;
+                    old.remove("value");
+                    new.remove("value");
+                }
                 if old != new {
                     wrote |= set_changed(tx, child, &old, &new)?;
                 }
             }
             None => {
-                let child = create_param(tx, param)?;
+                let child = create_param(tx, name, param)?;
                 tx.map_set(object, "params", name, json!(child.as_str()))?;
                 wrote = true;
             }
@@ -250,7 +273,8 @@ pub(crate) fn update_effect(tx: &mut Tx<'_>, object: &ObjectId, before: &EffectI
 /// Reads a `Param` object.
 fn read_param(replica: &Replica, object: &ObjectId) -> KdmResult<Param> {
     let mut fields = Map::new();
-    fields.insert("value".into(), replica.get(object, "value")?);
+    let value = replica.get(object, "value")?;
+    fields.insert("value".into(), if value == "text" { json!({"Text": replica.text(object, "text")?}) } else { value });
     let keyframes = replica.get(object, "keyframes")?;
     if !keyframes.is_null() {
         fields.insert("keyframes".into(), keyframes);
