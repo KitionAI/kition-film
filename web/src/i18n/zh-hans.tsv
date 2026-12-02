@@ -21,7 +21,7 @@
 #   · Razor 剃刀 · Slip 外滑 · Slide 内滑 · Pen 钢笔 · Hand 手形 · Type 文字
 #   Edits: Nest 嵌套 · Subclip 子剪辑 · Frame Hold 帧定格 · Lift 提升 · Extract 提取 · Insert 插入
 #   · Overwrite 覆盖 · Ripple Delete 波纹删除 · Offline 脱机 · Proxy 代理 · Interpret Footage 解释素材
-#   · Safe Areas 安全区域 · Guides 参考线 · Undo 撤消 · OK 确定 · Cancel 取消 · "{name} - Edited" "{name} - 已编辑"
+#   · Safe Areas 安全区域 · Guides 参考线 · Undo 撤消 · OK 确定 · Cancel 取消
 # Names stored in a document (Video 1, Sequence 01) are not labels: they stay as stored, as upstream draws them.
 
 	 · {time} left	· 剩余 {time}
@@ -786,7 +786,6 @@
 	Marker Colour Filter	标记颜色过滤器
 	marker name	标记名称
 	Markers	标记
-	Master volume: use the Audio Track Mixer	主音量：请使用音频轨道混合器
 	Match file properties:	匹配文件属性：
 	Match Frame	匹配帧
 	Match:	匹配：
@@ -1641,7 +1640,6 @@
 	Zoom to Sequence	缩放到序列
 	Zoom Tool	缩放工具
 	{codec} · {rate} Hz · {n} channel(s)	{codec} · {rate} Hz · {n} 个声道
-	{name} - Edited	{name} - 已编辑
 	{n} clip(s) can't find their media. Locate them, search a folder, or leave them offline.	{n} 个剪辑找不到其媒体。请查找它们、搜索文件夹，或让它们保持脱机。
 	{n} clip(s) selected; the clip on the reference track stays put.	已选择 {n} 个剪辑；参考轨道上的剪辑保持不动。
 	{n} clip(s): {names}	{n} 个剪辑：{names}

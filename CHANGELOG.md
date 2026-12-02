@@ -20,8 +20,12 @@
 - The editor uses the SDK's export dialog (File ▸ Export…, the top bar's export button, Cmd+Shift+E)
   with every format, the sequence to export and each format's options; the app bar's one-press
   Export MP4, the Home tab's Export Media and Film's own Export dialog are gone. The File menu
-  follows CM-S1 (Import…, Save a Copy…, Export…, Film's own rows, Properties…). The header no
-  longer shows the project's name. Focus and Single line went with the SDK's display modes.
+  follows CM-S1 (Import…, Save a Copy…, Export…, Film's own rows, Properties…). Focus and Single
+  line went with the SDK's display modes.
+- The editor has no row of its own under the frame's top bar, so the workspace gains its height:
+  the workspace menu and Search moved into the top bar; the always-disabled Import and Export
+  modes, the Edit mode tab, the Progress button and the Volume button (it only pointed to the
+  Audio Track Mixer) are gone. No bar shows the project's name or an edited mark.
 
 ## 0.1.0
 

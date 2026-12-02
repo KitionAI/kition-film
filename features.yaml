@@ -524,7 +524,7 @@ features:
     status: has
     paths: [web/src/menus/hidden.ts, web/src/workspace/presets.ts, web/src/workspace/panels.ts, web/src/session/errors.ts, web/src/session/keys.ts, web/src/timeline/closeGap.ts, web/src/monitors/Monitor.tsx, web/tests/deadends.mjs]
     gap: "Hidden, not built: the 15 panels, the Preferences pages, interchange export, Export mode, Remix, Multi-Camera display (left for after the launch); the engine keeps their commands for agents."
-    cases: [regressions/issue-shift-delete-ripple, regressions/issue-dead-ends]
+    cases: [regressions/issue-shift-delete-ripple, regressions/issue-dead-ends, film.editor.no-dead-ends/no-chrome-row]
     since: "2026-11-24"
   - id: film.editor.effects-panel
     title: "The Effects panel: effects, transitions and presets as a searchable folder tree; double-click applies to the selected clips, a drag to a clip in the Timeline or to the clip Effect Controls shows; an applied effect's parameters change in Effect Controls, where its selected header and Delete remove it, and a drag of its header or its menu's Move Effect Up / Down reorders the standard effects (effect.move, one undo step)"

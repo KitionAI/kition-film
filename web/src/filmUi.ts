@@ -7,19 +7,10 @@ import { isHiddenField, isHiddenOnWeb } from './menus/hidden.ts'
 import { DIALOGS, dialogDeclarations } from './dialogs/registry.ts'
 import { GUIDE_DIALOG_BUTTONS, GUIDE_DIALOG_DECLARATIONS } from './monitors/guideModel.ts'
 
-/** Upstream's three modes in the header (`header.rs`): `control:header.mode.<id>`. */
-const MODES: readonly KitUiItem[] = [
-  { id: 'control:header.mode.import', label: 'Import' },
-  { id: 'control:header.mode.edit', label: 'Edit' },
-  { id: 'control:header.mode.export', label: 'Export' },
-]
-
-/** The header's buttons (`header.rs`). */
+/** Upstream's header buttons (`header.rs`) Film draws, in the frame's top bar (`TopBarActions`). */
 const HEADER: readonly KitUiItem[] = [
   { id: 'control:header.workspaces', label: 'Workspaces' },
-  { id: 'control:header.notifications', label: 'Progress' },
   { id: 'control:header.search', label: 'Search' },
-  { id: 'control:header.volume', label: 'Volume' },
 ]
 
 /** Save as New Workspace and Edit Workspaces (`panels/workspaces.rs`). */
@@ -451,6 +442,6 @@ export const FILM_UI: KitUiDeclaration & { tools: KitUiItem[]; panels: KitUiItem
   tabs: [{ id: 'tab:home', label: 'homeTab' }],
   tools: FILM_TOOLS.map((tool) => ({ id: `tool:${tool.id}`, label: tool.label })),
   panels: upstream.panels.map((panel) => ({ id: `panel:${panel.id}`, label: panel.title })),
-  controls: [...MODES, ...HEADER, ...WORKSPACE_DIALOGS, ...TIMELINE, ...TRACK, ...MONITOR, ...PROJECT, ...EFFECTS, ...METERS_AND_MARKERS, ...MIXER, ...STATUS, ...DIALOG_CONTROLS, ...KITION_ONLY],
+  controls: [...HEADER, ...WORKSPACE_DIALOGS, ...TIMELINE, ...TRACK, ...MONITOR, ...PROJECT, ...EFFECTS, ...METERS_AND_MARKERS, ...MIXER, ...STATUS, ...DIALOG_CONTROLS, ...KITION_ONLY],
   menus: FILM_MENUS.filter((row) => !isHiddenOnWeb(row)),
 }

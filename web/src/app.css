@@ -57,82 +57,15 @@
   --film-offline-band: rgb(92 16 22 / 90%);
 }
 
-/* The header (upstream `header.rs`), in the shell's top row: modes, menus, title, workspace. */
-/* The header's row: 34 px, below the menu bar (kit-editor's options bar is 40 px). */
-.kui-options-bar:has(> .film-header) {
-  height: 34px;
-}
-
-/* Modes at the left, the title centred in the row, the workspace and quick actions at the right. */
-.film-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-}
-
-.film-modes {
+/* Film's own buttons in the frame's top bar (TopBarActions): the workspace name and menu, and Search. */
+.film-actions {
   display: flex;
-  justify-self: start;
-  align-items: stretch;
-  height: 100%;
-  margin-right: 8px;
-}
-
-/* The modes are Tessera's Tabs in upstream's geometry: 14 px text, the active one underlined 2 px. */
-.film-modes,
-.film-modes .kui-tabs-bar {
-  height: 100%;
-  border-bottom: 0;
-}
-
-.film-modes .kui-tabs-list {
-  gap: 4px;
-  height: 100%;
-  overflow: visible;
-}
-
-.film-modes .kui-tabs-tab {
-  height: 100%;
-  padding: 0 6px;
-  font-size: var(--kui-font-size-lg);
-  font-weight: inherit;
-}
-
-.film-modes .kui-tabs-tab:disabled {
-  opacity: 0.55;
-}
-
-.film-modes .kui-tabs-tab[aria-selected='true']::after {
-  left: 6px;
-  right: 6px;
-  bottom: 7px;
-  height: 2px;
-  background: var(--kit-text);
-}
-
-.film-title {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--kit-text);
-  font-size: var(--kui-font-size-lg);
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.film-header-end {
-  display: flex;
-  justify-self: end;
   align-items: center;
   gap: 2px;
 }
 
 /* The workspace name in capitals and its menu (upstream's `header.workspaceName` and `header.workspaces`). */
-.film-header-workspace {
+.film-actions-workspace {
   gap: 6px;
   height: 28px;
   padding: 0 6px;
@@ -141,12 +74,12 @@
   letter-spacing: 0.02em;
 }
 
-.film-header-workspace:hover,
-.film-header-workspace[aria-expanded='true'] {
+.film-actions-workspace:hover,
+.film-actions-workspace[aria-expanded='true'] {
   color: var(--kit-text);
 }
 
-.film-header-workspace[aria-expanded='true'] {
+.film-actions-workspace[aria-expanded='true'] {
   background: var(--kit-primary-soft);
 }
 

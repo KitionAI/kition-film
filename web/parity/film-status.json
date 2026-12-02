@@ -5975,27 +5975,31 @@
     "note": "Drags the share of the height between the video and audio halves (UI state, kept in the kit store)"
   },
   "element:header.mode.import": {
-    "status": "todo"
+    "status": "hidden",
+    "reason": "Film has one mode, Edit: no mode switch is drawn (the editor has no row under the frame's top bar); File ▸ Import… imports."
   },
   "element:header.mode.edit": {
-    "status": "done"
+    "status": "hidden",
+    "reason": "Film has one mode, Edit: no mode switch is drawn (the editor has no row under the frame's top bar)."
   },
   "element:header.mode.export": {
-    "status": "todo"
+    "status": "hidden",
+    "reason": "Film has one mode, Edit: no mode switch is drawn (the editor has no row under the frame's top bar); File ▸ Export… exports."
   },
   "element:header.fullscreen": {
     "status": "hidden",
     "reason": "The host owns the window."
   },
   "element:header.volume": {
-    "status": "done"
+    "status": "hidden",
+    "reason": "Film has no master volume button; the Audio Track Mixer sets each track's volume."
   },
   "element:header.search": {
     "status": "done"
   },
   "element:header.notifications": {
-    "status": "todo",
-    "reason": "Upstream's Progress button opens Export mode (header.rs), which is not built; drawn disabled."
+    "status": "hidden",
+    "reason": "Upstream's Progress button opens Export mode (header.rs), which Film does not have; an export's progress shows in the status bar."
   },
   "element:header.quickExport": {
     "status": "todo",

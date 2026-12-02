@@ -287,7 +287,7 @@ const STATES = [
       }
     },
   })),
-  // Built-in workspaces besides Editing (the editor as it opens), and the header's workspace menu.
+  // Built-in workspaces besides Editing (the editor as it opens), and the top bar's workspace menu.
   // Color is not offered (its panels are not drawn: src/menus/hidden.ts).
   ...['Assembly', 'Effects'].map((workspace) => ({
     name: `workspace-${workspace.toLowerCase()}`,

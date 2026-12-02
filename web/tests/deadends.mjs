@@ -1,5 +1,6 @@
 // No dead ends for a person, with a real pointer and keyboard: node tests/deadends.mjs [chromium|webkit].
-// Window lists only the panels the editor draws, and no
+// The top bar shows no document name and the editor has no row of its own under it (its workspace
+// menu and Search are in the top bar, in view at 749 px); Window lists only the panels the editor draws, and no
 // offered workspace shows a tab that only says "Not available in this editor yet"; Preferences, the
 // interchange exports, Export Frame and Caption track options are gone; the Play button shows Pause
 // while it plays; a refusal reads in Chinese without the command's id; Shift+Delete and
@@ -69,6 +70,42 @@ try {
   await page.keyboard.press('Escape')
   for (const gone of ['color', 'audio', 'captionsandgraphics']) assert.ok(!offered.includes(`film-workspaces-${gone}`), `the ${gone} workspace is not offered`)
 
+  // The editor's top bar shows no document name (the host's tab names the file), and the editor has no
+  // row of its own between the frame's top bar and the workspace: its workspace menu and Search
+  // sit in the top bar, which Film opens in Menus (kit.json `display`).
+  const projectName = (await details()).project?.name ?? ''
+  assert.ok(projectName !== '', 'the sample project has a name to look for')
+  const noDocumentName = async (when) => {
+    const bar = (await kit.locator('.kui-frame-top').textContent()) ?? ''
+    assert.ok(!bar.includes(projectName), `${when}: the top bar does not show the document's name "${projectName}": ${bar}`)
+    assert.ok(!/Edited|已编辑/.test(bar), `${when}: the top bar does not mark the document edited: ${bar}`)
+  }
+  await noDocumentName('as it opens')
+  assert.equal(await kit.locator('.kui-app').getAttribute('data-mode'), 'menus', 'Film opens in Menus')
+  assert.equal(await kit.locator('.kui-options-bar').count(), 0, 'no row under the top bar')
+  for (const gone of ['film-header', 'film-mode-import', 'film-mode-edit', 'film-mode-export', 'film-header-notifications', 'film-header-volume']) assert.equal(await kit.getByTestId(gone).count(), 0, `${gone} is not drawn`)
+  const topBar = kit.locator('.kui-frame-top')
+  const placed = async () => {
+    const [bar, workspace, menu, search] = await Promise.all([topBar.boundingBox(), kit.locator('.film-workspace-area').boundingBox(), kit.getByTestId('film-header-workspaces').boundingBox(), kit.getByTestId('film-header-search').boundingBox()])
+    const inBar = (box) => box != null && box.y >= bar.y - 0.5 && box.y + box.height <= bar.y + bar.height + 0.5
+    return { bar, workspace, menu, search, inBar: inBar(menu) && inBar(search), under: workspace != null && Math.abs(workspace.y - (bar.y + bar.height)) <= 2 }
+  }
+  const wide = await placed()
+  assert.ok(wide.inBar && wide.under, `the workspace menu and Search are in the top bar, and the workspace starts at its bottom edge: ${JSON.stringify(wide)}`)
+  // In a narrow window the top bar's menus give way; Film's buttons stay in the bar and in view.
+  await page.setViewportSize({ width: 749, height: 1000 })
+  const frameBox = await page.locator('#kit').boundingBox()
+  const narrow = await until(async () => {
+    const at = await placed()
+    return at.inBar && at.under && at.search.x + at.search.width <= frameBox.x + frameBox.width && at.menu.x >= frameBox.x
+  }, 30)
+  assert.ok(narrow, `at 749 px the workspace menu and Search stay in the top bar, in view: ${JSON.stringify(await placed())}`)
+  await kit.getByTestId('film-header-workspaces').click()
+  await kit.getByTestId('film-workspaces-editing').waitFor({ timeout: 5000 })
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await page.waitForTimeout(300)
+
   // Edit has no Preferences; File ▸ Export only what exports.
   await kit.getByTestId('film-menu-Edit').click()
   assert.equal(await kit.locator('[data-kit-ui-id="menu:Edit/Preferences"]').count(), 0, 'Edit ▸ Preferences is gone')
@@ -110,6 +147,9 @@ try {
   await page.keyboard.press('v')
   assert.ok(await until(async () => (await v1()).length === 2), `the Razor cut V1 in two: ${JSON.stringify(await v1())}`)
   const [left, right] = await v1()
+  // Unsaved now (the frame's Save is enabled): still no name and no edited mark in the top bar.
+  assert.ok(await until(async () => await kit.getByTestId('film-save').isEnabled()), 'the cut leaves the document unsaved')
+  await noDocumentName('with an unsaved change')
   const leftClip = (await details()).sequence.video[0].items[0].clip
 
   // Nothing selected: Delete refuses, in Chinese, without the command's id.

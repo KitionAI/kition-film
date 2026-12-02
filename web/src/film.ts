@@ -72,7 +72,7 @@ export type FilmSearchBin = { bin: number; name: string; items: number[] }
 /** What the Film editor shows about the open project. */
 export type FilmInfo = {
   name: string
-  /** The project's name, which the header shows (upstream `header.rs`). */
+  /** The project's name (the Project panel's root bin). */
   project: string
   width: number
   height: number

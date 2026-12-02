@@ -1,0 +1,26 @@
+format: 1
+id: film.editor.no-dead-ends/no-chrome-row
+feature: film.editor.no-dead-ends
+intent: >-
+  The editor gives the content area all the height under the frame's top bar: the top bar shows
+  no document name and no edited mark, as it opens and with an unsaved change (the host's tab
+  names the file); no row of the editor's own sits between the top bar and the workspace, and the
+  always-disabled Import and Export modes and Progress button are not drawn; the workspace menu
+  and Search are in the top bar and stay there, in view, in a 749 px window.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/deadends.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/deadends.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/deadends.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+tags: [browser]
+requires: [chromium, webkit]
+timeout_s: 120
+since: "2026-12-01"

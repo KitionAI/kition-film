@@ -99,7 +99,7 @@ import { FALLBACK_WORKSPACE, WEB_PANEL_IDS, WEB_WORKSPACES, showPanel } from './
 import { filmPanels, type PanelParts } from './workspace/panels'
 import { focusPanelSearch } from './workspace/focusSearch'
 import { createWorkspaceRoute } from './workspace/route'
-import { Header } from './workspace/Header'
+import { TopBarActions } from './workspace/TopBarActions'
 import { WorkspaceDialogs, type WorkspaceDialog } from './workspace/WorkspaceDialogs'
 import { ToolsPanel } from './tools/ToolsPanel'
 import { HomeTab } from './HomeTab'
@@ -1792,7 +1792,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       <PreviewContext.Provider value={previewContext}>
       <UiReader into={uiState} />
       <DeniedToolFallback tool={tool} onTool={chooseTool} />
-      {/* The whole shell's boundary (menus, header, status bar, dialogs); the workspace has its own inside. */}
+      {/* The whole shell's boundary (menus, top bar, status bar, dialogs); the workspace has its own inside. */}
       <FaultBoundary place="shell" title={t('error.title')} phrase={phrase} onSave={() => void editor.save()} onFault={playback.stopProgram}>
         <FilmFrame
           tabs={tabs}
@@ -1800,16 +1800,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           ownKeys={kitManifest.ui.keys}
           bindings={bindings}
           exportOptions={exportOptions}
-          options={
-            <Header
-              names={workspaces.names}
-              current={workspaces.current}
-              onInvoke={(command) => void invoke(command, {})}
-              status={status}
-              phrase={phrase}
-              notAvailable={t('notAvailable')}
-            />
-          }
+          actions={<TopBarActions names={workspaces.names} current={workspaces.current} onInvoke={onMenuInvoke} phrase={phrase} />}
           canvas={canvas}
           onKeyDown={keyDown}
           // A click anywhere on the status bar clears the message, as upstream's (`lib.rs`: the whole bar is one click target).
