@@ -169,11 +169,11 @@ fn act(root: &Path) -> Vec<String> {
     let matte = maker.execute("item.newColorMatte", json!({ "color": "#3060c0", "seconds": 1.0 })).unwrap();
     maker.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
     let range = json!({ "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 0.5, "wait": true });
-    let mut movie = json!({ "path": "clip.mov", "format": "mov", "codec": "prores" });
+    let mut movie = json!({ "path": workspace.join("clip.mov"), "format": "mov", "codec": "prores" });
     movie.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());
     let made = maker.execute("file.export", movie).unwrap();
-    let id = made["outputs"][0]["id"].as_str().unwrap().to_owned();
-    std::fs::write(workspace.join("clip.mov"), maker.take_output(&id, None).unwrap()).unwrap();
+    assert_eq!(made["path"], json!(workspace.join("clip.mov")));
+    assert!(std::fs::metadata(workspace.join("clip.mov")).unwrap().len() > 0);
     std::fs::write(workspace.join(NAME), maker.save(None).unwrap()).unwrap();
 
     let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_film_kit::EDITOR_STATE).unwrap();

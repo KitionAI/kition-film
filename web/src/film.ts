@@ -96,6 +96,7 @@ export type FilmInfo = {
   /** The item open in the Source monitor, or null. */
   sourceItem: number | null
   activeSequence: number | null
+  sequenceSizes: Record<string, { width: number; height: number }>
   canUndo: boolean
   canRedo: boolean
   summary: string
@@ -150,6 +151,7 @@ type InspectedTrack = {
 type InspectedBin = { id?: number; item?: number; name?: string | null; type?: string | null; duration?: number | null; label?: string | null; stamp?: string | null; children?: InspectedBin[] }
 
 type Inspected = {
+  sequenceSizes?: FilmInfo['sequenceSizes']
   canUndo?: boolean
   canRedo?: boolean
   project?: { name?: string; root?: InspectedBin; activeSequence?: number | null; sourceItem?: number | null; safeAreas?: { title?: unknown; action?: unknown } }
@@ -289,6 +291,7 @@ export function describe(info: KitEngineInfo): FilmInfo {
     root: inspected.project?.root ? bin(inspected.project.root, tps) : null,
     sourceItem: inspected.project?.sourceItem ?? null,
     activeSequence: inspected.project?.activeSequence ?? null,
+    sequenceSizes: inspected.sequenceSizes ?? {},
     canUndo: inspected.canUndo ?? info.canUndo,
     canRedo: inspected.canRedo ?? info.canRedo,
     summary: `${info.width} x ${info.height} px, ${fpsLabel} fps, ${video.length} video and ${audio.length} audio tracks`,

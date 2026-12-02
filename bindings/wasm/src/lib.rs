@@ -14,6 +14,7 @@ mod collab;
 pub mod descriptions;
 mod dialogs;
 mod drafts;
+mod export_files;
 mod facts;
 pub mod files;
 mod panels;
@@ -56,6 +57,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use export_files::{ExportFiles, ExportWriter};
 use kition_film_engine::{Services, Session, command_specs};
 use kition_film_media::reader::{ByteReader, SharedReader};
 use kition_kit::raster::{self, Frame};
@@ -115,13 +117,9 @@ struct KitServices {
     outputs: Mutex<kition_kit::outputs::Outputs>,
     /// The background exports whose files are handed over when [`FilmDocument::export_step`]
     /// reports them finished, by job.
-    exports: Mutex<HashMap<u64, PendingFiles>>,
-}
-
-/// What a background export will write: the memory's file names before it began, and its file.
-struct PendingFiles {
-    before: std::collections::HashSet<String>,
-    main: String,
+    exports: Mutex<HashMap<u64, Arc<ExportFiles>>>,
+    /// The host or premise planner owns every destination for this document.
+    files_only: AtomicBool,
 }
 
 impl Default for KitServices {
@@ -137,6 +135,7 @@ impl Default for KitServices {
             levels: Mutex::default(),
             outputs: Mutex::default(),
             exports: Mutex::default(),
+            files_only: AtomicBool::new(kition_kit::host::hosting().files_only),
         }
     }
 }
@@ -293,15 +292,11 @@ impl FilmDocument {
         if finished {
             let pending = self.services.exports.lock().unwrap_or_else(PoisonError::into_inner).remove(&job);
             if let Some(error) = report["result"]["error"].as_str() {
-                // What the failed export left behind (a caption file) is not handed out.
-                if let Some(pending) = pending {
-                    self.written(&pending.before, &pending.main);
-                }
                 answer["error"] = json!(error);
             } else {
                 let mut result = report["result"].clone();
                 if let (Some(pending), Some(object)) = (pending, result.as_object_mut()) {
-                    object.insert("outputs".to_owned(), json!(self.keep_outputs(&pending.before, &pending.main)));
+                    object.insert("outputs".to_owned(), json!(self.keep_outputs(&pending)));
                 }
                 answer["result"] = result;
             }
@@ -309,78 +304,54 @@ impl FilmDocument {
         Ok(answer)
     }
 
-    /// `file.export` and `file.saveCopy`: the engine writes into this document's memory, and the
-    /// files come back as outputs (engine contract E16) for the editor to write through its host.
-    /// Without `path`, `file.export` names the file after the document (`Edit.kfilm` exports
-    /// `Edit.mp4`); a media export then answers its `job`, whose files [`Self::export_step`] hands
-    /// over. With `path` a media export finishes before it answers (KitCommon 1.0 section 3.1).
+    /// Named native exports finish on disk. In the page and for a call without a path the
+    /// engine hands the files to the caller as E16 outputs, after the last step for a media job.
     fn write_files(&mut self, command: &str, mut params: Value) -> Result<Value, String> {
-        let format = params.get("format").and_then(Value::as_str).map(str::to_ascii_lowercase);
-        let media = format.as_deref().is_some_and(|format| MEDIA_FORMATS.contains(&format));
-        let stem = std::path::Path::new(&self.name).file_stem().map_or_else(|| "Untitled".to_owned(), |stem| stem.to_string_lossy().into_owned());
-        if let Some(object) = params.as_object_mut() {
-            let named = object.get("path").is_some_and(|path| !path.is_null());
-            if command == "file.export" && !named {
-                if let Some(format) = &format {
-                    object.insert("path".to_owned(), json!(format!("{stem}.{format}")));
-                }
-            } else if media && named && !object.contains_key("wait") {
-                object.insert("wait".to_owned(), json!(true));
-            }
+        if !params.is_object() {
+            return Err(params_failure("expected an object of parameters"));
         }
-        let main = params.get("path").and_then(Value::as_str).unwrap_or_default().to_owned();
-        let before: std::collections::HashSet<String> = self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).keys().cloned().collect();
-        let mut answer = self.run(command, params)?;
-        let main = answer.get("path").and_then(Value::as_str).map_or(main, str::to_owned);
+        let named = !params["path"].is_null();
+        let native = named && !cfg!(target_arch = "wasm32");
+        if native && (self.services.files_only.load(Ordering::Relaxed) || kition_kit::host::hosting().files_only) {
+            return Err(format!("{command}: the host owns the destination file"));
+        }
+        let format = params.get("format").and_then(Value::as_str).map(str::to_ascii_lowercase);
+        if !named {
+            let stem = std::path::Path::new(&self.name).file_stem().and_then(|name| name.to_str()).unwrap_or("Untitled");
+            if command == "file.saveCopy" {
+                params["path"] = json!(format!("{stem}.kfilm"));
+            } else if let Some(format) = &format {
+                // Image sequences append a frame number. Separate it from the editable stem so
+                // the frame can retain the number when a person renames several outputs.
+                let separator = if matches!(format.as_str(), "png" | "tif" | "bmp") { "-" } else { "" };
+                params["path"] = json!(format!("{stem}{separator}.{format}"));
+            }
+        } else if format.as_deref().is_some_and(|format| MEDIA_FORMATS.contains(&format)) {
+            params["wait"] = json!(true);
+        }
+
+        let files = Arc::new(ExportFiles::default());
+        let writer = ExportWriter { inputs: self.services.clone(), files: files.clone(), native };
+        let prior = std::mem::replace(&mut self.session.services, Arc::new(writer));
+        let answer = self.session.execute(command, params);
+        self.session.services = prior;
+        let mut answer = answer.map_err(command_failure)?;
+        self.settle();
+        if native {
+            return Ok(answer);
+        }
         if let Some(job) = answer.get("job").and_then(Value::as_u64)
             && answer.get("result").is_none()
         {
-            self.services.exports.lock().unwrap_or_else(PoisonError::into_inner).insert(job, PendingFiles { before, main });
-            return Ok(answer);
-        }
-        let outputs = self.keep_outputs(&before, &main);
-        if let Some(object) = answer.as_object_mut() {
-            object.insert("outputs".to_owned(), json!(outputs));
+            self.services.exports.lock().unwrap_or_else(PoisonError::into_inner).insert(job, files);
+        } else {
+            answer["outputs"] = json!(self.keep_outputs(&files));
         }
         Ok(answer)
     }
 
-    /// The files written into memory since `before` (named after `main`: a movie, its numbered
-    /// stills, its caption file, OP-Atom's sound files), and `main` itself, taken out of memory.
-    fn written(&self, before: &std::collections::HashSet<String>, main: &str) -> Vec<(String, Arc<[u8]>)> {
-        let path = std::path::Path::new(main);
-        let stem = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
-        let folder = path.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
-        let mut memory = self.services.memory.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut names: Vec<String> = memory
-            .keys()
-            .filter(|name| {
-                let file = std::path::Path::new(name.as_str());
-                *name != &self.name
-                    && (name.as_str() == main
-                        || (!before.contains(name.as_str())
-                            && file.parent().map(std::path::Path::to_path_buf).unwrap_or_default() == folder
-                            && file.file_name().is_some_and(|file| file.to_string_lossy().starts_with(&stem))))
-            })
-            .cloned()
-            .collect();
-        names.sort();
-        names.into_iter().filter_map(|name| memory.remove(&name).map(|bytes| (name, bytes))).collect()
-    }
-
-    /// [`Self::written`] kept as outputs, each named by its file name, with its type.
-    fn keep_outputs(&self, before: &std::collections::HashSet<String>, main: &str) -> Vec<kition_kit::outputs::OutputInfo> {
-        let files = self.written(before, main);
-        let mut outputs = self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner);
-        files
-            .into_iter()
-            .map(|(name, bytes)| {
-                let file = std::path::Path::new(&name).file_name().map_or_else(|| name.clone(), |file| file.to_string_lossy().into_owned());
-                let extension =
-                    std::path::Path::new(&file).extension().map(|extension| extension.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-                outputs.keep(bytes.to_vec(), &file, mime_of(&extension))
-            })
-            .collect()
+    fn keep_outputs(&self, files: &ExportFiles) -> Vec<kition_kit::outputs::OutputInfo> {
+        files.take(&mut self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     /// Advances the document's background jobs (Scene Edit Detection, which a host without threads
@@ -427,6 +398,7 @@ impl FilmDocument {
         if let Some(found) = self.session.jobs.iter().find(|candidate| candidate.id == job) {
             found.progress.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         }
+        self.services.exports.lock().unwrap_or_else(PoisonError::into_inner).remove(&job);
     }
 
     /// In WebAssembly the host has no threads: the session steps the jobs that can run a step at a
@@ -457,13 +429,17 @@ impl FilmDocument {
 }
 
 impl KitDocument for FilmDocument {
+    fn hosted(&mut self, hosting: &kition_kit::host::Hosting) {
+        self.services.files_only.store(hosting.files_only, Ordering::Relaxed);
+    }
+
     fn projected_objects(&self) -> Result<Vec<kition_kit::kdm::projection::ProjectedObject>, String> {
         Ok(facts::objects(&self.session))
     }
     fn fork_for_premises(&self) -> Result<Self, String> {
         // Scratch sessions copy editor inputs and fork their media cache. Services are read-only
         // during premise planning; writes and previews go to an independent in-memory service.
-        let services = Arc::new(KitServices::default());
+        let services = Arc::new(KitServices { files_only: AtomicBool::new(true), ..Default::default() });
         services
             .memory
             .lock()
@@ -1263,6 +1239,10 @@ pub(crate) fn inspect_session(session: &Session) -> Value {
     json!({
         "project": project,
         "sequence": sequence,
+        "sequenceSizes": session.project.sequences().filter_map(|item| {
+            let seq = item.as_sequence()?;
+            Some((item.id.0.to_string(), json!({ "width": seq.settings.width, "height": seq.settings.height })))
+        }).collect::<serde_json::Map<_, _>>(),
         "playhead": session.playhead().0,
         "ticksPerSecond": kition_film_time::TICKS_PER_SECOND,
         "canUndo": session.history.can_undo(),
@@ -1956,10 +1936,7 @@ pub(crate) mod tests {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         let started = std::time::Instant::now();
         let answer = doc
-            .execute(
-                "file.export",
-                json!({ "path": "Edit.mp4", "format": "mp4", "wait": true, "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 1.0 }),
-            )
+            .execute("file.export", json!({ "format": "mp4", "wait": true, "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 1.0 }))
             .unwrap();
         // The file comes back as an output (engine contract E16), taken once.
         assert_eq!(answer["outputs"][0]["suggestedName"], "Edit.mp4", "{answer}");
@@ -1971,6 +1948,17 @@ pub(crate) mod tests {
         assert!(doc.take_file("Edit.mp4").is_none(), "the export is no longer in memory");
         assert!(doc.take_file("Edit.kfilm").is_none(), "the project itself is not handed out");
         eprintln!("exported {} bytes in {:?}", bytes.len(), started.elapsed());
+
+        let dir = std::env::temp_dir().join(format!("film-mp4-{}", std::process::id()));
+        let path = dir.join("Named.mp4");
+        let params = json!({ "path": path, "format": "mp4", "wait": false, "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 0.1 });
+        let named = doc.execute("file.export", params.clone()).unwrap();
+        assert_eq!(named["path"], json!(path));
+        assert_eq!(&std::fs::read(&path).unwrap()[4..8], b"ftyp");
+        std::fs::remove_dir_all(&dir).unwrap();
+        doc.hosted(&kition_kit::host::Hosting { files_only: true });
+        assert!(doc.execute("file.export", params).is_err());
+        assert!(!path.exists());
     }
 
     #[test]
@@ -2005,10 +1993,17 @@ pub(crate) mod tests {
         assert_eq!(edl["outputs"][0]["suggestedName"], "Edit.edl", "{edl}");
         let id = edl["outputs"][0]["id"].as_str().unwrap().to_owned();
         assert!(String::from_utf8(doc.take_output(&id, None).unwrap()).unwrap().contains("TITLE:"), "an EDL");
-        let copy = doc.execute("file.saveCopy", json!({ "path": "Copy.kfilm" })).unwrap();
+        let dir = std::env::temp_dir().join(format!("film-copy-{}", std::process::id()));
+        let path = dir.join("Copy.kfilm");
+        doc.execute("file.saveCopy", json!({ "path": path })).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(bytes, doc.save(None).unwrap());
+        let mut doc = FilmDocument::open("Copy.kfilm", &bytes).unwrap();
+        let copy = doc.execute("file.saveCopy", json!({})).unwrap();
         assert_eq!(copy["outputs"][0]["suggestedName"], "Copy.kfilm", "{copy}");
         let id = copy["outputs"][0]["id"].as_str().unwrap().to_owned();
         assert!(FilmDocument::open("Copy.kfilm", &doc.take_output(&id, None).unwrap()).is_ok(), "a project");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

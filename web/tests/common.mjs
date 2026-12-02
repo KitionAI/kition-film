@@ -2,7 +2,7 @@
 // node tests/common.mjs [chromium|webkit]. kition-sdk's `checkCommonEditor`
 // (`@kition/sdk/dev-host/common-smoke`) checks what the editor frame draws for every kit: the status
 // bar, the export button and Mod+Shift+E opening the export dialog with the manifest's formats and
-// Cancel before Export, the File menu's shared rows in their order (Import…, Save a Copy…,
+// Cancel before Export, the name received by the development host, the File menu's shared rows in their order (Import…, Save a Copy…,
 // Export…, then Film's own rows, then Properties…) and the command palette. Film has no status-bar
 // zoom (each monitor and the Timeline zoom on their own: kit.json `commonExempt` CM-S2) and no find
 // in text. It runs once the project is open and the engine's commands are in. Then File ▸
@@ -34,8 +34,43 @@ try {
   // The project is open, and its commands are in: the Program monitor is drawn and File ▸ Export… exists.
   await kit.getByTestId('film-program-zoom').waitFor({ state: 'visible', timeout: 60000 })
   await kit.locator('.kui-frame-top [data-kit-ui-id="command:file.export"]').first().waitFor({ state: 'visible', timeout: 30000 })
+  // Use a short image sequence to exercise multi-file names on the sample and in the shared smoke.
+  await kit.getByTestId('film-export').click()
+  const exportDialog = kit.getByTestId('film-export-dialog')
+  const format = kit.getByTestId('film-export-dialog-format')
+  await format.selectOption('mov')
+  await kit.getByTestId('film-export-dialog-field-codec').selectOption('apv')
+  await format.selectOption('mp4')
+  step('format change', (await kit.getByTestId('film-export-dialog-field-codec').locator('option:checked').textContent()).includes('H.264') &&
+    await kit.getByTestId('film-export-dialog-field-apvProfile').count() === 0, 'MP4 offers its default codec after APV')
+  await format.selectOption('png')
+  await kit.getByTestId('film-export-dialog-field-size-preset').selectOption('360')
+  const number = async (field, value) => {
+    const input = kit.getByTestId(`film-export-dialog-field-${field}-input`)
+    await input.fill(value)
+    await input.press('Tab')
+  }
+  await number('fps', '2')
+  await kit.getByTestId('film-export-dialog-field-timeSpan').selectOption('custom')
+  await number('startSeconds', '0')
+  await number('endSeconds', '1')
+  await kit.getByTestId('film-export-dialog-file-name').fill('Review')
+  await kit.getByTestId('film-export-dialog-export').click()
+  await exportDialog.waitFor({ state: 'hidden', timeout: 30000 })
+  const named = await page.evaluate(() => window.devHost.exportNames.slice())
+  step('numbered export', named.join(',') === 'Review-000.png,Review-001.png', named.join(', '))
   const results = await checkCommonEditor(kit, { exports: manifest.exports.length })
   for (const result of results) step(result.step, result.ok, result.detail)
+  // The development host writes the copy beside the original under its next free name.
+  const original = await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('films/Sample.kfilm').bytes)))
+  await kit.getByTestId('film-menu-File').click()
+  await kit.locator('[data-testid="film-cmd-file.saveCopy"], [data-testid="film-control-file.saveCopy"]').first().click()
+  await page.waitForFunction(() => window.devHost.files.has('films/Sample 2.kfilm'))
+  const copied = await page.evaluate(() => {
+    const bytes = (name) => new Uint8Array(window.devHost.files.get(name).bytes)
+    return { original: Array.from(bytes('films/Sample.kfilm')), copy: JSON.parse(new TextDecoder().decode(bytes('films/Sample 2.kfilm'))) }
+  })
+  step('save a copy', copied.copy.project.name === 'Sample' && JSON.stringify(copied.original) === JSON.stringify(original), 'the frame saved a project copy and preserved the open file')
   // File ▸ Properties… (CM-S10): the project's facts from file.properties, no metadata to change.
   await kit.getByTestId('film-menu-File').click()
   await kit.locator('[data-testid="film-cmd-file.properties"], [data-testid="film-control-file.properties"]').first().click()

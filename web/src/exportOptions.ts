@@ -31,9 +31,19 @@ export type FilmExportContext = {
   active: () => { id: number | null; inOut: boolean }
   /** The export presets (`export.presets.list`): each one's name and the extension it writes. */
   presets: () => ReadonlyArray<{ name: string; extension: string }>
+  sequenceSize: (scope: string | undefined) => { width: number; height: number } | undefined
   phrase: Phrases
   /** "{name} (active)". */
   activeLabel: (name: string) => string
+}
+
+/** Film's standard export heights keep the selected sequence's aspect ratio and use even widths. */
+export function sequenceSizePresets(size: { width: number; height: number } | undefined) {
+  const aspect = size && size.width > 0 && size.height > 0 ? size.width / size.height : 16 / 9
+  return [2160, 1080, 720, 540, 360].map((height) => {
+    const width = Math.max(2, 2 * Math.round(height * aspect / 2))
+    return { id: String(height), label: `${width} × ${height}`, width, height }
+  })
 }
 
 const option = (value: string, label: string) => ({ value, label })
@@ -65,12 +75,15 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
   // the time span and the sequence are asked beside it.
   const presets = MEDIA.has(format) ? context.presets().filter((preset) => preset.extension === format) : []
   if (presets.length) choice('preset', 'Preset', [option('', phrase('None')), ...presets.map((preset) => option(preset.name, preset.name))])
-  const preset = typeof value.preset === 'string' && value.preset !== '' && presets.some((each) => each.name === value.preset)
+  const preset = presets.some((preset) => preset.name === value.preset)
 
   // The codec and its profile (movies).
   const codecs = preset ? undefined : CODECS[format]
-  const codec = codecs ? (typeof value.codec === 'string' && codecs.includes(value.codec) ? value.codec : codecs[0]) : null
-  if (codecs) choice('codec', 'Video codec', codecs.map((id) => option(id, CODEC_LABELS[id] ?? id)), codecs[0])
+  const codec = codecs ? value.codec || codecs[0] : null
+  if (codecs) {
+    const engineDefault = option('', `${phrase('Default')} (${CODEC_LABELS[codecs[0]]})`)
+    choice('codec', 'Video codec', [engineDefault, ...codecs.map((id) => option(id, CODEC_LABELS[id]))])
+  }
   if (codec === 'prores') choice('proresProfile', 'ProRes profile', [option('proxy', 'Proxy'), option('lt', 'LT'), option('standard', phrase('Standard')), option('hq', 'HQ')])
   if (codec === 'dnxhr') choice('dnxProfile', 'DNxHR profile', [option('lb', 'LB'), option('sq', 'SQ'), option('hq', 'HQ'), option('hqx', 'HQX')])
   if (codec === 'apv') choice('apvProfile', 'APV profile', [option('422-10', '4:2:2 10-bit'), option('422-12', '4:2:2 12-bit'), option('444-10', '4:4:4 10-bit'), option('444-12', '4:4:4 12-bit')])
@@ -92,7 +105,7 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
   // The picture.
   if (PICTURES.has(format)) {
     add('scale', { label: phrase('Scale') })
-    add('size', { kind: 'size', label: phrase('Size'), linked: false, min: 16 })
+    add('size', { kind: 'size', label: phrase('Size'), linked: false, min: 16, presets: sequenceSizePresets(context.sequenceSize(scope)) })
     number('fps', 'Frame rate', { unit: 'fps', min: 1, max: 240 })
     if (format === 'png' || format === 'tif') check('alpha', 'Keep transparency')
   }

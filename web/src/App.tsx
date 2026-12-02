@@ -120,6 +120,7 @@ function FrameShortcuts({ into }: { into: MutableRefObject<ReturnType<typeof use
   return null
 }
 
+const SAVE_COPY = { extension: 'kfilm' }
 /** The File menu's rows that open the SDK's own dialogs (KitCommon CM-S1): run without parameters through the editor. */
 const SHARED_FILE_ROWS: ReadonlySet<string> = new Set(['file.saveCopy', 'file.export', 'file.print', 'file.properties'])
 
@@ -901,6 +902,10 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       active: () => {
         const film = stateNowForExport.current
         return { id: film?.activeSequence ?? null, inOut: film?.in != null && film.out != null }
+      },
+      sequenceSize: (scope) => {
+        const film = stateNowForExport.current
+        return film?.sequenceSizes[scope ?? String(film.activeSequence)]
       },
       presets: () => exportPresetsNow.current,
       phrase: quietPhrase,
@@ -1800,6 +1805,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           ownKeys={kitManifest.ui.keys}
           bindings={bindings}
           exportOptions={exportOptions}
+          saveCopy={SAVE_COPY}
           actions={<TopBarActions names={workspaces.names} current={workspaces.current} onInvoke={onMenuInvoke} phrase={phrase} />}
           canvas={canvas}
           onKeyDown={keyDown}
