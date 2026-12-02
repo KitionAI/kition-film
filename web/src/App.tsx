@@ -5,7 +5,8 @@ import {
   MenuItem,
   MenuSeparator,
   IconButton,
-  EditorFrame,
+  type MenuRow,
+  useFrameShortcuts,
   KitEditorProvider,
   WorkspaceLayout,
   createKitStrings,
@@ -19,6 +20,7 @@ import {
   useWorkspaces,
   workspaceTree,
   type FrameTab,
+  type ExportValue,
   type HostConnection,
   type KitCanvasHandle,
   type Phrases,
@@ -34,6 +36,7 @@ import { IMPORT_TYPES, MEDIA_TYPES, VIDEO_TYPES, TICKS_PER_SECOND, describe, pro
 import { jobStatus } from './session/jobPump'
 import { FilmAudioPlayer } from './audio'
 import { FaultBoundary } from './FaultBoundary'
+import { ExportSummary } from './ExportSummary'
 import { filmExportOptions, sequenceScopes, type FilmExportContext } from './exportOptions'
 import { SequenceRows, SequenceTabs, TimelinePanel } from './timeline/TimelinePanel'
 import { createTimelineView, useTimelineView, type TimelineViewStore } from './timeline/view'
@@ -41,7 +44,10 @@ import { createTimelineMedia, type TimelineMedia } from './timeline/media'
 import { isHiddenCommand } from './menus/hidden'
 import { useFilmMenuTabs } from './menus/filmMenus'
 import { fileMenuRows } from './menus/catalog'
-import { HelpDialog, type HelpTopic } from './menus/AboutDialog'
+import kitManifest from '../../kit.json'
+import upstream from '../parity/film-upstream.json'
+import { shortcutList } from './menus/kitMenus'
+import { FilmFrame } from './menus/FilmFrame'
 import { DIALOGS, dialogRefusal, editorOpens, previewsInEngine, specProblems, type DialogContext, type DialogSpec } from './dialogs/registry'
 import { documentReplaced, playbackRefresh } from './dialogs/preview'
 import { DialogHost, type OpenDialog } from './dialogs/DialogHost'
@@ -103,8 +109,16 @@ import { toolHint } from './tools/hints'
 
 const X = TesseraIcons.XIcon
 
-/** Help's own dialog for each `dialog` route id that is not a registry dialog: upstream's Keyboard Shortcuts, and Kition's Help row. */
-const HELP_TOPICS: Readonly<Record<string, HelpTopic>> = { 'app.keyboardShortcuts': 'shortcuts', 'help.shortcuts': 'shortcuts' }
+const SHORTCUT_DIALOGS = new Set(['app.keyboardShortcuts', 'help.shortcuts'])
+
+function FrameShortcuts({ into }: { into: MutableRefObject<ReturnType<typeof useFrameShortcuts>> }) {
+  const shortcuts = useFrameShortcuts()
+  useLayoutEffect(() => {
+    into.current = shortcuts
+    return () => { into.current = null }
+  }, [into, shortcuts])
+  return null
+}
 
 /** The File menu's rows that open the SDK's own dialogs (KitCommon CM-S1): run without parameters through the editor. */
 const SHARED_FILE_ROWS: ReadonlySet<string> = new Set(['file.saveCopy', 'file.export', 'file.print', 'file.properties'])
@@ -763,8 +777,24 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // kit-editor's menus, context menus, and palette open a command's dialog through the editor's `run`
   // (no params) and `ask`: a command with an upstream dialog opens Film's, through `invoke`.
   const dialogInvoke = useRef<(id: string, params: Record<string, unknown>, ask?: boolean) => Promise<unknown>>(async () => null)
+  const bindings = useMemo(() => shortcutList(shortcuts ?? [], upstream, isReserved), [shortcuts, isReserved])
+  const frameCommands = useMemo(() => {
+    if (!shortcuts) return kitEditor.commands
+    const global = new Map<string, string[]>()
+    for (const row of bindings) {
+      if (row.panel) continue
+      const list = global.get(row.command)
+      if (list) list.push(row.keys)
+      else global.set(row.command, [row.keys])
+    }
+    return kitEditor.commands.map((command) => {
+      const [shortcut, ...moreShortcuts] = global.get(command.id) ?? []
+      return { ...command, shortcut: shortcut ?? null, moreShortcuts }
+    })
+  }, [bindings, kitEditor.commands, shortcuts])
   const editor = {
     ...kitEditor,
+    commands: frameCommands,
     // A menu row and the palette call run(id), kit-editor's shortcut fallback run(id, {}): both open it.
     run: (async (id: string, params?: Record<string, unknown>) => {
       if (editorOpens(id, params)) return dialogInvoke.current(id, {})
@@ -863,9 +893,6 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const fileIntentEpoch = useRef(0)
   // File ▸ Export… (KitCommon CM-F): the SDK's export dialog over `file.export`, with the project's
   // sequences as its scope (the active one first) and Film's fields for each format.
-  const sessionRun = session.run
-  // The job File ▸ Export… runs: its progress and Stop are the dialog's, not the status bar's.
-  const [dialogJob, setDialogJob] = useState<number | null>(null)
   const exportContext = useMemo<FilmExportContext>(
     () => ({
       sequences: () => {
@@ -876,14 +903,10 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         return { id: film?.activeSequence ?? null, inOut: film?.in != null && film.out != null }
       },
       presets: () => exportPresetsNow.current,
-      engine: () => docNow.current,
-      run: (params) => sessionRun('file.export', params),
-      intent: () => fileIntentEpoch.current,
       phrase: quietPhrase,
       activeLabel: (name) => t('export.active', { name }),
-      onJob: setDialogJob,
     }),
-    [sessionRun, quietPhrase, t],
+    [quietPhrase, t],
   )
   const stateNowForExport = useRef(state)
   stateNowForExport.current = state
@@ -891,7 +914,20 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const exportRoot = useMemo(() => JSON.stringify([...projectItems(state?.root ?? null).values()].filter((item) => item.type === 'Sequence').map((item) => [item.item, item.name])), [state?.root])
   const exportActive = state?.activeSequence ?? null
   const exportOptions = useMemo(
-    () => ({ ...filmExportOptions(exportContext), scopes: sequenceScopes(exportContext), ...(exportActive != null ? { defaultScope: String(exportActive) } : {}) }),
+    () => {
+      const scopes = sequenceScopes(exportContext)
+      return {
+        ...filmExportOptions(exportContext),
+        scopes,
+        defaultScope: () => String(exportContext.active().id ?? ''),
+        preview: (value: ExportValue, scope: string | undefined) => {
+          const sequence = scopes.find((entry) => entry.id === scope)
+          if (!sequence || !['mp4', 'mov', 'mxf'].includes(value.format)) return undefined
+          const preset = exportContext.presets().find((entry) => entry.extension === value.format && entry.name === value.preset)
+          return { content: <ExportSummary value={value} sequence={Number(sequence.id)} label={sequence.label} preset={preset?.name} /> }
+        },
+      }
+    },
     // The scopes follow the project's sequences and the active one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [exportContext, exportRoot, exportActive],
@@ -983,7 +1019,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // The canvas repaints through a run that leaves the playhead where the monitor shows it.
   const repaint = useCallback((ticks: number) => runQuietly('playhead.set', { time: Math.max(0, Math.round(ticks)) }, null, { refresh: 'repaint' }).catch(() => undefined), [runQuietly])
   // Help ▸ Keyboard Shortcuts.
-  const [help, setHelp] = useState<HelpTopic | null>(null)
+  const frameShortcuts = useRef<ReturnType<typeof useFrameShortcuts>>(null)
   // The open dialog (upstream's `app.dialog` and drafts; one at a time) and the editor's one preview.
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const dialogNow = useRef<OpenDialog | null>(null)
@@ -1267,12 +1303,11 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         // Upstream's routes: Help's dialogs, and every registry dialog (`dialogs/registry.ts`) a command opens with no params.
         dialog: Object.assign(
           (id: string, params: Record<string, unknown>) => {
-            const topic = HELP_TOPICS[id]
-            if (!topic) return openDialog.current(id, params)
-            setHelp(topic)
-            return { dialog: topic }
+            if (!SHORTCUT_DIALOGS.has(id)) return openDialog.current(id, params)
+            frameShortcuts.current?.show()
+            return { dialog: 'shortcuts' }
           },
-          { serves: (id: string) => HELP_TOPICS[id] != null || DIALOGS.has(id) },
+          { serves: (id: string) => SHORTCUT_DIALOGS.has(id) || DIALOGS.has(id) },
         ),
         fileDialog: (id: string, params: Record<string, unknown>) => fileDialog.current(id, params),
         projectPanel: createProjectRoute(projectDeps),
@@ -1743,7 +1778,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const ownFileRows = useMemo(() => fileMenuRows(menuTabs.find((tab) => tab.id === 'File')?.menu?.rows ?? []), [menuTabs])
   const filmFileTab = useMemo(() => {
     const own = menuTabs.find((tab) => tab.id === 'File')?.menu
-    return fileTab({ byId: commandsById, host: editorHost, t: editorT }, { own: ownFileRows, hidden: own?.hidden, onKitCommand: own?.onKitCommand, onCommand: fileRunsShared, checked: own?.checked })
+    return fileTab({ byId: commandsById, host: editorHost, t: editorT }, { own: ownFileRows, hidden: (row: MenuRow | string) => typeof row === 'string' ? isHiddenCommand(row) : own?.hidden?.(row) ?? false, onKitCommand: own?.onKitCommand, onCommand: fileRunsShared, checked: own?.checked })
   }, [menuTabs, ownFileRows, commandsById, editorHost, editorT, fileRunsShared])
   // Home first (its own ribbon; a drop-down panel in Menus), then upstream's menus with the File menu of KitCommon.
   const homeLabel = t('homeTab')
@@ -1759,9 +1794,11 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       <DeniedToolFallback tool={tool} onTool={chooseTool} />
       {/* The whole shell's boundary (menus, header, status bar, dialogs); the workspace has its own inside. */}
       <FaultBoundary place="shell" title={t('error.title')} phrase={phrase} onSave={() => void editor.save()} onFault={playback.stopProgram}>
-        <EditorFrame
+        <FilmFrame
           tabs={tabs}
           defaultTab="home"
+          ownKeys={kitManifest.ui.keys}
+          bindings={bindings}
           exportOptions={exportOptions}
           options={
             <Header
@@ -1793,7 +1830,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           }
           statusEnd={
             <>
-              {job && job.id !== dialogJob ? <StatusJob progress={{ fraction: jobStatus(job, phrase).fraction, secondsLeft: job.etaSeconds }} verb={jobStatus(job, phrase).verb} onCancel={() => cancelJob(job.id)} phrase={phrase} /> : null}
+              {job ? <StatusJob progress={{ fraction: jobStatus(job, phrase).fraction, secondsLeft: job.etaSeconds }} verb={jobStatus(job, phrase).verb} onCancel={() => cancelJob(job.id)} phrase={phrase} /> : null}
               <StatsReadout stats={stats} openMs={session.openMs} playing={clocks.program.playing || clocks.source.playing} t={t} />
             </>
           }
@@ -1828,7 +1865,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
               phrase={phrase}
             />
           ) : null}
-          {help ? <HelpDialog topic={help} reserved={isReserved} onClose={() => setHelp(null)} /> : null}
+          <FrameShortcuts into={frameShortcuts} />
           {guideDialog ? (
             <GuideDialogs
               dialog={guideDialog}
@@ -1863,7 +1900,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
               phrase={phrase}
             />
           ) : null}
-        </EditorFrame>
+        </FilmFrame>
       </FaultBoundary>
       </PreviewContext.Provider>
     </KitEditorProvider>

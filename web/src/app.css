@@ -1675,41 +1675,6 @@
   height: 18px;
 }
 
-/* Help ▸ Keyboard Shortcuts: a scrolling list of commands and their keys, by menu. */
-.film-shortcuts {
-  max-height: 60vh;
-  overflow: auto;
-  font-size: var(--kui-font-size-md);
-}
-
-.film-shortcuts h3 {
-  margin: 12px 0 4px;
-  font-size: var(--kui-font-size-md);
-  font-weight: 600;
-}
-
-.film-shortcuts dl {
-  margin: 0;
-}
-
-.film-shortcuts dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 3px 0;
-  border-bottom: 1px solid var(--kit-border);
-}
-
-.film-shortcuts dt {
-  color: var(--kit-text);
-}
-
-.film-shortcuts dd {
-  margin: 0;
-  color: var(--kit-text-muted);
-  white-space: nowrap;
-}
-
 .film-about p {
   margin: 0 0 8px;
 }

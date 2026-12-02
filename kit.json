@@ -3,6 +3,11 @@
   "khp": "1.0",
   "level": "basic",
   "common": "1.0",
+  "commonOwn": [
+    { "command": "file.exportFrame", "reason": "Captures one Source or Program monitor frame at a chosen bit depth and can import the still into the project." },
+    { "command": "file.exportGraphicsTemplate", "reason": "Packages the graphic and its editable controls as a reusable motion graphics template." },
+    { "command": "file.exportSelectionProject", "reason": "Creates an editable Film project from selected Project panel items and their dependencies." }
+  ],
   "commonExempt": [
     { "rule": "CM-S2", "reason": "No one view zooms the document: each monitor zooms its own picture from its own zoom menu (Fit, 10% to 1600%), and the Timeline zooms time with its own zoom bar, the views CM-S2 lets keep their own controls; the frame's status-bar control would have no single target" }
   ],
@@ -428,6 +433,7 @@
   "ui": {
     "mode": "embedded",
     "display": "menus",
+    "keys": ["F2", "Enter", "Escape"],
     "entry": "ui/index.html",
     "menus": [
       "File",

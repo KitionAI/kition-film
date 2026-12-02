@@ -242,6 +242,10 @@ pub fn complete(id: &str, schema: &mut Value) {
         }
     }
     if id == "file.export" {
+        if let Some(quality) = properties.get_mut("quality") {
+            quality["minimum"] = json!(1);
+            quality["maximum"] = json!(100);
+        }
         name_export_formats(properties);
     }
 }

@@ -1,4 +1,4 @@
-import { exportedFiles, type ExportField, type ExportOptions, type ExportScopeOption, type ExportValue, type ExportedFile, type KitEngine, type Phrases } from '@kition/sdk/editor'
+import { type ExportField, type ExportOptions, type ExportScopeOption, type ExportValue, type Phrases } from '@kition/sdk/editor'
 
 /**
  * File ▸ Export… (KitCommon 1.0 CM-F): the SDK's one export dialog over `file.export`, with Film's
@@ -23,9 +23,6 @@ const CODECS: Readonly<Record<string, readonly string[]>> = {
 }
 const CODEC_LABELS: Readonly<Record<string, string>> = { h264: 'H.264', hevc: 'HEVC', prores: 'ProRes', dnxhr: 'DNxHR', apv: 'APV', mjpeg: 'Motion JPEG' }
 
-/** How long one `exportStep` may work before it answers, ms. */
-const STEP_MS = 150
-
 /** What the export options read of the editor when the dialog asks. */
 export type FilmExportContext = {
   /** The project's sequences, in the project's order. */
@@ -34,17 +31,9 @@ export type FilmExportContext = {
   active: () => { id: number | null; inOut: boolean }
   /** The export presets (`export.presets.list`): each one's name and the extension it writes. */
   presets: () => ReadonlyArray<{ name: string; extension: string }>
-  /** The open engine, or null. */
-  engine: () => KitEngine | null
-  /** Runs `file.export` on the session (as the person); answers its result text. */
-  run: (params: Record<string, unknown>) => Promise<string | null>
-  /** Moves when the host's configuration changed: an export begun before it does not write. */
-  intent: () => number
   phrase: Phrases
   /** "{name} (active)". */
   activeLabel: (name: string) => string
-  /** The engine job the dialog's export runs, while it runs (null after): the status bar leaves it to the dialog. */
-  onJob?: (job: number | null) => void
 }
 
 const option = (value: string, label: string) => ({ value, label })
@@ -69,7 +58,7 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
     const rows = preset !== undefined || options[0]?.value === '' ? options : [option('', phrase('Default')), ...options]
     add(name, { kind: 'choice', label: phrase(label), options: rows, ...(preset !== undefined ? { default: preset } : {}) } as Partial<ExportField> & { label: string })
   }
-  const number = (name: string, label: string, extra: { unit?: string; min?: number; max?: number; step?: number } = {}) => add(name, { kind: 'number', label: phrase(label), ...extra } as Partial<ExportField> & { label: string })
+  const number = (name: string, label: string, extra: { unit?: string; min?: number; max?: number; step?: number; clearable?: boolean } = {}) => add(name, { kind: 'number', label: phrase(label), ...extra } as Partial<ExportField> & { label: string })
   const check = (name: string, label: string) => add(name, { label: phrase(label) })
 
   // A preset of the format first: one chosen decides the codec, the picture and the rate, so only
@@ -103,15 +92,14 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
   // The picture.
   if (PICTURES.has(format)) {
     add('scale', { label: phrase('Scale') })
-    number('width', 'Width', { unit: 'px', min: 16, step: 2 })
-    number('height', 'Height', { unit: 'px', min: 16, step: 2 })
+    add('size', { kind: 'size', label: phrase('Size'), linked: false, min: 16 })
     number('fps', 'Frame rate', { unit: 'fps', min: 1, max: 240 })
     if (format === 'png' || format === 'tif') check('alpha', 'Keep transparency')
   }
 
   // The rate control (movies): H.264 and HEVC have bitrates; quality is constant quality for H.264 and Motion JPEG's.
   if (MOVIES.has(format)) {
-    if (codec === 'h264' || codec === 'mjpeg') number('quality', 'Quality', { min: 0, max: 100, step: 1 })
+    if (codec === 'h264' || codec === 'mjpeg') number('quality', 'Quality', { min: 1, max: 100, step: 1, clearable: true })
     if (codec === 'h264' || codec === 'hevc') {
       choice('bitrateMode', 'Bitrate mode', [option('cbr', phrase('Constant bitrate')), option('vbr1Pass', phrase('Variable bitrate, 1 pass')), option('vbr2Pass', phrase('Variable bitrate, 2 passes')), option('quality', phrase('Constant quality'))])
       if (value.bitrateMode !== 'quality') {
@@ -152,60 +140,11 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
   return fields
 }
 
-const abortError = () => new DOMException('The export was stopped', 'AbortError')
-
-/**
- * Runs `file.export` in the engine as KitCommon 1.0 section 3.1 describes it: a short export
- * answers its files, a long one its `job`, which `exportStep` advances (the progress and the
- * engine's phrase for the step go to the dialog) and `exportCancel` stops. The export also stops
- * when the host's configuration changed while it ran (a permission taken back): what it made is
- * not written.
- */
-async function runFilmExport(context: FilmExportContext, params: Record<string, unknown>, signal: AbortSignal, progress: (now: { fraction: number | null; phrase?: string }) => void): Promise<ExportedFile[]> {
-  const engine = context.engine()
-  if (!engine) throw new Error('the document is not open')
-  const intent = context.intent()
-  const stopped = () => signal.aborted || context.intent() !== intent || context.engine() !== engine
-  const text = await context.run(params)
-  if (text === null) throw new Error('the export did not run')
-  let answer = JSON.parse(text) as Record<string, unknown>
-  if (typeof answer.job === 'number' && answer.outputs === undefined) {
-    const job = answer.job
-    context.onJob?.(job)
-    try {
-      answer = await stepJob(context, engine, job, stopped, progress)
-    } finally {
-      context.onJob?.(null)
-    }
-  }
-  const files = await exportedFiles(answer, { format: String(params.format), baseName: 'Export', takeOutput: (id) => engine.takeOutput(id) })
-  // The files arrive after the person stopped, or after the host took the permission back: none is written.
-  if (stopped()) throw abortError()
-  return files
-}
-
-/** Asks `exportStep` until the job finishes (its progress to the dialog), or stops it with `exportCancel`; answers its result. */
-async function stepJob(context: FilmExportContext, engine: KitEngine, job: number, stopped: () => boolean, progress: (now: { fraction: number | null; phrase?: string }) => void): Promise<Record<string, unknown>> {
-  for (;;) {
-    if (stopped()) {
-      await engine.invoke('exportCancel', job).catch(() => undefined)
-      throw abortError()
-    }
-    const step = JSON.parse(await engine.invoke<string>('exportStep', job, STEP_MS)) as { finished: boolean; progress?: number | null; phrase?: string; result?: unknown; error?: string | null }
-    progress({ fraction: typeof step.progress === 'number' ? step.progress : null, ...(step.phrase ? { phrase: context.phrase(step.phrase) } : {}) })
-    if (!step.finished) continue
-    if (stopped()) throw abortError()
-    if (step.error) throw new Error(step.error)
-    return (step.result ?? {}) as Record<string, unknown>
-  }
-}
-
 /** Film's options of the SDK's export dialog (`EditorFrame`'s `exportOptions`). */
 export function filmExportOptions(context: FilmExportContext): ExportOptions {
   return {
     scopes: [],
     fields: (value, scope, made) => filmExportFields(context, value, scope, made),
-    run: (params, { signal, progress }) => runFilmExport(context, params, signal, progress),
   }
 }
 

@@ -232,10 +232,13 @@ pub struct FilmDocument {
 }
 
 impl FilmDocument {
-    /// Refuses a parameter `command` does not take (a typo or a guessed name) before it runs,
+    /// Checks the public export quality range and refuses a parameter `command` does not take (a typo or a guessed name) before it runs,
     /// naming the one it resembles, instead of running without it (engine rule E7a). The schemas
     /// are the ones the catalogue offers agents, read once.
-    fn refuse_unknown(&self, command: &str, params: &Value) -> Result<(), String> {
+    fn validate_parameters(&self, command: &str, params: &Value) -> Result<(), String> {
+        if command == "file.export" && params.get("quality").is_some_and(|q| !q.as_u64().is_some_and(|n| (1..=100).contains(&n))) {
+            return Err(params_failure("file.export quality must be an integer from 1 to 100"));
+        }
         static SCHEMAS: std::sync::OnceLock<HashMap<String, Value>> = std::sync::OnceLock::new();
         let schemas = SCHEMAS.get_or_init(|| self.commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect());
         schemas.get(command).map_or(Ok(()), |schema| kition_kit::schema::refuse_unknown(command, schema, params).map_err(params_failure))
@@ -391,13 +394,17 @@ impl FilmDocument {
         self.session.pump_jobs(std::time::Duration::from_millis(u64::from(budget_ms.clamp(1, 1_000))));
         self.session.poll_persistence();
         let session = &self.session;
-        let running = session.jobs.iter().rev().find(|job| !job.progress.finished.load(Ordering::Relaxed));
+        let unfinished = || session.jobs.iter().rev().filter(|job| !job.progress.finished.load(Ordering::Relaxed));
         let pending = !session.stepped.is_empty()
             || !session.scene_jobs.is_empty()
             || !session.media_jobs.is_empty()
             || !session.mask_jobs.is_empty()
-            || running.is_some();
-        json!({ "pending": pending, "revision": session.revision, "job": running.map_or(Value::Null, kition_film_engine::Job::to_json) })
+            || unfinished().next().is_some();
+        // The export dialog reports jobs whose files it collects through exportStep.
+        // Other document jobs still have their own progress and Cancel in the status bar.
+        let exports = self.services.exports.lock().unwrap_or_else(PoisonError::into_inner);
+        let status_job = unfinished().find(|job| !exports.contains_key(&job.id));
+        json!({ "pending": pending, "revision": session.revision, "job": status_job.map_or(Value::Null, kition_film_engine::Job::to_json) })
     }
 
     /// Runs `command` on the session, then lets the Program monitor and background work settle.
@@ -557,7 +564,7 @@ impl KitDocument for FilmDocument {
     }
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
-        self.refuse_unknown(command, &params)?;
+        self.validate_parameters(command, &params)?;
         if files::AGENT_EXCLUDED.contains(&command) {
             files::refuse_for_agent(command)?;
         }
@@ -589,7 +596,12 @@ impl KitDocument for FilmDocument {
                         title: spec.label.trim_end_matches('…').to_owned(),
                         menu: (!spec.menu.is_empty()).then(|| spec.menu.iter().map(|part| (*part).to_owned()).collect()),
                         shortcut: spec.shortcut.map(str::to_owned),
-                        params: Some(spec.params.to_owned()),
+                        // The internal encoder also accepts zero. The public command uses the KitCommon range.
+                        params: Some(if spec.id == "file.export" {
+                            spec.params.replace(r#""quality":0..100"#, r#""quality":1..100"#)
+                        } else {
+                            spec.params.to_owned()
+                        }),
                         mutates: spec.journal,
                         enabled: self.session.is_enabled(spec.id),
                         description: descriptions::description(spec.id).to_owned(),
@@ -2016,6 +2028,12 @@ pub(crate) mod tests {
         }
         assert_eq!(schema["format"]["required"], true);
         let mut doc = doc;
+        assert_eq!(schema["quality"]["minimum"], 1);
+        assert_eq!(schema["quality"]["maximum"], 100);
+        for quality in [json!(0), json!(101), json!(1.5), json!("90")] {
+            let error = doc.execute("file.export", json!({ "format": "mp4", "quality": quality })).unwrap_err();
+            assert!(error.contains("quality") && error.contains("1 to 100"), "{error}");
+        }
         let refused = doc.execute("file.export", json!({ "format": "wav", "codec": "h264" })).unwrap_err();
         assert!(refused.contains("codec") && refused.contains("wav"), "{refused}");
     }

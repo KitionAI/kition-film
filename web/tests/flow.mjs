@@ -1099,7 +1099,7 @@ try {
   await kit.getByTestId('film-control-help.shortcuts').click()
   await until(async () => ((await kit.getByTestId('film-shortcuts').textContent()) ?? '').includes('Alt+Shift+1'))
   const shortcuts = await kit.getByTestId('film-shortcuts').locator('kbd').allTextContents()
-  await kit.getByTestId('film-help-close').click()
+  await kit.getByTestId('film-shortcuts').getByRole('button', { name: zh('Close'), exact: true }).last().click()
   // Cmd+K is the engine's Add Edit, Alt+Shift+1 upstream's Editing workspace; Save (Cmd+S) is the host's.
   step('Help ▸ Keyboard Shortcuts lists the engine\'s keys and upstream\'s UI keys', shortcuts.includes('Cmd+K') && shortcuts.includes('Alt+Shift+1') && !shortcuts.includes('Cmd+S'), `${shortcuts.length} keys`)
   // File ▸ Import picks media through the host and imports it only, as upstream: the timeline is unchanged.
