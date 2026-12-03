@@ -588,7 +588,7 @@ features:
     status: partial
     paths: [web/src/exportOptions.ts, bindings/wasm/src/lib.rs, web/src/session/imports.ts, web/src/panels/ProjectPanel.tsx, web/src/timeline/useGestures.ts, web/src/App.tsx, web/tests/media.mjs]
     gap: "File ▸ Import… and Cmd+I still pick one file: they ask with the Kit UI protocol's host/pick, which the protocol has replaced and which answers one path; the multiple choice goes through links/pick (the scenario F06 holds host/pick by name). A file dropped from the computer is read whole into the page and written through the host's write of a new file beside the project (host/write mode export), which the protocol has replaced with files/create and files/write; those answer a handle, and the engine needs a path it can lend. A desktop host's files/dropped (read handles) is not taken for the same reason. The engine keeps one undo step per imported file. The export dialog has no byte-size estimate or picture preview."
-    cases: [film.media.in-out/export-dialog, film.media.in-out/import-and-drop]
+    cases: [film.media.in-out/export-dialog, film.media.in-out/import-and-drop, film.media.in-out/numbered-folder]
     since: "2026-11-24"
   - id: film.audio.track-mixer
     title: "The Audio Track Mixer by hand (Window ▸ Audio Track Mixer): one strip per audio track and the Mix, each named, with its fader on upstream's taper (dragged, the level shown as it moves, heard live and one undo step on release; a double-click back to 0 dB), its pan (one undo step), Mute and Solo (the tracks' own, the same as the Timeline's track headers, both ways), and on the Mix a meter that moves while the program plays"

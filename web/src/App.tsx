@@ -913,6 +913,10 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         const film = stateNowForExport.current
         return film?.sequenceSizes[scope ?? String(film.activeSequence)]
       },
+      timing: () => {
+        const film = stateNowForExport.current
+        return { fps: film?.fps ?? 0, duration: film?.duration ?? 0, in: film?.in ?? null, out: film?.out ?? null }
+      },
       presets: () => exportPresetsNow.current,
       phrase: quietPhrase,
       activeLabel: (name) => t('export.active', { name }),

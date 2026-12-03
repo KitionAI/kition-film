@@ -32,6 +32,8 @@ export type FilmExportContext = {
   /** The export presets (`export.presets.list`): each one's name and the extension it writes. */
   presets: () => ReadonlyArray<{ name: string; extension: string }>
   sequenceSize: (scope: string | undefined) => { width: number; height: number } | undefined
+  /** The active sequence's frame rate, length and In and Out marks, in seconds (null when unmarked). */
+  timing: () => { fps: number; duration: number; in: number | null; out: number | null }
   phrase: Phrases
   /** "{name} (active)". */
   activeLabel: (name: string) => string
@@ -153,11 +155,41 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
   return fields
 }
 
+/** The numbered picture formats: one file per frame of the time span. */
+const NUMBERED = new Set(['png', 'tif', 'bmp'])
+
+/**
+ * How many frames `value`'s time span of the sequence `scope` holds, as the engine counts them
+ * (frames `[floor(start × rate), ceil(end × rate))`), or undefined when the editor does not know
+ * (another sequence than the active one, or the work area).
+ */
+export function exportFrameCount(context: Pick<FilmExportContext, 'active' | 'timing'>, value: ExportValue, scope: string | undefined): number | undefined {
+  const active = context.active()
+  if (scope !== undefined && scope !== String(active.id)) return undefined
+  const timing = context.timing()
+  const fps = typeof value.fps === 'number' && value.fps > 0 ? value.fps : timing.fps
+  const span = value.timeSpan ?? (active.inOut ? 'inOut' : 'entire')
+  const range: [unknown, unknown] | undefined =
+    span === 'entire' ? [0, timing.duration] : span === 'inOut' ? [timing.in, timing.out] : span === 'custom' ? [value.startSeconds, value.endSeconds] : undefined
+  if (!range || !(fps > 0)) return undefined
+  const [start, end] = range
+  if (typeof start !== 'number' || typeof end !== 'number' || !Number.isFinite(start) || !Number.isFinite(end)) return undefined
+  const epsilon = 1e-9
+  return Math.max(0, Math.ceil(end * fps - epsilon) - Math.floor(start * fps + epsilon))
+}
+
 /** Film's options of the SDK's export dialog (`EditorFrame`'s `exportOptions`). */
 export function filmExportOptions(context: FilmExportContext): ExportOptions {
   return {
     scopes: [],
     fields: (value, scope, made) => filmExportFields(context, value, scope, made),
+    // A numbered picture export writes one file per frame, so Choose… asks for a folder unless
+    // the span is a single frame; the other formats write one file.
+    multipleFiles: (value, scope) => {
+      if (!NUMBERED.has(value.format)) return false
+      const frames = exportFrameCount(context, value, scope)
+      return frames === undefined || frames > 1
+    },
   }
 }
 

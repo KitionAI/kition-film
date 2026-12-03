@@ -28,3 +28,27 @@ test('the size field follows the sequence scope for picture exports', () => {
   assert.equal(fields('mp4', '6')[0].presets.at(-1).width, 640)
   assert.deepEqual(fields('wav', '7'), [])
 })
+
+test('Choose asks for a folder only when a numbered picture export writes more than one frame', () => {
+  const options = filmExportOptions({
+    sequenceSize: () => ({ width: 1280, height: 720 }),
+    phrase: (label) => label,
+    presets: () => [],
+    active: () => ({ id: 6, inOut: true }),
+    timing: () => ({ fps: 24, duration: 10, in: 2, out: 2 + 1 / 24 }),
+  })
+  const folder = (value, scope = '6') => options.multipleFiles(value, scope)
+  // In to Out is one frame here, so a numbered export writes one file; the entire sequence writes 240.
+  assert.equal(folder({ format: 'png' }), false)
+  assert.equal(folder({ format: 'png', timeSpan: 'inOut' }), false)
+  assert.equal(folder({ format: 'tif', timeSpan: 'entire' }), true)
+  assert.equal(folder({ format: 'bmp', timeSpan: 'custom', startSeconds: 1, endSeconds: 1.25 }), true)
+  assert.equal(folder({ format: 'png', timeSpan: 'custom', startSeconds: 1, endSeconds: 1 + 1 / 48 }), false)
+  // A higher output rate puts more frames in the same span.
+  assert.equal(folder({ format: 'png', timeSpan: 'inOut', fps: 60 }), true)
+  // What the editor cannot count (the work area, another sequence) asks for a folder.
+  assert.equal(folder({ format: 'png', timeSpan: 'workArea' }), true)
+  assert.equal(folder({ format: 'png', timeSpan: 'inOut' }, '7'), true)
+  // Movies, GIF, sound and timelines are one file: the file picker stays.
+  for (const format of ['mp4', 'mov', 'mxf', 'gif', 'wav', 'edl']) assert.equal(folder({ format, timeSpan: 'entire' }), false, format)
+})

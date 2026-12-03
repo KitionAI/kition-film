@@ -1,0 +1,18 @@
+format: 1
+id: film.media.in-out/numbered-folder
+feature: film.media.in-out
+intent: >-
+  A numbered picture export (PNG, TIFF or BMP) writes one file per frame of its time span, so in
+  the export dialog Choose… asks for a folder when the span holds more than one frame at the
+  output rate (the entire sequence, a longer In to Out or custom span, the work area or another
+  sequence than the active one, which the editor cannot count). A span of a single frame, a movie,
+  GIF, sound or a timeline writes one file, and Choose… keeps the file picker.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: web/src/exportOptions.test.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/src/exportOptions.test.mjs] }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-02"
