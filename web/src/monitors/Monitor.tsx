@@ -1,10 +1,10 @@
 import { useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
-import { Button, IconButton, MenuButton, MenuItem, MenuSeparator, SubMenu, TimecodeField, TransportBar, formatTimecode, useUi, type Phrases, type TransportButton } from '@kition/sdk/editor'
+import { Button, IconButton, MenuButton, MenuItem, MenuSeparator, SubMenu, TimecodeField, TransportBar, formatTimecode, useReadOnly, useUi, type Phrases, type TransportButton } from '@kition/sdk/editor'
 import { TICKS_PER_SECOND } from '../film'
 import { RESOLUTIONS, ZOOMS, type MonitorView, type Resolution } from './monitorView'
 import type { DisplayMode } from './displayModes'
-import { PROGRAM_TRANSPORT, SOURCE_TRANSPORT, monitorSpan, shownDuration, transportAction, zoomLabel, type Rate, type Span, type TransportEntry, type Which } from './model'
+import { EDITING_TRANSPORT, PROGRAM_TRANSPORT, SOURCE_TRANSPORT, monitorSpan, shownDuration, transportAction, zoomLabel, type Rate, type Span, type TransportEntry, type Which } from './model'
 import { transportIcon } from './icons'
 import { MiniTimeline, type MiniMarker, type RangeChange } from './MiniTimeline'
 
@@ -121,14 +121,18 @@ export type MonitorProps = {
  * `invoke` with `monitor` set, so the Source monitor's are Source-targeted.
  */
 export function Monitor(props: MonitorProps) {
-  const { which, view, marks, rate, fps, dropFrame, markers, clock, playing, looping, proxies, editable, picture, middle, phrase, invoke, zoomShown } = props
+  const { which, view, marks, rate, fps, dropFrame, markers, clock, playing, looping, proxies, picture, middle, phrase, invoke, zoomShown } = props
+  // A viewer's monitor (UI-K7): it plays, steps and goes to In and Out; it marks, places and lifts
+  // nothing, and its range's In and Out handles do not drag.
+  const readOnly = useReadOnly()
+  const editable = props.editable && !readOnly
   const zoom = zoomShown !== undefined ? zoomShown : view.zoom
   // A range being dragged shows in place of the marks (`source_range::preview_for`), in the duration too.
   const [draft, setDraft] = useState<Span | null>(null)
   const span = monitorSpan(which, marks, rate, draft)
   const params = { monitor: which }
   // Export Frame is not drawn: its dialog (file.exportFrame) is not built, and a button that is always grey is a dead end.
-  const rows = (which === 'source' ? SOURCE_TRANSPORT : PROGRAM_TRANSPORT).filter((entry) => entry.key !== 'exportFrame')
+  const rows = (which === 'source' ? SOURCE_TRANSPORT : PROGRAM_TRANSPORT).filter((entry) => entry.key !== 'exportFrame' && !(readOnly && EDITING_TRANSPORT.has(entry.key)))
   const press = (entry: TransportEntry) => {
     const action = transportAction(which, entry.key)
     if ('disabled' in action) return
@@ -237,7 +241,7 @@ export function Monitor(props: MonitorProps) {
       {view.showTransport ? (
         <div className="film-monitor-transport">
           <TransportBar buttons={buttons} testId={`${testId}-transport`} />
-          <ButtonEditor label={phrase('Button Editor')} />
+          {readOnly ? null : <ButtonEditor label={phrase('Button Editor')} />}
         </div>
       ) : null}
     </div>

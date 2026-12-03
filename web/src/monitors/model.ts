@@ -271,6 +271,9 @@ export const PROGRAM_TRANSPORT: readonly TransportEntry[] = [
   { key: 'media.toggleProxies', label: 'Toggle Proxies', uiId: 'control:transport.toggleProxies', icon: 'proxy' },
 ]
 
+/** The transport buttons that edit (markers, In and Out, Insert, Overwrite, Lift, Extract): a read-only document draws none. */
+export const EDITING_TRANSPORT: ReadonlySet<string> = new Set(['marker.add', 'marker.markIn', 'marker.markOut', 'src.markIn', 'src.markOut', 'source.insert', 'source.overwrite', 'sequence.lift', 'sequence.extract'])
+
 /** What a Source transport button does (`transport`'s click arm): a command for `invoke`, or a source playhead move. */
 export type TransportAction = { command: string; params: Record<string, unknown> } | { seek: 'goIn' | 'goOut' | 'stepBack' | 'stepFwd' } | { disabled: true }
 

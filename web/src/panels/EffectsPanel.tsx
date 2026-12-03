@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ContextMenu, MenuItem, TesseraIcons, TextInput, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, TesseraIcons, TextInput, useReadOnly, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
 import { TreeView, type ListRow } from '@kition/tessera/ui'
 import { focusAfterBlur } from '../workspace/editorFocus'
 import { endEffectDrag, startEffectDrag } from '../timeline/effectDrag'
@@ -36,6 +36,8 @@ export type EffectsPanelProps = {
  * default one (Cmd+D).
  */
 export function EffectsPanel({ open, query, invoke, phrase }: EffectsPanelProps) {
+  // A viewer's panel (UI-K7) lists the effects: none is applied, dragged, or made the default.
+  const readOnly = useReadOnly()
   const [defs, setDefs] = useState<EffectDef[]>([])
   const [presets, setPresets] = useState<EffectPreset[]>([])
   const [search, setSearch] = useState(searched)
@@ -63,6 +65,7 @@ export function EffectsPanel({ open, query, invoke, phrase }: EffectsPanelProps)
     setFolds((count) => count + 1)
   }
   const apply = (row: EffectRow) => {
+    if (readOnly) return
     if (row.kind === 'effect') void invoke('effect.apply', { effect: row.def.id })
     else if (row.kind === 'preset') void invoke('preset.apply', { preset: row.preset.name })
   }
@@ -153,9 +156,9 @@ export function EffectsPanel({ open, query, invoke, phrase }: EffectsPanelProps)
           onContextMenu={(key, event) => {
             event.preventDefault()
             const row = byKey.get(key)
-            if (row?.kind === 'effect' && isTransition(row.def.kind) && 'clientX' in event) setMenu({ at: { x: event.clientX, y: event.clientY }, effect: row.def.id })
+            if (!readOnly && row?.kind === 'effect' && isTransition(row.def.kind) && 'clientX' in event) setMenu({ at: { x: event.clientX, y: event.clientY }, effect: row.def.id })
           }}
-          draggable
+          draggable={!readOnly}
           onDragStart={(key, event) => {
             const row = byKey.get(key)
             const payload = row ? payloadOf(row) : null

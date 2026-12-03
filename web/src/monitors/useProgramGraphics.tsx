@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { HAND_TOOL, oneInFlight, useKitEditor, useUi, type KitCanvasView, type KitEngine, type KitPointer, type KitTool, type Phrases } from '@kition/sdk/editor'
+import { HAND_TOOL, oneInFlight, useKitEditor, useReadOnly, useUi, type KitCanvasView, type KitEngine, type KitPointer, type KitTool, type Phrases } from '@kition/sdk/editor'
 import { documentReplaced } from '../dialogs/preview'
 import { localEdits, merge3, textField } from '../collab/textField'
 import { CLICK_MS, DRAG_THRESHOLD } from '../timeline/gestures'
@@ -207,6 +207,11 @@ export function useProgramGraphics(options: Options) {
   const latest = useRef(options)
   latest.current = options
   const { doc, revision, playhead, tool } = options
+  // A viewer's Program monitor (UI-K7): the Hand pans; no press, drag or double-click edits, and no
+  // Motion box, handle or anchor point is drawn.
+  const readOnly = useReadOnly()
+  const readOnlyNow = useRef(readOnly)
+  readOnlyNow.current = readOnly
   const documentState = doc?.info.inspected as { project?: { epoch?: number; activeSequence?: number | null } } | null
   const projectEpoch = documentState?.project?.epoch
   const activeSequence = documentState?.project?.activeSequence
@@ -339,7 +344,7 @@ export function useProgramGraphics(options: Options) {
         boxing.sync()
         boxing.sync = null
       }
-      if (latest.current.tool === 'Selection') {
+      if (latest.current.tool === 'Selection' && !readOnlyNow.current) {
         const size = { width: latest.current.width, height: latest.current.height }
         const chosen = boxing ? boxing.frame : clipBoxes.current.frames.find((each) => each.clip === clipBoxes.current.selected)
         const pl = boxing ? draggedPlacement(boxing.frame, size, shown, boxing.changes) : chosen ? placementOf(chosen, size, shown) : null
@@ -1352,11 +1357,11 @@ export function useProgramGraphics(options: Options) {
         const shown = view.current
         const kind = pressKind(latest.current.tool, shown != null && pictureOverflows(shown, latest.current.width, latest.current.height))
         if (kind === 'pan') return HAND_TOOL.begin(pointer, context)
-        if (kind === 'graphics') return graphicsGesture(pointer)
+        if (kind === 'graphics') return readOnlyNow.current ? undefined : graphicsGesture(pointer)
         return undefined
       },
       hover: (pointer) => {
-        if (latest.current.tool === 'Selection') hoverCursor({ x: pointer.x, y: pointer.y }, { x: pointer.canvasX, y: pointer.canvasY })
+        if (latest.current.tool === 'Selection' && !readOnlyNow.current) hoverCursor({ x: pointer.x, y: pointer.y }, { x: pointer.canvasX, y: pointer.canvasY })
         if (latest.current.tool !== 'Pen' || pen.current.length === 0) return
         hover.current = { x: pointer.canvasX, y: pointer.canvasY }
         draw()
@@ -1368,7 +1373,7 @@ export function useProgramGraphics(options: Options) {
         draw()
       },
       doubleClick: (pointer) => {
-        if (latest.current.tool !== 'Selection') return
+        if (latest.current.tool !== 'Selection' || readOnlyNow.current) return
         // After the second press's click (its read was asked first).
         void readNow().then(() => {
           const text = layerAt(layers.current.layers, { x: pointer.x, y: pointer.y }, zoom(), (layer) => layer.kind === 'text')

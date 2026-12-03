@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ToolRail, useKitEditor } from '@kition/sdk/editor'
-import { FILM_TOOLS, groupsThatFit } from './catalog'
+import { ToolRail, useKitEditor, useReadOnly } from '@kition/sdk/editor'
+import { FILM_TOOLS, VIEWING_TOOLS, groupsThatFit } from './catalog'
 
 /** Upstream's long press that opens a group's flyout (`panels/tools.rs`: 0.35 s). */
 const FLYOUT_PRESS_MS = 350
@@ -17,6 +17,8 @@ const FLYOUT_PRESS_MS = 350
  */
 export function ToolsPanel({ active, onChoose }: { active: string; onChoose: (tool: string) => boolean }) {
   const { phrase } = useKitEditor()
+  // A viewer's panel (UI-K7): the Selection, Hand and Zoom tools only, none that edits.
+  const readOnly = useReadOnly()
   const frame = useRef<HTMLDivElement>(null)
   const [groups, setGroups] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -30,8 +32,8 @@ export function ToolsPanel({ active, onChoose }: { active: string; onChoose: (to
     return () => observer.disconnect()
   }, [])
   const tools = useMemo(
-    () => (groups == null ? [] : FILM_TOOLS.filter((tool) => tool.group < groups).map((tool) => ({ id: tool.id, label: phrase(tool.label), icon: tool.icon, shortcut: tool.shortcut, group: tool.group }))),
-    [groups, phrase],
+    () => (groups == null ? [] : FILM_TOOLS.filter((tool) => tool.group < groups && (!readOnly || VIEWING_TOOLS.has(tool.id))).map((tool) => ({ id: tool.id, label: phrase(tool.label), icon: tool.icon, shortcut: tool.shortcut, group: tool.group }))),
+    [groups, phrase, readOnly],
   )
   return (
     <div ref={frame} className="film-tools" data-testid="film-tools" data-active={active} data-groups={groups ?? undefined}>

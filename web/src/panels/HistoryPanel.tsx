@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { oneInFlight, type Phrases } from '@kition/sdk/editor'
+import { oneInFlight, useReadOnly, type Phrases } from '@kition/sdk/editor'
 import { ListBox, type ListRow } from '@kition/tessera/ui'
 import type { InvokeOptions } from '../session/invoke'
 import { createHistoryStepper, historyRows, type HistoryList } from './history'
@@ -56,11 +56,14 @@ export function HistoryPanel({ revision, query, invoke, phrase }: HistoryPanelPr
       }),
     [invoke, query],
   )
+  // A viewer's history (UI-K7) is read: a click on a row undoes or redoes nothing.
+  const readOnly = useReadOnly()
   const onStep = useCallback(
     (target: number) => {
+      if (readOnly) return
       void stepper.goTo(target).then(() => read())
     },
-    [stepper, read],
+    [stepper, read, readOnly],
   )
   const rows = useMemo(() => (list ? historyRows(list) : []), [list])
   const shown = useMemo<ListRow[]>(

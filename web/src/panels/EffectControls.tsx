@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
 import { Disclosure, SwatchButton } from '@kition/tessera/ui'
-import { Checkbox, Choice, ColorPicker, ContextMenu, IconButton, KeyframeLane, MenuItem, MenuSeparator, NumberField, TextInput, formatTimecode, parseHex, rgbToHex, type ContextMenuPoint, type KitEngine, type Phrases, type RGB } from '@kition/sdk/editor'
+import { Checkbox, Choice, ColorPicker, ContextMenu, IconButton, KeyframeLane, MenuItem, MenuSeparator, NumberField, TextInput, formatTimecode, parseHex, rgbToHex, useReadOnly, type ContextMenuPoint, type KitEngine, type Phrases, type RGB } from '@kition/sdk/editor'
 import { TICKS_PER_SECOND, type FilmInfo } from '../film'
 import { animationFrameLatest } from '../monitors/throttle'
 import type { InvokeOptions } from '../session/invoke'
@@ -77,6 +77,8 @@ export function KeyframeNav({ param, mediaTime, times, tip, onToggle, invoke, ph
   const prev = [...keys].reverse().find((key) => key.time < mediaTime) ?? null
   const next = keys.find((key) => key.time > mediaTime) ?? null
   const on = keys.some((key) => key.time === mediaTime)
+  // A viewer's navigator (UI-K7): its arrows move the playhead; no diamond adds or removes a keyframe.
+  const readOnly = useReadOnly()
   const go = (time: number | null) => {
     if (time != null) void invoke('playhead.set', { time: timelineTimeOf(times, time) })
   }
@@ -87,7 +89,7 @@ export function KeyframeNav({ param, mediaTime, times, tip, onToggle, invoke, ph
       ) : (
         <span className="film-kf-arrow" />
       )}
-      <IconButton className="film-kf-add" icon={Diamond(on)} size="4xs" label={phrase(tip)} pressed={on} data-on={on || undefined} data-kit-ui-id="control:effect.addKeyframe" data-testid={`${testId}-add`} onClick={onToggle} />
+      {readOnly ? <span className="film-kf-add" /> : <IconButton className="film-kf-add" icon={Diamond(on)} size="4xs" label={phrase(tip)} pressed={on} data-on={on || undefined} data-kit-ui-id="control:effect.addKeyframe" data-testid={`${testId}-add`} onClick={onToggle} />}
       {animated ? (
         <IconButton className="film-kf-arrow" icon={Triangle(false)} size="4xs" iconSize={10} label={phrase('Go to next keyframe')} disabled={!next} data-kit-ui-id="control:effects.nextKeyframe" data-testid={`${testId}-next`} onClick={() => go(next?.time ?? null)} />
       ) : (
@@ -99,6 +101,14 @@ export function KeyframeNav({ param, mediaTime, times, tip, onToggle, invoke, ph
 
 /** A hot number for one value of a parameter (upstream `hot_number`). */
 export function Hot({ label, value, min, max, decimals, speed, unit, onChange, testId }: { label: string; value: number; min: number; max: number; decimals: number; speed: number; unit: string; onChange: (value: number, final: boolean) => void; testId: string }) {
+  // A viewer's value (UI-K7) is text to read: no field, no scrub.
+  if (useReadOnly()) {
+    return (
+      <span className="film-ec-readonly" aria-label={label} data-testid={testId}>
+        {`${(Number.isFinite(value) ? value : 0).toFixed(decimals)}${unit}`}
+      </span>
+    )
+  }
   return <NumberField hot label={label} value={Number.isFinite(value) ? value : 0} min={min} max={max} step={stepOf(decimals)} speed={speed} unit={unit} onChange={onChange} onDone={focusEditor} uiId="control:effects.value" testId={testId} />
 }
 
@@ -106,6 +116,7 @@ export function Hot({ label, value, min, max, decimals, speed, unit, onChange, t
 export function ColorValue({ value, label, onChange, testId }: { value: string; label: string; onChange: (hex: string, final: boolean) => void; testId: string }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
+  const readOnly = useReadOnly()
   const rgb: RGB = parseHex(value.slice(0, 7)) ?? [0, 0, 0]
   // The alpha a colour carries is kept: upstream edits it opaque.
   const alpha = value.length === 9 ? value.slice(7) : ''
@@ -124,6 +135,14 @@ export function ColorValue({ value, label, onChange, testId }: { value: string; 
       window.removeEventListener('keydown', escape, true)
     }
   }, [open])
+  // A viewer's colour (UI-K7): its swatch, which opens no picker.
+  if (readOnly) {
+    return (
+      <span className="film-ec-color" data-kit-ui-id="control:effects.value">
+        <span className="film-ec-swatch" style={{ display: 'inline-block', boxSizing: 'border-box', border: '1px solid var(--kit-border)', background: value.slice(0, 7) }} title={label} aria-label={label} data-testid={testId} />
+      </span>
+    )
+  }
   return (
     <span ref={box} className="film-ec-color" data-kit-ui-id="control:effects.value">
       <SwatchButton className="film-ec-swatch" color={value.slice(0, 7)} aria-label={label} title={label} aria-expanded={open} data-testid={testId} onClick={() => setOpen(!open)} />
@@ -149,6 +168,15 @@ function TextValue({ value, label, onCommit, testId }: { value: string; label: s
 function ParamValue({ param, target, edit, invoke, phrase, testId }: { param: EffectParam; target: ParamTarget; edit: Edit; invoke: Invoke; phrase: Phrases; testId: string }) {
   const label = phrase(param.label)
   const { value } = param
+  // A viewer's parameter (UI-K7): its value as text (`param_text`), whatever its kind.
+  const readOnly = useReadOnly()
+  if (readOnly) {
+    return (
+      <span className="film-ec-readonly" data-testid={testId}>
+        {paramText(param, phrase)}
+      </span>
+    )
+  }
   const spec = param.kind === 'float' || param.kind === 'angle' || param.kind === 'point' ? numberSpec(param) : null
   if (spec && (param.kind === 'float' || param.kind === 'angle') && typeof value === 'number') {
     return <Hot label={label} value={value} {...spec} onChange={(next, final) => edit(target, next, final)} testId={testId} />
@@ -216,6 +244,8 @@ const ParamRow = memo(function ParamRow({ clip, effect, param, mediaTime, times,
   const target: ParamTarget = { clip, effect: effect.index, param: param.id }
   const animated = param.keyframes.length > 0
   const testId = `film-ec-${effect.id}-${param.id}`
+  // A viewer's row (UI-K7): no stopwatch, and the lane's keyframes do not move.
+  const readOnly = useReadOnly()
   // A keyframe pressed in the lane, which a click (not a drag) moves the playhead to, as upstream.
   const pending = useRef<{ id: string; x: number } | null>(null)
   // The keyframe chosen in the lane (its media time), kept through its moves: upstream draws the
@@ -230,7 +260,7 @@ const ParamRow = memo(function ParamRow({ clip, effect, param, mediaTime, times,
     <div className="film-ec-row" data-testid={testId}>
       <div className="film-ec-left">
         <span className="film-ec-twirl" />
-        {param.animatable ? (
+        {param.animatable && !readOnly ? (
           <IconButton
             className="film-ec-stopwatch"
             icon={Timer}
@@ -285,6 +315,7 @@ const ParamRow = memo(function ParamRow({ clip, effect, param, mediaTime, times,
             }}
             onMove={(ids, delta) => {
               pending.current = null
+              if (readOnly) return
               for (const id of ids) {
                 const from = Number(id)
                 const to = keyframeMoveTarget(times, from, delta, frameTicks)
@@ -293,7 +324,7 @@ const ParamRow = memo(function ParamRow({ clip, effect, param, mediaTime, times,
                 void invoke('effect.moveKeyframe', { clip, effect: effect.index, param: param.id, mediaTime: from, to })
               }
             }}
-            onMenu={(id, at) => onMenu({ kind: 'keyframe', at, clip, effect: effect.index, param: param.id, time: Number(id) })}
+            onMenu={(id, at) => !readOnly && onMenu({ kind: 'keyframe', at, clip, effect: effect.index, param: param.id, time: Number(id) })}
             uiId="control:effects.keyframe"
             testId={`${testId}-lane`}
           />
@@ -351,6 +382,8 @@ type EffectSectionProps = {
  * opens its menu; a standard effect's header dragged up or down moves it among the standard effects.
  */
 function EffectSection({ clip, index, id, name, enabled, intrinsic, open, selected, foldKey, onFold, onSelect, onMenu, onReorder, invoke, phrase, children }: EffectSectionProps) {
+  // A viewer's effect (UI-K7): it folds and is selected; no fx switch, reset, menu or reorder.
+  const readOnly = useReadOnly()
   return (
     <Disclosure
       title={<span className="film-ec-effect-name">{phrase(name)}</span>}
@@ -360,7 +393,7 @@ function EffectSection({ clip, index, id, name, enabled, intrinsic, open, select
       onOpenChange={() => onFold(foldKey)}
       triggerProps={{ className: 'film-ec-fold', 'aria-label': phrase(name), 'data-testid': `film-ec-effect-${id}-fold` }}
       lead={
-        <IconButton
+        readOnly ? undefined : <IconButton
           className="film-ec-fx"
           icon={Effect}
           size="4xs"
@@ -373,7 +406,7 @@ function EffectSection({ clip, index, id, name, enabled, intrinsic, open, select
           onClick={() => void invoke('effect.toggleEnabled', { clip, index })}
         />
       }
-      actions={<IconButton className="film-ec-reset" icon={RotateCcw} size="4xs" label={`${phrase('Reset Effect')}: ${phrase(name)}`} title={phrase('Reset Effect')} data-kit-ui-id="control:effect.reset" data-testid={`film-ec-effect-${id}-reset`} onClick={() => void invoke('effect.reset', { clip, index })} />}
+      actions={readOnly ? undefined : <IconButton className="film-ec-reset" icon={RotateCcw} size="4xs" label={`${phrase('Reset Effect')}: ${phrase(name)}`} title={phrase('Reset Effect')} data-kit-ui-id="control:effect.reset" data-testid={`film-ec-effect-${id}-reset`} onClick={() => void invoke('effect.reset', { clip, index })} />}
       // The header is the left half of the effect's row as before (its test id, selection and menu),
       // the lane's column beside it; the parameters fold under it.
       after={<div className="film-ec-lanecell" aria-hidden="true" />}
@@ -387,7 +420,7 @@ function EffectSection({ clip, index, id, name, enabled, intrinsic, open, select
         'data-kit-ui-id': 'control:effects.effect',
         'data-testid': `film-ec-effect-${id}`,
         onPointerDown: (event) => {
-          if (event.button !== 0 || intrinsic || (event.target as HTMLElement).closest('.film-ec-fold, .film-ec-fx, .film-ec-reset')) return
+          if (event.button !== 0 || readOnly || intrinsic || (event.target as HTMLElement).closest('.film-ec-fold, .film-ec-fx, .film-ec-reset')) return
           onReorder(clip, index, event)
         },
         onClick: (event) => {
@@ -396,7 +429,7 @@ function EffectSection({ clip, index, id, name, enabled, intrinsic, open, select
         onContextMenu: (event) => {
           event.preventDefault()
           onSelect(clip, index)
-          onMenu({ kind: 'effect', at: { x: event.clientX, y: event.clientY }, clip, effect: index, intrinsic })
+          if (!readOnly) onMenu({ kind: 'effect', at: { x: event.clientX, y: event.clientY }, clip, effect: index, intrinsic })
         },
       }}
       className="film-ec-section"
@@ -449,6 +482,8 @@ export type EffectControlsProps = {
  * ruler, the playhead, and a keyframe lane per animated parameter.
  */
 export function EffectControls({ film, doc, revision, playback, invoke, seekTicks, phrase }: EffectControlsProps) {
+  // A viewer's panel (UI-K7) takes no effect dropped on it.
+  const readOnly = useReadOnly()
   const chosen = selectedClip(film.tracks, film.selection)
   // Upstream follows the playhead every frame: the clock's while the program plays.
   const playheadSeconds = useProgramTime(playback, film.playhead)
@@ -600,6 +635,7 @@ export function EffectControls({ film, doc, revision, playback, invoke, seekTick
       data-drop={dropping || undefined}
       // An effect or preset from the Effects panel dropped here goes on the clip shown (upstream's drop on Effect Controls).
       onDragOver={(event) => {
+        if (readOnly) return
         const payload = carriesEffect(event.dataTransfer) ? effectDrag(event.dataTransfer) : null
         const fits = payload != null && ('preset' in payload ? chosen.kind === 'video' : !isTransition(payload.kind) && fitsTrack(payload.kind, chosen.kind))
         if (!fits) return
@@ -612,6 +648,7 @@ export function EffectControls({ film, doc, revision, playback, invoke, seekTick
       }}
       onDrop={(event) => {
         setDropping(false)
+        if (readOnly) return
         const payload = effectDrag(event.dataTransfer)
         if (!payload) return
         event.preventDefault()

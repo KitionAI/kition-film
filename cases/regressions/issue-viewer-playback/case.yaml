@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-viewer-playback
+feature: film.editor.viewer
+intent: >-
+  Watching a read-only project stays a viewing: a frame step moves the playhead, Play and Stop
+  play it, and the Timeline's zoom bar moves the view, and none of it changes the sequence, writes
+  the file or puts a notice in the status bar. In chromium.
+layer: gate
+dimension: function
+source: { kind: probe, from: web/tests/scenarios/viewer.spec.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, playwright, test, tests/scenarios/viewer.spec.mjs, --project=chromium, -g, "V4 viewer"] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

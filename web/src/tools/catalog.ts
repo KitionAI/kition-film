@@ -84,6 +84,9 @@ export const FILM_TOOLS: readonly FilmTool[] = upstream.tools.map((tool) => ({
   commands: COMMANDS[tool.id] ?? [],
 }))
 
+/** The tools a read-only document (a viewer's) offers: they select, scroll and zoom, and edit nothing. */
+export const VIEWING_TOOLS: ReadonlySet<string> = new Set(['Selection', 'Hand', 'Zoom'])
+
 /** The tool upstream starts with (`Tool::default`). */
 export const DEFAULT_TOOL = 'Selection'
 

@@ -1,6 +1,6 @@
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
-import { IconButton, MenuButton, MenuItem, RenameField, TextInput, isMac, oneInFlight, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
+import { IconButton, MenuButton, MenuItem, RenameField, TextInput, isMac, oneInFlight, useReadOnly, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
 import { ColumnHeader, Gallery, Slider, Tabs, TreeView, renameStem, type GalleryCellDrop, type GalleryItem, type ListColumn, type ListHandle, type ListRow } from '@kition/tessera/ui'
 import type { FilmBin, FilmSearchBin } from '../film'
 import type { FilmLabels } from '../session/useFilmSession'
@@ -298,7 +298,12 @@ export type ProjectPanelProps = {
  * view, and the footer. View settings, sorting, columns, and the selection are the engine's;
  * the search, the open bins, the bin shown, and the rename are the panel's (`ProjectUi`).
  */
-export const ProjectPanel = memo(function ProjectPanel({ root, projectName, selection, labels, revision, ui, viewRefresh, thumbnails, previewPictures, deps, invoke, query, phrase, notAvailable, status, errorStatus = status, dropFiles, dropHint, window: floating }: ProjectPanelProps) {
+export const ProjectPanel = memo(function ProjectPanel({ root, projectName, selection, labels, revision, ui, viewRefresh, thumbnails, previewPictures, deps, invoke, query, phrase, notAvailable, status, errorStatus = status, dropFiles: droppedFiles, dropHint, window: floating }: ProjectPanelProps) {
+  // A viewer's panel (UI-K7): it browses, selects and opens items; it imports, renames, moves,
+  // creates and clears nothing, opens no menu, and takes no drop. Its views (List, Icon, Freeform,
+  // the icon size and sort) are kept in the project, which a viewer cannot change: not offered.
+  const readOnly = useReadOnly()
+  const dropFiles = readOnly ? undefined : droppedFiles
   const state = useSyncExternalStore(ui.subscribe, ui.get)
   const rootId = root?.id ?? null
   const tab = state.activeTab != null ? (state.tabs[state.activeTab] ?? null) : null
@@ -395,7 +400,7 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
         if (slow.current != null) window.clearTimeout(slow.current)
         slow.current = null
         const chosen = now.current.selection
-        if (row.item == null || event.detail > 1 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        if (readOnly || row.item == null || event.detail > 1 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
         if (!(chosen.length === 1 && chosen[0] === row.item)) return
         const item = row.item
         slow.current = window.setTimeout(() => {
@@ -409,7 +414,7 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
        */
       openItem(row) {
         if (row.item == null) return
-        if (row.matte) {
+        if (row.matte && !readOnly) {
           const item = row.item
           void invoke('project.select', { items: [item] }).then(() => invoke('project.matteColor', {}))
           return
@@ -429,14 +434,20 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
       toggleBin: (target) => ui.toggleBin(target),
       /** Dragging an item: onto the Timeline (its drop target), or onto a bin (upstream `accept_bin_drop`). */
       dragItem(event, item) {
+        if (readOnly) {
+          event.preventDefault()
+          return
+        }
         startFilmDrag(event.nativeEvent, { item })
       },
       binTakes(event) {
+        if (readOnly) return false
         if (!payloadOf(event) && !carriesFiles(event)) return false
         event.dataTransfer.dropEffect = 'copy'
         return true
       },
       binDrop(event, target) {
+        if (readOnly) return
         const payload = payloadOf(event)
         if (!payload && carriesFiles(event)) {
           event.preventDefault()
@@ -453,6 +464,7 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
       },
       menu(event, which) {
         event.preventDefault()
+        if (readOnly) return
         const at = { x: event.clientX, y: event.clientY }
         setMenu('row' in which ? { kind: 'item', at, row: which.row } : 'searchBin' in which ? { kind: 'searchBin', at, bin: which.searchBin } : { kind: 'bin', at, bin: which.bin })
       },
@@ -476,7 +488,7 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
         return answer != null
       },
     }
-  }, [dropFiles, invoke, notAvailable, open, status, ui])
+  }, [dropFiles, invoke, notAvailable, open, readOnly, status, ui])
 
   // The Freeform view's actions: a card's own menu acts on the items named as it opens (the card,
   // or the selection holding it), never a selection that lands later.
@@ -488,16 +500,18 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
       renameText: actions.renameText,
       renameDone: actions.renameDone,
       cardMenu(event, row, card) {
+        if (readOnly) return
         setMenu({ kind: 'card', at: { x: event.clientX, y: event.clientY }, row, card, items: cardMenuItems(now.current.selection, card.item) })
       },
       canvasMenu(event) {
+        if (readOnly) return
         setMenu({ kind: 'canvas', at: { x: event.clientX, y: event.clientY } })
       },
       emptyClick: () => emptyNow.current?.onClick(),
       emptyDoubleClick: () => emptyNow.current?.onDoubleClick(),
-      move: (params) => void invoke('project.freeform.move', params),
+      move: (params) => void (readOnly || invoke('project.freeform.move', params)),
     }),
-    [actions, invoke],
+    [actions, invoke, readOnly],
   )
 
   // A rename whose item or bin has left the rows (deleted, moved away) is dropped.
@@ -537,13 +551,14 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
         void invoke('project.select', { items: [] })
       },
       // Upstream's double-click on empty space imports; here several files at once (`multiple`).
-      onDoubleClick: () => void invoke('file.import', { multiple: true, ...(bin != null ? { bin } : {}) }),
+      onDoubleClick: () => void (readOnly || invoke('file.import', { multiple: true, ...(bin != null ? { bin } : {}) })),
       onContextMenu: (event: ReactMouseEvent) => {
         event.preventDefault()
+        if (readOnly) return
         setMenu({ kind: 'background', at: { x: event.clientX, y: event.clientY } })
       },
     }),
-    [bin, invoke, ui],
+    [bin, invoke, readOnly, ui],
   )
   emptyNow.current = empty
   const shownList = useMemo(() => listRows(rows, state.expanded, state.search), [rows, state.expanded, state.search])
@@ -694,7 +709,7 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
               if (event.key === 'Escape') focusAfterBlur(event.currentTarget, document)
             }}
           />
-        <IconButton className="film-project-tool" icon={Search} iconSize={14} label={phrase('Find…')} data-kit-ui-id="control:project.find" data-testid="film-project-find" onClick={() => void invoke('project.find', {})} />
+        {readOnly ? null : <IconButton className="film-project-tool" icon={Search} iconSize={14} label={phrase('Find…')} data-kit-ui-id="control:project.find" data-testid="film-project-find" onClick={() => void invoke('project.find', {})} />}
         <span className="film-project-count" data-kit-ui-id="control:project.count" data-testid="film-project-count">
           {count}
         </span>
@@ -703,45 +718,50 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
       {view?.previewArea ? <PreviewArea row={preview} thumbnails={preview ? pictureSource(previewView, preview, thumbnails) : thumbnails} stamp={preview ? pictureStamp(previewView, preview) : null} revision={revision} phrase={phrase} /> : null}
       <div className="film-project-content">{body}</div>
       <div className="film-project-footer">
-        <span className="film-project-footer-group">
-          <IconButton icon={List} label={phrase('List View')} pressed={mode === 'list'} onClick={() => setMode('list')} data-kit-ui-id="control:project.view" data-testid="film-project-view-list" />
-          <IconButton icon={LayoutGrid} label={phrase('Icon View')} pressed={mode === 'icon'} onClick={() => setMode('icon')} data-kit-ui-id="control:project.view" data-testid="film-project-view-icon" />
-          <IconButton icon={Shapes} label={phrase('Freeform View')} pressed={mode === 'freeform'} onClick={() => setMode('freeform')} data-kit-ui-id="control:project.view" data-testid="film-project-view-freeform" />
-          <Slider
-            className="film-project-size"
-            min={48}
-            max={400}
-            value={Math.round(iconSize)}
-            label={phrase('Zoom')}
-            title={phrase('Zoom')}
-            data-kit-ui-id="control:project.iconSize"
-            testId="film-project-icon-size"
-            onChange={(value) => setDragSize(value)}
-            onCommit={(value) => commitSize(value)}
-            onBlur={(event) => dragSize != null && commitSize(Number(event.currentTarget.value))}
-          />
-          {mode === 'icon' ? (
-            <MenuButton placement="auto" trigger={({ toggle, open: shown }) => <IconButton icon={ArrowDownWideNarrow} label={phrase('Sort Icons')} aria-expanded={shown} onClick={toggle} data-kit-ui-id="control:project.sortIcons" data-testid="film-project-sort-icons" />}>
-              <SortIconsRows sort={view?.view.iconSort ?? { column: '', descending: false }} phrase={phrase} run={(params) => void invoke('project.view.set', params)} />
-            </MenuButton>
-          ) : null}
-        </span>
-        <span className="film-project-footer-group">
-          <IconButton icon={WandSparkles} label={phrase('Automate to Sequence')} onClick={() => void invoke('clip.automateToSequence', {})} data-kit-ui-id="control:project.button.clip.automateToSequence" data-testid="film-project-automate" />
-          <IconButton icon={Search} label={phrase('Find')} onClick={() => void invoke('project.find', {})} data-kit-ui-id="control:project.button.find" data-testid="film-project-footer-find" />
-          <IconButton icon={FileInput} label={phrase('Import…')} onClick={() => void invoke('file.import', { multiple: true, ...(bin != null ? { bin } : {}) })} data-kit-ui-id="control:project.button.file.import" data-testid="film-project-import" />
-          <IconButton icon={FolderPlus} label={phrase('New Bin')} onClick={() => void invoke('bin.add', { name: phrase('New Bin'), parent: parentForNew })} data-kit-ui-id="control:project.button.file.newBin" data-testid="film-project-new-bin" />
-          <MenuButton align="end" placement="auto" trigger={({ toggle, open: shown }) => <IconButton icon={FilePlus2} label={phrase('New Item')} aria-expanded={shown} onClick={toggle} data-kit-ui-id="control:project.button.new-item" data-testid="film-project-new-item" />}>
-            <NewItemRows invoke={invoke} phrase={phrase} />
-          </MenuButton>
-          <IconButton
-            icon={Trash2}
-            label={phrase('Clear (Delete)')}
-            onClick={() => (selection.length ? void invoke('project.delete', {}) : status(phrase('Select items to clear')))}
-            data-kit-ui-id="control:project.button.project.delete"
-            data-testid="film-project-delete"
-          />
-        </span>
+        {/* Find… is a dialog of the project's (`project.find`), which a read-only document refuses. */}
+        {readOnly ? null : (
+          <>
+            <span className="film-project-footer-group">
+              <IconButton icon={List} label={phrase('List View')} pressed={mode === 'list'} onClick={() => setMode('list')} data-kit-ui-id="control:project.view" data-testid="film-project-view-list" />
+              <IconButton icon={LayoutGrid} label={phrase('Icon View')} pressed={mode === 'icon'} onClick={() => setMode('icon')} data-kit-ui-id="control:project.view" data-testid="film-project-view-icon" />
+              <IconButton icon={Shapes} label={phrase('Freeform View')} pressed={mode === 'freeform'} onClick={() => setMode('freeform')} data-kit-ui-id="control:project.view" data-testid="film-project-view-freeform" />
+              <Slider
+                className="film-project-size"
+                min={48}
+                max={400}
+                value={Math.round(iconSize)}
+                label={phrase('Zoom')}
+                title={phrase('Zoom')}
+                data-kit-ui-id="control:project.iconSize"
+                testId="film-project-icon-size"
+                onChange={(value) => setDragSize(value)}
+                onCommit={(value) => commitSize(value)}
+                onBlur={(event) => dragSize != null && commitSize(Number(event.currentTarget.value))}
+              />
+              {mode === 'icon' ? (
+                <MenuButton placement="auto" trigger={({ toggle, open: shown }) => <IconButton icon={ArrowDownWideNarrow} label={phrase('Sort Icons')} aria-expanded={shown} onClick={toggle} data-kit-ui-id="control:project.sortIcons" data-testid="film-project-sort-icons" />}>
+                  <SortIconsRows sort={view?.view.iconSort ?? { column: '', descending: false }} phrase={phrase} run={(params) => void invoke('project.view.set', params)} />
+                </MenuButton>
+              ) : null}
+            </span>
+            <span className="film-project-footer-group">
+              <IconButton icon={WandSparkles} label={phrase('Automate to Sequence')} onClick={() => void invoke('clip.automateToSequence', {})} data-kit-ui-id="control:project.button.clip.automateToSequence" data-testid="film-project-automate" />
+              <IconButton icon={Search} label={phrase('Find')} onClick={() => void invoke('project.find', {})} data-kit-ui-id="control:project.button.find" data-testid="film-project-footer-find" />
+              <IconButton icon={FileInput} label={phrase('Import…')} onClick={() => void invoke('file.import', { multiple: true, ...(bin != null ? { bin } : {}) })} data-kit-ui-id="control:project.button.file.import" data-testid="film-project-import" />
+              <IconButton icon={FolderPlus} label={phrase('New Bin')} onClick={() => void invoke('bin.add', { name: phrase('New Bin'), parent: parentForNew })} data-kit-ui-id="control:project.button.file.newBin" data-testid="film-project-new-bin" />
+              <MenuButton align="end" placement="auto" trigger={({ toggle, open: shown }) => <IconButton icon={FilePlus2} label={phrase('New Item')} aria-expanded={shown} onClick={toggle} data-kit-ui-id="control:project.button.new-item" data-testid="film-project-new-item" />}>
+                <NewItemRows invoke={invoke} phrase={phrase} />
+              </MenuButton>
+              <IconButton
+                icon={Trash2}
+                label={phrase('Clear (Delete)')}
+                onClick={() => (selection.length ? void invoke('project.delete', {}) : status(phrase('Select items to clear')))}
+                data-kit-ui-id="control:project.button.project.delete"
+                data-testid="film-project-delete"
+              />
+            </span>
+          </>
+        )}
       </div>
       <FreeformCardMenu
         at={menu?.kind === 'card' ? menu.at : null}

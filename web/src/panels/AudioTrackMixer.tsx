@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Button, type Phrases } from '@kition/sdk/editor'
+import { memo, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { Button, useReadOnly, type Phrases } from '@kition/sdk/editor'
 import { LevelMeter, Slider, type LevelMeterChannel, type LevelMeterHandle } from '@kition/tessera/ui'
 import { faderDb, faderY, levelText, panText, stripsOf, type MixerStrip } from './mixerModel'
 import { dbToLinear, metersAtRest, silentMeters, stepMeters, type MeterFeed, type MeterLevels } from './meters'
@@ -72,6 +72,8 @@ const MixMeter = memo(function MixMeter({ feed, playing }: { feed: MeterFeed; pl
 function Strip({ strip, invoke, feed, playing, phrase }: { strip: MixerStrip; invoke: Invoke; feed: MeterFeed; playing: boolean; phrase: Phrases }) {
   const [dragDb, setDragDb] = useState<number | null>(null)
   const [dragPan, setDragPan] = useState<number | null>(null)
+  // A viewer's strip (UI-K7) shows its pan, level and name: no pan slider, Mute, Solo, or fader that moves.
+  const readOnly = useReadOnly()
   // A drag's latest value waits while one is on its way; the release goes after the last.
   const sending = useRef<{ busy: boolean; next: { lane: string; value: number } | null; done: Promise<unknown> }>({ busy: false, next: null, done: Promise.resolve() })
   const touch = (lane: string, value: number) => {
@@ -151,24 +153,26 @@ function Strip({ strip, invoke, feed, playing, phrase }: { strip: MixerStrip; in
   return (
     <div className="film-mixer-strip" data-kind={strip.kind} data-testid={`film-mixer-strip-${id}`}>
       <div className="film-mixer-pan">
-        <Slider
-          min={-100}
-          max={100}
-          step={1}
-          value={Math.round(shownPan)}
-          label={`${phrase('Pan')} ${label}`}
-          title={phrase('Pan')}
-          data-kit-ui-id="control:mixer.pan"
-          testId={`film-mixer-pan-${id}`}
-          onChange={(value) => panTo(value, false)}
-          onCommit={(value) => panTo(value, true)}
-          onDoubleClick={() => panTo(0, true)}
-        />
+        {readOnly ? null : (
+          <Slider
+            min={-100}
+            max={100}
+            step={1}
+            value={Math.round(shownPan)}
+            label={`${phrase('Pan')} ${label}`}
+            title={phrase('Pan')}
+            data-kit-ui-id="control:mixer.pan"
+            testId={`film-mixer-pan-${id}`}
+            onChange={(value) => panTo(value, false)}
+            onCommit={(value) => panTo(value, true)}
+            onDoubleClick={() => panTo(0, true)}
+          />
+        )}
         <span className="film-mixer-value" data-testid={`film-mixer-pan-value-${id}`}>
           {panText(shownPan)}
         </span>
       </div>
-      {strip.kind === 'audio' ? (
+      {strip.kind === 'audio' && !readOnly ? (
         <div className="film-mixer-buttons">
           <Button size="3xs" iconOnly className="film-mixer-toggle" pressed={strip.muted} title={phrase('Mute Track')} aria-label={`${phrase('Mute Track')} ${label}`} data-kit-ui-id="control:mixer.mute" data-testid={`film-mixer-mute-${id}`} onClick={() => void invoke('mixer.setStrip', { strip: strip.ref, muted: !strip.muted })}>
             M
@@ -185,8 +189,8 @@ function Strip({ strip, invoke, feed, playing, phrase }: { strip: MixerStrip; in
           ref={track}
           className="film-mixer-fader"
           style={{ height: FADER_HEIGHT }}
-          role="slider"
-          tabIndex={0}
+          role={readOnly ? undefined : 'slider'}
+          tabIndex={readOnly ? undefined : 0}
           aria-orientation="vertical"
           aria-valuemin={FADER_MIN_DB}
           aria-valuemax={15}
@@ -196,18 +200,22 @@ function Strip({ strip, invoke, feed, playing, phrase }: { strip: MixerStrip; in
           data-kit-ui-id="control:mixer.fader"
           data-testid={`film-mixer-fader-${id}`}
           data-dragging={dragDb != null || undefined}
-          onPointerDown={faderDown}
-          onPointerMove={faderMove}
-          onPointerUp={faderUp}
-          onPointerCancel={faderUp}
-          onDoubleClick={() => later(() => invoke('mixer.setValue', { strip: strip.ref, lane: 'volume', value: 0 }))}
-          onKeyDown={(event) => {
-            const step = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0
-            if (!step) return
-            event.preventDefault()
-            event.stopPropagation()
-            void invoke('mixer.setValue', { strip: strip.ref, lane: 'volume', value: Math.max(FADER_MIN_DB, Math.round(strip.volumeDb + step)) })
-          }}
+          {...(readOnly
+            ? {}
+            : {
+                onPointerDown: faderDown,
+                onPointerMove: faderMove,
+                onPointerUp: faderUp,
+                onPointerCancel: faderUp,
+                onDoubleClick: () => later(() => invoke('mixer.setValue', { strip: strip.ref, lane: 'volume', value: 0 })),
+                onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => {
+                  const step = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0
+                  if (!step) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  void invoke('mixer.setValue', { strip: strip.ref, lane: 'volume', value: Math.max(FADER_MIN_DB, Math.round(strip.volumeDb + step)) })
+                },
+              })}
         >
           <span className="film-mixer-zero" style={{ top: faderY(FADER_HEIGHT, 0) }} />
           <span className="film-mixer-knob" style={{ top: faderY(FADER_HEIGHT, shownDb) }} data-testid={`film-mixer-knob-${id}`} />

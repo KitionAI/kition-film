@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
-import { Button, oneInFlight, useUi, type KitEngine, type Phrases } from '@kition/sdk/editor'
+import { Button, oneInFlight, useReadOnly, useUi, type KitEngine, type Phrases } from '@kition/sdk/editor'
 import { TICKS_PER_SECOND } from '../film'
 import type { Playback } from '../session/playback'
 import { endFilmDrag, startFilmDrag } from '../timeline/drop'
@@ -98,8 +98,10 @@ export function SourceMonitor(props: Props) {
   const root = useRef<HTMLDivElement>(null)
   useDrawsPreview('markers', true, bar.covers, `${view.item}:${view.media}`, root)
   const barMarkers = useMemo(() => bar.markers.map((marker) => ({ start: marker.start, color: markerColor(marker.color), mark: marker.mark })), [bar.markers])
+  // A viewer's Source monitor (UI-K7) plays and steps its clip: it is not dragged onto the Timeline.
+  const readOnly = useReadOnly()
   const drag = (video: boolean, audio: boolean) => (event: ReactDragEvent<HTMLElement>) => {
-    const payload = sourceDragPayload(latest.current.view, video, audio)
+    const payload = readOnly ? null : sourceDragPayload(latest.current.view, video, audio)
     if (!payload) {
       event.preventDefault()
       return
@@ -138,12 +140,12 @@ export function SourceMonitor(props: Props) {
         if (params) void invoke('project.setMarks', params)
       }}
       onShowTransport={props.onShowTransport}
-      middle={<DragButtons view={view} phrase={phrase} onDragStart={drag} />}
+      middle={readOnly ? null : <DragButtons view={view} phrase={phrase} onDragStart={drag} />}
       picture={
         <SourcePicture
           {...props}
           clock={clock}
-          draggable={props.tool !== 'Hand' && view.hasVideo && view.width > 0}
+          draggable={!readOnly && props.tool !== 'Hand' && view.hasVideo && view.width > 0}
           onDragStart={drag(true, true)}
           onDragAudio={drag(false, true)}
           onSeek={onSeek}

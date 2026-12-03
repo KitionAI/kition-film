@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-viewer-tools
+feature: film.editor.viewer
+intent: >-
+  A read-only project (a viewer's, as an embedding host opens it) offers no edit on the editor's
+  bars: the Tools panel has the Selection and Hand tools (Zoom in Hand's flyout) and no tool that
+  edits, and a tool key such as C chooses nothing and says nothing; track headers show the track's
+  label with no patch, lock, target, sync lock, output, mute or solo; the Timeline's toolbar keeps
+  Display Settings only; the Program monitor's transport plays and steps with no Add Marker, Mark
+  In, Mark Out, Lift or Extract; and the Project panel has no Import, New Bin, New Item, Clear,
+  Automate to Sequence or Find. A viewer used to be shown every editing control. In chromium.
+layer: gate
+dimension: function
+source: { kind: probe, from: web/tests/scenarios/viewer.spec.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, playwright, test, tests/scenarios/viewer.spec.mjs, --project=chromium, -g, "V1 viewer"] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

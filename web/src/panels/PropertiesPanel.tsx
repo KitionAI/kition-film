@@ -6,7 +6,7 @@ import type { InvokeOptions } from '../session/invoke'
 import { TICKS_PER_SECOND, type FilmInfo } from '../film'
 import type { FilmLabels } from '../session/useFilmSession'
 import { Placeholder } from './Placeholder'
-import { Choice, IconButton } from '@kition/sdk/editor'
+import { Choice, IconButton, useReadOnly } from '@kition/sdk/editor'
 import { Disclosure } from '@kition/tessera/ui'
 import { ColorValue, Hot, KeyframeNav, collapsedOf, type Invoke } from './EffectControls'
 import { readClipEffects, selectedClip, useClipEffects, useParamEdit, type ClipEffect, type ClipEffects, type ClipTimes, type EffectParam } from './effects'
@@ -106,6 +106,7 @@ function useFontFamilies(doc: KitEngine | null, invoke: Invoke, wanted: boolean)
 export function PropertiesPanel({ film, doc, revision, playback, labels, invoke, phrase, graphicLayers = [] }: PropertiesPanelProps) {
   const chosen = selectedClip(film.tracks, film.selection)
   const playheadTicks = Math.round(useProgramTime(playback, film.playhead) * TICKS_PER_SECOND)
+  const readOnly = useReadOnly()
   const clipId = chosen?.clip.id ?? null
   const effects = useClipEffects(doc, clipId, revision, playheadTicks)
   const run = useCallback((id: string, params: Record<string, unknown>, options?: InvokeOptions) => invoke(id, params, options), [invoke])
@@ -163,6 +164,7 @@ export function PropertiesPanel({ film, doc, revision, playback, labels, invoke,
   const clip = chosen.clip
   const swatch = labels?.colors[clip.label.toLowerCase()]?.color ?? 'transparent'
   const collapsed = collapsedOf(doc)
+  // A viewer's sections (UI-K7) have no Reset Effect.
 
   const section = (name: string, reset: { index: number } | null, body: () => ReactNode) => {
     const key = `props:${name}`
@@ -183,7 +185,7 @@ export function PropertiesPanel({ film, doc, revision, playback, labels, invoke,
         triggerProps={{ className: 'film-props-fold', 'data-kit-ui-id': 'control:properties.section', 'data-testid': `film-props-${name.toLowerCase()}-fold` }}
         headerProps={{ className: 'film-props-section-head' }}
         actions={
-          reset ? (
+          reset && !readOnly ? (
             <IconButton className="film-props-reset" icon={RotateCcw} size="4xs" label={`${phrase('Reset Effect')}: ${phrase(name)}`} title={phrase('Reset Effect')} data-kit-ui-id="control:effect.reset" data-testid={`film-props-${name.toLowerCase()}-reset`} onClick={() => void invoke('effect.reset', { clip: clip.id, index: reset.index })} />
           ) : null
         }
@@ -344,6 +346,54 @@ function TextStyle({ clip, layer, families, edit, phrase }: TextStyleProps) {
   // The layer's font is offered even when the engine does not have it (a project from elsewhere).
   const choices = [...new Set([...families, ...(font ? [font] : [])])].map((family) => [family, family] as const)
   const testId = 'film-props-text'
+  // A viewer's text style (UI-K7): the font as text, and only the alignment and the styles that are on, as text.
+  const readOnly = useReadOnly()
+  if (readOnly) {
+    const styles = STYLES.filter(({ param }) => value(param) === true).map(({ label }) => phrase(label))
+    return (
+      <>
+        <div className="film-props-row" data-testid={`${testId}-font-row`}>
+          <span className="film-props-label">{phrase('Font')}</span>
+          <span className="film-props-value">
+            <span className="film-ec-readonly" data-testid={`${testId}-font`}>
+              {font}
+            </span>
+          </span>
+          <span className="film-kf-nav" />
+        </div>
+        <div className="film-props-row" data-testid={`${testId}-size-row`}>
+          <span className="film-props-label">{phrase('Font Size')}</span>
+          <span className="film-props-value">
+            <Hot label={phrase('Font Size')} value={size} min={1} max={2000} decimals={0} speed={0.5} unit="" onChange={() => undefined} testId={`${testId}-size`} />
+          </span>
+          <span className="film-kf-nav" />
+        </div>
+        <div className="film-props-row" data-testid={`${testId}-fill-row`}>
+          <span className="film-props-label">{phrase('Fill')}</span>
+          <span className="film-props-value">
+            <ColorValue value={fill} label={phrase('Fill')} onChange={() => undefined} testId={`${testId}-fill`} />
+          </span>
+          <span className="film-kf-nav" />
+        </div>
+        <div className="film-props-row" data-testid={`${testId}-align-row`}>
+          <span className="film-props-label">{phrase('Alignment')}</span>
+          <span className="film-props-value">
+            <span className="film-ec-readonly">{phrase(ALIGNS[align]?.label ?? '')}</span>
+          </span>
+          <span className="film-kf-nav" />
+        </div>
+        {styles.length ? (
+          <div className="film-props-row" data-testid={`${testId}-style-row`}>
+            <span className="film-props-label">{phrase('Style')}</span>
+            <span className="film-props-value">
+              <span className="film-ec-readonly">{styles.join(', ')}</span>
+            </span>
+            <span className="film-kf-nav" />
+          </div>
+        ) : null}
+      </>
+    )
+  }
   return (
     <>
       <div className="film-props-row" data-testid={`${testId}-font-row`}>

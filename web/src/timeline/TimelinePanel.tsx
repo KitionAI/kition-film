@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
-import { IconButton, MenuButton, MenuItem, MenuSeparator, TimecodeField, isMac, useUi, type IconComponent, type Phrases } from '@kition/sdk/editor'
+import { IconButton, MenuButton, MenuItem, MenuSeparator, TimecodeField, isMac, useReadOnly, useUi, type IconComponent, type Phrases } from '@kition/sdk/editor'
 import { Tabs, type TabItem } from '@kition/tessera/ui'
 import { tabClosePress, tabPressEndsEdit } from '../workspace/editorFocus'
 import { projectItems, type FilmClip, type FilmInfo, type FilmProjectItem, type FilmTrack } from '../film'
@@ -489,25 +489,27 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
 /** Upstream's empty Timeline (`empty_state`): a project item dropped here makes a sequence from it; or open a sequence from the Project panel. */
 function EmptyTimeline({ film, invoke, phrase }: { film: FilmInfo | null; invoke: (id: string, params?: Record<string, unknown>) => Promise<unknown>; phrase: Phrases }) {
   const sequences = film?.root ? [...projectItems(film.root).values()].some((item) => item.type === 'Sequence') : false
+  // A viewer's empty Timeline (UI-K7) takes no drop and does not ask for one.
+  const readOnly = useReadOnly()
   return (
     <div
       className="film-tl-empty"
       data-testid="film-timeline-empty"
       onDragOver={(event) => {
-        if (!film || !event.dataTransfer.types.includes(FILM_DRAG_TYPE)) return
+        if (readOnly || !film || !event.dataTransfer.types.includes(FILM_DRAG_TYPE)) return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'copy'
       }}
       onDrop={(event) => {
         const payload = filmDrag(event.dataTransfer)
-        if (!film || !payload) return
+        if (readOnly || !film || !payload) return
         event.preventDefault()
         endFilmDrag()
         const command = emptyDropCommand(payload)
         void invoke(command.id, command.params)
       }}
     >
-      <p>{phrase('Drop media here to create sequence.')}</p>
+      {readOnly ? null : <p>{phrase('Drop media here to create sequence.')}</p>}
       {sequences ? <p>{phrase('Double-click a sequence in the Project panel to open it here.')}</p> : null}
     </div>
   )
@@ -524,6 +526,8 @@ function EmptyTimeline({ film, invoke, phrase }: { film: FilmInfo | null; invoke
 export function TimelinePanel(props: TimelinePanelProps) {
   const { film: documentFilm, session, labels, revision, playback, store, media, tool, invoke, query, scrub: scrubber, phrase, t, doc, dropFiles } = props
   const view = useTimelineView(store)
+  // A viewer's document (UI-K7): no toggle, marker or ruler gesture that edits.
+  const readOnly = useReadOnly()
   // A dialog's preview: the Timeline draws its timeline, markers, and selection kinds
   // while it shows a sequence (the strip lists them otherwise), laid out from the preview's
   // inspect() with this panel's own layout code, the diff marked on it.
@@ -822,11 +826,16 @@ export function TimelinePanel(props: TimelinePanelProps) {
           <PlayheadTimecode film={film} playback={playback} onSeek={typedSeek} phrase={phrase} />
         </div>
         <div className="film-tl-toolbar">
-          <ToolbarButton icon={SquareStack} id="control:timeline.toggle.nest" label={phrase('Insert and overwrite sequences as nests or individual clips')} on={!(session?.sequencesAsClips ?? false)} onPress={() => run('sequence.nestSequences', {})} testId="film-timeline-nest" />
-          <ToolbarButton icon={Magnet} id="control:timeline.toggle.snap" label={phrase('Snap in Timeline (S)')} on={session?.snapping ?? true} onPress={() => run('sequence.snap', {})} testId="film-timeline-snap" />
-          <ToolbarButton icon={Link} id="control:timeline.toggle.linked" label={phrase('Linked Selection')} on={session?.linkedSelection ?? true} onPress={() => run('sequence.linkedSelection', {})} testId="film-timeline-linked" />
-          {/* Upstream's Caption track options is not drawn: it has no action (caption tracks are not built). */}
-          <ToolbarButton icon={Bookmark} id="control:timeline.toggle.marker" label={phrase('Add Marker (M)')} onPress={() => run('marker.add', {})} testId="film-timeline-marker" />
+          {/* The editing toggles (how a drop and a drag place clips) and Add Marker: not a viewer's. */}
+          {readOnly ? null : (
+            <>
+              <ToolbarButton icon={SquareStack} id="control:timeline.toggle.nest" label={phrase('Insert and overwrite sequences as nests or individual clips')} on={!(session?.sequencesAsClips ?? false)} onPress={() => run('sequence.nestSequences', {})} testId="film-timeline-nest" />
+              <ToolbarButton icon={Magnet} id="control:timeline.toggle.snap" label={phrase('Snap in Timeline (S)')} on={session?.snapping ?? true} onPress={() => run('sequence.snap', {})} testId="film-timeline-snap" />
+              <ToolbarButton icon={Link} id="control:timeline.toggle.linked" label={phrase('Linked Selection')} on={session?.linkedSelection ?? true} onPress={() => run('sequence.linkedSelection', {})} testId="film-timeline-linked" />
+              {/* Upstream's Caption track options is not drawn: it has no action (caption tracks are not built). */}
+              <ToolbarButton icon={Bookmark} id="control:timeline.toggle.marker" label={phrase('Add Marker (M)')} onPress={() => run('marker.add', {})} testId="film-timeline-marker" />
+            </>
+          )}
           <TimelineSettings view={view} store={store} showThroughEdits={showThroughEdits} run={run} phrase={phrase} />
         </div>
         {preview ? (
@@ -836,7 +845,7 @@ export function TimelinePanel(props: TimelinePanelProps) {
         ) : null}
       </div>
       <div className="film-tl-ruler-wrap" style={{ left: headerWidth, top: TOP_H - RULER_H, width: contentWidth }}>
-        <Ruler film={film} pps={view.pps} scroll={view.scroll} width={contentWidth} renderBar={renderBar} phrase={phrase} onScrub={scrub} markerMarks={preview?.markers} markerSelected={preview?.selectedMarkers ?? undefined} onMark={preview ? undefined : onMark} onEditMarker={preview ? undefined : onEditMarker} onMoveMarker={preview ? undefined : onMoveMarker} onMenu={preview ? undefined : onRulerMenu} />
+        <Ruler film={film} pps={view.pps} scroll={view.scroll} width={contentWidth} renderBar={renderBar} phrase={phrase} onScrub={scrub} markerMarks={preview?.markers} markerSelected={preview?.selectedMarkers ?? undefined} onMark={preview || readOnly ? undefined : onMark} onEditMarker={preview || readOnly ? undefined : onEditMarker} onMoveMarker={preview || readOnly ? undefined : onMoveMarker} onMenu={preview || readOnly ? undefined : onRulerMenu} />
       </div>
       <TrackHalf kind="video" tracks={video} rows={rows.video} top={tracksTop} height={videoHeight} {...halfProps} />
       <div
@@ -932,6 +941,8 @@ function GestureOverlay({ dragView, left, width, top, bottom, phrase }: { dragVi
 /** The wrench (upstream's Timeline Display Settings): thumbnails, waveforms, through edits, and all tracks' heights. */
 function TimelineSettings({ view, store, showThroughEdits, run, phrase }: { view: TimelineView; store: TimelineViewStore; showThroughEdits: boolean; run: (command: string, params: Record<string, unknown>) => void; phrase: Phrases }) {
   const state = useUi().state('control:timeline.toggle.settings')
+  // Show Through Edits is the engine's (a command the read-only document refuses): not a viewer's row.
+  const readOnly = useReadOnly()
   if (state.hidden) return null
   return (
     <MenuButton
@@ -941,8 +952,12 @@ function TimelineSettings({ view, store, showThroughEdits, run, phrase }: { view
     >
       <MenuItem label={phrase('Show Video Thumbnails')} checked={view.showThumbnails} onSelect={() => store.set({ showThumbnails: !view.showThumbnails })} uiId="control:timeline.settings.showVideoThumbnails" testId="film-timeline-show-thumbnails" />
       <MenuItem label={phrase('Show Audio Waveform')} checked={view.showWaveforms} onSelect={() => store.set({ showWaveforms: !view.showWaveforms })} uiId="control:timeline.settings.showAudioWaveform" testId="film-timeline-show-waveforms" />
-      <MenuSeparator />
-      <MenuItem label={phrase('Show Through Edits')} checked={showThroughEdits} onSelect={() => run('sequence.showThroughEdits', { on: !showThroughEdits })} uiId="control:timeline.settings.showThroughEdits" testId="film-timeline-show-through-edits" />
+      {readOnly ? null : (
+        <>
+          <MenuSeparator />
+          <MenuItem label={phrase('Show Through Edits')} checked={showThroughEdits} onSelect={() => run('sequence.showThroughEdits', { on: !showThroughEdits })} uiId="control:timeline.settings.showThroughEdits" testId="film-timeline-show-through-edits" />
+        </>
+      )}
       <MenuSeparator />
       <MenuItem label={phrase('Expand All Tracks')} onSelect={() => store.set({ videoTrackHeight: 64, audioTrackHeight: 64 })} uiId="control:timeline.settings.expandAllTracks" testId="film-timeline-expand-all" />
       <MenuItem label={phrase('Minimize All Tracks')} onSelect={() => store.set({ videoTrackHeight: 26, audioTrackHeight: 26 })} uiId="control:timeline.settings.minimizeAllTracks" testId="film-timeline-minimize-all" />
@@ -962,6 +977,8 @@ export function SequenceTabs({ active, film, session, invoke, phrase }: { active
   const items = useMemo(() => projectItems(film?.root ?? null), [film?.root])
   const open = (session?.openSequences ?? []).filter((id) => items.get(id)?.type === 'Sequence')
   const current = film?.activeSequence ?? null
+  // A viewer's tabs (UI-K7) open and reorder: closing one (`sequence.close`) changes the project.
+  const readOnly = useReadOnly()
   // A preview that opens a sequence the frame has no tab for (New Sequence): a ghost tab for it.
   const previewState = usePreviewState()
   const previewed = usePreviewFilm(active && open.length > 0 && previewState.open && previewState.kinds.includes('timeline'))
@@ -970,7 +987,7 @@ export function SequenceTabs({ active, film, session, invoke, phrase }: { active
     const name = current != null ? items.get(current)?.name : undefined
     return <span className="film-seq-title">{name ?? phrase('Timeline: (no sequences)')}</span>
   }
-  const tabs: TabItem[] = open.map((id) => ({ key: String(id), label: items.get(id)?.name ?? '', uiId: 'control:timeline.tab', closeUiId: 'control:timeline.tab.close', testId: `film-sequence-tab-${id}` }))
+  const tabs: TabItem[] = open.map((id) => ({ key: String(id), label: items.get(id)?.name ?? '', ...(readOnly ? { closable: false } : {}), uiId: 'control:timeline.tab', closeUiId: 'control:timeline.tab.close', testId: `film-sequence-tab-${id}` }))
   if (ghost) tabs.push({ key: GHOST, label: ghost.name, closable: false, data: { preview: 'added' }, uiId: 'control:timeline.tab', testId: `film-sequence-tab-preview-${ghost.id}` })
   return (
     <span className="film-seq-tabs" data-testid="film-sequence-tabs" onMouseDown={(event) => tabClosePress(event, document)}>

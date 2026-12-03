@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-viewer-properties
+feature: film.editor.viewer
+intent: >-
+  In a read-only project the Properties panel shows the selected clip's values as text, with no
+  field, scrubbable number, keyframe button or Reset Effect: a viewer used to see the editing
+  fields and keyframe diamonds, which the engine then refused. In chromium.
+layer: gate
+dimension: function
+source: { kind: probe, from: web/tests/scenarios/viewer.spec.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, playwright, test, tests/scenarios/viewer.spec.mjs, --project=chromium, -g, "V3 viewer"] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

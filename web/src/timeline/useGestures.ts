@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
-import { formatTimecode, isMac, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
+import { formatTimecode, isMac, useReadOnly, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
 import type { FilmClip, FilmInfo, FilmProjectItem, FilmTrack } from '../film'
 import type { FilmSessionState } from '../session/useFilmSession'
 import { scrollHalf, zoomAt } from './layout'
@@ -12,6 +12,7 @@ import { snapTo } from './snap'
 import { carriesEffect, effectDrag, endEffectDrag } from './effectDrag'
 import { fitsTrack, isTransition, type EffectPayload } from '../panels/effectsTree'
 import { localSelection } from '../session/localSelection'
+import { viewerCommands } from '../session/viewer'
 import { FADER_MAX_DB, FADER_MIN_DB, bandHit, bandOf, dbText, draggedDb, draggedKey, keysAround, levelAt, type VolumeKey } from './volumeBand'
 import { draggedFrames, fadeAt, fadeCommand, onHandle } from './fades'
 import { ALIGNMENT_LABELS, alignedMaxFrames, alignmentAt, alignmentOf, boundsOf, cutOf, defaultDuration, dragEnd, dropAlignment, dropEdge, durationCommand, grabEnd, maxFrames, removeCommand, slideSpan, spanCommand, transitionSpan, type SpanClip, type TransitionGrab, type TransitionInfo } from './transitions'
@@ -170,13 +171,15 @@ function cursorFor(tool: string, grab: ReturnType<typeof hitTest>) {
  */
 export function useGestures({ film, session, store, tool, invoke, scrub, rollRipple, still, transitionDurations, items, geometry, root, doc, previewClips = null, dropFiles, query }: Options) {
   const { store: uiStore } = useUi()
+  // A viewer's document (UI-K7): the presses select and scroll, and nothing is dropped.
+  const readOnly = useReadOnly()
   // A replacement project can reuse both this Worker and the same sequence/clip IDs.
   const projectEpoch = (doc as { info?: { inspected?: { project?: { epoch?: number } } } } | null)?.info?.inspected?.project?.epoch
   const epoch = useRef(0)
   const dragView = useMemo(createDragView, [])
   const scene = useMemo(() => (film ? sceneOf(film, session, rollRipple) : null), [film, session, rollRipple])
-  const latest = useRef({ scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query })
-  latest.current = { scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query }
+  const latest = useRef({ scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, readOnly })
+  latest.current = { scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, readOnly }
   const gesture = useRef<Gesture | null>(null)
   // Commands go out one after another, in the order the gesture made them.
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -258,7 +261,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   const bodyAt = useCallback(
     (x: number, y: number): Body | null => {
       const { film } = latest.current
-      if (!film || latest.current.previewClips) return null
+      if (!film || latest.current.previewClips || latest.current.readOnly) return null
       const layout = layoutNow()
       const row = layout.rows.find((each) => each.top <= y && y < each.top + each.height)
       const track = row ? film.tracks.find((each) => each.id === row.track) : undefined
@@ -443,6 +446,12 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       if (!scene || !element) return
       if (previewing) {
         clearHover()
+        return
+      }
+      // A viewer's pointer shows no trim edge or cut line: only the Hand's and the Zoom's cursors.
+      if (latest.current.readOnly) {
+        clearHover()
+        element.style.cursor = tool === 'Hand' ? 'grab' : tool === 'Zoom' ? 'zoom-in' : ''
         return
       }
       hovered.current = { x, y, mods }
@@ -653,8 +662,10 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   const startDrag = useCallback(
     (current: Gesture) => {
       const { scene, tool, previewClips: previewing } = latest.current
-      // Over a preview a press never becomes a drag: it stays a click.
+      // Over a preview a press never becomes a drag: it stays a click. A viewer's press on a clip,
+      // an edge or a transition stays one too (no move or trim); a marquee, the Hand and the Zoom drag.
       if (!scene || current.started || previewing) return
+      if (latest.current.readOnly && tool !== 'Hand' && tool !== 'Zoom' && current.pressed.grab.kind !== 'empty') return
       current.started = true
       if (current.timer) clearTimeout(current.timer)
       current.timer = null
@@ -701,7 +712,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       }
       const band = grab.kind === 'transition' ? null : bandGrabAt(x, y, grab.kind === 'clip' && grab.edge == null)
       // The Selection tool on a transition: a click selects it, a drag of an end resizes it, of its middle moves it.
-      if (tool === 'Selection' && grab.kind === 'transition') {
+      if (tool === 'Selection' && grab.kind === 'transition' && !latest.current.readOnly) {
         current.transition = { id: grab.id, grab: transitionGrabAt(grab.id, x), frames: 0, pressT: tickAt(scene, layoutNow(), x), span: null }
         localSelection.set({ keyframe: null })
       } else if (band && 'fade' in band) {
@@ -840,10 +851,11 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       if (scene && !current.started) {
         const clicked = begin(scene, layoutNow(), current.pressed, tool, modsOf(event), true)
         const previewing = latest.current.previewClips
-        send(previewing ? previewCommands(clicked.commands, previewing) : clicked.commands)
+        send(previewing ? previewCommands(clicked.commands, previewing) : latest.current.readOnly ? viewerCommands(clicked.commands) : clicked.commands)
         if (clicked.zoom) store.set((view) => ({ ...view, ...zoomAt(view, clicked.zoom!.factor, clicked.zoom!.time, clicked.zoom!.x) }))
       } else if (scene && current.drag) {
-        const last = release(scene, layoutNow(), current.drag, x, y, modsOf(event))
+        const released = release(scene, layoutNow(), current.drag, x, y, modsOf(event))
+        const last = released && latest.current.readOnly ? viewerCommands([released])[0] : released
         if (last?.id === 'timeline.move' && last.params.copy) sendCopy(last)
         else if (last) send([last])
       }
@@ -859,6 +871,13 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       if (!scene || !(event.target as Element).closest('.film-tl-lane')) return
       event.preventDefault()
       if (previewing) return
+      // A viewer's right-click selects the clip under it and opens no menu (its rows edit).
+      if (latest.current.readOnly) {
+        const at = placeOf(event)
+        const hit = hitAt(scene, layoutNow(), at.x, at.y)
+        if (hit.kind === 'clip' && !scene.selection.includes(hit.clip)) send([{ id: 'timeline.select', params: { clips: [hit.clip] } }])
+        return
+      }
       // On macOS a browser turns Ctrl with the primary button into a context menu; upstream gets the
       // primary button with Ctrl held, which no tool reads, so it is a plain press there and the
       // pointer handlers already took it.
@@ -900,7 +919,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       const { scene, tool, items, previewClips: previewing } = latest.current
       // The press's pointer capture makes the panel itself the double-click's target: its place decides (`hitAt`).
       const onLane = (event.target as Element).closest('.film-tl-lane') != null || event.target === event.currentTarget
-      if (!scene || previewing || tool !== 'Selection' || !onLane) return
+      if (!scene || previewing || latest.current.readOnly || tool !== 'Selection' || !onLane) return
       const { x, y } = placeOf(event)
       const hit = hitAt(scene, layoutNow(), x, y)
       // A double-click on a transition: Set Transition Duration (upstream `open_duration`).
@@ -968,6 +987,12 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   const onDragOver = useCallback(
     (event: ReactDragEvent<HTMLDivElement>) => {
       const { scene, items, still, film, previewClips: previewing } = latest.current
+      // A viewer's tracks take no drop (an effect, a file, a clip): the pointer says so.
+      if (latest.current.readOnly) {
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'none'
+        return
+      }
       if (scene && film && !previewing && carriesEffect(event.dataTransfer)) {
         event.preventDefault()
         const target = effectTarget(event)
@@ -1019,6 +1044,10 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   const onDrop = useCallback(
     (event: ReactDragEvent<HTMLDivElement>) => {
       const { scene, previewClips: previewing } = latest.current
+      if (latest.current.readOnly) {
+        event.preventDefault()
+        return
+      }
       if (previewing) return
       if (carriesEffect(event.dataTransfer)) {
         event.preventDefault()

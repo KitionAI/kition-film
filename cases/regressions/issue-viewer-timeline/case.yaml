@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-viewer-timeline
+feature: film.editor.viewer
+intent: >-
+  In a read-only project a press on a Timeline clip selects it and a drag of its body or its edge
+  neither moves nor trims it; a right-click opens no clip menu; and Backspace, Delete, Cmd+X and
+  Cmd+V change nothing, write nothing and put no notice in the status bar. A viewer's drag used to
+  start a move the engine then refused, with a read-only message. In chromium.
+layer: gate
+dimension: function
+source: { kind: probe, from: web/tests/scenarios/viewer.spec.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, playwright, test, tests/scenarios/viewer.spec.mjs, --project=chromium, -g, "V2 viewer"] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-02"

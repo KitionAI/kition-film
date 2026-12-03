@@ -12,10 +12,12 @@ import {
   createKitStrings,
   editsDocument,
   fileTab,
+  isReadOnlyError,
   isMac,
   toast,
   useKitEditorState,
   useKitSession,
+  useReadOnly,
   useUi,
   useWorkspaces,
   workspaceTree,
@@ -63,6 +65,7 @@ import { GuideDialogs, type GuideDialogState } from './monitors/guideDialogs'
 import { ProgramMonitor } from './monitors/ProgramMonitor'
 import { createProxiesRead, useProxies, useSourceView, type ProxiesRead } from './monitors/useMonitorReads'
 import { createInvoke, type InvokeOptions } from './session/invoke'
+import { viewerRefuses } from './session/viewer'
 import { filmScope, useLeasedSession } from './collab/leases'
 import { FilmCollaboration } from './collab/Collaboration'
 import { personMessage } from './session/errors'
@@ -107,12 +110,26 @@ import { WorkspaceDialogs, type WorkspaceDialog } from './workspace/WorkspaceDia
 import { ToolsPanel } from './tools/ToolsPanel'
 import { HomeTab } from './HomeTab'
 import { cancelFilmDrag } from './timeline/drop'
-import { DEFAULT_TOOL, FILM_TOOLS } from './tools/catalog'
+import { DEFAULT_TOOL, FILM_TOOLS, VIEWING_TOOLS } from './tools/catalog'
 import { toolHint } from './tools/hints'
 
 const X = TesseraIcons.XIcon
 
 const SHORTCUT_DIALOGS = new Set(['app.keyboardShortcuts', 'help.shortcuts'])
+
+/** Whether `error` is a read-only document's refusal (kit-editor's `ReadOnlyError`, or its text passed on). */
+const viewerRefusal = (error: unknown) => isReadOnlyError(error) || (error instanceof Error && error.message.includes('the document is read-only'))
+
+/** The Project panel's route, with what a viewer refuses (Clip ▸ Rename…'s inline field) refused first. */
+function viewerProjectRoute<R extends ((id: string, params: Record<string, unknown>) => unknown) & { serves?: (id: string) => boolean }>(route: R, refuses: (id: string, params: Record<string, unknown>) => boolean, refusal: string) {
+  return Object.assign(
+    (id: string, params: Record<string, unknown>) => {
+      if (refuses(id, params)) throw new Error(refusal)
+      return route(id, params)
+    },
+    { serves: route.serves },
+  )
+}
 
 function FrameShortcuts({ into }: { into: MutableRefObject<ReturnType<typeof useFrameShortcuts>> }) {
   const shortcuts = useFrameShortcuts()
@@ -405,7 +422,9 @@ function TimelineMoreRows({ close }: { close: () => void }) {
 /** Close Other Timeline Panels, right after Close Panel while a sequence is open (upstream `panel_menu_popup`). */
 function TimelineAfterClose({ close }: { close: () => void }) {
   const { state, filmState, invoke, phrase } = useLive()
-  if (state?.activeSequence == null) return null
+  // Closing sequences changes the project: not a viewer's row.
+  const readOnly = useReadOnly()
+  if (state?.activeSequence == null || readOnly) return null
   return (
     <MenuItem
       label={phrase('Close Other Timeline Panels')}
@@ -605,6 +624,7 @@ function BinWindows() {
 /** The Project panel's ≡ rows (upstream `project::panel_menu`), reading the view when the menu opens. */
 function ProjectMenuPart({ close }: { close: () => void }) {
   const live = useLive()
+  const readOnly = useReadOnly()
   const [view, setView] = useState<ProjectView | null>(null)
   useEffect(() => {
     let open = true
@@ -619,6 +639,8 @@ function ProjectMenuPart({ close }: { close: () => void }) {
   const tab = live.projectUi.shownTab()
   const root = live.state?.root?.id ?? null
   const { bin } = shownBin(ui, live.state?.root ?? null)
+  // A viewer's ≡ (UI-K7) has the panel's own rows only: its Project rows all edit the project or its view.
+  if (readOnly) return null
   return (
     <ProjectMenu
       close={close}
@@ -1099,11 +1121,14 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const uiState = useRef<ReturnType<typeof useUi>['state'] | null>(null)
   // Every way of choosing a tool (the Tools panel's buttons and flyouts, the keys, `tool.*` from the
   // agent or a menu) comes here: a tool the host denies is never chosen, and the answer says so.
+  // A read-only document (a viewer's) chooses no tool that edits: its keys and `tool.*` do nothing.
+  const readOnly = host.readOnly === true
   const chooseTool = useCallback((next: string) => {
     if (uiState.current?.(`tool:${next}`).denied) return false
+    if (readOnly && !VIEWING_TOOLS.has(next)) return false
     setTool(next)
     return true
-  }, [])
+  }, [readOnly])
   // The Timeline's view (zoom, scroll, heights, toggles) outside React, which `invoke`'s view commands change too.
   const timelineView = useMemo(() => createTimelineView('film'), [])
   useEffect(() => () => timelineView.dispose(), [timelineView])
@@ -1250,6 +1275,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         throw new Error(t('notAvailable'))
     }
   }
+  // What a read-only document refuses before anything of it shows (`session/viewer.ts`): read at each call.
+  const refusedByViewer = useRef<(id: string, params: Record<string, unknown>) => boolean>(() => false)
+  refusedByViewer.current = (id, params) => readOnly && viewerRefuses(id, params, focusedNow.current, editor.byId.get(id), editsDocument)
   const invoke = useMemo(
     () =>
       createInvoke({
@@ -1324,10 +1352,16 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           },
           { serves: (id: string) => SHORTCUT_DIALOGS.has(id) || DIALOGS.has(id) },
         ),
-        fileDialog: (id: string, params: Record<string, unknown>) => fileDialog.current(id, params),
-        projectPanel: createProjectRoute(projectDeps),
+        fileDialog: (id: string, params: Record<string, unknown>) => {
+          // A viewer imports nothing and attaches no proxy (Export and Save a Copy stay).
+          if (refusedByViewer.current(id, params)) throw new Error(t('viewOnly'))
+          return fileDialog.current(id, params)
+        },
+        projectPanel: viewerProjectRoute(createProjectRoute(projectDeps), (id, params) => refusedByViewer.current(id, params), t('viewOnly')),
         // Begin Text Editing shows the Program monitor first, as upstream's `show_panel`, and waits for it to mount.
         program: async () => {
+          // A viewer edits no title's text.
+          if (readOnly) throw new Error(t('viewOnly'))
           if (!programText.current) {
             workspaceRoute('window.panel.program', {})
             // Bounded by time, not by animation frames, which a hidden page does not run.
@@ -1663,7 +1697,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const runHeld = () => {
     for (const { press, focused: at } of heldKeys.take()) {
       const id = resolveKey(press, at, keys, (command) => invoke.serves(command))
-      if (id && invoke.serves(id)) void invoke(id, {})
+      if (!id || !invoke.serves(id) || refusedByViewer.current(id, {})) continue
+      if (readOnly) void invoke(id, {}, { throws: true }).catch((error: unknown) => void (viewerRefusal(error) || errorStatus(error instanceof Error ? error.message : String(error))))
+      else void invoke(id, {})
     }
   }
   const runHeldNow = useRef(runHeld)
@@ -1688,7 +1724,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     if (programKeys.current?.(event)) return true
     // F2 in the Project panel renames the selected item in place (Clip ▸ Rename…'s inline rename).
     if (event.key === 'F2' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && focusedPanel(focusedNow.current) === 'project') {
-      void invoke('clip.rename', {})
+      if (!refusedByViewer.current('clip.rename', {})) void invoke('clip.rename', {})
       return true
     }
     // Before the engine's key table is read (just after a document opens), a plain key an engine
@@ -1698,6 +1734,15 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     // served command runs through `invoke` and keeps the key even when the engine refuses it.
     const id = resolveKey(event, focusedNow.current, keys, (command) => invoke.serves(command))
     if (!id || !invoke.serves(id)) return false
+    // A viewer's key that would edit does nothing: a tool that edits, an editing dialog, and an
+    // engine command the read-only document refuses (Delete, Cmd+X, Cmd+V) leave no notice.
+    if (refusedByViewer.current(id, {})) return true
+    if (readOnly) {
+      void invoke(id, {}, { throws: true }).catch((error: unknown) => {
+        if (!viewerRefusal(error)) errorStatus(error instanceof Error ? error.message : String(error))
+      })
+      return true
+    }
     void invoke(id, {})
     return true
   }
@@ -1769,7 +1814,8 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     programKeys,
     programCovered,
     programText,
-    noClips: phrase('No clips yet. Import media to start.'),
+    // A viewer's empty Source monitor does not ask for an import it cannot make.
+    noClips: readOnly ? phrase('(no clips)') : phrase('No clips yet. Import media to start.'),
     projectUi,
     projectView,
     projectThumbnails,

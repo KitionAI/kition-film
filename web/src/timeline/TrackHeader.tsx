@@ -1,6 +1,6 @@
 import { memo, useRef, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
-import { useUi, type Phrases } from '@kition/sdk/editor'
+import { useReadOnly, useUi, type Phrases } from '@kition/sdk/editor'
 import type { FilmTrack } from '../film'
 
 const Eye = TesseraIcons.EyeIcon
@@ -72,6 +72,9 @@ export const TrackHeader = memo(function TrackHeader({ track, index, top, height
   const set = (params: Record<string, unknown>) => run('timeline.setTrack', { track: track.id, ...params })
   const resize = useRef<number | null>(null)
   const testId = `film-track-${label}`
+  // A viewer's header (UI-K7): its toggles all edit the track (patch, lock, target, sync lock,
+  // output, mute, solo), so it shows the track's label in their place; the edge still sizes the view.
+  const readOnly = useReadOnly()
   return (
     <div
       className="film-tl-header"
@@ -86,30 +89,38 @@ export const TrackHeader = memo(function TrackHeader({ track, index, top, height
       }}
       data-testid={`${testId}-header`}
     >
-      <Control off={previewing} id="control:track.sourcePatch" track={label} className="film-tl-patch" label={phrase('Source patch')} pressed={patched} style={patch} onPress={() => run('timeline.setTargeting', { track: track.id, sourcePatch: !patched })} testId={`${testId}-patch`}>
-        {patched ? label : null}
-      </Control>
-      <Control off={previewing} id="control:track.lock" track={label} className="film-tl-icon" label={phrase('Toggle Track Lock')} pressed={track.locked} style={square(49, middle)} onPress={() => set({ locked: !track.locked })} testId={`${testId}-lock`}>
-        {track.locked ? <Lock size={13} aria-hidden="true" /> : <LockOpen size={13} aria-hidden="true" />}
-      </Control>
-      <Control off={previewing} id="control:track.target" track={label} className="film-tl-patch" label={phrase('Toggle track targeting')} pressed={targeted} style={target} onPress={() => run('timeline.setTargeting', { track: track.id, targeted: !targeted })} testId={`${testId}-target`}>
-        {label}
-      </Control>
-      <Control off={previewing} id="control:track.syncLock" track={label} className="film-tl-icon" label={phrase('Toggle Sync Lock')} pressed={track.syncLock} style={square(102, upper)} onPress={() => set({ syncLock: !track.syncLock })} testId={`${testId}-sync`}>
-        <LockKeyhole size={12} aria-hidden="true" />
-      </Control>
-      {track.kind === 'video' ? (
-        <Control off={previewing} id="control:track.output" track={label} className="film-tl-icon" label={phrase('Toggle Track Output')} pressed={track.enabled} style={square(126, upper)} onPress={() => set({ enabled: !track.enabled })} testId={`${testId}-output`}>
-          {track.enabled ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}
-        </Control>
+      {readOnly ? (
+        <span className="film-tl-patch" style={target} data-testid={`${testId}-label`}>
+          {label}
+        </span>
       ) : (
         <>
-          <Control off={previewing} id="control:track.mute" track={label} className="film-tl-letter" label={phrase('Mute Track')} pressed={track.muted} style={square(126, upper, 14)} onPress={() => set({ muted: !track.muted })} testId={`${testId}-mute`}>
-            M
+          <Control off={previewing} id="control:track.sourcePatch" track={label} className="film-tl-patch" label={phrase('Source patch')} pressed={patched} style={patch} onPress={() => run('timeline.setTargeting', { track: track.id, sourcePatch: !patched })} testId={`${testId}-patch`}>
+            {patched ? label : null}
           </Control>
-          <Control off={previewing} id="control:track.solo" track={label} className="film-tl-letter" label={phrase('Solo Track')} pressed={track.solo} style={square(146, upper, 14)} onPress={() => set({ solo: !track.solo })} testId={`${testId}-solo`}>
-            S
+          <Control off={previewing} id="control:track.lock" track={label} className="film-tl-icon" label={phrase('Toggle Track Lock')} pressed={track.locked} style={square(49, middle)} onPress={() => set({ locked: !track.locked })} testId={`${testId}-lock`}>
+            {track.locked ? <Lock size={13} aria-hidden="true" /> : <LockOpen size={13} aria-hidden="true" />}
           </Control>
+          <Control off={previewing} id="control:track.target" track={label} className="film-tl-patch" label={phrase('Toggle track targeting')} pressed={targeted} style={target} onPress={() => run('timeline.setTargeting', { track: track.id, targeted: !targeted })} testId={`${testId}-target`}>
+            {label}
+          </Control>
+          <Control off={previewing} id="control:track.syncLock" track={label} className="film-tl-icon" label={phrase('Toggle Sync Lock')} pressed={track.syncLock} style={square(102, upper)} onPress={() => set({ syncLock: !track.syncLock })} testId={`${testId}-sync`}>
+            <LockKeyhole size={12} aria-hidden="true" />
+          </Control>
+          {track.kind === 'video' ? (
+            <Control off={previewing} id="control:track.output" track={label} className="film-tl-icon" label={phrase('Toggle Track Output')} pressed={track.enabled} style={square(126, upper)} onPress={() => set({ enabled: !track.enabled })} testId={`${testId}-output`}>
+              {track.enabled ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}
+            </Control>
+          ) : (
+            <>
+              <Control off={previewing} id="control:track.mute" track={label} className="film-tl-letter" label={phrase('Mute Track')} pressed={track.muted} style={square(126, upper, 14)} onPress={() => set({ muted: !track.muted })} testId={`${testId}-mute`}>
+                M
+              </Control>
+              <Control off={previewing} id="control:track.solo" track={label} className="film-tl-letter" label={phrase('Solo Track')} pressed={track.solo} style={square(146, upper, 14)} onPress={() => set({ solo: !track.solo })} testId={`${testId}-solo`}>
+                S
+              </Control>
+            </>
+          )}
         </>
       )}
       {height >= 40 ? (

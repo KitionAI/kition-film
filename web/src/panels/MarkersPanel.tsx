@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react'
-import { formatTimecode, useKitEditor, type Phrases } from '@kition/sdk/editor'
+import { formatTimecode, useKitEditor, useReadOnly, type Phrases } from '@kition/sdk/editor'
 import { ListBox, SwatchButton, type ListRow } from '@kition/tessera/ui'
 import type { FilmMarker } from '../film'
 import { markerColor } from '../timeline/Ruler'
@@ -50,7 +50,9 @@ export function MarkersPanel({ markers: documentMarkers, sequence, fps, dropFram
   const { t } = useKitEditor()
   const hiddenColors = useMemo(() => new Set(hidden.map(markerColor)), [hidden])
   const onGo = useCallback((marker: FilmMarker) => void invoke('playhead.set', { time: Math.round(marker.start * ticksPerSecond) }), [invoke, ticksPerSecond])
-  const onEdit = useCallback((marker: FilmMarker) => void invoke('marker.edit', { marker: marker.id }), [invoke])
+  // A viewer's double-click (UI-K7) opens no Marker dialog: a click still goes to the marker.
+  const readOnly = useReadOnly()
+  const onEdit = useCallback((marker: FilmMarker) => void (readOnly || invoke('marker.edit', { marker: marker.id })), [invoke, readOnly])
   // A dialog's markers preview: the preview's markers of this sequence, added and
   // changed ones outlined, removed ones faded where they were.
   // It draws the sequence's own markers; the strip lists those of clips and items.
