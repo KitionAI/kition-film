@@ -195,6 +195,15 @@ impl kition_kit::session::model::ReplicaPort for FilmDocument {
     }
 
     fn model_import(&mut self, bytes: &[u8]) -> Result<(), String> {
+        // A live request (`model.liveStart`, `liveReceive`, `liveAccept`) arrives as the SDK's
+        // one-use ticket and must reach the project's own replica: importing it into the scratch
+        // replica below would spend the ticket there, and the real import would then read the
+        // ticket's bytes as changes.
+        if let Some(request) = kition_kit::kdm::live_port::LiveRequest::from_import(bytes) {
+            return request.through(|ticket| self.import_changes(ticket), str::to_owned).map(drop);
+        }
+        // Raw changes are imported into scratch first: a refusal must not leave rejected fields
+        // in the replica.
         use kition_kit::kdm::{ActorId, Replica};
         let snapshot = self.snapshot()?;
         let before = Replica::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
