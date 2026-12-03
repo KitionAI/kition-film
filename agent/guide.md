@@ -5,6 +5,11 @@ can make and import project items, place clips on a sequence's tracks, trim, spl
 add transitions, titles and captions, lay music and sound effects on the beat, and check the project
 for missing or offline media, gaps and empty sequences.
 
+A request for a finished short cut from a movie the person gave (a beat-synced or vertical edit of a trailer or a
+clip, with captions, delivered as an MP4) belongs to the Motion kit: create a `.kmotion` project and run its
+`video.montage` command with the movie's workspace path, then export with Motion. The Film kit has no movie export
+for the agent, so do not build that edit here or with other video tools.
+
 ## Tools
 
 The kit's prefix is `film`. Its tools are:
