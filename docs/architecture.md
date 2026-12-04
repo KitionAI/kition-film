@@ -721,8 +721,11 @@ Everything else is leased before its first write, by durable id, as One's JSON s
 names a command's scopes (`leaseScopes`: it runs the command on a scratch copy, so linked partners,
 displaced clips and selection-based targets are the real command's) and what contains what
 (`leaseParents`); the editor takes them all through `withObjectLease` and holds a drag's leases from
-its first step to its end (`web/src/collab/leases.ts`). A refused edit changes nothing and says who
-holds it, in their colour.
+its first step to its end (`web/src/collab/leases.ts`); before each later step of a drag writes, a
+held lease the host no longer lists (it expired while the connection was down) is asked for again.
+A refused edit changes nothing and says who holds it, in their colour, or that the others cannot be
+reached. An edit whose scopes the engine cannot name is refused with a notice; an agent's such step
+takes the whole document (`*`).
 
 | Edit | Scope |
 |---|---|

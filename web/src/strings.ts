@@ -3,6 +3,7 @@ import type { Catalog } from '@kition/sdk/editor'
 /** The editor's own strings (`en-US` is required; others fall back to it). */
 const enUS: Catalog = {
   "noSequence": "This project has no sequence yet.",
+  "leaseUnknown": "Not changed: Film could not tell what this edit changes, so it could not check whether someone else is editing it.",
   "import.done": "Imported {count} files",
   "import.some": "Imported {count} files; not imported: {failures}",
   "import.none": "Nothing was imported: {failures}",
@@ -134,6 +135,7 @@ const enUS: Catalog = {
 
 const zhCN: Catalog = {
   "noSequence": "这个项目还没有序列。",
+  "leaseUnknown": "没有修改：无法确定这次修改会改动哪些内容，所以无法确认是否有别人正在编辑。",
   "import.done": "已导入 {count} 个文件",
   "import.some": "已导入 {count} 个文件；没有导入：{failures}",
   "import.none": "没有导入任何文件：{failures}",

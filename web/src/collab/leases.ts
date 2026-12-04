@@ -63,11 +63,26 @@ export function collides(left: string, right: string, parents: Parents): boolean
   return b.type === 'page' && reach(a, parents).has(b.page)
 }
 
-/** The engine's scopes for `command` as one key (a JSON array when there are several), or null. */
+/**
+ * The engine's scopes for `command` as one key (a JSON array when there are several), or null when
+ * it needs none. Throws when the engine cannot say (the trial run's call failed): such an edit is
+ * not coordinated, so the person's is refused and the agent's takes the whole document (`agentScope`).
+ */
 export async function filmScope(doc: KitEngine, command: string, params: Record<string, unknown>): Promise<string | null> {
-  const raw = await doc.invoke<string>('leaseScopes', command, JSON.stringify(params)).catch(() => '[]')
-  const scopes = (JSON.parse(raw) as string[]).sort()
+  const raw = await doc.invoke<string>('leaseScopes', command, JSON.stringify(params))
+  const parsed: unknown = JSON.parse(raw)
+  if (!Array.isArray(parsed) || parsed.some((scope) => typeof scope !== 'string')) throw new Error(`leaseScopes answered ${raw}`)
+  const scopes = (parsed as string[]).sort()
   return scopes.length > 1 ? JSON.stringify(scopes) : (scopes[0] ?? null)
+}
+
+/**
+ * An agent step's scope (`useKitSession`'s `agentLeaseScope`): the engine's, or the whole document
+ * (`*`) when it cannot say, so the step still waits for everyone else's leases instead of writing
+ * unchecked.
+ */
+export function agentScope(doc: KitEngine, command: string, params: Record<string, unknown>): Promise<string | null> {
+  return filmScope(doc, command, params).catch(() => '*')
 }
 
 const parts = (key: string): string[] => (key.startsWith('[') ? (JSON.parse(key) as string[]) : [key])
@@ -111,6 +126,17 @@ export function installFilmLeases(host: HostConnection, parents: () => Parents) 
           const conflict = other(part)
           const previous = users.get(part)
           if (previous && !conflict) {
+            // A grant held since a drag's first step may have expired while the connection was
+            // down, and someone else may hold it now: before this step writes, confirm it is still
+            // this session's, else ask for it again (L2). The SDK's `reconfirm` would come back
+            // through this queue, so the host's store is asked directly.
+            const mine = store.list().some((lease) => lease.holder.self && lease.scope === part)
+            const still = mine ? null : await acquire(part, options)
+            if (still && !still.granted) {
+              await Promise.all(granted.map(drop))
+              return still
+            }
+            if (still?.lease) previous.lease = still.lease
             previous.count++
             granted.push(part)
             continue
@@ -155,7 +181,7 @@ type Run = (command: string, params?: Record<string, unknown>, ...rest: never[])
  * from the first step until the drag has been quiet for a moment: a refused drag stays refused to
  * its end, and nobody takes its clips between two of its steps.
  */
-export function useLeasedSession<S extends { doc: KitEngine | null; run: unknown }>(host: HostConnection, session: S): S {
+export function useLeasedSession<S extends { doc: KitEngine | null; run: unknown }>(host: HostConnection, session: S, unknownScope: () => string): S {
   const latest = useRef(session)
   latest.current = session
   const parents = useRef<Parents>({})
@@ -180,7 +206,14 @@ export function useLeasedSession<S extends { doc: KitEngine | null; run: unknown
       }
     }
     if (!doc || !host.init.capabilities.includes('lease') || !kitLeases(host).available) return plain()
-    const key = await filmScope(doc, command, params)
+    let key: string | null
+    try {
+      key = await filmScope(doc, command, params)
+    } catch {
+      // The engine cannot say what this edit touches, so nobody's lease can be checked: refused (L4).
+      host.notify({ level: 'warning', title: unknownScope() })
+      return null
+    }
     if (!key) return plain()
     parents.current = JSON.parse(await doc.invoke<string>('leaseParents').catch(() => '{}')) as Parents
     const token = params.merge
@@ -213,6 +246,6 @@ export function useLeasedSession<S extends { doc: KitEngine | null; run: unknown
     })
     if (!outcome.granted && held) held.refused = true
     return outcome.granted ? result : null
-  }, [host, plainRun])
+  }, [host, plainRun, unknownScope])
   return useMemo(() => ({ ...session, run }), [session, run])
 }

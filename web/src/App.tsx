@@ -66,7 +66,7 @@ import { ProgramMonitor } from './monitors/ProgramMonitor'
 import { createProxiesRead, useProxies, useSourceView, type ProxiesRead } from './monitors/useMonitorReads'
 import { createInvoke, type InvokeOptions } from './session/invoke'
 import { viewerRefuses } from './session/viewer'
-import { filmScope, useLeasedSession } from './collab/leases'
+import { agentScope, useLeasedSession } from './collab/leases'
 import { FilmCollaboration } from './collab/Collaboration'
 import { personMessage } from './session/errors'
 import { importMessage, importReport, type ImportFailure, type ImportReport } from './session/imports'
@@ -153,7 +153,7 @@ const SHARED_FILE_ROWS: ReadonlySet<string> = new Set(['file.saveCopy', 'file.ex
  */
 // An agent's step takes the same leases as the person's command (`collab/leases.ts`).
 const sessionOptions = (view: FilmViewStateKeeper) =>
-  ({ agentSkipsUnchangedPaint: true, viewState: view.option, agentLeaseScope: (command: string, params: Record<string, unknown>, engine: KitEngine) => filmScope(engine, command, params) }) as const
+  ({ agentSkipsUnchangedPaint: true, viewState: view.option, agentLeaseScope: (command: string, params: Record<string, unknown>, engine: KitEngine) => agentScope(engine, command, params) }) as const
 
 /** How long a status message shows; the flow test shortens it in development builds (`window.filmStatusMs`). */
 /** The `file` group's queries a dialog may read through `ask` (Properties'): they read media and write nothing. */
@@ -769,7 +769,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const prefsError = useRef<(message: string) => void>(() => undefined)
   const viewState = useMemo(() => createFilmViewState(host), [host])
   const options = useMemo(() => sessionOptions(viewState), [viewState])
-  const { session, focused, setFocused, focusedNow, filmState, labels, keys, earlyKeys, shortcuts, isReserved, job, cancelJob, projectView, checkPrefs } = useFilmSession(useLeasedSession(host, useKitSession(host, manifest, describe, options)), host.init.shortcuts, onEngineEvents, previewGate, prefsError, viewState)
+  // What a person hears when the engine cannot say which objects an edit touches (the edit is refused).
+  const leaseUnknown = useCallback(() => t('leaseUnknown'), [t])
+  const { session, focused, setFocused, focusedNow, filmState, labels, keys, earlyKeys, shortcuts, isReserved, job, cancelJob, projectView, checkPrefs } = useFilmSession(useLeasedSession(host, useKitSession(host, manifest, describe, options), leaseUnknown), host.init.shortcuts, onEngineEvents, previewGate, prefsError, viewState)
   // The status bar's message (upstream's `app.ui.status`): why the last command failed, or what
   // an export did. As upstream, it clears after 8 seconds or when the status bar is clicked;
   // kit-editor's failures (menus, dialogs, panels) come here too. Only the engine's own toasts

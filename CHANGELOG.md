@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Co-editing: a drag's later steps confirm its leases with the host before they write (a lease that
+  expired while the connection was down is asked for again; refused, nothing is written), and an
+  edit whose scopes the engine cannot name is refused with a notice (an agent's step takes the whole
+  document instead).
 - The frame and menus follow the kit frame redesign (F-UI1..8): every menu row has an icon and the
   rows of a menu (and of each submenu) differ, but for the submenus that pick one value of a list;
   Edit's Duplicate reads 创建副本 in Chinese; File's own New ▸ is New Item ▸ beside the host's New,
