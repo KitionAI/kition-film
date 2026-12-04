@@ -1,8 +1,9 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { formatTimecode, type Phrases } from '@kition/sdk/editor'
 import type { FilmInfo, FilmMarker } from '../film'
 import { RULER_H, rulerSteps, xOf } from './layout'
 import { MARKER_DRAG_PX, draggedMark, draggedMarker, markerNear } from './menusAt'
+import { commentPins } from '../comments'
 
 /** A stretch of the render bar (`sequence.renderBar`), in seconds. */
 export type RenderSpan = { start: number; end: number; state: 'yellow' | 'red' | 'green' }
@@ -120,6 +121,7 @@ type RulerProps = {
  * drag scrubs the playhead.
  */
 export const Ruler = memo(function Ruler({ film, pps, scroll, width, renderBar, phrase, onScrub, markerMarks, markerSelected, onMark, onEditMarker, onMoveMarker, onMenu }: RulerProps) {
+  const pins = useSyncExternalStore(commentPins.subscribe, commentPins.get)
   const canvas = useRef<HTMLCanvasElement>(null)
   const theme = useThemeVersion()
   const dpr = useDevicePixelRatio()
@@ -320,6 +322,29 @@ export const Ruler = memo(function Ruler({ film, pps, scroll, width, renderBar, 
       })}
       {onMark && inX != null && inX >= -6 && inX <= width + 6 ? <span className="film-tl-mark" data-mark="in" style={{ left: inX - 1 }} title={phrase('In Point')} data-kit-ui-id="control:timeline.ruler.in" data-testid="film-ruler-in" /> : null}
       {onMark && outX != null && outX >= -6 && outX <= width + 6 ? <span className="film-tl-mark" data-mark="out" style={{ left: outX - 6 }} title={phrase('Out Point')} data-kit-ui-id="control:timeline.ruler.out" data-testid="film-ruler-out" /> : null}
+      {pins.map((pin) => {
+        const x = xOf(at, pin.seconds)
+        if (x < -8 || x > width + 8) return null
+        // A comment thread's pin (comments.ts): pressing it goes to the thread's place; not a marker.
+        return (
+          <button
+            key={pin.id}
+            type="button"
+            className="film-tl-comment"
+            data-resolved={pin.resolved || undefined}
+            style={{ left: x - 6 }}
+            title={pin.label}
+            aria-label={pin.label}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation()
+              commentPins.press(pin)
+            }}
+            data-kit-ui-id="control:timeline.commentPin"
+            data-testid={`film-comment-pin-${pin.id}`}
+          />
+        )
+      })}
       {film.markers.map((marker: FilmMarker) => {
         const moving = markerDrag?.id === marker.id
         const x = xOf(at, moving ? markerDrag.time : marker.start)

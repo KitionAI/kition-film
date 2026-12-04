@@ -308,6 +308,17 @@ impl FilmSession {
         Ok(())
     }
 
+    /// Writes `f` as one transaction of `origin` that leaves the project as it is (a comment
+    /// thread, beside the content), ending any open undo group first. Answers `f`'s value and the
+    /// undo steps it made (1 when it wrote and `origin` is a person or an agent, else 0).
+    pub fn write<R>(&mut self, origin: &Origin, f: impl FnOnce(&mut kition_kit::kdm::Tx<'_>) -> Result<R>) -> Result<(R, u32)> {
+        self.end_undo_group();
+        let before = self.inner.version();
+        let value = self.inner.record(origin, f)?;
+        let wrote = self.inner.version() != before;
+        Ok((value, u32::from(wrote && UndoScope::of(origin.kind).is_some())))
+    }
+
     /// Starts an undo group (ending any open one first): the transactions until
     /// [`FilmSession::end_undo_group`] undo as one step.
     pub fn begin_undo_group(&mut self) -> Result<()> {

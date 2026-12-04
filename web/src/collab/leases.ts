@@ -241,9 +241,15 @@ export function useLeasedSession<S extends { doc: KitEngine | null; run: unknown
       if (hold.refused) return null
     }
     let result: string | null = null
-    const outcome = await withObjectLease(host, key, async () => {
-      result = await plain()
-    })
+    // A thread is taken with the comment permission, which a person who may only comment has.
+    const outcome = await withObjectLease(
+      host,
+      key,
+      async () => {
+        result = await plain()
+      },
+      command.startsWith('comment.') ? { permission: 'comment' } : undefined,
+    )
     if (!outcome.granted && held) held.refused = true
     return outcome.granted ? result : null
   }, [host, plainRun, unknownScope])

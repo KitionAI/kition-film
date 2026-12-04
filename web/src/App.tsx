@@ -12,6 +12,7 @@ import {
   createKitStrings,
   editsDocument,
   fileTab,
+  formatTimecode,
   getAsset,
   hostKeepsAssets,
   isReadOnlyError,
@@ -25,6 +26,7 @@ import {
   useWorkspaces,
   workspaceTree,
   type FrameTab,
+  type CommentsOptions,
   type ExportValue,
   type HostConnection,
   type KitCanvasHandle,
@@ -36,6 +38,7 @@ import {
 } from '@kition/sdk/editor'
 import { engineManifest } from './engine'
 import { FilmAssets, type AssetStore } from './assets'
+import { anchorFor, commentPins, pinsOf, type ListedThread } from './comments'
 import { useAssetGate } from './session/assetGate'
 import { CATALOGS } from './strings'
 import { TESSERA_CATALOGS } from '@kition/tessera/ui'
@@ -853,6 +856,66 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     ask: (id: string, values?: Record<string, unknown>) => (DIALOGS.has(id) ? void dialogInvoke.current(id, values ?? {}, true) : kitEditor.ask(id, values)),
   }
   const { state } = session
+
+  // Comments (KitCommon CM-C; comments.ts): the frame's button and panel over the engine's
+  // `comment.*`. A new thread goes on the selected clip, else at the playhead of the open sequence;
+  // the Timeline's ruler draws the open sequence's threads as pins, and pressing one (or
+  // double-clicking a thread in the panel) goes to its place.
+  const commentDoc = session.doc
+  const commentRevision = session.info?.revision ?? null
+  const threadsNow = useRef<ListedThread[]>([])
+  useEffect(() => {
+    if (!commentDoc) return
+    let live = true
+    void commentDoc
+      .execute('comment.list', {})
+      .then((answer) => {
+        if (!live) return
+        threadsNow.current = (JSON.parse(answer) as { threads: ListedThread[] }).threads
+        commentPins.set(pinsOf(threadsNow.current, state?.activeSequence ?? null))
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [commentDoc, commentRevision, state?.activeSequence])
+  const goToThread = useCallback(
+    (sequence: number | undefined, clip: number | null | undefined, seconds: number | undefined) => {
+      const run = session.run
+      void (async () => {
+        if (sequence != null && sequence !== state?.activeSequence) await run('sequence.open', { item: sequence })
+        if (clip != null) await run('timeline.select', { clips: [clip] })
+        if (seconds != null) await run('playhead.set', { time: Math.round(seconds * (state?.ticksPerSecond ?? 0)) })
+      })().catch(() => undefined)
+    },
+    [session.run, state?.activeSequence, state?.ticksPerSecond],
+  )
+  useEffect(() => commentPins.onPress((pin) => goToThread(state?.activeSequence ?? undefined, pin.clip, pin.seconds)), [goToThread, state?.activeSequence])
+  const commentOptions = useMemo<CommentsOptions>(
+    () => ({
+      revisionKey: commentRevision ?? undefined,
+      markerVariant: () => 'pin',
+      selectionAnchor: () => {
+        if (!state) return null
+        const items = state.root ? projectItems(state.root) : null
+        const clipName = (clip: number) => state.tracks.flatMap((track) => track.clips).find((item) => item.id === clip)?.name ?? null
+        return anchorFor({
+          sequence: state.activeSequence,
+          sequenceName: (state.activeSequence != null ? items?.get(state.activeSequence)?.name : null) ?? state.name,
+          selection: state.selection,
+          clipName,
+          playheadSeconds: state.playhead,
+          timeLabel: (sequence, seconds) => t('commentTime', { sequence, time: formatTimecode(seconds, state.fps, state.dropFrame) }),
+          clipLabel: (name) => t('commentClip', { name }),
+        })
+      },
+      onActivate: (thread) => {
+        const found = threadsNow.current.find((each) => each.id === thread.id)
+        if (found) goToThread(found.sequence, found.clip, found.seconds)
+      },
+    }),
+    [commentRevision, goToThread, state, t],
+  )
   const canvas = useRef<KitCanvasHandle>(null)
   // A remembered pan/fit is expressed in this sequence's frame coordinates. Reusing it for a
   // different frame leaves a tiny picture at the old origin while the menu still says Fit.
@@ -1871,6 +1934,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           // An edit saves itself a moment later (KitCommon CM-S11): the top bar says Saved, and Save
           // shows only while an edit waits. A read-only project has nothing to save.
           autosave={!readOnly}
+          commentOptions={commentOptions}
           tabs={tabs}
           defaultTab="home"
           ownKeys={kitManifest.ui.keys}

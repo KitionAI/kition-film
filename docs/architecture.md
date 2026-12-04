@@ -721,6 +721,23 @@ Both run the engine's commands by the same ids.
 
 Agent guide: [agent/guide.md](../agent/guide.md).
 
+### 7.0 Comments
+
+People discuss a project in comment threads (KitCommon CM-C): the shared `CommentThread` and
+`Comment` objects of the KDM, beside the project's content, never markers (a marker's comment is
+part of the edit). A thread is on a clip (`{ ids: [clip], page: sequence, point?: { x: seconds into
+the clip } }`, following the clip) or at a time of a sequence (`{ page: sequence, point: { x:
+seconds } }`), stored by the replica's object ids; a caller may name them by the engine's
+(`clip:<id>`, `sequence:<id>`). The binding runs `comment.list`, `comment.add`, `comment.reply`,
+`comment.edit`, `comment.resolve`, `comment.move` and `comment.delete` beside the engine's command
+table (`crates/engine/engine/src/comments.rs`, `bindings/wasm/src/comments.rs`): each write is one
+transaction of its caller and one undo step that takes back only the thread; a comment is written as
+its caller and only its author edits it. A new thread takes no lease; a thread's commands hold
+`thread:<id>` with the comment permission (`kit.json` `collaboration`). The editor shows the
+frame's comments button and panel, makes a new thread on the selected clip or at the playhead, and
+draws the open sequence's threads as pins on the Timeline's ruler (`web/src/comments.ts`,
+`timeline/Ruler.tsx`). Threads are kept in the `.kfilm` with the content.
+
 ### 7.1 Co-editing
 
 Several people edit one project at once when the host offers live editing (Kit UI protocol

@@ -1,0 +1,29 @@
+format: 1
+id: film.review.comments/editor
+feature: film.review.comments
+intent: >-
+  In the editor, through the development host: the person selects a clip and starts a thread from
+  the frame's comments panel; it is on the clip and its pin sits on the Timeline's ruler. A reply
+  joins it; resolved, its pin is dimmed; with nothing selected a new thread goes at the playhead
+  and gets its own pin; pressing the clip's thread pin selects the clip; the sequence's markers
+  stay as they were; a thread deleted takes its pin away. The anchor and the pins logic, without a
+  browser.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/comments.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, --test, web/src/comments.test.mjs]
+  - exec:
+      cmd: [node, web/tests/comments.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/comments.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-04"
+timeout_s: 300
+requires: [chromium, webkit]

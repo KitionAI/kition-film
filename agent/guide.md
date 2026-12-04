@@ -525,3 +525,12 @@ only when it is what the person asked for. Every code the kit reports is on the
   only when the person wants a continuous cut.
 - `film.disabled-clip` (info): the clip neither shows nor plays. Its `fix` is
   [`clip.enable`](/kits/film/commands/clip.enable/).
+
+## Comments
+
+People's comment threads are not markers and change nothing of the edit. `comment.list` answers
+every thread with its comments and where it shows (`sequence`, `clip`, `seconds`; `orphaned` when its
+clip or sequence is gone). Open one with `comment.add` on a clip (`anchor: { ids: ["clip:<id>"] }`,
+optionally `point: { x: seconds into the clip }`) or at a time (`anchor: { page: "sequence:<id>",
+point: { x: seconds } }`); answer with `comment.reply`, close with `comment.resolve`. A comment is
+written as you: you cannot edit or delete someone else's.

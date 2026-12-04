@@ -864,8 +864,11 @@ fn derived(ids: &[String]) -> BTreeMap<String, BTreeSet<&'static str>> {
 
 /// The kit's commands: the engine's, and `file.render`, the binding's own, which draws an explicit
 /// view and reads no editor state.
+/// The commands of the engine's command table: not `file.render` nor the comment commands, which
+/// the binding runs beside it (`bindings/wasm/src/render.rs`, `comments.rs`) and which read no
+/// editor state.
 fn engine_ids(doc: &FilmDocument) -> Vec<String> {
-    doc.commands().into_iter().map(|command| command.id).filter(|id| id != "file.render").collect()
+    doc.commands().into_iter().map(|command| command.id).filter(|id| id != "file.render" && !id.starts_with("comment.")).collect()
 }
 
 #[test]

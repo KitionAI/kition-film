@@ -1,0 +1,114 @@
+//! Comment threads on a project (KitCommon CM-C): on a clip or at a time of a sequence, beside the
+//! edit (not markers), written as their caller, one undo step each, kept in the file.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+
+use kition_film_engine::Origin;
+use kition_film_kit::FilmDocument;
+use kition_kit::KitDocument;
+use serde_json::{Value, json};
+
+fn run(doc: &mut FilmDocument, id: &str, params: Value) -> Value {
+    doc.execute(id, params).unwrap_or_else(|e| panic!("{id}: {e}"))
+}
+
+/// A project with two mattes on V1, at 0 s and 4 s: the clips' ids and the sequence's.
+fn project() -> (FilmDocument, Vec<u64>, u64) {
+    let mut doc = FilmDocument::create("Review.kfilm", 64, 36).unwrap();
+    for (color, at) in [("#ff0000", 0.0), ("#0000ff", 4.0)] {
+        let matte = run(&mut doc, "item.newColorMatte", json!({ "color": color, "seconds": 2.0 }));
+        run(&mut doc, "timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": at }));
+    }
+    let inspected = doc.inspect().unwrap();
+    let clips = inspected["sequence"]["video"][0]["items"].as_array().unwrap().iter().map(|clip| clip["clip"].as_u64().unwrap()).collect();
+    let sequence = inspected["project"]["activeSequence"].as_u64().unwrap_or_else(|| panic!("{}", inspected["project"]));
+    (doc, clips, sequence)
+}
+
+fn threads(doc: &mut FilmDocument) -> Vec<Value> {
+    run(doc, "comment.list", json!({}))["threads"].as_array().unwrap().clone()
+}
+
+#[test]
+fn threads_on_a_clip_and_at_a_time_follow_the_edit_and_leave_it_unchanged() {
+    let (mut doc, clips, sequence) = project();
+    assert!(doc.commands().iter().any(|command| command.id == "comment.add" && command.mutates));
+    let edit = |doc: &FilmDocument| {
+        let mut project = serde_json::to_value(kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project).unwrap();
+        project.as_object_mut().unwrap().remove("next_id");
+        project
+    };
+    let project_before = edit(&doc);
+
+    let on_clip = run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "ids": [format!("clip:{}", clips[1])], "point": { "x": 0.5 }, "label": "Blue" }, "body": "Too long?", "author": "user:ann", "name": "Ann" }),
+    );
+    let at_time = run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "page": format!("sequence:{sequence}"), "point": { "x": 1.25 } }, "body": "A beat here", "author": "user:ann" }),
+    );
+    let listed = threads(&mut doc);
+    assert_eq!(listed.len(), 2);
+    let first = listed.iter().find(|thread| thread["id"] == on_clip["thread"]).unwrap();
+    assert_eq!((first["clip"].as_u64(), first["sequence"].as_u64()), (Some(clips[1]), Some(sequence)));
+    assert!((first["seconds"].as_f64().unwrap() - 4.5).abs() < 1e-6, "{first}");
+    assert!(!first["anchor"]["ids"][0].as_str().unwrap().starts_with("clip:"), "stored by the replica's ids: {first}");
+    assert_eq!(first["comments"][0]["name"], "Ann");
+    let second = listed.iter().find(|thread| thread["id"] == at_time["thread"]).unwrap();
+    assert!(second.get("clip").is_none() && (second["seconds"].as_f64().unwrap() - 1.25).abs() < 1e-6, "{second}");
+    assert_eq!(edit(&doc), project_before, "comments change nothing of the edit");
+    assert!(doc.inspect().unwrap()["sequence"]["markers"].as_array().is_none_or(Vec::is_empty), "and are no markers");
+
+    // Replies, edits by the author only, resolving.
+    let thread = on_clip["thread"].as_str().unwrap().to_owned();
+    let reply = run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Trim it", "author": "user:ann" }));
+    let bob = Origin::person("user:bob");
+    let refused = doc.execute_as("comment.edit", json!({ "id": thread, "comment": reply["comment"], "body": "mine now" }), &bob).unwrap_err();
+    assert!(refused.contains("only its author"), "{refused}");
+    run(&mut doc, "comment.edit", json!({ "id": thread, "comment": reply["comment"], "body": "Trim it by a second", "author": "user:ann" }));
+    run(&mut doc, "comment.resolve", json!({ "id": thread }));
+    let now = threads(&mut doc).into_iter().find(|t| t["id"] == thread.as_str()).unwrap();
+    assert_eq!((now["resolved"].as_bool(), now["comments"][1]["body"].as_str()), (Some(true), Some("Trim it by a second")));
+    assert_eq!(run(&mut doc, "comment.list", json!({ "resolved": false }))["threads"].as_array().unwrap().len(), 1);
+
+    // Moved to the other clip; undo takes back the move only, the project unchanged.
+    run(&mut doc, "comment.move", json!({ "id": thread, "anchor": { "ids": [format!("clip:{}", clips[0])] } }));
+    assert_eq!(threads(&mut doc).into_iter().find(|t| t["id"] == thread.as_str()).unwrap()["clip"].as_u64(), Some(clips[0]));
+    run(&mut doc, "edit.undo", json!({}));
+    assert_eq!(
+        threads(&mut doc).into_iter().find(|t| t["id"] == thread.as_str()).unwrap()["clip"].as_u64(),
+        Some(clips[1]),
+        "undo takes the move back"
+    );
+    assert_eq!(edit(&doc), project_before);
+
+    // Kept in the file, beside the content.
+    let saved = doc.save(None).unwrap();
+    let mut reopened = FilmDocument::open("Review.kfilm", &saved).unwrap();
+    assert_eq!(threads(&mut reopened).len(), 2, "the threads are in the file");
+
+    run(&mut doc, "comment.delete", json!({ "id": at_time["thread"] }));
+    assert!(threads(&mut doc).iter().all(|t| t["id"] != at_time["thread"]));
+}
+
+#[test]
+fn bad_anchors_and_texts_are_refused_and_thread_commands_hold_the_thread() {
+    let (mut doc, clips, sequence) = project();
+    for (anchor, why) in [
+        (json!({}), "no place"),
+        (json!({ "page": format!("sequence:{sequence}") }), "a sequence without a time"),
+        (json!({ "ids": ["clip:999999"] }), "no such clip"),
+        (json!({ "ids": [format!("clip:{}", clips[0])], "page": "sequence:999999" }), "no such sequence"),
+        (json!({ "ids": [format!("clip:{}", clips[0])], "color": "red" }), "an unknown key"),
+    ] {
+        assert!(doc.execute("comment.add", json!({ "anchor": anchor, "body": "x" })).is_err(), "{why}");
+    }
+    assert!(doc.execute("comment.add", json!({ "anchor": { "ids": [format!("clip:{}", clips[0])] }, "body": "   " })).is_err(), "a blank comment");
+    assert!(threads(&mut doc).is_empty());
+    let made = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [format!("clip:{}", clips[0])] }, "body": "ok" }));
+    let id = made["thread"].as_str().unwrap();
+    assert_eq!(doc.lease_scopes("comment.add", json!({ "anchor": {}, "body": "x" })), Vec::<String>::new(), "a new thread takes no lease");
+    assert_eq!(doc.lease_scopes("comment.reply", json!({ "id": id, "body": "x" })), vec![format!("thread:{id}")]);
+}

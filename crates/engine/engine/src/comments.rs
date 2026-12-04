@@ -1,0 +1,430 @@
+//! Comment threads on a project (KitModel M23, KitCommon CM-C): the shared `CommentThread` and
+//! `Comment` objects of `kition_kit::kdm::comment`, beside the project's content (nothing in the
+//! content points at a thread). They are not markers: a marker's comment is part of the edit, a
+//! thread is people talking about it.
+//!
+//! A Film anchor has two forms (KitCommon's anchor, CM-C3):
+//! - on a clip: `{ ids: [clip], page: sequence, point?: { x: seconds into the clip, y: 0 }, label? }`;
+//!   the thread follows the clip when it moves or is trimmed;
+//! - at a time of a sequence: `{ page: sequence, point: { x: seconds on the sequence, y: 0 }, label? }`.
+//!
+//! `ids` and `page` are the replica's object ids, so a thread keeps its place in every session.
+//! A caller may name them by the engine's ids instead: `clip:<clip id>` and `sequence:<item id>`.
+//! `comment.list` answers both.
+//!
+//! Every write is one transaction of its caller: one undo step of whoever wrote it, which takes
+//! back only the thread (the project is unchanged). A comment is written as its caller; only its
+//! author changes its text.
+
+use kdm_model::kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, NewComment};
+use kdm_model::kition_kit::kdm::{ObjectId, Origin, Tx};
+use kition_film_project::{ClipId, ItemId};
+use kition_film_time::TICKS_PER_SECOND;
+use serde_json::{Value, json};
+
+use crate::kdm_bridge::{kdm_error, scope_of};
+use crate::{EngineError, Result, Session};
+
+/// The comment commands, in the order `kit.json` lists the writing ones.
+pub const COMMANDS: [&str; 7] = ["comment.list", "comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"];
+/// The longest comment, in characters.
+pub const MAX_BODY: usize = 10_000;
+/// The longest anchor label and display name, in characters.
+pub const MAX_LABEL: usize = 200;
+
+/// Who runs a comment command and when.
+pub struct Caller<'a> {
+    /// The caller's principal: a comment is written as them.
+    pub principal: &'a str,
+    /// The page's own person, whose principal the host knows and passes as `author`.
+    pub local: bool,
+    /// Now, ISO 8601 UTC, for a comment written without `created`.
+    pub now: &'a str,
+}
+
+fn invalid(command: &str, message: impl Into<String>) -> EngineError {
+    EngineError::BadParams { cmd: command.to_owned(), msg: message.into() }
+}
+
+fn opt_str<'a>(command: &str, params: &'a Value, key: &str) -> Result<Option<&'a str>> {
+    match params.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(text)) => Ok(Some(text.as_str())),
+        Some(_) => Err(invalid(command, format!("`{key}` must be a string"))),
+    }
+}
+
+/// A place in the project, resolved: the objects the anchor names and the engine's ids for them.
+struct Place {
+    clip: Option<(ObjectId, ClipId)>,
+    sequence: (ObjectId, ItemId),
+}
+
+impl Session {
+    /// Runs comment command `command` as `origin` (see the module docs).
+    pub fn comment(&mut self, command: &str, params: &Value, origin: &Origin, caller: &Caller<'_>) -> Result<Value> {
+        if !params.is_object() && !params.is_null() {
+            return Err(invalid(command, "params must be an object"));
+        }
+        if command == "comment.list" {
+            return self.comment_list(params);
+        }
+        if !COMMANDS.contains(&command) {
+            return Err(EngineError::UnknownCommand(command.to_owned()));
+        }
+        self.flush_kdm();
+        let anchor = match command {
+            "comment.add" | "comment.move" => Some(self.anchor(command, params.get("anchor"))?),
+            _ => None,
+        };
+        let own = scope_of(&self.origin());
+        self.use_scope(scope_of(origin));
+        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project replica yet and none could be made".into()))?;
+        let result = kdm.write(origin, |tx| {
+            write(tx, command, params, anchor.as_ref(), caller).map_err(|error| kdm_model::kition_kit::session::KitError::new(error.to_string()))
+        });
+        let outcome = match result {
+            Ok((value, steps)) => {
+                if steps > 0 {
+                    self.history.merge_key = None;
+                    self.history.push(("Comment".to_owned(), self.project.clone(), steps));
+                    self.history.redo.clear();
+                }
+                self.bump();
+                Ok(value)
+            }
+            Err(error) => Err(EngineError::Other(error.to_string())),
+        };
+        self.use_scope(own);
+        outcome
+    }
+
+    /// `comment.list { resolved?, author?, sequence? }` → `{ threads }`: each thread with its anchor
+    /// as written, its comments in order, and where it shows now: `sequence` (the engine's item
+    /// id), `clip` (the engine's clip id, for a thread on a clip), `seconds` (on the sequence), or
+    /// `orphaned` when its clip or its sequence is gone.
+    fn comment_list(&mut self, params: &Value) -> Result<Value> {
+        let command = "comment.list";
+        let resolved = match params.get("resolved") {
+            None | Some(Value::Null) => None,
+            Some(Value::Bool(flag)) => Some(*flag),
+            Some(_) => return Err(invalid(command, "`resolved` must be true or false")),
+        };
+        let author = opt_str(command, params, "author")?;
+        let sequence = match params.get("sequence") {
+            None | Some(Value::Null) => None,
+            Some(value) => Some(ItemId(value.as_u64().ok_or_else(|| invalid(command, "`sequence` must be a sequence's item id"))?)),
+        };
+        self.flush_kdm();
+        let Some(kdm) = self.kdm() else { return Ok(json!({ "threads": [] })) };
+        let threads = comment::threads(kdm.replica()).map_err(kdm_error)?;
+        let ids = kdm.model().ids();
+        let mut listed = Vec::new();
+        for thread in &threads {
+            if resolved.is_some_and(|wanted| thread.resolved != wanted)
+                || author.is_some_and(|author| !thread.comments.iter().any(|comment| comment.author == author))
+            {
+                continue;
+            }
+            let anchor = thread.anchor();
+            let on_sequence =
+                anchor.as_ref().and_then(|anchor| anchor.page.as_deref()).and_then(|page| ids.items.local(&ObjectId::from_string(page)));
+            let clip = anchor.as_ref().and_then(|anchor| anchor.ids.first()).and_then(|id| ids.clips.local(&ObjectId::from_string(id)));
+            let located = on_sequence.and_then(|item| self.project.sequence(item).map(|found| (item, found)));
+            let at = |offset: f64| offset * TICKS_PER_SECOND as f64;
+            let place = match (located, anchor.as_ref()) {
+                (Some((item, found)), Some(anchor)) if !anchor.ids.is_empty() => {
+                    clip.and_then(|clip| found.find_item(clip)).map(|(_, track_item)| {
+                        let offset = anchor.point.map_or(0.0, |point| point.x.max(0.0));
+                        let seconds = (track_item.start.0 as f64 + at(offset).min(track_item.duration.0 as f64)) / TICKS_PER_SECOND as f64;
+                        (item, Some(track_item.id), seconds)
+                    })
+                }
+                (Some((item, _)), Some(anchor)) => Some((item, None, anchor.point.map_or(0.0, |point| point.x.max(0.0)))),
+                _ => None,
+            };
+            if sequence.is_some_and(|wanted| place.is_none_or(|(item, _, _)| item != wanted)) {
+                continue;
+            }
+            let comments: Vec<Value> = thread
+                .comments
+                .iter()
+                .map(|comment| {
+                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body, "created": comment.created });
+                    if let (Some(name), Some(fields)) = (&comment.name, out.as_object_mut()) {
+                        fields.insert("name".into(), json!(name));
+                    }
+                    out
+                })
+                .collect();
+            let mut out = json!({ "id": thread.id.as_str(), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
+            if let Some(fields) = out.as_object_mut() {
+                match place {
+                    Some((item, clip, seconds)) => {
+                        fields.insert("sequence".into(), json!(item.0));
+                        fields.insert("seconds".into(), json!(seconds));
+                        if let Some(clip) = clip {
+                            fields.insert("clip".into(), json!(clip.0));
+                        }
+                    }
+                    None => {
+                        fields.insert("orphaned".into(), json!(true));
+                    }
+                }
+            }
+            listed.push(out);
+        }
+        Ok(json!({ "threads": listed }))
+    }
+
+    /// The anchor `value` names (see the module docs), checked against the project, in the
+    /// replica's ids.
+    fn anchor(&mut self, command: &str, value: Option<&Value>) -> Result<CommentAnchor> {
+        let Some(Value::Object(fields)) = value else {
+            return Err(invalid(command, "`anchor` must be { ids: [clip], page?, point?, label? } or { page: sequence, point, label? }"));
+        };
+        for key in fields.keys() {
+            if !matches!(key.as_str(), "ids" | "page" | "point" | "label") {
+                return Err(invalid(command, format!("`anchor.{key}` is not part of a Film anchor (ids, page, point, label)")));
+            }
+        }
+        let clip = match fields.get("ids") {
+            None | Some(Value::Null) => None,
+            Some(Value::Array(items)) if items.len() == 1 => {
+                Some(items[0].as_str().ok_or_else(|| invalid(command, "`anchor.ids` must hold a clip's id"))?.to_owned())
+            }
+            Some(Value::Array(items)) if items.is_empty() => None,
+            Some(_) => return Err(invalid(command, "`anchor.ids` must name one clip")),
+        };
+        let page = match fields.get("page") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(page)) => Some(page.clone()),
+            Some(_) => return Err(invalid(command, "`anchor.page` must be a sequence's id")),
+        };
+        let point = match fields.get("point") {
+            None | Some(Value::Null) => None,
+            Some(Value::Object(point)) => {
+                let x = point.get("x").and_then(Value::as_f64).filter(|x| x.is_finite() && *x >= 0.0);
+                Some(AnchorPoint { x: x.ok_or_else(|| invalid(command, "`anchor.point.x` must be seconds, 0 or more"))?, y: 0.0 })
+            }
+            Some(_) => return Err(invalid(command, "`anchor.point` must be { x: seconds }")),
+        };
+        let label = match fields.get("label") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(label)) if label.chars().count() > MAX_LABEL => {
+                return Err(invalid(command, format!("`anchor.label` is longer than {MAX_LABEL} characters")));
+            }
+            Some(Value::String(label)) => Some(label.clone()).filter(|label| !label.trim().is_empty()),
+            Some(_) => return Err(invalid(command, "`anchor.label` must be a string")),
+        };
+        let place = self.place(command, clip.as_deref(), page.as_deref())?;
+        if place.clip.is_none() && point.is_none() {
+            return Err(invalid(command, "an anchor on a sequence needs `point` (the time, in seconds)"));
+        }
+        Ok(CommentAnchor {
+            ids: place.clip.map(|(object, _)| vec![object.as_str().to_owned()]).unwrap_or_default(),
+            page: Some(place.sequence.0.as_str().to_owned()),
+            point,
+            label,
+            ..CommentAnchor::default()
+        })
+    }
+
+    /// The clip and the sequence an anchor names, by the replica's ids or the engine's
+    /// (`clip:<id>`, `sequence:<id>`).
+    fn place(&mut self, command: &str, clip: Option<&str>, page: Option<&str>) -> Result<Place> {
+        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project replica yet and none could be made".into()))?;
+        let ids = kdm.model().ids().clone();
+        let engine_id = |text: &str, prefix: &str| text.strip_prefix(prefix).and_then(|id| id.parse::<u64>().ok());
+        let clip = match clip {
+            None => None,
+            Some(text) => {
+                let local = match engine_id(text, "clip:") {
+                    Some(id) => ClipId(id),
+                    None => ids.clips.local(&ObjectId::from_string(text)).ok_or_else(|| EngineError::Other(format!("not-found: no clip {text}")))?,
+                };
+                let object = ids.clips.object(local).cloned().ok_or_else(|| EngineError::Other(format!("not-found: no clip {text}")))?;
+                Some((object, local))
+            }
+        };
+        let item = match page {
+            Some(text) => match engine_id(text, "sequence:") {
+                Some(id) => ItemId(id),
+                None => ids.items.local(&ObjectId::from_string(text)).ok_or_else(|| EngineError::Other(format!("not-found: no sequence {text}")))?,
+            },
+            None => {
+                let (_, clip) = clip.as_ref().ok_or_else(|| invalid(command, "`anchor` names no clip and no sequence"))?;
+                self.project
+                    .sequences()
+                    .find(|item| item.as_sequence().is_some_and(|sequence| sequence.find_item(*clip).is_some()))
+                    .map(|item| item.id)
+                    .ok_or_else(|| EngineError::Other("not-found: the clip is on no sequence".into()))?
+            }
+        };
+        let sequence = self.project.sequence(item).ok_or_else(|| EngineError::Other(format!("not-found: no sequence {}", item.0)))?;
+        if let Some((_, local)) = &clip
+            && sequence.find_item(*local).is_none()
+        {
+            return Err(invalid(command, "`anchor.page` is not the sequence of the clip"));
+        }
+        let object = ids.items.object(item).cloned().ok_or_else(|| EngineError::Other(format!("not-found: no sequence {}", item.0)))?;
+        Ok(Place { clip, sequence: (object, item) })
+    }
+}
+
+/// Writes comment command `command` in the transaction (`anchor`: the checked anchor of
+/// `comment.add` and `comment.move`).
+fn write(tx: &mut Tx<'_>, command: &str, params: &Value, anchor: Option<&CommentAnchor>, caller: &Caller<'_>) -> Result<Value> {
+    let kdm = |error: kdm_model::kition_kit::kdm::KdmError| invalid(command, error.to_string());
+    match command {
+        "comment.add" => {
+            let anchor = anchor.ok_or_else(|| invalid(command, "`anchor` is required"))?;
+            let comment = new_comment(command, params, caller)?;
+            let (thread, first) = comment::add_thread(tx, anchor, &comment).map_err(kdm)?;
+            Ok(json!({ "thread": thread.as_str(), "comment": first.as_str() }))
+        }
+        "comment.reply" => {
+            let thread = thread(tx, command, params)?;
+            let comment = new_comment(command, params, caller)?;
+            let id = comment::reply(tx, &thread, &comment).map_err(kdm)?;
+            Ok(json!({ "thread": thread.as_str(), "comment": id.as_str() }))
+        }
+        "comment.edit" => {
+            let thread = thread(tx, command, params)?;
+            let comment = own_comment(tx, command, &thread, params)?;
+            let body = body(command, params)?;
+            let who = author(command, params, caller)?;
+            let written = tx.get(&comment, "author").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default();
+            if written != who {
+                return Err(invalid(command, format!("the comment is {written:?}'s; only its author changes it")));
+            }
+            let length = tx.text_len(&comment, "body").map_err(kdm)?;
+            if length > 0 {
+                tx.text_delete(&comment, "body", 0, length).map_err(kdm)?;
+            }
+            tx.text_insert(&comment, "body", 0, &body).map_err(kdm)?;
+            Ok(json!({ "thread": thread.as_str(), "comment": comment.as_str() }))
+        }
+        "comment.resolve" => {
+            let thread = thread(tx, command, params)?;
+            let resolved = match params.get("resolved") {
+                None | Some(Value::Null) => true,
+                Some(Value::Bool(flag)) => *flag,
+                Some(_) => return Err(invalid(command, "`resolved` must be true or false")),
+            };
+            comment::set_resolved(tx, &thread, resolved).map_err(kdm)?;
+            Ok(json!({ "thread": thread.as_str(), "resolved": resolved }))
+        }
+        "comment.move" => {
+            let thread = thread(tx, command, params)?;
+            let anchor = anchor.ok_or_else(|| invalid(command, "`anchor` is required"))?;
+            tx.set(&thread, "anchor", serde_json::to_value(anchor).map_err(|error| invalid(command, error.to_string()))?).map_err(kdm)?;
+            Ok(json!({ "thread": thread.as_str() }))
+        }
+        "comment.delete" => {
+            let thread = thread(tx, command, params)?;
+            match opt_str(command, params, "comment")? {
+                Some(_) => {
+                    let comment = own_comment(tx, command, &thread, params)?;
+                    comment::delete_comment(tx, &thread, &comment).map_err(kdm)?;
+                }
+                None => comment::delete_thread(tx, &thread).map_err(kdm)?,
+            }
+            Ok(json!({ "thread": thread.as_str() }))
+        }
+        other => Err(EngineError::UnknownCommand(other.to_owned())),
+    }
+}
+
+/// The thread `id` names: a `CommentThread` of the project.
+fn thread(tx: &Tx<'_>, command: &str, params: &Value) -> Result<ObjectId> {
+    let id = ObjectId::from_string(opt_str(command, params, "id")?.ok_or_else(|| invalid(command, "`id` must be a comment thread's id"))?);
+    if !tx.exists(&id) || tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_THREAD_TYPE) {
+        return Err(EngineError::Other(format!("not-found: no comment thread {}", id.as_str())));
+    }
+    Ok(id)
+}
+
+/// The comment `comment` names, one of `thread`'s.
+fn own_comment(tx: &Tx<'_>, command: &str, thread: &ObjectId, params: &Value) -> Result<ObjectId> {
+    let id = ObjectId::from_string(opt_str(command, params, "comment")?.ok_or_else(|| invalid(command, "`comment` must be a comment's id"))?);
+    let listed = tx.list_items(thread, "comments").map_err(|error| invalid(command, error.to_string()))?;
+    if !tx.exists(&id) || !listed.contains(&id) {
+        return Err(EngineError::Other(format!("not-found: no comment {} in thread {}", id.as_str(), thread.as_str())));
+    }
+    Ok(id)
+}
+
+/// A comment's text: not blank, at most [`MAX_BODY`] characters.
+fn body(command: &str, params: &Value) -> Result<String> {
+    let body = opt_str(command, params, "body")?.ok_or_else(|| invalid(command, "`body` must be the comment's text"))?;
+    if body.trim().is_empty() {
+        return Err(invalid(command, "`body` is empty"));
+    }
+    if body.chars().count() > MAX_BODY {
+        return Err(invalid(command, format!("`body` is longer than {MAX_BODY} characters")));
+    }
+    Ok(body.to_owned())
+}
+
+/// Whom a comment is written as: the caller. The page's own person names themselves (`author`,
+/// the principal the host knows them by); any other caller cannot write as someone else.
+fn author(command: &str, params: &Value, caller: &Caller<'_>) -> Result<String> {
+    match opt_str(command, params, "author")? {
+        Some(author) if caller.local || author == caller.principal => Ok(author.to_owned()),
+        Some(author) => {
+            Err(invalid(command, format!("author {author:?} is not the caller ({}); a comment is written as its caller", caller.principal)))
+        }
+        None => Ok(caller.principal.to_owned()),
+    }
+}
+
+fn new_comment(command: &str, params: &Value, caller: &Caller<'_>) -> Result<NewComment> {
+    let body = body(command, params)?;
+    let author = author(command, params, caller)?;
+    let name = match opt_str(command, params, "name")? {
+        Some(name) if name.chars().count() > MAX_LABEL => return Err(invalid(command, format!("`name` is longer than {MAX_LABEL} characters"))),
+        Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
+        _ => None,
+    };
+    let created = opt_str(command, params, "created")?.unwrap_or(caller.now).to_owned();
+    Ok(NewComment { author, name, body, created })
+}
+
+/// The civil date of a day count from 1970-01-01 (Howard Hinnant's algorithm).
+fn civil(days: i64) -> (i64, i64, i64) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(month <= 2), month, day)
+}
+
+/// The time `millis` after 1970-01-01T00:00Z as `YYYY-MM-DDTHH:MM:SSZ`.
+pub fn iso(millis: i64) -> String {
+    let seconds = millis.div_euclid(1000);
+    let (year, month, day) = civil(seconds.div_euclid(86_400));
+    let of_day = seconds.rem_euclid(86_400);
+    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", of_day / 3600, of_day % 3600 / 60, of_day % 60)
+}
+
+/// Now, for a comment written without `created` (the page's clock in the page).
+pub fn now() -> String {
+    let millis =
+        web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |elapsed| i64::try_from(elapsed.as_millis()).unwrap_or(0));
+    iso(millis)
+}
+
+#[cfg(test)]
+mod clock_tests {
+    #[test]
+    fn writes_utc_to_the_second() {
+        assert_eq!(super::iso(0), "1970-01-01T00:00:00Z");
+        assert_eq!(super::iso(1_764_720_000_000), "2025-12-03T00:00:00Z");
+        assert_eq!(super::iso(951_782_400_000 + 3_723_000), "2000-02-29T01:02:03Z");
+    }
+}

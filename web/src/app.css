@@ -4185,3 +4185,27 @@
 @media print {
   .kui-collaboration-overlay { display: none !important; }
 }
+
+/* A comment thread's pin on the ruler (comments.ts): a speech-bubble mark below the markers row, apart from them. */
+.film-tl-comment {
+  position: absolute;
+  bottom: 1px;
+  width: 12px;
+  height: 11px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px 6px 6px 1px;
+  background: var(--kit-primary);
+  cursor: pointer;
+  z-index: 2;
+}
+
+.film-tl-comment[data-resolved] {
+  background: var(--kit-text-muted);
+  opacity: 0.6;
+}
+
+.film-tl-comment:focus-visible {
+  outline: 2px solid var(--kit-text);
+  outline-offset: 1px;
+}

@@ -153,6 +153,15 @@ features:
     gap: The .kfilm file still keeps each LUT's text beside its content (assets/<sha256>) until the headless kit can read assets from the host (kition-headless has no asset.get). Media files stay workspace files referenced by path.
     cases: [film.assets/no-bytes-in-batches]
     since: "2026-12-04"
+  - id: film.review.comments
+    title: "Comment threads on a clip or at a time of a sequence, apart from markers: the frame's comments panel, pins on the Timeline's ruler, comment.* commands"
+    dimension: [collab, review]
+    priority: P1
+    status: has
+    commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
+    paths: [crates/engine/engine/src/comments.rs, bindings/wasm/src/comments.rs, crates/kdm/kdm-model/model/schema.json, web/src/comments.ts, web/src/timeline/Ruler.tsx, web/src/App.tsx, kit.json]
+    cases: [film.review.comments/threads, film.review.comments/editor]
+    since: "2026-12-04"
   - id: film.view.state
     title: "The person's view (the open sequence tabs, the active one, the nest toggle, each sequence's zoom and scroll) is their view state, kept by the host (Kit UI protocol 7n, capability view-state), never in the .kfilm: two sessions that open the same file and save without an edit write the same bytes"
     dimension: [platform, data-safety]

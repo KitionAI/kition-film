@@ -145,6 +145,9 @@ impl FilmDocument {
         if command == crate::render::RENDER {
             return crate::render::render(&self.session, &params);
         }
+        if crate::comments::is_comment(command) {
+            return self.comment(command, &params, origin);
+        }
         // An agent's command given what it acts on or when leaves the open sequence, the
         // playheads, the Source monitor, the track targets and the selections as they were,
         // whatever it moved on the way, also when it fails; only a command whose work is moving

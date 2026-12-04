@@ -272,6 +272,12 @@ impl FilmDocument {
     /// caption or marker comment (merged text, no lease), for commands that change only the
     /// person's own state, for Undo and Redo (one's own changes), and for a command that fails.
     pub fn lease_scopes(&self, command: &str, params: Value) -> Vec<String> {
+        // A new thread is new: no lease. A thread's commands hold the thread (`thread:<id>`, taken
+        // with the comment permission), never the project's content.
+        if crate::comments::is_comment(command) {
+            let on_thread = !matches!(command, "comment.list" | "comment.add");
+            return params.get("id").and_then(Value::as_str).filter(|_| on_thread).map(|id| vec![format!("thread:{id}")]).unwrap_or_default();
+        }
         let text_only = match command {
             "graphics.setText" | "caption.setText" => true,
             "marker.edit" => params.as_object().is_some_and(|p| p.keys().all(|k| matches!(k.as_str(), "marker" | "comment" | "merge"))),

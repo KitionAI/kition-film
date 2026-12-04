@@ -19,6 +19,7 @@ pub mod captions;
 pub mod clip_ops;
 pub mod color;
 pub mod commands;
+pub mod comments;
 pub mod context;
 pub mod demo;
 pub mod export_tools;

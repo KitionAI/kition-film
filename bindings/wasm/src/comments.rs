@@ -1,0 +1,137 @@
+//! The comment commands (KitCommon CM-C, `kition_film_engine::comments`): `comment.list`,
+//! `comment.add`, `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move` and
+//! `comment.delete`, run by the binding beside the engine's command table, written as their caller
+//! at the time of the page's clock unless `created` says otherwise.
+
+use kition_film_engine::Origin;
+use kition_film_engine::comments::{COMMANDS, Caller};
+use kition_kit::KitCommand;
+use serde_json::{Value, json};
+
+use crate::FilmDocument;
+
+/// Whether `command` is a comment command.
+pub fn is_comment(command: &str) -> bool {
+    COMMANDS.contains(&command)
+}
+
+/// The anchor's schema: on a clip, or at a time of a sequence.
+fn anchor_schema() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Where the thread is: on a clip `{ids: [\"clip:<clip id>\"], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: \"sequence:<item id>\", point: {x: seconds on the sequence}}`. The replica's object ids work too.",
+        "properties": {
+            "ids": { "type": "array", "items": { "type": "string" }, "description": "The clip, one: `clip:<clip id>`." },
+            "page": { "type": "string", "description": "The sequence: `sequence:<item id>`; filled in from the clip." },
+            "point": { "type": "object", "additionalProperties": false, "properties": { "x": { "type": "number", "minimum": 0 }, "y": { "type": "number" } }, "description": "`x`: seconds into the clip, or on the sequence." },
+            "label": { "type": "string", "description": "A short name of the place." }
+        }
+    })
+}
+
+fn command(id: &str, title: &str, mutates: bool, params: &str, description: &str, schema: Value) -> KitCommand {
+    KitCommand {
+        id: id.to_owned(),
+        title: title.to_owned(),
+        params: Some(params.to_owned()),
+        mutates,
+        enabled: true,
+        description: description.to_owned(),
+        schema: Some(schema),
+        ..Default::default()
+    }
+}
+
+/// The comment commands as the kit lists them.
+pub fn commands() -> Vec<KitCommand> {
+    let text = |description: &str| json!({ "type": "string", "description": description });
+    vec![
+        command(
+            "comment.list",
+            "List Comments",
+            false,
+            "{resolved?: bool, author?: str, sequence?: item id} → {threads}",
+            "Lists the comment threads: each with its anchor, whether it is resolved, its comments (id, author, name, body, created) in order, and where it shows now (`sequence`, `clip`, `seconds` on the sequence), or `orphaned` when its clip or sequence is gone. Changes nothing.",
+            json!({ "resolved": { "type": "boolean" }, "author": text("Only threads with a comment by this principal."), "sequence": { "type": "integer", "description": "Only threads on this sequence (its item id)." } }),
+        ),
+        command(
+            "comment.add",
+            "New Comment",
+            true,
+            "{anchor, body: str, name?: str} → {thread, comment}",
+            "Opens a comment thread with its first comment, on a clip or at a time of a sequence (`anchor`). Comments are not markers and change nothing of the edit; written as the caller.",
+            json!({ "anchor": anchor_schema(), "body": text("The comment's text."), "name": text("The writer's display name."), "author": text("The page's own person's principal."), "created": text("When, ISO 8601 UTC; now by default.") }),
+        ),
+        command(
+            "comment.reply",
+            "Reply",
+            true,
+            "{id: thread, body: str, name?: str} → {thread, comment}",
+            "Adds a comment to thread `id`, written as the caller.",
+            json!({ "id": text("The thread's id."), "body": text("The comment's text."), "name": text("The writer's display name."), "author": text("The page's own person's principal."), "created": text("When, ISO 8601 UTC; now by default.") }),
+        ),
+        command(
+            "comment.edit",
+            "Edit Comment",
+            true,
+            "{id: thread, comment: id, body: str}",
+            "Changes the text of one of the caller's own comments.",
+            json!({ "id": text("The thread's id."), "comment": text("The comment's id."), "body": text("The new text."), "author": text("The page's own person's principal.") }),
+        ),
+        command(
+            "comment.resolve",
+            "Resolve Comment",
+            true,
+            "{id: thread, resolved?: bool}",
+            "Marks thread `id` resolved (or open again with `resolved: false`).",
+            json!({ "id": text("The thread's id."), "resolved": { "type": "boolean" } }),
+        ),
+        command(
+            "comment.move",
+            "Move Comment",
+            true,
+            "{id: thread, anchor}",
+            "Puts thread `id` on another clip or at another time.",
+            json!({ "id": text("The thread's id."), "anchor": anchor_schema() }),
+        ),
+        command(
+            "comment.delete",
+            "Delete Comment",
+            true,
+            "{id: thread, comment?: id}",
+            "Deletes thread `id`, or only one of the caller's comments in it (`comment`).",
+            json!({ "id": text("The thread's id."), "comment": text("One comment of the thread.") }),
+        ),
+    ]
+    .into_iter()
+    .map(|mut command| {
+        if command.id == "comment.list" {
+            command.output_schema = Some(list_output());
+        }
+        command.with_kit_schema()
+    })
+    .collect()
+}
+
+/// What `comment.list` answers.
+fn list_output() -> Value {
+    json!({
+        "type": "object",
+        "additionalProperties": true,
+        "properties": { "threads": { "type": "array", "items": { "type": "json" } } }
+    })
+}
+
+impl FilmDocument {
+    /// Runs comment command `command` as `origin`.
+    pub(crate) fn comment(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
+        let now = kition_film_engine::comments::now();
+        let caller = Caller { principal: &origin.principal, local: *origin == kition_film_engine::kdm_bridge::local_person(), now: &now };
+        let value = self.session.comment(command, params, origin, &caller).map_err(crate::command_failure)?;
+        if command != "comment.list" {
+            self.settle();
+        }
+        Ok(value)
+    }
+}

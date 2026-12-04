@@ -11,6 +11,7 @@
 pub mod acts;
 pub mod check;
 mod collab;
+mod comments;
 pub mod descriptions;
 mod dialogs;
 mod drafts;
@@ -547,6 +548,9 @@ impl KitDocument for FilmDocument {
         if command == render::RENDER {
             return render::render(&self.session, &params);
         }
+        if comments::is_comment(command) {
+            return self.comment(command, &params, &kition_film_engine::kdm_bridge::local_person());
+        }
         if matches!(command, "file.export" | "file.saveCopy") {
             return self.write_files(command, params);
         }
@@ -605,6 +609,7 @@ impl KitDocument for FilmDocument {
         };
         kition_kit::files::declare(&mut commands, files::FILES);
         commands.push(render::command());
+        commands.extend(comments::commands());
         commands
     }
 
