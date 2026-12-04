@@ -436,12 +436,15 @@ export const KITION_ONLY: readonly KitUiItem[] = [{ id: 'control:status.message'
  * - `panel:<kind>` for upstream's 26 panels (`PanelKind::ALL`, lowerCamel); a frame and its strip
  *   carry their active tab's id;
  * - `control:<area>.<field>` for the controls, shared wherever the meaning is the same;
- * - the menu catalog the menu bar draws (`FILM_MENUS` without the rows a browser hides).
+ * - the menu catalog the menu bar draws (`FILM_MENUS` without the rows a browser hides), and the
+ *   frame's comments button (`command:view.comments`).
  */
 export const FILM_UI: KitUiDeclaration & { tools: KitUiItem[]; panels: KitUiItem[] } = {
   tabs: [{ id: 'tab:home', label: 'homeTab' }],
   tools: FILM_TOOLS.map((tool) => ({ id: `tool:${tool.id}`, label: tool.label })),
   panels: upstream.panels.map((panel) => ({ id: `panel:${panel.id}`, label: panel.title })),
   controls: [...HEADER, ...WORKSPACE_DIALOGS, ...TIMELINE, ...TRACK, ...MONITOR, ...PROJECT, ...EFFECTS, ...METERS_AND_MARKERS, ...MIXER, ...STATUS, ...DIALOG_CONTROLS, ...KITION_ONLY],
-  menus: FILM_MENUS.filter((row) => !isHiddenOnWeb(row)),
+  // The frame's comments button in the top bar (`command:view.comments`, KitCommon CM-C10) runs
+  // the frame's own command, which no engine menu lists: declared under View, where the panel toggles.
+  menus: [...FILM_MENUS.filter((row) => !isHiddenOnWeb(row)), { path: ['View'], label: 'Comments', shortcut: null, command: 'view.comments' }],
 }
