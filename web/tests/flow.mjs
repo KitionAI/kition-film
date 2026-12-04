@@ -1059,7 +1059,8 @@ try {
   // Home's drop-down panel first, then upstream's menus (`menus.rs` `menu_bar`): the nine menus in
   // order, engine rows running in the session, upstream's UI rows through `invoke`, and no row a browser hides.
   const menuLabels = await kit.locator('.kui-menu-bar-item').evaluateAll((items) => items.map((item) => item.getAttribute('data-kit-ui-id')))
-  step('Home, then upstream\'s nine menus, in order', JSON.stringify(menuLabels) === JSON.stringify(['tab:home', ...['File', 'Edit', 'Clip', 'Sequence', 'Markers', 'Graphics and Titles', 'View', 'Window', 'Help'].map((menu) => `menu:${menu}`)]), JSON.stringify(menuLabels))
+  // File is always the first tab (owner, 2026-12-04), then Home and the other menus.
+  step('File, Home, then the other eight menus, in order', JSON.stringify(menuLabels) === JSON.stringify(['menu:File', 'tab:home', ...['Edit', 'Clip', 'Sequence', 'Markers', 'Graphics and Titles', 'View', 'Window', 'Help'].map((menu) => `menu:${menu}`)]), JSON.stringify(menuLabels))
   await kit.getByTestId('film-menu-File').click()
   const fileRows = await kit.locator('[role="menu"] [data-kit-ui-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-kit-ui-id')))
   await page.keyboard.press('Escape')
