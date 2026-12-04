@@ -1076,7 +1076,13 @@ fn scanner_audits_every_other_receiver_of_a_session_method_name() {
     // shortcuts.rs:1169-1170 call the ShortcutMap field.
     // kdm_bridge.rs:164-176: Session::blobs/add_blobs hand the replica's (FilmSession's) LUT
     // blobs through; `ensure_kdm()?` and `kdm` are the replica there too.
+    // kdm_bridge.rs file_bytes / add_asset: `kdm` is the replica (FilmSession) there too;
+    // comments.rs: `thread` is the SDK's comment thread (reviewed 2026-12-04, owner delegated).
     let reviewed = BTreeSet::from([
+        ("comments", "thread", "anchor"),
+        ("kdm_bridge", "kdm", "add_asset"),
+        ("kdm_bridge", "kdm", "blobs"),
+        ("kdm_bridge", "kdm", "snapshot"),
         ("kdm_bridge", "kdm", "add_blobs"),
         ("kdm_bridge", "ensure_kdm()?", "blobs"),
         ("kdm_bridge", "kdm", "import_changes"),
