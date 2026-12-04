@@ -682,6 +682,12 @@ Both run the engine's commands by the same ids.
   (`web/src/filmUi.ts`, for example `control:source.drag.video`).
 - **UI state** that is not project data (tool, workspace, zoom, scroll, monitor settings) belongs
   to the editor (for example `web/src/monitors/monitorView.ts`), not to the engine.
+- **View state** (Kit UI protocol 7n): the person's view of the project, `{ v: 1, page, view }`,
+  is kept by the host, never in the `.kfilm` (`web/src/session/viewState.ts`,
+  `bindings/wasm/src/view_state.rs`). `page` is the sequence shown (`sequence:<id>`); `view` holds
+  the open sequence tabs, the nest toggle and each sequence's zoom, scroll and track heights. It
+  is written at once when another sequence is shown, a second after the view rests, when the page
+  goes away and after each save, and put back (`restoreView`, no edit) when the project opens.
 - **Panels with engine data**: Scopes (`scope.read` returns the same
   scopes as numbers), Metadata (`metadata.get` / `metadata.set`, one undo step per edit, stored in
   `ProjectItem::metadata`), Events (`event.list` / `event.clear`), Progress (`job.list` /
