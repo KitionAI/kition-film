@@ -161,53 +161,25 @@ async fn new_sequence_media_ignores_an_unused_channel_format() {
     f.shutdown().await;
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn full_source_copy_uses_the_true_end_of_an_unsorted_loaded_track() {
-    let mut failures = Vec::new();
-    for related in [true, false] {
-        let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
-        let media = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].clone();
-        let source = doc.execute("sequence.new", json!({"name":"Unsorted source","video":1,"audio":0})).unwrap()["sequence"].as_u64().unwrap();
-        doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
-        doc.execute("timeline.place", json!({"item":media,"track":"V1","time":2*SECOND})).unwrap();
-        let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
-        rewrite(&f.file(), |p| p.sequence_mut(ItemId(source)).unwrap().video_tracks[0].items.reverse());
-        let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
-        f.kits
-            .execute(
-                kition_kits::Caller::User,
-                view.kit_id,
-                &view.document_id,
-                "sequence.nestSequences",
-                json!({"on":false}).as_object().unwrap().clone(),
-            )
-            .await
-            .unwrap();
-        let (_, basis) = f.inspect().await;
-        rewrite(&f.file(), |p| {
-            let track = &mut p.sequence_mut(ItemId(source)).unwrap().video_tracks[0];
-            if related {
-                track.items.iter_mut().find(|clip| clip.start.0 == 2 * SECOND).unwrap().name = "Copied far name".into();
-            } else {
-                track.name = "Uncopied lane name".into();
-            }
-        });
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.new","params":{"name":"New","fromItem":source}}]})).await;
-        if related {
-            if !matches!(result, Err(ref e) if e["error"]["code"] == "conflict") {
-                failures.push("a copied far clip's changed name applied".to_owned());
-            }
-        } else {
-            let applied = result.unwrap_or_else(|e| panic!("source order does not make a lane name copied: {}", e["error"]));
-            let id = applied["completed"][0]["result"]["sequence"].as_u64().unwrap();
-            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-            assert_eq!(saved.project.sequence(ItemId(id)).unwrap().video_tracks[0].items.len(), 2);
-        }
-        f.shutdown().await;
-    }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+// The container reads every track back in time order, so an unsorted track cannot be planted
+// through the file (owner approved 2026-12-04: replaces the test that planted one).
+#[test]
+fn a_track_written_out_of_order_reads_back_in_time_order() {
+    let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
+    let media = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].clone();
+    let source = doc.execute("sequence.new", json!({"name":"Unsorted source","video":1,"audio":0})).unwrap()["sequence"].as_u64().unwrap();
+    doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
+    doc.execute("timeline.place", json!({"item":media,"track":"V1","time":2*SECOND})).unwrap();
+    let opened = kdm_model::file::open_file(&doc.save(None).unwrap()).unwrap();
+    let mut project = opened.project.clone();
+    project.sequence_mut(ItemId(source)).unwrap().video_tracks[0].items.reverse();
+    let mut session = opened.session;
+    session.record(&kition_kit::kdm::Origin::person("person:outside"), &project).unwrap();
+    let bytes = kdm_model::file::save_file(&session, Some(&opened.base)).unwrap();
+    let read = kdm_model::file::decode(&bytes).unwrap().project;
+    let starts: Vec<i64> = read.sequence(ItemId(source)).unwrap().video_tracks[0].items.iter().map(|clip| clip.start.0).collect();
+    assert_eq!(starts, vec![0, 2 * SECOND]);
 }
-
 #[test]
 fn new_sequence_from_item_failure_preserves_project_context_and_redo() {
     let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
