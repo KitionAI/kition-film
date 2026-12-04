@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib'
 import { test, expect } from './fixtures.mjs'
 
 // A project changed outside Kition keeps its replica (Kit UI protocol UI-R1, section 7: the
@@ -12,6 +13,79 @@ const SCHEMA = JSON.parse(readFileSync(new URL('../../../crates/kdm/kdm-model/mo
 const version = page => page.evaluate(path => window.devHost.files.get(path).version, PATH)
 const bytes = page => page.evaluate(path => Array.from(new Uint8Array(window.devHost.files.get(path).bytes)), PATH)
 const text = list => Buffer.from(list).toString('utf8')
+
+// A .kfilm is a ZIP container: its entries from the central directory (name, method, flags, CRC
+// and sizes, and where its local header starts).
+function zipEntries(zip) {
+  let end = zip.length - 22
+  while (end >= 0 && zip.readUInt32LE(end) !== 0x06054b50) end -= 1
+  const entries = []
+  for (let at = zip.readUInt32LE(end + 16), left = zip.readUInt16LE(end + 10); left > 0; left -= 1) {
+    const nameLength = zip.readUInt16LE(at + 28)
+    const length = 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32)
+    entries.push({ central: zip.subarray(at, at + length), name: zip.toString('utf8', at + 46, at + 46 + nameLength), flags: zip.readUInt16LE(at + 8), method: zip.readUInt16LE(at + 10), size: zip.readUInt32LE(at + 20), offset: zip.readUInt32LE(at + 42) })
+    at += length
+  }
+  return entries
+}
+const entryData = (zip, entry) => {
+  const start = entry.offset + 30 + zip.readUInt16LE(entry.offset + 26) + zip.readUInt16LE(entry.offset + 28)
+  return zip.subarray(start, start + entry.size)
+}
+/** The text of `content.json`, the project's content in a saved .kfilm. */
+function contentText(list) {
+  const zip = Buffer.from(list)
+  const entry = zipEntries(zip).find(each => each.name === 'content.json')
+  const data = entryData(zip, entry)
+  return (entry.method === 8 ? inflateRawSync(data) : data).toString('utf8')
+}
+/** The .kfilm `list` with `content.json` holding `content` (deflated); every other entry as it was. */
+function withContent(list, content) {
+  const zip = Buffer.from(list)
+  const parts = []
+  const central = []
+  let offset = 0
+  for (const entry of zipEntries(zip)) {
+    // Entries written with a data descriptor would need it copied too; the container writes none.
+    if (entry.flags & 8) throw new Error(`${entry.name} has a data descriptor`)
+    let local = zip.subarray(entry.offset, entry.offset + 30 + zip.readUInt16LE(entry.offset + 26) + zip.readUInt16LE(entry.offset + 28) + entry.size)
+    let record = Buffer.from(entry.central)
+    if (entry.name === 'content.json') {
+      const raw = Buffer.from(content, 'utf8')
+      const data = deflateRawSync(raw)
+      const name = Buffer.from(entry.name, 'utf8')
+      const header = Buffer.alloc(30)
+      zip.copy(header, 0, entry.offset, entry.offset + 30)
+      header.writeUInt16LE(8, 8)
+      header.writeUInt32LE(crc32(raw), 14)
+      header.writeUInt32LE(data.length, 18)
+      header.writeUInt32LE(raw.length, 22)
+      header.writeUInt16LE(name.length, 26)
+      header.writeUInt16LE(0, 28)
+      local = Buffer.concat([header, name, data])
+      record = Buffer.concat([entry.central.subarray(0, 46), name])
+      record.writeUInt16LE(8, 10)
+      record.writeUInt32LE(crc32(raw), 16)
+      record.writeUInt32LE(data.length, 20)
+      record.writeUInt32LE(raw.length, 24)
+      record.writeUInt16LE(name.length, 28)
+      record.writeUInt16LE(0, 30)
+      record.writeUInt16LE(0, 32)
+    }
+    record.writeUInt32LE(offset, 42)
+    parts.push(local)
+    central.push(record)
+    offset += local.length
+  }
+  const directory = Buffer.concat(central)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(central.length, 8)
+  end.writeUInt16LE(central.length, 10)
+  end.writeUInt32LE(directory.length, 12)
+  end.writeUInt32LE(offset, 16)
+  return Array.from(Buffer.concat([...parts, directory, end]))
+}
 
 async function save(film, page) {
   const before = await version(page)
@@ -37,10 +111,11 @@ test('UI-R1 a .kfilm changed outside merges into the stored replica as one impor
   expect(typeof id === 'string' && id.length > 0, `the document has a replica id: ${id}`).toBe(true)
   const root = JSON.stringify((await film.details()).project.root)
 
-  // Another program renames the sequence in the file; the document reopens with the stored replica.
-  const saved = text(await bytes(page))
+  // Another program renames the sequence in the file (its content.json); the document reopens with the stored replica.
+  const file = await bytes(page)
+  const saved = contentText(file)
   expect(saved).toContain('"name":"Sequence 01"')
-  const changed = Array.from(Buffer.from(saved.replace('"name":"Sequence 01"', '"name":"Changed outside"'), 'utf8'))
+  const changed = withContent(file, saved.replace('"name":"Sequence 01"', '"name":"Changed outside"'))
   await page.evaluate(list => window.devHost.reopenChanged(new Uint8Array(list).buffer), changed)
   await expect.poll(async () => JSON.stringify((await film.details()) ?? null).includes('Changed outside'), { timeout: 45_000 }).toBe(true)
   await film.kit.getByTestId('film-program-zoom').waitFor()
@@ -59,14 +134,15 @@ test('UI-R1 a .kfilm changed outside merges into the stored replica as one impor
   const kept = await page.evaluate(path => window.devHost.history.checkpoints(path), PATH)
   expect(kept.some(entry => entry.id === checkpoint.id), `the earlier checkpoint stays: ${JSON.stringify(kept)}`).toBe(true)
 
-  // The control: the same file opened alone (its replica dropped) starts another replica.
+  // The control: the same file opened alone (its replica dropped) is the same document, named by
+  // the docId the file holds, without the stored replica's earlier history.
   const current = await bytes(page)
   await page.evaluate(([path, list]) => window.devHost.open(path, new Uint8Array(list).buffer), [PATH, current])
   await expect.poll(() => film.frame()?.evaluate(() => typeof window.filmPreview?.run === 'function').catch(() => false), { timeout: 45_000 }).toBe(true)
   await expect.poll(async () => JSON.stringify((await film.details()) ?? null).includes('Changed outside'), { timeout: 45_000 }).toBe(true)
   const alone = await changesSince()
   expect(alone.changes, 'a file opened alone does not hold the earlier version').toBeNull()
-  expect(await docId(), 'a file opened alone has another replica').not.toBe(id)
+  expect(await docId(), 'a file opened alone keeps the docId the file names').toBe(id)
 })
 
 test('7n the open sequence is the person\'s view state, kept by the host and put back on reopening, never in the file', async ({ film, page }) => {
