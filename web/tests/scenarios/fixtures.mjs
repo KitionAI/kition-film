@@ -93,8 +93,10 @@ export const test = base.extend({
       async menu(command) {
         const row = menuRows.find(each => each.command === command)
         expect(row, `menu route for ${command}`).toBeTruthy()
-        await this.kit.getByTestId(`film-menu-${row.path[0]}`).click()
-        for (let depth = 2; depth <= row.path.length; depth += 1) await this.kit.locator(`[data-kit-ui-id="menu:${row.path.slice(0, depth).join('/')}"]`).hover()
+        // In the redesigned frame Film's own File ▸ New ▸ is File ▸ New Item ▸, beside the host's New.
+        const path = row.path[0] === 'File' && row.path[1] === 'New' ? ['File', 'New Item', ...row.path.slice(2)] : row.path
+        await this.kit.getByTestId(`film-menu-${path[0]}`).click()
+        for (let depth = 2; depth <= path.length; depth += 1) await this.kit.locator(`[data-kit-ui-id="menu:${path.slice(0, depth).join('/')}"]`).hover()
         await this.kit.locator(`[data-testid="film-cmd-${command}"], [data-testid="film-control-${command}"]`).first().click()
       },
       async undo() { await this.focus(); await page.keyboard.press('ControlOrMeta+z') },

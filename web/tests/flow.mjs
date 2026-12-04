@@ -41,6 +41,14 @@ const pattern = (template, holes = {}, { start = false, end = false } = {}) =>
   new RegExp(`${start ? '^' : ''}${Object.entries(holes).reduce((text, [name, hole]) => text.replaceAll(escapeRegExp(`{${name}}`), () => hole), escapeRegExp(template))}${end ? '$' : ''}`)
 // The manifest with its commands under the engine's ids (`parity/renames.ts`).
 const manifest = kitManifest(JSON.parse(readFileSync(new URL('../parity/film-upstream.json', import.meta.url), 'utf8')))
+/**
+ * The submenu rows to hover, as their `menu:` ids, on the way to an upstream menu row. In the
+ * redesigned frame Film's own File ▸ New ▸ is File ▸ New Item ▸, beside the host's New.
+ */
+const menuRoute = (row) => {
+  const path = row.path[0] === 'File' && row.path[1] === 'New' ? ['File', 'New Item', ...row.path.slice(2)] : row.path
+  return path.slice(1).map((_, at) => path.slice(0, at + 2).join('/'))
+}
 // Vite's root and config come from this file's place, so the flow runs from any directory.
 const web = fileURLToPath(new URL('..', import.meta.url))
 // No HMR and no file watching: another session's edit of web/src or a linked kit-editor file would
@@ -2696,7 +2704,7 @@ try {
       const fromMenu = async (command) => {
         const row = manifest.menus.find((each) => each.command === command)
         await kit.getByTestId(`film-menu-${row.path[0]}`).click()
-        for (let depth = 2; depth <= row.path.length; depth += 1) await kit.locator(`[data-kit-ui-id="menu:${row.path.slice(0, depth).join('/')}"]`).hover()
+        for (const key of menuRoute(row)) await kit.locator(`[data-kit-ui-id="menu:${key}"]`).hover()
         await kit.locator(`[data-testid="film-cmd-${command}"], [data-testid="film-control-${command}"]`).first().click()
       }
       const middle = A.start + Math.floor(A.duration / 2 / frameTicks) * frameTicks
@@ -2998,7 +3006,7 @@ try {
       const fromMenu = async (command) => {
         const row = manifest.menus.find((each) => each.command === command)
         await kit.getByTestId(`film-menu-${row.path[0]}`).click()
-        for (let depth = 2; depth <= row.path.length; depth += 1) await kit.locator(`[data-kit-ui-id="menu:${row.path.slice(0, depth).join('/')}"]`).hover()
+        for (const key of menuRoute(row)) await kit.locator(`[data-kit-ui-id="menu:${key}"]`).hover()
         await kit.locator(`[data-testid="film-cmd-${command}"], [data-testid="film-control-${command}"]`).first().click()
       }
       /** Every item of a project tree (`inspect()`'s root): `{item, name, …}`. */
@@ -3338,7 +3346,7 @@ try {
       const fromMenu = async (command) => {
         const row = manifest.menus.find((each) => each.command === command)
         await kit.getByTestId(`film-menu-${row.path[0]}`).click()
-        for (let depth = 2; depth <= row.path.length; depth += 1) await kit.locator(`[data-kit-ui-id="menu:${row.path.slice(0, depth).join('/')}"]`).hover()
+        for (const key of menuRoute(row)) await kit.locator(`[data-kit-ui-id="menu:${key}"]`).hover()
         await kit.locator(`[data-testid="film-cmd-${command}"], [data-testid="film-control-${command}"]`).first().click()
       }
       const open = (command, prefix) => async () => {
@@ -3599,7 +3607,7 @@ try {
       const fromMenu = async (command) => {
         const row = manifest.menus.find((each) => each.command === command)
         await kit.getByTestId(`film-menu-${row.path[0]}`).click()
-        for (let depth = 2; depth <= row.path.length; depth += 1) await kit.locator(`[data-kit-ui-id="menu:${row.path.slice(0, depth).join('/')}"]`).hover()
+        for (const key of menuRoute(row)) await kit.locator(`[data-kit-ui-id="menu:${key}"]`).hover()
         await kit.locator(`[data-testid="film-cmd-${command}"], [data-testid="film-control-${command}"]`).first().click()
       }
       const open = (command, prefix) => async () => {
@@ -3920,7 +3928,7 @@ try {
       const fromMenu = async (command) => {
         const row = manifest.menus.find((each) => each.command === command)
         await kit.getByTestId(`film-menu-${row.path[0]}`).click()
-        for (let depth = 2; depth <= row.path.length; depth += 1) await kit.locator(`[data-kit-ui-id="menu:${row.path.slice(0, depth).join('/')}"]`).hover()
+        for (const key of menuRoute(row)) await kit.locator(`[data-kit-ui-id="menu:${key}"]`).hover()
         await kit.locator(`[data-testid="film-cmd-${command}"], [data-testid="film-control-${command}"]`).first().click()
       }
       const itemsOf = (node) => [...(node?.item != null ? [node] : []), ...(node?.children ?? []).flatMap(itemsOf)]
@@ -4173,7 +4181,7 @@ try {
       const fromMenu = async (command) => {
         const row = manifest.menus.find((each) => each.command === command)
         await kit.getByTestId(`film-menu-${row.path[0]}`).click()
-        for (let depth = 2; depth <= row.path.length; depth += 1) await kit.locator(`[data-kit-ui-id="menu:${row.path.slice(0, depth).join('/')}"]`).hover()
+        for (const key of menuRoute(row)) await kit.locator(`[data-kit-ui-id="menu:${key}"]`).hover()
         await kit.locator(`[data-testid="film-cmd-${command}"], [data-testid="film-control-${command}"]`).first().click()
       }
       const T = (await details()).ticksPerSecond ?? 254_016_000_000
@@ -4473,7 +4481,7 @@ try {
       const fromMenu = async (command) => {
         const row = manifest.menus.find((each) => each.command === command)
         await kit.getByTestId(`film-menu-${row.path[0]}`).click()
-        for (let depth = 2; depth <= row.path.length; depth += 1) await kit.locator(`[data-kit-ui-id="menu:${row.path.slice(0, depth).join('/')}"]`).hover()
+        for (const key of menuRoute(row)) await kit.locator(`[data-kit-ui-id="menu:${key}"]`).hover()
         await kit.locator(`[data-testid="film-cmd-${command}"], [data-testid="film-control-${command}"]`).first().click()
       }
       const closeDialogNow = async () => {
