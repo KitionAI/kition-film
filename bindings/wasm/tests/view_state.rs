@@ -36,7 +36,8 @@ fn two_sessions_that_open_the_same_file_and_save_without_editing_write_byte_iden
     let (saved_a, saved_b) = (a.save(None).unwrap(), b.save(None).unwrap());
     assert_eq!(saved_a, saved_b, "the same bytes");
     assert_eq!(saved_a, file, "the file's own bytes");
-    let text = String::from_utf8(saved_b).unwrap();
+    // The container's content (`content.json`): the project the file holds.
+    let text = String::from_utf8(kdm_model::file::embedded_replica(&saved_b).unwrap().unwrap()).unwrap();
     for private in ["open_sequences", "active_sequence", "\"view\"", "\"pps\"", "sequences_as_clips"] {
         assert!(!text.contains(private), "the file holds no view state ({private})");
     }
