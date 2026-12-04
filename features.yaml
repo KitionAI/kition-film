@@ -149,9 +149,9 @@ features:
     dimension: [collab, data-safety]
     priority: P0
     status: partial
-    paths: [crates/kdm/kdm-model/src/asset.rs, crates/kdm/kdm-model/src/objects.rs, crates/kdm/kdm-model/src/session.rs, crates/kdm/kdm-model/src/file.rs, bindings/wasm/src/collab.rs, web/src/assets.ts, web/src/session/assetGate.ts]
+    paths: [crates/kdm/kdm-model/src/asset.rs, crates/kdm/kdm-model/src/objects.rs, web/tests/links.mjs, crates/kdm/kdm-model/src/session.rs, crates/kdm/kdm-model/src/file.rs, bindings/wasm/src/collab.rs, web/src/assets.ts, web/src/session/assetGate.ts]
     gap: The .kfilm file still keeps each LUT's text beside its content (assets/<sha256>) until the headless kit can read assets from the host (kition-headless has no asset.get). Media files stay workspace files referenced by path.
-    cases: [film.assets/no-bytes-in-batches]
+    cases: [film.assets/no-bytes-in-batches, film.assets/media-links]
     since: "2026-12-04"
   - id: film.review.comments
     title: "Comment threads on a clip or at a time of a sequence, apart from markers: the frame's comments panel, pins on the Timeline's ruler, comment.* commands"

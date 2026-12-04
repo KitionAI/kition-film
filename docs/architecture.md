@@ -557,6 +557,11 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
   and its reference is kept), and refuses importing a LUT where the host keeps no assets. The
   `.kfilm` keeps the text beside its content (`assets/<sha256>`) until the headless kit can read
   assets from the host.
+- **Media files are links.** A clip's media and proxy files stay workspace files, referenced by the
+  path relative to the project (`../clips/a.mov`) with their size and fingerprint. The engine's
+  extra `linksOf` answers them (KitLinks LK1: `{ id: "item:<id>", kind: "media", target: { path } }`,
+  reading no file), and the editor reports them to a host that lists `links` (`links/changed`, LK4,
+  `createLinkReporter`), so Kition packs them with a copy sent to someone else.
 
 ### 5.4 Multi-camera and synchronisation
 

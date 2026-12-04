@@ -1785,6 +1785,13 @@ pub mod web {
             self.0.add_blobs(bytes).map_err(error)
         }
 
+        /// The project's outgoing links (KitLinks LK1), JSON: its media and proxy files by their
+        /// document-relative paths.
+        #[wasm_bindgen(js_name = linksOf)]
+        pub fn links_of(&self) -> String {
+            self.0.links_of().to_string()
+        }
+
         /// Every asset the project names, JSON `[{"ref", "mime"}]` (the text of its LUTs).
         pub fn assets(&self) -> String {
             self.0.assets().to_string()

@@ -166,6 +166,26 @@ impl FilmDocument {
         Ok(result)
     }
 
+    /// The project's outgoing links (KitLinks 1.0 LK1, the engine extra `linksOf`): every media
+    /// file and proxy file its items reference, by the document-relative path the project stores,
+    /// in the project's item order, `[{id, kind: "media", target: {path}, text}]`. Generators and
+    /// LUTs (assets) are no links. Reads no file.
+    pub fn links_of(&self) -> Value {
+        let mut links = Vec::new();
+        for (id, item) in &self.session.project.items {
+            let kition_film_engine::project::ItemKind::Media(media) = &item.kind else { continue };
+            if let kition_film_engine::project::MediaRef::File { path } = &media.media {
+                links.push(serde_json::json!({ "id": format!("item:{}", id.0), "kind": "media", "target": { "path": path }, "text": item.name }));
+            }
+            if let Some(kition_film_engine::project::MediaRef::File { path }) = &media.proxy {
+                links.push(
+                    serde_json::json!({ "id": format!("item:{}/proxy", id.0), "kind": "media", "target": { "path": path }, "text": item.name }),
+                );
+            }
+        }
+        Value::Array(links)
+    }
+
     /// The blobs a change needs: none, an empty bundle. The text of a LUT is a reference to an
     /// asset the host keeps, and every replica reads the bytes from the host
     /// ([`FilmDocument::add_asset`]).

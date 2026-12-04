@@ -1,0 +1,29 @@
+format: 1
+id: film.assets/media-links
+feature: film.assets
+intent: >-
+  A project's media files stay workspace files referenced by path; the project reports them as its
+  outgoing links (KitLinks LK1 and LK4): the engine's linksOf answers each media and proxy file by
+  the document-relative path the project stores (a generator is no link), and the editor sends them
+  to a host that lists `links` after the project opens and after a change, only when they changed,
+  so a host can pack them with a copy it sends.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/links.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: links, filter: the_sample_links_its_clip_by_a_document_relative_path }
+  - exec:
+      cmd: [node, web/tests/links.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/links.mjs, webkit]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-04"
+timeout_s: 300
+requires: [chromium, webkit]

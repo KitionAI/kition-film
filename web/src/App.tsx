@@ -10,6 +10,7 @@ import {
   KitEditorProvider,
   WorkspaceLayout,
   createKitStrings,
+  createLinkReporter,
   editsDocument,
   fileTab,
   formatTimecode,
@@ -802,6 +803,11 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         : null,
     [assetStore, assetDoc],
   )
+  // The project's outgoing links (its media files by document-relative path) reported to the host
+  // (KitLinks LK4): after it opens and after every change, only when they changed; Kition packs
+  // them with a copy sent to someone else.
+  const linkReporter = useMemo(() => createLinkReporter(host), [host])
+  useEffect(() => () => linkReporter.close(), [linkReporter])
   const assetRun = session.run
   const assetRevision = session.info?.revision ?? null
   useEffect(() => {
@@ -811,6 +817,13 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         if (took) void assetRun('job.list', {}).catch(() => undefined)
       })
   }, [assetRevision, filmAssets, assetRun])
+  useEffect(() => {
+    if (!assetDoc || !linkReporter.available) return
+    void assetDoc
+      .invoke<string>('linksOf')
+      .then((text) => linkReporter.report(JSON.parse(text)))
+      .catch(() => undefined)
+  }, [assetDoc, assetRevision, linkReporter])
   // The status bar's message (upstream's `app.ui.status`): why the last command failed, or what
   // an export did. As upstream, it clears after 8 seconds or when the status bar is clicked;
   // kit-editor's failures (menus, dialogs, panels) come here too. Only the engine's own toasts
