@@ -144,6 +144,15 @@ features:
     paths: [bindings/headless/src/main.rs, crates/kdm/kdm-model/src/file.rs, crates/formats/format/src/container.rs, kit.json]
     cases: [film.platform.document-identity/no-replica, film.platform.document-identity/fork]
     since: "2026-11-20"
+  - id: film.assets
+    title: "The text of a LUT is a reference to the host's assets (kition-asset:<sha256>): changes carry no bytes, the editor keeps the bytes in the host's store and hands the engine those it lacks"
+    dimension: [collab, data-safety]
+    priority: P0
+    status: partial
+    paths: [crates/kdm/kdm-model/src/asset.rs, crates/kdm/kdm-model/src/objects.rs, crates/kdm/kdm-model/src/session.rs, crates/kdm/kdm-model/src/file.rs, bindings/wasm/src/collab.rs, web/src/assets.ts, web/src/session/assetGate.ts]
+    gap: The .kfilm file still keeps each LUT's text beside its content (assets/<sha256>) until the headless kit can read assets from the host (kition-headless has no asset.get). Media files stay workspace files referenced by path.
+    cases: [film.assets/no-bytes-in-batches]
+    since: "2026-12-04"
   - id: film.view.state
     title: "The person's view (the open sequence tabs, the active one, the nest toggle, each sequence's zoom and scroll) is their view state, kept by the host (Kit UI protocol 7n, capability view-state), never in the .kfilm: two sessions that open the same file and save without an edit write the same bytes"
     dimension: [platform, data-safety]

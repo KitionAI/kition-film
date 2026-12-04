@@ -8,9 +8,12 @@
 //! (`crates/kition-kit/src/session/web.rs`), so Kition's host code is the same for every kit. The
 //! wasm bindings live in [`crate::web`].
 //!
-//! Media are referenced by path, never embedded; the replica's only blobs are the text of the
-//! project's LUTs. [`FilmDocument::blobs`] answers them and [`FilmDocument::add_blobs`] takes a
-//! peer's, as a host's generic replica code expects.
+//! A project's changes carry no bytes: media are workspace files referenced by path, and the text
+//! of a LUT is a reference to an asset the host keeps (`kition-asset:<sha256>`, the kit asset
+//! standard), so the blob bundles of the SDK's contract ([`FilmDocument::blobs`],
+//! [`FilmDocument::add_blobs`]) are always empty. The editor keeps the project's assets in the
+//! host's store ([`FilmDocument::assets`], [`FilmDocument::asset_bytes`]) and hands the engine the
+//! bytes it lacks ([`FilmDocument::wanted_assets`], [`FilmDocument::add_asset`]).
 
 use std::sync::Arc;
 
@@ -34,8 +37,8 @@ impl FilmDocument {
     pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         let services = Arc::new(KitServices::default());
         let restored = (|| -> Result<Session, String> {
+            check_no_blobs(blobs)?;
             let mut session = Session::for_host(services.clone());
-            session.add_blobs(blobs).map_err(|error| error.to_string())?;
             if bytes.is_empty() {
                 session.open_snapshot(snapshot).map_err(|error| error.to_string())?;
                 // No file, so no saved view either: the first sequence is open, as for a file without one.
@@ -160,16 +163,55 @@ impl FilmDocument {
         Ok(result)
     }
 
-    /// Every blob the project's replica references (the text of its LUTs), encoded for a peer's
-    /// [`FilmDocument::add_blobs`].
+    /// The blobs a change needs: none, an empty bundle. The text of a LUT is a reference to an
+    /// asset the host keeps, and every replica reads the bytes from the host
+    /// ([`FilmDocument::add_asset`]).
     pub fn blobs(&mut self) -> Result<Vec<u8>, String> {
-        self.session.blobs().map_err(|error| error.to_string())
+        Ok(Vec::new())
     }
 
-    /// Adds a peer's blobs (from their [`FilmDocument::blobs`]), for the changes a host imports
-    /// right after.
+    /// Takes a peer's blobs: changes carry none, so only an empty bundle is accepted.
     pub fn add_blobs(&mut self, bytes: &[u8]) -> Result<(), String> {
-        self.session.add_blobs(bytes).map_err(|error| error.to_string())
+        check_no_blobs(bytes)
+    }
+
+    /// Every asset the project names, `[{"ref", "mime"}]` sorted by reference: the text of its
+    /// LUTs (`kition-asset:<sha256>`). The editor keeps each in the host's store (`asset.put`, with
+    /// [`FilmDocument::asset_bytes`]) so other replicas and later sessions read them from there.
+    pub fn assets(&self) -> Value {
+        Value::Array(
+            self.session
+                .assets()
+                .into_iter()
+                .map(|hash| serde_json::json!({ "ref": kdm_model::asset::asset_ref(&hash), "mime": "text/plain" }))
+                .collect(),
+        )
+    }
+
+    /// The bytes of the asset `reference` names, when the project holds them (empty otherwise).
+    pub fn asset_bytes(&self, reference: &str) -> Vec<u8> {
+        kdm_model::asset::asset_hash_of(reference).and_then(|hash| self.session.asset_bytes(hash)).unwrap_or_default()
+    }
+
+    /// The references of the assets the project names whose bytes the engine was not given (a LUT
+    /// a collaborator imported, a project opened from its replica): the editor reads them from the
+    /// host's store and hands them over ([`FilmDocument::add_asset`]).
+    pub fn wanted_assets(&self) -> Vec<String> {
+        self.session.wanted_assets().iter().map(|hash| kdm_model::asset::asset_ref(hash)).collect()
+    }
+
+    /// Gives the engine the bytes of the asset `reference` names, read from the host's store; not
+    /// an edit. Answers whether the project changed (it was waiting for them). Bytes that do not
+    /// hash to the reference are refused.
+    pub fn add_asset(&mut self, reference: &str, bytes: &[u8]) -> Result<bool, String> {
+        let hash = kdm_model::asset::asset_hash_of(reference)
+            .ok_or_else(|| format!("invalid-params: {reference:?} is not a kition-asset:<sha256> reference"))?
+            .to_owned();
+        let took = self.session.add_asset(&hash, bytes).map_err(|error| error.to_string())?;
+        if took {
+            self.settle();
+        }
+        Ok(took)
     }
 
     /// How many times the project left its replica because it refused a write or an undo (a
@@ -209,7 +251,7 @@ impl kition_kit::session::model::ReplicaPort for FilmDocument {
         let before = Replica::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
         let mut after = Replica::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
         after.import_changes(bytes).map_err(|e| e.to_string())?;
-        let blobs = kdm_model::decode_blobs(&self.blobs()?).map_err(|e| e.to_string())?;
+        let blobs = kdm_model::decode_blobs(&self.session.blobs().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         kdm_model::check_model_edits(&before, &after, &blobs).map_err(|e| e.to_string())?;
         self.import_changes(bytes).map(|_| ())
     }
@@ -224,14 +266,15 @@ impl kition_kit::session::model::ReplicaPort for FilmDocument {
 
     /// A shared project with no file yet (a server's headless kit opening a sync room): the
     /// replica alone, failing rather than falling back to an empty project as
-    /// [`FilmDocument::open_with_replica`] does. `blobs` hold the text of the replica's LUTs.
+    /// [`FilmDocument::open_with_replica`] does. `blobs` is an empty bundle: the text of the
+    /// replica's LUTs comes from the host's asset store ([`FilmDocument::add_asset`]).
     fn model_open_replica(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         if snapshot.is_empty() {
             return Err("no replica to open".into());
         }
+        check_no_blobs(blobs)?;
         let services = Arc::new(KitServices::default());
         let mut session = Session::for_host(services.clone());
-        session.add_blobs(blobs).map_err(|error| error.to_string())?;
         session.open_snapshot(snapshot).map_err(|error| error.to_string())?;
         let first = session.project.sequences().next().map(|item| item.id);
         session.state.active_sequence = first;
@@ -240,6 +283,15 @@ impl kition_kit::session::model::ReplicaPort for FilmDocument {
         let mut doc = Self { session, name: name.to_owned(), services };
         doc.settle();
         Ok(doc)
+    }
+}
+
+/// A project's changes carry no blobs: an empty bundle is fine, anything else is refused.
+fn check_no_blobs(blobs: &[u8]) -> Result<(), String> {
+    if blobs.is_empty() {
+        Ok(())
+    } else {
+        Err("a project's changes carry no blobs (a LUT's text is the host's asset); the bundle must be empty".into())
     }
 }
 

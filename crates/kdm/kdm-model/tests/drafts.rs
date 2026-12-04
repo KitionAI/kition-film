@@ -646,8 +646,10 @@ fn luts_from_both_sides_are_both_kept_with_their_text() {
     let mut texts: Vec<&str> = doc.project().luts.iter().map(|lut| &*lut.text).collect();
     texts.sort_unstable();
     assert_eq!(texts, ["LUT_3D_SIZE 2\n# a", "LUT_3D_SIZE 2\n# b"]);
-    // Without the text, a replica refuses to read rather than lose the LUT.
-    assert!(kdm_model::FilmSession::open_snapshot(&doc.snapshot().unwrap(), Default::default()).is_err());
+    // Without the text, a replica opens and wants it from the host's asset store; the reference
+    // is kept, so nothing of the LUT is lost.
+    let blind = kdm_model::FilmSession::open_snapshot(&doc.snapshot().unwrap(), Default::default()).unwrap();
+    assert_eq!(blind.wanted_assets().len(), 2);
     // The blobs travel as bytes.
     let decoded = kdm_model::decode_blobs(&kdm_model::encode_blobs(&doc.blobs())).unwrap();
     assert_eq!(decoded.0.len(), 2);

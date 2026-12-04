@@ -8,7 +8,8 @@
 //! what a command changed.
 //!
 //! Media files are referenced by path plus a fingerprint, never embedded as blobs; the text of a
-//! LUT imported into the project is a blob (`Lut.data`). Every field named by the schema
+//! LUT imported into the project is an asset the host keeps (`Lut.asset`, `kition-asset:<sha256>`,
+//! [`asset`]): a change carries the reference, never the bytes. Every field named by the schema
 //! (`model/schema.json`) merges at that field's own grain: the collections a person edits a piece
 //! at a time are objects and containers of their own (markers, caption tracks and captions, an
 //! effect's parameters by id, master effects, transcripts, source graphics, LUTs, search bins —
@@ -32,6 +33,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+pub mod asset;
 mod compare;
 mod edits;
 pub mod file;
@@ -162,6 +164,11 @@ impl FilmModel {
     /// See [`FilmModel::ids`].
     pub fn nodes(&self) -> &Nodes {
         &self.nodes
+    }
+
+    /// The local ids the view has given objects, for a reload that keeps them.
+    pub(crate) fn known(&self) -> &Known {
+        &self.known
     }
 }
 

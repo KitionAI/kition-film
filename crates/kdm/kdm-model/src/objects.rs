@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use kition_film_project::{Caption, CaptionTrack, EffectInstance, Marker, Param, ProjectLut, SearchBin, SourceGraphic, Transcript};
 use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
-use kition_kit::session::{BlobRef, BlobSource, sha256_hex};
+use kition_kit::session::{BlobSource, sha256_hex};
 use serde_json::{Map, Value, json};
 
 use crate::{kdm_err, tick};
@@ -747,23 +747,26 @@ pub(crate) fn read_source_graphic(replica: &Replica, item: &ObjectId) -> KdmResu
 
 // --- the project's LUTs and search bins --------------------------------------------------------
 
-/// The MIME type a LUT's file text is stored under.
-const LUT_MIME: &str = "text/plain";
+/// The MIME type a LUT's file text is kept under.
+pub(crate) const LUT_MIME: &str = "text/plain";
 
-/// The blob a LUT's file text is stored as.
-pub(crate) fn lut_blob(lut: &ProjectLut) -> BlobRef {
-    BlobRef { hash: sha256_hex(lut.text.as_bytes()), mime: LUT_MIME.to_owned(), size: lut.text.len() as u64 }
+/// The hash of a LUT's file text: the asset the replica names it by (`kition-asset:<sha256>`).
+pub(crate) fn lut_hash(lut: &ProjectLut) -> String {
+    sha256_hex(lut.text.as_bytes())
 }
 
 fn lut_registers(lut: &ProjectLut) -> KdmResult<Map<String, Value>> {
-    let mut fields = object_of(json!({ "id": lut.id, "name": lut.name, "format": lut.format, "data": to_value(&lut_blob(lut))? }));
+    let asset = crate::asset::asset_ref(&lut_hash(lut));
+    let mut fields = object_of(json!({ "id": lut.id, "name": lut.name, "format": lut.format, "asset": asset, "mime": LUT_MIME }));
     if let Some(path) = &lut.source_path {
         fields.insert("sourcePath".into(), json!(path));
     }
     Ok(fields)
 }
 
-/// Writes what differs between the project's LUTs `before` and `after`, matched by id.
+/// Writes what differs between the project's LUTs `before` and `after`, matched by id. A LUT
+/// whose text was not given yet (read as empty, [`read_luts`]) keeps its reference: only the
+/// registers that differ are written, and the text is never one of them unless it changed.
 pub(crate) fn diff_luts(tx: &mut Tx<'_>, project: &ObjectId, before: &[ProjectLut], after: &[ProjectLut]) -> KdmResult<bool> {
     if before == after {
         return Ok(false);
@@ -792,17 +795,20 @@ pub(crate) fn diff_luts(tx: &mut Tx<'_>, project: &ObjectId, before: &[ProjectLu
     Ok(wrote)
 }
 
-/// Reads the project's LUTs, each one's file text from `blobs`. A LUT whose text is not there is
-/// an error: reading it as empty would save a broken LUT over the person's.
+/// Reads the project's LUTs, each one's file text from `blobs` by the asset its reference names.
+/// A LUT whose text the session was not given yet (a collaborator's, a project opened from its
+/// replica) reads as empty text until the editor hands the bytes over from the host's asset
+/// store (`wanted_assets`, `add_asset`); its reference stays as it is.
 pub(crate) fn read_luts(replica: &Replica, project: &ObjectId, blobs: &dyn BlobSource) -> KdmResult<Vec<ProjectLut>> {
     let mut luts = Vec::new();
     for object in replica.list(project, "luts")? {
         if !replica.exists(&object) {
             continue;
         }
-        let blob: BlobRef = serde_json::from_value(replica.get(&object, "data")?).map_err(kdm_err)?;
-        let bytes = blobs.get(&blob.hash).ok_or_else(|| kdm_err(format!("the text of LUT `{}` is not available", blob.hash)))?;
-        let text = std::str::from_utf8(&bytes).map_err(kdm_err)?;
+        let text = match lut_asset(replica, &object).and_then(|hash| blobs.get(&hash)) {
+            Some(bytes) => std::str::from_utf8(&bytes).map_err(kdm_err)?.to_owned(),
+            None => String::new(),
+        };
         luts.push(ProjectLut {
             id: replica.get(&object, "id")?.as_str().unwrap_or_default().to_owned(),
             name: replica.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
@@ -814,15 +820,18 @@ pub(crate) fn read_luts(replica: &Replica, project: &ObjectId, blobs: &dyn BlobS
     Ok(luts)
 }
 
-/// The hashes of every LUT text a replica references.
+/// The hash of the asset a `Lut` object names.
+fn lut_asset(replica: &Replica, object: &ObjectId) -> Option<String> {
+    let value = replica.get(object, "asset").ok()?;
+    crate::asset::asset_hash_of(value.as_str()?).map(str::to_owned)
+}
+
+/// The hashes of every LUT text a replica references, sorted, each once.
 pub(crate) fn lut_hashes(replica: &Replica) -> Vec<String> {
-    replica
-        .objects_of_type("Lut")
-        .into_iter()
-        .filter_map(|object| replica.get(&object, "data").ok())
-        .filter_map(|value| serde_json::from_value::<BlobRef>(value).ok())
-        .map(|blob| blob.hash)
-        .collect()
+    let mut hashes: Vec<String> = replica.objects_of_type("Lut").into_iter().filter_map(|object| lut_asset(replica, &object)).collect();
+    hashes.sort();
+    hashes.dedup();
+    hashes
 }
 
 fn search_bin_registers(bin: &SearchBin) -> KdmResult<Map<String, Value>> {

@@ -548,8 +548,15 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
   shown tone mapped, and HDR values above SDR white never reach the display. The scopes of an HDR
   sequence show the working-space values (waveform in cd/m² on a PQ scale, BT.2020 vectorscope).
 - **LUTs.** The Color effect's Input LUT and Creative Look reference `lib:<id>` (the project's LUT library,
-  `Project::luts`, embedded `.cube`/`.3dl` text) or `builtin:<id>` (code-generated camera
-  conversions and looks).
+  `Project::luts`, the `.cube`/`.3dl` text) or `builtin:<id>` (code-generated camera
+  conversions and looks). In the replica a LUT's text is an asset the host keeps (`Lut.asset`,
+  `kition-asset:<sha256>`, the kit asset standard): a change carries the reference, never the
+  bytes, and the blob bundles (`blobs`, `addBlobs`) are empty. The engine answers `assets`,
+  `assetBytes`, `wantedAssets` and `addAsset`; the editor keeps each asset in the host's store and
+  hands the engine the text it lacks (`web/src/assets.ts`; until then the LUT reads as empty text
+  and its reference is kept), and refuses importing a LUT where the host keeps no assets. The
+  `.kfilm` keeps the text beside its content (`assets/<sha256>`) until the headless kit can read
+  assets from the host.
 
 ### 5.4 Multi-camera and synchronisation
 

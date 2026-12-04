@@ -206,6 +206,42 @@ impl Session {
         Ok(())
     }
 
+    /// The hashes of the assets the project names (the text of its LUTs, `kition-asset:<sha256>`
+    /// in the replica), sorted.
+    pub fn assets(&self) -> Vec<String> {
+        self.kdm.as_ref().map(FilmSession::assets).unwrap_or_default()
+    }
+
+    /// The bytes of the asset `hash`, when the session holds them.
+    pub fn asset_bytes(&self, hash: &str) -> Option<Vec<u8>> {
+        let kdm = self.kdm.as_ref()?;
+        kdm.blob_source().get(hash).map(|bytes| bytes.to_vec())
+    }
+
+    /// The hashes of the assets the project names whose bytes this session was not given (a LUT a
+    /// collaborator imported, a project opened from a replica): the editor reads them from the
+    /// host's store and hands them over ([`Session::add_asset`]).
+    pub fn wanted_assets(&self) -> Vec<String> {
+        self.kdm.as_ref().map(FilmSession::wanted_assets).unwrap_or_default()
+    }
+
+    /// Gives the project an asset's bytes, read from the host's store; not an edit (no history
+    /// step, no change). Answers whether the project changed (it was waiting for them). Bytes that
+    /// do not hash to `hash` are refused.
+    pub fn add_asset(&mut self, hash: &str, bytes: &[u8]) -> Result<bool> {
+        self.flush_kdm();
+        let kdm = self.kdm.as_mut().ok_or_else(no_replica)?;
+        if !kdm.add_asset(hash, bytes).map_err(kdm_error)? {
+            return Ok(false);
+        }
+        let project = view_of(kdm, self.project.next_id);
+        self.project = project.clone();
+        self.synced = project;
+        self.fix_state();
+        self.bump();
+        Ok(true)
+    }
+
     /// The replica's version (its own actor's and every peer's it has merged).
     pub fn version(&mut self) -> Result<Version> {
         Ok(self.ensure_kdm().ok_or_else(no_replica)?.version())

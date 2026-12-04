@@ -1,0 +1,32 @@
+format: 1
+id: film.assets/no-bytes-in-batches
+feature: film.assets
+intent: >-
+  A LUT imported into a project is a kition-asset:<sha256> reference in the replica; its changes
+  and snapshots carry the reference and none of the LUT's text. A replica opened without the bytes
+  reads the LUT as empty text and lists the reference as wanted until the bytes are handed over
+  from the host's store (bytes that do not hash to the reference are refused), then reads the
+  LUT; a rename made meanwhile keeps the reference. The .kfilm file keeps the text beside its
+  content (assets/<sha256>), so a program without the host's store opens it whole. The editor keeps
+  each asset in the host's store once, hands the engine the ones it lacks, and refuses importing a
+  LUT where the host keeps no assets.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/kdm/kdm-model/tests/assets.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kdm-model, test: assets, filter: a_lut_is_a_reference_and_its_change_carries_no_bytes }
+  - cargo-test: { package: kdm-model, test: assets, filter: the_file_keeps_the_text_of_its_luts }
+  - exec:
+      cmd: [node, --test, web/src/assets.test.mjs]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+timeout_s: 120
+since: "2026-12-04"

@@ -4,6 +4,7 @@ import type { Catalog } from '@kition/sdk/editor'
 const enUS: Catalog = {
   "noSequence": "This project has no sequence yet.",
   "leaseUnknown": "Not changed: Film could not tell what this edit changes, so it could not check whether someone else is editing it.",
+  "assetsUnavailable": "Not imported: this place keeps no files for the project, so a LUT imported here could not reach anyone else.",
   "import.done": "Imported {count} files",
   "import.some": "Imported {count} files; not imported: {failures}",
   "import.none": "Nothing was imported: {failures}",
@@ -136,6 +137,7 @@ const enUS: Catalog = {
 const zhCN: Catalog = {
   "noSequence": "这个项目还没有序列。",
   "leaseUnknown": "没有修改：无法确定这次修改会改动哪些内容，所以无法确认是否有别人正在编辑。",
+  "assetsUnavailable": "没有导入：这里不为项目保存文件，在这里导入的 LUT 别人拿不到。",
   "import.done": "已导入 {count} 个文件",
   "import.some": "已导入 {count} 个文件；没有导入：{failures}",
   "import.none": "没有导入任何文件：{failures}",

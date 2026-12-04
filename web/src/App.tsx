@@ -12,8 +12,11 @@ import {
   createKitStrings,
   editsDocument,
   fileTab,
+  getAsset,
+  hostKeepsAssets,
   isReadOnlyError,
   isMac,
+  putAsset,
   toast,
   useKitEditorState,
   useKitSession,
@@ -32,6 +35,8 @@ import {
   type WorkspaceNode,
 } from '@kition/sdk/editor'
 import { engineManifest } from './engine'
+import { FilmAssets, type AssetStore } from './assets'
+import { useAssetGate } from './session/assetGate'
 import { CATALOGS } from './strings'
 import { TESSERA_CATALOGS } from '@kition/tessera/ui'
 import { withDeclaredLabels } from './i18n/phrases'
@@ -771,7 +776,38 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const options = useMemo(() => sessionOptions(viewState), [viewState])
   // What a person hears when the engine cannot say which objects an edit touches (the edit is refused).
   const leaseUnknown = useCallback(() => t('leaseUnknown'), [t])
-  const { session, focused, setFocused, focusedNow, filmState, labels, keys, earlyKeys, shortcuts, isReserved, job, cancelJob, projectView, checkPrefs } = useFilmSession(useLeasedSession(host, useKitSession(host, manifest, describe, options), leaseUnknown), host.init.shortcuts, onEngineEvents, previewGate, prefsError, viewState)
+  // The project's assets (a LUT's text) in the host's store (assets.ts): importing one is refused
+  // where the host keeps none.
+  const assetStore = useMemo<AssetStore>(
+    () => ({ keeps: () => hostKeepsAssets(host), put: (bytes, mime, name) => putAsset(host, bytes, mime, name), get: (ref) => getAsset(host, ref) }),
+    [host],
+  )
+  const assetsUnavailable = useCallback(() => t('assetsUnavailable'), [t])
+  const { session, focused, setFocused, focusedNow, filmState, labels, keys, earlyKeys, shortcuts, isReserved, job, cancelJob, projectView, checkPrefs } = useFilmSession(useLeasedSession(host, useAssetGate(host, assetStore, useKitSession(host, manifest, describe, options), assetsUnavailable), leaseUnknown), host.init.shortcuts, onEngineEvents, previewGate, prefsError, viewState)
+  // Kept in the host's store once, and the engine handed the bytes it lacks, at open and after
+  // every change (a collaborator's LUT, a project opened from its replica).
+  const assetDoc = session.doc
+  const filmAssets = useMemo(
+    () =>
+      assetDoc
+        ? new FilmAssets(assetStore, {
+            assets: async () => JSON.parse(await assetDoc.invoke<string>('assets')) as Array<{ ref: string; mime: string }>,
+            bytes: (ref) => assetDoc.invoke<Uint8Array>('assetBytes', ref),
+            wanted: async () => JSON.parse(await assetDoc.invoke<string>('wantedAssets')) as string[],
+            give: (ref, bytes) => assetDoc.invoke<boolean>('addAsset', ref, bytes),
+          })
+        : null,
+    [assetStore, assetDoc],
+  )
+  const assetRun = session.run
+  const assetRevision = session.info?.revision ?? null
+  useEffect(() => {
+    // Bytes handed over change the project: a query refreshes the editor's info (`job.list`, as the job pump does).
+    if (filmAssets)
+      void filmAssets.sync().then((took) => {
+        if (took) void assetRun('job.list', {}).catch(() => undefined)
+      })
+  }, [assetRevision, filmAssets, assetRun])
   // The status bar's message (upstream's `app.ui.status`): why the last command failed, or what
   // an export did. As upstream, it clears after 8 seconds or when the status bar is clicked;
   // kit-editor's failures (menus, dialogs, panels) come here too. Only the engine's own toasts

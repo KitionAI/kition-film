@@ -1769,15 +1769,39 @@ pub mod web {
             self.0.execute_as(command, params, &origin).map(|value| value.to_string()).map_err(error)
         }
 
-        /// Every blob the replica references: the text of the project's LUTs.
+        /// The blobs a change needs: none (an empty bundle); a LUT's text is the host's asset.
         pub fn blobs(&mut self) -> Result<Vec<u8>, JsError> {
             self.0.blobs().map_err(error)
         }
 
-        /// Adds a peer's blobs (from their `blobs()`), before the changes that reference them.
+        /// Takes a peer's blobs: only an empty bundle.
         #[wasm_bindgen(js_name = addBlobs)]
         pub fn add_blobs(&mut self, bytes: &[u8]) -> Result<(), JsError> {
             self.0.add_blobs(bytes).map_err(error)
+        }
+
+        /// Every asset the project names, JSON `[{"ref", "mime"}]` (the text of its LUTs).
+        pub fn assets(&self) -> String {
+            self.0.assets().to_string()
+        }
+
+        /// The bytes of the asset `reference` names, when the project holds them (else empty).
+        #[wasm_bindgen(js_name = assetBytes)]
+        pub fn asset_bytes(&self, reference: &str) -> Vec<u8> {
+            self.0.asset_bytes(reference)
+        }
+
+        /// The references of the assets the project names and lacks the bytes of, JSON.
+        #[wasm_bindgen(js_name = wantedAssets)]
+        pub fn wanted_assets(&self) -> String {
+            serde_json::Value::from(self.0.wanted_assets()).to_string()
+        }
+
+        /// Gives the engine an asset's bytes from the host's store; answers whether the project
+        /// changed.
+        #[wasm_bindgen(js_name = addAsset)]
+        pub fn add_asset(&mut self, reference: &str, bytes: &[u8]) -> Result<bool, JsError> {
+            self.0.add_asset(reference, bytes).map_err(error)
         }
 
         #[wasm_bindgen(js_name = kdmResets)]

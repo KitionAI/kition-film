@@ -141,9 +141,10 @@ pub(crate) fn next_id_hint(project: &Project, floor: u64) -> u64 {
 }
 
 /// Puts the text of every LUT of `project` in `blobs`, where a read of the replica finds it.
+/// A LUT read as empty text (its bytes not given yet) puts nothing.
 pub(crate) fn put_luts(project: &Project, blobs: &mut dyn BlobSink) {
-    for lut in &project.luts {
-        blobs.put(lut.text.as_bytes(), objects::lut_blob(lut).mime.as_str());
+    for lut in project.luts.iter().filter(|lut| !lut.text.is_empty()) {
+        blobs.put(lut.text.as_bytes(), objects::LUT_MIME);
     }
 }
 
@@ -416,6 +417,37 @@ impl FilmSession {
             }
         }
         out
+    }
+
+    /// The hashes of the assets the replica names (the text of its LUTs), sorted.
+    pub fn assets(&self) -> Vec<String> {
+        objects::lut_hashes(self.inner.replica())
+    }
+
+    /// The hashes of the assets the replica names whose bytes this session was not given (a LUT a
+    /// collaborator imported, a project opened from its replica): its view reads them as empty
+    /// text until [`FilmSession::add_asset`].
+    pub fn wanted_assets(&self) -> Vec<String> {
+        self.assets().into_iter().filter(|hash| self.inner.blobs().get(hash).is_none()).collect()
+    }
+
+    /// Gives the session an asset's bytes (read from the host's store); not an edit. Bytes that do
+    /// not hash to `hash` are refused. Answers whether the view changed (it was waiting for them):
+    /// then the view is read again from the replica, each object keeping its local id.
+    pub fn add_asset(&mut self, hash: &str, bytes: &[u8]) -> Result<bool> {
+        if kition_kit::session::sha256_hex(bytes) != hash {
+            return Err(KitError::new(format!("invalid-params: the bytes do not hash to {hash}")));
+        }
+        let wanted = self.wanted_assets().iter().any(|wanted| wanted == hash);
+        self.inner.blobs_mut().put(bytes, objects::LUT_MIME);
+        if !wanted {
+            return Ok(false);
+        }
+        let (mut project, ids, nodes) =
+            crate::read::read_document_known(self.inner.replica(), self.inner.model().known(), self.inner.blobs()).map_err(KitError::from)?;
+        project.next_id = project.next_id.max(self.inner.model().project.next_id);
+        self.inner.model_mut().adopt(project, ids, nodes);
+        Ok(true)
     }
 
     /// Keeps a peer's blobs ([`FilmSession::blobs`]), for the changes that reference them.

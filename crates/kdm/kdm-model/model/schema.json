@@ -70,7 +70,8 @@
         "name": { "kind": "string" },
         "sourcePath": { "kind": "string", "optional": true },
         "format": { "kind": "string", "readOnly": true },
-        "data": { "kind": "blob", "readOnly": true }
+        "asset": { "kind": "string", "readOnly": true },
+        "mime": { "kind": "string", "readOnly": true }
       }
     },
     "SearchBin": {
