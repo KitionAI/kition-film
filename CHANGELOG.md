@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- View state: the host keeps `{ v: 1, page, view }`: `page` is the sequence shown
+  (`sequence:<id>`, the name every kit gives the page shown), written at once when another sequence
+  is shown, a second after zoom and scroll rest, when the page goes away and after each save.
 - Co-editing: a drag's later steps confirm its leases with the host before they write (a lease that
   expired while the connection was down is asked for again; refused, nothing is written), and an
   edit whose scopes the engine cannot name is refused with a notice (an agent's step takes the whole
