@@ -20,6 +20,8 @@ export const test = base.extend({
     try { await use(`http://127.0.0.1:${server.httpServer.address().port}`) } finally { await server.close() }
   }, { scope: 'worker' }],
   film: async ({ page, origin }, use) => {
+    // The editor's autosave off: the scenarios save with the save key and compare the host's versions.
+    await page.addInitScript(() => window.localStorage.setItem('kit.film.autosave', 'off'))
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     const film = {
@@ -77,11 +79,15 @@ export const test = base.extend({
       },
       async focus() { await this.kit.locator('.kui-app').focus() },
       /**
-       * File ▸ Export… as the person does it: the frame's export button opens the export dialog
-       * (unless it is open), and its Export writes the file with the values it shows (MP4 first).
+       * File ▸ Export… as the person does it: File ▸ Export ▸ More Export Options… opens the export
+       * dialog (unless it is open), and its Export writes the file with the values it shows (MP4 first).
        */
       async exportMovie() {
-        if (!(await this.kit.getByTestId('film-export-dialog').count())) await this.kit.getByTestId('film-export').click()
+        if (!(await this.kit.getByTestId('film-export-dialog').count())) {
+          await this.kit.getByTestId('film-menu-File').click()
+          await this.kit.getByTestId('film-file-export-menu').hover()
+          await this.kit.getByTestId('film-file-export-more').click()
+        }
         await this.kit.getByTestId('film-export-dialog-export').click()
       },
       async menu(command) {

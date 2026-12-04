@@ -23,6 +23,8 @@ const server = await createServer({ configFile: new URL('../vite.config.ts', imp
 await server.listen()
 const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
+// The editor's autosave off: this test reads the unsaved state after a cut.
+await page.addInitScript(() => window.localStorage.setItem('kit.film.autosave', 'off'))
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'

@@ -118,8 +118,9 @@ test("the File menu's own rows (KitCommon CM-S1's fourth group) are Film's rows 
   // Import…, Save a Copy… and Export… are fileMenu's, with the shared labels; Media… and the interchange rows are Export….
   for (const shared of ['file.import', 'file.saveCopy', 'file.export']) assert.equal(commands.includes(shared), false, shared)
   for (const row of rows) assert.equal(isHiddenOnWeb({ ...row, path: ['File', ...row.path] }), false, row.label)
-  assert.deepEqual(own.filter((row) => 'rows' in row).map((row) => row.label), ['New', 'Import From', 'Export', 'Get Media File Properties for', 'Project Settings'])
-  assert.deepEqual(rows.filter((row) => row.path.join('/') === 'New').map((row) => row.command)[0], 'sequence.new')
+  // Film's own New ▸ is New Item ▸ beside the host's New, and its export rows are rows of their own beside the shared Export ▸.
+  assert.deepEqual(own.filter((row) => 'rows' in row).map((row) => row.label), ['New Item', 'Import From', 'Get Media File Properties for', 'Project Settings'])
+  assert.deepEqual(rows.filter((row) => row.path.join('/') === 'New Item').map((row) => row.command)[0], 'sequence.new')
   assert.ok(commands.includes('caption.export') && commands.includes('file.exportSelectionProject') && commands.includes('media.linkMedia'), commands.join(', '))
 })
 

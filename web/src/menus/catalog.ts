@@ -143,8 +143,9 @@ const SHARED_FILE_COMMANDS: ReadonlySet<string> = new Set(['file.import', 'file.
 /**
  * Film's own rows of the File menu (KitCommon CM-S1's fourth group), from the catalog's File rows:
  * every row but the shared ones (Import…, Save a Copy…, Export…, which `fileMenu` draws) and those
- * a browser hides, in the catalog's order, with their submenus (New ▸, Import From ▸, Export ▸,
- * Get Media File Properties for ▸, Project Settings ▸). A submenu is where its first row is.
+ * a browser hides, in the catalog's order, with their submenus (New Item ▸, Import From ▸, Get
+ * Media File Properties for ▸, Project Settings ▸); Export's own rows are rows of their own
+ * (`OWN_EXPORTS`). A submenu is where its first row is.
  */
 export function fileMenuRows(rows: readonly MenuRow[]): FileMenuRow[] {
   type Node = { label: string; rows: Node[] } | { label: string; command: string; shortcut?: string | null }
@@ -153,18 +154,32 @@ export function fileMenuRows(rows: readonly MenuRow[]): FileMenuRow[] {
   for (const row of rows) {
     const command = row.command.startsWith('kit:') ? row.command.slice('kit:'.length) : row.command
     if (row.command === '---' || SHARED_FILE_COMMANDS.has(command) || isHiddenOnWeb(row)) continue
+    const own = row.path[1] === 'Export' ? OWN_EXPORTS[row.label] : undefined
     let into = top
-    for (let depth = 1; depth < row.path.length; depth += 1) {
+    for (let depth = 1; depth < (own ? 1 : row.path.length); depth += 1) {
       const key = row.path.slice(0, depth + 1).join('/')
       let found = submenus.get(key)
       if (!found) {
         found = []
         submenus.set(key, found)
-        into.push({ label: row.path[depth]!, rows: found })
+        into.push({ label: OWN_SUBMENUS[row.path[depth]!] ?? row.path[depth]!, rows: found })
       }
       into = found
     }
-    into.push({ label: row.label, command: row.command, ...(row.shortcut ? { shortcut: row.shortcut } : {}) })
+    into.push({ label: own ?? row.label, command: row.command, ...(row.shortcut ? { shortcut: row.shortcut } : {}) })
   }
   return top as FileMenuRow[]
 }
+
+/**
+ * Upstream's File ▸ Export rows that are Film's own, as rows of their own that say what they export:
+ * the shared Export ▸ holds the formats, and a second "Export ▸" beside it could not be told apart.
+ */
+const OWN_EXPORTS: Readonly<Record<string, string>> = {
+  'Selection as Kition Film Project…': 'Export Selection as Kition Film Project…',
+  'Captions…': 'Export Captions…',
+  'Motion Graphics Template…': 'Export Motion Graphics Template…',
+}
+
+/** Film's own File submenus named apart from the host's rows: New ▸ makes project items, beside the host's New (a new file). */
+const OWN_SUBMENUS: Readonly<Record<string, string>> = { New: 'New Item' }

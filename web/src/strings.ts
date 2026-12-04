@@ -3,7 +3,6 @@ import type { Catalog } from '@kition/sdk/editor'
 /** The editor's own strings (`en-US` is required; others fall back to it). */
 const enUS: Catalog = {
   "noSequence": "This project has no sequence yet.",
-  "playbackFps": "{fps} fps",
   "import.done": "Imported {count} files",
   "import.some": "Imported {count} files; not imported: {failures}",
   "import.none": "Nothing was imported: {failures}",
@@ -20,8 +19,6 @@ const enUS: Catalog = {
   "export.picture": "{width} × {height}, {fps} fps",
   "export.size.sequence": "As the sequence ({width} × {height})",
   "summary": "{width} × {height} px, {fps} fps, {video} video and {audio} audio tracks",
-  "stats.open": "Open {ms} ms",
-  "stats.render": "Render {ms} ms",
   "notAvailable": "Not available in this editor yet",
   "close": "Close",
   "help.version": "Version {version}",
@@ -137,7 +134,6 @@ const enUS: Catalog = {
 
 const zhCN: Catalog = {
   "noSequence": "这个项目还没有序列。",
-  "playbackFps": "{fps} 帧/秒",
   "import.done": "已导入 {count} 个文件",
   "import.some": "已导入 {count} 个文件；没有导入：{failures}",
   "import.none": "没有导入任何文件：{failures}",
@@ -154,8 +150,6 @@ const zhCN: Catalog = {
   "export.picture": "{width} × {height}，{fps} 帧/秒",
   "export.size.sequence": "与序列相同（{width} × {height}）",
   "summary": "{width} × {height} 像素，{fps} 帧/秒，{video} 条视频轨，{audio} 条音频轨",
-  "stats.open": "打开 {ms} 毫秒",
-  "stats.render": "渲染 {ms} 毫秒",
   "notAvailable": "此编辑器尚不支持",
   "close": "关闭",
   "help.version": "版本 {version}",

@@ -31,11 +31,14 @@ try {
   await page.goto(`${origin}/dev.html?modes=menus&locale=en-US`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   const kit = await (await page.waitForSelector('#kit')).contentFrame()
-  // The project is open, and its commands are in: the Program monitor is drawn and File ▸ Export… exists.
+  // The project is open, and its commands are in: the Program monitor is drawn and File ▸ Export ▸ exists.
   await kit.getByTestId('film-program-zoom').waitFor({ state: 'visible', timeout: 60000 })
-  await kit.locator('.kui-frame-top [data-kit-ui-id="command:file.export"]').first().waitFor({ state: 'visible', timeout: 30000 })
+  await kit.getByTestId('film-menu-File').click()
+  await kit.getByTestId('film-file-export-menu').waitFor({ state: 'visible', timeout: 30000 })
   // Use a short image sequence to exercise multi-file names on the sample and in the shared smoke.
-  await kit.getByTestId('film-export').click()
+  // File ▸ Export ▸ More Export Options… (the top bar no longer holds Export).
+  await kit.getByTestId('film-file-export-menu').hover()
+  await kit.getByTestId('film-file-export-more').click()
   const exportDialog = kit.getByTestId('film-export-dialog')
   const format = kit.getByTestId('film-export-dialog-format')
   await format.selectOption('mov')

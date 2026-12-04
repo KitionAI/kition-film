@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MutableRefObject, type RefObject } from 'react'
-import { KitDocumentCanvas, type KitCanvasHandle, type KitCanvasView, type KitEngine, type Phrases, type RasterView, type RasterViewportStats } from '@kition/sdk/editor'
+import { KitDocumentCanvas, type KitCanvasHandle, type KitCanvasView, type KitEngine, type Phrases, type RasterView } from '@kition/sdk/editor'
 import { TICKS_PER_SECOND, picturePanBounds, type FilmInfo } from '../film'
 import { CanvasScrollbars, createViewStore } from '../CanvasScrollbars'
 import type { Playback } from '../session/playback'
@@ -62,10 +62,6 @@ type Props = {
   textNotShown: string
   /** What the status bar says when a layer drag is dropped because its layer changed meanwhile (the editor's own string). */
   layerChanged: string
-  /** Every canvas view (a render while playing counts a frame shown). */
-  onView: (view: KitCanvasView, stats: RasterViewportStats | null) => void
-  /** A channel picture drawn while playing (the canvas is not painted then): counts a frame shown. */
-  onFrameShown: () => void
   /** Set while a channel mode's picture covers the canvas: playback then leaves the canvas unpainted, as a picture preview does. */
   covered: MutableRefObject<boolean>
   /** Where the picture is drawn, for the guides and rulers (set as the canvas's view changes); a guide dialog's preview; a guide drag's release. */
@@ -405,7 +401,6 @@ export function ProgramMonitor(props: Props) {
           target.getContext('2d')?.putImageData(new ImageData(image.pixels as Uint8ClampedArray<ArrayBuffer>, image.width, image.height), 0, 0)
           target.dataset.ticks = String(key.ticks)
           setChannelShown(true)
-          if (latest.current.playing) latest.current.onFrameShown()
         },
         // No picture there: an empty picture, not the last one.
         onError: () => {
@@ -541,7 +536,7 @@ export function ProgramMonitor(props: Props) {
               viewMemory={viewMemory}
               panBounds={panBounds}
               tool={graphics.canvasTool}
-              onView={(view, stats) => {
+              onView={(view) => {
                 const zoomed = canvasView.current?.zoom !== view.zoom
                 canvasView.current = view
                 views.set(view)
@@ -560,7 +555,6 @@ export function ProgramMonitor(props: Props) {
                 placeGuidesSoon()
                 // The document the view was last placed for (the browser tests wait for a new sequence's).
                 picture.current?.setAttribute('data-view-of', `${latest.current.film.width}x${latest.current.film.height}`)
-                props.onView(view, stats)
               }}
             >
               {/* The scrollbars: there only while the frame and its margin are longer than the view. */}

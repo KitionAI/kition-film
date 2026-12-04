@@ -82,6 +82,12 @@ try {
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90_000 })
   const kit = page.frameLocator('#kit')
   await kit.getByTestId('film-clip-10').waitFor({ timeout: 60_000 })
+  // File ▸ Export ▸ More Export Options… opens the export dialog (the top bar no longer holds Export).
+  const openExport = async () => {
+    await kit.getByTestId('film-menu-File').click()
+    await kit.getByTestId('film-file-export-menu').hover()
+    await kit.getByTestId('film-file-export-more').click()
+  }
   const frame = page.frames().find((candidate) => candidate.url().includes('index.html'))
   const details = async () => (await page.evaluate(() => window.devHost.connection().ai.inspect())).details
   const sequence = async () => (await details()).sequence
@@ -131,8 +137,7 @@ try {
   const fps = marked.settings.frame_rate.num / marked.settings.frame_rate.den
   // The Out mark includes its frame.
   const inOutSeconds = (marked.out - marked.in) / 254_016_000_000 + 1 / fps
-  await kit.getByTestId('film-menu-File').click()
-  await kit.locator('[data-testid="film-cmd-file.export"], [data-testid="film-control-file.export"]').first().click()
+  await openExport()
   const dialog = kit.getByTestId('film-export-dialog')
   await dialog.waitFor({ timeout: 5000 })
   const exportField = (name) => kit.getByTestId(`film-export-dialog-field-${name}`)
@@ -196,7 +201,7 @@ try {
   await shot('media-3-export-done', null)
 
   // Stop stops the job: no second file. The dialog keeps the last values (KitCommon CM-F10).
-  await kit.getByTestId('film-export').click()
+  await openExport()
   await dialog.waitFor({ timeout: 5000 })
   assert.equal(await kit.getByTestId('film-export-dialog-field-size-width-input').inputValue(), '640', 'the dialog offers the last values')
   await exportField('timeSpan').selectOption('entire')
@@ -233,9 +238,9 @@ try {
   assert.match(await kit.getByTestId('film-export-dialog-error').textContent(), /^导出失败：.*disk full/, 'with why, in Chinese')
   await kit.getByTestId('film-export-dialog-cancel').click()
   assert.equal(await dialog.count(), 0, 'Cancel closes the dialog')
-  // The frame's export button opens the same dialog, and Export writes the next file beside the project.
+  // File ▸ Export opens the same dialog again, and Export writes the next file beside the project.
   await clearMessage()
-  await kit.getByTestId('film-export').click()
+  await openExport()
   await kit.getByTestId('film-export-dialog-export').click()
   assert.ok(await until(async () => (await files()).includes('films/Sample 2.mp4'), 60_000), 'the export button exports again, under the next free name')
   assert.ok(await until(async () => (await dialog.count()) === 0, 5_000), 'and the dialog closes')

@@ -80,7 +80,6 @@ import { createFilmViewState, type FilmViewStateKeeper } from './session/viewSta
 import { usePlayback, type Playback } from './session/playback'
 import { createScrub, type Scrub } from './session/scrub'
 import { targetsSource } from './session/target'
-import { createStatsStore, useStats, type StatsStore } from './stats'
 import { SourceMonitor } from './monitors/SourceMonitor'
 import { Placeholder } from './panels/Placeholder'
 import { ProjectPanel, type ProjectThumbnails } from './panels/ProjectPanel'
@@ -143,16 +142,6 @@ function FrameShortcuts({ into }: { into: MutableRefObject<ReturnType<typeof use
 const SAVE_COPY = { extension: 'kfilm' }
 /** The File menu's rows that open the SDK's own dialogs (KitCommon CM-S1): run without parameters through the editor. */
 const SHARED_FILE_ROWS: ReadonlySet<string> = new Set(['file.saveCopy', 'file.export', 'file.print', 'file.properties'])
-
-/** The status bar's open time, render time, and frames shown per second while playing; it alone renders per frame. */
-function StatsReadout({ stats, openMs, playing, t }: { stats: StatsStore; openMs: number | null; playing: boolean; t: (key: string, values?: Record<string, string | number>) => string }) {
-  const { render, fps } = useStats(stats)
-  return (
-    <span className="tabular-nums" data-testid="film-stats">
-      {[openMs != null ? t('stats.open', { ms: openMs }) : null, render ? t('stats.render', { ms: render.renderMs }) : null, playing && fps != null ? t('playbackFps', { fps }) : null].filter(Boolean).join(' · ')}
-    </span>
-  )
-}
 
 /**
  * The session's options. The Film engine paints nothing that neither its revision nor `inspect()`
@@ -243,8 +232,6 @@ type Live = {
   setFocused: (panel: string) => void
   canvas: RefObject<KitCanvasHandle | null>
   viewMemory: MutableRefObject<RasterView | null>
-  stats: StatsStore
-  countFrame: () => void
   invoke: (id: string, params?: Record<string, unknown>, options?: InvokeOptions) => Promise<unknown>
   /** Keeps Undo and Redo behind a released gesture until it has sent its whole step (`invoke.gesture`). */
   gesture: (closed: Promise<unknown>) => void
@@ -298,7 +285,7 @@ const useLive = () => useContext(LiveContext)!
 /** The Program panel (upstream `monitor.rs` with `Which::Program`), or upstream's "(no sequences)". */
 function ProgramPanel() {
   const live = useLive()
-  const { state, stats, clocks, countFrame } = live
+  const { state, clocks } = live
   const proxies = useProxies(live.proxiesRead, live.revision, state?.activeSequence != null)
   if (!state || state.activeSequence == null) return <Placeholder text={live.phrase('(no sequences)')} panel="program" />
   return (
@@ -330,12 +317,6 @@ function ProgramPanel() {
       editRefusal={live.editRefusal}
       status={live.status}
       errorStatus={live.errorStatus}
-      onView={(_, next) => {
-        if (!next) return
-        stats.rendered(next)
-        if (clocks.program.playing) countFrame()
-      }}
-      onFrameShown={countFrame}
       covered={live.programCovered}
       guideGeometry={live.guideGeometry.program}
       guidePreview={live.guidePreview}
@@ -347,7 +328,7 @@ function ProgramPanel() {
 /** The Source panel (upstream `monitor.rs` with `Which::Source`), or a muted empty-state line when there is nothing to show. */
 function SourcePanel() {
   const live = useLive()
-  const { state, clocks, countFrame } = live
+  const { state, clocks } = live
   const sourceView = useSourceView(live.query, live.playback, state?.sourceItem ?? null, live.revision, live.filmState?.sourcePlayhead ?? null)
   const shown = state?.sourceItem != null && sourceView != null && sourceView.item === state.sourceItem
   const proxies = useProxies(live.proxiesRead, live.revision, shown)
@@ -370,7 +351,6 @@ function SourcePanel() {
       safeAreas={state.safeAreas}
       setScrubbing={live.media.setScrubbing}
       onShowTransport={(show) => live.setShowTransport('source', show)}
-      onDrawn={clocks.source.playing ? countFrame : undefined}
       key={live.mediaGeneration}
       queue={live.media.queue}
       peaksRevision={projectItems(state.root).get(sourceView.media)?.type === 'Sequence' ? live.revision : null}
@@ -842,8 +822,6 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     () => ({ current: null }),
     [session.doc, state?.activeSequence, state?.width, state?.height],
   )
-  // The render time and frames-shown readout, outside React state: the canvas reports every frame.
-  const stats = useMemo(createStatsStore, [])
   // Moving the playhead is not an edit: it goes to the engine without the editor's notices.
   const runQuietly = session.run
   // Every playhead move the editor asks for (a command through `invoke`, a seek) counts here.
@@ -1088,8 +1066,6 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   filmStateNow.current = filmState
   // File ▸ Import and File ▸ Export ▸ Media (upstream's file dialogs), read at each call: they use this render's host and session.
   const fileDialog = useRef<(id: string, params: Record<string, unknown>) => Promise<unknown>>(async () => null)
-  // Frames shown per second while a clock plays: the program canvas's renders or the Source monitor's draws.
-  const countFrame = useCallback(() => stats.frame(), [stats])
   // The workspace (upstream's `ui.dock` and `WorkspacePrefs`): the live frame tree of the one mode
   // this editor has, and the named workspaces in the kit store, shared by every Film page.
   const workspaces = useWorkspaces('film', { mode: 'edit', builtins: WEB_WORKSPACES, fallback: FALLBACK_WORKSPACE, known: WEB_PANEL_IDS })
@@ -1795,8 +1771,6 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     setFocused,
     canvas,
     viewMemory,
-    stats,
-    countFrame,
     invoke,
     gesture: invoke.gesture,
     query,
@@ -1856,6 +1830,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       {/* The whole shell's boundary (menus, top bar, status bar, dialogs); the workspace has its own inside. */}
       <FaultBoundary place="shell" title={t('error.title')} phrase={phrase} onSave={() => void editor.save()} onFault={playback.stopProgram}>
         <FilmFrame
+          // An edit saves itself a moment later (KitCommon CM-S11): the top bar says Saved, and Save
+          // shows only while an edit waits. A read-only project has nothing to save.
+          autosave={!readOnly}
           tabs={tabs}
           defaultTab="home"
           ownKeys={kitManifest.ui.keys}
@@ -1884,7 +1861,6 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           statusEnd={
             <>
               {job ? <StatusJob progress={{ fraction: jobStatus(job, phrase).fraction, secondsLeft: job.etaSeconds }} verb={jobStatus(job, phrase).verb} onCancel={() => cancelJob(job.id)} phrase={phrase} /> : null}
-              <StatsReadout stats={stats} openMs={session.openMs} playing={clocks.program.playing || clocks.source.playing} t={t} />
             </>
           }
         >

@@ -1,7 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { catalogTabs, type FrameTab, type Phrases } from '@kition/sdk/editor'
-import { FILM_MENUS, menuChecked, withLabelNames, withLiveShortcuts, withWorkspaces, type MenuState } from './catalog'
+import { FILM_MENUS, menuChecked, withLabelNames, withLiveShortcuts, withWorkspaces, workspaceSlug, type MenuState } from './catalog'
 import { isHiddenOnWeb } from './hidden'
+import { registerWorkspaceIcons } from '../commandIcons'
 import type { FilmLabels } from '../session/useFilmSession'
 import type { ShortcutRow } from '../session/keys'
 import type { TimelineViewStore } from '../timeline/view'
@@ -18,7 +19,11 @@ const VIEW_MENUS = ['View', 'Window', 'Help']
  * in use and the focused monitor's view options are checked. Keep `onInvoke` stable.
  */
 export function useFilmMenuTabs({ labels, shortcuts, workspaces, state, timelineView, reserved, onInvoke, phrase }: { labels: FilmLabels | null; shortcuts: readonly ShortcutRow[] | null; workspaces: readonly string[]; state: MenuState; timelineView: TimelineViewStore; reserved: (keys: string) => boolean; onInvoke: (command: string) => void; phrase: Phrases }): FrameTab[] {
-  const catalog = useMemo(() => withLiveShortcuts(withLabelNames(withWorkspaces(FILM_MENUS, workspaces), labels), shortcuts, reserved), [labels, shortcuts, workspaces, reserved])
+  const catalog = useMemo(() => {
+    // A workspace the person saved shows the workspace mark in Window ▸ Workspaces.
+    registerWorkspaceIcons(workspaces.map(workspaceSlug))
+    return withLiveShortcuts(withLabelNames(withWorkspaces(FILM_MENUS, workspaces), labels), shortcuts, reserved)
+  }, [labels, shortcuts, workspaces, reserved])
   const { workspace, views, focused } = state
   // Only Dynamic Audio Waveforms of the Timeline's view: its zoom frames do not build the menus again.
   const dynamicWaveforms = useSyncExternalStore(timelineView.subscribe, () => timelineView.get().dynamicWaveforms)

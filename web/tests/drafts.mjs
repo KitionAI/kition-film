@@ -15,6 +15,8 @@ const server = await createServer({ configFile: new URL('../vite.config.ts', imp
 await server.listen()
 const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
+// The editor's autosave off: this test saves with the top bar's Save and reads the saved version.
+await page.addInitScript(() => window.localStorage.setItem('kit.film.autosave', 'off'))
 const kit = page.frameLocator('#kit')
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
@@ -50,6 +52,16 @@ const press = async (testId) => {
   await until(() => kit.getByTestId(testId).isEnabled(), `${testId} is enabled`)
   await kit.getByTestId(testId).click()
 }
+// The person's Undo and Redo are Edit ▸ Undo and Redo (the top bar no longer holds them).
+const history = async (command) => {
+  await until(async () => {
+    await kit.getByTestId('film-menu-Edit').click()
+    if (await kit.getByTestId(`film-cmd-${command}`).isEnabled({ timeout: 2000 })) return true
+    await page.keyboard.press('Escape')
+    return false
+  }, `${command} is enabled`)
+  await kit.getByTestId(`film-cmd-${command}`).click()
+}
 const version = () => page.evaluate((name) => window.devHost.files.get(name)?.version ?? 0, path)
 let failures = 0
 let step = 'opening'
@@ -84,10 +96,10 @@ try {
 
   step = '(b) Undo and Redo'
   // (b) One Undo takes back the draft's marker only; Redo brings it back.
-  await press('film-undo')
+  await history('edit.undo')
   await until(async () => !(await named('From the draft')), 'Undo takes the draft back')
   assert.deepEqual(await markers(), mine, 'the person\'s markers stay')
-  await press('film-redo')
+  await history('edit.redo')
   await until(() => named('From the draft'), 'Redo brings the draft back')
   assert.deepEqual(await markers(), all)
   console.log(`PASS ${which}: one Undo takes back the draft only, Redo brings it back`)
@@ -104,7 +116,7 @@ try {
   const later = await markers()
   await page.evaluate((id) => window.devHost.restoreCheckpoint(id), checkpoint.id)
   await until(async () => JSON.stringify(await markers()) === JSON.stringify(all), 'the restore gives back the checkpoint\'s markers')
-  await press('film-undo')
+  await history('edit.undo')
   await until(async () => JSON.stringify(await markers()) === JSON.stringify(later), 'Undo takes the restore back')
   assert.notDeepEqual(later, start)
   console.log(`PASS ${which}: a restored version is one step of the person's Undo`)

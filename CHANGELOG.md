@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The frame and menus follow the kit frame redesign (F-UI1..8): every menu row has an icon and the
+  rows of a menu (and of each submenu) differ, but for the submenus that pick one value of a list;
+  Edit's Duplicate reads 创建副本 in Chinese; File's own New ▸ is New Item ▸ beside the host's New,
+  and Film's own exports are rows of their own (Export Selection as Kition Film Project…, Export
+  Captions…, Export Motion Graphics Template…), so File has one Export ▸; an edit saves itself
+  (not in a read-only project); the status bar no longer shows open, render and playback timings.
 - One export command: `file.export {format, path?, …}` writes every format the kit exports (mp4,
   mov, mxf, png, tif, bmp, gif, wav, aif, edl, xml, fcpxml, otio, aaf, omf, ale) and refuses a
   parameter of another format. It replaces `file.exportMedia`, `file.exportInterchange`,

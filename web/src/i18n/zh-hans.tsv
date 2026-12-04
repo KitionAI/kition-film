@@ -418,7 +418,7 @@
 	Drag Video and Audio	拖动视频和音频
 	Drag Video Only	仅拖动视频
 	Drop media here to create sequence.	将媒体拖放到此处以创建序列。
-	Duplicate	复制
+	Duplicate	创建副本
 	Duration	持续时间
 	Duration:	持续时间：
 	DV	DV
@@ -468,6 +468,9 @@
 	Expand	展开
 	Expand All Tracks	展开所有轨道
 	Export	导出
+	Export Captions…	导出字幕…
+	Export Motion Graphics Template…	导出动态图形模板…
+	Export Selection as Kition Film Project…	将所选项导出为 Kition Film 项目…
 	Export As Motion Graphics Template	导出为动态图形模板
 	Export As Motion Graphics Template…	导出为动态图形模板…
 	Export Export Presets	导出导出预设

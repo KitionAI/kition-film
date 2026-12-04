@@ -366,7 +366,9 @@ const STATES = [
   {
     name: 'status-export',
     show: async (page, kit) => {
-      await kit.getByTestId('film-export').click()
+      await kit.getByTestId('film-menu-File').click()
+      await kit.getByTestId('film-file-export-menu').hover()
+      await kit.getByTestId('film-file-export-more').click()
       await kit.getByTestId('film-export-dialog-export').click()
       await kit.getByTestId('film-export-dialog-progress').waitFor({ timeout: 10000 })
     },

@@ -2,7 +2,8 @@ import { test, expect, editState, TICKS, holdWorkerCommandReply } from './fixtur
 
 for (const route of ['shortcut', 'menu', 'toolbar', 'shortcut then Out', 'shortcut then Redo']) {
   test(`F98 pending Source In then ${route} Undo preserves history and later marks`, async ({ film, page }) => {
-    await film.open()
+    // The toolbar's Undo is Classic's ribbon (Menus has no Undo button).
+    await film.open(route === 'toolbar' ? '&modes=classic' : '')
     await film.command('file.newProject', { name: 'Pending mark history' })
     await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
     const item = (await film.command('item.newBarsAndTone', { seconds: 10 })).item

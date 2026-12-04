@@ -70,6 +70,8 @@ for (const event of ['change', 'add', 'unlink']) server.watcher.on(event, (file)
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`
 const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+// The editor's autosave off: this test saves with Save and the save key and counts the host's versions.
+await context.addInitScript(() => window.localStorage.setItem('kit.film.autosave', 'off'))
 if (which === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])
 // Every AudioContext the editor makes, so a step can check that a play gesture got it running (WebKit starts one suspended).
 await context.addInitScript(() => {
@@ -302,7 +304,9 @@ const undoLatest = async () => {
 const personUndo = async (times = 1) => {
   for (let i = 0; i < times; i += 1) {
     const before = (await personHistory()).length
-    await page.frameLocator('#kit').getByTestId('film-undo').click()
+    // Edit ▸ Undo (the top bar no longer holds Undo).
+    await page.frameLocator('#kit').getByTestId('film-menu-Edit').click()
+    await page.frameLocator('#kit').getByTestId('film-cmd-edit.undo').click()
     await until(async () => (await personHistory()).length === before - 1)
   }
 }
@@ -1364,12 +1368,17 @@ try {
     await until(async () => (await kit.getByTestId('film-header-workspaces').textContent()).trim() === workspaceFrom, 20)
     step('the engine binds the registered UI commands: Shift+L shuttles slowly, Alt+= makes audio tracks taller, Alt+Shift+9 shows All Panels', slowPlayed && taller && allPanels && workspaceFrom === zh('Editing').toUpperCase(), JSON.stringify({ slowPlayed, taller, heightFrom, allPanels, workspaceFrom }))
   }
-  // The running export shows its progress in the export dialog (File ▸ Export…, the frame's export
-  // button), with Stop (KitCommon CM-F13); Stop stops it, and no movie is written.
+  // The running export shows its progress in the export dialog (File ▸ Export ▸ More Export
+  // Options…), with Stop (KitCommon CM-F13); Stop stops it, and no movie is written.
+  const openExport = async () => {
+    await kit.getByTestId('film-menu-File').click()
+    await kit.getByTestId('film-file-export-menu').hover()
+    await kit.getByTestId('film-file-export-more').click()
+  }
   {
     const movies = () => page.evaluate(() => [...window.devHost.files.keys()].filter((name) => name.endsWith('.mp4')).length)
     const moviesBefore = await movies()
-    await kit.getByTestId('film-export').click()
+    await openExport()
     await kit.getByTestId('film-export-dialog-export').click()
     const progress = kit.getByTestId('film-export-dialog-progress')
     const shown = await until(async () => (await progress.count()) === 1, 100)
@@ -1384,7 +1393,7 @@ try {
     await kit.getByTestId('film-export-dialog-cancel').click().catch(() => undefined)
     step('the running export shows in the export dialog with its progress and Stop, which stops it', shown && (label ?? '').trim().length > 0 && bar != null && buttonBusy && gone && moviesAfter === moviesBefore, JSON.stringify({ shown, label, bar, buttonBusy, gone, moviesBefore, moviesAfter }))
   }
-  await kit.getByTestId('film-export').click()
+  await openExport()
   await kit.getByTestId('film-export-dialog-export').click()
   await until(async () => (await page.evaluate(() => [...window.devHost.files.keys()])).some((name) => name.startsWith('films/') && name.endsWith('.mp4')), 1200)
   const movie = await page.evaluate(() => {
