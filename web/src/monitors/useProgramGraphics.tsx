@@ -225,7 +225,20 @@ export function useProgramGraphics(options: Options) {
   const layers = useRef<GraphicLayers>(EMPTY)
   const [editing, setEditingState] = useState<Editing | null>(null)
   const editingNow = useRef<Editing | null>(null)
+  // Co-editing (`collab/textField.ts`): the title's text as the document last had it under the
+  // field, the texts this field has written in its session, whether an input method is composing,
+  // and the sends on their way. A layers read may answer any text this field wrote (its sends are
+  // in flight, or the read began before one): that is this field's own typing, not another person's.
+  const base = useRef('')
+  const own = useRef(new Set<string>())
+  const composing = useRef(false)
+  const sending = useRef(0)
   const setEditing = useCallback((next: Editing | null) => {
+    // A new edit begins on the text it opens with.
+    if (next && next.session !== editingNow.current?.session) {
+      base.current = next.text
+      own.current = new Set([next.text])
+    }
     editingNow.current = next
     setEditingState(next)
   }, [])
@@ -274,12 +287,7 @@ export function useProgramGraphics(options: Options) {
   granted.current = grants
   const grantsKey = Object.values(grants).map((grant) => `${grant.shown}${grant.usable}`).join()
   const field = useRef<HTMLTextAreaElement>(null)
-  // Co-editing (`collab/textField.ts`): the title's text as the document last had it under the
-  // field, whether an input method is composing, and the sends on their way.
   const { host } = useKitEditor()
-  const base = useRef('')
-  const composing = useRef(false)
-  const sending = useRef(0)
   const rebaseNow = useRef<(text: string) => void>(() => undefined)
 
   // ---- the overlay: drawn from the refs, at most once per animation frame
@@ -751,6 +759,8 @@ export function useProgramGraphics(options: Options) {
         element.value = text
         element.setSelectionRange(text.length, text.length)
       }
+      base.current = text
+      own.current.add(layer.text ?? '').add(text)
       void run('graphics.selectLayer', { clip: layer.clip, layers: [layer.layer] })
       if (typed) void run('graphics.setText', { clip: layer.clip, layer: layer.layer, text, merge: true })
     },
@@ -775,6 +785,9 @@ export function useProgramGraphics(options: Options) {
         return
       }
       setEditing({ ...edit, clip: made.clip as number, layer: made.layer as number, since: asked.current })
+      // The layer holds what was typed before it existed (sent above), and nothing else of this field's yet.
+      base.current = typed ?? ''
+      own.current.add(base.current)
     },
     [endEdit, openPending, run, setEditing],
   )
@@ -795,7 +808,7 @@ export function useProgramGraphics(options: Options) {
   const rebase = useCallback(
     (text: string) => {
       const element = field.current
-      if (!element || text === base.current || composing.current || sending.current > 0) return
+      if (!element || text === base.current || own.current.has(text) || composing.current || sending.current > 0) return
       const merged = merge3(base.current, element.value, text)
       setFieldText(merged, element.value)
       base.current = text
@@ -814,9 +827,11 @@ export function useProgramGraphics(options: Options) {
       else {
         // Another person's typing that arrived meanwhile stays: this field's change goes onto it.
         const known = layers.current.layers.find((each) => each.clip === edit.clip && each.layer === edit.layer)?.text
-        const merged = known == null || known === base.current ? text : merge3(base.current, text, known)
+        const theirs = known != null && known !== base.current && !own.current.has(known)
+        const merged = theirs ? merge3(base.current, text, known) : text
         if (merged !== text) setFieldText(merged, text)
         base.current = merged
+        own.current.add(merged)
         sending.current += 1
         void run('graphics.setText', { clip: edit.clip, layer: edit.layer, text: merged, merge: true }).finally(() => {
           sending.current -= 1
@@ -1437,7 +1452,6 @@ export function useProgramGraphics(options: Options) {
   useEffect(() => {
     const element = field.current
     if (session == null || !element) return undefined
-    base.current = element.value
     composing.current = false
     if (editClip != null && editLayer != null) textField.set({ element, clip: editClip, layer: editLayer })
     const changed = () => textField.changed()
