@@ -165,7 +165,7 @@ fn times_beyond_two_to_the_53_ticks_survive_save_and_reopen() {
         project.item(kition_film_engine::project::ItemId(matte)).unwrap().as_media().unwrap().duration().0
     };
     assert_eq!(duration(&doc), LONG * SECOND);
-    assert!(LONG * SECOND > 1 << 53);
+    const { assert!(LONG * SECOND > 1 << 53) };
     let reopened = reopen(&doc);
     assert_eq!(duration(&reopened), LONG * SECOND);
     assert_round_trip(&mut doc);

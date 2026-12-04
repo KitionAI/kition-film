@@ -116,7 +116,7 @@ fn read(bytes: &[u8]) -> Result<(Container, MemoryBlobs, Replica)> {
 /// `newer-version: …` for files it does not open. Never writes, never repairs.
 pub fn open_file(bytes: &[u8]) -> Result<OpenedFile> {
     let (parts, blobs, replica) = read(bytes)?;
-    let schema_version = u32::try_from(replica.schema().schema_version).unwrap_or(u32::MAX);
+    let schema_version = replica.schema().schema_version;
     let session = FilmSession::open_snapshot(&parts.content, blobs)?;
     let mut read = session.project().clone();
     read.next_id = read.minimum_next_id(true).ok_or_else(|| damaged("project id space exhausted"))?;
@@ -189,7 +189,34 @@ pub fn encode(project: &Project) -> Vec<u8> {
     made.map_err(KitError::from)
         .and_then(|(doc, actor)| FilmSession::create_as(project, doc, actor))
         .and_then(|session| save_file(&session, None))
+        .and_then(|bytes| {
+            let mut parts = container::read(&bytes).map_err(container_error)?;
+            parts.content = counted_object_ids(&parts.content, &hash);
+            container::write(&parts).map_err(container_error)
+        })
         .unwrap_or_default()
+}
+
+/// `content` with each object id the replica minted (a UUID v7 of the clock) replaced by one
+/// counted from `hash` in the ids' own order, so [`encode`] writes the same bytes for the same
+/// project at any time. The ids keep their length and their order; fixed ids (`project`,
+/// `rootBin`) stay.
+fn counted_object_ids(content: &[u8], hash: &str) -> Vec<u8> {
+    let Ok(text) = std::str::from_utf8(content) else { return content.to_vec() };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else { return content.to_vec() };
+    let Some(objects) = value.get("objects").and_then(serde_json::Value::as_object) else { return content.to_vec() };
+    let mut minted: Vec<&String> = objects.keys().filter(|id| uuid_shaped(id)).collect();
+    minted.sort();
+    let mut text = text.to_owned();
+    for (index, id) in minted.into_iter().enumerate() {
+        let counted = format!("{}-{}-7{}-8{}-{index:012x}", &hash[32..40], &hash[40..44], &hash[44..47], &hash[47..50]);
+        text = text.replace(&format!("\"{id}\""), &format!("\"{counted}\""));
+    }
+    text.into_bytes()
+}
+
+fn uuid_shaped(id: &str) -> bool {
+    id.len() == 36 && id.char_indices().all(|(at, c)| if matches!(at, 8 | 13 | 18 | 23) { c == '-' } else { c.is_ascii_hexdigit() })
 }
 
 /// The `docId` a `.kfilm` file's `meta.json` names, without loading its content.

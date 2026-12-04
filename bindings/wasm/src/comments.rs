@@ -108,6 +108,9 @@ pub fn commands() -> Vec<KitCommand> {
     .map(|mut command| {
         if command.id == "comment.list" {
             command.output_schema = Some(list_output());
+            // `sequence` names a sequence by its project item.
+            command.objects = &["sequence"];
+            command.object_types = &[("sequence", &["Item"])];
         }
         command.with_kit_schema()
     })

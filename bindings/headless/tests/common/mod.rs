@@ -67,7 +67,12 @@ pub fn rewrite(file: &Path, change: impl FnOnce(&mut kition_film_project::Projec
     change(&mut project);
     let mut session = opened.session;
     session.record(&kition_kit::kdm::Origin::person("person:outside"), &project).unwrap();
-    std::fs::write(file, kdm_model::file::save_file(&session, Some(&opened.base)).unwrap()).unwrap();
+    let saved = kdm_model::file::save_file(&session, Some(&opened.base)).unwrap();
+    // Another writer than the engine's: the same content, as pretty JSON (other bytes).
+    let mut parts = kition_film_format::container::read(&saved).unwrap();
+    let content: Value = serde_json::from_slice(&parts.content).unwrap();
+    parts.content = serde_json::to_vec_pretty(&content).unwrap();
+    std::fs::write(file, kition_film_format::container::write(&parts).unwrap()).unwrap();
     backdate(file, at);
 }
 
