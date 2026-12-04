@@ -26,14 +26,14 @@
 //! register — `kition_kdm::schema::unportable`) is rejected once its magnitude passes ±2^53, which
 //! at `kition_film_time::TICKS_PER_SECOND` (254 016 000 000) is about 9.85 hours. A decimal string
 //! has no such limit; a marker's and a caption's `start`/`duration` are written the same way.
-//! Every *other* `Tick` this crate writes (keyframe times, mark in/out, frame holds, transcript
-//! word times…) stays the engine's own raw JSON number, inside an opaque `json` value: this is a
-//! known, deliberately scoped residual risk — such a field fails loudly (`Err`, not silent
-//! corruption or a panic) if a project ever needs one past ~9.85 hours.
+//! Every *other* integer this crate writes from an engine struct (keyframe times, mark in/out,
+//! frame holds, transcript word times, an item's duration…) is a JSON number while it is inside
+//! ±2^53 and its decimal string beyond, read back exactly ([`big`], owner 2026-12-04).
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod asset;
+mod big;
 mod compare;
 mod edits;
 pub mod file;

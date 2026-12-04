@@ -151,6 +151,26 @@ fn markers_and_in_out_survive_save_and_reopen() {
     assert_round_trip(&mut doc);
 }
 
+/// Times past about 9.85 hours exceed 2^53 ticks: the content stores them as decimal strings and
+/// the reopened project has them exactly (owner, 2026-12-04).
+#[test]
+fn times_beyond_two_to_the_53_ticks_survive_save_and_reopen() {
+    const LONG: i64 = 60_000;
+    let mut doc = project();
+    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": "#336699", "seconds": LONG }))["item"].as_u64().unwrap();
+    run(&mut doc, "timeline.place", json!({ "item": matte, "track": "V2", "seconds": 0 }));
+    run(&mut doc, "marker.markOut", json!({ "time": 50_000 * SECOND }));
+    let duration = |doc: &FilmDocument| {
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        project.item(kition_film_engine::project::ItemId(matte)).unwrap().as_media().unwrap().duration().0
+    };
+    assert_eq!(duration(&doc), LONG * SECOND);
+    assert!(LONG * SECOND > 1 << 53);
+    let reopened = reopen(&doc);
+    assert_eq!(duration(&reopened), LONG * SECOND);
+    assert_round_trip(&mut doc);
+}
+
 #[test]
 fn transitions_survive_save_and_reopen() {
     let mut doc = project();

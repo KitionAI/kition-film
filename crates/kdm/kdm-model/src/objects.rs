@@ -31,7 +31,7 @@ fn object_of(value: Value) -> Map<String, Value> {
 }
 
 fn to_value<T: serde::Serialize>(value: &T) -> KdmResult<Value> {
-    serde_json::to_value(value).map_err(kdm_err)
+    crate::big::to_value(value)
 }
 
 /// Writes `new` over a text field holding `old`, character by character.
@@ -279,7 +279,7 @@ fn read_param(replica: &Replica, object: &ObjectId) -> KdmResult<Param> {
     if !keyframes.is_null() {
         fields.insert("keyframes".into(), keyframes);
     }
-    serde_json::from_value(Value::Object(fields)).map_err(kdm_err)
+    crate::big::from_value(Value::Object(fields))
 }
 
 /// Reads an `Effect` object. A parameter that does not read as one is an error, never dropped.
@@ -295,11 +295,11 @@ pub(crate) fn read_effect(replica: &Replica, object: &ObjectId) -> KdmResult<Eff
     }
     let masks = match replica.get(object, "masks")? {
         Value::Null => Vec::new(),
-        value => serde_json::from_value(value).map_err(kdm_err)?,
+        value => crate::big::from_value(value)?,
     };
     let layer = match replica.get(object, "layer")? {
         Value::Null => None,
-        value => Some(serde_json::from_value(value).map_err(kdm_err)?),
+        value => Some(crate::big::from_value(value)?),
     };
     Ok(EffectInstance {
         effect: def,
@@ -405,8 +405,8 @@ pub(crate) fn read_markers(
             duration: tick::from_value(&replica.get(&object, "duration")?)?,
             name: replica.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
             comment: replica.text(&object, "comment")?,
-            kind: serde_json::from_value(replica.get(&object, "kind")?).map_err(kdm_err)?,
-            color: serde_json::from_value(replica.get(&object, "color")?).map_err(kdm_err)?,
+            kind: crate::big::from_value(replica.get(&object, "kind")?)?,
+            color: crate::big::from_value(replica.get(&object, "color")?)?,
         });
     }
     Ok(markers)
@@ -592,14 +592,14 @@ pub(crate) fn read_caption_tracks(
         let id = fresh(&object, replica.get(&object, "id")?.as_u64());
         let vtt_blocks = match replica.get(&object, "vttBlocks")? {
             Value::Null => Vec::new(),
-            value => serde_json::from_value(value).map_err(kdm_err)?,
+            value => crate::big::from_value(value)?,
         };
         tracks.push(CaptionTrack {
             id: kition_film_project::TrackId(id),
             name: replica.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
-            format: serde_json::from_value(replica.get(&object, "format")?).map_err(kdm_err)?,
+            format: crate::big::from_value(replica.get(&object, "format")?)?,
             language: replica.get(&object, "language")?.as_str().unwrap_or_default().to_owned(),
-            style: serde_json::from_value(replica.get(&object, "style")?).map_err(kdm_err)?,
+            style: crate::big::from_value(replica.get(&object, "style")?)?,
             enabled: replica.get(&object, "enabled")?.as_bool().unwrap_or(true),
             locked: replica.get(&object, "locked")?.as_bool().unwrap_or(false),
             sync_lock: replica.get(&object, "syncLock")?.as_bool().unwrap_or(true),
@@ -677,8 +677,8 @@ pub(crate) fn read_transcript(replica: &Replica, item: &ObjectId) -> KdmResult<O
     Ok(Some(Transcript {
         language: replica.get(&object, "language")?.as_str().unwrap_or_default().to_owned(),
         source: replica.get(&object, "source")?.as_str().unwrap_or_default().to_owned(),
-        speakers: serde_json::from_value(replica.get(&object, "speakers")?).map_err(kdm_err)?,
-        words: serde_json::from_value(replica.get(&object, "words")?).map_err(kdm_err)?,
+        speakers: crate::big::from_value(replica.get(&object, "speakers")?)?,
+        words: crate::big::from_value(replica.get(&object, "words")?)?,
     }))
 }
 
@@ -740,7 +740,7 @@ pub(crate) fn read_source_graphic(replica: &Replica, item: &ObjectId) -> KdmResu
     }
     let meta = match replica.get(&object, "meta")? {
         Value::Null => None,
-        value => Some(serde_json::from_value(value).map_err(kdm_err)?),
+        value => Some(crate::big::from_value(value)?),
     };
     Ok(Some(SourceGraphic { layers: read_effects(replica, &object, "layers")?, meta }))
 }
@@ -881,7 +881,7 @@ pub(crate) fn read_search_bins(
         bins.push(SearchBin {
             id: kition_film_project::BinId(id),
             name: replica.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
-            query: serde_json::from_value(replica.get(&object, "query")?).map_err(kdm_err)?,
+            query: crate::big::from_value(replica.get(&object, "query")?)?,
         });
     }
     Ok(bins)

@@ -54,8 +54,7 @@ pub fn write_document(tx: &mut Tx<'_>, project: &Project, ids: &mut Ids, nodes: 
     // The project's tool id is `project` (its object id too): the LUTs and search bins it holds,
     // which have none of their own, are told and held as `project`'s, at `luts.<n>` and
     // `searchBins.<n>`.
-    let project_fields =
-        fields(json!({ "projectId": proj.as_str(), "name": project.name, "settings": serde_json::to_value(&project.settings).map_err(kdm_err)? }));
+    let project_fields = fields(json!({ "projectId": proj.as_str(), "name": project.name, "settings": crate::big::to_value(&project.settings)? }));
     tx.create_with_id("Project", &proj, project_fields)?;
     write_bin_shell(tx, &proj, &project.root, None, ids, nodes)?;
     write_contents(tx, &proj, project, ids)?;
@@ -103,7 +102,7 @@ pub fn replace_document(tx: &mut Tx<'_>, project: &Project, ids: &mut Ids, nodes
         }
     }
     tx.set(&proj, "name", json!(project.name))?;
-    tx.set(&proj, "settings", serde_json::to_value(&project.settings).map_err(kdm_err)?)?;
+    tx.set(&proj, "settings", crate::big::to_value(&project.settings)?)?;
     tx.set(&root, "name", json!(project.root.name))?;
     tx.set(&root, "binId", json!(project.root.id.0))?;
     *ids = Ids::default();
@@ -236,7 +235,7 @@ fn write_sequence_tracks(tx: &mut Tx<'_>, seq_obj: &ObjectId, seq: &Sequence, id
 }
 
 fn write_track_shell(tx: &mut Tx<'_>, track: &Track, ids: &mut Ids) -> KdmResult<ObjectId> {
-    let props = serde_json::to_value(props::TrackProps {
+    let props = crate::big::to_value(props::TrackProps {
         kind: track.kind,
         name: track.name.clone(),
         locked: track.locked,
@@ -246,8 +245,7 @@ fn write_track_shell(tx: &mut Tx<'_>, track: &Track, ids: &mut Ids) -> KdmResult
         solo: track.solo,
         channels: track.channels,
         mixer: track.mixer.clone(),
-    })
-    .map_err(kdm_err)?;
+    })?;
     let object = tx.create("Track", fields(json!({ "props": props, "trackId": track.id.0, "volumeDb": track.volume_db, "pan": track.pan })))?;
     ids.tracks.insert(object.clone(), track.id);
     Ok(object)
@@ -281,8 +279,8 @@ fn clip_fields(clip: &TrackItem, ids: &Ids) -> KdmResult<Map<String, Value>> {
         "reverse": clip.reverse,
         "link": clip.link.map(|v| v.to_string()),
         "group": clip.group.map(|v| v.to_string()),
-        "gain": serde_json::to_value(props::ClipGain { gain_db: clip.gain_db }).map_err(kdm_err)?,
-        "props": serde_json::to_value(props).map_err(kdm_err)?,
+        "gain": crate::big::to_value(props::ClipGain { gain_db: clip.gain_db })?,
+        "props": crate::big::to_value(props)?,
     })))
 }
 
@@ -338,11 +336,11 @@ fn write_sequence_transitions(tx: &mut Tx<'_>, seq_obj: &ObjectId, seq: &Sequenc
 
 fn finalize_sequence_extras(tx: &mut Tx<'_>, seq_obj: &ObjectId, seq: &Sequence, ids: &Ids) -> KdmResult<()> {
     tx.set(seq_obj, "duration", json!(tick::to_string(seq.duration())))?;
-    tx.set(seq_obj, "settings", serde_json::to_value(props::build_sequence_settings(seq, ids)).map_err(kdm_err)?)?;
+    tx.set(seq_obj, "settings", crate::big::to_value(props::build_sequence_settings(seq, ids))?)?;
     tx.set(seq_obj, "masterVolumeDb", json!(seq.master_volume_db))?;
     write_effects(tx, seq_obj, "masterEffects", &seq.master_effects)?;
     if seq.master_mixer != Default::default() {
-        tx.set(seq_obj, "mixer", serde_json::to_value(&seq.master_mixer).map_err(kdm_err)?)?;
+        tx.set(seq_obj, "mixer", crate::big::to_value(&seq.master_mixer)?)?;
     }
     objects::write_caption_tracks(tx, seq_obj, &seq.caption_tracks)?;
     objects::write_markers(tx, seq_obj, "markers", &seq.markers)?;
@@ -362,7 +360,7 @@ pub fn write_changes(tx: &mut Tx<'_>, before: &Project, after: &Project, ids: &m
         wrote = true;
     }
     if before.settings != after.settings {
-        tx.set(&proj, "settings", serde_json::to_value(&after.settings).map_err(kdm_err)?)?;
+        tx.set(&proj, "settings", crate::big::to_value(&after.settings)?)?;
         wrote = true;
     }
 
@@ -649,8 +647,8 @@ fn diff_sequence(tx: &mut Tx<'_>, seq_obj: &ObjectId, before: Option<&Sequence>,
     wrote |= diff_sequence_transitions(tx, &before_tracks, &after_tracks, ids)?;
     let before_settings = before.map(|s| props::build_sequence_settings(s, ids));
     let after_settings = props::build_sequence_settings(after, ids);
-    let after_value = serde_json::to_value(&after_settings).map_err(kdm_err)?;
-    let unchanged = before_settings.map(|b| serde_json::to_value(&b).ok() == Some(after_value.clone())).unwrap_or(false);
+    let after_value = crate::big::to_value(&after_settings)?;
+    let unchanged = before_settings.map(|b| crate::big::to_value(&b).ok() == Some(after_value.clone())).unwrap_or(false);
     if !unchanged {
         tx.set(seq_obj, "settings", after_value)?;
         wrote = true;
@@ -661,7 +659,7 @@ fn diff_sequence(tx: &mut Tx<'_>, seq_obj: &ObjectId, before: Option<&Sequence>,
     }
     wrote |= diff_effects(tx, seq_obj, "masterEffects", before.map(|s| s.master_effects.as_slice()).unwrap_or_default(), &after.master_effects)?;
     if before.map(|s| &s.master_mixer) != Some(&after.master_mixer) {
-        tx.set(seq_obj, "mixer", serde_json::to_value(&after.master_mixer).map_err(kdm_err)?)?;
+        tx.set(seq_obj, "mixer", crate::big::to_value(&after.master_mixer)?)?;
         wrote = true;
     }
     wrote |= objects::diff_caption_tracks(tx, seq_obj, before.map(|s| s.caption_tracks.as_slice()).unwrap_or_default(), &after.caption_tracks)?;
@@ -748,8 +746,8 @@ fn diff_track_fields(tx: &mut Tx<'_>, object: &ObjectId, before: &Track, after: 
         channels: after.channels,
         mixer: after.mixer.clone(),
     };
-    let before_value = serde_json::to_value(before_props).map_err(kdm_err)?;
-    let after_value = serde_json::to_value(after_props).map_err(kdm_err)?;
+    let before_value = crate::big::to_value(before_props)?;
+    let after_value = crate::big::to_value(after_props)?;
     let mut wrote = false;
     if before_value != after_value {
         tx.set(object, "props", after_value)?;
@@ -892,7 +890,7 @@ fn diff_clip_fields(tx: &mut Tx<'_>, object: &ObjectId, before: &TrackItem, afte
         wrote = true;
     }
     if before.gain_db != after.gain_db {
-        tx.set(object, "gain", serde_json::to_value(props::ClipGain { gain_db: after.gain_db }).map_err(kdm_err)?)?;
+        tx.set(object, "gain", crate::big::to_value(props::ClipGain { gain_db: after.gain_db })?)?;
         wrote = true;
     }
     wrote |= objects::diff_markers(tx, object, "markers", &before.markers, &after.markers)?;
@@ -925,7 +923,7 @@ fn diff_clip_fields(tx: &mut Tx<'_>, object: &ObjectId, before: &TrackItem, afte
             audio_stream: after.audio_stream,
             graphic: after.graphic.clone(),
         };
-        tx.set(object, "props", serde_json::to_value(props).map_err(kdm_err)?)?;
+        tx.set(object, "props", crate::big::to_value(props)?)?;
         wrote = true;
     }
     let _ = ids;

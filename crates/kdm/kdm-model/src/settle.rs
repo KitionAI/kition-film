@@ -11,8 +11,8 @@ fn normalize<T: DeserializeOwned + Serialize>(tx: &mut Tx<'_>, object: &ObjectId
     if before.is_null() {
         return Ok(());
     }
-    let value: T = serde_json::from_value(before.clone()).map_err(kdm_err)?;
-    let after = serde_json::to_value(value).map_err(kdm_err)?;
+    let value: T = crate::big::from_value(before.clone())?;
+    let after = crate::big::to_value(value)?;
     if before != after {
         tx.set(object, field, after)?;
     }
@@ -47,7 +47,7 @@ pub fn settle_batch(tx: &mut Tx<'_>) -> Result<(), KdmError> {
         let mut params = Vec::new();
         for (name, child) in crate::objects::param_objects(tx, &object)? {
             let before = crate::objects::stored_param_registers(tx, &child)?;
-            let param: Param = serde_json::from_value(Value::Object(before.clone())).map_err(kdm_err)?;
+            let param: Param = crate::big::from_value(Value::Object(before.clone()))?;
             let after = crate::objects::param_registers(&param)?;
             for (field, value) in &after {
                 if before.get(field) != Some(value) {

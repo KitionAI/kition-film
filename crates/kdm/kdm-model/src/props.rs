@@ -5,10 +5,7 @@
 //! and back through [`Ids`] at read time.
 //!
 //! Every `Tick` embedded in one of these blobs (a keyframe time, a mark in/out, a frame hold…) is
-//! written as the engine's own raw JSON number, not the decimal-string form the named timing
-//! fields (`Clip.start`/`duration`/`sourceIn`, `Transition.start`/`duration`, a marker's and a
-//! caption's `start`/`duration`) use: see the crate docs for why, and the residual range risk
-//! that leaves.
+//! the engine's own JSON number while it is inside ±2^53 and its decimal string beyond ([`crate::big`]).
 
 use std::collections::BTreeMap;
 
@@ -104,7 +101,7 @@ pub(crate) fn item_kind_and_props(item: &ProjectItem, ids: &Ids) -> KdmResult<(&
         ItemKind::AdjustmentLayer { .. } => "adjustment",
         ItemKind::Graphic { .. } => "graphic",
     };
-    Ok((kind, value.map_err(kdm_err)?))
+    Ok((kind, crate::big::encode(value.map_err(kdm_err)?)))
 }
 
 /// `Sequence.settings`: [`kition_film_project::SequenceSettings`] plus every other sequence-level
@@ -184,7 +181,7 @@ pub(crate) fn build_sequence_settings(seq: &kition_film_project::Sequence, ids: 
 }
 
 pub(crate) fn apply_sequence_settings(seq: &mut kition_film_project::Sequence, value: Value, ids: &Ids) -> KdmResult<()> {
-    let out: SeqSettings = serde_json::from_value(value).map_err(kdm_err)?;
+    let out: SeqSettings = crate::big::from_value(value)?;
     seq.settings = out.settings;
     seq.mark_in = out.mark_in;
     seq.mark_out = out.mark_out;

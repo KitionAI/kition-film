@@ -147,7 +147,7 @@ pub fn read_document_known(replica: &Replica, known: &Known, blobs: &dyn BlobSou
     }
     let proj = project_id();
     let name = as_str(&replica.get(&proj, "name")?, "name")?;
-    let settings: kition_film_project::ProjectSettings = serde_json::from_value(replica.get(&proj, "settings")?).map_err(kdm_err)?;
+    let settings: kition_film_project::ProjectSettings = crate::big::from_value(replica.get(&proj, "settings")?)?;
 
     let mut project = Project::new(&name);
     project.settings = settings;
@@ -357,28 +357,28 @@ fn resolve_item_props(replica: &Replica, mut item: ProjectItem, ids: &Ids) -> Kd
     let props_value = replica.get(&object, "props")?;
     match kind_str.as_str() {
         "media" => {
-            let parsed: props::MediaProps = serde_json::from_value(props_value).map_err(kdm_err)?;
+            let parsed: props::MediaProps = crate::big::from_value(props_value)?;
             apply_common(&mut item, parsed.common);
             item.kind = ItemKind::Media(parsed.media);
         }
         "sequence" => {
-            let parsed: props::SequenceItemProps = serde_json::from_value(props_value).map_err(kdm_err)?;
+            let parsed: props::SequenceItemProps = crate::big::from_value(props_value)?;
             apply_common(&mut item, parsed.common);
             item.kind = ItemKind::Sequence(Box::new(empty_sequence()));
         }
         "subclip" => {
-            let parsed: props::SubclipProps = serde_json::from_value(props_value).map_err(kdm_err)?;
+            let parsed: props::SubclipProps = crate::big::from_value(props_value)?;
             apply_common(&mut item, parsed.common);
             let parent = parsed.parent.and_then(|object| ids.items.local(&ObjectId::from_string(object))).unwrap_or(ItemId(0));
             item.kind = ItemKind::Subclip { parent, range: parsed.range, restrict_trims: parsed.restrict_trims };
         }
         "adjustment" => {
-            let parsed: props::AdjustmentProps = serde_json::from_value(props_value).map_err(kdm_err)?;
+            let parsed: props::AdjustmentProps = crate::big::from_value(props_value)?;
             apply_common(&mut item, parsed.common);
             item.kind = ItemKind::AdjustmentLayer { width: parsed.width, height: parsed.height, rate: parsed.rate, duration: parsed.duration };
         }
         "graphic" => {
-            let parsed: props::GraphicProps = serde_json::from_value(props_value).map_err(kdm_err)?;
+            let parsed: props::GraphicProps = crate::big::from_value(props_value)?;
             apply_common(&mut item, parsed.common);
             item.kind = ItemKind::Graphic { width: parsed.width, height: parsed.height, rate: parsed.rate };
         }
@@ -411,8 +411,7 @@ fn read_tracks(replica: &Replica, seq_object: &ObjectId, field: &str, known: &Kn
         let id = mint.track(&object, known);
         ids.tracks.insert(object.clone(), id);
         let props_value = replica.get(&object, "props")?;
-        let props: props::TrackProps =
-            if props_value.is_null() { Default::default() } else { serde_json::from_value(props_value).map_err(kdm_err)? };
+        let props: props::TrackProps = if props_value.is_null() { Default::default() } else { crate::big::from_value(props_value)? };
         let mut track = Track::new(id, props.kind, props.name);
         track.locked = props.locked;
         track.sync_lock = props.sync_lock;
@@ -452,10 +451,10 @@ fn read_clip(replica: &Replica, object: &ObjectId, known: &Known, mint: &mut Min
     let link = replica.get(object, "link")?.as_str().and_then(|s| s.parse::<u64>().ok());
     let group = replica.get(object, "group")?.as_str().and_then(|s| s.parse::<u64>().ok());
     let gain_value = replica.get(object, "gain")?;
-    let gain: props::ClipGain = if gain_value.is_null() { Default::default() } else { serde_json::from_value(gain_value).map_err(kdm_err)? };
+    let gain: props::ClipGain = if gain_value.is_null() { Default::default() } else { crate::big::from_value(gain_value)? };
     let markers = objects::read_markers(replica, object, "markers", &mut |_, stored| mint.data(stored))?;
     let props_value = replica.get(object, "props")?;
-    let props: Option<props::ClipProps> = if props_value.is_null() { None } else { Some(serde_json::from_value(props_value).map_err(kdm_err)?) };
+    let props: Option<props::ClipProps> = if props_value.is_null() { None } else { Some(crate::big::from_value(props_value)?) };
     let effects = objects::read_effects(replica, object, "effects")?;
 
     Ok(kition_film_project::TrackItem {
@@ -546,7 +545,7 @@ fn apply_sequence_extras(replica: &Replica, seq_object: &ObjectId, seq: &mut Seq
     seq.master_effects = objects::read_effects(replica, seq_object, "masterEffects")?;
     let mixer_value = replica.get(seq_object, "mixer")?;
     if !mixer_value.is_null() {
-        seq.master_mixer = serde_json::from_value(mixer_value).map_err(kdm_err)?;
+        seq.master_mixer = crate::big::from_value(mixer_value)?;
     }
     seq.caption_tracks = objects::read_caption_tracks(replica, seq_object, &mut |_, stored| mint.data(stored))?;
     seq.markers = objects::read_markers(replica, seq_object, "markers", &mut |_, stored| mint.data(stored))?;
