@@ -130,7 +130,7 @@ fn compound_paths_compare_all_source_forms_options_locked_lanes_marks_and_time_s
                 doc.execute("marker.markIn", json!({"time":0})).unwrap();
                 doc.execute("marker.markOut", json!({"time":254_016_000_000i64})).unwrap();
             }
-            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             for &(command, path) in PATHS {
                 assert!(compared_path(command, path));
                 let spec = doc.commands().into_iter().find(|spec| spec.id == command).unwrap();

@@ -55,7 +55,7 @@ fn direct_media_paths_compare_all_target_spellings_selection_and_assignment_bran
     let source = doc.execute("item.newOfflineFile", json!({"seconds":3})).unwrap()["item"].as_u64().unwrap();
     let generated = doc.execute("item.newBarsAndTone", json!({"seconds":2})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":generated,"track":"V1","time":0})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for selected in [vec![], vec![source], vec![sequence, generated], vec![generated, source]] {
         doc.execute("project.select", json!({"items":selected})).unwrap();
         for at in [0, 254_016_000_000i64, 762_048_000_000i64] {

@@ -60,9 +60,14 @@ pub fn colleague(file: &Path, steps: &[(&str, Value)]) -> Vec<Value> {
 /// no session), changing the project with `change`.
 pub fn rewrite(file: &Path, change: impl FnOnce(&mut kition_film_project::Project)) {
     let at = std::fs::metadata(file).unwrap().modified().unwrap();
-    let mut loaded = kition_film_format::decode(&std::fs::read(file).unwrap()).unwrap();
-    change(&mut loaded.project);
-    std::fs::write(file, kition_film_format::encode(&loaded.project, true)).unwrap();
+    // Another program's edit of the same document: written onto the file's own replica, so the
+    // project keeps its document id and every object id it did not change.
+    let opened = kdm_model::file::open_file(&std::fs::read(file).unwrap()).unwrap();
+    let mut project = opened.project.clone();
+    change(&mut project);
+    let mut session = opened.session;
+    session.record(&kition_kit::kdm::Origin::person("person:outside"), &project).unwrap();
+    std::fs::write(file, kdm_model::file::save_file(&session, Some(&opened.base)).unwrap()).unwrap();
     backdate(file, at);
 }
 

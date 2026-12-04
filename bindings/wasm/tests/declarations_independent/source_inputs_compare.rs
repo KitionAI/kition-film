@@ -129,7 +129,7 @@ fn fit_fill_and_presets_compare_selection_precedence_source_routes_geometry_and_
     let (mut doc, sequence, clips) = fixture();
     doc.execute("preset.save", json!({"clip":clips[0],"effects":[0],"name":"Geometry"})).unwrap();
     doc.execute("preset.save", json!({"clip":clips[0],"effects":[1],"name":"Scalar"})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(sequence)).unwrap();
     for selected in [vec![], vec![clips[1]], vec![clips[1], clips[2]], vec![clips[4], clips[0]], clips.clone()] {
         doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
@@ -254,7 +254,7 @@ fn fit_fill_and_presets_compare_selection_precedence_source_routes_geometry_and_
 #[test]
 fn posters_compare_explicit_project_and_source_items_zero_time_and_parent_timebases() {
     let (mut doc, sequence, _) = fixture();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let items = project.items.keys().map(|id| id.0).collect::<Vec<_>>();
     for source in items.iter().copied() {
         doc.execute("source.open", json!({"item":source})).unwrap();

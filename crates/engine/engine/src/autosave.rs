@@ -594,9 +594,9 @@ pub fn scan_candidates(data_dir: &Path, skip: Option<&Path>) -> Vec<RecoveryCand
 }
 
 /// Load a candidate's snapshot.
-pub fn load_candidate(c: &RecoveryCandidate) -> Result<kition_film_format::Loaded, String> {
+pub fn load_candidate(c: &RecoveryCandidate) -> Result<kdm_model::file::OpenedFile, String> {
     let b = fs::read(c.dir.join(SNAPSHOT)).map_err(|e| format!("{}: {e}", c.dir.display()))?;
-    kition_film_format::decode(&b).map_err(|e| e.to_string())
+    kdm_model::file::open_file(&b).map_err(|e| e.to_string())
 }
 
 pub fn discard_candidate(c: &RecoveryCandidate) -> io::Result<()> {
@@ -633,6 +633,8 @@ struct Snapshot {
     project: Arc<Project>,
     revision: u64,
     path: Option<String>,
+    /// The project's document id (its replica's), which the files written from the snapshot keep.
+    doc_id: Option<String>,
 }
 
 enum Msg {
@@ -753,8 +755,8 @@ impl Persistence {
         })
     }
 
-    pub(crate) fn send_dirty(&self, project: Arc<Project>, revision: u64, path: Option<String>) {
-        let _ = self.tx.send(Msg::Dirty(Snapshot { project, revision, path }));
+    pub(crate) fn send_dirty(&self, project: Arc<Project>, revision: u64, path: Option<String>, doc_id: Option<String>) {
+        let _ = self.tx.send(Msg::Dirty(Snapshot { project, revision, path, doc_id }));
     }
 
     pub(crate) fn send_clean(&self) {
@@ -969,7 +971,10 @@ impl Worker {
     fn write_journal(&mut self) {
         let Some(s) = &self.latest else { return };
         let t0 = Instant::now();
-        let bytes = kition_film_format::encode(&s.project, false);
+        let bytes = match kdm_model::file::encode_as(&s.project, s.doc_id.as_deref()) {
+            Ok(bytes) => bytes,
+            Err(e) => return self.error(format!("recovery journal: {e}")),
+        };
         let serialize_ms = t0.elapsed().as_secs_f64() * 1000.0;
         let t1 = Instant::now();
         let unix = unix_now();
@@ -1023,8 +1028,8 @@ impl Worker {
             None => (self.data_dir.join(names::AUTO_SAVE_DIR), s.project.name.clone()),
         };
         let t0 = Instant::now();
-        // A project file, as `file.save` writes it: without the session's own id counter.
-        let bytes = kition_film_format::encode_file(&s.project, false);
+        // A project file of the same document, as `file.save` writes it.
+        let bytes = kdm_model::file::encode_as(&s.project, s.doc_id.as_deref()).map_err(|e| e.to_string())?;
         let serialize_ms = t0.elapsed().as_secs_f64() * 1000.0;
         let t1 = Instant::now();
         let unix = unix_now();

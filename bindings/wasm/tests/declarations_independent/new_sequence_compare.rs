@@ -157,10 +157,10 @@ fn new_sequences_compare_empty_destinations_all_sources_parameter_overrides_and_
     let audio_only = doc.execute("item.newOfflineFile", json!({"name":"Audio","video":false,"seconds":2})).unwrap()["item"].as_u64().unwrap();
     let graphic_clip =
         doc.execute("graphics.newText", json!({"newClip":true,"text":"Graphic","time":1_524_096_000_000i64})).unwrap()["clip"].as_u64().unwrap();
-    let interim = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let interim = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let graphic = interim.sequence(ItemId(nested)).unwrap().find_item(kition_film_engine::project::ClipId(graphic_clip)).unwrap().1.item.0;
     doc.execute("sequence.new", json!({"name":"Current"})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let facts = doc.derived(&[json!(nested)], &["newSequenceVideoMaterial".into(), "newSequenceAudioMaterial".into()]).unwrap();
     for flatten in [false, true] {
         doc.execute("sequence.nestSequences", json!({"on":!flatten})).unwrap();

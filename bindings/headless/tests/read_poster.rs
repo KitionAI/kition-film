@@ -51,7 +51,7 @@ async fn poster_writes_hold_the_resolved_assignment_but_not_other_metadata_or_pr
                 } else if let Err(error) = result {
                     failures.push(format!("{label}: unrelated change refused: {}", error["error"]));
                 } else {
-                    let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                    let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                     let item = saved.project.item(ItemId(source)).unwrap();
                     if command == "clip.setPosterFrame" {
                         assert_eq!(item.metadata.get("Poster Frame").map(String::as_str), Some("0"), "{label}");
@@ -124,7 +124,7 @@ async fn poster_set_holds_the_parent_timebase_while_clear_ignores_it() {
             } else if let Err(error) = result {
                 failures.push(format!("{label}: unrelated change refused: {}", error["error"]));
             } else {
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let item = saved.project.item(source).unwrap();
                 if command == "clip.clearPosterFrame" {
                     assert!(!item.metadata.contains_key("Poster Frame"), "{label}");

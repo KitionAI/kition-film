@@ -280,7 +280,9 @@ fn read_bin_entries(replica: &Replica, bin_object: &ObjectId, bin: &mut Bin, ids
             items.push(BinEntry::Item(id));
         }
     }
-    bin.children.extend(items);
+    // A bin's items, then its sub-bins: the replica keeps the two lists apart, not how they
+    // interleave, and a bin a person adds goes after what the bin holds.
+    bin.children.splice(0..0, items);
     for entry in &mut bin.children {
         if let BinEntry::Bin(child) = entry {
             let Some(child_object) = ids.bins.object(child.id).cloned() else { continue };

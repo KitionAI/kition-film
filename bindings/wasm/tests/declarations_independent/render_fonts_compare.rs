@@ -132,7 +132,7 @@ fn render_consumers_compare_mix_graph_and_reference_frame_membership() {
     doc.execute("effect.apply", json!({"clips":[target],"effect":"color"})).unwrap();
     for enabled in [true, false] {
         doc.execute("timeline.setTrack", json!({"track":"V2","enabled":enabled})).unwrap();
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         let mut mix = Under::default();
         mix.premises.push(

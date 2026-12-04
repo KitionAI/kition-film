@@ -36,7 +36,7 @@ fn history_and_off_disk_cache_paths_compare_empty_and_populated_sequences() {
                 doc.execute("marker.markIn", json!({"time":0})).unwrap();
                 doc.execute("marker.markOut", json!({"time":254_016_000_000i64})).unwrap();
             }
-            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             for at in [0, 254_016_000_000i64, 762_048_000_000i64] {
                 doc.execute("playhead.set", json!({"time":at})).unwrap();
                 let at = doc.inspect().unwrap()["playhead"].as_i64().unwrap();

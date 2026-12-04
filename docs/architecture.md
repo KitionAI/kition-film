@@ -210,7 +210,13 @@ EffectInstance
 - **Effect definitions are data.** `project::effect::effect_defs()` lists every video effect,
   audio effect and transition with its parameter schema. The Effects panel tree, the Effect
   Controls rows and the parameter docs agents see are all generated from it.
-- **Project files** (`.kfilm`) are the project serialised as JSON. Saves are atomic: write a
+- **Project files** (`.kfilm`) are a ZIP container: `mimetype`, `meta.json` (the format, the
+  versions and the project's `docId`) and `content.json`, the project's KDM content (the
+  `kit.film` replica's state with its document id and object ids, no history); the text of an
+  imported LUT is an `assets/<sha256>` entry, and entries this build does not know are written
+  back. Opening a file opens its replica, so the document id and the ids survive a save; media
+  stay workspace-relative path references. `kition-film-format` reads and writes the container,
+  `kdm_model::file` the content (`docs/features/project-files.md`). Saves are atomic: write a
   temporary sibling file, then rename it over the target.
 
 ## 4. Command system (`kition-film-engine`)

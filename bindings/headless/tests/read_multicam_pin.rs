@@ -76,7 +76,7 @@ async fn implicit_camera_switch_preserves_the_observed_lookup_winner() {
             assert_eq!(std::fs::read(f.file()).unwrap(), before);
         } else {
             result.unwrap();
-            let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
             assert_eq!(
                 saved.project.sequence(ItemId(sequence)).unwrap().find_item(kition_film_project::ClipId(first)).unwrap().1.multicam.unwrap().angle,
                 1

@@ -138,7 +138,7 @@ fn analyses_compare_item_routes_clip_owners_neighbours_replan_modes_and_linked_s
                 .filter_map(Value::as_u64),
         );
     }
-    let loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+    let loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     for remixed in [false, true] {
         let mut project = loaded.project.clone();
         if remixed {
@@ -154,7 +154,7 @@ fn analyses_compare_item_routes_clip_owners_neighbours_replan_modes_and_linked_s
                 },
             );
         }
-        let mut doc = FilmDocument::open("Edit.kfilm", &kition_film_format::encode(&project, true)).unwrap();
+        let mut doc = FilmDocument::open("Edit.kfilm", &kdm_model::file::encode(&project)).unwrap();
         for selected in [vec![], vec![clips[0]], vec![clips[1]], clips.clone()] {
             doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
             for &(command, path) in PATHS {

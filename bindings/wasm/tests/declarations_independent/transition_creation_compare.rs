@@ -113,7 +113,7 @@ fn transition_creation_compares_explicit_and_implicit_cuts_edges_kinds_locks_and
     }
     for locked in [false, true] {
         doc.execute("timeline.setTrack", json!({"track":"V1","locked":locked})).unwrap();
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         for time in [0, 254_016_000_000i64, 762_048_000_000] {
             // lib.rs (set_playhead) snaps the playhead to a frame and commands.rs (transition_point)
             // searches from that snapped time, not from the requested one.

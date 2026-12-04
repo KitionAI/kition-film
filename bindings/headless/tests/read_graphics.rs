@@ -36,7 +36,7 @@ async fn an_unrelated_graphic_write_preserves_divergent_source_instances() {
     let (_, basis) = f.inspect().await;
     rewrite(&f.file(), |p| change_text(p, sequence, copy, "Colleague"));
     f.ok("run", json!({"basis":basis,"steps":[{"command":"graphics.setText","params":{"clip":b,"text":"Mine"}}]})).await;
-    let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+    let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
     assert_eq!(text(&saved.project, sequence, a), "A", "an unrelated command must not rewrite this source instance");
     assert_eq!(text(&saved.project, sequence, copy), "Colleague");
     assert_eq!(text(&saved.project, sequence, b), "Mine");
@@ -50,7 +50,7 @@ fn the_edited_instance_supplies_the_source_content() {
     rewrite(&f.file(), |p| change_text(p, sequence, copy, "Earlier divergence"));
     let mut doc = FilmDocument::open(FILE, &std::fs::read(f.file()).unwrap()).unwrap();
     doc.execute("graphics.setText", json!({"clip":a,"text":"Mine"})).unwrap();
-    let saved = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+    let saved = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     assert_eq!(text(&saved.project, sequence, a), "Mine", "the requested edit must survive reconciliation");
     assert_eq!(text(&saved.project, sequence, copy), "Mine");
 }
@@ -96,7 +96,7 @@ async fn setting_text_ignores_source_geometry_and_rate_but_protects_the_assigned
             } else if let Err(error) = result {
                 failures.push(format!("{label}: unrelated source change refused: {}", error["error"]));
             } else {
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 assert_eq!(text(&saved.project, sequence, clip), "Mine", "{label}");
                 let kition_film_project::ItemKind::Graphic { width, rate, .. } = &saved.project.item(source).unwrap().kind else { panic!("graphic") };
                 if change == "geometry" {

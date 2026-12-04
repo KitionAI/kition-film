@@ -72,7 +72,7 @@ fn track_and_transition_paths_compare_ordinals_id_defaults_and_patch_masks() {
     let item = doc.execute("item.newBarsAndTone", json!({"seconds":3})).unwrap()["item"].clone();
     let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
     let transition = doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","frames":8})).unwrap()["transition"].clone();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(seq)).unwrap();
     for at in [0, 254_016_000_000i64, 1_270_080_000_000] {
         doc.execute("playhead.set", json!({"time":at})).unwrap();
@@ -124,7 +124,7 @@ fn transition_spans_clears_and_effect_order_hold_what_they_read() {
     doc.execute("effect.apply", json!({"clips":[first],"effect":"invert"})).unwrap();
     for locked in [false, true] {
         doc.execute("timeline.setTrack", json!({"track":"V1","locked":locked})).unwrap();
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(seq)).unwrap();
         let v1 = q.video_tracks[0].id.0;
         for at in [0, 254_016_000_000i64, 762_048_000_000] {

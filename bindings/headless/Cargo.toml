@@ -12,12 +12,14 @@ workspace = true
 [dependencies]
 kition-film-kit = { path = "../wasm" }
 kition-headless = { workspace = true }
+# file.identity and file.fork: the replica a .kfilm embeds
+kdm-model = { workspace = true }
+kition-kit = { workspace = true }
+kition-kit-server = { workspace = true }
 
 [dev-dependencies]
 # workspace_only.rs reads the pictures the kit renders.
 image = { version = "0.25", default-features = false, features = ["png"] }
-kition-kit-server = { workspace = true }
-kition-kit = { workspace = true }
 serde_json = { workspace = true }
 # outside.rs and ids.rs drive the kit through the kits' MCP server's tools, as an agent does.
 kition-kits = { workspace = true }

@@ -51,7 +51,7 @@ async fn keyboard_camera_writes_hold_the_nested_camera_map() {
                 match result {
                     Err(error) => failures.push(format!("{command}: source metadata is unrelated: {error}")),
                     Ok(_) => {
-                        let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                        let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                         let q = saved.project.sequence(ItemId(sequence)).unwrap();
                         let (track, original) = q.find_item(ClipId(clip)).unwrap();
                         let parts = &q.track(track).unwrap().items;
@@ -101,7 +101,7 @@ async fn live_camera_stop_preserves_its_pass_across_unrelated_file_refreshes() {
         } else if let Err(error) = result {
             failures.push(format!("{change}: stopping the pass refused: {}", error["error"]));
         } else {
-            let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
             let q = saved.project.sequence(ItemId(sequence)).unwrap();
             let (owner, _) = q.find_item(ClipId(clip)).unwrap();
             let track = q.track(owner).unwrap();

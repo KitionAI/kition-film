@@ -106,7 +106,7 @@ fn a_project_saved_after_an_interchange_import_opens_again() {
     s.execute("file.saveAs", json!({"path": path})).unwrap();
     let mut t = Session::default();
     t.execute("file.open", json!({"path": path})).unwrap();
-    assert_eq!(kition_film_format::encode(&t.project, false), kition_film_format::encode(&s.project, false));
+    assert_eq!(kdm_model::file::encode(&t.project), kdm_model::file::encode(&s.project));
     assert_eq!(auto_points(&t.project), ["motion.anchor"]);
     assert_eq!(motion_point(&first_clip(&t, seq), "position"), Vec2::new(960.0, 540.0));
     // without a link step the import is one undo step
@@ -208,7 +208,7 @@ fn relinking_later_resolves_the_anchor_that_waited_for_the_real_size() {
     // project content (see `ignoring_next_id`). Encode to compare unresolved NaN anchors.
     assert!(t.project.next_id >= linked.next_id, "undo never reuses allocated IDs");
     let restored = crate::ignoring_next_id((*t.project).clone(), &waiting);
-    assert_eq!(kition_film_format::encode(&restored, false), kition_film_format::encode(&waiting, false));
+    assert_eq!(kdm_model::file::encode(&restored), kdm_model::file::encode(&waiting));
     assert_eq!(auto_points(&t.project), ["motion.anchor"]);
     t.execute("edit.redo", json!({})).unwrap();
     assert!(t.project.next_id >= linked.next_id, "redo never reuses allocated IDs");

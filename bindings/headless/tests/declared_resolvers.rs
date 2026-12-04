@@ -306,7 +306,7 @@ async fn batch_color_receipt_reports_stored_precision() {
     let inside: Vec<&str> =
         ["Color", "0"].into_iter().skip(edit["field"].as_str().unwrap()[told.len()..].split('.').filter(|part| !part.is_empty()).count()).collect();
     let after = inside.iter().fold(&edit["after"], |at, key| key.parse::<usize>().map_or(&at[*key], |index| &at[index]));
-    let disk = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+    let disk = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
     let clip = &disk.project.sequence(kition_film_project::ItemId(sequence["id"].as_u64().unwrap())).unwrap().video_tracks[0].items[0];
     let stored =
         serde_json::to_value(clip.effects.iter().find(|effect| effect.effect == "tint").unwrap().params["black"].value.as_color().unwrap()[0])

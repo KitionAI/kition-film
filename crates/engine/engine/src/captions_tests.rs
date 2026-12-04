@@ -147,7 +147,7 @@ fn n29_importing_captions_into_an_empty_project_is_one_complete_undo_step() {
         .unwrap();
     let mut s = Session::default();
     s.execute("file.newProject", json!({"name": "Empty caption project"})).unwrap();
-    let before = kition_film_format::encode(&s.project, false);
+    let before = kdm_model::file::encode(&s.project);
     let history = s.history.undo.len();
     let imported = s.execute("caption.import", json!({"path": source.to_string_lossy()})).unwrap();
     assert_eq!(imported["captions"], 2);
@@ -162,7 +162,7 @@ fn n29_importing_captions_into_an_empty_project_is_one_complete_undo_step() {
     s.execute("edit.undo", json!({})).unwrap();
     assert!(s.project.items.is_empty(), "one undo must also remove the automatic empty sequence");
     assert!(s.state.active_sequence.is_none());
-    let mut restored: serde_json::Value = serde_json::from_slice(&kition_film_format::encode(&s.project, false)).unwrap();
+    let mut restored: serde_json::Value = serde_json::from_slice(&kdm_model::file::encode(&s.project)).unwrap();
     let mut expected: serde_json::Value = serde_json::from_slice(&before).unwrap();
     restored["project"].as_object_mut().unwrap().remove("next_id");
     expected["project"].as_object_mut().unwrap().remove("next_id");

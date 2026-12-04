@@ -150,8 +150,8 @@ fn set_delete_and_models() {
     assert!(s.execute("transcript.set", json!({"item": item.0, "transcript": {"words": 3}})).is_err());
 
     // survives save/load
-    let bytes = kition_film_format::encode(&s.project, true);
-    let back = kition_film_format::decode(&bytes).unwrap();
+    let bytes = kdm_model::file::encode(&s.project);
+    let back = kdm_model::file::decode(&bytes).unwrap();
     assert_eq!(back.project.transcripts[&item].words.len(), 2);
 
     s.execute("transcript.delete", json!({"items": [item.0]})).unwrap();

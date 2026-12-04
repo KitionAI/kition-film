@@ -50,7 +50,7 @@ fn transcript_paths_compare_all_source_routes_word_operations_and_empty_audio_me
             doc.execute("timeline.place", json!({"item":sub,"track":"V2","audioTrack":"A2","time":508_032_000_000i64})).unwrap();
             doc.execute("transcript.set", json!({"item":source,"transcript":{"words":[{"text":"um","start":0,"end":127_008_000_000i64}]}})).unwrap();
         }
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         for &(command, path) in PATHS {
             assert!(compared_path(command, path), "{command}/{path}");

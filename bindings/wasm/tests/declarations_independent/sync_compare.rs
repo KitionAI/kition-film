@@ -97,7 +97,7 @@ fn fixture() -> (FilmDocument, Vec<u64>, Vec<u64>) {
 #[test]
 fn sync_paths_compare_all_methods_source_routes_addresses_and_camera_defaults() {
     let (mut doc, items, clips) = fixture();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let sequence_id = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let sequence = project.sequence(ItemId(sequence_id)).unwrap();
     doc.execute("project.select", json!({"items":items})).unwrap();

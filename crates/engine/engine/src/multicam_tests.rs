@@ -559,8 +559,7 @@ fn edit_cameras_and_save_load() {
     let path = dir.join("mc.kfilm").to_string_lossy().into_owned();
     s.execute("file.save", json!({"path": path})).unwrap();
     let bytes = std::fs::read(&path).unwrap();
-    let doc: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(doc["schema_version"], kition_film_format::SCHEMA_VERSION);
+    assert_eq!(kition_film_format::container::read(&bytes).unwrap().meta.schema_version, 1);
     let mut t = Session::default();
     t.execute("file.open", json!({"path": path})).unwrap();
     assert_eq!(*t.project, crate::file_tests::as_saved(&s.project), "multi-camera data survives save/load");

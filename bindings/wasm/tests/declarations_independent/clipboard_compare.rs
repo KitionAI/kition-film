@@ -163,7 +163,7 @@ fn clipboard_paths_compare_links_locks_rates_track_ordinals_captions_and_markers
         doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
         for locked in [false, true] {
             doc.execute("timeline.setTrack", json!({"track":"V1","locked":locked})).unwrap();
-            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             for markers in [false, true] {
                 doc.execute("marker.copyPasteIncludesSequenceMarkers", json!({"on":markers})).unwrap();
                 doc.execute("marker.rippleSequenceMarkers", json!({"on":markers})).unwrap();

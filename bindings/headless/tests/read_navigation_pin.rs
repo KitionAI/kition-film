@@ -44,7 +44,7 @@ async fn following_navigation_preserves_the_lane_order_used_by_implicit_recipien
             assert_eq!(std::fs::read(f.file()).unwrap(), before);
         } else {
             result.unwrap();
-            let project = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
             assert_eq!(
                 project.sequences().find_map(|item| project
                     .sequence(item.id)?

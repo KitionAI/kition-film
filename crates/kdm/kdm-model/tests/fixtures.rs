@@ -1,8 +1,10 @@
-//! A hand-made project file opens: the edit in `tests/fixtures/edit.kfilm` (format version 1).
-//! Every project file the repository commits (conformance, case inputs, the editor's sample) is
-//! exactly what the writer writes.
+//! A project file opens: the edit in `tests/fixtures/edit.kfilm` (the `.kfilm` container, schema
+//! version 1). Every project file the repository commits (conformance, case inputs, the editor's
+//! sample) is exactly what the writer writes.
 
-use kition_film_format::{SCHEMA_VERSION, decode, encode, encode_file};
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::unreachable)]
+
+use kdm_model::file::{decode, encode, open_file, save_file};
 use kition_film_project::{ClipId, ItemId, ItemKind, Project};
 use kition_film_time::Tick;
 
@@ -13,10 +15,12 @@ fn fixture(name: &str) -> Vec<u8> {
 #[test]
 fn the_fixture_loads() {
     let l = decode(&fixture("edit.kfilm")).unwrap();
-    assert_eq!(l.schema_version, SCHEMA_VERSION);
+    assert_eq!(l.schema_version, 1);
     let p = &l.project;
     assert_eq!(p.name, "Legacy Edit");
-    assert_eq!(p.next_id, 48);
+    // The container keeps no counter: it is the first id past every id the project holds (a
+    // marker is 800000). Owner approved 2026-12-03 (was the stored 48 of the JSON layout).
+    assert_eq!(p.next_id, 800_001);
     let media = p.item(ItemId(5)).unwrap();
     assert_eq!(media.name, "Ocean_Sunset.mp4");
     assert!(media.metadata.is_empty());
@@ -32,7 +36,7 @@ fn the_fixture_loads() {
     assert!(seq.audio_tracks[0].effects.is_empty());
     seq.check().unwrap();
     // resaved, losslessly
-    let again = decode(&encode(p, true)).unwrap();
+    let again = decode(&encode(p)).unwrap();
     assert_eq!(&again.project, p);
 }
 
@@ -44,7 +48,7 @@ fn legacy_audio_field_becomes_primary_stream_and_clip_defaults_to_zero() {
     assert!(media.info.has_audio());
     let clip = &p.sequence(ItemId(21)).unwrap().audio_tracks[0].items[0];
     assert_eq!(clip.audio_stream, 0);
-    let again = decode(&encode(&p, false)).unwrap();
+    let again = decode(&encode(&p)).unwrap();
     assert_eq!(again.project.item(ItemId(5)).unwrap().as_media().unwrap().info.audio_streams, media.info.audio_streams);
 }
 
@@ -55,16 +59,16 @@ fn hostile_audio_stream_counts_and_indices_are_repaired_not_rejected() {
     let seq = ItemId(21);
     for bad in [kition_film_media::MAX_AUDIO_STREAMS, usize::MAX] {
         p.sequence_mut(seq).unwrap().audio_tracks[0].items[0].audio_stream = bad;
-        let loaded = decode(&encode(&p, false)).unwrap().project;
+        let loaded = decode(&encode(&p)).unwrap().project;
         assert_eq!(loaded.sequence(seq).unwrap().audio_tracks[0].items[0].audio_stream, 0);
     }
     p.sequence_mut(seq).unwrap().audio_tracks[0].items[0].audio_stream = kition_film_media::MAX_AUDIO_STREAMS - 1;
-    let loaded = decode(&encode(&p, false)).unwrap().project;
+    let loaded = decode(&encode(&p)).unwrap().project;
     assert_eq!(loaded.sequence(seq).unwrap().audio_tracks[0].items[0].audio_stream, kition_film_media::MAX_AUDIO_STREAMS - 1, "in range: kept");
     let media = p.item_mut(ItemId(5)).unwrap().as_media_mut().unwrap();
     let stream = media.info.audio_streams[0].clone();
     media.info.audio_streams.resize(kition_film_media::MAX_AUDIO_STREAMS + 1, stream);
-    let loaded = decode(&encode(&p, false)).unwrap().project;
+    let loaded = decode(&encode(&p)).unwrap().project;
     assert_eq!(loaded.item(ItemId(5)).unwrap().as_media().unwrap().info.audio_streams.len(), kition_film_media::MAX_AUDIO_STREAMS);
 }
 
@@ -121,15 +125,9 @@ fn large_project_roundtrip_and_timing() {
     assert_eq!(clips, 2000);
     let reps = 5;
     let t0 = std::time::Instant::now();
-    let mut pretty = Vec::new();
-    for _ in 0..reps {
-        pretty = encode(&p, true);
-    }
-    let pretty_ms = t0.elapsed().as_secs_f64() * 1000.0 / reps as f64;
-    let t0 = std::time::Instant::now();
     let mut compact = Vec::new();
     for _ in 0..reps {
-        compact = encode(&p, false);
+        compact = encode(&p);
     }
     let compact_ms = t0.elapsed().as_secs_f64() * 1000.0 / reps as f64;
     let t0 = std::time::Instant::now();
@@ -143,8 +141,7 @@ fn large_project_roundtrip_and_timing() {
     let write_ms = t0.elapsed().as_secs_f64() * 1000.0;
     std::fs::remove_dir_all(&dir).unwrap();
     println!(
-        "2000-clip project: pretty {:.1} KB in {pretty_ms:.2} ms, compact {:.1} KB in {compact_ms:.2} ms, decode {decode_ms:.2} ms, atomic write+fsync {write_ms:.2} ms",
-        pretty.len() as f64 / 1024.0,
+        "2000-clip project: {:.1} KB in {compact_ms:.2} ms, decode {decode_ms:.2} ms, atomic write+fsync {write_ms:.2} ms",
         compact.len() as f64 / 1024.0
     );
 }
@@ -158,7 +155,7 @@ fn transcripts_round_trip() {
     t.words[0].speaker = Some(0);
     t.normalize();
     p.transcripts.insert(ItemId(5), std::sync::Arc::new(t));
-    let again = decode(&encode(&p, true)).unwrap();
+    let again = decode(&encode(&p)).unwrap();
     assert_eq!(again.project, p);
     assert_eq!(again.project.transcripts[&ItemId(5)].speakers[0].name, "Speaker 1");
 }
@@ -177,8 +174,8 @@ fn project_files(dir: &std::path::Path, depth: usize, out: &mut Vec<std::path::P
 }
 
 /// Every committed project file (conformance, case inputs, the editor's sample) reads and is
-/// written back as the same bytes: its envelope is `format`, `schema_version` and `project` only
-/// (no writer name, no view), as the writer makes it.
+/// written back as the same bytes: the `.kfilm` container (`mimetype`, `meta.json`, `content.json`,
+/// no writer name, no view), as the writer makes it.
 #[test]
 fn every_committed_project_file_is_what_the_writer_writes() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
@@ -190,22 +187,13 @@ fn every_committed_project_file_is_what_the_writer_writes() {
     let mut differ = Vec::new();
     for path in files {
         let bytes = std::fs::read(&path).unwrap();
-        let loaded = decode(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-        let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
-        keys.sort_unstable();
-        assert_eq!(keys, ["format", "project", "schema_version"], "{}", path.display());
-        let written = encode_file(&loaded.project, false);
+        assert!(kition_film_format::container::is_container(&bytes), "{}", path.display());
+        let parts = kition_film_format::container::read(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        assert!(parts.extra.iter().all(|(name, _)| name.starts_with("assets/")), "{}: only the known entries", path.display());
+        let opened = open_file(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let written = save_file(&opened.session, Some(&opened.base)).unwrap();
         if written != bytes {
-            // Where they part, with some of each around it.
-            let at = written.iter().zip(&bytes).position(|(a, b)| a != b).unwrap_or(written.len().min(bytes.len()));
-            let around = |b: &[u8]| String::from_utf8_lossy(&b[at.saturating_sub(120)..(at + 120).min(b.len())]).into_owned();
-            differ.push(format!(
-                "{}: written back, the bytes differ at {at}:\n  file:    {}\n  written: {}",
-                path.display(),
-                around(&bytes),
-                around(&written)
-            ));
+            differ.push(format!("{}: written back, the bytes differ", path.display()));
         }
     }
     assert!(differ.is_empty(), "{}", differ.join("\n"));

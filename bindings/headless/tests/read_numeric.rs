@@ -53,7 +53,7 @@ async fn integral_float_interpolation_ids_hold_only_the_explicit_assignment() {
                     result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|error| error["error"].to_string())
                 ));
             } else if result.is_ok() {
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let sequence = saved.project.sequences().find_map(|item| item.as_sequence()).unwrap();
                 assert_eq!(
                     sequence.find_item(kition_film_project::ClipId(target)).unwrap().1.time_interpolation,
@@ -83,7 +83,7 @@ async fn explicit_integral_float_dimensions_do_not_inherit_sequence_size() {
             if let Err(error) = result {
                 failures.push(format!("floating={floating}/{change}: explicit size does not inherit sequence dimensions: {}", error["error"]));
             } else {
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let video =
                     saved.project.items.values().find(|item| item.name == "Explicit").unwrap().as_media().unwrap().info.video.as_ref().unwrap();
                 assert_eq!((video.width, video.height), (640, 360));
@@ -160,7 +160,7 @@ async fn integral_float_clip_ids_hold_the_explicit_target_not_the_selection() {
                     result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|error| error["error"].to_string())
                 ));
             } else if result.is_ok() {
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let sequence = saved.project.sequences().find_map(|item| item.as_sequence()).unwrap();
                 assert_eq!(sequence.find_item(kition_film_project::ClipId(target)).unwrap().1.name, "Agent");
                 assert_eq!(sequence.find_item(kition_film_project::ClipId(selected)).unwrap().1.name, "Colleague");

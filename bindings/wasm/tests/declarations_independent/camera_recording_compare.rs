@@ -50,7 +50,7 @@ fn recording_paths_compare_new_and_provisional_passes_lookup_audio_and_replay_ma
                         let (mut doc, sequence, source, _) = fixture(explicit);
                         doc.execute("multicam.selectionTopDown", json!({"enabled":top_down})).unwrap();
                         doc.execute("multicam.audioFollowsVideo", json!({"enabled":follows})).unwrap();
-                        let base = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                        let base = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                         let q = base.sequence(ItemId(sequence)).unwrap();
                         let targeted: Vec<_> =
                             q.all_tracks().filter(|track| !targeted_only || track.id == q.video_tracks[1].id).map(|track| track.id.0).collect();
@@ -66,7 +66,7 @@ fn recording_paths_compare_new_and_provisional_passes_lookup_audio_and_replay_ma
                             doc.editor_state()["mode"]["multicamRecording"],
                             json!({"sequence":sequence,"start":"0","tracks":fixed,"source":primed.then_some(source),"cuts":if primed {json!([[QUARTER.to_string(),1]])} else {json!([])}})
                         );
-                        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                         let q = project.sequence(ItemId(sequence)).unwrap();
                         for requested in [QUARTER, 2 * QUARTER, 4 * QUARTER, 12 * QUARTER] {
                             doc.execute("playhead.set", json!({"time":requested})).unwrap();

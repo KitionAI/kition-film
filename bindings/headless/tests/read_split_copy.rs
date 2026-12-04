@@ -24,7 +24,7 @@ fn split_source() -> (Vec<u8>, u64, u64, ClipId, ClipId) {
             .unwrap(),
     );
     doc.execute("sequence.open", json!({"item":destination})).unwrap();
-    let mut loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+    let mut loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     let item = loaded.project.item_mut(ItemId(source)).unwrap();
     let mut time = item.duration();
     time.0 = 0;
@@ -42,7 +42,7 @@ fn split_source() -> (Vec<u8>, u64, u64, ClipId, ClipId) {
     // the destination's frame grid, unlike the flattened clip-copy branch.
     destination_sequence.settings.frame_rate = source_rate;
     destination_sequence.mark_in = Some(time);
-    (kition_film_format::encode(&loaded.project, true), destination, source, outside, copied)
+    (kdm_model::file::encode(&loaded.project), destination, source, outside, copied)
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn sequence_copy_preserves_separate_audio_source_range_and_offset() {
         doc.execute("source.open", json!({"item":source})).unwrap();
         doc.execute("sequence.nestSequences", json!({"on":false})).unwrap();
         doc.execute(command, json!({})).unwrap();
-        let loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+        let loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
         let q = loaded.project.sequence(ItemId(destination)).unwrap();
         let video = &q.video_tracks[0].items[0];
         let audio = &q.audio_tracks[0].items[0];
@@ -67,7 +67,7 @@ fn equal_channel_split_marks_still_replace_the_ordinary_source_range() {
     for flatten in [false, true] {
         for command in ["source.insert", "source.overwrite"] {
             let (bytes, destination, sequence, _, _) = split_source();
-            let mut loaded = kition_film_format::decode(&bytes).unwrap();
+            let mut loaded = kdm_model::file::decode(&bytes).unwrap();
             let media = loaded.project.sequence(ItemId(sequence)).unwrap().video_tracks[0].items[0].item;
             let source = if flatten { ItemId(sequence) } else { media };
             let split = loaded.project.item(ItemId(sequence)).unwrap().split;
@@ -76,12 +76,12 @@ fn equal_channel_split_marks_still_replace_the_ordinary_source_range() {
             item.split.audio_in = split.audio_in;
             item.split.video_out = split.audio_out;
             item.split.audio_out = split.audio_out;
-            let bytes = kition_film_format::encode(&loaded.project, true);
+            let bytes = kdm_model::file::encode(&loaded.project);
             let mut doc = FilmDocument::open(FILE, &bytes).unwrap();
             doc.execute("source.open", json!({"item":source.0})).unwrap();
             doc.execute("sequence.nestSequences", json!({"on":false})).unwrap();
             doc.execute(command, json!({})).unwrap();
-            let saved = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+            let saved = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
             let q = saved.project.sequence(ItemId(destination)).unwrap();
             let video: Vec<_> = q.video_tracks.iter().flat_map(|track| &track.items).collect();
             let audio: Vec<_> = q.audio_tracks.iter().flat_map(|track| &track.items).collect();
@@ -131,7 +131,7 @@ async fn sequence_copy_holds_audio_inside_its_split_range_and_allows_audio_outsi
             } else if let Err(error) = result {
                 failures.push(format!("{label}: unrelated change refused: {error}"));
             } else {
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let source_item = saved.project.item(ItemId(source)).unwrap();
                 if change == "metadata" {
                     assert_eq!(source_item.metadata["note"], "Colleague", "{label}");

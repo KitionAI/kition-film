@@ -86,7 +86,7 @@ fn mime_of(extension: &str) -> &'static str {
         "ale" => "text/plain",
         "srt" => "application/x-subrip",
         "vtt" => "text/vtt",
-        "kfilm" => "application/vnd.kition.film+json",
+        "kfilm" => "application/vnd.kition.film+zip",
         _ => "application/octet-stream",
     }
 }
@@ -1122,9 +1122,9 @@ impl KitDocument for FilmDocument {
     }
 
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
-        // The project only: the person's view is their view state (`view_state.rs`), and the
-        // session's own id counter is not written either (`encode_file`).
-        Ok(kition_film_format::encode_file(&self.session.project, false))
+        // The project's content with its document id (`Session::file_bytes`): the person's view
+        // is their view state (`view_state.rs`), and the history is the host's.
+        self.session.file_bytes().map_err(|error| error.to_string())
     }
 
     fn mark_saved(&mut self) {

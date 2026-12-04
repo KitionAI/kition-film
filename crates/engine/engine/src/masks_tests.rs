@@ -117,8 +117,8 @@ fn merged_drag_is_one_undo_step_and_project_round_trips() {
     }
     assert_eq!(s.history.undo.len(), n + 1);
     s.execute("mask.set", json!({"mode": "subtract", "trackMethod": "position", "expansion": -4})).unwrap();
-    let bytes = kition_film_format::encode(&s.project, false);
-    let back = kition_film_format::decode(&bytes).unwrap().project;
+    let bytes = kdm_model::file::encode(&s.project);
+    let back = kdm_model::file::decode(&bytes).unwrap().project;
     assert_eq!(&back, &*s.project);
     let l = s.execute("mask.list", json!({})).unwrap();
     assert_eq!(l["masks"][0]["mode"], "Subtract");
@@ -333,10 +333,10 @@ fn pending_mask_tracking_does_not_edit_a_reopened_project() {
     s.execute("file.open", json!({"path": project.to_string_lossy()})).unwrap();
     // The procedural fixture keeps NaN auto-position sentinels; their PartialEq is false even
     // against themselves. Encoding preserves those sentinels and compares all saved content.
-    let before = kition_film_format::encode(&s.project, false);
+    let before = kdm_model::file::encode(&s.project);
     let history = s.history.undo.len();
     s.poll_persistence();
-    assert!(kition_film_format::encode(&s.project, false) == before, "old paths cannot edit a newly opened project, even with identical IDs");
+    assert!(kdm_model::file::encode(&s.project) == before, "old paths cannot edit a newly opened project, even with identical IDs");
     assert_eq!(s.history.undo.len(), history);
     assert!(s.mask_jobs.is_empty());
     let _ = std::fs::remove_dir_all(root);

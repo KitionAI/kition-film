@@ -45,7 +45,7 @@ fn closing_paths_compare_force_dirty_eligibility_and_terminal_results() {
                     assert_eq!(doc.execute(command, params).unwrap(), json!({"closed":true}));
                     assert!(!doc.dirty());
                     let saved = doc.save(None).unwrap();
-                    assert!(kition_film_format::decode(&saved).unwrap().project.items.is_empty());
+                    assert!(kdm_model::file::decode(&saved).unwrap().project.items.is_empty());
                 }
             }
         }

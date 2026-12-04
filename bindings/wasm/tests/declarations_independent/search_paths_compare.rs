@@ -40,7 +40,7 @@ fn search_bins_compare_live_results_query_precedence_column_spellings_and_full_r
         if populated {
             doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap();
         }
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         for time in [0, 254_016_000_000i64, 762_048_000_000i64] {
             doc.execute("playhead.set", json!({"time":time})).unwrap();

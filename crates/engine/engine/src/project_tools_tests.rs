@@ -123,7 +123,7 @@ fn search_bins_update_live() {
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.search_bins.len(), 1);
     // saved with the project
-    let back = kition_film_format::decode(&kition_film_format::encode(&s.project, false)).unwrap().project;
+    let back = kdm_model::file::decode(&kdm_model::file::encode(&s.project)).unwrap().project;
     assert_eq!(back.search_bins, s.project.search_bins);
     assert!(s.execute("bin.addSearch", json!({"text": ""})).is_err());
     // project.searchBins lists the search bins with their live contents, for the Project panel;
@@ -214,7 +214,7 @@ fn export_selection_project_and_ale() {
     let dir = tmp_dir("export-sel");
     let path = dir.join("Main Only.kfilm").to_string_lossy().to_string();
     let r = s.execute("file.exportSelectionProject", json!({"path": path})).unwrap();
-    let p = kition_film_format::decode(&std::fs::read(&path).unwrap()).unwrap().project;
+    let p = kdm_model::file::decode(&std::fs::read(&path).unwrap()).unwrap().project;
     assert_eq!(p.name, "Main Only");
     assert!(p.item(main).is_some());
     // the six scenes used by Main Edit come along; Rough Cut, the score, bars and leader don't

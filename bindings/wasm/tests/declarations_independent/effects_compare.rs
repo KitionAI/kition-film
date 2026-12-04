@@ -597,7 +597,7 @@ fn submix_routing_projection_holds_relative_eligibility_instead_of_absolute_indi
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let ids: Vec<_> = (0..5).map(|i| doc.execute("mixer.addSubmix", json!({"name":format!("Bus {i}")})).unwrap()["id"].as_u64().unwrap()).collect();
-    let loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+    let loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     let mut permutations = Vec::new();
     fn permute(order: &mut [usize], at: usize, out: &mut Vec<Vec<usize>>) {
         if at == order.len() {
@@ -616,7 +616,7 @@ fn submix_routing_projection_holds_relative_eligibility_instead_of_absolute_indi
         let q = project.sequence_mut(kition_film_engine::project::ItemId(sequence)).unwrap();
         let original = q.submix_tracks.clone();
         q.submix_tracks = order.iter().map(|i| original[*i].clone()).collect();
-        let doc = FilmDocument::open("Edit.kfilm", &kition_film_format::encode(&project, false)).unwrap();
+        let doc = FilmDocument::open("Edit.kfilm", &kdm_model::file::encode(&project)).unwrap();
         let values = doc.derived(&[json!(sequence)], &["mixerRoutes".into()]).unwrap();
         let facts =
             values.iter().find(|values| values.id == sequence).and_then(|values| values.values.get("mixerRoutes")).cloned().unwrap_or_default();
@@ -653,7 +653,7 @@ fn submix_routing_projection_holds_relative_eligibility_instead_of_absolute_indi
         );
         large.sequence_mut(kition_film_engine::project::ItemId(sequence)).unwrap().submix_tracks.push(track);
     }
-    let doc = FilmDocument::open("Edit.kfilm", &kition_film_format::encode(&large, false)).unwrap();
+    let doc = FilmDocument::open("Edit.kfilm", &kdm_model::file::encode(&large)).unwrap();
     let values = doc.derived(&[json!(sequence)], &["mixerRoutes".into()]).unwrap();
     assert!(values.iter().find(|values| values.id == sequence).unwrap().values["mixerRoutes"].is_null());
     let held = doc.under("mixer.addSend", &json!({"strip":ids[0],"target":ids[2]})).unwrap().unwrap();

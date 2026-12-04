@@ -1,0 +1,23 @@
+format: 1
+id: film.platform.document-identity/fork
+feature: film.platform.document-identity
+intent: >-
+  Through the real kition-film process: file.identity answers the docId a saved .kfilm carries
+  (the one meta.json's copy names), and a byte copy answers the same one; file.fork writes a new
+  document to a new file: a new docId in meta.json and in the content, the same project with the
+  same ids, entries the kit does not know kept, the source unchanged; the fork opens, edits and
+  saves under its own id; a fork never replaces an existing file.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/identity.rs (a_film_tells_its_identity_and_forks_into_a_new_document)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: identity, filter: a_film_tells_its_identity_and_forks_into_a_new_document }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-03"

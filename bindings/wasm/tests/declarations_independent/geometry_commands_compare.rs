@@ -253,7 +253,7 @@ fn geometry_commands_compare_empty_selections_link_modes_locked_lanes_and_explic
         doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
         for locked in [false, true] {
             doc.execute("timeline.setTrack", json!({"track":"V1","locked":locked})).unwrap();
-            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             let q = project.sequence(ItemId(seq)).unwrap();
             let targets: Vec<_> = q.all_tracks().map(|t| t.id.0).collect();
             for selected in [vec![clips[2]], vec![], clips.clone()] {

@@ -67,7 +67,7 @@ async fn motion_nudge_holds_the_lane_kind_of_skipped_audio_clips() {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
     let source = doc.execute("item.newBarsAndTone", json!({"seconds":2})).unwrap()["item"].clone();
     doc.execute("timeline.place", json!({"item":source,"track":"V1","audioTrack":"A1","time":0})).unwrap();
-    let loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+    let loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let q = loaded.project.sequence(kition_film_project::ItemId(sequence)).unwrap();
     let video = q.video_tracks[0].items[0].id;

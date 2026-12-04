@@ -24,7 +24,7 @@ async fn project_channel_maps_accept_channel_numbers_and_preserve_same_field_con
             assert_eq!(error["error"]["code"], "conflict", "{error}");
         } else {
             assert!(result.is_ok(), "channel indices must not be resolved as Clip ids: {result:?}");
-            let project = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
             let map = project.item(ItemId(source)).unwrap().as_media().unwrap().interpret.audio_channels.as_ref().unwrap();
             assert_eq!(map.clips, vec![vec![0], vec![1]]);
         }
@@ -57,7 +57,7 @@ async fn timeline_channels_refuse_changed_source_streams_but_allow_source_names(
             assert_eq!(error["error"]["code"], "conflict", "{error}");
         } else {
             assert!(result.is_ok(), "the source name is not consumed: {result:?}");
-            let project = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
             assert_eq!(project.sequence(sequence).unwrap().find_item(ClipId(audio)).unwrap().1.source_channels, [1]);
         }
         f.shutdown().await;

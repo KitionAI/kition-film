@@ -1,52 +1,49 @@
 # Project files
 
-Kition Film projects are `.kfilm` files: UTF-8 JSON with an explicit format version. Reading and
-writing them is `crates/formats/format` (`kition-film-format`); the engine's `file.*` commands use it.
+Kition Film projects are `.kfilm` files: a ZIP container holding the project's KDM content.
+The container is `crates/formats/format` (`kition-film-format`, `container.rs`); turning its
+content into the engine's project and back is `kdm_model::file`; the engine's `file.*` commands
+use both.
 
 ## Format
 
-```json
-{
-  "format": "kition-film.project",
-  "schema_version": 1,
-  "project": { "name": "…", "settings": { … }, "root": { … }, "items": { … }, "next_id": 48 }
-}
-```
+| Entry | Compression | Content |
+| --- | --- | --- |
+| `mimetype` | stored, first | `application/vnd.kition.film+zip` |
+| `meta.json` | deflate | `format` (`kition.film`), `formatVersion` (1), `kit` (`kit.film`), `kdm`, `schemaVersion` (1), `docId` |
+| `content.json` | deflate | the project's KDM content (kition-sdk data model 7.4): the `kit.film` replica's state with its document id and object ids, no history |
+| `assets/<sha256>` | deflate | the text of a LUT imported into the project, named by its SHA-256 |
 
-- `schema_version` is the version of the whole document: 1. This build reads and writes
-  `kition_film_format::SCHEMA_VERSION` and no other.
-- `project` is the serialized `kition_film_project::Project` (bins, media clips, sequences, tracks,
-  clips, effects, keyframes, markers). Media is referenced by path, never embedded.
-- Files are written compact (no indentation). A 2,000-clip project is about 1.4 MB.
-- The envelope holds these three keys and no other: nothing names the build that wrote the file,
-  so its bytes depend on the project alone. A file with any other top-level key is refused as
-  damaged.
+- The file carries the project's identity: `meta.json`'s `docId` is the content's. A byte copy is
+  the same document; `file.fork` (headless) writes a new document with the same content and ids.
+  Opening a file opens its replica, so the docId and every object id survive a save.
+- The engine's ids (items, bins, tracks, clips, transitions) are the objects' tool id fields, so a
+  project reopens with the same ids. The id counter is not stored: a project opens with the first
+  id past every id it holds.
+- Media (video, audio, pictures, proxies) are referenced by a path relative to the project, with
+  the file's size and a fingerprint; their bytes are never in the file.
+- Any other entry with a safe name is kept and written back unchanged.
+- Nothing names the build that wrote the file and no entry carries a time, so the bytes depend on
+  the content alone.
 - The file holds the project only. What one person has open (the Timeline's sequence tabs in
   order, the active one, the nest toggle, and each sequence's zoom, scroll and track heights,
   `kition_film_project::ProjectView`) is their view state, which the host keeps apart from the
-  file (Kit UI protocol 7n, capability `view-state`): the editor asks the engine for it
-  (`viewState`) and the host keeps it after each save, and gives it back when the project opens
-  (`restoreView`, when the Timeline preference "Restore open sequences when opening projects" is
-  on; ids that are not sequences and numbers out of range are dropped or clamped, a value that
-  cannot be read is ignored). Without the capability it is not kept between sessions. A file
-  opens on its first sequence. So two sessions that open the same file and save it without an
-  edit write the same bytes.
-- A coordinate of an effect's point parameter may be `null`. Point parameters use NaN for "auto"
-  (the frame centre, or the source centre for `anchor`), and JSON writes NaN as `null`; it reads back
-  as "auto". Placing a clip resolves these points at once. An interchange import resolves them
-  too, except the `anchor` of a clip whose media file was not found. That one stays "auto", and
-  the renderer centres it, until Link Media (`media.relink`, `media.autoRelink`) reads the file
-  and with it the real picture size; a file that merely comes back at its old path does not
-  change it. `null` anywhere else is a damaged file.
+  file (Kit UI protocol 7n, capability `view-state`). A file opens on its first sequence. So two
+  sessions that open the same file and save it without an edit write the same bytes.
+- A coordinate of an effect's point parameter may be `null`: point parameters use NaN for "auto"
+  (the frame centre, or the source centre for `anchor`), and JSON writes NaN as `null`; it reads
+  back as "auto".
 
-### Other versions
+### Refused files
 
-There is no upgrade chain. A file whose `schema_version` is not 1 (a file from a development build
-before the format was fixed, or one from a future build) is **refused**, not half-read:
-
-> this project file is format version 13; this build of Kition Film reads version 1 only
-
-Reading it partially and saving it back would silently drop or garble what the other version wrote.
+There is no upgrade chain. The reader refuses, never half-reads: a file without the `mimetype`
+first entry (`not-a-film`); a project in the earlier JSON layout (`{"format":
+"kition-film.project", …}`), a missing `meta.json` or `content.json`, unsafe or duplicate entry
+names, encrypted or ZIP64 archives, entries past the size limits, or a `docId` that is not the
+content's (`damaged`); a newer `formatVersion` or schema (`newer-version`). Values that would
+reuse ids, overflow the exact tool id range or set impossible sequence sizes are damaged; an
+audio stream index past the limit is repaired (stream 0), and structural rule breaks (overlapping
+or zero-length clips) still open.
 
 ## Saving is atomic
 

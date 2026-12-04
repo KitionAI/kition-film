@@ -81,7 +81,7 @@ fn slips_compare_all_keys_link_closures_restricted_routes_frame_holds_and_delta_
         clips.extend(placed["clips"].as_array().unwrap().iter().map(|clip| clip.as_u64().unwrap()));
     }
     doc.execute("clip.frameHoldOptions", json!({"clip":clips[0],"enabled":true,"holdOn":"in"})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(sequence)).unwrap();
     for linked in [false, true] {
         doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();

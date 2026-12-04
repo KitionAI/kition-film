@@ -153,7 +153,7 @@ fn selected_trim_edits_compare_all_wrappers_kinds_edges_links_marker_modes_and_m
         let second = doc.execute("timeline.razor", json!({"clip":first,"time":254_016_000_000i64})).unwrap()["clips"][0].as_u64().unwrap();
         doc.execute("timeline.razor", json!({"clip":second,"time":508_032_000_000i64})).unwrap();
         doc.execute("sequence.applyVideoTransition", json!({"clip":second,"edge":"in","frames":8})).unwrap();
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         for linked in [false, true] {
             doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
             for markers in [false, true] {

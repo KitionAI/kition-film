@@ -64,7 +64,7 @@ fn lifecycle_paths_compare_local_identity_inputs_root_replacement_and_extra_prog
             let item = doc.execute("item.newColorMatte", json!({"seconds":2})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
         }
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         for time in [0, 254_016_000_000i64, 762_048_000_000i64] {
             doc.execute("playhead.set", json!({"time":time})).unwrap();

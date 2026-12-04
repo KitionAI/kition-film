@@ -127,10 +127,10 @@ fn n26_pending_scene_analysis_cannot_overwrite_changed_source_edits() {
             }
             _ => unreachable!(),
         }
-        let before = kition_film_format::encode(&s.project, false);
+        let before = kdm_model::file::encode(&s.project);
         let history = s.history.undo.len();
         s.poll_persistence();
-        if kition_film_format::encode(&s.project, false) != before || s.history.undo.len() != history {
+        if kdm_model::file::encode(&s.project) != before || s.history.undo.len() != history {
             violations.push(format!("{change}: obsolete cuts/markers/subclips changed the project or history"));
         }
         assert!(s.scene_jobs.is_empty());

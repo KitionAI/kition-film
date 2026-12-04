@@ -121,7 +121,7 @@ fn nesting_and_flatten_compare_links_locks_copy_material_sources_and_destination
     doc.execute("timeline.place", json!({"item":item,"track":"V2","audioTrack":"A2","time":5*254_016_000_000i64})).unwrap();
     for locked in [false, true] {
         doc.execute("timeline.setTrack", json!({"track":"V1","locked":locked})).unwrap();
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         for linked in [false, true] {
             doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
             for selected in [vec![], vec![clips[0]], vec![clips[1]], clips.clone()] {

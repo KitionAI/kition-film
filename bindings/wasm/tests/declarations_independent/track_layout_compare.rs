@@ -40,7 +40,7 @@ fn fixture(populated: bool, lanes: usize) -> (FilmDocument, u64) {
 fn track_insertions_compare_every_kind_amount_gap_spelling_and_channel_layout() {
     for populated in [false, true] {
         let (doc, sequence) = fixture(populated, 3);
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         let spec = doc.commands().into_iter().find(|spec| spec.id == "sequence.addTracks").unwrap();
         assert!(compared_path(&spec.id, "insertion gaps") && spec.enabled && spec.mutates && spec.targets.is_none());
@@ -137,7 +137,7 @@ fn deletion(want: &mut Under, sequence: u64, tracks: &[Track], kind: &str, value
 fn track_deletions_compare_whole_recipients_id_and_ordinal_addresses_and_empty_keep_first_rules() {
     for (populated, lanes) in [(false, 1), (false, 3), (true, 1), (true, 3)] {
         let (doc, sequence) = fixture(populated, lanes);
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         for path in ["explicit", "empty"] {
             assert!(compared_path("sequence.deleteTracks", path));

@@ -208,7 +208,7 @@ fn new_layer_paths_compare_existing_targets_all_shapes_text_defaults_and_shared_
         let (mut doc, first, other, ordinary, sequence) = fixture(shared);
         for selected in [vec![], vec![ordinary], vec![other, first]] {
             doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
-            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             for &command in NEW_LAYERS {
                 assert!(compared_path(command, "existing graphic target") && compared_path(command, POST_DISPATCH));
                 let spec = doc.commands().into_iter().find(|spec| spec.id == command).unwrap();
@@ -280,7 +280,7 @@ fn existing_graphic_paths_compare_explicit_selected_and_point_targets_with_share
         for selected in [vec![], vec![ordinary, first, other], vec![other, first]] {
             doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
             doc.execute("graphics.selectLayer", json!({"layers":[0,1,2],"keepSelection":true})).unwrap();
-            let loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+            let loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
             let project = &loaded.project;
             let specs = doc.commands();
             for &(command, path) in COMMANDS {

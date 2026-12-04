@@ -95,7 +95,7 @@ async fn field_pairs(commands: &[&str], explicit: bool) {
             } else if let Err(error) = result {
                 failures.push(format!("{name}: a track change is unrelated: {}", error["error"]));
             } else {
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let (_, target) = saved.project.sequence(sequence).unwrap().find_item(clip).unwrap();
                 let correct = if command == "clip.rename" {
                     target.name == "Agent"

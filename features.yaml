@@ -137,12 +137,12 @@ features:
     cases: [film.platform.common/commands, film.platform.common/editor]
     since: "2026-12-01"
   - id: film.platform.document-identity
-    title: "A host asks the document id a .kfilm carries and forks a copied project (file.identity, file.fork; Kit Process Protocol 5.6): a .kfilm embeds no replica, so it carries none and forks into the same bytes"
+    title: "A host asks the document id a .kfilm carries and forks a copied project (file.identity, file.fork; Kit Process Protocol 5.6): a .kfilm embeds its replica as its content, so a byte copy is the same document and a fork a new one"
     dimension: [platform, data-safety]
     priority: P1
     status: has
-    paths: [bindings/headless/src/main.rs, kit.json]
-    cases: [film.platform.document-identity/no-replica]
+    paths: [bindings/headless/src/main.rs, crates/kdm/kdm-model/src/file.rs, crates/formats/format/src/container.rs, kit.json]
+    cases: [film.platform.document-identity/no-replica, film.platform.document-identity/fork]
     since: "2026-11-20"
   - id: film.view.state
     title: "The person's view (the open sequence tabs, the active one, the nest toggle, each sequence's zoom and scroll) is their view state, kept by the host (Kit UI protocol 7n, capability view-state), never in the .kfilm: two sessions that open the same file and save without an edit write the same bytes"

@@ -315,7 +315,7 @@ async fn split_media_source_holds_secondary_destinations_and_new_track_templates
             } else if let Ok(ref applied) = result {
                 let copied = applied["completed"][0]["result"]["clips"].as_array().unwrap();
                 assert_eq!(copied.len(), 2);
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let q = saved.project.sequence(qid).unwrap();
                 let placed: Vec<_> = copied.iter().map(|id| q.find_item(kition_film_project::ClipId(id.as_u64().unwrap())).unwrap()).collect();
                 assert!(placed.iter().all(|(_, clip)| clip.item.0 == source));

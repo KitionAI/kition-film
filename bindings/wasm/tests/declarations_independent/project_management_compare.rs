@@ -119,7 +119,7 @@ fn project_management_compares_recursive_bins_reference_scans_and_ordered_offlin
     let nested = doc.execute("bin.add", json!({"name":"Child","parent":bin})).unwrap()["bin"].as_u64().unwrap();
     doc.execute("project.moveToBin", json!({"items":[offline,sub],"bin":nested})).unwrap();
     let clip = doc.execute("timeline.place", json!({"item":offline,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for selected in [vec![], vec![clip]] {
         doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
         for items in [vec![], vec![live, sub, offline], vec![seq, offline], vec![bin, nested]] {

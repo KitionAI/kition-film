@@ -63,7 +63,7 @@ async fn routing_pairs(changes: &[&str]) {
                     error["error"], error["conflicts"]
                 ));
             } else {
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let strip = saved.project.sequence(sequence).unwrap().submix_tracks.iter().find(|strip| strip.id.0 == source).unwrap();
                 if change == "name" {
                     assert_eq!(strip.name, "Colleague", "{command}");

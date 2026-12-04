@@ -60,7 +60,7 @@ async fn new_sequence_from_media_holds_copied_fields_and_indirect_picture_size()
                 }
             } else if let Ok(ref applied) = result {
                 let id = applied["completed"][0]["result"]["sequence"].as_u64().unwrap();
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let q = saved.project.sequence(ItemId(id)).unwrap();
                 assert_eq!(q.video_tracks[0].items[0].item.0, source);
                 assert_eq!(q.audio_tracks[0].items[0].item.0, source);
@@ -127,7 +127,7 @@ async fn new_sequence_from_nested_source_distinguishes_nesting_from_copying() {
                 }
             } else if let Ok(ref applied) = result {
                 let id = applied["completed"][0]["result"]["sequence"].as_u64().unwrap();
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let q = saved.project.sequence(ItemId(id)).unwrap();
                 assert_eq!(q.video_tracks[0].items.len(), 1);
                 assert_eq!(q.video_tracks[0].items[0].item.0, if flatten { media.as_u64().unwrap() } else { source });
@@ -154,7 +154,7 @@ async fn new_sequence_media_ignores_an_unused_channel_format() {
     let result = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.new","params":{"name":"New","fromItem":source}}]})).await;
     let applied = result.unwrap_or_else(|error| panic!("an unused format with no channel map changes no placement: {}", error["error"]));
     let id = applied["completed"][0]["result"]["sequence"].as_u64().unwrap();
-    let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+    let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
     let q = saved.project.sequence(ItemId(id)).unwrap();
     assert_eq!(q.audio_tracks[0].items.len(), 1);
     assert!(q.audio_tracks[0].items[0].source_channels.is_empty());
@@ -200,7 +200,7 @@ async fn full_source_copy_uses_the_true_end_of_an_unsorted_loaded_track() {
         } else {
             let applied = result.unwrap_or_else(|e| panic!("source order does not make a lane name copied: {}", e["error"]));
             let id = applied["completed"][0]["result"]["sequence"].as_u64().unwrap();
-            let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
             assert_eq!(saved.project.sequence(ItemId(id)).unwrap().video_tracks[0].items.len(), 2);
         }
         f.shutdown().await;
@@ -233,7 +233,7 @@ fn new_sequence_from_item_success_is_one_undo_step() {
     let created =
         doc.execute("sequence.new", json!({"name":"One step","fromItem":source,"video":1,"audio":0})).unwrap()["sequence"].as_u64().unwrap();
     doc.execute("edit.undo", json!({})).unwrap();
-    let saved = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+    let saved = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     assert!(saved.project.item(ItemId(created)).is_none(), "undo removed only the placement and left the new empty sequence");
     assert!(saved.project.item(ItemId(source.as_u64().unwrap())).is_some());
 }
@@ -245,7 +245,7 @@ async fn sequence_from_clip_holds_parent_placement_and_only_the_first_inherited_
         for change in ["width", "rate", "metadata", "deleted-parent"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
             let leading = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].clone();
-            let original = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+            let original = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
             let active = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
             let expected_rate = original.project.sequence(ItemId(active)).unwrap().settings.frame_rate;
             let parent = doc.execute("item.newOfflineFile", json!({"name":"Parent","seconds":1,"audio":false})).unwrap()["item"].as_u64().unwrap();
@@ -284,7 +284,7 @@ async fn sequence_from_clip_holds_parent_placement_and_only_the_first_inherited_
             } else {
                 let applied = result.unwrap_or_else(|e| panic!("first={first}/{change}: unrelated parent change refused: {}", e["error"]));
                 let id = applied["completed"][0]["result"]["sequence"].as_u64().unwrap();
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let q = saved.project.sequence(ItemId(id)).unwrap();
                 assert_eq!(q.settings.width, 320);
                 assert_eq!(q.settings.frame_rate, expected_rate);

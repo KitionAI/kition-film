@@ -58,7 +58,7 @@ fn typography_shortcuts_compare_selection_fallback_layer_modes_and_shared_graphi
                     );
                     assert_eq!(spec.reads, [EditorState::Part, EditorState::Selection, EditorState::Time, EditorState::Active], "{command}");
                     let target = selection.iter().copied().find(|id| *id == first || *id == other).unwrap_or(other);
-                    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                     let expected = graphics_compare::expected(&project, command, target, sequence, &selection, false);
                     assert_eq!(
                         normalized(doc.under(command, &json!({})).unwrap().unwrap()),

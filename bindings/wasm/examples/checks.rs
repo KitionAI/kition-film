@@ -34,9 +34,9 @@ fn clip_of(placed: &Value) -> Option<u64> {
 
 /// The saved project, changed on its model by `edit`.
 fn edited(doc: &FilmDocument, edit: impl FnOnce(&mut Project)) -> Result<Vec<u8>, String> {
-    let mut loaded = kition_film_format::decode(&doc.save(None)?).map_err(|error| error.to_string())?;
+    let mut loaded = kdm_model::file::decode(&doc.save(None)?).map_err(|error| error.to_string())?;
     edit(&mut loaded.project);
-    Ok(kition_film_format::encode(&loaded.project, false))
+    Ok(kdm_model::file::encode(&loaded.project))
 }
 
 fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {

@@ -74,7 +74,7 @@ fn media_targets_compare_explicit_empty_lists_project_precedence_timeline_source
         .iter()
         .filter_map(Value::as_u64)
         .collect();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for &(command, path) in PATHS {
         assert!(compared_path(command, path));
         let spec = doc.commands().into_iter().find(|s| s.id == command).unwrap();

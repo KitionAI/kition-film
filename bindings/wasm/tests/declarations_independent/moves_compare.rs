@@ -150,7 +150,7 @@ fn keyboard_moves_compare_every_direction_links_boundaries_and_destination_overw
             doc.execute("timeline.place", json!({"item":item,"track":video,"audioTrack":audio,"time":time})).unwrap()["clips"][0].as_u64().unwrap(),
         );
     }
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for linked in [false, true] {
         doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
         for ids in [vec![], vec![selected[0]], vec![selected[1]], selected.clone()] {

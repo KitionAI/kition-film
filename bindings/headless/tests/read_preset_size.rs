@@ -35,7 +35,7 @@ async fn preset_geometry_uses_source_dimensions_but_a_scalar_fade_does_not() {
             } else if let Err(error) = result {
                 failures.push(format!("{label}: unrelated source change refused: {}", error["error"]));
             } else {
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let item = saved.project.item(source).unwrap();
                 if change == "source-size" {
                     assert_eq!(item.as_media().unwrap().info.video.as_ref().unwrap().width, 640, "{label}");

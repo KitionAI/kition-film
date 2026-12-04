@@ -107,19 +107,19 @@ fn n33_invalid_audio_channel_numbers_never_wrap_or_disappear_from_the_requested_
         s.execute("project.select", json!({"items": if timeline { json!([]) } else { json!([item]) }})).unwrap();
         s.execute("timeline.select", json!({"clips": [audio.0]})).unwrap();
         let before_project = s.project.clone();
-        let before = kition_film_format::encode(&s.project, false);
+        let before = kdm_model::file::encode(&s.project);
         let history = s.history.undo.len();
         for channel in [json!(65_536), json!(u64::MAX), json!(2), json!(-1), json!(0.5), json!("1"), serde_json::Value::Null] {
             let params = if timeline { json!({"channels": [channel]}) } else { json!({"format": "mono", "clips": [[channel]]}) };
             assert!(s.execute("clip.audioChannels", params.clone()).is_err(), "invalid channel must be refused: {params}");
-            assert_eq!(kition_film_format::encode(&s.project, false), before);
+            assert_eq!(kdm_model::file::encode(&s.project), before);
             assert_eq!(s.history.undo.len(), history);
         }
         let valid = if timeline { json!({"channels": [1]}) } else { json!({"format": "mono", "clips": [[1]]}) };
         s.execute("clip.audioChannels", valid).unwrap();
         assert_eq!(s.history.undo.len(), history + 1);
         s.execute("edit.undo", json!({})).unwrap();
-        assert_eq!(kition_film_format::encode(&crate::ignoring_next_id((*s.project).clone(), &before_project), false), before);
+        assert_eq!(kdm_model::file::encode(&crate::ignoring_next_id((*s.project).clone(), &before_project)), before);
         s.execute("edit.redo", json!({})).unwrap();
         if timeline {
             assert_eq!(s.active_sequence().unwrap().audio_tracks[0].items[0].source_channels, [1]);
@@ -145,7 +145,7 @@ fn n34_subclip_replacement_updates_both_linked_streams_and_inherits_audio_mappin
         let video = s.active_sequence().unwrap().video_tracks[0].items[0].id;
         s.execute("timeline.select", json!({"clips": [video.0], "linked": true})).unwrap();
         let before_project = s.project.clone();
-        let before = kition_film_format::encode(&s.project, false);
+        let before = kdm_model::file::encode(&s.project);
         let history = s.history.undo.len();
         let result = s.execute(command, json!({"item": item})).unwrap();
         assert_eq!(result["clips"].as_array().unwrap().len(), 2, "{command} must replace linked sound too");
@@ -157,11 +157,11 @@ fn n34_subclip_replacement_updates_both_linked_streams_and_inherits_audio_mappin
         assert_eq!(seq.audio_tracks[0].items[0].source_channels, [1]);
         assert_eq!(s.history.undo.len(), history + 1);
         let after_project = s.project.clone();
-        let after = kition_film_format::encode(&s.project, false);
+        let after = kdm_model::file::encode(&s.project);
         s.execute("edit.undo", json!({})).unwrap();
-        assert_eq!(kition_film_format::encode(&crate::ignoring_next_id((*s.project).clone(), &before_project), false), before);
+        assert_eq!(kdm_model::file::encode(&crate::ignoring_next_id((*s.project).clone(), &before_project)), before);
         s.execute("edit.redo", json!({})).unwrap();
-        assert_eq!(kition_film_format::encode(&crate::ignoring_next_id((*s.project).clone(), &after_project), false), after);
+        assert_eq!(kdm_model::file::encode(&crate::ignoring_next_id((*s.project).clone(), &after_project)), after);
     }
 }
 
@@ -176,12 +176,12 @@ fn n36_replacing_linked_media_cannot_bypass_a_locked_picture_or_sound_track() {
             let item = s.execute("item.newBarsAndTone", json!({"seconds": 1})).unwrap()["item"].clone();
             s.execute("source.open", json!({"item": item})).unwrap();
             s.execute("timeline.setTrack", json!({"track": locked, "locked": true})).unwrap();
-            let before = kition_film_format::encode(&s.project, false);
+            let before = kdm_model::file::encode(&s.project);
             let history = s.history.undo.len();
             let params = json!({"item": item, "clips": placed});
             let error = s.execute(command, params.clone()).unwrap_err().to_string();
             assert!(error.contains("locked"), "{command}: {error}");
-            assert_eq!(kition_film_format::encode(&s.project, false), before);
+            assert_eq!(kdm_model::file::encode(&s.project), before);
             assert_eq!(s.history.undo.len(), history);
             s.execute("timeline.setTrack", json!({"track": locked, "locked": false})).unwrap();
             let result = s.execute(command, params).unwrap();
@@ -650,8 +650,8 @@ fn field_options_and_time_interpolation_are_stored() {
     s.execute("clip.speedDuration", json!({"speed": 50.0, "interpolation": "frameSampling"})).unwrap();
     assert_eq!(clip(&s, c).time_interpolation, TimeInterpolation::FrameSampling);
     // survives a save / load
-    let bytes = kition_film_format::encode(&s.project, true);
-    let back = kition_film_format::decode(&bytes).unwrap().project;
+    let bytes = kdm_model::file::encode(&s.project);
+    let back = kdm_model::file::decode(&bytes).unwrap().project;
     let seq = s.state.active_sequence.unwrap();
     assert_eq!(back.sequence(seq).unwrap().find_item(kition_film_project::ClipId(c)).unwrap().1, &clip(&s, c));
 }

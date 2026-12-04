@@ -308,7 +308,7 @@ fn execute(
     if let Some((from, to)) = previews {
         bytes += copy_dir(&from, &to).map_err(|e| format!("copying previews: {e}"))?;
     }
-    let data = kition_film_format::encode(&proj, false);
+    let data = kdm_model::file::encode_project(&proj).map_err(|e| format!("{project_path}: {e}"))?;
     kition_film_format::atomic_write(Path::new(project_path), &data).map_err(|e| format!("{project_path}: {e}"))?;
     prog.done.fetch_add(1, Ordering::Relaxed);
     Ok(bytes + data.len() as u64)

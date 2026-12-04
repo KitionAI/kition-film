@@ -262,7 +262,7 @@ fn placements_compare_named_default_auto_source_and_automation_layouts() {
             for source_id in [item, sub] {
                 doc.execute("source.open", json!({"item":source_id})).unwrap();
                 doc.execute("playhead.set", json!({"time":0})).unwrap();
-                let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                 let q = project.sequence(ItemId(seq)).unwrap();
                 let near_marker = q.markers.iter().map(|m| m.start.0).max().unwrap() + q.settings.frame_rate.tick_of(1).0;
                 for &(command, path) in PATHS {

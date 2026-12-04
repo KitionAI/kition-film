@@ -281,7 +281,7 @@ fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_tim
                         if matches!(command, "caption.add" | "caption.showAll" | "caption.hideAll") {
                             // This fixture's Program tracks are empty. The retained windows
                             // show the unrelated Program place is still declared.
-                            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                             let q = project.sequence(kition_film_engine::project::ItemId(sequence)).unwrap();
                             super::marks_compare::program_material(
                                 q,

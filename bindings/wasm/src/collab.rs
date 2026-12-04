@@ -263,10 +263,11 @@ mod tests {
         doc.execute("timeline.place", json!({"item": matte["item"], "track": "V1", "seconds": 4.0})).unwrap();
     }
 
+    /// A `.kfilm` holds its replica: the project opens with it.
     #[test]
-    fn version_and_snapshot_force_a_replica_lazily() {
+    fn version_and_snapshot_come_from_the_files_replica() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
-        assert!(!doc.has_replica(), "opening an .kfilm plainly makes no replica");
+        assert!(doc.has_replica(), "opening an .kfilm opens the replica it holds");
         let version = doc.version().unwrap();
         assert!(doc.has_replica());
         assert_eq!(doc.version().unwrap(), version, "asking twice makes no further replica");
@@ -340,14 +341,15 @@ mod tests {
         assert!(doc.can_undo());
     }
 
-    /// `docId` is `None` before any replica exists, and the replica's own id (not the file's
-    /// `name`, and stable across a save/reopen with that same replica) once one does.
+    /// `docId` is the id the file names (`meta.json`, and its content's), not the file's `name`,
+    /// and stable across a save/reopen with that same replica.
     #[test]
-    fn doc_id_is_none_until_a_replica_exists_then_the_replicas_own_id() {
-        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
-        assert_eq!(doc.doc_id(), None, "no replica yet");
-        doc.version().unwrap(); // makes the replica lazily
-        let id = doc.doc_id().unwrap_or_else(|| panic!("doc_id should be set once a replica exists"));
+    fn doc_id_is_the_files_and_stays_across_a_reopen() {
+        let bytes = fixture();
+        let mut doc = FilmDocument::open("Edit.kfilm", &bytes).unwrap();
+        assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file's document");
+        doc.version().unwrap();
+        let id = doc.doc_id().unwrap_or_else(|| panic!("doc_id should be set: the file holds a replica"));
         assert!(!id.is_empty());
         assert_eq!(doc.doc_id().as_deref(), Some(id.as_str()), "stable across further asks");
 
@@ -370,7 +372,7 @@ mod tests {
         assert_eq!(b.session.state_hash().unwrap(), a.session.state_hash().unwrap());
         assert!(!b.dirty());
         assert!(b.session.state.active_sequence.is_some(), "the project's sequence is open");
-        assert!(kition_film_format::decode(&b.save(None).unwrap()).is_ok());
+        assert!(kdm_model::file::decode(&b.save(None).unwrap()).is_ok());
         assert!(FilmDocument::open_with_replica("Shared.kfilm", &[], b"not a replica", &[]).is_err());
     }
 
@@ -405,11 +407,11 @@ mod tests {
         assert_ne!(b.version().unwrap(), version);
         assert!(b.undo().unwrap().0);
         let saved = b.save(None).unwrap();
-        assert!(kition_film_format::decode(&saved).is_ok(), "it still saves as an .kfilm");
+        assert!(kdm_model::file::decode(&saved).is_ok(), "it still saves as an .kfilm");
     }
 
-    /// A damaged (or missing) stored replica never stops the file from opening: it opens
-    /// plainly, never as a blank project.
+    /// A damaged (or missing) stored replica never stops the file from opening: it opens with
+    /// the replica the file holds, never as a blank project.
     #[test]
     fn a_damaged_stored_replica_opens_the_file_plainly() {
         let bytes = fixture();
@@ -417,7 +419,7 @@ mod tests {
         for snapshot in [&b"not a snapshot"[..], &[][..]] {
             let doc = FilmDocument::open_with_replica("Edit.kfilm", &bytes, snapshot, &[]).unwrap();
             assert_eq!((doc.width(), doc.height()), (a.width(), a.height()));
-            assert!(!doc.has_replica(), "the file opened plainly");
+            assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file opened with its own replica");
         }
         assert!(FilmDocument::open_with_replica("Edit.kfilm", b"not a project", b"not a snapshot", &[]).is_err());
     }

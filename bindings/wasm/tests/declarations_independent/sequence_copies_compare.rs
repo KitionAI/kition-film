@@ -109,7 +109,7 @@ fn sequence_copy_paths_compare_selection_range_settings_layout_transitions_and_f
                 doc.execute("marker.markIn", json!({"time":254_016_000_000i64})).unwrap();
                 doc.execute("marker.markOut", json!({"time":762_048_000_000i64})).unwrap();
             }
-            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             for selected in [vec![], vec![clips[0]], vec![clips[2]], clips.clone()] {
                 doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
                 for &(command, path) in PATHS {

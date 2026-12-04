@@ -94,7 +94,7 @@ fn project_sources_compare_bin_names_and_subclip_source_precedence_ancestry_and_
     let sub = doc.execute("clip.makeSubclip", json!({"item":source,"startFrame":3,"endFrame":40})).unwrap()["item"].as_u64().unwrap();
     let clip = doc.execute("timeline.place", json!({"item":sub,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
     doc.execute("bin.add", json!({"name":"Bin 01"})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for monitor in [None, Some(source), Some(sub)] {
         if let Some(item) = monitor {
             doc.execute("source.open", json!({"item":item})).unwrap();
@@ -134,7 +134,7 @@ fn sequences_from_clips_compare_copied_sources_first_parent_and_bounded_subclip_
     let media = doc.execute("item.newBarsAndTone", json!({"seconds":4})).unwrap()["item"].as_u64().unwrap();
     let sub = doc.execute("clip.makeSubclip", json!({"item":media,"startFrame":3,"endFrame":40})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for selected in [vec![media], vec![sub], vec![media, sub], vec![sub, media]] {
         doc.execute("project.select", json!({"items":selected})).unwrap();
         for p in [json!({}), json!({"items":selected})] {

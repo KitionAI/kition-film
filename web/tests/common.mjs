@@ -69,11 +69,30 @@ try {
   await kit.getByTestId('film-menu-File').click()
   await kit.locator('[data-testid="film-cmd-file.saveCopy"], [data-testid="film-control-file.saveCopy"]').first().click()
   await page.waitForFunction(() => window.devHost.files.has('films/Sample 2.kfilm'))
-  const copied = await page.evaluate(() => {
+  // The copy is a .kfilm container: its content.json (deflated) holds the project, named Sample.
+  const copied = await page.evaluate(async () => {
     const bytes = (name) => new Uint8Array(window.devHost.files.get(name).bytes)
-    return { original: Array.from(bytes('films/Sample.kfilm')), copy: JSON.parse(new TextDecoder().decode(bytes('films/Sample 2.kfilm'))) }
+    const zip = bytes('films/Sample 2.kfilm')
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
+    const entries = {}
+    for (let at = 0; at + 30 <= zip.length && view.getUint32(at, true) === 0x04034b50; ) {
+      const method = view.getUint16(at + 8, true)
+      const size = view.getUint32(at + 18, true)
+      const nameLength = view.getUint16(at + 26, true)
+      const extra = view.getUint16(at + 28, true)
+      const name = new TextDecoder().decode(zip.subarray(at + 30, at + 30 + nameLength))
+      const data = zip.subarray(at + 30 + nameLength + extra, at + 30 + nameLength + extra + size)
+      entries[name] = method === 0 ? data : new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())
+      at += 30 + nameLength + extra + size
+    }
+    const text = (name) => (entries[name] ? new TextDecoder().decode(entries[name]) : '')
+    return { original: Array.from(bytes('films/Sample.kfilm')), mimetype: text('mimetype'), content: text('content.json') }
   })
-  step('save a copy', copied.copy.project.name === 'Sample' && JSON.stringify(copied.original) === JSON.stringify(original), 'the frame saved a project copy and preserved the open file')
+  step(
+    'save a copy',
+    copied.mimetype === 'application/vnd.kition.film+zip' && copied.content.includes('"Sample"') && JSON.stringify(copied.original) === JSON.stringify(original),
+    'the frame saved a project copy and preserved the open file'
+  )
   // File ▸ Properties… (CM-S10): the project's facts from file.properties, no metadata to change.
   await kit.getByTestId('film-menu-File').click()
   await kit.locator('[data-testid="film-cmd-file.properties"], [data-testid="film-control-file.properties"]').first().click()

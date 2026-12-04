@@ -71,13 +71,13 @@ fn seed(row: &str) -> Vec<u8> {
     }
     doc.execute("marker.markIn", json!({"seconds":4})).unwrap();
     doc.execute("marker.markOut", json!({"seconds":5})).unwrap();
-    let mut loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+    let mut loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     let id = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     // An empty track above the addressed track makes insertion/removal-above meaningful.
     if !matches!(row, "point-automate" | "range-lift" | "range-extract") {
         loaded.project.sequence_mut(ItemId(id)).unwrap().video_tracks.swap(0, 1);
     }
-    kition_film_format::encode(&loaded.project, false)
+    kdm_model::file::encode(&loaded.project)
 }
 
 fn change(f: &Fixture, sequence: u64, kind: &str) {
@@ -463,11 +463,11 @@ async fn caption_range_and_stored_marks_matrix() {
             println!("EXPECT film/caption-range/{form}/{edit} {want}");
             let mut bytes = seed(form);
             if *edit == "extend-before" {
-                let mut loaded = kition_film_format::decode(&bytes).unwrap();
+                let mut loaded = kdm_model::file::decode(&bytes).unwrap();
                 let seq = loaded.project.sequence_mut(ItemId(7)).unwrap();
                 seq.caption_tracks[0].captions[1].start.0 = SECOND * 9 / 2;
                 seq.caption_tracks[0].captions[1].duration.0 = SECOND / 4;
-                bytes = kition_film_format::encode(&loaded.project, false);
+                bytes = kdm_model::file::encode(&loaded.project);
             }
             let f = Fixture::from_bytes(&bytes, Default::default());
             let (q, basis) = f.inspect().await;
@@ -735,7 +735,7 @@ async fn mixer_name_time_matrix() {
         let want = if matches!(kind, "track-insert-above" | "track-remove-above" | "track-rename") { 'R' } else { 'A' };
         println!("EXPECT film/mixer-name/{kind} {want}");
         let bytes = if AFTER.contains(&kind) { after_seed("clip-id") } else { seed("clip-id") };
-        let mut loaded = kition_film_format::decode(&bytes).unwrap();
+        let mut loaded = kdm_model::file::decode(&bytes).unwrap();
         let doc = FilmDocument::open(FILE, &bytes).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
         let seq = loaded.project.sequence_mut(ItemId(sequence)).unwrap();
@@ -746,7 +746,7 @@ async fn mixer_name_time_matrix() {
         seq.audio_tracks[1].id.0 = 900_001;
         // This synthetic track uses the shared id space; keep the file valid.
         loaded.project.next_id = loaded.project.next_id.max(900_002);
-        let bytes = kition_film_format::encode(&loaded.project, false);
+        let bytes = kdm_model::file::encode(&loaded.project);
         let f = Fixture::from_bytes(&bytes, Default::default());
         let (_, basis) = f.inspect().await;
         if AFTER.contains(&kind) {
@@ -818,7 +818,7 @@ fn after_seed(row: &str) -> Vec<u8> {
     let bytes = seed(row);
     let doc = FilmDocument::open(FILE, &bytes).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let mut loaded = kition_film_format::decode(&bytes).unwrap();
+    let mut loaded = kdm_model::file::decode(&bytes).unwrap();
     let id = loaded.project.alloc_id();
     let seq = loaded.project.sequence_mut(ItemId(sequence)).unwrap();
     let mut empty = seq.video_tracks[2].clone();
@@ -826,7 +826,7 @@ fn after_seed(row: &str) -> Vec<u8> {
     empty.items.clear();
     empty.transitions.clear();
     seq.video_tracks.push(empty);
-    kition_film_format::encode(&loaded.project, false)
+    kdm_model::file::encode(&loaded.project)
 }
 
 fn change_after(f: &Fixture, sequence: u64, kind: &str) {
@@ -977,7 +977,7 @@ fn merge_checked(row: &str, kind: &str) -> bool {
 
 fn sequence_of(bytes: &[u8]) -> kition_film_project::Sequence {
     let id = FilmDocument::open(FILE, bytes).unwrap().inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    kition_film_format::decode(bytes).unwrap().project.sequence(ItemId(id)).unwrap().clone()
+    kdm_model::file::decode(bytes).unwrap().project.sequence(ItemId(id)).unwrap().clone()
 }
 
 /// Each track's clips as (start, duration, source In, item), the fields a timeline result is.

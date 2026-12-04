@@ -56,9 +56,9 @@ impl std::fmt::Debug for FilmSession {
 /// Each opened replica takes a fresh actor, so the draft mints in another slot than the document
 /// while both edit, and its objects and ids-as-data merge in beside the document's.
 ///
-/// The slot is the session's, never the file's: `.kfilm` holds the first id past every id the
-/// content holds (`kition_film_format::encode_file`), so opening a project, with or without its
-/// stored replica, writes nothing of the actor into what it saves.
+/// The slot is the session's, never the file's: `.kfilm` holds no id counter (a project opens with
+/// the first id past every id its content holds, `crate::file::open_file`), so opening a project,
+/// with or without its stored replica, writes nothing of the actor into what it saves.
 ///
 /// `(((actor as u64) % (2^20 − 1)) + 1) << 32`: 2^20 − 1 slots (two actors share one only by a
 /// one-in-a-million chance), each a contiguous 2^32-id range above the ids a file starts with
@@ -187,9 +187,14 @@ impl FilmSession {
     /// was not already past it, so every id minted on this replica from here on — including
     /// ones, like a marker, kept only as data — stays inside that actor's own range.
     pub fn create(project: &kition_film_project::Project) -> Result<Self> {
+        Self::create_as(project, DocId::new(), ActorId::random())
+    }
+
+    /// [`FilmSession::create`] under the document id `doc` and the actor `actor`.
+    pub fn create_as(project: &kition_film_project::Project, doc: DocId, actor: ActorId) -> Result<Self> {
         let mut ids = Ids::default();
         let mut nodes = Nodes::default();
-        let (replica, ()) = Replica::create_with(FilmModel::schema(), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
+        let (replica, ()) = Replica::create_with(FilmModel::schema(), doc, actor, &Origin::system("create"), |tx| {
             write_document(tx, project, &mut ids, &mut nodes).map(|_| ())
         })
         .map_err(KitError::from)?;
@@ -438,5 +443,10 @@ impl FilmSession {
 
     pub fn replica(&self) -> &Replica {
         self.inner.replica()
+    }
+
+    /// The bytes the session keeps (the text of the project's LUTs), by hash.
+    pub fn blob_source(&self) -> &dyn kition_kit::session::BlobSource {
+        self.inner.blobs()
     }
 }

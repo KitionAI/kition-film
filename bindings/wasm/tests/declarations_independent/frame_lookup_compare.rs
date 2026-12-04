@@ -85,7 +85,7 @@ fn frame_lookups_compare_source_routes_explicit_selection_empty_tracks_order_and
         );
     }
     doc.execute("source.open", json!({"item":source})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for follows in [false, true] {
         doc.execute("sequence.selectionFollowsPlayhead", json!({"on":follows})).unwrap();
         for selected in [vec![], vec![clips[0]], clips.clone()] {

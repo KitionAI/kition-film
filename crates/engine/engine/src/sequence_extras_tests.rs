@@ -228,7 +228,7 @@ fn flash_cue_markers_round_trip() {
     let m = q.markers.iter().find(|m| m.id.0 == id).unwrap();
     assert_eq!((m.kind, m.name.as_str(), m.comment.as_str()), (MarkerKind::FlashCue, "Cue Point 1", "cue"));
     assert_eq!(m.start, s.sequence_rate().snap(Tick::from_seconds_f64(2.0)));
-    let back = kition_film_format::decode(&kition_film_format::encode(&s.project, false)).unwrap().project;
+    let back = kdm_model::file::decode(&kdm_model::file::encode(&s.project)).unwrap().project;
     assert_eq!(back, *s.project);
     let r2 = s.execute("marker.addFlashCue", json!({})).unwrap();
     let q = s.active_sequence().unwrap();

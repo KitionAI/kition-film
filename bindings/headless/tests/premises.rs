@@ -41,7 +41,7 @@ fn opacity_param(file: &std::path::Path, id: u64) -> Value {
 /// The source time of the first keyframe of clip `id`'s opacity, as the file stores it (the
 /// `mediaTime` the keyframe commands take).
 fn first_key(file: &std::path::Path, id: u64) -> i64 {
-    let loaded = kition_film_format::decode(&std::fs::read(file).unwrap()).unwrap();
+    let loaded = kdm_model::file::decode(&std::fs::read(file).unwrap()).unwrap();
     let found = loaded
         .project
         .sequences()
@@ -212,7 +212,7 @@ async fn moving_a_caption_needs_the_caption_tracks() {
             _ => rename_another_item(&sequence),
         };
         f.colleague(&[theirs]);
-        let before = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+        let before = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
         let before_sequence = before.project.sequence(kition_film_project::ItemId(item)).unwrap();
         let mut expected_mine = before_sequence.find_caption(kition_film_project::ClipId(mine)).unwrap().1.clone();
         expected_mine.start += before_sequence.settings.frame_rate.tick_of(2);
@@ -220,7 +220,7 @@ async fn moving_a_caption_needs_the_caption_tracks() {
         let step = json!({ "command": "caption.move", "params": { "captions": [mine], "deltaFrames": 2 } });
         let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
         answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-        let after = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+        let after = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
         let after_sequence = after.project.sequence(kition_film_project::ItemId(item)).unwrap();
         assert_eq!(after_sequence.find_caption(kition_film_project::ClipId(mine)).unwrap().1, &expected_mine, "{change}: exact two-frame move");
         assert_eq!(

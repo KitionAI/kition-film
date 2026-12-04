@@ -84,8 +84,38 @@ impl Session {
     /// push a history entry to attribute a transaction to), so it must call this itself right
     /// after replacing [`Session::project`].
     pub(crate) fn reset_kdm(&mut self) {
-        self.kdm = None;
+        self.kdm = if self.scratch { None } else { FilmSession::create(&self.project).ok() };
+        self.file_base = None;
         self.synced = self.project.clone();
+    }
+
+    /// Makes `opened` (a `.kfilm` file's replica, `kdm_model::file::open_file`) the project's
+    /// replica, after [`Session::project`] was set to its project: the file's document, with its
+    /// docId and object ids.
+    /// A project the checks repaired on open (`repaired`) differs from its replica: the replica's
+    /// own view is what it last saw, so the next write takes the repair in.
+    pub(crate) fn adopt_file(&mut self, session: FilmSession, base: kdm_model::file::FileBase, repaired: bool) {
+        self.synced = if repaired { Arc::new(session.project().clone()) } else { self.project.clone() };
+        self.kdm = Some(session);
+        self.file_base = Some(base);
+    }
+
+    /// The project as its `.kfilm` file holds it: the replica's content, its docId and object ids
+    /// (`kdm_model::file::save_file`), with the entries this build does not know of the file it
+    /// was opened from. A change not written to the replica yet (a live trim gesture) is written
+    /// to a copy of it for the save. A project without a replica (one that refused a write) is
+    /// saved as a new document.
+    pub fn file_bytes(&self) -> Result<Vec<u8>> {
+        let base = self.file_base.as_ref();
+        match &self.kdm {
+            Some(kdm) if Arc::ptr_eq(&self.synced, &self.project) => kdm_model::file::save_file(kdm, base).map_err(kdm_error),
+            Some(kdm) => {
+                let mut copy = FilmSession::open_snapshot(&kdm.snapshot().map_err(kdm_error)?, kdm.blobs()).map_err(kdm_error)?;
+                copy.record(&Origin::system("save"), &self.project).map_err(kdm_error)?;
+                kdm_model::file::save_file(&copy, base).map_err(kdm_error)
+            }
+            None => kdm_model::file::encode_project(&self.project).map_err(kdm_error),
+        }
     }
 
     /// Who the running (or next) command acts for: the origin of [`Session::execute_as`], or the
@@ -239,6 +269,7 @@ impl Session {
         self.project = project.clone();
         self.synced = project;
         self.kdm = Some(kdm);
+        self.file_base = None;
         self.kdm_resets = 0;
         self.origin = None;
         self.history = crate::History { limit: self.history.limit, ..Default::default() };
@@ -256,26 +287,30 @@ impl Session {
 
     /// [`Session::open_snapshot`] for the `.kfilm` `kition_film_bytes`, opened on its first
     /// sequence (a file keeps no view; the editor restores the person's view state after). For a
-    /// host that keeps a document's KDM replica apart from its
-    /// saved project file (the kit container the SDK's class reads). The host vouches
-    /// that the two were saved together, but the file is what the person saved: when the replica
-    /// does not hold the file's content (compared id-blind, [`FilmSession::holds`]) the file
-    /// wins — its content is recorded onto the replica as one `import` transaction (not an undo
-    /// step), keeping the replica's own document identity, so collaborators get it as ordinary
-    /// changes. A file that cannot be written to a replica at all is an error (the host opens it
-    /// plainly).
+    /// host that keeps a document's KDM replica (with its history) apart from its saved project
+    /// file. The stored replica must be the file's document (the docId the file names); the host
+    /// vouches that the two were saved together, but the file is what the person saved: when the
+    /// replica does not hold the file's content (compared id-blind, [`FilmSession::holds`]) the
+    /// file wins — its content is recorded onto the replica as one `import` transaction (not an
+    /// undo step), keeping the document's identity, so collaborators get it as ordinary changes.
+    /// A file that does not open, or a replica of another document, is an error (the host opens
+    /// the file plainly).
     pub fn open_with_replica(&mut self, kition_film_bytes: &[u8], snapshot: &[u8]) -> Result<()> {
-        let mut loaded = kition_film_format::decode(kition_film_bytes).map_err(|error| EngineError::Other(error.to_string()))?;
-        loaded.project.next_id =
-            loaded.project.next_id.max(loaded.project.minimum_next_id(true).ok_or_else(|| EngineError::Other("project id space exhausted".into()))?);
+        let opened = kdm_model::file::open_file(kition_film_bytes).map_err(|error| EngineError::Other(error.to_string()))?;
+        let doc_id = opened.base.doc_id().to_owned();
         self.open_snapshot(snapshot)?;
         let kdm = self.kdm.as_mut().ok_or_else(no_replica)?;
-        if kdm.holds(&loaded.project).map_err(kdm_error)? {
+        if kdm.replica().doc_id().to_string() != doc_id {
+            return Err(EngineError::Other(format!("the stored replica is not of the document {doc_id} the file names")));
+        }
+        self.file_base = Some(opened.base);
+        let kdm = self.kdm.as_mut().ok_or_else(no_replica)?;
+        if kdm.holds(&opened.project).map_err(kdm_error)? {
             self.open_first_sequence();
             return Ok(());
         }
-        kdm.replace(&Origin::system("import"), &loaded.project).map_err(kdm_error)?;
-        let project = Arc::new(loaded.project);
+        kdm.replace(&Origin::system("import"), &opened.project).map_err(kdm_error)?;
+        let project = Arc::new(opened.project);
         self.project = project.clone();
         self.synced = project;
         self.fix_state();

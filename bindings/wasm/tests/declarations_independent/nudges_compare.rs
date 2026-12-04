@@ -84,7 +84,7 @@ fn nudges_compare_all_graphic_mixed_and_ordinary_selections() {
             doc.execute("timeline.select", json!({"clips":selection,"linked":false})).unwrap();
             for layers in [vec![], vec![0], vec![0, 1, 2]] {
                 doc.execute("graphics.selectLayer", json!({"layers":layers,"keepSelection":true})).unwrap();
-                let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                 for &command in COMMANDS {
                     assert!(compared_path(command, "graphic layers") && compared_path(command, "video clip Motion"));
                     let spec = doc.commands().into_iter().find(|spec| spec.id == command).unwrap();

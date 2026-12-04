@@ -26,7 +26,7 @@ fn caption_creation_compares_append_counts_automatic_destinations_formats_and_ti
             let source = doc.execute("item.newColorMatte", json!({"seconds":4})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap();
         }
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         for address in [Value::Null, json!("C1"), json!("c1"), json!("1")] {
             for timing in [

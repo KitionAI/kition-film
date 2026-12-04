@@ -10,7 +10,7 @@ use serde_json::json;
 #[test]
 fn large_link_and_through_memberships_have_bounded_profile_payloads() {
     const COUNT: usize = 256;
-    let mut p = kition_film_format::decode(&project(2)).unwrap().project;
+    let mut p = kdm_model::file::decode(&project(2)).unwrap().project;
     let sequence = p.sequences().next().unwrap().id;
     let base = p.sequence(sequence).unwrap().video_tracks[0].items[0].clone();
     let mut clips = Vec::new();
@@ -24,7 +24,7 @@ fn large_link_and_through_memberships_have_bounded_profile_payloads() {
         clips.push(clip);
     }
     p.sequence_mut(sequence).unwrap().video_tracks[0].items = clips;
-    let bytes = kition_film_format::encode(&p, true);
+    let bytes = kdm_model::file::encode(&p);
     let doc = FilmDocument::open(FILE, &bytes).unwrap();
     let profile = doc.derived(&[], &[]).unwrap();
     let bytes = serde_json::to_vec(&profile).unwrap().len();

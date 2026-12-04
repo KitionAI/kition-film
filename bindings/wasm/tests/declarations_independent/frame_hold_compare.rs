@@ -87,7 +87,7 @@ fn frame_hold_options_compare_every_mode_selector_source_route_and_time_spelling
                 .filter_map(Value::as_u64),
         );
     }
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for selected in [vec![], vec![ids[0]], ids.clone()] {
         doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
         let spec = doc.commands().into_iter().find(|s| s.id == "clip.frameHoldOptions").unwrap();

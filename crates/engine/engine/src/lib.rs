@@ -455,9 +455,13 @@ pub struct Session {
     pub browser: media_browser::BrowserState,
     /// Nesting depth of [`Session::execute`] (commands that run other commands).
     exec_depth: u32,
-    /// The project's KDM replica, made lazily ([`kdm_bridge`]): `None` until the first shared
-    /// edit or the first host request for it.
+    /// The project's KDM replica ([`kdm_bridge`]): the one its `.kfilm` file holds when the
+    /// project was opened from one, else made with the project (`None` in a scratch copy, before
+    /// the first project, or after the replica refused a write).
     pub(crate) kdm: Option<kdm_model::FilmSession>,
+    /// What the project's file holds besides its content (the entries this build does not know,
+    /// written back on save), when the project was opened from a file.
+    pub(crate) file_base: Option<kdm_model::file::FileBase>,
     /// Blobs a host handed over from a peer ([`Session::add_blobs`]: the text of the project's
     /// LUTs), for the next replica this session opens from a snapshot.
     pub(crate) peer_blobs: kdm_model::kition_kit::session::MemoryBlobs,
@@ -605,6 +609,7 @@ impl Session {
             browser: Default::default(),
             exec_depth: 0,
             kdm: None,
+            file_base: None,
             peer_blobs: Default::default(),
             kdm_resets: 0,
             origin: None,
@@ -667,6 +672,7 @@ impl Session {
             browser: Default::default(),
             exec_depth: 0,
             kdm: None,
+            file_base: None,
             // The LUT text a replica opened on it (a premise fork's) reads.
             peer_blobs: {
                 let mut blobs = self.peer_blobs.clone();
@@ -781,7 +787,7 @@ impl Session {
             return;
         }
         if dirty {
-            p.send_dirty(self.project.clone(), self.revision, self.path.clone());
+            p.send_dirty(self.project.clone(), self.revision, self.path.clone(), self.kdm.as_ref().map(|kdm| kdm.replica().doc_id().to_string()));
         } else {
             p.send_clean();
         }

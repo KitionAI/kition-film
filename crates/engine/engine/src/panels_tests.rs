@@ -84,8 +84,8 @@ fn metadata_edits_are_undoable_and_saved_in_the_project() {
     }
     assert_eq!(s.history.undo.len(), n);
     // saved in the project file and read back
-    let bytes = kition_film_format::encode(&s.project, false);
-    let back = kition_film_format::decode(&bytes).unwrap().project;
+    let bytes = kdm_model::file::encode(&s.project);
+    let back = kdm_model::file::decode(&bytes).unwrap().project;
     assert_eq!(back.item(id).unwrap().metadata["Scene"], "12");
 }
 

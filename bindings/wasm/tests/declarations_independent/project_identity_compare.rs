@@ -71,7 +71,7 @@ fn project_identity_paths_compare_parent_fallbacks_selections_addresses_and_assi
         if populated {
             doc.execute("timeline.place", json!({"item":item,"time":0,"track":"V1"})).unwrap();
         }
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         for selected in [vec![], vec![item], vec![sequence, item], vec![bin, child]] {
             doc.execute("project.select", json!({"items":selected})).unwrap();

@@ -60,11 +60,12 @@ fn n22_deleting_a_bin_cannot_strand_a_subclip_in_another_bin() {
     let removed = run(&mut doc, "project.delete", json!({}));
     assert_eq!(removed, json!({"items": 2, "bins": 1}));
     run(&mut doc, "edit.undo", json!({}));
-    let mut restored: Value = serde_json::from_slice(&doc.save(None).unwrap()).unwrap();
-    let mut expected: Value = serde_json::from_slice(&before).unwrap();
+    let project = |bytes: &[u8]| serde_json::to_value(kdm_model::file::decode(bytes).unwrap().project).unwrap();
+    let mut restored: Value = project(&doc.save(None).unwrap());
+    let mut expected: Value = project(&before);
     // Undo reserves a fresh ID range for future replicated edits; document content must match.
-    restored["project"].as_object_mut().unwrap().remove("next_id");
-    expected["project"].as_object_mut().unwrap().remove("next_id");
+    restored.as_object_mut().unwrap().remove("next_id");
+    expected.as_object_mut().unwrap().remove("next_id");
     assert_eq!(restored, expected);
     run(&mut doc, "source.open", json!({"item": subclip}));
     run(&mut doc, "source.inspect", json!({}));

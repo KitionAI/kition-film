@@ -21,3 +21,4 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 kition-film-media = { workspace = true }
+kition-film-time = { workspace = true }

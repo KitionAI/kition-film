@@ -90,7 +90,7 @@ fn navigation_compares_caption_addresses_visibility_timebases_and_following_sele
                             json!({"captions":[null,captions[0],captions[1]],"add":true}),
                             json!({"track":"C2"}),
                         ] {
-                            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                             let q = project.sequence(ItemId(sequence)).unwrap();
                             let mut fields = vec!["~captionTrackOrder".to_owned()];
                             let navigation = matches!(command, "caption.next" | "caption.previous");

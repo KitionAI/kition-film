@@ -46,7 +46,7 @@ fn graphic_metadata_compares_partial_assignments_duration_spellings_template_con
                 let item = doc.execute("graphics.upgradeToSourceGraphic", json!({"clip":target})).unwrap()["item"].clone();
                 doc.execute("timeline.place", json!({"item":item,"track":"V1","seconds":10,"duration":254_016_000_000i64})).unwrap();
             }
-            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             for selected in [vec![], vec![target]] {
                 doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
                 for &(command, path) in PATHS {

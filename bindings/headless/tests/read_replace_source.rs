@@ -68,7 +68,7 @@ async fn replacement_holds_copied_source_fields_but_preserves_unrelated_clip_con
             } else if let Err(error) = result {
                 failures.push(format!("{label}: unrelated content refused: {}", error["error"]));
             } else {
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let target = saved.project.sequence(sequence).unwrap().find_item(clip).unwrap().1;
                 assert_eq!(target.item.0, source, "{label}");
                 assert_eq!(target.name, "Observed source", "{label}");

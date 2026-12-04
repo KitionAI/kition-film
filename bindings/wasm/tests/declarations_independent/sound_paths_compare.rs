@@ -137,7 +137,7 @@ fn sound_paths_compare_target_precedence_link_closure_gain_modes_reconciliation_
     }
     doc.execute("audioMixing.setType", json!({"clips":[clips[1],clips[3]],"type":"dialogue"})).unwrap();
     doc.execute("audioMixing.savePreset", json!({"clips":[clips[1]],"name":"Saved"})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(sequence)).unwrap();
     for linked in [false, true] {
         doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();

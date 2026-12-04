@@ -126,7 +126,7 @@ fn attributes_and_replacements_compare_links_stream_eligibility_source_routes_an
         .collect();
     doc.execute("timeline.select", json!({"clips":clips,"linked":false})).unwrap();
     doc.execute("edit.copy", json!({})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for linked in [false, true] {
         doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
         for selected in [vec![], vec![clips[0]], vec![clips[1]], clips.clone()] {

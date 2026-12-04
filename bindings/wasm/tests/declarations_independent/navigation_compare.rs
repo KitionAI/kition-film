@@ -164,7 +164,7 @@ fn navigation_compares_all_commands_parameters_selections_and_target_modes() {
                     doc.execute("playhead.set", json!({"time":time})).unwrap();
                     for selected in [vec![], vec![clips[0]], clips.clone()] {
                         doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
-                        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                         let q = project.sequence(ItemId(sequence)).unwrap();
                         let targets: Vec<_> = if targeted { q.all_tracks().map(|track| track.id.0).collect() } else { vec![] };
                         for &command in COMMANDS {
@@ -278,7 +278,7 @@ fn navigation_compares_all_commands_parameters_selections_and_target_modes() {
             }
         }
     }
-    let q = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let q = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let clip_ids = q.sequence(ItemId(sequence)).unwrap().all_tracks().flat_map(|track| &track.items).map(|clip| clip.id.0).collect::<Vec<_>>();
     let item_ids = q.items.keys().map(|item| item.0).collect::<Vec<_>>();
     for (id, name, value) in [(json!("project"), "itemIds", json!(item_ids)), (json!(sequence), "clipIds", json!(clip_ids))] {

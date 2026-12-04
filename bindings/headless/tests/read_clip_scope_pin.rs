@@ -39,7 +39,7 @@ async fn core_field_patches_keep_sequence_scope_and_allow_lane_moves() {
                 assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["id"] == clip.0), "{command}: {error}");
             } else {
                 assert!(reply.is_ok(), "{command}/{change}: {reply:?}");
-                let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
                 let (_, target) = saved.project.sequence(sequence).unwrap().find_item(clip).unwrap();
                 match command {
                     "clip.link" => assert!(target.link.is_some()),

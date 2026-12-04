@@ -181,7 +181,7 @@ fn joins_compare_predicate_short_circuits_selection_links_chains_locks_and_fallb
                     .unwrap(),
             );
         }
-        let mut project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let mut project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let second = project.sequence_mut(ItemId(seq)).unwrap().find_item_mut(ClipId(ids[1])).unwrap().1;
         match scenario {
             "gap" => {
@@ -196,11 +196,11 @@ fn joins_compare_predicate_short_circuits_selection_links_chains_locks_and_fallb
             _ => {}
         }
         // Use a normal saved project for each independent predicate variant.
-        let bytes = kition_film_format::encode(&project, false);
+        let bytes = kdm_model::file::encode(&project);
         let mut doc = FilmDocument::open("Join.kfilm", &bytes).unwrap();
         for locked in [false, true] {
             doc.execute("timeline.setTrack", json!({"track":"V1","locked":locked})).unwrap();
-            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             for linked in [false, true] {
                 doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
                 for selection in [vec![], vec![ids[0]], vec![ids[1]], vec![ids[0], ids[2]]] {

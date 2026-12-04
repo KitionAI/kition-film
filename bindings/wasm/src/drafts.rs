@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn changes_since_answers_a_receipt_or_why_not() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
-        assert!(doc.changes_since(&[])["changes"].is_null(), "no replica yet");
+        assert!(doc.changes_since(&[])["unavailable"].is_null(), "the file's replica answers from its start");
         let since = doc.version().unwrap();
         doc.execute("timeline.setTrack", json!({ "track": "V1", "name": "Receipt" })).unwrap();
         let receipt = doc.changes_since(&since);

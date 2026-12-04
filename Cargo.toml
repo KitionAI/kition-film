@@ -69,6 +69,8 @@ log = "0.4"
 rayon = "1"
 proptest = "1"
 roxmltree = "0.21"
+# the .kfilm container (crates/formats/format/src/container.rs)
+zip = { version = "3", default-features = false, features = ["deflate"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

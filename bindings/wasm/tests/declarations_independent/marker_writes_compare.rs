@@ -69,7 +69,7 @@ pub fn more(command: &str, path: &str) -> Vec<&'static str> {
 fn private_source_tick_facts_keep_exact_values_and_honor_requested_names() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let source = doc.execute("item.newColorMatte", json!({"seconds":60_000})).unwrap()["item"].as_u64().unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let duration = project.item(ItemId(source)).unwrap().as_media().unwrap().duration().0;
     assert!(duration > 9_007_199_254_740_992);
     for id in [json!(source), json!(source.to_string())] {
@@ -95,7 +95,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
     doc.execute("marker.markIn", json!({"time":0})).unwrap();
     doc.execute("marker.markOut", json!({"time":2*SECOND})).unwrap();
     doc.execute("timeline.select", json!({"clips":[clip]})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(sequence)).unwrap();
     for &(command, path) in PATHS.iter().filter(|(_, path)| *path != "target=source" && *path != "target") {
         assert!(compared_path(command, path));
@@ -245,7 +245,7 @@ fn source_marker_writes_compare_parent_routes_filtered_destinations_and_duration
     for source in sources {
         doc.execute("source.open", json!({"item":source})).unwrap();
         let marker = doc.execute("marker.add", json!({"target":"source","time":254_016_000_000i64})).unwrap()["marker"].as_u64().unwrap();
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let root = if source == sequence { sequence } else { media };
         let path = if root == sequence { "sequence.markers" } else { "markers" };
         for &(command, blind_path) in PATHS.iter().filter(|(_, path)| *path == "target=source") {

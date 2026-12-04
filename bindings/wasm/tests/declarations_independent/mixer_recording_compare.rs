@@ -115,7 +115,7 @@ fn mixer_controls_compare_named_master_and_numeric_addresses_with_and_without_pa
             assert_eq!(spec.reads, vec![EditorState::Part, EditorState::Time]);
             assert_eq!(doc.under("clipMixer.set", &json!({"clip":clip,"value":-6,"keyframe":keyframe,"time":0})).unwrap(), Some(Under::default()));
         }
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         for time in [0, 254_016_000_000i64, 762_048_000_000i64] {
             let mut want = Under::default();
@@ -144,7 +144,7 @@ fn recorded_lanes_compare_modes_sampling_and_clip_source_mappings() {
         let mut touch = json!({"lane":"volume","value":-6,"time":1});
         touch[if clip_lane { "track" } else { "strip" }] = json!(audio);
         doc.execute(if clip_lane { "clipMixer.touch" } else { "mixer.touch" }, touch).unwrap();
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         let mut want = Under::default();
         want.premises.push(leaf(sequence, ["sequence.settings.settings.sample_rate", "~audioTrackOrder", "~submixTrackOrder"]));

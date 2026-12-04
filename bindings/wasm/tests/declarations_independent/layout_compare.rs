@@ -130,7 +130,7 @@ fn layout_paths_compare_target_precedence_bin_defaults_visibility_and_literal_na
         if shared {
             doc.execute("graphics.upgradeToSourceGraphic", json!({"clip":graphic})).unwrap();
         }
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         for &(command, path) in PATHS {
             assert!(compared_path(command, path));
             let spec = doc.commands().into_iter().find(|spec| spec.id == command).unwrap();

@@ -4266,10 +4266,10 @@ fn write_project(s: &mut Session, path: &str, adopt: bool) -> Result<Value> {
         // project wholesale with the replica's own (unrenamed) reconstruction and lose it.
         s.flush_kdm();
     }
-    // the project only: what is open (sequence tabs, how each is shown) is the person's view
-    // state, never the file's; nor is the session's own id counter (`encode_file`: the file's
-    // `next_id` is the first id past every id the project holds)
-    let bytes = kition_film_format::encode_file(&s.project, false);
+    // the project's content only (`kdm_model::file`): what is open (sequence tabs, how each is
+    // shown) is the person's view state, never the file's, and the history is the host's
+    s.flush_kdm();
+    let bytes = s.file_bytes()?;
     s.services.write_file(path, &bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     if adopt {
         s.path = Some(path.to_string());
@@ -4280,8 +4280,15 @@ fn write_project(s: &mut Session, path: &str, adopt: bool) -> Result<Value> {
     Ok(json!({"path": path, "bytes": bytes.len(), "ms": t0.elapsed().as_secs_f64() * 1000.0}))
 }
 
-/// Make `proj` the session's project (fresh history, media pool and editor state).
-fn install_project(s: &mut Session, mut proj: kition_film_project::Project, path: Option<String>, clean: bool) -> Result<()> {
+/// Make `proj` the session's project (fresh history, media pool and editor state), with the
+/// replica `file` holds when it comes from a `.kfilm` file (else a new document).
+fn install_project(
+    s: &mut Session,
+    mut proj: kition_film_project::Project,
+    file: Option<kdm_model::file::OpenedFile>,
+    path: Option<String>,
+    clean: bool,
+) -> Result<()> {
     proj.next_id = proj.next_id.max(proj.minimum_next_id(true).ok_or_else(|| EngineError::Other("project id space exhausted".into()))?);
     let proxies = s.media.use_proxies();
     s.media = std::sync::Arc::new(crate::MediaPool::default());
@@ -4289,7 +4296,10 @@ fn install_project(s: &mut Session, mut proj: kition_film_project::Project, path
     s.offline = Default::default();
     let first = proj.sequences().next().map(|i| i.id);
     s.project = std::sync::Arc::new(proj);
-    s.reset_kdm();
+    match file {
+        Some(file) => s.adopt_file(file.session, file.base, file.repaired),
+        None => s.reset_kdm(),
+    }
     s.epoch += 1;
     s.history = Default::default();
     s.history.limit = 200;
@@ -4312,10 +4322,10 @@ fn install_project(s: &mut Session, mut proj: kition_film_project::Project, path
 
 fn open_project(s: &mut Session, path: &str) -> Result<Value> {
     let bytes = s.services.read_file(path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    let loaded = kition_film_format::decode(&bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    let version = loaded.schema_version;
+    let opened = kdm_model::file::open_file(&bytes).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let version = opened.schema_version;
     // a file keeps no view: the project opens on its first sequence
-    install_project(s, loaded.project, Some(path.to_string()), true)?;
+    install_project(s, opened.project.clone(), Some(opened), Some(path.to_string()), true)?;
     // the frontend shows the project's active sequence
     if let Some(seq) = s.state.active_sequence {
         s.events.push(crate::Event::OpenSequence(seq));
@@ -4334,8 +4344,8 @@ fn recover(s: &mut Session, id: Option<&str>) -> Result<Value> {
     };
     let c = per.candidates[idx].clone();
     let saved_at = per.local_time(c.meta.saved_unix);
-    let loaded = crate::autosave::load_candidate(&c).map_err(EngineError::Other)?;
-    install_project(s, loaded.project, c.meta.project_path.clone(), false)?;
+    let opened = crate::autosave::load_candidate(&c).map_err(EngineError::Other)?;
+    install_project(s, opened.project.clone(), Some(opened), c.meta.project_path.clone(), false)?;
     if let Some(seq) = s.state.active_sequence {
         s.events.push(crate::Event::OpenSequence(seq));
     }

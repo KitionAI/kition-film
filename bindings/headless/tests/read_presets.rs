@@ -58,7 +58,7 @@ async fn preset_library_survives_unrelated_file_refresh() {
             assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
         } else {
             result.unwrap_or_else(|error| panic!("{change}: {error}"));
-            let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
             let it = saved.project.sequence(sequence).unwrap().find_item(clip).unwrap().1;
             let effects: Vec<_> = it.effects.iter().map(|e| e.effect.as_str()).collect();
             if effects.iter().filter(|e| **e == "gaussian_blur").count() != 2 {

@@ -153,12 +153,12 @@ fn fixture(explicit: bool) -> (FilmDocument, u64, u64, Vec<u64>) {
     let ordinary = doc.execute("item.newColorMatte", json!({"seconds":2})).unwrap()["item"].clone();
     doc.execute("timeline.place", json!({"item":ordinary,"track":"V3","time":0})).unwrap();
     if explicit {
-        let mut loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+        let mut loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
         let q = loaded.project.sequence_mut(ItemId(source)).unwrap();
         let mut map = q.cameras();
         map.cameras[2].enabled = false;
         q.multicam = Some(map);
-        doc = FilmDocument::open("Edit.kfilm", &kition_film_format::encode(&loaded.project, true)).unwrap();
+        doc = FilmDocument::open("Edit.kfilm", &kdm_model::file::encode(&loaded.project)).unwrap();
     }
     (doc, sequence, source, clips)
 }
@@ -179,7 +179,7 @@ fn lookup(project: &Project, sequence: u64, time: i64, out: &mut Under) {
 fn camera_switch_and_enable_compare_addresses_link_modes_sources_and_all_fixed_keys() {
     for explicit_source in [false, true] {
         let (mut doc, sequence, source, clips) = fixture(explicit_source);
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         for linked in [false, true] {
             doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
@@ -336,7 +336,7 @@ fn camera_switch_and_enable_compare_addresses_link_modes_sources_and_all_fixed_k
 #[test]
 fn camera_metadata_compares_explicit_and_default_sources_and_every_assignment_subset() {
     let (mut doc, sequence, source, _) = fixture(true);
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(sequence)).unwrap();
     let targeted: Vec<_> = q.all_tracks().map(|track| track.id.0).collect();
     assert!(compared_path("multicam.editCameras", "explicit/default"));
@@ -401,7 +401,7 @@ fn camera_metadata_compares_explicit_and_default_sources_and_every_assignment_su
 fn camera_pages_compare_lookup_sources_layouts_and_destination_forms() {
     for explicit in [false, true] {
         let (mut doc, sequence, _, _) = fixture(explicit);
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         let targeted: Vec<_> = q.all_tracks().map(|track| track.id.0).collect();
         for top_down in [false, true] {

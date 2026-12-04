@@ -95,7 +95,7 @@ fn gaps_and_selection_follow_compare_target_sets_gap_directions_links_and_empty_
                     doc.execute("timeline.setTargeting", json!({"track":track,"targeted":target_mode==1 && track.starts_with('V')})).unwrap();
                 }
             }
-            let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             let q = project.sequence(ItemId(sequence)).unwrap();
             let targets: Vec<_> = q
                 .all_tracks()

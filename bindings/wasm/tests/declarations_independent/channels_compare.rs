@@ -77,7 +77,7 @@ fn audio_channels_compare_project_candidates_channel_values_timeline_owners_and_
         .iter()
         .filter_map(Value::as_u64)
         .collect();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     assert_eq!(
         project
             .sequence(ItemId(sequence))

@@ -34,6 +34,7 @@
 
 mod compare;
 mod edits;
+pub mod file;
 mod ids;
 mod objects;
 mod props;
@@ -208,21 +209,13 @@ impl KitModel for FilmModel {
         validate::validate(tx, changed).map_err(kit_err)
     }
 
+    /// The document a `.kfilm` file holds, with its docId and object ids ([`file::import_file`]).
     fn import(_name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
-        let loaded = kition_film_format::decode(bytes).map_err(kit_err)?;
-        session::put_luts(&loaded.project, blobs);
-        let mut ids = Ids::default();
-        let mut nodes = Nodes::default();
-        let (replica, ()) =
-            Replica::create_with(Self::schema(), kition_kit::kdm::DocId::new(), actor, &kition_kit::kdm::Origin::system("import"), |tx| {
-                write::write_document(tx, &loaded.project, &mut ids, &mut nodes)?;
-                Ok(())
-            })
-            .map_err(kit_err)?;
-        Ok(replica)
+        file::import_file(bytes, blobs, actor)
     }
 
-    fn export(&self, _replica: &Replica, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
-        Ok(kition_film_format::encode(&self.project, true))
+    /// The replica as a `.kfilm` file: its content (no history), the text of its LUTs beside it.
+    fn export(&self, replica: &Replica, _name: &str, blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+        file::save_replica(replica, blobs, None)
     }
 }

@@ -126,7 +126,7 @@ fn mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides() {
     let media = doc.execute("item.newColorMatte", json!({"seconds":3})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
     let subclip = doc.execute("clip.makeSubclip", json!({"item":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
-    let loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+    let loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     let project = &loaded.project;
     let sequence_id = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let sequence = project.sequence(kition_film_engine::project::ItemId(sequence_id)).unwrap();

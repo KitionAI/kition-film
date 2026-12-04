@@ -124,7 +124,7 @@ fn range_and_gap_compare_marks_boundary_material_transitions_sync_flags_and_mark
                 if let Some(at) = bounds.1 {
                     doc.execute("marker.markOut", json!({"seconds":at})).unwrap();
                 }
-                let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                 for &(command, _) in PATHS {
                     for p in if command == "sequence.closeGap" {
                         vec![json!({"track":"V1","seconds":1.5}), json!({"track":1,"frame":40})]

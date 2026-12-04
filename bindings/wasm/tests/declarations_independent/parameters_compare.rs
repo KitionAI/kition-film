@@ -113,7 +113,7 @@ fn mask_parameter_mapping_compares_source_kinds_and_motion_fallbacks() {
                     "graphic" => {
                         let graphic =
                             doc.execute("graphics.newText", json!({"newClip":true,"track":1,"text":"Source"})).unwrap()["clip"].as_u64().unwrap();
-                        kition_film_format::decode(&doc.save(None).unwrap())
+                        kdm_model::file::decode(&doc.save(None).unwrap())
                             .unwrap()
                             .project
                             .sequence(ItemId(sequence))
@@ -132,7 +132,7 @@ fn mask_parameter_mapping_compares_source_kinds_and_motion_fallbacks() {
                     }
                     _ => media,
                 };
-                let mut loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+                let mut loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
                 let (_, found) =
                     loaded.project.sequence_mut(ItemId(sequence)).unwrap().find_item_mut(kition_film_engine::project::ClipId(clip)).unwrap();
                 found.item = ItemId(source);
@@ -154,7 +154,7 @@ fn mask_parameter_mapping_compares_source_kinds_and_motion_fallbacks() {
                 if fitting || motion != "resolved" {
                     expected.premises.push(size(sequence));
                 }
-                let doc = FilmDocument::open("Edit.kfilm", &kition_film_format::encode(&loaded.project, true)).unwrap();
+                let doc = FilmDocument::open("Edit.kfilm", &kdm_model::file::encode(&loaded.project)).unwrap();
                 let params = json!({"clip":clip,"effect":"opacity","param":"path","mask":0});
                 assert_eq!(normalized(doc.under("effect.setParam", &params).unwrap().unwrap()), normalized(expected), "{kind}/{fitting}/{motion}");
             }
@@ -208,7 +208,7 @@ fn contract(doc: &FilmDocument, command: &str) {
 #[test]
 fn standard_effect_path_compares_all_definitions_kind_eligibility_and_automatic_points() {
     let (mut doc, sequence, _, clips) = fixture();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(sequence)).unwrap();
     contract(&doc, "effect.apply");
     assert!(compared_path("effect.apply", "standard"));
@@ -287,7 +287,7 @@ fn effect_value_paths_compare_index_defaults_animation_mask_and_time_precedence(
             if animated {
                 doc.execute("effect.toggleAnimation", json!({"clip":clip,"effect":"opacity","param":"opacity"})).unwrap();
             }
-            let project: Project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+            let project: Project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             let (_, found) = project.sequence(ItemId(sequence)).unwrap().find_item(kition_film_engine::project::ClipId(clip)).unwrap();
             for &(command, path) in PATHS.iter().filter(|(command, _)| *command != "effect.apply") {
                 contract(&doc, command);

@@ -56,7 +56,7 @@ fn edit_point_selection_compares_id_only_addresses_targeting_geometry_and_existi
                 doc.execute("trim.selectEditPoint", json!({"clip":clip,"edge":"out"})).unwrap();
             }
             for target in [None, Some(vec![]), Some(vec!["V1"])] {
-                let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                 let q = project.sequence(ItemId(sequence)).unwrap();
                 for track in q.video_tracks.iter().chain(&q.audio_tracks) {
                     let targeted = target
@@ -64,7 +64,7 @@ fn edit_point_selection_compares_id_only_addresses_targeting_geometry_and_existi
                         .is_none_or(|target| target.contains(&"V1") && q.video_tracks.first().is_some_and(|first| first.id == track.id));
                     doc.execute("timeline.setTargeting", json!({"track":track.id.0,"targeted":targeted})).unwrap();
                 }
-                let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                 let q = project.sequence(ItemId(sequence)).unwrap();
                 for command in ["trim.selectEditPoint", "trim.selectNearest", "trim.edit"] {
                     assert!(compared_path(command, "editor"));
@@ -122,7 +122,7 @@ fn dynamic_commands_compare_empty_active_and_looping_passes_and_all_source_route
         } else if phase == "around" {
             doc.execute("trim.playAround", json!({"clock":10})).unwrap();
         }
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         let mut want = Under { premises: vec![leaf(sequence, ["sequence"])], ..Default::default() };
         for clip in q.all_tracks().flat_map(|track| &track.items) {

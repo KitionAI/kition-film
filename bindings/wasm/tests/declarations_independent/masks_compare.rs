@@ -65,7 +65,7 @@ fn mask_paths_compare_target_effect_mask_defaults_geometry_and_animation() {
                 items.push(item);
             }
             if mapping == "missing-position" {
-                let mut loaded = kition_film_format::decode(&doc.save(None).unwrap()).unwrap();
+                let mut loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
                 for item in loaded.project.items.values_mut() {
                     if let Some(sequence) = item.as_sequence_mut() {
                         for clip in sequence.video_tracks.iter_mut().flat_map(|track| &mut track.items) {
@@ -73,7 +73,7 @@ fn mask_paths_compare_target_effect_mask_defaults_geometry_and_animation() {
                         }
                     }
                 }
-                doc = FilmDocument::open("Edit.kfilm", &kition_film_format::encode(&loaded.project, true)).unwrap();
+                doc = FilmDocument::open("Edit.kfilm", &kdm_model::file::encode(&loaded.project)).unwrap();
             }
             let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
             let owner = doc.inspect().unwrap()["sequence"]["video"][0]["id"].as_u64().unwrap();

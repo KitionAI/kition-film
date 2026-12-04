@@ -98,7 +98,7 @@ fn sequence_settings_compare_every_patch_subset_resize_branch_and_motion_inputs(
             }
         }
     }
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(sequence)).unwrap();
     let mut expected = serde_json::Map::new();
     for clip in q.video_tracks.iter().flat_map(|track| &track.items) {

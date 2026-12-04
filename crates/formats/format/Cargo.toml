@@ -1,6 +1,6 @@
 [package]
 name = "kition-film-format"
-description = "Kition Film .kfilm files: schema versions + migrations, atomic saves, auto-save naming and rotation"
+description = "Kition Film .kfilm files: the ZIP container (mimetype, meta.json, content.json), the load-time checks, atomic saves, auto-save naming and rotation"
 version.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -17,6 +17,7 @@ log = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+zip = { workspace = true }
 
 [dev-dependencies]
 kition-film-time = { workspace = true }

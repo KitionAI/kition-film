@@ -47,7 +47,7 @@ async fn graphic_duration_holds_rate_and_the_following_boundary() {
             assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");
         } else {
             answer.unwrap_or_else(|error| panic!("{change} is unrelated: {error}"));
-            let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
             assert_eq!(saved.project.sequence(sequence).unwrap().find_item(ClipId(graphic)).unwrap().1.duration.0, 10 * SECOND);
         }
         f.shutdown().await;

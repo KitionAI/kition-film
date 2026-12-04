@@ -35,7 +35,7 @@ async fn every_explicit_target_form_ignores_the_unconsumed_selection() {
             _ => json!({"command":"clip.setTimeInterpolation","on":[clips[0],clips[1]],"params":{"mode":"opticalFlow"}}),
         };
         f.call("run", json!({"basis":basis,"steps":[step]})).await.unwrap_or_else(|error| panic!("{form}: {error}"));
-        let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+        let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
         let sequence = saved.project.sequences().find_map(|item| item.as_sequence()).unwrap();
         assert_eq!(sequence.find_item(kition_film_project::ClipId(clips[1])).unwrap().1.name, "Colleague");
         if form.starts_with("interpolation-") {

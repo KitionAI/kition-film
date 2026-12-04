@@ -15,7 +15,7 @@ async fn ripple_insert_holds_assigned_suffix_starts_but_not_suffix_names() {
         let sequence = ItemId(q["id"].as_u64().unwrap());
         let suffix = ClipId(v1(&q)[3]);
         let source = q["video"][0]["items"][0]["item"].clone();
-        let initial = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+        let initial = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
         let old_start = initial.project.sequence(sequence).unwrap().find_item(suffix).unwrap().1.start;
         rewrite(&f.file(), |p| {
             let clip = p.sequence_mut(sequence).unwrap().find_item_mut(suffix).unwrap().1;
@@ -49,7 +49,7 @@ async fn ripple_insert_holds_assigned_suffix_starts_but_not_suffix_names() {
         } else {
             let answer = result.unwrap_or_else(|error| panic!("a suffix name is preserved: {error}"));
             let inserted = answer["completed"][0]["result"]["clips"][0].as_u64().unwrap();
-            let saved = kition_film_format::decode(&std::fs::read(f.file()).unwrap()).unwrap();
+            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
             let q = saved.project.sequence(sequence).unwrap();
             let clip = q.find_item(suffix).unwrap().1;
             assert_eq!(clip.start, old_start + q.find_item(ClipId(inserted)).unwrap().1.duration);

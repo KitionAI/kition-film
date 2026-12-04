@@ -136,7 +136,7 @@ fn direct_moves_compare_ordinal_destinations_links_negative_alignment_and_insert
     let clip =
         doc.execute("timeline.place", json!({"item":item,"track":"V1","audioTrack":"A1","time":254_016_000_000i64})).unwrap()["clips"][0].clone();
     doc.execute("timeline.place", json!({"item":item,"track":"V2","audioTrack":"A2","seconds":4})).unwrap();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for linked in [false, true] {
         doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
         for insert in [false, true] {

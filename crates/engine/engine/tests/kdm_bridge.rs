@@ -546,7 +546,8 @@ fn a_file_newer_than_its_stored_replica_wins_on_open() {
     let snapshot = a.snapshot().unwrap();
     let doc = a.kdm().unwrap().replica().doc_id();
     a.execute("timeline.setTrack", json!({"track": "V3", "name": "Newer"})).unwrap();
-    let file = kition_film_format::encode(&a.project, false);
+    // The file `a` saves: the same document, past the stored replica.
+    let file = a.file_bytes().unwrap();
 
     let mut b = Session::default();
     b.open_with_replica(&file, &snapshot).unwrap();
@@ -571,6 +572,11 @@ fn a_file_newer_than_its_stored_replica_wins_on_open() {
     let mut d = Session::default();
     d.open_with_replica(&file, &current).unwrap();
     assert_eq!(d.version().unwrap(), version, "nothing written");
+
+    // A stored replica of another document than the file names is refused (the host opens the
+    // file plainly).
+    let other = kdm_model::file::encode(&a.project);
+    assert!(Session::default().open_with_replica(&other, &current).is_err(), "another document's replica");
 }
 
 /// A collaborator's changes that the repair after the import refuses (made here by hand, raw on

@@ -113,7 +113,7 @@ fn selection_steps_compare_empty_and_multiple_anchors_track_orders_point_targets
             );
         }
     }
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(sequence)).unwrap();
     for target_mode in 0..3 {
         if target_mode != 0 {

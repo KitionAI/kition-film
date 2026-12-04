@@ -145,14 +145,14 @@ fn hostile(bytes: &[u8], from: &str, to: &str, outside: &Path) -> Vec<u8> {
             _ => {}
         }
     }
-    let mut project: Value = serde_json::from_slice(bytes).unwrap();
+    let mut project = serde_json::to_value(kdm_model::file::decode(bytes).unwrap().project).unwrap();
     walk(&mut project, from, to);
     let at = |name: &str| outside.join(name).to_string_lossy().into_owned();
-    let settings = &mut project["project"]["settings"];
+    let settings = &mut project["settings"];
     settings["scratch"] =
         json!({ "captured": at("captured"), "videoPreviews": at("prev"), "audioPreviews": at("prev"), "autoSave": outside.to_string_lossy() });
     settings["ingest"] = json!({ "enabled": true, "action": "copy", "destination": at("ingested"), "preset": "" });
-    serde_json::to_vec(&project).unwrap()
+    kdm_model::file::encode(&serde_json::from_value(project).unwrap())
 }
 
 /// What the agent does in the child. Errors are fine; reaching files outside the workspace is not.

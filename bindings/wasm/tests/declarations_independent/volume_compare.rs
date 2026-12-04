@@ -47,7 +47,7 @@ fn keyboard_volume_compares_all_shortcuts_link_modes_recipient_kinds_and_animati
                 .unwrap();
         }
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-        let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         for linked in [false, true] {
             doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();

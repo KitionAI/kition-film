@@ -81,7 +81,7 @@ fn graphic_creations_compare_duration_occupancy_source_reuse_caption_styles_and_
     doc.execute("graphics.upgradeToSourceGraphic", json!({"clip":graphic})).unwrap();
     doc.execute("caption.newTrack", json!({})).unwrap();
     let caption = doc.execute("caption.add", json!({"time":0,"text":"Caption","durationSeconds":1})).unwrap()["caption"].clone();
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for time in [0, 254_016_000_000i64, 1_270_080_000_000i64] {
         doc.execute("playhead.set", json!({"time":time})).unwrap();
         doc.execute("timeline.select", json!({"clips":[],"linked":false})).unwrap();
@@ -105,7 +105,7 @@ fn graphic_creations_compare_duration_occupancy_source_reuse_caption_styles_and_
     for command in ["graphics.selectNextGraphic", "graphics.selectPreviousGraphic"] {
         let mut branch = doc.fork_for_premises().unwrap();
         branch.execute(command, json!({})).unwrap();
-        let after = kition_film_format::decode(&branch.save(None).unwrap()).unwrap().project;
+        let after = kdm_model::file::decode(&branch.save(None).unwrap()).unwrap().project;
         assert_eq!(serde_json::to_value(&after.source_graphics).unwrap(), serde_json::to_value(&project.source_graphics).unwrap());
         assert_eq!(serde_json::to_value(&after.items).unwrap(), serde_json::to_value(&project.items).unwrap());
     }

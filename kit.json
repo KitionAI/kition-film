@@ -30,7 +30,7 @@
       "extensions": [
         "kfilm"
       ],
-      "mime": "application/vnd.kition.film+json",
+      "mime": "application/vnd.kition.film+zip",
       "role": "edit"
     }
   ],

@@ -53,7 +53,7 @@ fn item_commands_compare_explicit_selection_precedence_all_kinds_and_subclip_rou
         items.push(doc.execute(command, json!({"seconds":2})).unwrap()["item"].as_u64().unwrap());
     }
     let graphic = doc.execute("graphics.newText", json!({"newClip":true,"text":"Text"})).unwrap()["clip"].as_u64().unwrap();
-    let initial = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let initial = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     items.push(initial.sequence(ItemId(sequence)).unwrap().find_item(kition_film_engine::project::ClipId(graphic)).unwrap().1.item.0);
     for restricted in [false, true] {
         items.push(
@@ -63,7 +63,7 @@ fn item_commands_compare_explicit_selection_precedence_all_kinds_and_subclip_rou
                 .unwrap(),
         );
     }
-    let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for selected in [vec![], vec![items[1]], vec![items[4], items[2]], items.clone()] {
         doc.execute("project.select", json!({"items":selected})).unwrap();
         for &(command, path) in &PATHS[..3] {

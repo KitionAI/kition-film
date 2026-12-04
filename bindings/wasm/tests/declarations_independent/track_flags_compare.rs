@@ -36,7 +36,7 @@ fn targeted_flags_compare_empty_and_populated_lanes_default_and_explicit_target_
                     doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
                 }
                 let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-                let project = kition_film_format::decode(&doc.save(None).unwrap()).unwrap().project;
+                let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                 let q = project.sequence(ItemId(sequence)).unwrap();
                 if explicit {
                     for tracks in [&q.video_tracks, &q.audio_tracks] {

@@ -17,7 +17,7 @@ fn assert_same_content(a: &kition_film_project::Project, b: &kition_film_project
 fn fixtures() -> Vec<std::path::PathBuf> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut found = Vec::new();
-    for dir in ["crates/formats/format/tests/fixtures", "web/public/sample/films"] {
+    for dir in ["crates/kdm/kdm-model/tests/fixtures", "web/public/sample/films"] {
         let Ok(entries) = std::fs::read_dir(root.join(dir)) else { continue };
         for entry in entries.flatten() {
             let path = entry.path();
@@ -36,7 +36,7 @@ fn every_kition_film_fixture_round_trips_ignoring_ids() {
     assert!(!fixtures.is_empty(), "no .kfilm fixtures found to round-trip");
     for path in fixtures {
         let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
-        let original = kition_film_format::decode(&bytes).unwrap_or_else(|error| panic!("decoding {}: {error}", path.display())).project;
+        let original = kdm_model::file::decode(&bytes).unwrap_or_else(|error| panic!("decoding {}: {error}", path.display())).project;
 
         let mut blobs = MemoryBlobs::default();
         let replica =
@@ -47,7 +47,7 @@ fn every_kition_film_fixture_round_trips_ignoring_ids() {
         assert_same_content(&original, &model.project, &format!("{}: the loaded project differs from the original (ignoring ids)", path.display()));
 
         let exported = model.export(&replica, "roundtrip.kfilm", &blobs).unwrap_or_else(|error| panic!("export {}: {error}", path.display()));
-        let reloaded = kition_film_format::decode(&exported).unwrap_or_else(|error| panic!("decoding exported {}: {error}", path.display())).project;
+        let reloaded = kdm_model::file::decode(&exported).unwrap_or_else(|error| panic!("decoding exported {}: {error}", path.display())).project;
         assert_same_content(&original, &reloaded, &format!("{}: the exported project differs from the original (ignoring ids)", path.display()));
     }
 }

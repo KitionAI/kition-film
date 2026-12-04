@@ -224,13 +224,13 @@ fn n30_voiceover_cannot_write_into_a_replacement_project_with_reused_ids() {
     s.execute("file.newProject", json!({"name": "Replacement"})).unwrap();
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 0, "audio": 1})).unwrap();
     assert_eq!(s.state.active_sequence, old_sequence);
-    let before = kition_film_format::encode(&s.project, false);
+    let before = kdm_model::file::encode(&s.project);
     let history = s.history.undo.len();
     let error = s
         .execute("audio.voiceover.stop", json!({"time": sec(1.0), "dir": root.to_string_lossy()}))
         .expect_err("a take cannot be inserted into another project");
     assert!(error.to_string().contains("project"), "{error}");
-    assert_eq!(kition_film_format::encode(&s.project, false), before);
+    assert_eq!(kdm_model::file::encode(&s.project), before);
     assert_eq!(s.history.undo.len(), history);
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0, "refusal cannot write an orphan recording file");
     assert!(s.execute("audio.voiceover.sync", json!({"time": 0})).is_err());
