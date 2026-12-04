@@ -1535,11 +1535,13 @@ pub mod web {
             serde_json::from_str(json).is_ok_and(|state| self.0.restore_view(&state))
         }
 
-        /// The lease scopes `command` needs, as a JSON array (see [`FilmDocument::lease_scopes`]).
+        /// The lease scopes `command` needs, as a JSON array; throws when the trial run fails (see
+        /// [`FilmDocument::lease_scopes`]).
         #[wasm_bindgen(js_name = leaseScopes)]
         pub fn lease_scopes(&self, command: &str, params: &str) -> Result<String, JsError> {
             let params = serde_json::from_str(params).map_err(|e| JsError::new(&format!("{e}")))?;
-            Ok(serde_json::Value::from(self.0.lease_scopes(command, params)).to_string())
+            let scopes = self.0.lease_scopes(command, params).map_err(|e| JsError::new(&e))?;
+            Ok(serde_json::Value::from(scopes).to_string())
         }
 
         /// What contains what for lease comparison, as JSON (see [`FilmDocument::lease_parents`]).

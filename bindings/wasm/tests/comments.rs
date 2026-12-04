@@ -109,6 +109,6 @@ fn bad_anchors_and_texts_are_refused_and_thread_commands_hold_the_thread() {
     assert!(threads(&mut doc).is_empty());
     let made = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [format!("clip:{}", clips[0])] }, "body": "ok" }));
     let id = made["thread"].as_str().unwrap();
-    assert_eq!(doc.lease_scopes("comment.add", json!({ "anchor": {}, "body": "x" })), Vec::<String>::new(), "a new thread takes no lease");
-    assert_eq!(doc.lease_scopes("comment.reply", json!({ "id": id, "body": "x" })), vec![format!("thread:{id}")]);
+    assert_eq!(doc.lease_scopes("comment.add", json!({ "anchor": {}, "body": "x" })), Ok(Vec::<String>::new()), "a new thread takes no lease");
+    assert_eq!(doc.lease_scopes("comment.reply", json!({ "id": id, "body": "x" })), Ok(vec![format!("thread:{id}")]));
 }

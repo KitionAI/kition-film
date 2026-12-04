@@ -270,13 +270,15 @@ impl FilmDocument {
     /// partners, displaced clips and selection-based targets are found as the real command finds
     /// them, and [`diff::lease_scopes`] names what it changed. Empty for typing into a title,
     /// caption or marker comment (merged text, no lease), for commands that change only the
-    /// person's own state, for Undo and Redo (one's own changes), and for a command that fails.
-    pub fn lease_scopes(&self, command: &str, params: Value) -> Vec<String> {
+    /// person's own state, for Undo and Redo (one's own changes), and for a command that changes
+    /// nothing of the project. `Err` when the trial run fails: what the edit would change cannot
+    /// be told, so the editor refuses it (L4, owner 2026-12-04) rather than run it unleased.
+    pub fn lease_scopes(&self, command: &str, params: Value) -> Result<Vec<String>, String> {
         // A new thread is new: no lease. A thread's commands hold the thread (`thread:<id>`, taken
         // with the comment permission), never the project's content.
         if crate::comments::is_comment(command) {
             let on_thread = !matches!(command, "comment.list" | "comment.add");
-            return params.get("id").and_then(Value::as_str).filter(|_| on_thread).map(|id| vec![format!("thread:{id}")]).unwrap_or_default();
+            return Ok(params.get("id").and_then(Value::as_str).filter(|_| on_thread).map(|id| vec![format!("thread:{id}")]).unwrap_or_default());
         }
         let text_only = match command {
             "graphics.setText" | "caption.setText" => true,
@@ -288,7 +290,7 @@ impl FilmDocument {
             || matches!(command, "edit.undo" | "edit.redo" | "clip.sceneEditDetection")
             || !kition_film_engine::find_command(command).is_some_and(|spec| spec.journal)
         {
-            return Vec::new();
+            return Ok(Vec::new());
         }
         let lower = command.to_ascii_lowercase();
         let flag = |name: &str| params.get(name).and_then(Value::as_bool).unwrap_or(false);
@@ -297,10 +299,13 @@ impl FilmDocument {
             || flag("insert")
             || params.get("mode").and_then(Value::as_str) == Some("ripple");
         let mut scratch = self.scratch();
-        if scratch.execute(command, params).is_err() || Arc::ptr_eq(&scratch.project, &self.session.project) {
-            return Vec::new();
+        if let Err(error) = scratch.execute(command, params) {
+            return Err(format!("the trial run of {command} failed: {error}"));
         }
-        diff::lease_scopes(&self.session.project, &scratch.project, displaces).into_iter().collect()
+        if Arc::ptr_eq(&scratch.project, &self.session.project) {
+            return Ok(Vec::new());
+        }
+        Ok(diff::lease_scopes(&self.session.project, &scratch.project, displaces).into_iter().collect())
     }
 
     /// What contains what for lease comparison (see [`diff::lease_parents`]): `{child: [container]}`.

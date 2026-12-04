@@ -173,7 +173,7 @@ fn live_editing_lease_scopes_follow_the_schema() {
     };
     let (t0, t1) = (track_of(&clips[0]), track_of(&clips[1]));
     let (c0, c1) = (format!("clip:{}", clips[0]), format!("clip:{}", clips[1]));
-    let scopes = |doc: &FilmDocument, id: &str, params: Value| doc.lease_scopes(id, params);
+    let scopes = |doc: &FilmDocument, id: &str, params: Value| doc.lease_scopes(id, params).unwrap();
 
     // A clip edit takes the clip under its track and sequence, nothing else.
     let rename = scopes(&doc, "clip.rename", json!({"clip":clips[0],"name":"x"}));
@@ -196,9 +196,10 @@ fn live_editing_lease_scopes_follow_the_schema() {
     assert!(scopes(&doc, "graphics.setText", json!({"clip":clips[0],"layer":0,"text":"Typed"})).is_empty());
     assert!(scopes(&doc, "timeline.select", json!({"clips":[clips[1]]})).is_empty());
     assert!(scopes(&doc, "playhead.set", json!({"frame":4})).is_empty());
-    // A failed command needs nothing and the scratch run leaves the document alone.
+    // A failed trial cannot tell what the edit changes: refused (L4), and the scratch run leaves
+    // the document alone.
     let version = doc.version().unwrap();
-    assert!(scopes(&doc, "clip.rename", json!({"clip":999_999,"name":"x"})).is_empty());
+    assert!(doc.lease_scopes("clip.rename", json!({"clip":999_999,"name":"x"})).is_err());
     assert_eq!(doc.version().unwrap(), version);
     // The containers a container lease covers.
     let parents = doc.lease_parents();

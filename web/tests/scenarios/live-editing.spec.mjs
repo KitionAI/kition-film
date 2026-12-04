@@ -157,6 +157,18 @@ async function startPeer(page, sequence) {
   return (cmd, params) => page.evaluate(([cmd, params]) => window.receiveFilmCommand(cmd, params), [cmd, params])
 }
 
+test('film.collab.live an edit whose trial run fails is refused with a notice', async ({ film, page }) => {
+  await film.open(room)
+  await titles(film)
+  const before = await version(page)
+  const history = await film.history()
+  // The engine cannot tell what this edit changes (L4): nothing is written, and the person is told.
+  await film.attempt('clip.rename', { clip: 999_999, name: 'Unknown' })
+  await expect(page.locator('#status')).toContainText('could not tell what this edit changes')
+  expect(await version(page)).toEqual(before)
+  expect(await film.history()).toEqual(history)
+})
+
 test('film.collab.live incoming clip edits preserve the drag and composed title until removal', async ({ film, page }) => {
   await film.open(room)
   const { first, second, sequence } = await titles(film)
