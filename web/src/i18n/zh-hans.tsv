@@ -2971,3 +2971,11 @@
 	timeline	时间线
 	trim	修剪
 	The title you were editing was removed by someone else	你正在编辑的标题已被他人删除
+# Comment threads (comment.*), with the frame's comments panel: 批注, as the other kits name them.
+	Delete Comment	删除批注
+	Edit Comment	编辑批注
+	List Comments	列出批注
+	Move Comment	移动批注
+	New Comment	新建批注
+	Reply	回复
+	Resolve Comment	解决批注
