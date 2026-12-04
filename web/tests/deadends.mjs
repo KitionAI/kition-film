@@ -113,16 +113,22 @@ try {
   assert.equal(await kit.locator('[data-kit-ui-id="menu:Edit/Preferences"]').count(), 0, 'Edit ▸ Preferences is gone')
   await page.keyboard.press('Escape')
   await kit.getByTestId('film-menu-File').click()
-  await kit.locator('[role="menu"] [data-kit-ui-id$="file.export"]').first().waitFor({ timeout: 5000 })
-  // The File menu and its Export submenu (Film's own rows: Captions…, Selection as Kition Film Project…, …).
-  await kit.locator('[data-kit-ui-id="menu:File/Export"]').hover()
+  await kit.locator('[data-kit-ui-id="menu:File/Export"]').waitFor({ timeout: 5000 })
+  // The File menu (Film's own export rows are rows of their own: Export Captions…, …) and the
+  // shared File ▸ Export ▸ submenu, which lists the formats file.export writes (owner approved
+  // 2026-12-03: the redesign's Export ▸ submenu replaced the File row that ran file.export).
+  const fileRows = await kit.locator('[role="menu"] [data-kit-ui-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-kit-ui-id')))
+  await kit.locator('[data-kit-ui-id="menu:File/Export"]').click()
   await page.waitForTimeout(200)
-  const exportRows = await kit.locator('[role="menu"] [data-kit-ui-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-kit-ui-id')))
+  const exportRows = (await kit.locator('[role="menu"]').last().locator('[role="menuitem"]').allInnerTexts()).map((text) => text.split('\n')[0].trim())
+  const exportIds = await kit.locator('[role="menu"]').last().locator('[data-kit-ui-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-kit-ui-id')))
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-  // Upstream's interchange rows (EDL…, AAF…, …) run file.export: File's one Export… row is drawn (KitCommon CM-S1), not them.
-  assert.equal(exportRows.filter((id) => id.endsWith('file.export')).length, 1, `File draws one file.export row (Export…), not the interchange rows: ${exportRows.join(', ')}`)
-  assert.ok(!exportRows.some((id) => id.endsWith('mode.export')), 'File ▸ Export ▸ mode.export is gone')
+  // Upstream's interchange rows (EDL…, AAF…, …) run file.export: the shared Export ▸ offers them (KitCommon CM-S1), File draws no row of its own for them.
+  assert.equal(fileRows.filter((id) => id === 'menu:File/Export').length, 1, `File has one Export submenu: ${fileRows.join(', ')}`)
+  assert.equal(fileRows.filter((id) => id.endsWith('file.export')).length, 0, `File draws no file.export row of its own: ${fileRows.join(', ')}`)
+  assert.ok(['MP4…', 'EDL…', 'AAF…'].every((format) => exportRows.some((row) => row.startsWith(format))), `File ▸ Export ▸ lists the formats: ${exportRows.join(', ')}`)
+  assert.ok(![...fileRows, ...exportIds].some((id) => id.endsWith('mode.export')), 'File ▸ Export ▸ mode.export is gone')
 
   // Buttons that did nothing are not drawn.
   assert.equal(await kit.getByTestId('film-timeline-captions').count(), 0, 'the Timeline has no Caption track options button')

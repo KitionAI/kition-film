@@ -92,7 +92,11 @@ fn the_manifest_names_engine_contract_2_and_the_engines_kdm_schema() {
     assert_eq!(manifest["agent"]["objectModel"], true);
     let features = manifest["headless"]["features"].as_array().unwrap();
     assert!(["model.describe", "model.batch"].iter().all(|feature| features.iter().any(|listed| listed == feature)), "{features:?}");
-    assert!(manifest["collaboration"]["merge"].as_array().unwrap().iter().any(|class| class == "timeline"));
+    // Live editing with leases by id (kit.json `collaboration`: no `merge` classes since
+    // live-co-editing; owner approved 2026-12-03).
+    let leases = manifest["collaboration"]["leases"].as_array().unwrap();
+    assert!(["page", "object"].iter().all(|class| leases.iter().any(|listed| listed == class)), "{leases:?}");
+    assert_eq!(manifest["collaboration"]["serverValidation"], false);
 }
 
 #[test]
