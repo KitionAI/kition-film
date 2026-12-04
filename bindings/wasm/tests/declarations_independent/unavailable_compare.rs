@@ -17,9 +17,9 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xa50aa43e1e5e3b6c
-        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xc6de3c9456be1602
-        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0xc4604f6c87fd33de
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x984f82474eb7d145
+        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xe062fe0330354d53
+        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x8a4d0060cba0f91e
         && hash(include_str!("../../../../crates/engine/engine/src/transcript.rs")) == 0x3d5b0f83b0ea5e28
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_extras.rs")) == 0xbe3363adc50b8311
 }

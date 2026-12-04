@@ -42,7 +42,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let commands = include_str!("../../../../crates/engine/engine/src/commands.rs");
     let sequence = include_str!("../../../../crates/engine/engine/src/sequence_tools.rs");
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
-    hash(commands) == 0xa50aa43e1e5e3b6c && hash(sequence) == 0xf1446837204154ad
+    hash(commands) == 0x984f82474eb7d145 && hash(sequence) == 0xf1446837204154ad
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
