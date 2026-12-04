@@ -273,3 +273,20 @@ fn n10_history_retention_keeps_two_hundred_steps_and_preserves_evicted_content()
     assert_eq!(sequence(&doc)["markers"].as_array().unwrap().len(), 196);
     round_trip(&doc);
 }
+
+#[test]
+fn undo_and_redo_keep_a_bin_where_the_person_put_it_among_the_items() {
+    let mut doc = fixture();
+    let root = |doc: &FilmDocument| doc.inspect().unwrap()["project"]["root"].clone();
+    run(&mut doc, "bin.add", json!({"name": "Selects"}));
+    run(&mut doc, "item.newColorMatte", json!({"color": "#00ff00", "seconds": 2}));
+    let arranged = root(&doc);
+    let names: Vec<_> = arranged["children"].as_array().unwrap().iter().map(|entry| entry["name"].clone()).collect();
+    let bin = names.iter().position(|name| name == "Selects").unwrap();
+    assert!(bin + 1 < names.len(), "the matte comes after the bin: {names:?}");
+    run(&mut doc, "edit.undo", json!({}));
+    run(&mut doc, "edit.undo", json!({}));
+    run(&mut doc, "edit.redo", json!({}));
+    run(&mut doc, "edit.redo", json!({}));
+    assert_eq!(root(&doc), arranged, "the bin is back between the items, not after them");
+}

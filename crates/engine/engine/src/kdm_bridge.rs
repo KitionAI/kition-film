@@ -25,12 +25,13 @@
 //! `execute` calls of one continuous gesture (a fader drag) still undo on the replica as the one
 //! step the engine's own history already made them.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use kdm_model::FilmSession;
 use kdm_model::kition_kit::kdm::{Origin, UndoScope, Version};
 use kdm_model::kition_kit::session::Damage;
-use kition_film_project::Project;
+use kition_film_project::{Bin, BinEntry, BinId, ItemId, Project};
 
 use crate::{EngineError, Event, Result, Session};
 
@@ -234,7 +235,7 @@ impl Session {
         if !kdm.add_asset(hash, bytes).map_err(kdm_error)? {
             return Ok(false);
         }
-        let project = view_of(kdm, self.project.next_id);
+        let project = arranged_view(kdm, self.project.next_id, &self.project);
         self.project = project.clone();
         self.synced = project;
         self.fix_state();
@@ -526,7 +527,7 @@ impl Session {
     pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, floor: u64) {
         if steps == 0 {
             if let Some(kdm) = self.kdm.as_ref() {
-                self.project = view_of(kdm, floor);
+                self.project = arranged_view(kdm, floor, &self.project);
             }
             self.synced = self.project.clone();
             return;
@@ -564,7 +565,8 @@ impl Session {
             entry.2 = made;
         }
         take_steps_below(below, beyond);
-        self.project = view_of(kdm, floor);
+        // The project is the history entry's snapshot here: its bins keep their order.
+        self.project = arranged_view(kdm, floor, &self.project);
         self.synced = self.project.clone();
     }
 
@@ -647,7 +649,7 @@ impl Session {
     /// [`Session::fix_state`] already does for undo/redo.
     fn follow_kdm(&mut self) {
         let Some(kdm) = self.kdm.as_ref() else { return };
-        let project = view_of(kdm, self.project.next_id);
+        let project = arranged_view(kdm, self.project.next_id, &self.project);
         self.project = project.clone();
         self.synced = project;
         self.history.merge_key = None;
@@ -665,6 +667,39 @@ fn view_of(kdm: &FilmSession, floor: u64) -> Arc<Project> {
     let mut project = kdm.project().clone();
     project.next_id = project.next_id.max(floor);
     Arc::new(project)
+}
+
+/// [`view_of`] with each bin's items and sub-bins in the order `like` (the project this session
+/// shows, or the history entry an undo or redo goes to) has them. The replica keeps a bin's items
+/// and its sub-bins in two lists, not how a person interleaved them (`kdm_model` reads the items,
+/// then the sub-bins), so a view alone would move every sub-bin after the items on each undo,
+/// redo or received change. What `like` lacks (a bin or item someone else added) follows, in the
+/// replica's order.
+fn arranged_view(kdm: &FilmSession, floor: u64, like: &Project) -> Arc<Project> {
+    let mut project = view_of(kdm, floor);
+    arrange_bin(&mut Arc::make_mut(&mut project).root, &like.root);
+    project
+}
+
+fn arrange_bin(bin: &mut Bin, like: &Bin) {
+    #[derive(PartialEq, Eq, Hash)]
+    enum Key {
+        Item(ItemId),
+        Bin(BinId),
+    }
+    let key = |entry: &BinEntry| match entry {
+        BinEntry::Item(id) => Key::Item(*id),
+        BinEntry::Bin(child) => Key::Bin(child.id),
+    };
+    let order: HashMap<Key, usize> = like.children.iter().enumerate().map(|(at, entry)| (key(entry), at)).collect();
+    // Stable: entries `like` lacks keep the replica's order, after the ones it has.
+    bin.children.sort_by_key(|entry| order.get(&key(entry)).copied().unwrap_or(usize::MAX));
+    for entry in &mut bin.children {
+        let BinEntry::Bin(child) = entry else { continue };
+        if let Some(BinEntry::Bin(was)) = like.children.iter().find(|old| matches!(old, BinEntry::Bin(old) if old.id == child.id)) {
+            arrange_bin(child, was);
+        }
+    }
 }
 
 /// Takes `beyond` replica steps off the history entries on top of `stack` (the ones below the
