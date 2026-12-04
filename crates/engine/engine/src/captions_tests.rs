@@ -147,7 +147,8 @@ fn n29_importing_captions_into_an_empty_project_is_one_complete_undo_step() {
         .unwrap();
     let mut s = Session::default();
     s.execute("file.newProject", json!({"name": "Empty caption project"})).unwrap();
-    let before = kdm_model::file::encode(&s.project);
+    // The project as data (the .kfilm is a container since 458b9347, not JSON text).
+    let before = serde_json::to_value(&*s.project).unwrap();
     let history = s.history.undo.len();
     let imported = s.execute("caption.import", json!({"path": source.to_string_lossy()})).unwrap();
     assert_eq!(imported["captions"], 2);
@@ -162,10 +163,10 @@ fn n29_importing_captions_into_an_empty_project_is_one_complete_undo_step() {
     s.execute("edit.undo", json!({})).unwrap();
     assert!(s.project.items.is_empty(), "one undo must also remove the automatic empty sequence");
     assert!(s.state.active_sequence.is_none());
-    let mut restored: serde_json::Value = serde_json::from_slice(&kdm_model::file::encode(&s.project)).unwrap();
-    let mut expected: serde_json::Value = serde_json::from_slice(&before).unwrap();
-    restored["project"].as_object_mut().unwrap().remove("next_id");
-    expected["project"].as_object_mut().unwrap().remove("next_id");
+    let mut restored = serde_json::to_value(&*s.project).unwrap();
+    let mut expected = before;
+    restored.as_object_mut().unwrap().remove("next_id");
+    expected.as_object_mut().unwrap().remove("next_id");
     assert_eq!(restored, expected);
     s.execute("edit.redo", json!({})).unwrap();
     assert_eq!(s.execute("caption.list", json!({})).unwrap()["tracks"], tracks);
