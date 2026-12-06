@@ -1,6 +1,6 @@
 //! `.kfilm` project files.
 //!
-//! A project file is a ZIP container ([`container`]): a stored `mimetype` entry first
+//! A project file is the Kition document file of kition-sdk's `kition-container` ([`container`]): a stored `mimetype` entry first
 //! (`application/vnd.kition.film+zip`), `meta.json` (the format, the KDM and schema versions and
 //! the project's document id) and `content.json`, the project's KDM content (kition-sdk data model
 //! 7.4: the `kit.film` replica's state, with its document id and object ids, no history). Entries

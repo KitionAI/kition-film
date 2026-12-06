@@ -1,6 +1,6 @@
 [package]
 name = "kition-film-format"
-description = "Kition Film .kfilm files: the ZIP container (mimetype, meta.json, content.json), the load-time checks, atomic saves, auto-save naming and rotation"
+description = "Kition Film .kfilm files: the format's parameters for kition-sdk's kition-container (mimetype, meta.json, content.json), the load-time checks, atomic saves, auto-save naming and rotation"
 version.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -11,13 +11,12 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+kition-container = { workspace = true }
 kition-film-project = { workspace = true }
 kition-film-media = { workspace = true }
 log = { workspace = true }
-serde = { workspace = true }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
-zip = { workspace = true }
 
 [dev-dependencies]
+zip = { workspace = true }
 kition-film-time = { workspace = true }
