@@ -70,8 +70,7 @@
         "name": { "kind": "string" },
         "sourcePath": { "kind": "string", "optional": true },
         "format": { "kind": "string", "readOnly": true },
-        "asset": { "kind": "string", "readOnly": true },
-        "mime": { "kind": "string", "readOnly": true }
+        "asset": { "kind": "blob", "readOnly": true }
       }
     },
     "CommentThread": { "batchOps": { "*": { "direct": true } }, "fields": { "anchor": { "kind": "json" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } } },

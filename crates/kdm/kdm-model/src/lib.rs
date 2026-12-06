@@ -8,8 +8,8 @@
 //! what a command changed.
 //!
 //! Media files are referenced by path plus a fingerprint, never embedded as blobs; the text of a
-//! LUT imported into the project is an asset the host keeps (`Lut.asset`, `kition-asset:<sha256>`,
-//! [`asset`]): a change carries the reference, never the bytes. Every field named by the schema
+//! LUT imported into the project is an asset the host keeps (`Lut.asset`, an asset reference,
+//! `KitModel` M30, [`asset`]): a change carries the reference, never the bytes. Every field named by the schema
 //! (`model/schema.json`) merges at that field's own grain: the collections a person edits a piece
 //! at a time are objects and containers of their own (markers, caption tracks and captions, an
 //! effect's parameters by id, master effects, transcripts, source graphics, LUTs, search bins —
@@ -221,7 +221,8 @@ impl KitModel for FilmModel {
         file::import_file(bytes, blobs, actor)
     }
 
-    /// The replica as a `.kfilm` file: its content (no history), the text of its LUTs beside it.
+    /// The replica as a `.kfilm` file: its content (no history, no asset bytes: the host packs a
+    /// copy sent to someone).
     fn export(&self, replica: &Replica, _name: &str, blobs: &dyn BlobSource) -> Result<Vec<u8>> {
         file::save_replica(replica, blobs, None)
     }

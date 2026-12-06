@@ -1,7 +1,9 @@
 # Project files
 
-Kition Film projects are `.kfilm` files: a ZIP container holding the project's KDM content.
-The container is `crates/formats/format` (`kition-film-format`, `container.rs`); turning its
+Kition Film projects are `.kfilm` files: the Kition document file of kition-sdk's `KitModel`
+(M25 to M27), a ZIP container holding the project's KDM content. kition-sdk's `kition-container`
+reads and writes it for the format `crates/formats/format` declares (`kition-film-format`,
+`container.rs`, which also refuses the earlier JSON layout); turning its
 content into the engine's project and back is `kdm_model::file`; the engine's `file.*` commands
 use both.
 
@@ -12,7 +14,13 @@ use both.
 | `mimetype` | stored, first | `application/vnd.kition.film+zip` |
 | `meta.json` | deflate | `format` (`kition.film`), `formatVersion` (1), `kit` (`kit.film`), `kdm`, `schemaVersion` (1), `docId` |
 | `content.json` | deflate | the project's KDM content (kition-sdk data model 7.4): the `kit.film` replica's state with its document id and object ids, no history |
-| `assets/<sha256>` | deflate | the text of a LUT imported into the project, named by its SHA-256 |
+
+- The file holds no bytes: the text of a LUT imported into the project is an asset the host keeps,
+  named by an asset reference (`KitModel` M30). A **package** is the file with the bytes of the
+  assets its content names beside it, as `assets/<sha256>` entries (`kdm_model::file::save_package`):
+  a copy for a process without a host to keep them (a conformance fixture, a case input, a file
+  sent to someone). Opening a package puts the bytes in the session's store; a project opened from
+  a package saves as one.
 
 - The file carries the project's identity: `meta.json`'s `docId` is the content's. A byte copy is
   the same document; `file.fork` (headless) writes a new document with the same content and ids.

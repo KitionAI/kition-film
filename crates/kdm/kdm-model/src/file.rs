@@ -4,12 +4,16 @@
 //! ids, the engine ids its tool id fields hold); [`save_file`] writes a replica's content. The
 //! history lives in the host's history store (`snapshot()` of the live replica), never in the file.
 //!
-//! Media files (video, audio, pictures) are references to workspace files, never bytes. The text of
-//! a LUT imported into the project is the one byte content the file keeps beside the content: an
-//! `assets/<sha256>` entry, so a program that opens the file without the host's asset store (the
-//! headless kit) still has it. Any entry this build does not know is written back as it was.
+//! The file holds no bytes (`KitModel` M25, M30): media files (video, audio, pictures) are links to
+//! workspace files, and the text of a LUT imported into the project is an asset the host keeps,
+//! named by an asset reference. A **package** is the file with the bytes of the assets its content
+//! names beside it, as `assets/<sha256>` entries ([`save_package`]): a copy for a process that has
+//! no host to keep the assets (a conformance fixture, a case input, a file sent to someone).
+//! Opening a package puts those bytes in the session's store, and a project opened from a package
+//! saves as one. Any entry this build does not know is written back as it was.
 //!
-//! The container is `kition_film_format::container`; this module turns its content into the
+//! The container is kition-sdk's `kition-container`, with the format `kition_film_format::container`
+//! declares; this module turns its content into the
 //! engine's [`Project`] and back.
 
 use kition_film_format::container::{self, Container, ContainerError, Meta};
@@ -21,7 +25,7 @@ use crate::{FilmModel, FilmSession};
 
 /// The kit `meta.json` names.
 pub const KIT: &str = "kit.film";
-/// The folder of the file's byte entries (a LUT's text), each named by its SHA-256.
+/// The folder of a package's byte entries (a LUT's text), each named by its SHA-256.
 pub const ASSETS: &str = "assets/";
 
 /// What a project's file holds besides its content.
@@ -30,6 +34,8 @@ pub struct FileBase {
     doc_id: String,
     /// Entries this build does not know, written back as they were.
     extra: Vec<(String, Vec<u8>)>,
+    /// The file was a package (it carried `assets/` entries): it saves as one.
+    packed: bool,
 }
 
 impl FileBase {
@@ -88,7 +94,7 @@ fn load(content: &[u8], actor: ActorId) -> Result<Replica> {
     })
 }
 
-/// The container's parts, its byte entries apart, checked against `meta.json`.
+/// The container's parts, a package's byte entries apart, checked against `meta.json`.
 fn read(bytes: &[u8]) -> Result<(Container, MemoryBlobs, Replica)> {
     let mut parts = container::read(bytes).map_err(container_error)?;
     let mut blobs = MemoryBlobs::default();
@@ -116,13 +122,15 @@ fn read(bytes: &[u8]) -> Result<(Container, MemoryBlobs, Replica)> {
 /// `newer-version: …` for files it does not open. Never writes, never repairs.
 pub fn open_file(bytes: &[u8]) -> Result<OpenedFile> {
     let (parts, blobs, replica) = read(bytes)?;
+    let packed = !blobs.0.is_empty();
     let schema_version = replica.schema().schema_version;
     let session = FilmSession::open_snapshot(&parts.content, blobs)?;
     let mut read = session.project().clone();
     read.next_id = read.minimum_next_id(true).ok_or_else(|| damaged("project id space exhausted"))?;
     let project = kition_film_format::validate(read.clone()).map_err(container_error)?;
     let repaired = project != read;
-    Ok(OpenedFile { session, project, base: FileBase { doc_id: parts.meta.doc_id, extra: parts.extra }, schema_version, repaired })
+    let base = FileBase { doc_id: parts.meta.doc_id, extra: parts.extra, packed };
+    Ok(OpenedFile { session, project, base, schema_version, repaired })
 }
 
 /// The project a `.kfilm` file holds, for a caller that keeps no replica of it ([`open_file`]).
@@ -133,18 +141,34 @@ pub fn decode(bytes: &[u8]) -> Result<Loaded> {
 
 /// The file `session` saves to, with `base` (what its file holds, when it is the same document,
 /// for the entries this build does not know). The content depends on the state alone, so an
-/// unchanged project saves to the same bytes.
+/// unchanged project saves to the same bytes. The file holds no asset bytes, unless it was opened
+/// from a package ([`save_package`]).
 pub fn save_file(session: &FilmSession, base: Option<&FileBase>) -> Result<Vec<u8>> {
     save_replica(session.replica(), session.blob_source(), base)
 }
 
+/// `session` as a package: its file ([`save_file`]) with the text of every LUT it names that the
+/// session holds beside the content, as `assets/<sha256>` entries.
+pub fn save_package(session: &FilmSession, base: Option<&FileBase>) -> Result<Vec<u8>> {
+    write_parts(session.replica(), Some(session.blob_source()), base)
+}
+
 /// [`save_file`] for a replica and the blobs its LUTs' text is in.
 pub fn save_replica(replica: &Replica, source: &dyn BlobSource, base: Option<&FileBase>) -> Result<Vec<u8>> {
+    let same = base.filter(|base| base.doc_id == replica.doc_id().to_string());
+    write_parts(replica, same.filter(|base| base.packed).map(|_| source), base)
+}
+
+/// The file of `replica`, a package of the assets `packed` holds when it is given.
+fn write_parts(replica: &Replica, packed: Option<&dyn BlobSource>, base: Option<&FileBase>) -> Result<Vec<u8>> {
     let doc_id = replica.doc_id().to_string();
-    let mut blobs: Vec<(String, Vec<u8>)> = crate::objects::lut_hashes(replica)
-        .into_iter()
-        .filter_map(|hash| source.get(&hash).map(|bytes| (format!("{ASSETS}{hash}"), bytes.to_vec())))
-        .collect();
+    let mut blobs: Vec<(String, Vec<u8>)> = match packed {
+        Some(source) => crate::objects::lut_hashes(replica)
+            .into_iter()
+            .filter_map(|hash| source.get(&hash).map(|bytes| (format!("{ASSETS}{hash}"), bytes.to_vec())))
+            .collect(),
+        None => Vec::new(),
+    };
     blobs.sort();
     blobs.dedup_by(|a, b| a.0 == b.0);
     let kept = base.filter(|base| base.doc_id == doc_id).map(|base| base.extra.clone()).unwrap_or_default();
@@ -174,10 +198,11 @@ pub fn encode_as(project: &Project, doc_id: Option<&str>) -> Result<Vec<u8>> {
     save_file(&FilmSession::create_as(&project, doc, ActorId::random())?, None)
 }
 
-/// `project` as the file of a document whose id and object ids follow from the content alone, so
-/// the same project always encodes to the same bytes: for tests and for comparing two projects'
-/// content as their files hold it. Empty bytes (which no reader opens) for a project no replica can
-/// hold. A file a person gets is written by [`save_file`] or [`encode_project`].
+/// `project` as the package of a document whose id and object ids follow from the content alone,
+/// so the same project always encodes to the same bytes: for tests, fixtures and for comparing two
+/// projects' content as their files hold it. A package ([`save_package`]), so the text of its LUTs
+/// reads back. Empty bytes (which no reader opens) for a project no replica can hold. A file a
+/// person gets is written by [`save_file`] or [`encode_project`].
 pub fn encode(project: &Project) -> Vec<u8> {
     let mut project = project.clone();
     kition_film_format::repair_audio_streams(&mut project);
@@ -188,7 +213,7 @@ pub fn encode(project: &Project) -> Vec<u8> {
     let made = DocId::parse(&uuid).and_then(|doc| Ok((doc, ActorId::from_u64(1)?)));
     made.map_err(KitError::from)
         .and_then(|(doc, actor)| FilmSession::create_as(project, doc, actor))
-        .and_then(|session| save_file(&session, None))
+        .and_then(|session| save_package(&session, None))
         .and_then(|bytes| {
             let mut parts = container::read(&bytes).map_err(container_error)?;
             parts.content = counted_object_ids(&parts.content, &hash);
@@ -247,11 +272,11 @@ pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
 }
 
 /// A `.kfilm` file as a replica of `actor` (`model.import`): the document the file holds, with its
-/// docId and object ids; the text of its LUTs goes to `sink`.
+/// docId and object ids; the text of the LUTs a package carries goes to `sink`.
 pub fn import_file(bytes: &[u8], sink: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
     let (parts, blobs, _) = read(bytes)?;
     for data in blobs.0.values() {
-        sink.put(data, "application/octet-stream");
+        sink.put(data, crate::objects::LUT_MIME);
     }
     load(&parts.content, actor)
 }

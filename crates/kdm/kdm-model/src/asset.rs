@@ -4,26 +4,11 @@
 //! workspace's `.kition/objects/` on the person's machine, the object store on Kition One); the
 //! editor reads the ones the project needs through the host and hands them to the engine, which
 //! keeps them by hash for this session (the session's blob store), and a change carries
-//! references, not bytes. The `.kfilm` file keeps the text beside its content too
-//! (`crate::file`), so a program without the host's store (the headless kit) can open it.
+//! references, not bytes. A `Lut` stores the shared reference form (`kition_kit::kdm::asset::AssetRef`,
+//! `KitModel` M30). The `.kfilm` file holds no bytes; a package carries them for a program without
+//! the host's store (`crate::file::save_package`).
 
-/// The prefix of a reference to an asset the host keeps.
-pub const ASSET_REF_PREFIX: &str = "kition-asset:";
-
-/// Whether `hash` is a SHA-256 as the host names assets: 64 lower-case hexadecimal characters.
-pub fn is_asset_hash(hash: &str) -> bool {
-    hash.len() == 64 && hash.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
-
-/// The reference that names the asset `hash`: `kition-asset:<hash>`.
-pub fn asset_ref(hash: &str) -> String {
-    format!("{ASSET_REF_PREFIX}{hash}")
-}
-
-/// The hash a reference names, when it names one.
-pub fn asset_hash_of(reference: &str) -> Option<&str> {
-    reference.strip_prefix(ASSET_REF_PREFIX).filter(|hash| is_asset_hash(hash))
-}
+pub use kition_kit::kdm::asset::{ASSET_REF_PREFIX, AssetRef, asset_hash_of, asset_ref, is_asset_hash};
 
 #[cfg(test)]
 mod tests {

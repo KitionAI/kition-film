@@ -16,7 +16,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use kition_film_project::{Caption, CaptionTrack, EffectInstance, Marker, Param, ProjectLut, SearchBin, SourceGraphic, Transcript};
 use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
-use kition_kit::session::{BlobSource, sha256_hex};
+use kition_kit::kdm::asset::AssetRef;
+use kition_kit::session::BlobSource;
 use serde_json::{Map, Value, json};
 
 use crate::{kdm_err, tick};
@@ -750,14 +751,11 @@ pub(crate) fn read_source_graphic(replica: &Replica, item: &ObjectId) -> KdmResu
 /// The MIME type a LUT's file text is kept under.
 pub(crate) const LUT_MIME: &str = "text/plain";
 
-/// The hash of a LUT's file text: the asset the replica names it by (`kition-asset:<sha256>`).
-pub(crate) fn lut_hash(lut: &ProjectLut) -> String {
-    sha256_hex(lut.text.as_bytes())
-}
-
+/// A LUT's registers: its id, name, format and source path beside the asset reference that names
+/// its text (`asset`, `KitModel` M30: `{"asset":"kition-asset:<sha256>","mime":"text/plain","size":n}`).
 fn lut_registers(lut: &ProjectLut) -> KdmResult<Map<String, Value>> {
-    let asset = crate::asset::asset_ref(&lut_hash(lut));
-    let mut fields = object_of(json!({ "id": lut.id, "name": lut.name, "format": lut.format, "asset": asset, "mime": LUT_MIME }));
+    let asset = to_value(&AssetRef::of_bytes(lut.text.as_bytes(), LUT_MIME))?;
+    let mut fields = object_of(json!({ "id": lut.id, "name": lut.name, "format": lut.format, "asset": asset }));
     if let Some(path) = &lut.source_path {
         fields.insert("sourcePath".into(), json!(path));
     }
@@ -823,7 +821,7 @@ pub(crate) fn read_luts(replica: &Replica, project: &ObjectId, blobs: &dyn BlobS
 /// The hash of the asset a `Lut` object names.
 fn lut_asset(replica: &Replica, object: &ObjectId) -> Option<String> {
     let value = replica.get(object, "asset").ok()?;
-    crate::asset::asset_hash_of(value.as_str()?).map(str::to_owned)
+    serde_json::from_value::<AssetRef>(value).ok()?.hash().map(str::to_owned)
 }
 
 /// The hashes of every LUT text a replica references, sorted, each once.
