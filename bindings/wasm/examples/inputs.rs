@@ -90,6 +90,10 @@ pub fn legacy_edit() -> Result<Project, String> {
     let source = TimeRange { start: Tick(243_675_432_000), duration: Tick(1_260_755_496_000) };
     let mut video = p.make_track_item(media, TrackKind::Video, Tick::ZERO, source, rate).ok_or("no video clip")?;
     video.id = ClipId(29);
+    // The Motion points the file holds as numbers: the frame's and the footage's centre.
+    for effect in &mut video.effects {
+        kition_film_engine::project::resolve_auto_points(effect, (1920, 1080), (1920, 1080));
+    }
     let mut audio = p.make_track_item(media, TrackKind::Audio, Tick::ZERO, source, rate).ok_or("no audio clip")?;
     audio.id = ClipId(30);
     if let Some(level) = audio.effects.iter_mut().find(|effect| effect.effect == "volume").and_then(|effect| effect.params.get_mut("level")) {
