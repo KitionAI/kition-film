@@ -1,0 +1,20 @@
+format: 1
+id: film.file.projects/described-values
+feature: film.file.projects
+intent: "The schema describes every value a project stores (KitModel M31), and what the kit stores has the described shape: a project using every feature the file stores (also after edits made with the kit's commands), every committed .kfilm, and a new empty project each pass kition_kdm::testing::conformance with no undescribed value, no unresolved type and no violation; docs/format.md is generated from the schema, and its minimal file is what the kit stores."
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: kition-plan plans/2026-12-05-office-shared-types.md step 9
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: stored_values
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-06"

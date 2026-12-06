@@ -1,0 +1,975 @@
+# The film file format
+
+What a Film project file holds. The sections outside the generated part are written by hand; see
+kition-sdk `docs/platform/kit-format-page.md` for what each holds.
+
+## The file and its entries
+
+A Film project is a `.kfilm` file (`kit.json`'s format `film`): the Kition document file of
+kition-sdk's `KitModel` (M25 to M27), with the media type `application/vnd.kition.film+zip`. It is a
+ZIP whose entries are, in this order:
+
+| Entry | Content |
+| --- | --- |
+| `mimetype` | stored, first, without an extra field: `application/vnd.kition.film+zip` |
+| `meta.json` | `format` `kition.film`, `formatVersion` 1, `kit` `kit.film`, `kdm` 1, `schemaVersion` and `docId` |
+| `content.json` | the project's objects (the KDM content encoding): the types below |
+
+A reader refuses a file that is not a Film project as `not-a-film`, one written by a newer format
+version as `newer-version`, and a broken one as `damaged`. Any other entry with a safe name is kept
+byte for byte and written back.
+
+The file holds no media: a video, audio or picture file the project uses is a link to a workspace
+file, by its path relative to the project. It holds no history and no person's view (the open
+sequences, zoom and scroll are the host's view state). A LUT's text is named by an asset reference
+(`Lut.asset`, `kdm.AssetRef`) and kept in the host's asset store. A **package**, a copy for a process
+that has no host to keep the assets (a conformance project, a case input, a file sent to someone),
+adds one `assets/<sha256>` entry per LUT text it names, after `content.json`; opening a package
+puts those bytes in the session's store, and a project opened from a package saves as one.
+
+## The kit's own value types
+
+Every value that is not a shared type is defined once under Definitions below; these examples show
+their stored form.
+
+A clip (`Clip`) holds its place in time as decimal strings of ticks, its gain and the rest of its
+values in `props`:
+
+```json
+{ "$type": "Clip", "start": "0", "duration": "508032000000", "sourceIn": "0", "speed": 1, "reverse": false,
+  "gain": { "gainDb": 0 },
+  "props": { "name": "Color Matte", "label": "iris", "enabled": true, "scaleToFrame": false,
+             "timeInterpolation": "frameSampling", "holdFilters": false, "sourceChannels": [], "audioStream": 0 } }
+```
+
+An effect parameter (`Param`) holds a value whose shape `kind` names and, when it is animated, its
+keyframes, each at a clip time in ticks:
+
+```json
+{ "$type": "Param", "value": { "kind": "float", "value": 0.25 },
+  "keyframes": [ { "time": 0, "value": { "kind": "float", "value": 0.25 }, "interp": "linear", "outInfluence": 0.3333333333333333, "inInfluence": 0.3333333333333333 } ] }
+```
+
+A media item's file is a stored link (`kdm.Link`) with the file's size and fingerprint beside it;
+a generator is named by its `kind`:
+
+```json
+{ "media": { "kind": "media", "target": { "path": "../clips/a.mov" } }, "identity": { "size": 48213, "fingerprint": "9f3c000000000001" } }
+{ "media": { "kind": "generator", "generator": { "kind": "colorMatte", "color": [0.12, 0.31, 0.55, 1] } } }
+```
+
+What the definitions do not say:
+
+- A parameter's number is in the unit its effect's definition declares (`ParamDef`'s `unit`: `%`,
+  `px`, `°`, `dB`, ...): the same number commands take and answer and Effect Controls shows. An
+  `Effect`'s `def` and the keys of its `params` are the effect catalogue's ids (`cross_dissolve`,
+  `anti_flicker`), which commands, presets and the interchange formats use too. A `choice`
+  parameter holds the index of its entry in the definition's list.
+- An item's `props` follow its `Item.kind`: a media item holds `media`, a subclip `range`, an
+  adjustment layer its frame and `duration`, a graphic item its canvas, a sequence `common` alone
+  (its tracks are its `Sequence` object).
+- A text parameter named `text` keeps its text in its `Param` object's `text` field, character by
+  character, and its `value` is then `{"kind": "text"}`.
+- A point parameter's coordinate left out is automatic (the frame's centre).
+- `MixerStrip.output` and `TrackSend.target` name a submix track by its engine id (`Track.trackId`);
+  `Camera`, `SeqSettings.merged` and a subclip's `parent` name tracks and items by object id.
+- A comment thread's anchor (`kdm.CommentAnchor`) is on a clip (`ids`: the clip, `page`: its
+  sequence, `point.x`: seconds into the clip) or at a time of a sequence (`page`: the sequence,
+  `point.x`: seconds on the sequence); `point.y` is 0.
+
+## Units
+
+| Value | Unit |
+| --- | --- |
+| A time or a duration: `Clip.start`, `duration`, `sourceIn`, a transition's, a marker's and a caption's, `Sequence.duration`, and every `Tick` inside a `json` value (a keyframe's `time`, `markIn`, `markOut`, `frameHold`, a media item's `duration`, a transcript word's times, a graphic's timing) | ticks, 254,016,000,000 per second (`kition_film_time::TICKS_PER_SECOND`), exact for every frame and sample rate. The registers are decimal strings (`"508032000000"`); a tick inside a `json` value is a whole number up to ±2^53 (about 9.85 hours) and its decimal string beyond |
+| A frame rate | a fraction `{"num": 24000, "den": 1001}` |
+| A frame's, an item's or a video stream's size, a mask's vertices, feather and expansion, a point parameter, a graphic's font size, baseline shift and pin offsets | pixels of the frame (of the clip, for a mask) |
+| A caption's font size and outline | pixels of a 1080-line frame, scaled with the frame height |
+| A pixel aspect ratio | `[num, den]` |
+| A sample rate, a tone, a hum filter | hertz |
+| Clip gain, track and master volume (`volumeDb`, `masterVolumeDb`), send levels, Audio Mixing levels | decibels |
+| Track and send pan, Audio Mixing pan | −100 (left) to 100 (right) |
+| Clip speed (`speed`) | a fraction of normal speed, 1 being 100% |
+| A colour of a matte, a colour parameter, a graphic's fill (`rgba`, `color`, `fill`) | `[r, g, b, a]`, channels as fractions 0 to 1 |
+| A caption style's colours | `[r, g, b, a]` in 8-bit channel values 0 to 255 |
+| A mask's opacity, a keyframe's influence, a transcript word's confidence, a caption's margin | a fraction, 1 being 100% |
+| An effect's or a transition's parameter, an automation lane | the unit the parameter's definition declares (`%`, `px`, `°`, `dB`, ...) |
+| Title and action safe areas | percent of the frame, horizontal and vertical (`[20, 20]`) |
+| Audio Mixing ducking's fade (`fadeS`) | seconds |
+| Audio Mixing amounts, ducking sensitivity | the panel's scale, 0 to 10 |
+| A graphic's tracking | thousandths of an em |
+| A media identity's and a LUT's `size`, a media file's `fileSize` | bytes |
+| A video stream's `bitrate` | bits per second |
+| A start timecode (`startTimecode`), `defaultTransitionDurationFrames` | frames |
+
+## Kept members
+
+Film keeps nothing it does not read: every member is the project's own. A caption track's
+`vttBlocks` are the `STYLE` and `REGION` blocks of the WebVTT file it was imported from, written
+back when it is exported as WebVTT. A media item's `info` is what the file held when it was
+imported or last linked (its codec, pixel format and container by the names the file and the
+decoder give); the kit rereads the file to play it.
+
+## What can be linked to
+
+A link to a `.kfilm` opens the project; Film names no `view` members yet. A project's own outgoing
+links are its media and proxy files (`kdm.Link` of kind `media`, `target.path` relative to the
+project), which it reports to the host (`linksOf`).
+
+## Round trip
+
+The `.kfilm` is Film's own format; it is read and written whole. Film also imports and exports an
+edit as CMX 3600 EDL, Final Cut Pro 7 XML, FCPXML, OpenTimelineIO, AAF and OMF: these are read into
+the project model and written from it, not from the stored JSON, and nothing of them is kept in the
+`.kfilm` beyond what the model holds.
+
+<!-- kition-format:begin (generated by kition-sdk tools/format-page.mjs from the schema; edit the schema, not this text) -->
+
+## Object types
+
+Generated from the kit's `model/schema.json` (`kit.film`, schema version 1). The root type is `Project`. A field left out of an object is empty (KitModel M5); a value's kinds are KitModel's field kinds, and a described value has the shape given here (KitModel M31).
+
+### `Project`
+
+tool id `` + `projectId`.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `bins` | tree | `Bin` |  |
+| `luts` | list | `Lut` |  |
+| `name` | string |  |  |
+| `projectId` | string |  | read-only |
+| `searchBins` | list | `SearchBin` |  |
+| `settings` | json | [`ProjectSettings`](#projectsettings) |  |
+
+### `Bin`
+
+tool id `` + `binId`.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `binId` | integer |  | optional, read-only |
+| `entries` | list | `Item` |  |
+| `name` | string |  |  |
+
+### `Caption`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `cueId` | string |  | optional |
+| `duration` | string |  |  |
+| `id` | integer |  | optional, read-only |
+| `settings` | string |  |  |
+| `speaker` | string |  | optional |
+| `start` | string |  |  |
+| `text` | text | plain text |  |
+| `track` | integer |  |  |
+
+### `CaptionTrack`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `enabled` | boolean |  |  |
+| `format` | enum | one of `subtitle`, `cea608`, `cea708`, `teletext` |  |
+| `id` | integer |  | optional, read-only |
+| `language` | string |  |  |
+| `locked` | boolean |  |  |
+| `name` | string |  |  |
+| `style` | json | [`CaptionStyle`](#captionstyle) |  |
+| `syncLock` | boolean |  |  |
+| `vttBlocks` | json | array of string | optional |
+
+### `Clip`
+
+tool id `` + `clipId`.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `clipId` | integer |  | optional, read-only, position |
+| `duration` | string |  | position |
+| `effects` | list | `Effect` |  |
+| `gain` | json | members `gainDb` | optional |
+| `group` | string |  | optional |
+| `item` | ref | `Item` | optional |
+| `link` | string |  | optional |
+| `markers` | list | `Marker` |  |
+| `missingItem` | integer |  | optional, read-only |
+| `props` | json | [`ClipProps`](#clipprops) | optional |
+| `reverse` | boolean |  |  |
+| `sourceIn` | string |  |  |
+| `speed` | number |  | ≥ 0 |
+| `start` | string |  | position |
+
+`Clip.gain` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `gainDb` | number |  | required | Clip gain in decibels. |
+
+### `Comment`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `author` | string |  |  |
+| `body` | text | plain text |  |
+| `created` | string |  |  |
+| `name` | string |  | optional |
+
+### `CommentThread`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor) | A Film anchor is on a clip (`ids`: the clip; `page`: its sequence; `point.x`: seconds into the clip, `point.y` 0) or at a time of a sequence (`page`: the sequence; `point.x`: seconds on the sequence, `point.y` 0). |
+| `comments` | list | `Comment` |  |
+| `resolved` | boolean |  | optional |
+
+### `EditorPremises`
+
+read-only (kept as read); computed by the kit, never stored.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `selection` | json | array of integer (≥ 0) | The clips selected in the timeline, by engine id (computed, never stored). |
+
+### `Effect`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `audioMixing` | boolean |  | optional |
+| `def` | string |  | read-only |
+| `enabled` | boolean |  | optional |
+| `layer` | json | [`LayerExtra`](#layerextra) | optional |
+| `masks` | json | array of [`Mask`](#mask) | optional |
+| `params` | map | entries `*`; entries name `Param` objects | owns, The effect’s parameters by parameter id, as the effect’s definition names them (`opacity`, `anti_flicker`). |
+| `postFader` | boolean |  | optional |
+
+`Effect.params` entries:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `*` | string |  | required | The `Param` object’s id. |
+
+### `Item`
+
+tool id `` + `itemId`.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `itemId` | integer |  | optional, read-only |
+| `kind` | enum | one of `media`, `sequence`, `subclip`, `adjustment`, `graphic` |  |
+| `markers` | list | `Marker` |  |
+| `name` | string |  |  |
+| `props` | json | [`ItemProps`](#itemprops) | optional |
+| `sequence` | ref | `Sequence` | optional, owns |
+| `sourceGraphic` | ref | `SourceGraphic` | optional, owns |
+| `transcript` | ref | `Transcript` | optional, owns |
+
+### `ItemPremises`
+
+read-only (kept as read); computed by the kit, never stored.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `items` | json | object: `i…` | Per item (`i<item id>`), its freeform arrangements by name (`a<the name’s UTF-8 bytes in hexadecimal>`), each the arrangement as its metadata holds it (computed, never stored). |
+
+`ItemPremises.items` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `i…` | object: `arrangements` |  | required |  |
+
+### `Lut`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `asset` | blob | [`kdm.AssetRef`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmassetref) | read-only |
+| `format` | string |  | read-only |
+| `id` | string |  | read-only |
+| `name` | string |  |  |
+| `sourcePath` | string |  | optional |
+
+### `Marker`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `color` | enum | one of `violet`, `iris`, `caribbean`, `lavender`, `cerulean`, `forest`, `rose`, `mango`, `purple`, `blue`, `teal`, `magenta` and 4 more |  |
+| `comment` | text | plain text |  |
+| `duration` | string |  |  |
+| `id` | integer |  | optional, read-only |
+| `kind` | enum | one of `comment`, `chapter`, `segmentation`, `webLink`, `flashCue` |  |
+| `name` | string |  |  |
+| `start` | string |  |  |
+
+### `Param`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `keyframes` | json | array of [`Keyframe`](#keyframe) | optional |
+| `text` | text | plain text | optional |
+| `value` | json | [`ParamValue`](#paramvalue) | With a parameter named `text`, `{"kind": "text"}`: the text is the `text` field. |
+
+### `PremiseFact`
+
+read-only (kept as read); computed by the kit, never stored; tool id `` + `key`.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `key` | string |  | read-only |
+| `value` | json | any | optional, One fact a command’s premise compares, of any shape (computed, never stored). |
+
+### `SearchBin`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `id` | integer |  | optional, read-only |
+| `name` | string |  |  |
+| `query` | json | [`FindQuery`](#findquery) |  |
+
+### `SearchPremises`
+
+read-only (kept as read); computed by the kit, never stored.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+
+### `Sequence`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `audioTracks` | list | `Track` |  |
+| `captionTracks` | list | `CaptionTrack` |  |
+| `captions` | list | `Caption` |  |
+| `duration` | string |  | optional, read-only, position |
+| `markers` | list | `Marker` |  |
+| `masterEffects` | list | `Effect` |  |
+| `masterVolumeDb` | number |  | optional, ≥ -96, ≤ 15 |
+| `mixer` | json | [`MixerStrip`](#mixerstrip) | optional, The master strip; left out while it holds the defaults. |
+| `settings` | json | [`SeqSettings`](#seqsettings) |  |
+| `submixTracks` | list | `Track` |  |
+| `videoTracks` | list | `Track` |  |
+
+### `SourceGraphic`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `layers` | list | `Effect` |  |
+| `meta` | json | [`GraphicMeta`](#graphicmeta) | optional |
+
+### `Track`
+
+tool id `` + `trackId`.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `clips` | list | `Clip` |  |
+| `effects` | list | `Effect` |  |
+| `pan` | number |  | optional, ≥ -100, ≤ 100 |
+| `props` | json | [`TrackProps`](#trackprops) | optional |
+| `trackId` | integer |  | optional, read-only |
+| `transitions` | list | `Transition` |  |
+| `volumeDb` | number |  | optional, ≥ -96, ≤ 15 |
+
+### `Transcript`
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `language` | string |  |  |
+| `source` | string |  |  |
+| `speakers` | json | array of object: `name` | The speakers, which a word names by index. |
+| `words` | json | array of [`Word`](#word) | The words in time order. |
+
+### `Transition`
+
+tool id `` + `transitionId`.
+
+| Field | Kind | Value | Notes |
+| --- | --- | --- | --- |
+| `align` | string |  |  |
+| `duration` | string |  | position |
+| `effect` | ref | `Effect` | owns |
+| `from` | ref | `Clip` | optional |
+| `reverse` | boolean |  |  |
+| `start` | string |  | position |
+| `to` | ref | `Clip` | optional |
+| `transitionId` | integer |  | optional, read-only |
+
+## Definitions
+
+The value shapes the schema defines once and names by `type` (KitModel M31):
+
+### `AspectRatio`
+
+A pixel aspect ratio `[num, den]`.
+
+Value: [integer, integer].
+
+### `AudioMixing`
+
+A clip’s Audio Mixing settings: its audio type and each section’s controls.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `kind` | one of `dialogue`, `music`, `sfx`, `ambience` |  | required | The audio type. |
+| `preset` | string |  | required | The name of the preset last applied. |
+| `loudness` | object: `enabled`, `measuredLufs`, `targetLufs`, `gainDb` |  | required |  |
+| `repair` | object: `enabled`, `noise`, `rumble`, `dehum`, `humHz`, `deess`, `reverb` |  | required |  |
+| `clarity` | object: `enabled`, `dynamics`, `eq`, `eqPreset`, `enhance`, `enhanceTone` |  | required |  |
+| `creative` | object: `enabled`, `reverb`, `reverbPreset`, `width` |  | required |  |
+| `ducking` | object: `enabled`, `against`, `againstUntyped`, `sensitivity`, `reduceDb`, `fadeS` |  | required |  |
+| `pan` | object: `enabled`, `value` |  | required |  |
+| `volume` | object: `on`, `levelDb` |  | required |  |
+| `mute` | boolean |  | required |  |
+
+### `AudioStream`
+
+What one of a media file’s audio streams is.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `sampleRate` | integer (≥ 0) |  | required | Hertz. |
+| `channels` | integer (≥ 0) |  | required |  |
+| `codec` | string |  | required | The codec’s name, as the file names it. |
+| `bitsPerSample` | integer (≥ 0) |  |  |  |
+
+### `Camera`
+
+One camera angle of a multi-camera source sequence.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `videoTrack` | string |  |  | The video `Track` object's id. |
+| `audioTracks` | array of string |  | required |  |
+| `enabled` | boolean |  | required |  |
+| `source` | string |  |  | The source `Item` object's id. |
+
+### `CaptionStyle`
+
+A caption track’s style.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `font` | string |  | required | The font family. |
+| `size` | number | pixels | required | The font size in pixels of a 1080-line frame, scaled with the frame height. |
+| `color` | [integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255)] |  | required | The text colour, `[r, g, b, a]` in 8-bit channel values. |
+| `background` | boolean |  | required | A box behind each line. |
+| `backgroundColor` | [integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255)] |  | required | The box’s colour, `[r, g, b, a]` in 8-bit channel values. |
+| `align` | one of `left`, `center`, `right` |  | required |  |
+| `anchor` | one of `top`, `middle`, `bottom` |  | required |  |
+| `margin` | number | fraction | required | The distance from the anchored edge, a fraction of the frame height. |
+| `lineSpacing` | number |  | required | The line height, a multiple of the font size. |
+| `outline` | number (≥ 0) | pixels | required | The outline width in pixels of a 1080-line frame (0 for none). |
+| `outlineColor` | [integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255)] |  | required | The outline colour, `[r, g, b, a]` in 8-bit channel values. |
+| `highlightColor` | [integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255)] |  | required | The colour of the word being sung (karaoke), `[r, g, b, a]` in 8-bit channel values. |
+| `highlightScale` | number | fraction | required | The size of the word being sung relative to the others, 1 being the same. |
+
+### `CharStyle`
+
+Character formatting a style run sets over the layer’s own.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `font` | string |  |  | The font family. |
+| `fontStyle` | string |  |  | The font style (`Bold`, `Italic`), as the font names it. |
+| `size` | number | pixels |  | The font size. |
+| `fill` | [number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1)] |  |  | The fill colour, `[r, g, b, a]` as fractions. |
+| `fauxBold` | boolean |  |  |  |
+| `fauxItalic` | boolean |  |  |  |
+| `underline` | boolean |  |  |  |
+| `tracking` | number |  |  | Thousandths of an em. |
+| `baselineShift` | number | pixels |  | Pixels; positive is up. |
+| `caps` | integer (≥ 0, ≤ 2) |  |  | 0 normal, 1 all caps, 2 small caps. |
+
+### `ClipProps`
+
+A clip’s values without a field of their own.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `label` | one of `violet`, `iris`, `caribbean`, `lavender`, `cerulean`, `forest`, `rose`, `mango`, `purple`, `blue`, `teal`, `magenta` and 4 more |  | required | The label colour. |
+| `enabled` | boolean |  | required |  |
+| `frameHold` | [`Tick`](#tick) |  |  | The held frame, in source time. |
+| `scaleToFrame` | boolean |  | required |  |
+| `audioMixing` | [`AudioMixing`](#audiomixing) |  |  |  |
+| `multicam` | object: `enabled`, `angle` |  |  | A multi-camera clip’s angle. |
+| `timeInterpolation` | one of `frameSampling`, `frameBlending`, `opticalFlow` |  | required |  |
+| `holdFilters` | boolean |  | required | A frame hold also holds the effects. |
+| `fieldOptions` | object: `reverseFieldDominance`, `processing` |  |  |  |
+| `sourceChannels` | array of integer (≥ 0) |  | required | An audio clip’s source channels (0-based); empty for the default. |
+| `audioStream` | integer (≥ 0) |  | required | The source audio stream the clip plays (0-based). |
+| `graphic` | [`GraphicMeta`](#graphicmeta) |  |  |  |
+
+### `ColorInfo`
+
+A video stream’s colour description.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `matrix` | one of `bt601`, `bt709`, `bt2020Ncl` |  | required |  |
+| `transfer` | one of `bt709`, `srgb`, `linear`, `pq`, `hlg` |  | required |  |
+| `primaries` | one of `bt709`, `bt601Line625`, `bt601Line525`, `bt2020`, `p3D65` |  | required |  |
+| `range` | one of `limited`, `full` |  | required |  |
+
+### `ColorPipeline`
+
+A sequence’s colour pipeline.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `working` | one of `rec709`, `rec2100Pq`, `rec2100Hlg` |  | required | The working colour space. |
+| `wideGamut` | boolean |  | required | Wide-gamut compositing. |
+| `autoToneMap` | boolean |  | required | Tone-map media to the working space. |
+
+### `FindQuery`
+
+A search bin’s query.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `rows` | array of object: `column`, `op`, `text` |  | required |  |
+| `matchAll` | boolean |  | required | Every row must match (else any row). |
+| `caseSensitive` | boolean |  | required |  |
+
+### `FrameRate`
+
+A frame rate as an exact fraction, `num / den` frames per second (`{"num": 24000, "den": 1001}`).
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `num` | integer |  | required |  |
+| `den` | integer |  | required |  |
+
+### `Generator`
+
+A synthetic source.
+
+Value: object tagged by `kind`: `barsAndTone`, `colorMatte`, `blackVideo`, `transparentVideo`, `countingLeader`, `demo`, `tone`.
+
+Told apart by `kind`:
+
+- `barsAndTone`: no further members
+- `colorMatte`: `color`: [number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1)]
+- `blackVideo`: no further members
+- `transparentVideo`: no further members
+- `countingLeader`: no further members
+- `demo`: `scene`: one of `aurora`, `oceanSunset`, `cityNight`, `dunes`, `plasma`, `forest`
+- `tone`: `hz`: number (≥ 0); `db`: number
+
+### `GraphicMeta`
+
+A graphic’s timing and the template it came from.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `roll` | [`Roll`](#roll) |  |  | Left out when the graphic neither rolls nor crawls. |
+| `intro` | [`Tick`](#tick) |  | required | The length of the protected intro. |
+| `outro` | [`Tick`](#tick) |  | required | The length of the protected outro. |
+| `designIn` | [`Tick`](#tick) |  | required |  |
+| `designDuration` | [`Tick`](#tick) |  | required |  |
+| `template` | object: `id`, `name`, `controls` |  |  | The motion graphics template the graphic was made from. |
+
+### `Interpretation`
+
+How the footage is interpreted (Interpret Footage).
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `frameRate` | [`FrameRate`](#framerate) |  |  | The frame rate assumed instead of the file’s. |
+| `par` | [`AspectRatio`](#aspectratio) |  |  | The pixel aspect ratio assumed instead of the file’s. |
+| `ignoreAlpha` | boolean |  | required |  |
+| `invertAlpha` | boolean |  | required |  |
+| `colorSpace` | one of `rec709`, `srgb`, `rec2020`, `p3D65`, `rec2100Pq`, `rec2100Hlg`, `sLog3SGamut3Cine`, `sLog3SGamut3`, `vLogVGamut`, `cLog2CinemaGamut`, `cLog3CinemaGamut`, `logC3Awg3` and 4 more |  |  | The colour space assumed instead of the one the file’s metadata gives. |
+| `audioChannels` | object: `format`, `clips` |  |  | How the source channels map to the audio clips made when the item is edited into a sequence. |
+
+### `ItemCommon`
+
+What every project item has beside its kind.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `label` | one of `violet`, `iris`, `caribbean`, `lavender`, `cerulean`, `forest`, `rose`, `mango`, `purple`, `blue`, `teal`, `magenta` and 4 more |  | required | The label colour. |
+| `metadata` | object of string |  | required | Metadata by column name (`Description`, `Scene`, `Log Note`, ...), each a text. |
+| `created` | integer (≥ 0) |  | required | The import counter when the item was added, for ordering by date created; not a clock time. |
+| `split` | [`SplitMarks`](#splitmarks) |  | required |  |
+
+### `ItemProps`
+
+What an item holds beside its kind, name and markers; its members follow `Item.kind`. Object ids name other items.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `common` | [`ItemCommon`](#itemcommon) |  | required |  |
+
+Told apart by the one member it holds:
+
+- `media`: `media`: [`MediaClip`](#mediaclip)
+- `range`: `parent`: string (optional); `range`: [`TimeRange`](#timerange); `restrictTrims`: boolean
+- `duration`: `width`: integer (≥ 0); `height`: integer (≥ 0); `rate`: [`FrameRate`](#framerate); `duration`: [`Tick`](#tick)
+- none of them: `width`: integer (≥ 0) (optional); `height`: integer (≥ 0) (optional); `rate`: [`FrameRate`](#framerate) (optional)
+
+### `Keyframe`
+
+One keyframe of a parameter.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `time` | [`Tick`](#tick) |  | required | Clip time. |
+| `value` | [`ParamValue`](#paramvalue) |  | required |  |
+| `interp` | one of `linear`, `hold`, `bezier`, `autoBezier`, `continuousBezier`, `easeIn`, `easeOut` |  | required | The interpolation to the next keyframe. |
+| `outInfluence` | number | fraction | `0.3333333333333333` | The speed handle’s influence out of the keyframe, a fraction. |
+| `inInfluence` | number | fraction | `0.3333333333333333` | The speed handle’s influence into the keyframe, a fraction. |
+
+### `LayerExtra`
+
+What a graphic layer holds beside its parameters: its stable id, its text’s style runs and its pin.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `uid` | integer (≥ 1) |  |  | The layer’s stable id within its clip, which pins and template controls name. |
+| `runs` | array of [`CharStyle`](#charstyle) object: `start`, `end` with `start`, `end` |  |  | Per-character formatting of a text layer, each a range of characters `start..end`. |
+| `pin` | object: `to`, `left`, `top`, `right`, `bottom`, `offsets` |  |  | Responsive Design – Position: the layer’s edges pinned to the frame or to another layer. |
+
+### `Mask`
+
+A mask on an effect.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `path` | [`ParamState`](#paramstate) |  | required | A `path` value. |
+| `feather` | [`ParamState`](#paramstate) |  | required | The feather width in the clip’s pixels. |
+| `opacity` | [`ParamState`](#paramstate) |  | required | A fraction, 1 being opaque. |
+| `expansion` | [`ParamState`](#paramstate) |  | required | Pixels; negative shrinks. |
+| `inverted` | boolean |  | required |  |
+| `mode` | one of `none`, `add`, `subtract`, `intersect`, `lighten`, `darken`, `difference` |  | required |  |
+| `trackMethod` | one of `position`, `positionRotation`, `positionScaleRotation` |  | required |  |
+
+### `MaskPath`
+
+A mask’s outline, in the clip’s pixels.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `vertices` | array of object: `p`, `tIn`, `tOut` |  | required |  |
+| `closed` | boolean |  | required |  |
+
+### `MediaClip`
+
+A media item: its source, what the source is and how it is interpreted.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `media` | [`MediaRef`](#mediaref) |  | required |  |
+| `info` | [`MediaInfo`](#mediainfo) |  | required |  |
+| `interpret` | [`Interpretation`](#interpretation) |  | required |  |
+| `markIn` | [`Tick`](#tick) |  |  | The source In mark, in media time. |
+| `markOut` | [`Tick`](#tick) |  |  | The source Out mark, in media time. |
+| `markers` | `[]` |  | required | Always empty: a media item’s markers are its `Item.markers` objects. |
+| `offline` | boolean |  | required | Made offline on purpose: the offline slate shows even when the file exists. |
+| `proxy` | [`MediaRef`](#mediaref) |  |  | The proxy media. |
+| `identity` | object: `size`, `fingerprint` |  |  | The file’s size and content fingerprint when it was linked, which relinking checks a candidate against. |
+
+### `MediaInfo`
+
+What a media file is, as read when it was imported or last linked.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required | The file’s name. |
+| `kind` | one of `movie`, `audioOnly`, `still`, `imageSequence`, `synthetic` |  | required |  |
+| `duration` | [`Tick`](#tick) |  | required | The media’s duration; a still’s is the still-image default. |
+| `video` | [`VideoStream`](#videostream) |  |  |  |
+| `audioStreams` | array of [`AudioStream`](#audiostream) |  | required | Every audio stream, in file order. |
+| `container` | string |  | required | The container format’s name. |
+| `startTimecode` | integer |  |  | The timecode of the first frame, in frames at the video’s frame rate. |
+| `fileSize` | integer (≥ 0) |  |  | Bytes. |
+
+### `MediaRef`
+
+Where a media item’s pictures and sound come from: a file of the workspace as a stored link, or a generator.
+
+Value: object tagged by `kind`: `media`, `generator`.
+
+Told apart by `kind`:
+
+- `media`: no further members
+- `generator`: `generator`: [`Generator`](#generator)
+
+### `MixerStrip`
+
+A track’s or the master’s channel strip in the Audio Track Mixer.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `mode` | one of `off`, `read`, `latch`, `touch`, `write` |  | required | The automation mode. |
+| `lanes` | object of [`ParamState`](#paramstate) |  |  | Automation lanes by lane id (`volume`, `pan`, `mute`, an effect parameter’s lane), each a parameter in the lane’s unit. |
+| `sends` | array of [`TrackSend`](#tracksend) |  |  |  |
+| `output` | integer (≥ 0) |  |  | The engine id of the submix track the strip feeds; left out for the master. |
+| `recordArm` | boolean |  | required |  |
+| `soloSafe` | boolean |  | required |  |
+| `inputMap` | one of `stereo`, `left`, `right`, `swap`, `mono` |  | required | How the input channels are routed. |
+
+### `ParamState`
+
+A parameter: its value and, when it is animated, its keyframes.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `value` | [`ParamValue`](#paramvalue) |  | required |  |
+| `keyframes` | array of [`Keyframe`](#keyframe) |  |  |  |
+
+### `ParamValue`
+
+A parameter’s value, its shape named by `kind`, a number in the unit the parameter’s definition declares (`%`, `px`, `°`, `dB`, ...).
+
+Value: object tagged by `kind`: `float`, `point`, `color`, `bool`, `choice`, `text`, `curve`, `path`.
+
+Told apart by `kind`:
+
+- `float`: `value`: number
+- `point`: `x`: number (optional); `y`: number (optional)
+- `color`: `rgba`: [number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1)]
+- `bool`: `value`: boolean
+- `choice`: `index`: integer (≥ 0)
+- `text`: `text`: string (optional)
+- `curve`: `points`: array of [number, number]
+- `path`: `path`: [`MaskPath`](#maskpath)
+
+### `ProjectSettings`
+
+The project’s settings (Project Settings).
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `renderer` | one of `Kition Film GPU Acceleration (wgpu)`, `Kition Film Software Only (CPU)` |  | required | The renderer, by the name the Project Settings dialog shows. |
+| `videoDisplay` | one of `timecode`, `frames`, `feet16`, `feet35`, `audioSamples`, `seconds` |  | required | How video time is shown. |
+| `audioDisplaySamples` | boolean |  | required | Audio time is shown in samples (else in milliseconds). |
+| `defaultStillDuration` | [`Tick`](#tick) |  | required |  |
+| `defaultTransitionDurationFrames` | integer (≥ 0) |  | required | Frames. |
+| `defaultAudioTransitionDuration` | [`Tick`](#tick) |  | required |  |
+| `ingest` | object: `enabled`, `action`, `destination`, `preset` |  | required | Ingest settings. |
+| `titleSafe` | [number, number] |  | required | The title-safe margin, in percent of the frame, horizontal and vertical. |
+| `actionSafe` | [number, number] |  | required | The action-safe margin, in percent of the frame, horizontal and vertical. |
+| `captureFormat` | one of `DV`, `HDV` |  | required |  |
+| `scratch` | object: `captured`, `videoPreviews`, `audioPreviews`, `autoSave` |  | required | Scratch disks: each a folder path, left out for the folder of the project. |
+
+### `Roll`
+
+A graphic’s roll or crawl.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `mode` | one of `off`, `roll`, `crawlLeft`, `crawlRight` |  | required |  |
+| `startOffScreen` | boolean |  | required |  |
+| `endOffScreen` | boolean |  | required |  |
+| `preroll` | [`Tick`](#tick) |  | required |  |
+| `easeIn` | [`Tick`](#tick) |  | required |  |
+| `easeOut` | [`Tick`](#tick) |  | required |  |
+| `postroll` | [`Tick`](#tick) |  | required |  |
+
+### `SeqSettings`
+
+A sequence’s settings and every other sequence value without a field of its own. Object ids name tracks and items.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `settings` | [`SequenceSettings`](#sequencesettings) |  | required |  |
+| `markIn` | [`Tick`](#tick) |  |  |  |
+| `markOut` | [`Tick`](#tick) |  |  |  |
+| `workArea` | [`TimeRange`](#timerange) |  |  |  |
+| `startTimecode` | integer |  | required | The timecode of the sequence’s first frame, in frames. |
+| `split` | [`SplitMarks`](#splitmarks) |  | required |  |
+| `multicam` | object: `cameras`, `audio`, `sync` |  |  | A multi-camera source sequence: its camera angles. |
+| `merged` | object: `video`, `audio`, `sync` |  |  | A merged clip: one video and up to 16 separately recorded audio sources. |
+
+### `SequenceSettings`
+
+A sequence’s video and audio settings.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `width` | integer (≥ 0) | pixels | required | The frame width. |
+| `height` | integer (≥ 0) | pixels | required | The frame height. |
+| `frameRate` | [`FrameRate`](#framerate) |  | required |  |
+| `par` | [`AspectRatio`](#aspectratio) |  | required |  |
+| `sampleRate` | integer (≥ 0) |  | required | Hertz. |
+| `dropFrame` | boolean |  | required | Drop-frame timecode. |
+| `preset` | string |  | required | The name of the preset the settings came from (`HD 1080p 23.976`), as the Sequence Settings dialog shows it. |
+| `audioMaster` | one of `mono`, `stereo`, `surround51`, `adaptive` |  | required | The master track’s channel format. |
+| `previewCodec` | string |  | required | The preview files’ codec, as the Sequence Settings dialog names it (`ProRes 422`). |
+| `maxBitDepth` | boolean |  | required |  |
+| `maxRenderQuality` | boolean |  | required |  |
+| `workingSpace` | string |  | required | The working colour space’s name as the dialog shows it (`Rec. 709`); `color.working` is the same space as a word. |
+| `color` | [`ColorPipeline`](#colorpipeline) |  | required |  |
+
+### `Slot`
+
+One Audio Mixing control: whether it is on, and its amount on the panel’s 0 to 10 scale.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `on` | boolean |  | required |  |
+| `amount` | number |  | required |  |
+
+### `SplitMarks`
+
+Split In and Out points (a J- or L-cut): each overrides the In or Out of one channel.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `videoIn` | [`Tick`](#tick) |  |  |  |
+| `videoOut` | [`Tick`](#tick) |  |  |  |
+| `audioIn` | [`Tick`](#tick) |  |  |  |
+| `audioOut` | [`Tick`](#tick) |  |  |  |
+
+### `TemplateControl`
+
+One editable control of a motion graphics template, bound to a layer’s parameter.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | string |  | required |  |
+| `name` | string |  | required |  |
+| `kind` | one of `text`, `color`, `slider`, `checkbox`, `font`, `position` |  | required |  |
+| `layer` | integer (≥ 0) |  | required | The layer’s `uid`. |
+| `param` | string |  | required | The parameter’s id. |
+| `min` | number |  |  | A slider’s lowest value, in the parameter’s unit. |
+| `max` | number |  |  | A slider’s highest value, in the parameter’s unit. |
+
+### `Tick`
+
+A time or a duration in ticks, 254,016,000,000 per second: a whole number within ±2^53 (about 9.85 hours), its decimal string beyond.
+
+Value: integer, or string.
+
+### `TimeRange`
+
+A range of time: where it starts and how long it lasts.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `start` | [`Tick`](#tick) |  | required |  |
+| `duration` | [`Tick`](#tick) |  | required |  |
+
+### `TrackProps`
+
+A track’s values without a field of their own.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `kind` | one of `video`, `audio` |  | required |  |
+| `name` | string |  | required |  |
+| `locked` | boolean |  | required |  |
+| `syncLock` | boolean |  | required |  |
+| `enabled` | boolean |  | required |  |
+| `muted` | boolean |  | required |  |
+| `solo` | boolean |  | required |  |
+| `channels` | one of `mono`, `stereo`, `surround51`, `adaptive` |  | required | An audio track’s channel format. |
+| `mixer` | [`MixerStrip`](#mixerstrip) |  | required |  |
+
+### `TrackSend`
+
+A send from a strip to a submix track.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `target` | integer (≥ 0) |  | required | The engine id of the submix track. |
+| `levelDb` | number |  | required | Decibels. |
+| `pan` | number (≥ -100, ≤ 100) |  | required | −100 (left) to 100 (right). |
+| `preFader` | boolean |  | required |  |
+| `muted` | boolean |  | required |  |
+
+### `Vec2`
+
+A point or an offset in pixels.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `x` | number | pixels | required |  |
+| `y` | number | pixels | required |  |
+
+### `VideoStream`
+
+What a media file’s video stream is, as read when it was imported.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `width` | integer (≥ 0) | pixels | required | Pixels. |
+| `height` | integer (≥ 0) | pixels | required | Pixels. |
+| `frameRate` | [`FrameRate`](#framerate) |  | required |  |
+| `par` | [`AspectRatio`](#aspectratio) |  | required |  |
+| `codec` | string |  | required | The codec’s name, as the file names it. |
+| `pixelFormat` | string |  | required | The pixel format’s name, as the decoder names it. |
+| `color` | [`ColorInfo`](#colorinfo) |  | required |  |
+| `hasAlpha` | boolean |  | required |  |
+| `bitrate` | integer (≥ 0) |  |  | Bits per second. |
+| `hdr` | object: `masteringMaxNits`, `masteringMinNits`, `maxCll`, `maxFall` |  |  | HDR static metadata, in nits (candela per square metre). |
+
+### `Word`
+
+One transcribed word.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `text` | string |  | required |  |
+| `start` | [`Tick`](#tick) |  | required | Media time. |
+| `end` | [`Tick`](#tick) |  | required | Media time. |
+| `speaker` | integer (≥ 0) |  |  | The index of the speaker in `speakers`. |
+| `confidence` | number (≥ 0, ≤ 1) | fraction | `1` | A fraction, 1 being certain. |
+
+## Shared types
+
+The shared types this format stores, defined in kition-sdk:
+
+- [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
+- [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
+
+## Not yet described
+
+The schema describes every value.
+
+<!-- kition-format:end -->
+
+## A minimal file
+
+`content.json` of a new, empty project named "Minimal" (`kdm_model::file::encode(&Project::new("Minimal"))`),
+as the kit stores it; the kit mints a new `docId` for every project (a test checks that this is
+what it stores, its ids aside):
+
+```json
+{
+  "docId": "01a249b5-6d6e-74dc-a448-f87842cc5d0e",
+  "kdm": 1,
+  "kit": "kit.film",
+  "objects": {
+    "project": {
+      "$type": "Project",
+      "bins": [[0, "rootBin"]],
+      "name": "Minimal",
+      "projectId": "project",
+      "settings": {
+        "actionSafe": [10, 10],
+        "audioDisplaySamples": true,
+        "captureFormat": "DV",
+        "defaultAudioTransitionDuration": 254016000000,
+        "defaultStillDuration": 1270080000000,
+        "defaultTransitionDurationFrames": 24,
+        "ingest": {"action": "createProxies", "enabled": false, "preset": ""},
+        "renderer": "Kition Film GPU Acceleration (wgpu)",
+        "scratch": {},
+        "titleSafe": [20, 20],
+        "videoDisplay": "timecode"
+      }
+    },
+    "rootBin": {"$type": "Bin", "binId": 0, "name": "Minimal"}
+  },
+  "schemaVersion": 1
+}
+```
+
+- `docId`, `kdm`, `kit`, `schemaVersion`: the document's id and what wrote it, as `meta.json` repeats them.
+- `project`: the root object (`Project`, its id and tool id `project`): its name, its settings
+  (`ProjectSettings`) and its bin tree, whose one node is the root bin.
+- `rootBin`: the root bin, which a new project names after itself; its `entries` are left out while
+  it holds no items, as the project's `luts` and `searchBins` are while they are empty.

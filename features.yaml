@@ -259,7 +259,7 @@ features:
     paths: [crates/engine/engine/src/project_tools.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/lib.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-demo-ids]
+    cases: [regressions/issue-demo-ids, film.file.projects/described-values]
     since: "2026-11-17"
   - id: film.file.interchange
     title: "EDL, AAF, OMF, ALE, OTIO and Final Cut XML interchange"

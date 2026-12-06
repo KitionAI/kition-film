@@ -9,7 +9,8 @@
 
 use kition_film_engine::project::{
     Caption, CaptionFormat, CaptionTrack, ClipId, EffectKind, ItemId, ItemKind, Keyframe, Label, Marker, MarkerId, MarkerKind, Mask, MaskPath,
-    MediaIdentity, MediaRef, MulticamSel, ParamKind, ParamValue, ProjectLut, TrackId, Transition, TransitionAlign, TransitionId, effect_defs,
+    MediaIdentity, MediaRef, MulticamSel, ParamKind, ParamValue, Project, ProjectLut, TrackId, Transition, TransitionAlign, TransitionId,
+    effect_defs,
 };
 use kition_film_engine::time::{FrameRate, Tick, TimeRange};
 use kition_film_kit::FilmDocument;
@@ -44,8 +45,9 @@ fn one_effect_per_parameter_kind() -> Vec<&'static str> {
 }
 
 /// A project using every track and item kind, every kind of parameter, keyframes, a mask,
-/// markers, captions, a LUT, a multi-camera clip, bins and a comment, as its file's content.
-fn everything() -> Value {
+/// markers, captions, a LUT, a multi-camera clip and bins, as the engine's model, and the clip a
+/// comment is put on.
+fn everything_project() -> (Project, ClipId) {
     let mut doc = FilmDocument::create("film.kfilm", 640, 360).unwrap();
     let a = run(&mut doc, "item.newColorMatte", json!({ "color": "#1f4e8c", "seconds": 2 }))["item"].as_u64().unwrap();
     let b = run(&mut doc, "item.newColorMatte", json!({ "color": "#c0392b", "seconds": 2 }))["item"].as_u64().unwrap();
@@ -147,10 +149,26 @@ fn everything() -> Value {
         multicam_clip.multicam = Some(MulticamSel { enabled: true, angle: 1 });
     }
 
-    let mut doc = FilmDocument::open("film.kfilm", &kdm_model::file::encode(&project)).unwrap();
-    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [format!("clip:{}", clips[0].0)] }, "body": "Check the cut" }));
-    let parts = kition_film_format::container::read(&doc.save(None).unwrap()).unwrap();
+    (project, clips[0])
+}
+
+/// `project` opened in the kit, a comment put on `clip`, saved as a `.kfilm`.
+fn saved_with_a_comment(project: &Project, clip: ClipId) -> Vec<u8> {
+    let mut doc = FilmDocument::open("film.kfilm", &kdm_model::file::encode(project)).unwrap();
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [format!("clip:{}", clip.0)] }, "body": "Check the cut" }));
+    doc.save(None).unwrap()
+}
+
+/// The `content.json` a `.kfilm` holds.
+fn content_of(file: &[u8]) -> Value {
+    let parts = kition_film_format::container::read(file).unwrap();
     serde_json::from_slice(&parts.content).unwrap()
+}
+
+/// [`everything_project`] with a comment, as its file's content.
+fn everything() -> Value {
+    let (project, clip) = everything_project();
+    content_of(&saved_with_a_comment(&project, clip))
 }
 
 /// Members whose values are text a person or a file gave (names, comments, codec descriptions),
@@ -357,4 +375,295 @@ fn a_clip_a_transition_a_parameter_a_marker_and_a_lut_are_written_as_the_file_ho
         })
     );
     assert!(kition_kit::kdm::asset::is_asset_ref_value(&lut["asset"]));
+}
+
+/// [`everything_project`] with every other value the file stores: every generator, a media file
+/// read with every stream detail and interpreted, an item's metadata and split marks, a
+/// transcript, a graphic's source layers with style runs, a pin and a template, a search bin, a
+/// sequence's marks, work area, split marks and merged sources, the master strip's automation and
+/// sends, a track's output, a caption track's WebVTT blocks and a caption's speaker, cue and
+/// settings, and a clip's Audio Mixing, field options, frame interpolation, channels, graphic and
+/// links.
+fn every_stored_value() -> (Project, ClipId) {
+    use kition_film_color::{ColorSpace, HdrMetadata};
+    use kition_film_engine::project::gtemplate::{ControlKind, TemplateControl, TemplateLink};
+    use kition_film_engine::project::{
+        AudioChannelMap, AudioChannels, AudioMixing, AudioType, AutomationMode, BinId, CharStyle, FieldOptions, FieldProcessing, FindOp, FindQuery,
+        FindRow, GraphicMeta, InputMap, Interpretation, LayerExtra, MediaClip, MergedClip, MixerStrip, Param, Pin, PinTarget, Roll, RollMode,
+        SearchBin, SourceGraphic, Speaker, SplitMarks, StyleRun, TimeInterpolation, TrackSend, Transcript, Word,
+    };
+    use kition_film_media::{AudioStreamInfo, DemoScene, Generator};
+
+    let (mut project, first) = everything_project();
+    let matte =
+        project.items.values().find_map(|item| item.as_media().filter(|media| matches!(media.media, MediaRef::Generator(_)))).unwrap().clone();
+    for generator in [
+        Generator::BarsAndTone,
+        Generator::BlackVideo,
+        Generator::TransparentVideo,
+        Generator::CountingLeader,
+        Generator::Demo(DemoScene::Aurora),
+        Generator::Tone { hz: 1000.0, db: -12.0 },
+    ] {
+        let media = MediaClip { media: MediaRef::Generator(generator.clone()), ..matte.clone() };
+        project.add_item(&generator.label(), Label::Teal, ItemKind::Media(media), None);
+    }
+
+    let file = project.items.values().find(|item| item.name == "a.mov").unwrap().id;
+    let item = project.item_mut(file).unwrap();
+    item.metadata.insert("Description".into(), "The first take".into());
+    item.split = SplitMarks { video_in: Some(Tick::ZERO), audio_out: Some(Tick(254_016_000_000)), ..SplitMarks::default() };
+    let media = item.as_media_mut().unwrap();
+    media.mark_out = Some(Tick(508_032_000_000));
+    media.offline = true;
+    media.interpret = Interpretation {
+        frame_rate: Some(FrameRate::FPS_24),
+        par: Some((10, 11)),
+        ignore_alpha: true,
+        invert_alpha: false,
+        color_space: Some(ColorSpace::Rec709),
+        audio_channels: Some(AudioChannelMap::for_format(AudioChannels::Mono, 2)),
+    };
+    media.info.file_size = Some(48_213);
+    media.info.start_timecode = Some(86_400);
+    if let Some(video) = media.info.video.as_mut() {
+        video.bitrate = Some(8_000_000);
+        video.hdr =
+            Some(HdrMetadata { mastering_max_nits: Some(1000.0), mastering_min_nits: Some(0.005), max_cll: Some(1000.0), max_fall: Some(400.0) });
+    }
+    media.info.audio_streams.push(AudioStreamInfo { sample_rate: 48_000, channels: 2, codec: "aac".into(), bits_per_sample: Some(16) });
+    project.transcripts.insert(
+        file,
+        std::sync::Arc::new(Transcript {
+            language: "en".into(),
+            source: "speech".into(),
+            speakers: vec![Speaker { name: "Ana".into() }],
+            words: vec![Word { text: "Hello".into(), start: Tick::ZERO, end: Tick(127_008_000_000), speaker: Some(0), confidence: 0.75 }],
+        }),
+    );
+
+    let mut title = kition_film_engine::project::graphic::new_text_layer("Title", Default::default(), 64.0);
+    title.layer = Some(Box::new(LayerExtra {
+        uid: 1,
+        runs: vec![StyleRun {
+            start: 0,
+            end: 2,
+            style: CharStyle {
+                font: Some("Inter".into()),
+                font_style: Some("Bold".into()),
+                size: Some(72.0),
+                fill: Some([1.0, 0.5, 0.0, 1.0]),
+                faux_bold: Some(true),
+                faux_italic: Some(false),
+                underline: Some(true),
+                tracking: Some(50.0),
+                baseline_shift: Some(2.0),
+                caps: Some(1),
+            },
+        }],
+        pin: None,
+    }));
+    let mut subtitle = kition_film_engine::project::graphic::new_text_layer("Subtitle", Default::default(), 32.0);
+    subtitle.layer = Some(Box::new(LayerExtra {
+        uid: 2,
+        runs: Vec::new(),
+        pin: Some(Pin { to: PinTarget::Layer(1), left: true, top: true, right: false, bottom: false, offsets: [12.0, 40.0, 0.0, 0.0] }),
+    }));
+    let meta = GraphicMeta {
+        roll: Roll {
+            mode: RollMode::CrawlLeft,
+            start_off_screen: true,
+            end_off_screen: false,
+            preroll: Tick::ZERO,
+            ease_in: Tick(25_401_600_000),
+            ease_out: Tick(25_401_600_000),
+            postroll: Tick::ZERO,
+        },
+        intro: Tick(254_016_000_000),
+        outro: Tick::ZERO,
+        design_in: Tick::ZERO,
+        design_duration: Tick(508_032_000_000),
+        template: Some(TemplateLink {
+            id: "lower-third".into(),
+            name: "Lower third".into(),
+            controls: vec![TemplateControl {
+                id: "size".into(),
+                name: "Size".into(),
+                kind: ControlKind::Slider,
+                layer: 1,
+                param: "size".into(),
+                min: Some(8.0),
+                max: Some(200.0),
+            }],
+        }),
+    };
+    let canvas = project.items.values().find(|item| item.name == "Title canvas").unwrap().id;
+    project.source_graphics.insert(canvas, SourceGraphic { layers: vec![title.clone(), subtitle.clone()], meta: Some(meta.clone()) });
+    let id = BinId(project.alloc_id());
+    project.search_bins.push(SearchBin {
+        id,
+        name: "Takes".into(),
+        query: FindQuery {
+            rows: vec![FindRow { column: "Name".into(), op: FindOp::BeginsWith, text: "a".into() }],
+            match_all: true,
+            case_sensitive: true,
+        },
+    });
+
+    let sequence = project.sequences().map(|item| item.id).find(|id| project.sequence(*id).is_some_and(|q| !q.caption_tracks.is_empty())).unwrap();
+    let q = project.sequence_mut(sequence).unwrap();
+    q.mark_in = Some(Tick::ZERO);
+    q.mark_out = Some(Tick(254_016_000_000));
+    q.work_area = Some(TimeRange { start: Tick::ZERO, duration: Tick(254_016_000_000) });
+    q.split = SplitMarks { audio_in: Some(Tick::ZERO), ..SplitMarks::default() };
+    q.merged = Some(MergedClip { video: Some(file), audio: vec![file], sync: "timecode".into() });
+    let submix = q.submix_tracks.first().map(|track| track.id);
+    let mut lane = Param::new(ParamValue::Float(0.0));
+    lane.keyframes = vec![Keyframe::new(Tick::ZERO, ParamValue::Float(-6.0))];
+    q.master_mixer = MixerStrip {
+        mode: AutomationMode::Touch,
+        lanes: [("volume".to_owned(), lane)].into_iter().collect(),
+        sends: submix.map(|target| TrackSend { target, level_db: -3.0, pan: 20.0, pre_fader: true, muted: false }).into_iter().collect(),
+        output: None,
+        record_arm: true,
+        solo_safe: true,
+        input_map: InputMap::Swap,
+    };
+    if let (Some(submix), Some(track)) = (submix, q.audio_tracks.first_mut()) {
+        track.mixer.output = Some(submix);
+    }
+    let captions = &mut q.caption_tracks[0];
+    captions.vtt_blocks = vec!["STYLE\n::cue { color: lime }".into()];
+    captions.captions[0].speaker = Some("Ana".into());
+    captions.captions[0].cue_id = Some("1".into());
+    captions.captions[0].settings = "line:90%".into();
+    let clip = q.video_tracks.iter_mut().flat_map(|track| track.items.iter_mut()).find(|clip| clip.id == first).unwrap();
+    let mut mixing = AudioMixing::new(AudioType::Music);
+    mixing.ducking.enabled = true;
+    mixing.ducking.against = vec![AudioType::Dialogue, AudioType::Sfx];
+    clip.audio_mixing = Some(mixing);
+    clip.field_options = Some(FieldOptions { reverse_field_dominance: true, processing: FieldProcessing::AlwaysDeinterlace });
+    clip.time_interpolation = TimeInterpolation::OpticalFlow;
+    clip.hold_filters = true;
+    clip.source_channels = vec![0, 1];
+    clip.audio_stream = 1;
+    clip.graphic = Some(Box::new(meta));
+    clip.effects.push(title);
+    clip.effects.push(subtitle);
+    (project, first)
+}
+
+/// What the conformance check reports of the replica a `.kfilm` holds, and whether it is clean:
+/// the schema describes every value, every type it names resolves, and the content holds what it
+/// describes.
+fn conforms(file: &[u8]) -> (bool, String) {
+    let mut blobs = kition_kit::session::MemoryBlobs::default();
+    let actor = kition_kit::kdm::ActorId::from_u64(7).unwrap();
+    let replica = kdm_model::file::import_file(file, &mut blobs, actor).unwrap();
+    let report = kition_kit::kdm::testing::conformance(&replica).unwrap();
+    (report.is_clean(), report.to_string())
+}
+
+/// The schema describes every value a project stores (`KitModel` M31), and a project using every
+/// feature conforms to it: each field holds its kind's value and each described value has the
+/// described shape, the shared types (`kdm.Link`, `kdm.AssetRef`, `kdm.CommentAnchor`) as
+/// kition-sdk publishes them. The same project after edits made with the kit's commands conforms
+/// too.
+#[test]
+fn a_project_using_every_feature_conforms_to_the_schema() {
+    let (project, clip) = every_stored_value();
+    let file = saved_with_a_comment(&project, clip);
+    let (clean, report) = conforms(&file);
+    assert!(clean, "{report}");
+    let content = content_of(&file);
+    let items: Vec<&Map<String, Value>> = objects(&content, "Item").into_iter().map(|(_, item)| item).collect();
+    for kind in ["barsAndTone", "colorMatte", "blackVideo", "transparentVideo", "countingLeader", "demo", "tone"] {
+        assert!(items.iter().any(|item| item["props"]["media"]["media"]["generator"]["kind"] == kind), "a generator of kind {kind}");
+    }
+    assert!(objects(&content, "Transcript").len() == 1 && objects(&content, "SourceGraphic").len() == 1 && objects(&content, "SearchBin").len() == 1);
+    assert!(objects(&content, "Effect").iter().any(|(_, effect)| effect.get("layer").is_some_and(|layer| layer.get("pin").is_some())));
+    assert!(objects(&content, "Sequence").iter().any(|(_, sequence)| sequence.contains_key("mixer") && sequence["settings"].get("merged").is_some()));
+    assert!(objects(&content, "Clip").iter().any(|(_, clip)| clip["props"].get("audioMixing").is_some() && clip["props"].get("graphic").is_some()));
+
+    let mut doc = FilmDocument::open("film.kfilm", &file).unwrap();
+    let green = run(&mut doc, "item.newColorMatte", json!({ "color": "#2e8b57", "seconds": 1 }))["item"].clone();
+    run(&mut doc, "timeline.place", json!({ "item": green, "track": "V1", "seconds": 8 }));
+    run(&mut doc, "edit.selectAll", json!({}));
+    run(&mut doc, "edit.delete", json!({}));
+    let (clean, report) = conforms(&doc.save(None).unwrap());
+    assert!(clean, "after edits:\n{report}");
+}
+
+/// Every committed `.kfilm` (the conformance projects, the agent cases' inputs, the model's
+/// fixture and the editor's sample), read into a replica, conforms to the schema.
+#[test]
+fn every_committed_project_conforms_to_the_schema() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    let mut folders =
+        vec![root.join("conformance"), root.join("cases"), root.join("crates/kdm/kdm-model/tests/fixtures"), root.join("web/public/sample")];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display())) {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "kfilm") {
+                files.push(path);
+            }
+        }
+    }
+    assert!(files.len() >= 17, "the committed projects: {files:?}");
+    for path in files {
+        let (clean, report) = conforms(&std::fs::read(&path).unwrap());
+        assert!(clean, "{}:\n{report}", path.display());
+    }
+}
+
+/// The JSON block of `docs/format.md`'s "A minimal file" section.
+fn minimal_file_on_the_format_page() -> Value {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/format.md");
+    let page = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let section = page.split_once("## A minimal file").map_or("", |(_, rest)| rest);
+    let block = section.split_once("```json\n").and_then(|(_, rest)| rest.split_once("\n```")).map(|(block, _)| block);
+    let block = block.unwrap_or_else(|| panic!("docs/format.md: no ```json block under \"A minimal file\""));
+    serde_json::from_str(block).unwrap_or_else(|error| panic!("docs/format.md: the minimal file is not JSON: {error}"))
+}
+
+/// The ids of `content`'s objects by type, for the types that have exactly one object.
+fn ids_by_type(content: &Value) -> std::collections::BTreeMap<String, Option<String>> {
+    let mut out = std::collections::BTreeMap::new();
+    for (id, object) in content["objects"].as_object().into_iter().flatten() {
+        let ty = object["$type"].as_str().unwrap_or_default().to_owned();
+        out.entry(ty).and_modify(|seen| *seen = None).or_insert_with(|| Some(id.clone()));
+    }
+    out
+}
+
+/// `docs/format.md`'s minimal file is the `content.json` of a new, empty project named "Minimal",
+/// as the kit stores it, but for the ids the kit mints for every project (matched by type, each
+/// type having one object, and the document id by its member); and it conforms to the schema.
+#[test]
+fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
+    let file = kdm_model::file::encode(&Project::new("Minimal"));
+    let stored = content_of(&file);
+    let page = minimal_file_on_the_format_page();
+    let mut text = stored.to_string();
+    let theirs = ids_by_type(&page);
+    for (ty, ours) in ids_by_type(&stored) {
+        if let (Some(ours), Some(Some(theirs))) = (ours, theirs.get(&ty))
+            && ours != *theirs
+        {
+            text = text.replace(&ours, theirs);
+        }
+    }
+    for (member, value) in stored.as_object().into_iter().flatten() {
+        if let (Some(ours), Some(theirs)) = (value.as_str().filter(|_| member == "docId"), page.get(member).and_then(Value::as_str)) {
+            text = text.replace(ours, theirs);
+        }
+    }
+    let stored: Value = serde_json::from_str(&text).unwrap();
+    let pretty = serde_json::to_string_pretty(&stored).unwrap_or_default();
+    assert!(stored == page, "docs/format.md's minimal file is not what the kit stores; the kit stores:\n{pretty}");
+    let (clean, report) = conforms(&file);
+    assert!(clean, "the minimal file:\n{report}");
 }

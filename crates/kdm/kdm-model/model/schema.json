@@ -8,320 +8,1098 @@
       "projected": true,
       "readOnly": true,
       "fields": {},
-      "derived": {
-        "project": { "description": "Searchable displayed column text and candidate order used by project queries.", "premiseOnly": true }
-      }
+      "derived": {"project":{"description":"Searchable displayed column text and candidate order used by project queries.","premiseOnly":true}}
     },
     "EditorPremises": {
       "projected": true,
       "readOnly": true,
       "fields": {
-        "selection": { "kind": "json" }
+        "selection": {
+          "kind": "json",
+          "items": {"kind":"integer","description":"A selected clip’s engine id.","minimum":0},
+          "description": "The clips selected in the timeline, by engine id (computed, never stored)."
+        }
       }
     },
     "ItemPremises": {
       "projected": true,
       "readOnly": true,
       "fields": {
-        "items": { "kind": "json" }
+        "items": {
+          "kind": "json",
+          "description": "Per item (`i<item id>`), its freeform arrangements by name (`a<the name’s UTF-8 bytes in hexadecimal>`), each the arrangement as its metadata holds it (computed, never stored).",
+          "prefixes": {"i":{"members":{"arrangements":{"prefixes":{"a":{"kind":"string"}}}}}}
+        }
       }
     },
     "PremiseFact": {
       "projected": true,
       "readOnly": true,
       "fields": {
-        "key": { "kind": "string", "readOnly": true },
-        "value": { "kind": "json", "optional": true }
+        "key": {"kind":"string","readOnly":true},
+        "value": {
+          "kind": "json",
+          "optional": true,
+          "valueKind": "any",
+          "description": "One fact a command’s premise compares, of any shape (computed, never stored)."
+        }
       },
-      "toolId": { "field": "key" }
+      "toolId": {"field":"key"}
     },
     "Project": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "derived": {
-        "placementOptions": { "description": "Local media and linked-placement options consumed by compound sound edits.", "premiseOnly": true },
-        "importOptions": { "description": "Local media import, analysis and label options consumed by import dispatch.", "premiseOnly": true },
-        "voiceoverOptions": { "description": "Recording settings, input hardware and active take used by voice-over commands.", "premiseOnly": true },
-        "binNames": { "description": "Distinct child-bin names used to choose an unused default bin name.", "premiseOnly": true },
-        "subclipOptions": { "description": "Still-image duration and unit used for default subclip ranges.", "premiseOnly": true },
-        "itemIds": { "description": "Ordered project item identities selected by Select All Project Items.", "premiseOnly": true },
-        "renameSelection": { "description": "First timeline clip used by an implicit rename.", "premiseOnly": true, "onDemand": true },
-        "interpolationSelection": { "description": "Timeline clips used by implicit time interpolation.", "premiseOnly": true, "onDemand": true },
-        "sequenceCount": { "description": "Number of sequence items used by the unnamed new-sequence default.", "premiseOnly": true },
-        "processedBin": { "description": "Identity of the first root bin named Processed Clips, or null.", "premiseOnly": true },
-        "metadataColumns": { "description": "Canonical project metadata column names, excluding internal layout bookkeeping.", "premiseOnly": true },
-        "fontUses": { "description": "Replace Fonts recipient and assignment facts indexed by canonical family and style.", "premiseOnly": true }
+        "placementOptions": {"description":"Local media and linked-placement options consumed by compound sound edits.","premiseOnly":true},
+        "importOptions": {"description":"Local media import, analysis and label options consumed by import dispatch.","premiseOnly":true},
+        "voiceoverOptions": {"description":"Recording settings, input hardware and active take used by voice-over commands.","premiseOnly":true},
+        "binNames": {"description":"Distinct child-bin names used to choose an unused default bin name.","premiseOnly":true},
+        "subclipOptions": {"description":"Still-image duration and unit used for default subclip ranges.","premiseOnly":true},
+        "itemIds": {"description":"Ordered project item identities selected by Select All Project Items.","premiseOnly":true},
+        "renameSelection": {"description":"First timeline clip used by an implicit rename.","premiseOnly":true,"onDemand":true},
+        "interpolationSelection": {"description":"Timeline clips used by implicit time interpolation.","premiseOnly":true,"onDemand":true},
+        "sequenceCount": {"description":"Number of sequence items used by the unnamed new-sequence default.","premiseOnly":true},
+        "processedBin": {"description":"Identity of the first root bin named Processed Clips, or null.","premiseOnly":true},
+        "metadataColumns": {"description":"Canonical project metadata column names, excluding internal layout bookkeeping.","premiseOnly":true},
+        "fontUses": {"description":"Replace Fonts recipient and assignment facts indexed by canonical family and style.","premiseOnly":true}
       },
       "fields": {
-        "projectId": { "kind": "string", "readOnly": true },
-        "name": { "kind": "string" },
-        "settings": { "kind": "json" },
-        "bins": { "kind": "tree", "of": "Bin" },
-        "luts": { "kind": "list", "of": "Lut" },
-        "searchBins": { "kind": "list", "of": "SearchBin" }
+        "projectId": {"kind":"string","readOnly":true},
+        "name": {"kind":"string"},
+        "settings": {"kind":"json","type":"ProjectSettings"},
+        "bins": {"kind":"tree","of":"Bin"},
+        "luts": {"kind":"list","of":"Lut"},
+        "searchBins": {"kind":"list","of":"SearchBin"}
       },
-      "toolId": { "field": "projectId" }
+      "toolId": {"field":"projectId"}
     },
     "Lut": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "fields": {
-        "id": { "kind": "string", "readOnly": true },
-        "name": { "kind": "string" },
-        "sourcePath": { "kind": "string", "optional": true },
-        "format": { "kind": "string", "readOnly": true },
-        "asset": { "kind": "blob", "readOnly": true }
+        "id": {"kind":"string","readOnly":true},
+        "name": {"kind":"string"},
+        "sourcePath": {"kind":"string","optional":true},
+        "format": {"kind":"string","readOnly":true},
+        "asset": {"kind":"blob","readOnly":true}
       }
     },
-    "CommentThread": { "batchOps": { "*": { "direct": true } }, "fields": { "anchor": { "kind": "json" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } } },
-    "Comment": { "batchOps": { "*": { "direct": true } }, "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string" } } },
+    "CommentThread": {
+      "batchOps": {"*":{"direct":true}},
+      "fields": {
+        "anchor": {
+          "kind": "json",
+          "type": "kdm.CommentAnchor",
+          "description": "A Film anchor is on a clip (`ids`: the clip; `page`: its sequence; `point.x`: seconds into the clip, `point.y` 0) or at a time of a sequence (`page`: the sequence; `point.x`: seconds on the sequence, `point.y` 0)."
+        },
+        "resolved": {"kind":"boolean","optional":true},
+        "comments": {"kind":"list","of":"Comment"}
+      }
+    },
+    "Comment": {
+      "batchOps": {"*":{"direct":true}},
+      "fields": {"author":{"kind":"string"},"name":{"kind":"string","optional":true},"body":{"kind":"text"},"created":{"kind":"string"}}
+    },
     "SearchBin": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
-      "fields": {
-        "id": { "kind": "integer", "optional": true, "readOnly": true },
-        "name": { "kind": "string" },
-        "query": { "kind": "json" }
-      }
+      "batchOps": {"*":{"direct":true}},
+      "fields": {"id":{"kind":"integer","optional":true,"readOnly":true},"name":{"kind":"string"},"query":{"kind":"json","type":"FindQuery"}}
     },
     "Bin": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
-      "derived": {
-        "entryOrder": { "description": "Ordered direct item ids, independent of the items' content.", "premiseOnly": true }
-      },
-      "fields": {
-        "name": { "kind": "string" },
-        "entries": { "kind": "list", "of": "Item" },
-        "binId": { "kind": "integer", "optional": true, "readOnly": true }
-      },
-      "toolId": { "field": "binId" }
+      "batchOps": {"*":{"direct":true}},
+      "derived": {"entryOrder":{"description":"Ordered direct item ids, independent of the items' content.","premiseOnly":true}},
+      "fields": {"name":{"kind":"string"},"entries":{"kind":"list","of":"Item"},"binId":{"kind":"integer","optional":true,"readOnly":true}},
+      "toolId": {"field":"binId"}
     },
     "Item": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "derived": {
-        "clipIds": { "description": "Ordered sequence clip identities selected by Select All.", "premiseOnly": true },
-        "offlineEligible": { "description": "Whether this source resolves to offline media for Edit Offline target selection.", "premiseOnly": true },
-        "audioClipIds": { "description": "Ordered audio clip identities considered for ducking triggers, independent of empty lanes and clip names.", "premiseOnly": true },
-        "cameraMap": { "description": "Effective ordered camera video/audio identities and enabled flags, independent of inferred or explicit representation and display names.", "premiseOnly": true },
-        "sourceStart": { "description": "Source monitor lower bound used by navigation.", "premiseOnly": true },
-        "sourceEnd": { "description": "Source monitor exclusive upper bound used by navigation.", "premiseOnly": true },
-        "sourceRate": { "description": "Source monitor frame rate used by navigation.", "premiseOnly": true },
-        "sourceMarkIn": { "description": "Source monitor In mark used by navigation.", "premiseOnly": true },
-        "sourceMarkOut": { "description": "Source monitor Out mark used by navigation.", "premiseOnly": true },
-        "sourceMedia": { "description": "Resolved Source marker owner identity.", "premiseOnly": true },
-        "sourceMarkerStarts": { "description": "Source marker destinations after filtering a subclip's range.", "premiseOnly": true },
-        "editPoints": { "description": "Sorted unique sequence clip edges used by edit-point navigation.", "premiseOnly": true },
-        "mixerRoutes": { "description": "Pairwise eligibility for a strip to feed a named submix; bounded to mixers with at most 64 ordinary strips, null beyond that cap.", "premiseOnly": true },
-        "metadataVideoReadOnly": { "description": "Whether Video Info and Color Space are read-only metadata for this item.", "premiseOnly": true },
-        "metadataVideoCodecReadOnly": { "description": "Whether Video Codec is read-only metadata for this item.", "premiseOnly": true },
-        "metadataAudioReadOnly": { "description": "Whether Audio Info and Audio Codec are read-only metadata for this item.", "premiseOnly": true },
-        "metadataMarksReadOnly": { "description": "Whether both ordinary marks exist, making In Point and Out Point read-only metadata.", "premiseOnly": true },
-        "parentBin": { "description": "First containing bin used as the merged clip destination, or null.", "premiseOnly": true, "onDemand": true },
-        "projectOrder": { "description": "Index of this item in the bins' depth-first order, which Automate to Sequence's sort ordering reads, independent of the items' content.", "premiseOnly": true },
-        "sourceGraphic": { "description": "This source item's shared graphic definition and sorted recipient clip identities.", "premiseOnly": true },
-        "sourceGraphicDefinition": { "description": "Shared layers and graphic metadata copied into a newly placed video clip, without recipient identities.", "premiseOnly": true },
-        "sourceAudioPlacement": { "description": "Effective audio stream/channel placements computed by the shared command planner, empty for silent media and null for nonmedia.", "premiseOnly": true },
-        "newSequenceVideoMaterial": { "description": "Copied video clip and transition identities by nonempty lane over a new sequence source’s full duration, independent of monitor marks.", "premiseOnly": true },
-        "newSequenceAudioMaterial": { "description": "Copied audio clip and transition identities by nonempty lane over a new sequence source’s full duration, independent of monitor marks.", "premiseOnly": true },
-        "sourceHasAudio": { "description": "Whether a sequence source has any audio track (nest placement capability).", "premiseOnly": true },
-        "sourceVideoMaterial": { "description": "Copied video clip and transition identities by nonempty Source lane in its actual marked/split copy range.", "premiseOnly": true },
-        "sourceAudioMaterial": { "description": "Copied audio clip and transition identities by nonempty Source lane in its actual marked/split copy range.", "premiseOnly": true },
-        "allJoinPlan": { "description": "Survivors, removed pieces and affected transition identities of every unlocked through join.", "premiseOnly": true },
-        "captionTrackOrder": { "description": "Ordered caption track identities, without descendant caption content.", "premiseOnly": true },
-        "captionTrackCount": { "description": "Number of caption tracks used by the ordinal returned for a newly appended track.", "premiseOnly": true },
-        "videoTrackOrder": { "description": "Ordered video track identities, without audio tracks or descendant content.", "premiseOnly": true },
-        "videoTrackNames": { "description": "Outside name assignments to video lanes observed at the checkpoint.", "premiseOnly": true, "onDemand": true },
-        "audioTrackNames": { "description": "Outside name assignments to audio lanes observed at the checkpoint.", "premiseOnly": true, "onDemand": true },
-        "submixTrackNames": { "description": "Outside name assignments to submix lanes observed at the checkpoint.", "premiseOnly": true, "onDemand": true },
-        "audioTrackOrder": { "description": "Ordered audio track identities, without video tracks or descendant content.", "premiseOnly": true },
-        "submixTrackOrder": { "description": "Ordered submix track identities, without other tracks or descendant content.", "premiseOnly": true },
-        "markedMaterial": { "description": "Track and clip identities intersecting stored inclusive In/Out marks, excluding empty tracks.", "premiseOnly": true },
-        "markedCaptionMaterial": { "description": "Caption identities consumed by Extract's stored marked range.", "premiseOnly": true },
-        "motionScale": { "description": "Video clip Motion parameters and refit switches consumed by proportional frame-size scaling.", "premiseOnly": true }
+        "clipIds": {"description":"Ordered sequence clip identities selected by Select All.","premiseOnly":true},
+        "offlineEligible": {"description":"Whether this source resolves to offline media for Edit Offline target selection.","premiseOnly":true},
+        "audioClipIds": {"description":"Ordered audio clip identities considered for ducking triggers, independent of empty lanes and clip names.","premiseOnly":true},
+        "cameraMap": {
+          "description": "Effective ordered camera video/audio identities and enabled flags, independent of inferred or explicit representation and display names.",
+          "premiseOnly": true
+        },
+        "sourceStart": {"description":"Source monitor lower bound used by navigation.","premiseOnly":true},
+        "sourceEnd": {"description":"Source monitor exclusive upper bound used by navigation.","premiseOnly":true},
+        "sourceRate": {"description":"Source monitor frame rate used by navigation.","premiseOnly":true},
+        "sourceMarkIn": {"description":"Source monitor In mark used by navigation.","premiseOnly":true},
+        "sourceMarkOut": {"description":"Source monitor Out mark used by navigation.","premiseOnly":true},
+        "sourceMedia": {"description":"Resolved Source marker owner identity.","premiseOnly":true},
+        "sourceMarkerStarts": {"description":"Source marker destinations after filtering a subclip's range.","premiseOnly":true},
+        "editPoints": {"description":"Sorted unique sequence clip edges used by edit-point navigation.","premiseOnly":true},
+        "mixerRoutes": {
+          "description": "Pairwise eligibility for a strip to feed a named submix; bounded to mixers with at most 64 ordinary strips, null beyond that cap.",
+          "premiseOnly": true
+        },
+        "metadataVideoReadOnly": {"description":"Whether Video Info and Color Space are read-only metadata for this item.","premiseOnly":true},
+        "metadataVideoCodecReadOnly": {"description":"Whether Video Codec is read-only metadata for this item.","premiseOnly":true},
+        "metadataAudioReadOnly": {"description":"Whether Audio Info and Audio Codec are read-only metadata for this item.","premiseOnly":true},
+        "metadataMarksReadOnly": {"description":"Whether both ordinary marks exist, making In Point and Out Point read-only metadata.","premiseOnly":true},
+        "parentBin": {"description":"First containing bin used as the merged clip destination, or null.","premiseOnly":true,"onDemand":true},
+        "projectOrder": {
+          "description": "Index of this item in the bins' depth-first order, which Automate to Sequence's sort ordering reads, independent of the items' content.",
+          "premiseOnly": true
+        },
+        "sourceGraphic": {"description":"This source item's shared graphic definition and sorted recipient clip identities.","premiseOnly":true},
+        "sourceGraphicDefinition": {"description":"Shared layers and graphic metadata copied into a newly placed video clip, without recipient identities.","premiseOnly":true},
+        "sourceAudioPlacement": {
+          "description": "Effective audio stream/channel placements computed by the shared command planner, empty for silent media and null for nonmedia.",
+          "premiseOnly": true
+        },
+        "newSequenceVideoMaterial": {
+          "description": "Copied video clip and transition identities by nonempty lane over a new sequence source’s full duration, independent of monitor marks.",
+          "premiseOnly": true
+        },
+        "newSequenceAudioMaterial": {
+          "description": "Copied audio clip and transition identities by nonempty lane over a new sequence source’s full duration, independent of monitor marks.",
+          "premiseOnly": true
+        },
+        "sourceHasAudio": {"description":"Whether a sequence source has any audio track (nest placement capability).","premiseOnly":true},
+        "sourceVideoMaterial": {
+          "description": "Copied video clip and transition identities by nonempty Source lane in its actual marked/split copy range.",
+          "premiseOnly": true
+        },
+        "sourceAudioMaterial": {
+          "description": "Copied audio clip and transition identities by nonempty Source lane in its actual marked/split copy range.",
+          "premiseOnly": true
+        },
+        "allJoinPlan": {"description":"Survivors, removed pieces and affected transition identities of every unlocked through join.","premiseOnly":true},
+        "captionTrackOrder": {"description":"Ordered caption track identities, without descendant caption content.","premiseOnly":true},
+        "captionTrackCount": {"description":"Number of caption tracks used by the ordinal returned for a newly appended track.","premiseOnly":true},
+        "videoTrackOrder": {"description":"Ordered video track identities, without audio tracks or descendant content.","premiseOnly":true},
+        "videoTrackNames": {"description":"Outside name assignments to video lanes observed at the checkpoint.","premiseOnly":true,"onDemand":true},
+        "audioTrackNames": {"description":"Outside name assignments to audio lanes observed at the checkpoint.","premiseOnly":true,"onDemand":true},
+        "submixTrackNames": {"description":"Outside name assignments to submix lanes observed at the checkpoint.","premiseOnly":true,"onDemand":true},
+        "audioTrackOrder": {"description":"Ordered audio track identities, without video tracks or descendant content.","premiseOnly":true},
+        "submixTrackOrder": {"description":"Ordered submix track identities, without other tracks or descendant content.","premiseOnly":true},
+        "markedMaterial": {"description":"Track and clip identities intersecting stored inclusive In/Out marks, excluding empty tracks.","premiseOnly":true},
+        "markedCaptionMaterial": {"description":"Caption identities consumed by Extract's stored marked range.","premiseOnly":true},
+        "motionScale": {"description":"Video clip Motion parameters and refit switches consumed by proportional frame-size scaling.","premiseOnly":true}
       },
       "fields": {
-        "kind": { "kind": "enum", "values": ["media", "sequence", "subclip", "adjustment", "graphic"], "sample": false },
-        "name": { "kind": "string" },
-        "props": { "kind": "json", "optional": true },
-        "markers": { "kind": "list", "of": "Marker" },
-        "sequence": { "kind": "ref", "of": "Sequence", "optional": true, "owns": true },
-        "transcript": { "kind": "ref", "of": "Transcript", "optional": true, "owns": true },
-        "sourceGraphic": { "kind": "ref", "of": "SourceGraphic", "optional": true, "owns": true },
-        "itemId": { "kind": "integer", "optional": true, "readOnly": true }
+        "kind": {"kind":"enum","values":["media","sequence","subclip","adjustment","graphic"],"sample":false},
+        "name": {"kind":"string"},
+        "props": {"kind":"json","optional":true,"type":"ItemProps"},
+        "markers": {"kind":"list","of":"Marker"},
+        "sequence": {"kind":"ref","of":"Sequence","optional":true,"owns":true},
+        "transcript": {"kind":"ref","of":"Transcript","optional":true,"owns":true},
+        "sourceGraphic": {"kind":"ref","of":"SourceGraphic","optional":true,"owns":true},
+        "itemId": {"kind":"integer","optional":true,"readOnly":true}
       },
-      "toolId": { "field": "itemId" }
+      "toolId": {"field":"itemId"}
     },
     "Transcript": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "fields": {
-        "language": { "kind": "string" },
-        "source": { "kind": "string" },
-        "speakers": { "kind": "json" },
-        "words": { "kind": "json" }
+        "language": {"kind":"string"},
+        "source": {"kind":"string"},
+        "speakers": {"kind":"json","items":{"members":{"name":{"kind":"string"}}},"description":"The speakers, which a word names by index."},
+        "words": {"kind":"json","items":{"type":"Word"},"description":"The words in time order."}
       }
     },
     "SourceGraphic": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
-      "fields": {
-        "layers": { "kind": "list", "of": "Effect" },
-        "meta": { "kind": "json", "optional": true }
-      }
+      "batchOps": {"*":{"direct":true}},
+      "fields": {"layers":{"kind":"list","of":"Effect"},"meta":{"kind":"json","optional":true,"type":"GraphicMeta"}}
     },
     "Marker": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "fields": {
-        "id": { "kind": "integer", "optional": true, "readOnly": true },
-        "start": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
-        "duration": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
-        "name": { "kind": "string" },
-        "comment": { "kind": "text" },
-        "kind": { "kind": "enum", "values": ["comment", "chapter", "segmentation", "webLink", "flashCue"] },
-        "color": { "kind": "enum", "values": ["violet", "iris", "caribbean", "lavender", "cerulean", "forest", "rose", "mango", "purple", "blue", "teal", "magenta", "tan", "green", "brown", "yellow"] }
+        "id": {"kind":"integer","optional":true,"readOnly":true},
+        "start": {"kind":"string","display":{"kind":"time","perSecond":254016000000}},
+        "duration": {"kind":"string","display":{"kind":"time","perSecond":254016000000}},
+        "name": {"kind":"string"},
+        "comment": {"kind":"text"},
+        "kind": {"kind":"enum","values":["comment","chapter","segmentation","webLink","flashCue"]},
+        "color": {
+          "kind": "enum",
+          "values": ["violet","iris","caribbean","lavender","cerulean","forest","rose","mango","purple","blue","teal","magenta","tan","green","brown","yellow"]
+        }
       }
     },
     "Sequence": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "fields": {
-        "settings": { "kind": "json" },
-        "duration": { "kind": "string", "optional": true, "readOnly": true, "position": true },
-        "videoTracks": { "kind": "list", "of": "Track" },
-        "audioTracks": { "kind": "list", "of": "Track" },
-        "submixTracks": { "kind": "list", "of": "Track" },
-        "captionTracks": { "kind": "list", "of": "CaptionTrack" },
-        "captions": { "kind": "list", "of": "Caption" },
-        "markers": { "kind": "list", "of": "Marker" },
-        "masterEffects": { "kind": "list", "of": "Effect" },
-        "mixer": { "kind": "json", "optional": true },
-        "masterVolumeDb": { "kind": "number", "optional": true, "minimum": -96, "maximum": 15 }
+        "settings": {"kind":"json","type":"SeqSettings"},
+        "duration": {"kind":"string","optional":true,"readOnly":true,"position":true},
+        "videoTracks": {"kind":"list","of":"Track"},
+        "audioTracks": {"kind":"list","of":"Track"},
+        "submixTracks": {"kind":"list","of":"Track"},
+        "captionTracks": {"kind":"list","of":"CaptionTrack"},
+        "captions": {"kind":"list","of":"Caption"},
+        "markers": {"kind":"list","of":"Marker"},
+        "masterEffects": {"kind":"list","of":"Effect"},
+        "mixer": {"kind":"json","optional":true,"type":"MixerStrip","description":"The master strip; left out while it holds the defaults."},
+        "masterVolumeDb": {"kind":"number","optional":true,"minimum":-96,"maximum":15}
       }
     },
     "CaptionTrack": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "fields": {
-        "id": { "kind": "integer", "optional": true, "readOnly": true },
-        "name": { "kind": "string" },
-        "format": { "kind": "enum", "values": ["subtitle", "cea608", "cea708", "teletext"] },
-        "language": { "kind": "string" },
-        "style": { "kind": "json" },
-        "enabled": { "kind": "boolean" },
-        "locked": { "kind": "boolean" },
-        "syncLock": { "kind": "boolean" },
-        "vttBlocks": { "kind": "json", "optional": true }
+        "id": {"kind":"integer","optional":true,"readOnly":true},
+        "name": {"kind":"string"},
+        "format": {"kind":"enum","values":["subtitle","cea608","cea708","teletext"]},
+        "language": {"kind":"string"},
+        "style": {"kind":"json","type":"CaptionStyle"},
+        "enabled": {"kind":"boolean"},
+        "locked": {"kind":"boolean"},
+        "syncLock": {"kind":"boolean"},
+        "vttBlocks": {
+          "kind": "json",
+          "optional": true,
+          "items": {
+            "kind": "string",
+            "description": "One block of a WebVTT file the track was imported from (a `STYLE` or `REGION` block), written back on export."
+          }
+        }
       }
     },
     "Caption": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "fields": {
-        "id": { "kind": "integer", "optional": true, "readOnly": true },
-        "track": { "kind": "integer" },
-        "start": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
-        "duration": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
-        "text": { "kind": "text" },
-        "speaker": { "kind": "string", "optional": true },
-        "cueId": { "kind": "string", "optional": true },
-        "settings": { "kind": "string" }
+        "id": {"kind":"integer","optional":true,"readOnly":true},
+        "track": {"kind":"integer"},
+        "start": {"kind":"string","display":{"kind":"time","perSecond":254016000000}},
+        "duration": {"kind":"string","display":{"kind":"time","perSecond":254016000000}},
+        "text": {"kind":"text"},
+        "speaker": {"kind":"string","optional":true},
+        "cueId": {"kind":"string","optional":true},
+        "settings": {"kind":"string"}
       }
     },
     "Track": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "derived": {
-        "submixDependants": { "description": "Strip identities and send positions that a submix deletion reroutes or removes.", "premiseOnly": true },
-        "joinLock": { "description": "Lock eligibility used by historical through-join membership.", "premiseOnly": true },
-        "nextVideoTrack": { "description": "Identity of this video track’s next video sibling, or null; independent of tracks before it and clip content.", "premiseOnly": true },
-        "nextAudioTrack": { "description": "Identity of this audio track’s next audio sibling, or null; independent of tracks before it and clip content.", "premiseOnly": true },
-        "clipOrder": { "description": "Ordered direct clip ids, without descendant content.", "premiseOnly": true },
-        "editEdges": { "description": "Ordered clip identities, starts and durations searched by geometry edits, without appearance.", "premiseOnly": true },
-        "editPoints": { "description": "Sorted unique track clip edges used by targeted edit-point navigation.", "premiseOnly": true }
+        "submixDependants": {"description":"Strip identities and send positions that a submix deletion reroutes or removes.","premiseOnly":true},
+        "joinLock": {"description":"Lock eligibility used by historical through-join membership.","premiseOnly":true},
+        "nextVideoTrack": {
+          "description": "Identity of this video track’s next video sibling, or null; independent of tracks before it and clip content.",
+          "premiseOnly": true
+        },
+        "nextAudioTrack": {
+          "description": "Identity of this audio track’s next audio sibling, or null; independent of tracks before it and clip content.",
+          "premiseOnly": true
+        },
+        "clipOrder": {"description":"Ordered direct clip ids, without descendant content.","premiseOnly":true},
+        "editEdges": {"description":"Ordered clip identities, starts and durations searched by geometry edits, without appearance.","premiseOnly":true},
+        "editPoints": {"description":"Sorted unique track clip edges used by targeted edit-point navigation.","premiseOnly":true}
       },
       "fields": {
-        "props": { "kind": "json", "optional": true },
-        "volumeDb": { "kind": "number", "optional": true, "minimum": -96, "maximum": 15 },
-        "pan": { "kind": "number", "optional": true, "minimum": -100, "maximum": 100 },
-        "effects": { "kind": "list", "of": "Effect" },
-        "clips": { "kind": "list", "of": "Clip" },
-        "transitions": { "kind": "list", "of": "Transition" },
-        "trackId": { "kind": "integer", "optional": true, "readOnly": true }
+        "props": {"kind":"json","optional":true,"type":"TrackProps"},
+        "volumeDb": {"kind":"number","optional":true,"minimum":-96,"maximum":15},
+        "pan": {"kind":"number","optional":true,"minimum":-100,"maximum":100},
+        "effects": {"kind":"list","of":"Effect"},
+        "clips": {"kind":"list","of":"Clip"},
+        "transitions": {"kind":"list","of":"Transition"},
+        "trackId": {"kind":"integer","optional":true,"readOnly":true}
       },
-      "toolId": { "field": "trackId" },
+      "toolId": {"field":"trackId"},
       "label": "props.name"
     },
     "Clip": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "derived": {
-        "joinInput": { "description": "Bounded predicate values and owner used to reconstruct historical through-join recipients.", "premiseOnly": true },
-        "assignedStart": { "description": "Start assigned by a command, held as content for same-field protection.", "premiseOnly": true },
-        "singleJoinPlan": { "description": "Survivor, removed pieces and affected transition identities for a single named through join.", "premiseOnly": true },
-        "linkedGroup": { "description": "Least recipient clip id representing this clip's linked group, or null.", "premiseOnly": true },
-        "linkedMembers": { "description": "Sorted recipient ids on the group's least clip id; null on other clips.", "premiseOnly": true }
+        "joinInput": {"description":"Bounded predicate values and owner used to reconstruct historical through-join recipients.","premiseOnly":true},
+        "assignedStart": {"description":"Start assigned by a command, held as content for same-field protection.","premiseOnly":true},
+        "singleJoinPlan": {"description":"Survivor, removed pieces and affected transition identities for a single named through join.","premiseOnly":true},
+        "linkedGroup": {"description":"Least recipient clip id representing this clip's linked group, or null.","premiseOnly":true},
+        "linkedMembers": {"description":"Sorted recipient ids on the group's least clip id; null on other clips.","premiseOnly":true}
       },
       "fields": {
-        "item": { "kind": "ref", "of": "Item", "optional": true },
-        "missingItem": { "kind": "integer", "optional": true, "readOnly": true },
-        "start": { "kind": "string", "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
-        "duration": { "kind": "string", "position": true, "display": { "kind": "time", "perSecond": 254016000000 } },
-        "sourceIn": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
-        "speed": { "kind": "number", "minimum": 0 },
-        "reverse": { "kind": "boolean" },
-        "link": { "kind": "string", "optional": true },
-        "group": { "kind": "string", "optional": true },
-        "gain": { "kind": "json", "optional": true },
-        "markers": { "kind": "list", "of": "Marker" },
-        "props": { "kind": "json", "optional": true },
-        "effects": { "kind": "list", "of": "Effect" },
-        "clipId": { "kind": "integer", "optional": true, "readOnly": true, "position": true }
+        "item": {"kind":"ref","of":"Item","optional":true},
+        "missingItem": {"kind":"integer","optional":true,"readOnly":true},
+        "start": {"kind":"string","position":true,"display":{"kind":"time","perSecond":254016000000}},
+        "duration": {"kind":"string","position":true,"display":{"kind":"time","perSecond":254016000000}},
+        "sourceIn": {"kind":"string","display":{"kind":"time","perSecond":254016000000}},
+        "speed": {"kind":"number","minimum":0},
+        "reverse": {"kind":"boolean"},
+        "link": {"kind":"string","optional":true},
+        "group": {"kind":"string","optional":true},
+        "gain": {"kind":"json","optional":true,"members":{"gainDb":{"kind":"number","description":"Clip gain in decibels."}}},
+        "markers": {"kind":"list","of":"Marker"},
+        "props": {"kind":"json","optional":true,"type":"ClipProps"},
+        "effects": {"kind":"list","of":"Effect"},
+        "clipId": {"kind":"integer","optional":true,"readOnly":true,"position":true}
       },
-      "toolId": { "field": "clipId" },
+      "toolId": {"field":"clipId"},
       "label": "props.name"
     },
     "Effect": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "fields": {
-        "def": { "kind": "string", "readOnly": true, "sample": false },
-        "enabled": { "kind": "boolean", "optional": true },
-        "params": { "kind": "map", "of": "Param", "owns": true },
-        "masks": { "kind": "json", "optional": true },
-        "postFader": { "kind": "boolean", "optional": true },
-        "audioMixing": { "kind": "boolean", "optional": true },
-        "layer": { "kind": "json", "optional": true }
+        "def": {"kind":"string","readOnly":true,"sample":false},
+        "enabled": {"kind":"boolean","optional":true},
+        "params": {
+          "kind": "map",
+          "of": "Param",
+          "owns": true,
+          "description": "The effect’s parameters by parameter id, as the effect’s definition names them (`opacity`, `anti_flicker`).",
+          "entries": {"*":{"kind":"string","description":"The `Param` object’s id."}}
+        },
+        "masks": {"kind":"json","optional":true,"items":{"type":"Mask"}},
+        "postFader": {"kind":"boolean","optional":true},
+        "audioMixing": {"kind":"boolean","optional":true},
+        "layer": {"kind":"json","optional":true,"type":"LayerExtra"}
       }
     },
     "Param": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
+      "batchOps": {"*":{"direct":true}},
       "fields": {
-        "value": { "kind": "json" },
-        "text": { "kind": "text", "optional": true },
-        "keyframes": { "kind": "json", "optional": true }
+        "value": {"kind":"json","type":"ParamValue","description":"With a parameter named `text`, `{\"kind\": \"text\"}`: the text is the `text` field."},
+        "text": {"kind":"text","optional":true},
+        "keyframes": {"kind":"json","optional":true,"items":{"type":"Keyframe"}}
       }
     },
     "Transition": {
       "batchIndependent": true,
-      "batchOps": { "*": { "direct": true } },
-      "derived": {
-        "assignedStart": { "description": "Start assigned by a command, held as content for same-field protection.", "premiseOnly": true }
-      },
+      "batchOps": {"*":{"direct":true}},
+      "derived": {"assignedStart":{"description":"Start assigned by a command, held as content for same-field protection.","premiseOnly":true}},
       "fields": {
-        "effect": { "kind": "ref", "of": "Effect", "owns": true },
-        "start": { "kind": "string", "position": true },
-        "duration": { "kind": "string", "position": true },
-        "from": { "kind": "ref", "of": "Clip", "optional": true },
-        "to": { "kind": "ref", "of": "Clip", "optional": true },
-        "align": { "kind": "string" },
-        "reverse": { "kind": "boolean" },
-        "transitionId": { "kind": "integer", "optional": true, "readOnly": true }
+        "effect": {"kind":"ref","of":"Effect","owns":true},
+        "start": {"kind":"string","position":true},
+        "duration": {"kind":"string","position":true},
+        "from": {"kind":"ref","of":"Clip","optional":true},
+        "to": {"kind":"ref","of":"Clip","optional":true},
+        "align": {"kind":"string"},
+        "reverse": {"kind":"boolean"},
+        "transitionId": {"kind":"integer","optional":true,"readOnly":true}
       },
-      "toolId": { "field": "transitionId" }
+      "toolId": {"field":"transitionId"}
+    }
+  },
+  "definitions": {
+    "AspectRatio": {"description":"A pixel aspect ratio `[num, den]`.","tuple":[{"kind":"integer"},{"kind":"integer"}]},
+    "AudioMixing": {
+      "description": "A clip’s Audio Mixing settings: its audio type and each section’s controls.",
+      "members": {
+        "kind": {"values":["dialogue","music","sfx","ambience"],"description":"The audio type."},
+        "preset": {"kind":"string","description":"The name of the preset last applied."},
+        "loudness": {
+          "members": {
+            "enabled": {"kind":"boolean"},
+            "measuredLufs": {"kind":"number","description":"LUFS.","optional":true},
+            "targetLufs": {"kind":"number","description":"LUFS.","optional":true},
+            "gainDb": {"kind":"number","description":"Decibels."}
+          }
+        },
+        "repair": {
+          "members": {
+            "enabled": {"kind":"boolean"},
+            "noise": {"type":"Slot"},
+            "rumble": {"type":"Slot"},
+            "dehum": {"type":"Slot"},
+            "humHz": {"kind":"integer","description":"Hertz (50 or 60)."},
+            "deess": {"type":"Slot"},
+            "reverb": {"type":"Slot"}
+          }
+        },
+        "clarity": {
+          "members": {
+            "enabled": {"kind":"boolean"},
+            "dynamics": {"type":"Slot"},
+            "eq": {"type":"Slot"},
+            "eqPreset": {"kind":"string","description":"The EQ preset’s name."},
+            "enhance": {"type":"Slot"},
+            "enhanceTone": {"kind":"integer","description":"The index of the speech tone.","minimum":0}
+          }
+        },
+        "creative": {
+          "members": {
+            "enabled": {"kind":"boolean"},
+            "reverb": {"type":"Slot"},
+            "reverbPreset": {"kind":"string","description":"The reverb preset’s name."},
+            "width": {"type":"Slot"}
+          }
+        },
+        "ducking": {
+          "members": {
+            "enabled": {"kind":"boolean"},
+            "against": {"items":{"values":["dialogue","music","sfx","ambience"]},"description":"The audio types that duck this clip."},
+            "againstUntyped": {"kind":"boolean"},
+            "sensitivity": {"kind":"number","description":"0 to 10.","minimum":0,"maximum":10},
+            "reduceDb": {"kind":"number","description":"Decibels."},
+            "fadeS": {"kind":"number","description":"The fade’s length in seconds (0 to 5).","minimum":0,"maximum":5}
+          }
+        },
+        "pan": {"members":{"enabled":{"kind":"boolean"},"value":{"kind":"number","description":"−100 (left) to 100 (right)."}}},
+        "volume": {"members":{"on":{"kind":"boolean"},"levelDb":{"kind":"number","description":"Decibels."}}},
+        "mute": {"kind":"boolean"}
+      }
+    },
+    "AudioStream": {
+      "description": "What one of a media file’s audio streams is.",
+      "members": {
+        "sampleRate": {"kind":"integer","description":"Hertz.","minimum":0},
+        "channels": {"kind":"integer","minimum":0},
+        "codec": {"kind":"string","description":"The codec’s name, as the file names it."},
+        "bitsPerSample": {"kind":"integer","minimum":0,"optional":true}
+      }
+    },
+    "Camera": {
+      "description": "One camera angle of a multi-camera source sequence.",
+      "members": {
+        "name": {"kind":"string"},
+        "videoTrack": {"kind":"string","description":"The video `Track` object's id.","optional":true},
+        "audioTracks": {"items":{"kind":"string","description":"The audio `Track` object's id."}},
+        "enabled": {"kind":"boolean"},
+        "source": {"kind":"string","description":"The source `Item` object's id.","optional":true}
+      }
+    },
+    "CaptionStyle": {
+      "description": "A caption track’s style.",
+      "members": {
+        "font": {"kind":"string","description":"The font family."},
+        "size": {"kind":"number","description":"The font size in pixels of a 1080-line frame, scaled with the frame height.","unit":"px"},
+        "color": {
+          "tuple": [
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255}
+          ],
+          "description": "The text colour, `[r, g, b, a]` in 8-bit channel values."
+        },
+        "background": {"kind":"boolean","description":"A box behind each line."},
+        "backgroundColor": {
+          "tuple": [
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255}
+          ],
+          "description": "The box’s colour, `[r, g, b, a]` in 8-bit channel values."
+        },
+        "align": {"values":["left","center","right"]},
+        "anchor": {"values":["top","middle","bottom"]},
+        "margin": {"kind":"number","description":"The distance from the anchored edge, a fraction of the frame height.","unit":"ratio"},
+        "lineSpacing": {"kind":"number","description":"The line height, a multiple of the font size."},
+        "outline": {"kind":"number","description":"The outline width in pixels of a 1080-line frame (0 for none).","unit":"px","minimum":0},
+        "outlineColor": {
+          "tuple": [
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255}
+          ],
+          "description": "The outline colour, `[r, g, b, a]` in 8-bit channel values."
+        },
+        "highlightColor": {
+          "tuple": [
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255},
+            {"kind":"integer","minimum":0,"maximum":255}
+          ],
+          "description": "The colour of the word being sung (karaoke), `[r, g, b, a]` in 8-bit channel values."
+        },
+        "highlightScale": {"kind":"number","description":"The size of the word being sung relative to the others, 1 being the same.","unit":"ratio"}
+      }
+    },
+    "CharStyle": {
+      "description": "Character formatting a style run sets over the layer’s own.",
+      "members": {
+        "font": {"kind":"string","description":"The font family.","optional":true},
+        "fontStyle": {"kind":"string","description":"The font style (`Bold`, `Italic`), as the font names it.","optional":true},
+        "size": {"kind":"number","description":"The font size.","unit":"px","optional":true},
+        "fill": {
+          "tuple": [
+            {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
+            {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
+            {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
+            {"kind":"number","unit":"ratio","minimum":0,"maximum":1}
+          ],
+          "description": "The fill colour, `[r, g, b, a]` as fractions.",
+          "optional": true
+        },
+        "fauxBold": {"kind":"boolean","optional":true},
+        "fauxItalic": {"kind":"boolean","optional":true},
+        "underline": {"kind":"boolean","optional":true},
+        "tracking": {"kind":"number","description":"Thousandths of an em.","optional":true},
+        "baselineShift": {"kind":"number","description":"Pixels; positive is up.","unit":"px","optional":true},
+        "caps": {"kind":"integer","description":"0 normal, 1 all caps, 2 small caps.","minimum":0,"maximum":2,"optional":true}
+      }
+    },
+    "ClipProps": {
+      "description": "A clip’s values without a field of their own.",
+      "members": {
+        "name": {"kind":"string"},
+        "label": {
+          "values": ["violet","iris","caribbean","lavender","cerulean","forest","rose","mango","purple","blue","teal","magenta","tan","green","brown","yellow"],
+          "description": "The label colour."
+        },
+        "enabled": {"kind":"boolean"},
+        "frameHold": {"type":"Tick","description":"The held frame, in source time.","optional":true},
+        "scaleToFrame": {"kind":"boolean"},
+        "audioMixing": {"type":"AudioMixing","optional":true},
+        "multicam": {
+          "description": "A multi-camera clip’s angle.",
+          "members": {"enabled":{"kind":"boolean"},"angle":{"kind":"integer","description":"The angle shown, from 1.","minimum":0}},
+          "optional": true
+        },
+        "timeInterpolation": {"values":["frameSampling","frameBlending","opticalFlow"]},
+        "holdFilters": {"kind":"boolean","description":"A frame hold also holds the effects."},
+        "fieldOptions": {"members":{"reverseFieldDominance":{"kind":"boolean"},"processing":{"values":["none","alwaysDeinterlace","flickerRemoval"]}},"optional":true},
+        "sourceChannels": {"items":{"kind":"integer","minimum":0},"description":"An audio clip’s source channels (0-based); empty for the default."},
+        "audioStream": {"kind":"integer","description":"The source audio stream the clip plays (0-based).","minimum":0},
+        "graphic": {"type":"GraphicMeta","optional":true}
+      }
+    },
+    "ColorInfo": {
+      "description": "A video stream’s colour description.",
+      "members": {
+        "matrix": {"values":["bt601","bt709","bt2020Ncl"]},
+        "transfer": {"values":["bt709","srgb","linear","pq","hlg"]},
+        "primaries": {"values":["bt709","bt601Line625","bt601Line525","bt2020","p3D65"]},
+        "range": {"values":["limited","full"]}
+      }
+    },
+    "ColorPipeline": {
+      "description": "A sequence’s colour pipeline.",
+      "members": {
+        "working": {"values":["rec709","rec2100Pq","rec2100Hlg"],"description":"The working colour space."},
+        "wideGamut": {"kind":"boolean","description":"Wide-gamut compositing."},
+        "autoToneMap": {"kind":"boolean","description":"Tone-map media to the working space."}
+      }
+    },
+    "FindQuery": {
+      "description": "A search bin’s query.",
+      "members": {
+        "rows": {
+          "items": {
+            "members": {
+              "column": {"kind":"string","description":"The metadata column searched (`Name`, `Label`, ...), or empty for every column."},
+              "op": {"values":["contains","matches","beginsWith","endsWith","doesNotContain"]},
+              "text": {"kind":"string"}
+            }
+          }
+        },
+        "matchAll": {"kind":"boolean","description":"Every row must match (else any row)."},
+        "caseSensitive": {"kind":"boolean"}
+      }
+    },
+    "FrameRate": {
+      "description": "A frame rate as an exact fraction, `num / den` frames per second (`{\"num\": 24000, \"den\": 1001}`).",
+      "members": {"num":{"kind":"integer"},"den":{"kind":"integer"}}
+    },
+    "Generator": {
+      "description": "A synthetic source.",
+      "tag": "kind",
+      "variants": {
+        "barsAndTone": {"description":"Bars and tone."},
+        "colorMatte": {
+          "members": {
+            "color": {
+              "tuple": [
+                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
+                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
+                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
+                {"kind":"number","unit":"ratio","minimum":0,"maximum":1}
+              ],
+              "description": "The matte colour, `[r, g, b, a]` as fractions."
+            }
+          }
+        },
+        "blackVideo": {"description":"Black video."},
+        "transparentVideo": {"description":"Transparent video."},
+        "countingLeader": {"description":"A counting leader."},
+        "demo": {"members":{"scene":{"values":["aurora","oceanSunset","cityNight","dunes","plasma","forest"],"description":"The demo footage."}}},
+        "tone": {
+          "members": {
+            "hz": {"kind":"number","description":"The tone’s frequency in hertz.","minimum":0},
+            "db": {"kind":"number","description":"The tone’s level in dBFS."}
+          }
+        }
+      }
+    },
+    "GraphicMeta": {
+      "description": "A graphic’s timing and the template it came from.",
+      "members": {
+        "roll": {"type":"Roll","description":"Left out when the graphic neither rolls nor crawls.","optional":true},
+        "intro": {"type":"Tick","description":"The length of the protected intro."},
+        "outro": {"type":"Tick","description":"The length of the protected outro."},
+        "designIn": {"type":"Tick"},
+        "designDuration": {"type":"Tick"},
+        "template": {
+          "description": "The motion graphics template the graphic was made from.",
+          "members": {"id":{"kind":"string"},"name":{"kind":"string"},"controls":{"items":{"type":"TemplateControl"}}},
+          "optional": true
+        }
+      }
+    },
+    "Interpretation": {
+      "description": "How the footage is interpreted (Interpret Footage).",
+      "members": {
+        "frameRate": {"type":"FrameRate","description":"The frame rate assumed instead of the file’s.","optional":true},
+        "par": {"type":"AspectRatio","description":"The pixel aspect ratio assumed instead of the file’s.","optional":true},
+        "ignoreAlpha": {"kind":"boolean"},
+        "invertAlpha": {"kind":"boolean"},
+        "colorSpace": {
+          "values": [
+            "rec709",
+            "srgb",
+            "rec2020",
+            "p3D65",
+            "rec2100Pq",
+            "rec2100Hlg",
+            "sLog3SGamut3Cine",
+            "sLog3SGamut3",
+            "vLogVGamut",
+            "cLog2CinemaGamut",
+            "cLog3CinemaGamut",
+            "logC3Awg3",
+            "logC4Awg4",
+            "appleLog",
+            "dLogDGamut",
+            "linear709"
+          ],
+          "description": "The colour space assumed instead of the one the file’s metadata gives.",
+          "optional": true
+        },
+        "audioChannels": {
+          "description": "How the source channels map to the audio clips made when the item is edited into a sequence.",
+          "members": {
+            "format": {"values":["mono","stereo","surround51","adaptive"],"description":"The clips’ channel format."},
+            "clips": {"items":{"items":{"kind":"integer","minimum":0}},"description":"Per audio clip, the source channels it plays (0-based)."}
+          },
+          "optional": true
+        }
+      }
+    },
+    "ItemCommon": {
+      "description": "What every project item has beside its kind.",
+      "members": {
+        "label": {
+          "values": ["violet","iris","caribbean","lavender","cerulean","forest","rose","mango","purple","blue","teal","magenta","tan","green","brown","yellow"],
+          "description": "The label colour."
+        },
+        "metadata": {"description":"Metadata by column name (`Description`, `Scene`, `Log Note`, ...), each a text.","members":{"*":{"kind":"string"}}},
+        "created": {"kind":"integer","description":"The import counter when the item was added, for ordering by date created; not a clock time.","minimum":0},
+        "split": {"type":"SplitMarks"}
+      }
+    },
+    "ItemProps": {
+      "description": "What an item holds beside its kind, name and markers; its members follow `Item.kind`. Object ids name other items.",
+      "members": {"common":{"type":"ItemCommon"}},
+      "variants": {
+        "media": {"description":"A media item (`kind` media).","members":{"media":{"type":"MediaClip"}}},
+        "range": {
+          "description": "A subclip: a media item restricted to a range.",
+          "members": {
+            "parent": {"kind":"string","description":"The parent media `Item` object's id.","optional":true},
+            "range": {"type":"TimeRange","description":"The range of the parent’s media time."},
+            "restrictTrims": {"kind":"boolean","description":"Clips of the subclip cannot be trimmed past its range."}
+          }
+        },
+        "duration": {
+          "description": "An adjustment layer: its frame and duration.",
+          "members": {
+            "width": {"kind":"integer","unit":"px","minimum":0},
+            "height": {"kind":"integer","unit":"px","minimum":0},
+            "rate": {"type":"FrameRate"},
+            "duration": {"type":"Tick"}
+          }
+        },
+        "*": {
+          "description": "A sequence item holds `common` alone (its tracks are its `Sequence` object); a graphic item also its canvas.",
+          "members": {
+            "width": {"kind":"integer","unit":"px","minimum":0,"optional":true},
+            "height": {"kind":"integer","unit":"px","minimum":0,"optional":true},
+            "rate": {"type":"FrameRate","optional":true}
+          }
+        }
+      }
+    },
+    "Keyframe": {
+      "description": "One keyframe of a parameter.",
+      "members": {
+        "time": {"type":"Tick","description":"Clip time."},
+        "value": {"type":"ParamValue"},
+        "interp": {
+          "values": ["linear","hold","bezier","autoBezier","continuousBezier","easeIn","easeOut"],
+          "description": "The interpolation to the next keyframe."
+        },
+        "outInfluence": {"kind":"number","description":"The speed handle’s influence out of the keyframe, a fraction.","unit":"ratio","default":0.3333333333333333},
+        "inInfluence": {"kind":"number","description":"The speed handle’s influence into the keyframe, a fraction.","unit":"ratio","default":0.3333333333333333}
+      }
+    },
+    "LayerExtra": {
+      "description": "What a graphic layer holds beside its parameters: its stable id, its text’s style runs and its pin.",
+      "members": {
+        "uid": {"kind":"integer","description":"The layer’s stable id within its clip, which pins and template controls name.","minimum":1,"optional":true},
+        "runs": {
+          "items": {
+            "type": "CharStyle",
+            "members": {
+              "start": {"kind":"integer","description":"The first character.","minimum":0},
+              "end": {"kind":"integer","description":"The character after the last.","minimum":0}
+            }
+          },
+          "description": "Per-character formatting of a text layer, each a range of characters `start..end`.",
+          "optional": true
+        },
+        "pin": {
+          "description": "Responsive Design – Position: the layer’s edges pinned to the frame or to another layer.",
+          "members": {
+            "to": {
+              "tag": "kind",
+              "variants": {
+                "frame": {"description":"The video frame."},
+                "layer": {"members":{"layer":{"kind":"integer","description":"The other layer’s `uid`.","minimum":0}}}
+              }
+            },
+            "left": {"kind":"boolean"},
+            "top": {"kind":"boolean"},
+            "right": {"kind":"boolean"},
+            "bottom": {"kind":"boolean"},
+            "offsets": {
+              "tuple": [{"kind":"number","unit":"px"},{"kind":"number","unit":"px"},{"kind":"number","unit":"px"},{"kind":"number","unit":"px"}],
+              "description": "Distances `[left, top, right, bottom]` in pixels."
+            }
+          },
+          "optional": true
+        }
+      }
+    },
+    "Mask": {
+      "description": "A mask on an effect.",
+      "members": {
+        "name": {"kind":"string"},
+        "path": {"type":"ParamState","description":"A `path` value."},
+        "feather": {"type":"ParamState","description":"The feather width in the clip’s pixels."},
+        "opacity": {"type":"ParamState","description":"A fraction, 1 being opaque."},
+        "expansion": {"type":"ParamState","description":"Pixels; negative shrinks."},
+        "inverted": {"kind":"boolean"},
+        "mode": {"values":["none","add","subtract","intersect","lighten","darken","difference"]},
+        "trackMethod": {"values":["position","positionRotation","positionScaleRotation"]}
+      }
+    },
+    "MaskPath": {
+      "description": "A mask’s outline, in the clip’s pixels.",
+      "members": {
+        "vertices": {
+          "items": {
+            "members": {
+              "p": {"type":"Vec2"},
+              "tIn": {"type":"Vec2","description":"The incoming tangent, relative to `p`.","optional":true},
+              "tOut": {"type":"Vec2","description":"The outgoing tangent, relative to `p`.","optional":true}
+            }
+          }
+        },
+        "closed": {"kind":"boolean"}
+      }
+    },
+    "MediaClip": {
+      "description": "A media item: its source, what the source is and how it is interpreted.",
+      "members": {
+        "media": {"type":"MediaRef"},
+        "info": {"type":"MediaInfo"},
+        "interpret": {"type":"Interpretation"},
+        "markIn": {"type":"Tick","description":"The source In mark, in media time.","optional":true},
+        "markOut": {"type":"Tick","description":"The source Out mark, in media time.","optional":true},
+        "markers": {"const":[],"description":"Always empty: a media item’s markers are its `Item.markers` objects."},
+        "offline": {"kind":"boolean","description":"Made offline on purpose: the offline slate shows even when the file exists."},
+        "proxy": {"type":"MediaRef","description":"The proxy media.","optional":true},
+        "identity": {
+          "description": "The file’s size and content fingerprint when it was linked, which relinking checks a candidate against.",
+          "members": {
+            "size": {"kind":"integer","description":"Bytes.","minimum":0},
+            "fingerprint": {"kind":"string","description":"A 64-bit hash of the size and the first and last MiB, as 16 lower-case hexadecimal digits."}
+          },
+          "optional": true
+        }
+      }
+    },
+    "MediaInfo": {
+      "description": "What a media file is, as read when it was imported or last linked.",
+      "members": {
+        "name": {"kind":"string","description":"The file’s name."},
+        "kind": {"values":["movie","audioOnly","still","imageSequence","synthetic"]},
+        "duration": {"type":"Tick","description":"The media’s duration; a still’s is the still-image default."},
+        "video": {"type":"VideoStream","optional":true},
+        "audioStreams": {"items":{"type":"AudioStream"},"description":"Every audio stream, in file order."},
+        "container": {"kind":"string","description":"The container format’s name."},
+        "startTimecode": {"kind":"integer","description":"The timecode of the first frame, in frames at the video’s frame rate.","optional":true},
+        "fileSize": {"kind":"integer","description":"Bytes.","minimum":0,"optional":true}
+      }
+    },
+    "MediaRef": {
+      "description": "Where a media item’s pictures and sound come from: a file of the workspace as a stored link, or a generator.",
+      "tag": "kind",
+      "variants": {
+        "media": {
+          "type": "kdm.Link",
+          "description": "A file of the workspace, its `target.path` relative to the project (`{\"kind\": \"media\", \"target\": {\"path\": \"../clips/a.mov\"}}`)."
+        },
+        "generator": {"members":{"generator":{"type":"Generator"}}}
+      }
+    },
+    "MixerStrip": {
+      "description": "A track’s or the master’s channel strip in the Audio Track Mixer.",
+      "members": {
+        "mode": {"values":["off","read","latch","touch","write"],"description":"The automation mode."},
+        "lanes": {
+          "description": "Automation lanes by lane id (`volume`, `pan`, `mute`, an effect parameter’s lane), each a parameter in the lane’s unit.",
+          "members": {"*":{"type":"ParamState"}},
+          "optional": true
+        },
+        "sends": {"items":{"type":"TrackSend"},"optional":true},
+        "output": {"kind":"integer","description":"The engine id of the submix track the strip feeds; left out for the master.","minimum":0,"optional":true},
+        "recordArm": {"kind":"boolean"},
+        "soloSafe": {"kind":"boolean"},
+        "inputMap": {"values":["stereo","left","right","swap","mono"],"description":"How the input channels are routed."}
+      }
+    },
+    "ParamState": {
+      "description": "A parameter: its value and, when it is animated, its keyframes.",
+      "members": {"value":{"type":"ParamValue"},"keyframes":{"items":{"type":"Keyframe"},"optional":true}}
+    },
+    "ParamValue": {
+      "description": "A parameter’s value, its shape named by `kind`, a number in the unit the parameter’s definition declares (`%`, `px`, `°`, `dB`, ...).",
+      "tag": "kind",
+      "variants": {
+        "float": {"members":{"value":{"kind":"number"}}},
+        "point": {
+          "description": "A point in pixels; a coordinate left out is automatic (the frame’s centre).",
+          "members": {"x":{"kind":"number","unit":"px","optional":true},"y":{"kind":"number","unit":"px","optional":true}}
+        },
+        "color": {
+          "members": {
+            "rgba": {
+              "tuple": [
+                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
+                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
+                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
+                {"kind":"number","unit":"ratio","minimum":0,"maximum":1}
+              ],
+              "description": "`[r, g, b, a]` as fractions."
+            }
+          }
+        },
+        "bool": {"members":{"value":{"kind":"boolean"}}},
+        "choice": {"members":{"index":{"kind":"integer","description":"The index of the chosen entry in the parameter definition’s list.","minimum":0}}},
+        "text": {
+          "members": {
+            "text": {
+              "kind": "string",
+              "default": "",
+              "description": "Left out when the text is kept in the `Param` object’s `text` field (a parameter named `text`)."
+            }
+          }
+        },
+        "curve": {
+          "members": {
+            "points": {
+              "items": {"tuple":[{"kind":"number","description":"In, 0 to 1.","unit":"ratio"},{"kind":"number","description":"Out, 0 to 1.","unit":"ratio"}]}
+            }
+          }
+        },
+        "path": {"members":{"path":{"type":"MaskPath"}}}
+      }
+    },
+    "ProjectSettings": {
+      "description": "The project’s settings (Project Settings).",
+      "members": {
+        "renderer": {
+          "values": ["Kition Film GPU Acceleration (wgpu)","Kition Film Software Only (CPU)"],
+          "description": "The renderer, by the name the Project Settings dialog shows."
+        },
+        "videoDisplay": {"values":["timecode","frames","feet16","feet35","audioSamples","seconds"],"description":"How video time is shown."},
+        "audioDisplaySamples": {"kind":"boolean","description":"Audio time is shown in samples (else in milliseconds)."},
+        "defaultStillDuration": {"type":"Tick"},
+        "defaultTransitionDurationFrames": {"kind":"integer","description":"Frames.","minimum":0},
+        "defaultAudioTransitionDuration": {"type":"Tick"},
+        "ingest": {
+          "description": "Ingest settings.",
+          "members": {
+            "enabled": {"kind":"boolean"},
+            "action": {"values":["copy","transcode","createProxies","copyAndCreateProxies"]},
+            "destination": {"kind":"string","description":"A folder path.","optional":true},
+            "preset": {"kind":"string","description":"The name of the preset used to transcode or make proxies."}
+          }
+        },
+        "titleSafe": {
+          "tuple": [{"kind":"number","description":"Horizontal percent."},{"kind":"number","description":"Vertical percent."}],
+          "description": "The title-safe margin, in percent of the frame, horizontal and vertical."
+        },
+        "actionSafe": {
+          "tuple": [{"kind":"number","description":"Horizontal percent."},{"kind":"number","description":"Vertical percent."}],
+          "description": "The action-safe margin, in percent of the frame, horizontal and vertical."
+        },
+        "captureFormat": {"values":["DV","HDV"]},
+        "scratch": {
+          "description": "Scratch disks: each a folder path, left out for the folder of the project.",
+          "members": {
+            "captured": {"kind":"string","optional":true},
+            "videoPreviews": {"kind":"string","optional":true},
+            "audioPreviews": {"kind":"string","optional":true},
+            "autoSave": {"kind":"string","optional":true}
+          }
+        }
+      }
+    },
+    "Roll": {
+      "description": "A graphic’s roll or crawl.",
+      "members": {
+        "mode": {"values":["off","roll","crawlLeft","crawlRight"]},
+        "startOffScreen": {"kind":"boolean"},
+        "endOffScreen": {"kind":"boolean"},
+        "preroll": {"type":"Tick"},
+        "easeIn": {"type":"Tick"},
+        "easeOut": {"type":"Tick"},
+        "postroll": {"type":"Tick"}
+      }
+    },
+    "SeqSettings": {
+      "description": "A sequence’s settings and every other sequence value without a field of its own. Object ids name tracks and items.",
+      "members": {
+        "settings": {"type":"SequenceSettings"},
+        "markIn": {"type":"Tick","optional":true},
+        "markOut": {"type":"Tick","optional":true},
+        "workArea": {"type":"TimeRange","optional":true},
+        "startTimecode": {"kind":"integer","description":"The timecode of the sequence’s first frame, in frames."},
+        "split": {"type":"SplitMarks"},
+        "multicam": {
+          "description": "A multi-camera source sequence: its camera angles.",
+          "members": {
+            "cameras": {"items":{"type":"Camera"}},
+            "audio": {"values":["camera1","allCameras","switchAudio"],"description":"Which audio the angles play."},
+            "sync": {"kind":"string","description":"How the clips were synchronised (`in`, `out`, `timecode`, `marker`, `audio`)."}
+          },
+          "optional": true
+        },
+        "merged": {
+          "description": "A merged clip: one video and up to 16 separately recorded audio sources.",
+          "members": {
+            "video": {"kind":"string","description":"The video source `Item` object's id.","optional":true},
+            "audio": {"items":{"kind":"string","description":"The audio source `Item` object's id."}},
+            "sync": {"kind":"string","description":"How the sources were synchronised."}
+          },
+          "optional": true
+        }
+      }
+    },
+    "SequenceSettings": {
+      "description": "A sequence’s video and audio settings.",
+      "members": {
+        "width": {"kind":"integer","description":"The frame width.","unit":"px","minimum":0},
+        "height": {"kind":"integer","description":"The frame height.","unit":"px","minimum":0},
+        "frameRate": {"type":"FrameRate"},
+        "par": {"type":"AspectRatio"},
+        "sampleRate": {"kind":"integer","description":"Hertz.","minimum":0},
+        "dropFrame": {"kind":"boolean","description":"Drop-frame timecode."},
+        "preset": {"kind":"string","description":"The name of the preset the settings came from (`HD 1080p 23.976`), as the Sequence Settings dialog shows it."},
+        "audioMaster": {"values":["mono","stereo","surround51","adaptive"],"description":"The master track’s channel format."},
+        "previewCodec": {"kind":"string","description":"The preview files’ codec, as the Sequence Settings dialog names it (`ProRes 422`)."},
+        "maxBitDepth": {"kind":"boolean"},
+        "maxRenderQuality": {"kind":"boolean"},
+        "workingSpace": {
+          "kind": "string",
+          "description": "The working colour space’s name as the dialog shows it (`Rec. 709`); `color.working` is the same space as a word."
+        },
+        "color": {"type":"ColorPipeline"}
+      }
+    },
+    "Slot": {
+      "description": "One Audio Mixing control: whether it is on, and its amount on the panel’s 0 to 10 scale.",
+      "members": {"on":{"kind":"boolean"},"amount":{"kind":"number"}}
+    },
+    "SplitMarks": {
+      "description": "Split In and Out points (a J- or L-cut): each overrides the In or Out of one channel.",
+      "members": {
+        "videoIn": {"type":"Tick","optional":true},
+        "videoOut": {"type":"Tick","optional":true},
+        "audioIn": {"type":"Tick","optional":true},
+        "audioOut": {"type":"Tick","optional":true}
+      }
+    },
+    "TemplateControl": {
+      "description": "One editable control of a motion graphics template, bound to a layer’s parameter.",
+      "members": {
+        "id": {"kind":"string"},
+        "name": {"kind":"string"},
+        "kind": {"values":["text","color","slider","checkbox","font","position"]},
+        "layer": {"kind":"integer","description":"The layer’s `uid`.","minimum":0},
+        "param": {"kind":"string","description":"The parameter’s id."},
+        "min": {"kind":"number","description":"A slider’s lowest value, in the parameter’s unit.","optional":true},
+        "max": {"kind":"number","description":"A slider’s highest value, in the parameter’s unit.","optional":true}
+      }
+    },
+    "Tick": {
+      "description": "A time or a duration in ticks, 254,016,000,000 per second: a whole number within ±2^53 (about 9.85 hours), its decimal string beyond.",
+      "oneOf": [{"kind":"integer","description":"Ticks."},{"kind":"string","description":"Ticks beyond ±2^53, as a decimal string (`\"9007199254740993\"`)."}]
+    },
+    "TimeRange": {"description":"A range of time: where it starts and how long it lasts.","members":{"start":{"type":"Tick"},"duration":{"type":"Tick"}}},
+    "TrackProps": {
+      "description": "A track’s values without a field of their own.",
+      "members": {
+        "kind": {"values":["video","audio"]},
+        "name": {"kind":"string"},
+        "locked": {"kind":"boolean"},
+        "syncLock": {"kind":"boolean"},
+        "enabled": {"kind":"boolean"},
+        "muted": {"kind":"boolean"},
+        "solo": {"kind":"boolean"},
+        "channels": {"values":["mono","stereo","surround51","adaptive"],"description":"An audio track’s channel format."},
+        "mixer": {"type":"MixerStrip"}
+      }
+    },
+    "TrackSend": {
+      "description": "A send from a strip to a submix track.",
+      "members": {
+        "target": {"kind":"integer","description":"The engine id of the submix track.","minimum":0},
+        "levelDb": {"kind":"number","description":"Decibels."},
+        "pan": {"kind":"number","description":"−100 (left) to 100 (right).","minimum":-100,"maximum":100},
+        "preFader": {"kind":"boolean"},
+        "muted": {"kind":"boolean"}
+      }
+    },
+    "Vec2": {"description":"A point or an offset in pixels.","members":{"x":{"kind":"number","unit":"px"},"y":{"kind":"number","unit":"px"}}},
+    "VideoStream": {
+      "description": "What a media file’s video stream is, as read when it was imported.",
+      "members": {
+        "width": {"kind":"integer","description":"Pixels.","unit":"px","minimum":0},
+        "height": {"kind":"integer","description":"Pixels.","unit":"px","minimum":0},
+        "frameRate": {"type":"FrameRate"},
+        "par": {"type":"AspectRatio"},
+        "codec": {"kind":"string","description":"The codec’s name, as the file names it."},
+        "pixelFormat": {"kind":"string","description":"The pixel format’s name, as the decoder names it."},
+        "color": {"type":"ColorInfo"},
+        "hasAlpha": {"kind":"boolean"},
+        "bitrate": {"kind":"integer","description":"Bits per second.","minimum":0,"optional":true},
+        "hdr": {
+          "description": "HDR static metadata, in nits (candela per square metre).",
+          "members": {
+            "masteringMaxNits": {"kind":"number","optional":true},
+            "masteringMinNits": {"kind":"number","optional":true},
+            "maxCll": {"kind":"number","optional":true},
+            "maxFall": {"kind":"number","optional":true}
+          },
+          "optional": true
+        }
+      }
+    },
+    "Word": {
+      "description": "One transcribed word.",
+      "members": {
+        "text": {"kind":"string"},
+        "start": {"type":"Tick","description":"Media time."},
+        "end": {"type":"Tick","description":"Media time."},
+        "speaker": {"kind":"integer","description":"The index of the speaker in `speakers`.","minimum":0,"optional":true},
+        "confidence": {"kind":"number","description":"A fraction, 1 being certain.","unit":"ratio","minimum":0,"maximum":1,"default":1}
+      }
     }
   }
 }
