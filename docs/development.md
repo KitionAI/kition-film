@@ -80,8 +80,9 @@ is followed by writing them again (from the repository root):
    their expected previews (`conformance/`);
 2. `cargo run -p kition-film-kit --example inputs -- .`: the case inputs (`cases/*/*/input/*.kfilm`)
    and the model's fixture (`crates/kdm/kdm-model/tests/fixtures/edit.kfilm`);
-3. `pnpm --dir web engine && node web/scripts/sample.mjs`: the editor's sample
-   (`web/public/sample/films/Sample.kfilm`).
+3. `cargo run -p kition-film-kit --example sample -- web/public/sample/films/Sample.kfilm`: the
+   editor's sample, natively (`bindings/wasm/examples/sample.rs` mirrors `web/scripts/sample.mjs`,
+   which writes the same project with the WebAssembly engine; change the two together).
 
 `bindings/wasm/tests/inputs.rs` and `crates/kdm/kdm-model/tests/fixtures.rs` check that each file is
 what its writer writes.
