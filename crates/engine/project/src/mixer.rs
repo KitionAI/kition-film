@@ -73,6 +73,7 @@ pub fn fx_lane(slot: usize, param: &str) -> String {
 
 /// Track automation mode (the dropdown above the M/S/R buttons).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AutomationMode {
     /// Ignore stored automation; play the static values.
     Off,
@@ -114,6 +115,7 @@ impl AutomationMode {
 
 /// How the clips' (stereo) audio feeds the track input: basic channel mapping.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum InputMap {
     /// L → L, R → R.
     #[default]
@@ -146,6 +148,7 @@ impl InputMap {
 
 /// A send from a strip to a submix.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TrackSend {
     /// Destination submix track.
     pub target: TrackId,
@@ -169,7 +172,7 @@ impl TrackSend {
 
 /// Mixer-only state of a channel strip (audio track, submix or Mix).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct MixerStrip {
     pub mode: AutomationMode,
     /// Automation lanes (`volume`, `pan`, `mute`, `send.<i>.level`), keyframes in sequence time.
@@ -178,6 +181,7 @@ pub struct MixerStrip {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sends: Vec<TrackSend>,
     /// Output assignment: a submix track, or `None` for the Mix track.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<TrackId>,
     /// Record-arm (R): the track records voice-over input.
     pub record_arm: bool,

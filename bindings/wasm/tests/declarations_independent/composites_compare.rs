@@ -47,7 +47,7 @@ fn source(p: &Project, id: ItemId, want: &mut Under) {
                 "props.media",
                 "props.parent",
                 "props.range",
-                "props.restrict_trims",
+                "props.restrictTrims",
                 "props.width",
                 "props.height",
                 "props.rate",
@@ -73,17 +73,17 @@ fn expected(p: &Project, seq: u64, command: &str, params: &Value) -> Under {
         want.premises.push(leaf(
             json!(seq),
             [
-                "sequence.settings.mark_in",
-                "sequence.settings.mark_out",
-                "sequence.settings.settings.sample_rate",
-                "sequence.settings.settings.frame_rate",
-                "sequence.settings.settings.drop_frame",
+                "sequence.settings.markIn",
+                "sequence.settings.markOut",
+                "sequence.settings.settings.sampleRate",
+                "sequence.settings.settings.frameRate",
+                "sequence.settings.settings.dropFrame",
                 "~audioTrackOrder",
             ],
         ));
         want.premises.push(leaf(json!("project"), ["~voiceoverOptions"]));
         for track in &q.audio_tracks {
-            want.premises.push(leaf(json!(track.id.0), ["props.locked", "props.mixer.record_arm", "props.name"]));
+            want.premises.push(leaf(json!(track.id.0), ["props.locked", "props.mixer.recordArm", "props.name"]));
         }
         return want;
     }

@@ -24,10 +24,10 @@ use kition_film_time::Tick;
 
 /// Clip audio type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AudioType {
     Dialogue,
     Music,
-    #[serde(rename = "SFX")]
     Sfx,
     Ambience,
 }
@@ -70,6 +70,7 @@ impl AudioType {
 
 /// A collapsible panel section.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Section {
     Loudness,
     Repair,
@@ -108,6 +109,7 @@ impl Section {
 
 /// A checkbox + 0…10 slider pair.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Slot {
     pub on: bool,
     pub amount: f64,
@@ -123,12 +125,14 @@ impl Slot {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Loudness {
     pub enabled: bool,
     /// Integrated loudness measured by the last Auto-Match (LUFS, before the match gain).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub measured_lufs: Option<f64>,
     /// Target used by the last Auto-Match.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_lufs: Option<f64>,
     /// Gain the match applied (dB); part of the clip gain while the section is on.
     pub gain_db: f64,
@@ -141,7 +145,7 @@ impl Default for Loudness {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Repair {
     pub enabled: bool,
     pub noise: Slot,
@@ -168,7 +172,7 @@ impl Default for Repair {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Clarity {
     pub enabled: bool,
     pub dynamics: Slot,
@@ -194,7 +198,7 @@ impl Default for Clarity {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Creative {
     pub enabled: bool,
     pub reverb: Slot,
@@ -210,7 +214,7 @@ impl Default for Creative {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Ducking {
     pub enabled: bool,
     /// Duck against clips of these types.
@@ -232,7 +236,7 @@ impl Default for Ducking {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Pan {
     pub enabled: bool,
     /// −100 (left) … +100 (right).
@@ -241,7 +245,7 @@ pub struct Pan {
 
 /// Clip Volume (footer): an offset in dB on the clip's Volume level while `on`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct ClipVolume {
     pub on: bool,
     pub level_db: f64,
@@ -249,6 +253,7 @@ pub struct ClipVolume {
 
 /// A clip's audio mixing settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AudioMixing {
     pub kind: AudioType,
     /// Last applied preset ("(Default)" or a preset name); cleared when a setting is changed by hand.
@@ -300,13 +305,25 @@ impl AudioMixing {
         serde_json::to_value(self).unwrap_or(Value::Null)
     }
 
+    /// [`AudioMixing::to_value`] with every setting a key names, the unset ones (`null`) too, for
+    /// [`AudioMixing::get`] and [`AudioMixing::set`].
+    fn settings_value(&self) -> Value {
+        let mut v = self.to_value();
+        if let Some(loudness) = v.get_mut("loudness").and_then(Value::as_object_mut) {
+            for key in ["measuredLufs", "targetLufs"] {
+                loudness.entry(key).or_insert(Value::Null);
+            }
+        }
+        v
+    }
+
     /// A setting by dotted key (`repair.noise.amount`, `clarity.eqPreset`…; snake_case is
     /// accepted too).
     pub fn get(&self, key: &str) -> Option<Value> {
-        let v = self.to_value();
+        let v = self.settings_value();
         let mut cur = &v;
         for part in key.split('.') {
-            cur = cur.get(snake(part).as_str())?;
+            cur = cur.get(camel(part).as_str())?;
         }
         Some(cur.clone())
     }
@@ -314,11 +331,11 @@ impl AudioMixing {
     /// Set one setting by dotted key. Values are validated and clamped; the type cannot be changed
     /// here (use a type assignment, which resets the settings).
     pub fn set(&mut self, key: &str, value: &Value) -> Result<(), String> {
-        let parts: Vec<String> = key.split('.').map(snake).collect();
+        let parts: Vec<String> = key.split('.').map(camel).collect();
         if parts.first().map(String::as_str) == Some("kind") {
             return Err("the audio type is changed with audioMixing.setType".into());
         }
-        let mut v = self.to_value();
+        let mut v = self.settings_value();
         {
             let mut cur = &mut v;
             for part in &parts {
@@ -339,13 +356,13 @@ impl AudioMixing {
         let mut next: AudioMixing = serde_json::from_value(v).map_err(|e| format!("`{key}`: {e}"))?;
         next.clamp();
         if parts.first().map(String::as_str) == Some("clarity")
-            && parts.get(1).map(String::as_str) == Some("eq_preset")
+            && parts.get(1).map(String::as_str) == Some("eqPreset")
             && eq_preset(&next.clarity.eq_preset).is_none()
         {
             return Err(format!("unknown EQ preset `{}`", next.clarity.eq_preset));
         }
         if parts.first().map(String::as_str) == Some("creative")
-            && parts.get(1).map(String::as_str) == Some("reverb_preset")
+            && parts.get(1).map(String::as_str) == Some("reverbPreset")
             && reverb_preset(&next.creative.reverb_preset).is_none()
         {
             return Err(format!("unknown reverb preset `{}`", next.creative.reverb_preset));
@@ -484,12 +501,16 @@ impl AudioMixing {
     }
 }
 
-fn snake(s: &str) -> String {
-    let mut o = String::with_capacity(s.len() + 4);
+/// A key part in lower camelCase (`eq_preset` and `eqPreset` are both `eqPreset`).
+fn camel(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    let mut upper = false;
     for c in s.chars() {
-        if c.is_ascii_uppercase() {
-            o.push('_');
-            o.push(c.to_ascii_lowercase());
+        if c == '_' {
+            upper = true;
+        } else if upper {
+            o.push(c.to_ascii_uppercase());
+            upper = false;
         } else {
             o.push(c);
         }
@@ -815,7 +836,7 @@ mod tests {
         assert!(s.set("nope", &json!(3)).is_err());
         assert!(s.set("kind", &json!("Music")).is_err());
         assert!(s.preset.is_empty(), "a manual change leaves the preset");
-        s.set("ducking.against", &json!(["Dialogue", "SFX"])).unwrap();
+        s.set("ducking.against", &json!(["dialogue", "sfx"])).unwrap();
         assert_eq!(s.ducking.against, vec![AudioType::Dialogue, AudioType::Sfx]);
     }
 

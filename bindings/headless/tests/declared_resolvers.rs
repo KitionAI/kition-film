@@ -290,7 +290,7 @@ async fn batch_color_receipt_reports_stored_precision() {
     f.ok("run", json!({"steps": [{"command": "effect.apply", "params": {"clips": [clip], "effect": "tint"}}]})).await;
     let (sequence, _) = f.inspect().await;
     let slot = sequence["video"][0]["items"][0]["effects"].as_array().unwrap().iter().position(|effect| effect["effect"] == "tint").unwrap();
-    let path = format!("effects.{slot}.params.black.value.Color");
+    let path = format!("effects.{slot}.params.black.value.rgba");
     let ran = f
         .ok(
             "batch",
@@ -304,7 +304,7 @@ async fn batch_color_receipt_reports_stored_precision() {
     let told = format!("effects.{slot}.params.black.value");
     let edit = edits.iter().find(|edit| edit["field"].as_str().unwrap().starts_with(&told)).unwrap_or_else(|| panic!("{ran}"));
     let inside: Vec<&str> =
-        ["Color", "0"].into_iter().skip(edit["field"].as_str().unwrap()[told.len()..].split('.').filter(|part| !part.is_empty()).count()).collect();
+        ["rgba", "0"].into_iter().skip(edit["field"].as_str().unwrap()[told.len()..].split('.').filter(|part| !part.is_empty()).count()).collect();
     let after = inside.iter().fold(&edit["after"], |at, key| key.parse::<usize>().map_or(&at[*key], |index| &at[index]));
     let disk = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
     let clip = &disk.project.sequence(kition_film_project::ItemId(sequence["id"].as_u64().unwrap())).unwrap().video_tracks[0].items[0];
@@ -352,7 +352,7 @@ async fn batch_effect_numbers_obey_the_engines_hard_limits() {
     let (sequence, _) = f.inspect().await;
     let clip = v1(&sequence)[0];
     let before = std::fs::read(f.file()).unwrap();
-    f.refused("batch", json!({"ops": [{"op": "set", "target": clip, "field": "effects.1.params.opacity.value.Float", "value": 101}]})).await;
+    f.refused("batch", json!({"ops": [{"op": "set", "target": clip, "field": "effects.1.params.opacity.value.value", "value": 101}]})).await;
     assert_eq!(std::fs::read(f.file()).unwrap(), before);
     f.shutdown().await;
 }

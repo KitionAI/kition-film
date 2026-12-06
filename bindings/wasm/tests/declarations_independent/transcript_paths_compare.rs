@@ -83,12 +83,12 @@ fn transcript_paths_compare_all_source_routes_word_operations_and_empty_audio_me
                         }
                     }
                 } else if command == "transcript.addCaptions" {
-                    want.premises.push(leaf(json!(sequence), ["~audioTrackOrder", "sequence.settings.settings.frame_rate"]));
+                    want.premises.push(leaf(json!(sequence), ["~audioTrackOrder", "sequence.settings.settings.frameRate"]));
                     for track in &q.audio_tracks {
                         want.premises.push(leaf(json!(track.id.0), ["~clipOrder"]));
                         for clip in &track.items {
                             want.premises.push(
-                                leaf(json!(clip.id.0), ["item", "props.enabled", "reverse", "props.frame_hold", "speed", "sourceIn"])
+                                leaf(json!(clip.id.0), ["item", "props.enabled", "reverse", "props.frameHold", "speed", "sourceIn"])
                                     .positions(["start", "duration"]),
                             );
                         }

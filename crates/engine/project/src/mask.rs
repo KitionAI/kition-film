@@ -21,6 +21,7 @@ pub const KAPPA: f64 = 0.552_284_749_830_793_4;
 
 /// One path vertex with its incoming/outgoing Bézier tangents (relative to `p`; zero = corner).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MaskVertex {
     pub p: Vec2,
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -48,6 +49,7 @@ impl MaskVertex {
 
 /// A closed cubic Bézier path (an open path is drawn but still filled as if closed).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MaskPath {
     pub vertices: Vec<MaskVertex>,
     #[serde(default = "yes")]
@@ -200,6 +202,7 @@ pub fn cubic(p0: Vec2, c1: Vec2, c2: Vec2, p3: Vec2, t: f64) -> Vec2 {
 
 /// How a mask combines with the result of the masks above it (mask modes).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum MaskMode {
     /// Ignored (kept for the user to switch back on).
     None,
@@ -264,6 +267,7 @@ impl MaskMode {
 
 /// Mask tracking method (the wrench menu next to the tracking buttons).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum TrackMethod {
     Position,
     PositionRotation,
@@ -292,13 +296,16 @@ impl TrackMethod {
 
 /// A mask on an effect instance.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Mask {
     pub name: String,
     /// `ParamValue::Path`.
     pub path: Param,
     /// Feather width in clip pixels (≥ 0).
     pub feather: Param,
-    /// 0..100 %.
+    /// 0..100 % in the engine and in commands; stored as a fraction 0..1
+    /// ([`crate::stored::percent_param`]).
+    #[serde(with = "crate::stored::percent_param")]
     pub opacity: Param,
     /// Clip pixels (negative shrinks).
     pub expansion: Param,

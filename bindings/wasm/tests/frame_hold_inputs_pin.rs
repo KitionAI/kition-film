@@ -12,10 +12,10 @@ fn frame_hold_options_retains_source_timebase_and_timecode_origin() {
         let under = doc.under("clip.frameHoldOptions", &json!({"clips":[clip],"holdOn":mode,"timecode":"00:00:00:01"})).unwrap().unwrap();
         let need = under.premises.iter().find(|need| need.id == source).expect("source timebase premise");
         let fields = need.fields.as_ref().expect("scoped source fields");
-        assert!(fields.iter().any(|field| field == "props.media.interpret.frame_rate"), "{mode}: {under:?}");
-        assert!(fields.iter().any(|field| field == "props.media.info.video.frame_rate"), "{mode}: {under:?}");
+        assert!(fields.iter().any(|field| field == "props.media.interpret.frameRate"), "{mode}: {under:?}");
+        assert!(fields.iter().any(|field| field == "props.media.info.video.frameRate"), "{mode}: {under:?}");
         if mode == "sourceTimecode" {
-            assert!(fields.iter().any(|field| field == "props.media.info.start_timecode"), "{mode}: {under:?}");
+            assert!(fields.iter().any(|field| field == "props.media.info.startTimecode"), "{mode}: {under:?}");
         }
     }
 }

@@ -7,9 +7,10 @@
 //! entry points: writing a whole project in one creating transaction, or only
 //! what a command changed.
 //!
-//! Media files are referenced by path plus a fingerprint, never embedded as blobs; the text of a
-//! LUT imported into the project is an asset the host keeps (`Lut.asset`, an asset reference,
-//! `KitModel` M30, [`asset`]): a change carries the reference, never the bytes. Every field named by the schema
+//! Media files are stored links to workspace files (`KitLinks` LR-S1) with a fingerprint, never
+//! embedded as blobs; the text of a LUT imported into the project is an asset the host keeps
+//! (`Lut.asset`, an asset reference, `KitModel` M30, [`asset`]): a change carries the reference,
+//! never the bytes. Every field named by the schema
 //! (`model/schema.json`) merges at that field's own grain: the collections a person edits a piece
 //! at a time are objects and containers of their own (markers, caption tracks and captions, an
 //! effect's parameters by id, master effects, transcripts, source graphics, LUTs, search bins —
@@ -112,6 +113,13 @@ pub(crate) fn root_bin_id() -> ObjectId {
 /// cannot be read back from a `Tx`, so [`write::write_document`] and [`write::write_changes`]
 /// keep this alongside [`Ids`]).
 pub type Nodes = std::collections::HashMap<ObjectId, kition_kit::kdm::NodeRef>;
+
+/// Unsets the register `field` of `object`: the KDM's way to clear a register (`Tx::set` with no
+/// value). An unset register is not written in the content (`KitModel` M28(d), content encoding
+/// C8), so no `null` is ever stored.
+pub(crate) fn unset(tx: &mut Tx<'_>, object: &ObjectId, field: &str) -> std::result::Result<(), KdmError> {
+    tx.set(object, field, serde_json::Value::Null)
+}
 
 /// Wraps a [`KdmError`] (or anything else `Display`s) as a [`KitError`].
 fn kit_err(error: impl std::fmt::Display) -> KitError {

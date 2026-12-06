@@ -212,12 +212,65 @@ EffectInstance
   Controls rows and the parameter docs agents see are all generated from it.
 - **Project files** (`.kfilm`) are a ZIP container: `mimetype`, `meta.json` (the format, the
   versions and the project's `docId`) and `content.json`, the project's KDM content (the
-  `kit.film` replica's state with its document id and object ids, no history); the text of an
-  imported LUT is an `assets/<sha256>` entry, and entries this build does not know are written
-  back. Opening a file opens its replica, so the document id and the ids survive a save; media
-  stay workspace-relative path references. `kition-film-format` reads and writes the container,
+  `kit.film` replica's state with its document id and object ids, no history); the file holds
+  no bytes (the text of an imported LUT is an asset the host keeps; a package carries it as an
+  `assets/<sha256>` entry), and entries this build does not know are written back. Opening a file opens its replica, so the document id and the ids survive a save; media
+  stay workspace-relative path references. The container is kition-sdk's `kition-container` (the
+  Kition document file, `KitModel` M25 to M27); `kition-film-format` declares Film's format for it
+  (`FILM`: media type, `not-a-film`, `newer-version`) and refuses the earlier JSON layout on top,
   `kdm_model::file` the content (`docs/features/project-files.md`). Saves are atomic: write a
   temporary sibling file, then rename it over the target.
+
+### 3.1 Stored values
+
+What a `.kfilm`'s `content.json` holds follows kition-sdk's `KitModel` M28 to M30 and `KitLinks`
+LR-S1, and it is the same JSON that commands take and answer, `inspect` reports and the editor
+reads (one value, one JSON form). The engine's Rust types carry it in their serde attributes;
+`kition_film_project::stored` holds the values whose JSON differs from their Rust shape. The
+interchange formats (EDL, FCP 7 XML, FCPXML, AAF, OMF, OTIO's own members) are written from the
+Rust values, so their output does not follow from this JSON; OTIO's `kition-film` metadata member
+is this JSON.
+
+- **Form.** Member names are lower camelCase (`frameRate`, `markIn`, `gainDb`, `sourceChannels`);
+  words are lower camelCase (`"chapter"`, `"webLink"`, `"lavender"`, `"frameSampling"`; the
+  primaries BT.601 625-line and 525-line are `"bt601Line625"` and `"bt601Line525"`). A value of
+  several shapes names its shape by `kind`: a parameter value (`{"kind":"float","value":0.5}`,
+  `{"kind":"point","x":960,"y":540}`, `{"kind":"color","rgba":[1,0,0,1]}`, `{"kind":"bool",…}`,
+  `{"kind":"choice","index":2}`, `{"kind":"text","text":"…"}`, `{"kind":"curve","points":[…]}`,
+  `{"kind":"path","path":{…}}`), a generator (`{"kind":"colorMatte","color":[…]}`,
+  `{"kind":"demo","scene":"oceanSunset"}`), an item kind (`{"kind":"subclip","parent":7,…}`), a
+  bin entry and a pin target. No `null` is written: an unset member is left out, an unset
+  register is not in the content, and a reader takes a missing member as unset. A point
+  parameter's "auto" coordinate (NaN in the engine) is a coordinate left out. A text parameter
+  named `text` keeps its text in its `Param` object's `text` field, and its `value` is then
+  `{"kind":"text"}`.
+- **Media links.** A media item's file and its proxy are files of the workspace, stored as links
+  (`{"kind":"media","target":{"path":"../clips/a.mov"}}`, kition-sdk's `kdm.Link`), the path
+  relative to the project; the item's `identity` (`size` in bytes, `fingerprint`, 16 hexadecimal
+  digits) sits beside the link. The links the project reports to the host (`linksOf`, KitLinks
+  LK1) are these.
+- **Assets.** A LUT's text is an asset reference (`Lut.asset`, a `blob` field:
+  `{"asset":"kition-asset:<sha256>","mime":"text/plain","size":n}`, `KitModel` M30); `name`,
+  `format` and `sourcePath` are the LUT's own registers beside it.
+
+Units:
+
+| Value | Unit |
+| --- | --- |
+| A time or a duration (`Clip.start`, `duration`, `sourceIn`, a transition's, a marker's, a caption's, `Sequence.duration`, a keyframe's `time`, `markIn`, `markOut`, `frameHold`, a media item's `duration`, a transcript word's times) | ticks, 254 016 000 000 per second (`kition_film_time::TICKS_PER_SECOND`), exact for every frame and sample rate. The registers above are decimal strings (`"508540032000"`) and a tick inside a `json` value is a JSON integer up to ±2^53 and its decimal string beyond: 2^53 ticks is about 9.85 hours, past which a JSON number is not exact in every reader |
+| A frame rate | a rational `{"num":24000,"den":1001}` |
+| A frame or an item's size, a mask's vertices, feather and expansion, a motion position | pixels of the frame (or the clip, for a mask) |
+| A pixel aspect ratio | `[num, den]` |
+| A sample rate | hertz |
+| Clip gain (`Clip.gain.gainDb`), track and master volume (`volumeDb`, `masterVolumeDb`), send levels, Audio Mixing levels | decibels |
+| Track and send pan | −100 (left) … 100 (right), the mixer's pan lane unit |
+| Clip speed (`speed`) | a fraction of normal speed, 1 being 100%, negative for reverse |
+| A colour of a matte or a colour parameter (`rgba`) | channels as fractions 0 … 1 |
+| A caption style's colours (`color`, `backgroundColor`, `outlineColor`, `highlightColor`) | `[r, g, b, a]` in 8-bit channel values 0 … 255, the precision the caption formats carry |
+| A mask's opacity | a fraction 0 … 1 (the engine and the mask commands hold it in percent; it is converted where it is stored and read back rounded to 1e-9 percent) |
+| An effect's or a transition's parameter, an automation lane | the unit the parameter's definition declares (`ParamDef`'s `unit`: `%`, `px`, `°`, `dB`, …), the unit commands take and answer, Effect Controls shows, presets keep and the interchange formats map |
+| Title and action safe areas | percent of the frame, horizontal and vertical (`[10, 10]`), as `file.projectSettings.general` takes them |
+| A media identity's `size`, a LUT's `size` | bytes |
 
 ## 4. Command system (`kition-film-engine`)
 
@@ -550,13 +603,15 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
 - **LUTs.** The Color effect's Input LUT and Creative Look reference `lib:<id>` (the project's LUT library,
   `Project::luts`, the `.cube`/`.3dl` text) or `builtin:<id>` (code-generated camera
   conversions and looks). In the replica a LUT's text is an asset the host keeps (`Lut.asset`,
-  `kition-asset:<sha256>`, the kit asset standard): a change carries the reference, never the
+  an asset reference `{"asset":"kition-asset:<sha256>","mime":"text/plain","size":n}`, `KitModel`
+  M30): a change carries the reference, never the
   bytes, and the blob bundles (`blobs`, `addBlobs`) are empty. The engine answers `assets`,
   `assetBytes`, `wantedAssets` and `addAsset`; the editor keeps each asset in the host's store and
   hands the engine the text it lacks (`web/src/assets.ts`; until then the LUT reads as empty text
   and its reference is kept), and refuses importing a LUT where the host keeps no assets. The
-  `.kfilm` keeps the text beside its content (`assets/<sha256>`) until the headless kit can read
-  assets from the host.
+  `.kfilm` holds no bytes; a package (`kdm_model::file::save_package`) carries the text as
+  `assets/<sha256>` for a process without the host's store, such as the headless kit opening a
+  fixture.
 - **Media files are links.** A clip's media and proxy files stay workspace files, referenced by the
   path relative to the project (`../clips/a.mov`) with their size and fingerprint. The engine's
   extra `linksOf` answers them (KitLinks LK1: `{ id: "item:<id>", kind: "media", target: { path } }`,

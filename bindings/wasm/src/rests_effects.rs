@@ -53,11 +53,11 @@ fn replacement(session: &Session, command: &str, params: &Value) -> Option<Under
     if matches!(source_item.kind, ItemKind::Sequence(_)) {
         under
             .premises
-            .push(content(item.0, &["duration", "sequence.settings.mark_in", "sequence.settings.mark_out", "sequence.settings.settings.frame_rate"]));
+            .push(content(item.0, &["duration", "sequence.settings.markIn", "sequence.settings.markOut", "sequence.settings.settings.frameRate"]));
     }
     // Short-media reporting uses sequence frames. Source range/clamping reads
     // the source's timebase and interpretation, held above through its parents.
-    under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.frame_rate"]));
+    under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.frameRate"]));
     let targets = with_links(session, &kition_film_engine::commands::clips_p(session, params));
     for id in targets {
         let Some((owner, _)) = sequence.find_item(id) else { continue };
@@ -74,13 +74,13 @@ fn replacement(session: &Session, command: &str, params: &Value) -> Option<Under
         need.positions = Some(vec!["clips".to_owned()]);
         if accepts {
             need.fields =
-                Some(["item", "sourceIn", "props.name", "props.label", "props.frame_hold", "props.multicam", "speed"].map(str::to_owned).to_vec());
+                Some(["item", "sourceIn", "props.name", "props.label", "props.frameHold", "props.multicam", "speed"].map(str::to_owned).to_vec());
             need.positions.get_or_insert_with(Vec::new).push("duration".to_owned());
             if match_frame {
                 need.positions.get_or_insert_with(Vec::new).push("start".to_owned());
             }
             if track.kind == kition_film_engine::project::TrackKind::Audio {
-                need.fields.get_or_insert_with(Vec::new).push("props.source_channels".to_owned());
+                need.fields.get_or_insert_with(Vec::new).push("props.sourceChannels".to_owned());
             }
         }
         under.premises.push(need);
@@ -107,7 +107,7 @@ fn attributes(session: &Session, command: &str, params: &Value) -> Option<Under>
             need.fields.get_or_insert_with(Vec::new).push("item".to_owned());
         }
         if command.starts_with("clip.") {
-            need.fields.get_or_insert_with(Vec::new).push("props.scale_to_frame".to_owned());
+            need.fields.get_or_insert_with(Vec::new).push("props.scaleToFrame".to_owned());
         }
         if command == "edit.pasteAttributes" {
             need.fields.get_or_insert_with(Vec::new).extend(["sourceIn", "speed"].map(str::to_owned));
@@ -149,12 +149,12 @@ fn audio(session: &Session, command: &str, params: &Value) -> Option<Under> {
         command == "clip.audioGain" && params.get("mode").and_then(Value::as_str).is_some_and(|m| m == "normalizeMax" || m == "normalizeAll");
     for track in &q.audio_tracks {
         for clip in track.items.iter().filter(|clip| targets.contains(&clip.id)) {
-            let mut held = content(clip.id.0, if audio_mixing { &["link", "props.audio_mixing", "effects", "gain"] } else { &["link", "gain"] });
+            let mut held = content(clip.id.0, if audio_mixing { &["link", "props.audioMixing", "effects", "gain"] } else { &["link", "gain"] });
             // Audio ownership is an eligibility check for both handlers.
             held.positions = Some(vec!["clips".to_owned()]);
             if audio_mixing || normalize {
                 held.fields.get_or_insert_with(Vec::new).extend(
-                    ["item", "sourceIn", "speed", "reverse", "props.frame_hold", "props.source_channels", "props.audio_stream"].map(str::to_owned),
+                    ["item", "sourceIn", "speed", "reverse", "props.frameHold", "props.sourceChannels", "props.audioStream"].map(str::to_owned),
                 );
                 held.positions.get_or_insert_with(Vec::new).extend(["start", "duration"].map(str::to_owned));
                 if normalize || matches!(command, "audioMixing.autoMatch" | "audioMixing.generateDucking") {
@@ -165,7 +165,7 @@ fn audio(session: &Session, command: &str, params: &Value) -> Option<Under> {
         }
     }
     if matches!(command, "audioMixing.autoMatch" | "audioMixing.generateDucking") {
-        under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.sample_rate"]));
+        under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.sampleRate"]));
     }
     if command == "audioMixing.generateDucking" {
         under.premises.push(content(session.state.active_sequence?.0, &["~audioClipIds"]));
@@ -176,14 +176,14 @@ fn audio(session: &Session, command: &str, params: &Value) -> Option<Under> {
                     clip.id.0,
                     &[
                         "props.enabled",
-                        "props.audio_mixing",
+                        "props.audioMixing",
                         "item",
                         "sourceIn",
                         "speed",
                         "reverse",
-                        "props.frame_hold",
-                        "props.source_channels",
-                        "props.audio_stream",
+                        "props.frameHold",
+                        "props.sourceChannels",
+                        "props.audioStream",
                     ],
                 );
                 held.positions = Some(["start", "duration"].map(str::to_owned).to_vec());
@@ -250,7 +250,7 @@ pub(super) fn source(session: &Session, id: ItemId, under: &mut Under) {
     while let Some(id) = next.filter(|id| seen.insert(*id)) {
         under.premises.push(content(
             id.0,
-            &["kind", "props.media", "props.parent", "props.range", "props.restrict_trims", "props.width", "props.height", "props.rate", "sequence"],
+            &["kind", "props.media", "props.parent", "props.range", "props.restrictTrims", "props.width", "props.height", "props.rate", "sequence"],
         ));
         next = match session.project.item(id).map(|i| &i.kind) {
             Some(ItemKind::Subclip { parent, .. }) => Some(*parent),
@@ -266,7 +266,7 @@ fn strip_field(session: &Session, strip: TrackId, name: &str) -> Option<Premise>
     let name = match name {
         "volumeDb" => "sequence.masterVolumeDb".to_owned(),
         "effects" => "sequence.masterEffects".to_owned(),
-        "props.channels" => "sequence.settings.settings.audio_master".to_owned(),
+        "props.channels" => "sequence.settings.settings.audioMaster".to_owned(),
         n if n.starts_with("props.mixer") => format!("sequence.mixer{}", n.strip_prefix("props.mixer").unwrap_or_default()),
         n if n.starts_with("effects.") => format!("sequence.masterEffects.{}", n.strip_prefix("effects.").unwrap_or_default()),
         _ => return None,
@@ -315,7 +315,7 @@ fn recording(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 for clip in track.items.iter().filter(|clip| clip.start <= time && time < clip.end()) {
                     answer
                         .premises
-                        .push(content(clip.id.0, &["effects", "sourceIn", "speed", "reverse", "props.frame_hold"]).positions(["start", "duration"]));
+                        .push(content(clip.id.0, &["effects", "sourceIn", "speed", "reverse", "props.frameHold"]).positions(["start", "duration"]));
                 }
             }
         }
@@ -326,7 +326,7 @@ fn recording(session: &Session, command: &str, params: &Value) -> Option<Under> 
         answer.premises.push(content(sequence.0, &[]));
         return Some(answer);
     };
-    answer.premises.push(content(sequence.0, &["sequence.settings.settings.sample_rate", "~audioTrackOrder", "~submixTrackOrder"]));
+    answer.premises.push(content(sequence.0, &["sequence.settings.settings.sampleRate", "~audioTrackOrder", "~submixTrackOrder"]));
     // The pass may address another open sequence. Helpers below resolve master
     // storage through the active part, so spell its recorded owner explicitly.
     let on_strip = |strip: TrackId, field: &str| -> Option<Premise> {
@@ -350,7 +350,7 @@ fn recording(session: &Session, command: &str, params: &Value) -> Option<Under> 
             if let Some(track) = q.audio_tracks.iter().find(|track| track.id == gesture.strip) {
                 answer.premises.push(content(track.id.0, &["~clipOrder"]));
                 answer.premises.extend(track.items.iter().map(|clip| {
-                    content(clip.id.0, &["effects", "sourceIn", "speed", "reverse", "props.frame_hold"]).positions(["start", "duration"])
+                    content(clip.id.0, &["effects", "sourceIn", "speed", "reverse", "props.frameHold"]).positions(["start", "duration"])
                 }));
             }
         } else {
@@ -393,10 +393,10 @@ fn mixer(session: &Session, command: &str, params: &Value) -> Option<Under> {
                 ("pan", "pan"),
                 ("muted", "props.muted"),
                 ("solo", "props.solo"),
-                ("recordArm", "props.mixer.record_arm"),
-                ("soloSafe", "props.mixer.solo_safe"),
+                ("recordArm", "props.mixer.recordArm"),
+                ("soloSafe", "props.mixer.soloSafe"),
                 ("mode", "props.mixer.mode"),
-                ("inputMap", "props.mixer.input_map"),
+                ("inputMap", "props.mixer.inputMap"),
                 ("channels", "props.channels"),
                 ("output", "props.mixer.output"),
             ] {
@@ -444,7 +444,7 @@ fn mixer(session: &Session, command: &str, params: &Value) -> Option<Under> {
         "mixer.setSend" => {
             let send = params.get("send").and_then(Value::as_u64)?;
             add_strip(session, &mut under, strip, &format!("props.mixer.sends.{send}.target"));
-            for (param, field) in [("target", "target"), ("levelDb", "level_db"), ("pan", "pan"), ("preFader", "pre_fader"), ("muted", "muted")] {
+            for (param, field) in [("target", "target"), ("levelDb", "levelDb"), ("pan", "pan"), ("preFader", "preFader"), ("muted", "muted")] {
                 if params.get(param).is_some() {
                     add_strip(session, &mut under, strip, &format!("props.mixer.sends.{send}.{field}"));
                 }
@@ -463,7 +463,7 @@ fn mixer(session: &Session, command: &str, params: &Value) -> Option<Under> {
                 add_strip(session, &mut under, strip, "props.mixer.mode");
             }
             if command == "mixer.writeAutomation" {
-                under.premises.push(content(sequence_id, &["sequence.settings.settings.sample_rate"]));
+                under.premises.push(content(sequence_id, &["sequence.settings.settings.sampleRate"]));
             }
         }
         _ => return None,
@@ -524,7 +524,7 @@ fn graphic_placement(session: &Session, command: &str, params: &Value) -> Option
     }
     under.premises.push(content(
         id,
-        &["sequence.settings.settings.width", "sequence.settings.settings.height", "sequence.settings.settings.frame_rate", "~videoTrackOrder"],
+        &["sequence.settings.settings.width", "sequence.settings.settings.height", "sequence.settings.settings.frameRate", "~videoTrackOrder"],
     ));
     under.premises.push(Premise::on(json!("project")).fields(["~itemIds"]).positions(Vec::<String>::new()));
     for id in session.project.items.keys() {
@@ -611,14 +611,14 @@ fn graphic(session: &Session, command: &str, params: &Value) -> Option<Under> {
     }
     // Existing layer commands can read the source-time mapping even when their
     // input names a clip directly; layout also uses sequence dimensions.
-    under.premises.push(content(target.id.0, &["sourceIn", "speed", "reverse", "props.frame_hold"]));
+    under.premises.push(content(target.id.0, &["sourceIn", "speed", "reverse", "props.frameHold"]));
     under.premises.push(Premise::on(json!(target.id.0)).fields(Vec::<String>::new()).positions(["start", "duration"]));
     if command.contains("align") || command.contains("distribute") || command.starts_with("graphics.new") || command == "graphics.resetAllParameters"
     {
         under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.width", "sequence.settings.settings.height"]));
     }
     if command == "graphics.resetDuration" {
-        under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.frame_rate"]));
+        under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.frameRate"]));
         under
             .premises
             .push(Premise::on(json!(super::facts::id(&json!(target.id.0), "~followingClip"))).fields(["value"]).positions(Vec::<String>::new()));
@@ -629,7 +629,7 @@ fn graphic(session: &Session, command: &str, params: &Value) -> Option<Under> {
         _ => &[],
     };
     if duration_keys.iter().any(|key| params.get(format!("{key}Frames")).and_then(Value::as_f64).is_some()) {
-        under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.frame_rate"]));
+        under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.frameRate"]));
     }
     Some(under)
 }
@@ -655,7 +655,7 @@ fn motion_nudge(session: &Session, command: &str) -> Option<Under> {
             under.premises.push(Premise::on(json!(id.0)).fields(Vec::<String>::new()).positions(["clips"]));
             continue;
         }
-        let mut need = content(id.0, &["sourceIn", "speed", "reverse", "props.frame_hold"]);
+        let mut need = content(id.0, &["sourceIn", "speed", "reverse", "props.frameHold"]);
         need.positions = Some(vec!["clips".into(), "start".into(), "duration".into()]);
         let first_motion = clip.effects.iter().position(|effect| effect.effect == "motion");
         for index in 0..=first_motion.unwrap_or(clip.effects.len()) {

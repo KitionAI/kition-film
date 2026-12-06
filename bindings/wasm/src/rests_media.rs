@@ -316,7 +316,7 @@ fn presets(session: &Session, command: &str, params: &Value) -> Option<Under> {
         let mut premise = need(json!(id.0), ["effects", "item", "sourceIn", "speed"].map(str::to_owned));
         premise.positions = Some(vec!["duration".to_owned(), "clips".to_owned()]);
         if command == "preset.save" && params.get("keyframes").and_then(Value::as_str).is_some_and(|k| k.eq_ignore_ascii_case("none")) {
-            premise.fields.get_or_insert_with(Vec::new).extend(["reverse", "props.frame_hold"].map(str::to_owned));
+            premise.fields.get_or_insert_with(Vec::new).extend(["reverse", "props.frameHold"].map(str::to_owned));
             premise.positions.get_or_insert_with(Vec::new).push("start".to_owned());
         }
         premises.push(premise);
@@ -340,15 +340,15 @@ fn source_rate(session: &Session, mut source: ItemId, origin: bool, answer: &mut
                 continue;
             }
             ItemKind::Media(media) => {
-                fields.push("props.media.interpret.frame_rate");
+                fields.push("props.media.interpret.frameRate");
                 if media.interpret.frame_rate.is_none() {
-                    fields.push("props.media.info.video.frame_rate");
+                    fields.push("props.media.info.video.frameRate");
                 }
                 if origin {
-                    fields.push("props.media.info.start_timecode");
+                    fields.push("props.media.info.startTimecode");
                 }
             }
-            ItemKind::Sequence(_) => fields.push("sequence.settings.settings.frame_rate"),
+            ItemKind::Sequence(_) => fields.push("sequence.settings.settings.frameRate"),
             ItemKind::AdjustmentLayer { .. } | ItemKind::Graphic { .. } => fields.push("props.rate"),
         }
         answer.premises.push(item_need(source, &fields));
@@ -367,7 +367,7 @@ fn edit_subclip(session: &Session, params: &Value) -> Under {
     });
     let mut answer = Under::default();
     let Some(item) = item else { return answer };
-    answer.premises.push(item_need(item, &["kind", "props.parent", "props.range", "props.restrict_trims"]));
+    answer.premises.push(item_need(item, &["kind", "props.parent", "props.range", "props.restrictTrims"]));
     let Some(ItemKind::Subclip { parent, .. }) = session.project.item(item).map(|item| &item.kind) else { return answer };
     if params.get("convertToMaster").and_then(Value::as_bool) == Some(true) {
         // Conversion clones the direct parent's complete MediaClip.
@@ -398,9 +398,9 @@ fn frame_hold(session: &Session, params: &Value) -> Option<Under> {
         if (frame || timecode)
             && let Some(sequence) = session.state.active_sequence
         {
-            let mut fields = vec!["sequence.settings.settings.frame_rate"];
+            let mut fields = vec!["sequence.settings.settings.frameRate"];
             if timecode {
-                fields.push("sequence.settings.settings.drop_frame");
+                fields.push("sequence.settings.settings.dropFrame");
             }
             answer.premises.push(item_need(sequence, &fields));
         }
@@ -422,10 +422,10 @@ fn audio_channels(session: &Session, params: &Value) -> Under {
         if params.get("channels").is_none() {
             fields.push("kind");
             if matches!(session.project.item(id).map(|item| &item.kind), Some(ItemKind::Media(_))) {
-                fields.push("props.media.info.audio_streams");
+                fields.push("props.media.info.audioStreams");
             }
             if eligible.contains(&id) {
-                fields.push("props.media.interpret.audio_channels");
+                fields.push("props.media.interpret.audioChannels");
             }
         }
         answer.premises.push(item_need(id, &fields));
@@ -448,7 +448,7 @@ fn audio_channels(session: &Session, params: &Value) -> Under {
     };
     for id in targets {
         let Some((_, clip)) = sequence.find_item(id) else { continue };
-        answer.premises.push(need(json!(id.0), ["item", "props.audio_stream", "props.source_channels"].map(str::to_owned)));
+        answer.premises.push(need(json!(id.0), ["item", "props.audioStream", "props.sourceChannels"].map(str::to_owned)));
         super::rests_effects::source(session, clip.item, &mut answer);
     }
     answer
@@ -483,12 +483,12 @@ fn media_targets(session: &Session, command: &str, params: &Value) -> Under {
         let mut fields = vec!["kind"];
         if interpret {
             if media.is_some() {
-                fields.push("props.media.interpret.color_space");
+                fields.push("props.media.interpret.colorSpace");
             }
             answer.premises.push(item_need(id, &fields));
         } else {
             if media.is_some() {
-                fields.push("props.media.info.audio_streams");
+                fields.push("props.media.info.audioStreams");
             }
             let eligible = media.is_some_and(|media| media.info.has_audio());
             if eligible {
@@ -606,11 +606,11 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             "settings",
             &[
                 ("renderer", "renderer"),
-                ("videoDisplay", "video_display"),
-                ("audioDisplay", "audio_display_samples"),
-                ("captureFormat", "capture_format"),
-                ("titleSafe", "title_safe"),
-                ("actionSafe", "action_safe"),
+                ("videoDisplay", "videoDisplay"),
+                ("audioDisplay", "audioDisplaySamples"),
+                ("captureFormat", "captureFormat"),
+                ("titleSafe", "titleSafe"),
+                ("actionSafe", "actionSafe"),
             ],
         ),
         "file.projectSettings.scratchDisks" => (

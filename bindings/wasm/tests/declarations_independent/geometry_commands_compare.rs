@@ -46,9 +46,9 @@ fn bounds(project: &Project, mut id: ItemId, want: &mut Under) {
         let (fields, next) = match &item.kind {
             ItemKind::Subclip { parent, restrict_trims, .. } => (
                 if *restrict_trims {
-                    vec!["kind", "props.restrict_trims", "props.range"]
+                    vec!["kind", "props.restrictTrims", "props.range"]
                 } else {
-                    vec!["kind", "props.restrict_trims", "props.parent"]
+                    vec!["kind", "props.restrictTrims", "props.parent"]
                 },
                 if *restrict_trims { None } else { Some(*parent) },
             ),
@@ -86,9 +86,9 @@ fn expected(
     let trim = matches!(command, "trim.previous" | "trim.next" | "trim.ripplePrevious" | "trim.rippleNext");
     let hold = command.starts_with("clip.");
     let transition = command == "trim.applyDefaultTransition";
-    let mut want = Under { premises: vec![leaf(seq, &["sequence.settings.settings.frame_rate"])], ..Default::default() };
+    let mut want = Under { premises: vec![leaf(seq, &["sequence.settings.settings.frameRate"])], ..Default::default() };
     if params.get("timecode").is_some() {
-        want.premises.push(leaf(seq, &["sequence.settings.settings.drop_frame"]));
+        want.premises.push(leaf(seq, &["sequence.settings.settings.dropFrame"]));
     }
     let named = if stretch { params.get("clip").and_then(Value::as_u64).into_iter().collect::<Vec<_>>() } else { selection.to_vec() };
     let mut selected = named.clone();
@@ -123,11 +123,10 @@ fn expected(
         if !candidate {
             continue;
         }
-        want.premises.push(leaf(track.id.0, &["~editEdges", "props.locked", "props.sync_lock", "transitions"]));
+        want.premises.push(leaf(track.id.0, &["~editEdges", "props.locked", "props.syncLock", "transitions"]));
         for clip in &track.items {
-            want.premises.push(
-                Premise::on(json!(clip.id.0)).fields(["item", "sourceIn", "speed", "reverse", "link", "props.frame_hold"]).positions(["clips"]),
-            );
+            want.premises
+                .push(Premise::on(json!(clip.id.0)).fields(["item", "sourceIn", "speed", "reverse", "link", "props.frameHold"]).positions(["clips"]));
             if slides || extend {
                 bounds(project, clip.item, &mut want);
             }

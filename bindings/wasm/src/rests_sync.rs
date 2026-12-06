@@ -28,7 +28,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         }
         answer.premises.push(
             Premise::on(json!(session.state.active_sequence?.0))
-                .fields(["sequence.settings.settings.frame_rate", "~videoTrackOrder", "~audioTrackOrder"])
+                .fields(["sequence.settings.settings.frameRate", "~videoTrackOrder", "~audioTrackOrder"])
                 .positions(Vec::<String>::new()),
         );
     } else {

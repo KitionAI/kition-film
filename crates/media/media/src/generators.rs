@@ -17,6 +17,7 @@ use crate::digits::{draw_text, text_width};
 use crate::{AudioStreamInfo, FrameCache, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, Result, VideoStreamInfo};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum DemoScene {
     Aurora,
     OceanSunset,
@@ -41,7 +42,10 @@ impl DemoScene {
     }
 }
 
+/// A synthetic source. Its JSON names its shape by `kind` (`{"kind":"colorMatte","color":[r,g,b,a]}`,
+/// `{"kind":"demo","scene":"aurora"}`, `{"kind":"barsAndTone"}`), colour channels as fractions.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(into = "GeneratorForm", from = "GeneratorForm")]
 pub enum Generator {
     BarsAndTone,
     ColorMatte {
@@ -56,6 +60,47 @@ pub enum Generator {
         hz: f32,
         db: f32,
     },
+}
+
+/// [`Generator`]'s JSON form: each shape named by `kind`, a demo's scene a named member.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum GeneratorForm {
+    BarsAndTone,
+    ColorMatte { color: [f32; 4] },
+    BlackVideo,
+    TransparentVideo,
+    CountingLeader,
+    Demo { scene: DemoScene },
+    Tone { hz: f32, db: f32 },
+}
+
+impl From<Generator> for GeneratorForm {
+    fn from(generator: Generator) -> Self {
+        match generator {
+            Generator::BarsAndTone => GeneratorForm::BarsAndTone,
+            Generator::ColorMatte { color } => GeneratorForm::ColorMatte { color },
+            Generator::BlackVideo => GeneratorForm::BlackVideo,
+            Generator::TransparentVideo => GeneratorForm::TransparentVideo,
+            Generator::CountingLeader => GeneratorForm::CountingLeader,
+            Generator::Demo(scene) => GeneratorForm::Demo { scene },
+            Generator::Tone { hz, db } => GeneratorForm::Tone { hz, db },
+        }
+    }
+}
+
+impl From<GeneratorForm> for Generator {
+    fn from(form: GeneratorForm) -> Self {
+        match form {
+            GeneratorForm::BarsAndTone => Generator::BarsAndTone,
+            GeneratorForm::ColorMatte { color } => Generator::ColorMatte { color },
+            GeneratorForm::BlackVideo => Generator::BlackVideo,
+            GeneratorForm::TransparentVideo => Generator::TransparentVideo,
+            GeneratorForm::CountingLeader => Generator::CountingLeader,
+            GeneratorForm::Demo { scene } => Generator::Demo(scene),
+            GeneratorForm::Tone { hz, db } => Generator::Tone { hz, db },
+        }
+    }
 }
 
 impl Generator {

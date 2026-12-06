@@ -16,6 +16,7 @@ pub const D65: [f64; 2] = [0.3127, 0.3290];
 
 /// A set of RGB primaries (all D65).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Gamut {
     Bt709,
     Bt2020,
@@ -156,6 +157,7 @@ pub enum Curve {
 
 /// Source colour spaces offered by Interpret Footage ▸ Color Management.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ColorSpace {
     Rec709,
     Srgb,
@@ -309,6 +311,7 @@ impl ColorSpace {
 
 /// Sequence working colour space (Sequence Settings ▸ Color).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum WorkingSpace {
     #[default]
     Rec709,
@@ -353,6 +356,7 @@ impl WorkingSpace {
 
 /// Everything the renderer needs to know about a sequence's colour pipeline.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ColorPipeline {
     pub working: WorkingSpace,
     /// Composite in linear BT.2020 primaries even for a Rec. 709 sequence.

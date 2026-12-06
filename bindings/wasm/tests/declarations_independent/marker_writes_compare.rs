@@ -34,7 +34,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x984f82474eb7d145
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xf25145dafc255f9b
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0xf1446837204154ad
         && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == 0x00fc21d7eb1c5a0c
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xc694e5f50447828d
@@ -165,9 +165,9 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
                         && (p.get("durationFrames").is_some() || p.get("durationSeconds").is_some());
                     let converted = add && (p.get("frame").is_some() || p.get("timecode").is_some() || p.get("seconds").is_some());
                     if duration || converted || command == "marker.addRange" && p.get("duration").is_none() {
-                        let mut fields = vec!["sequence.settings.settings.frame_rate"];
+                        let mut fields = vec!["sequence.settings.settings.frameRate"];
                         if add && p.get("timecode").is_some() {
-                            fields.push("sequence.settings.settings.drop_frame");
+                            fields.push("sequence.settings.settings.dropFrame");
                         }
                         want.premises.push(leaf(sequence, fields));
                     }
@@ -175,7 +175,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
                         "marker.markClip" | "marker.markSelection" => {
                             want.premises.push(leaf(
                                 sequence,
-                                ["sequence.settings.mark_in", "sequence.settings.mark_out", "sequence.settings.settings.frame_rate"],
+                                ["sequence.settings.markIn", "sequence.settings.markOut", "sequence.settings.settings.frameRate"],
                             ));
                             if command == "marker.markClip" {
                                 want.premises.push(leaf(sequence, ["~videoTrackOrder", "~audioTrackOrder", "~submixTrackOrder"]));
@@ -208,7 +208,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
                         }
                         "marker.addRangeInOut" => want.premises.push(leaf(
                             sequence,
-                            ["sequence.settings.mark_in", "sequence.settings.mark_out", "sequence.settings.settings.frame_rate", "~markedMaterial"],
+                            ["sequence.settings.markIn", "sequence.settings.markOut", "sequence.settings.settings.frameRate", "~markedMaterial"],
                         )),
                         _ => {}
                     }
@@ -276,7 +276,7 @@ fn source_marker_writes_compare_parent_routes_filtered_destinations_and_duration
                     if p.get("durationFrames").is_some() && matches!(command, "marker.add" | "marker.edit") {
                         want.premises.push(leaf(
                             root,
-                            [if root == sequence { "sequence.settings.settings.frame_rate" } else { "props.media.info.video.frame_rate" }],
+                            [if root == sequence { "sequence.settings.settings.frameRate" } else { "props.media.info.video.frameRate" }],
                         ));
                     }
                     if command != "marker.add" {

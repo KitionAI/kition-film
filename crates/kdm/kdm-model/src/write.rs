@@ -24,8 +24,13 @@ use crate::{Nodes, kdm_err, project_id, props, root_bin_id, tick};
 
 type KdmResult<T> = Result<T, KdmError>;
 
+/// A new object's registers: the members of `value` that are set (an unset register is not
+/// written).
 fn fields(value: Value) -> Map<String, Value> {
-    value.as_object().cloned().unwrap_or_default()
+    match value {
+        Value::Object(map) => map.into_iter().filter(|(_, value)| !value.is_null()).collect(),
+        _ => Map::new(),
+    }
 }
 
 fn item_kind_str(kind: &ItemKind) -> &'static str {

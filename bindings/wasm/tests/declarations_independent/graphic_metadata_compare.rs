@@ -95,9 +95,7 @@ fn graphic_metadata_compares_partial_assignments_duration_spellings_template_con
                                 let mut want = graphics_compare::expected(&project, command, target, sequence, &selected, explicit);
                                 if command != "graphics.template.set" && form == "Frames" && mask & ((1 << names.len()) - 1) != 0 {
                                     want.premises.push(
-                                        Premise::on(json!(sequence))
-                                            .fields(["sequence.settings.settings.frame_rate"])
-                                            .positions(Vec::<String>::new()),
+                                        Premise::on(json!(sequence)).fields(["sequence.settings.settings.frameRate"]).positions(Vec::<String>::new()),
                                     );
                                 }
                                 assert_eq!(

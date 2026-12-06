@@ -14,7 +14,7 @@ fn media_route(session: &Session, mut id: ItemId, answer: &mut Under) {
         let Some(item) = session.project.item(id) else { break };
         match &item.kind {
             ItemKind::Subclip { parent, .. } => {
-                answer.premises.push(leaf(id.0, &["kind", "props.parent", "props.range", "props.restrict_trims"]));
+                answer.premises.push(leaf(id.0, &["kind", "props.parent", "props.range", "props.restrictTrims"]));
                 id = *parent;
             }
             ItemKind::Media(_) => {
@@ -63,7 +63,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     if let Some(id) = clip {
         answer
             .premises
-            .push(leaf(id.0, &["item", "sourceIn", "speed", "reverse", "props.frame_hold", "props.name", "props.label"]).positions(["duration"]));
+            .push(leaf(id.0, &["item", "sourceIn", "speed", "reverse", "props.frameHold", "props.name", "props.label"]).positions(["duration"]));
         if let Some((_, clip)) = session.active_sequence().and_then(|q| q.find_item(id)) {
             media_route(session, clip.item, &mut answer);
         }

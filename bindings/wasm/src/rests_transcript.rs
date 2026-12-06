@@ -53,12 +53,12 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         // to selection-following navigation. Keep their complete owned sequence.
         answer.premises.push(leaf(json!(sequence.0), ["sequence"]));
     } else {
-        answer.premises.push(leaf(json!(sequence.0), ["~audioTrackOrder", "sequence.settings.settings.frame_rate"]));
+        answer.premises.push(leaf(json!(sequence.0), ["~audioTrackOrder", "sequence.settings.settings.frameRate"]));
         for track in &q.audio_tracks {
             answer.premises.push(leaf(json!(track.id.0), ["~clipOrder"]));
             for clip in &track.items {
                 answer.premises.push(
-                    leaf(json!(clip.id.0), ["item", "props.enabled", "reverse", "props.frame_hold", "speed", "sourceIn"])
+                    leaf(json!(clip.id.0), ["item", "props.enabled", "reverse", "props.frameHold", "speed", "sourceIn"])
                         .positions(["start", "duration"]),
                 );
             }

@@ -39,7 +39,7 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], l
             "props.common.label",
         ]
     } else {
-        vec!["sequence.settings.settings", "sequence.settings.mark_in", "sequence.settings.mark_out"]
+        vec!["sequence.settings.settings", "sequence.settings.markIn", "sequence.settings.markOut"]
     };
     if params.get("name").is_none() {
         fields.push("name");

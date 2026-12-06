@@ -107,7 +107,7 @@ impl ControlKind {
 
 /// One editable property of a template (Graphics Templates ▸ Edit).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct TemplateControl {
     /// Stable id (`[a-z0-9_-]`), unique in the template.
     pub id: String,
@@ -126,7 +126,7 @@ pub struct TemplateControl {
 
 /// The template a placed graphic came from (kept on the clip, `GraphicMeta::template`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct TemplateLink {
     pub id: String,
     pub name: String,
@@ -135,7 +135,7 @@ pub struct TemplateLink {
 
 /// A font embedded in a template.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct FontResource {
     pub family: String,
     pub style: String,
@@ -148,7 +148,7 @@ pub struct FontResource {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Resources {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fonts: Vec<FontResource>,
@@ -162,7 +162,7 @@ impl Resources {
 
 /// A graphics template (`.fcgt`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GraphicsTemplate {
     pub format: String,
     pub version: u32,

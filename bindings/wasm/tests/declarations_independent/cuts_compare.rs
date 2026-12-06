@@ -62,7 +62,7 @@ fn expected(project: &Project, seq: u64, command: &str, selected: &[u64], linked
         .or_else(|| p.get("frame").and_then(Value::as_i64).map(|f| q.settings.frame_rate.tick_of(f).0))
         .unwrap_or(0);
     if p.get("frame").is_some() {
-        want.premises.push(leaf(seq, &["sequence.settings.settings.frame_rate"]));
+        want.premises.push(leaf(seq, &["sequence.settings.settings.frameRate"]));
     }
     let track = p.get("track").and_then(Value::as_str).map(|name| q.video_tracks[name[1..].parse::<usize>().unwrap() - 1].id);
     if let Some(track) = track {

@@ -157,7 +157,7 @@ type Inspected = {
   project?: { name?: string; root?: InspectedBin; activeSequence?: number | null; sourceItem?: number | null; safeAreas?: { title?: unknown; action?: unknown } }
   sequence?: {
     name?: string
-    settings?: { width?: number; height?: number; frame_rate?: { num?: number; den?: number }; drop_frame?: boolean; sample_rate?: number }
+    settings?: { width?: number; height?: number; frameRate?: { num?: number; den?: number }; dropFrame?: boolean; sampleRate?: number }
     duration?: number
     video?: InspectedTrack[]
     audio?: InspectedTrack[]
@@ -210,7 +210,7 @@ export function describe(info: KitEngineInfo): FilmInfo {
   const tps = inspected.ticksPerSecond || TICKS_PER_SECOND
   const seconds = (ticks: number | null | undefined) => (ticks == null ? null : ticks / tps)
   const sequence = inspected.sequence ?? null
-  const rate = sequence?.settings?.frame_rate
+  const rate = sequence?.settings?.frameRate
   const fps = rate?.num && rate.den ? rate.num / rate.den : 30
   const selection = sequence?.selection ?? []
   const tracks = (kind: 'video' | 'audio', list: InspectedTrack[] | undefined): FilmTrack[] => (list ?? []).map((track) => ({
@@ -269,8 +269,8 @@ export function describe(info: KitEngineInfo): FilmInfo {
     height: info.height,
     fps,
     frame: 1 / fps,
-    dropFrame: sequence?.settings?.drop_frame ?? false,
-    sampleRate: sequence?.settings?.sample_rate ?? 48_000,
+    dropFrame: sequence?.settings?.dropFrame ?? false,
+    sampleRate: sequence?.settings?.sampleRate ?? 48_000,
     duration: (sequence?.duration ?? 0) / tps,
     playhead: (inspected.playhead ?? 0) / tps,
     // Video tracks stack upwards, as editors draw them: the top track first.

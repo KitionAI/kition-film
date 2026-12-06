@@ -100,7 +100,7 @@ fn source_bounds(session: &Session, mut id: ItemId) -> Vec<Premise> {
         let Some(item) = session.project.item(id) else { break };
         match &item.kind {
             ItemKind::Subclip { parent, restrict_trims, .. } => {
-                let fields = if *restrict_trims { vec!["props.restrict_trims", "props.range"] } else { vec!["props.restrict_trims", "props.parent"] };
+                let fields = if *restrict_trims { vec!["props.restrictTrims", "props.range"] } else { vec!["props.restrictTrims", "props.parent"] };
                 out.push(Premise::content(id.0, &fields));
                 if *restrict_trims {
                     break;
@@ -158,7 +158,7 @@ impl Session {
         let program = params.get("target").and_then(Value::as_str) != Some("source");
         let mut out = Vec::new();
         if command == "caption.split" {
-            out.extend(item.map(|item| Premise::content(item, &["sequence.settings.settings.frame_rate"])));
+            out.extend(item.map(|item| Premise::content(item, &["sequence.settings.settings.frameRate"])));
         }
         if matches!(command, "caption.add" | "caption.setTimes") {
             let prefixes: &[&str] = if command == "caption.add" { &[""] } else { &["start", "end"] };
@@ -170,7 +170,7 @@ impl Session {
                     && params.get(key("Timecode")).and_then(Value::as_str).is_some()
             });
             if timecode {
-                out.extend(item.map(|item| Premise::content(item, &["sequence.settings.settings.drop_frame"])));
+                out.extend(item.map(|item| Premise::content(item, &["sequence.settings.settings.dropFrame"])));
             }
         }
         let effect_time = matches!(command, "effect.setParam" | "effect.toggleAnimation" | "effect.addKeyframe")
@@ -182,9 +182,9 @@ impl Session {
             if (frame || timecode)
                 && let Some(item) = item
             {
-                let mut fields = vec!["sequence.settings.settings.frame_rate"];
+                let mut fields = vec!["sequence.settings.settings.frameRate"];
                 if timecode {
-                    fields.push("sequence.settings.settings.drop_frame");
+                    fields.push("sequence.settings.settings.dropFrame");
                 }
                 out.push(Premise::content(item, &fields));
             }
@@ -197,7 +197,7 @@ impl Session {
             out.push(Premise {
                 id: clip.0,
                 fields: Some(
-                    ["effects", "item", "sourceIn", "speed", "reverse", "props.frame_hold", "props.scale_to_frame"].map(str::to_owned).to_vec(),
+                    ["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"].map(str::to_owned).to_vec(),
                 ),
                 positions: Some(["start", "duration"].map(str::to_owned).to_vec()),
             });
@@ -219,10 +219,10 @@ impl Session {
         {
             let mut fields = Vec::new();
             if command != "marker.clearOut" {
-                fields.push("sequence.settings.mark_in");
+                fields.push("sequence.settings.markIn");
             }
             if command != "marker.clearIn" {
-                fields.push("sequence.settings.mark_out");
+                fields.push("sequence.settings.markOut");
             }
             if matches!(command, "marker.markIn" | "marker.clearIn" | "marker.clearInOut") {
                 fields.extend(["sequence.settings.split.videoIn", "sequence.settings.split.audioIn"]);
@@ -291,7 +291,7 @@ impl Session {
                 }
             }
             if let Some(item) = item {
-                out.push(Premise::content(item, &["sequence.settings.settings.frame_rate"]));
+                out.push(Premise::content(item, &["sequence.settings.settings.frameRate"]));
             }
         }
         match command {
@@ -302,7 +302,7 @@ impl Session {
                 {
                     out.push(Premise { id: id.0, fields: None, positions: None });
                     out.push(Premise::content(owner.0, &["props.locked"]));
-                    out.extend(item.map(|item| Premise::content(item, &["sequence.settings.settings.frame_rate"])));
+                    out.extend(item.map(|item| Premise::content(item, &["sequence.settings.settings.frameRate"])));
                     let mut next = Some(clip.item);
                     let mut seen = std::collections::BTreeSet::new();
                     while let Some(source) = next.filter(|source| seen.insert(*source)) {
@@ -313,7 +313,7 @@ impl Session {
                                 "props.media",
                                 "props.parent",
                                 "props.range",
-                                "props.restrict_trims",
+                                "props.restrictTrims",
                                 "props.width",
                                 "props.height",
                                 "props.rate",
@@ -403,7 +403,7 @@ impl Session {
                         out.push(Premise {
                             id: clip.0,
                             fields: Some(
-                                ["effects", "item", "sourceIn", "speed", "reverse", "props.frame_hold", "props.scale_to_frame"]
+                                ["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"]
                                     .map(str::to_owned)
                                     .to_vec(),
                             ),
@@ -432,7 +432,7 @@ impl Session {
             | "item.newTransparentVideo"
             | "item.newAdjustmentLayer" => {
                 if let Some(item) = item {
-                    let mut fields = vec!["sequence.settings.settings.frame_rate"];
+                    let mut fields = vec!["sequence.settings.settings.frameRate"];
                     if command == "item.newAdjustmentLayer" || !given(params, "width") {
                         fields.push("sequence.settings.settings.width");
                     }
@@ -443,7 +443,7 @@ impl Session {
                 }
             }
             "sequence.applyVideoTransition" | "sequence.applyAudioTransition" => {
-                out.extend(item.map(|id| Premise::content(id, &["sequence.settings.settings.frame_rate"])));
+                out.extend(item.map(|id| Premise::content(id, &["sequence.settings.settings.frameRate"])));
                 let kind = if command == "sequence.applyVideoTransition" {
                     kition_film_project::TrackKind::Video
                 } else {
@@ -465,7 +465,7 @@ impl Session {
                 if let Ok(Some(track)) = crate::commands::track_p(self, params, "track", command) {
                     let fields: Vec<_> = [
                         ("locked", "props.locked"),
-                        ("syncLock", "props.sync_lock"),
+                        ("syncLock", "props.syncLock"),
                         ("enabled", "props.enabled"),
                         ("muted", "props.muted"),
                         ("solo", "props.solo"),
@@ -483,9 +483,9 @@ impl Session {
             "sequence.lift" | "sequence.extract" => {
                 if let (Some(item), Some(sequence)) = (item, sequence) {
                     let mut fields = vec![
-                        "sequence.settings.mark_in".to_owned(),
-                        "sequence.settings.mark_out".to_owned(),
-                        "sequence.settings.settings.frame_rate".to_owned(),
+                        "sequence.settings.markIn".to_owned(),
+                        "sequence.settings.markOut".to_owned(),
+                        "sequence.settings.settings.frameRate".to_owned(),
                     ];
                     let positions = if sequence.mark_out.is_none() { vec!["sequence.duration".to_owned()] } else { Vec::new() };
                     if command == "sequence.extract" {
@@ -519,7 +519,7 @@ impl Session {
                         if !track.items.iter().any(|clip| clip.end() > at && (extract || clip.start < end)) {
                             continue;
                         }
-                        out.push(Premise::content(track.id.0, if extract { &["props.locked", "props.sync_lock"] } else { &["props.locked"] }));
+                        out.push(Premise::content(track.id.0, if extract { &["props.locked", "props.syncLock"] } else { &["props.locked"] }));
                     }
                     if let Ok(Some(under)) = self.under(command, params) {
                         for clip in under.clips {
@@ -554,7 +554,7 @@ impl Session {
                 for clip in with_links(self, &ids) {
                     out.push(Premise {
                         id: clip.0,
-                        fields: Some(["item", "sourceIn", "speed", "link", "props.frame_hold"].map(str::to_owned).to_vec()),
+                        fields: Some(["item", "sourceIn", "speed", "link", "props.frameHold"].map(str::to_owned).to_vec()),
                         positions: Some(vec!["duration".to_owned()]),
                     });
                     if let Some((_, found)) = sequence.and_then(|q| q.find_item(clip))
@@ -566,7 +566,7 @@ impl Session {
                 if given(params, "deltaFrames")
                     && let Some(item) = item
                 {
-                    out.push(Premise::content(item, &["sequence.settings.settings.frame_rate"]));
+                    out.push(Premise::content(item, &["sequence.settings.settings.frameRate"]));
                 }
             }
             "sequence.setTransition"
@@ -596,7 +596,7 @@ impl Session {
                         out.push(Premise { id: clip.0, fields: Some(Vec::new()), positions: Some(vec!["start".to_owned(), "duration".to_owned()]) });
                     }
                     out.push(Premise::content(track.id.0, &["props.locked"]));
-                    out.extend(item.map(|item| Premise::content(item, &["sequence.settings.settings.frame_rate"])));
+                    out.extend(item.map(|item| Premise::content(item, &["sequence.settings.settings.frameRate"])));
                 }
             }
             "sequence.removeTransition" => {
@@ -673,7 +673,7 @@ impl Session {
                             }
                         }
                         for track in sequence.all_tracks() {
-                            out.push(Premise::content(track.id.0, &["props.locked", "props.sync_lock"]));
+                            out.push(Premise::content(track.id.0, &["props.locked", "props.syncLock"]));
                             out.extend(
                                 track
                                     .transitions
@@ -731,7 +731,7 @@ impl Session {
                             continue;
                         }
                         let fields =
-                            if insert { vec!["props.locked".to_owned(), "props.sync_lock".to_owned()] } else { vec!["props.locked".to_owned()] };
+                            if insert { vec!["props.locked".to_owned(), "props.syncLock".to_owned()] } else { vec!["props.locked".to_owned()] };
                         out.push(Premise { id: track.id.0, fields: Some(fields), positions: Some(Vec::new()) });
                     }
                     if let Some(plan) = plan {
@@ -829,15 +829,15 @@ impl Session {
                                 ("size", "size"),
                                 ("color", "color"),
                                 ("background", "background"),
-                                ("backgroundColor", "background_color"),
+                                ("backgroundColor", "backgroundColor"),
                                 ("align", "align"),
                                 ("anchor", "anchor"),
                                 ("margin", "margin"),
-                                ("lineSpacing", "line_spacing"),
+                                ("lineSpacing", "lineSpacing"),
                                 ("outline", "outline"),
-                                ("outlineColor", "outline_color"),
-                                ("highlightColor", "highlight_color"),
-                                ("highlightScale", "highlight_scale"),
+                                ("outlineColor", "outlineColor"),
+                                ("highlightColor", "highlightColor"),
+                                ("highlightScale", "highlightScale"),
                             ]
                             .into_iter()
                             .filter(|(key, _)| given(params, key))
@@ -910,7 +910,7 @@ impl Session {
                     } else if command == "caption.add" || command == "caption.trim" || command == "caption.setTimes" || command == "caption.move" {
                         let mut fields = Vec::new();
                         if command != "caption.move" || params.get("delta").and_then(Value::as_i64).is_none() {
-                            fields.push("sequence.settings.settings.frame_rate".to_owned());
+                            fields.push("sequence.settings.settings.frameRate".to_owned());
                         }
                         let track = crate::captions::track_param(self, params);
                         for (index, tr) in sequence.caption_tracks.iter().enumerate() {

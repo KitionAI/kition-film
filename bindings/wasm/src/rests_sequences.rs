@@ -120,7 +120,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     let mut answer = Under {
         premises: vec![
             Premise::on(json!(id.0))
-                .fields(["sequence.settings.mark_in", "sequence.settings.mark_out", "sequence.settings.settings.frame_rate", "~markedMaterial"])
+                .fields(["sequence.settings.markIn", "sequence.settings.markOut", "sequence.settings.settings.frameRate", "~markedMaterial"])
                 .positions(Vec::<String>::new()),
         ],
         ..Default::default()
@@ -162,7 +162,7 @@ fn caption_navigation(session: &Session, command: &str, params: &Value) -> Optio
     let q = session.active_sequence()?;
     let mut fields = vec!["~captionTrackOrder".to_owned()];
     if matches!(command, "caption.goTo" | "caption.next" | "caption.previous") {
-        fields.push("sequence.settings.settings.frame_rate".to_owned());
+        fields.push("sequence.settings.settings.frameRate".to_owned());
     }
     let explicit = kition_film_engine::commands::clip_p(params, "caption").map(|id| id.0);
     let chosen = if let Some(ids) = params.get("captions").and_then(Value::as_array) {
@@ -627,7 +627,7 @@ fn copy_sequence(session: &Session, command: &str, params: &Value) -> Option<Und
             "props.common.label",
         ]
     } else {
-        vec!["sequence.settings.settings", "sequence.settings.mark_in", "sequence.settings.mark_out"]
+        vec!["sequence.settings.settings", "sequence.settings.markIn", "sequence.settings.markOut"]
     };
     if params.get("name").is_none() {
         fields.push("name");
@@ -681,7 +681,7 @@ fn gap_geometry(session: &Session, command: &str, params: &Value) -> Option<Unde
     let explicit = track_id(session, params.get("track"));
     let targeted = session.targeting().targeted;
     let mut answer = Under::default();
-    hold(&mut answer, session.state.active_sequence?.0, ["sequence.settings.settings.frame_rate"], [] as [&str; 0]);
+    hold(&mut answer, session.state.active_sequence?.0, ["sequence.settings.settings.frameRate"], [] as [&str; 0]);
     for (tracks, field) in [(&q.video_tracks, "sequence.videoTracks"), (&q.audio_tracks, "sequence.audioTracks")] {
         for track in tracks {
             if in_track && !explicit.map_or_else(|| targeted.contains(&track.id), |id| id == track.id) {
@@ -887,7 +887,7 @@ fn camera_dependencies(session: &Session, command: &str, params: &Value) -> Opti
             for field in ["name", "enabled"].into_iter().filter(|field| change.get(*field).is_some()) {
                 fields.push(format!("sequence.settings.multicam.cameras.{index}.{field}"));
             }
-            fields.push(format!("sequence.settings.multicam.cameras.{index}.video_track"));
+            fields.push(format!("sequence.settings.multicam.cameras.{index}.videoTrack"));
         }
         hold(&mut answer, source.0, fields, [] as [&str; 0]);
         return Some(answer);
@@ -1090,7 +1090,7 @@ fn through_pair_facts(left: &TrackItem, right: &TrackItem, facts: &mut std::coll
     if left.multicam != right.multicam {
         return;
     }
-    both("props.frame_hold");
+    both("props.frameHold");
     if left.frame_hold.is_some() || right.frame_hold.is_some() {
         return;
     }

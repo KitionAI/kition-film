@@ -53,7 +53,7 @@ fn expected(p: &Project, seq: u64, command: &str) -> Under {
     }
     want.premises.push(leaf(
         json!(seq),
-        ["sequence.settings.settings.width", "sequence.settings.settings.height", "sequence.settings.settings.frame_rate", "~videoTrackOrder"],
+        ["sequence.settings.settings.width", "sequence.settings.settings.height", "sequence.settings.settings.frameRate", "~videoTrackOrder"],
     ));
     want.premises.push(leaf(json!("project"), ["~itemIds"]));
     for item in p.items.values() {

@@ -102,6 +102,7 @@ impl EffectDef {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EffectInstance {
     pub effect: String,
     pub enabled: bool,

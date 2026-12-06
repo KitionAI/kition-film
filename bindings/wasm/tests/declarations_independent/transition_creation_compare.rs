@@ -42,7 +42,7 @@ fn window(track: &kition_film_engine::project::Track, start: i64, end: i64, want
 }
 fn expected(project: &Project, seq: u64, kind: TrackKind, at: i64, p: &Value) -> Under {
     let q = project.sequence(ItemId(seq)).unwrap();
-    let mut want = Under { premises: vec![leaf(seq, &["sequence.settings.settings.frame_rate"])], ..Default::default() };
+    let mut want = Under { premises: vec![leaf(seq, &["sequence.settings.settings.frameRate"])], ..Default::default() };
     let named = p["clip"].as_u64().or_else(|| p["clips"].as_array().and_then(|a| a.first()).and_then(Value::as_u64));
     let mut point = None;
     let mut scanned = Vec::new();

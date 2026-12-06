@@ -17,7 +17,7 @@ async fn timeline_footage_interpretation_refuses_changed_source_assignment_but_a
         if related {
             rewrite(&f.file(), |project| {
                 project.item_mut(kition_film_project::ItemId(source)).unwrap().as_media_mut().unwrap().interpret.color_space =
-                    Some(serde_json::from_value(json!("Srgb")).unwrap());
+                    Some(serde_json::from_value(json!("srgb")).unwrap());
             });
         } else {
             f.colleague(&[("clip.rename", json!({"item":source,"name":"Unused name"}))]);

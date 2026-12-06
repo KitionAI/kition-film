@@ -56,7 +56,7 @@ pub fn settle_batch(tx: &mut Tx<'_>) -> Result<(), KdmError> {
             }
             for field in before.keys() {
                 if !after.contains_key(field) {
-                    tx.set(&child, field, Value::Null)?;
+                    crate::unset(tx, &child, field)?;
                 }
             }
             params.push((name, param));

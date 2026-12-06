@@ -63,10 +63,10 @@ pub fn complete(session: &Session, command: &str, params: &Value, under: Option<
         answer.within.clear();
         answer.premises.push(leaf(sequence.0, &["~videoTrackOrder", "~audioTrackOrder", "~submixTrackOrder"]));
         if params.get("frame").is_some() {
-            answer.premises.push(leaf(sequence.0, &["sequence.settings.settings.frame_rate"]));
+            answer.premises.push(leaf(sequence.0, &["sequence.settings.settings.frameRate"]));
         }
         for track in q.all_tracks() {
-            answer.premises.push(leaf(track.id.0, &["props.locked", "props.sync_lock", "~editEdges", "transitions"]));
+            answer.premises.push(leaf(track.id.0, &["props.locked", "props.syncLock", "~editEdges", "transitions"]));
         }
         if session.state.ripple_sequence_markers {
             answer.premises.push(leaf(sequence.0, &["sequence.markers"]));
@@ -94,7 +94,7 @@ pub fn complete(session: &Session, command: &str, params: &Value, under: Option<
         }
     }
     if let Some(kind) = transition_kind {
-        answer.premises.push(leaf(sequence.0, &["sequence.settings.settings.frame_rate"]));
+        answer.premises.push(leaf(sequence.0, &["sequence.settings.settings.frameRate"]));
         let named = commands::clip_p(params, "clip").or_else(|| {
             if command == "effect.apply" {
                 params

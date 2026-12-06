@@ -9,9 +9,9 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         let root = "sequence.settings.settings";
         // A color edit normalizes the label from working space even when only
         // a boolean was supplied. Preserve both that input and its assignment.
-        let mut fields = vec![format!("{root}.working_space"), format!("{root}.color.working")];
-        for (param, field) in [("wideGamut", "wide_gamut"), ("autoToneMap", "auto_tone_map")] {
-            if params.get(param).and_then(Value::as_bool).is_some() {
+        let mut fields = vec![format!("{root}.workingSpace"), format!("{root}.color.working")];
+        for field in ["wideGamut", "autoToneMap"] {
+            if params.get(field).and_then(Value::as_bool).is_some() {
                 fields.push(format!("{root}.color.{field}"));
             }
         }
@@ -23,18 +23,18 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     let q = session.active_sequence()?;
     let id = session.state.active_sequence?;
     let root = "sequence.settings.settings";
-    let mut fields = vec![format!("{root}.working_space"), format!("{root}.color.working")];
+    let mut fields = vec![format!("{root}.workingSpace"), format!("{root}.color.working")];
     for (param, field) in [
         ("width", "width"),
         ("height", "height"),
-        ("fps", "frame_rate"),
-        ("sampleRate", "sample_rate"),
-        ("mix", "audio_master"),
-        ("dropFrame", "drop_frame"),
-        ("maxRenderQuality", "max_render_quality"),
+        ("fps", "frameRate"),
+        ("sampleRate", "sampleRate"),
+        ("mix", "audioMaster"),
+        ("dropFrame", "dropFrame"),
+        ("maxRenderQuality", "maxRenderQuality"),
         ("workingSpace", "color.working"),
-        ("wideGamut", "color.wide_gamut"),
-        ("autoToneMap", "color.auto_tone_map"),
+        ("wideGamut", "color.wideGamut"),
+        ("autoToneMap", "color.autoToneMap"),
     ] {
         if params.get(param).is_some() {
             fields.push(format!("{root}.{field}"));
@@ -55,10 +55,10 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     let resizing = (width, height) != (q.settings.width, q.settings.height);
     if resizing || params.get("fps").is_some() {
         // The derived preset label contains all three of these values.
-        fields.extend(["width", "height", "frame_rate", "preset"].map(|f| format!("{root}.{f}")));
+        fields.extend(["width", "height", "frameRate", "preset"].map(|f| format!("{root}.{f}")));
     }
     if params.get("dropFrame").and_then(Value::as_bool) == Some(true) && params.get("fps").is_none() {
-        fields.push(format!("{root}.frame_rate"));
+        fields.push(format!("{root}.frameRate"));
     }
     if resizing && params.get("scaleMotion").and_then(Value::as_bool) == Some(true) {
         fields.push("~motionScale".to_owned());

@@ -102,7 +102,7 @@ fn video_option_paths_compare_all_selector_precedence_and_track_kinds() {
                         params["clip"] = one.clone();
                     }
                     let operands: BTreeSet<_> = clips(&params, &selected).into_iter().collect();
-                    let leaf = if command == "clip.fieldOptions" { "props.field_options" } else { "props.time_interpolation" };
+                    let leaf = if command == "clip.fieldOptions" { "props.fieldOptions" } else { "props.timeInterpolation" };
                     let mut expected = Under {
                         premises: operands
                             .iter()
@@ -193,7 +193,7 @@ fn core_field_paths_compare_selection_and_explicit_link_operands() {
             ("clip.link", "toggle", "link"),
             ("clip.group", "group", "group"),
             ("clip.ungroup", "group", "group"),
-            ("clip.scaleToFrameSize", "toggle", "props.scale_to_frame"),
+            ("clip.scaleToFrameSize", "toggle", "props.scaleToFrame"),
         ] {
             assert!(compared_path(command, path));
             let spec = doc.commands().into_iter().find(|spec| spec.id == command).unwrap();

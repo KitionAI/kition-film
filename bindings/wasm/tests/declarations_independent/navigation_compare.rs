@@ -31,7 +31,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     COMMANDS.contains(&command)
         && path == if command.ends_with("selectAll") { if command.starts_with("project") { "all items" } else { "selection" } } else { "navigation" }
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x984f82474eb7d145
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xf25145dafc255f9b
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0xfd792e10d5e6441a
         && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x8a4d0060cba0f91e
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0xf1446837204154ad
@@ -107,14 +107,14 @@ fn expected(sequence: u64, command: &str, params: &Value, selected: &[u64], targ
         out.premises.push(if command.starts_with("project") { leaf(json!("project"), &["~itemIds"]) } else { leaf(json!(sequence), &["~clipIds"]) });
         return out;
     }
-    out.premises.push(leaf(json!(sequence), &["sequence.settings.settings.frame_rate"]));
+    out.premises.push(leaf(json!(sequence), &["sequence.settings.settings.frameRate"]));
     if command == "playhead.set"
         && params.get("timecode").is_some()
         && params.get("time").and_then(Value::as_i64).is_none()
         && params.get("frame").and_then(Value::as_i64).is_none()
         && params.get("seconds").and_then(Value::as_f64).is_none()
     {
-        out.premises.push(leaf(json!(sequence), &["sequence.settings.settings.drop_frame"]));
+        out.premises.push(leaf(json!(sequence), &["sequence.settings.settings.dropFrame"]));
     }
     if command == "playhead.end" {
         out.premises.push(leaf(json!(sequence), &["sequence.duration"]));

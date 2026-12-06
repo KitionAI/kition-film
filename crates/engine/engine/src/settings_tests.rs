@@ -120,7 +120,7 @@ fn every_schema_key_exists_with_a_valid_default() {
     assert_eq!(p.get("playback.stepManyFrames"), Some(json!(5)));
     assert_eq!(p.get("media.indeterminateTimebase"), Some(json!("29.97df")));
     assert_eq!(p.get("labels.colors.violet.color"), Some(json!("#380ea7")));
-    assert_eq!(p.get("labels.defaults.movie"), Some(json!("Iris")));
+    assert_eq!(p.get("labels.defaults.movie"), Some(json!("iris")));
     assert_eq!(p.get("audioHardware.bufferSize"), Some(json!(512)));
     assert_eq!(p.version, settings::PREFS_VERSION);
 }
@@ -223,7 +223,7 @@ fn prefs_set_validates_and_reset_works_per_category() {
     assert_eq!(s.prefs.playback.step_many_frames, 12);
     set(&mut s, "memory.frameCacheMb", json!(10_000_000));
     assert_eq!(s.prefs.memory.frame_cache_mb, 65_536);
-    set(&mut s, "labels.defaults.movie", json!("Rose"));
+    set(&mut s, "labels.defaults.movie", json!("rose"));
     set(&mut s, "timeline.autoScroll", json!("smoothScroll"));
     set(&mut s, "general.showToolTips", json!(false));
     s.prefs.general.recent_projects = vec!["/a.kfilm".into()];
@@ -333,10 +333,10 @@ fn label_defaults_names_and_colours() {
     let mut s = Session::default();
     let a = import_png(&mut s, &dir, "a.png", 32, 18);
     assert_eq!(s.project.item(a).unwrap().label, Label::Lavender);
-    set(&mut s, "labels.defaults.still", json!("Yellow"));
+    set(&mut s, "labels.defaults.still", json!("yellow"));
     let b = import_png(&mut s, &dir, "b.png", 32, 18);
     assert_eq!(s.project.item(b).unwrap().label, Label::Yellow);
-    set(&mut s, "labels.defaults.sequence", json!("Teal"));
+    set(&mut s, "labels.defaults.sequence", json!("teal"));
     let r = s.execute("sequence.new", json!({"name": "S"})).unwrap();
     let seq = ItemId(r["sequence"].as_u64().unwrap());
     assert_eq!(s.project.item(seq).unwrap().label, Label::Teal);

@@ -26,7 +26,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x984f82474eb7d145
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xf25145dafc255f9b
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0xf1446837204154ad
         && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == SOURCE_HASH
 }
@@ -99,25 +99,21 @@ fn marker_destinations_compare_program_source_split_and_missing_mark_fallbacks()
                     if source_path {
                         fields.push("kind".into());
                         fields.push(format!("props.common.split.{channel}{edge}"));
-                        fields.push(if source == sequence {
-                            format!("sequence.settings.mark_{}", edge.to_lowercase())
-                        } else {
-                            format!("props.media.mark_{}", edge.to_lowercase())
-                        });
+                        fields.push(if source == sequence { format!("sequence.settings.mark{edge}") } else { format!("props.media.mark{edge}") });
                     } else {
                         fields.extend([
                             format!("sequence.settings.split.{channel}{edge}"),
-                            format!("sequence.settings.mark_{}", edge.to_lowercase()),
-                            "sequence.settings.settings.frame_rate".into(),
+                            format!("sequence.settings.mark{edge}"),
+                            "sequence.settings.settings.frameRate".into(),
                         ]);
                     }
                     expected.premises.push(leaf(if source_path { source } else { sequence }, fields));
                 } else {
-                    let mut fields = vec!["sequence.settings.settings.frame_rate"];
+                    let mut fields = vec!["sequence.settings.settings.frameRate"];
                     match command {
-                        "marker.goToIn" => fields.push("sequence.settings.mark_in"),
+                        "marker.goToIn" => fields.push("sequence.settings.markIn"),
                         "marker.goToOut" => {
-                            fields.push("sequence.settings.mark_out");
+                            fields.push("sequence.settings.markOut");
                             if !marked {
                                 fields.push("sequence.duration");
                             }

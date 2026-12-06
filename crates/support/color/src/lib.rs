@@ -24,6 +24,7 @@ pub use transform::{DecodeTable, InputTransform, OutputTransform, REFERENCE_WHIT
 
 /// YUV ↔ RGB matrix coefficients.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Matrix {
     Bt601,
     #[default]
@@ -53,6 +54,7 @@ impl Matrix {
 
 /// Transfer characteristics.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Transfer {
     /// BT.709 / BT.1886 display (we use pure 2.4 gamma for display-referred decode, as NLEs do).
     #[default]
@@ -79,16 +81,22 @@ impl Transfer {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Primaries {
     #[default]
     Bt709,
+    /// BT.601 625-line (BT.470 System B, G).
+    #[serde(rename = "bt601Line625")]
     Bt601_625,
+    /// BT.601 525-line (SMPTE 170M).
+    #[serde(rename = "bt601Line525")]
     Bt601_525,
     Bt2020,
     P3D65,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Range {
     /// 16–235 (8-bit) "video" range.
     #[default]
@@ -98,6 +106,7 @@ pub enum Range {
 
 /// Colour metadata attached to frames.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ColorInfo {
     pub matrix: Matrix,
     pub transfer: Transfer,
@@ -111,9 +120,13 @@ pub struct ColorInfo {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HdrMetadata {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mastering_max_nits: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mastering_min_nits: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_cll: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_fall: Option<f32>,
 }
 

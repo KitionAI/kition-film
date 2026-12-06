@@ -33,7 +33,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     let first = selected.iter().filter_map(|id| q.find_item(*id).map(|(_, clip)| clip.start)).min();
     let ripple = command == "edit.rippleDelete";
     if copy {
-        answer.premises.push(leaf(seq, &["sequence.settings.settings.frame_rate"]));
+        answer.premises.push(leaf(seq, &["sequence.settings.settings.frameRate"]));
     }
     if (copy && session.state.copy_paste_sequence_markers) || (ripple && session.state.ripple_sequence_markers) {
         answer.premises.push(leaf(seq, &["sequence.markers"]));
@@ -45,7 +45,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 answer.premises.push(leaf(track.id.0, &[]).positions([position]));
             }
             if command != "edit.copy" && member || ripple {
-                answer.premises.push(leaf(track.id.0, if ripple { &["props.locked", "props.sync_lock"] } else { &["props.locked"] }));
+                answer.premises.push(leaf(track.id.0, if ripple { &["props.locked", "props.syncLock"] } else { &["props.locked"] }));
             }
             if ripple || member && !track.locked && command != "edit.copy" {
                 answer.premises.push(leaf(track.id.0, &["transitions"]));
@@ -71,7 +71,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
 fn paste_inputs(session: &Session, insert: bool, answer: &mut Under) {
     let Some(q) = session.active_sequence() else { return };
     let Some(seq) = session.state.active_sequence else { return };
-    answer.premises.push(leaf(seq.0, &["sequence.settings.settings.frame_rate", "~videoTrackOrder", "~audioTrackOrder"]));
+    answer.premises.push(leaf(seq.0, &["sequence.settings.settings.frameRate", "~videoTrackOrder", "~audioTrackOrder"]));
     if session.state.copy_paste_sequence_markers || insert && session.state.ripple_sequence_markers {
         answer.premises.push(leaf(seq.0, &["sequence.markers"]));
     }
@@ -93,7 +93,7 @@ fn paste_inputs(session: &Session, insert: bool, answer: &mut Under) {
         if !member && !insert {
             continue;
         }
-        answer.premises.push(leaf(track.id.0, if insert { &["props.locked", "props.sync_lock"] } else { &["props.locked"] }));
+        answer.premises.push(leaf(track.id.0, if insert { &["props.locked", "props.syncLock"] } else { &["props.locked"] }));
         if !member && (track.locked || !track.sync_lock) {
             continue;
         }

@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 /// One transcribed word.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Word {
     /// The word as written, with attached punctuation (`"Hello,"`). No surrounding spaces.
     pub text: String,
@@ -58,13 +59,14 @@ pub fn normalize_word(s: &str) -> String {
 
 /// A speaker label.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Speaker {
     pub name: String,
 }
 
 /// The transcript of one media item.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Transcript {
     /// ISO 639-1 code of the spoken language (`"en"`).
     pub language: String,

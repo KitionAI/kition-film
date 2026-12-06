@@ -89,7 +89,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             let fields = match item.kind {
                 ItemKind::Subclip { parent, .. } => {
                     current = Some(parent);
-                    vec!["kind", "props.parent", "props.range", "props.restrict_trims"]
+                    vec!["kind", "props.parent", "props.range", "props.restrictTrims"]
                 }
                 ItemKind::Media(_) => vec!["kind", "props.media.media"],
                 _ => vec!["kind"],

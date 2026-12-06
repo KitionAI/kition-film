@@ -67,7 +67,7 @@ fn source(project: &Project, id: ItemId, out: &mut Under) {
         // superset, including fields not used by the chosen method.
         out.premises.push(leaf(
             id.0,
-            &["kind", "props.media", "props.parent", "props.range", "props.restrict_trims", "props.width", "props.height", "props.rate", "sequence"],
+            &["kind", "props.media", "props.parent", "props.range", "props.restrictTrims", "props.width", "props.height", "props.rate", "sequence"],
         ));
         current = match project.item(id).map(|item| &item.kind) {
             Some(ItemKind::Subclip { parent, .. }) => Some(*parent),
@@ -154,7 +154,7 @@ fn sync_paths_compare_all_methods_source_routes_addresses_and_camera_defaults() 
                             if command == "clip.synchronize" {
                                 expected
                                     .premises
-                                    .push(leaf(sequence_id, &["sequence.settings.settings.frame_rate", "~videoTrackOrder", "~audioTrackOrder"]));
+                                    .push(leaf(sequence_id, &["sequence.settings.settings.frameRate", "~videoTrackOrder", "~audioTrackOrder"]));
                                 for track in sequence.all_tracks() {
                                     expected.premises.push(leaf(track.id.0, &["props.locked", "~clipOrder"]));
                                     for clip in &track.items {

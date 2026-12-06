@@ -25,7 +25,7 @@ pub fn under(session: &Session, command: &str) -> Option<Under> {
     let delta = if vertical {
         Tick::ZERO
     } else {
-        answer.premises.push(leaf(sequence.0, ["sequence.settings.settings.frame_rate"]));
+        answer.premises.push(leaf(sequence.0, ["sequence.settings.settings.frameRate"]));
         if session.state.linked_selection {
             for clip in &session.state.selection {
                 answer.premises.push(leaf(clip.0, ["link", "~linkedGroup"]));

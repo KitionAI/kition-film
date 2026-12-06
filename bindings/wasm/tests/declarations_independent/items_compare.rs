@@ -21,7 +21,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x984f82474eb7d145
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xf25145dafc255f9b
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xc694e5f50447828d
 }
 
@@ -96,7 +96,7 @@ fn item_commands_compare_explicit_selection_precedence_all_kinds_and_subclip_rou
                             let Some(item) = next.and_then(|id| project.item(ItemId(id))) else { break };
                             let mut fields = vec!["kind"];
                             next = if let ItemKind::Subclip { parent, restrict_trims, .. } = &item.kind {
-                                fields.extend(["props.parent", "props.restrict_trims"]);
+                                fields.extend(["props.parent", "props.restrictTrims"]);
                                 if *restrict_trims {
                                     fields.push("props.range.start");
                                 }
@@ -114,7 +114,7 @@ fn item_commands_compare_explicit_selection_precedence_all_kinds_and_subclip_rou
                             fields.extend(match &item.kind {
                                 ItemKind::Sequence(_) => vec!["sequence"],
                                 ItemKind::Media(_) => vec!["props.media"],
-                                ItemKind::Subclip { .. } => vec!["props.parent", "props.range", "props.restrict_trims"],
+                                ItemKind::Subclip { .. } => vec!["props.parent", "props.range", "props.restrictTrims"],
                                 ItemKind::AdjustmentLayer { .. } => vec!["props.width", "props.height", "props.rate", "props.duration"],
                                 ItemKind::Graphic { .. } => vec!["props.width", "props.height", "props.rate"],
                             });

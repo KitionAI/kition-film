@@ -38,7 +38,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         }
         return Some(answer);
     }
-    answer.premises.push(leaf(seq.0, &["sequence.settings.settings.frame_rate", "~videoTrackOrder", "~audioTrackOrder"]));
+    answer.premises.push(leaf(seq.0, &["sequence.settings.settings.frameRate", "~videoTrackOrder", "~audioTrackOrder"]));
     let mut destinations = BTreeSet::new();
     for id in &ids {
         answer.premises.push(Premise::on(json!(id.0)));

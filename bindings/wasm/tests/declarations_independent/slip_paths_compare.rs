@@ -17,7 +17,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x984f82474eb7d145
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xf25145dafc255f9b
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0xfd792e10d5e6441a
         && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x8a4d0060cba0f91e
 }
@@ -36,8 +36,8 @@ fn bounds(project: &Project, id: ItemId, want: &mut Under) {
     for _ in 0..=16 {
         let item = project.item(current).unwrap();
         let (fields, next) = match &item.kind {
-            ItemKind::Subclip { restrict_trims: true, .. } => (vec!["kind", "props.restrict_trims", "props.range"], None),
-            ItemKind::Subclip { parent, .. } => (vec!["kind", "props.restrict_trims", "props.parent"], Some(*parent)),
+            ItemKind::Subclip { restrict_trims: true, .. } => (vec!["kind", "props.restrictTrims", "props.range"], None),
+            ItemKind::Subclip { parent, .. } => (vec!["kind", "props.restrictTrims", "props.parent"], Some(*parent)),
             ItemKind::Media(media) => {
                 let mut fields = vec!["kind", "props.media.info.kind"];
                 if !matches!(media.info.kind, kition_film_media::MediaKind::Still | kition_film_media::MediaKind::Synthetic) {
@@ -117,7 +117,7 @@ fn slips_compare_all_keys_link_closures_restricted_routes_frame_holds_and_delta_
                         let mut targets = base.clone();
                         let mut want = Under::default();
                         if !direct || !ticks {
-                            want.premises.push(leaf(sequence, ["sequence.settings.settings.frame_rate"]));
+                            want.premises.push(leaf(sequence, ["sequence.settings.settings.frameRate"]));
                         }
                         if linked {
                             for id in &base {
@@ -140,7 +140,7 @@ fn slips_compare_all_keys_link_closures_restricted_routes_frame_holds_and_delta_
                         targets.dedup();
                         for id in targets {
                             let clip = q.all_tracks().flat_map(|track| &track.items).find(|clip| clip.id.0 == id).unwrap();
-                            want.premises.push(leaf(id, ["item", "sourceIn", "speed", "props.frame_hold", "link"]).positions(["duration"]));
+                            want.premises.push(leaf(id, ["item", "sourceIn", "speed", "props.frameHold", "link"]).positions(["duration"]));
                             if clip.frame_hold.is_none() {
                                 bounds(&project, clip.item, &mut want);
                             }

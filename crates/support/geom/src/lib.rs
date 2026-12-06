@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::ops::{Add, Mul, Sub};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Vec2 {
     pub x: f64,
     pub y: f64,
@@ -43,6 +44,7 @@ impl Mul<f64> for Vec2 {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Rect {
     pub x: f64,
     pub y: f64,
@@ -85,6 +87,7 @@ impl Rect {
 
 /// Affine transform `[a c e; b d f; 0 0 1]` mapping (x, y) → (a x + c y + e, b x + d y + f).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Affine {
     pub a: f64,
     pub b: f64,

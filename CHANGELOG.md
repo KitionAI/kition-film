@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Project files follow kition-sdk's document rules (`KitModel` M25 to M30, `KitLinks` LR-S1): the
+  `.kfilm` is kition-sdk's Kition document file; it holds no bytes (a LUT's text is an asset
+  reference, and a package carries the bytes as `assets/<sha256>`); a media file and its proxy are
+  stored links; every stored value has lower camelCase names and words, a `kind` on every value of
+  several shapes and no `null`; a mask's opacity is stored as a fraction. Projects written before
+  do not open.
 - View state: the host keeps `{ v: 1, page, view }`: `page` is the sequence shown
   (`sequence:<id>`, the name every kit gives the page shown), written at once when another sequence
   is shown, a second after zoom and scroll rest, when the page goes away and after each save.

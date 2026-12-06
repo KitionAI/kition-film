@@ -49,14 +49,14 @@ fn subclip_edits_compare_target_precedence_conversion_and_every_range_spelling()
                     if let Some(target) = target {
                         want.premises.push(
                             Premise::on(json!(target))
-                                .fields(["kind", "props.parent", "props.range", "props.restrict_trims"])
+                                .fields(["kind", "props.parent", "props.range", "props.restrictTrims"])
                                 .positions(Vec::<String>::new()),
                         );
                         if target == subclip {
                             let fields = if convert {
                                 vec!["kind", "props.media"]
                             } else if (mask & 1 == 0 && mask & 4 != 0) || (mask & 2 == 0 && mask & 8 != 0) {
-                                vec!["kind", "props.media.interpret.frame_rate", "props.media.info.video.frame_rate"]
+                                vec!["kind", "props.media.interpret.frameRate", "props.media.info.video.frameRate"]
                             } else {
                                 vec![]
                             };

@@ -51,7 +51,7 @@ async fn a_colleagues_change_of_another_clip_applies_and_others_names_that_clip_
     assert_eq!(others["by"], json!(["outside"]), "{ran}");
     assert_eq!(ids(&others["changed"]), [theirs.to_string()], "others names the colleague's clip alone: {others}");
     // kition-sdk tells a json value at its leaves.
-    assert_eq!(entry(&others["changed"], &theirs.to_string())["fields"], json!(["effects.1.params.opacity.value.Float"]), "{others}");
+    assert_eq!(entry(&others["changed"], &theirs.to_string())["fields"], json!(["effects.1.params.opacity.value.value"]), "{others}");
     for list in ["created", "moved", "deleted"] {
         assert!(ids(&others[list]).is_empty(), "{others}");
     }

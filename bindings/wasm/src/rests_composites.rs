@@ -29,18 +29,18 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         answer.premises.push(leaf(
             json!(id.0),
             &[
-                "sequence.settings.mark_in",
-                "sequence.settings.mark_out",
-                "sequence.settings.settings.sample_rate",
-                "sequence.settings.settings.frame_rate",
-                "sequence.settings.settings.drop_frame",
+                "sequence.settings.markIn",
+                "sequence.settings.markOut",
+                "sequence.settings.settings.sampleRate",
+                "sequence.settings.settings.frameRate",
+                "sequence.settings.settings.dropFrame",
                 "~audioTrackOrder",
             ],
         ));
         answer.premises.push(leaf(json!("project"), &["~voiceoverOptions"]));
         answer
             .premises
-            .extend(sequence.audio_tracks.iter().map(|track| leaf(json!(track.id.0), &["props.locked", "props.mixer.record_arm", "props.name"])));
+            .extend(sequence.audio_tracks.iter().map(|track| leaf(json!(track.id.0), &["props.locked", "props.mixer.recordArm", "props.name"])));
         return Some(answer);
     }
     // Each sound can grow the lane list and change the next sound's free-lane
@@ -82,7 +82,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                     "props.media",
                     "props.parent",
                     "props.range",
-                    "props.restrict_trims",
+                    "props.restrictTrims",
                     "props.width",
                     "props.height",
                     "props.rate",

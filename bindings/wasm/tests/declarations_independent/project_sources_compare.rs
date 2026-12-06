@@ -40,7 +40,7 @@ fn route(project: &Project, mut item: ItemId, want: &mut Under) {
         let Some(source) = project.item(item) else { break };
         match &source.kind {
             ItemKind::Subclip { parent, .. } => {
-                want.premises.push(leaf(item.0, &["kind", "props.parent", "props.range", "props.restrict_trims"]));
+                want.premises.push(leaf(item.0, &["kind", "props.parent", "props.range", "props.restrictTrims"]));
                 item = *parent;
             }
             ItemKind::Media(_) => {
@@ -75,7 +75,7 @@ fn expected(project: &Project, seq: u64, timeline: &[u64], selected: &[u64], mon
     let clip = p.get("clip").and_then(Value::as_u64).or_else(|| if item.is_none() && source.is_none() { timeline.first().copied() } else { None });
     if let Some(id) = clip {
         want.premises
-            .push(leaf(id, &["item", "sourceIn", "speed", "reverse", "props.frame_hold", "props.name", "props.label"]).positions(["duration"]));
+            .push(leaf(id, &["item", "sourceIn", "speed", "reverse", "props.frameHold", "props.name", "props.label"]).positions(["duration"]));
         if let Some((_, clip)) = project.sequence(ItemId(seq)).unwrap().find_item(ClipId(id)) {
             route(project, clip.item, &mut want);
         }
@@ -148,7 +148,7 @@ fn sequences_from_clips_compare_copied_sources_first_parent_and_bounded_subclip_
                         .extend(super::new_sequence_compare::expected(&project, &json!({"fromItem":id,"name":"Given"}), false, &[]).premises);
                     if index == 0 {
                         let root = project.resolve_media(ItemId(*id)).unwrap().0;
-                        want.premises.push(leaf(root.0, &["props.media.info.video.frame_rate", "props.media.info.audio_streams.0.sample_rate"]));
+                        want.premises.push(leaf(root.0, &["props.media.info.video.frameRate", "props.media.info.audioStreams.0.sampleRate"]));
                     }
                 }
             }

@@ -95,7 +95,7 @@ fn navigation_compares_caption_addresses_visibility_timebases_and_following_sele
                             let mut fields = vec!["~captionTrackOrder".to_owned()];
                             let navigation = matches!(command, "caption.next" | "caption.previous");
                             if navigation || command == "caption.goTo" {
-                                fields.push("sequence.settings.settings.frame_rate".into());
+                                fields.push("sequence.settings.settings.frameRate".into());
                             }
                             let array = params.get("captions").and_then(Value::as_array);
                             let explicit = params.get("caption").and_then(Value::as_u64).or_else(|| {

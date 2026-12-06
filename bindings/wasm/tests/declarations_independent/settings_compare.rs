@@ -52,14 +52,14 @@ fn sequence_settings_compare_every_patch_subset_resize_branch_and_motion_inputs(
     let keys = [
         ("width", "width", json!(640)),
         ("height", "height", json!(360)),
-        ("fps", "frame_rate", json!(29.97)),
-        ("sampleRate", "sample_rate", json!(44100)),
-        ("mix", "audio_master", json!("Mono")),
-        ("dropFrame", "drop_frame", json!(true)),
-        ("maxRenderQuality", "max_render_quality", json!(true)),
+        ("fps", "frameRate", json!(29.97)),
+        ("sampleRate", "sampleRate", json!(44100)),
+        ("mix", "audioMaster", json!("Mono")),
+        ("dropFrame", "dropFrame", json!(true)),
+        ("maxRenderQuality", "maxRenderQuality", json!(true)),
         ("workingSpace", "color.working", json!("rec2100-pq")),
-        ("wideGamut", "color.wide_gamut", json!(true)),
-        ("autoToneMap", "color.auto_tone_map", json!(false)),
+        ("wideGamut", "color.wideGamut", json!(true)),
+        ("autoToneMap", "color.autoToneMap", json!(false)),
         ("name", "name", json!("Assigned")),
     ];
     for (command, path) in &PATHS[..2] {
@@ -68,7 +68,7 @@ fn sequence_settings_compare_every_patch_subset_resize_branch_and_motion_inputs(
             for subset in 0..(1usize << keys.len()) {
                 let scale = *path == "scale-motion";
                 let mut params = json!({"scaleMotion":scale});
-                let mut fields = vec!["sequence.settings.settings.working_space".to_owned(), "sequence.settings.settings.color.working".to_owned()];
+                let mut fields = vec!["sequence.settings.settings.workingSpace".to_owned(), "sequence.settings.settings.color.working".to_owned()];
                 for (index, (param, field, value)) in keys.iter().enumerate() {
                     if subset & (1 << index) == 0 {
                         continue;
@@ -84,10 +84,10 @@ fn sequence_settings_compare_every_patch_subset_resize_branch_and_motion_inputs(
                 }
                 let resizing = !same_size && (params.get("width").is_some() || params.get("height").is_some());
                 if resizing || params.get("fps").is_some() {
-                    fields.extend(["width", "height", "frame_rate", "preset"].map(|field| format!("sequence.settings.settings.{field}")));
+                    fields.extend(["width", "height", "frameRate", "preset"].map(|field| format!("sequence.settings.settings.{field}")));
                 }
                 if params.get("dropFrame").is_some() && params.get("fps").is_none() {
-                    fields.push("sequence.settings.settings.frame_rate".into());
+                    fields.push("sequence.settings.settings.frameRate".into());
                 }
                 if resizing && scale {
                     fields.push("~motionScale".into());
@@ -129,11 +129,11 @@ fn color_settings_compare_patch_subsets_native_types_and_label_normalization() {
         for wide in [None, Some(Value::Null), Some(json!(false)), Some(json!(true))] {
             for tone in [None, Some(Value::Null), Some(json!(false)), Some(json!(true))] {
                 let mut params = json!({});
-                let mut fields = vec!["sequence.settings.settings.working_space", "sequence.settings.settings.color.working"];
+                let mut fields = vec!["sequence.settings.settings.workingSpace", "sequence.settings.settings.color.working"];
                 for (key, value, field) in [
                     ("workingSpace", &working, "sequence.settings.settings.color.working"),
-                    ("wideGamut", &wide, "sequence.settings.settings.color.wide_gamut"),
-                    ("autoToneMap", &tone, "sequence.settings.settings.color.auto_tone_map"),
+                    ("wideGamut", &wide, "sequence.settings.settings.color.wideGamut"),
+                    ("autoToneMap", &tone, "sequence.settings.settings.color.autoToneMap"),
                 ] {
                     if let Some(value) = value {
                         params[key] = value.clone();

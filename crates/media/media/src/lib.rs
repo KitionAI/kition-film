@@ -51,6 +51,7 @@ pub enum MediaError {
 pub type Result<T> = std::result::Result<T, MediaError>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum MediaKind {
     /// Video, possibly with audio.
     Movie,
@@ -61,6 +62,7 @@ pub enum MediaKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct VideoStreamInfo {
     pub width: u32,
     pub height: u32,
@@ -71,6 +73,7 @@ pub struct VideoStreamInfo {
     pub color: ColorInfo,
     pub has_alpha: bool,
     /// Bitrate in bits/s when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bitrate: Option<u64>,
     /// HDR static metadata (mastering display, content light level) when the file carries it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -81,19 +84,23 @@ pub struct VideoStreamInfo {
 pub const MAX_AUDIO_STREAMS: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AudioStreamInfo {
     pub sample_rate: u32,
     pub channels: u32,
     pub codec: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bits_per_sample: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaInfo {
     pub name: String,
     pub kind: MediaKind,
     /// Media duration. Stills report a default duration (the still-image default preference).
     pub duration: Tick,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<VideoStreamInfo>,
     /// Every audio stream the container carries, in file order. Stream 0 is the one
     /// [`MediaSource::audio`] reads; the others are read with [`MediaSource::audio_stream`].
@@ -103,7 +110,9 @@ pub struct MediaInfo {
     pub audio_streams: Vec<AudioStreamInfo>,
     pub container: String,
     /// Timecode of the first frame (in frames at `video.frame_rate`), if the file carries one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_timecode: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_size: Option<u64>,
 }
 

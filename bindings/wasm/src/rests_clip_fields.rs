@@ -56,11 +56,11 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         return Some(Under { premises, ..Default::default() });
     }
     let leaf = match command {
-        "clip.fieldOptions" => "props.field_options",
+        "clip.fieldOptions" => "props.fieldOptions",
         "clip.setTimeInterpolation"
         | "clip.timeInterpolation.frameSampling"
         | "clip.timeInterpolation.frameBlending"
-        | "clip.timeInterpolation.opticalFlow" => "props.time_interpolation",
+        | "clip.timeInterpolation.opticalFlow" => "props.timeInterpolation",
         _ => return None,
     };
     let clips: Vec<_> = kition_film_engine::commands::clips_p(session, params).into_iter().map(|id| id.0).collect();

@@ -80,9 +80,9 @@ fn expected(project: &Project, sequence: u64, command: &str, base: &[u64], linke
         want.premises.push(leaf(from.0, ["name", "props.common.label"]));
         if matches!(project.item(from).unwrap().kind, ItemKind::Sequence(_)) {
             want.premises
-                .push(leaf(from.0, ["duration", "sequence.settings.mark_in", "sequence.settings.mark_out", "sequence.settings.settings.frame_rate"]));
+                .push(leaf(from.0, ["duration", "sequence.settings.markIn", "sequence.settings.markOut", "sequence.settings.settings.frameRate"]));
         }
-        want.premises.push(leaf(sequence, ["sequence.settings.settings.frame_rate"]));
+        want.premises.push(leaf(sequence, ["sequence.settings.settings.frameRate"]));
         let (video, audio) = if let Some((_, media, _)) = project.resolve_media(from) {
             (media.info.has_video(), media.info.has_audio())
         } else {
@@ -97,9 +97,9 @@ fn expected(project: &Project, sequence: u64, command: &str, base: &[u64], linke
             let mut fields = Vec::new();
             let mut positions = vec!["clips"];
             if accepts {
-                fields.extend(["item", "sourceIn", "props.name", "props.label", "props.frame_hold", "props.multicam", "speed"]);
+                fields.extend(["item", "sourceIn", "props.name", "props.label", "props.frameHold", "props.multicam", "speed"]);
                 if track.kind == TrackKind::Audio {
-                    fields.push("props.source_channels");
+                    fields.push("props.sourceChannels");
                 }
                 positions.push("duration");
                 if command == "clip.replaceFromSourceMatchFrame" {

@@ -16,6 +16,7 @@ use crate::{ItemId, Sequence, TrackId};
 
 /// How a multi-camera source sequence plays audio (Create Multi-Camera Source Sequence ▸ Audio).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum MulticamAudio {
     /// The audio of camera 1 (plus audio-only clips); the other cameras' audio tracks are muted.
     #[default]
@@ -47,10 +48,12 @@ impl MulticamAudio {
 
 /// One camera angle of a multi-camera source sequence.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Camera {
     pub name: String,
     /// The angle's video track (None for an audio-only source, which is never an angle of the
     /// grid but is mixed in).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_track: Option<TrackId>,
     /// The angle's audio tracks.
     #[serde(default)]
@@ -69,6 +72,7 @@ fn yes() -> bool {
 
 /// [`Sequence::multicam`](crate::Sequence::multicam): what makes a sequence a multi-camera source.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MulticamSource {
     /// Angles in camera order (angle `n` = `cameras[n]`). Audio-only sources come last and have no
     /// video track.
@@ -122,6 +126,7 @@ impl MulticamSource {
 
 /// [`TrackItem::multicam`](crate::TrackItem::multicam): the angle a multi-camera clip shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MulticamSel {
     /// Multi-Camera ▸ Enable. Off: the clip plays like any nested sequence.
     pub enabled: bool,
@@ -132,8 +137,10 @@ pub struct MulticamSel {
 
 /// [`Sequence::merged`](crate::Sequence::merged): what makes a sequence a merged clip.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MergedClip {
     /// The video clip (None: audio-only merge).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<ItemId>,
     pub audio: Vec<ItemId>,
     /// How the clips were synchronised.

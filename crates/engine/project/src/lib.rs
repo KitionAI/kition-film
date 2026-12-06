@@ -58,6 +58,7 @@ id_type!(MarkerId);
 
 /// Label colours (names from the Label menu; values are our own).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Label {
     Violet,
     Iris,
@@ -179,8 +180,11 @@ pub enum MediaRef {
 
 /// Overrides applied when interpreting footage (Modify ▸ Interpret Footage).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Interpretation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame_rate: Option<FrameRate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub par: Option<(u32, u32)>,
     pub ignore_alpha: bool,
     pub invert_alpha: bool,
@@ -196,6 +200,7 @@ pub struct Interpretation {
 /// Modify ▸ Audio Channels: the clip channel format and, per audio clip, the source channels it
 /// plays (0-based). A mono clip has one channel (played on both sides); a stereo clip two.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AudioChannelMap {
     pub format: AudioChannels,
     pub clips: Vec<Vec<u16>>,
@@ -216,12 +221,15 @@ impl AudioChannelMap {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaClip {
     pub media: MediaRef,
     pub info: MediaInfo,
     pub interpret: Interpretation,
     /// Source in/out marks (media time).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark_in: Option<Tick>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark_out: Option<Tick>,
     pub markers: Vec<Marker>,
     /// Made offline on purpose (Make Offline / Offline All): renders the offline slate even if
@@ -229,6 +237,7 @@ pub struct MediaClip {
     /// engine's media pool), so a project whose media comes back needs no change.
     pub offline: bool,
     /// Proxy media, if attached.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proxy: Option<MediaRef>,
     /// Size and content fingerprint of the file when it was imported (or last linked); relinking
     /// checks a candidate against it. None for generators and projects from older builds.
@@ -240,6 +249,7 @@ pub struct MediaClip {
 /// (a 64-bit hash of the size, the first MiB and the last MiB). Cheap to compute on any file and
 /// enough to tell a moved original from a different file with the same name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MediaIdentity {
     pub size: u64,
     /// Hex-encoded in JSON (`"9f3c…"`), so the value survives JavaScript readers.
@@ -267,7 +277,9 @@ impl MediaClip {
     }
 }
 
+/// What an item is; its JSON names the shape by `kind` (`{"kind":"subclip","parent":7,…}`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[allow(clippy::large_enum_variant)]
 pub enum ItemKind {
     Media(MediaClip),
@@ -298,6 +310,7 @@ pub enum ItemKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectItem {
     pub id: ItemId,
     pub name: String,
@@ -391,13 +404,16 @@ impl ProjectItem {
     }
 }
 
+/// An entry of a bin: `{"kind":"item","item":id}` or `{"kind":"bin",…}`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(into = "stored::BinEntryForm", from = "stored::BinEntryForm")]
 pub enum BinEntry {
     Item(ItemId),
     Bin(Bin),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Bin {
     pub id: BinId,
     pub name: String,
@@ -469,6 +485,7 @@ impl Bin {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum MarkerKind {
     #[default]
     Comment,
@@ -481,6 +498,7 @@ pub enum MarkerKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Marker {
     pub id: MarkerId,
     pub start: Tick,
@@ -492,6 +510,7 @@ pub struct Marker {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum TrackKind {
     #[default]
     Video,
@@ -499,6 +518,7 @@ pub enum TrackKind {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum AudioChannels {
     Mono,
     #[default]
@@ -513,6 +533,7 @@ fn is_zero_stream(stream: &usize) -> bool {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TrackItem {
     pub id: ClipId,
     pub item: ItemId,
@@ -530,9 +551,9 @@ pub struct TrackItem {
     pub reverse: bool,
     pub enabled: bool,
     /// Linked partner items (video ↔ audio of the same source).
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none", default)]
     pub link: Option<u64>,
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none", default)]
     pub group: Option<u64>,
     pub effects: Vec<EffectInstance>,
     #[serde(default)]
@@ -541,7 +562,7 @@ pub struct TrackItem {
     #[serde(default)]
     pub gain_db: f64,
     /// Frame hold: media time frozen (Frame Hold Options).
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none", default)]
     pub frame_hold: Option<Tick>,
     /// Scale to frame size (Set to Frame Size / Scale to Frame Size).
     #[serde(default)]
@@ -702,6 +723,7 @@ fn param_eq_default(v: &ParamValue, d: &ParamValue) -> bool {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum TransitionAlign {
     #[default]
     CenterAtCut,
@@ -711,6 +733,7 @@ pub enum TransitionAlign {
 
 /// A transition on a track. `at` is the cut point (or clip edge for single-sided transitions).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Transition {
     pub id: TransitionId,
     pub effect: EffectInstance,
@@ -718,7 +741,9 @@ pub struct Transition {
     pub start: Tick,
     pub duration: Tick,
     /// Outgoing clip (left) and incoming clip (right); one may be None (fade from/to nothing).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<ClipId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<ClipId>,
     pub align: TransitionAlign,
     #[serde(default)]
@@ -742,6 +767,7 @@ impl Transition {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Track {
     pub id: TrackId,
     pub kind: TrackKind,
@@ -840,6 +866,7 @@ impl Track {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SequenceSettings {
     pub width: u32,
     pub height: u32,
@@ -922,14 +949,18 @@ impl SequenceSettings {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Sequence {
     pub settings: SequenceSettings,
     pub video_tracks: Vec<Track>,
     pub audio_tracks: Vec<Track>,
     pub markers: Vec<Marker>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark_in: Option<Tick>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark_out: Option<Tick>,
     /// Work area bar (optional; hidden by default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work_area: Option<TimeRange>,
     /// Timecode of the first frame (frames), "Start Time" in Sequence settings.
     pub start_timecode: i64,
@@ -965,9 +996,13 @@ pub struct Sequence {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct SplitMarks {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_in: Option<Tick>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_out: Option<Tick>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_in: Option<Tick>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_out: Option<Tick>,
 }
 
@@ -1090,6 +1125,7 @@ pub(crate) fn bounded_time_range(start: Tick, duration: Tick) -> bool {
 
 /// Project-level settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectSettings {
     pub renderer: String,
     pub video_display: kition_film_time::TimeDisplay,
@@ -1132,11 +1168,15 @@ fn capture_format_default() -> String {
 #[serde(default, rename_all = "camelCase")]
 pub struct ScratchDisks {
     /// Captured and Generated media: proxies (when no ingest destination is set), Extract Audio.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub captured: Option<String>,
     /// Video and audio render previews (`<dir>/<project name>`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_previews: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_previews: Option<String>,
     /// Project Auto Save versions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_save: Option<String>,
 }
 
@@ -1148,6 +1188,7 @@ pub struct IngestSettings {
     pub action: IngestAction,
     /// Destination folder for copies, transcodes and proxies (None = next to the media:
     /// `<media dir>/Proxies` for proxies, `<media dir>/Ingest` for copies and transcodes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub destination: Option<String>,
     /// Proxy / transcode preset id (the engine's `proxies::PRESETS`); empty = the default.
     pub preset: String,
@@ -1186,6 +1227,7 @@ impl Default for ProjectSettings {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Project {
     pub name: String,
     pub settings: ProjectSettings,
@@ -1264,11 +1306,12 @@ pub struct ProjectView {
 
 /// A LUT imported into the project (`lut.import`). The Color effect refers to it as `lib:<id>`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectLut {
     pub id: String,
     pub name: String,
     /// Where it was imported from (informational).
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none", default)]
     pub source_path: Option<String>,
     /// `cube` or `3dl`.
     pub format: String,
@@ -1850,16 +1893,17 @@ mod tests {
 
     #[test]
     fn point_params_keep_auto_through_json_and_no_other_point_reads_null() {
-        // serde_json writes NaN as `null`; a point parameter reads it back as NaN ("auto")
+        // A point parameter's "auto" coordinate (NaN) is left out of its JSON, never `null`, and
+        // reads back as NaN ("auto")
         let json = serde_json::to_string(&ParamValue::Vec2(Vec2::new(f64::NAN, 540.0))).unwrap();
-        assert_eq!(json, r#"{"Vec2":{"x":null,"y":540.0}}"#);
+        assert_eq!(json, r#"{"kind":"point","y":540.0}"#);
         let v = serde_json::from_str::<ParamValue>(&json).unwrap().as_vec2().unwrap();
         assert!(v.x.is_nan() && v.y == 540.0);
-        let both = serde_json::from_str::<ParamValue>(r#"{"Vec2":{"x":null,"y":null}}"#).unwrap().as_vec2().unwrap();
+        let both = serde_json::from_str::<ParamValue>(r#"{"kind":"point"}"#).unwrap().as_vec2().unwrap();
         assert!(both.x.is_nan() && both.y.is_nan());
-        assert_eq!(serde_json::from_str::<ParamValue>(r#"{"Vec2":{"x":1.5,"y":-2}}"#).unwrap(), ParamValue::Vec2(Vec2::new(1.5, -2.0)));
-        // anything else is still an error, and so is a missing coordinate
-        for bad in [r#"{"Vec2":{"x":"a","y":0}}"#, r#"{"Vec2":{"x":0}}"#, r#"{"Vec2":null}"#, r#"{"Float":null}"#] {
+        assert_eq!(serde_json::from_str::<ParamValue>(r#"{"kind":"point","x":1.5,"y":-2}"#).unwrap(), ParamValue::Vec2(Vec2::new(1.5, -2.0)));
+        // anything else is still an error
+        for bad in [r#"{"kind":"point","x":"a","y":0}"#, r#"{"kind":"float","value":null}"#, r#"{"kind":"float"}"#] {
             assert!(serde_json::from_str::<ParamValue>(bad).is_err(), "{bad}");
         }
         // only point parameters: a `null` coordinate in a mask vertex (or any other point) is damage
@@ -1868,7 +1912,7 @@ mod tests {
         assert!(serde_json::from_value::<MaskPath>(path.clone()).is_ok());
         path["vertices"][0]["p"]["x"] = serde_json::Value::Null;
         assert!(serde_json::from_value::<MaskPath>(path.clone()).is_err());
-        assert!(serde_json::from_value::<ParamValue>(serde_json::json!({ "Path": path })).is_err());
+        assert!(serde_json::from_value::<ParamValue>(serde_json::json!({ "kind": "path", "path": path })).is_err());
     }
 
     #[test]

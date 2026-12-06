@@ -43,7 +43,7 @@ fn motion_expected(project: &Project, sequence: u64, selection: &[u64]) -> Under
             expected.premises.push(Premise::on(json!(id)).fields(Vec::<String>::new()).positions(["clips"]));
             continue;
         }
-        let mut fields: Vec<String> = ["sourceIn", "speed", "reverse", "props.frame_hold"].map(str::to_owned).to_vec();
+        let mut fields: Vec<String> = ["sourceIn", "speed", "reverse", "props.frameHold"].map(str::to_owned).to_vec();
         // Effect ids before the first Motion determine which parameter is read;
         // a missing terminal slot also protects an appended Motion instance.
         let mut found = false;

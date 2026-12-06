@@ -39,7 +39,7 @@ fn expected(project: &Project, seq: u64, command: &str, selected: &[u64], linked
             .unwrap_or_else(|| p.get("clip").and_then(Value::as_u64).map(|id| vec![id]).unwrap_or_else(|| selected.to_vec()))
     };
     let ids = if roll { base.clone() } else { operands(q, &base, linked, &mut want) };
-    want.premises.push(leaf(seq, &["sequence.settings.settings.frame_rate"]));
+    want.premises.push(leaf(seq, &["sequence.settings.settings.frameRate"]));
     let mut bounded = ids.clone();
     if slide {
         for id in &ids {
@@ -109,7 +109,7 @@ fn expected(project: &Project, seq: u64, command: &str, selected: &[u64], linked
         });
     }
     for track in q.all_tracks() {
-        want.premises.push(leaf(track.id.0, &["props.locked", "props.sync_lock"]));
+        want.premises.push(leaf(track.id.0, &["props.locked", "props.syncLock"]));
         want.premises.extend(
             track
                 .transitions

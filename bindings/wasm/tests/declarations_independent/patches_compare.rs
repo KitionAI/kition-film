@@ -62,7 +62,7 @@ fn every_track_patch_combination_compares_fields_address_and_editor_inputs() {
     // in the active sequence. No omitted property or track content is consumed.
     let fields = [
         ("locked", "props.locked", json!(true)),
-        ("syncLock", "props.sync_lock", json!(false)),
+        ("syncLock", "props.syncLock", json!(false)),
         ("enabled", "props.enabled", json!(false)),
         ("muted", "props.muted", json!(true)),
         ("solo", "props.solo", json!(true)),
@@ -111,11 +111,11 @@ fn every_supplied_field_combination_has_exact_patch_premises() {
             "file.projectSettings.general",
             vec![
                 ("renderer", "settings.renderer", json!("software")),
-                ("videoDisplay", "settings.video_display", json!("timecode")),
-                ("audioDisplay", "settings.audio_display_samples", json!("samples")),
-                ("captureFormat", "settings.capture_format", json!("DV")),
-                ("titleSafe", "settings.title_safe", json!([20, 20])),
-                ("actionSafe", "settings.action_safe", json!([10, 10])),
+                ("videoDisplay", "settings.videoDisplay", json!("timecode")),
+                ("audioDisplay", "settings.audioDisplaySamples", json!("samples")),
+                ("captureFormat", "settings.captureFormat", json!("DV")),
+                ("titleSafe", "settings.titleSafe", json!([20, 20])),
+                ("actionSafe", "settings.actionSafe", json!([10, 10])),
             ],
         ),
         (

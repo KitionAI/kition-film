@@ -26,7 +26,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/mixer.rs")) == 0xadcbca8be98f1bfa
-        && hash(include_str!("../../../../crates/engine/project/src/mixer.rs")) == 0x40bf304fe0bf571d
+        && hash(include_str!("../../../../crates/engine/project/src/mixer.rs")) == 0x02a6bc1046f2aaf2
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -58,7 +58,7 @@ fn strip_field(sequence: u64, strip: Option<u64>, name: &str) -> Option<Premise>
     }
     let physical = match name {
         "volumeDb" => "sequence.masterVolumeDb".into(),
-        "props.channels" => "sequence.settings.settings.audio_master".into(),
+        "props.channels" => "sequence.settings.settings.audioMaster".into(),
         "effects" => "sequence.masterEffects".into(),
         s if s.starts_with("effects.") => s.replacen("effects.", "sequence.masterEffects.", 1),
         s if s.starts_with("props.mixer") => s.replacen("props.mixer", "sequence.mixer", 1),
@@ -130,10 +130,10 @@ fn mixer_patches_compare_all_assignments_aliases_master_storage_and_routing() {
         ("pan", "pan", json!(25)),
         ("muted", "props.muted", json!(true)),
         ("solo", "props.solo", json!(true)),
-        ("recordArm", "props.mixer.record_arm", json!(true)),
-        ("soloSafe", "props.mixer.solo_safe", json!(true)),
+        ("recordArm", "props.mixer.recordArm", json!(true)),
+        ("soloSafe", "props.mixer.soloSafe", json!(true)),
         ("mode", "props.mixer.mode", json!("Off")),
-        ("inputMap", "props.mixer.input_map", json!("Swap")),
+        ("inputMap", "props.mixer.inputMap", json!("Swap")),
         ("channels", "props.channels", json!("Mono")),
         ("output", "props.mixer.output", Value::Null),
     ];
@@ -229,11 +229,9 @@ fn inserts_sends_and_lanes_compare_index_fields_parameter_types_and_keyframe_rou
                                 }
                                 "mixer.setSend" => {
                                     fields.push(format!("props.mixer.sends.{index}.target"));
-                                    for (bit, param, physical, value) in [
-                                        (1, "levelDb", "level_db", json!(-9)),
-                                        (2, "pan", "pan", json!(25)),
-                                        (4, "preFader", "pre_fader", json!(true)),
-                                    ] {
+                                    for (bit, param, physical, value) in
+                                        [(1, "levelDb", "levelDb", json!(-9)), (2, "pan", "pan", json!(25)), (4, "preFader", "preFader", json!(true))]
+                                    {
                                         if mask & bit != 0 {
                                             p[param] = value;
                                             fields.push(format!("props.mixer.sends.{index}.{physical}"));
@@ -265,7 +263,7 @@ fn inserts_sends_and_lanes_compare_index_fields_parameter_types_and_keyframe_rou
                                         fields.push("props.mixer.mode".into());
                                     }
                                     if command == "mixer.writeAutomation" {
-                                        want.premises.push(leaf(sequence, ["sequence.settings.settings.sample_rate"]));
+                                        want.premises.push(leaf(sequence, ["sequence.settings.settings.sampleRate"]));
                                     }
                                 }
                             }

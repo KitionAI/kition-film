@@ -136,7 +136,7 @@ fn media_commands_declare_the_reviewed_editor_inputs() {
 fn project_setting_patch_paths_match_the_blind_assigned_field_reading() {
     let doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let rows = [
-        ("file.projectSettings.general", json!({"titleSafe":[20,20]}), vec!["settings.title_safe"]),
+        ("file.projectSettings.general", json!({"titleSafe":[20,20]}), vec!["settings.titleSafe"]),
         (
             "file.projectSettings.scratchDisks",
             json!({"captured":null,"audioPreviews":"audio"}),

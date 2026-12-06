@@ -29,7 +29,7 @@ fn is_zero(v: &u64) -> bool {
 
 /// Extra data of one graphic layer, stored on its effect instance (`EffectInstance::layer`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct LayerExtra {
     /// Stable id of the layer within its clip (0 = not assigned yet). Pins and template controls
     /// refer to layers by it, so they survive reordering.
@@ -103,6 +103,7 @@ impl CharStyle {
 
 /// A range of characters `start..end` with its own formatting.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StyleRun {
     pub start: usize,
     pub end: usize,
@@ -180,9 +181,9 @@ pub fn adjust_runs(old: &str, new: &str, runs: &[StyleRun]) -> Vec<StyleRun> {
     compress(&out)
 }
 
-/// What a pinned layer follows.
+/// What a pinned layer follows: `{"kind":"frame"}` or `{"kind":"layer","layer":uid}`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(into = "crate::stored::PinTargetForm", from = "crate::stored::PinTargetForm")]
 pub enum PinTarget {
     /// The video frame (the graphic's canvas).
     #[default]
@@ -195,7 +196,7 @@ pub enum PinTarget {
 /// and their distances (this layer's edge minus the target's edge, canvas pixels) captured when
 /// the pin was made.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Pin {
     pub to: PinTarget,
     pub left: bool,
@@ -443,7 +444,7 @@ pub fn remap_time(m: &GraphicMeta, u: Tick, d: Tick) -> Tick {
 /// A source graphic (Graphics and Titles ▸ Upgrade to Source Graphic): the layers and settings
 /// shared by every clip of one project item. Editing one instance updates the others.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct SourceGraphic {
     pub layers: Vec<EffectInstance>,
     #[serde(skip_serializing_if = "Option::is_none")]

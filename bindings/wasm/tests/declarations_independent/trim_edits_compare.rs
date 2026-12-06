@@ -15,7 +15,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && KINDS.contains(&path)
         && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0xd71355d9eb8695b5
         && hash(include_str!("../../../../crates/engine/engine/src/place.rs")) == 0x169cb62c7a9ee932
-        && hash(include_str!("../../../../crates/engine/engine/src/premise.rs")) == 0x48f7422eb1e1f7f4
+        && hash(include_str!("../../../../crates/engine/engine/src/premise.rs")) == 0x349dfcd7f6799795
 }
 pub fn more(path: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-active-state", "coarse-mode-state", "whole-trim-lane-order", "clip-owner-position"];
@@ -35,7 +35,7 @@ pub(super) fn source_limits(project: &Project, mut id: ItemId, want: &mut Under)
             ItemKind::Subclip { parent, restrict_trims, .. } => {
                 want.premises.push(leaf(
                     id.0,
-                    if *restrict_trims { vec!["props.restrict_trims", "props.range"] } else { vec!["props.restrict_trims", "props.parent"] },
+                    if *restrict_trims { vec!["props.restrictTrims", "props.range"] } else { vec!["props.restrictTrims", "props.parent"] },
                 ));
                 if *restrict_trims {
                     break;
@@ -62,7 +62,7 @@ pub(super) fn source_limits(project: &Project, mut id: ItemId, want: &mut Under)
 fn expected(project: &Project, sequence: u64, point: u64, out: bool, kind: &str, linked: bool, markers: bool) -> Under {
     let q = project.sequence(ItemId(sequence)).unwrap();
     let (owner, clip) = q.all_tracks().find_map(|track| track.items.iter().find(|clip| clip.id.0 == point).map(|clip| (track, clip))).unwrap();
-    let mut want = Under { premises: vec![leaf(sequence, ["sequence.settings.settings.frame_rate"])], ..Default::default() };
+    let mut want = Under { premises: vec![leaf(sequence, ["sequence.settings.settings.frameRate"])], ..Default::default() };
     let mut targets = vec![point];
     if kind == "roll" {
         let index = owner.items.iter().position(|clip| clip.id.0 == point).unwrap();
@@ -80,7 +80,7 @@ fn expected(project: &Project, sequence: u64, point: u64, out: bool, kind: &str,
     for target in &targets {
         let (owner, clip) = q.all_tracks().find_map(|track| track.items.iter().find(|clip| clip.id.0 == *target).map(|clip| (track, clip))).unwrap();
         source_limits(project, clip.item, &mut want);
-        let target = leaf(*target, ["item", "sourceIn", "speed", "reverse", "link", "props.frame_hold"]);
+        let target = leaf(*target, ["item", "sourceIn", "speed", "reverse", "link", "props.frameHold"]);
         want.premises.push(if kind == "roll" { target.positions(["start", "duration", "clips"]) } else { Premise { positions: None, ..target } });
         want.premises.push(leaf(owner.id.0, ["~clipOrder"]));
     }
@@ -109,7 +109,7 @@ fn expected(project: &Project, sequence: u64, point: u64, out: bool, kind: &str,
             }
         }
         for track in q.all_tracks() {
-            want.premises.push(leaf(track.id.0, ["props.locked", "props.sync_lock"]));
+            want.premises.push(leaf(track.id.0, ["props.locked", "props.syncLock"]));
             for transition in track.transitions.iter().filter(|transition| {
                 transition.from.is_some_and(|id| affected.contains(&id)) || transition.to.is_some_and(|id| affected.contains(&id))
             }) {
@@ -189,7 +189,7 @@ fn selected_trim_edits_compare_all_wrappers_kinds_edges_links_marker_modes_and_m
                                 );
                                 assert_eq!(spec.enabled, point.is_some());
                                 let want = point.map(|point| expected(&project, sequence, point, out, kind, linked, markers)).unwrap_or_else(|| {
-                                    Under { premises: vec![leaf(sequence, ["sequence.settings.settings.frame_rate"])], ..Default::default() }
+                                    Under { premises: vec![leaf(sequence, ["sequence.settings.settings.frameRate"])], ..Default::default() }
                                 });
                                 for frames in [-5, -1, 1, 5] {
                                     assert_eq!(

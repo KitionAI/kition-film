@@ -95,7 +95,7 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], i
             let fields = match route.kind {
                 ItemKind::Subclip { parent, .. } => {
                     current = Some(parent);
-                    vec!["kind", "props.parent", "props.range", "props.restrict_trims"]
+                    vec!["kind", "props.parent", "props.range", "props.restrictTrims"]
                 }
                 ItemKind::Media(_) => vec!["kind", "props.media.media"],
                 _ => vec!["kind"],

@@ -52,7 +52,7 @@ fn expected(project: &Project, sequence: u64, selected: &[u64], command: &str, l
     let delta = if vertical {
         0
     } else {
-        want.premises.push(leaf(sequence, ["sequence.settings.settings.frame_rate"]));
+        want.premises.push(leaf(sequence, ["sequence.settings.settings.frameRate"]));
         if linked {
             for id in selected {
                 want.premises.push(leaf(*id, ["link", "~linkedGroup"]));

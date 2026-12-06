@@ -66,7 +66,7 @@ fn generator_paths_compare_every_default_and_explicit_dimension_combination() {
                         let adjustment = command == "item.newAdjustmentLayer";
                         let mut fields = Vec::new();
                         if !offline || mask & 4 == 0 {
-                            fields.push("sequence.settings.settings.frame_rate");
+                            fields.push("sequence.settings.settings.frameRate");
                         }
                         if !offline || video {
                             if adjustment || mask & 1 == 0 {

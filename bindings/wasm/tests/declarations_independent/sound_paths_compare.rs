@@ -51,7 +51,7 @@ pub(super) fn source(want: &mut Under, project: &Project, mut id: ItemId) {
     while seen.insert(id) {
         want.premises.push(leaf(
             id.0,
-            ["kind", "props.media", "props.parent", "props.range", "props.restrict_trims", "props.width", "props.height", "props.rate", "sequence"],
+            ["kind", "props.media", "props.parent", "props.range", "props.restrictTrims", "props.width", "props.height", "props.rate", "sequence"],
         ));
         match project.item(id).map(|item| &item.kind) {
             Some(ItemKind::Subclip { parent, .. }) => id = *parent,
@@ -79,10 +79,10 @@ fn expected(project: &Project, sequence: u64, q: &Sequence, command: &str, param
         }
     }
     for clip in q.audio_tracks.iter().flat_map(|track| &track.items).filter(|clip| targets.contains(&clip.id.0)) {
-        let mut fields = if audio_mixing { vec!["link", "props.audio_mixing", "effects", "gain"] } else { vec!["link", "gain"] };
+        let mut fields = if audio_mixing { vec!["link", "props.audioMixing", "effects", "gain"] } else { vec!["link", "gain"] };
         let mut positions = vec!["clips"];
         if audio_mixing || normalize {
-            fields.extend(["item", "sourceIn", "speed", "reverse", "props.frame_hold", "props.source_channels", "props.audio_stream"]);
+            fields.extend(["item", "sourceIn", "speed", "reverse", "props.frameHold", "props.sourceChannels", "props.audioStream"]);
             positions.extend(["start", "duration"]);
             if normalize || matches!(command, "audioMixing.autoMatch" | "audioMixing.generateDucking") {
                 source(&mut want, project, clip.item);
@@ -91,7 +91,7 @@ fn expected(project: &Project, sequence: u64, q: &Sequence, command: &str, param
         want.premises.push(leaf(clip.id.0, fields).positions(positions));
     }
     if matches!(command, "audioMixing.autoMatch" | "audioMixing.generateDucking") {
-        want.premises.push(leaf(sequence, ["sequence.settings.settings.sample_rate"]));
+        want.premises.push(leaf(sequence, ["sequence.settings.settings.sampleRate"]));
     }
     if command == "audioMixing.generateDucking" {
         want.premises.push(leaf(sequence, ["~audioClipIds"]));
@@ -101,14 +101,14 @@ fn expected(project: &Project, sequence: u64, q: &Sequence, command: &str, param
                     clip.id.0,
                     [
                         "props.enabled",
-                        "props.audio_mixing",
+                        "props.audioMixing",
                         "item",
                         "sourceIn",
                         "speed",
                         "reverse",
-                        "props.frame_hold",
-                        "props.source_channels",
-                        "props.audio_stream",
+                        "props.frameHold",
+                        "props.sourceChannels",
+                        "props.audioStream",
                     ],
                 )
                 .positions(["start", "duration"]),

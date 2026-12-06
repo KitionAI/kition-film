@@ -155,7 +155,7 @@ pub(super) fn expected(project: &Project, command: &str, target: u64, sequence: 
                     "props.media",
                     "props.parent",
                     "props.range",
-                    "props.restrict_trims",
+                    "props.restrictTrims",
                     "props.width",
                     "props.height",
                     "props.rate",
@@ -186,14 +186,14 @@ pub(super) fn expected(project: &Project, command: &str, target: u64, sequence: 
         );
         add(&mut expected, Premise::on(json!(clip.id.0)).fields(fields).positions(Vec::<String>::new()));
     }
-    add(&mut expected, leaf(target.id.0, &["sourceIn", "speed", "reverse", "props.frame_hold"]));
+    add(&mut expected, leaf(target.id.0, &["sourceIn", "speed", "reverse", "props.frameHold"]));
     add(&mut expected, Premise::on(json!(target.id.0)).fields(Vec::<String>::new()).positions(["start", "duration"]));
     if command.contains("align") || command.contains("distribute") || command.starts_with("graphics.new") || command == "graphics.resetAllParameters"
     {
         add(&mut expected, leaf(sequence, &["sequence.settings.settings.width", "sequence.settings.settings.height"]));
     }
     if command == "graphics.resetDuration" {
-        add(&mut expected, leaf(sequence, &["sequence.settings.settings.frame_rate"]));
+        add(&mut expected, leaf(sequence, &["sequence.settings.settings.frameRate"]));
         add(&mut expected, Premise::on(json!(format!("fact:{}:~followingClip", target.id.0))).fields(["value"]).positions(Vec::<String>::new()));
     }
     Under { premises: expected.into_values().collect(), ..Default::default() }

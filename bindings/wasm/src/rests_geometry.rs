@@ -12,11 +12,11 @@ fn leaf(id: u64, fields: &[&str]) -> Premise {
 }
 
 fn lane(answer: &mut Under, track: &Track, source_fields: bool, session: &Session) {
-    answer.premises.push(leaf(track.id.0, &["~editEdges", "props.locked", "props.sync_lock", "transitions"]));
+    answer.premises.push(leaf(track.id.0, &["~editEdges", "props.locked", "props.syncLock", "transitions"]));
     for clip in &track.items {
         answer
             .premises
-            .push(Premise::on(json!(clip.id.0)).fields(["item", "sourceIn", "speed", "reverse", "link", "props.frame_hold"]).positions(["clips"]));
+            .push(Premise::on(json!(clip.id.0)).fields(["item", "sourceIn", "speed", "reverse", "link", "props.frameHold"]).positions(["clips"]));
         if source_fields {
             super::rests_core::source_bounds(session, clip.item, answer);
         }
@@ -36,9 +36,9 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     let q = session.active_sequence()?;
     let id = session.state.active_sequence?;
     let mut answer = Under::default();
-    answer.premises.push(leaf(id.0, &["sequence.settings.settings.frame_rate"]));
+    answer.premises.push(leaf(id.0, &["sequence.settings.settings.frameRate"]));
     if params.get("timecode").and_then(Value::as_str).is_some() {
-        answer.premises.push(leaf(id.0, &["sequence.settings.settings.drop_frame"]));
+        answer.premises.push(leaf(id.0, &["sequence.settings.settings.dropFrame"]));
     }
     let named = if stretch { commands::clip_p(params, "clip").into_iter().collect() } else { session.state.selection.clone() };
     let selected = commands::with_links(session, &named);

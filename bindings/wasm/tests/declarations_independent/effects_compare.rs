@@ -575,7 +575,7 @@ fn mask_projection_matches_the_committed_source_and_mapping_reading() {
     for command in ["mask.add", "mask.set", "mask.moveVertex", "mask.translate", "mask.addVertex", "mask.removeVertex", "mask.toggleVertexSmooth"] {
         let held = doc.under(command, &json!({"clip":clip,"effect":"opacity","mask":0})).unwrap().expect("geometry premises");
         let target = held.premises.iter().find(|premise| premise.id == json!(clip)).expect("target mapping premise");
-        let wanted = ["effects", "item", "sourceIn", "speed", "reverse", "props.frame_hold", "props.scale_to_frame"];
+        let wanted = ["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"];
         assert_eq!(target.fields.as_deref(), Some(wanted.map(str::to_owned).as_slice()), "{command}: {held:?}");
         assert_eq!(target.positions.as_deref(), Some(["start".to_owned(), "duration".to_owned()].as_slice()), "{command}");
         for (id, fields) in [

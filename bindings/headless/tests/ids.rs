@@ -81,7 +81,7 @@ async fn a_receipt_names_an_effect_or_keyframe_change_under_its_clip() {
     assert_eq!(ids(changed), [clip.to_string()], "{ran}");
     let told = entry(changed, &clip.to_string());
     assert_eq!(told["type"], "Clip", "{ran}");
-    assert_eq!(told["fields"], json!(["effects.1.params.opacity.value.Float"]), "{ran}");
+    assert_eq!(told["fields"], json!(["effects.1.params.opacity.value.value"]), "{ran}");
     for list in ["created", "moved", "deleted"] {
         assert!(ids(&ran["changes"][list]).is_empty(), "{ran}");
     }
@@ -247,7 +247,7 @@ async fn a_marker_is_told_under_its_sequences_item() {
     assert_eq!((told["type"].as_str(), told["fields"].clone()), (Some("Item"), json!(["sequence.markers", "sequence.markers.0"])), "{ran}");
     let edit = &told["edits"][0];
     assert_eq!((edit["field"].as_str(), &edit["before"]), (Some("sequence.markers.0"), &Value::Null), "{ran}");
-    assert_eq!(edit["after"]["kind"], json!("Comment"), "the new marker: {ran}");
+    assert_eq!(edit["after"]["kind"], json!("comment"), "the new marker: {ran}");
     f.shutdown().await;
 }
 

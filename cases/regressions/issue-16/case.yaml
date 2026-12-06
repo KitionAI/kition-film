@@ -4,7 +4,7 @@ feature: film.transitions.basics
 intent: >-
   inspect answers a transition's parameters as it answers a clip effect's: the value as the
   commands take it (a number, "#rrggbb", [x, y] with null for an automatic coordinate) under
-  value, and a choice also names its option; not the project's tagged values ({"Float": 6.0}).
+  value, and a choice also names its option; not the project's stored values ({"kind": "float", "value": 6.0}).
 layer: gate
 source:
   kind: issue

@@ -951,7 +951,7 @@ mod tests {
             let before = state(doc);
             let shown = doc.dialog_defaults("file.projectSettings.general").unwrap();
             assert_eq!(state(doc), before, "a read changes nothing");
-            let ingest = json!({ "enabled": false, "action": "createProxies", "destination": null, "preset": "" });
+            let ingest = json!({ "enabled": false, "action": "createProxies", "preset": "" });
             let general = json!({
                 "renderer": "Kition Film GPU Acceleration (wgpu)", "videoDisplay": "Timecode", "audioDisplay": "Audio Samples",
                 "captureFormat": "DV", "titleSafe": [20.0, 20.0], "actionSafe": [10.0, 10.0],
@@ -975,7 +975,7 @@ mod tests {
             doc.execute("file.projectSettings.general", json!({ "audioDisplay": "milliseconds", "actionSafe": [15, 12] })).unwrap();
             let shown = doc.dialog_defaults("project.ingestSettings").unwrap();
             assert_eq!(shown["params"]["tab"], "ingest");
-            assert_eq!(shown["params"]["ingest"], json!({ "enabled": true, "action": "copy", "destination": null, "preset": "" }));
+            assert_eq!(shown["params"]["ingest"], json!({ "enabled": true, "action": "copy", "preset": "" }));
             assert_eq!(
                 (shown["params"]["audioDisplay"].clone(), shown["params"]["actionSafe"].clone()),
                 (json!("Milliseconds"), json!([15.0, 12.0]))

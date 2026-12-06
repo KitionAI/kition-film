@@ -52,7 +52,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         || EXTRA.contains(&(command, path))
         || path == "recording" && recording_command(command))
         && hash(include_str!("../../../../crates/engine/engine/src/multicam.rs")) == 0xa1dcbba6eeb1b9c4
-        && hash(include_str!("../../../../crates/engine/project/src/multicam.rs")) == 0x4f7b7179149ec391
+        && hash(include_str!("../../../../crates/engine/project/src/multicam.rs")) == 0xd9978f1552013629
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
@@ -371,7 +371,7 @@ fn camera_metadata_compares_explicit_and_default_sources_and_every_assignment_su
                             let clip = winner(&project, sequence, time, &targeted, top_down).unwrap();
                             expected.premises.push(Premise::on(json!(clip)).fields(["item", "props.multicam"]).positions(["start", "duration"]));
                         }
-                        let mut fields = vec!["kind".to_owned(), format!("sequence.settings.multicam.cameras.{angle}.video_track")];
+                        let mut fields = vec!["kind".to_owned(), format!("sequence.settings.multicam.cameras.{angle}.videoTrack")];
                         if mask & 1 != 0 {
                             params["cameras"][0]["name"] = json!("Assigned");
                             fields.push(format!("sequence.settings.multicam.cameras.{angle}.name"));

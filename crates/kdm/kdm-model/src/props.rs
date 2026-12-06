@@ -21,6 +21,7 @@ use crate::kdm_err;
 type KdmResult<T> = Result<T, kition_kit::kdm::KdmError>;
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct ItemCommon {
     pub label: Label,
     pub metadata: BTreeMap<String, String>,
@@ -30,6 +31,7 @@ pub(crate) struct ItemCommon {
 
 /// `Item.props` for a media item.
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct MediaProps {
     pub common: ItemCommon,
     pub media: MediaClip,
@@ -38,6 +40,7 @@ pub(crate) struct MediaProps {
 /// `Item.props` for a sequence item (the sequence's own data lives in the `sequence` ref's
 /// object; only the item-level common fields are here).
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct SequenceItemProps {
     pub common: ItemCommon,
 }
@@ -45,14 +48,17 @@ pub(crate) struct SequenceItemProps {
 /// `Item.props` for a subclip. `parent` is `None` when the parent item no longer exists (a
 /// dangling reference `KitModel::validate` repairs away by dropping the subclip).
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct SubclipProps {
     pub common: ItemCommon,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     pub range: TimeRange,
     pub restrict_trims: bool,
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct AdjustmentProps {
     pub common: ItemCommon,
     pub width: u32,
@@ -62,6 +68,7 @@ pub(crate) struct AdjustmentProps {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct GraphicProps {
     pub common: ItemCommon,
     pub width: u32,
@@ -108,27 +115,37 @@ pub(crate) fn item_kind_and_props(item: &ProjectItem, ids: &Ids) -> KdmResult<(&
 /// field not given its own schema field, with `multicam`/`merged`'s `ItemId`/`TrackId` resolved
 /// to KDM object id strings.
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct SeqSettings {
     pub settings: kition_film_project::SequenceSettings,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark_in: Option<kition_film_time::Tick>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark_out: Option<kition_film_time::Tick>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work_area: Option<TimeRange>,
     pub start_timecode: i64,
     pub split: SplitMarks,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multicam: Option<MulticamOut>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub merged: Option<MergedOut>,
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct CameraOut {
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video_track: Option<String>,
     pub audio_tracks: Vec<String>,
     pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct MulticamOut {
     pub cameras: Vec<CameraOut>,
     pub audio: MulticamAudio,
@@ -136,7 +153,9 @@ pub(crate) struct MulticamOut {
 }
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct MergedOut {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<String>,
     pub audio: Vec<String>,
     pub sync: String,
@@ -213,7 +232,7 @@ pub(crate) fn apply_sequence_settings(seq: &mut kition_film_project::Sequence, v
 
 /// `Track.props`: everything about a track not given its own schema field. No cross-references.
 #[derive(Serialize, Deserialize, Default)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub(crate) struct TrackProps {
     pub kind: kition_film_project::TrackKind,
     pub name: String,
@@ -228,25 +247,31 @@ pub(crate) struct TrackProps {
 
 /// `Clip.props`: everything about a track item not given its own schema field. No cross-references.
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct ClipProps {
     pub name: String,
     pub label: Label,
     pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame_hold: Option<kition_film_time::Tick>,
     pub scale_to_frame: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_mixing: Option<kition_film_project::AudioMixing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multicam: Option<kition_film_project::MulticamSel>,
     pub time_interpolation: kition_film_project::TimeInterpolation,
     pub hold_filters: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub field_options: Option<kition_film_project::FieldOptions>,
     pub source_channels: Vec<u16>,
     pub audio_stream: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub graphic: Option<Box<kition_film_project::GraphicMeta>>,
 }
 
 /// `Clip.gain`: the one scalar the design calls out on its own, left room to grow.
 #[derive(Serialize, Deserialize, Default)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub(crate) struct ClipGain {
     pub gain_db: f64,
 }

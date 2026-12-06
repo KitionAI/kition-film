@@ -186,11 +186,11 @@ What `film_inspect` reports for a new document made at that size (generated from
     "playhead": null,
     "selection": [],
     "settings": {
-      "audio_master": "Stereo",
+      "audioMaster": "Stereo",
       "color": {
-        "auto_tone_map": true,
-        "wide_gamut": false,
-        "working": "Rec709"
+        "autoToneMap": true,
+        "wideGamut": false,
+        "working": "rec709"
       },
       "drop_frame": false,
       "frame_rate": {
@@ -210,12 +210,7 @@ What `film_inspect` reports for a new document made at that size (generated from
       "width": 1920,
       "working_space": "Rec. 709"
     },
-    "split": {
-      "audioIn": null,
-      "audioOut": null,
-      "videoIn": null,
-      "videoOut": null
-    },
+    "split": {},
     "video": [
       {
         "enabled": true,

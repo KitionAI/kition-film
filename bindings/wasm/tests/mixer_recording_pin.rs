@@ -30,8 +30,7 @@ fn stopping_a_pass_retains_recorded_lane_values_and_all_write_mode_assignments()
     doc.execute("mixer.recordStart", json!({"time":0})).unwrap();
     doc.execute("mixer.touch", json!({"strip":strip,"lane":"volume","value":-9,"time":1})).unwrap();
     let under = doc.under("mixer.recordStop", &json!({"time":254_016_000_000i64})).unwrap().unwrap();
-    for (id, field) in
-        [(strip.clone(), "props.mixer.lanes.volume"), (strip, "props.mixer.mode"), (sequence, "sequence.settings.settings.sample_rate")]
+    for (id, field) in [(strip.clone(), "props.mixer.lanes.volume"), (strip, "props.mixer.mode"), (sequence, "sequence.settings.settings.sampleRate")]
     {
         assert!(
             under.premises.iter().any(|need| need.id == id && need.fields.as_ref().is_some_and(|fields| fields.iter().any(|name| name == field))),

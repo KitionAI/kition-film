@@ -15,6 +15,7 @@ use crate::{ClipId, TrackId};
 
 /// Caption stream format of a track (the "Caption Format" choices).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum CaptionFormat {
     /// Open/sidecar subtitles (SRT, WebVTT).
     #[default]
@@ -54,6 +55,7 @@ impl CaptionFormat {
 
 /// Horizontal text alignment.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum CaptionAlign {
     Left,
     #[default]
@@ -63,6 +65,7 @@ pub enum CaptionAlign {
 
 /// Vertical placement of the caption block in the frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum CaptionAnchor {
     Top,
     Middle,
@@ -72,7 +75,7 @@ pub enum CaptionAnchor {
 
 /// Track-level caption style (the caption track style / the Graphics Templates panel's text settings).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct CaptionStyle {
     /// Font family name, drawn SemiBold (or its nearest weight) when captions are burned in; a
     /// family that is not installed falls back to the bundled Inter.
@@ -123,6 +126,7 @@ impl Default for CaptionStyle {
 
 /// One caption block on a caption track.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Caption {
     pub id: ClipId,
     /// Timeline start (sequence ticks).
@@ -131,10 +135,10 @@ pub struct Caption {
     /// Caption text; lines separated by `\n`.
     pub text: String,
     /// Speaker name (WebVTT `<v Name>` voice span).
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none", default)]
     pub speaker: Option<String>,
     /// WebVTT cue identifier, kept for round trips.
-    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none", default)]
     pub cue_id: Option<String>,
     /// WebVTT cue settings (`line:90% align:start`…), kept verbatim.
     #[serde(default)]
@@ -347,6 +351,7 @@ fn keep_empty(lines: &mut [Vec<Span>], cur: &Span) {
 
 /// A caption track (shown in the caption area above the video tracks).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CaptionTrack {
     pub id: TrackId,
     pub name: String,

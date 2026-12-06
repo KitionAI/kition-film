@@ -30,7 +30,7 @@ fn expected(project: &Project, seq: u64, command: &str, markers: bool, p: &Value
     if command == "sequence.closeGap" {
         want.premises.push(leaf(seq, &["~videoTrackOrder", "~audioTrackOrder", "~submixTrackOrder"]));
         if p.get("frame").is_some() {
-            want.premises.push(leaf(seq, &["sequence.settings.settings.frame_rate"]));
+            want.premises.push(leaf(seq, &["sequence.settings.settings.frameRate"]));
         }
         if let Some(name) = p["track"].as_str() {
             let index = name[1..].parse::<usize>().unwrap() - 1;
@@ -39,7 +39,7 @@ fn expected(project: &Project, seq: u64, command: &str, markers: bool, p: &Value
             want.premises.push(leaf(tracks[index].id.0, &[]).positions([field]));
         }
         for track in q.all_tracks() {
-            want.premises.push(leaf(track.id.0, &["props.locked", "props.sync_lock", "~editEdges", "transitions"]));
+            want.premises.push(leaf(track.id.0, &["props.locked", "props.syncLock", "~editEdges", "transitions"]));
         }
         if markers {
             want.premises.push(leaf(seq, &["sequence.markers"]));
@@ -49,7 +49,7 @@ fn expected(project: &Project, seq: u64, command: &str, markers: bool, p: &Value
     let extract = command == "sequence.extract";
     let at = q.mark_in.unwrap_or_default();
     let end = q.mark_out.map(|out| out + q.settings.frame_rate.frame_duration()).unwrap_or_else(|| q.duration());
-    let mut fields = vec!["sequence.settings.mark_in".into(), "sequence.settings.mark_out".into(), "sequence.settings.settings.frame_rate".into()];
+    let mut fields = vec!["sequence.settings.markIn".into(), "sequence.settings.markOut".into(), "sequence.settings.settings.frameRate".into()];
     if extract {
         fields.push("sequence.settings.split".into());
         if markers {
@@ -82,7 +82,7 @@ fn expected(project: &Project, seq: u64, command: &str, markers: bool, p: &Value
     }
     for track in q.all_tracks() {
         if track.items.iter().any(|clip| clip.end() > at && (extract || clip.start < end)) {
-            want.premises.push(leaf(track.id.0, if extract { &["props.locked", "props.sync_lock"] } else { &["props.locked"] }));
+            want.premises.push(leaf(track.id.0, if extract { &["props.locked", "props.syncLock"] } else { &["props.locked"] }));
         }
         if track.locked {
             continue;

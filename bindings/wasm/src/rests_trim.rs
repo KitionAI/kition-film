@@ -65,7 +65,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         q.settings.frame_rate.tick_of(frames)
     };
     let mut answer = Under::default();
-    answer.premises.push(Premise::on(json!(sequence.0)).fields(["sequence.settings.settings.frame_rate"]).positions(Vec::<String>::new()));
+    answer.premises.push(Premise::on(json!(sequence.0)).fields(["sequence.settings.settings.frameRate"]).positions(Vec::<String>::new()));
     for point in &session.state.edit_points {
         let (delegate, args, targets) = if point.kind == TrimKind::Roll {
             let Some((left, right)) = trim::roll_pair(q, point) else {
@@ -86,7 +86,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         for premise in session.premises(delegate, &args) {
             let target = targets.contains(&ClipId(premise.id));
             let fields = if target && premise.fields.is_none() {
-                Some(["item", "sourceIn", "speed", "reverse", "link", "props.frame_hold"].map(str::to_owned).to_vec())
+                Some(["item", "sourceIn", "speed", "reverse", "link", "props.frameHold"].map(str::to_owned).to_vec())
             } else {
                 premise.fields
             };
@@ -95,7 +95,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         for target in &targets {
             answer.premises.push(
                 Premise::on(json!(target.0))
-                    .fields(["item", "sourceIn", "speed", "reverse", "link", "props.frame_hold"])
+                    .fields(["item", "sourceIn", "speed", "reverse", "link", "props.frameHold"])
                     .positions(["start", "duration", "clips"]),
             );
             if let Some((track, _)) = q.find_item(*target) {

@@ -31,9 +31,9 @@ pub fn members(session: &Session, params: &Value) -> BTreeSet<u64> {
 
 fn historical_clip(id: u64, owner: TrackId, start: Value, duration: Value, input: &Value) -> Option<(TrackId, TrackItem)> {
     let value = json!({
-        "id":id,"item":input.get(0)?,"source_in":input.get(1)?,"speed":input.get(2)?,
-        "reverse":input.get(3)?,"frame_hold":input.get(4)?,"multicam":input.get(5)?,"link":input.get(6)?,
-        "start":start,"duration":duration,"name":"","label":"Lavender","enabled":true,"effects":[]
+        "id":id,"item":input.get(0)?,"sourceIn":input.get(1)?,"speed":input.get(2)?,
+        "reverse":input.get(3)?,"frameHold":input.get(4)?,"multicam":input.get(5)?,"link":input.get(6)?,
+        "start":start,"duration":duration,"name":"","label":"lavender","enabled":true,"effects":[]
     });
     Some((owner, serde_json::from_value(value).ok()?))
 }

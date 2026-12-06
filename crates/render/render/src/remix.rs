@@ -156,7 +156,7 @@ mod tests {
     fn item() -> TrackItem {
         let d = Tick::from_seconds_f64(1.0).0;
         serde_json::from_value(serde_json::json!({
-            "id": 1, "item": 2, "name": "m", "label": "Violet", "start": 0, "duration": d, "source_in": 0,
+            "id": 1, "item": 2, "name": "m", "label": "violet", "start": 0, "duration": d, "sourceIn": 0,
             "speed": 1.0, "enabled": true, "effects": []
         }))
         .expect("track item")

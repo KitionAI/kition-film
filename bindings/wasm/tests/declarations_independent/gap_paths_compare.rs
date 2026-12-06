@@ -152,7 +152,7 @@ fn gaps_and_selection_follow_compare_target_sets_gap_directions_links_and_empty_
                                         selection(&mut want, sequence, q, &targets, target_mode != 0, linked, time);
                                     }
                                 } else {
-                                    want.premises.push(leaf(sequence, &["sequence.settings.settings.frame_rate"]));
+                                    want.premises.push(leaf(sequence, &["sequence.settings.settings.frameRate"]));
                                     let chosen = p["track"].as_u64().or_else(|| {
                                         p["track"].as_str().and_then(|name| match name {
                                             "V1" => Some(q.video_tracks[0].id.0),

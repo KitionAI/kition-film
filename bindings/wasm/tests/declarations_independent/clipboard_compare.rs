@@ -48,7 +48,7 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], l
     let paste = command.contains("paste");
     let ripple = matches!(command, "edit.rippleDelete" | "edit.pasteInsert");
     if paste {
-        want.premises.push(leaf(json!(sequence), ["sequence.settings.settings.frame_rate", "~videoTrackOrder", "~audioTrackOrder"]));
+        want.premises.push(leaf(json!(sequence), ["sequence.settings.settings.frameRate", "~videoTrackOrder", "~audioTrackOrder"]));
         if markers {
             want.premises.push(leaf(json!(sequence), ["sequence.markers"]));
         }
@@ -63,7 +63,7 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], l
             if !member && !ripple {
                 continue;
             }
-            want.premises.push(leaf(json!(track.id.0), if ripple { vec!["props.locked", "props.sync_lock"] } else { vec!["props.locked"] }));
+            want.premises.push(leaf(json!(track.id.0), if ripple { vec!["props.locked", "props.syncLock"] } else { vec!["props.locked"] }));
             if !member && (track.locked || !track.sync_lock) {
                 continue;
             }
@@ -100,7 +100,7 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], l
     let ids = if paste { selected.to_vec() } else { operands(q, selected, linked, &mut want) };
     let first = q.all_tracks().flat_map(|track| &track.items).filter(|clip| ids.contains(&clip.id.0)).map(|clip| clip.start).min();
     if copy || paste {
-        want.premises.push(leaf(json!(sequence), ["sequence.settings.settings.frame_rate"]));
+        want.premises.push(leaf(json!(sequence), ["sequence.settings.settings.frameRate"]));
     }
     if markers && command != "edit.delete" {
         want.premises.push(leaf(json!(sequence), ["sequence.markers"]));
@@ -115,7 +115,7 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], l
                 want.premises.push(leaf(json!(track.id.0), Vec::<String>::new()).positions([position]));
             }
             if (command != "edit.copy" && member) || ripple {
-                want.premises.push(leaf(json!(track.id.0), if ripple { vec!["props.locked", "props.sync_lock"] } else { vec!["props.locked"] }));
+                want.premises.push(leaf(json!(track.id.0), if ripple { vec!["props.locked", "props.syncLock"] } else { vec!["props.locked"] }));
             }
             if ripple || paste && member {
                 want.premises.push(leaf(json!(track.id.0), ["~clipOrder", "transitions"]));

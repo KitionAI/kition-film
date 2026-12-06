@@ -15,8 +15,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use kition_film_project::{Caption, CaptionTrack, EffectInstance, Marker, Param, ProjectLut, SearchBin, SourceGraphic, Transcript};
-use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
 use kition_kit::kdm::asset::AssetRef;
+use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
 use kition_kit::session::BlobSource;
 use serde_json::{Map, Value, json};
 
@@ -53,7 +53,7 @@ fn set_changed(tx: &mut Tx<'_>, object: &ObjectId, before: &Map<String, Value>, 
     }
     for field in before.keys() {
         if !after.contains_key(field) {
-            tx.set(object, field, Value::Null)?;
+            crate::unset(tx, object, field)?;
             wrote = true;
         }
     }
@@ -174,11 +174,26 @@ pub(crate) fn param_registers(param: &Param) -> KdmResult<Map<String, Value>> {
     Ok(object_of(to_value(param)?))
 }
 
+/// The `value` of a text parameter whose text is kept in the `Param` object's `text` field.
+fn text_kept_apart() -> Value {
+    json!({ "kind": "text" })
+}
+
+/// The text of a `{"kind":"text","text":…}` value.
+fn text_of(value: &Value) -> Option<&str> {
+    (value["kind"] == "text").then(|| value["text"].as_str().unwrap_or_default())
+}
+
+/// A stored `value` with its text put back from the `text` field when it is kept apart.
+fn with_text(value: Value, text: impl FnOnce() -> KdmResult<String>) -> KdmResult<Value> {
+    Ok(if value == text_kept_apart() { json!({ "kind": "text", "text": text()? }) } else { value })
+}
+
 /// A `Param` object's registers as stored (`keyframes` only when set).
 pub(crate) fn stored_param_registers(tx: &Tx<'_>, object: &ObjectId) -> KdmResult<Map<String, Value>> {
     let mut fields = Map::new();
-    let value = tx.get(object, "value")?;
-    fields.insert("value".into(), if value == "text" { json!({"Text": tx.text(object, "text")?}) } else { value });
+    let value = with_text(tx.get(object, "value")?, || tx.text(object, "text"))?;
+    fields.insert("value".into(), value);
     let keyframes = tx.get(object, "keyframes")?;
     if !keyframes.is_null() {
         fields.insert("keyframes".into(), keyframes);
@@ -188,9 +203,9 @@ pub(crate) fn stored_param_registers(tx: &Tx<'_>, object: &ObjectId) -> KdmResul
 
 fn create_param(tx: &mut Tx<'_>, name: &str, param: &Param) -> KdmResult<ObjectId> {
     let mut fields = param_registers(param)?;
-    let title = (name == "text").then(|| fields["value"]["Text"].as_str()).flatten().map(str::to_owned);
+    let title = (name == "text").then(|| text_of(&fields["value"])).flatten().map(str::to_owned);
     if title.is_some() {
-        fields.insert("value".into(), json!("text"));
+        fields.insert("value".into(), text_kept_apart());
     }
     let object = tx.create("Param", fields)?;
     if let Some(text) = title {
@@ -239,12 +254,12 @@ pub(crate) fn update_effect(tx: &mut Tx<'_>, object: &ObjectId, before: &EffectI
                 };
                 if name == "text"
                     && old.get("value") != new.get("value")
-                    && let Some(text) = new["value"]["Text"].as_str()
+                    && let Some(text) = text_of(&new["value"])
                 {
                     let stored = tx.text(child, "text")?;
                     write_text(tx, child, "text", &stored, text)?;
-                    if tx.get(child, "value")? != "text" {
-                        tx.set(child, "value", json!("text"))?;
+                    if tx.get(child, "value")? != text_kept_apart() {
+                        tx.set(child, "value", text_kept_apart())?;
                     }
                     wrote = true;
                     old.remove("value");
@@ -274,8 +289,8 @@ pub(crate) fn update_effect(tx: &mut Tx<'_>, object: &ObjectId, before: &EffectI
 /// Reads a `Param` object.
 fn read_param(replica: &Replica, object: &ObjectId) -> KdmResult<Param> {
     let mut fields = Map::new();
-    let value = replica.get(object, "value")?;
-    fields.insert("value".into(), if value == "text" { json!({"Text": replica.text(object, "text")?}) } else { value });
+    let value = with_text(replica.get(object, "value")?, || replica.text(object, "text"))?;
+    fields.insert("value".into(), value);
     let keyframes = replica.get(object, "keyframes")?;
     if !keyframes.is_null() {
         fields.insert("keyframes".into(), keyframes);
@@ -662,7 +677,7 @@ pub(crate) fn diff_transcript(tx: &mut Tx<'_>, item: &ObjectId, before: Option<&
             Ok(true)
         }
         (Some(object), None) => {
-            tx.set(item, "transcript", Value::Null)?;
+            crate::unset(tx, item, "transcript")?;
             tx.delete(&object)?;
             Ok(true)
         }
@@ -721,7 +736,7 @@ pub(crate) fn diff_source_graphic(
             Ok(true)
         }
         (Some(object), None) => {
-            tx.set(item, "sourceGraphic", Value::Null)?;
+            crate::unset(tx, item, "sourceGraphic")?;
             for effect in tx.list_items(&object, "layers")? {
                 if tx.exists(&effect) {
                     tx.delete(&effect)?;

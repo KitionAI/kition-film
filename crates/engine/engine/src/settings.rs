@@ -1447,7 +1447,7 @@ fn kind_json(k: Kind) -> Value {
         Kind::Color => json!({"type": "color"}),
         Kind::Font => json!({"type": "font"}),
         Kind::Device(d) => json!({"type": "device", "list": format!("{d:?}").to_ascii_lowercase()}),
-        Kind::Label => json!({"type": "label", "choices": Label::ALL.iter().map(|l| l.name()).collect::<Vec<_>>()}),
+        Kind::Label => json!({"type": "label", "choices": Label::ALL.iter().map(|l| label_id(*l)).collect::<Vec<_>>()}),
     }
 }
 

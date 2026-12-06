@@ -42,12 +42,12 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], i
         let mut fields = vec!["kind"];
         if command == "clip.interpretFootage" {
             if media.is_some() {
-                fields.push("props.media.interpret.color_space");
+                fields.push("props.media.interpret.colorSpace");
             }
             want.premises.push(leaf(id, fields));
         } else {
             if media.is_some() {
-                fields.push("props.media.info.audio_streams");
+                fields.push("props.media.info.audioStreams");
             }
             let eligible = media.is_some_and(|m| m.info.has_audio());
             if eligible {

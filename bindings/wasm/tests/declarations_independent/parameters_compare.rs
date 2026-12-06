@@ -33,7 +33,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && include_str!("../../../../crates/engine/engine/src/commands.rs")
             .bytes()
             .fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3))
-            == 0x984f82474eb7d145
+            == 0xf25145dafc255f9b
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -66,9 +66,9 @@ fn timebase(sequence: u64, command: &str, params: &Value, answer: &mut Under) {
     let frames = params.get("frame").and_then(Value::as_i64).is_some();
     let tc = !frames && params.get("seconds").and_then(Value::as_f64).is_none() && params.get("timecode").and_then(Value::as_str).is_some();
     if frames || tc {
-        let mut fields = vec!["sequence.settings.settings.frame_rate"];
+        let mut fields = vec!["sequence.settings.settings.frameRate"];
         if tc {
-            fields.push("sequence.settings.settings.drop_frame");
+            fields.push("sequence.settings.settings.dropFrame");
         }
         answer.premises.push(leaf(sequence, &fields));
     }
@@ -147,7 +147,7 @@ fn mask_parameter_mapping_compares_source_kinds_and_motion_fallbacks() {
                 let mut expected = Under::default();
                 expected.premises.push(
                     Premise::on(json!(clip))
-                        .fields(["effects", "item", "sourceIn", "speed", "reverse", "props.frame_hold", "props.scale_to_frame"])
+                        .fields(["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"])
                         .positions(["start", "duration"]),
                 );
                 source_size(&loaded.project, ItemId(source), &mut expected);
@@ -348,7 +348,7 @@ fn effect_value_paths_compare_index_defaults_animation_mask_and_time_precedence(
                             if mask {
                                 expected.premises.push(
                                     Premise::on(json!(clip))
-                                        .fields(["effects", "item", "sourceIn", "speed", "reverse", "props.frame_hold", "props.scale_to_frame"])
+                                        .fields(["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"])
                                         .positions(["start", "duration"]),
                                 );
                                 assert!(matches!(project.item(ItemId(media)).unwrap().kind, ItemKind::Media(_)));

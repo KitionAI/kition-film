@@ -60,7 +60,7 @@ impl FindOp {
 
 /// One row of the Find dialog: `<column> <operator> <text>`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct FindRow {
     /// A column name from [`COLUMNS`] or any metadata field; `All` searches every column.
     pub column: String,
@@ -71,7 +71,7 @@ pub struct FindRow {
 /// A Find / search-bin query. Empty rows (no text) are ignored; a query without rows matches
 /// nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct FindQuery {
     pub rows: Vec<FindRow>,
     /// Match: All (every row) or Any (one row is enough).
@@ -82,6 +82,7 @@ pub struct FindQuery {
 /// A saved query shown as a bin in the Project panel (File ▸ New ▸ Search Bin). Its contents are
 /// the items matching the query, computed when shown, so they follow every change.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SearchBin {
     pub id: BinId,
     pub name: String,

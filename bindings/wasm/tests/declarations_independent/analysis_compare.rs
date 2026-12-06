@@ -49,7 +49,7 @@ fn expected(project: &Project, sequence: u64, command: &str, params: &Value, sel
     let scene = command == "clip.sceneEditDetection";
     let mut want = Under::default();
     if beats {
-        want.premises.push(leaf(sequence, ["sequence.settings.settings.frame_rate"]));
+        want.premises.push(leaf(sequence, ["sequence.settings.settings.frameRate"]));
         if let Some(id) = params["item"].as_u64() {
             source(&mut want, project, ItemId(id));
         }
@@ -57,9 +57,9 @@ fn expected(project: &Project, sequence: u64, command: &str, params: &Value, sel
         want.premises.push(leaf(
             sequence,
             if scene {
-                vec!["sequence.settings.settings.frame_rate"]
+                vec!["sequence.settings.settings.frameRate"]
             } else {
-                vec!["sequence.settings.settings.frame_rate", "sequence.settings.settings.drop_frame", "sequence.settings.settings.sample_rate"]
+                vec!["sequence.settings.settings.frameRate", "sequence.settings.settings.dropFrame", "sequence.settings.settings.sampleRate"]
             },
         ));
     }
@@ -90,7 +90,7 @@ fn expected(project: &Project, sequence: u64, command: &str, params: &Value, sel
         let Some((owner, clip)) = q.find_item(ClipId(id)) else { continue };
         want.premises.push(leaf(owner.0, if scene { vec!["props.kind", "props.locked"] } else { vec!["props.kind"] }));
         want.premises.push(if beats {
-            leaf(id, ["item", "sourceIn", "speed", "reverse", "props.frame_hold", "effects"]).positions(["start", "duration", "clips"])
+            leaf(id, ["item", "sourceIn", "speed", "reverse", "props.frameHold", "effects"]).positions(["start", "duration", "clips"])
         } else {
             Premise::on(json!(id))
         });

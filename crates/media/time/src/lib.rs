@@ -130,6 +130,7 @@ impl SubAssign for Tick {
 
 /// A half-open time range `[start, start + duration)`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TimeRange {
     pub start: Tick,
     pub duration: Tick,
@@ -163,6 +164,7 @@ impl TimeRange {
 
 /// A frame rate as an exact rational (`num / den` frames per second).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FrameRate {
     pub num: i64,
     pub den: i64,
@@ -312,6 +314,7 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
 
 /// How time is displayed (Timecode, Feet+Frames 16mm/35mm, Frames, Audio Samples).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum TimeDisplay {
     #[default]
     Timecode,

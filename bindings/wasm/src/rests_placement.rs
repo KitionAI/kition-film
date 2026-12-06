@@ -24,12 +24,12 @@ fn source(session: &Session, id: ItemId, explicit_length: bool, monitor: bool, a
         let mut fields = vec!["kind"];
         match &item.kind {
             ItemKind::Media(_) => fields.extend([
-                "props.media.mark_in",
-                "props.media.mark_out",
+                "props.media.markIn",
+                "props.media.markOut",
                 "props.media.info.kind",
                 "props.media.info.duration",
                 "props.media.info.video",
-                "props.media.info.audio_streams",
+                "props.media.info.audioStreams",
                 "props.media.interpret",
             ]),
             ItemKind::Subclip { parent, .. } => {
@@ -37,12 +37,7 @@ fn source(session: &Session, id: ItemId, explicit_length: bool, monitor: bool, a
                 next = Some(*parent);
             }
             ItemKind::Sequence(q) => {
-                fields.extend([
-                    "sequence.settings.mark_in",
-                    "sequence.settings.mark_out",
-                    "sequence.settings.settings",
-                    "sequence.settings.multicam",
-                ]);
+                fields.extend(["sequence.settings.markIn", "sequence.settings.markOut", "sequence.settings.settings", "sequence.settings.multicam"]);
                 if !explicit_length {
                     fields.push("sequence.duration");
                 }
@@ -72,15 +67,14 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         || params.get("insert").and_then(Value::as_bool) == Some(true)
         || automated && params.get("method").and_then(Value::as_str) != Some("overwrite");
     let mut answer = Under::default();
-    answer.premises.push(leaf(
-        json!(seq.0),
-        &["sequence.settings.settings.frame_rate", "sequence.settings.settings.width", "sequence.settings.settings.height"],
-    ));
+    answer
+        .premises
+        .push(leaf(json!(seq.0), &["sequence.settings.settings.frameRate", "sequence.settings.settings.width", "sequence.settings.settings.height"]));
     if params.get("timecode").is_some() {
-        answer.premises.push(leaf(json!(seq.0), &["sequence.settings.settings.drop_frame"]));
+        answer.premises.push(leaf(json!(seq.0), &["sequence.settings.settings.dropFrame"]));
     }
     if source_command {
-        answer.premises.push(leaf(json!(seq.0), &["sequence.settings.mark_in"]));
+        answer.premises.push(leaf(json!(seq.0), &["sequence.settings.markIn"]));
     }
     if insert && session.state.ripple_sequence_markers {
         answer.premises.push(leaf(json!(seq.0), &["sequence.markers"]));
@@ -94,7 +88,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             // when there is no overlap.
             answer.premises.push(leaf(
                 json!("project"),
-                &["settings.default_video_transition", "settings.default_audio_transition", "settings.default_transition_duration_frames"],
+                &["settings.default_video_transition", "settings.default_audio_transition", "settings.defaultTransitionDurationFrames"],
             ));
         }
         if params.get("placement").and_then(Value::as_str) == Some("unnumberedMarkers") {
@@ -196,7 +190,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 || track.transitions.iter().any(|transition| transition.start.0.saturating_add(transition.duration.0) > at)
         });
         if insert && affected || target {
-            answer.premises.push(leaf(json!(track.id.0), if insert { &["props.locked", "props.sync_lock"] } else { &["props.locked"] }));
+            answer.premises.push(leaf(json!(track.id.0), if insert { &["props.locked", "props.syncLock"] } else { &["props.locked"] }));
         }
         if target {
             answer.premises.push(leaf(json!(track.id.0), &["props.kind", "transitions"]));

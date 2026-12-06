@@ -62,7 +62,7 @@ fn set_transition(q: &Sequence, seq: u64, transition: u64, p: &Value) -> Under {
         want.premises.push(Premise::on(json!(clip.0)).fields(Vec::<String>::new()).positions(["start", "duration"]));
     }
     want.premises.push(leaf(track.id.0, &["props.locked"]));
-    want.premises.push(leaf(seq, &["sequence.settings.settings.frame_rate"]));
+    want.premises.push(leaf(seq, &["sequence.settings.settings.frameRate"]));
     want
 }
 #[test]

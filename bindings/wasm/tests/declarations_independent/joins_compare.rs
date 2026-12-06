@@ -57,8 +57,8 @@ fn pair(left: &TrackItem, right: &TrackItem, facts: &mut BTreeMap<u64, (BTreeSet
             return;
         }
     }
-    facts.entry(left.id.0).or_default().0.insert("props.frame_hold");
-    facts.entry(right.id.0).or_default().0.insert("props.frame_hold");
+    facts.entry(left.id.0).or_default().0.insert("props.frameHold");
+    facts.entry(right.id.0).or_default().0.insert("props.frameHold");
     if left.frame_hold.is_some() || right.frame_hold.is_some() {
         return;
     }

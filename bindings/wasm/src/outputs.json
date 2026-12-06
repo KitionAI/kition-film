@@ -3606,16 +3606,16 @@
    "settings": {
     "additionalProperties": true,
     "properties": {
-     "audio_master": {
+     "audioMaster": {
       "type": "string"
      },
      "color": {
       "additionalProperties": true,
       "properties": {
-       "auto_tone_map": {
+       "autoToneMap": {
         "type": "boolean"
        },
-       "wide_gamut": {
+       "wideGamut": {
         "type": "boolean"
        },
        "working": {
@@ -3624,10 +3624,10 @@
       },
       "type": "object"
      },
-     "drop_frame": {
+     "dropFrame": {
       "type": "boolean"
      },
-     "frame_rate": {
+     "frameRate": {
       "additionalProperties": true,
       "properties": {
        "den": {
@@ -3642,10 +3642,10 @@
      "height": {
       "type": "integer"
      },
-     "max_bit_depth": {
+     "maxBitDepth": {
       "type": "boolean"
      },
-     "max_render_quality": {
+     "maxRenderQuality": {
       "type": "boolean"
      },
      "par": {
@@ -3657,16 +3657,16 @@
      "preset": {
       "type": "string"
      },
-     "preview_codec": {
+     "previewCodec": {
       "type": "string"
      },
-     "sample_rate": {
+     "sampleRate": {
       "type": "integer"
      },
      "width": {
       "type": "integer"
      },
-     "working_space": {
+     "workingSpace": {
       "type": "string"
      }
     },

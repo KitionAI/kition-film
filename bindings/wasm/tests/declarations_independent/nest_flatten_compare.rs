@@ -48,7 +48,7 @@ fn expected(project: &Project, seq: u64, command: &str, selected: &[u64], linked
         }
         return want;
     }
-    want.premises.push(leaf(seq, &["sequence.settings.settings.frame_rate", "~videoTrackOrder", "~audioTrackOrder"]));
+    want.premises.push(leaf(seq, &["sequence.settings.settings.frameRate", "~videoTrackOrder", "~audioTrackOrder"]));
     let mut destinations = BTreeSet::new();
     for id in &ids {
         want.premises.push(Premise::on(json!(id)));

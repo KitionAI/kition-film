@@ -48,7 +48,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0xfd792e10d5e6441a
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xc694e5f50447828d
         && hash(include_str!("../../../../crates/engine/engine/src/presets.rs")) == 0xe3d0dcf2e4c1e3b5
-        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0x1e3f3e82d237cc28
+        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0xaa6f2f3b16121ea5
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -218,12 +218,12 @@ fn fit_fill_and_presets_compare_selection_precedence_source_routes_geometry_and_
                             }
                             let mut need = leaf(
                                 id,
-                                if preset { vec!["effects", "item", "sourceIn", "speed"] } else { vec!["effects", "item", "props.scale_to_frame"] },
+                                if preset { vec!["effects", "item", "sourceIn", "speed"] } else { vec!["effects", "item", "props.scaleToFrame"] },
                             );
                             if preset {
                                 need = need.positions(["duration", "clips"]);
                                 if save && mode == "none" {
-                                    need.fields.as_mut().unwrap().extend(["reverse", "props.frame_hold"].map(str::to_owned));
+                                    need.fields.as_mut().unwrap().extend(["reverse", "props.frameHold"].map(str::to_owned));
                                     need.positions.as_mut().unwrap().push("start".into());
                                 }
                             }
@@ -305,9 +305,9 @@ fn posters_compare_explicit_project_and_source_items_zero_time_and_parent_timeba
                                         continue;
                                     }
                                     ItemKind::Media(media) => {
-                                        fields.push("props.media.interpret.frame_rate");
+                                        fields.push("props.media.interpret.frameRate");
                                         if media.interpret.frame_rate.is_none() {
-                                            fields.push("props.media.info.video.frame_rate");
+                                            fields.push("props.media.info.video.frameRate");
                                         }
                                     }
                                     _ => {}
@@ -316,7 +316,7 @@ fn posters_compare_explicit_project_and_source_items_zero_time_and_parent_timeba
                                 break;
                             }
                             match &project.item(ItemId(target)).unwrap().kind {
-                                ItemKind::Sequence(_) => want.premises.push(leaf(target, ["sequence.settings.settings.frame_rate"])),
+                                ItemKind::Sequence(_) => want.premises.push(leaf(target, ["sequence.settings.settings.frameRate"])),
                                 ItemKind::Graphic { .. } => want.premises.push(leaf(target, ["props.rate"])),
                                 _ => {}
                             }

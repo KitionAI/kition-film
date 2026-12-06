@@ -42,7 +42,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let commands = include_str!("../../../../crates/engine/engine/src/commands.rs");
     let sequence = include_str!("../../../../crates/engine/engine/src/sequence_tools.rs");
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
-    hash(commands) == 0x984f82474eb7d145 && hash(sequence) == 0xf1446837204154ad
+    hash(commands) == 0xf25145dafc255f9b && hash(sequence) == 0xf1446837204154ad
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
@@ -103,13 +103,14 @@ fn source_fields(project: &Project, source: u64, mark_in: bool, mark_out: bool) 
         if !set {
             continue;
         }
+        let edge = if side == "in" { "In" } else { "Out" };
         for channel in ["video", "audio"] {
-            fields.push(format!("props.common.split.{channel}{}", if side == "in" { "In" } else { "Out" }));
+            fields.push(format!("props.common.split.{channel}{edge}"));
         }
         match &project.item(kition_film_engine::project::ItemId(source)).unwrap().kind {
-            ItemKind::Media(_) => fields.push(format!("props.media.mark_{side}")),
+            ItemKind::Media(_) => fields.push(format!("props.media.mark{edge}")),
             ItemKind::Sequence(_) => {
-                fields.push(format!("sequence.settings.mark_{side}"));
+                fields.push(format!("sequence.settings.mark{edge}"));
                 for channel in ["video", "audio"] {
                     fields.push(format!("sequence.settings.split.{channel}{}", if side == "in" { "In" } else { "Out" }));
                 }
@@ -208,10 +209,10 @@ fn mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides() {
                     fields.extend([format!("{base}.{channel}In"), format!("{base}.{channel}Out")]);
                 } else if program {
                     if command != "marker.clearOut" {
-                        fields.push("sequence.settings.mark_in".into());
+                        fields.push("sequence.settings.markIn".into());
                     }
                     if command != "marker.clearIn" {
-                        fields.push("sequence.settings.mark_out".into());
+                        fields.push("sequence.settings.markOut".into());
                     }
                     for side in ["In", "Out"] {
                         if command.ends_with(side) || command == "marker.clearInOut" {
@@ -222,10 +223,10 @@ fn mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides() {
                     fields = source_fields(project, source, command.ends_with("In") || command.ends_with("InOut"), command.ends_with("Out"));
                 }
                 if program && timed && rate {
-                    fields.push("sequence.settings.settings.frame_rate".into());
+                    fields.push("sequence.settings.settings.frameRate".into());
                 }
                 if program && timed && drop_frame {
-                    fields.push("sequence.settings.settings.drop_frame".into());
+                    fields.push("sequence.settings.settings.dropFrame".into());
                 }
                 let mut expected = Under { premises: vec![leaf(target, fields)], ..Default::default() };
                 if program && !split {

@@ -120,7 +120,7 @@ fn mask_paths_compare_target_effect_mask_defaults_geometry_and_animation() {
                                     if command == "mask.track" {
                                         expected.premises.push(Premise::on(json!(clip)));
                                         expected.premises.push(leaf(owner, &["props.locked"]));
-                                        expected.premises.push(leaf(sequence, &["sequence.settings.settings.frame_rate"]));
+                                        expected.premises.push(leaf(sequence, &["sequence.settings.settings.frameRate"]));
                                         expected.premises.push(leaf(
                                             items[index],
                                             &[
@@ -128,7 +128,7 @@ fn mask_paths_compare_target_effect_mask_defaults_geometry_and_animation() {
                                                 "props.media",
                                                 "props.parent",
                                                 "props.range",
-                                                "props.restrict_trims",
+                                                "props.restrictTrims",
                                                 "props.width",
                                                 "props.height",
                                                 "props.rate",
@@ -140,15 +140,7 @@ fn mask_paths_compare_target_effect_mask_defaults_geometry_and_animation() {
                                     } else {
                                         expected.premises.push(
                                             Premise::on(json!(clip))
-                                                .fields([
-                                                    "effects",
-                                                    "item",
-                                                    "sourceIn",
-                                                    "speed",
-                                                    "reverse",
-                                                    "props.frame_hold",
-                                                    "props.scale_to_frame",
-                                                ])
+                                                .fields(["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"])
                                                 .positions(["start", "duration"]),
                                         );
                                         expected

@@ -67,14 +67,14 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     ) {
         return None;
     }
-    let mut answer = Under { premises: vec![leaf(json!(sequence.0), ["sequence.settings.settings.frame_rate"])], ..Default::default() };
+    let mut answer = Under { premises: vec![leaf(json!(sequence.0), ["sequence.settings.settings.frameRate"])], ..Default::default() };
     if command == "playhead.set"
         && params.get("time").and_then(Value::as_i64).is_none()
         && params.get("frame").and_then(Value::as_i64).is_none()
         && params.get("seconds").and_then(Value::as_f64).is_none()
         && params.get("timecode").and_then(Value::as_str).is_some()
     {
-        answer.premises.push(leaf(json!(sequence.0), ["sequence.settings.settings.drop_frame"]));
+        answer.premises.push(leaf(json!(sequence.0), ["sequence.settings.settings.dropFrame"]));
     }
     if command == "playhead.end" {
         answer.premises.push(leaf(json!(sequence.0), ["sequence.duration"]));
@@ -121,12 +121,12 @@ fn frame_lookup(session: &Session, command: &str, params: &Value) -> Option<Unde
             }
         }
     }
-    answer.premises.push(leaf(json!(sequence.0), ["~videoTrackOrder", "~audioTrackOrder", "sequence.settings.settings.frame_rate"]));
+    answer.premises.push(leaf(json!(sequence.0), ["~videoTrackOrder", "~audioTrackOrder", "sequence.settings.settings.frameRate"]));
     for track in q.video_tracks.iter().chain(&q.audio_tracks) {
         answer.premises.push(leaf(json!(track.id.0), ["~clipOrder"]));
         for clip in &track.items {
             answer.premises.push(
-                leaf(json!(clip.id.0), ["item", "sourceIn", "speed", "reverse", "props.frame_hold", "link", "~linkedGroup"])
+                leaf(json!(clip.id.0), ["item", "sourceIn", "speed", "reverse", "props.frameHold", "link", "~linkedGroup"])
                     .positions(["start", "duration", "clips"]),
             );
             if let Some(link) = clip.link
@@ -264,24 +264,24 @@ fn marker_destination(session: &Session, command: &str, params: &Value) -> Optio
         let edge = if side.ends_with("In") { "In" } else { "Out" };
         let mut fields = vec!["kind".to_owned(), format!("props.common.split.{channel}{edge}")];
         if item.as_media().is_some() {
-            fields.push(format!("props.media.mark_{}", edge.to_ascii_lowercase()));
+            fields.push(format!("props.media.mark{edge}"));
         } else if item.as_sequence().is_some() {
-            fields.push(format!("sequence.settings.mark_{}", edge.to_ascii_lowercase()));
+            fields.push(format!("sequence.settings.mark{edge}"));
         }
         return Some(Under { premises: vec![Premise::on(json!(id.0)).fields(fields).positions(Vec::<String>::new())], ..Default::default() });
     }
     let id = session.state.active_sequence?;
     let q = session.active_sequence()?;
-    let mut fields = vec!["sequence.settings.settings.frame_rate".to_owned()];
+    let mut fields = vec!["sequence.settings.settings.frameRate".to_owned()];
     if let Some(side) = split {
         let channel = if side.starts_with("Video") { "video" } else { "audio" };
         let edge = if side.ends_with("In") { "In" } else { "Out" };
-        fields.extend([format!("sequence.settings.split.{channel}{edge}"), format!("sequence.settings.mark_{}", edge.to_ascii_lowercase())]);
+        fields.extend([format!("sequence.settings.split.{channel}{edge}"), format!("sequence.settings.mark{edge}")]);
     } else {
         match command {
-            "marker.goToIn" => fields.push("sequence.settings.mark_in".into()),
+            "marker.goToIn" => fields.push("sequence.settings.markIn".into()),
             "marker.goToOut" => {
-                fields.push("sequence.settings.mark_out".into());
+                fields.push("sequence.settings.markOut".into());
                 if q.mark_out.is_none() {
                     fields.push("sequence.duration".into());
                 }

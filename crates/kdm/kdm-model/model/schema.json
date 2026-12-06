@@ -180,8 +180,8 @@
         "duration": { "kind": "string", "display": { "kind": "time", "perSecond": 254016000000 } },
         "name": { "kind": "string" },
         "comment": { "kind": "text" },
-        "kind": { "kind": "enum", "values": ["Comment", "Chapter", "Segmentation", "WebLink", "FlashCue"] },
-        "color": { "kind": "enum", "values": ["Violet", "Iris", "Caribbean", "Lavender", "Cerulean", "Forest", "Rose", "Mango", "Purple", "Blue", "Teal", "Magenta", "Tan", "Green", "Brown", "Yellow"] }
+        "kind": { "kind": "enum", "values": ["comment", "chapter", "segmentation", "webLink", "flashCue"] },
+        "color": { "kind": "enum", "values": ["violet", "iris", "caribbean", "lavender", "cerulean", "forest", "rose", "mango", "purple", "blue", "teal", "magenta", "tan", "green", "brown", "yellow"] }
       }
     },
     "Sequence": {
@@ -207,7 +207,7 @@
       "fields": {
         "id": { "kind": "integer", "optional": true, "readOnly": true },
         "name": { "kind": "string" },
-        "format": { "kind": "enum", "values": ["Subtitle", "Cea608", "Cea708", "Teletext"] },
+        "format": { "kind": "enum", "values": ["subtitle", "cea608", "cea708", "teletext"] },
         "language": { "kind": "string" },
         "style": { "kind": "json" },
         "enabled": { "kind": "boolean" },

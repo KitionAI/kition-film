@@ -100,8 +100,8 @@ pub fn path_from_json(v: &Value) -> Option<MaskPath> {
     let mut vertices = Vec::new();
     for e in arr {
         if let Some(p) = e.get("p") {
-            let t_in = e.get("in").or_else(|| e.get("t_in")).and_then(pt).unwrap_or_default();
-            let t_out = e.get("out").or_else(|| e.get("t_out")).and_then(pt).unwrap_or_default();
+            let t_in = e.get("in").or_else(|| e.get("tIn")).and_then(pt).unwrap_or_default();
+            let t_out = e.get("out").or_else(|| e.get("tOut")).and_then(pt).unwrap_or_default();
             vertices.push(MaskVertex { p: pt(p)?, t_in, t_out });
         } else {
             vertices.push(MaskVertex::corner(pt(e)?));

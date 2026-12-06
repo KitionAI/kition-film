@@ -44,9 +44,9 @@ fn caption_creation_compares_append_counts_automatic_destinations_formats_and_ti
                     let mut want = leaf(
                         sequence,
                         if timing.get("timecode").is_some() {
-                            &["sequence.settings.settings.frame_rate", "sequence.settings.settings.drop_frame"]
+                            &["sequence.settings.settings.frameRate", "sequence.settings.settings.dropFrame"]
                         } else {
-                            &["sequence.settings.settings.frame_rate"]
+                            &["sequence.settings.settings.frameRate"]
                         },
                     );
                     let at = if timing.get("time").is_some() {

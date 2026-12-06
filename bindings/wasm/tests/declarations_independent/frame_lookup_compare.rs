@@ -15,7 +15,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x984f82474eb7d145
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xf25145dafc255f9b
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0xfd792e10d5e6441a
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0xf1446837204154ad
 }
@@ -45,12 +45,12 @@ fn expected(project: &kition_film_engine::project::Project, seq: u64, command: &
             }
         }
     }
-    out.premises.push(leaf(seq, ["~videoTrackOrder", "~audioTrackOrder", "sequence.settings.settings.frame_rate"]));
+    out.premises.push(leaf(seq, ["~videoTrackOrder", "~audioTrackOrder", "sequence.settings.settings.frameRate"]));
     for track in q.video_tracks.iter().chain(&q.audio_tracks) {
         out.premises.push(leaf(track.id.0, ["~clipOrder"]));
         for clip in &track.items {
             out.premises.push(
-                leaf(clip.id.0, ["item", "sourceIn", "speed", "reverse", "props.frame_hold", "link", "~linkedGroup"])
+                leaf(clip.id.0, ["item", "sourceIn", "speed", "reverse", "props.frameHold", "link", "~linkedGroup"])
                     .positions(["start", "duration", "clips"]),
             );
             if let Some(link) = clip.link {

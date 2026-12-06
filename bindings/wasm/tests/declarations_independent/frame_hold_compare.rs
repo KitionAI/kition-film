@@ -39,18 +39,18 @@ fn expected(project: &Project, sequence: u64, ids: &[u64], enabled: bool, mode: 
                     id = *parent;
                 }
                 ItemKind::Media(media) => {
-                    let mut fields = vec!["kind", "props.media.interpret.frame_rate"];
+                    let mut fields = vec!["kind", "props.media.interpret.frameRate"];
                     if media.interpret.frame_rate.is_none() {
-                        fields.push("props.media.info.video.frame_rate");
+                        fields.push("props.media.info.video.frameRate");
                     }
                     if mode == "sourceTimecode" && spelling == "timecode" {
-                        fields.push("props.media.info.start_timecode");
+                        fields.push("props.media.info.startTimecode");
                     }
                     want.premises.push(leaf(id.0, fields));
                     break;
                 }
                 ItemKind::Sequence(_) => {
-                    want.premises.push(leaf(id.0, ["kind", "sequence.settings.settings.frame_rate"]));
+                    want.premises.push(leaf(id.0, ["kind", "sequence.settings.settings.frameRate"]));
                     break;
                 }
                 ItemKind::Graphic { .. } | ItemKind::AdjustmentLayer { .. } => {
@@ -61,9 +61,9 @@ fn expected(project: &Project, sequence: u64, ids: &[u64], enabled: bool, mode: 
         }
     }
     if enabled && mode == "sequenceTime" && matches!(spelling, "frame" | "timecode") {
-        let mut fields = vec!["sequence.settings.settings.frame_rate"];
+        let mut fields = vec!["sequence.settings.settings.frameRate"];
         if spelling == "timecode" {
-            fields.push("sequence.settings.settings.drop_frame");
+            fields.push("sequence.settings.settings.dropFrame");
         }
         want.premises.push(leaf(sequence, fields));
     }

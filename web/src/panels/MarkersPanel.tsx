@@ -36,7 +36,7 @@ function markerText(marker: FilmMarker, fps: number, dropFrame: boolean, phrase:
   const name = marker.name || phrase('Marker')
   let tc = formatTimecode(marker.start, fps, dropFrame)
   if (marker.duration > 0) tc = `${tc}  (${formatTimecode(marker.duration, fps, dropFrame)})`
-  if (marker.kind === 'Chapter') tc = phrase('{tc}  Chapter').replace('{tc}', tc)
+  if (marker.kind === 'chapter') tc = phrase('{tc}  Chapter').replace('{tc}', tc)
   return { name, tc }
 }
 

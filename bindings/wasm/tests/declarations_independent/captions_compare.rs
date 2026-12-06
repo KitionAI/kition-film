@@ -91,15 +91,15 @@ fn caption_track_patches_compare_all_subsets_resets_and_native_track_addresses()
         ("size", "size", json!(40)),
         ("color", "color", json!("#ffffff")),
         ("background", "background", json!(true)),
-        ("backgroundColor", "background_color", json!("#000000ff")),
+        ("backgroundColor", "backgroundColor", json!("#000000ff")),
         ("align", "align", json!("left")),
         ("anchor", "anchor", json!("top")),
         ("margin", "margin", json!(0.1)),
-        ("lineSpacing", "line_spacing", json!(1.2)),
+        ("lineSpacing", "lineSpacing", json!(1.2)),
         ("outline", "outline", json!(2)),
-        ("outlineColor", "outline_color", json!("#000000")),
-        ("highlightColor", "highlight_color", json!("#ffff00")),
-        ("highlightScale", "highlight_scale", json!(1.2)),
+        ("outlineColor", "outlineColor", json!("#000000")),
+        ("highlightColor", "highlightColor", json!("#ffff00")),
+        ("highlightScale", "highlightScale", json!(1.2)),
     ];
     for command in ["caption.deleteTrack", "caption.setTrack", "caption.setStyle"] {
         let fields = if command == "caption.setStyle" {
@@ -246,12 +246,12 @@ fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_tim
                             }
                             "caption.add" | "caption.setTimes" | "caption.trim" | "caption.move" => {
                                 if command != "caption.move" || params.get("delta").is_none() {
-                                    expected.push("sequence.settings.settings.frame_rate".into());
+                                    expected.push("sequence.settings.settings.frameRate".into());
                                 }
                                 if (command == "caption.add" && params.get("timecode").is_some())
                                     || (command == "caption.setTimes" && params.get("startTimecode").is_some())
                                 {
-                                    expected.push("sequence.settings.settings.drop_frame".into());
+                                    expected.push("sequence.settings.settings.dropFrame".into());
                                 }
                                 for (index, track) in tracks.iter().enumerate() {
                                     if if command == "caption.add" { index != 0 } else { !captions[index].iter().any(|id| ids.contains(id)) } {
@@ -273,7 +273,7 @@ fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_tim
                             _ => {
                                 expected.extend(["sequence.captionTracks".into(), "sequence.captions".into()]);
                                 if command == "caption.split" {
-                                    expected.push("sequence.settings.settings.frame_rate".into());
+                                    expected.push("sequence.settings.settings.frameRate".into());
                                 }
                             }
                         }

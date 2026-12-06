@@ -42,10 +42,10 @@ fn mixed_track(session: &Session, track: &Track, answer: &mut Under) {
                     "gain",
                     "effects",
                     "props.enabled",
-                    "props.frame_hold",
-                    "props.audio_mixing.mute",
-                    "props.source_channels",
-                    "props.audio_stream",
+                    "props.frameHold",
+                    "props.audioMixing.mute",
+                    "props.sourceChannels",
+                    "props.audioStream",
                     "props.multicam",
                 ])
                 .positions(["start", "duration"]),
@@ -73,8 +73,8 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                     "sequence.masterVolumeDb",
                     "sequence.masterEffects",
                     "sequence.mixer",
-                    "sequence.settings.settings.sample_rate",
-                    "sequence.settings.settings.audio_master",
+                    "sequence.settings.settings.sampleRate",
+                    "sequence.settings.settings.audioMaster",
                 ])
                 .positions(["sequence.duration"]),
         );
@@ -108,9 +108,9 @@ fn analysis(session: &Session, command: &str, params: &Value) -> Option<Under> {
     answer.premises.push(need(
         sequence.0,
         if beats || scene {
-            &["sequence.settings.settings.frame_rate"]
+            &["sequence.settings.settings.frameRate"]
         } else {
-            &["sequence.settings.settings.frame_rate", "sequence.settings.settings.drop_frame", "sequence.settings.settings.sample_rate"]
+            &["sequence.settings.settings.frameRate", "sequence.settings.settings.dropFrame", "sequence.settings.settings.sampleRate"]
         },
     ));
     if beats && let Some(item) = params.get("item").and_then(Value::as_u64) {
@@ -140,7 +140,7 @@ fn analysis(session: &Session, command: &str, params: &Value) -> Option<Under> {
         let Some((owner, clip)) = q.find_item(id) else { continue };
         answer.premises.push(need(owner.0, if scene { &["props.kind", "props.locked"] } else { &["props.kind"] }));
         answer.premises.push(if beats {
-            need(id.0, &["item", "sourceIn", "speed", "reverse", "props.frame_hold", "effects"]).positions(["start", "duration", "clips"])
+            need(id.0, &["item", "sourceIn", "speed", "reverse", "props.frameHold", "effects"]).positions(["start", "duration", "clips"])
         } else {
             Premise::on(json!(id.0))
         });

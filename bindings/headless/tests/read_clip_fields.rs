@@ -141,7 +141,7 @@ fn label_resolution_matches_explicit_suppression_and_both_default_selections() {
         let target = under.premises.iter().find(|premise| premise.id == json!(clip)).unwrap();
         assert_eq!(
             target.fields,
-            Some(vec![if command == "clip.fieldOptions" { "props.field_options" } else { "props.time_interpolation" }.to_owned()])
+            Some(vec![if command == "clip.fieldOptions" { "props.fieldOptions" } else { "props.timeInterpolation" }.to_owned()])
         );
         assert_eq!(target.positions, Some(vec!["clips".to_owned()]));
     }

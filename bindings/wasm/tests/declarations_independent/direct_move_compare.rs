@@ -116,7 +116,7 @@ fn expected(project: &Project, seq: u64, p: &Value, linked: bool) -> Under {
                     || follow && c.link.is_some() && listed.iter().any(|m| q.find_item(ClipId(m.0)).unwrap().1.link == c.link)
             })
         {
-            want.premises.push(leaf(track.id.0, if insert { &["props.locked", "props.sync_lock"] } else { &["props.locked"] }));
+            want.premises.push(leaf(track.id.0, if insert { &["props.locked", "props.syncLock"] } else { &["props.locked"] }));
         }
         want.premises.extend(
             track

@@ -8,14 +8,19 @@ use kition_film_geom::Vec2;
 use kition_film_time::Tick;
 use serde::{Deserialize, Serialize};
 
+/// A parameter's value. Its JSON names the shape by `kind` ([`crate::stored::ParamValueForm`]):
+/// `{"kind":"float","value":0.5}`, `{"kind":"point","x":960,"y":540}`, `{"kind":"color","rgba":[1,0.5,0,1]}`,
+/// `{"kind":"bool","value":true}`, `{"kind":"choice","index":2}`, `{"kind":"text","text":"Title"}`,
+/// `{"kind":"curve","points":[[0,0],[1,1]]}`, `{"kind":"path","path":{…}}`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(into = "crate::stored::ParamValueForm", from = "crate::stored::ParamValueForm")]
 pub enum ParamValue {
     Float(f64),
     /// A point. A coordinate may be NaN: point parameters use NaN for "auto" (the frame or source
-    /// centre) until [`crate::resolve_auto_points`] fills it in. JSON has no NaN and writes it as
-    /// `null`, so `null` reads back as NaN here, and only here: a `null` coordinate anywhere else
-    /// in a project (a mask vertex, a layer rectangle) is still a damaged file.
-    Vec2(#[serde(deserialize_with = "point_or_auto")] Vec2),
+    /// centre) until [`crate::resolve_auto_points`] fills it in. Its JSON leaves such a coordinate
+    /// out, and a coordinate left out reads back as NaN here, and only here: a missing or `null`
+    /// coordinate anywhere else in a project (a mask vertex, a layer rectangle) is a damaged file.
+    Vec2(Vec2),
     Color([f32; 4]),
     Bool(bool),
     Choice(u32),
@@ -27,21 +32,6 @@ pub enum ParamValue {
 }
 
 /// Read a point parameter's value, taking a `null` coordinate as NaN ("auto").
-fn point_or_auto<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec2, D::Error> {
-    fn nan_if_null<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
-        Ok(Option::<f64>::deserialize(d)?.unwrap_or(f64::NAN))
-    }
-    #[derive(Deserialize)]
-    struct Point {
-        #[serde(deserialize_with = "nan_if_null")]
-        x: f64,
-        #[serde(deserialize_with = "nan_if_null")]
-        y: f64,
-    }
-    let p = Point::deserialize(d)?;
-    Ok(Vec2::new(p.x, p.y))
-}
-
 impl ParamValue {
     pub fn as_f64(&self) -> Option<f64> {
         match self {
@@ -106,6 +96,7 @@ impl ParamValue {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Interpolation {
     #[default]
     Linear,
@@ -141,6 +132,7 @@ impl Interpolation {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Keyframe {
     /// Time relative to the start of the track item (clip time).
     pub time: Tick,
@@ -169,6 +161,7 @@ impl Keyframe {
 
 /// A (possibly animated) parameter.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Param {
     pub value: ParamValue,
     /// Sorted by time. Empty = static.

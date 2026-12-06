@@ -42,12 +42,12 @@ fn source(project: &Project, id: ItemId, explicit_length: bool, want: &mut Under
         let mut fields = vec!["kind"];
         match &item.kind {
             ItemKind::Media(_) => fields.extend([
-                "props.media.mark_in",
-                "props.media.mark_out",
+                "props.media.markIn",
+                "props.media.markOut",
                 "props.media.info.kind",
                 "props.media.info.duration",
                 "props.media.info.video",
-                "props.media.info.audio_streams",
+                "props.media.info.audioStreams",
                 "props.media.interpret",
             ]),
             ItemKind::Subclip { parent, .. } => {
@@ -56,8 +56,8 @@ fn source(project: &Project, id: ItemId, explicit_length: bool, want: &mut Under
             }
             ItemKind::Sequence(_) => {
                 fields.extend([
-                    "sequence.settings.mark_in",
-                    "sequence.settings.mark_out",
+                    "sequence.settings.markIn",
+                    "sequence.settings.markOut",
                     "sequence.settings.settings",
                     "sequence.settings.multicam",
                     "~sourceHasAudio",
@@ -99,9 +99,9 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
     let insert = command == "source.insert" || p["insert"] == true || automated && p["method"] != "overwrite";
     let mut want = Under::default();
     want.premises
-        .push(leaf(json!(seq), &["sequence.settings.settings.frame_rate", "sequence.settings.settings.width", "sequence.settings.settings.height"]));
+        .push(leaf(json!(seq), &["sequence.settings.settings.frameRate", "sequence.settings.settings.width", "sequence.settings.settings.height"]));
     if source_command {
-        want.premises.push(leaf(json!(seq), &["sequence.settings.mark_in"]));
+        want.premises.push(leaf(json!(seq), &["sequence.settings.markIn"]));
     }
     if insert && marked {
         want.premises.push(leaf(json!(seq), &["sequence.markers"]));
@@ -111,7 +111,7 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
         if p["placement"] != "unnumberedMarkers" && (p["videoTransition"] != false || p["audioTransition"] != false) {
             want.premises.push(leaf(
                 json!("project"),
-                &["settings.default_video_transition", "settings.default_audio_transition", "settings.default_transition_duration_frames"],
+                &["settings.default_video_transition", "settings.default_audio_transition", "settings.defaultTransitionDurationFrames"],
             ));
         }
         if p["placement"] == "unnumberedMarkers" {
@@ -216,7 +216,7 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
         // ending after the insert's time.
         let affected = track.items.iter().any(|c| c.end().0 > starts[0]) || track.transitions.iter().any(|t| t.start.0 + t.duration.0 > starts[0]);
         if insert && affected || target {
-            want.premises.push(leaf(json!(track.id.0), if insert { &["props.locked", "props.sync_lock"] } else { &["props.locked"] }));
+            want.premises.push(leaf(json!(track.id.0), if insert { &["props.locked", "props.syncLock"] } else { &["props.locked"] }));
         }
         if target {
             want.premises.push(leaf(json!(track.id.0), &["props.kind", "transitions"]));

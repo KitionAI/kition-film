@@ -36,10 +36,10 @@ fn expected(project: &Project, sequence: u64, selection: &[u64], items: &[u64], 
         if params.get("channels").is_none() {
             fields.push("kind");
             if matches!(project.item(ItemId(id)).map(|i| &i.kind), Some(ItemKind::Media(_))) {
-                fields.push("props.media.info.audio_streams");
+                fields.push("props.media.info.audioStreams");
             }
             if eligible.contains(&id) {
-                fields.push("props.media.interpret.audio_channels");
+                fields.push("props.media.interpret.audioChannels");
             }
         }
         want.premises.push(leaf(id, fields));
@@ -59,7 +59,7 @@ fn expected(project: &Project, sequence: u64, selection: &[u64], items: &[u64], 
         };
         for target in targets {
             let Some((_, clip)) = q.find_item(ClipId(target)) else { continue };
-            want.premises.push(leaf(target, ["item", "props.audio_stream", "props.source_channels"]));
+            want.premises.push(leaf(target, ["item", "props.audioStream", "props.sourceChannels"]));
             source(&mut want, project, clip.item);
         }
     }

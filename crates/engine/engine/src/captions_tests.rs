@@ -165,8 +165,8 @@ fn n29_importing_captions_into_an_empty_project_is_one_complete_undo_step() {
     assert!(s.state.active_sequence.is_none());
     let mut restored = serde_json::to_value(&*s.project).unwrap();
     let mut expected = before;
-    restored.as_object_mut().unwrap().remove("next_id");
-    expected.as_object_mut().unwrap().remove("next_id");
+    restored.as_object_mut().unwrap().remove("nextId");
+    expected.as_object_mut().unwrap().remove("nextId");
     assert_eq!(restored, expected);
     s.execute("edit.redo", json!({})).unwrap();
     assert_eq!(s.execute("caption.list", json!({})).unwrap()["tracks"], tracks);

@@ -25,7 +25,7 @@ pub fn complete(session: &Session, command: &str, params: &Value, under: Option<
             }
             answer.premises.push(
                 Premise::on(json!(sequence.0))
-                    .fields(["sequence.settings.mark_in", "sequence.settings.mark_out", "sequence.settings.settings.frame_rate"])
+                    .fields(["sequence.settings.markIn", "sequence.settings.markOut", "sequence.settings.settings.frameRate"])
                     .positions(Vec::<String>::new()),
             );
         }
@@ -71,7 +71,7 @@ pub fn complete(session: &Session, command: &str, params: &Value, under: Option<
             // size and snaps both placement and duration to this timebase.
             answer.premises.push(
                 Premise::on(json!(id.0))
-                    .fields(["sequence.settings.settings.width", "sequence.settings.settings.height", "sequence.settings.settings.frame_rate"])
+                    .fields(["sequence.settings.settings.width", "sequence.settings.settings.height", "sequence.settings.settings.frameRate"])
                     .positions(Vec::<String>::new()),
             );
         }
@@ -104,7 +104,7 @@ pub fn complete(session: &Session, command: &str, params: &Value, under: Option<
             {
                 answer.premises.push(
                     Premise::on(json!(parent.0))
-                        .fields(["props.media.info.video.frame_rate", "props.media.info.audio_streams.0.sample_rate"])
+                        .fields(["props.media.info.video.frameRate", "props.media.info.audioStreams.0.sampleRate"])
                         .positions(Vec::<String>::new()),
                 );
             }
@@ -210,9 +210,9 @@ fn cut_inputs(session: &Session, command: &str, params: &Value, under: Option<Un
         let timecode = !frames && params.get("seconds").and_then(Value::as_f64).is_none() && params.get("timecode").and_then(Value::as_str).is_some();
         if frames || timecode {
             let fields = if timecode {
-                vec!["sequence.settings.settings.frame_rate", "sequence.settings.settings.drop_frame"]
+                vec!["sequence.settings.settings.frameRate", "sequence.settings.settings.dropFrame"]
             } else {
-                vec!["sequence.settings.settings.frame_rate"]
+                vec!["sequence.settings.settings.frameRate"]
             };
             answer.premises.push(Premise::on(json!(seq.0)).fields(fields).positions(Vec::<String>::new()));
         }
@@ -245,8 +245,8 @@ fn marker_timebase(session: &Session, command: &str, params: &Value, under: Opti
             current = *parent;
         }
         let field = match session.project.item(view.media).map(|item| &item.kind) {
-            Some(kition_film_engine::project::ItemKind::Sequence(_)) => "sequence.settings.settings.frame_rate",
-            Some(kition_film_engine::project::ItemKind::Media(_)) => "props.media.info.video.frame_rate",
+            Some(kition_film_engine::project::ItemKind::Sequence(_)) => "sequence.settings.settings.frameRate",
+            Some(kition_film_engine::project::ItemKind::Media(_)) => "props.media.info.video.frameRate",
             _ => "props.rate",
         };
         answer.premises.push(Premise::on(json!(view.media.0)).fields([field]).positions(Vec::<String>::new()));
@@ -263,9 +263,9 @@ fn marker_timebase(session: &Session, command: &str, params: &Value, under: Opti
     }
     let Some(sequence) = session.state.active_sequence else { return under };
     let mut answer = under.unwrap_or_default();
-    let mut fields = vec!["sequence.settings.settings.frame_rate"];
+    let mut fields = vec!["sequence.settings.settings.frameRate"];
     if (add || mark) && timecode {
-        fields.push("sequence.settings.settings.drop_frame");
+        fields.push("sequence.settings.settings.dropFrame");
     }
     answer.premises.push(Premise::on(json!(sequence.0)).fields(fields).positions(Vec::<String>::new()));
     Some(answer)
@@ -371,8 +371,8 @@ fn new_sequence(session: &Session, params: &Value) -> Under {
             for (parameter, field) in [
                 ("width", "props.media.info.video.width"),
                 ("height", "props.media.info.video.height"),
-                ("fps", "props.media.info.video.frame_rate"),
-                ("sampleRate", "props.media.info.audio_streams.0.sample_rate"),
+                ("fps", "props.media.info.video.frameRate"),
+                ("sampleRate", "props.media.info.audioStreams.0.sampleRate"),
             ] {
                 if !params.get(parameter).is_some_and(Value::is_number) {
                     fields.push(field);
@@ -468,9 +468,9 @@ fn poster_dependencies(session: &Session, command: &str, params: &Value) -> Opti
         && (params.get("frame").and_then(Value::as_i64).is_some() || params.get("timecode").and_then(Value::as_str).is_some())
         && let Some(sequence) = session.state.active_sequence
     {
-        let mut fields = vec!["sequence.settings.settings.frame_rate"];
+        let mut fields = vec!["sequence.settings.settings.frameRate"];
         if params.get("timecode").and_then(Value::as_str).is_some() {
-            fields.push("sequence.settings.settings.drop_frame");
+            fields.push("sequence.settings.settings.dropFrame");
         }
         answer.premises.push(Premise::on(json!(sequence.0)).fields(fields).positions(Vec::<String>::new()));
     }
@@ -484,9 +484,9 @@ fn poster_dependencies(session: &Session, command: &str, params: &Value) -> Opti
         let mut fields = vec!["kind"];
         let parent = match &item.kind {
             ItemKind::Media(media) => {
-                fields.push("props.media.interpret.frame_rate");
+                fields.push("props.media.interpret.frameRate");
                 if media.interpret.frame_rate.is_none() {
-                    fields.push("props.media.info.video.frame_rate");
+                    fields.push("props.media.info.video.frameRate");
                 }
                 None
             }
@@ -503,7 +503,7 @@ fn poster_dependencies(session: &Session, command: &str, params: &Value) -> Opti
     // With no media parent, ProjectItem::frame_rate consumes only the original
     // item's timebase (a subclip's fallback is a fixed default).
     let fallback = match session.project.item(source).map(|item| &item.kind) {
-        Some(ItemKind::Sequence(_)) => Some("sequence.settings.settings.frame_rate"),
+        Some(ItemKind::Sequence(_)) => Some("sequence.settings.settings.frameRate"),
         Some(ItemKind::Graphic { .. }) => Some("props.rate"),
         _ => None,
     };
@@ -561,7 +561,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         let id = session.state.active_sequence?;
         let mut fields = Vec::new();
         if params.get("fps").and_then(Value::as_f64).is_none() {
-            fields.push("sequence.settings.settings.frame_rate");
+            fields.push("sequence.settings.settings.frameRate");
         }
         if params.get("video").and_then(Value::as_bool) != Some(false) {
             for field in ["width", "height"] {
@@ -598,7 +598,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             "clip.link" => &["link"],
             "clip.group" | "clip.ungroup" => &["group"],
             "clip.enable" => &["props.enabled", "link"],
-            "clip.scaleToFrameSize" => &["props.scale_to_frame"],
+            "clip.scaleToFrameSize" => &["props.scaleToFrame"],
             _ => &[],
         };
         return Some(Under {
@@ -655,7 +655,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 fields.extend(match &item.kind {
                     ItemKind::Sequence(_) => vec!["sequence"],
                     ItemKind::Media(_) => vec!["props.media"],
-                    ItemKind::Subclip { .. } => vec!["props.parent", "props.range", "props.restrict_trims"],
+                    ItemKind::Subclip { .. } => vec!["props.parent", "props.range", "props.restrictTrims"],
                     ItemKind::AdjustmentLayer { .. } => vec!["props.width", "props.height", "props.rate", "props.duration"],
                     ItemKind::Graphic { .. } => vec!["props.width", "props.height", "props.rate"],
                 });
@@ -672,7 +672,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             let Some(source) = session.project.item(current) else { break };
             let mut fields = vec!["kind"];
             if let kition_film_engine::project::ItemKind::Subclip { parent, restrict_trims, .. } = &source.kind {
-                fields.extend(["props.parent", "props.restrict_trims"]);
+                fields.extend(["props.parent", "props.restrictTrims"]);
                 if *restrict_trims {
                     fields.push("props.range.start");
                 }
@@ -726,14 +726,14 @@ fn slip_inputs(session: &Session, command: &str, params: &Value) -> Option<Under
     let base = if direct { kition_film_engine::commands::clip_p(params, "clip").into_iter().collect() } else { session.state.selection.clone() };
     let mut answer = Under::default();
     if !direct || params.get("delta").and_then(Value::as_i64).is_none() {
-        answer.premises.push(Premise::on(json!(sequence.0)).fields(["sequence.settings.settings.frame_rate"]).positions(Vec::<String>::new()));
+        answer.premises.push(Premise::on(json!(sequence.0)).fields(["sequence.settings.settings.frameRate"]).positions(Vec::<String>::new()));
     }
     for id in kition_film_engine::commands::with_links(session, &base) {
         let Some((_, clip)) = q.find_item(id) else {
-            answer.premises.push(Premise::on(json!(id.0)).fields(["item", "sourceIn", "speed", "props.frame_hold", "link"]));
+            answer.premises.push(Premise::on(json!(id.0)).fields(["item", "sourceIn", "speed", "props.frameHold", "link"]));
             continue;
         };
-        answer.premises.push(Premise::on(json!(id.0)).fields(["item", "sourceIn", "speed", "props.frame_hold", "link"]).positions(["duration"]));
+        answer.premises.push(Premise::on(json!(id.0)).fields(["item", "sourceIn", "speed", "props.frameHold", "link"]).positions(["duration"]));
         if clip.frame_hold.is_none() {
             source_bounds(session, clip.item, &mut answer);
         }
@@ -748,7 +748,7 @@ pub(super) fn source_bounds(session: &Session, mut id: kition_film_engine::proje
         let mut fields = vec!["kind"];
         let next = match &item.kind {
             ItemKind::Subclip { parent, restrict_trims, .. } => {
-                fields.push("props.restrict_trims");
+                fields.push("props.restrictTrims");
                 if *restrict_trims {
                     fields.push("props.range");
                     None
@@ -793,9 +793,9 @@ fn source_marks(session: &Session, id: kition_film_engine::project::ItemId, mark
             ["props.common.split.videoOut", "props.common.split.audioOut"]
         });
         match &item.kind {
-            ItemKind::Media(_) => fields.push(if side == "in" { "props.media.mark_in" } else { "props.media.mark_out" }),
+            ItemKind::Media(_) => fields.push(if side == "in" { "props.media.markIn" } else { "props.media.markOut" }),
             ItemKind::Sequence(_) => {
-                fields.push(if side == "in" { "sequence.settings.mark_in" } else { "sequence.settings.mark_out" });
+                fields.push(if side == "in" { "sequence.settings.markIn" } else { "sequence.settings.markOut" });
                 fields.extend(if side == "in" {
                     ["sequence.settings.split.videoIn", "sequence.settings.split.audioIn"]
                 } else {

@@ -124,7 +124,7 @@ fn mixer_controls_compare_named_master_and_numeric_addresses_with_and_without_pa
                 want.premises.push(leaf(audio, ["~clipOrder"]));
                 for clip in q.audio_tracks[0].items.iter().filter(|clip| clip.start.0 <= time && time < clip.end().0) {
                     want.premises
-                        .push(leaf(clip.id.0, ["effects", "sourceIn", "speed", "reverse", "props.frame_hold"]).positions(["start", "duration"]));
+                        .push(leaf(clip.id.0, ["effects", "sourceIn", "speed", "reverse", "props.frameHold"]).positions(["start", "duration"]));
                 }
             }
             let spec = doc.commands().into_iter().find(|s| s.id == "clipMixer.release").unwrap();
@@ -147,14 +147,14 @@ fn recorded_lanes_compare_modes_sampling_and_clip_source_mappings() {
         let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
         let mut want = Under::default();
-        want.premises.push(leaf(sequence, ["sequence.settings.settings.sample_rate", "~audioTrackOrder", "~submixTrackOrder"]));
+        want.premises.push(leaf(sequence, ["sequence.settings.settings.sampleRate", "~audioTrackOrder", "~submixTrackOrder"]));
         for id in q.strip_ids() {
             want.premises.push(stored(sequence, (id.0 != u64::MAX).then_some(id.0), "props.mixer.mode"));
         }
         if clip_lane {
             want.premises.push(leaf(audio, ["~clipOrder"]));
             for clip in &q.audio_tracks[0].items {
-                want.premises.push(leaf(clip.id.0, ["effects", "sourceIn", "speed", "reverse", "props.frame_hold"]).positions(["start", "duration"]));
+                want.premises.push(leaf(clip.id.0, ["effects", "sourceIn", "speed", "reverse", "props.frameHold"]).positions(["start", "duration"]));
             }
         } else {
             lane(sequence, Some(audio), "volume", &mut want);

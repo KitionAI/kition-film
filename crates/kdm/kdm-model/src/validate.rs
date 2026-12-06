@@ -172,7 +172,7 @@ fn remove_clips_with_gone_item(tx: &mut Tx<'_>, track: &ObjectId) -> KdmResult<b
         // A source already absent in the file stays offline, with its original id.
         if tx.get(clip, "missingItem")?.as_u64().is_some() {
             if source_exists {
-                tx.set(clip, "missingItem", serde_json::Value::Null)?;
+                crate::unset(tx, clip, "missingItem")?;
                 wrote = true;
             }
             continue;
