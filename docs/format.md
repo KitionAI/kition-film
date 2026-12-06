@@ -278,6 +278,12 @@ read-only (kept as read); computed by the kit, never stored.
 | --- | --- | --- | --- | --- |
 | `i…` | object: `arrangements` |  | required |  |
 
+`ItemPremises.items.i…` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `arrangements` | object: `a…` |  | required |  |
+
 ### `Lut`
 
 | Field | Kind | Value | Notes |
@@ -378,6 +384,12 @@ tool id `` + `trackId`.
 | `speakers` | json | array of object: `name` | The speakers, which a word names by index. |
 | `words` | json | array of [`Word`](#word) | The words in time order. |
 
+`Transcript.speakers[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+
 ### `Transition`
 
 tool id `` + `transitionId`.
@@ -419,6 +431,72 @@ A clip’s Audio Mixing settings: its audio type and each section’s controls.
 | `pan` | object: `enabled`, `value` |  | required |  |
 | `volume` | object: `on`, `levelDb` |  | required |  |
 | `mute` | boolean |  | required |  |
+
+`AudioMixing.loudness` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required |  |
+| `measuredLufs` | number |  |  | LUFS. |
+| `targetLufs` | number |  |  | LUFS. |
+| `gainDb` | number |  | required | Decibels. |
+
+`AudioMixing.repair` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required |  |
+| `noise` | [`Slot`](#slot) |  | required |  |
+| `rumble` | [`Slot`](#slot) |  | required |  |
+| `dehum` | [`Slot`](#slot) |  | required |  |
+| `humHz` | integer |  | required | Hertz (50 or 60). |
+| `deess` | [`Slot`](#slot) |  | required |  |
+| `reverb` | [`Slot`](#slot) |  | required |  |
+
+`AudioMixing.clarity` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required |  |
+| `dynamics` | [`Slot`](#slot) |  | required |  |
+| `eq` | [`Slot`](#slot) |  | required |  |
+| `eqPreset` | string |  | required | The EQ preset’s name. |
+| `enhance` | [`Slot`](#slot) |  | required |  |
+| `enhanceTone` | integer (≥ 0) |  | required | The index of the speech tone. |
+
+`AudioMixing.creative` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required |  |
+| `reverb` | [`Slot`](#slot) |  | required |  |
+| `reverbPreset` | string |  | required | The reverb preset’s name. |
+| `width` | [`Slot`](#slot) |  | required |  |
+
+`AudioMixing.ducking` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required |  |
+| `against` | array of one of `dialogue`, `music`, `sfx`, `ambience` |  | required | The audio types that duck this clip. |
+| `againstUntyped` | boolean |  | required |  |
+| `sensitivity` | number (≥ 0, ≤ 10) |  | required | 0 to 10. |
+| `reduceDb` | number |  | required | Decibels. |
+| `fadeS` | number (≥ 0, ≤ 5) |  | required | The fade’s length in seconds (0 to 5). |
+
+`AudioMixing.pan` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required |  |
+| `value` | number |  | required | −100 (left) to 100 (right). |
+
+`AudioMixing.volume` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `on` | boolean |  | required |  |
+| `levelDb` | number |  | required | Decibels. |
 
 ### `AudioStream`
 
@@ -500,6 +578,20 @@ A clip’s values without a field of their own.
 | `audioStream` | integer (≥ 0) |  | required | The source audio stream the clip plays (0-based). |
 | `graphic` | [`GraphicMeta`](#graphicmeta) |  |  |  |
 
+`ClipProps.multicam` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required |  |
+| `angle` | integer (≥ 0) |  | required | The angle shown, from 1. |
+
+`ClipProps.fieldOptions` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `reverseFieldDominance` | boolean |  | required |  |
+| `processing` | one of `none`, `alwaysDeinterlace`, `flickerRemoval` |  | required |  |
+
 ### `ColorInfo`
 
 A video stream’s colour description.
@@ -530,6 +622,14 @@ A search bin’s query.
 | `rows` | array of object: `column`, `op`, `text` |  | required |  |
 | `matchAll` | boolean |  | required | Every row must match (else any row). |
 | `caseSensitive` | boolean |  | required |  |
+
+`FindQuery.rows[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `column` | string |  | required | The metadata column searched (`Name`, `Label`, ...), or empty for every column. |
+| `op` | one of `contains`, `matches`, `beginsWith`, `endsWith`, `doesNotContain` |  | required |  |
+| `text` | string |  | required |  |
 
 ### `FrameRate`
 
@@ -569,6 +669,14 @@ A graphic’s timing and the template it came from.
 | `designDuration` | [`Tick`](#tick) |  | required |  |
 | `template` | object: `id`, `name`, `controls` |  |  | The motion graphics template the graphic was made from. |
 
+`GraphicMeta.template` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | string |  | required |  |
+| `name` | string |  | required |  |
+| `controls` | array of [`TemplateControl`](#templatecontrol) |  | required |  |
+
 ### `Interpretation`
 
 How the footage is interpreted (Interpret Footage).
@@ -582,6 +690,13 @@ How the footage is interpreted (Interpret Footage).
 | `colorSpace` | one of `rec709`, `srgb`, `rec2020`, `p3D65`, `rec2100Pq`, `rec2100Hlg`, `sLog3SGamut3Cine`, `sLog3SGamut3`, `vLogVGamut`, `cLog2CinemaGamut`, `cLog3CinemaGamut`, `logC3Awg3` and 4 more |  |  | The colour space assumed instead of the one the file’s metadata gives. |
 | `audioChannels` | object: `format`, `clips` |  |  | How the source channels map to the audio clips made when the item is edited into a sequence. |
 
+`Interpretation.audioChannels` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `format` | one of `mono`, `stereo`, `surround51`, `adaptive` |  | required | The clips’ channel format. |
+| `clips` | array of array of integer (≥ 0) |  | required | Per audio clip, the source channels it plays (0-based). |
+
 ### `ItemCommon`
 
 What every project item has beside its kind.
@@ -592,6 +707,12 @@ What every project item has beside its kind.
 | `metadata` | object of string |  | required | Metadata by column name (`Description`, `Scene`, `Log Note`, ...), each a text. |
 | `created` | integer (≥ 0) |  | required | The import counter when the item was added, for ordering by date created; not a clock time. |
 | `split` | [`SplitMarks`](#splitmarks) |  | required |  |
+
+`ItemCommon.metadata` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `*` | string |  | required |  |
 
 ### `ItemProps`
 
@@ -630,6 +751,24 @@ What a graphic layer holds beside its parameters: its stable id, its text’s st
 | `runs` | array of [`CharStyle`](#charstyle) object: `start`, `end` with `start`, `end` |  |  | Per-character formatting of a text layer, each a range of characters `start..end`. |
 | `pin` | object: `to`, `left`, `top`, `right`, `bottom`, `offsets` |  |  | Responsive Design – Position: the layer’s edges pinned to the frame or to another layer. |
 
+`LayerExtra.runs[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `start` | integer (≥ 0) |  | required | The first character. |
+| `end` | integer (≥ 0) |  | required | The character after the last. |
+
+`LayerExtra.pin` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `to` | object tagged by `kind`: `frame`, `layer` |  | required |  |
+| `left` | boolean |  | required |  |
+| `top` | boolean |  | required |  |
+| `right` | boolean |  | required |  |
+| `bottom` | boolean |  | required |  |
+| `offsets` | [number, number, number, number] |  | required | Distances `[left, top, right, bottom]` in pixels. |
+
 ### `Mask`
 
 A mask on an effect.
@@ -654,6 +793,14 @@ A mask’s outline, in the clip’s pixels.
 | `vertices` | array of object: `p`, `tIn`, `tOut` |  | required |  |
 | `closed` | boolean |  | required |  |
 
+`MaskPath.vertices[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `p` | [`Vec2`](#vec2) |  | required |  |
+| `tIn` | [`Vec2`](#vec2) |  |  | The incoming tangent, relative to `p`. |
+| `tOut` | [`Vec2`](#vec2) |  |  | The outgoing tangent, relative to `p`. |
+
 ### `MediaClip`
 
 A media item: its source, what the source is and how it is interpreted.
@@ -669,6 +816,13 @@ A media item: its source, what the source is and how it is interpreted.
 | `offline` | boolean |  | required | Made offline on purpose: the offline slate shows even when the file exists. |
 | `proxy` | [`MediaRef`](#mediaref) |  |  | The proxy media. |
 | `identity` | object: `size`, `fingerprint` |  |  | The file’s size and content fingerprint when it was linked, which relinking checks a candidate against. |
+
+`MediaClip.identity` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `size` | integer (≥ 0) |  | required | Bytes. |
+| `fingerprint` | string |  | required | A 64-bit hash of the size and the first and last MiB, as 16 lower-case hexadecimal digits. |
 
 ### `MediaInfo`
 
@@ -693,7 +847,7 @@ Value: object tagged by `kind`: `media`, `generator`.
 
 Told apart by `kind`:
 
-- `media`: no further members
+- `media`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 - `generator`: `generator`: [`Generator`](#generator)
 
 ### `MixerStrip`
@@ -709,6 +863,12 @@ A track’s or the master’s channel strip in the Audio Track Mixer.
 | `recordArm` | boolean |  | required |  |
 | `soloSafe` | boolean |  | required |  |
 | `inputMap` | one of `stereo`, `left`, `right`, `swap`, `mono` |  | required | How the input channels are routed. |
+
+`MixerStrip.lanes` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `*` | [`ParamState`](#paramstate) |  | required |  |
 
 ### `ParamState`
 
@@ -754,6 +914,24 @@ The project’s settings (Project Settings).
 | `captureFormat` | one of `DV`, `HDV` |  | required |  |
 | `scratch` | object: `captured`, `videoPreviews`, `audioPreviews`, `autoSave` |  | required | Scratch disks: each a folder path, left out for the folder of the project. |
 
+`ProjectSettings.ingest` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `enabled` | boolean |  | required |  |
+| `action` | one of `copy`, `transcode`, `createProxies`, `copyAndCreateProxies` |  | required |  |
+| `destination` | string |  |  | A folder path. |
+| `preset` | string |  | required | The name of the preset used to transcode or make proxies. |
+
+`ProjectSettings.scratch` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `captured` | string |  |  |  |
+| `videoPreviews` | string |  |  |  |
+| `audioPreviews` | string |  |  |  |
+| `autoSave` | string |  |  |  |
+
 ### `Roll`
 
 A graphic’s roll or crawl.
@@ -782,6 +960,22 @@ A sequence’s settings and every other sequence value without a field of its ow
 | `split` | [`SplitMarks`](#splitmarks) |  | required |  |
 | `multicam` | object: `cameras`, `audio`, `sync` |  |  | A multi-camera source sequence: its camera angles. |
 | `merged` | object: `video`, `audio`, `sync` |  |  | A merged clip: one video and up to 16 separately recorded audio sources. |
+
+`SeqSettings.multicam` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `cameras` | array of [`Camera`](#camera) |  | required |  |
+| `audio` | one of `camera1`, `allCameras`, `switchAudio` |  | required | Which audio the angles play. |
+| `sync` | string |  | required | How the clips were synchronised (`in`, `out`, `timecode`, `marker`, `audio`). |
+
+`SeqSettings.merged` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `video` | string |  |  | The video source `Item` object's id. |
+| `audio` | array of string |  | required |  |
+| `sync` | string |  | required | How the sources were synchronised. |
 
 ### `SequenceSettings`
 
@@ -905,6 +1099,15 @@ What a media file’s video stream is, as read when it was imported.
 | `hasAlpha` | boolean |  | required |  |
 | `bitrate` | integer (≥ 0) |  |  | Bits per second. |
 | `hdr` | object: `masteringMaxNits`, `masteringMinNits`, `maxCll`, `maxFall` |  |  | HDR static metadata, in nits (candela per square metre). |
+
+`VideoStream.hdr` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `masteringMaxNits` | number |  |  |  |
+| `masteringMinNits` | number |  |  |  |
+| `maxCll` | number |  |  |  |
+| `maxFall` | number |  |  |  |
 
 ### `Word`
 
