@@ -20,6 +20,7 @@ pub mod keyframe;
 pub mod mask;
 pub mod mixer;
 pub mod multicam;
+pub mod stored;
 pub mod transcript;
 pub mod vtransition;
 
@@ -164,8 +165,11 @@ impl Label {
     }
 }
 
-/// Where an item's pixels/samples come from.
+/// Where an item's pixels/samples come from. Its JSON is [`stored`]'s: a file is a stored link
+/// (`{"kind":"media","target":{"path":…}}`, KitLinks LR-S1), a generator
+/// `{"kind":"generator","generator":{…}}`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(into = "stored::MediaRefForm", from = "stored::MediaRefForm")]
 pub enum MediaRef {
     /// A file on disk (native) or a named blob (web).
     File { path: String },
