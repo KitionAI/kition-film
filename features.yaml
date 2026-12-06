@@ -150,7 +150,7 @@ features:
     priority: P0
     status: partial
     paths: [crates/kdm/kdm-model/src/asset.rs, crates/kdm/kdm-model/src/objects.rs, web/tests/links.mjs, crates/kdm/kdm-model/src/session.rs, crates/kdm/kdm-model/src/file.rs, bindings/wasm/src/collab.rs, web/src/assets.ts, web/src/session/assetGate.ts]
-    gap: The .kfilm file still keeps each LUT's text beside its content (assets/<sha256>) until the headless kit can read assets from the host (kition-headless has no asset.get). Media files stay workspace files referenced by path.
+    gap: The .kfilm holds no bytes, only each LUT's asset reference; the headless kit has no host asset store (kition-headless has no asset.get), so it keeps a LUT's text only in a package (assets/<sha256> entries), and a project opened from a package saves as one. Media files are stored links to workspace files (KitLinks LR-S1).
     cases: [film.assets/no-bytes-in-batches, film.assets/media-links]
     since: "2026-12-04"
   - id: film.review.comments
