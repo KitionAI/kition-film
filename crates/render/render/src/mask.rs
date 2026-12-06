@@ -55,7 +55,7 @@ pub fn prepare(masks: &[Mask], t: Tick, px_scale: f32) -> Vec<FlatMask> {
                 pts,
                 feather: (m.feather.f64_at(t).max(0.0) * s) as f32,
                 expansion: (m.expansion.f64_at(t) * s) as f32,
-                opacity: (m.opacity.f64_at(t) / 100.0).clamp(0.0, 1.0) as f32,
+                opacity: m.opacity.f64_at(t).clamp(0.0, 1.0) as f32,
                 inverted: m.inverted,
                 mode: m.mode,
             }
@@ -291,7 +291,7 @@ mod tests {
         assert_eq!(c[15 * 30 + 6], 1.0, "expanded by 5");
         assert_eq!(c[15 * 30 + 4], 0.0);
         m.inverted = true;
-        m.opacity.value = kition_film_project::ParamValue::Float(50.0);
+        m.opacity.value = kition_film_project::ParamValue::Float(0.5);
         let c = effect_coverage(&[m.clone()], Tick(0), 1.0, 30, 30).unwrap();
         assert_eq!(c[15 * 30 + 15], 0.0);
         assert_eq!(c[2], 0.5);

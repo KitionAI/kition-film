@@ -267,7 +267,7 @@ Units:
 | Clip speed (`speed`) | a fraction of normal speed, 1 being 100%, negative for reverse |
 | A colour of a matte or a colour parameter (`rgba`) | channels as fractions 0 … 1 |
 | A caption style's colours (`color`, `backgroundColor`, `outlineColor`, `highlightColor`) | `[r, g, b, a]` in 8-bit channel values 0 … 255, the precision the caption formats carry |
-| A mask's opacity | a fraction 0 … 1 (the engine and the mask commands hold it in percent; it is converted where it is stored and read back rounded to 1e-9 percent) |
+| A mask's opacity | a fraction 0 … 1, 1 being opaque, as `mask.set` takes it and `mask.list` and `inspect` answer it |
 | An effect's or a transition's parameter, an automation lane | the unit the parameter's definition declares (`ParamDef`'s `unit`: `%`, `px`, `°`, `dB`, …), the unit commands take and answer, Effect Controls shows, presets keep and the interchange formats map |
 | Title and action safe areas | percent of the frame, horizontal and vertical (`[10, 10]`), as `file.projectSettings.general` takes them |
 | A media identity's `size`, a LUT's `size` | bytes |

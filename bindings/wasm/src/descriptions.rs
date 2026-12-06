@@ -657,7 +657,7 @@ pub fn description(id: &str) -> &'static str {
         "mask.removeVertex" => "Deletes vertex `vertex` from a mask path.",
         "mask.select" => "Selects mask `mask` of `clip`'s `effect` for editing in the Program monitor, or clears it with `none`.",
         "mask.set" => {
-            "Changes a mask: name, inverted, blend `mode`, feather px, opacity %, expansion px, tracking method, or its `path` in frame pixels (keyframed at `time` when animated)."
+            "Changes a mask: name, inverted, blend `mode`, feather px, opacity (a fraction, 1 is opaque), expansion px, tracking method, or its `path` in frame pixels (keyframed at `time` when animated)."
         }
         "mask.toggleVertexSmooth" => "Converts a mask vertex between a sharp corner and a smooth bezier point.",
         "mask.track" => {

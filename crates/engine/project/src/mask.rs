@@ -303,9 +303,7 @@ pub struct Mask {
     pub path: Param,
     /// Feather width in clip pixels (≥ 0).
     pub feather: Param,
-    /// 0..100 % in the engine and in commands; stored as a fraction 0..1
-    /// ([`crate::stored::percent_param`]).
-    #[serde(with = "crate::stored::percent_param")]
+    /// A fraction 0..1 (1 is opaque), in the engine, the mask commands and the file alike.
     pub opacity: Param,
     /// Clip pixels (negative shrinks).
     pub expansion: Param,
@@ -326,7 +324,7 @@ impl Mask {
             name: name.into(),
             path: Param::new(ParamValue::Path(path)),
             feather: Param::new(ParamValue::Float(10.0)),
-            opacity: Param::new(ParamValue::Float(100.0)),
+            opacity: Param::new(ParamValue::Float(1.0)),
             expansion: Param::new(ParamValue::Float(0.0)),
             inverted: false,
             mode: MaskMode::Add,
@@ -389,7 +387,10 @@ pub fn mask_param_defs() -> &'static [ParamDef] {
                 group: None,
             },
             fl("feather", "Mask Feather", 10.0, (0.0, 10_000.0), (0.0, 500.0), ""),
-            fl("opacity", "Mask Opacity", 100.0, (0.0, 100.0), (0.0, 100.0), " %"),
+            ParamDef {
+                kind: ParamKind::Float { min: 0.0, max: 1.0, soft_min: 0.0, soft_max: 1.0, unit: "", decimals: 3 },
+                ..fl("opacity", "Mask Opacity", 1.0, (0.0, 1.0), (0.0, 1.0), "")
+            },
             fl("expansion", "Mask Expansion", 0.0, (-10_000.0, 10_000.0), (-500.0, 500.0), ""),
         ]
     })

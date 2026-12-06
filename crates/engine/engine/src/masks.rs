@@ -47,7 +47,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         spec(
             "mask.set",
             "Change Mask",
-            r#"{"clip":id?,"effect":index|id?,"mask":n?,"name":str?,"inverted":bool?,"mode":"none|add|subtract|intersect|lighten|darken|difference"?,"trackMethod":"position|positionRotation|positionScaleRotation"?,"feather":px?,"opacity":pct?,"expansion":px?,"path":path?,"time":ticks?,"merge":key?}"#,
+            r#"{"clip":id?,"effect":index|id?,"mask":n?,"name":str?,"inverted":bool?,"mode":"none|add|subtract|intersect|lighten|darken|difference"?,"trackMethod":"position|positionRotation|positionScaleRotation"?,"feather":px?,"opacity":0..1?,"expansion":px?,"path":path?,"time":ticks?,"merge":key?}"#,
             set,
         ),
         spec(
@@ -371,7 +371,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
         for (k, v) in nums {
             let v = match k {
                 "feather" => v.max(0.0),
-                "opacity" => v.clamp(0.0, 100.0),
+                "opacity" => v.clamp(0.0, 1.0),
                 _ => v,
             };
             if let Some(prm) = m.param_mut(k) {

@@ -170,31 +170,3 @@ impl From<BinEntryForm> for crate::BinEntry {
         }
     }
 }
-
-/// A [`crate::Param`] the engine keeps in percent (0..100, a mask's opacity), stored as a fraction
-/// (`KitModel` M29: 1 is 100%): its value and every keyframe's value, when they are numbers, are
-/// divided by 100 when written and multiplied by 100 when read, rounded to 1e-9 percent so a value
-/// written and read back is the number the engine held.
-pub mod percent_param {
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
-    use crate::{Param, ParamValue};
-
-    fn scaled(param: &Param, by: impl Fn(f64) -> f64) -> Param {
-        let mut param = param.clone();
-        param.map_values(|value| match value {
-            ParamValue::Float(number) => ParamValue::Float(by(number)),
-            other => other,
-        });
-        param
-    }
-
-    pub fn serialize<S: Serializer>(param: &Param, serializer: S) -> Result<S::Ok, S::Error> {
-        scaled(param, |percent| percent / 100.0).serialize(serializer)
-    }
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Param, D::Error> {
-        let param = Param::deserialize(deserializer)?;
-        Ok(scaled(&param, |fraction| (fraction * 100.0 * 1e9).round() / 1e9))
-    }
-}
