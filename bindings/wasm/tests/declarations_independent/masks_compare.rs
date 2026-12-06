@@ -24,7 +24,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
             include_str!("../../../../crates/engine/engine/src/masks.rs"),
             "fn target_clip(",
             "// ---------------------------------------------------------------- tracking",
-            0xd5f18df0e5b27cca,
+            0x5b25d247bbb65712,
         )
 }
 
