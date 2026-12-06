@@ -16,7 +16,7 @@ use kition_film_engine::clip_ops::subclip_defaults;
 use kition_film_engine::commands::next_nested_name;
 use kition_film_engine::project::graphic::is_layer_id;
 use kition_film_engine::project::{AudioChannelMap, AudioChannels, EffectInstance, ItemKind, MediaRef, SequenceSettings, TrackKind};
-use kition_film_engine::project_tools::{OFFLINE_FIELDS, RENDERER_GPU, RENDERER_SOFTWARE, general_json};
+use kition_film_engine::project_tools::{OFFLINE_FIELDS, general_json, renderer_labels};
 use kition_film_engine::time::{FrameRate, TimeDisplay, format_timecode_frames};
 use kition_film_media::Generator;
 use serde_json::{Value, json};
@@ -474,7 +474,7 @@ fn project_settings(s: &Session, ingest: bool) -> (Value, Value) {
     params["tab"] = json!(if ingest { "ingest" } else { "general" });
     let displays: Vec<&str> = TimeDisplay::ALL.iter().map(|display| display.label()).collect();
     let info = json!({
-        "project": s.project.name, "ingest": ingest_settings, "renderers": [RENDERER_GPU, RENDERER_SOFTWARE],
+        "project": s.project.name, "ingest": ingest_settings, "renderers": renderer_labels(),
         "videoDisplays": displays, "current": current,
     });
     (params, info)

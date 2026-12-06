@@ -881,8 +881,8 @@ pub struct SequenceSettings {
     pub preview_codec: String,
     pub max_bit_depth: bool,
     pub max_render_quality: bool,
-    /// Working colour space (display label; [`SequenceSettings::color`] is authoritative).
-    pub working_space: String,
+    /// Working colour space, the same as `color.working` (which the renderer reads).
+    pub working_space: kition_film_color::WorkingSpace,
     /// Colour pipeline: working space (Rec. 709 / Rec. 2100 PQ / HLG), wide-gamut compositing,
     /// Auto Tone Map Media.
     #[serde(default = "default_color_pipeline")]
@@ -907,7 +907,7 @@ impl Default for SequenceSettings {
             preview_codec: "ProRes 422".into(),
             max_bit_depth: false,
             max_render_quality: false,
-            working_space: "Rec. 709".into(),
+            working_space: kition_film_color::WorkingSpace::Rec709,
             color: kition_film_color::ColorPipeline::REC709,
         }
     }
@@ -1127,7 +1127,7 @@ pub(crate) fn bounded_time_range(start: Tick, duration: Tick) -> bool {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSettings {
-    pub renderer: String,
+    pub renderer: Renderer,
     pub video_display: kition_film_time::TimeDisplay,
     pub audio_display_samples: bool,
     /// Kept for file compatibility; the editor uses Settings ▸ Timeline (user preferences) for
@@ -1143,10 +1143,9 @@ pub struct ProjectSettings {
     pub title_safe: (f64, f64),
     #[serde(default = "action_safe_default")]
     pub action_safe: (f64, f64),
-    /// Project Settings ▸ General ▸ Capture Format (`DV` or `HDV`; informational, Kition Film has no
-    /// tape capture). Schema v11.
-    #[serde(default = "capture_format_default")]
-    pub capture_format: String,
+    /// Project Settings ▸ General ▸ Capture Format (informational, Kition Film has no tape capture).
+    #[serde(default)]
+    pub capture_format: CaptureFormat,
     /// Project Settings ▸ Scratch Disks. Schema v11.
     #[serde(default)]
     pub scratch: ScratchDisks,
@@ -1158,8 +1157,51 @@ fn title_safe_default() -> (f64, f64) {
 fn action_safe_default() -> (f64, f64) {
     (10.0, 10.0)
 }
-fn capture_format_default() -> String {
-    "DV".into()
+
+/// Project Settings ▸ General ▸ Renderer, stored as a word; [`Renderer::label`] is what the dialog
+/// shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Renderer {
+    /// GPU acceleration (wgpu).
+    #[default]
+    Gpu,
+    /// Software only (CPU).
+    Software,
+}
+
+impl Renderer {
+    pub const ALL: [Renderer; 2] = [Renderer::Gpu, Renderer::Software];
+
+    /// The name the Project Settings dialog shows.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Renderer::Gpu => "Kition Film GPU Acceleration (wgpu)",
+            Renderer::Software => "Kition Film Software Only (CPU)",
+        }
+    }
+}
+
+/// Project Settings ▸ General ▸ Capture Format, stored as a word; [`CaptureFormat::label`] is what
+/// the dialog shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CaptureFormat {
+    #[default]
+    Dv,
+    Hdv,
+}
+
+impl CaptureFormat {
+    pub const ALL: [CaptureFormat; 2] = [CaptureFormat::Dv, CaptureFormat::Hdv];
+
+    /// The name the Project Settings dialog shows.
+    pub const fn label(self) -> &'static str {
+        match self {
+            CaptureFormat::Dv => "DV",
+            CaptureFormat::Hdv => "HDV",
+        }
+    }
 }
 
 /// Project Settings ▸ Scratch Disks: where generated files go. `None` = Same as Project (next to
@@ -1211,7 +1253,7 @@ pub enum IngestAction {
 impl Default for ProjectSettings {
     fn default() -> Self {
         Self {
-            renderer: "Kition Film GPU Acceleration (wgpu)".into(),
+            renderer: Renderer::Gpu,
             video_display: kition_film_time::TimeDisplay::Timecode,
             audio_display_samples: true,
             default_still_duration: Tick(5 * TICKS_PER_SECOND),
@@ -1220,7 +1262,7 @@ impl Default for ProjectSettings {
             ingest: IngestSettings::default(),
             title_safe: title_safe_default(),
             action_safe: action_safe_default(),
-            capture_format: capture_format_default(),
+            capture_format: CaptureFormat::Dv,
             scratch: ScratchDisks::default(),
         }
     }

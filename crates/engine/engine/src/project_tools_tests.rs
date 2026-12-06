@@ -266,14 +266,14 @@ fn media_properties_settings_and_scratch_disks() {
     )
     .unwrap();
     let st = &s.project.settings;
-    assert_eq!(st.renderer, crate::project_tools::RENDERER_SOFTWARE);
+    assert_eq!(st.renderer, kition_film_project::Renderer::Software);
     assert_eq!(st.video_display, kition_film_time::TimeDisplay::Frames);
     assert!(!st.audio_display_samples);
-    assert_eq!((st.title_safe, st.capture_format.as_str()), ((15.0, 12.0), "HDV"));
+    assert_eq!((st.title_safe, st.capture_format), ((15.0, 12.0), kition_film_project::CaptureFormat::Hdv));
     assert_eq!(s.history.undo.len(), n + 1);
     assert!(s.execute("file.projectSettings.general", json!({"renderer": "quantum"})).is_err());
     s.execute("edit.undo", json!({})).unwrap();
-    assert_eq!(s.project.settings.renderer, crate::project_tools::RENDERER_GPU);
+    assert_eq!(s.project.settings.renderer, kition_film_project::Renderer::Gpu);
     // Scratch Disks: previews follow the Video Previews folder once the project is saved
     let proj = dir.join("Show.kfilm").to_string_lossy().to_string();
     s.execute("file.saveAs", json!({"path": proj})).unwrap();

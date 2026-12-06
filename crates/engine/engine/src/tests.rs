@@ -222,7 +222,7 @@ fn sequence_settings_timecode_render_quality_and_colour() {
     let st = s.active_sequence().unwrap().settings.clone();
     assert_eq!(st.color.working, kition_film_color::WorkingSpace::Rec2100Pq);
     assert!(st.color.wide_gamut && st.color.auto_tone_map);
-    assert_eq!(st.working_space, "Rec. 2100 PQ");
+    assert_eq!(st.working_space, kition_film_color::WorkingSpace::Rec2100Pq);
     // disabled without a sequence
     let mut empty = Session::default();
     assert!(empty.execute("sequence.settings", json!({"width":1280})).is_err());

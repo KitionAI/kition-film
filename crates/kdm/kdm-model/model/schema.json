@@ -912,10 +912,7 @@
     "ProjectSettings": {
       "description": "The project’s settings (Project Settings).",
       "members": {
-        "renderer": {
-          "values": ["Kition Film GPU Acceleration (wgpu)","Kition Film Software Only (CPU)"],
-          "description": "The renderer, by the name the Project Settings dialog shows."
-        },
+        "renderer": {"values":["gpu","software"],"description":"The renderer: GPU acceleration or software only."},
         "videoDisplay": {"values":["timecode","frames","feet16","feet35","audioSamples","seconds"],"description":"How video time is shown."},
         "audioDisplaySamples": {"kind":"boolean","description":"Audio time is shown in samples (else in milliseconds)."},
         "defaultStillDuration": {"type":"Tick"},
@@ -938,7 +935,7 @@
           "tuple": [{"kind":"number","description":"Horizontal percent."},{"kind":"number","description":"Vertical percent."}],
           "description": "The action-safe margin, in percent of the frame, horizontal and vertical."
         },
-        "captureFormat": {"values":["DV","HDV"]},
+        "captureFormat": {"values":["dv","hdv"],"description":"The capture format (informational: there is no tape capture)."},
         "scratch": {
           "description": "Scratch disks: each a folder path, left out for the folder of the project.",
           "members": {
@@ -1005,10 +1002,7 @@
         "previewCodec": {"kind":"string","description":"The preview files’ codec, as the Sequence Settings dialog names it (`ProRes 422`)."},
         "maxBitDepth": {"kind":"boolean"},
         "maxRenderQuality": {"kind":"boolean"},
-        "workingSpace": {
-          "kind": "string",
-          "description": "The working colour space’s name as the dialog shows it (`Rec. 709`); `color.working` is the same space as a word."
-        },
+        "workingSpace": {"values":["rec709","rec2100Pq","rec2100Hlg"],"description":"The working colour space, the same as `color.working`."},
         "color": {"type":"ColorPipeline"}
       }
     },

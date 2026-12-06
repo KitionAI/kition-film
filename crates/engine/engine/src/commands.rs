@@ -1914,7 +1914,7 @@ fn build() -> Vec<CommandSpec> {
                     if let Some(v) = bool_p(&p, "autoToneMap") {
                         c.auto_tone_map = v;
                     }
-                    q.settings.working_space = q.settings.color.working.label().into();
+                    q.settings.working_space = q.settings.color.working;
                     // the preset name says the frame size and rate: it follows them
                     if (q.settings.width, q.settings.height) != old_size || fps.is_some() {
                         q.settings.preset = format!("{}x{} {}", q.settings.width, q.settings.height, q.settings.frame_rate.label());

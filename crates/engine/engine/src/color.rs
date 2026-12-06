@@ -265,7 +265,7 @@ fn color_settings(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(v) = tone {
                 c.auto_tone_map = v;
             }
-            q.settings.working_space = c.working.label().into();
+            q.settings.working_space = c.working;
             Ok(())
         })?;
     }

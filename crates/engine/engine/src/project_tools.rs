@@ -24,7 +24,9 @@
 
 use std::collections::BTreeSet;
 
-use kition_film_project::{BinEntry, FindOp, FindQuery, FindRow, ItemId, ItemKind, MarkerKind, MediaRef, Project, SearchBin, TrackKind};
+use kition_film_project::{
+    BinEntry, CaptureFormat, FindOp, FindQuery, FindRow, ItemId, ItemKind, MarkerKind, MediaRef, Project, Renderer, SearchBin, TrackKind,
+};
 use kition_film_time::{Tick, TimeDisplay, TimeRange};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -883,17 +885,20 @@ fn pair_p(p: &Value, k: &str) -> Option<(f64, f64)> {
     Some((a.first()?.as_f64()?.clamp(0.0, 50.0), a.get(1)?.as_f64()?.clamp(0.0, 50.0)))
 }
 
-pub const RENDERER_GPU: &str = "Kition Film GPU Acceleration (wgpu)";
-pub const RENDERER_SOFTWARE: &str = "Kition Film Software Only (CPU)";
+/// The renderers by the names the Project Settings dialog shows.
+pub fn renderer_labels() -> Vec<&'static str> {
+    Renderer::ALL.into_iter().map(Renderer::label).collect()
+}
 
-/// Project Settings ▸ General as `file.projectSettings.general` answers it (and its dialog opens on).
+/// Project Settings ▸ General as `file.projectSettings.general` answers it (and its dialog opens on):
+/// the stored words as the dialog shows them.
 pub fn general_json(st: &kition_film_project::ProjectSettings) -> Value {
     json!({
-        "renderer": st.renderer,
-        "renderers": [RENDERER_GPU, RENDERER_SOFTWARE],
+        "renderer": st.renderer.label(),
+        "renderers": renderer_labels(),
         "videoDisplay": st.video_display.label(),
         "audioDisplay": if st.audio_display_samples { "Audio Samples" } else { "Milliseconds" },
-        "captureFormat": st.capture_format,
+        "captureFormat": st.capture_format.label(),
         "titleSafe": [st.title_safe.0, st.title_safe.1],
         "actionSafe": [st.action_safe.0, st.action_safe.1],
     })
@@ -904,10 +909,9 @@ fn project_settings_general(s: &mut Session, p: &Value) -> Result<Value> {
     let mut st = s.project.settings.clone();
     if let Some(r) = str_p(p, "renderer") {
         st.renderer = match r.to_ascii_lowercase().as_str() {
-            "gpu" => RENDERER_GPU.into(),
-            "software" | "cpu" => RENDERER_SOFTWARE.into(),
-            _ if r == RENDERER_GPU || r == RENDERER_SOFTWARE => r.into(),
-            _ => return Err(bad(cmd, "`renderer` is gpu or software")),
+            "gpu" => Renderer::Gpu,
+            "software" | "cpu" => Renderer::Software,
+            _ => Renderer::ALL.into_iter().find(|x| x.label() == r).ok_or_else(|| bad(cmd, "`renderer` is gpu or software"))?,
         };
     }
     if let Some(d) = str_p(p, "videoDisplay") {
@@ -925,10 +929,8 @@ fn project_settings_general(s: &mut Session, p: &Value) -> Result<Value> {
         };
     }
     if let Some(c) = str_p(p, "captureFormat") {
-        if !matches!(c, "DV" | "HDV") {
-            return Err(bad(cmd, "`captureFormat` is DV or HDV"));
-        }
-        st.capture_format = c.into();
+        st.capture_format =
+            CaptureFormat::ALL.into_iter().find(|x| x.label().eq_ignore_ascii_case(c)).ok_or_else(|| bad(cmd, "`captureFormat` is dv or hdv"))?;
     }
     if let Some(t) = pair_p(p, "titleSafe") {
         st.title_safe = t;

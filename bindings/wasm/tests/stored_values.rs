@@ -174,7 +174,7 @@ fn everything() -> Value {
 /// Members whose values are text a person or a file gave (names, comments, codec descriptions),
 /// or labels the Project and Sequence Settings dialogs show and take verbatim: not words of a
 /// fixed set, so not checked for capitals.
-const FREE_TEXT: [&str; 21] = [
+const FREE_TEXT: [&str; 18] = [
     "name",
     "font",
     "text",
@@ -185,11 +185,8 @@ const FREE_TEXT: [&str; 21] = [
     "container",
     "pixelFormat",
     "preset",
-    "renderer",
-    "workingSpace",
     "previewCodec",
     "videoDisplay",
-    "captureFormat",
     "audioMaster",
     "language",
     "source",

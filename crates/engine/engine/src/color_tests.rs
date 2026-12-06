@@ -185,7 +185,7 @@ fn interpret_footage_and_sequence_colour_settings() {
     // a PQ sequence: SDR media keeps its values in working space; the monitor shows the same SDR
     let r = s.execute("sequence.colorSettings", json!({"workingSpace": "Rec. 2100 PQ"})).unwrap();
     assert_eq!(r["workingSpace"], "rec2100-pq");
-    assert_eq!(s.active_sequence().unwrap().settings.working_space, "Rec. 2100 PQ");
+    assert_eq!(s.active_sequence().unwrap().settings.working_space, kition_film_color::WorkingSpace::Rec2100Pq);
     let work = mean(&s.render_program_working(0.125).unwrap());
     let disp = mean(&s.render_program(0.125).unwrap());
     assert!(work.iter().zip(&sdr).all(|(a, b)| (a - b).abs() < 0.08), "BT.2020 working values ≈ BT.709 SDR values: {work:?} vs {sdr:?}");

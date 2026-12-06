@@ -902,7 +902,7 @@ The project’s settings (Project Settings).
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `renderer` | one of `Kition Film GPU Acceleration (wgpu)`, `Kition Film Software Only (CPU)` |  | required | The renderer, by the name the Project Settings dialog shows. |
+| `renderer` | one of `gpu`, `software` |  | required | The renderer: GPU acceleration or software only. |
 | `videoDisplay` | one of `timecode`, `frames`, `feet16`, `feet35`, `audioSamples`, `seconds` |  | required | How video time is shown. |
 | `audioDisplaySamples` | boolean |  | required | Audio time is shown in samples (else in milliseconds). |
 | `defaultStillDuration` | [`Tick`](#tick) |  | required |  |
@@ -911,7 +911,7 @@ The project’s settings (Project Settings).
 | `ingest` | object: `enabled`, `action`, `destination`, `preset` |  | required | Ingest settings. |
 | `titleSafe` | [number, number] |  | required | The title-safe margin, in percent of the frame, horizontal and vertical. |
 | `actionSafe` | [number, number] |  | required | The action-safe margin, in percent of the frame, horizontal and vertical. |
-| `captureFormat` | one of `DV`, `HDV` |  | required |  |
+| `captureFormat` | one of `dv`, `hdv` |  | required | The capture format (informational: there is no tape capture). |
 | `scratch` | object: `captured`, `videoPreviews`, `audioPreviews`, `autoSave` |  | required | Scratch disks: each a folder path, left out for the folder of the project. |
 
 `ProjectSettings.ingest` members:
@@ -994,7 +994,7 @@ A sequence’s video and audio settings.
 | `previewCodec` | string |  | required | The preview files’ codec, as the Sequence Settings dialog names it (`ProRes 422`). |
 | `maxBitDepth` | boolean |  | required |  |
 | `maxRenderQuality` | boolean |  | required |  |
-| `workingSpace` | string |  | required | The working colour space’s name as the dialog shows it (`Rec. 709`); `color.working` is the same space as a word. |
+| `workingSpace` | one of `rec709`, `rec2100Pq`, `rec2100Hlg` |  | required | The working colour space, the same as `color.working`. |
 | `color` | [`ColorPipeline`](#colorpipeline) |  | required |  |
 
 ### `Slot`
@@ -1154,12 +1154,12 @@ what it stores, its ids aside):
       "settings": {
         "actionSafe": [10, 10],
         "audioDisplaySamples": true,
-        "captureFormat": "DV",
+        "captureFormat": "dv",
         "defaultAudioTransitionDuration": 254016000000,
         "defaultStillDuration": 1270080000000,
         "defaultTransitionDurationFrames": 24,
         "ingest": {"action": "createProxies", "enabled": false, "preset": ""},
-        "renderer": "Kition Film GPU Acceleration (wgpu)",
+        "renderer": "gpu",
         "scratch": {},
         "titleSafe": [20, 20],
         "videoDisplay": "timecode"
