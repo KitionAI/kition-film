@@ -71,6 +71,21 @@ The workspace takes its members by glob (`crates/*/*`, `bindings/*`, `tools/xtas
 `Cargo.toml` breaks every build: keep every manifest valid, including half-finished crates. A
 private `CARGO_TARGET_DIR` is fine: test fixtures always go to `<repo>/target/fixtures/`.
 
+### Rewrite the committed projects
+
+Every committed `.kfilm` is written by the kit's own code, so a change to what a project file holds
+is followed by writing them again (from the repository root):
+
+1. `cargo run -p kition-film-kit --example checks -- conformance`: the conformance projects and
+   their expected previews (`conformance/`);
+2. `cargo run -p kition-film-kit --example inputs -- .`: the case inputs (`cases/*/*/input/*.kfilm`)
+   and the model's fixture (`crates/kdm/kdm-model/tests/fixtures/edit.kfilm`);
+3. `pnpm --dir web engine && node web/scripts/sample.mjs`: the editor's sample
+   (`web/public/sample/films/Sample.kfilm`).
+
+`bindings/wasm/tests/inputs.rs` and `crates/kdm/kdm-model/tests/fixtures.rs` check that each file is
+what its writer writes.
+
 ### Take the README pictures
 
 The README's editor pictures (`assets/readme/hero.png`, `see-1.png` … `see-4.png`) are taken by
