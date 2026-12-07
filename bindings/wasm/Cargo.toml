@@ -28,5 +28,9 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+# The project writers (examples/checks.rs, inputs.rs, sample.rs) count the ids a .kfilm names
+# (document id, actors, object ids) from KITION_REPRODUCIBLE_IDS, so every run writes the same bytes
+# (kition-kdm `reproducible-ids`, never in [dependencies]).
+kition-kit = { workspace = true, features = ["session", "reproducible-ids"] }
 # The conformance fixture writer (examples/checks.rs) saves its previews.
 image = { version = "0.25", default-features = false, features = ["png"] }

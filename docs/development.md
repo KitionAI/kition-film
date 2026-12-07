@@ -74,7 +74,9 @@ private `CARGO_TARGET_DIR` is fine: test fixtures always go to `<repo>/target/fi
 ### Rewrite the committed projects
 
 Every committed `.kfilm` is written by the kit's own code, so a change to what a project file holds
-is followed by writing them again (from the repository root):
+is followed by writing them again (from the repository root). Set `KITION_REPRODUCIBLE_IDS` (a
+number, the seed; for example `KITION_REPRODUCIBLE_IDS=1794182400`) for each command: the writers
+then count the document id, actors and object ids from it, and two runs write the same bytes:
 
 1. `cargo run -p kition-film-kit --example checks -- conformance`: the conformance projects and
    their expected previews (`conformance/`);
