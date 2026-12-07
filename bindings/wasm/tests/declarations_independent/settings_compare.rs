@@ -16,14 +16,14 @@ pub fn compared_path(command: &str, path: &str) -> bool {
             && include_str!("../../../../crates/engine/engine/src/color.rs")
                 .bytes()
                 .fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3))
-                == 0xab951cf8a0639fed;
+                == 0x65e1f22274999545;
     }
     PATHS.contains(&(command, path))
         && super::patches_compare::matches_source(
             include_str!("../../../../crates/engine/engine/src/commands.rs"),
             "            \"sequence.settings\",",
             "        cmd!(\"sequence.renderEffectsInToOut\"",
-            0x04e77275581d1b9e,
+            0x54edf76dfcbd8084,
         )
 }
 

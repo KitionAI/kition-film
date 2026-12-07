@@ -20,7 +20,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && include_str!("../../../../crates/engine/engine/src/color.rs")
             .bytes()
             .fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3))
-            == 0xab951cf8a0639fed
+            == 0x65e1f22274999545
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {

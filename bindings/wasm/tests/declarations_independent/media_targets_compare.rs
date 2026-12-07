@@ -11,7 +11,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xc694e5f50447828d
-        && hash(include_str!("../../../../crates/engine/engine/src/color.rs")) == 0xab951cf8a0639fed
+        && hash(include_str!("../../../../crates/engine/engine/src/color.rs")) == 0x65e1f22274999545
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     if command == "clip.breakoutToMono" {

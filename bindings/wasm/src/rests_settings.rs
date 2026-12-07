@@ -7,7 +7,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     if command == "sequence.colorSettings" {
         let id = session.state.active_sequence?;
         let root = "sequence.settings.settings";
-        // A color edit normalizes the label from working space even when only
+        // A color edit assigns workingSpace from color.working even when only
         // a boolean was supplied. Preserve both that input and its assignment.
         let mut fields = vec![format!("{root}.workingSpace"), format!("{root}.color.working")];
         for field in ["wideGamut", "autoToneMap"] {

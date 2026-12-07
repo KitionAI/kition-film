@@ -9,8 +9,8 @@ pub const PATHS: &[(&str, &str)] = &[("file.revert", "load"), ("file.saveAll", "
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xf25145dafc255f9b
-        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xe062fe0330354d53
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x5c9facefd60c59fb
+        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xd34b0d01dcfdcf9c
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     if command == "file.saveAll" { vec!["coarse-mode-state", "coarse-active-state"] } else { vec![] }

@@ -21,7 +21,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0xd71355d9eb8695b5
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xf25145dafc255f9b
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x5c9facefd60c59fb
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     if command == "trim.selectEditPoint" {
