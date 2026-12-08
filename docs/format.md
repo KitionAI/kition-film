@@ -157,11 +157,11 @@ tool id `` + `binId`.
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `cueId` | string |  | optional |
-| `duration` | string |  |  |
+| `duration` | integer | `tick` | ≥ -9007199254740992, ≤ 9007199254740992 |
 | `id` | integer |  | optional, read-only |
 | `settings` | string |  |  |
 | `speaker` | string |  | optional |
-| `start` | string |  |  |
+| `start` | integer | `tick` | ≥ -9007199254740992, ≤ 9007199254740992 |
 | `text` | text | plain text |  |
 | `track` | integer |  |  |
 
@@ -186,9 +186,9 @@ tool id `` + `clipId`.
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `clipId` | integer |  | optional, read-only, position |
-| `duration` | string |  | position |
+| `duration` | integer | `tick` | position, ≥ -9007199254740992, ≤ 9007199254740992 |
 | `effects` | list | `Effect` |  |
-| `gain` | json | members `gainDb` | optional |
+| `gain` | number | [`dB`](#domain-units) | optional, Clip gain. |
 | `group` | string |  | optional |
 | `item` | ref | `Item` | optional |
 | `link` | string |  | optional |
@@ -196,15 +196,9 @@ tool id `` + `clipId`.
 | `missingItem` | integer |  | optional, read-only |
 | `props` | json | [`ClipProps`](#clipprops) | optional |
 | `reverse` | boolean |  |  |
-| `sourceIn` | string |  |  |
+| `sourceIn` | integer | `tick` | ≥ -9007199254740992, ≤ 9007199254740992 |
 | `speed` | number |  | ≥ 0 |
-| `start` | string |  | position |
-
-`Clip.gain` members:
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `gainDb` | number |  | required | Clip gain in decibels. |
+| `start` | integer | `tick` | position, ≥ -9007199254740992, ≤ 9007199254740992 |
 
 ### `Comment`
 
@@ -300,11 +294,11 @@ read-only (kept as read); computed by the kit, never stored.
 | --- | --- | --- | --- |
 | `color` | enum | one of `violet`, `iris`, `caribbean`, `lavender`, `cerulean`, `forest`, `rose`, `mango`, `purple`, `blue`, `teal`, `magenta` and 4 more |  |
 | `comment` | text | plain text |  |
-| `duration` | string |  |  |
+| `duration` | integer | `tick` | ≥ -9007199254740992, ≤ 9007199254740992 |
 | `id` | integer |  | optional, read-only |
 | `kind` | enum | one of `comment`, `chapter`, `segmentation`, `webLink`, `flashCue` |  |
 | `name` | string |  |  |
-| `start` | string |  |  |
+| `start` | integer | `tick` | ≥ -9007199254740992, ≤ 9007199254740992 |
 
 ### `Param`
 
@@ -345,10 +339,10 @@ read-only (kept as read); computed by the kit, never stored.
 | `audioTracks` | list | `Track` |  |
 | `captionTracks` | list | `CaptionTrack` |  |
 | `captions` | list | `Caption` |  |
-| `duration` | string |  | optional, read-only, position |
+| `duration` | integer | `tick` | optional, read-only, position, ≥ -9007199254740992, ≤ 9007199254740992 |
 | `markers` | list | `Marker` |  |
 | `masterEffects` | list | `Effect` |  |
-| `masterVolumeDb` | number |  | optional, ≥ -96, ≤ 15 |
+| `masterVolume` | number | [`dB`](#domain-units) | optional, ≥ -96, ≤ 15 |
 | `mixer` | json | [`MixerStrip`](#mixerstrip) | optional, The master strip; left out while it holds the defaults. |
 | `settings` | json | [`SeqSettings`](#seqsettings) |  |
 | `submixTracks` | list | `Track` |  |
@@ -369,11 +363,11 @@ tool id `` + `trackId`.
 | --- | --- | --- | --- |
 | `clips` | list | `Clip` |  |
 | `effects` | list | `Effect` |  |
-| `pan` | number |  | optional, ≥ -100, ≤ 100 |
+| `pan` | number | fraction | optional, ≥ -1, ≤ 1, −1 (left) to 1 (right). |
 | `props` | json | [`TrackProps`](#trackprops) | optional |
 | `trackId` | integer |  | optional, read-only |
 | `transitions` | list | `Transition` |  |
-| `volumeDb` | number |  | optional, ≥ -96, ≤ 15 |
+| `volume` | number | [`dB`](#domain-units) | optional, ≥ -96, ≤ 15 |
 
 ### `Transcript`
 
@@ -397,11 +391,11 @@ tool id `` + `transitionId`.
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `align` | string |  |  |
-| `duration` | string |  | position |
+| `duration` | integer | `tick` | position, ≥ -9007199254740992, ≤ 9007199254740992 |
 | `effect` | ref | `Effect` | owns |
 | `from` | ref | `Clip` | optional |
 | `reverse` | boolean |  |  |
-| `start` | string |  | position |
+| `start` | integer | `tick` | position, ≥ -9007199254740992, ≤ 9007199254740992 |
 | `to` | ref | `Clip` | optional |
 | `transitionId` | integer |  | optional, read-only |
 
@@ -423,13 +417,13 @@ A clip’s Audio Mixing settings: its audio type and each section’s controls.
 | --- | --- | --- | --- | --- |
 | `kind` | one of `dialogue`, `music`, `sfx`, `ambience` |  | required | The audio type. |
 | `preset` | string |  | required | The name of the preset last applied. |
-| `loudness` | object: `enabled`, `measuredLufs`, `targetLufs`, `gainDb` |  | required |  |
+| `loudness` | object: `enabled`, `measured`, `target`, `gain` |  | required |  |
 | `repair` | object: `enabled`, `noise`, `rumble`, `dehum`, `humHz`, `deess`, `reverb` |  | required |  |
 | `clarity` | object: `enabled`, `dynamics`, `eq`, `eqPreset`, `enhance`, `enhanceTone` |  | required |  |
 | `creative` | object: `enabled`, `reverb`, `reverbPreset`, `width` |  | required |  |
-| `ducking` | object: `enabled`, `against`, `againstUntyped`, `sensitivity`, `reduceDb`, `fadeS` |  | required |  |
+| `ducking` | object: `enabled`, `against`, `againstUntyped`, `sensitivity`, `reduce`, `fade` |  | required |  |
 | `pan` | object: `enabled`, `value` |  | required |  |
-| `volume` | object: `on`, `levelDb` |  | required |  |
+| `volume` | object: `on`, `level` |  | required |  |
 | `mute` | boolean |  | required |  |
 
 `AudioMixing.loudness` members:
@@ -437,9 +431,9 @@ A clip’s Audio Mixing settings: its audio type and each section’s controls.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `enabled` | boolean |  | required |  |
-| `measuredLufs` | number |  |  | LUFS. |
-| `targetLufs` | number |  |  | LUFS. |
-| `gainDb` | number |  | required | Decibels. |
+| `measured` | number | `LUFS` |  | Integrated loudness the last Auto-Match measured, before its gain. |
+| `target` | number | `LUFS` |  | The target the last Auto-Match used. |
+| `gain` | number | [`dB`](#domain-units) | required |  |
 
 `AudioMixing.repair` members:
 
@@ -481,22 +475,22 @@ A clip’s Audio Mixing settings: its audio type and each section’s controls.
 | `against` | array of one of `dialogue`, `music`, `sfx`, `ambience` |  | required | The audio types that duck this clip. |
 | `againstUntyped` | boolean |  | required |  |
 | `sensitivity` | number (≥ 0, ≤ 10) |  | required | 0 to 10. |
-| `reduceDb` | number |  | required | Decibels. |
-| `fadeS` | number (≥ 0, ≤ 5) |  | required | The fade’s length in seconds (0 to 5). |
+| `reduce` | number | [`dB`](#domain-units) | required | How far the clip is turned down under the sounds it ducks against. |
+| `fade` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The fade’s length, 0 to 5 seconds. |
 
 `AudioMixing.pan` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `enabled` | boolean |  | required |  |
-| `value` | number |  | required | −100 (left) to 100 (right). |
+| `value` | number (≥ -1, ≤ 1) | fraction | required | −1 (left) to 1 (right). |
 
 `AudioMixing.volume` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `on` | boolean |  | required |  |
-| `levelDb` | number |  | required | Decibels. |
+| `level` | number | [`dB`](#domain-units) | required |  |
 
 ### `AudioStream`
 
@@ -527,18 +521,18 @@ A caption track’s style.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `font` | string |  | required | The font family. |
-| `size` | number | pixels | required | The font size in pixels of a 1080-line frame, scaled with the frame height. |
-| `color` | [integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255)] |  | required | The text colour, `[r, g, b, a]` in 8-bit channel values. |
+| `fontFamily` | string |  | required | The font family. |
+| `fontSize` | number | pixels | required | The font size in pixels of a 1080-line frame, scaled with the frame height. |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | The text colour, an 8-bit colour with its opacity. |
 | `background` | boolean |  | required | A box behind each line. |
-| `backgroundColor` | [integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255)] |  | required | The box’s colour, `[r, g, b, a]` in 8-bit channel values. |
+| `backgroundColor` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | The box’s colour, an 8-bit colour with its opacity. |
 | `align` | one of `left`, `center`, `right` |  | required |  |
-| `anchor` | one of `top`, `middle`, `bottom` |  | required |  |
+| `verticalAlign` | one of `top`, `center`, `bottom` |  | required | Where the caption block sits in the frame. |
 | `margin` | number | fraction | required | The distance from the anchored edge, a fraction of the frame height. |
 | `lineSpacing` | number |  | required | The line height, a multiple of the font size. |
 | `outline` | number (≥ 0) | pixels | required | The outline width in pixels of a 1080-line frame (0 for none). |
-| `outlineColor` | [integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255)] |  | required | The outline colour, `[r, g, b, a]` in 8-bit channel values. |
-| `highlightColor` | [integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255), integer (≥ 0, ≤ 255)] |  | required | The colour of the word being sung (karaoke), `[r, g, b, a]` in 8-bit channel values. |
+| `outlineColor` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | The outline colour, an 8-bit colour with its opacity. |
+| `highlightColor` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | The colour of the word being sung (karaoke), an 8-bit colour with its opacity. |
 | `highlightScale` | number | fraction | required | The size of the word being sung relative to the others, 1 being the same. |
 
 ### `CharStyle`
@@ -547,16 +541,16 @@ Character formatting a style run sets over the layer’s own.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `font` | string |  |  | The font family. |
+| `fontFamily` | string |  |  | The font family. |
 | `fontStyle` | string |  |  | The font style (`Bold`, `Italic`), as the font names it. |
-| `size` | number | pixels |  | The font size. |
-| `fill` | [number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1)] |  |  | The fill colour, `[r, g, b, a]` as fractions. |
+| `fontSize` | number | pixels |  | The font size. |
+| `fill` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  |  | The fill colour. |
 | `fauxBold` | boolean |  |  |  |
 | `fauxItalic` | boolean |  |  |  |
 | `underline` | boolean |  |  |  |
 | `tracking` | number |  |  | Thousandths of an em. |
 | `baselineShift` | number | pixels |  | Pixels; positive is up. |
-| `caps` | integer (≥ 0, ≤ 2) |  |  | 0 normal, 1 all caps, 2 small caps. |
+| `caps` | one of `normal`, `allCaps`, `smallCaps` |  |  | Capitalisation. |
 
 ### `ClipProps`
 
@@ -567,7 +561,7 @@ A clip’s values without a field of their own.
 | `name` | string |  | required |  |
 | `label` | one of `violet`, `iris`, `caribbean`, `lavender`, `cerulean`, `forest`, `rose`, `mango`, `purple`, `blue`, `teal`, `magenta` and 4 more |  | required | The label colour. |
 | `enabled` | boolean |  | required |  |
-| `frameHold` | [`Tick`](#tick) |  |  | The held frame, in source time. |
+| `frameHold` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  | The held frame, in source time. |
 | `scaleToFrame` | boolean |  | required |  |
 | `audioMixing` | [`AudioMixing`](#audiomixing) |  |  |  |
 | `multicam` | object: `enabled`, `angle` |  |  | A multi-camera clip’s angle. |
@@ -649,7 +643,7 @@ Value: object tagged by `kind`: `barsAndTone`, `colorMatte`, `blackVideo`, `tran
 Told apart by `kind`:
 
 - `barsAndTone`: no further members
-- `colorMatte`: `color`: [number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1)]
+- `colorMatte`: `color`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - `blackVideo`: no further members
 - `transparentVideo`: no further members
 - `countingLeader`: no further members
@@ -663,10 +657,10 @@ A graphic’s timing and the template it came from.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `roll` | [`Roll`](#roll) |  |  | Left out when the graphic neither rolls nor crawls. |
-| `intro` | [`Tick`](#tick) |  | required | The length of the protected intro. |
-| `outro` | [`Tick`](#tick) |  | required | The length of the protected outro. |
-| `designIn` | [`Tick`](#tick) |  | required |  |
-| `designDuration` | [`Tick`](#tick) |  | required |  |
+| `intro` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The length of the protected intro. |
+| `outro` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The length of the protected outro. |
+| `designIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
+| `designDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 | `template` | object: `id`, `name`, `controls` |  |  | The motion graphics template the graphic was made from. |
 
 `GraphicMeta.template` members:
@@ -704,7 +698,7 @@ What every project item has beside its kind.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `label` | one of `violet`, `iris`, `caribbean`, `lavender`, `cerulean`, `forest`, `rose`, `mango`, `purple`, `blue`, `teal`, `magenta` and 4 more |  | required | The label colour. |
-| `metadata` | object of string |  | required | Metadata by column name (`Description`, `Scene`, `Log Note`, ...), each a text. |
+| `metadata` | object of string |  | required | Metadata fields, each a text: the built-in log fields by their column key (`description`, `scene`, `shot`, `logNote`, `comment`, `tapeName`, `client`, `cameraAngle`, `good`), a field a person adds by its own name. |
 | `created` | integer (≥ 0) |  | required | The import counter when the item was added, for ordering by date created; not a clock time. |
 | `split` | [`SplitMarks`](#splitmarks) |  | required |  |
 
@@ -726,7 +720,7 @@ Told apart by the one member it holds:
 
 - `media`: `media`: [`MediaClip`](#mediaclip)
 - `range`: `parent`: string (optional); `range`: [`TimeRange`](#timerange); `restrictTrims`: boolean
-- `duration`: `width`: integer (≥ 0); `height`: integer (≥ 0); `rate`: [`FrameRate`](#framerate); `duration`: [`Tick`](#tick)
+- `duration`: `width`: integer (≥ 0); `height`: integer (≥ 0); `rate`: [`FrameRate`](#framerate); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
 - none of them: `width`: integer (≥ 0) (optional); `height`: integer (≥ 0) (optional); `rate`: [`FrameRate`](#framerate) (optional)
 
 ### `Keyframe`
@@ -735,7 +729,7 @@ One keyframe of a parameter.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `time` | [`Tick`](#tick) |  | required | Clip time. |
+| `time` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | Clip time. |
 | `value` | [`ParamValue`](#paramvalue) |  | required |  |
 | `interp` | one of `linear`, `hold`, `bezier`, `autoBezier`, `continuousBezier`, `easeIn`, `easeOut` |  | required | The interpolation to the next keyframe. |
 | `outInfluence` | number | fraction | `0.3333333333333333` | The speed handle’s influence out of the keyframe, a fraction. |
@@ -810,8 +804,8 @@ A media item: its source, what the source is and how it is interpreted.
 | `media` | [`MediaRef`](#mediaref) |  | required |  |
 | `info` | [`MediaInfo`](#mediainfo) |  | required |  |
 | `interpret` | [`Interpretation`](#interpretation) |  | required |  |
-| `markIn` | [`Tick`](#tick) |  |  | The source In mark, in media time. |
-| `markOut` | [`Tick`](#tick) |  |  | The source Out mark, in media time. |
+| `markIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  | The source In mark, in media time. |
+| `markOut` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  | The source Out mark, in media time. |
 | `markers` | `[]` |  | required | Always empty: a media item’s markers are its `Item.markers` objects. |
 | `offline` | boolean |  | required | Made offline on purpose: the offline slate shows even when the file exists. |
 | `proxy` | [`MediaRef`](#mediaref) |  |  | The proxy media. |
@@ -832,7 +826,7 @@ What a media file is, as read when it was imported or last linked.
 | --- | --- | --- | --- | --- |
 | `name` | string |  | required | The file’s name. |
 | `kind` | one of `movie`, `audioOnly`, `still`, `imageSequence`, `synthetic` |  | required |  |
-| `duration` | [`Tick`](#tick) |  | required | The media’s duration; a still’s is the still-image default. |
+| `duration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The media’s duration; a still’s is the still-image default. |
 | `video` | [`VideoStream`](#videostream) |  |  |  |
 | `audioStreams` | array of [`AudioStream`](#audiostream) |  | required | Every audio stream, in file order. |
 | `container` | string |  | required | The container format’s name. |
@@ -889,9 +883,9 @@ Told apart by `kind`:
 
 - `float`: `value`: number
 - `point`: `x`: number (optional); `y`: number (optional)
-- `color`: `rgba`: [number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1), number (≥ 0, ≤ 1)]
+- `color`: `value`: [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - `bool`: `value`: boolean
-- `choice`: `index`: integer (≥ 0)
+- `choice`: `value`: string
 - `text`: `text`: string (optional)
 - `curve`: `points`: array of [number, number]
 - `path`: `path`: [`MaskPath`](#maskpath)
@@ -905,9 +899,9 @@ The project’s settings (Project Settings).
 | `renderer` | one of `gpu`, `software` |  | required | The renderer: GPU acceleration or software only. |
 | `videoDisplay` | one of `timecode`, `frames`, `feet16`, `feet35`, `audioSamples`, `seconds` |  | required | How video time is shown. |
 | `audioDisplaySamples` | boolean |  | required | Audio time is shown in samples (else in milliseconds). |
-| `defaultStillDuration` | [`Tick`](#tick) |  | required |  |
-| `defaultTransitionDurationFrames` | integer (≥ 0) |  | required | Frames. |
-| `defaultAudioTransitionDuration` | [`Tick`](#tick) |  | required |  |
+| `defaultStillDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
+| `defaultTransitionDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | Put on the nearest frame of the sequence it is used in, at least one frame. |
+| `defaultAudioTransitionDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 | `ingest` | object: `enabled`, `action`, `destination`, `preset` |  | required | Ingest settings. |
 | `titleSafe` | [number, number] |  | required | The title-safe margin, in percent of the frame, horizontal and vertical. |
 | `actionSafe` | [number, number] |  | required | The action-safe margin, in percent of the frame, horizontal and vertical. |
@@ -941,10 +935,10 @@ A graphic’s roll or crawl.
 | `mode` | one of `off`, `roll`, `crawlLeft`, `crawlRight` |  | required |  |
 | `startOffScreen` | boolean |  | required |  |
 | `endOffScreen` | boolean |  | required |  |
-| `preroll` | [`Tick`](#tick) |  | required |  |
-| `easeIn` | [`Tick`](#tick) |  | required |  |
-| `easeOut` | [`Tick`](#tick) |  | required |  |
-| `postroll` | [`Tick`](#tick) |  | required |  |
+| `preroll` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
+| `easeIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
+| `easeOut` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
+| `postroll` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 
 ### `SeqSettings`
 
@@ -953,8 +947,8 @@ A sequence’s settings and every other sequence value without a field of its ow
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `settings` | [`SequenceSettings`](#sequencesettings) |  | required |  |
-| `markIn` | [`Tick`](#tick) |  |  |  |
-| `markOut` | [`Tick`](#tick) |  |  |  |
+| `markIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
+| `markOut` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
 | `workArea` | [`TimeRange`](#timerange) |  |  |  |
 | `startTimecode` | integer |  | required | The timecode of the sequence’s first frame, in frames. |
 | `split` | [`SplitMarks`](#splitmarks) |  | required |  |
@@ -1012,10 +1006,10 @@ Split In and Out points (a J- or L-cut): each overrides the In or Out of one cha
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `videoIn` | [`Tick`](#tick) |  |  |  |
-| `videoOut` | [`Tick`](#tick) |  |  |  |
-| `audioIn` | [`Tick`](#tick) |  |  |  |
-| `audioOut` | [`Tick`](#tick) |  |  |  |
+| `videoIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
+| `videoOut` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
+| `audioIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
+| `audioOut` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
 
 ### `TemplateControl`
 
@@ -1031,20 +1025,14 @@ One editable control of a motion graphics template, bound to a layer’s paramet
 | `min` | number |  |  | A slider’s lowest value, in the parameter’s unit. |
 | `max` | number |  |  | A slider’s highest value, in the parameter’s unit. |
 
-### `Tick`
-
-A time or a duration in ticks, 254,016,000,000 per second: a whole number within ±2^53 (about 9.85 hours), its decimal string beyond.
-
-Value: integer, or string.
-
 ### `TimeRange`
 
 A range of time: where it starts and how long it lasts.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `start` | [`Tick`](#tick) |  | required |  |
-| `duration` | [`Tick`](#tick) |  | required |  |
+| `start` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
+| `duration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 
 ### `TrackProps`
 
@@ -1069,8 +1057,8 @@ A send from a strip to a submix track.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `target` | integer (≥ 0) |  | required | The engine id of the submix track. |
-| `levelDb` | number |  | required | Decibels. |
-| `pan` | number (≥ -100, ≤ 100) |  | required | −100 (left) to 100 (right). |
+| `level` | number | [`dB`](#domain-units) | required |  |
+| `pan` | number (≥ -1, ≤ 1) | fraction | required | −1 (left) to 1 (right). |
 | `preFader` | boolean |  | required |  |
 | `muted` | boolean |  | required |  |
 
@@ -1116,17 +1104,27 @@ One transcribed word.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `text` | string |  | required |  |
-| `start` | [`Tick`](#tick) |  | required | Media time. |
-| `end` | [`Tick`](#tick) |  | required | Media time. |
+| `start` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | Media time. |
+| `end` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | Media time. |
 | `speaker` | integer (≥ 0) |  |  | The index of the speaker in `speakers`. |
 | `confidence` | number (≥ 0, ≤ 1) | fraction | `1` | A fraction, 1 being certain. |
+
+## Domain units
+
+The units of the kit's domain the schema declares (`units`), beside KitModel M29's; a `unit` names one of them:
+
+| Unit | What it is |
+| --- | --- |
+| `dB` | Decibels: a level or gain relative to full scale (0 dB is unchanged). |
 
 ## Shared types
 
 The shared types this format stores, defined in kition-sdk:
 
+- [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
+- [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
 
 ## Not yet described
 
