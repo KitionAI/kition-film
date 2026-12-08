@@ -1280,7 +1280,8 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
                 }
             }
         }
-        let duration = if overlap > Tick::ZERO { overlap } else { rate.snap_nearest(s.project.settings.default_transition_duration).max(rate.frame_duration()) };
+        let duration =
+            if overlap > Tick::ZERO { overlap } else { rate.snap_nearest(s.project.settings.default_transition_duration).max(rate.frame_duration()) };
         for (c, video) in edges {
             let id = if video { "sequence.applyVideoTransition" } else { "sequence.applyAudioTransition" };
             if s.execute(id, json!({"clip": c.0, "edge": "in", "duration": duration.0})).is_ok() {

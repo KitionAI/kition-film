@@ -164,7 +164,7 @@ fn caption_json(c: &kition_film_project::Caption) -> Value {
     })
 }
 
-fn track_json(s: &Session, t: &CaptionTrack, index: usize) -> Value {
+fn track_json(t: &CaptionTrack, index: usize) -> Value {
     json!({
         "id": t.id.0,
         "label": format!("C{}", index + 1),
@@ -617,7 +617,7 @@ pub fn commands() -> Vec<CommandSpec> {
                 let Some(seq) = s.active_sequence() else { return Ok(json!({"tracks": []})) };
                 let only = p.get("track").and_then(|_| track_param(s, p));
                 let tracks: Vec<Value> =
-                    seq.caption_tracks.iter().enumerate().filter(|(_, t)| only.is_none_or(|o| o == t.id)).map(|(i, t)| track_json(s, t, i)).collect();
+                    seq.caption_tracks.iter().enumerate().filter(|(_, t)| only.is_none_or(|o| o == t.id)).map(|(i, t)| track_json(t, i)).collect();
                 Ok(json!({"tracks": tracks, "selection": s.state.caption_selection.iter().map(|c| c.0).collect::<Vec<_>>()}))
             },
             journal: false,
