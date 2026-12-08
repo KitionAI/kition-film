@@ -62,7 +62,38 @@ export type FilmSplit = { videoIn: number | null; videoOut: number | null; audio
  * drawn from, as upstream's `item_revision` (its file, whether it is offline, its proxy shown);
  * its thumbnails are keyed on it, so they draw again after Make Offline or Link Media.
  */
-export type FilmProjectItem = { item: number; name: string; type: string; duration: number; label: string; stamp?: string }
+/**
+ * A project item's kind as the engine's reads give it (`inspect`'s bins, `project.items` rows, the
+ * Info panel): a media item by its media kind, a sequence as `multicamSequence`, `mergedClip` or
+ * `sequence`, else `subclip`, `adjustment` or `graphic`.
+ */
+export type ItemKind = 'movie' | 'audioOnly' | 'still' | 'imageSequence' | 'synthetic' | 'multicamSequence' | 'mergedClip' | 'sequence' | 'subclip' | 'adjustment' | 'graphic'
+
+/** The Media Type text a person sees for each item kind. */
+const ITEM_KIND_LABELS: Record<ItemKind, string> = {
+  movie: 'Movie',
+  audioOnly: 'Audio',
+  still: 'Still Image',
+  imageSequence: 'Image Sequence',
+  synthetic: 'Synthetic',
+  multicamSequence: 'Multi-Camera Source Sequence',
+  mergedClip: 'Merged Clip',
+  sequence: 'Sequence',
+  subclip: 'Subclip',
+  adjustment: 'Adjustment Layer',
+  graphic: 'Graphic',
+}
+
+/** The Media Type text shown for an item kind (an unknown word is shown as it is). */
+export const itemKindLabel = (kind: string | null | undefined) => (kind == null ? '' : (ITEM_KIND_LABELS[kind as ItemKind] ?? kind))
+
+/** Whether an item kind is a media item's (footage, audio, a still, an image sequence, a generator). */
+export const isMediaKind = (kind: string | null | undefined) => kind === 'movie' || kind === 'audioOnly' || kind === 'still' || kind === 'imageSequence' || kind === 'synthetic'
+
+/** Whether an item kind is a sequence's (also a multi-camera source sequence and a merged clip). */
+export const isSequenceKind = (kind: string | null | undefined) => kind === 'sequence' || kind === 'multicamSequence' || kind === 'mergedClip'
+
+export type FilmProjectItem = { item: number; name: string; kind: string; duration: number; label: string; stamp?: string }
 /** A bin and what it holds, in the project's order. */
 export type FilmBin = { id: number; name: string; children: Array<FilmProjectItem | FilmBin> }
 
@@ -148,7 +179,7 @@ type InspectedTrack = {
   transitions?: Array<{ id?: number; effect?: string; start?: number; duration?: number; from?: number | null; to?: number | null; params?: Record<string, unknown> | null; reverse?: boolean }>
 }
 
-type InspectedBin = { id?: number; item?: number; name?: string | null; type?: string | null; duration?: number | null; label?: string | null; stamp?: string | null; children?: InspectedBin[] }
+type InspectedBin = { id?: number; item?: number; name?: string | null; kind?: string | null; duration?: number | null; label?: string | null; stamp?: string | null; children?: InspectedBin[] }
 
 type Inspected = {
   sequenceSizes?: FilmInfo['sequenceSizes']
@@ -181,7 +212,7 @@ function bin(entry: InspectedBin, tps: number): FilmBin {
     children: (entry.children ?? []).map((child) =>
       child.children
         ? bin(child, tps)
-        : { item: child.item ?? 0, name: child.name ?? '', type: child.type ?? '', duration: (child.duration ?? 0) / tps, label: child.label ?? '', ...(child.stamp ? { stamp: child.stamp } : {}) },
+        : { item: child.item ?? 0, name: child.name ?? '', kind: child.kind ?? '', duration: (child.duration ?? 0) / tps, label: child.label ?? '', ...(child.stamp ? { stamp: child.stamp } : {}) },
     ),
   }
 }

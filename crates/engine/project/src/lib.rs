@@ -411,6 +411,28 @@ impl ProjectItem {
             ItemKind::Subclip { .. } => FrameRate::default(),
         }
     }
+    /// The item's kind as reads give it (`file.inspect`'s children, `project.items` rows, the Info
+    /// panel): a media item by its media kind as stored (`movie`, `audioOnly`, `still`,
+    /// `imageSequence`, `synthetic`), a sequence as `multicamSequence`, `mergedClip` or `sequence`,
+    /// else `subclip`, `adjustment` or `graphic` (the stored item kinds). The editor shows
+    /// [`Self::type_label`]'s text for it.
+    pub fn kind_word(&self) -> &'static str {
+        match &self.kind {
+            ItemKind::Media(m) => match m.info.kind {
+                kition_film_media::MediaKind::Movie => "movie",
+                kition_film_media::MediaKind::AudioOnly => "audioOnly",
+                kition_film_media::MediaKind::Still => "still",
+                kition_film_media::MediaKind::ImageSequence => "imageSequence",
+                kition_film_media::MediaKind::Synthetic => "synthetic",
+            },
+            ItemKind::Sequence(s) if s.multicam.is_some() => "multicamSequence",
+            ItemKind::Sequence(s) if s.merged.is_some() => "mergedClip",
+            ItemKind::Sequence(_) => "sequence",
+            ItemKind::Subclip { .. } => "subclip",
+            ItemKind::AdjustmentLayer { .. } => "adjustment",
+            ItemKind::Graphic { .. } => "graphic",
+        }
+    }
     /// Human-readable media type for the Project panel "Media Type" column.
     pub fn type_label(&self) -> &'static str {
         match &self.kind {

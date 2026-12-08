@@ -838,7 +838,7 @@ pub fn info_json(name: &str, path: Option<&str>, info: &kition_film_media::Media
     let mut v = json!({
         "name": name,
         "path": path,
-        "type": format!("{:?}", info.kind),
+        "kind": info.kind,
         "container": info.container,
         "fileSize": info.file_size,
         "duration": info.duration.0,

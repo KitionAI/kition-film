@@ -930,7 +930,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       }
       if (hit.kind !== 'clip') return
       const found = findClip(scene, hit.clip)
-      if (!found || items.get(found.clip.item)?.type !== 'Sequence') return
+      if (!found || items.get(found.clip.item)?.kind !== 'sequence') return
       send([
         { id: 'timeline.select', params: { clips: [hit.clip] } },
         { id: 'sequence.revealNested', params: {} },
@@ -1030,7 +1030,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       }
       const item = items.get(payload.item)
       const stillSeconds = defaultDuration(still, film.frame * scene.tps, scene.tps) / scene.tps
-      const seconds = payload.duration != null ? payload.duration / scene.tps : item && item.duration > 0 && item.type !== 'Still' ? item.duration : stillSeconds
+      const seconds = payload.duration != null ? payload.duration / scene.tps : item && item.duration > 0 && item.kind !== 'still' ? item.duration : stillSeconds
       dragView.set({ drop: { x: xOf(scene, layout, snapped.time), width: seconds * layout.pps, top: row.top, height: row.height, insert: modsOf(event).command }, snapX: snapped.x })
     },
     [dragView, layoutNow, placeOf],

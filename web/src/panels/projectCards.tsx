@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent a
 import { type IconComponent } from '@kition/sdk/editor'
 import { TesseraIcons } from '@kition/sdk/editor'
 import { deviceScale, type Phrases } from '@kition/sdk/editor'
-import { TICKS_PER_SECOND } from '../film'
+import { TICKS_PER_SECOND, isSequenceKind } from '../film'
 import { labelCss, type FilmLabels } from '../session/useFilmSession'
 import { paintFrame, type Thumbnails } from '../timeline/thumbnails'
 import { hoverTicks, posterTicks, thumbnailTicks, thumbnailWidth, type ProjectRow, type ProjectUi } from './projectModel'
@@ -56,7 +56,7 @@ export const Thumb = memo(function Thumb({ row, width, height, ticks, thumbnails
   // A sequence's poster follows its own content (its stamp), not every revision of the project; a
   // media item's follows its media (its stamp: its file, offline or not, its proxy shown), as
   // upstream's `item_revision`, so Make Offline and Link Media draw it again.
-  const spec = { item: row.item ?? 0, revision: row.kind === 'sequence' ? (stamp ?? revision) : stamp, frame: ticks, width: thumbnailWidth(width, scale) }
+  const spec = { item: row.item ?? 0, revision: isSequenceKind(row.kind) ? (stamp ?? revision) : stamp, frame: ticks, width: thumbnailWidth(width, scale) }
   useEffect(() => {
     const element = canvas.current
     if (!element || typeof IntersectionObserver === 'undefined') {
@@ -152,8 +152,8 @@ export function CardArt({ row, width, hoverScrub, touchScrub, revision, thumbnai
       {marked ? <span className="film-project-inout" style={{ left: fx(markA), width: `max(2px, calc(${fx(markB)} - ${fx(markA)}))`, background: MARK_BLUE }} data-kit-ui-id="control:project.item.inOut" /> : null}
       {hover != null ? <span className="film-project-scrub" style={{ left: fx(hover), background: MARK_BLUE }} data-testid={`film-project-scrub-${item}`} /> : null}
       <span className="film-project-streams">
-        {row.kind === 'sequence' ? <Clapperboard size={11} aria-hidden="true" /> : null}
-        {row.hasVideo && row.kind !== 'sequence' ? <Film size={11} aria-hidden="true" /> : null}
+        {isSequenceKind(row.kind) ? <Clapperboard size={11} aria-hidden="true" /> : null}
+        {row.hasVideo && !isSequenceKind(row.kind) ? <Film size={11} aria-hidden="true" /> : null}
         {row.hasAudio ? <AudioLines size={11} aria-hidden="true" /> : null}
       </span>
       {row.offline ? (

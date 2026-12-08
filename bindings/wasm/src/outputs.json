@@ -2913,13 +2913,13 @@
         "item": {
          "type": "integer"
         },
+        "kind": {
+         "type": "string"
+        },
         "label": {
          "type": "string"
         },
         "name": {
-         "type": "string"
-        },
-        "type": {
          "type": "string"
         }
        },
@@ -3129,9 +3129,6 @@
       },
       "start": {
        "type": "integer"
-      },
-      "type": {
-       "type": "string"
       },
       "usage": {
        "items": {
@@ -3385,6 +3382,9 @@
      "hi": {
       "type": "number"
      },
+     "kind": {
+      "type": "string"
+     },
      "lo": {
       "type": "number"
      },
@@ -3411,9 +3411,6 @@
        }
       },
       "type": "object"
-     },
-     "type": {
-      "type": "string"
      }
     },
     "type": "object"
@@ -3613,6 +3610,9 @@
      "hi": {
       "type": "number"
      },
+     "kind": {
+      "type": "string"
+     },
      "lo": {
       "type": "number"
      },
@@ -3639,9 +3639,6 @@
        }
       },
       "type": "object"
-     },
-     "type": {
-      "type": "string"
      }
     },
     "type": "object"

@@ -394,7 +394,7 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                   const duration = shown ? shown.duration / tps : clip.duration
                   if (!shown && (start + duration < visibleFrom || start > visibleTo)) return null
                   const item = items.get(clip.item)
-                  const sequenceItem = item?.type === 'Sequence'
+                  const sequenceItem = item?.kind === 'sequence'
                   const inRange = inOut != null && start < inOut.to && start + duration > inOut.from
                   const clipX = xOf(view, start)
                   const ownPictures = pictures && pictureItems.has(clip.item) ? pictures : undefined
@@ -489,7 +489,7 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
 
 /** Upstream's empty Timeline (`empty_state`): a project item dropped here makes a sequence from it; or open a sequence from the Project panel. */
 function EmptyTimeline({ film, invoke, phrase }: { film: FilmInfo | null; invoke: (id: string, params?: Record<string, unknown>) => Promise<unknown>; phrase: Phrases }) {
-  const sequences = film?.root ? [...projectItems(film.root).values()].some((item) => item.type === 'Sequence') : false
+  const sequences = film?.root ? [...projectItems(film.root).values()].some((item) => item.kind === 'sequence') : false
   // A viewer's empty Timeline (UI-K7) takes no drop and does not ask for one.
   const readOnly = useReadOnly()
   return (
@@ -976,7 +976,7 @@ function TimelineSettings({ view, store, showThroughEdits, run, phrase }: { view
  */
 export function SequenceTabs({ active, film, session, invoke, phrase }: { active: boolean; film: FilmInfo | null; session: FilmSessionState | null; invoke: (id: string, params?: Record<string, unknown>) => Promise<unknown>; phrase: Phrases }) {
   const items = useMemo(() => projectItems(film?.root ?? null), [film?.root])
-  const open = (session?.openSequences ?? []).filter((id) => items.get(id)?.type === 'Sequence')
+  const open = (session?.openSequences ?? []).filter((id) => items.get(id)?.kind === 'sequence')
   const current = film?.activeSequence ?? null
   // A viewer's tabs (UI-K7) open and reorder: closing one (`sequence.close`) changes the project.
   const readOnly = useReadOnly()

@@ -662,7 +662,7 @@ mod tests {
             "sequence.new" => json!({ "name": "Sequence 02" }),
             "file.replaceFonts" => json!({ "from": "Inter", "to": "Helvetica" }),
             "graphics.set" => json!({ "clip": ids.title, "layer": 0, "props": { "opacity": 0.5 } }),
-            "graphics.setTextType" => json!({ "clip": ids.title, "layer": 0, "type": "paragraph" }),
+            "graphics.setTextType" => json!({ "clip": ids.title, "layer": 0, "textKind": "paragraph" }),
             "marker.edit" => json!({ "marker": ids.marker, "name": "Edited" }),
             "media.makeOffline" => json!({ "items": [ids.tone], "deleteFiles": true }),
             "media.relink" => json!({ "item": ids.lost, "path": "tone.wav", "force": true }),

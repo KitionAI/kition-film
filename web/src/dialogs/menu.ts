@@ -214,7 +214,8 @@ const updateMetadata: DialogSpec = {
 type Properties = {
   name?: string
   path?: string | null
-  type?: string
+  /** The file's media kind as stored (`movie`, `audioOnly`, `still`, `imageSequence`, `synthetic`). */
+  kind?: string
   container?: string | null
   fileSize?: number | null
   duration?: { timecode?: string } | null
@@ -226,6 +227,9 @@ type Properties = {
 
 const shown = (value: unknown) => (typeof value === 'string' ? value : value == null ? '' : String(value))
 
+/** The Properties dialog's text for a media kind: the word with a capital (`audioOnly` is shown as AudioOnly). */
+const mediaKindText = (kind: unknown) => (typeof kind === 'string' && kind !== '' ? kind[0].toUpperCase() + kind.slice(1) : shown(kind))
+
 /** Upstream's Properties lines for one file (`show`'s `line`: a line with no value is not drawn). */
 export function propertyLines(raw: unknown, phrase: (text: string) => string): string[] {
   const v = (raw ?? {}) as Properties
@@ -234,7 +238,7 @@ export function propertyLines(raw: unknown, phrase: (text: string) => string): s
     if (value !== '' && value !== 'null') lines.push(`${phrase(key)}: ${value}`)
   }
   line('File Path', shown(v.path))
-  line('Type', `${shown(v.type)} (${shown(v.container)})`)
+  line('Type', `${mediaKindText(v.kind)} (${shown(v.container)})`)
   line('File Size', typeof v.fileSize === 'number' ? `${(v.fileSize / 1e6).toFixed(2)} MB` : '')
   line('Total Duration', shown(v.duration?.timecode))
   line('Average Data Rate', typeof v.dataRate === 'number' ? `${Math.round(v.dataRate / 1000)} kbit/s` : '')

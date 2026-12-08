@@ -327,7 +327,7 @@ pub fn description(id: &str) -> &'static str {
             "Turns keyframe animation of an effect parameter on (a keyframe at `time`, sequence ticks or {\"seconds\": x}, or `frame`, default the playhead) or off (removes its keyframes, keeping the value at that time)."
         }
         "effect.toggleEnabled" => "Turns the effect at `index` of `clip` on or off without removing it.",
-        "audioMixing.applyPreset" => "Applies audio mixing `preset` to the selected or listed `clips` (for audio `type`).",
+        "audioMixing.applyPreset" => "Applies audio mixing `preset` to the selected or listed `clips` (for audio `kind`).",
         "audioMixing.autoMatch" => "Sets the clip gain of the selected or listed dialogue `clips` so each measures `target` LUFS (default -23).",
         "audioMixing.clearType" => "Clears the audio type of the selected or listed `clips`, removing their audio mixing effects.",
         "audioMixing.deletePreset" => "Deletes saved audio mixing preset `name`.",
@@ -342,7 +342,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets an audio mixing control (`key` like repair.noise.amount, clarity.eqPreset, ducking.reduce, volume.level) to `value`, or several `values`, on the selected or listed `clips`."
         }
         "audioMixing.setType" => {
-            "Sets the audio type of the selected or listed `clips`: dialogue, music, sfx or ambience, which decides the audio mixing controls."
+            "Sets the audio `kind` of the selected or listed `clips`: dialogue, music, sfx or ambience, which decides the audio mixing controls."
         }
         "event.clear" => "Clears every entry from the session's event log.",
         "event.list" => "Lists the session's event log (warnings, errors, info) at or above `level`, newer than `since`.",
@@ -552,7 +552,9 @@ pub fn description(id: &str) -> &'static str {
         "graphics.setText" => {
             "Replaces the text of graphic text `layer` (index or name; default selected) in `clip`; `merge` joins it with the previous Edit Text undo step."
         }
-        "graphics.setTextType" => "Converts a text layer to `point` text (scales with handles) or `paragraph` text (wraps in a resizable box).",
+        "graphics.setTextType" => {
+            "Converts a text layer (`textKind`) to `point` text (scales with handles) or `paragraph` text (wraps in a resizable box)."
+        }
         "graphics.template.apply" => {
             "Places a graphics template (`template` id, name or path) as a new graphic clip at the playhead or `time` on `track`, setting `values` of its controls."
         }

@@ -94,12 +94,12 @@ pub fn read(s: &Session, p: &Value) -> Result<Value> {
         let v = match scopes::compute(k, &sig, &params, wt, pt) {
             scopes::Computed::Waveform(w) => {
                 let mut v = levels_json(&w, columns);
-                v["type"] = json!(wt);
+                v["kind"] = json!(wt);
                 v
             }
             scopes::Computed::Parade(w) => {
                 let mut v = levels_json(&w, columns);
-                v["type"] = json!(pt);
+                v["kind"] = json!(pt);
                 v
             }
             scopes::Computed::Histogram(h) => {

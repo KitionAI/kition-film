@@ -4109,7 +4109,7 @@ pub fn inspect_project(s: &Session) -> Value {
             "children": b.children.iter().map(|c| match c {
                 kition_film_project::BinEntry::Item(i) => {
                     let it = p.item(*i);
-                    let mut child = json!({"item": i.0, "name": it.map(|x| x.name.clone()), "type": it.map(|x| x.type_label()), "duration": it.map(|x| x.duration().0), "label": it.map(|x| x.label.word())});
+                    let mut child = json!({"item": i.0, "name": it.map(|x| x.name.clone()), "kind": it.map(|x| x.kind_word()), "duration": it.map(|x| x.duration().0), "label": it.map(|x| x.label.word())});
                     if let Some(stamp) = it.and_then(|x| crate::project_panel::document_media_stamp(p, x)) {
                         child["stamp"] = json!(stamp);
                     }

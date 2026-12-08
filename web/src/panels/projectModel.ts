@@ -1,5 +1,5 @@
 // Imports carry `.ts` so `node --test` loads this module as it is.
-import { TICKS_PER_SECOND, type FilmBin } from '../film.ts'
+import { TICKS_PER_SECOND, type FilmBin, type ItemKind } from '../film.ts'
 
 /**
  * The Project panel's model (upstream `panels/project.rs`, `project_views.rs`). The engine owns the
@@ -19,8 +19,8 @@ export type ProjectRow = {
   items?: number
   label?: string
   cells?: Record<string, string>
-  type?: string
-  kind?: 'media' | 'sequence' | 'subclip' | 'adjustmentLayer' | 'graphic'
+  /** The item's kind (`ItemKind` of `film.ts`). */
+  kind?: ItemKind
   icon?: 'audio' | 'image' | 'film' | 'sequence' | 'adjust'
   /** Ticks. */
   start?: number

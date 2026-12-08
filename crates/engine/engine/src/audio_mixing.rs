@@ -98,9 +98,9 @@ pub fn presets(s: &Session) -> Vec<Preset> {
 }
 
 fn type_p(p: &Value, cmd: &str) -> Result<Option<AudioType>> {
-    match str_p(p, "type") {
+    match str_p(p, "kind") {
         None => Ok(None),
-        Some(t) => AudioType::parse(t).map(Some).ok_or_else(|| bad(cmd, format!("unknown audio type `{t}` (dialogue, music, sfx, ambience)"))),
+        Some(t) => AudioType::parse(t).map(Some).ok_or_else(|| bad(cmd, format!("`kind` got `{t}`; write dialogue, music, sfx or ambience"))),
     }
 }
 
@@ -160,7 +160,7 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn set_type(s: &mut Session, p: &Value) -> Result<Value> {
-    let t = type_p(p, "audioMixing.setType")?.ok_or_else(|| bad("audioMixing.setType", "need `type`"))?;
+    let t = type_p(p, "audioMixing.setType")?.ok_or_else(|| bad("audioMixing.setType", "need `kind`"))?;
     let clips = targets(s, p);
     let n = update(s, "audioMixing.setType", &format!("Set Audio Type to {}", t.label()), None, &clips, |_, e| {
         if e.as_ref().is_none_or(|x| x.kind != t) {
@@ -214,7 +214,7 @@ fn apply_preset(s: &mut Session, p: &Value) -> Result<Value> {
     let ps = presets(s);
     let clips = targets(s, p);
     let n = update(s, cmd, &format!("Apply Sound Preset {name}"), None, &clips, |it, e| {
-        let kind = forced.or(e.as_ref().map(|x| x.kind)).ok_or_else(|| format!("clip `{}` has no audio type; pass `type`", it.name))?;
+        let kind = forced.or(e.as_ref().map(|x| x.kind)).ok_or_else(|| format!("clip `{}` has no audio kind; pass `kind`", it.name))?;
         let pr = ps
             .iter()
             .rev()
@@ -467,7 +467,7 @@ fn spec(id: &'static str, label: &'static str, params: &'static str, enabled: En
 pub fn commands() -> Vec<CommandSpec> {
     vec![
         spec("audioMixing.inspect", "Inspect Audio Mixing", r#"{"clips":[id]?}"#, always, inspect, false),
-        spec("audioMixing.setType", "Set Audio Type", r#"{"clips":[id]?,"type":"dialogue|music|sfx|ambience"}"#, has_seq, set_type, true),
+        spec("audioMixing.setType", "Set Audio Type", r#"{"clips":[id]?,"kind":"dialogue|music|sfx|ambience"}"#, has_seq, set_type, true),
         spec("audioMixing.clearType", "Clear Audio Type", r#"{"clips":[id]?}"#, has_seq, clear_type, true),
         spec(
             "audioMixing.set",
@@ -480,13 +480,13 @@ pub fn commands() -> Vec<CommandSpec> {
         spec(
             "audioMixing.applyPreset",
             "Apply Sound Preset",
-            r#"{"clips":[id]?,"preset":str,"type":"dialogue|music|sfx|ambience"?}"#,
+            r#"{"clips":[id]?,"preset":str,"kind":"dialogue|music|sfx|ambience"?}"#,
             has_seq,
             apply_preset,
             true,
         ),
         spec("audioMixing.savePreset", "Save Sound Preset", r#"{"clips":[id]?,"name":str}"#, has_seq, save_preset, true),
-        spec("audioMixing.deletePreset", "Delete Sound Preset", r#"{"name":str,"type":"dialogue|music|sfx|ambience"?}"#, always, delete_preset, true),
+        spec("audioMixing.deletePreset", "Delete Sound Preset", r#"{"name":str,"kind":"dialogue|music|sfx|ambience"?}"#, always, delete_preset, true),
         spec("audioMixing.autoMatch", "Auto-Match Loudness", r#"{"clips":[id]?,"target":lufs?}"#, has_seq, auto_match, true),
         spec("audioMixing.generateDucking", "Generate Ducking Keyframes", r#"{"clips":[id]?}"#, has_seq, generate_ducking, true),
     ]

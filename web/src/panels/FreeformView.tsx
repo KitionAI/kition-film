@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { RenameField, type Phrases } from '@kition/sdk/editor'
 import { renameStem } from '@kition/tessera/ui'
+import { isSequenceKind } from '../film'
 import { endFilmDrag, startFilmDrag } from '../timeline/drop'
 import { CardArt, OFFLINE, shortDuration, type ProjectThumbnails } from './projectCards'
 import { LAYOUT_WIDTH, canvasExtent, cardAt, createCardDrag, createDragEvents, createLatestRead, draggedItem, drawOrder, layoutCards, layoutFor, layoutKey, movesWith, shareCards, stackSizes, type CardDrag, type FreeformCard, type FreeformOptions, type MoveParams } from './freeform'
@@ -274,7 +275,7 @@ export function FreeformView({ cards, rows, options, font, hoverScrub, touchScru
               touchScrub={touchScrub}
               renaming={state.rename && state.rename.item === card.item ? state.rename.text : null}
               color={colors(row)}
-              revision={row.kind === 'sequence' ? revision : null}
+              revision={isSequenceKind(row.kind) ? revision : null}
               thumbnails={picture.thumbnails}
               stamp={picture.stamp}
               ui={ui}

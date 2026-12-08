@@ -34,7 +34,7 @@ The object model's types are the project's `Project`, `Bin`, `Item`, `Sequence`,
 
 - A project holds **items**: media (footage, stills, generators such as colour mattes), sequences
   and subclips. `film_inspect` answers them as `details.project.root.children`, each with its `item`
-  id, `name`, `type` (`Sequence`, `Synthetic`, `Movie`, …) and `duration`.
+  id, `name`, `kind` (`sequence`, `synthetic`, `movie`, `audioOnly`, …) and `duration`.
 - `details.sequence` is the **open sequence**, the one timeline commands act on
   ([`sequence.open`](/kits/film/commands/sequence.open/) `{ "item": 12 }` opens another), with its
   `id`, its video tracks (`V1`, `V2`, …) and audio tracks (`A1`, …). Each track lists its clips

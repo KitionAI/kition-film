@@ -60,7 +60,7 @@ async fn sound_type_holds_linked_audio_reconciliation_and_allows_its_name() {
             }
         });
         let result =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"audioMixing.setType","params":{"clips":[video],"type":"music"}}]})).await;
+            f.call("run", json!({"basis":basis,"steps":[{"command":"audioMixing.setType","params":{"clips":[video],"kind":"music"}}]})).await;
         if related {
             assert_conflict(&result.expect_err("linked reconciliation replaces sound type"), &audio.to_string(), "changed");
         } else {

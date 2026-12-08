@@ -345,8 +345,8 @@ fn items_carry_what_the_icon_view_and_preview_area_draw() {
     let rows = s.execute("project.items", json!({"bin": bin})).unwrap();
     let row = rows["rows"].as_array().unwrap().iter().find(|r| r["item"] == json!(ids[0].0)).unwrap().clone();
     let it = s.project.item(ids[0]).unwrap();
-    assert_eq!(row["type"], it.type_label());
-    assert_eq!(row["kind"], "media");
+    assert_eq!(row["kind"], it.kind_word());
+    assert!(["movie", "audioOnly", "still", "imageSequence", "synthetic"].contains(&row["kind"].as_str().unwrap()), "a media item: {row}");
     assert_eq!(row["file"], json!(matches!(&it.kind, ItemKind::Media(m) if matches!(m.media, kition_film_project::MediaRef::File { .. }))));
     assert_eq!(row["matte"], json!(false));
     assert_eq!(row["duration"], json!(it.duration().0));

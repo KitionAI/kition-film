@@ -382,7 +382,7 @@ impl FilmDocument {
     }
 
     /// What upstream's Info panel (`misc.rs` `info`) shows about project item `item`: its `name`,
-    /// `type` (the Media Type column's), for a media item its `video` line (`"30 fps, 1920 x 1080
+    /// `kind` (the item's kind word; the editor shows the Media Type column's text for it), for a media item its `video` line (`"30 fps, 1920 x 1080
     /// (1.0000)"`) and `codec`, and its `audio` line (`"48000 Hz - 2 ch - PCM"`), each null
     /// without that stream, and its `duration` as a timecode at the item's own rate. An unknown
     /// item is an error.
@@ -394,7 +394,7 @@ impl FilmDocument {
         Ok(json!({
             "item": item,
             "name": it.name,
-            "type": it.type_label(),
+            "kind": it.kind_word(),
             "video": video.map(|v| format!("{} fps, {} x {} ({:.4})", v.frame_rate.label(), v.width, v.height, v.par.0 as f32 / v.par.1 as f32)),
             "codec": video.map(|v| v.codec.clone()),
             "audio": audio.map(|a| format!("{} Hz - {} ch - {}", a.sample_rate, a.channels, a.codec)),
@@ -1033,7 +1033,7 @@ mod tests {
         with_tone(|doc, tone| {
             let info = doc.item_info(tone).unwrap();
             assert_eq!(info["name"], "tone.wav", "{info}");
-            assert_eq!(info["type"], "Audio", "{info}");
+            assert_eq!(info["kind"], "audioOnly", "{info}");
             assert!(info["video"].is_null() && info["codec"].is_null(), "{info}");
             let audio = info["audio"].as_str().unwrap_or_else(|| panic!("no audio line in {info}"));
             assert_eq!(audio, "48000 Hz - 1 ch - PCM");

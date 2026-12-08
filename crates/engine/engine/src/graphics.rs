@@ -283,13 +283,13 @@ fn set_text_type(s: &mut Session, p: &Value) -> Result<Value> {
     const ID: &str = "graphics.setTextType";
     let clip = target_clip(s, p).ok_or_else(|| bad(ID, "no graphic clip"))?;
     let (layer, ei) = layer_effect_index(s, clip, p)?;
-    let to_paragraph = match str_p(p, "type") {
+    let to_paragraph = match str_p(p, "textKind") {
         Some("paragraph") => true,
         Some("point") => false,
         other => {
             return Err(bad(
                 ID,
-                format!("`type` got {}; write point or paragraph", other.map_or_else(|| "nothing".to_string(), |t| format!("`{t}`"))),
+                format!("`textKind` got {}; write point or paragraph", other.map_or_else(|| "nothing".to_string(), |t| format!("`{t}`"))),
             ));
         }
     };
@@ -308,7 +308,7 @@ fn set_text_type(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let name = |paragraph: bool| if paragraph { "paragraph" } else { "point" };
     if (tp.box_width > 0.0) == to_paragraph {
-        return Ok(json!({"clip": clip.0, "layer": layer, "type": name(to_paragraph), "changed": false}));
+        return Ok(json!({"clip": clip.0, "layer": layer, "textKind": name(to_paragraph), "changed": false}));
     }
     // where point text's origin (its alignment point on the first baseline) sits in a box `w` wide
     let origin_x = |w: f32| match tp.align {
@@ -357,7 +357,7 @@ fn set_text_type(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({"clip": clip.0, "layer": layer, "type": name(to_paragraph), "changed": true}))
+    Ok(json!({"clip": clip.0, "layer": layer, "textKind": name(to_paragraph), "changed": true}))
 }
 
 /// Layers of a graphic clip with their evaluated bounds (sequence/canvas pixels).
@@ -408,9 +408,9 @@ fn list_layers(s: &Session, clip: ClipId) -> Result<Value> {
                 "localArea": {"x": area[0], "y": area[1], "width": area[2] - area[0], "height": area[3] - area[1]},
                 "quad": q.iter().map(|p| [p.x, p.y]).collect::<Vec<_>>(),
             });
-            // Absent members are left out: a shape has no text type, point text no frame.
+            // Absent members are left out: a shape has no text kind, point text no frame.
             if let Some(t) = text_type {
-                row["textType"] = json!(t);
+                row["textKind"] = json!(t);
             }
             // Paragraph text's frame as graphics.newText takes it: the top-left corner (Position
             // less the Anchor Point) and the box's size; scale and rotation apply on top. An
@@ -1116,7 +1116,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Text Layer Type",
             &[],
             None,
-            r#"{"clip":id?,"layer":n|name?,"type":"point|paragraph" (point: no box, handles scale the text; paragraph: the text wraps in a box that handles resize)}"#,
+            r#"{"clip":id?,"layer":n|name?,"textKind":"point|paragraph" (point: no box, handles scale the text; paragraph: the text wraps in a box that handles resize)}"#,
             has_graphic,
             set_text_type,
         ),

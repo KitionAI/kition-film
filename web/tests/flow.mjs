@@ -1232,7 +1232,7 @@ try {
     step('a bin opens in place on a double-click, and the item renames in place from its menu', inside && renamed, JSON.stringify({ inside, renamed, name: await nameOf() }))
     // New Sequence From Clip makes a sequence from the item at once (sequence.new {fromItem}), as upstream.
     const sequences = async () => {
-      const walk = (node) => (node?.children ?? []).flatMap((child) => (child.children ? walk(child) : child.type === 'Sequence' ? [child.item] : []))
+      const walk = (node) => (node?.children ?? []).flatMap((child) => (child.children ? walk(child) : child.kind === 'sequence' ? [child.item] : []))
       return walk(await root())
     }
     const sequencesBefore = await sequences()
@@ -1295,7 +1295,7 @@ try {
     step('with the Project panel focused, End selects the last item, Shift+Left and Shift+Up extend the selection', shownCards.length >= 2 && ended && extendedLeft && extended, JSON.stringify({ shownCards, ended, extendedLeft, extended, selection: (await sessionNow()).projectSelection }))
     // Hover Scrub, then I: the hovered item's In is set at the hovered time (project.setMarks), not the sequence's.
     const iconRowsNow = (await personRun([{ command: 'project.items', params: { order: 'icon' } }])).completed[0].result.rows
-    const scrubbed = iconRowsNow.find((row) => row.kind === 'media' && row.hasVideo && row.direct && row.item !== imported)?.item ?? shownCards[0]
+    const scrubbed = iconRowsNow.find((row) => ['movie', 'audioOnly', 'still', 'imageSequence', 'synthetic'].includes(row.kind) && row.hasVideo && row.direct && row.item !== imported)?.item ?? shownCards[0]
     const sequenceIn = (await details()).sequence.markIn ?? null
     const art = await settledBox(kit.locator(`[data-testid="film-project-thumb-${scrubbed}"]`))
     for (let i = 0; i <= 6; i += 1) {
@@ -2009,7 +2009,7 @@ try {
     await dragIn([W * 0.55, H * 0.65], [W * 0.85, H * 0.9])
     const boxField = await until(async () => (await field.count()) === 1)
     await page.keyboard.type('Box')
-    const boxed = await until(async () => ((await graphicList(text.clip))?.layers ?? []).some((layer) => layer.text === 'Box' && layer.textType === 'paragraph'))
+    const boxed = await until(async () => ((await graphicList(text.clip))?.layers ?? []).some((layer) => layer.text === 'Box' && layer.textKind === 'paragraph'))
     const paragraph = ((await graphicList(text.clip))?.layers ?? []).find((layer) => layer.text === 'Box')
     const boxFits = paragraph?.frame != null && Math.abs(paragraph.frame.width - W * 0.3) <= 4 && Math.abs(paragraph.frame.height - H * 0.25) <= 4
     await page.keyboard.press('Escape')
@@ -2030,7 +2030,7 @@ try {
       await page.mouse.up()
       const escField = await until(async () => (await field.count()) === 1)
       await page.keyboard.type('Esc')
-      const escBoxed = await until(async () => ((await graphicList(text.clip))?.layers ?? []).some((layer) => layer.text === 'Esc' && layer.textType === 'paragraph'))
+      const escBoxed = await until(async () => ((await graphicList(text.clip))?.layers ?? []).some((layer) => layer.text === 'Esc' && layer.textKind === 'paragraph'))
       await page.keyboard.press('Escape')
       await until(async () => (await field.count()) === 0)
       step('Escape during a Type box drag cancels nothing: the outline stays and the release makes the paragraph box', outlinedBox && keptAfterEscape && escField && escBoxed, JSON.stringify({ outlinedBox, keptAfterEscape, escField, escBoxed }))
@@ -2042,7 +2042,7 @@ try {
     await clickAt(W * 0.92, H * 0.15)
     await page.keyboard.type('Up')
     const verticalField = await until(async () => (await field.count()) === 1 && (await field.getAttribute('data-vertical')) === 'true')
-    const verticalMade = await until(async () => ((await graphicList(text.clip))?.layers ?? []).some((layer) => layer.text === 'Up' && layer.textType === 'point'))
+    const verticalMade = await until(async () => ((await graphicList(text.clip))?.layers ?? []).some((layer) => layer.text === 'Up' && layer.textKind === 'point'))
     await page.keyboard.press('Escape')
     await until(async () => (await field.count()) === 0)
     step('a Vertical Type click makes vertical point text, typed into in place', verticalField && verticalMade, JSON.stringify({ verticalField, verticalMade }))
@@ -4011,7 +4011,7 @@ try {
 
       // Create Search Bin "Audio" (Media Type contains Audio), from File ▸ New: the ghost search bin
       // lists the sound items only, open; OK makes it in one history step, as previewed.
-      const audioItems = itemsOf((await details()).project?.root).filter((each) => each.type === 'Audio').map((each) => each.item).sort((a, b) => a - b)
+      const audioItems = itemsOf((await details()).project?.root).filter((each) => each.kind === 'audioOnly').map((each) => each.item).sort((a, b) => a - b)
       const fillBin = async () => {
         await kit.getByTestId('film-dialog-searchBin-name').fill('Audio')
         await kit.getByTestId('film-dialog-searchBin-column').selectOption('Media Type')
@@ -4687,7 +4687,7 @@ try {
       // says why before any picker opens.
       {
         const sequenceItem = (function find(node) {
-          return node?.type === 'Sequence' && node.item != null ? node.item : (node?.children ?? []).map(find).find((id) => id != null)
+          return node?.kind === 'sequence' && node.item != null ? node.item : (node?.children ?? []).map(find).find((id) => id != null)
         })((await details()).project?.root)
         const proxyNow = async () => (await person([{ command: 'media.status', params: { item: bars } }])).completed[0].result?.[0]?.proxy?.path ?? null
         const fromItemMenu = async (testId) => {
@@ -5226,7 +5226,7 @@ try {
       const focusedFrame = () => kitFrame().evaluate(() => document.querySelector('.kui-ws-frame[data-focused="true"]')?.getAttribute('data-panel') ?? null)
       const rootId = (await details()).project.root.id
       // A bin at the root holding two of its media items.
-      const media = ((await person([{ command: 'project.items', params: { order: 'icon' } }])).completed[0].result?.rows ?? []).filter((row) => row.item != null && row.direct !== false && row.kind === 'media').map((row) => row.item)
+      const media = ((await person([{ command: 'project.items', params: { order: 'icon' } }])).completed[0].result?.rows ?? []).filter((row) => row.item != null && row.direct !== false && ['movie', 'audioOnly', 'still', 'imageSequence', 'synthetic'].includes(row.kind)).map((row) => row.item)
       const bin = (await person([{ command: 'bin.add', params: { name: 'Floating' } }])).completed[0].result?.bin
       const moved = media.slice(0, 2)
       await person([{ command: 'project.moveToBin', params: { items: moved, bin } }])
@@ -5794,7 +5794,7 @@ try {
     // On the empty Timeline (no sequence open), a dropped item makes a sequence from it (upstream `empty_state`).
     const project = async () => (await details()).project
     const sequenceCount = async () => {
-      const count = (node) => (node?.children ?? []).reduce((total, child) => total + (child.children ? count(child) : child.type === 'Sequence' ? 1 : 0), 0)
+      const count = (node) => (node?.children ?? []).reduce((total, child) => total + (child.children ? count(child) : child.kind === 'sequence' ? 1 : 0), 0)
       return count((await project())?.root)
     }
     const sequencesBefore = await sequenceCount()

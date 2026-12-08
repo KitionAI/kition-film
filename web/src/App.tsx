@@ -362,7 +362,7 @@ function SourcePanel() {
       onShowTransport={(show) => live.setShowTransport('source', show)}
       key={live.mediaGeneration}
       queue={live.media.queue}
-      peaksRevision={projectItems(state.root).get(sourceView.media)?.type === 'Sequence' ? live.revision : null}
+      peaksRevision={projectItems(state.root).get(sourceView.media)?.kind === 'sequence' ? live.revision : null}
       guideGeometry={live.guideGeometry.source}
       guidePreview={live.guidePreview}
       onGuides={(guides, show) => live.setGuides('source', guides, show)}
@@ -1017,7 +1017,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const exportContext = useMemo<FilmExportContext>(
     () => ({
       sequences: () => {
-        return [...projectItems(stateNowForExport.current?.root ?? null).values()].filter((item) => item.type === 'Sequence').map((item) => ({ id: item.item, name: item.name }))
+        return [...projectItems(stateNowForExport.current?.root ?? null).values()].filter((item) => item.kind === 'sequence').map((item) => ({ id: item.item, name: item.name }))
       },
       active: () => {
         const film = stateNowForExport.current
@@ -1040,7 +1040,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const stateNowForExport = useRef(state)
   stateNowForExport.current = state
   // The sequences by id and name: the scopes change only when they do (the root is new on every refresh).
-  const exportRoot = useMemo(() => JSON.stringify([...projectItems(state?.root ?? null).values()].filter((item) => item.type === 'Sequence').map((item) => [item.item, item.name])), [state?.root])
+  const exportRoot = useMemo(() => JSON.stringify([...projectItems(state?.root ?? null).values()].filter((item) => item.kind === 'sequence').map((item) => [item.item, item.name])), [state?.root])
   const exportActive = state?.activeSequence ?? null
   const exportOptions = useMemo(
     () => {

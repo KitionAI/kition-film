@@ -22,7 +22,7 @@ function film({ video = [], audio = [], selection = [], markers = [], sequence =
     inspected: {
       ticksPerSecond: T,
       playhead: 0,
-      project: { name: 'P', activeSequence: sequence, root: { id: 1, name: 'root', children: [{ item: 8, name: 'bars', type: 'Movie', duration: 60 * T }, ...items] } },
+      project: { name: 'P', activeSequence: sequence, root: { id: 1, name: 'root', children: [{ item: 8, name: 'bars', kind: 'movie', duration: 60 * T }, ...items] } },
       sequence: {
         name: 'Seq',
         duration: duration * T,
@@ -166,7 +166,7 @@ test('while a preview is open a press on the tracks only selects clips the docum
   assert.deepEqual(previewCommands([{ id: 'timeline.razor', params: { time: 3 } }, { id: 'trim.selectEditPoint', params: { clip: 10 } }, { id: 'timeline.move', params: {} }], doc), [], 'no edit')
 })
 
-const row = (item, name, cells = {}, extra = {}) => ({ item, name, depth: 0, cells: { 'mediaDuration': '00:00:04:00', ...cells }, kind: 'media', hasVideo: true, ...extra })
+const row = (item, name, cells = {}, extra = {}) => ({ item, name, depth: 0, cells: { 'mediaDuration': '00:00:04:00', ...cells }, kind: 'movie', hasVideo: true, ...extra })
 
 test("the Project panel's rows: added rows outlined, removed rows kept where they were, changed cells named", () => {
   const doc = [{ bin: 2, name: 'Selects', depth: 0 }, row(8, 'bars'), row(9, 'tone'), row(10, 'matte')]
@@ -284,8 +284,8 @@ test('the strip shows only while it has something no panel on screen draws', () 
 })
 
 test('a clip draws no waveform only when its item is not in the document (a nest, a new matte), not for an item whose picture changed', () => {
-  const doc = film({ items: [{ item: 9, name: 'tone', type: 'Audio', duration: 4 * T }] })
-  const shown = film({ items: [{ item: 9, name: 'tone', type: 'Audio', duration: 4 * T }, { item: 40, name: 'Nest A', type: 'Sequence', duration: 4 * T }] })
+  const doc = film({ items: [{ item: 9, name: 'tone', kind: 'audioOnly', duration: 4 * T }] })
+  const shown = film({ items: [{ item: 9, name: 'tone', kind: 'audioOnly', duration: 4 * T }, { item: 40, name: 'Nest A', kind: 'sequence', duration: 4 * T }] })
   assert.deepEqual([...previewOnlyItems(doc, shown)], [40])
   assert.equal(previewOnlyItems(doc, doc).size, 0)
 })

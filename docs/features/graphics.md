@@ -84,7 +84,7 @@ The Timecode and Clip Name effects also draw with the text engine.
 | `graphics.newRectangle`, `graphics.newEllipse`, `graphics.newPolygon` | New Layer ▸ Rectangle (⌥⌘R), Ellipse (⌥⌘E), Polygon | `frame` (`{x, y, width, height}`, `x`, `y` the top-left corner; 400×200, polygon 300×300, at the centre by default), `clip`, `time`; polygon `sides` (6) |
 | `graphics.newFromFile` | New Layer ▸ From file… | `path` — imports the image or video and places it above the clips at the playhead (a separate clip; graphics have no media layers yet) |
 | `graphics.newShape` | (agents) | `shape` (rectangle/ellipse/polygon/path), `frame` (rectangle, ellipse, polygon), `points` and `position` (path), `clip`, `time` |
-| `graphics.setTextType` | Text Properties ▸ Text Layer Type | `clip`, `layer`, `type` (`point` / `paragraph`); the text stays where it is |
+| `graphics.setTextType` | Text Properties ▸ Text Layer Type | `clip`, `layer`, `textKind` (`point` / `paragraph`); the text stays where it is |
 | `graphics.setText` | typing on the monitor | `clip`, `layer`, `text`, `merge` (coalesce one typing session into one undo step) |
 | `graphics.set` | Properties panel | `clip`, `layer`, `props` {stored parameter id (`fontFamily`, `fontSize`, `fillColor`, …): value; choices by index or name}, `time` |
 | `graphics.selectLayer` | layer list / monitor click | `clip`, `layers` |
@@ -100,7 +100,7 @@ The Timecode and Clip Name effects also draw with the text engine.
 | `graphics.selectNextLayer`, `graphics.selectPreviousLayer` | Select ▸ Select Next / Previous Layer (⌥⌘], ⌥⌘[) | cycles the selected layer |
 | `graphics.resetAllParameters` | Reset All Parameters | `layers` (default: the selected layers, else all) — appearance, text formatting and transform back to defaults; text, shape and geometry kept |
 | `graphics.resetDuration` | Reset Duration | `seconds` (5), limited by the next clip on the track |
-| `graphics.list` | (query) | `clip` — layers with names, kinds, text, `textType` (point / paragraph), `frame` (paragraph text: `{x, y, width, height}` as graphics.newText takes it; no `height` when the box is as tall as its text), `overflow` (the box hides text), position, origin, scale and on-canvas quads; a member that does not apply is left out |
+| `graphics.list` | (query) | `clip` — layers with names, kinds, text, `textKind` (point / paragraph), `frame` (paragraph text: `{x, y, width, height}` as graphics.newText takes it; no `height` when the box is as tall as its text), `overflow` (the box hides text), position, origin, scale and on-canvas quads; a member that does not apply is left out |
 | `font.list` | (query) | `system` (scan system font folders, default true) — families and styles |
 
 Without `clip`, commands use the selected graphic clip, else the topmost graphic clip under the

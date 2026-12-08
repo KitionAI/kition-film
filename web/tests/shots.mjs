@@ -1147,7 +1147,7 @@ const STATES = [
       await timelineProject(page, kit)
       const items = await page.evaluate(async () => {
         const all = (node) => [...(node?.item != null ? [node] : []), ...(node?.children ?? []).flatMap(all)]
-        return all((await window.devHost.connection().ai.inspect()).details.project.root).filter((each) => each.type !== 'Sequence').map((each) => each.item)
+        return all((await window.devHost.connection().ai.inspect()).details.project.root).filter((each) => each.kind !== 'sequence').map((each) => each.item)
       })
       const tone = (await run(page, [{ command: 'item.newOfflineFile', params: { name: 'Room Tone', video: false, audio: true, duration: { seconds: 3 } } }])).completed[0].result?.item
       await run(page, [{ command: 'project.select', params: { items: [...items.slice(0, 1), tone] } }, { command: 'playhead.set', params: { time: { seconds: 1 } } }])

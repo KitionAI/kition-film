@@ -1128,19 +1128,15 @@ fn item_row(rc: &Rows, it: &ProjectItem, depth: usize) -> Value {
     let pr = &rc.s.project;
     let view = &rc.s.prefs.project_panel.view;
     let cells: serde_json::Map<String, Value> = view.columns.iter().map(|c| (c.name.clone(), json!(cell(pr, it, &c.name).0))).collect();
-    let (kind, icon) = match &it.kind {
-        ItemKind::Media(m) => (
-            "media",
-            match m.info.kind {
-                kition_film_media::MediaKind::AudioOnly => "audio",
-                kition_film_media::MediaKind::Still | kition_film_media::MediaKind::ImageSequence => "image",
-                _ => "film",
-            },
-        ),
-        ItemKind::Sequence(_) => ("sequence", "sequence"),
-        ItemKind::Subclip { .. } => ("subclip", "film"),
-        ItemKind::AdjustmentLayer { .. } => ("adjustmentLayer", "adjust"),
-        ItemKind::Graphic { .. } => ("graphic", "adjust"),
+    let icon = match &it.kind {
+        ItemKind::Media(m) => match m.info.kind {
+            kition_film_media::MediaKind::AudioOnly => "audio",
+            kition_film_media::MediaKind::Still | kition_film_media::MediaKind::ImageSequence => "image",
+            _ => "film",
+        },
+        ItemKind::Sequence(_) => "sequence",
+        ItemKind::Subclip { .. } => "film",
+        ItemKind::AdjustmentLayer { .. } | ItemKind::Graphic { .. } => "adjust",
     };
     let marks = match &it.kind {
         ItemKind::Media(m) => (m.mark_in, m.mark_out),
@@ -1159,7 +1155,7 @@ fn item_row(rc: &Rows, it: &ProjectItem, depth: usize) -> Value {
     };
     json!({
         "item": it.id.0, "name": it.name, "label": it.label.word(), "depth": depth, "cells": cells,
-        "type": it.type_label(), "kind": kind, "icon": icon,
+        "kind": it.kind_word(), "icon": icon,
         "start": start.0, "duration": it.duration().0, "frame": media.map_or_else(|| it.frame_rate(), |m| m.frame_rate()).frame_duration().0,
         "poster": crate::keyboard::poster_frame(it).map(|t| t.0),
         "markIn": marks.0.map(|t| t.0), "markOut": marks.1.map(|t| t.0),

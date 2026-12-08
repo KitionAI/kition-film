@@ -1,11 +1,11 @@
 import { memo, useEffect, useMemo, useState } from 'react'
 import { formatTimecode, type KitEngine, type Phrases } from '@kition/sdk/editor'
-import { projectItems, type FilmInfo } from '../film'
+import { itemKindLabel, projectItems, type FilmInfo } from '../film'
 import { useProgramTime, type Playback } from '../session/playback'
 import { fpsLabel, itemsAtPlayhead } from './info'
 
 /** What the `itemInfo` extra answers about a project item. */
-type ItemInfo = { item: number; name: string; type: string; video: string | null; codec: string | null; audio: string | null; duration: string }
+type ItemInfo = { item: number; name: string; kind: string; video: string | null; codec: string | null; audio: string | null; duration: string }
 
 export type InfoPanelProps = {
   film: FilmInfo | null
@@ -51,7 +51,7 @@ const ItemPart = memo(function ItemPart({ doc, item, revision, phrase }: { doc: 
   return (
     <div className="film-info-part" data-testid="film-info-item">
       <div className="film-info-title">{info.name}</div>
-      <Line label={phrase('Type:')} value={phrase(info.type)} />
+      <Line label={phrase('Type:')} value={phrase(itemKindLabel(info.kind))} />
       {info.video != null ? <Line label={phrase('Video:')} value={info.video} /> : null}
       {info.codec != null ? <Line label={phrase('Codec:')} value={info.codec} /> : null}
       {info.audio != null ? <Line label={phrase('Audio:')} value={info.audio} /> : null}

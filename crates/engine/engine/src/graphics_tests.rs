@@ -481,7 +481,7 @@ fn paragraph_text_wraps_in_its_box_and_hides_what_does_not_fit() {
     let clip = ClipId(r["clip"].as_u64().unwrap());
     let list = s.execute("graphics.list", json!({"clip": clip.0})).unwrap();
     let l = &list["layers"][0];
-    assert_eq!(l["textType"], "paragraph");
+    assert_eq!(l["textKind"], "paragraph");
     assert_eq!(l["frame"], json!({"x": 270.0, "y": 583.0, "width": 500.0, "height": 150.0}), "the frame graphics.newText took");
     assert_eq!(l["overflow"], true, "three lines of 60 px text do not fit 150 px");
     assert_eq!(l["localArea"], json!({"x": 0.0, "y": 0.0, "width": 500.0, "height": 150.0}), "the box is the layer's bounds");
@@ -503,7 +503,7 @@ fn paragraph_text_wraps_in_its_box_and_hides_what_does_not_fit() {
     // point text has no box, and a vertical layer never gets one
     let r = s.execute("graphics.newText", json!({"text": "Title", "newClip": true, "track": 3})).unwrap();
     let point = s.execute("graphics.list", json!({"clip": r["clip"]})).unwrap();
-    assert_eq!(point["layers"][0]["textType"], "point");
+    assert_eq!(point["layers"][0]["textKind"], "point");
     assert!(point["layers"][0].get("frame").is_none(), "point text has no frame: {point}");
     let r = s
         .execute(
@@ -511,7 +511,7 @@ fn paragraph_text_wraps_in_its_box_and_hides_what_does_not_fit() {
             json!({"text": "Tate", "vertical": true, "frame": {"x": 960, "y": 540, "width": 300, "height": 300}, "newClip": true, "track": 4}),
         )
         .unwrap();
-    assert_eq!(s.execute("graphics.list", json!({"clip": r["clip"]})).unwrap()["layers"][0]["textType"], "point");
+    assert_eq!(s.execute("graphics.list", json!({"clip": r["clip"]})).unwrap()["layers"][0]["textKind"], "point");
 }
 
 #[test]
@@ -532,10 +532,10 @@ fn text_type_converts_both_ways_and_keeps_the_text_in_place() {
         let position = layers(&s, clip)[0].transform.position;
 
         // paragraph → point: every line stays where it was, also the hidden one
-        let r = s.execute("graphics.setTextType", json!({"clip": clip.0, "type": "point"})).unwrap();
-        assert_eq!(r, json!({"clip": clip.0, "layer": 0, "type": "point", "changed": true}));
+        let r = s.execute("graphics.setTextType", json!({"clip": clip.0, "textKind": "point"})).unwrap();
+        assert_eq!(r, json!({"clip": clip.0, "layer": 0, "textKind": "point", "changed": true}));
         let list = s.execute("graphics.list", json!({"clip": clip.0})).unwrap();
-        assert_eq!(list["layers"][0]["textType"], "point", "{align}");
+        assert_eq!(list["layers"][0]["textKind"], "point", "{align}");
         let spec = layers(&s, clip).remove(0);
         assert_eq!(text_of(&spec).lines().count(), before.len(), "the wrapped lines became real lines: {:?}", text_of(&spec));
         assert_eq!(text_of(&spec).replace('\n', " "), FOX, "nothing but the line breaks changed");
@@ -547,13 +547,13 @@ fn text_type_converts_both_ways_and_keeps_the_text_in_place() {
         );
         same_places(&before, &line_starts(&s, clip, 0));
         // again: nothing to do
-        assert_eq!(s.execute("graphics.setTextType", json!({"clip": clip.0, "type": "point"})).unwrap()["changed"], false);
+        assert_eq!(s.execute("graphics.setTextType", json!({"clip": clip.0, "textKind": "point"})).unwrap()["changed"], false);
 
         // point → paragraph: a box fitted to the text, which still does not move
-        s.execute("graphics.setTextType", json!({"clip": clip.0, "type": "paragraph"})).unwrap();
+        s.execute("graphics.setTextType", json!({"clip": clip.0, "textKind": "paragraph"})).unwrap();
         let list = s.execute("graphics.list", json!({"clip": clip.0})).unwrap();
         let l = &list["layers"][0];
-        assert_eq!(l["textType"], "paragraph");
+        assert_eq!(l["textKind"], "paragraph");
         assert_eq!(l["overflow"], false, "the fitted box shows every line");
         let widest = 500.0;
         assert!(l["frame"]["width"].as_f64().unwrap() <= widest + 2.0 && l["frame"]["width"].as_f64().unwrap() > 200.0, "{}", l["frame"]);
@@ -567,9 +567,9 @@ fn text_type_converts_both_ways_and_keeps_the_text_in_place() {
 
         // each conversion is one undo step
         s.execute("edit.undo", json!({})).unwrap();
-        assert_eq!(s.execute("graphics.list", json!({"clip": clip.0})).unwrap()["layers"][0]["textType"], "point");
+        assert_eq!(s.execute("graphics.list", json!({"clip": clip.0})).unwrap()["layers"][0]["textKind"], "point");
         s.execute("edit.undo", json!({})).unwrap();
-        assert_eq!(s.execute("graphics.list", json!({"clip": clip.0})).unwrap()["layers"][0]["textType"], "paragraph");
+        assert_eq!(s.execute("graphics.list", json!({"clip": clip.0})).unwrap()["layers"][0]["textKind"], "paragraph");
         same_places(&hidden, &line_starts(&s, clip, 0));
         s.execute("edit.redo", json!({})).unwrap();
         same_places(&before, &line_starts(&s, clip, 0));
@@ -579,24 +579,24 @@ fn text_type_converts_both_ways_and_keeps_the_text_in_place() {
 #[test]
 fn text_type_refuses_what_it_cannot_convert() {
     let mut s = Session::default();
-    assert!(s.execute("graphics.setTextType", json!({"type": "point"})).is_err(), "no sequence");
+    assert!(s.execute("graphics.setTextType", json!({"textKind": "point"})).is_err(), "no sequence");
     let mut s = demo();
     let r = s.execute("graphics.newText", json!({"text": "Title"})).unwrap();
     let clip = r["clip"].as_u64().unwrap();
-    assert!(s.execute("graphics.setTextType", json!({"clip": clip})).is_err(), "no type");
-    assert!(s.execute("graphics.setTextType", json!({"clip": clip, "type": "wavy"})).is_err());
+    assert!(s.execute("graphics.setTextType", json!({"clip": clip})).is_err(), "no textKind");
+    assert!(s.execute("graphics.setTextType", json!({"clip": clip, "textKind": "wavy"})).is_err());
     s.execute("graphics.newShape", json!({"shape": "ellipse", "clip": clip})).unwrap();
-    let e = s.execute("graphics.setTextType", json!({"clip": clip, "layer": 1, "type": "paragraph"})).unwrap_err();
+    let e = s.execute("graphics.setTextType", json!({"clip": clip, "layer": 1, "textKind": "paragraph"})).unwrap_err();
     assert!(e.to_string().contains("not a text layer"), "{e}");
     s.execute("graphics.newText", json!({"text": "Tate", "vertical": true, "clip": clip})).unwrap();
-    let e = s.execute("graphics.setTextType", json!({"clip": clip, "layer": 2, "type": "paragraph"})).unwrap_err();
+    let e = s.execute("graphics.setTextType", json!({"clip": clip, "layer": 2, "textKind": "paragraph"})).unwrap_err();
     assert!(e.to_string().contains("vertical"), "{e}");
     // a point-text layer keeps its own line breaks when it gets a box
     s.execute("graphics.setText", json!({"clip": clip, "layer": 0, "text": "one\ntwo words\n\nfour"})).unwrap();
     let before = line_starts(&s, ClipId(clip), 0);
-    s.execute("graphics.setTextType", json!({"clip": clip, "layer": 0, "type": "paragraph"})).unwrap();
+    s.execute("graphics.setTextType", json!({"clip": clip, "layer": 0, "textKind": "paragraph"})).unwrap();
     same_places(&before, &line_starts(&s, ClipId(clip), 0));
-    s.execute("graphics.setTextType", json!({"clip": clip, "layer": 0, "type": "point"})).unwrap();
+    s.execute("graphics.setTextType", json!({"clip": clip, "layer": 0, "textKind": "point"})).unwrap();
     assert_eq!(text_of(&layers(&s, ClipId(clip))[0]), "one\ntwo words\n\nfour");
 }
 

@@ -2,7 +2,7 @@ import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, use
 import { TesseraIcons } from '@kition/sdk/editor'
 import { IconButton, MenuButton, MenuItem, RenameField, TextInput, isMac, oneInFlight, useReadOnly, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
 import { ColumnHeader, Gallery, Slider, Tabs, TreeView, renameStem, type GalleryCellDrop, type GalleryItem, type ListColumn, type ListHandle, type ListRow } from '@kition/tessera/ui'
-import type { FilmBin, FilmSearchBin } from '../film'
+import { isSequenceKind, itemKindLabel, type FilmBin, type FilmSearchBin } from '../film'
 import type { FilmLabels } from '../session/useFilmSession'
 import { endFilmDrag, filmDrag, startFilmDrag } from '../timeline/drop'
 import { FONT_POINTS, binWindowFocus, findBin, keptWidths, iconRows, itemCount, listRows, posterTicks, rowsStillShown, shownBin, type ProjectColumn, type ProjectRow, type ProjectRows, type ProjectUi, type ProjectUiState, type ProjectView } from './projectModel'
@@ -420,7 +420,7 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
           void invoke('project.select', { items: [item] }).then(() => invoke('project.matteColor', {}))
           return
         }
-        void invoke(row.kind === 'sequence' ? 'sequence.open' : 'source.open', { item: row.item })
+        void invoke(isSequenceKind(row.kind) ? 'sequence.open' : 'source.open', { item: row.item })
       },
       /** A click on a bin selects it; in the List view a click on the selected bin folds or opens it. */
       clickBin(event, target, toggleIfSelected) {
@@ -796,7 +796,7 @@ function PreviewArea({ row, thumbnails, stamp, revision, phrase }: { row: Projec
     )
   const info = row.info
   const lines = [
-    `${phrase(row.type ?? '')}${row.hasVideo && info?.videoInfo ? `, ${info.videoInfo}` : ''}`,
+    `${phrase(itemKindLabel(row.kind))}${row.hasVideo && info?.videoInfo ? `, ${info.videoInfo}` : ''}`,
     [info?.mediaDuration, info?.frameRate].filter(Boolean).join(', '),
     info?.audioInfo ?? '',
     phrase('Video Usage: {vu}  Audio Usage: {au}').replace('{vu}', String(row.usage?.[0] ?? 0)).replace('{au}', String(row.usage?.[1] ?? 0)),
@@ -969,7 +969,7 @@ function ListView({ rows, searchBins, allRows, columns, available, addedColumns,
           labelName={labelName}
           color={color}
           layout={layout}
-          revision={row.kind === 'sequence' ? props.revision : null}
+          revision={isSequenceKind(row.kind) ? props.revision : null}
           thumbnails={pictureSource(props.preview, row, props.thumbnails)}
           stamp={pictureStamp(props.preview, row)}
           actions={actions}
@@ -1268,7 +1268,7 @@ function IconView({ rows, size, font, hoverScrub, touchScrub, ui, ...props }: Vi
       testId: `film-project-item-${item}`,
       data: { preview: mark, 'preview-selected': props.preview.selection?.has(item) ?? false },
       draggable: renaming == null,
-      preview: <ItemArt row={row} width={size} hoverScrub={hoverScrub} touchScrub={touchScrub} revision={row.kind === 'sequence' ? props.revision : null} thumbnails={pictureSource(props.preview, row, props.thumbnails)} stamp={pictureStamp(props.preview, row)} ui={ui} phrase={phrase} />,
+      preview: <ItemArt row={row} width={size} hoverScrub={hoverScrub} touchScrub={touchScrub} revision={isSequenceKind(row.kind) ? props.revision : null} thumbnails={pictureSource(props.preview, row, props.thumbnails)} stamp={pictureStamp(props.preview, row)} ui={ui} phrase={phrase} />,
       body: <ItemLine row={row} font={font} renaming={renaming} color={labelColor(labels, row.label)} actions={actions} phrase={phrase} />,
     }
   })

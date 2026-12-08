@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ContextMenu, MenuItem, MenuSeparator, SubMenu, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
+import { isMediaKind, isSequenceKind } from '../film'
 import { FILM_MENUS } from '../menus/catalog'
 import { upstreamCommand } from '../../parity/renames.ts'
 import type { FilmLabels } from '../session/useFilmSession'
@@ -89,7 +90,7 @@ function ItemMenuRows({ row, invoke, phrase, labels, ui }: Omit<ItemMenuProps, '
     <>
       <MenuItem label={phrase('Rename')} uiId="control:project.itemMenu.rename" testId="film-project-item-rename" onSelect={() => void invoke('projectPanel.rename', { item })} />
       <MenuItem label={phrase('Open in Source Monitor')} uiId="control:project.itemMenu.openInSourceMonitor" testId="film-project-item-source" onSelect={() => void invoke('source.open', { item })} />
-      {row.kind === 'sequence' ? <MenuItem label={phrase('Open in Timeline')} uiId="control:project.itemMenu.openInTimeline" testId="film-project-item-timeline" onSelect={() => void invoke('sequence.open', { item })} /> : null}
+      {isSequenceKind(row.kind) ? <MenuItem label={phrase('Open in Timeline')} uiId="control:project.itemMenu.openInTimeline" testId="film-project-item-timeline" onSelect={() => void invoke('sequence.open', { item })} /> : null}
       <MenuItem label={phrase('New Sequence From Clip')} uiId="control:project.itemMenu.newSequenceFromClip" testId="film-project-item-new-sequence" onSelect={() => void invoke('sequence.new', { fromItem: item })} />
       <MenuItem label={phrase('Duplicate')} uiId="control:project.itemMenu.duplicate" testId="film-project-item-duplicate" onSelect={() => then('edit.duplicate')} />
       <MenuItem
@@ -104,7 +105,7 @@ function ItemMenuRows({ row, invoke, phrase, labels, ui }: Omit<ItemMenuProps, '
       {/* Upstream `item_menu` sends the item (`{"items": [id]}`), which opens Interpret Footage on it. */}
       <MenuItem label={phrase('Interpret Footage…')} uiId="control:project.itemMenu.interpretFootage" testId="film-project-item-interpret" onSelect={() => void invoke('clip.interpretFootage', { items: [item] })} />
       {/* Upstream selects the item, then sends Make Subclip… or Edit Subclip… with `{}`, which opens its dialog. */}
-      {row.kind === 'media' ? <MenuItem label={phrase('Make Subclip…')} uiId="control:project.itemMenu" testId="film-project-item-make-subclip" onSelect={() => then('clip.makeSubclip')} /> : null}
+      {isMediaKind(row.kind) ? <MenuItem label={phrase('Make Subclip…')} uiId="control:project.itemMenu" testId="film-project-item-make-subclip" onSelect={() => then('clip.makeSubclip')} /> : null}
       {row.kind === 'subclip' ? (
         <>
           <MenuItem label={phrase('Edit Subclip…')} uiId="control:project.itemMenu" testId="film-project-item-edit-subclip" onSelect={() => then('clip.editSubclip')} />

@@ -16,7 +16,7 @@ fn sound_document() -> (FilmDocument, Value, Value) {
 async fn loudness_matching_holds_its_sample_rate_and_allows_picture_geometry() {
     for change in ["rate", "picture"] {
         let (mut doc, _, clip) = sound_document();
-        doc.execute("audioMixing.setType", json!({"clips":[clip],"type":"dialogue"})).unwrap();
+        doc.execute("audioMixing.setType", json!({"clips":[clip],"kind":"dialogue"})).unwrap();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
         f.colleague(&[("sequence.settings", if change == "rate" { json!({"sampleRate":44100}) } else { json!({"width":640}) })]);
@@ -36,10 +36,10 @@ async fn loudness_matching_holds_its_sample_rate_and_allows_picture_geometry() {
 async fn ducking_holds_added_and_deleted_trigger_candidates_but_allows_their_names() {
     for change in ["add", "delete", "name", "empty-lane"] {
         let (mut doc, source, bed) = sound_document();
-        doc.execute("audioMixing.setType", json!({"clips":[bed],"type":"music"})).unwrap();
+        doc.execute("audioMixing.setType", json!({"clips":[bed],"kind":"music"})).unwrap();
         let trigger = if change != "add" {
             let id = doc.execute("timeline.place", json!({"item":source,"track":"V2","audioTrack":"A2","time":0})).unwrap()["clips"][1].clone();
-            doc.execute("audioMixing.setType", json!({"clips":[id],"type":"dialogue"})).unwrap();
+            doc.execute("audioMixing.setType", json!({"clips":[id],"kind":"dialogue"})).unwrap();
             id
         } else {
             Value::Null
@@ -49,7 +49,7 @@ async fn ducking_holds_added_and_deleted_trigger_candidates_but_allows_their_nam
         match change {
             "add" => {
                 let id = f.colleague(&[("timeline.place", json!({"item":source,"track":"V2","audioTrack":"A2","time":0}))])[0]["clips"][1].clone();
-                f.colleague(&[("audioMixing.setType", json!({"clips":[id],"type":"dialogue"}))]);
+                f.colleague(&[("audioMixing.setType", json!({"clips":[id],"kind":"dialogue"}))]);
             }
             "delete" => {
                 f.colleague(&[("edit.delete", json!({"clips":[trigger]}))]);

@@ -616,7 +616,7 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
         let ids: Vec<u64> = clips.iter().map(|c| c.0).collect();
         let mut ducked = Value::Null;
         if let Some(values) = &duck {
-            s.execute("audioMixing.setType", json!({"clips": ids, "type": "music"}))?;
+            s.execute("audioMixing.setType", json!({"clips": ids, "kind": "music"}))?;
             s.execute("audioMixing.set", json!({"clips": ids, "values": values}))?;
             ducked = s.execute("audioMixing.generateDucking", json!({"clips": ids}))?;
             // the type's loudness match must not move the bed's gain

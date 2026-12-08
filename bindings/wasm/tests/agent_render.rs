@@ -29,7 +29,7 @@ fn film() -> FilmDocument {
 fn sequences(doc: &FilmDocument) -> Vec<u64> {
     fn walk(bin: &Value, out: &mut Vec<u64>) {
         for child in bin["children"].as_array().into_iter().flatten() {
-            if child["type"] == "Sequence" {
+            if child["kind"] == "sequence" {
                 out.push(child["item"].as_u64().unwrap());
             }
             walk(child, out);

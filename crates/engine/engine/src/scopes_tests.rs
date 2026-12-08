@@ -40,7 +40,7 @@ fn scopes_read_reports_exact_levels_of_a_colour_matte() {
     assert!(r601.get("waveform").is_none());
     // options and errors
     let r = s.execute("scope.read", json!({"scopes": ["waveform"], "waveformType": "yc", "bins": false})).unwrap();
-    assert_eq!(r["waveform"]["type"], "yc");
+    assert_eq!(r["waveform"]["kind"], "yc");
     assert!(r["waveform"]["traces"]["C"].is_array());
     assert!(s.execute("scope.read", json!({"scopes": ["oscilloscope"]})).is_err());
     assert!(s.execute("scope.read", json!({"colorSpace": "P3"})).is_err());

@@ -324,7 +324,7 @@ export const placeable = (pl: Placement) => invert(pl.toScreen) != null
 /** A clip in the picture at the playhead, as the engine's `inspect` lists it: what the box reads further. */
 export type PictureClip = { clip: number; item: number; locked: boolean; selected: boolean }
 
-type InspectedBinRow = { item?: number; type?: string | null; children?: InspectedBinRow[] }
+type InspectedBinRow = { item?: number; kind?: string | null; children?: InspectedBinRow[] }
 type InspectedClip = { clip?: number; item?: number; start?: number; end?: number; enabled?: boolean }
 type InspectedState = {
   project?: { root?: InspectedBinRow } | null
@@ -332,15 +332,15 @@ type InspectedState = {
   playhead?: number
 } | null
 
-/** Item types whose picture is not a frame of its own (a graphic's layers have their own handles; an adjustment layer covers the frame). */
-const NOT_A_PICTURE = new Set(['Graphic', 'Adjustment Layer'])
+/** Item kinds whose picture is not a frame of its own (a graphic's layers have their own handles; an adjustment layer covers the frame). */
+const NOT_A_PICTURE = new Set(['graphic', 'adjustment'])
 
-/** Each project item's type (`inspect`'s bins), walked with a depth limit. */
-export function itemTypes(root: InspectedBinRow | null | undefined): Map<number, string> {
+/** Each project item's kind (`inspect`'s bins), walked with a depth limit. */
+export function itemKinds(root: InspectedBinRow | null | undefined): Map<number, string> {
   const types = new Map<number, string>()
   const walk = (row: InspectedBinRow, depth: number) => {
     if (depth > 64) return
-    if (typeof row.item === 'number' && typeof row.type === 'string') types.set(row.item, row.type)
+    if (typeof row.item === 'number' && typeof row.kind === 'string') types.set(row.item, row.kind)
     for (const child of row.children ?? []) walk(child, depth + 1)
   }
   if (root) walk(root, 0)
@@ -356,7 +356,7 @@ export function pictureClips(state: InspectedState): PictureClip[] {
   const sequence = state?.sequence
   const playhead = state?.playhead
   if (!sequence || typeof playhead !== 'number') return []
-  const types = itemTypes(state?.project?.root)
+  const types = itemKinds(state?.project?.root)
   const selection = new Set(sequence.selection ?? [])
   const out: PictureClip[] = []
   for (const track of [...(sequence.video ?? [])].reverse()) {

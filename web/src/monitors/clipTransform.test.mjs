@@ -85,7 +85,7 @@ test("Motion's values read from clipEffects or inspect, and a frame size from it
 test('the clips in the picture: enabled tracks top first, holding the playhead, graphics left out', () => {
   const state = {
     playhead: 10,
-    project: { root: { children: [{ item: 1, type: 'Movie' }, { item: 2, type: 'Graphic' }, { item: 3, type: 'Still Image' }] } },
+    project: { root: { children: [{ item: 1, kind: 'movie' }, { item: 2, kind: 'graphic' }, { item: 3, kind: 'still' }] } },
     sequence: {
       selection: [30],
       video: [

@@ -168,7 +168,7 @@ fn type_settings_effects_undo_redo_and_clear() {
     let c = c[0];
     assert!(s.execute("audioMixing.set", json!({"clips": [c.0], "key": "repair.noise.on", "value": true})).is_err(), "untyped");
     s.execute("timeline.select", json!({"clips": [c.0]})).unwrap();
-    s.execute("audioMixing.setType", json!({"type": "dialogue"})).unwrap();
+    s.execute("audioMixing.setType", json!({"kind": "dialogue"})).unwrap();
     assert_eq!(item(&s, c).audio_mixing.as_ref().unwrap().kind, AudioType::Dialogue);
     s.execute(
         "audioMixing.set",
@@ -195,7 +195,7 @@ fn type_settings_effects_undo_redo_and_clear() {
     assert!(v["presets"]["dialogue"].as_array().unwrap().len() > 3);
     assert_eq!(v["targets"]["dialogue"], -23.0);
     // type change resets, clear removes everything
-    s.execute("audioMixing.setType", json!({"type": "music"})).unwrap();
+    s.execute("audioMixing.setType", json!({"kind": "music"})).unwrap();
     assert!(es_ids(&s, c).is_empty());
     s.execute("audioMixing.clearType", json!({})).unwrap();
     assert!(item(&s, c).audio_mixing.is_none());
@@ -204,14 +204,14 @@ fn type_settings_effects_undo_redo_and_clear() {
     assert_eq!(es_ids(&s, c), ["denoise", "parametricEq"]);
     // bad input
     assert!(s.execute("audioMixing.set", json!({"key": "repair.nope", "value": 1})).is_err());
-    assert!(s.execute("audioMixing.setType", json!({"type": "podcast"})).is_err());
+    assert!(s.execute("audioMixing.setType", json!({"kind": "podcast"})).is_err());
 }
 
 #[test]
 fn presets_apply_save_and_delete() {
     let (mut s, c) = session_with(&[(speech(2.0, 0.3, |_| true), 0.0)]);
     let c = c[0];
-    s.execute("audioMixing.applyPreset", json!({"clips": [c.0], "type": "dialogue", "preset": "Podcast Voice"})).unwrap();
+    s.execute("audioMixing.applyPreset", json!({"clips": [c.0], "kind": "dialogue", "preset": "Podcast Voice"})).unwrap();
     assert_eq!(es_ids(&s, c), ["highpass", "deesser", "dynamics", "parametricEq", "speechEnhance"]);
     assert_eq!(item(&s, c).audio_mixing.unwrap().preset, "Podcast Voice");
     s.execute("audioMixing.set", json!({"clips": [c.0], "key": "creative.reverb.on", "value": true})).unwrap();
@@ -238,7 +238,7 @@ fn auto_match_hits_the_target_loudness() {
     for (sig, chain, target) in [(quiet.clone(), false, None), (loud, false, None), (quiet, true, Some(-16.0))] {
         let (mut s, c) = session_with(&[(sig, 0.0)]);
         let c = c[0];
-        s.execute("audioMixing.setType", json!({"clips": [c.0], "type": "dialogue"})).unwrap();
+        s.execute("audioMixing.setType", json!({"clips": [c.0], "kind": "dialogue"})).unwrap();
         if chain {
             s.execute(
                 "audioMixing.set",
@@ -279,7 +279,7 @@ fn auto_match_measures_a_mono_clip_as_one_channel() {
     let r = s.execute("timeline.place", json!({"item": mono_item.0, "audioTrack": "A2", "time": {"seconds": 0.0}})).unwrap();
     let mono = ClipId(r["clips"][0].as_u64().unwrap());
     for c in [stereo, mono] {
-        s.execute("audioMixing.setType", json!({"clips": [c.0], "type": "dialogue"})).unwrap();
+        s.execute("audioMixing.setType", json!({"clips": [c.0], "kind": "dialogue"})).unwrap();
     }
     let measured = |s: &mut Session, c: ClipId| {
         let r = s.execute("audioMixing.autoMatch", json!({"clips": [c.0], "target": -23.0})).unwrap();
@@ -306,8 +306,8 @@ fn ducking_generates_volume_keyframes_under_dialogue() {
     let dlg = speech(10.0, 0.4, |t| (2.0..4.0).contains(&t) || (6.0..7.5).contains(&t));
     let music = add(&tone(10.0, 220.0, 0.2), &tone(10.0, 330.0, 0.1));
     let (mut s, c) = session_with(&[(dlg, 0.0), (music, 0.0)]);
-    s.execute("audioMixing.setType", json!({"clips": [c[0].0], "type": "dialogue"})).unwrap();
-    s.execute("audioMixing.setType", json!({"clips": [c[1].0], "type": "music"})).unwrap();
+    s.execute("audioMixing.setType", json!({"clips": [c[0].0], "kind": "dialogue"})).unwrap();
+    s.execute("audioMixing.setType", json!({"clips": [c[1].0], "kind": "music"})).unwrap();
     s.execute(
         "audioMixing.set",
         json!({"clips": [c[1].0], "values": {"ducking.enabled": true, "ducking.reduce": -15.0, "ducking.fade": {"seconds": 0.8}}}),
@@ -357,7 +357,7 @@ fn ducking_generates_volume_keyframes_under_dialogue() {
 fn repair(sig: Vec<f32>, values: Value) -> (Vec<f32>, Vec<f32>) {
     let (mut s, c) = session_with(&[(sig.clone(), 0.0)]);
     let c = c[0];
-    s.execute("audioMixing.setType", json!({"clips": [c.0], "type": "dialogue"})).unwrap();
+    s.execute("audioMixing.setType", json!({"clips": [c.0], "kind": "dialogue"})).unwrap();
     s.execute("audioMixing.set", json!({"clips": [c.0], "values": values})).unwrap();
     let out = clip_out(&s, c);
     (sig, out[0].clone())
@@ -453,7 +453,7 @@ fn rendered_mix_is_identical_however_requests_are_cut_and_matches_export() {
     let mut g = Rng(42);
     let voice: Vec<f32> = speech(4.0, 0.3, |t| (t % 1.0) < 0.6).iter().map(|v| v + g.next() * 0.005).collect();
     let (mut s, c) = session_with(&[(voice, 0.5)]);
-    s.execute("audioMixing.applyPreset", json!({"clips": [c[0].0], "type": "dialogue", "preset": "Podcast Voice"})).unwrap();
+    s.execute("audioMixing.applyPreset", json!({"clips": [c[0].0], "kind": "dialogue", "preset": "Podcast Voice"})).unwrap();
     s.execute(
         "audioMixing.set",
         json!({"clips": [c[0].0], "values": {"repair.noise.on": true, "repair.reverb.on": true, "repair.dehum.on": true, "creative.reverb.on": true}}),
@@ -490,7 +490,7 @@ fn perf_full_dialogue_chain_realtime_factor() {
     let mut g = Rng(5);
     let voice: Vec<f32> = speech(secs_len, 0.3, |t| (t % 1.0) < 0.6).iter().map(|v| v + g.next() * 0.005).collect();
     let (mut s, c) = session_with(&[(voice, 0.0)]);
-    s.execute("audioMixing.setType", json!({"clips": [c[0].0], "type": "dialogue"})).unwrap();
+    s.execute("audioMixing.setType", json!({"clips": [c[0].0], "kind": "dialogue"})).unwrap();
     s.execute(
         "audioMixing.set",
         json!({"clips": [c[0].0], "values": {

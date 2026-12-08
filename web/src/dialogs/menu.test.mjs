@@ -26,7 +26,7 @@ const markers = [
   { id: 41, start: 2, duration: 0, kind: 'Comment', name: 'Cue', comment: 'note', color: 'green' },
   { id: 42, start: 5, duration: 1.5, kind: 'Comment', name: '', comment: '', color: 'iris' },
 ]
-const film = { fps: 24, activeSequence: 1, name: 'Sequence 01', playhead: 5, selection: [7], tracks: [{ id: 2, kind: 'video', clips: [{ id: 7, item: 9, name: 'bars.mp4' }] }], markers, root: { id: 1, name: 'root', children: [{ item: 9, name: 'bars.mp4', type: 'Movie' }, { item: 12, name: 'tone.wav', type: 'Audio' }] } }
+const film = { fps: 24, activeSequence: 1, name: 'Sequence 01', playhead: 5, selection: [7], tracks: [{ id: 2, kind: 'video', clips: [{ id: 7, item: 9, name: 'bars.mp4' }] }], markers, root: { id: 1, name: 'root', children: [{ item: 9, name: 'bars.mp4', kind: 'movie' }, { item: 12, name: 'tone.wav', kind: 'audioOnly' }] } }
 const context = ({ reads = answers, on = film, params = {}, command, projectSelection = [], asks = {} } = {}) => ({
   film: on,
   session: { projectSelection },
@@ -218,7 +218,7 @@ test("Properties shows upstream's lines for each file, with one Close; File… p
   assert.match(properties.note, /nothing to preview/)
   assert.equal(properties.hideOk && properties.onlyOk, true)
   assert.equal(properties.cancelLabel, 'Close')
-  const info = [{ name: 'bars.mp4', path: 'clips/bars.mp4', type: 'Movie', container: 'mp4', fileSize: 37979, duration: { timecode: '00:00:05:00' }, dataRate: 61_000, video: { codec: 'h264', width: 320, height: 180, pixelAspectRatio: '1:1', frameRateLabel: '30', pixelFormat: 'yuv420p', color: 'Bt709 / Bt709 / Bt709' }, audio: { codec: 'aac', sampleRate: 48000, channels: 2 } }]
+  const info = [{ name: 'bars.mp4', path: 'clips/bars.mp4', kind: 'movie', container: 'mp4', fileSize: 37979, duration: { timecode: '00:00:05:00' }, dataRate: 61_000, video: { codec: 'h264', width: 320, height: 180, pixelAspectRatio: '1:1', frameRateLabel: '30', pixelFormat: 'yuv420p', color: 'Bt709 / Bt709 / Bt709' }, audio: { codec: 'aac', sampleRate: 48000, channels: 2 } }]
   assert.deepEqual((await opened('file.mediaProperties', context({ asks: { 'file.mediaProperties': info } }))).info, info)
   assert.deepEqual((await opened('file.mediaProperties', context({ params: { properties: info } }))).info, info)
   await assert.rejects(() => opened('file.mediaProperties', context({ asks: { 'file.mediaProperties': new Error('select a clip') } })), /select a clip/)
@@ -234,7 +234,7 @@ test("Properties shows upstream's lines for each file, with one Close; File… p
     'Audio: aac · 48000 Hz · 2 channel(s)',
   ])
   // An empty or missing value draws no line (upstream's `line`).
-  assert.deepEqual(propertyLines({ name: 'x', path: null, type: 'Still', container: 'png', fileSize: null, duration: { timecode: '00:00:05:00' }, dataRate: null }, phrase), ['Type: Still (png)', 'Total Duration: 00:00:05:00'])
+  assert.deepEqual(propertyLines({ name: 'x', path: null, kind: 'still', container: 'png', fileSize: null, duration: { timecode: '00:00:05:00' }, dataRate: null }, phrase), ['Type: Still (png)', 'Total Duration: 00:00:05:00'])
   assert.equal(routeOf('file.mediaPropertiesFile', {}, 'project'), 'fileDialog')
   assert.equal(routeOf('file.mediaPropertiesFile', { path: 'clips/bars.mp4' }, 'project'), 'session')
 })
