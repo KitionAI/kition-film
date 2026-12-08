@@ -768,7 +768,7 @@ mod tests {
     fn rotation_scale_and_opacity() {
         let mut e = new_shape_layer(0, Vec2::new(100.0, 100.0), Vec2::new(100.0, 10.0), vec![]);
         set(&mut e, "rotation", ParamValue::Float(90.0));
-        set(&mut e, "opacity", ParamValue::Float(50.0));
+        set(&mut e, "opacity", ParamValue::Float(0.5));
         let mut img = Image::new(200, 200);
         render_graphic_layers(&[e.clone()], Tick::ZERO, (200, 200), &Affine::IDENTITY, &mut img);
         assert!((img.get(100, 60)[3] - 0.5).abs() < 0.02, "vertical after 90°");

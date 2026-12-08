@@ -484,7 +484,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
     // Lower third: a slab that grows with the name, a small accent square and a role line.
     {
         let mut slab = shape(1, "Slab", 0, (400.0, 900.0), (560.0, 150.0), 0x1d4ed8);
-        set(&mut slab, "opacity", ParamValue::Float(92.0));
+        set(&mut slab, "opacity", ParamValue::Float(0.92));
         pin(&mut slab, 2, [true, false, true, false], [-40.0, 0.0, 48.0, 0.0]);
         let mut accent = shape(4, "Accent", 0, (130.0, 900.0), (12.0, 150.0), 0xfacc15);
         pin(&mut accent, 1, [true, false, false, false], [-12.0, 0.0, 0.0, 0.0]);
@@ -547,7 +547,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         set(&mut title, "align", ParamValue::Choice(1));
         set(&mut title, "tracking", ParamValue::Float(60.0));
         let mut rule = shape(2, "Rule", 0, (960.0, 556.0), (220.0, 4.0), 0xf97316);
-        set(&mut rule, "opacity", ParamValue::Float(90.0));
+        set(&mut rule, "opacity", ParamValue::Float(0.9));
         let mut sub = text(3, "Subtitle", "a story in three parts", (960.0, 628.0), 44.0, "Italic");
         set(&mut sub, "align", ParamValue::Choice(1));
         set(&mut sub, "fillColor", rgb(0xe5e7eb));
@@ -658,7 +658,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
     {
         let mut tag = shape(1, "Tag", 0, (300.0, 140.0), (300.0, 70.0), 0x0f172a);
         set(&mut tag, "cornerRadius", ParamValue::Float(35.0));
-        set(&mut tag, "opacity", ParamValue::Float(88.0));
+        set(&mut tag, "opacity", ParamValue::Float(0.88));
         pin(&mut tag, 2, [true; 4], [-70.0, -18.0, 30.0, 18.0]);
         let mut dot = shape(3, "Dot", 1, (190.0, 140.0), (22.0, 22.0), 0x22c55e);
         pin(&mut dot, 2, [true, false, false, false], [-44.0, 0.0, 0.0, 0.0]);
@@ -760,7 +760,7 @@ mod tests {
         assert_eq!(meta.template.as_ref().unwrap().id, t.id);
         let (half, _) = t.instantiate((960, 540));
         assert_eq!(half[0].params["position"].value, ParamValue::Vec2(Vec2::new(480.0, 260.0)));
-        assert_eq!(half[0].params["scale"].value, ParamValue::Float(50.0));
+        assert_eq!(half[0].params["scale"].value, ParamValue::Float(0.5));
         // a vertical frame: fit to width, centred vertically
         let (tall, _) = t.instantiate((1080, 1920));
         let ParamValue::Vec2(p) = tall[0].params["position"].value else { panic!() };

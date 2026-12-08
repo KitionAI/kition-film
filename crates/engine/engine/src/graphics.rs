@@ -379,8 +379,8 @@ fn list_layers(s: &Session, clip: ClipId) -> Result<Value> {
                 "overflow": overflow,
                 "position": [sp.transform.position.x, sp.transform.position.y],
                 "origin": [sp.transform.anchor.x, sp.transform.anchor.y],
-                "scale": sp.transform.scale.y * 100.0,
-                "scaleWidth": sp.transform.scale.x * 100.0,
+                "scale": sp.transform.scale.y,
+                "scaleWidth": sp.transform.scale.x,
                 "uid": extra.map_or(0, |x| x.uid),
                 "pin": extra.and_then(|x| x.pin.as_ref()).map(|p| serde_json::to_value(p).unwrap_or_default()),
                 "styles": extra.map(|x| serde_json::to_value(&x.runs).unwrap_or_default()).unwrap_or(json!([])),
@@ -1050,7 +1050,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Set Graphic Properties",
             &[],
             None,
-            r##"{"clip":id?,"layer":n|name?,"props":{"fontFamily":"Inter","fontStyle":"Bold","fontSize":120,"align":"center","tracking":50,"leading":0,"fillColor":kdm.Color,"stroke":true,"strokeWidth":6,"background":true,"shadow":true,"position":[x,y],"scale":100,"rotation":0,"opacity":100,…},"time":ticks?}"##,
+            r##"{"clip":id?,"layer":n|name?,"props":{"fontFamily":"Inter","fontStyle":"Bold","fontSize":120,"align":"center","tracking":50,"leading":0,"fillColor":kdm.Color,"stroke":true,"strokeWidth":6,"background":true,"shadow":true,"position":[x,y],"scale":1,"rotation":0,"opacity":1,…},"time":ticks?}"##,
             has_graphic,
             |s, p| {
                 let clip = target_clip(s, p).ok_or_else(|| bad("graphics.set", "no graphic clip"))?;

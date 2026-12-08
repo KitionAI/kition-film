@@ -368,7 +368,7 @@ fn arrange_select_and_reset() {
     s.execute("graphics.selectPreviousLayer", json!({})).unwrap();
     assert_eq!(s.state.graphic_layers, vec![2]);
     // reset all parameters of the selected layer: position back to the centre, content kept
-    s.execute("graphics.set", json!({"clip": clip, "layer": 2, "props": {"rotation": 30, "opacity": 50}})).unwrap();
+    s.execute("graphics.set", json!({"clip": clip, "layer": 2, "props": {"rotation": 30, "opacity": 0.5}})).unwrap();
     s.execute("graphics.resetAllParameters", json!({})).unwrap();
     let l = &layers(&s, ClipId(clip))[2];
     let (w, h) = {
@@ -495,7 +495,7 @@ fn paragraph_text_wraps_in_its_box_and_hides_what_does_not_fit() {
     s.execute("graphics.set", json!({"clip": clip.0, "props": {"boxHeight": 400}})).unwrap();
     let list = s.execute("graphics.list", json!({"clip": clip.0})).unwrap();
     assert_eq!(list["layers"][0]["overflow"], false);
-    assert_eq!(list["layers"][0]["scale"], 100.0);
+    assert_eq!(list["layers"][0]["scale"], 1.0);
     assert!(line_starts(&s, clip, 0).len() >= 3);
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.execute("graphics.list", json!({"clip": clip.0})).unwrap()["layers"][0]["overflow"], true);
@@ -522,7 +522,7 @@ fn text_type_converts_both_ways_and_keeps_the_text_in_place() {
             s.execute("graphics.newText", json!({"text": FOX, "frame": {"x": 270, "y": 400, "width": 500, "height": 150}, "fontSize": 60})).unwrap();
         let clip = ClipId(r["clip"].as_u64().unwrap());
         // scaled and turned, so that the anchor arithmetic matters
-        s.execute("graphics.set", json!({"clip": clip.0, "props": {"align": align, "scale": 150, "scaleWidth": 150, "rotation": 20}})).unwrap();
+        s.execute("graphics.set", json!({"clip": clip.0, "props": {"align": align, "scale": 1.5, "scaleWidth": 1.5, "rotation": 20}})).unwrap();
         let hidden = line_starts(&s, clip, 0);
         assert_eq!(hidden.len(), 2, "the box hides the third line");
         s.execute("graphics.set", json!({"clip": clip.0, "props": {"boxHeight": 0}})).unwrap();

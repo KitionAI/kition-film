@@ -48,6 +48,10 @@ fn fl(
 ) -> ParamDef {
     p(id, label, ParamKind::Float { min, max, soft_min: smin, soft_max: smax, unit, decimals: 1 }, ParamValue::Float(def), true, group)
 }
+/// A ratio parameter (1 = 100%), shown as a percentage by the editor.
+fn ratio(id: &'static str, label: &'static str, def: f64, (min, max): (f64, f64), (smin, smax): (f64, f64), group: &'static str) -> ParamDef {
+    p(id, label, ParamKind::Float { min, max, soft_min: smin, soft_max: smax, unit: "ratio", decimals: 3 }, ParamValue::Float(def), true, group)
+}
 fn bo(id: &'static str, label: &'static str, v: bool, group: &'static str) -> ParamDef {
     p(id, label, ParamKind::Bool, ParamValue::Bool(v), false, group)
 }
@@ -94,11 +98,11 @@ fn transform() -> Vec<ParamDef> {
     vec![
         p("position", "Position", ParamKind::Point, ParamValue::Vec2(Vec2::new(f64::NAN, f64::NAN)), true, T),
         p("origin", "Anchor Point", ParamKind::Point, ParamValue::Vec2(Vec2::new(0.0, 0.0)), true, T),
-        fl("scale", "Scale", 100.0, (0.0, 100_000.0), (0.0, 400.0), "%", T),
-        fl("scaleWidth", "Scale Width", 100.0, (0.0, 100_000.0), (0.0, 400.0), "%", T),
+        ratio("scale", "Scale", 1.0, (0.0, 1000.0), (0.0, 4.0), T),
+        ratio("scaleWidth", "Scale Width", 1.0, (0.0, 1000.0), (0.0, 4.0), T),
         bo("uniformScale", "Uniform Scale", true, T),
         p("rotation", "Rotation", ParamKind::Angle, ParamValue::Float(0.0), true, T),
-        fl("opacity", "Opacity", 100.0, (0.0, 100.0), (0.0, 100.0), "%", T),
+        ratio("opacity", "Opacity", 1.0, (0.0, 1.0), (0.0, 1.0), T),
     ]
 }
 
@@ -332,8 +336,8 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
     });
     let pos = vv(e, "position", t);
     let position = if pos.x.is_nan() || pos.y.is_nan() { Vec2::new(frame.0 as f64 / 2.0, frame.1 as f64 / 2.0) } else { pos };
-    let s = ff(e, "scale", t) as f64 / 100.0;
-    let sw = if bb(e, "uniformScale", t) { s } else { ff(e, "scaleWidth", t) as f64 / 100.0 };
+    let s = ff(e, "scale", t) as f64;
+    let sw = if bb(e, "uniformScale", t) { s } else { ff(e, "scaleWidth", t) as f64 };
     Some(LayerSpec {
         name: ss(e, "name", t),
         enabled: e.enabled,
@@ -346,7 +350,7 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
             anchor: vv(e, "origin", t),
             scale: Vec2::new(sw, s),
             rotation: ff(e, "rotation", t) as f64,
-            opacity: (ff(e, "opacity", t) / 100.0).clamp(0.0, 1.0),
+            opacity: ff(e, "opacity", t).clamp(0.0, 1.0),
         },
     })
 }

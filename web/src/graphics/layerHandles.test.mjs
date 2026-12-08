@@ -24,18 +24,18 @@ import {
   snappedMove,
 } from './layerHandles.ts'
 
-const close = (actual, expected, label = '') => {
+const close = (actual, expected, label = '', tolerance = 1e-6) => {
   if (Array.isArray(expected)) {
     assert.equal(actual.length, expected.length, `${label} length`)
-    expected.forEach((value, index) => close(actual[index], value, `${label}[${index}]`))
+    expected.forEach((value, index) => close(actual[index], value, `${label}[${index}]`, tolerance))
     return
   }
   if (expected && typeof expected === 'object') {
     assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort(), `${label} keys`)
-    for (const key of Object.keys(expected)) close(actual[key], expected[key], `${label}.${key}`)
+    for (const key of Object.keys(expected)) close(actual[key], expected[key], `${label}.${key}`, key === 'scale' || key === 'scaleWidth' ? tolerance / 100 : tolerance)
     return
   }
-  if (typeof expected === 'number') assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: ${actual} != ${expected}`)
+  if (typeof expected === 'number') assert.ok(Math.abs(actual - expected) < tolerance, `${label}: ${actual} != ${expected}`)
   else assert.equal(actual, expected, label)
 }
 
@@ -74,22 +74,22 @@ test('HandleDrag::props for a shape: Stretch, a corner both axes, an edge one, t
   // Bottom-right corner 50 points right and 25 down: half as large again, the top-left corner pinned.
   const corner = handleDrag(view, 2, { x: 530, y: 295 }, { x: 580, y: 320 })
   assert.equal(corner.kind, 'stretch')
-  close(dragProps(corner, view, 2), { scale: 150, scaleWidth: 150, position: [1010, 565] }, 'corner')
+  close(dragProps(corner, view, 2), { scale: 1.5, scaleWidth: 1.5, position: [1010, 565] }, 'corner')
   close(dragQuad(corner, view)[0], { x: 430, y: 245 }, 'the opposite corner stays')
   // Right edge 50 points right: only the width, the left edge pinned; edges are never uniform.
   const right = handleDrag(view, 5, { x: 530, y: 270 }, { x: 580, y: 270 })
-  close(dragProps(right, view, 5), { scale: 100, scaleWidth: 150, position: [1010, 540], uniformScale: false }, 'right edge')
+  close(dragProps(right, view, 5), { scale: 1, scaleWidth: 1.5, position: [1010, 540], uniformScale: false }, 'right edge')
   // Top edge 25 points up: only the height, the bottom edge pinned.
   const top = handleDrag(view, 4, { x: 480, y: 245 }, { x: 480, y: 220 })
-  close(dragProps(top, view, 4), { scale: 150, scaleWidth: 100, position: [960, 515], uniformScale: false }, 'top edge')
+  close(dragProps(top, view, 4), { scale: 1.5, scaleWidth: 1, position: [960, 515], uniformScale: false }, 'top edge')
   close(dragQuad(top, view), [{ x: 430, y: 220 }, { x: 530, y: 220 }, { x: 530, y: 295 }, { x: 430, y: 295 }], 'top edge quad')
   // Left edge, and a layer already scaled: the factor multiplies its own scale.
   const scaled = layerView(layer({ local: [-100, -50, 100, 50], position: [960, 540], scale: [0.5, 2] }), ONE)
   const left = handleDrag(scaled, 7, { x: 910, y: 540 }, { x: 860, y: 540 })
-  close(dragProps(left, scaled, 7), { scale: 200, scaleWidth: 75, position: [935, 540], uniformScale: false }, 'left edge of a scaled layer')
+  close(dragProps(left, scaled, 7), { scale: 2, scaleWidth: 0.75, position: [935, 540], uniformScale: false }, 'left edge of a scaled layer')
   // A drag past the pinned side never flips the layer.
   const through = handleDrag(view, 2, { x: 530, y: 295 }, { x: 300, y: 100 })
-  close(dragProps(through, view, 2).scale, 1, 'down to 1%')
+  close(dragProps(through, view, 2).scale, 0.01, 'down to 1%', 1e-8)
 })
 
 test('HandleDrag::props for point text: Scale about the anchor, both axes alike, from one side of the box', () => {
@@ -98,14 +98,14 @@ test('HandleDrag::props for point text: Scale about the anchor, both axes alike,
   // The bottom-right corner sits 20 points below the anchor along the height: closer than NEAR_ANCHOR, so it counts 80.
   const corner = handleDrag(text, 2, { x: 600, y: 320 }, { x: 600, y: 360 })
   assert.equal(corner.kind, 'scale')
-  close(dragProps(corner, text, 2), { scale: 150, scaleWidth: 150 }, 'corner')
+  close(dragProps(corner, text, 2), { scale: 1.5, scaleWidth: 1.5 }, 'corner')
   close(dragQuad(corner, text)[2], { x: 700, y: 330 }, 'the box scales about the anchor')
   // The right edge counts along the width (200 points from the anchor), and never sets uniformScale.
   const right = handleDrag(text, 5, { x: 600, y: 270 }, { x: 700, y: 270 })
-  close(dragProps(right, text, 5), { scale: 150, scaleWidth: 150 }, 'right edge')
+  close(dragProps(right, text, 5), { scale: 1.5, scaleWidth: 1.5 }, 'right edge')
   // The left edge sits on the anchor: it counts as just inside the box, so dragging it in grows.
   const left = handleDrag(text, 7, { x: 400, y: 270 }, { x: 430, y: 270 })
-  close(dragProps(left, text, 7), { scale: 150, scaleWidth: 150 }, 'left edge on the anchor')
+  close(dragProps(left, text, 7), { scale: 1.5, scaleWidth: 1.5 }, 'left edge on the anchor')
   // Vertical text is point text, whatever its box says.
   const vertical = layerView(layer({ kind: 'text', local: [0, -80, 200, 20], position: [400, 300], text: { vertical: true, box: [200, 0] } }), ONE)
   assert.equal(handleDrag(vertical, 2, { x: 600, y: 320 }, { x: 600, y: 360 }).kind, 'scale')

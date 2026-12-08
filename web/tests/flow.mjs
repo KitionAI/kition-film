@@ -2160,7 +2160,7 @@ try {
       const scaled = await dragBy({ x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 }, 40, 20, { modifier: 'Shift' })
       const scaledOnce = await until(async () => (await historyLength()) === scaled.stepsAt + 1)
       const bigger = await layerOf((layer) => layer.kind === 'Rectangle')
-      const uniform = bigger.scale > 100.5 && Math.abs(bigger.scale - bigger.scaleWidth) < 1e-6
+      const uniform = bigger.scale > 1.005 && Math.abs(bigger.scale - bigger.scaleWidth) < 1e-8
       const pinned = close(bigger.quad[0], rectangle.quad[0], 1)
       step(
         'a corner handle of a rectangle dragged with Shift scales it with a live outline, both axes alike, its opposite corner staying, in one history step',
@@ -2213,7 +2213,7 @@ try {
       const stretched = await dragBy({ x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 }, 50, 0)
       const stretchedOnce = await until(async () => (await historyLength()) === stretched.stepsAt + 1)
       const wide = await layerOf((layer) => layer.kind === 'Rectangle')
-      const oneAxis = wide.scaleWidth > onGuide.scaleWidth + 1 && Math.abs(wide.scale - onGuide.scale) < 1e-6 && Math.abs(wide.scale - wide.scaleWidth) > 1
+      const oneAxis = wide.scaleWidth > onGuide.scaleWidth + 0.01 && Math.abs(wide.scale - onGuide.scale) < 1e-8 && Math.abs(wide.scale - wide.scaleWidth) > 0.01
       const leftKept = Math.abs(Math.min(...wide.quad.map((point) => point[0])) - snappedLeft) <= 1
       step(
         "an edge handle of the rectangle dragged out stretches only its width (uniformScale false: its X and Y scales differ), its left edge staying, in one history step",

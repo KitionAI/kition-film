@@ -304,7 +304,7 @@ fn responsive_time_protects_intro_and_outro_when_trimmed() {
     let mut s = demo("gt-time");
     let c = clip_of(&s.execute("graphics.newText", json!({"text": "Fade", "duration": {"seconds": 5}})).unwrap());
     let sec = |x: f64| Tick::from_seconds_f64(x);
-    // opacity: 0 → 100 over the first second, 100 → 0 over the last
+    // opacity: 0 → 1 over the first second, 1 → 0 over the last
     s.edit_sequence("kf", |q, _, _| {
         let (_, it) = q.find_item_mut(c).unwrap();
         let (si, d) = (it.source_in, it.duration);
@@ -312,42 +312,42 @@ fn responsive_time_protects_intro_and_outro_when_trimmed() {
         let p = e.params.get_mut("opacity").unwrap();
         p.toggle_animation(si);
         p.set_at(si, ParamValue::Float(0.0));
-        for (t, v) in [(si + sec(1.0), 100.0), (si + d - sec(1.0), 100.0), (si + d, 0.0)] {
+        for (t, v) in [(si + sec(1.0), 1.0), (si + d - sec(1.0), 1.0), (si + d, 0.0)] {
             p.set_at(t, ParamValue::Float(v));
         }
         Ok(())
     })
     .unwrap();
     s.execute("graphics.setResponsiveTime", json!({"clip": c.0, "intro": {"seconds": 1}, "outro": {"seconds": 1}})).unwrap();
-    // opacity (0..100) at clip-relative `u` seconds, or `u` seconds before the clip end
+    // opacity (0..1) at clip-relative `u` seconds, or `u` seconds before the clip end
     let op = |s: &Session, u: f64| {
         let it = item(s, c);
         let sp = item_layer_specs(&it, it.source_in + sec(u), canvas(s));
-        (sp[0].1.transform.opacity * 100.0) as f64
+        sp[0].1.transform.opacity as f64
     };
     let op_end = |s: &Session, before: f64| {
         let it = item(s, c);
         let d = it.duration;
         let sp = item_layer_specs(&it, it.source_in + d - sec(before), canvas(s));
-        (sp[0].1.transform.opacity * 100.0) as f64
+        sp[0].1.transform.opacity as f64
     };
-    let near = |a: f64, b: f64| (a - b).abs() < 1e-3;
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-5;
     let d0 = item(&s, c).duration;
-    assert!(near(op(&s, 0.5), 50.0));
-    assert!(near(op_end(&s, 0.5), 50.0));
+    assert!(near(op(&s, 0.5), 0.5));
+    assert!(near(op_end(&s, 0.5), 0.5));
     // extend by 150 frames: the intro and outro keep their timing, the middle holds
     let rate = s.sequence_rate();
     s.execute("timeline.trim", json!({"clip": c.0, "edge": "out", "delta": {"frames": 150}})).unwrap();
     assert_eq!(item(&s, c).duration, d0 + rate.tick_of(150));
-    assert!(near(op(&s, 0.5), 50.0));
-    assert!(near(op(&s, 5.0), 100.0));
-    assert!(near(op_end(&s, 0.5), 50.0));
-    assert!(near(op_end(&s, 0.25), 25.0));
+    assert!(near(op(&s, 0.5), 0.5));
+    assert!(near(op(&s, 5.0), 1.0));
+    assert!(near(op_end(&s, 0.5), 0.5));
+    assert!(near(op_end(&s, 0.25), 0.25));
     // trim the head by 60 frames: the intro plays from the new start
     s.execute("timeline.trim", json!({"clip": c.0, "edge": "in", "delta": {"frames": 60}})).unwrap();
     assert!(near(op(&s, 0.0), 0.0));
-    assert!(near(op(&s, 0.5), 50.0));
-    assert!(near(op_end(&s, 0.5), 50.0), "the outro still ends at the clip end");
+    assert!(near(op(&s, 0.5), 0.5));
+    assert!(near(op_end(&s, 0.5), 0.5), "the outro still ends at the clip end");
     // without responsive time the head trim would have cut the fade-in
     assert!(s.execute("graphics.setResponsiveTime", json!({"clip": c.0, "intro": {"seconds": 30}})).is_err());
 }

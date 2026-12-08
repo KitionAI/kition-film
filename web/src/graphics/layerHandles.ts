@@ -251,13 +251,13 @@ export function dragProps(drag: HandleDrag, v: LayerView, n: number): Record<str
       // The layer scales about its anchor, so it also moves to keep the pinned side still.
       const a = anchorScreen(v)
       const delta = unscale(v.canvasToScreen, sub(applyScale(drag.scale, a), a))
-      const props: Record<string, unknown> = { scale: scale[1] * 100 * drag.scale.fy, scaleWidth: scale[0] * 100 * drag.scale.fx, position: [position[0] + delta.x, position[1] + delta.y] }
+      const props: Record<string, unknown> = { scale: scale[1] * drag.scale.fy, scaleWidth: scale[0] * drag.scale.fx, position: [position[0] + delta.x, position[1] + delta.y] }
       // An edge stretches one axis only.
       if (n >= 4) props.uniformScale = false
       return props
     }
     case 'scale':
-      return { scale: scale[1] * 100 * drag.f, scaleWidth: scale[0] * 100 * drag.f }
+      return { scale: scale[1] * drag.f, scaleWidth: scale[0] * drag.f }
     case 'resize': {
       // The box's top-left corner is the layer's origin: when it moves, the anchor point is
       // renumbered so that it (and the position) stay on the same spot.

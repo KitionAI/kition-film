@@ -661,7 +661,7 @@ mod tests {
             "bin.addSearch" => json!({ "column": "name", "operator": "contains", "text": "tone" }),
             "sequence.new" => json!({ "name": "Sequence 02" }),
             "file.replaceFonts" => json!({ "from": "Inter", "to": "Helvetica" }),
-            "graphics.set" => json!({ "clip": ids.title, "layer": 0, "props": { "opacity": 50 } }),
+            "graphics.set" => json!({ "clip": ids.title, "layer": 0, "props": { "opacity": 0.5 } }),
             "graphics.setTextType" => json!({ "clip": ids.title, "layer": 0, "type": "paragraph" }),
             "marker.edit" => json!({ "marker": ids.marker, "name": "Edited" }),
             "media.makeOffline" => json!({ "items": [ids.tone], "deleteFiles": true }),
