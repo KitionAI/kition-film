@@ -1324,35 +1324,43 @@ pub struct Project {
 /// How a sequence is shown in the Timeline panel: its zoom, scroll position and track heights.
 /// Each open sequence keeps its own (as each sequence tab does).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SequenceView {
-    /// Zoom: points per second.
-    pub pps: f64,
-    /// Time at the left edge, in seconds.
-    pub scroll: f64,
+    /// Zoom: screen points per second of the sequence. The vocabulary's `zoom` is a ratio (1 =
+    /// 100%); this is a density of screen points over time, so it keeps this name.
+    pub pixels_per_second: f64,
+    /// Time at the left edge (`kdm.Tick`).
+    pub scroll: Tick,
     /// Vertical scroll of the video and audio halves, in points.
     #[serde(default)]
-    pub v_scroll: f32,
+    pub video_scroll: f32,
     #[serde(default)]
-    pub a_scroll: f32,
-    pub video_track_h: f32,
-    pub audio_track_h: f32,
+    pub audio_scroll: f32,
+    pub video_track_height: f32,
+    pub audio_track_height: f32,
 }
 
 impl SequenceView {
     /// The view with every number brought into a usable range, or `None` when a number is not
     /// finite. Views are read from project files, so nothing in them is trusted.
     pub fn checked(self) -> Option<SequenceView> {
-        let all = [self.pps, self.scroll, self.v_scroll as f64, self.a_scroll as f64, self.video_track_h as f64, self.audio_track_h as f64];
+        let all = [
+            self.pixels_per_second,
+            self.video_scroll as f64,
+            self.audio_scroll as f64,
+            self.video_track_height as f64,
+            self.audio_track_height as f64,
+        ];
         if all.iter().any(|x| !x.is_finite()) {
             return None;
         }
         Some(SequenceView {
-            pps: self.pps.clamp(1e-3, 1e5),
-            scroll: self.scroll.clamp(0.0, 1e7),
-            v_scroll: self.v_scroll.clamp(0.0, 1e6),
-            a_scroll: self.a_scroll.clamp(0.0, 1e6),
-            video_track_h: self.video_track_h.clamp(8.0, 600.0),
-            audio_track_h: self.audio_track_h.clamp(8.0, 600.0),
+            pixels_per_second: self.pixels_per_second.clamp(1e-3, 1e5),
+            scroll: self.scroll.clamp(Tick::ZERO, Tick::MAX),
+            video_scroll: self.video_scroll.clamp(0.0, 1e6),
+            audio_scroll: self.audio_scroll.clamp(0.0, 1e6),
+            video_track_height: self.video_track_height.clamp(8.0, 600.0),
+            audio_track_height: self.audio_track_height.clamp(8.0, 600.0),
         })
     }
 }
@@ -1361,12 +1369,13 @@ impl SequenceView {
 /// and how each sequence was shown. Stored beside the project in its file, not in it: it is not
 /// part of the edit and never an undo step.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectView {
     #[serde(default)]
     pub sequences_as_clips: bool,
     #[serde(default)]
     pub open_sequences: Vec<ItemId>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_sequence: Option<ItemId>,
     #[serde(default)]
     pub sequences: BTreeMap<ItemId, SequenceView>,

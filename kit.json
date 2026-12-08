@@ -420,7 +420,7 @@
     "viewState": {
       "params": [],
       "returns": "string",
-      "description": "The person's view of the project as JSON {v: 1, view: {open_sequences, active_sequence, sequences_as_clips, sequences}}: the Timeline's sequence tabs in order, the active one, the nest toggle and each sequence's zoom, scroll and track heights. It is the person's view state (Kit UI protocol 7n), which the host keeps apart from the file; the .kfilm never holds it. It reads no document."
+      "description": "The person's view of the project as JSON {v: 1, view: {openSequences, activeSequence, sequencesAsClips, sequences}}: the Timeline's sequence tabs in order, the active one, the nest toggle and each sequence's zoom (pixelsPerSecond), scroll (the time at the left edge, kdm.Tick), videoScroll, audioScroll, videoTrackHeight and audioTrackHeight. It is the person's view state (Kit UI protocol 7n), which the host keeps apart from the file; the .kfilm never holds it. It reads no document."
     },
     "restoreView": {
       "params": [

@@ -14,8 +14,8 @@ use crate::FilmDocument;
 pub const VIEW_STATE_VERSION: u64 = 1;
 
 impl FilmDocument {
-    /// The person's view as the host keeps it: `{ v: 1, view: { open_sequences, active_sequence,
-    /// sequences_as_clips, sequences } }`.
+    /// The person's view as the host keeps it: `{ v: 1, view: { openSequences, activeSequence,
+    /// sequencesAsClips, sequences } }`.
     pub fn view_state(&self) -> Value {
         json!({ "v": VIEW_STATE_VERSION, "view": self.session.project_view() })
     }
@@ -42,6 +42,7 @@ mod tests {
     use super::*;
     use crate::tests::fixture;
     use kition_film_engine::project::{ItemId, SequenceView};
+    use kition_film_time::{TICKS_PER_SECOND, Tick};
     use kition_kit::KitDocument;
 
     /// The fixture with a second sequence, saved: what two sessions open.
@@ -61,10 +62,17 @@ mod tests {
         let (file, [first, second]) = two_sequences();
         let mut a = FilmDocument::open("Edit.kfilm", &file).unwrap();
         a.execute("sequence.open", json!({ "item": second })).unwrap();
-        let shown = SequenceView { pps: 300.0, scroll: 2.0, v_scroll: 0.0, a_scroll: 0.0, video_track_h: 80.0, audio_track_h: 40.0 };
+        let shown = SequenceView {
+            pixels_per_second: 300.0,
+            scroll: Tick(2 * TICKS_PER_SECOND),
+            video_scroll: 0.0,
+            audio_scroll: 0.0,
+            video_track_height: 80.0,
+            audio_track_height: 40.0,
+        };
         a.session.state.timeline_views.insert(ItemId(second), shown);
         let mut state = a.view_state();
-        state["view"]["open_sequences"].as_array_mut().unwrap().push(json!(424_242));
+        state["view"]["openSequences"].as_array_mut().unwrap().push(json!(424_242));
 
         let mut b = FilmDocument::open("Edit.kfilm", &file).unwrap();
         assert_eq!(b.session.state.active_sequence, Some(ItemId(first)), "a file opens on its first sequence");
@@ -89,7 +97,7 @@ mod tests {
         let mut b = FilmDocument::open("Edit.kfilm", &file).unwrap();
         let mut other = good.clone();
         other["v"] = json!(2);
-        for junk in [json!(null), json!("tabs"), json!({ "v": 1 }), json!({ "v": 1, "view": { "open_sequences": "all" } }), other] {
+        for junk in [json!(null), json!("tabs"), json!({ "v": 1 }), json!({ "v": 1, "view": { "openSequences": "all" } }), other] {
             assert!(!b.restore_view(&junk), "{junk}");
             assert_eq!(b.session.state.active_sequence, Some(ItemId(first)), "{junk}");
         }

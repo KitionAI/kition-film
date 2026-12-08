@@ -27,10 +27,10 @@ fn two_sessions_that_open_the_same_file_and_save_without_editing_write_byte_iden
     b.execute("sequence.open", json!({ "item": second })).unwrap();
     b.execute("sequence.nestSequences", json!({ "on": false })).unwrap();
     let mut zoomed = b.view_state();
-    zoomed["view"]["sequences"] = json!({ second.to_string(): { "pps": 300.0, "scroll": 2.0, "v_scroll": 0.0, "a_scroll": 0.0, "video_track_h": 80.0, "audio_track_h": 40.0 } });
+    zoomed["view"]["sequences"] = json!({ second.to_string(): { "pixelsPerSecond": 300.0, "scroll": 2 * kition_film_time::TICKS_PER_SECOND, "videoScroll": 0.0, "audioScroll": 0.0, "videoTrackHeight": 80.0, "audioTrackHeight": 40.0 } });
     assert!(b.restore_view(&zoomed));
-    assert_eq!(b.view_state()["view"]["active_sequence"], json!(second));
-    assert_eq!(b.view_state()["view"]["sequences"][second.to_string()]["pps"], json!(300.0));
+    assert_eq!(b.view_state()["view"]["activeSequence"], json!(second));
+    assert_eq!(b.view_state()["view"]["sequences"][second.to_string()]["pixelsPerSecond"], json!(300.0));
     assert_ne!(a.view_state(), b.view_state(), "the two people see the project differently");
 
     let (saved_a, saved_b) = (a.save(None).unwrap(), b.save(None).unwrap());
@@ -38,7 +38,7 @@ fn two_sessions_that_open_the_same_file_and_save_without_editing_write_byte_iden
     assert_eq!(saved_a, file, "the file's own bytes");
     // The container's content (`content.json`): the project the file holds.
     let text = String::from_utf8(kdm_model::file::embedded_replica(&saved_b).unwrap().unwrap()).unwrap();
-    for private in ["open_sequences", "active_sequence", "\"view\"", "\"pps\"", "sequences_as_clips"] {
+    for private in ["openSequences", "activeSequence", "\"view\"", "\"pixelsPerSecond\"", "sequencesAsClips"] {
         assert!(!text.contains(private), "the file holds no view state ({private})");
     }
 }

@@ -23,7 +23,7 @@ test('the sequence shown is the page, written at once; zoom and scroll wait for 
   assert.equal(h.written.length, 1, 'the first sequence shown is written at once')
   assert.deepEqual(h.written[0].state.page, 'sequence:7')
   assert.equal(h.written[0].state.v, 1)
-  assert.equal(h.written[0].state.view.active_sequence, 7)
+  assert.equal(h.written[0].state.view.activeSequence, 7)
   keeper.take(raw(7, 2))
   keeper.take(raw(7, 3))
   await settle()

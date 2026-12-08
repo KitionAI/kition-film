@@ -59,13 +59,13 @@ export function createFilmViewState(host: HostConnection, pause = VIEW_STATE_PAU
       }
     },
     take(raw) {
-      // The engine's `viewState`: `{ v: 1, view: ProjectView }` (snake_case keys), from `state.inspect`'s camelCase ones.
-      const view = {
-        sequences_as_clips: raw.sequencesAsClips ?? false,
-        open_sequences: raw.openSequences ?? [],
-        active_sequence: raw.activeSequence ?? null,
+      // The engine's `viewState`: `{ v: 1, view: ProjectView }`, from `state.inspect`'s members of the same names.
+      const view: Record<string, unknown> = {
+        sequencesAsClips: raw.sequencesAsClips ?? false,
+        openSequences: raw.openSequences ?? [],
         sequences: raw.timelineViews ?? {},
       }
+      if (typeof raw.activeSequence === 'number') view.activeSequence = raw.activeSequence
       const active = typeof raw.activeSequence === 'number' ? `sequence:${raw.activeSequence}` : null
       const state: FilmViewState = active ? { v: 1, page: active, view } : { v: 1, view }
       if (JSON.stringify(state) === JSON.stringify(kept.current)) return

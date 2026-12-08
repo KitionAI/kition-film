@@ -4,6 +4,7 @@
 
 use super::*;
 use kition_film_project::SequenceView;
+use kition_film_time::{TICKS_PER_SECOND, Tick};
 use serde_json::json;
 
 /// The demo project with two more sequences open: tabs [main, b, c], `c` active.
@@ -18,8 +19,15 @@ fn three_tabs() -> (Session, [ItemId; 3]) {
     (s, [main, b, c])
 }
 
-fn view(pps: f64, scroll: f64) -> SequenceView {
-    SequenceView { pps, scroll, v_scroll: 12.0, a_scroll: 7.0, video_track_h: 90.0, audio_track_h: 40.0 }
+fn view(pixels_per_second: f64, scroll: f64) -> SequenceView {
+    SequenceView {
+        pixels_per_second,
+        scroll: Tick::from_seconds_f64(scroll),
+        video_scroll: 12.0,
+        audio_scroll: 7.0,
+        video_track_height: 90.0,
+        audio_track_height: 40.0,
+    }
 }
 
 fn temp_dir(name: &str) -> std::path::PathBuf {
@@ -111,12 +119,12 @@ fn a_damaged_view_state_is_cleaned_up() {
     let (s, [main, b, c]) = three_tabs();
     let footage = s.project.sequence(main).unwrap().video_tracks[0].items[0].item;
     let view: kition_film_project::ProjectView = serde_json::from_value(json!({
-        "open_sequences": [c.0, 999_999, footage.0, c.0, b.0],
-        "active_sequence": 999_999,
+        "openSequences": [c.0, 999_999, footage.0, c.0, b.0],
+        "activeSequence": 999_999,
         "sequences": {
-            b.0.to_string(): {"pps": 1e300, "scroll": -5.0, "v_scroll": 1e30, "a_scroll": -1.0, "video_track_h": 0.0, "audio_track_h": 1e9},
-            "999999": {"pps": 40.0, "scroll": 0.0, "video_track_h": 60.0, "audio_track_h": 56.0},
-            footage.0.to_string(): {"pps": 40.0, "scroll": 0.0, "video_track_h": 60.0, "audio_track_h": 56.0},
+            b.0.to_string(): {"pixelsPerSecond": 1e300, "scroll": -5 * TICKS_PER_SECOND, "videoScroll": 1e30, "audioScroll": -1.0, "videoTrackHeight": 0.0, "audioTrackHeight": 1e9},
+            "999999": {"pixelsPerSecond": 40.0, "scroll": 0, "videoTrackHeight": 60.0, "audioTrackHeight": 56.0},
+            footage.0.to_string(): {"pixelsPerSecond": 40.0, "scroll": 0, "videoTrackHeight": 60.0, "audioTrackHeight": 56.0},
         },
     }))
     .unwrap();
@@ -126,8 +134,8 @@ fn a_damaged_view_state_is_cleaned_up() {
     assert_eq!(t.state.active_sequence, Some(c), "an active tab that is not open: the first tab");
     assert_eq!(t.state.timeline_views.len(), 1);
     let v = t.state.timeline_views[&b];
-    assert!(v.pps <= 1e5 && v.scroll == 0.0 && v.v_scroll <= 1e6 && v.a_scroll == 0.0);
-    assert!(v.video_track_h >= 8.0 && v.audio_track_h <= 600.0);
+    assert!(v.pixels_per_second <= 1e5 && v.scroll == Tick::ZERO && v.video_scroll <= 1e6 && v.audio_scroll == 0.0);
+    assert!(v.video_track_height >= 8.0 && v.audio_track_height <= 600.0);
 }
 
 #[test]

@@ -153,14 +153,14 @@ test('7n the open sequence is the person\'s view state, kept by the host and put
   expect(sequence).not.toBe(first)
   // The editor keeps the view with the host as it changes, and again with each save.
   const viewState = () => page.evaluate(path => window.devHost.history.viewState(path), PATH)
-  await expect.poll(async () => (await viewState()).state?.view?.active_sequence ?? null, { timeout: 15_000 }).toBe(sequence)
+  await expect.poll(async () => (await viewState()).state?.view?.activeSequence ?? null, { timeout: 15_000 }).toBe(sequence)
   await save(film, page)
   const kept = await viewState()
   expect(kept.state?.v, `the view state kept: ${JSON.stringify(kept)}`).toBe(1)
-  expect(kept.state.view.active_sequence).toBe(sequence)
-  expect(kept.state.view.open_sequences).toEqual([first, sequence])
+  expect(kept.state.view.activeSequence).toBe(sequence)
+  expect(kept.state.view.openSequences).toEqual([first, sequence])
   const file = text(await bytes(page))
-  for (const field of ['open_sequences', 'active_sequence', '"view"']) expect(file, `the file holds no view (${field})`).not.toContain(field)
+  for (const field of ['openSequences', 'activeSequence', '"view"']) expect(file, `the file holds no view (${field})`).not.toContain(field)
 
   // Reopened as its last save left it: the second sequence is open again, from the view state.
   await page.evaluate(() => window.devHost.reload())
