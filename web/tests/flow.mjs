@@ -4203,7 +4203,7 @@ try {
       const leader = (await person([{ command: 'item.newCountingLeader', params: {} }])).completed[0].result?.item ?? null
       const end = (await details()).sequence?.duration ?? 0
       await person([{ command: 'timeline.place', params: { item: leader, track: 'V1', time: end } }])
-      const longMatte = (await person([{ command: 'item.newColorMatte', params: { color: '#203040', duration: { seconds: 300 } } }])).completed[0].result?.item ?? null
+      const longMatte = (await person([{ command: 'item.newColorMatte', params: { color: { rgb: '#203040' }, duration: { seconds: 300 } } }])).completed[0].result?.item ?? null
       await person([{ command: 'timeline.place', params: { item: longMatte, track: 'V1', time: (await details()).sequence?.duration ?? 0 } }])
       const analysed = (await details()).sequence.video.flatMap((track) => track.items ?? []).filter((clip) => clip.item === leader || clip.item === longMatte).map((clip) => clip.clip)
       await person([{ command: 'timeline.select', params: { clips: analysed } }, { command: 'source.open', params: { item: leader } }, { command: 'playhead.set', params: { time: end } }])
@@ -5586,7 +5586,7 @@ try {
     {
       let shown = null
       const result = await previewThenCancel({
-        open: openFake({ id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: '#ff0000', duration: { seconds: 2 } } }),
+        open: openFake({ id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: { rgb: '#FF0000' }, duration: { seconds: 2 } } }),
         change: null,
         expectPreview: async () => {
           const added = kit.locator('[data-testid="film-project"] [data-testid^="film-project-item-"][data-preview="added"]')

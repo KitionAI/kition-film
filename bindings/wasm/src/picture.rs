@@ -482,7 +482,7 @@ mod tests {
         let pixels = (7680.0 * scale).round() * (4320.0 * scale).round();
         assert!(pixels <= MAX_ITEM_FRAME_PIXELS as f32 * 1.001 && pixels > MAX_ITEM_FRAME_PIXELS as f32 * 0.99, "{pixels}");
         let mut doc = FilmDocument::create("Edit.kfilm", 7680, 4320).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 1.0 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 1.0 } })).unwrap();
         doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let read = doc.scopes(0.0, json!({ "scopes": ["histogram"], "scale": 1.0, "bins": false })).unwrap();
         assert_eq!(read["histogram"]["peakBin"]["r"], 255);
@@ -535,7 +535,7 @@ mod tests {
     /// A 1920 × 1080 sequence with a red matte on V1, its working space set by `settings`.
     fn graded(settings: Value) -> FilmDocument {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 2.0 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 2.0 } })).unwrap();
         doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         doc.execute("sequence.colorSettings", settings).unwrap();
         doc
@@ -602,7 +602,9 @@ mod tests {
                 let name = path.file_name().unwrap().to_string_lossy().into_owned();
                 doc.execute("file.import", json!({ "paths": [name] })).unwrap()["items"][0].clone()
             }
-            None => doc.execute("item.newColorMatte", json!({ "color": "#3080c0", "duration": { "seconds": 4.0 } })).unwrap()["item"].clone(),
+            None => {
+                doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#3080C0"}, "duration": { "seconds": 4.0 } })).unwrap()["item"].clone()
+            }
         };
         doc.execute("timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let clip = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["clip"].as_u64().unwrap();

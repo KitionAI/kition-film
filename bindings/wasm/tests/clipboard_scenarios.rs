@@ -13,7 +13,7 @@ fn copied_layers() -> (FilmDocument, Vec<Value>) {
     run(&mut doc, "sequence.new", json!({"name": "Source", "width": 64, "height": 36, "fps": 24, "video": 2, "audio": 1}));
     let mut sources = Vec::new();
     for (track, color) in [("V1", "#ff0000"), ("V2", "#0000ff")] {
-        let item = run(&mut doc, "item.newColorMatte", json!({"color": color, "duration": {"seconds": 1}}))["item"].clone();
+        let item = run(&mut doc, "item.newColorMatte", json!({"color": {"rgb": color}, "duration": {"seconds": 1}}))["item"].clone();
         run(&mut doc, "timeline.place", json!({"item": item, "track": track, "time": {"seconds": 0}}));
         sources.push(item);
     }

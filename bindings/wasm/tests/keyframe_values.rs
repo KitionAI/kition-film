@@ -26,7 +26,7 @@ fn effects(doc: &FilmDocument, track: usize) -> Value {
 #[test]
 fn a_keyframe_at_the_clip_end_stays_there() {
     let mut doc = fixture();
-    let item = run(&mut doc, "item.newColorMatte", json!({ "color": "#203040", "duration": { "seconds": 6 } }))["item"].clone();
+    let item = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#203040"}, "duration": { "seconds": 6 } }))["item"].clone();
     let clip = run(&mut doc, "timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": 0 } }))["clips"][0].clone();
     run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "value": 100, "time": {"seconds": 0} }));
     run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "value": 0, "time": {"seconds": 6} }));

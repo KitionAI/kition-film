@@ -28,11 +28,11 @@ test('F55 invalid first caption leaves no empty track; the first valid cue and t
 
 test('F56 caption pixels appear only in their cue interval, respect track visibility, and survive reopen', async ({ film }) => {
   await setup(film)
-  const { item } = await film.command('item.newColorMatte', { color: '#000000', duration: { seconds: 1 } })
+  const { item } = await film.command('item.newColorMatte', { color: { rgb: '#000000' }, duration: { seconds: 1 } })
   await film.command('timeline.place', { item, time: { seconds: 0 } })
   await film.command('caption.add', { time: TICKS / 4, duration: { seconds: 0.25 }, text: 'Visible cue' })
   // Caption sizes are specified relative to a 1080-line frame: 144 gives 24 px at 180 lines.
-  await film.command('caption.setStyle', { track: 'C1', size: 144, outline: 0, color: '#ffffff', background: false })
+  await film.command('caption.setStyle', { track: 'C1', fontSize: 144, outline: 0, color: { rgb: '#FFFFFF' }, background: false })
   await film.saveReopen()
   const bright = () => film.kit.getByTestId('film-program').evaluate(program => {
     const [zoom, x, y] = program.dataset.view.split(' ').map(Number)

@@ -17,7 +17,7 @@ fn project(clips: usize) -> (FilmDocument, Vec<u64>, u64) {
     let mut ids = Vec::new();
     let mut item = 0;
     for n in 0..clips {
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#336699", "duration": { "seconds": 1 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#336699"}, "duration": { "seconds": 1 } })).unwrap();
         item = matte["item"].as_u64().unwrap();
         let placed = doc.execute("timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": n } })).unwrap();
         ids.push(placed["clips"][0].as_u64().unwrap());

@@ -159,7 +159,7 @@ async fn multicam_flatten_holds_the_angle_it_copies() {
         let source =
             doc.execute("sequence.new", json!({"name":"Cameras","width":64,"height":36,"fps":24,"video":2,"audio":1})).unwrap()["sequence"].clone();
         for (track, color) in [("V1", "#ff0000"), ("V2", "#0000ff")] {
-            let item = doc.execute("item.newColorMatte", json!({"color":color,"duration":{"seconds": 2}})).unwrap()["item"].clone();
+            let item = doc.execute("item.newColorMatte", json!({"color":{"rgb": color},"duration":{"seconds": 2}})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":item,"track":track,"time":{"seconds": 0}})).unwrap();
         }
         let cameras = doc.inspect().unwrap()["sequence"].clone();

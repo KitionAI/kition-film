@@ -1082,7 +1082,7 @@ const STATES = [
     name: 'dialog-matte-color',
     show: async (page, kit) => {
       await projectShown(page, kit)
-      const made = await page.evaluate(async () => (await window.devHost.connection().ai.run([{ command: 'item.newColorMatte', params: { color: '#d83a3a', duration: { seconds: 2 } } }], false)).completed[0].result?.item)
+      const made = await page.evaluate(async () => (await window.devHost.connection().ai.run([{ command: 'item.newColorMatte', params: { color: { rgb: '#D83A3A' }, duration: { seconds: 2 } } }], false)).completed[0].result?.item)
       const row = kit.locator(`[data-testid="film-project"] [data-testid="film-project-item-${made}"]`).first()
       await row.scrollIntoViewIfNeeded()
       await row.dblclick()
@@ -1398,7 +1398,7 @@ const STATES = [
     name: 'preview-project',
     show: async (page, kit) => {
       await projectShown(page, kit)
-      await openFake(page, { id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: '#3a8fd8', duration: { seconds: 2 } } })
+      await openFake(page, { id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: { rgb: '#3A8FD8' }, duration: { seconds: 2 } } })
       const added = kit.locator('[data-testid^="film-project-item-"][data-preview="added"]').first()
       await added.waitFor({ timeout: 10000 })
       await added.scrollIntoViewIfNeeded()
@@ -1412,7 +1412,7 @@ const STATES = [
       await projectShown(page, kit)
       await kit.getByTestId('film-project-view-list').click()
       await kit.getByTestId('film-project-list').waitFor()
-      await openFake(page, { id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: '#3a8fd8', duration: { seconds: 2 } } })
+      await openFake(page, { id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: { rgb: '#3A8FD8' }, duration: { seconds: 2 } } })
       await kit.locator('[data-testid^="film-project-item-"][data-preview="added"]').first().waitFor({ timeout: 10000 })
       await page.waitForTimeout(600)
     },

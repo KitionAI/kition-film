@@ -415,7 +415,7 @@ fn simplify(s: &Session) -> (Value, Value) {
 fn new_color_matte(s: &Session) -> (Value, Value) {
     let st = s.active_sequence().map(|q| q.settings.clone()).unwrap_or_default();
     (
-        json!({ "color": "#000000", "name": "Color Matte", "width": st.width, "height": st.height, "duration": kition_film_time::Tick::from_units(5, 1).0 }),
+        json!({ "color": { "rgb": "#000000" }, "name": "Color Matte", "width": st.width, "height": st.height, "duration": kition_film_time::Tick::from_units(5, 1).0 }),
         Value::Null,
     )
 }
@@ -433,8 +433,8 @@ fn matte_color(s: &Session) -> Result<(Value, Value), String> {
         _ => None,
     };
     let (id, color) = matte.ok_or("select one Color Matte")?;
-    let hex = kition_film_color::to_hex(color);
-    Ok((json!({ "item": id.0, "color": hex }), json!({ "current": { "color": hex } })))
+    let color = kition_film_color::kdm::json(color);
+    Ok((json!({ "item": id.0, "color": color }), json!({ "current": { "color": color } })))
 }
 
 /// Find: the last project Find's rows (blank Name / contains rows otherwise), at least two.
@@ -505,7 +505,7 @@ mod tests {
         std::fs::write(dir.join("tone.wav"), tone_wav()).unwrap();
         kition_kit::host::set_root(Some(dir.clone()));
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 4.0 } })).unwrap();
         doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let imported = doc.execute("file.import", json!({ "paths": ["tone.wav"] })).unwrap();
         doc.execute("timeline.place", json!({ "item": imported["items"][0], "track": "A1", "time": { "seconds": 0.0 } })).unwrap();
@@ -891,7 +891,7 @@ mod tests {
             let shown = doc.dialog_defaults("item.newColorMatte").unwrap();
             assert_eq!(
                 shown["params"],
-                json!({ "color": "#000000", "name": "Color Matte", "width": 64, "height": 36, "duration": 1_270_080_000_000i64 })
+                json!({ "color": { "rgb": "#000000" }, "name": "Color Matte", "width": 64, "height": 36, "duration": 1_270_080_000_000i64 })
             );
         });
     }
@@ -908,8 +908,8 @@ mod tests {
             let before = state(doc);
             let shown = doc.dialog_defaults("project.matteColor").unwrap();
             assert_eq!(state(doc), before, "a read changes nothing");
-            assert_eq!(shown["params"], json!({ "item": matte, "color": "#ff0000" }));
-            assert_eq!(shown["info"]["current"], json!({ "color": "#ff0000" }));
+            assert_eq!(shown["params"], json!({ "item": matte, "color": { "rgb": "#FF0000" } }));
+            assert_eq!(shown["info"]["current"], json!({ "color": { "rgb": "#FF0000" } }));
             for selected in [json!([tone]), json!([matte, tone]), json!([])] {
                 doc.execute("project.select", json!({ "items": selected })).unwrap();
                 assert_eq!(doc.dialog_defaults("project.matteColor").unwrap_err(), "select one Color Matte", "{selected}");

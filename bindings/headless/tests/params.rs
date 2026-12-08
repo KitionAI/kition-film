@@ -36,7 +36,8 @@ fn a_parameter_of_the_wrong_type_is_refused() {
         assert!(detail.contains("`color`: expected a string"), "{detail}");
         assert!(!kit.document(&id).unwrap().dirty, "the project stays as it was");
     }
-    let made = kit.execute(&id, "item.newColorMatte", params(json!({ "color": "#ff0000", "duration": { "seconds": 2 } })), Origin::Agent).unwrap();
+    let made =
+        kit.execute(&id, "item.newColorMatte", params(json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 2 } })), Origin::Agent).unwrap();
     assert!(made.changed);
     let _ = std::fs::remove_dir_all(root);
 }

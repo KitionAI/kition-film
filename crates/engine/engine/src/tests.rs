@@ -352,7 +352,7 @@ fn transition_params_and_reverse_via_commands() {
     let r = s
         .execute(
             "sequence.applyVideoTransition",
-            json!({"effect": "Iris Round", "params": {"border_width": 12.0, "border_color": "#ff0000", "antialias": "High"}, "reverse": true}),
+            json!({"effect": "Iris Round", "params": {"border_width": 12.0, "border_color": {"rgb": "#FF0000"}, "antialias": "High"}, "reverse": true}),
         )
         .unwrap();
     let id = r["transition"].as_u64().unwrap();
@@ -999,7 +999,7 @@ fn settings_preset_follows_and_scale_width_needs_uniform_scale_off() {
     assert_eq!(preset(&mut s), "1280x720 24");
     s.execute("sequence.settings", json!({"width": 1920, "height": 1080})).unwrap();
     assert_eq!(preset(&mut s), "1920x1080 24");
-    let m = s.execute("item.newColorMatte", json!({"color": "#ffffff", "duration": {"seconds": 2}})).unwrap();
+    let m = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FFFFFF"}, "duration": {"seconds": 2}})).unwrap();
     let r = s.execute("timeline.place", json!({"item": m["item"], "track": "V1", "time": {"seconds": 0}})).unwrap();
     let c = r["clips"][0].as_u64().unwrap();
     let err = s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale_width", "value": 50.0})).unwrap_err();

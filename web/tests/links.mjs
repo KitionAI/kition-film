@@ -33,7 +33,7 @@ try {
   await page.frameLocator('#kit').getByTestId('film-clip-10').waitFor({ timeout: 60_000 })
   const clip = { id: 'item:8', kind: 'media', target: { path: '../clips/bars.mp4' }, text: 'bars.mp4' }
   step('the opened project reports its clip', await until(async () => JSON.stringify(await links()) === JSON.stringify([clip])), JSON.stringify(await links()))
-  await ai([{ command: 'item.newColorMatte', params: { color: '#ff0000', duration: { seconds: 1 } } }])
+  await ai([{ command: 'item.newColorMatte', params: { color: { rgb: '#FF0000' }, duration: { seconds: 1 } } }])
   await page.waitForTimeout(1500)
   step('a generator is no link', JSON.stringify(await links()) === JSON.stringify([clip]), JSON.stringify(await links()))
   step('no page errors', errors.length === 0, errors.join(' | '))

@@ -41,12 +41,13 @@ struct Fixture {
 fn fixture() -> Fixture {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
     let other = run(&mut doc, "sequence.new", json!({ "name": "Other", "width": 320, "height": 180, "fps": 24 }))["sequence"].as_u64().unwrap();
-    let green_item = run(&mut doc, "item.newColorMatte", json!({ "color": "#00ff00", "duration": { "seconds": 3 } }))["item"].as_u64().unwrap();
+    let green_item =
+        run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 3 } }))["item"].as_u64().unwrap();
     let green = run(&mut doc, "timeline.place", json!({ "item": green_item, "track": "V1", "time": { "seconds": 0 } }))["clips"][0].as_u64().unwrap();
     let main = run(&mut doc, "sequence.new", json!({ "name": "Main", "width": 320, "height": 180, "fps": 24 }))["sequence"].as_u64().unwrap();
     let mut clips = Vec::new();
     for (color, seconds) in [("#ff0000", 0), ("#0000ff", 2)] {
-        let matte = run(&mut doc, "item.newColorMatte", json!({ "color": color, "duration": { "seconds": 2 } }))["item"].clone();
+        let matte = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": color}, "duration": { "seconds": 2 } }))["item"].clone();
         clips.push(
             run(&mut doc, "timeline.place", json!({ "item": matte, "track": "V1", "time": { "seconds": seconds } }))["clips"][0].as_u64().unwrap(),
         );
@@ -108,7 +109,7 @@ fn a_context_moves_the_editor_and_restoring_puts_it_back() {
 #[test]
 fn a_time_is_seconds_on_the_sequences_frames() {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
-    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 5 } }))["item"].clone();
+    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 5 } }))["item"].clone();
     run(&mut doc, "timeline.place", json!({ "item": matte, "track": "V1", "time": { "seconds": 0 } }));
     doc.set_context(&context(&[], None, Some(3.5))).unwrap();
     let rate = kition_film_engine::time::FrameRate::new(24_000, 1_001);

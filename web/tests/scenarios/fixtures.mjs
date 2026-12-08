@@ -289,7 +289,7 @@ export async function holdWorkerCommandReply(film, command, params = {}) {
 export async function tinyMovie(film) {
   await film.command('file.newProject', { name: 'Six red frames' })
   await film.command('sequence.new', { name: 'Red', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-  const matte = await film.command('item.newColorMatte', { color: '#ff0000', duration: { seconds: 0.25 } })
+  const matte = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: { seconds: 0.25 } })
   await film.command('timeline.place', { item: matte.item, track: 'V1', time: { seconds: 0 } })
   await expect.poll(async () => (await film.sequence()).duration).toBe(TICKS / 4)
 }

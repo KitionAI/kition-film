@@ -5,7 +5,7 @@ for (const edits of [0, 205]) {
     await film.open()
     await film.command('file.newProject', { name: 'Compound history limit' })
     const { sequence: original } = await film.command('sequence.new', { name: 'Original', width: 64, height: 36, fps: 24, video: 1, audio: 0 })
-    const { item } = await film.command('item.newColorMatte', { color: '#ff0000', duration: { seconds: 0.5 } })
+    const { item } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: { seconds: 0.5 } })
     const renamed = await film.commands(Array.from({ length: edits }, (_, i) => ({ command: 'clip.rename', params: { item, name: `Take ${i}` } })))
     expect(renamed).toHaveLength(edits)
     const before = await film.command('project.items')

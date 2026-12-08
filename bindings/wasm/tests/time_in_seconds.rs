@@ -15,7 +15,7 @@ fn run(doc: &mut FilmDocument, command: &str, params: Value) -> Value {
 fn fixture() -> FilmDocument {
     let mut doc = FilmDocument::create("Cuts.kfilm", 64, 36).unwrap();
     run(&mut doc, "sequence.new", json!({ "name": "Edit", "width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1 }));
-    let item = run(&mut doc, "item.newColorMatte", json!({ "color": "#203040", "duration": { "seconds": 6 } }))["item"].clone();
+    let item = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#203040"}, "duration": { "seconds": 6 } }))["item"].clone();
     run(&mut doc, "timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": 0 } }));
     doc
 }

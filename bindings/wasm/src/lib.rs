@@ -1933,7 +1933,7 @@ pub(crate) mod tests {
     #[test]
     fn an_editor_state_change_moves_what_inspect_answers() {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 4.0 } })).unwrap();
         doc.execute("project.select", json!({ "items": [] })).unwrap();
         let before = doc.inspect().unwrap();
         let revision = doc.session.revision;
@@ -1945,7 +1945,7 @@ pub(crate) mod tests {
     /// A 64 × 36 project with a red colour matte on the timeline: no media files needed.
     pub(crate) fn fixture() -> Vec<u8> {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 4.0 } })).unwrap();
         doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         doc.save(None).unwrap()
     }
@@ -1964,7 +1964,7 @@ pub(crate) mod tests {
     #[test]
     fn keeps_the_kit_contract() {
         check_contract::<FilmDocument>(&fixture(), "Edit.kfilm", |doc| {
-            let matte = doc.execute("item.newColorMatte", json!({ "color": "#0000ff", "duration": { "seconds": 2.0 } }))?;
+            let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": { "seconds": 2.0 } }))?;
             doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V2", "time": { "seconds": 0.0 } })).map(|_| ())
         })
         .unwrap();

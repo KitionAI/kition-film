@@ -291,6 +291,11 @@ const simplify: DialogSpec = {
 
 /** Upstream's colour row (`menu_dialogs.rs` `color`): the swatch that opens the picker, then the `#rrggbb` it holds. */
 const colorRow: FieldRow = { kind: 'color', field: 'color', label: 'Color:' }
+/** A kdm.Color the engine reads (`{ rgb: '#RRGGBB' }`) as the colour field's `#rrggbb`. */
+const hexOf = (color: unknown, fallback: string) => {
+  const rgb = (color as { rgb?: unknown } | null)?.rgb
+  return typeof rgb === 'string' ? rgb.toLowerCase() : typeof color === 'string' ? color : fallback
+}
 
 /**
  * File ▸ New ▸ Color Matte… (`colorMatte`): the colour, name, width and height (the active
@@ -317,13 +322,13 @@ const newColorMatte: DialogSpec = {
     const read = await engineDefaults(ctx, 'item.newColorMatte')
     if (read) {
       // The engine reads the duration in ticks; the field shows seconds.
-      const { duration, ...params } = read.params as Params
-      return { ...params, seconds: Number(duration) / TICKS_PER_SECOND || 5 }
+      const { duration, color, ...params } = read.params as Params
+      return { ...params, color: hexOf(color, '#000000'), seconds: Number(duration) / TICKS_PER_SECOND || 5 }
     }
     return { color: '#000000', name: 'Color Matte', width: ctx.film?.width || 1920, height: ctx.film?.height || 1080, seconds: 5 }
   },
   // Whole pixels: the engine reads the size as a whole number.
-  toParams: (draft) => ({ color: String(draft.color ?? '#000000'), name: String(draft.name ?? ''), width: Math.max(1, Math.round(Number(draft.width) || 1)), height: Math.max(1, Math.round(Number(draft.height) || 1)), duration: Math.round((Number(draft.seconds) || 5) * TICKS_PER_SECOND) }),
+  toParams: (draft) => ({ color: { rgb: String(draft.color ?? '#000000') }, name: String(draft.name ?? ''), width: Math.max(1, Math.round(Number(draft.width) || 1)), height: Math.max(1, Math.round(Number(draft.height) || 1)), duration: Math.round((Number(draft.seconds) || 5) * TICKS_PER_SECOND) }),
   stripItem: (result) => {
     const item = (result as { item?: unknown } | null)?.item
     return typeof item === 'number' ? item : null
@@ -349,9 +354,12 @@ const matteColor: DialogSpec = {
   defaults: async (ctx) => {
     const read = await engineDefaults(ctx, 'project.matteColor')
     if (!read) throw new Error('select one Color Matte')
-    return { ...read.params, info: read.info }
+    const params = read.params as Params
+    const current = (read.info as { current?: { color?: unknown } } | null)?.current
+    const info = current ? { ...(read.info as object), current: { ...current, color: hexOf(current.color, '#000000') } } : read.info
+    return { ...params, color: hexOf(params.color, '#000000'), info }
   },
-  toParams: (draft) => ({ item: draft.item, color: String(draft.color ?? '#000000') }),
+  toParams: (draft) => ({ item: draft.item, color: { rgb: String(draft.color ?? '#000000') } }),
 }
 
 export const TRACKS_DIALOGS: readonly DialogSpec[] = [addTracks, deleteTracks, normalizeMix, simplify, newColorMatte, matteColor]

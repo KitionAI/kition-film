@@ -279,7 +279,7 @@ fn undo_and_redo_keep_a_bin_where_the_person_put_it_among_the_items() {
     let mut doc = fixture();
     let root = |doc: &FilmDocument| doc.inspect().unwrap()["project"]["root"].clone();
     run(&mut doc, "bin.add", json!({"name": "Selects"}));
-    run(&mut doc, "item.newColorMatte", json!({"color": "#00ff00", "duration": {"seconds": 2}}));
+    run(&mut doc, "item.newColorMatte", json!({"color": {"rgb": "#00FF00"}, "duration": {"seconds": 2}}));
     let arranged = root(&doc);
     let names: Vec<_> = arranged["children"].as_array().unwrap().iter().map(|entry| entry["name"].clone()).collect();
     let bin = names.iter().position(|name| name == "Selects").unwrap();

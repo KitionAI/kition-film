@@ -36,7 +36,7 @@ fn open(name: &str) -> (Headless<FilmDocument>, String, std::path::PathBuf) {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
     let mut clips = Vec::new();
     for (color, seconds) in [("#ff0000", 0), ("#0000ff", 2)] {
-        let matte = doc.execute("item.newColorMatte", json!({ "color": color, "duration": { "seconds": 2 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": { "seconds": 2 } })).unwrap();
         clips.push(
             doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": seconds } })).unwrap()["clips"][0]
                 .clone(),

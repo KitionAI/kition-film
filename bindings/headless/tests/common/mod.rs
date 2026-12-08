@@ -30,7 +30,7 @@ pub fn project(clips: usize) -> Vec<u8> {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
     for n in 0..clips {
         let color = format!("#{:02x}{:02x}{:02x}", (n * 37) % 256, (n * 91) % 256, (n * 53) % 256);
-        let matte = doc.execute("item.newColorMatte", json!({ "color": color, "duration": { "seconds": 1 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": { "seconds": 1 } })).unwrap();
         doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": n } })).unwrap();
     }
     doc.save(None).unwrap()

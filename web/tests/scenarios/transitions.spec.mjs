@@ -7,7 +7,7 @@ test('F34 default Cross Dissolve joins two shots with exact handles and the expe
   await film.command('file.newProject', { name: 'Original dissolve' })
   await film.command('sequence.new', { name: 'Dissolve', width: 64, height: 36, fps: 24, video: 1, audio: 0 })
   for (const [seconds, color] of [[0, '#ff0000'], [0.5, '#0000ff']]) {
-    const { item } = await film.command('item.newColorMatte', { color, duration: { seconds: 0.5 } })
+    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: { seconds: 0.5 } })
     await film.command('timeline.place', { item, track: 'V1', seconds })
   }
   await film.command('prefs.set', { values: { 'timeline.videoTransitionDuration': 6, 'timeline.videoTransitionUnit': 'frames' } })

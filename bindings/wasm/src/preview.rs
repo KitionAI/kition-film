@@ -612,11 +612,13 @@ mod tests {
         doc.execute("media.makeOffline", json!({ "items": [lost] })).unwrap();
         let half = kition_film_engine::time::TICKS_PER_SECOND / 2;
         let subclip = doc.execute("clip.makeSubclip", json!({ "item": tone, "start": 0, "end": half })).unwrap()["item"].as_u64().unwrap();
-        let matte =
-            doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap()["item"].as_u64().unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 4.0 } })).unwrap()["item"]
+            .as_u64()
+            .unwrap();
         doc.execute("timeline.place", json!({ "item": matte, "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
-        let blue =
-            doc.execute("item.newColorMatte", json!({ "color": "#0000ff", "duration": { "seconds": 2.0 } })).unwrap()["item"].as_u64().unwrap();
+        let blue = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": { "seconds": 2.0 } })).unwrap()["item"]
+            .as_u64()
+            .unwrap();
         doc.execute("timeline.place", json!({ "item": blue, "track": "V1", "time": { "seconds": 4.0 } })).unwrap();
         doc.execute("timeline.select", json!({ "clips": [] })).unwrap();
         doc.execute("graphics.newText", json!({ "text": "Title", "newClip": true })).unwrap();
@@ -655,7 +657,7 @@ mod tests {
             "clip.speedDuration" => json!({ "speed": 50.0 }),
             "clip.synchronize" => json!({ "method": "in", "clips": [ids.red, ids.blue] }),
             "project.find" => json!({ "text": "Color" }),
-            "item.newColorMatte" => json!({ "color": "#00ff00", "duration": { "seconds": 5.0 } }),
+            "item.newColorMatte" => json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 5.0 } }),
             "bin.addSearch" => json!({ "column": "Name", "operator": "contains", "text": "tone" }),
             "sequence.new" => json!({ "name": "Sequence 02" }),
             "file.replaceFonts" => json!({ "from": "Inter", "to": "Helvetica" }),
@@ -668,7 +670,7 @@ mod tests {
             "project.columns.set" => json!({ "columns": ["Name", "Media Duration"] }),
             "project.freeform.options" => json!({ "grid": 20, "snap": true }),
             "project.freeform.saveArrangement" => json!({ "name": "Arrangement" }),
-            "project.matteColor" => json!({ "item": ids.matte, "color": "#00ff00" }),
+            "project.matteColor" => json!({ "item": ids.matte, "color": {"rgb": "#00FF00"} }),
             "project.viewPreset.delete" | "project.viewPreset.restore" => json!({ "slot": 1 }),
             "project.viewPreset.rename" => json!({ "slot": 1, "name": "Renamed" }),
             "project.viewPreset.saveAs" => json!({ "name": "View 2" }),
@@ -699,7 +701,7 @@ mod tests {
     fn a_preview_frame_shows_the_change_and_ends_with_the_preview() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         let red = clip_at(&doc, 0, 0);
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#0000ff", "duration": { "seconds": 2.0 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": { "seconds": 2.0 } })).unwrap();
         doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 4.0 } })).unwrap();
         let faded = clip_at(&doc, 0, 1);
         doc.execute("effect.setParam", json!({ "clip": faded, "effect": "opacity", "param": "opacity", "value": 25.0 })).unwrap();
@@ -885,7 +887,7 @@ mod tests {
                 ("media.offlineAll", json!({})),
                 ("media.relink", json!({ "item": ids.lost, "path": "tone.wav", "force": true })),
                 ("clip.editSubclip", json!({ "item": ids.subclip, "start": 0, "end": 1000, "convertToMaster": true })),
-                ("item.newColorMatte", json!({ "color": "#00ff00", "duration": { "seconds": 1.0 } })),
+                ("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 1.0 } })),
                 ("clip.mergeClips", json!({ "items": [ids.matte, ids.tone], "method": "in" })),
             ];
             for (command, params) in steps {
@@ -1388,7 +1390,7 @@ mod tests {
         with_host("query", |dir| {
             let (mut doc, ids) = rich();
             let before = untouched(&mut doc, Some(dir));
-            let made = doc.preview_begin("item.newColorMatte", json!({ "color": "#00ff00", "duration": { "seconds": 1.0 } })).unwrap();
+            let made = doc.preview_begin("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 1.0 } })).unwrap();
             let matte = made["item"].as_u64().unwrap();
             let rows = |value: &Value| value["rows"].as_array().unwrap().iter().filter_map(|row| row["item"].as_u64()).collect::<Vec<_>>();
             assert!(rows(&doc.preview_query("project.items", json!({ "recursive": true })).unwrap()).contains(&matte));
@@ -1442,7 +1444,7 @@ mod tests {
     fn preview_item_frame_draws_an_item_only_the_copy_has() {
         with_host("item", |_| {
             let (doc, ids) = rich();
-            let made = doc.preview_begin("item.newColorMatte", json!({ "color": "#00ff00", "duration": { "seconds": 1.0 } })).unwrap();
+            let made = doc.preview_begin("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 1.0 } })).unwrap();
             let matte = made["item"].as_u64().unwrap();
             assert!(doc.item_frame(matte, 0.0, 32).is_err(), "the document has no such item");
             let frame = doc.preview_item_frame(matte, 0.0, 32).unwrap();

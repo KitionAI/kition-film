@@ -7,7 +7,7 @@ test('F25 Nest preserves two colored shots through history, reopen, and actual e
   await film.command('file.newProject', { name: 'Nested colors' })
   const { sequence: outer } = await film.command('sequence.new', { name: 'Outer', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
   for (const [seconds, color] of [[0, '#ff0000'], [0.25, '#0000ff']]) {
-    const { item } = await film.command('item.newColorMatte', { color, duration: { seconds: 0.25 } })
+    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: { seconds: 0.25 } })
     await film.command('timeline.place', { item, seconds, track: 'V1' })
   }
   const before = await film.sequence()

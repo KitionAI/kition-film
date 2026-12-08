@@ -536,8 +536,9 @@ fn make_subsequence_loads_the_new_sequence_in_the_source_monitor() {
 fn nest_at_23_976_fps_keeps_the_length_of_what_it_nests() {
     let mut s = Session::default();
     s.execute("sequence.new", json!({"name": "Film", "fps": 23.976})).unwrap();
-    let long = s.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 4.0}})).unwrap()["item"].as_u64().unwrap();
-    let short = s.execute("item.newColorMatte", json!({"color": "#0000ff", "duration": {"seconds": 2.0}})).unwrap()["item"].as_u64().unwrap();
+    let long = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": {"seconds": 4.0}})).unwrap()["item"].as_u64().unwrap();
+    let short =
+        s.execute("item.newColorMatte", json!({"color": {"rgb": "#0000FF"}, "duration": {"seconds": 2.0}})).unwrap()["item"].as_u64().unwrap();
     s.execute("timeline.place", json!({"item": long, "track": "V1", "time": {"seconds": 0.0}})).unwrap();
     s.execute("timeline.place", json!({"item": short, "track": "V1", "time": {"seconds": 4.0}})).unwrap();
     let (first, second) = {
@@ -561,7 +562,8 @@ fn nest_at_23_976_fps_keeps_the_length_of_what_it_nests() {
 fn nest_of_less_than_a_frame_is_one_frame_long() {
     let mut s = Session::default();
     s.execute("sequence.new", json!({"name": "Film", "fps": 23.976})).unwrap();
-    let matte = s.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 4.0}})).unwrap()["item"].as_u64().unwrap();
+    let matte =
+        s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": {"seconds": 4.0}})).unwrap()["item"].as_u64().unwrap();
     s.execute("timeline.place", json!({"item": matte, "track": "V1", "time": {"seconds": 0.0}})).unwrap();
     let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id;
     s.edit_sequence("Sliver", |q, _, _| {

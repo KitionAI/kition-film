@@ -6,7 +6,7 @@ async function copiedLayers(film) {
   const { sequence } = await film.command('sequence.new', { name: 'Source', width: 64, height: 36, fps: 24, video: 2, audio: 1 })
   const sources = []
   for (const [track, color] of [['V1', '#ff0000'], ['V2', '#0000ff']]) {
-    const { item } = await film.command('item.newColorMatte', { color, duration: { seconds: 1 } })
+    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: { seconds: 1 } })
     await film.command('timeline.place', { item, track, time: { seconds: 0 } })
     sources.push(item)
   }

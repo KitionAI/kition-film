@@ -482,16 +482,7 @@
         "font": {"kind":"string","description":"The font family.","optional":true},
         "fontStyle": {"kind":"string","description":"The font style (`Bold`, `Italic`), as the font names it.","optional":true},
         "size": {"kind":"number","description":"The font size.","unit":"px","optional":true},
-        "fill": {
-          "tuple": [
-            {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
-            {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
-            {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
-            {"kind":"number","unit":"ratio","minimum":0,"maximum":1}
-          ],
-          "description": "The fill colour, `[r, g, b, a]` as fractions.",
-          "optional": true
-        },
+        "fill": {"type":"kdm.Color","description":"The fill colour.","optional":true},
         "fauxBold": {"kind":"boolean","optional":true},
         "fauxItalic": {"kind":"boolean","optional":true},
         "underline": {"kind":"boolean","optional":true},

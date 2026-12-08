@@ -76,7 +76,7 @@ fn item_commands_compare_explicit_selection_precedence_all_kinds_and_subclip_rou
             assert_eq!(spec.enabled, command != "edit.duplicate" || !selected.is_empty());
             assert!(spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none() && !spec.index_numbers && !spec.index_reversed);
             for item in [None, Some(Value::Null)].into_iter().chain(items.iter().flat_map(|id| [Some(json!(id)), Some(json!(*id as f64))])) {
-                let mut params = json!({"color":"#123456"});
+                let mut params = json!({"color":{"rgb":"#123456"}});
                 if let Some(item) = item {
                     params["item"] = item;
                 }

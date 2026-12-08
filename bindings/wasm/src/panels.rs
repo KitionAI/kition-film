@@ -650,7 +650,7 @@ mod tests {
     fn an_item_frame_is_at_most_2048_wide_and_four_megapixels() {
         // A DCI 4K sequence asked at 4096 px comes back at 2048 x 1080, red over its whole width.
         let mut doc = FilmDocument::create("Edit.kfilm", 4096, 2160).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 4.0 } })).unwrap();
         doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let sequence = doc.session.state.active_sequence.unwrap().0;
         let frame = doc.item_frame(sequence, 1.0, 4096).unwrap();
@@ -879,7 +879,7 @@ mod tests {
         assert_eq!(param(&fx, "motion", "scale")["value"], 50.0);
 
         doc.execute("effect.apply", json!({ "clips": [clip], "effect": "tint" })).unwrap();
-        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "tint", "param": "black", "value": "#336699" })).unwrap();
+        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "tint", "param": "black", "value": {"rgb": "#336699"} })).unwrap();
         let fx = doc.clip_effects(clip).unwrap();
         let effects = fx["effects"].as_array().unwrap();
         let tint = &effects[3];
@@ -888,7 +888,10 @@ mod tests {
         assert_eq!(indexes, [1, 2, 3, 0], "each keeps its index on the clip, which the commands take");
         assert_eq!(tint["intrinsic"], false);
         let black = param(&fx, "tint", "black");
-        assert_eq!((black["kind"].as_str(), black["value"].as_str(), black["default"].as_str()), (Some("color"), Some("#336699"), Some("#000000")));
+        assert_eq!(
+            (black["kind"].as_str(), &black["value"], &black["default"]),
+            (Some("color"), &json!({"rgb": "#336699"}), &json!({"rgb": "#000000"}))
+        );
 
         assert!(doc.clip_effects(9_999).is_err(), "an unknown clip");
     }
@@ -977,7 +980,7 @@ mod tests {
     #[test]
     fn a_render_scale_renders_smaller_and_scales_up() {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 4.0 } })).unwrap();
         doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let time = |doc: &FilmDocument| {
             (0..3)

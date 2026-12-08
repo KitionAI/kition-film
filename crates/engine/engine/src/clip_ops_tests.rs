@@ -18,7 +18,7 @@ fn demo() -> Session {
 fn n24_subclip_placement_uses_parent_dimensions_for_its_visible_picture() {
     let mut s = Session::default();
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
-    let parent = s.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 2}})).unwrap()["item"].clone();
+    let parent = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": {"seconds": 2}})).unwrap()["item"].clone();
     let subclip = s.execute("clip.makeSubclip", json!({"item": parent, "startFrame": 12, "endFrame": 24})).unwrap()["item"].clone();
     s.execute("timeline.place", json!({"item": subclip, "time": {"seconds": 0}})).unwrap();
     for frame in [0, 6, 11] {
@@ -721,7 +721,7 @@ fn frame_blending_renders_in_between_frames() {
 #[test]
 fn fit_and_fill_frame() {
     let mut s = demo();
-    let r = s.execute("item.newColorMatte", json!({"width": 960, "height": 1080, "color": "#ff0000"})).unwrap();
+    let r = s.execute("item.newColorMatte", json!({"width": 960, "height": 1080, "color": {"rgb": "#FF0000"}})).unwrap();
     let matte = r["item"].as_u64().unwrap();
     let r = s.execute("timeline.place", json!({"item": matte, "track": "V3", "time": {"seconds": 0.0}})).unwrap();
     let c = r["clips"][0].as_u64().unwrap();
@@ -1049,23 +1049,23 @@ fn subclip_source_monitor_trims_and_markers() {
 #[test]
 fn color_matte_color_changes_and_undoes() {
     let mut s = demo();
-    let matte = s.execute("item.newColorMatte", json!({"width": 64, "height": 36, "color": "#ff0000"})).unwrap()["item"].as_u64().unwrap();
+    let matte = s.execute("item.newColorMatte", json!({"width": 64, "height": 36, "color": {"rgb": "#FF0000"}})).unwrap()["item"].as_u64().unwrap();
     let px = |s: &Session| {
         let f = s.source(ItemId(matte)).unwrap().video_frame(kition_film_media::FrameRequest::full(Tick::ZERO)).unwrap();
         f.to_rgba8()[..3].to_vec()
     };
     assert_eq!(px(&s), [255, 0, 0]);
-    let r = s.execute("project.matteColor", json!({"item": matte, "color": "#0000ff"})).unwrap();
-    assert_eq!(r["color"], "#0000ff");
+    let r = s.execute("project.matteColor", json!({"item": matte, "color": {"rgb": "#0000FF"}})).unwrap();
+    assert_eq!(r["color"], json!({"rgb": "#0000FF"}));
     assert_eq!(px(&s), [0, 0, 255]);
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(px(&s), [255, 0, 0]);
     // the selected matte when no item is named; anything else is refused
     s.state.project_selection = vec![ItemId(matte)];
-    s.execute("project.matteColor", json!({"color": "#00ff00"})).unwrap();
+    s.execute("project.matteColor", json!({"color": {"rgb": "#00FF00"}})).unwrap();
     assert_eq!(px(&s), [0, 255, 0]);
     let bars = s.execute("item.newBarsAndTone", json!({})).unwrap()["item"].as_u64().unwrap();
-    assert!(s.execute("project.matteColor", json!({"item": bars, "color": "#00ff00"})).is_err());
+    assert!(s.execute("project.matteColor", json!({"item": bars, "color": {"rgb": "#00FF00"}})).is_err());
     assert!(s.execute("project.matteColor", json!({"item": matte, "color": "green"})).is_err());
 }
 
@@ -1113,7 +1113,7 @@ fn add_edit_cuts_only_the_selected_clips() {
 #[test]
 fn source_inspect_names_the_media_size_and_streams() {
     let mut s = demo();
-    let matte = s.execute("item.newColorMatte", json!({"width": 64, "height": 36, "color": "#ff0000"})).unwrap()["item"].as_u64().unwrap();
+    let matte = s.execute("item.newColorMatte", json!({"width": 64, "height": 36, "color": {"rgb": "#FF0000"}})).unwrap()["item"].as_u64().unwrap();
     s.execute("source.open", json!({"item": matte})).unwrap();
     let v = s.execute("source.inspect", json!({})).unwrap();
     assert_eq!((v["width"].as_u64(), v["height"].as_u64()), (Some(64), Some(36)));
@@ -1250,9 +1250,9 @@ fn n42_consolidation_preserves_distinct_media_formats_and_subclip_picture() {
     for (width, height, fps) in [(128, 72, 24), (64, 36, 60)] {
         let mut s = Session::default();
         s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
-        let first = s.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 1}})).unwrap()["item"].clone();
+        let first = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": {"seconds": 1}})).unwrap()["item"].clone();
         s.execute("sequence.new", json!({"width": width, "height": height, "fps": fps, "video": 1, "audio": 0})).unwrap();
-        let second = s.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 1}})).unwrap()["item"].clone();
+        let second = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": {"seconds": 1}})).unwrap()["item"].clone();
         s.execute("project.select", json!({"items": [second]})).unwrap();
         let duplicate = s.execute("edit.duplicate", json!({})).unwrap()["items"][0].clone();
         let subclip = s.execute("clip.makeSubclip", json!({"item": duplicate, "startFrame": 3, "endFrame": 9})).unwrap()["item"].clone();

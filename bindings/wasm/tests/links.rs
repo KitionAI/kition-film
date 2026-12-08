@@ -12,6 +12,6 @@ fn the_sample_links_its_clip_by_a_document_relative_path() {
     let mut doc = FilmDocument::open("Sample.kfilm", &bytes).unwrap();
     assert_eq!(doc.links_of(), json!([{ "id": "item:8", "kind": "media", "target": { "path": "../clips/bars.mp4" }, "text": "bars.mp4" }]));
     // A generator is no link.
-    doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 1.0 } })).unwrap();
+    doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 1.0 } })).unwrap();
     assert_eq!(doc.links_of().as_array().unwrap().len(), 1);
 }

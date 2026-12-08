@@ -61,7 +61,7 @@ pub struct CharStyle {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<f32>,
     /// Fill colour (sRGB, straight alpha).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", with = "kition_film_color::kdm::opt_rgba32")]
     pub fill: Option<[f32; 4]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub faux_bold: Option<bool>,

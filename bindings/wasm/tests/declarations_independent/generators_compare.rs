@@ -54,7 +54,7 @@ fn generator_paths_compare_every_default_and_explicit_dimension_combination() {
             for mask in 0..8 {
                 for floating in [false, true] {
                     for video in [false, true] {
-                        let mut params = json!({"duration":{"seconds": 1},"video":video,"audio":true,"name":"Generated","color":"#123456"});
+                        let mut params = json!({"duration":{"seconds": 1},"video":video,"audio":true,"name":"Generated","color":{"rgb":"#123456"}});
                         for (bit, param, value) in [(0, "width", 320), (1, "height", 180), (2, "fps", 25)] {
                             if mask & (1 << bit) != 0 {
                                 params[param] = if floating { json!(f64::from(value)) } else { json!(value) };

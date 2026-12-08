@@ -98,7 +98,7 @@ test('UI-R1 a .kfilm changed outside merges into the stored replica as one impor
   test.setTimeout(120_000)
   await film.open('&replica=1&checkpoints=1')
   // The person's edit, saved: the host keeps the replica, and a checkpoint of that version.
-  const { item } = await film.command('item.newColorMatte', { color: '#00ff00', duration: { seconds: 2 } })
+  const { item } = await film.command('item.newColorMatte', { color: { rgb: '#00FF00' }, duration: { seconds: 2 } })
   expect(typeof item).toBe('number')
   await save(film, page)
   expect(await page.evaluate(path => window.devHost.history.replica(path) != null, PATH), 'the save stored the replica').toBe(true)

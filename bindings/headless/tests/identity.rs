@@ -35,7 +35,7 @@ async fn launch(dir: &Path) -> HeadlessKit {
 /// A saved project: one sequence with a color matte on it, and an entry this build does not know.
 fn film() -> Vec<u8> {
     let mut doc = FilmDocument::create("Cut.kfilm", 1920, 1080).unwrap();
-    let matte = doc.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 2.0}})).unwrap();
+    let matte = doc.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": {"seconds": 2.0}})).unwrap();
     doc.execute("timeline.place", json!({"item": matte["item"], "track": "V1", "time": {"seconds": 0.0}})).unwrap();
     let saved = doc.save(None).unwrap();
     let mut parts = kition_film_format::container::read(&saved).unwrap();

@@ -35,7 +35,7 @@ fn run(doc: &mut FilmDocument, command: &str, params: Value) -> Result<Value, St
 
 /// A colour matte of `seconds`, placed on V1 at `at` seconds.
 fn matte(doc: &mut FilmDocument, color: &str, seconds: f64, at: f64) -> Result<(), String> {
-    let item = run(doc, "item.newColorMatte", json!({ "color": color, "duration": { "seconds": seconds } }))?;
+    let item = run(doc, "item.newColorMatte", json!({ "color": { "rgb": color }, "duration": { "seconds": seconds } }))?;
     run(doc, "timeline.place", json!({ "item": item["item"], "track": "V1", "time": { "seconds": at } }))?;
     Ok(())
 }

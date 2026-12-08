@@ -664,7 +664,9 @@ fn new_generator(s: &mut Session, g: Generator, name: &str, label: Label, p: &Va
 /// panel). Every clip of the matte follows; undo brings the old color back.
 fn set_matte_color(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "project.matteColor";
-    let color = str_p(p, "color").and_then(kition_film_color::parse_hex).ok_or_else(|| bad(CMD, "`color` must be #rrggbb"))?;
+    let color = kition_film_color::kdm::param(p.get("color").unwrap_or(&Value::Null)).map_err(|why| {
+        bad(CMD, format!("`color` is a kdm.Color such as {{\"rgb\": \"#336699\"}}, got {}: {why}", p.get("color").unwrap_or(&Value::Null)))
+    })?;
     let is_matte = |s: &Session, id: ItemId| {
         s.project
             .item(id)
@@ -688,7 +690,7 @@ fn set_matte_color(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({"item": item.0, "color": kition_film_color::to_hex(color)}))
+    Ok(json!({"item": item.0, "color": kition_film_color::kdm::json(color)}))
 }
 
 /// One audio clip of a placement: how many tracks below the destination it goes, and the source
@@ -1119,11 +1121,15 @@ fn build() -> Vec<CommandSpec> {
             Label::Lavender,
             p
         )),
-        cmd!("item.newColorMatte", "Color Matte…", ["File", "New"], None, r##"{"color":"#rrggbb","duration":ticks?}"##, always, |s, p| {
-            let c = str_p(p, "color").and_then(kition_film_color::parse_hex).unwrap_or([0.1, 0.1, 0.1, 1.0]);
+        cmd!("item.newColorMatte", "Color Matte…", ["File", "New"], None, r#"{"color":kdm.Color?,"duration":ticks?}"#, always, |s, p| {
+            let c = match p.get("color").filter(|c| !c.is_null()) {
+                None => [0.1, 0.1, 0.1, 1.0],
+                Some(c) => kition_film_color::kdm::param(c)
+                    .map_err(|why| bad("item.newColorMatte", format!("`color` is a kdm.Color such as {{\"rgb\": \"#336699\"}}, got {c}: {why}")))?,
+            };
             new_generator(s, Generator::ColorMatte { color: c }, "Color Matte", Label::Lavender, p)
         }),
-        cmd!("project.matteColor", "Color Matte Color…", [], None, r##"{"item":id?,"color":"#rrggbb"}"##, always, set_matte_color),
+        cmd!("project.matteColor", "Color Matte Color…", [], None, r#"{"item":id?,"color":kdm.Color}"#, always, set_matte_color),
         cmd!("item.newCountingLeader", "Universal Counting Leader…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
             Generator::CountingLeader,
@@ -2845,7 +2851,7 @@ fn build() -> Vec<CommandSpec> {
             "Set Effect Parameter",
             [],
             None,
-            r##"{"clip":id,"effect":"motion"|index,"param":str,"mask":n?,"value":num|[x,y]|"#rrggbb"|bool|path,"time":ticks|"frame":i64?,"merge":bool|str?,"begin":bool?}"##,
+            r##"{"clip":id,"effect":"motion"|index,"param":str,"mask":n?,"value":num|[x,y]|kdm.Color|bool|path,"time":ticks|"frame":i64?,"merge":bool|str?,"begin":bool?}"##,
             has_seq,
             |s, p| {
                 let c = clip_p(p, "clip").ok_or_else(|| bad("effect.setParam", "need `clip`"))?;
@@ -3401,7 +3407,19 @@ pub(crate) fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_p
         };
         return index.map(|i| ParamValue::Choice(i as u32)).ok_or_else(|| bad(cmd, format!("`{v}` is not one of {}", options.join(", "))));
     }
-    json_to_param(template, v).ok_or_else(|| bad(cmd, "value has the wrong type"))
+    json_to_param(template, v).ok_or_else(|| {
+        let form = match template {
+            ParamValue::Color(_) => "a kdm.Color such as {\"rgb\": \"#336699\"}",
+            ParamValue::Float(_) => "a number",
+            ParamValue::Vec2(_) => "[x, y]",
+            ParamValue::Bool(_) => "true or false",
+            ParamValue::Choice(_) => "one of the options",
+            ParamValue::Text(_) => "a string",
+            ParamValue::Path(_) => "a mask path",
+            ParamValue::Curve(_) => "curve points [[x, y], …]",
+        };
+        bad(cmd, format!("`value` is {form}, got {v}"))
+    })
 }
 
 pub(crate) fn json_to_param(template: &ParamValue, v: &Value) -> Option<ParamValue> {
@@ -3411,16 +3429,7 @@ pub(crate) fn json_to_param(template: &ParamValue, v: &Value) -> Option<ParamVal
             let a = v.as_array()?;
             ParamValue::Vec2(kition_film_geom::Vec2::new(a.first()?.as_f64()?, a.get(1)?.as_f64()?))
         }
-        ParamValue::Color(_) => match v {
-            Value::String(s) => ParamValue::Color(kition_film_color::parse_hex(s)?),
-            Value::Array(a) => ParamValue::Color([
-                a.first()?.as_f64()? as f32,
-                a.get(1)?.as_f64()? as f32,
-                a.get(2)?.as_f64()? as f32,
-                a.get(3).and_then(Value::as_f64).unwrap_or(1.0) as f32,
-            ]),
-            _ => return None,
-        },
+        ParamValue::Color(_) => ParamValue::Color(kition_film_color::kdm::param(v).ok()?),
         ParamValue::Bool(_) => ParamValue::Bool(v.as_bool()?),
         ParamValue::Choice(_) => ParamValue::Choice(v.as_u64()? as u32),
         ParamValue::Text(_) => ParamValue::Text(v.as_str()?.to_string()),
@@ -3807,7 +3816,7 @@ fn param_accepts(p: &kition_film_project::ParamDef) -> String {
             format!("number {min}–{max}{unit} (clamped), or true / false (default amount / off)")
         }
         K::Point => "[x, y]".into(),
-        K::Color => "\"#rrggbb\" or [r, g, b, a] (0–1)".into(),
+        K::Color => "a kdm.Color such as {\"rgb\": \"#336699\"}".into(),
         K::Bool => "true / false".into(),
         K::Angle => "number (degrees)".into(),
         K::Text => "string".into(),
@@ -3818,7 +3827,7 @@ fn param_accepts(p: &kition_film_project::ParamDef) -> String {
 }
 
 /// Set transition parameters from a JSON object (`{"direction": 1}` or `{"direction": "From East"}`,
-/// colours as `"#rrggbb"` or `[r,g,b]`, points as `[x,y]`). Floats are clamped to their range.
+/// colours as `kdm.Color`, points as `[x,y]`). Floats are clamped to their range.
 pub(crate) fn set_transition_params(e: &mut kition_film_project::EffectInstance, params: &Value, cmd: &str) -> Result<()> {
     use kition_film_project::{ParamKind as K, ParamValue as V};
     let Some(obj) = params.as_object() else { return Err(bad(cmd, "`params` must be an object")) };
@@ -4109,14 +4118,14 @@ pub fn inspect_project(s: &Session) -> Value {
 }
 
 /// A parameter value as the commands take it back (`effect.setParam` `value`): a number, `[x,
-/// y]` (an automatic coordinate is `null`), `"#rrggbb"` (`"#rrggbbaa"` when not opaque), a bool,
+/// y]` (an automatic coordinate is `null`), a `kdm.Color` (`{"rgb": "#rrggbb"}`), a bool,
 /// a choice index, a string, curve points `[[x, y], …]`, or a mask path.
 pub fn param_json(value: &ParamValue) -> Value {
     let number = |n: f64| if n.is_finite() { json!(n) } else { Value::Null };
     match value {
         ParamValue::Float(n) => number(*n),
         ParamValue::Vec2(point) => json!([number(point.x), number(point.y)]),
-        ParamValue::Color(color) => json!(kition_film_color::to_hex(*color)),
+        ParamValue::Color(color) => kition_film_color::kdm::json(*color),
         ParamValue::Bool(on) => json!(on),
         ParamValue::Choice(index) => json!(index),
         ParamValue::Text(text) => json!(text),

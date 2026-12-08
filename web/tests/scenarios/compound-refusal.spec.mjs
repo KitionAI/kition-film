@@ -4,7 +4,7 @@ test('F74 failed Automate to Sequence restores content and the full history when
   await film.open()
   await film.command('file.newProject', { name: 'Atomic automatic placement' })
   await film.command('sequence.new', { name: 'Before', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-  const { item } = await film.command('item.newColorMatte', { color: '#ff0000', duration: { seconds: 0.5 } })
+  const { item } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: { seconds: 0.5 } })
   await film.command('timeline.place', { item, time: { seconds: 0 } })
   const renamed = await film.commands(Array.from({ length: 205 }, (_, i) => ({ command: 'clip.rename', params: { item, name: `Take ${i}` } })))
   expect(renamed).toHaveLength(205)

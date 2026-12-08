@@ -70,7 +70,7 @@ fn multicam_project(doc: &mut FilmDocument) {
     let source =
         run(doc, "sequence.new", json!({"name": "Cameras", "width": 64, "height": 36, "fps": 24, "video": 2, "audio": 1}))["sequence"].clone();
     for (track, color) in [("V1", "#ff0000"), ("V2", "#0000ff")] {
-        let item = run(doc, "item.newColorMatte", json!({"color": color, "duration": {"seconds": 2}}))["item"].clone();
+        let item = run(doc, "item.newColorMatte", json!({"color": {"rgb": color}, "duration": {"seconds": 2}}))["item"].clone();
         run(doc, "timeline.place", json!({"item": item, "track": track, "time": {"seconds": 0}}));
     }
     new_sequence(doc);

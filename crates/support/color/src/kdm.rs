@@ -234,6 +234,21 @@ pub mod rgba32 {
     }
 }
 
+/// `#[serde(with = "kition_film_color::kdm::opt_rgba32", default)]` for an optional straight
+/// `[f32; 4]` colour stored as `kdm.Color` (left out when absent, with `skip_serializing_if`).
+pub mod opt_rgba32 {
+    use super::{KdmColor, from_kdm, to_kdm};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub fn serialize<S: Serializer>(c: &Option<[f32; 4]>, s: S) -> Result<S::Ok, S::Error> {
+        c.map(to_kdm).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[f32; 4]>, D::Error> {
+        Option::<KdmColor>::deserialize(d)?.map(|c| from_kdm(&c).map_err(serde::de::Error::custom)).transpose()
+    }
+}
+
 /// An 8-bit straight colour (`[r, g, b, a]`, each 0 to 255) as `kdm.Color`: `rgb`, with `alpha`
 /// (`a / 255`) when it is not opaque.
 pub fn to_kdm8(c: [u8; 4]) -> KdmColor {

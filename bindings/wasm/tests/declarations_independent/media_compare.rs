@@ -157,7 +157,7 @@ fn project_setting_patch_paths_match_the_blind_assigned_field_reading() {
 #[test]
 fn metadata_clip_parameter_holds_the_item_it_resolves() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"color":"#557799","duration":{"seconds": 1}})).unwrap()["item"].clone();
+    let item = doc.execute("item.newColorMatte", json!({"color":{"rgb": "#557799"},"duration":{"seconds": 1}})).unwrap()["item"].clone();
     let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 0}})).unwrap()["clips"][0].clone();
     let held = doc.under("metadata.set", &json!({"clip":clip,"field":"Description","value":"mine"})).unwrap().unwrap();
     let item_need = held.premises.iter().find(|need| need.id == item).expect("resolved source Item");

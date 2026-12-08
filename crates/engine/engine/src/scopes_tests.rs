@@ -6,7 +6,7 @@ use crate::Session;
 
 fn matte_sequence(hex: &str) -> Session {
     let mut s = Session::default();
-    let id = s.execute("item.newColorMatte", json!({"color": hex, "duration": {"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
+    let id = s.execute("item.newColorMatte", json!({"color": {"rgb": hex}, "duration": {"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     s.execute("sequence.newFromClip", json!({"items": [id]})).unwrap();
     assert!(s.active_sequence().is_some());
     s

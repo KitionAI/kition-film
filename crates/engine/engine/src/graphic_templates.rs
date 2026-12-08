@@ -238,12 +238,7 @@ fn control_value(it: &TrackItem, c: &TemplateControl, mt: Tick) -> Value {
             json!({"family": t, "style": style})
         }
         ParamValue::Text(t) => json!(t),
-        ParamValue::Color(c) => json!(format!(
-            "#{:02x}{:02x}{:02x}",
-            (c[0].clamp(0.0, 1.0) * 255.0).round() as u8,
-            (c[1].clamp(0.0, 1.0) * 255.0).round() as u8,
-            (c[2].clamp(0.0, 1.0) * 255.0).round() as u8
-        )),
+        ParamValue::Color(c) => kition_film_color::kdm::json(c),
         ParamValue::Vec2(v) => json!([v.x, v.y]),
         ParamValue::Bool(b) => json!(b),
         ParamValue::Float(f) => json!(f),
@@ -739,7 +734,7 @@ fn char_style_p(v: &Value) -> Result<CharStyle> {
             "fill" | "color" | "fillColor" | "fill_color" => {
                 c.fill = Some(match crate::commands::json_to_param(&ParamValue::Color([0.0; 4]), x) {
                     Some(ParamValue::Color(col)) => col,
-                    _ => return Err(bad("graphics.setCharStyle", "`color`: \"#rrggbb\" or [r,g,b,a]")),
+                    _ => return Err(bad("graphics.setCharStyle", format!("`style.{k}` is a kdm.Color such as {{\"rgb\": \"#336699\"}}, got {x}"))),
                 })
             }
             "bold" | "fauxBold" | "faux_bold" => c.faux_bold = x.as_bool(),
@@ -1215,7 +1210,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "graphics.setCharStyle",
             "Character Style",
             &[],
-            r##"{"clip":id?,"layer":n|name?,"start":char=0,"end":char=len,"style":{"font":str,"fontStyle":str,"size":px,"color":"#rrggbb","bold":bool,"italic":bool,"underline":bool,"tracking":n,"baselineShift":px,"caps":"normal|all caps|small caps"},"clear":bool? (remove styles from the range)}"##,
+            r##"{"clip":id?,"layer":n|name?,"start":char=0,"end":char=len,"style":{"font":str,"fontStyle":str,"size":px,"color":kdm.Color,"bold":bool,"italic":bool,"underline":bool,"tracking":n,"baselineShift":px,"caps":"normal|all caps|small caps"},"clear":bool? (remove styles from the range)}"##,
             has_graphic,
             set_char_style,
         ),

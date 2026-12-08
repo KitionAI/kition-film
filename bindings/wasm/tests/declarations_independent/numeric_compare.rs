@@ -22,7 +22,7 @@ fn native_scalar_id_spellings_have_identical_premises() {
     let cases = [
         ("sequence.new", "fromItem", source, json!({"name":"New"})),
         ("project.setMarks", "item", source, json!({"in":0})),
-        ("project.matteColor", "item", source, json!({"color":"#000000"})),
+        ("project.matteColor", "item", source, json!({"color":{"rgb": "#000000"}})),
         ("source.open", "item", source, json!({})),
         ("clip.rename", "clip", clip, json!({"name":"New"})),
         ("clip.rename", "item", source, json!({"name":"New"})),

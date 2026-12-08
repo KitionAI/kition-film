@@ -562,7 +562,7 @@ fn reviewed_effects_groups_name_registered_blind_paths() {
 #[test]
 fn mask_projection_matches_the_committed_source_and_mapping_reading() {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
-    let source = doc.execute("item.newColorMatte", json!({"color":"#557799","duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
+    let source = doc.execute("item.newColorMatte", json!({"color":{"rgb": "#557799"},"duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
     let clip = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
     // Reviewed correction, not a blind-row edit: the original fixture had neither
     // fitting nor a mask. render/src/lib.rs (motion_matrix) consumes sequence dimensions

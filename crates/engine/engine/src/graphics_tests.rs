@@ -111,7 +111,7 @@ fn typing_coalesces_into_one_undo_step_and_props_set() {
     }
     assert_eq!(s.history.undo.len(), before + 1, "one undo step for the typing session");
     assert_eq!(text_of(&layers(&s, clip)[0]), "Title");
-    s.execute("graphics.set", json!({"clip": clip.0, "props": {"font_style": "Bold", "fontSize": 140, "align": "center", "fill_color": "#ffcc00", "stroke": true, "caps": "small caps"}})).unwrap();
+    s.execute("graphics.set", json!({"clip": clip.0, "props": {"font_style": "Bold", "fontSize": 140, "align": "center", "fill_color": {"rgb": "#FFCC00"}, "stroke": true, "caps": "small caps"}})).unwrap();
     let l = &layers(&s, clip)[0];
     let LayerContent::Text(t) = &l.content else { panic!() };
     assert_eq!((t.style.as_str(), t.size, t.align, t.caps), ("Bold", 140.0, 1, 2));
@@ -176,7 +176,7 @@ fn graphic_renders_in_the_program_and_survives_save() {
     let mut s = demo();
     let r = s.execute("graphics.newText", json!({"text": "BIG", "size": 300, "position": [100, 500]})).unwrap();
     let clip = r["clip"].as_u64().unwrap();
-    s.execute("graphics.set", json!({"clip": clip, "props": {"fill_color": "#ff0000"}})).unwrap();
+    s.execute("graphics.set", json!({"clip": clip, "props": {"fill_color": {"rgb": "#FF0000"}}})).unwrap();
     let img = s.render_program(0.25).unwrap();
     let red = img.px.chunks(4).filter(|p| p[0] > 0.9 && p[1] < 0.05 && p[2] < 0.05).count();
     assert!(red > 200, "red text in the program: {red}");
@@ -643,7 +643,7 @@ fn path_shape_points_are_frame_pixels() {
     s.execute("sequence.new", json!({"name": "Path", "fps": 24, "width": 1920, "height": 1080, "video": 1, "audio": 1})).unwrap();
     let r = s.execute("graphics.newShape", json!({"shape": "path", "points": [[960, 300], [1200, 780], [720, 780]]})).unwrap();
     let clip = ClipId(r["clip"].as_u64().unwrap());
-    s.execute("graphics.set", json!({"clip": clip.0, "props": {"fill_color": "#ff0000"}})).unwrap();
+    s.execute("graphics.set", json!({"clip": clip.0, "props": {"fill_color": {"rgb": "#FF0000"}}})).unwrap();
     let img = s.render_program(0.25).unwrap();
     let inside = frame_px(&img, 960.0, 650.0, 0.25);
     assert!(inside[0] > 0.9 && inside[1] < 0.05 && inside[3] > 0.99, "the triangle's middle is red: {inside:?}");
@@ -671,7 +671,7 @@ fn outer_stroke_without_fill_draws_only_the_outline() {
         let clip = r["clip"].as_u64().unwrap();
         s.execute(
             "graphics.set",
-            json!({"clip": clip, "props": {"fill": false, "stroke": true, "stroke_color": "#00ff00", "stroke_width": 20, "stroke_type": kind}}),
+            json!({"clip": clip, "props": {"fill": false, "stroke": true, "stroke_color": {"rgb": "#00FF00"}, "stroke_width": 20, "stroke_type": kind}}),
         )
         .unwrap();
         let img = s.render_program(0.25).unwrap();

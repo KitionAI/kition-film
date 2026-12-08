@@ -18,9 +18,9 @@ fn run(doc: &mut FilmDocument, command: &str, params: Value) -> Value {
 /// A 320 x 180 sequence that is red for its first second and blue for its second.
 fn film() -> FilmDocument {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
-    let red = run(&mut doc, "item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 1 } }));
+    let red = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 1 } }));
     run(&mut doc, "timeline.place", json!({ "item": red["item"], "track": "V1", "time": { "seconds": 0 } }));
-    let blue = run(&mut doc, "item.newColorMatte", json!({ "color": "#0000ff", "duration": { "seconds": 1 } }));
+    let blue = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": { "seconds": 1 } }));
     run(&mut doc, "timeline.place", json!({ "item": blue["item"], "track": "V1", "time": { "seconds": 1 } }));
     doc
 }

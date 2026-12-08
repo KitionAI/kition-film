@@ -239,7 +239,7 @@ fn template_export_install_apply_round_trip() {
     let a = s2
         .execute(
             "graphics.template.apply",
-            json!({"template": "Show Lower Third", "values": {"Headline": "Breaking News", "Box Color": "#ff0000", "headline_size": 500}}),
+            json!({"template": "Show Lower Third", "values": {"Headline": "Breaking News", "Box Color": {"rgb": "#FF0000"}, "headline_size": 500}}),
         )
         .unwrap();
     assert_eq!(s2.history.undo.len(), undo_before + 1, "one undo step");
@@ -249,7 +249,7 @@ fn template_export_install_apply_round_trip() {
     assert_eq!(it.graphic.as_ref().unwrap().roll.mode, kition_film_project::RollMode::CrawlLeft);
     let ctl = s2.execute("graphics.template.controls", json!({"clip": c2.0})).unwrap();
     assert_eq!(ctl["controls"][0]["value"], "Breaking News");
-    assert_eq!(ctl["controls"][2]["value"], "#ff0000");
+    assert_eq!(ctl["controls"][2]["value"], json!({"rgb": "#FF0000"}));
     assert_eq!(ctl["controls"][3]["value"], 200.0, "slider clamped to its range");
     s2.execute("graphics.template.set", json!({"clip": c2.0, "control": "Show Subhead", "value": false})).unwrap();
     let ctl = s2.execute("graphics.template.controls", json!({"clip": c2.0})).unwrap();
@@ -420,8 +420,11 @@ fn pins_follow_text_growth() {
 fn character_styles_follow_edits() {
     let mut s = demo("gt-chars");
     let c = clip_of(&s.execute("graphics.newText", json!({"text": "Hello World"})).unwrap());
-    s.execute("graphics.setCharStyle", json!({"clip": c.0, "start": 6, "end": 11, "style": {"bold": true, "color": "#ff0000", "size": 140}}))
-        .unwrap();
+    s.execute(
+        "graphics.setCharStyle",
+        json!({"clip": c.0, "start": 6, "end": 11, "style": {"bold": true, "color": {"rgb": "#FF0000"}, "size": 140}}),
+    )
+    .unwrap();
     let st = s.execute("graphics.list", json!({"clip": c.0})).unwrap()["layers"][0]["styles"].clone();
     assert_eq!(st, json!([{"start": 6, "end": 11, "fauxBold": true, "fill": [1.0, 0.0, 0.0, 1.0], "size": 140.0}]));
     s.execute("graphics.setText", json!({"clip": c.0, "text": "Oh, Hello World"})).unwrap();
