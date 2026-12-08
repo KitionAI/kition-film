@@ -512,7 +512,7 @@ pub fn description(id: &str) -> &'static str {
             "Adds a shape layer (`shape` rectangle|ellipse|polygon|path with `points`) to graphic `clip`, or a new graphic clip `duration` long (default 5 seconds) at the playhead. A rectangle, ellipse or polygon takes `frame` {x,y,width,height} (x, y its top-left corner); a path takes `points` in frame pixels and sits at `position`, else at the centre of its points."
         }
         "graphics.newText" => {
-            "Adds a text layer with `text`, `fontSize` px, font and `position` (point text) or `frame` {x,y,width,height} (paragraph text) to graphic `clip`, or a new graphic clip `duration` long (default 5 seconds) at the playhead or `time` (`newClip`). Answers the clip and layer."
+            "Adds a text layer with `text`, `fontSize` px, font and `position` (point text) or `frame` {x,y,width,height} (paragraph text; no height: as tall as the text) to graphic `clip`, or a new graphic clip `duration` long (default 5 seconds) at the playhead or `time` (`newClip`). Answers the clip and layer."
         }
         "graphics.newVerticalText" => {
             "Adds a vertical text layer (top-to-bottom) with `text` and `fontSize` at `position` to graphic `clip`, or a new graphic clip at the playhead or `time`."

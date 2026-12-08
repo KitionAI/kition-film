@@ -1544,4 +1544,23 @@ mod write_back {
         let layer = &s.execute("graphics.list", json!({"clip": made["clip"]})).unwrap()["layers"][0];
         assert!((layer["scale"].as_f64().unwrap() - 0.8).abs() < 1e-6, "{layer}");
     }
+
+    #[test]
+    fn a_paragraph_frame_with_automatic_height_read_makes_the_same_frame() {
+        let mut s = demo();
+        // no height: the box is as tall as its text, and graphics.list leaves the height out
+        let frame = json!({"x": 300.0, "y": 200.0, "width": 640.0});
+        let made = s.execute("graphics.newText", json!({"text": "Frame", "frame": frame, "newClip": true})).unwrap();
+        let list = s.execute("graphics.list", json!({"clip": made["clip"]})).unwrap();
+        let layer = &list["layers"][0];
+        assert_eq!(layer["textType"], "paragraph", "{layer}");
+        assert_eq!(layer["frame"], frame, "graphics.list reads the frame graphics.newText took");
+        let again = s.execute("graphics.newText", json!({"text": "Frame", "frame": layer["frame"].clone(), "newClip": true})).unwrap();
+        let read = s.execute("graphics.list", json!({"clip": again["clip"]})).unwrap()["layers"][0].clone();
+        assert_eq!(read["frame"], frame);
+        assert_eq!(read["textType"], "paragraph");
+        // a height of 0 or below is still refused: leave it out for the automatic height
+        let refused = s.execute("graphics.newText", json!({"text": "Frame", "frame": {"x": 0, "y": 0, "width": 100, "height": 0}, "newClip": true}));
+        assert!(refused.is_err());
+    }
 }

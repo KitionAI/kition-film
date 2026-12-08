@@ -79,7 +79,7 @@ The Timecode and Clip Name effects also draw with the text engine.
 
 | Command | Menu / shortcut | Params |
 |---|---|---|
-| `graphics.newText` | Graphics and Titles ▸ New Layer ▸ Text (⌘T) | `text`, `position` (point text), `frame` (`{x, y, width, height}`: paragraph text in this frame, `x`, `y` its top-left corner), `clip` (add to this graphic), `vertical`, `fontSize`, `fontFamily`, `fontStyle`, `duration` (5 seconds), `track`, `time` (ticks, `{"seconds": x}` or `{"frames": n}`) |
+| `graphics.newText` | Graphics and Titles ▸ New Layer ▸ Text (⌘T) | `text`, `position` (point text), `frame` (`{x, y, width, height}`: paragraph text in this frame, `x`, `y` its top-left corner; without `height` the box is as tall as its text), `clip` (add to this graphic), `vertical`, `fontSize`, `fontFamily`, `fontStyle`, `duration` (5 seconds), `track`, `time` (ticks, `{"seconds": x}` or `{"frames": n}`) |
 | `graphics.newVerticalText` | New Layer ▸ Vertical Text | as `graphics.newText`; characters stack top to bottom, paragraphs are columns right to left |
 | `graphics.newRectangle`, `graphics.newEllipse`, `graphics.newPolygon` | New Layer ▸ Rectangle (⌥⌘R), Ellipse (⌥⌘E), Polygon | `frame` (`{x, y, width, height}`, `x`, `y` the top-left corner; 400×200, polygon 300×300, at the centre by default), `clip`, `time`; polygon `sides` (6) |
 | `graphics.newFromFile` | New Layer ▸ From file… | `path` — imports the image or video and places it above the clips at the playhead (a separate clip; graphics have no media layers yet) |
@@ -100,7 +100,7 @@ The Timecode and Clip Name effects also draw with the text engine.
 | `graphics.selectNextLayer`, `graphics.selectPreviousLayer` | Select ▸ Select Next / Previous Layer (⌥⌘], ⌥⌘[) | cycles the selected layer |
 | `graphics.resetAllParameters` | Reset All Parameters | `layers` (default: the selected layers, else all) — appearance, text formatting and transform back to defaults; text, shape and geometry kept |
 | `graphics.resetDuration` | Reset Duration | `seconds` (5), limited by the next clip on the track |
-| `graphics.list` | (query) | `clip` — layers with names, kinds, text, `textType` (point / paragraph), `frame` (paragraph text: `{x, y, width, height}` as graphics.newText takes it), `overflow` (the box hides text), position, origin, scale and on-canvas quads; a member that does not apply is left out |
+| `graphics.list` | (query) | `clip` — layers with names, kinds, text, `textType` (point / paragraph), `frame` (paragraph text: `{x, y, width, height}` as graphics.newText takes it; no `height` when the box is as tall as its text), `overflow` (the box hides text), position, origin, scale and on-canvas quads; a member that does not apply is left out |
 | `font.list` | (query) | `system` (scan system font folders, default true) — families and styles |
 
 Without `clip`, commands use the selected graphic clip, else the topmost graphic clip under the

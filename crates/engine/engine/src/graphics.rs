@@ -87,12 +87,31 @@ pub(crate) fn vec2_p(p: &Value, k: &str) -> Option<Vec2> {
 /// its top-left corner): its top-left corner and its size. A number there is refused with the way
 /// to write a start time (`time`, which takes `{"frames": n}`).
 pub(crate) fn frame_p(p: &Value, cmd: &str) -> Result<Option<(Vec2, Vec2)>> {
+    frame_of(p, cmd, false)
+}
+
+/// A paragraph text's frame for graphics.newText: [`frame_p`], where `height` may be left out for
+/// an automatic height (the box as tall as its text), which comes back as height 0. graphics.list
+/// reads such a frame without `height`, so what it reads goes back unchanged.
+fn text_frame_p(p: &Value, cmd: &str) -> Result<Option<(Vec2, Vec2)>> {
+    frame_of(p, cmd, true)
+}
+
+fn frame_of(p: &Value, cmd: &str, automatic_height: bool) -> Result<Option<(Vec2, Vec2)>> {
     let Some(v) = p.get("frame").filter(|v| !v.is_null()) else { return Ok(None) };
-    let how = r#"`frame` is the position and size {"x": px, "y": px, "width": px, "height": px}; the start is `time` (ticks, {"seconds": x} or {"frames": n})"#;
+    let how = if automatic_height {
+        r#"`frame` is the position and size {"x": px, "y": px, "width": px, "height": px?} (no height: as tall as the text); the start is `time` (ticks, {"seconds": x} or {"frames": n})"#
+    } else {
+        r#"`frame` is the position and size {"x": px, "y": px, "width": px, "height": px}; the start is `time` (ticks, {"seconds": x} or {"frames": n})"#
+    };
     let o = v.as_object().ok_or_else(|| bad(cmd, format!("{how}, got {v}")))?;
     let n = |k: &str| o.get(k).and_then(Value::as_f64).filter(|x| x.is_finite());
-    match (n("x"), n("y"), n("width"), n("height")) {
-        (Some(x), Some(y), Some(w), Some(h)) if w > 0.0 && h > 0.0 => Ok(Some((Vec2::new(x, y), Vec2::new(w, h)))),
+    let height = match o.get("height") {
+        None if automatic_height => Some(0.0),
+        _ => n("height").filter(|h| *h > 0.0),
+    };
+    match (n("x"), n("y"), n("width"), height) {
+        (Some(x), Some(y), Some(w), Some(h)) if w > 0.0 => Ok(Some((Vec2::new(x, y), Vec2::new(w, h)))),
         _ => Err(bad(cmd, format!("{how} (width and height above 0), got {v}"))),
     }
 }
@@ -394,10 +413,14 @@ fn list_layers(s: &Session, clip: ClipId) -> Result<Value> {
                 row["textType"] = json!(t);
             }
             // Paragraph text's frame as graphics.newText takes it: the top-left corner (Position
-            // less the Anchor Point) and the box's size; scale and rotation apply on top.
+            // less the Anchor Point) and the box's size; scale and rotation apply on top. An
+            // automatic height (the box as tall as its text) is left out.
             if let Some([width, height]) = text_box {
                 let (x, y) = (sp.transform.position.x - sp.transform.anchor.x, sp.transform.position.y - sp.transform.anchor.y);
-                row["frame"] = json!({"x": x, "y": y, "width": width, "height": height});
+                row["frame"] = json!({"x": x, "y": y, "width": width});
+                if height > 0.0 {
+                    row["frame"]["height"] = json!(height);
+                }
             }
             if let Some(o) = overflow {
                 row["overflow"] = json!(o);
@@ -808,7 +831,7 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Vertical Text",
             &["Graphics and Titles", "New Layer"],
             None,
-            r#"{"text":str="New Text","position":[x,y]?,"frame":{"x":px,"y":px,"width":px,"height":px}? (a vertical layer is point text at the frame's top-left corner),"clip":id?,"newClip":bool?,"fontSize":px=100,"fontFamily":str?,"fontStyle":str?,"duration":ticks?,"track":index?,"time":ticks?,"timecode":str?}"#,
+            r#"{"text":str="New Text","position":[x,y]?,"frame":{"x":px,"y":px,"width":px,"height":px?}? (a vertical layer is point text at the frame's top-left corner),"clip":id?,"newClip":bool?,"fontSize":px=100,"fontFamily":str?,"fontStyle":str?,"duration":ticks?,"track":index?,"time":ticks?,"timecode":str?}"#,
             has_seq,
             |s, p| {
                 let mut p = if p.is_object() { p.clone() } else { json!({}) };
@@ -996,10 +1019,10 @@ pub fn commands() -> Vec<CommandSpec> {
             "Text",
             &["Graphics and Titles", "New Layer"],
             Some("Cmd+T"),
-            r#"{"text":str="New Text","position":[x,y]? (point text: its alignment point on the first baseline),"frame":{"x":px,"y":px,"width":px,"height":px}? (paragraph text wrapped in this frame, x and y its top-left corner; a vertical layer is point text at the frame's corner),"clip":id?,"newClip":bool?,"vertical":bool=false,"fontSize":px=100,"fontFamily":str?,"fontStyle":str?,"duration":ticks?,"track":index?,"time":ticks?,"timecode":str?}"#,
+            r#"{"text":str="New Text","position":[x,y]? (point text: its alignment point on the first baseline),"frame":{"x":px,"y":px,"width":px,"height":px?}? (paragraph text wrapped in this frame, x and y its top-left corner; no height: as tall as the text; a vertical layer is point text at the frame's corner),"clip":id?,"newClip":bool?,"vertical":bool=false,"fontSize":px=100,"fontFamily":str?,"fontStyle":str?,"duration":ticks?,"track":index?,"time":ticks?,"timecode":str?}"#,
             has_seq,
             |s, p| {
-                let frame = frame_p(p, "graphics.newText")?;
+                let frame = text_frame_p(p, "graphics.newText")?;
                 if frame.is_some() && p.get("position").is_some_and(|v| !v.is_null()) {
                     return Err(bad("graphics.newText", "give `position` (point text) or `frame` (paragraph text), not both"));
                 }
@@ -1013,8 +1036,10 @@ pub fn commands() -> Vec<CommandSpec> {
                 let vertical = p.get("vertical").and_then(Value::as_bool) == Some(true);
                 let mut layer = if vertical { graphic::new_vertical_text_layer(&text, pos, size) } else { new_text_layer(&text, pos, size) };
                 if let Some((_, b)) = frame.filter(|_| !vertical) {
-                    for (id, v) in [("boxWidth", b.x), ("boxHeight", b.y)] {
-                        layer.params.insert(id.into(), Param::new(ParamValue::Float(v.clamp(1.0, 100_000.0))));
+                    // a height of 0 is the automatic height: the box is as tall as its text
+                    let height = if b.y > 0.0 { b.y.clamp(1.0, 100_000.0) } else { 0.0 };
+                    for (id, v) in [("boxWidth", b.x.clamp(1.0, 100_000.0)), ("boxHeight", height)] {
+                        layer.params.insert(id.into(), Param::new(ParamValue::Float(v)));
                     }
                 }
                 layer.params.insert("ligatures".into(), Param::new(ParamValue::Bool(gp.ligatures)));

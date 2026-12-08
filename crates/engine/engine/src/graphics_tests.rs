@@ -613,7 +613,8 @@ fn a_layer_saved_before_the_box_height_existed_can_still_get_one() {
     })
     .unwrap();
     let list = s.execute("graphics.list", json!({"clip": clip.0})).unwrap();
-    assert_eq!([&list["layers"][0]["frame"]["width"], &list["layers"][0]["frame"]["height"]], [&json!(500.0), &json!(0.0)], "as tall as its text");
+    assert_eq!(list["layers"][0]["frame"]["width"], json!(500.0));
+    assert!(list["layers"][0]["frame"].get("height").is_none(), "as tall as its text: the height is left out");
     assert_eq!(list["layers"][0]["overflow"], false);
     s.execute("graphics.set", json!({"clip": clip.0, "props": {"boxHeight": 100}})).unwrap();
     assert_eq!(s.execute("graphics.list", json!({"clip": clip.0})).unwrap()["layers"][0]["frame"]["height"], json!(100.0));
