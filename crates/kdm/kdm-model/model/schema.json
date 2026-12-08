@@ -391,8 +391,8 @@
         "loudness": {
           "members": {
             "enabled": {"kind":"boolean"},
-            "measuredLufs": {"kind":"number","description":"LUFS.","optional":true},
-            "targetLufs": {"kind":"number","description":"LUFS.","optional":true},
+            "measured": {"kind":"number","unit":"LUFS","description":"Integrated loudness the last Auto-Match measured, before its gain.","optional":true},
+            "target": {"kind":"number","unit":"LUFS","description":"The target the last Auto-Match used.","optional":true},
             "gain": {"kind":"number","unit":"dB"}
           }
         },

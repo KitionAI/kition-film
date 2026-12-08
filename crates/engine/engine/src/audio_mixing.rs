@@ -317,7 +317,7 @@ fn auto_match(s: &mut Session, p: &Value) -> Result<Value> {
         let measured = l - current;
         let gain = kition_film_audio_dsp::normalize_gain_db(measured, target);
         matches.push((it.id, measured, target, gain));
-        report.push(json!({"clip": it.id.0, "measuredLufs": measured, "targetLufs": target, "gain": gain}));
+        report.push(json!({"clip": it.id.0, "measured": measured, "target": target, "gain": gain}));
     }
     if matches.is_empty() {
         return Err(bad(cmd, "no clips with an audio type and audible audio in the selection"));
@@ -326,8 +326,8 @@ fn auto_match(s: &mut Session, p: &Value) -> Result<Value> {
     update(s, cmd, "Auto-Match Loudness", None, &ids, |it, e| {
         if let (Some(st), Some(m)) = (e.as_mut(), matches.iter().find(|m| m.0 == it.id)) {
             st.loudness.enabled = true;
-            st.loudness.measured_lufs = Some(m.1);
-            st.loudness.target_lufs = Some(m.2);
+            st.loudness.measured = Some(m.1);
+            st.loudness.target = Some(m.2);
             st.loudness.gain = m.3;
         }
         Ok(())

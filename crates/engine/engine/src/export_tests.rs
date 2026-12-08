@@ -565,7 +565,7 @@ fn ranges_resolve_and_sidecar_captions_are_written() {
     let res = s.execute("export.resolve", json!({"preset": "YouTube 2160p 4K Ultra HD"})).unwrap();
     assert_eq!(res["output"]["width"], 3840);
     assert!(res["summary"]["video"].as_str().unwrap().contains("3840x2160"));
-    assert!(res["summary"]["estimated_bytes"].as_u64().unwrap() > 1_000_000);
+    assert!(res["summary"]["estimatedSize"].as_u64().unwrap() > 1_000_000);
     // caption sidecar next to the output
     s.execute("caption.add", json!({"time": {"seconds": 1.5}, "duration": {"seconds": 1.0}, "text": "Hello sidecar"})).unwrap();
     let out = dir.path("cap.wav");

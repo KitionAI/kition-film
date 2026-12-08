@@ -143,17 +143,17 @@ pub struct Loudness {
     pub enabled: bool,
     /// Integrated loudness measured by the last Auto-Match (LUFS, before the match gain).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub measured_lufs: Option<f64>,
+    pub measured: Option<f64>,
     /// Target used by the last Auto-Match.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_lufs: Option<f64>,
+    pub target: Option<f64>,
     /// Gain the match applied (dB); part of the clip gain while the section is on.
     pub gain: f64,
 }
 
 impl Default for Loudness {
     fn default() -> Self {
-        Loudness { enabled: true, measured_lufs: None, target_lufs: None, gain: 0.0 }
+        Loudness { enabled: true, measured: None, target: None, gain: 0.0 }
     }
 }
 
@@ -330,7 +330,7 @@ impl AudioMixing {
     fn settings_value(&self) -> Value {
         let mut v = self.to_value();
         if let Some(loudness) = v.get_mut("loudness").and_then(Value::as_object_mut) {
-            for key in ["measuredLufs", "targetLufs"] {
+            for key in ["measured", "target"] {
                 loudness.entry(key).or_insert(Value::Null);
             }
         }
@@ -784,8 +784,8 @@ pub fn with_preset(current: Option<&AudioMixing>, preset: &Preset) -> AudioMixin
     let mut s = preset.settings.clone();
     s.preset = preset.name.clone();
     if let Some(c) = current.filter(|c| c.kind == preset.kind) {
-        s.loudness.measured_lufs = c.loudness.measured_lufs;
-        s.loudness.target_lufs = c.loudness.target_lufs;
+        s.loudness.measured = c.loudness.measured;
+        s.loudness.target = c.loudness.target;
         s.loudness.gain = c.loudness.gain;
         s.volume = c.volume.clone();
         s.mute = c.mute;

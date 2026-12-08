@@ -19,7 +19,9 @@ use crate::{ExportError, ExportSettings, Result};
 /// What loudness normalization measured and did.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize)]
 pub struct LoudnessReport {
-    pub measured_lufs: f64,
+    /// Integrated loudness, LUFS.
+    pub measured: f64,
+    /// The gain applied, dB.
     pub gain: f64,
 }
 
@@ -53,7 +55,7 @@ impl AudioOut {
         let ln = &settings.effects.loudness;
         let limiter = ln.enabled.then(|| {
             let mut l = Limiter::new(sr as f32, r.channels as usize);
-            l.set_param("ceiling", ln.true_peak_dbtp.clamp(-24.0, 0.0) as f32);
+            l.set_param("ceiling", ln.true_peak.clamp(-24.0, 0.0) as f32);
             l.set_param("true_peak", 1.0);
             l.set_param("release", 80.0);
             l.reset();
@@ -83,9 +85,9 @@ impl AudioOut {
             pos += n as i64;
         }
         let measured = meter.integrated();
-        let gain = kition_film_audio_dsp::normalize_gain_db(measured, ln.target_lufs);
+        let gain = kition_film_audio_dsp::normalize_gain_db(measured, ln.target);
         self.gain = 10f64.powf(gain / 20.0) as f32;
-        self.loudness = Some(LoudnessReport { measured_lufs: measured, gain });
+        self.loudness = Some(LoudnessReport { measured, gain });
         Ok(())
     }
 

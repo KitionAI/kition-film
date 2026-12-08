@@ -247,18 +247,15 @@ fn auto_match_hits_the_target_loudness() {
             .unwrap();
         }
         if let Some(t) = target {
-            s.execute("prefs.set", json!({"key": "audio.dialogueTargetLufs", "value": t})).unwrap();
+            s.execute("prefs.set", json!({"key": "audio.dialogueTarget", "value": t})).unwrap();
         }
         let want = target.unwrap_or(-23.0);
         let r = s.execute("audioMixing.autoMatch", json!({"clips": [c.0]})).unwrap();
         let got = lufs(&mix(&s, 0, 12 * SR as usize, 48_000));
-        println!(
-            "auto-match: measured {:.2} LUFS → mix {got:.3} LUFS (target {want}), chain {chain}",
-            r["clips"][0]["measuredLufs"].as_f64().unwrap()
-        );
+        println!("auto-match: measured {:.2} LUFS → mix {got:.3} LUFS (target {want}), chain {chain}", r["clips"][0]["measured"].as_f64().unwrap());
         assert!((got - want).abs() <= 0.5, "mix {got} LUFS, target {want}");
         let st = item(&s, c).audio_mixing.unwrap();
-        assert_eq!(st.loudness.target_lufs, Some(want));
+        assert_eq!(st.loudness.target, Some(want));
         assert!((item(&s, c).gain - st.loudness.gain).abs() < 1e-9, "match gain is clip gain");
         // matching again is stable; switching Loudness off removes the gain
         s.execute("audioMixing.autoMatch", json!({"clips": [c.0]})).unwrap();
@@ -286,7 +283,7 @@ fn auto_match_measures_a_mono_clip_as_one_channel() {
     }
     let measured = |s: &mut Session, c: ClipId| {
         let r = s.execute("audioMixing.autoMatch", json!({"clips": [c.0], "target": -23.0})).unwrap();
-        r["clips"][0]["measuredLufs"].as_f64().unwrap()
+        r["clips"][0]["measured"].as_f64().unwrap()
     };
     let (two, one) = (measured(&mut s, stereo), measured(&mut s, mono));
     let mut file = LoudnessMeter::new(SR as f64, 1);

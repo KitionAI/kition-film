@@ -156,7 +156,7 @@ pub enum AudioCodec {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct AudioSettings {
     pub codec: AudioCodec,
     /// Output sample rate (None = the sequence's).
@@ -225,7 +225,7 @@ impl Placement {
 
 /// Export ▸ Effects ▸ Image Overlay.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct ImageOverlay {
     pub enabled: bool,
     /// PNG / JPEG file.
@@ -247,7 +247,7 @@ impl Default for ImageOverlay {
 
 /// Export ▸ Effects ▸ Name Overlay / Timecode Overlay.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct TextOverlay {
     pub enabled: bool,
     /// Name overlay: the text (prefix + suffix in one). Timecode overlay: an optional prefix.
@@ -268,7 +268,7 @@ impl Default for TextOverlay {
 
 /// Export ▸ Effects ▸ Video Limiter: keeps luma inside a legal range.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct VideoLimiter {
     pub enabled: bool,
     /// Luma floor and ceiling in percent of the video range (0 % = black, 100 % = white).
@@ -284,24 +284,24 @@ impl Default for VideoLimiter {
 
 /// Export ▸ Effects ▸ Loudness Normalization (ITU-R BS.1770-4 integrated loudness).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct LoudnessNormalization {
     pub enabled: bool,
     /// Target integrated loudness (LUFS).
-    pub target_lufs: f64,
+    pub target: f64,
     /// True-peak ceiling (dBTP) enforced by a look-ahead limiter.
-    pub true_peak_dbtp: f64,
+    pub true_peak: f64,
 }
 
 impl Default for LoudnessNormalization {
     fn default() -> Self {
-        LoudnessNormalization { enabled: false, target_lufs: -23.0, true_peak_dbtp: -2.0 }
+        LoudnessNormalization { enabled: false, target: -23.0, true_peak: -2.0 }
     }
 }
 
 /// Export ▸ Effects.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct ExportEffects {
     pub image_overlay: ImageOverlay,
     pub name_overlay: TextOverlay,
@@ -318,7 +318,7 @@ impl ExportEffects {
 
 /// Export ▸ Metadata (written to the MP4 / QuickTime `udta`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct ExportMetadata {
     pub title: String,
     pub creator: String,
@@ -481,12 +481,13 @@ impl ExportSettings {
 
 /// The Export-mode Summary panel: one line each for the output video, audio and format.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Summary {
     pub format: String,
     pub video: String,
     pub audio: String,
-    pub estimated_bytes: u64,
-    pub estimated_size: String,
+    /// The estimated file size, whole bytes; an editor shows it in KB, MB or GB.
+    pub estimated_size: u64,
 }
 
 impl ExportSettings {
@@ -564,8 +565,8 @@ impl ExportSettings {
             _ => "",
         };
         let format = if container.is_empty() { self.format.label().to_string() } else { format!("{} ({container})", self.format.label()) };
-        let estimated_bytes = self.estimate_bytes(seq_w, seq_h, seq_rate, seq_sr, duration);
-        Summary { format, video, audio, estimated_bytes, estimated_size: format_bytes(estimated_bytes) }
+        let estimated_size = self.estimate_bytes(seq_w, seq_h, seq_rate, seq_sr, duration);
+        Summary { format, video, audio, estimated_size }
     }
 }
 

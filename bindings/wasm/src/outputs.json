@@ -531,7 +531,7 @@
      "audio": {
       "additionalProperties": true,
       "properties": {
-       "bitrate_kbps": {
+       "bitrateKbps": {
         "type": "integer"
        },
        "bits": {
@@ -543,7 +543,7 @@
        "codec": {
         "type": "string"
        },
-       "sample_rate": {
+       "sampleRate": {
         "type": "json"
        }
       },
@@ -567,7 +567,7 @@
      "effects": {
       "additionalProperties": true,
       "properties": {
-       "image_overlay": {
+       "imageOverlay": {
         "additionalProperties": true,
         "properties": {
          "enabled": {
@@ -588,7 +588,7 @@
          "placement": {
           "type": "string"
          },
-         "size_percent": {
+         "sizePercent": {
           "type": "number"
          }
         },
@@ -600,16 +600,18 @@
          "enabled": {
           "type": "boolean"
          },
-         "target_lufs": {
-          "type": "number"
+         "target": {
+          "type": "number",
+          "unit": "LUFS"
          },
-         "true_peak_dbtp": {
-          "type": "number"
+         "truePeak": {
+          "type": "number",
+          "unit": "dBTP"
          }
         },
         "type": "object"
        },
-       "name_overlay": {
+       "nameOverlay": {
         "additionalProperties": true,
         "properties": {
          "enabled": {
@@ -627,7 +629,7 @@
          "placement": {
           "type": "string"
          },
-         "size_percent": {
+         "sizePercent": {
           "type": "number"
          },
          "text": {
@@ -636,7 +638,7 @@
         },
         "type": "object"
        },
-       "timecode_overlay": {
+       "timecodeOverlay": {
         "additionalProperties": true,
         "properties": {
          "enabled": {
@@ -654,7 +656,7 @@
          "placement": {
           "type": "string"
          },
-         "size_percent": {
+         "sizePercent": {
           "type": "number"
          },
          "text": {
@@ -663,16 +665,16 @@
         },
         "type": "object"
        },
-       "video_limiter": {
+       "videoLimiter": {
         "additionalProperties": true,
         "properties": {
          "enabled": {
           "type": "boolean"
          },
-         "max_percent": {
+         "maxPercent": {
           "type": "number"
          },
-         "min_percent": {
+         "minPercent": {
           "type": "number"
          }
         },
@@ -783,11 +785,9 @@
      "audio": {
       "type": "string"
      },
-     "estimated_bytes": {
-      "type": "integer"
-     },
-     "estimated_size": {
-      "type": "string"
+     "estimatedSize": {
+      "type": "integer",
+      "unit": "byte"
      },
      "format": {
       "type": "string"
@@ -1825,8 +1825,9 @@
        "alwaysOverrideAudioTags": {
         "type": "boolean"
        },
-       "ambienceTargetLufs": {
-        "type": "number"
+       "ambienceTarget": {
+        "type": "number",
+        "unit": "LUFS"
        },
        "autoTagAudioTypes": {
         "type": "boolean"
@@ -1834,8 +1835,9 @@
        "automatchTime": {
         "type": "number"
        },
-       "dialogueTargetLufs": {
-        "type": "number"
+       "dialogueTarget": {
+        "type": "number",
+        "unit": "LUFS"
        },
        "editInAuditionLocation": {
         "type": "string"
@@ -1865,8 +1867,9 @@
        "multithreadedWaveforms": {
         "type": "boolean"
        },
-       "musicTargetLufs": {
-        "type": "number"
+       "musicTarget": {
+        "type": "number",
+        "unit": "LUFS"
        },
        "muteInputDuringRecording": {
         "type": "boolean"
@@ -1877,8 +1880,9 @@
        "scrubAudio": {
         "type": "boolean"
        },
-       "sfxTargetLufs": {
-        "type": "number"
+       "sfxTarget": {
+        "type": "number",
+        "unit": "LUFS"
        },
        "sumToMonoInSource": {
         "type": "boolean"

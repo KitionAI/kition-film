@@ -276,26 +276,26 @@ fn loudness_normalization_hits_target_and_true_peak() {
     for target in [-23.0, -16.0, -14.0] {
         let path = dir.path(&format!("n{}.wav", -target as i32));
         let mut s = ExportSettings { format: Format::Wav, path: path.clone(), ..Default::default() };
-        s.effects.loudness = LoudnessNormalization { enabled: true, target_lufs: target, true_peak_dbtp: -1.0 };
+        s.effects.loudness = LoudnessNormalization { enabled: true, target, true_peak: -1.0 };
         let prog = Progress::default();
         export(&p, seq, &s, &m, &prog).unwrap();
         let (i, tp) = lufs(&read_wav16(&path), 48_000);
         assert!((i - target).abs() < 0.5, "target {target}: measured {i:.2} LUFS");
         assert!(tp <= -0.9, "true peak {tp:.2} dBTP");
         let rep = prog.loudness.lock().unwrap().unwrap();
-        assert!((rep.measured_lufs - (target - rep.gain)).abs() < 1e-6);
+        assert!((rep.measured - (target - rep.gain)).abs() < 1e-6);
     }
     // a target the peaks cannot reach: the limiter holds the true-peak ceiling
     let path = dir.path("hot.wav");
     let mut s = ExportSettings { format: Format::Wav, path: path.clone(), ..Default::default() };
-    s.effects.loudness = LoudnessNormalization { enabled: true, target_lufs: -3.0, true_peak_dbtp: -3.0 };
+    s.effects.loudness = LoudnessNormalization { enabled: true, target: -3.0, true_peak: -3.0 };
     export(&p, seq, &s, &m, &Progress::default()).unwrap();
     let (_, tp) = lufs(&read_wav16(&path), 48_000);
     assert!(tp <= -2.8, "limited true peak {tp:.2} dBTP");
     // and through the stepped H.264 + AAC path, decoded by our AAC decoder
     let path = dir.path("loud.mp4");
     let mut s = ExportSettings { format: Format::H264, path: path.clone(), ..Default::default() };
-    s.effects.loudness = LoudnessNormalization { enabled: true, target_lufs: -20.0, true_peak_dbtp: -1.0 };
+    s.effects.loudness = LoudnessNormalization { enabled: true, target: -20.0, true_peak: -1.0 };
     export(&p, seq, &s, &m, &Progress::default()).unwrap();
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
     let src = kition_film_codecs::open_bytes("loud.mp4", bytes).unwrap();

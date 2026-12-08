@@ -131,7 +131,7 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
 
   // The sound and the captions (media formats).
   if (MEDIA.has(format)) {
-    number('loudnessLufs', 'Loudness', { unit: 'LUFS', min: -70, max: 0, step: 1 })
+    number('loudness', 'Loudness', { unit: 'LUFS', min: -70, max: 0, step: 1 })
     if (PICTURES.has(format)) check('burnCaptions', 'Burn in captions')
     choice('captionSidecar', 'Caption file', [option('', phrase('None')), option('srt', 'SRT'), option('vtt', 'WebVTT')])
   }

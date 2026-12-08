@@ -597,7 +597,7 @@ fn file_export_refuses_parameters_of_other_formats() {
     }
     assert!(std::fs::read_dir(&d).unwrap().next().is_none(), "nothing is written");
     // what a parameter is for is named in the refusal
-    let e = s.execute("file.export", json!({"format": "gif", "path": path("a.gif"), "loudnessLufs": -23.0})).unwrap_err().to_string();
+    let e = s.execute("file.export", json!({"format": "gif", "path": path("a.gif"), "loudness": -23.0})).unwrap_err().to_string();
     assert!(e.ends_with("it is for mp4, mov, mxf, wav, aif"), "{e}");
     let _ = std::fs::remove_dir_all(&d);
 }
