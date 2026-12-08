@@ -431,8 +431,8 @@ A clip’s Audio Mixing settings: its audio type and each section’s controls.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `enabled` | boolean |  | required |  |
-| `measured` | number | `LUFS` |  | Integrated loudness the last Auto-Match measured, before its gain. |
-| `target` | number | `LUFS` |  | The target the last Auto-Match used. |
+| `measured` | number | [`LUFS`](#domain-units) |  | Integrated loudness the last Auto-Match measured, before its gain. |
+| `target` | number | [`LUFS`](#domain-units) |  | The target the last Auto-Match used. |
 | `gain` | number | [`dB`](#domain-units) | required |  |
 
 `AudioMixing.repair` members:
@@ -1115,6 +1115,7 @@ The units of the kit's domain the schema declares (`units`), beside KitModel M29
 
 | Unit | What it is |
 | --- | --- |
+| `LUFS` | Loudness units relative to full scale: integrated programme loudness (EBU R 128, ITU-R BS.1770). |
 | `dB` | Decibels: a level or gain relative to full scale (0 dB is unchanged). |
 
 ## Shared types
