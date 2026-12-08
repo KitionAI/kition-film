@@ -201,7 +201,7 @@ fn template_export_install_apply_round_trip() {
     let mut s = demo("gt-export");
     let c = clip_of(&s.execute("graphics.newText", json!({"text": "Headline", "position": [200, 900]})).unwrap());
     s.execute("graphics.newText", json!({"text": "Subhead", "clip": c.0, "position": [200, 960], "fontSize": 40})).unwrap();
-    s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": c.0, "position": [400, 920], "width": 500, "height": 150})).unwrap();
+    s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": c.0, "frame": {"x": 150, "y": 845, "width": 500, "height": 150}})).unwrap();
     s.execute("graphics.arrangeLayer", json!({"clip": c.0, "layer": 2, "to": "back"})).unwrap();
     s.execute("graphics.setRoll", json!({"clip": c.0, "mode": "crawlLeft", "startOffScreen": true})).unwrap();
     let r = s
@@ -358,7 +358,7 @@ fn rolls_at_exact_times() {
     let c = clip_of(
         &s.execute(
             "graphics.newShape",
-            json!({"shape": "rectangle", "position": [960, 540], "width": 200, "height": 100, "duration": {"seconds": 4}}),
+            json!({"shape": "rectangle", "frame": {"x": 860, "y": 490, "width": 200, "height": 100}, "duration": {"seconds": 4}}),
         )
         .unwrap(),
     );
@@ -388,7 +388,7 @@ fn rolls_at_exact_times() {
 fn pins_follow_text_growth() {
     let mut s = demo("gt-pins");
     let c = clip_of(&s.execute("graphics.newText", json!({"text": "Hi", "position": [300, 500], "fontSize": 80})).unwrap());
-    s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": c.0, "position": [330, 470], "width": 200, "height": 120})).unwrap();
+    s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": c.0, "frame": {"x": 230, "y": 410, "width": 200, "height": 120}})).unwrap();
     s.execute("graphics.arrangeLayer", json!({"clip": c.0, "layer": 1, "to": "back"})).unwrap();
     // box (layer 0) pinned to the text (layer 1) on all edges
     s.execute("graphics.pin", json!({"clip": c.0, "layer": 0, "to": 1})).unwrap();

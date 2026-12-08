@@ -80,7 +80,7 @@ const withClip = <T extends Record<string, unknown>>(params: T, target: GraphicT
 
 /**
  * `new_text_action`: `graphics.newText` for the Type tool at `at`, point text sized 100 px per
- * 1080 lines of the sequence, or paragraph text in the box from `at` to `corner` when that box
+ * 1080 lines of the sequence, or paragraph text in the frame from `at` to `corner` when that frame
  * holds a letter (4 px on each side). New text starts empty.
  */
 export function newTextParams(frameHeight: number, target: GraphicTarget | null, at: Point, corner?: Point) {
@@ -91,18 +91,18 @@ export function newTextParams(frameHeight: number, target: GraphicTarget | null,
     const width = Math.abs(b.x - a.x)
     const height = Math.abs(b.y - a.y)
     if (width >= MIN_TEXT_BOX && height >= MIN_TEXT_BOX) {
-      params.position = [Math.min(a.x, b.x), Math.min(a.y, b.y)]
-      params.box = [width, height]
+      delete params.position
+      params.frame = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width, height }
     }
   }
   return withClip(params, target)
 }
 
-/** The Rectangle or Ellipse drag from `start` to `end` as `graphics.newShape`: its centre, width and height on the target canvas. */
+/** The Rectangle or Ellipse drag from `start` to `end` as `graphics.newShape`: its frame (top-left corner, width and height) on the target canvas. */
 export function shapeParams(tool: string, target: GraphicTarget | null, start: Point, end: Point) {
   const a = canvasPoint(target, start)
   const b = canvasPoint(target, end)
-  return withClip({ shape: tool === 'Ellipse' ? 'ellipse' : 'rectangle', position: [(a.x + b.x) / 2, (a.y + b.y) / 2], width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }, target)
+  return withClip({ shape: tool === 'Ellipse' ? 'ellipse' : 'rectangle', frame: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) } }, target)
 }
 
 /** Whether a Pen click at `pointer` (canvas CSS pixels) closes the path: three points or more, and within `PEN_CLOSE_PX` of the first. */

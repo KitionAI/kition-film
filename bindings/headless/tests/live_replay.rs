@@ -78,8 +78,9 @@ fn title(doc: &mut FilmDocument, clip: &Value) -> String {
 fn live_replay_of_an_editor_checkpoint_saves_the_editors_file() {
     // The room's first checkpoint: a project with two titles.
     let mut seed = FilmDocument::create(NAME, 128, 72).unwrap();
-    let clips: Vec<Value> =
-        (0..2).map(|i| edit(&mut seed, "graphics.newText", json!({"text":"T","track":i,"frame":i*130,"newClip":true}))["clip"].clone()).collect();
+    let clips: Vec<Value> = (0..2)
+        .map(|i| edit(&mut seed, "graphics.newText", json!({"text":"T","track":i,"time":{"frames":i*130},"newClip":true}))["clip"].clone())
+        .collect();
     let (file, snapshot, blobs) = (seed.save(None).unwrap(), seed.snapshot().unwrap(), seed.blobs().unwrap());
     let mut editors = vec![join(&file, &snapshot, &blobs, 0), join(&file, &snapshot, &blobs, 0)];
 

@@ -579,7 +579,7 @@ const STATES = [
     name: 'program-selected',
     show: async (page, kit) => {
       await monitorsOpen(page, kit)
-      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'graphics.newShape', params: { shape: 'rectangle', position: [800, 300], width: 500, height: 250 } }], false))
+      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'graphics.newShape', params: { shape: 'rectangle', frame: { x: 550, y: 175, width: 500, height: 250 } } }], false))
       await page.waitForTimeout(800)
     },
   },
@@ -596,7 +596,7 @@ const STATES = [
         const k = height / 1080
         const made = (await run([{ command: 'graphics.newText', params: { text: 'Title', position: [width * 0.15, height * 0.35], fontSize: Math.round(140 * k) } }])).completed[0].result
         await run([
-          { command: 'graphics.newText', params: { text: 'A paragraph whose box is too small for all of its words', clip: made.clip, position: [width * 0.55, height * 0.55], box: [Math.round(420 * k), Math.round(120 * k)], fontSize: Math.round(60 * k) } },
+          { command: 'graphics.newText', params: { text: 'A paragraph whose box is too small for all of its words', clip: made.clip, frame: { x: width * 0.55, y: height * 0.55, width: Math.round(420 * k), height: Math.round(120 * k) }, fontSize: Math.round(60 * k) } },
           { command: 'graphics.selectLayer', params: { clip: made.clip, layers: [0, 1] } },
         ])
       })
@@ -610,7 +610,7 @@ const STATES = [
       await monitorsOpen(page, kit)
       await page.evaluate(async () => {
         const { width, height } = (await window.devHost.connection().ai.inspect()).details.sequence.settings
-        await window.devHost.connection().ai.run([{ command: 'graphics.newShape', params: { shape: 'rectangle', position: [width * 0.45, height * 0.4], width: width * 0.25, height: height * 0.25 } }], false)
+        await window.devHost.connection().ai.run([{ command: 'graphics.newShape', params: { shape: 'rectangle', frame: { x: width * 0.45 - width * 0.125, y: height * 0.4 - height * 0.125, width: width * 0.25, height: height * 0.25 } } }], false)
       })
       const corner = kit.locator('[data-kit-ui-id="control:program.layer.handle"][data-handle="2"]')
       await corner.waitFor({ timeout: 10000 })

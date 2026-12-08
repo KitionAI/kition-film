@@ -79,11 +79,11 @@ The Timecode and Clip Name effects also draw with the text engine.
 
 | Command | Menu / shortcut | Params |
 |---|---|---|
-| `graphics.newText` | Graphics and Titles ▸ New Layer ▸ Text (⌘T) | `text`, `position`, `box` (`[w, h]`: paragraph text in a box, `position` is its top-left corner), `clip` (add to this graphic), `vertical`, `fontSize`, `fontFamily`, `fontStyle`, `duration` (5 seconds), `track`, `time` |
+| `graphics.newText` | Graphics and Titles ▸ New Layer ▸ Text (⌘T) | `text`, `position` (point text), `frame` (`{x, y, width, height}`: paragraph text in this frame, `x`, `y` its top-left corner), `clip` (add to this graphic), `vertical`, `fontSize`, `fontFamily`, `fontStyle`, `duration` (5 seconds), `track`, `time` (ticks, `{"seconds": x}` or `{"frames": n}`) |
 | `graphics.newVerticalText` | New Layer ▸ Vertical Text | as `graphics.newText`; characters stack top to bottom, paragraphs are columns right to left |
-| `graphics.newRectangle`, `graphics.newEllipse`, `graphics.newPolygon` | New Layer ▸ Rectangle (⌥⌘R), Ellipse (⌥⌘E), Polygon | `position`, `width`, `height`, `clip`; polygon `sides` (6) |
+| `graphics.newRectangle`, `graphics.newEllipse`, `graphics.newPolygon` | New Layer ▸ Rectangle (⌥⌘R), Ellipse (⌥⌘E), Polygon | `frame` (`{x, y, width, height}`, `x`, `y` the top-left corner; 400×200, polygon 300×300, at the centre by default), `clip`, `time`; polygon `sides` (6) |
 | `graphics.newFromFile` | New Layer ▸ From file… | `path` — imports the image or video and places it above the clips at the playhead (a separate clip; graphics have no media layers yet) |
-| `graphics.newShape` | (agents) | `shape` (rectangle/ellipse/polygon/path), `position`, `width`, `height`, `points`, `clip` |
+| `graphics.newShape` | (agents) | `shape` (rectangle/ellipse/polygon/path), `frame` (rectangle, ellipse, polygon), `points` and `position` (path), `clip`, `time` |
 | `graphics.setTextType` | Text Properties ▸ Text Layer Type | `clip`, `layer`, `type` (`point` / `paragraph`); the text stays where it is |
 | `graphics.setText` | typing on the monitor | `clip`, `layer`, `text`, `merge` (coalesce one typing session into one undo step) |
 | `graphics.set` | Properties panel | `clip`, `layer`, `props` {stored parameter id (`fontFamily`, `fontSize`, `fillColor`, …): value; choices by index or name}, `time` |

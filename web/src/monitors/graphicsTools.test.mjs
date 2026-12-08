@@ -70,17 +70,17 @@ test("a finished Pen path is graphics.newShape's path about its centroid", () =>
 test('the Type tool: a click is point text at 100 px per 1080 lines, a drag a paragraph box', () => {
   assert.deepEqual(newTextParams(1080, null, { x: 400, y: 300 }), { text: '', position: [400, 300], fontSize: 100 })
   assert.equal(newTextParams(720, null, { x: 0, y: 0 }).fontSize, 67, 'fontSize is rounded')
-  assert.deepEqual(newTextParams(1080, null, { x: 500, y: 400 }, { x: 300, y: 300 }), { text: '', position: [300, 300], fontSize: 100, box: [200, 100] })
+  assert.deepEqual(newTextParams(1080, null, { x: 500, y: 400 }, { x: 300, y: 300 }), { text: '', fontSize: 100, frame: { x: 300, y: 300, width: 200, height: 100 } })
   assert.deepEqual(newTextParams(1080, null, { x: 500, y: 400 }, { x: 497, y: 300 }), { text: '', position: [500, 400], fontSize: 100 }, 'a box under 4 px wide was meant as a click')
   const target = { clip: 3, matrix: [0.5, 0, 0, 0.5, 480, 270] }
   assert.deepEqual(newTextParams(1080, target, { x: 480, y: 270 }), { text: '', position: [0, 0], fontSize: 100, clip: 3 })
 })
 
 test('Rectangle and Ellipse drags are graphics.newShape about the centre, on the target canvas', () => {
-  assert.deepEqual(shapeParams('Rectangle', null, { x: 300, y: 400 }, { x: 100, y: 200 }), { shape: 'rectangle', position: [200, 300], width: 200, height: 200 })
-  assert.deepEqual(shapeParams('Ellipse', null, { x: 100, y: 100 }, { x: 500, y: 200 }), { shape: 'ellipse', position: [300, 150], width: 400, height: 100 })
+  assert.deepEqual(shapeParams('Rectangle', null, { x: 300, y: 400 }, { x: 100, y: 200 }), { shape: 'rectangle', frame: { x: 100, y: 200, width: 200, height: 200 } })
+  assert.deepEqual(shapeParams('Ellipse', null, { x: 100, y: 100 }, { x: 500, y: 200 }), { shape: 'ellipse', frame: { x: 100, y: 100, width: 400, height: 100 } })
   const target = { clip: 9, matrix: [0.5, 0, 0, 0.5, 480, 270] }
-  assert.deepEqual(shapeParams('Rectangle', target, { x: 480, y: 270 }, { x: 580, y: 370 }), { shape: 'rectangle', position: [100, 100], width: 200, height: 200, clip: 9 })
+  assert.deepEqual(shapeParams('Rectangle', target, { x: 480, y: 270 }, { x: 580, y: 370 }), { shape: 'rectangle', frame: { x: 0, y: 0, width: 200, height: 200 }, clip: 9 })
 })
 
 test('a layer is hit inside its box and 4 screen pixels around it, front-most first', () => {

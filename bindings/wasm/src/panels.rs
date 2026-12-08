@@ -1052,7 +1052,8 @@ mod tests {
         assert_eq!(doc.graphic_layers().unwrap(), json!({ "layers": [], "target": null, "selected": null }), "nothing in the picture");
         let text = doc.execute("graphics.newText", json!({ "text": "Hello", "position": [400, 300], "fontSize": 100 })).unwrap();
         let clip = text["clip"].as_u64().unwrap();
-        doc.execute("graphics.newShape", json!({ "shape": "rectangle", "clip": clip, "position": [960, 540], "width": 200, "height": 100 })).unwrap();
+        doc.execute("graphics.newShape", json!({ "shape": "rectangle", "clip": clip, "frame": {"x": 860, "y": 490, "width": 200, "height": 100} }))
+            .unwrap();
         let shown = doc.graphic_layers().unwrap();
         let layers = shown["layers"].as_array().unwrap();
         assert_eq!(layers.len(), 2, "{shown}");
@@ -1094,11 +1095,12 @@ mod tests {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
         let text = doc.execute("graphics.newText", json!({ "text": "Hello", "position": [400, 300], "fontSize": 100 })).unwrap();
         let clip = text["clip"].as_u64().unwrap();
-        doc.execute("graphics.newShape", json!({ "shape": "rectangle", "clip": clip, "position": [960, 540], "width": 200, "height": 100 })).unwrap();
+        doc.execute("graphics.newShape", json!({ "shape": "rectangle", "clip": clip, "frame": {"x": 860, "y": 490, "width": 200, "height": 100} }))
+            .unwrap();
         // Paragraph text whose box is too small for its words: the box hides some of them.
         doc.execute(
             "graphics.newText",
-            json!({ "text": "Some words that do not fit", "clip": clip, "position": [100, 700], "box": [120, 40], "fontSize": 60 }),
+            json!({ "text": "Some words that do not fit", "clip": clip, "frame": {"x": 100, "y": 700, "width": 120, "height": 40}, "fontSize": 60 }),
         )
         .unwrap();
         let unchanged =

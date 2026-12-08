@@ -47,8 +47,9 @@ fn title(doc: &mut FilmDocument, clip: &Value) -> String {
 fn project() -> (FilmDocument, Vec<Value>) {
     let mut doc = FilmDocument::create("Cut.kfilm", 128, 72).unwrap();
     // create opens the first sequence, which is also the one a cold checkpoint opens.
-    let clips =
-        (0..2).map(|i| edit(&mut doc, "graphics.newText", json!({"text":"T","track":i,"frame":i*130,"newClip":true}))["clip"].clone()).collect();
+    let clips = (0..2)
+        .map(|i| edit(&mut doc, "graphics.newText", json!({"text":"T","track":i,"time":{"frames":i*130},"newClip":true}))["clip"].clone())
+        .collect();
     (doc, clips)
 }
 

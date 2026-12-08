@@ -497,25 +497,25 @@ pub fn description(id: &str) -> &'static str {
             "Lists the layers of graphic `clip` (default targeted) in paint order with index, kind, name, text and properties. Read before editing a graphic."
         }
         "graphics.newEllipse" => {
-            "Adds an ellipse shape layer `size` [w,h] (default 400×200) at `position` to graphic `clip`, or a new graphic clip at the playhead."
+            "Adds an ellipse shape layer in `frame` {x,y,width,height} (default 400×200 at the centre) to graphic `clip`, or a new graphic clip at the playhead or `time`."
         }
         "graphics.newFromFile" => {
             "Imports the image or video at `path` and places it as a clip above the clips at the playhead or `time` (on `track`)."
         }
         "graphics.newPolygon" => {
-            "Adds a polygon shape layer with `sides` (default 6), `size` and `position` to graphic `clip`, or a new graphic clip at the playhead."
+            "Adds a polygon shape layer with `sides` (default 6) in `frame` {x,y,width,height} (default 300×300 at the centre) to graphic `clip`, or a new graphic clip at the playhead or `time`."
         }
         "graphics.newRectangle" => {
-            "Adds a rectangle shape layer `size` [w,h] (default 400×200) at `position` to graphic `clip`, or a new graphic clip at the playhead."
+            "Adds a rectangle shape layer in `frame` {x,y,width,height} (default 400×200 at the centre) to graphic `clip`, or a new graphic clip at the playhead or `time`."
         }
         "graphics.newShape" => {
-            "Adds a shape layer (`shape` rectangle|ellipse|polygon|path with `points`) to graphic `clip`, or a new graphic clip `duration` long (default 5 seconds) at the playhead. `position` and the path's `points` are frame pixels; a path without `position` sits at the centre of its points."
+            "Adds a shape layer (`shape` rectangle|ellipse|polygon|path with `points`) to graphic `clip`, or a new graphic clip `duration` long (default 5 seconds) at the playhead. A rectangle, ellipse or polygon takes `frame` {x,y,width,height} (x, y its top-left corner); a path takes `points` in frame pixels and sits at `position`, else at the centre of its points."
         }
         "graphics.newText" => {
-            "Adds a text layer with `text`, `size` px, font and `position` (point text) or `box` [w,h] (paragraph text) to graphic `clip`, or a new graphic clip `duration` long (default 5 seconds) at the playhead (`newClip`). Answers the clip and layer."
+            "Adds a text layer with `text`, `fontSize` px, font and `position` (point text) or `frame` {x,y,width,height} (paragraph text) to graphic `clip`, or a new graphic clip `duration` long (default 5 seconds) at the playhead or `time` (`newClip`). Answers the clip and layer."
         }
         "graphics.newVerticalText" => {
-            "Adds a vertical text layer (top-to-bottom) with `text` and `size` to graphic `clip`, or a new graphic clip at the playhead."
+            "Adds a vertical text layer (top-to-bottom) with `text` and `fontSize` at `position` to graphic `clip`, or a new graphic clip at the playhead or `time`."
         }
         "graphics.nudgeDown" => "Moves the selected graphic layers (or the selected video clips' Motion position) down 1 px.",
         "graphics.nudgeDown5" => "Moves the selected graphic layers (or the selected video clips' Motion position) down 5 px.",

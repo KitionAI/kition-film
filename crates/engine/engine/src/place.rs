@@ -163,14 +163,10 @@ pub fn places(id: &str) -> &'static [&'static str] {
         "color.applyMatch" => &["referenceTime", "referenceFrame", "referenceTimecode"],
         "timeline.move" => &["moves"],
         "sequence.addTracks" => &["videoAfter", "audioAfter", "submixAfter"],
-        "timeline.razor"
-        | "caption.add"
-        | "graphics.newText"
-        | "graphics.newShape"
-        | "graphics.newVerticalText"
-        | "graphics.newPolygon"
-        | "graphics.newFromFile"
-        | "graphics.template.apply" => TRACK_TIME,
+        "timeline.razor" | "caption.add" | "graphics.template.apply" => TRACK_TIME,
+        "graphics.newText" | "graphics.newShape" | "graphics.newVerticalText" | "graphics.newPolygon" | "graphics.newFromFile" => {
+            &["track", "time", "timecode"]
+        }
         "timeline.place" => &["track", "audioTrack", "time", "frame", "timecode"],
         "sequence.addEdit"
         | "sequence.addEditAllTracks"
