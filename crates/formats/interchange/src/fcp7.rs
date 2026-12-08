@@ -542,11 +542,11 @@ impl<'a, 'i> Imp<'a, 'i, '_> {
                 if let Some(p) = find("centerOffset") {
                     let pr = read_point_param(p, rate, |x, y| Vec2::new(sw / 2.0 + x * sw, sh / 2.0 + y * sh));
                     if pr.is_animated() || pr.value.as_vec2().is_some_and(|v| (v.x - sw / 2.0).abs() > 1e-9 || (v.y - sh / 2.0).abs() > 1e-9) {
-                        set_param(ti, "motion", "anchor", pr);
+                        set_param(ti, "motion", "origin", pr);
                     }
                 }
                 if let Some(p) = find("antiflicker") {
-                    set_param(ti, "motion", "anti_flicker", read_param(p, rate, |v| v));
+                    set_param(ti, "motion", "antiFlicker", read_param(p, rate, |v| v));
                 }
                 if let Some(m) = ti.effect_mut("motion") {
                     m.enabled = enabled;
@@ -1101,9 +1101,9 @@ impl Exp<'_, '_> {
         };
         if kind == TrackKind::Video {
             let motion_changed =
-                ["position", "scale", "scale_width", "rotation", "anchor", "anti_flicker"].iter().any(|p| param_modified(c, "motion", p));
+                ["position", "scale", "scaleWidth", "rotation", "origin", "antiFlicker"].iter().any(|p| param_modified(c, "motion", p));
             if motion_changed {
-                if param_modified(c, "motion", "scale_width") || param(c, "motion", "uniform_scale").and_then(|p| p.value.as_bool()) == Some(false) {
+                if param_modified(c, "motion", "scaleWidth") || param(c, "motion", "uniformScale").and_then(|p| p.value.as_bool()) == Some(false) {
                     self.report.warn("non-uniform scale is not supported by FCP7 Basic Motion; uniform scale written");
                 }
                 let enabled = c.effect("motion").is_none_or(|e| e.enabled);
@@ -1111,11 +1111,11 @@ impl Exp<'_, '_> {
                 self.float_param(c, "motion", "scale", "Scale", 0.0, 1000.0, rate, |v| v, "scale");
                 self.float_param(c, "motion", "rotation", "Rotation", -8640.0, 8640.0, rate, |v| v, "rotation");
                 self.point_param(c, "motion", "position", "Center", rate, "center", (fw, fh), |v| ((v.x - fw / 2.0) / fw, (v.y - fh / 2.0) / fh));
-                self.point_param(c, "motion", "anchor", "Anchor Point", rate, "centerOffset", (sw, sh), |v| {
+                self.point_param(c, "motion", "origin", "Anchor Point", rate, "centerOffset", (sw, sh), |v| {
                     ((v.x - sw / 2.0) / sw, (v.y - sh / 2.0) / sh)
                 });
-                if param_modified(c, "motion", "anti_flicker") {
-                    self.float_param(c, "motion", "anti_flicker", "Anti-flicker Filter", 0.0, 1.0, rate, |v| v, "antiflicker");
+                if param_modified(c, "motion", "antiFlicker") {
+                    self.float_param(c, "motion", "antiFlicker", "Anti-flicker Filter", 0.0, 1.0, rate, |v| v, "antiflicker");
                 }
                 self.close_effect();
             }

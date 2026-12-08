@@ -353,13 +353,13 @@ pub fn motion_matrix(seq: &Sequence, item: &TrackItem, src: (u32, u32), mt: Tick
         if !p.x.is_nan() && m.param("position").is_some() {
             pos = p;
         }
-        let a = m.vec2_at("anchor", mt);
-        if !a.x.is_nan() && m.param("anchor").is_some() {
+        let a = m.vec2_at("origin", mt);
+        if !a.x.is_nan() && m.param("origin").is_some() {
             anchor = a;
         }
         let s = m.f64_at("scale", mt) / 100.0;
-        let uniform = m.param("uniform_scale").and_then(|p| p.value.as_bool()).unwrap_or(true);
-        let swid = if uniform { s } else { m.f64_at("scale_width", mt) / 100.0 };
+        let uniform = m.param("uniformScale").and_then(|p| p.value.as_bool()).unwrap_or(true);
+        let swid = if uniform { s } else { m.f64_at("scaleWidth", mt) / 100.0 };
         scale = Vec2::new(swid, s);
         rot = m.f64_at("rotation", mt);
     }

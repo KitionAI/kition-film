@@ -31,7 +31,7 @@ fn titled() -> FilmDocument {
     let mut doc = film();
     run(&mut doc, "graphics.newText", json!({ "text": "Closing credits", "time": 10 * TICKS_PER_SECOND }));
     let first = clip(&run(&mut doc, "graphics.newText", json!({ "text": "Opening Title", "time": 0 })));
-    run(&mut doc, "graphics.newShape", json!({ "shape": "rectangle", "clip": first, "position": [400, 920], "size": [500, 150] }));
+    run(&mut doc, "graphics.newShape", json!({ "shape": "rectangle", "clip": first, "position": [400, 920], "width": 500, "height": 150 }));
     run(&mut doc, "graphics.newText", json!({ "text": "A film by Ana", "clip": first }));
     run(&mut doc, "caption.newTrack", json!({ "format": "Subtitle", "name": "Subtitles" }));
     run(&mut doc, "caption.add", json!({ "text": "Hello <b>world</b>", "time": { "seconds": 1 }, "duration": { "seconds": 1 } }));

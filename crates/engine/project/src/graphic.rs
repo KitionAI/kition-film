@@ -93,10 +93,10 @@ fn transform() -> Vec<ParamDef> {
     const T: &str = "Transform";
     vec![
         p("position", "Position", ParamKind::Point, ParamValue::Vec2(Vec2::new(f64::NAN, f64::NAN)), true, T),
-        p("anchor", "Anchor Point", ParamKind::Point, ParamValue::Vec2(Vec2::new(0.0, 0.0)), true, T),
+        p("origin", "Anchor Point", ParamKind::Point, ParamValue::Vec2(Vec2::new(0.0, 0.0)), true, T),
         fl("scale", "Scale", 100.0, (0.0, 100_000.0), (0.0, 400.0), "%", T),
-        fl("scale_width", "Scale Width", 100.0, (0.0, 100_000.0), (0.0, 400.0), "%", T),
-        bo("uniform_scale", "Uniform Scale", true, T),
+        fl("scaleWidth", "Scale Width", 100.0, (0.0, 100_000.0), (0.0, 400.0), "%", T),
+        bo("uniformScale", "Uniform Scale", true, T),
         p("rotation", "Rotation", ParamKind::Angle, ParamValue::Float(0.0), true, T),
         fl("opacity", "Opacity", 100.0, (0.0, 100.0), (0.0, 100.0), "%", T),
     ]
@@ -143,7 +143,8 @@ pub(crate) fn layer_defs() -> Vec<EffectDef> {
             vec![
                 tx("name", "Layer Name", "", false, ""),
                 chc("shape", "Shape", SHAPE_OPTS, 0, S),
-                p("size", "Size", ParamKind::Point, ParamValue::Vec2(Vec2::new(400.0, 200.0)), true, S),
+                fl("width", "Width", 400.0, (0.0, 100_000.0), (0.0, 3840.0), "", S),
+                fl("height", "Height", 200.0, (0.0, 100_000.0), (0.0, 2160.0), "", S),
                 fl("sides", "Polygon Sides", 6.0, (3.0, 64.0), (3.0, 16.0), "", S),
                 fl("cornerRadius", "Corner Radius", 0.0, (0.0, 10_000.0), (0.0, 200.0), "", S),
                 p("points", "Path Points", ParamKind::Curve { hue: false }, ParamValue::Curve(vec![]), false, S),
@@ -301,16 +302,13 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
                 vertical: bb(e, "vertical", t),
             }
         }),
-        SHAPE_LAYER => {
-            let sz = vv(e, "size", t);
-            LayerContent::Shape(ShapeProps {
-                shape: ch(e, "shape", t),
-                size: (sz.x.max(0.0) as f32, sz.y.max(0.0) as f32),
-                sides: ff(e, "sides", t).round().clamp(3.0, 64.0) as u32,
-                corner_radius: ff(e, "cornerRadius", t).max(0.0),
-                points: val(e, "points", t).as_curve().map(<[_]>::to_vec).unwrap_or_default(),
-            })
-        }
+        SHAPE_LAYER => LayerContent::Shape(ShapeProps {
+            shape: ch(e, "shape", t),
+            size: (ff(e, "width", t).max(0.0), ff(e, "height", t).max(0.0)),
+            sides: ff(e, "sides", t).round().clamp(3.0, 64.0) as u32,
+            corner_radius: ff(e, "cornerRadius", t).max(0.0),
+            points: val(e, "points", t).as_curve().map(<[_]>::to_vec).unwrap_or_default(),
+        }),
         _ => return None,
     };
     let mut strokes = Vec::new();
@@ -335,7 +333,7 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
     let pos = vv(e, "position", t);
     let position = if pos.x.is_nan() || pos.y.is_nan() { Vec2::new(frame.0 as f64 / 2.0, frame.1 as f64 / 2.0) } else { pos };
     let s = ff(e, "scale", t) as f64 / 100.0;
-    let sw = if bb(e, "uniform_scale", t) { s } else { ff(e, "scale_width", t) as f64 / 100.0 };
+    let sw = if bb(e, "uniformScale", t) { s } else { ff(e, "scaleWidth", t) as f64 / 100.0 };
     Some(LayerSpec {
         name: ss(e, "name", t),
         enabled: e.enabled,
@@ -345,7 +343,7 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
         appearance: Appearance { fill: bb(e, "fill", t).then(|| cc(e, "fillColor", t)), strokes, background, shadow },
         transform: LayerTransform {
             position,
-            anchor: vv(e, "anchor", t),
+            anchor: vv(e, "origin", t),
             scale: Vec2::new(sw, s),
             rotation: ff(e, "rotation", t) as f64,
             opacity: (ff(e, "opacity", t) / 100.0).clamp(0.0, 1.0),
@@ -405,7 +403,7 @@ pub fn new_vertical_text_layer(text: &str, position: Vec2, size: f64) -> EffectI
 /// Reset a layer's parameters to their defaults, keeping its content (name, text, shape kind,
 /// geometry and path) — Graphics ▸ Reset All Parameters.
 pub fn reset_layer_params(e: &mut EffectInstance) {
-    const KEEP: &[&str] = &["name", "text", "shape", "size", "sides", "points", "vertical", "boxWidth", "boxHeight"];
+    const KEEP: &[&str] = &["name", "text", "shape", "width", "height", "sides", "points", "vertical", "boxWidth", "boxHeight"];
     let Some(def) = crate::effect::find_effect(&e.effect) else { return };
     let mut fresh = def.instance();
     for k in KEEP {
@@ -421,7 +419,8 @@ pub fn new_shape_layer(shape: u32, position: Vec2, size: Vec2, points: Vec<[f64;
     let mut e = layer_instance(SHAPE_LAYER);
     set(&mut e, "shape", ParamValue::Choice(shape.min(3)));
     set(&mut e, "position", ParamValue::Vec2(position));
-    set(&mut e, "size", ParamValue::Vec2(size));
+    set(&mut e, "width", ParamValue::Float(size.x));
+    set(&mut e, "height", ParamValue::Float(size.y));
     set(&mut e, "points", ParamValue::Curve(points));
     // shapes default to a red fill (a new shape has a coloured fill)
     set(&mut e, "fillColor", ParamValue::Color([0.85, 0.2, 0.25, 1.0]));

@@ -65,7 +65,7 @@ pub fn auto_point(effect: &str, param: &str) -> Option<(f64, f64)> {
         ("gradient", "end") => (0.5, 1.0),
         ("lightning", "start") => (0.1, 0.1),
         ("lightning", "end") => (0.9, 0.9),
-        ("checkerboard", "anchor") => (0.0, 0.0),
+        ("checkerboard", "origin") => (0.0, 0.0),
         ("write_on", "brush") => (0.5, 0.5),
         ("volumetric_rays", "center") => (0.5, 0.25),
         _ => return None,
@@ -880,7 +880,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             "Checkerboard",
             OBSOLETE,
             vec![
-                pt("anchor", "Anchor", f64::NAN, f64::NAN),
+                pt("origin", "Anchor", f64::NAN, f64::NAN),
                 px("width", "Width", 64.0, 4000.0, 400.0),
                 px("height", "Height", 64.0, 4000.0, 400.0),
                 b("square", "Square (Width Only)", true),

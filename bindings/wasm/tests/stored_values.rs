@@ -196,7 +196,7 @@ const FREE_TEXT: [&str; 18] = [
 ];
 
 /// Maps whose keys are identifiers of the kit's catalogues or a person's names, not member names:
-/// an effect's parameters by parameter id (`anti_flicker`, the effect catalogue's ids, which
+/// an effect's parameters by parameter id (`antiFlicker`, the effect catalogue's ids, which
 /// commands take), an item's metadata by column name, the mixer's automation lanes by lane id.
 const KEYED_BY_ID: [&str; 4] = ["params", "metadata", "lanes", "automation"];
 
@@ -488,7 +488,7 @@ fn every_stored_value() -> (Project, ClipId) {
                 name: "Size".into(),
                 kind: ControlKind::Slider,
                 layer: 1,
-                param: "size".into(),
+                param: "fontSize".into(),
                 min: Some(8.0),
                 max: Some(200.0),
             }],

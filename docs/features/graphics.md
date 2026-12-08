@@ -24,9 +24,9 @@ kerning and ligatures, bidi, line breaking, all drawn as vectors in linear light
 | Group | Properties (parameter ids) |
 |---|---|
 | Text | `text` (Source Text), `fontFamily`, `fontStyle`, `fontSize` (px), `align` (Left/Center/Right/Justify), `tracking` (1/1000 em), `kerning`, `ligatures`, `leading` (px added to the natural line height), `baselineShift`, `fauxBold`, `fauxItalic`, `caps` (Normal/All Caps/Small Caps), `underline`, `boxWidth` (0 = point text, else paragraph text wrapped at that width), `boxHeight` (paragraph text: lines that do not fit are not shown; 0 = as tall as the text) |
-| Shape | `shape` (Rectangle/Ellipse/Polygon/Path), `size` [w, h], `sides`, `cornerRadius`, `points` (path vertices relative to the layer origin) |
+| Shape | `shape` (Rectangle/Ellipse/Polygon/Path), `width`, `height`, `sides`, `cornerRadius`, `points` (path vertices relative to the layer origin) |
 | Appearance | `fill`, `fillColor`; `stroke`, `strokeColor`, `strokeWidth`, `strokeType` (Outer/Center/Inner) and the same for `stroke2`; `background`, `backgroundColor`, `backgroundOpacity`, `backgroundSize` (padding), `backgroundRadius`; `shadow`, `shadowColor`, `shadowOpacity`, `shadowAngle` (135° = down-right), `shadowDistance`, `shadowSize`, `shadowBlur` |
-| Transform | `position` (graphic canvas px), `anchor` (layer px), `scale`, `scale_width`, `uniform_scale`, `rotation`, `opacity` |
+| Transform | `position` (graphic canvas px), `origin` (the anchor point, layer px), `scale`, `scaleWidth`, `uniformScale`, `rotation`, `opacity` |
 
 Point text's origin is its alignment point on the first baseline (the click point of the Type
 tool); paragraph text's origin is the top-left corner of its box; a shape's origin is its centre.
@@ -81,9 +81,9 @@ The Timecode and Clip Name effects also draw with the text engine.
 |---|---|---|
 | `graphics.newText` | Graphics and Titles ▸ New Layer ▸ Text (⌘T) | `text`, `position`, `box` (`[w, h]`: paragraph text in a box, `position` is its top-left corner), `clip` (add to this graphic), `vertical`, `fontSize`, `fontFamily`, `fontStyle`, `duration` (5 seconds), `track`, `time` |
 | `graphics.newVerticalText` | New Layer ▸ Vertical Text | as `graphics.newText`; characters stack top to bottom, paragraphs are columns right to left |
-| `graphics.newRectangle`, `graphics.newEllipse`, `graphics.newPolygon` | New Layer ▸ Rectangle (⌥⌘R), Ellipse (⌥⌘E), Polygon | `position`, `size`, `clip`; polygon `sides` (6) |
+| `graphics.newRectangle`, `graphics.newEllipse`, `graphics.newPolygon` | New Layer ▸ Rectangle (⌥⌘R), Ellipse (⌥⌘E), Polygon | `position`, `width`, `height`, `clip`; polygon `sides` (6) |
 | `graphics.newFromFile` | New Layer ▸ From file… | `path` — imports the image or video and places it above the clips at the playhead (a separate clip; graphics have no media layers yet) |
-| `graphics.newShape` | (agents) | `shape` (rectangle/ellipse/polygon/path), `position`, `size`, `points`, `clip` |
+| `graphics.newShape` | (agents) | `shape` (rectangle/ellipse/polygon/path), `position`, `width`, `height`, `points`, `clip` |
 | `graphics.setTextType` | Text Properties ▸ Text Layer Type | `clip`, `layer`, `type` (`point` / `paragraph`); the text stays where it is |
 | `graphics.setText` | typing on the monitor | `clip`, `layer`, `text`, `merge` (coalesce one typing session into one undo step) |
 | `graphics.set` | Properties panel | `clip`, `layer`, `props` {stored parameter id (`fontFamily`, `fontSize`, `fillColor`, …): value; choices by index or name}, `time` |
@@ -100,7 +100,7 @@ The Timecode and Clip Name effects also draw with the text engine.
 | `graphics.selectNextLayer`, `graphics.selectPreviousLayer` | Select ▸ Select Next / Previous Layer (⌥⌘], ⌥⌘[) | cycles the selected layer |
 | `graphics.resetAllParameters` | Reset All Parameters | `layers` (default: the selected layers, else all) — appearance, text formatting and transform back to defaults; text, shape and geometry kept |
 | `graphics.resetDuration` | Reset Duration | `seconds` (5), limited by the next clip on the track |
-| `graphics.list` | (query) | `clip` — layers with names, kinds, text, `textType` (point / paragraph), `box`, `overflow` (the box hides text), position, anchor, scale and on-canvas quads |
+| `graphics.list` | (query) | `clip` — layers with names, kinds, text, `textType` (point / paragraph), `box`, `overflow` (the box hides text), position, origin, scale and on-canvas quads |
 | `font.list` | (query) | `system` (scan system font folders, default true) — families and styles |
 
 Without `clip`, commands use the selected graphic clip, else the topmost graphic clip under the

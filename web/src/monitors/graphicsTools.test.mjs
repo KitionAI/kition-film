@@ -77,10 +77,10 @@ test('the Type tool: a click is point text at 100 px per 1080 lines, a drag a pa
 })
 
 test('Rectangle and Ellipse drags are graphics.newShape about the centre, on the target canvas', () => {
-  assert.deepEqual(shapeParams('Rectangle', null, { x: 300, y: 400 }, { x: 100, y: 200 }), { shape: 'rectangle', position: [200, 300], size: [200, 200] })
-  assert.deepEqual(shapeParams('Ellipse', null, { x: 100, y: 100 }, { x: 500, y: 200 }), { shape: 'ellipse', position: [300, 150], size: [400, 100] })
+  assert.deepEqual(shapeParams('Rectangle', null, { x: 300, y: 400 }, { x: 100, y: 200 }), { shape: 'rectangle', position: [200, 300], width: 200, height: 200 })
+  assert.deepEqual(shapeParams('Ellipse', null, { x: 100, y: 100 }, { x: 500, y: 200 }), { shape: 'ellipse', position: [300, 150], width: 400, height: 100 })
   const target = { clip: 9, matrix: [0.5, 0, 0, 0.5, 480, 270] }
-  assert.deepEqual(shapeParams('Rectangle', target, { x: 480, y: 270 }, { x: 580, y: 370 }), { shape: 'rectangle', position: [100, 100], size: [200, 200], clip: 9 })
+  assert.deepEqual(shapeParams('Rectangle', target, { x: 480, y: 270 }, { x: 580, y: 370 }), { shape: 'rectangle', position: [100, 100], width: 200, height: 200, clip: 9 })
 })
 
 test('a layer is hit inside its box and 4 screen pixels around it, front-most first', () => {

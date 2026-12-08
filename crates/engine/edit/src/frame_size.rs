@@ -55,7 +55,7 @@ pub fn scale_motion(seq: &mut Sequence, from: (u32, u32), to: (u32, u32)) -> usi
                 });
             }
             if !refits {
-                for id in ["scale", "scale_width"] {
+                for id in ["scale", "scaleWidth"] {
                     if let Some(p) = motion.param_mut(id) {
                         p.map_values(|v| match v {
                             ParamValue::Float(s) => ParamValue::Float((s * k).clamp(0.0, MAX_SCALE)),

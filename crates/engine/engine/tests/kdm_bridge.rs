@@ -232,7 +232,7 @@ fn a_merged_drag_of_two_parameters_undoes_as_one_step() {
     let before = motion_params(&s, c);
     let past = s.history.undo.len();
     for (i, step) in [1.0, 2.0, 3.0, 4.0].into_iter().enumerate() {
-        for (k, param) in ["anchor", "position"].into_iter().enumerate() {
+        for (k, param) in ["origin", "position"].into_iter().enumerate() {
             let value = json!([100.0 + step, 50.0 + step]);
             s.execute(
                 "effect.setParam",

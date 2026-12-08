@@ -39,7 +39,7 @@ use both.
   file (Kit UI protocol 7n, capability `view-state`). A file opens on its first sequence. So two
   sessions that open the same file and save it without an edit write the same bytes.
 - A coordinate of an effect's point parameter may be `null`: point parameters use NaN for "auto"
-  (the frame centre, or the source centre for `anchor`), and JSON writes NaN as `null`; it reads
+  (the frame centre, or the source centre for `origin`), and JSON writes NaN as `null`; it reads
   back as "auto".
 
 ### Refused files

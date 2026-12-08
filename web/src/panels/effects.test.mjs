@@ -24,7 +24,7 @@ test("param_text: the other kinds read as upstream's Debug text of the value", (
   assert.equal(paramText({ id: 'wheel_shadows', kind: 'wheel', value: [0, 0] }), 'Vec2(Vec2 { x: 0.0, y: 0.0 })')
   assert.equal(paramText({ id: 'wheel_midtones', kind: 'wheel', value: [0.25, -0.5] }), 'Vec2(Vec2 { x: 0.25, y: -0.5 })')
   assert.equal(paramText({ id: 'scale', kind: 'float', value: 100 }), 'Float(100.0)')
-  assert.equal(paramText({ id: 'uniform_scale', kind: 'bool', value: true }), 'Bool(true)')
+  assert.equal(paramText({ id: 'uniformScale', kind: 'bool', value: true }), 'Bool(true)')
   assert.equal(paramText({ id: 'blend', kind: 'choice', value: 2 }), 'Choice(2)')
 })
 

@@ -619,7 +619,7 @@ fn generators_known_values() {
     // Checkerboard: alternating cells
     let mut e = inst("checkerboard");
     setf(&mut e, "width", 10.0);
-    set(&mut e, "anchor", ParamValue::Vec2(Vec2::new(0.0, 0.0)));
+    set(&mut e, "origin", ParamValue::Vec2(Vec2::new(0.0, 0.0)));
     let o = run("checkerboard", &e, &img, &cx());
     assert!(o.get(5, 5)[3] < 0.01 && o.get(15, 5)[3] > 0.99 && o.get(15, 15)[3] < 0.01);
     // Ellipse ring: on the ring opaque, at the centre clear

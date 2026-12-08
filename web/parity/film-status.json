@@ -3444,7 +3444,7 @@
   },
   "element:program.layer.{}.{}.handle.{}": {
     "status": "done",
-    "note": "The eight handles of a selected layer's box (handle_points, HandleDrag), control:program.layer.handle with data-handle 0-7: 7 px corners, 5 px edges, grabbed within 7 points with the Selection, Type, and Vertical Type tools, the front-most selected layer first. A shape stretches away from its opposite side (scale, scale_width, position; uniform_scale false on an edge), point text scales about its anchor (NEAR_ANCHOR 60), and a paragraph box resizes (box_width, box_height, anchor renumbered); the white outline follows the pointer and one graphics.set goes on release. A paragraph box that hides text turns its bottom-right handle into upstream's red plus. Upstream reads no Shift on a handle, so a corner always scales both axes alike"
+    "note": "The eight handles of a selected layer's box (handle_points, HandleDrag), control:program.layer.handle with data-handle 0-7: 7 px corners, 5 px edges, grabbed within 7 points with the Selection, Type, and Vertical Type tools, the front-most selected layer first. A shape stretches away from its opposite side (scale, scaleWidth, position; uniformScale false on an edge), point text scales about its anchor (NEAR_ANCHOR 60), and a paragraph box resizes (boxWidth, boxHeight, origin renumbered); the white outline follows the pointer and one graphics.set goes on release. A paragraph box that hides text turns its bottom-right handle into upstream's red plus. Upstream reads no Shift on a handle, so a corner always scales both axes alike"
   },
   "element:program.layer.{}.{}.anchor": {
     "status": "done",

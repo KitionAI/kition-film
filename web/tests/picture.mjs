@@ -43,7 +43,7 @@ try {
   const clipOf = async (id) => (await sequence()).video.flatMap((track) => track.items).find((item) => item.clip === id) ?? null
   const motion = async (id) => {
     const params = (await clipOf(id))?.effects.find((effect) => effect.effect === 'motion')?.params ?? {}
-    return { position: params.position?.value, anchor: params.anchor?.value, scale: params.scale?.value, rotation: params.rotation?.value, keyframes: params.position?.keyframes?.length ?? 0 }
+    return { position: params.position?.value, anchor: params.origin?.value, scale: params.scale?.value, rotation: params.rotation?.value, keyframes: params.position?.keyframes?.length ?? 0 }
   }
   const selection = async () => (await sequence()).selection
   const undoSteps = async () => (await frame.evaluate(() => window.filmPreview.history()))?.undo?.length ?? 0
@@ -262,9 +262,9 @@ try {
     const sequenceNow = typeof effects === 'string' ? JSON.parse(effects) : effects
     const clip = sequenceNow.video.flatMap((track) => track.items).find((item) => item.clip === 10)
     const params = clip.effects.find((effect) => effect.effect === 'motion').params
-    return { height: params.scale.value, width: params.scale_width.value }
+    return { height: params.scale.value, width: params.scaleWidth.value }
   }
-  await frame.evaluate(() => window.filmPreview.run('effect.setParam', { clip: 10, effect: 'motion', param: 'uniform_scale', value: false }))
+  await frame.evaluate(() => window.filmPreview.run('effect.setParam', { clip: 10, effect: 'motion', param: 'uniformScale', value: false }))
   assert.ok(await until(async () => (await scaleWidth()).width != null), 'Uniform Scale off')
   box = await settledBox()
   steps4 = await undoSteps()

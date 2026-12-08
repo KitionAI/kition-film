@@ -2173,13 +2173,13 @@ try {
       const anchored = await dragBy({ x: cross.x + cross.width / 2, y: cross.y + cross.height / 2 }, 30, 20)
       const anchoredOnce = await until(async () => (await historyLength()) === anchored.stepsAt + 1)
       const moved2 = await layerOf((layer) => layer.kind === 'Rectangle')
-      const anchorMoved = moved2.anchor[0] > bigger.anchor[0] + 1 && moved2.anchor[1] > bigger.anchor[1] + 1
+      const anchorMoved = moved2.origin[0] > bigger.origin[0] + 1 && moved2.origin[1] > bigger.origin[1] + 1
       const followed = close(moved2.position, [bigger.position[0] + 30 / zoom, bigger.position[1] + 20 / zoom], 1.5)
       const stayed = moved2.quad.every((point, index) => close(point, bigger.quad[index], 1))
       step(
         "the rectangle's anchor point dragged moves alone: anchor and position change in one history step and the shape stays where it was",
         anchored.live && anchored.liveKind === 'anchor' && anchored.unsent && anchoredOnce && anchorMoved && followed && stayed,
-        JSON.stringify({ anchored, anchoredOnce, anchor: [bigger.anchor, moved2.anchor], position: [bigger.position, moved2.position], stayed }),
+        JSON.stringify({ anchored, anchoredOnce, origin: [bigger.origin, moved2.origin], position: [bigger.position, moved2.position], stayed }),
       )
       // With a guide shown, a move snaps the box's left edge onto it: pressed so the edge ends 4 points from the guide.
       const viewMenuRow = async (command) => {
@@ -2207,7 +2207,7 @@ try {
         guideAdded && snappedMove.live && snappedMove.snapped >= 1 && snappedMove.unsent && snappedOnce && Math.abs(snappedLeft - guideX) <= 0.5,
         JSON.stringify({ guideAdded, snappedMove, snappedOnce, snappedLeft, guideX }),
       )
-      // An edge handle stretches one axis only (uniform_scale false): the rectangle's right edge dragged out widens it, its height kept.
+      // An edge handle stretches one axis only (uniformScale false): the rectangle's right edge dragged out widens it, its height kept.
       await paintFrames(page, 2)
       const edge = await settledBox(kit.locator('[data-kit-ui-id="control:program.layer.handle"][data-handle="5"]'))
       const stretched = await dragBy({ x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 }, 50, 0)
@@ -2216,7 +2216,7 @@ try {
       const oneAxis = wide.scaleWidth > onGuide.scaleWidth + 1 && Math.abs(wide.scale - onGuide.scale) < 1e-6 && Math.abs(wide.scale - wide.scaleWidth) > 1
       const leftKept = Math.abs(Math.min(...wide.quad.map((point) => point[0])) - snappedLeft) <= 1
       step(
-        "an edge handle of the rectangle dragged out stretches only its width (uniform_scale false: its X and Y scales differ), its left edge staying, in one history step",
+        "an edge handle of the rectangle dragged out stretches only its width (uniformScale false: its X and Y scales differ), its left edge staying, in one history step",
         stretched.live && stretched.liveKind === 'handle' && stretched.unsent && stretchedOnce && oneAxis && leftKept,
         JSON.stringify({ stretched, stretchedOnce, before: [onGuide.scale, onGuide.scaleWidth], after: [wide.scale, wide.scaleWidth], leftKept }),
       )

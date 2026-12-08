@@ -505,7 +505,7 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                     ("position".to_owned(), json!(effect.param("position"))),
                 ]);
                 if !clip.scale_to_frame {
-                    for key in ["scale", "scale_width"] {
+                    for key in ["scale", "scaleWidth"] {
                         values.insert(key.to_owned(), json!(effect.param(key)));
                     }
                 }

@@ -349,7 +349,7 @@ test('Undo pressed while a released drag still sends its step runs after the who
     await new Promise((done) => {
       release = done
     })
-    await invoke('effect.setParam', { param: 'anchor' })
+    await invoke('effect.setParam', { param: 'origin' })
     await invoke('effect.setParam', { param: 'position' })
   })()
   invoke.gesture(finishing)
@@ -364,7 +364,7 @@ test('Undo pressed while a released drag still sends its step runs after the who
     ran.map((each) => [each.id, each.params.param ?? null]),
     [
       ['playhead.stepForward', null],
-      ['effect.setParam', 'anchor'],
+      ['effect.setParam', 'origin'],
       ['effect.setParam', 'position'],
       ['edit.undo', null],
       ['edit.redo', null],

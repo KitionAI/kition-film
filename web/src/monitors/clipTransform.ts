@@ -87,11 +87,11 @@ export function motionOf(effect: { enabled?: boolean; params?: unknown } | null 
   }
   return {
     position: pairOf(values.get('position')),
-    anchor: pairOf(values.get('anchor')),
+    anchor: pairOf(values.get('origin')),
     scale: number('scale', 100),
-    scaleWidth: number('scale_width', 100),
+    scaleWidth: number('scaleWidth', 100),
     rotation: number('rotation', 0),
-    uniform: values.get('uniform_scale') !== false,
+    uniform: values.get('uniformScale') !== false,
     enabled: effect.enabled !== false,
   }
 }
@@ -245,7 +245,7 @@ export function boxChanges(drag: BoxDrag, cur: Point, moved: Point): Array<[stri
     case 'anchor': {
       const local = unscale(pl.toScreen, moved)
       const delta = unscale(pl.outer, moved)
-      push('anchor', clampPoint(pl.anchor[0] + local.x, pl.anchor[1] + local.y))
+      push('origin', clampPoint(pl.anchor[0] + local.x, pl.anchor[1] + local.y))
       push('position', clampPoint(pl.position[0] + delta.x, pl.position[1] + delta.y))
       break
     }
@@ -253,10 +253,10 @@ export function boxChanges(drag: BoxDrag, cur: Point, moved: Point): Array<[stri
       const n = drag.grab.n
       const [fx, fy] = scaleFactors(pl, n, drag.start, cur)
       if (pl.uniform || n === 4 || n === 6) push('scale', clampScale(pl.scale * fy))
-      else if (n === 5 || n === 7) push('scale_width', clampScale(pl.scaleWidth * fx))
+      else if (n === 5 || n === 7) push('scaleWidth', clampScale(pl.scaleWidth * fx))
       else {
         push('scale', clampScale(pl.scale * fy))
-        push('scale_width', clampScale(pl.scaleWidth * fx))
+        push('scaleWidth', clampScale(pl.scaleWidth * fx))
       }
       break
     }
@@ -274,9 +274,9 @@ export function draggedPlacement(frame: ClipFrame, sequence: { width: number; he
   const motion: Motion = { ...frame.motion, enabled: true }
   for (const [param, value] of changes) {
     if (param === 'position') motion.position = value as [number, number]
-    else if (param === 'anchor') motion.anchor = value as [number, number]
+    else if (param === 'origin') motion.anchor = value as [number, number]
     else if (param === 'scale') motion.scale = value as number
-    else if (param === 'scale_width') motion.scaleWidth = value as number
+    else if (param === 'scaleWidth') motion.scaleWidth = value as number
     else if (param === 'rotation') motion.rotation = value as number
   }
   return placementOf({ ...frame, motion }, sequence, view)

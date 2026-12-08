@@ -3399,11 +3399,11 @@ pub(crate) fn param_id_of(e: &kition_film_project::EffectInstance, name: &str) -
 /// Width does nothing (the editor greys it out), so a value or keyframe there would be lost
 /// silently.
 pub(crate) fn check_scale_width(e: &kition_film_project::EffectInstance, pid: &str, cmd: &str) -> Result<()> {
-    let uniform = e.param("uniform_scale").and_then(|p| p.value.as_bool()).unwrap_or(true);
-    if e.effect == "motion" && pid == "scale_width" && uniform {
+    let uniform = e.param("uniformScale").and_then(|p| p.value.as_bool()).unwrap_or(true);
+    if e.effect == "motion" && pid == "scaleWidth" && uniform {
         return Err(bad(
             cmd,
-            "Scale Width works only with Uniform Scale off: set Motion's `uniform_scale` to false first (with it on, `scale` sets both sides)",
+            "Scale Width works only with Uniform Scale off: set Motion's `uniformScale` to false first (with it on, `scale` sets both sides)",
         ));
     }
     Ok(())

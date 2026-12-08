@@ -627,7 +627,7 @@ pub fn cell_pattern(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
 
 /// Checkerboard (obsolete): a checkerboard of Color and transparency.
 pub fn checkerboard(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
-    let a = pv(e, "anchor", cx, img);
+    let a = pv(e, "origin", cx, img);
     let cw = (fv(e, "width", cx) * cx.px_scale).max(1.0);
     let ch = if bv(e, "square") { cw } else { (fv(e, "height", cx) * cx.px_scale).max(1.0) };
     let fe = fv(e, "feather", cx) * cx.px_scale;

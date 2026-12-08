@@ -293,7 +293,7 @@ impl FilmDocument {
     /// For the handles (upstream's `LayerView` and `HandleDrag`), each layer also has its `local`
     /// box (`[x0, y0, x1, y1]`, layer pixels), `toSequence` (layer to sequence pixels) and
     /// `canvas` (the clip's canvas to sequence pixels, its Motion applied) as `[a, b, c, d, e, f]`,
-    /// and its `transform` (`position` and `anchor` on the canvas, `scale` as fractions); a text
+    /// and its `transform` (`position` and `origin` on the canvas, `scale` as fractions); a text
     /// layer its `box` (`[box_width, box_height]`, zero for point text) and `overflow` (paragraph
     /// text its box hides), laid out only for the selected graphic's selected layers, as upstream
     /// draws the red plus only on them, and null for the others.
@@ -344,7 +344,7 @@ impl FilmDocument {
                     "canvas": base,
                     "transform": {
                         "position": [transform.position.x, transform.position.y],
-                        "anchor": [transform.anchor.x, transform.anchor.y],
+                        "origin": [transform.anchor.x, transform.anchor.y],
                         "scale": [transform.scale.x, transform.scale.y],
                     },
                 });
@@ -839,7 +839,7 @@ mod tests {
         assert_eq!(position["value"], json!([32.0, 18.0]), "placed at the frame's centre");
         assert_eq!(position["default"], json!([null, null]), "auto until placed");
         assert_eq!(param(&fx, "motion", "rotation")["kind"], "angle");
-        let uniform = param(&fx, "motion", "uniform_scale");
+        let uniform = param(&fx, "motion", "uniformScale");
         assert_eq!((uniform["kind"].as_str(), uniform["value"].as_bool(), uniform["animatable"].as_bool()), (Some("bool"), Some(true), Some(false)));
         let blend = param(&fx, "opacity", "blend");
         assert_eq!((blend["kind"].as_str(), blend["value"].as_u64()), (Some("choice"), Some(0)));
@@ -1052,7 +1052,7 @@ mod tests {
         assert_eq!(doc.graphic_layers().unwrap(), json!({ "layers": [], "target": null, "selected": null }), "nothing in the picture");
         let text = doc.execute("graphics.newText", json!({ "text": "Hello", "position": [400, 300], "fontSize": 100 })).unwrap();
         let clip = text["clip"].as_u64().unwrap();
-        doc.execute("graphics.newShape", json!({ "shape": "rectangle", "clip": clip, "position": [960, 540], "size": [200, 100] })).unwrap();
+        doc.execute("graphics.newShape", json!({ "shape": "rectangle", "clip": clip, "position": [960, 540], "width": 200, "height": 100 })).unwrap();
         let shown = doc.graphic_layers().unwrap();
         let layers = shown["layers"].as_array().unwrap();
         assert_eq!(layers.len(), 2, "{shown}");
@@ -1094,11 +1094,11 @@ mod tests {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
         let text = doc.execute("graphics.newText", json!({ "text": "Hello", "position": [400, 300], "fontSize": 100 })).unwrap();
         let clip = text["clip"].as_u64().unwrap();
-        doc.execute("graphics.newShape", json!({ "shape": "rectangle", "clip": clip, "position": [960, 540], "size": [200, 100] })).unwrap();
+        doc.execute("graphics.newShape", json!({ "shape": "rectangle", "clip": clip, "position": [960, 540], "width": 200, "height": 100 })).unwrap();
         // Paragraph text whose box is too small for its words: the box hides some of them.
         doc.execute(
             "graphics.newText",
-            json!({ "text": "Some words that do not fit", "clip": clip, "position": [100, 700], "box": [120, 40], "size": 60 }),
+            json!({ "text": "Some words that do not fit", "clip": clip, "position": [100, 700], "box": [120, 40], "fontSize": 60 }),
         )
         .unwrap();
         let unchanged =
@@ -1111,7 +1111,7 @@ mod tests {
         let (paragraph, shape, point) = (&layers[0], &layers[1], &layers[2]);
         // The shape: its box about its own origin, its transform, and both maps at the sequence's own canvas.
         assert_eq!(shape["local"], json!([-100.0, -50.0, 100.0, 50.0]), "{shape}");
-        assert_eq!(shape["transform"], json!({ "position": [960.0, 540.0], "anchor": [0.0, 0.0], "scale": [1.0, 1.0] }), "{shape}");
+        assert_eq!(shape["transform"], json!({ "position": [960.0, 540.0], "origin": [0.0, 0.0], "scale": [1.0, 1.0] }), "{shape}");
         assert_eq!(shape["toSequence"], json!([1.0, 0.0, 0.0, 1.0, 960.0, 540.0]), "{shape}");
         assert_eq!(shape["canvas"], json!([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]), "{shape}");
         assert!(shape.get("box").is_none() && shape.get("overflow").is_none(), "a shape has no text box: {shape}");

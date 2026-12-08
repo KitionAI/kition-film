@@ -549,7 +549,7 @@ impl<'a, 'i> Imp<'a, 'i, '_> {
                     if let Some(p) = self.kparam(a, "anchor", &kt, |v| ParamValue::Vec2(to_px(v)))
                         && p.value.as_vec2().is_some_and(|v| (v.x - fw / 2.0).abs() > 1e-9 || (v.y - fh / 2.0).abs() > 1e-9)
                     {
-                        set_param(ti, "motion", "anchor", p);
+                        set_param(ti, "motion", "origin", p);
                     }
                 }
                 ("adjust-blend", TrackKind::Video) => {
@@ -1135,9 +1135,9 @@ impl Exp<'_, '_> {
             let y = if p.y.is_nan() { 0.0 } else { -(p.y - fh / 2.0) / fh * 100.0 };
             format!("{} {}", num(x), num(y))
         };
-        let changed = ["position", "scale", "rotation", "anchor"].iter().any(|p| param_modified(it, "motion", p));
+        let changed = ["position", "scale", "rotation", "origin"].iter().any(|p| param_modified(it, "motion", p));
         if changed {
-            if param_modified(it, "motion", "scale_width") || param(it, "motion", "uniform_scale").and_then(|p| p.value.as_bool()) == Some(false) {
+            if param_modified(it, "motion", "scaleWidth") || param(it, "motion", "uniformScale").and_then(|p| p.value.as_bool()) == Some(false) {
                 self.report.warn("non-uniform scale is not exported to FCPXML");
             }
             let mut attrs = Vec::new();
@@ -1149,7 +1149,7 @@ impl Exp<'_, '_> {
                     format!("{} {}", num(s), num(s))
                 }),
                 ("rotation", "rotation", &|v: &ParamValue| num(-v.as_f64().unwrap_or(0.0))),
-                ("anchor", "anchor", &pos),
+                ("origin", "anchor", &pos),
             ] {
                 let Some(p) = param(it, "motion", id) else { continue };
                 if !param_modified(it, "motion", id) {

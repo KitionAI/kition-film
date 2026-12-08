@@ -1766,11 +1766,11 @@ pub fn resolve_auto_points(e: &mut EffectInstance, frame: (u32, u32), source: (u
 }
 
 /// [`resolve_auto_points`] for a source whose size may not be known yet (`None`): the points
-/// measured in the source (`anchor`) then stay "auto".
+/// measured in the source (`origin`) then stay "auto".
 fn resolve_auto_points_sized(e: &mut EffectInstance, frame: (u32, u32), source: Option<(u32, u32)>) {
     for (k, p) in e.params.iter_mut() {
         if let ParamValue::Vec2(v) = &mut p.value {
-            let Some((w, h)) = (if k == "anchor" { source } else { Some(frame) }) else { continue };
+            let Some((w, h)) = (if k == "origin" { source } else { Some(frame) }) else { continue };
             if let Some((fx, fy)) = effect::auto_point(&e.effect, k) {
                 if v.x.is_nan() {
                     v.x = w as f64 * fx;
@@ -1831,7 +1831,7 @@ impl Project {
 
     /// Resolve the "auto" (NaN) points of the clips in the sequences `sequences` selects, for
     /// clips that did not go through a placing command (an interchange import builds them with
-    /// the effect defaults). Points measured in the frame use the sequence's size. `anchor` is
+    /// the effect defaults). Points measured in the frame use the sequence's size. `origin` is
     /// measured in the clip's source ([`Project::source_size`], a subclip through its parent) and
     /// is resolved only when `size_is_final` says so for that source item (the media item for a
     /// subclip); otherwise it stays "auto", which the renderer centres in whatever size the media
@@ -2031,16 +2031,16 @@ mod tests {
         p.resolve_placed_auto_points(|_| true, |_| false);
         for id in &ids {
             assert_eq!(point(&p, *id, "position"), frame_centre);
-            assert!(point(&p, *id, "anchor").x.is_nan() && point(&p, *id, "anchor").y.is_nan());
+            assert!(point(&p, *id, "origin").x.is_nan() && point(&p, *id, "origin").y.is_nan());
         }
         // ...and survives a save: NaN is written as `null` and read back as NaN
         let mut q = Project::from_json(&p.to_json()).unwrap();
-        assert!(point(&q, ids[0], "anchor").x.is_nan());
+        assert!(point(&q, ids[0], "origin").x.is_nan());
         assert_eq!(q.to_json(), p.to_json());
         // final for the media item only: its clip and the clips of its subclips get the source centre
         q.resolve_placed_auto_points(|_| true, |i| i.id == clip);
         for id in &ids {
-            assert_eq!((point(&q, *id, "position"), point(&q, *id, "anchor")), (frame_centre, source_centre));
+            assert_eq!((point(&q, *id, "position"), point(&q, *id, "origin")), (frame_centre, source_centre));
         }
         assert!(!q.to_json().contains("null}}"), "no NaN point is left to write");
         // running it again changes nothing

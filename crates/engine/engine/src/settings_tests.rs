@@ -425,12 +425,12 @@ fn media_cache_location_policy_and_clean() {
     let info = s.execute("mediaCache.info", json!({})).unwrap();
     assert_eq!((info["files"].as_u64(), info["bytes"].as_u64()), (Some(3), Some(1600)));
     // "older than 5 days" removes only the old file
-    let mut p = settings::MediaCachePrefs { management: "olderThan".into(), older_than_days: 5, ..Default::default() };
+    let mut p = settings::MediaCachePrefs { management: "olderThan".into(), older_than: 5 * settings::DAY, ..Default::default() };
     assert_eq!(settings::enforce_policy(&custom, &p, Some(&mine), std::time::SystemTime::now()), (1, 1000));
     assert!(!old.exists() && fresh.exists());
     // "exceeds size" with a 0 GB limit removes everything but the open project's previews
     p.management = "exceedsSize".into();
-    p.max_size_gb = 0;
+    p.max_size = 0;
     settings::enforce_policy(&custom, &p, Some(&mine), std::time::SystemTime::now());
     assert!(!fresh.exists() && !stale.exists());
     assert!(mine.join("00000000000000000000000000000000.mov").exists());

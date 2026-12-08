@@ -366,8 +366,11 @@ pub struct MediaCachePrefs {
     pub database_location: String,
     /// `never` | `olderThan` | `exceedsSize`.
     pub management: String,
-    pub older_than_days: u32,
-    pub max_size_gb: u32,
+    /// "Delete files older than", whole milliseconds (shown in days).
+    pub older_than: u64,
+    /// "Delete oldest files when the cache exceeds", whole bytes (shown in decimal gigabytes,
+    /// 10^9 bytes).
+    pub max_size: u64,
 }
 
 impl Default for MediaCachePrefs {
@@ -377,8 +380,8 @@ impl Default for MediaCachePrefs {
             save_next_to_media: false,
             database_location: String::new(),
             management: "never".into(),
-            older_than_days: 90,
-            max_size_gb: 92,
+            older_than: 90 * DAY,
+            max_size: 92 * DECIMAL_GB,
         }
     }
 }
@@ -396,6 +399,10 @@ pub struct MemoryPrefs {
 /// A megabyte and a gigabyte as Settings ▸ Memory shows them: 2^20 and 2^30 bytes.
 pub const MB: u64 = 1 << 20;
 pub const GB: u64 = 1 << 30;
+/// A gigabyte as Settings ▸ Media Cache shows the cache's limit: 10^9 bytes, as disks count.
+pub const DECIMAL_GB: u64 = 1_000_000_000;
+/// A day in milliseconds (Settings ▸ Media Cache's age limit).
+pub const DAY: u64 = 86_400_000;
 
 impl Default for MemoryPrefs {
     fn default() -> Self {
@@ -577,12 +584,14 @@ pub fn timebase_rate(v: &str) -> FrameRate {
 #[derive(Clone, Copy, Debug)]
 pub enum Kind {
     Bool,
-    /// A size in whole bytes with a range in bytes, shown to a person in `display` (`MB` or `GB`,
-    /// 2^20 or 2^30 bytes): an editor converts at its display boundary, the value stays bytes.
+    /// A size in whole bytes with a range in bytes, shown to a person in `display`, a unit of
+    /// `per_unit` bytes (`MB` 2^20 and `GB` 2^30 for memory, `GB` 10^9 for disk space): an editor
+    /// converts at its display boundary, the value stays bytes.
     Bytes {
         min: f64,
         max: f64,
         display: &'static str,
+        per_unit: u64,
     },
     /// Whole number with a range and unit.
     Int {
@@ -675,8 +684,8 @@ const fn sub(key: &'static str, label: &'static str, kind: Kind, by: &'static st
 const fn int(min: f64, max: f64, unit: &'static str) -> Kind {
     Kind::Int { min, max, unit }
 }
-const fn bytes(min: u64, max: u64, display: &'static str) -> Kind {
-    Kind::Bytes { min: min as f64, max: max as f64, display }
+const fn bytes(min: u64, max: u64, display: &'static str, per_unit: u64) -> Kind {
+    Kind::Bytes { min: min as f64, max: max as f64, display, per_unit }
 }
 const fn float(min: f64, max: f64, decimals: usize, unit: &'static str) -> Kind {
     Kind::Float { min, max, decimals, unit }
@@ -1031,8 +1040,13 @@ static CATEGORIES: &[Category] = &[
                 "Media Cache Management",
                 &[
                     f("mediaCache.management", "Policy", Kind::Choice(CACHE_MGMT), true),
-                    f("mediaCache.olderThanDays", "Delete files older than", int(1.0, 3650.0, "days"), true),
-                    f("mediaCache.maxSizeGb", "Delete oldest files when the cache exceeds", int(1.0, 100_000.0, "GB"), true),
+                    f("mediaCache.olderThan", "Delete files older than", int(DAY as f64, (3650 * DAY) as f64, "ms"), true),
+                    f(
+                        "mediaCache.maxSize",
+                        "Delete oldest files when the cache exceeds",
+                        bytes(DECIMAL_GB, 100_000 * DECIMAL_GB, "GB", DECIMAL_GB),
+                        true,
+                    ),
                 ],
             ),
             Row::Note(
@@ -1045,8 +1059,8 @@ static CATEGORIES: &[Category] = &[
         title: "Memory",
         rows: &[
             Row::Custom("memoryInfo"),
-            f("memory.ramReserved", "RAM reserved for other applications", bytes(GB, 1024 * GB, "GB"), false),
-            f("memory.frameCache", "Frame cache for monitors and thumbnails", bytes(64 * MB, 65_536 * MB, "MB"), true),
+            f("memory.ramReserved", "RAM reserved for other applications", bytes(GB, 1024 * GB, "GB", GB), false),
+            f("memory.frameCache", "Frame cache for monitors and thumbnails", bytes(64 * MB, 65_536 * MB, "MB", MB), true),
         ],
     },
     Category {
@@ -1398,12 +1412,12 @@ pub fn enforce_policy(dir: &Path, prefs: &MediaCachePrefs, keep: Option<&Path>, 
     let mut files = cache_files(dir);
     let removed = match prefs.management.as_str() {
         "olderThan" => {
-            let max_age = std::time::Duration::from_secs(prefs.older_than_days as u64 * 86_400);
+            let max_age = std::time::Duration::from_millis(prefs.older_than);
             let old: Vec<_> = files.into_iter().filter(|f| now.duration_since(f.2).is_ok_and(|a| a > max_age)).collect();
             remove_files(&old, keep)
         }
         "exceedsSize" => {
-            let limit = prefs.max_size_gb as u64 * 1_000_000_000;
+            let limit = prefs.max_size;
             let mut total: u64 = files.iter().map(|f| f.1).sum();
             files.sort_by_key(|f| f.2);
             let mut doomed = Vec::new();
@@ -1480,7 +1494,9 @@ fn kind_json(k: Kind) -> Value {
     match k {
         Kind::Bool => json!({"type": "bool"}),
         Kind::Int { min, max, unit } => json!({"type": "int", "min": min, "max": max, "unit": unit}),
-        Kind::Bytes { min, max, display } => json!({"type": "int", "min": min, "max": max, "unit": "byte", "display": display}),
+        Kind::Bytes { min, max, display, per_unit } => {
+            json!({"type": "int", "min": min, "max": max, "unit": "byte", "display": {"unit": display, "perUnit": per_unit}})
+        }
         Kind::Float { min, max, decimals, unit } => json!({"type": "float", "min": min, "max": max, "decimals": decimals, "unit": unit}),
         Kind::Choice(o) => json!({"type": "choice", "choices": o.iter().map(|(v, l)| json!({"value": v, "label": l})).collect::<Vec<_>>()}),
         Kind::Duration => json!({"type": "duration", "unit": "tick"}),

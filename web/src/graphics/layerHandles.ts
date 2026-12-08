@@ -22,7 +22,7 @@ export type LayerFrame = {
   toSequence: Affine
   /** The clip's canvas to sequence pixels (its Motion). */
   canvas: Affine
-  /** The layer's transform: `position` and `anchor` (canvas and layer pixels), `scale` as fractions. */
+  /** The layer's transform: `position` and its `origin` (canvas and layer pixels; `anchor` here), `scale` as fractions. */
   position: Pair
   anchor: Pair
   scale: Pair
@@ -92,7 +92,7 @@ export function parseLayerFrame(row: unknown): LayerFrame | null {
   const toSequence = numbers(raw.toSequence, 6)
   const canvas = numbers(raw.canvas, 6)
   const position = numbers(transform?.position, 2)
-  const anchor = numbers(transform?.anchor, 2)
+  const anchor = numbers(transform?.origin, 2)
   const scale = numbers(transform?.scale, 2)
   if (!local || !toSequence || !canvas || !position || !anchor || !scale) return null
   const box = numbers(raw.box, 2)
@@ -251,18 +251,18 @@ export function dragProps(drag: HandleDrag, v: LayerView, n: number): Record<str
       // The layer scales about its anchor, so it also moves to keep the pinned side still.
       const a = anchorScreen(v)
       const delta = unscale(v.canvasToScreen, sub(applyScale(drag.scale, a), a))
-      const props: Record<string, unknown> = { scale: scale[1] * 100 * drag.scale.fy, scale_width: scale[0] * 100 * drag.scale.fx, position: [position[0] + delta.x, position[1] + delta.y] }
+      const props: Record<string, unknown> = { scale: scale[1] * 100 * drag.scale.fy, scaleWidth: scale[0] * 100 * drag.scale.fx, position: [position[0] + delta.x, position[1] + delta.y] }
       // An edge stretches one axis only.
-      if (n >= 4) props.uniform_scale = false
+      if (n >= 4) props.uniformScale = false
       return props
     }
     case 'scale':
-      return { scale: scale[1] * 100 * drag.f, scale_width: scale[0] * 100 * drag.f }
+      return { scale: scale[1] * 100 * drag.f, scaleWidth: scale[0] * 100 * drag.f }
     case 'resize': {
       // The box's top-left corner is the layer's origin: when it moves, the anchor point is
       // renumbered so that it (and the position) stay on the same spot.
       const { rect, from, tall } = drag
-      const props: Record<string, unknown> = { boxWidth: rect[2] - rect[0], anchor: [anchor[0] - (rect[0] - from[0]), anchor[1] - (rect[1] - from[1])] }
+      const props: Record<string, unknown> = { boxWidth: rect[2] - rect[0], origin: [anchor[0] - (rect[0] - from[0]), anchor[1] - (rect[1] - from[1])] }
       if (tall) props.boxHeight = rect[3] - rect[1]
       return props
     }
@@ -281,7 +281,7 @@ export function moveProps(v: LayerView, off: Point): Record<string, unknown> {
 export function anchorProps(v: LayerView, off: Point): Record<string, unknown> {
   const canvas = unscale(v.canvasToScreen, off)
   const local = unscale(v.toScreen, off)
-  return { position: [v.frame.position[0] + canvas.x, v.frame.position[1] + canvas.y], anchor: [v.frame.anchor[0] + local.x, v.frame.anchor[1] + local.y] }
+  return { position: [v.frame.position[0] + canvas.x, v.frame.position[1] + canvas.y], origin: [v.frame.anchor[0] + local.x, v.frame.anchor[1] + local.y] }
 }
 
 /**

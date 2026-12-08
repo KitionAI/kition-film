@@ -2357,11 +2357,13 @@
        "management": {
         "type": "string"
        },
-       "maxSizeGb": {
-        "type": "integer"
+       "maxSize": {
+        "type": "integer",
+        "unit": "byte"
        },
-       "olderThanDays": {
-        "type": "integer"
+       "olderThan": {
+        "type": "integer",
+        "unit": "ms"
        },
        "saveNextToMedia": {
         "type": "boolean"

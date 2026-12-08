@@ -1646,9 +1646,9 @@ fn fit_fill(s: &mut Session, p: &Value, fill: bool) -> Result<Value> {
             let Some(m) = it.effect_mut("motion") else { continue };
             for (k, v) in [
                 ("scale", ParamValue::Float(pct)),
-                ("uniform_scale", ParamValue::Bool(true)),
+                ("uniformScale", ParamValue::Bool(true)),
                 ("position", ParamValue::Vec2(kition_film_geom::Vec2::new(fw / 2.0, fh / 2.0))),
-                ("anchor", ParamValue::Vec2(kition_film_geom::Vec2::new(*w as f64 / 2.0, *h as f64 / 2.0))),
+                ("origin", ParamValue::Vec2(kition_film_geom::Vec2::new(*w as f64 / 2.0, *h as f64 / 2.0))),
             ] {
                 match m.param_mut(k) {
                     Some(prm) => {

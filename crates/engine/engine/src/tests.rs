@@ -1002,12 +1002,12 @@ fn settings_preset_follows_and_scale_width_needs_uniform_scale_off() {
     let m = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FFFFFF"}, "duration": {"seconds": 2}})).unwrap();
     let r = s.execute("timeline.place", json!({"item": m["item"], "track": "V1", "time": {"seconds": 0}})).unwrap();
     let c = r["clips"][0].as_u64().unwrap();
-    let err = s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale_width", "value": 50.0})).unwrap_err();
-    assert!(err.to_string().contains("uniform_scale"), "{err}");
-    let err = s.execute("effect.toggleAnimation", json!({"clip": c, "effect": "motion", "param": "scale_width"})).unwrap_err();
-    assert!(err.to_string().contains("uniform_scale"), "{err}");
-    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "uniform_scale", "value": false})).unwrap();
-    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale_width", "value": 50.0})).unwrap();
+    let err = s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scaleWidth", "value": 50.0})).unwrap_err();
+    assert!(err.to_string().contains("uniformScale"), "{err}");
+    let err = s.execute("effect.toggleAnimation", json!({"clip": c, "effect": "motion", "param": "scaleWidth"})).unwrap_err();
+    assert!(err.to_string().contains("uniformScale"), "{err}");
+    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "uniformScale", "value": false})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scaleWidth", "value": 50.0})).unwrap();
     let img = s.render_program(0.25).unwrap();
     // half as wide: the matte covers the middle half of the frame only
     assert!(img.get(img.w / 2, img.h / 2)[0] > 0.9);
@@ -1157,7 +1157,7 @@ fn set_param_merge_key_joins_parameters() {
     let undo = s.history.undo.len();
     for (i, v) in [10.0, 20.0, 30.0].into_iter().enumerate() {
         s.execute("effect.setParam", json!({"clip": c, "param": "position", "value": [v, v], "merge": "anchor", "begin": i == 0})).unwrap();
-        s.execute("effect.setParam", json!({"clip": c, "param": "anchor", "value": [v, v], "merge": "anchor"})).unwrap();
+        s.execute("effect.setParam", json!({"clip": c, "param": "origin", "value": [v, v], "merge": "anchor"})).unwrap();
     }
     assert_eq!(s.history.undo.len(), undo + 1, "one undo step for both parameters");
     // a new drag (`begin`) is a new step

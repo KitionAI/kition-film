@@ -29,7 +29,7 @@ type Row = { label: string; effect: string; param: string; decimals: number; uni
 /** Upstream `properties_panel`'s Transform rows (Motion, then Opacity), each with its hot number's decimals, suffix, speed, and range. */
 const TRANSFORM: readonly Row[] = [
   { label: 'Position', effect: 'motion', param: 'position', decimals: 0, unit: '', speed: 1, range: [-100_000, 100_000], nav: true },
-  { label: 'Anchor point', effect: 'motion', param: 'anchor', decimals: 0, unit: '', speed: 1, range: [-100_000, 100_000], nav: true },
+  { label: 'Anchor point', effect: 'motion', param: 'origin', decimals: 0, unit: '', speed: 1, range: [-100_000, 100_000], nav: true },
   { label: 'Scale', effect: 'motion', param: 'scale', decimals: 0, unit: ' %', speed: 0.5, range: [0, 10_000], nav: true },
   { label: 'Rotation', effect: 'motion', param: 'rotation', decimals: 1, unit: ' °', speed: 0.5, range: [-36_000, 36_000], nav: true },
   { label: 'Opacity', effect: 'opacity', param: 'opacity', decimals: 0, unit: ' %', speed: 0.5, range: [0, 100], nav: true },

@@ -187,7 +187,7 @@ fn titles_survive_save_and_reopen() {
     let title = run(
         &mut doc,
         "graphics.newText",
-        json!({ "text": "Kition 中文 ✓", "time": 0, "duration": { "seconds": 3 }, "track": 1, "size": 12, "position": [6, 20] }),
+        json!({ "text": "Kition 中文 ✓", "time": 0, "duration": { "seconds": 3 }, "track": 1, "fontSize": 12, "position": [6, 20] }),
     );
     let clip = title["clip"].clone();
     run(&mut doc, "graphics.set", json!({ "clip": clip, "layer": 0, "props": { "fillColor": {"rgb": "#FFCC00"}, "scale": 80, "rotation": 5 } }));

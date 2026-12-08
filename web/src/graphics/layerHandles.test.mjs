@@ -74,19 +74,19 @@ test('HandleDrag::props for a shape: Stretch, a corner both axes, an edge one, t
   // Bottom-right corner 50 points right and 25 down: half as large again, the top-left corner pinned.
   const corner = handleDrag(view, 2, { x: 530, y: 295 }, { x: 580, y: 320 })
   assert.equal(corner.kind, 'stretch')
-  close(dragProps(corner, view, 2), { scale: 150, scale_width: 150, position: [1010, 565] }, 'corner')
+  close(dragProps(corner, view, 2), { scale: 150, scaleWidth: 150, position: [1010, 565] }, 'corner')
   close(dragQuad(corner, view)[0], { x: 430, y: 245 }, 'the opposite corner stays')
   // Right edge 50 points right: only the width, the left edge pinned; edges are never uniform.
   const right = handleDrag(view, 5, { x: 530, y: 270 }, { x: 580, y: 270 })
-  close(dragProps(right, view, 5), { scale: 100, scale_width: 150, position: [1010, 540], uniform_scale: false }, 'right edge')
+  close(dragProps(right, view, 5), { scale: 100, scaleWidth: 150, position: [1010, 540], uniformScale: false }, 'right edge')
   // Top edge 25 points up: only the height, the bottom edge pinned.
   const top = handleDrag(view, 4, { x: 480, y: 245 }, { x: 480, y: 220 })
-  close(dragProps(top, view, 4), { scale: 150, scale_width: 100, position: [960, 515], uniform_scale: false }, 'top edge')
+  close(dragProps(top, view, 4), { scale: 150, scaleWidth: 100, position: [960, 515], uniformScale: false }, 'top edge')
   close(dragQuad(top, view), [{ x: 430, y: 220 }, { x: 530, y: 220 }, { x: 530, y: 295 }, { x: 430, y: 295 }], 'top edge quad')
   // Left edge, and a layer already scaled: the factor multiplies its own scale.
   const scaled = layerView(layer({ local: [-100, -50, 100, 50], position: [960, 540], scale: [0.5, 2] }), ONE)
   const left = handleDrag(scaled, 7, { x: 910, y: 540 }, { x: 860, y: 540 })
-  close(dragProps(left, scaled, 7), { scale: 200, scale_width: 75, position: [935, 540], uniform_scale: false }, 'left edge of a scaled layer')
+  close(dragProps(left, scaled, 7), { scale: 200, scaleWidth: 75, position: [935, 540], uniformScale: false }, 'left edge of a scaled layer')
   // A drag past the pinned side never flips the layer.
   const through = handleDrag(view, 2, { x: 530, y: 295 }, { x: 300, y: 100 })
   close(dragProps(through, view, 2).scale, 1, 'down to 1%')
@@ -98,14 +98,14 @@ test('HandleDrag::props for point text: Scale about the anchor, both axes alike,
   // The bottom-right corner sits 20 points below the anchor along the height: closer than NEAR_ANCHOR, so it counts 80.
   const corner = handleDrag(text, 2, { x: 600, y: 320 }, { x: 600, y: 360 })
   assert.equal(corner.kind, 'scale')
-  close(dragProps(corner, text, 2), { scale: 150, scale_width: 150 }, 'corner')
+  close(dragProps(corner, text, 2), { scale: 150, scaleWidth: 150 }, 'corner')
   close(dragQuad(corner, text)[2], { x: 700, y: 330 }, 'the box scales about the anchor')
-  // The right edge counts along the width (200 points from the anchor), and never sets uniform_scale.
+  // The right edge counts along the width (200 points from the anchor), and never sets uniformScale.
   const right = handleDrag(text, 5, { x: 600, y: 270 }, { x: 700, y: 270 })
-  close(dragProps(right, text, 5), { scale: 150, scale_width: 150 }, 'right edge')
+  close(dragProps(right, text, 5), { scale: 150, scaleWidth: 150 }, 'right edge')
   // The left edge sits on the anchor: it counts as just inside the box, so dragging it in grows.
   const left = handleDrag(text, 7, { x: 400, y: 270 }, { x: 430, y: 270 })
-  close(dragProps(left, text, 7), { scale: 150, scale_width: 150 }, 'left edge on the anchor')
+  close(dragProps(left, text, 7), { scale: 150, scaleWidth: 150 }, 'left edge on the anchor')
   // Vertical text is point text, whatever its box says.
   const vertical = layerView(layer({ kind: 'text', local: [0, -80, 200, 20], position: [400, 300], text: { vertical: true, box: [200, 0] } }), ONE)
   assert.equal(handleDrag(vertical, 2, { x: 600, y: 320 }, { x: 600, y: 360 }).kind, 'scale')
@@ -116,16 +116,16 @@ test('HandleDrag::props for paragraph text: Resize the box, the opposite side ke
   const tall = box({ box: [300, 100] })
   const corner = handleDrag(tall, 2, { x: 400, y: 800 }, { x: 450, y: 820 })
   assert.equal(corner.kind, 'resize')
-  close(dragProps(corner, tall, 2), { boxWidth: 350, boxHeight: 120, anchor: [0, 0] }, 'bottom-right corner')
+  close(dragProps(corner, tall, 2), { boxWidth: 350, boxHeight: 120, origin: [0, 0] }, 'bottom-right corner')
   // The top-left corner moves the box's origin: the anchor point is renumbered to stay on its spot.
-  close(dragProps(handleDrag(tall, 0, { x: 100, y: 700 }, { x: 140, y: 710 }), tall, 0), { boxWidth: 260, boxHeight: 90, anchor: [-40, -10] }, 'top-left corner')
+  close(dragProps(handleDrag(tall, 0, { x: 100, y: 700 }, { x: 140, y: 710 }), tall, 0), { boxWidth: 260, boxHeight: 90, origin: [-40, -10] }, 'top-left corner')
   close(dragQuad(handleDrag(tall, 0, { x: 100, y: 700 }, { x: 140, y: 710 }), tall), [{ x: 140, y: 710 }, { x: 400, y: 710 }, { x: 400, y: 800 }, { x: 140, y: 800 }], 'resized quad')
   // Never smaller than half the font size (60): the box does not flip.
-  close(dragProps(handleDrag(tall, 2, { x: 400, y: 800 }, { x: 0, y: 0 }), tall, 2), { boxWidth: 30, boxHeight: 30, anchor: [0, 0] }, 'smallest box')
+  close(dragProps(handleDrag(tall, 2, { x: 400, y: 800 }, { x: 0, y: 0 }), tall, 2), { boxWidth: 30, boxHeight: 30, origin: [0, 0] }, 'smallest box')
   // A box with no height is as tall as its text: a side handle sets only its width.
   const free = box({ box: [300, 0] })
-  close(dragProps(handleDrag(free, 5, { x: 400, y: 750 }, { x: 420, y: 750 }), free, 5), { boxWidth: 320, anchor: [0, 0] }, 'right edge, no height')
-  close(dragProps(handleDrag(free, 6, { x: 250, y: 800 }, { x: 250, y: 830 }), free, 6), { boxWidth: 300, boxHeight: 130, anchor: [0, 0] }, 'bottom edge sets a height')
+  close(dragProps(handleDrag(free, 5, { x: 400, y: 750 }, { x: 420, y: 750 }), free, 5), { boxWidth: 320, origin: [0, 0] }, 'right edge, no height')
+  close(dragProps(handleDrag(free, 6, { x: 250, y: 800 }, { x: 250, y: 830 }), free, 6), { boxWidth: 300, boxHeight: 130, origin: [0, 0] }, 'bottom edge sets a height')
 })
 
 test('a move is the screen offset through the inverse of the canvas transform, as upstream', () => {
@@ -137,7 +137,7 @@ test('a move is the screen offset through the inverse of the canvas transform, a
   close(moveProps(turned, { x: 10, y: 0 }), { position: [960, 530] }, 'rotated')
   // The anchor moves over the layer and the position follows it: the layer stays where it is.
   const doubled = layerView(layer({ local: [-100, -50, 100, 50], position: [960, 540], scale: [2, 2] }), HALF)
-  close(anchorProps(doubled, { x: 10, y: 4 }), { position: [980, 548], anchor: [10, 4] }, 'anchor')
+  close(anchorProps(doubled, { x: 10, y: 4 }), { position: [980, 548], origin: [10, 4] }, 'anchor')
 })
 
 test('a press takes the anchor point first (Selection only), then a handle, within 7 points; front-most first', () => {
@@ -180,9 +180,9 @@ test('a move snaps its box through snap_move, and Cmd moves freely', () => {
 
 test("the engine's layer frame is read defensively", () => {
   assert.equal(parseLayerFrame(null), null)
-  assert.equal(parseLayerFrame({ local: [0, 0, 1], toSequence: [1, 0, 0, 1, 0, 0], canvas: [1, 0, 0, 1, 0, 0], transform: { position: [0, 0], anchor: [0, 0], scale: [1, 1] } }), null)
-  assert.equal(parseLayerFrame({ local: [0, 0, 1, 1], toSequence: [1, 0, 0, 1, 0, 0], canvas: [1, 0, 0, 1, 0, 0], transform: { position: [0, 0], anchor: [0, 0] } }), null)
-  const frame = parseLayerFrame({ local: [0, 0, 1, 1], toSequence: [1, 0, 0, 1, 0, 0], canvas: [1, 0, 0, 1, 0, 0], transform: { position: [5, 6], anchor: [1, 2], scale: [1, 1] }, box: [10, 0], overflow: true })
+  assert.equal(parseLayerFrame({ local: [0, 0, 1], toSequence: [1, 0, 0, 1, 0, 0], canvas: [1, 0, 0, 1, 0, 0], transform: { position: [0, 0], origin: [0, 0], scale: [1, 1] } }), null)
+  assert.equal(parseLayerFrame({ local: [0, 0, 1, 1], toSequence: [1, 0, 0, 1, 0, 0], canvas: [1, 0, 0, 1, 0, 0], transform: { position: [0, 0], origin: [0, 0] } }), null)
+  const frame = parseLayerFrame({ local: [0, 0, 1, 1], toSequence: [1, 0, 0, 1, 0, 0], canvas: [1, 0, 0, 1, 0, 0], transform: { position: [5, 6], origin: [1, 2], scale: [1, 1] }, box: [10, 0], overflow: true })
   assert.deepEqual(frame, { local: [0, 0, 1, 1], toSequence: [1, 0, 0, 1, 0, 0], canvas: [1, 0, 0, 1, 0, 0], position: [5, 6], anchor: [1, 2], scale: [1, 1], box: [10, 0], overflow: true })
 })
 
@@ -190,16 +190,16 @@ test('every handle of every kind, table-driven: the props each of the 8 handles 
   // Each drag goes outward: a shape's corners half again along their diagonal, its edges half again across.
   const shape = layerView(rectangle(), HALF)
   const shapeRows = [
-    [0, { x: 430, y: 245 }, { x: 380, y: 220 }, { scale: 150, scale_width: 150, position: [910, 515] }],
-    [1, { x: 530, y: 245 }, { x: 580, y: 220 }, { scale: 150, scale_width: 150, position: [1010, 515] }],
-    [2, { x: 530, y: 295 }, { x: 580, y: 320 }, { scale: 150, scale_width: 150, position: [1010, 565] }],
-    [3, { x: 430, y: 295 }, { x: 380, y: 320 }, { scale: 150, scale_width: 150, position: [910, 565] }],
-    [4, { x: 480, y: 245 }, { x: 480, y: 220 }, { scale: 150, scale_width: 100, position: [960, 515], uniform_scale: false }],
-    [5, { x: 530, y: 270 }, { x: 580, y: 270 }, { scale: 100, scale_width: 150, position: [1010, 540], uniform_scale: false }],
-    [6, { x: 480, y: 295 }, { x: 480, y: 320 }, { scale: 150, scale_width: 100, position: [960, 565], uniform_scale: false }],
-    [7, { x: 430, y: 270 }, { x: 380, y: 270 }, { scale: 100, scale_width: 150, position: [910, 540], uniform_scale: false }],
+    [0, { x: 430, y: 245 }, { x: 380, y: 220 }, { scale: 150, scaleWidth: 150, position: [910, 515] }],
+    [1, { x: 530, y: 245 }, { x: 580, y: 220 }, { scale: 150, scaleWidth: 150, position: [1010, 515] }],
+    [2, { x: 530, y: 295 }, { x: 580, y: 320 }, { scale: 150, scaleWidth: 150, position: [1010, 565] }],
+    [3, { x: 430, y: 295 }, { x: 380, y: 320 }, { scale: 150, scaleWidth: 150, position: [910, 565] }],
+    [4, { x: 480, y: 245 }, { x: 480, y: 220 }, { scale: 150, scaleWidth: 100, position: [960, 515], uniformScale: false }],
+    [5, { x: 530, y: 270 }, { x: 580, y: 270 }, { scale: 100, scaleWidth: 150, position: [1010, 540], uniformScale: false }],
+    [6, { x: 480, y: 295 }, { x: 480, y: 320 }, { scale: 150, scaleWidth: 100, position: [960, 565], uniformScale: false }],
+    [7, { x: 430, y: 270 }, { x: 380, y: 270 }, { scale: 100, scaleWidth: 150, position: [910, 540], uniformScale: false }],
   ]
-  // Point text on its baseline at 400, 300 (box 400,220 to 600,320): every handle scales both axes alike, never uniform_scale.
+  // Point text on its baseline at 400, 300 (box 400,220 to 600,320): every handle scales both axes alike, never uniformScale.
   const point = layerView(layer({ kind: 'text', local: [0, -80, 200, 20], position: [400, 300] }), ONE)
   const pointRows = [
     [0, { x: 400, y: 220 }, { x: 400, y: 180 }],
@@ -210,18 +210,18 @@ test('every handle of every kind, table-driven: the props each of the 8 handles 
     [5, { x: 600, y: 270 }, { x: 700, y: 270 }],
     [6, { x: 500, y: 320 }, { x: 500, y: 360 }],
     [7, { x: 400, y: 270 }, { x: 430, y: 270 }],
-  ].map(([n, from, to]) => [n, from, to, { scale: 150, scale_width: 150 }])
+  ].map(([n, from, to]) => [n, from, to, { scale: 150, scaleWidth: 150 }])
   // Paragraph text in a 300 x 100 box at 100, 700: each handle moves its own sides by 20 across and 10 down.
   const paragraph = layerView(layer({ kind: 'text', local: [0, 0, 300, 100], position: [100, 700], text: { paragraph: true, box: [300, 100] } }), ONE)
   const paragraphRows = [
-    [0, { x: 100, y: 700 }, { x: 80, y: 690 }, { boxWidth: 320, boxHeight: 110, anchor: [20, 10] }],
-    [1, { x: 400, y: 700 }, { x: 420, y: 690 }, { boxWidth: 320, boxHeight: 110, anchor: [0, 10] }],
-    [2, { x: 400, y: 800 }, { x: 420, y: 810 }, { boxWidth: 320, boxHeight: 110, anchor: [0, 0] }],
-    [3, { x: 100, y: 800 }, { x: 80, y: 810 }, { boxWidth: 320, boxHeight: 110, anchor: [20, 0] }],
-    [4, { x: 250, y: 700 }, { x: 250, y: 690 }, { boxWidth: 300, boxHeight: 110, anchor: [0, 10] }],
-    [5, { x: 400, y: 750 }, { x: 420, y: 750 }, { boxWidth: 320, boxHeight: 100, anchor: [0, 0] }],
-    [6, { x: 250, y: 800 }, { x: 250, y: 810 }, { boxWidth: 300, boxHeight: 110, anchor: [0, 0] }],
-    [7, { x: 100, y: 750 }, { x: 80, y: 750 }, { boxWidth: 320, boxHeight: 100, anchor: [20, 0] }],
+    [0, { x: 100, y: 700 }, { x: 80, y: 690 }, { boxWidth: 320, boxHeight: 110, origin: [20, 10] }],
+    [1, { x: 400, y: 700 }, { x: 420, y: 690 }, { boxWidth: 320, boxHeight: 110, origin: [0, 10] }],
+    [2, { x: 400, y: 800 }, { x: 420, y: 810 }, { boxWidth: 320, boxHeight: 110, origin: [0, 0] }],
+    [3, { x: 100, y: 800 }, { x: 80, y: 810 }, { boxWidth: 320, boxHeight: 110, origin: [20, 0] }],
+    [4, { x: 250, y: 700 }, { x: 250, y: 690 }, { boxWidth: 300, boxHeight: 110, origin: [0, 10] }],
+    [5, { x: 400, y: 750 }, { x: 420, y: 750 }, { boxWidth: 320, boxHeight: 100, origin: [0, 0] }],
+    [6, { x: 250, y: 800 }, { x: 250, y: 810 }, { boxWidth: 300, boxHeight: 110, origin: [0, 0] }],
+    [7, { x: 100, y: 750 }, { x: 80, y: 750 }, { boxWidth: 320, boxHeight: 100, origin: [20, 0] }],
   ]
   for (const [label, view, kind, rows] of [['shape', shape, 'stretch', shapeRows], ['point text', point, 'scale', pointRows], ['paragraph text', paragraph, 'resize', paragraphRows]]) {
     assert.equal(rows.length, 8, label)
@@ -255,7 +255,7 @@ test("a host's hidden id draws none of that part: the box, the handles, and the 
 })
 
 test('sameFrame compares where the layer sits, not whether its box hides text', () => {
-  const row = { local: [0, 0, 300, 100], toSequence: [1, 0, 0, 1, 100, 700], canvas: [1, 0, 0, 1, 0, 0], transform: { position: [100, 700], anchor: [0, 0], scale: [1, 1] }, box: [300, 100] }
+  const row = { local: [0, 0, 300, 100], toSequence: [1, 0, 0, 1, 100, 700], canvas: [1, 0, 0, 1, 0, 0], transform: { position: [100, 700], origin: [0, 0], scale: [1, 1] }, box: [300, 100] }
   // Read before the press selected it (overflow not laid out: null) and after (true): the same place.
   assert.equal(sameFrame(parseLayerFrame({ ...row, overflow: null }), parseLayerFrame({ ...row, overflow: true })), true)
   assert.equal(sameFrame(parseLayerFrame(row), parseLayerFrame({ ...row, transform: { ...row.transform, position: [101, 700] } })), false, 'moved')

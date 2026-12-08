@@ -346,7 +346,7 @@
           "kind": "map",
           "of": "Param",
           "owns": true,
-          "description": "The effect’s parameters by parameter id, as the effect’s definition names them (`opacity`, `anti_flicker`).",
+          "description": "The effect’s parameters by parameter id, as the effect’s definition names them (`opacity`, `antiFlicker`).",
           "entries": {"*":{"kind":"string","description":"The `Param` object’s id."}}
         },
         "masks": {"kind":"json","optional":true,"items":{"type":"Mask"}},

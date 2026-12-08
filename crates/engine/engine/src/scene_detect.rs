@@ -1,6 +1,6 @@
 //! Clip ▸ Scene Edit Detection…
 //!
-//! `clip.sceneEditDetection {clips?, sensitivity=50, minShotFrames=6, applyCuts=true,
+//! `clip.sceneEditDetection {clips?, sensitivity=50, minShotDuration={"frames": 6}, applyCuts=true,
 //! createSubclips=false, generateMarkers=false, wait=false}` analyses the selected timeline video
 //! clips in a background job (`job.list` shows the progress, `job.cancel` stops it without
 //! changing anything). Every sequence frame of each clip is decoded at reduced size and compared
@@ -19,7 +19,7 @@ use kition_film_render::scene::{SceneDetector, SceneOptions};
 use kition_film_time::{Tick, TimeRange};
 use serde_json::{Value, json};
 
-use crate::commands::{CommandSpec, bad, bool_p, clips_p, f64_p, has_seq, u64_p};
+use crate::commands::{CommandSpec, bad, bool_p, clips_p, f64_p, has_seq, tick_p};
 use crate::{EngineError, Result, Session};
 
 /// Longest side of the frames analysed (speed; the measures don't need detail).
@@ -31,7 +31,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         label: "Scene Edit Detection…",
         menu: &["Clip"],
         shortcut: None,
-        params: r#"{"clips":[id]?,"sensitivity":0..100=50,"minShotFrames":n=6,"applyCuts":bool=true,"createSubclips":bool=false,"generateMarkers":bool=false,"wait":bool=false}"#,
+        params: r#"{"clips":[id]?,"sensitivity":0..100=50,"minShotDuration":ticks? (6 frames; shorter shots join the one before),"applyCuts":bool=true,"createSubclips":bool=false,"generateMarkers":bool=false,"wait":bool=false}"#,
         enabled: has_video_selection,
         run: detect,
         journal: true,
@@ -97,14 +97,24 @@ struct Work {
     frames: Vec<(Tick, Tick)>,
 }
 
+/// The shortest shot, `minShotDuration` (a duration, 6 frames by default), as a count of the
+/// sequence's frames (`fd` long each), the nearest whole frame and at least one.
+fn min_shot_frames(p: &Value, fd: Tick) -> Result<usize> {
+    match tick_p(p, "minShotDuration") {
+        None => Ok(6),
+        Some(d) if d <= Tick::ZERO => {
+            Err(bad("clip.sceneEditDetection", format!("`minShotDuration` is a duration above 0, got {} ticks; for example {{\"frames\": 6}}", d.0)))
+        }
+        Some(d) => Ok(((d.0 as f64 / fd.0.max(1) as f64).round() as u64).clamp(1, 10_000) as usize),
+    }
+}
+
 fn detect(s: &mut Session, p: &Value) -> Result<Value> {
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
     let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
     let fd = q.settings.frame_rate.frame_duration();
-    let opts = SceneOptions {
-        sensitivity: f64_p(p, "sensitivity").unwrap_or(50.0).clamp(0.0, 100.0) as f32,
-        min_shot_frames: u64_p(p, "minShotFrames").unwrap_or(6).clamp(1, 10_000) as usize,
-    };
+    let opts =
+        SceneOptions { sensitivity: f64_p(p, "sensitivity").unwrap_or(50.0).clamp(0.0, 100.0) as f32, min_shot_frames: min_shot_frames(p, fd)? };
     let apply = SceneApply {
         cuts: bool_p(p, "applyCuts").unwrap_or(true),
         subclips: bool_p(p, "createSubclips").unwrap_or(false),

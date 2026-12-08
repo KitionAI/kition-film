@@ -579,7 +579,7 @@ const STATES = [
     name: 'program-selected',
     show: async (page, kit) => {
       await monitorsOpen(page, kit)
-      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'graphics.newShape', params: { shape: 'rectangle', position: [800, 300], size: [500, 250] } }], false))
+      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'graphics.newShape', params: { shape: 'rectangle', position: [800, 300], width: 500, height: 250 } }], false))
       await page.waitForTimeout(800)
     },
   },
@@ -610,7 +610,7 @@ const STATES = [
       await monitorsOpen(page, kit)
       await page.evaluate(async () => {
         const { width, height } = (await window.devHost.connection().ai.inspect()).details.sequence.settings
-        await window.devHost.connection().ai.run([{ command: 'graphics.newShape', params: { shape: 'rectangle', position: [width * 0.45, height * 0.4], size: [width * 0.25, height * 0.25] } }], false)
+        await window.devHost.connection().ai.run([{ command: 'graphics.newShape', params: { shape: 'rectangle', position: [width * 0.45, height * 0.4], width: width * 0.25, height: height * 0.25 } }], false)
       })
       const corner = kit.locator('[data-kit-ui-id="control:program.layer.handle"][data-handle="2"]')
       await corner.waitFor({ timeout: 10000 })

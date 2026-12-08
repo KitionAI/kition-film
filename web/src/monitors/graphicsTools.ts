@@ -98,11 +98,11 @@ export function newTextParams(frameHeight: number, target: GraphicTarget | null,
   return withClip(params, target)
 }
 
-/** The Rectangle or Ellipse drag from `start` to `end` as `graphics.newShape`: its centre and size on the target canvas. */
+/** The Rectangle or Ellipse drag from `start` to `end` as `graphics.newShape`: its centre, width and height on the target canvas. */
 export function shapeParams(tool: string, target: GraphicTarget | null, start: Point, end: Point) {
   const a = canvasPoint(target, start)
   const b = canvasPoint(target, end)
-  return withClip({ shape: tool === 'Ellipse' ? 'ellipse' : 'rectangle', position: [(a.x + b.x) / 2, (a.y + b.y) / 2], size: [Math.abs(b.x - a.x), Math.abs(b.y - a.y)] }, target)
+  return withClip({ shape: tool === 'Ellipse' ? 'ellipse' : 'rectangle', position: [(a.x + b.x) / 2, (a.y + b.y) / 2], width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }, target)
 }
 
 /** Whether a Pen click at `pointer` (canvas CSS pixels) closes the path: three points or more, and within `PEN_CLOSE_PX` of the first. */

@@ -176,7 +176,7 @@ pub fn description(id: &str) -> &'static str {
             "Toggles Scale to Frame Size on the selected clips: rendered at the frame size rather than their native resolution."
         }
         "clip.sceneEditDetection" => {
-            "Detects shot changes in the selected video `clips` (`sensitivity` 0–100, minimum shot `minShotFrames`) and cuts there, and/or makes subclips or markers; `wait` blocks until analysis ends."
+            "Detects shot changes in the selected video `clips` (`sensitivity` 0–100, shortest shot `minShotDuration`, 6 frames by default) and cuts there, and/or makes subclips or markers; `wait` blocks until analysis ends."
         }
         "clip.setPosterFrame" => "Sets a project `item`'s poster (thumbnail) frame to `time` or its Source playhead.",
         "clip.setTimeInterpolation" => {
@@ -321,7 +321,7 @@ pub fn description(id: &str) -> &'static str {
             "Changes the keyframe at `mediaTime`: its `value` and bezier in/out influence (0–1). `mask` targets a mask's parameter."
         }
         "effect.setParam" => {
-            "Sets `param` of `clip`'s `effect` (\"motion\", \"opacity\", a name or index) to `value`. With a `time` (sequence ticks or {\"seconds\": x}; or `frame`, `timecode`) it sets a keyframe there, turning animation on if the parameter was static; without one it keys the playhead when the parameter is animated, else sets the static value. `param` is a parameter id or label, and a choice takes its option's name (any case) or index. `mask` targets a mask's parameter (a mask `path` in frame pixels). Motion's `scale_width` needs `uniform_scale` false (it is refused while Uniform Scale is on). `merge: true` makes a drag of this parameter one undo step; `merge` with a name makes every call with that name on the clip one undo step (a drag that changes several parameters); `begin` starts a new step."
+            "Sets `param` of `clip`'s `effect` (\"motion\", \"opacity\", a name or index) to `value`. With a `time` (sequence ticks or {\"seconds\": x}; or `frame`, `timecode`) it sets a keyframe there, turning animation on if the parameter was static; without one it keys the playhead when the parameter is animated, else sets the static value. `param` is a parameter id or label, and a choice takes its option's name (any case) or index. `mask` targets a mask's parameter (a mask `path` in frame pixels). Motion's `scaleWidth` needs `uniformScale` false (it is refused while Uniform Scale is on). `merge: true` makes a drag of this parameter one undo step; `merge` with a name makes every call with that name on the clip one undo step (a drag that changes several parameters); `begin` starts a new step."
         }
         "effect.toggleAnimation" => {
             "Turns keyframe animation of an effect parameter on (a keyframe at `time`, sequence ticks or {\"seconds\": x}, or `frame`, default the playhead) or off (removes its keyframes, keeping the value at that time)."

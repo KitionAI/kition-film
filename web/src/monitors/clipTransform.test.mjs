@@ -41,7 +41,7 @@ test('a move is Position plus the pointer travel in sequence pixels; the anchor 
   const move = beginBoxDrag(pl, { kind: 'move' }, { x: 400, y: 200 })
   assert.deepEqual(boxChanges(move, { x: 450, y: 210 }, { x: 50, y: 10 }), [['position', [1060, 560]]])
   const anchor = beginBoxDrag(pl, { kind: 'anchor' }, pl.anchorAt)
-  assert.deepEqual(boxChanges(anchor, { x: 490, y: 270 }, { x: 10, y: 0 }), [['anchor', [340, 180]], ['position', [980, 540]]])
+  assert.deepEqual(boxChanges(anchor, { x: 490, y: 270 }, { x: 10, y: 0 }), [['origin', [340, 180]], ['position', [980, 540]]])
 })
 
 test('handles scale about the anchor point: uniform both ways, one side alone with Uniform Scale off', () => {
@@ -53,9 +53,9 @@ test('handles scale about the anchor point: uniform both ways, one side alone wi
   assert.deepEqual(boxChanges(corner, { x: 800, y: 450 }, { x: 160, y: 90 }), [['scale', 200]])
   const free = placementOf(clip({ uniform: false }), SEQ, FIT)
   const side = beginBoxDrag(free, { kind: 'handle', n: 5 }, { x: 640, y: 270 })
-  assert.deepEqual(boxChanges(side, { x: 560, y: 270 }, { x: -80, y: 0 }), [['scale_width', 50]])
+  assert.deepEqual(boxChanges(side, { x: 560, y: 270 }, { x: -80, y: 0 }), [['scaleWidth', 50]])
   const both = beginBoxDrag(free, { kind: 'handle', n: 2 }, free.quad[2])
-  assert.deepEqual(boxChanges(both, { x: 640, y: 450 }, { x: 0, y: 90 }).map(([param]) => param), ['scale', 'scale_width'])
+  assert.deepEqual(boxChanges(both, { x: 640, y: 450 }, { x: 0, y: 90 }).map(([param]) => param), ['scale', 'scaleWidth'])
 })
 
 test('a rotation adds up its turn about the anchor point, past a half turn', () => {
@@ -75,7 +75,7 @@ test('the clip under the pointer is the front-most whose box holds it', () => {
 })
 
 test("Motion's values read from clipEffects or inspect, and a frame size from itemInfo's video line", () => {
-  assert.deepEqual(motionOf({ enabled: true, params: [{ id: 'position', value: [1, 2] }, { id: 'scale', value: 50 }, { id: 'uniform_scale', value: false }] }), { position: [1, 2], anchor: null, scale: 50, scaleWidth: 100, rotation: 0, uniform: false, enabled: true })
+  assert.deepEqual(motionOf({ enabled: true, params: [{ id: 'position', value: [1, 2] }, { id: 'scale', value: 50 }, { id: 'uniformScale', value: false }] }), { position: [1, 2], anchor: null, scale: 50, scaleWidth: 100, rotation: 0, uniform: false, enabled: true })
   assert.equal(motionOf({ params: { rotation: { value: 30 } } }).rotation, 30)
   assert.equal(motionOf(null), null)
   assert.deepEqual(sizeOfVideoLine('30 fps, 1920 x 1080 (1.0000)'), { width: 1920, height: 1080 })

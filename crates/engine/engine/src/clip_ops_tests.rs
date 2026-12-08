@@ -731,7 +731,7 @@ fn fit_and_fill_frame() {
     s.execute("clip.fitToFrame", json!({})).unwrap();
     let got = clip(&s, c);
     assert!((f64_param(&got, "motion", "scale") - 100.0).abs() < 1e-9);
-    assert_eq!(got.effect("motion").unwrap().param("anchor").unwrap().value.as_vec2().unwrap(), kition_film_geom::Vec2::new(480.0, 540.0));
+    assert_eq!(got.effect("motion").unwrap().param("origin").unwrap().value.as_vec2().unwrap(), kition_film_geom::Vec2::new(480.0, 540.0));
     s.execute("edit.undo", json!({})).unwrap();
     assert!((f64_param(&clip(&s, c), "motion", "scale") - 200.0).abs() < 1e-9);
     s.state.selection.clear();

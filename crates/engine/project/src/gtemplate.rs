@@ -85,7 +85,7 @@ impl ControlKind {
         match param {
             "text" | "name" => ControlKind::Text,
             "fontFamily" | "fontStyle" => ControlKind::Font,
-            "position" | "anchor" => ControlKind::Position,
+            "position" | "origin" => ControlKind::Position,
             "enabled" => ControlKind::Checkbox,
             p if p.ends_with("Color") => ControlKind::Color,
             p => match crate::find_effect(graphic::TEXT_LAYER)

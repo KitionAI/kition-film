@@ -311,7 +311,7 @@ fn set_text_type(s: &mut Session, p: &Value) -> Result<Value> {
         let (_, it) = q.find_item_mut(clip).ok_or(kition_film_edit::EditError::NoItem(clip))?;
         let e = it.effects.get_mut(ei).ok_or_else(|| bad(ID, "no such layer"))?;
         apply_props(e, &props, mt)?;
-        if let Some(a) = param_entry(e, "anchor") {
+        if let Some(a) = param_entry(e, "origin") {
             a.map_values(|v| match v.as_vec2() {
                 Some(a) => ParamValue::Vec2(Vec2::new(a.x + shift.0 as f64, a.y + shift.1 as f64)),
                 None => v,
@@ -364,7 +364,7 @@ fn list_layers(s: &Session, clip: ClipId) -> Result<Value> {
                 "box": text_box,
                 "overflow": overflow,
                 "position": [sp.transform.position.x, sp.transform.position.y],
-                "anchor": [sp.transform.anchor.x, sp.transform.anchor.y],
+                "origin": [sp.transform.anchor.x, sp.transform.anchor.y],
                 "scale": sp.transform.scale.y * 100.0,
                 "scaleWidth": sp.transform.scale.x * 100.0,
                 "uid": extra.map_or(0, |x| x.uid),
@@ -683,7 +683,7 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Rectangle",
             &["Graphics and Titles", "New Layer"],
             Some("Cmd+Alt+R"),
-            r#"{"position":[x,y]?,"size":[w,h]=[400,200],"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"position":[x,y]?,"width":px=400,"height":px=200,"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| new_shape_cmd(s, p, "rectangle"),
         ),
@@ -692,7 +692,7 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Ellipse",
             &["Graphics and Titles", "New Layer"],
             Some("Cmd+Alt+E"),
-            r#"{"position":[x,y]?,"size":[w,h]=[400,200],"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"position":[x,y]?,"width":px=400,"height":px=200,"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| new_shape_cmd(s, p, "ellipse"),
         ),
@@ -701,12 +701,14 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Polygon",
             &["Graphics and Titles", "New Layer"],
             None,
-            r#"{"position":[x,y]?,"size":[w,h]=[300,300],"sides":n=6,"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"position":[x,y]?,"width":px=300,"height":px=300,"sides":n=6,"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| {
                 let mut q = if p.is_object() { p.clone() } else { json!({}) };
-                if q.get("size").is_none() {
-                    q["size"] = json!([300, 300]);
+                for side in ["width", "height"] {
+                    if q.get(side).is_none() {
+                        q[side] = json!(300);
+                    }
                 }
                 let r = new_shape_cmd(s, &q, "polygon")?;
                 if let Some(n) = f64_p(p, "sides") {
@@ -899,7 +901,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Shape",
             &[],
             None,
-            r#"{"shape":"rectangle|ellipse|polygon|path","position":[x,y]?,"size":[w,h]=[400,200],"points":[[x,y],…]?,"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"shape":"rectangle|ellipse|polygon|path","position":[x,y]?,"width":px=400,"height":px=200,"points":[[x,y],…]?,"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| {
                 let shape = str_p(p, "shape").unwrap_or("rectangle").to_ascii_lowercase();
@@ -908,7 +910,7 @@ pub fn commands() -> Vec<CommandSpec> {
                     .position(|o| o.to_ascii_lowercase() == shape)
                     .ok_or_else(|| bad("graphics.newShape", format!("unknown shape `{shape}`")))? as u32;
                 let (w, h) = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).unwrap_or((1920, 1080));
-                let size = vec2_p(p, "size").unwrap_or(Vec2::new(400.0, 200.0));
+                let size = Vec2::new(f64_p(p, "width").unwrap_or(400.0), f64_p(p, "height").unwrap_or(200.0));
                 // path points are frame pixels, like `position`
                 let points: Vec<Vec2> = p
                     .get("points")

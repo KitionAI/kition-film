@@ -89,7 +89,7 @@ fn new_text_makes_a_graphic_clip_above_the_footage() {
     // a second text layer in the same clip, then a shape
     let r2 = s.execute("graphics.newText", json!({"text": "World", "clip": clip.0})).unwrap();
     assert_eq!(r2["layer"], 1);
-    s.execute("graphics.newShape", json!({"shape": "ellipse", "clip": clip.0, "size": [100, 50]})).unwrap();
+    s.execute("graphics.newShape", json!({"shape": "ellipse", "clip": clip.0, "width": 100, "height": 50})).unwrap();
     assert_eq!(layers(&s, clip).len(), 3);
     let list = s.execute("graphics.list", json!({"clip": clip.0})).unwrap();
     assert_eq!(list["layers"][2]["kind"], "Ellipse");
@@ -152,10 +152,10 @@ fn align_and_distribute_layers() {
         let q = s.active_sequence().unwrap();
         (q.settings.width as f64, q.settings.height as f64)
     };
-    let r = s.execute("graphics.newShape", json!({"shape": "rectangle", "position": [300, 200], "size": [100, 60]})).unwrap();
+    let r = s.execute("graphics.newShape", json!({"shape": "rectangle", "position": [300, 200], "width": 100, "height": 60})).unwrap();
     let clip = r["clip"].as_u64().unwrap();
-    s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": clip, "position": [500, 400], "size": [40, 40]})).unwrap();
-    s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": clip, "position": [1500, 900], "size": [40, 40]})).unwrap();
+    s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": clip, "position": [500, 400], "width": 40, "height": 40})).unwrap();
+    s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": clip, "position": [1500, 900], "width": 40, "height": 40})).unwrap();
     s.execute("graphics.align", json!({"clip": clip, "layers": [0], "align": "left"})).unwrap();
     s.execute("graphics.align", json!({"clip": clip, "layers": [0], "align": "bottom"})).unwrap();
     let l = layers(&s, ClipId(clip));
@@ -233,10 +233,10 @@ fn quad_box(s: &mut Session, clip: u64, layer: usize) -> [f64; 4] {
 }
 
 fn three_shapes(s: &mut Session) -> u64 {
-    let r = s.execute("graphics.newRectangle", json!({"position": [300, 200], "size": [100, 60]})).unwrap();
+    let r = s.execute("graphics.newRectangle", json!({"position": [300, 200], "width": 100, "height": 60})).unwrap();
     let clip = r["clip"].as_u64().unwrap();
-    s.execute("graphics.newEllipse", json!({"clip": clip, "position": [500, 400], "size": [40, 40]})).unwrap();
-    s.execute("graphics.newPolygon", json!({"clip": clip, "position": [1500, 900], "size": [80, 80], "sides": 5})).unwrap();
+    s.execute("graphics.newEllipse", json!({"clip": clip, "position": [500, 400], "width": 40, "height": 40})).unwrap();
+    s.execute("graphics.newPolygon", json!({"clip": clip, "position": [1500, 900], "width": 80, "height": 80, "sides": 5})).unwrap();
     clip
 }
 
@@ -317,10 +317,10 @@ fn align_menu_commands_frame_group_and_selection() {
 #[test]
 fn distribute_centres_and_spaces() {
     let mut s = demo();
-    let r = s.execute("graphics.newRectangle", json!({"position": [100, 500], "size": [100, 40]})).unwrap();
+    let r = s.execute("graphics.newRectangle", json!({"position": [100, 500], "width": 100, "height": 40})).unwrap();
     let clip = r["clip"].as_u64().unwrap();
-    s.execute("graphics.newRectangle", json!({"clip": clip, "position": [300, 500], "size": [20, 40]})).unwrap();
-    s.execute("graphics.newRectangle", json!({"clip": clip, "position": [1000, 500], "size": [300, 40]})).unwrap();
+    s.execute("graphics.newRectangle", json!({"clip": clip, "position": [300, 500], "width": 20, "height": 40})).unwrap();
+    s.execute("graphics.newRectangle", json!({"clip": clip, "position": [1000, 500], "width": 300, "height": 40})).unwrap();
     s.execute("graphics.selectLayer", json!({"clip": clip, "layers": [0, 1]})).unwrap();
     assert!(s.execute("graphics.distributeHorizontally", json!({})).is_err(), "needs three");
     s.execute("graphics.selectLayer", json!({"clip": clip, "layers": [0, 1, 2]})).unwrap();
@@ -332,7 +332,7 @@ fn distribute_centres_and_spaces() {
     let c: Vec<f64> = (0..3).map(|i| quad_box(&mut s, clip, i)).map(|b| (b[0] + b[2]) / 2.0).collect();
     assert!(((c[1] - c[0]) - (c[2] - c[1])).abs() < 1e-6, "{c:?}");
     // vertical variants move only y
-    s.execute("graphics.newRectangle", json!({"clip": clip, "position": [800, 100], "size": [40, 40]})).unwrap();
+    s.execute("graphics.newRectangle", json!({"clip": clip, "position": [800, 100], "width": 40, "height": 40})).unwrap();
     s.execute("graphics.selectLayer", json!({"clip": clip, "layers": [0, 1, 3]})).unwrap();
     let x0 = quad_box(&mut s, clip, 3)[0];
     s.execute("graphics.distributeVertically", json!({})).unwrap();
@@ -441,7 +441,7 @@ fn new_layer_from_file_places_the_image_above() {
     let ti = q.video_tracks.iter().position(|tr| tr.id == tid).unwrap();
     assert!(q.video_tracks[..ti].iter().any(|tr| tr.item_at(t).is_some()), "above the footage");
     // the anchor is the picture's centre, not the frame's, so `position` places the picture
-    let anchor = it.effect("motion").unwrap().vec2_at("anchor", Tick::ZERO);
+    let anchor = it.effect("motion").unwrap().vec2_at("origin", Tick::ZERO);
     assert_eq!((anchor.x, anchor.y), (w as f64 / 2.0, h as f64 / 2.0));
     assert_eq!(s.state.selection, vec![clip]);
     assert!(s.execute("graphics.newFromFile", json!({})).is_err());
@@ -516,7 +516,7 @@ fn text_type_converts_both_ways_and_keeps_the_text_in_place() {
         let r = s.execute("graphics.newText", json!({"text": FOX, "position": [270, 400], "box": [500, 150], "fontSize": 60})).unwrap();
         let clip = ClipId(r["clip"].as_u64().unwrap());
         // scaled and turned, so that the anchor arithmetic matters
-        s.execute("graphics.set", json!({"clip": clip.0, "props": {"align": align, "scale": 150, "scale_width": 150, "rotation": 20}})).unwrap();
+        s.execute("graphics.set", json!({"clip": clip.0, "props": {"align": align, "scale": 150, "scaleWidth": 150, "rotation": 20}})).unwrap();
         let hidden = line_starts(&s, clip, 0);
         assert_eq!(hidden.len(), 2, "the box hides the third line");
         s.execute("graphics.set", json!({"clip": clip.0, "props": {"boxHeight": 0}})).unwrap();
@@ -667,7 +667,7 @@ fn outer_stroke_without_fill_draws_only_the_outline() {
     for kind in ["outer", "center", "inner"] {
         let mut s = Session::default();
         s.execute("sequence.new", json!({"name": "Stroke", "fps": 24, "width": 1920, "height": 1080, "video": 1, "audio": 1})).unwrap();
-        let r = s.execute("graphics.newShape", json!({"shape": "rectangle", "position": [960, 540], "size": [800, 400]})).unwrap();
+        let r = s.execute("graphics.newShape", json!({"shape": "rectangle", "position": [960, 540], "width": 800, "height": 400})).unwrap();
         let clip = r["clip"].as_u64().unwrap();
         s.execute(
             "graphics.set",

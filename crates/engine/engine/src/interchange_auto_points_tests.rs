@@ -99,7 +99,7 @@ fn a_project_saved_after_an_interchange_import_opens_again() {
     let clip = first_clip(&s, seq);
     assert_eq!(clip.effect("motion").unwrap().f64_at("scale", Tick::ZERO), 50.0);
     assert_eq!(motion_point(&clip, "position"), Vec2::new(960.0, 540.0), "the frame centre, as placing a clip resolves it");
-    assert!(motion_point(&clip, "anchor").x.is_nan(), "the anchor waits for the media's real size");
+    assert!(motion_point(&clip, "origin").x.is_nan(), "the anchor waits for the media's real size");
     assert_eq!(auto_points(&s.project), ["motion.anchor"]);
     // the saved file opens again and holds the same project (NaN != NaN, so compare what is written)
     let path = d.join("p.kfilm").to_string_lossy().to_string();
@@ -132,7 +132,7 @@ fn a_linked_clip_gets_its_anchor_from_the_real_size_of_the_media() {
     assert_eq!(r["linkedMedia"], 1, "{r}");
     let clip = first_clip(&s, seq);
     assert_eq!(s.project.source_size(clip.item), Some((320, 180)));
-    assert_eq!((motion_point(&clip, "position"), motion_point(&clip, "anchor")), (Vec2::new(960.0, 540.0), Vec2::new(160.0, 90.0)));
+    assert_eq!((motion_point(&clip, "position"), motion_point(&clip, "origin")), (Vec2::new(960.0, 540.0), Vec2::new(160.0, 90.0)));
     assert_eq!(auto_points(&s.project), Vec::<String>::new());
     // nothing is NaN, so the reopened project is equal
     let path = d.join("p.kfilm").to_string_lossy().to_string();
@@ -145,7 +145,7 @@ fn a_linked_clip_gets_its_anchor_from_the_real_size_of_the_media() {
     s.execute("edit.undo", json!({})).unwrap();
     let clip = first_clip(&s, seq);
     assert_eq!(s.project.source_size(clip.item), Some((3840, 2160)), "the size the document declared");
-    assert!(motion_point(&clip, "anchor").x.is_nan());
+    assert!(motion_point(&clip, "origin").x.is_nan());
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
     s.execute("edit.redo", json!({})).unwrap();
@@ -170,7 +170,7 @@ fn an_edl_clip_is_centred_in_its_real_size_not_the_assumed_sequence_size() {
     assert_ne!((st.width, st.height), (320, 180), "the media is not the size of the sequence");
     let clip = first_clip(&s, seq);
     assert_eq!(motion_point(&clip, "position"), Vec2::new(st.width as f64 / 2.0, st.height as f64 / 2.0));
-    assert_eq!(motion_point(&clip, "anchor"), Vec2::new(160.0, 90.0), "the centre of the 320×180 picture");
+    assert_eq!(motion_point(&clip, "origin"), Vec2::new(160.0, 90.0), "the centre of the 320×180 picture");
     assert_eq!(auto_points(&s.project), Vec::<String>::new());
     let _ = std::fs::remove_dir_all(&d);
 }
@@ -189,7 +189,7 @@ fn relinking_later_resolves_the_anchor_that_waited_for_the_real_size() {
     let mut t = Session::default();
     t.execute("file.open", json!({"path": path})).unwrap();
     let clip = first_clip(&t, seq);
-    assert!(motion_point(&clip, "anchor").x.is_nan(), "still auto after the reopen");
+    assert!(motion_point(&clip, "origin").x.is_nan(), "still auto after the reopen");
     // the file turns up in another folder, smaller than the document said
     std::fs::create_dir_all(d.join("found")).unwrap();
     let found = d.join("found/shot.mov");
@@ -199,7 +199,7 @@ fn relinking_later_resolves_the_anchor_that_waited_for_the_real_size() {
     assert_eq!(r["relinked"].as_array().map(Vec::len), Some(1), "{r}");
     let clip = first_clip(&t, seq);
     assert_eq!(t.project.source_size(clip.item), Some((320, 180)));
-    assert_eq!((motion_point(&clip, "position"), motion_point(&clip, "anchor")), (Vec2::new(960.0, 540.0), Vec2::new(160.0, 90.0)));
+    assert_eq!((motion_point(&clip, "position"), motion_point(&clip, "origin")), (Vec2::new(960.0, 540.0), Vec2::new(160.0, 90.0)));
     assert_eq!(auto_points(&t.project), Vec::<String>::new());
     // one undo step takes the link and the anchor back together
     let linked = t.project.clone();
@@ -218,6 +218,6 @@ fn relinking_later_resolves_the_anchor_that_waited_for_the_real_size() {
     let other = d.join("other/shot.mov");
     make_movie(&other, DemoScene::OceanSunset, 160, 90, 24);
     t.execute("media.relink", json!({"item": clip.item.0, "path": other.to_string_lossy(), "force": true})).unwrap();
-    assert_eq!(motion_point(&first_clip(&t, seq), "anchor"), Vec2::new(160.0, 90.0));
+    assert_eq!(motion_point(&first_clip(&t, seq), "origin"), Vec2::new(160.0, 90.0));
     let _ = std::fs::remove_dir_all(&d);
 }
