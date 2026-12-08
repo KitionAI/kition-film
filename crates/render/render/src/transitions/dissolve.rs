@@ -12,7 +12,7 @@ pub(crate) fn perceptual_luma(c: [f32; 4]) -> f32 {
 pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
     let p = t.p;
     Some(match id {
-        "blur_dissolve" => {
+        "blurDissolve" => {
             let sigma = t.px("blur") * 0.5;
             let k = smoothstep(0.25, 0.75, p);
             let sa = sigma * smoothstep(0.0, 0.6, p);
@@ -21,7 +21,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             let bb = if k > 0.0 { blurred(t.b, sb) } else { t.b.clone() };
             ba.lerp(&bb, k)
         }
-        "burn_alpha" => {
+        "burnAlpha" => {
             let col = t.color("burnColor");
             let soft = t.frac("softness").clamp(0.01, 1.0) * 0.3;
             let seed = t.seed();
@@ -40,7 +40,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 add_light([base[0] * charred, base[1] * charred, base[2] * charred, base[3]], col, edge * 2.0)
             })
         }
-        "dip_to_color" => {
+        "dipToColor" => {
             let col = t.color("color");
             let hold = t.frac("hold").clamp(0.0, 0.9);
             let half = (1.0 - hold) / 2.0;
@@ -54,7 +54,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 }
             })
         }
-        "luma_fade" => {
+        "lumaFade" => {
             let soft = t.frac("softness").clamp(0.005, 1.0) * 0.5;
             let from_b = t.choice("source") == 1;
             let inv = t.flag("invert");
@@ -66,7 +66,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 mix(a, b, smoothstep(-soft, soft, thr - g))
             })
         }
-        "mosaic_transition" => {
+        "mosaicTransition" => {
             let max = t.px("blockSize").max(1.0);
             let bs = 1.0 + (max - 1.0) * bell(p);
             let k = mid_mix(p);
@@ -86,7 +86,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 mix(t.sac(sx, sy), t.sbc(sx, sy), kk)
             })
         }
-        "non_additive_dissolve" => {
+        "nonAdditiveDissolve" => {
             let (ka, kb) = ((2.0 * (1.0 - p)).min(1.0), (2.0 * p).min(1.0));
             paint(t.w, t.h, |x, y| {
                 let a = scale4(t.pa(x, y), ka);

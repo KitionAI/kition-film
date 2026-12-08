@@ -967,7 +967,7 @@ pub fn description(id: &str) -> &'static str {
             "Applies an audio transition (`effect`, default the default audio transition, `duration` long: ticks or {\"seconds\": x}, on the sequence's frames) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there. Its length is kept inside the clips it joins."
         }
         "sequence.applyVideoTransition" => {
-            "Applies a video transition (`effect` e.g. cross_dissolve, `duration` long: ticks or {\"seconds\": x}, on the sequence's frames, default from preferences) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there; `params` and `reverse` set it up. Its length is kept inside the clips it joins."
+            "Applies a video transition (`effect` e.g. crossDissolve, `duration` long: ticks or {\"seconds\": x}, on the sequence's frames, default from preferences) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there; `params` and `reverse` set it up. Its length is kept inside the clips it joins."
         }
         "sequence.close" => "Closes the timeline tab of sequence `item` (default the active one); the sequence stays in the project.",
         "sequence.closeGap" => {

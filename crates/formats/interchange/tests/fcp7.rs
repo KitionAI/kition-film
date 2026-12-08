@@ -221,7 +221,7 @@ fn expected_layered_nested_and_transitions() {
     assert_eq!(media_key(p, c2.item), "/proj/media/waves.mov");
     let t = &v1.transitions[0];
     assert_eq!((t.start, t.duration, t.from, t.to, t.align), (r.tick_of(36), r.tick_of(24), Some(c1.id), Some(c2.id), TransitionAlign::CenterAtCut));
-    assert_eq!(t.effect.effect, "cross_dissolve");
+    assert_eq!(t.effect.effect, "crossDissolve");
     // Motion / opacity / generic effect by name.
     let scale = c2.effect("motion").unwrap().param("scale").unwrap();
     assert_eq!(scale.keyframes.len(), 2);
@@ -275,8 +275,8 @@ fn rich_project() -> (Project, kition_film_project::ItemId) {
     let a1 = clip(&mut p, s, TrackKind::Audio, 0, a, 0, 60, 10);
     link(&mut p, s, &[v1, a1]);
     let v2 = clip(&mut p, s, TrackKind::Video, 0, b, 60, 45, 300);
-    transition(&mut p, s, TrackKind::Video, 0, "dip_to_black", Some(v1), Some(v2), 50, 20, TransitionAlign::CenterAtCut);
-    transition(&mut p, s, TrackKind::Video, 0, "cross_dissolve", Some(v2), None, 90, 15, TransitionAlign::EndAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "dipToBlack", Some(v1), Some(v2), 50, 20, TransitionAlign::CenterAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "crossDissolve", Some(v2), None, 90, 15, TransitionAlign::EndAtCut);
     let n = clip(&mut p, s, TrackKind::Video, 1, nest, 20, 40, 0);
     let mm = clip(&mut p, s, TrackKind::Audio, 1, m, 0, 105, 0);
     transition(&mut p, s, TrackKind::Audio, 1, "constantPower", None, Some(mm), 0, 10, TransitionAlign::StartAtCut);
@@ -441,10 +441,10 @@ proptest! {
             let d = g.tr_len;
             let adjacent = g.gap == 0 && prev[g.track].is_some();
             match g.tr {
-                0 if adjacent => transition(&mut p, s, TrackKind::Video, g.track, "cross_dissolve", prev[g.track], Some(v), t - d / 2, d, TransitionAlign::CenterAtCut),
-                1 if adjacent => transition(&mut p, s, TrackKind::Video, g.track, "dip_to_white", prev[g.track], Some(v), t, d, TransitionAlign::StartAtCut),
+                0 if adjacent => transition(&mut p, s, TrackKind::Video, g.track, "crossDissolve", prev[g.track], Some(v), t - d / 2, d, TransitionAlign::CenterAtCut),
+                1 if adjacent => transition(&mut p, s, TrackKind::Video, g.track, "dipToWhite", prev[g.track], Some(v), t, d, TransitionAlign::StartAtCut),
                 2 if adjacent => transition(&mut p, s, TrackKind::Video, g.track, "push", prev[g.track], Some(v), t - d, d, TransitionAlign::EndAtCut),
-                3 if !adjacent => transition(&mut p, s, TrackKind::Video, g.track, "cross_dissolve", None, Some(v), t, d, TransitionAlign::StartAtCut),
+                3 if !adjacent => transition(&mut p, s, TrackKind::Video, g.track, "crossDissolve", None, Some(v), t, d, TransitionAlign::StartAtCut),
                 _ => {}
             }
             if g.audio && aends[g.track] <= t {

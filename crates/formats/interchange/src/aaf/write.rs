@@ -628,7 +628,7 @@ fn transition_op(kind: CKind, effect: &str) -> Auid {
     match kind {
         CKind::Sound => def::MONO_AUDIO_DISSOLVE,
         CKind::Picture => match effect {
-            "dip_to_black" => def::VIDEO_FADE_TO_BLACK,
+            "dipToBlack" => def::VIDEO_FADE_TO_BLACK,
             e if e.contains("wipe") => def::SMPTE_VIDEO_WIPE,
             _ => def::VIDEO_DISSOLVE,
         },

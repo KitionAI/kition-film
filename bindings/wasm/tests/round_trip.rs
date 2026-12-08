@@ -172,7 +172,7 @@ fn transitions_survive_save_and_reopen() {
     let mut doc = project();
     run(&mut doc, "timeline.razor", json!({ "track": "V1", "time": 2 * SECOND }));
     let first = clips(&doc, "video", 0)[0]["clip"].clone();
-    run(&mut doc, "sequence.applyVideoTransition", json!({ "clip": first, "edge": "out", "effect": "cross_dissolve", "duration": { "frames": 12 } }));
+    run(&mut doc, "sequence.applyVideoTransition", json!({ "clip": first, "edge": "out", "effect": "crossDissolve", "duration": { "frames": 12 } }));
     let audio = clips(&doc, "audio", 0)[0]["clip"].clone();
     run(&mut doc, "sequence.applyAudioTransition", json!({ "clip": audio, "effect": "constantPower", "duration": { "frames": 12 } }));
     let cut = sequence(&doc);

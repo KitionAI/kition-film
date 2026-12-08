@@ -26,9 +26,9 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
     let s = t.seed();
     Some(match id {
         // ---------------- Immersive Video ----------------
-        "vr_chroma_leaks" | "vr_light_leaks" => {
+        "vrChromaLeaks" | "vrLightLeaks" => {
             let amt = t.frac("amount");
-            let chroma = id == "vr_chroma_leaks";
+            let chroma = id == "vrChromaLeaks";
             let cols: [[f32; 4]; 4] = if chroma {
                 [[1.0, 0.1, 0.55, 1.0], [0.1, 0.75, 1.0, 1.0], [1.0, 0.85, 0.1, 1.0], [0.5, 0.2, 1.0, 1.0]]
             } else {
@@ -50,7 +50,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 c
             })
         }
-        "vr_gradient_wipe" => {
+        "vrGradientWipe" => {
             let soft = t.frac("softness").clamp(0.005, 1.0) * 0.5;
             let inv = t.flag("invert");
             let thr = -soft + p * (1.0 + 2.0 * soft);
@@ -61,7 +61,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 mix(t.pa(x, y), t.pb(x, y), smoothstep(-soft, soft, thr - g))
             })
         }
-        "vr_light_rays" => {
+        "vrLightRays" => {
             let (cx, cy) = t.center();
             let amt = t.frac("amount");
             paint(t.w, t.h, |x, y| {
@@ -74,7 +74,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 add_light(c, [1.0, 0.97, 0.9, 1.0], (rays * fall + (-r * 6.0).exp() * 0.8) * amt * env * 2.0)
             })
         }
-        "vr_mobius_zoom" => {
+        "vrMobiusZoom" => {
             let zoom = t.frac("zoom");
             let twist = t.num("twist").to_radians();
             let (za, zb) = (1.0 + zoom * 3.0 * ease_in((p / 0.5).min(1.0)), 1.0 + zoom * 3.0 * (1.0 - ease_out(((p - 0.5) / 0.5).clamp(0.0, 1.0))));
@@ -92,7 +92,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 mix(a, b, k)
             })
         }
-        "vr_random_blocks" => {
+        "vrRandomBlocks" => {
             let bs = t.px("blockSize").max(2.0);
             let soft = t.frac("softness").clamp(0.0, 0.45).max(0.01);
             paint(t.w, t.h, |x, y| {
@@ -103,13 +103,13 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 mix(t.pa(x, y), t.pb(x, y), smoothstep(tau - soft, tau + soft, p))
             })
         }
-        "vr_spherical_blur" => {
+        "vrSphericalBlur" => {
             let sigma = t.px("blur") * 0.5 * env;
             let m = t.a.clone().lerp(t.b, k);
             blurred(&m, sigma)
         }
         // ---------------- Smart Tools ----------------
-        "shape_dissolve" => {
+        "shapeDissolve" => {
             let shape = t.choice("shape");
             let size = t.px("size").max(4.0);
             let rot_deg = t.num("rotation");
@@ -129,7 +129,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 (shape_dist(shape, u, v) + delay * 1.5) * size * 0.5
             })
         }
-        "shape_flow" => {
+        "shapeFlow" => {
             let shape = t.choice("shape");
             let (dx, dy) = t.dir();
             let st = WipeStyle { feather: t.px("softness"), border: 0.0, border_color: [0.0; 4], aa: 1.0 };
@@ -143,7 +143,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             paint(t.w, t.h, |x, y| wipe_px(&st, t.pa(x, y), t.pb(x, y), shape_dist(shape, x - cx, y - cy) - r))
         }
         // ---------------- Text ----------------
-        "text_animator" => {
+        "textAnimator" => {
             let cols = t.num("columns").round().clamp(2.0, 128.0);
             let rows = t.num("rows").round().clamp(1.0, 64.0);
             let (cw, ch) = (w / cols, h / rows);

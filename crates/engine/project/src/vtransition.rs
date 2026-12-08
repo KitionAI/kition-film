@@ -4,7 +4,7 @@
 //! Transition parameters are not animatable. Pixel implementations live in
 //! `kition-film-render` (`transitions`), looked up by id. Ids are stable: projects reference
 //! transitions by id, so an id is never renamed (a few modern transitions reuse the id of the
-//! transition they replaced, e.g. `push`, `clock_wipe`, `page_peel`; the old behaviour lives on
+//! transition they replaced, e.g. `push`, `clockWipe`, `pagePeel`; the old behaviour lives on
 //! under a `*_legacy` id).
 
 use crate::effect::{EffectDef, EffectKind, ParamDef, ang, b, ch, col, fs, pt};
@@ -119,37 +119,37 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
     let m = A32;
     vec![
         // ---- Animation ----
-        tr("block_motion", "Block Motion", ANIMATION, m, vec![direction(), range("blocks", "Blocks", 6.0, 2.0, 32.0, ""), motion_blur()]),
-        tr("flip_motion", "Flip Motion", ANIMATION, m, vec![direction(), num("perspective", "Perspective", 50.0, 100.0, "%"), motion_blur()]),
-        tr("fold_motion", "Fold Motion", ANIMATION, m, vec![direction(), num("perspective", "Perspective", 50.0, 100.0, "%")]),
-        tr("pop_motion", "Pop Motion", ANIMATION, m, vec![range("overshoot", "Overshoot", 20.0, 0.0, 100.0, "%"), motion_blur()]),
-        tr("pull_motion", "Pull Motion", ANIMATION, m, vec![direction(), motion_blur()]),
+        tr("blockMotion", "Block Motion", ANIMATION, m, vec![direction(), range("blocks", "Blocks", 6.0, 2.0, 32.0, ""), motion_blur()]),
+        tr("flipMotion", "Flip Motion", ANIMATION, m, vec![direction(), num("perspective", "Perspective", 50.0, 100.0, "%"), motion_blur()]),
+        tr("foldMotion", "Fold Motion", ANIMATION, m, vec![direction(), num("perspective", "Perspective", 50.0, 100.0, "%")]),
+        tr("popMotion", "Pop Motion", ANIMATION, m, vec![range("overshoot", "Overshoot", 20.0, 0.0, 100.0, "%"), motion_blur()]),
+        tr("pullMotion", "Pull Motion", ANIMATION, m, vec![direction(), motion_blur()]),
         tr(
-            "spin_motion",
+            "spinMotion",
             "Spin Motion",
             ANIMATION,
             m,
             vec![range("rotation", "Rotation", 360.0, 0.0, 1440.0, "°"), ch("spin", "Spin Direction", SPIN_OPTS, 0), motion_blur()],
         ),
-        tr("spring_motion", "Spring Motion", ANIMATION, m, vec![direction(), range("bounce", "Bounce", 40.0, 0.0, 100.0, "%"), motion_blur()]),
-        tr("travel_motion", "Travel Motion", ANIMATION, m, vec![direction(), range("zoom", "Zoom Out", 40.0, 0.0, 90.0, "%"), motion_blur()]),
+        tr("springMotion", "Spring Motion", ANIMATION, m, vec![direction(), range("bounce", "Bounce", 40.0, 0.0, 100.0, "%"), motion_blur()]),
+        tr("travelMotion", "Travel Motion", ANIMATION, m, vec![direction(), range("zoom", "Zoom Out", 40.0, 0.0, 90.0, "%"), motion_blur()]),
         // ---- Dissolve ----
-        tr("additive_dissolve", "Additive Dissolve", DISSOLVE, m, vec![]),
-        tr("blur_dissolve", "Blur Dissolve", DISSOLVE, m, vec![num("blur", "Blur", 40.0, 400.0, "px")]),
+        tr("additiveDissolve", "Additive Dissolve", DISSOLVE, m, vec![]),
+        tr("blurDissolve", "Blur Dissolve", DISSOLVE, m, vec![num("blur", "Blur", 40.0, 400.0, "px")]),
         tr(
-            "burn_alpha",
+            "burnAlpha",
             "Burn Alpha",
             DISSOLVE,
             m,
             vec![colour("burnColor", "Burn Color", [1.0, 0.45, 0.1, 1.0]), num("softness", "Softness", 25.0, 100.0, "%"), seed()],
         ),
-        tr("cross_dissolve", "Cross Dissolve", DISSOLVE, m, vec![]),
-        tr("dip_to_black", "Dip to Black", DISSOLVE, m, vec![]),
-        tr("dip_to_color", "Dip to Color", DISSOLVE, m, vec![colour("color", "Color", [0.85, 0.2, 0.2, 1.0]), num("hold", "Hold", 0.0, 90.0, "%")]),
-        tr("dip_to_white", "Dip to White", DISSOLVE, m, vec![]),
-        tr("film_dissolve", "Film Dissolve", DISSOLVE, m, vec![]),
+        tr("crossDissolve", "Cross Dissolve", DISSOLVE, m, vec![]),
+        tr("dipToBlack", "Dip to Black", DISSOLVE, m, vec![]),
+        tr("dipToColor", "Dip to Color", DISSOLVE, m, vec![colour("color", "Color", [0.85, 0.2, 0.2, 1.0]), num("hold", "Hold", 0.0, 90.0, "%")]),
+        tr("dipToWhite", "Dip to White", DISSOLVE, m, vec![]),
+        tr("filmDissolve", "Film Dissolve", DISSOLVE, m, vec![]),
         tr(
-            "luma_fade",
+            "lumaFade",
             "Luma Fade",
             DISSOLVE,
             m,
@@ -159,9 +159,9 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
                 b("invert", "Invert", false),
             ],
         ),
-        tr("morph_cut", "Morph Cut", DISSOLVE, m, vec![]),
+        tr("morphCut", "Morph Cut", DISSOLVE, m, vec![]),
         tr(
-            "mosaic_transition",
+            "mosaicTransition",
             "Mosaic",
             DISSOLVE,
             m,
@@ -193,47 +193,47 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
         ),
         tr("kaleidoscope", "Kaleidoscope", GRUNGE, m, vec![range("segments", "Segments", 6.0, 2.0, 32.0, ""), num("zoom", "Zoom", 30.0, 100.0, "%")]),
         tr(
-            "liquid_distortion",
+            "liquidDistortion",
             "Liquid Distortion",
             GRUNGE,
             m,
             vec![num("amount", "Amount", 60.0, 500.0, "px"), num("scale", "Scale", 200.0, 2000.0, "px"), seed()],
         ),
         tr(
-            "tv_power",
+            "tvPower",
             "TV Power",
             GRUNGE,
             m,
             vec![colour("glowColor", "Glow Color", [0.85, 0.95, 1.0, 1.0]), num("line", "Line Thickness", 4.0, 50.0, "px")],
         ),
-        tr("vhs_damage", "VHS Damage", GRUNGE, m, vec![amount(60.0), seed()]),
+        tr("vhsDamage", "VHS Damage", GRUNGE, m, vec![amount(60.0), seed()]),
         // ---- Immersive Video (flat equirectangular approximations; see the render crate) ----
-        tr("vr_chroma_leaks", "VR Chroma Leaks", IMMERSIVE, m, vec![amount(70.0), seed()]),
+        tr("vrChromaLeaks", "VR Chroma Leaks", IMMERSIVE, m, vec![amount(70.0), seed()]),
         tr(
-            "vr_gradient_wipe",
+            "vrGradientWipe",
             "VR Gradient Wipe",
             IMMERSIVE,
             m,
             vec![num("softness", "Softness", 20.0, 100.0, "%"), b("invert", "Invert Gradient", false)],
         ),
-        tr("vr_iris_wipe", "VR Iris Wipe", IMMERSIVE, m, with(vec![centre(), feather(8.0)], border())),
-        tr("vr_light_leaks", "VR Light Leaks", IMMERSIVE, m, vec![amount(70.0), seed()]),
-        tr("vr_light_rays", "VR Light Rays", IMMERSIVE, m, vec![centre(), amount(70.0)]),
-        tr("vr_mobius_zoom", "VR Mobius Zoom", IMMERSIVE, m, vec![num("zoom", "Zoom", 60.0, 100.0, "%"), angle("twist", "Twist", 180.0)]),
+        tr("vrIrisWipe", "VR Iris Wipe", IMMERSIVE, m, with(vec![centre(), feather(8.0)], border())),
+        tr("vrLightLeaks", "VR Light Leaks", IMMERSIVE, m, vec![amount(70.0), seed()]),
+        tr("vrLightRays", "VR Light Rays", IMMERSIVE, m, vec![centre(), amount(70.0)]),
+        tr("vrMobiusZoom", "VR Mobius Zoom", IMMERSIVE, m, vec![num("zoom", "Zoom", 60.0, 100.0, "%"), angle("twist", "Twist", 180.0)]),
         tr(
-            "vr_random_blocks",
+            "vrRandomBlocks",
             "VR Random Blocks",
             IMMERSIVE,
             m,
             vec![num("blockSize", "Block Size", 80.0, 1000.0, "px"), num("softness", "Softness", 10.0, 100.0, "%"), seed()],
         ),
-        tr("vr_spherical_blur", "VR Spherical Blur", IMMERSIVE, m, vec![num("blur", "Blur", 60.0, 400.0, "px")]),
+        tr("vrSphericalBlur", "VR Spherical Blur", IMMERSIVE, m, vec![num("blur", "Blur", 60.0, 400.0, "px")]),
         // ---- Lights & Blurs ----
-        tr("burn_chroma", "Burn Chroma", LIGHTS, m, vec![amount(80.0)]),
-        tr("chroma_leak", "Chroma Leak", LIGHTS, m, vec![amount(70.0), seed()]),
-        tr("cross_zoom", "Cross Zoom", LIGHTS, m, vec![centre(), num("strength", "Zoom Strength", 60.0, 100.0, "%")]),
+        tr("burnChroma", "Burn Chroma", LIGHTS, m, vec![amount(80.0)]),
+        tr("chromaLeak", "Chroma Leak", LIGHTS, m, vec![amount(70.0), seed()]),
+        tr("crossZoom", "Cross Zoom", LIGHTS, m, vec![centre(), num("strength", "Zoom Strength", 60.0, 100.0, "%")]),
         tr(
-            "directional_blur_transition",
+            "directionalBlurTransition",
             "Directional Blur",
             LIGHTS,
             m,
@@ -242,10 +242,10 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
         tr("flare", "Flare", LIGHTS, m, vec![colour("color", "Color", [1.0, 0.8, 0.55, 1.0]), amount(80.0), angle("angle", "Angle", 20.0)]),
         tr("flash", "Flash", LIGHTS, m, vec![colour("color", "Color", [1.0, 1.0, 1.0, 1.0]), num("intensity", "Intensity", 100.0, 100.0, "%")]),
         tr("glow", "Glow", LIGHTS, m, vec![num("radius", "Radius", 40.0, 400.0, "px"), num("intensity", "Intensity", 80.0, 100.0, "%")]),
-        tr("lens_blur", "Lens Blur", LIGHTS, m, vec![num("radius", "Iris Radius", 30.0, 200.0, "px")]),
-        tr("light_leak", "Light Leak", LIGHTS, m, vec![colour("color", "Color", [1.0, 0.55, 0.2, 1.0]), amount(80.0), seed()]),
+        tr("lensBlur", "Lens Blur", LIGHTS, m, vec![num("radius", "Iris Radius", 30.0, 200.0, "px")]),
+        tr("lightLeak", "Light Leak", LIGHTS, m, vec![colour("color", "Color", [1.0, 0.55, 0.2, 1.0]), amount(80.0), seed()]),
         tr(
-            "light_sweep",
+            "lightSweep",
             "Light Sweep",
             LIGHTS,
             m,
@@ -263,7 +263,7 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             m,
             vec![colour("color", "Phosphor Color", [0.55, 1.0, 0.6, 1.0]), num("decay", "Decay", 50.0, 100.0, "%")],
         ),
-        tr("radial_blur", "Radial Blur", LIGHTS, m, vec![centre(), range("angle", "Blur Angle", 40.0, 0.0, 180.0, "°")]),
+        tr("radialBlur", "Radial Blur", LIGHTS, m, vec![centre(), range("angle", "Blur Angle", 40.0, 0.0, 180.0, "°")]),
         tr("ray", "Ray", LIGHTS, m, vec![centre(), amount(80.0), num("length", "Ray Length", 50.0, 100.0, "%")]),
         tr("solarize", "Solarize", LIGHTS, m, vec![amount(100.0)]),
         tr(
@@ -273,11 +273,11 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             m,
             vec![range("stripes", "Stripes", 8.0, 1.0, 64.0, ""), angle("angle", "Angle", 30.0), colour("color", "Color", [1.0, 1.0, 1.0, 1.0])],
         ),
-        tr("zoom_blur", "Zoom Blur", LIGHTS, m, vec![centre(), num("strength", "Strength", 50.0, 100.0, "%")]),
+        tr("zoomBlur", "Zoom Blur", LIGHTS, m, vec![centre(), num("strength", "Strength", 50.0, 100.0, "%")]),
         // ---- Slide ----
-        tr("roll_3d", "3D Roll", SLIDE, m, vec![direction(), num("perspective", "Perspective", 50.0, 100.0, "%")]),
+        tr("roll3d", "3D Roll", SLIDE, m, vec![direction(), num("perspective", "Perspective", 50.0, 100.0, "%")]),
         tr(
-            "film_roll",
+            "filmRoll",
             "Film Roll",
             SLIDE,
             m,
@@ -291,15 +291,15 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
         tr("whip", "Whip", SLIDE, m, vec![direction(), num("blur", "Blur", 80.0, 100.0, "%")]),
         // ---- Smart Tools ----
         tr(
-            "motion_camera",
+            "motionCamera",
             "Motion Camera",
             SMART,
             m,
             vec![range("zoom", "Zoom", 40.0, 0.0, 200.0, "%"), angle("rotation", "Rotation", 8.0), motion_blur()],
         ),
-        tr("motion_tween", "Motion Tween", SMART, m, vec![range("scale", "Scale Match", 15.0, 0.0, 100.0, "%")]),
+        tr("motionTween", "Motion Tween", SMART, m, vec![range("scale", "Scale Match", 15.0, 0.0, 100.0, "%")]),
         tr(
-            "shape_dissolve",
+            "shapeDissolve",
             "Shape Dissolve",
             SMART,
             m,
@@ -313,7 +313,7 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             ],
         ),
         tr(
-            "shape_flow",
+            "shapeFlow",
             "Shape Flow",
             SMART,
             m,
@@ -321,7 +321,7 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
         ),
         // ---- Text ----
         tr(
-            "text_animator",
+            "textAnimator",
             "Text Animator",
             TEXT,
             m,
@@ -335,8 +335,8 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             vec![range("columns", "Columns", 32.0, 2.0, 128.0, ""), range("rows", "Rows", 12.0, 1.0, 64.0, ""), b("cursor", "Cursor", true)],
         ),
         // ---- Transformers ----
-        tr("spin_3d", "3D Spin", TRANSFORMERS, m, vec![direction(), num("perspective", "Perspective", 50.0, 100.0, "%")]),
-        tr("spinback_3d", "3D Spinback", TRANSFORMERS, m, vec![direction(), num("depth", "Depth", 60.0, 100.0, "%")]),
+        tr("spin3d", "3D Spin", TRANSFORMERS, m, vec![direction(), num("perspective", "Perspective", 50.0, 100.0, "%")]),
+        tr("spinback3d", "3D Spinback", TRANSFORMERS, m, vec![direction(), num("depth", "Depth", 60.0, 100.0, "%")]),
         tr(
             "frame",
             "Frame",
@@ -349,9 +349,9 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             ],
         ),
         tr("louver", "Louver", TRANSFORMERS, m, vec![range("slats", "Slats", 8.0, 1.0, 64.0, ""), ch("orientation", "Orientation", AXIS_OPTS, 0)]),
-        tr("mirror_transition", "Mirror", TRANSFORMERS, m, vec![direction()]),
+        tr("mirrorTransition", "Mirror", TRANSFORMERS, m, vec![direction()]),
         tr(
-            "page_peel",
+            "pagePeel",
             "Page Peel",
             TRANSFORMERS,
             m,
@@ -366,10 +366,10 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             vec![direction(), num("amplitude", "Amplitude", 60.0, 500.0, "px"), num("wavelength", "Wavelength", 300.0, 3000.0, "px")],
         ),
         // ---- Wipe ----
-        tr("clock_wipe", "Clock Wipe", WIPE, m, with(vec![centre(), angle("start", "Start Angle", 0.0), feather(0.0)], border())),
-        tr("linear_wipe", "Linear Wipe", WIPE, m, with(vec![angle("angle", "Wipe Angle", 90.0), feather(0.0)], border())),
+        tr("clockWipe", "Clock Wipe", WIPE, m, with(vec![centre(), angle("start", "Start Angle", 0.0), feather(0.0)], border())),
+        tr("linearWipe", "Linear Wipe", WIPE, m, with(vec![angle("angle", "Wipe Angle", 90.0), feather(0.0)], border())),
         tr(
-            "neon_wipe",
+            "neonWipe",
             "Neon Wipe",
             WIPE,
             m,
@@ -380,18 +380,18 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
                 amount(100.0),
             ],
         ),
-        tr("panel_wipe", "Panel Wipe", WIPE, m, with(vec![direction(), range("panels", "Panels", 6.0, 1.0, 64.0, ""), feather(0.0)], border())),
+        tr("panelWipe", "Panel Wipe", WIPE, m, with(vec![direction(), range("panels", "Panels", 6.0, 1.0, 64.0, ""), feather(0.0)], border())),
         tr(
-            "plateau_wipe",
+            "plateauWipe",
             "Plateau Wipe",
             WIPE,
             m,
             with(vec![angle("angle", "Wipe Angle", 90.0), range("plateaus", "Plateaus", 5.0, 1.0, 64.0, ""), feather(4.0)], border()),
         ),
-        tr("radial_wipe", "Radial Wipe", WIPE, m, with(vec![ch("corner", "Corner", CORNER_OPTS, 0), feather(0.0)], border())),
-        tr("soft_wipe", "Soft Wipe", WIPE, m, vec![angle("angle", "Wipe Angle", 90.0), feather(300.0)]),
+        tr("radialWipe", "Radial Wipe", WIPE, m, with(vec![ch("corner", "Corner", CORNER_OPTS, 0), feather(0.0)], border())),
+        tr("softWipe", "Soft Wipe", WIPE, m, vec![angle("angle", "Wipe Angle", 90.0), feather(300.0)]),
         tr(
-            "star_wipe",
+            "starWipe",
             "Star Wipe",
             WIPE,
             m,
@@ -406,43 +406,43 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
                 border(),
             ),
         ),
-        tr("stretch_wipe", "Stretch Wipe", WIPE, m, vec![direction(), num("stretch", "Stretch", 200.0, 2000.0, "px")]),
+        tr("stretchWipe", "Stretch Wipe", WIPE, m, vec![direction(), num("stretch", "Stretch", 200.0, 2000.0, "px")]),
         // ---- Legacy ----
-        tr("additive_dissolve_legacy", "Additive Dissolve (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
-        tr("barn_doors", "Barn Doors", LEGACY_VIDEO_TRANSITIONS, A, with(vec![ch("orientation", "Orientation", AXIS_OPTS, 1)], border())),
-        tr("center_split", "Center Split", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
-        tr("clock_wipe_legacy", "Clock Wipe (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
-        tr("cross_dissolve_legacy", "Cross Dissolve (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![]),
-        tr("cross_zoom_legacy", "Cross Zoom (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
-        tr("dip_to_black_legacy", "Dip to Black (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![]),
-        tr("dip_to_white_legacy", "Dip to White (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![]),
-        tr("film_dissolve_legacy", "Film Dissolve (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![]),
+        tr("additiveDissolveLegacy", "Additive Dissolve (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
+        tr("barnDoors", "Barn Doors", LEGACY_VIDEO_TRANSITIONS, A, with(vec![ch("orientation", "Orientation", AXIS_OPTS, 1)], border())),
+        tr("centerSplit", "Center Split", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
+        tr("clockWipeLegacy", "Clock Wipe (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
+        tr("crossDissolveLegacy", "Cross Dissolve (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![]),
+        tr("crossZoomLegacy", "Cross Zoom (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
+        tr("dipToBlackLegacy", "Dip to Black (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![]),
+        tr("dipToWhiteLegacy", "Dip to White (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![]),
+        tr("filmDissolveLegacy", "Film Dissolve (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![]),
         tr("inset", "Inset", LEGACY_VIDEO_TRANSITIONS, A, with(vec![ch("corner", "Corner", CORNER_OPTS, 0)], border())),
-        tr("iris_box", "Iris Box", LEGACY_VIDEO_TRANSITIONS, AYuv, with(vec![centre()], border())),
-        tr("iris_cross", "Iris Cross", LEGACY_VIDEO_TRANSITIONS, AYuv, with(vec![centre()], border())),
-        tr("iris_diamond", "Iris Diamond", LEGACY_VIDEO_TRANSITIONS, AYuv, with(vec![centre()], border())),
-        tr("iris_round", "Iris Round", LEGACY_VIDEO_TRANSITIONS, AYuv, with(vec![centre()], border())),
-        tr("non_additive_dissolve", "Non-Additive Dissolve", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
-        tr("push_legacy", "Push (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![direction()]),
-        tr("radial_wipe_legacy", "Radial Wipe (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
-        tr("slide_legacy", "Slide (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![direction()]),
-        tr("split_legacy", "Split (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
-        tr("whip_legacy", "Whip (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![direction()]),
+        tr("irisBox", "Iris Box", LEGACY_VIDEO_TRANSITIONS, AYuv, with(vec![centre()], border())),
+        tr("irisCross", "Iris Cross", LEGACY_VIDEO_TRANSITIONS, AYuv, with(vec![centre()], border())),
+        tr("irisDiamond", "Iris Diamond", LEGACY_VIDEO_TRANSITIONS, AYuv, with(vec![centre()], border())),
+        tr("irisRound", "Iris Round", LEGACY_VIDEO_TRANSITIONS, AYuv, with(vec![centre()], border())),
+        tr("nonAdditiveDissolve", "Non-Additive Dissolve", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
+        tr("pushLegacy", "Push (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![direction()]),
+        tr("radialWipeLegacy", "Radial Wipe (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
+        tr("slideLegacy", "Slide (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![direction()]),
+        tr("splitLegacy", "Split (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
+        tr("whipLegacy", "Whip (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![direction()]),
         tr("wipe", "Wipe", LEGACY_VIDEO_TRANSITIONS, AYuv, vec![direction()]),
         // ---- Obsolete (hidden; still render in old projects) ----
-        tr("band_slide", "Band Slide", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
-        tr("checker_wipe", "Checker Wipe", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
-        tr("cube_spin", "Cube Spin", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
-        tr("flip_over", "Flip Over", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr("bandSlide", "Band Slide", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr("checkerWipe", "Checker Wipe", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr("cubeSpin", "Cube Spin", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr("flipOver", "Flip Over", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
         tr(
-            "gradient_wipe",
+            "gradientWipe",
             "Gradient Wipe",
             OBSOLETE_VIDEO_TRANSITIONS,
             A,
             vec![fixed(crate::effect::f("softness", "Softness", 10.0, 0.0, 100.0, ""))],
         ),
-        tr("page_turn", "Page Turn", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
-        tr("venetian_blinds", "Venetian Blinds", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr("pageTurn", "Page Turn", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr("venetianBlinds", "Venetian Blinds", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
     ]
 }
 
@@ -491,20 +491,20 @@ mod tests {
         }
         // spot checks: names in the right folders
         let at = |id: &str| crate::effect::find_effect(id).unwrap().category;
-        assert_eq!(at("cross_dissolve"), &["Video Transitions", "Dissolve"]);
-        assert_eq!(at("page_peel"), &["Video Transitions", "Transformers"]);
-        assert_eq!(at("cross_zoom"), &["Video Transitions", "Lights & Blurs"]);
-        assert_eq!(at("shape_dissolve"), &["Video Transitions", "Smart Tools"]);
-        assert_eq!(at("iris_round"), LEGACY_VIDEO_TRANSITIONS);
-        assert_eq!(at("venetian_blinds"), OBSOLETE_VIDEO_TRANSITIONS);
+        assert_eq!(at("crossDissolve"), &["Video Transitions", "Dissolve"]);
+        assert_eq!(at("pagePeel"), &["Video Transitions", "Transformers"]);
+        assert_eq!(at("crossZoom"), &["Video Transitions", "Lights & Blurs"]);
+        assert_eq!(at("shapeDissolve"), &["Video Transitions", "Smart Tools"]);
+        assert_eq!(at("irisRound"), LEGACY_VIDEO_TRANSITIONS);
+        assert_eq!(at("venetianBlinds"), OBSOLETE_VIDEO_TRANSITIONS);
     }
 
     #[test]
     fn transition_lookup_by_kind() {
-        assert_eq!(find_transition("Mosaic", EffectKind::VideoTransition).unwrap().id, "mosaic_transition");
+        assert_eq!(find_transition("Mosaic", EffectKind::VideoTransition).unwrap().id, "mosaicTransition");
         assert_eq!(crate::effect::find_effect_by_name("Mosaic").unwrap().kind, EffectKind::Video);
-        assert_eq!(find_transition("push (legacy)", EffectKind::VideoTransition).unwrap().id, "push_legacy");
-        assert_eq!(find_transition("3D Spinback", EffectKind::VideoTransition).unwrap().id, "spinback_3d");
+        assert_eq!(find_transition("push (legacy)", EffectKind::VideoTransition).unwrap().id, "pushLegacy");
+        assert_eq!(find_transition("3D Spinback", EffectKind::VideoTransition).unwrap().id, "spinback3d");
         assert!(find_transition("Constant Power", EffectKind::VideoTransition).is_none());
     }
 }

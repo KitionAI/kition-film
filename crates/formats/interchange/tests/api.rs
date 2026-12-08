@@ -29,7 +29,7 @@ fn merge_reallocates_ids_and_keeps_links() {
     let a1 = clip(&mut src, s, TrackKind::Audio, 0, a, 0, 50, 0);
     link(&mut src, s, &[v1, a1]);
     let v2 = clip(&mut src, s, TrackKind::Video, 0, a, 50, 50, 100);
-    transition(&mut src, s, TrackKind::Video, 0, "cross_dissolve", Some(v1), Some(v2), 45, 10, TransitionAlign::CenterAtCut);
+    transition(&mut src, s, TrackKind::Video, 0, "crossDissolve", Some(v1), Some(v2), 45, 10, TransitionAlign::CenterAtCut);
     let (bytes, _) = export(&src, s, Format::Fcp7Xml, &ExportOptions::default()).unwrap();
     let (frag, _) = import(&bytes, Format::Fcp7Xml, None).unwrap();
 

@@ -23,7 +23,7 @@ fn transition_params_read_back_as_commands_take_them() {
     run(
         &mut doc,
         "sequence.applyVideoTransition",
-        json!({ "clip": clip, "edge": "in", "effect": "iris_round", "duration": { "frames": 12 }, "params": { "borderWidth": 6, "borderColor": { "rgb": "#FFD9A0" } } }),
+        json!({ "clip": clip, "edge": "in", "effect": "irisRound", "duration": { "frames": 12 }, "params": { "borderWidth": 6, "borderColor": { "rgb": "#FFD9A0" } } }),
     );
     let params = doc.inspect().unwrap()["sequence"]["video"][0]["transitions"][0]["params"].clone();
     assert_eq!(params["borderWidth"], json!({ "value": 6.0 }), "{params}");

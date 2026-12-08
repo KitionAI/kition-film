@@ -146,7 +146,7 @@ fn every_parameter_changes_the_picture() {
                 p.value = v;
             }
         };
-        if d.id == "shape_dissolve" {
+        if d.id == "shapeDissolve" {
             set("size", ParamValue::Float(16.0));
             set("shape", ParamValue::Choice(3));
         }
@@ -193,7 +193,7 @@ fn directions_differ() {
 #[test]
 fn wipe_border_and_centre() {
     let (a, b) = (frame_a(), frame_b());
-    let def = kition_film_project::find_effect("iris_round").unwrap();
+    let def = kition_film_project::find_effect("irisRound").unwrap();
     let mut e = def.instance();
     e.params.get_mut("borderWidth").unwrap().value = ParamValue::Float(3.0);
     e.params.get_mut("borderColor").unwrap().value = ParamValue::Color([0.0, 1.0, 0.0, 1.0]);
@@ -214,7 +214,7 @@ fn wipe_border_and_centre() {
 #[test]
 fn linear_wipe_reveals_from_the_trailing_side() {
     let (a, b) = (frame_a(), frame_b());
-    let e = kition_film_project::find_effect("linear_wipe").unwrap().instance(); // 90° = left → right
+    let e = kition_film_project::find_effect("linearWipe").unwrap().instance(); // 90° = left → right
     let m = apply(&e, &a, &b, 0.5);
     assert_eq!(m.get(2, 10), b.get(2, 10));
     assert_eq!(m.get(W - 3, 10), a.get(W - 3, 10));
@@ -236,15 +236,13 @@ fn push_moves_frames_by_the_eased_distance() {
 #[test]
 fn modern_and_legacy_ids_are_distinct_renders() {
     let (a, b) = (frame_a(), frame_b());
-    for (modern, legacy) in
-        [("push", "push_legacy"), ("clock_wipe", "clock_wipe_legacy"), ("cross_zoom", "cross_zoom_legacy"), ("whip", "whip_legacy")]
-    {
+    for (modern, legacy) in [("push", "pushLegacy"), ("clockWipe", "clockWipeLegacy"), ("crossZoom", "crossZoomLegacy"), ("whip", "whipLegacy")] {
         let m = apply(&kition_film_project::find_effect(modern).unwrap().instance(), &a, &b, 0.4);
         let l = apply(&kition_film_project::find_effect(legacy).unwrap().instance(), &a, &b, 0.4);
         assert!(mean_abs(&m, &l) > 1e-4, "{modern} vs {legacy}");
     }
     // the legacy dissolves keep their exact maths
-    let e = kition_film_project::find_effect("cross_dissolve_legacy").unwrap().instance();
+    let e = kition_film_project::find_effect("crossDissolveLegacy").unwrap().instance();
     let m = apply(&e, &a, &b, 0.25);
     let want = a.clone().lerp(&b, 0.25);
     assert!(mean_abs(&m, &want) < 1e-6);

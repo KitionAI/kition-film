@@ -182,9 +182,9 @@ fn build_demo(pool: &MediaPool) -> Option<(Project, ItemId)> {
     };
     let cut = |i: usize| placed[i].2;
     let trs = vec![
-        mk(tr_ids[0], "dip_to_black", None, Some(placed[0].0), Tick::ZERO),
-        mk(tr_ids[1], "cross_dissolve", Some(placed[0].0), Some(placed[1].0), cut(1) - tr_len.mul_ratio(1, 2)),
-        mk(tr_ids[2], "dip_to_black", Some(placed[2].0), Some(placed[3].0), cut(3) - tr_len.mul_ratio(1, 2)),
+        mk(tr_ids[0], "dipToBlack", None, Some(placed[0].0), Tick::ZERO),
+        mk(tr_ids[1], "crossDissolve", Some(placed[0].0), Some(placed[1].0), cut(1) - tr_len.mul_ratio(1, 2)),
+        mk(tr_ids[2], "dipToBlack", Some(placed[2].0), Some(placed[3].0), cut(3) - tr_len.mul_ratio(1, 2)),
         mk(tr_ids[3], "push", Some(placed[4].0), Some(placed[5].0), cut(5) - tr_len.mul_ratio(1, 2)),
     ];
     s.video_tracks[0].transitions = trs;

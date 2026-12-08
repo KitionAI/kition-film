@@ -87,21 +87,21 @@ try {
   // A folder opens with a click; the search finds an effect by its Chinese or English name.
   await kit.getByTestId('film-effects-folder-Video Effects').click()
   await kit.getByTestId('film-effects-folder-Video Effects/Blur & Sharpen').click()
-  assert.equal(await kit.getByTestId('film-effects-item-gaussian_blur').textContent(), zh('Gaussian Blur'), 'Video Effects ▸ Blur & Sharpen ▸ Gaussian Blur, opened by clicks')
+  assert.equal(await kit.getByTestId('film-effects-item-gaussianBlur').textContent(), zh('Gaussian Blur'), 'Video Effects ▸ Blur & Sharpen ▸ Gaussian Blur, opened by clicks')
   await kit.getByTestId('film-effects-folder-Video Effects').click()
-  assert.equal(await kit.getByTestId('film-effects-item-gaussian_blur').count(), 0, 'a click closes the folder again')
+  assert.equal(await kit.getByTestId('film-effects-item-gaussianBlur').count(), 0, 'a click closes the folder again')
   const search = kit.getByTestId('film-effects-search')
   await search.click()
   await page.keyboard.type('高斯')
-  assert.ok(await until(async () => (await kit.getByTestId('film-effects-item-gaussian_blur').count()) === 1 && (await tree.locator('[data-kit-ui-id="control:effects.item"]').count()) <= 3), 'the search 高斯 shows Gaussian Blur and few else')
+  assert.ok(await until(async () => (await kit.getByTestId('film-effects-item-gaussianBlur').count()) === 1 && (await tree.locator('[data-kit-ui-id="control:effects.item"]').count()) <= 3), 'the search 高斯 shows Gaussian Blur and few else')
   await search.fill('cross dissolve')
-  assert.ok(await until(async () => (await kit.getByTestId('film-effects-item-cross_dissolve').count()) === 1), 'the search "cross dissolve" (English) finds Cross Dissolve')
+  assert.ok(await until(async () => (await kit.getByTestId('film-effects-item-crossDissolve').count()) === 1), 'the search "cross dissolve" (English) finds Cross Dissolve')
   await search.fill('gaussian')
 
   // Double-click with the clip selected applies it; one undo takes it back.
   await kit.getByTestId('film-clip-10').click()
   const steps = await undoSteps()
-  await kit.getByTestId('film-effects-item-gaussian_blur').dblclick()
+  await kit.getByTestId('film-effects-item-gaussianBlur').dblclick()
   assert.ok(await until(async () => (await effectsOf(10)).includes('gaussianBlur')), `a double-click applies Gaussian Blur to the selected clip: ${await effectsOf(10)} (${await message()})`)
   assert.equal(await undoSteps(), steps + 1, 'one undo step')
   await undo()
@@ -110,7 +110,7 @@ try {
   // A drag onto the clip outlines it while it hovers, and applies it there on release.
   await kit.getByTestId('film-timeline').click({ position: { x: 5, y: 5 } }).catch(() => undefined)
   let outlined = false
-  const source = await kit.getByTestId('film-effects-item-gaussian_blur').boundingBox()
+  const source = await kit.getByTestId('film-effects-item-gaussianBlur').boundingBox()
   const clip = await kit.getByTestId('film-clip-10').boundingBox()
   await drag(center(source), { x: clip.x + clip.width * 0.6, y: clip.y + clip.height / 2 }, async () => {
     outlined = await until(async () => (await kit.getByTestId('film-timeline-effect-drop').count()) === 1, 20)
@@ -122,7 +122,7 @@ try {
   // Effect Controls shows it; scrubbing Blurriness changes it and the Program picture, one undo step.
   await frame.evaluate(() => window.filmPreview.run('playhead.set', { frame: 12 }))
   await kit.getByTestId('film-workspace-tab-effectControls').click()
-  const hot = kit.getByTestId('film-ec-gaussian_blur-blurriness-value-value')
+  const hot = kit.getByTestId('film-ec-gaussianBlur-blurriness-value-value')
   await hot.waitFor({ timeout: 10_000 })
   await until(async () => (await picture()).lit > 50)
   const sharp = await picture()
@@ -138,22 +138,22 @@ try {
   assert.ok(await until(async () => (await blurred()) === blurFrom), 'one undo restores Blurriness')
 
   // Its header selected, Delete removes it; undo brings it back; its menu's Clear removes it too.
-  await kit.getByTestId('film-ec-effect-gaussian_blur').locator('.film-ec-effect-name').click()
-  assert.equal(await kit.getByTestId('film-ec-effect-gaussian_blur').getAttribute('aria-selected'), 'true', 'a click on the header selects the effect')
-  assert.equal(await kit.getByTestId('film-ec-gaussian_blur-blurriness').count(), 1, 'and leaves it open (only the arrow folds it)')
+  await kit.getByTestId('film-ec-effect-gaussianBlur').locator('.film-ec-effect-name').click()
+  assert.equal(await kit.getByTestId('film-ec-effect-gaussianBlur').getAttribute('aria-selected'), 'true', 'a click on the header selects the effect')
+  assert.equal(await kit.getByTestId('film-ec-gaussianBlur-blurriness').count(), 1, 'and leaves it open (only the arrow folds it)')
   await page.keyboard.press('Delete')
   assert.ok(await until(async () => !(await effectsOf(10)).includes('gaussianBlur')), `Delete removes the selected effect (${await message()})`)
   assert.ok((await effectsOf(10)).includes('motion'), 'the fixed effects stay')
   await undo()
   assert.ok(await until(async () => (await effectsOf(10)).includes('gaussianBlur')), 'undo brings it back')
-  await kit.getByTestId('film-ec-effect-gaussian_blur').waitFor({ timeout: 5000 })
-  await kit.getByTestId('film-ec-effect-gaussian_blur').click({ button: 'right' })
+  await kit.getByTestId('film-ec-effect-gaussianBlur').waitFor({ timeout: 5000 })
+  await kit.getByTestId('film-ec-effect-gaussianBlur').click({ button: 'right' })
   await kit.getByTestId('film-ec-menu-remove').click()
   assert.ok(await until(async () => !(await effectsOf(10)).includes('gaussianBlur')), 'its menu ▸ Clear removes it')
 
   // An effect dragged onto Effect Controls goes on the clip it shows.
   await kit.getByTestId('film-workspace-tab-effects').click()
-  const fromRow = await kit.getByTestId('film-effects-item-gaussian_blur').boundingBox()
+  const fromRow = await kit.getByTestId('film-effects-item-gaussianBlur').boundingBox()
   // The Effects tab shares a frame with Project, Effect Controls one with Source: both on screen.
   await kit.getByTestId('film-workspace-tab-effectControls').click()
   const panel = await kit.getByTestId('film-effect-controls').boundingBox()
@@ -180,7 +180,7 @@ try {
   await kit.getByTestId('film-ec-effect-invert').scrollIntoViewIfNeeded()
   const orderSteps = await undoSteps()
   const invertName = await kit.getByTestId('film-ec-effect-invert').locator('.film-ec-effect-name').boundingBox()
-  const blurHeader = await kit.getByTestId('film-ec-effect-gaussian_blur').boundingBox()
+  const blurHeader = await kit.getByTestId('film-ec-effect-gaussianBlur').boundingBox()
   let line = false
   await drag(center(invertName), { x: center(invertName).x, y: blurHeader.y + 3 }, async () => {
     line = (await kit.getByTestId('film-ec-reorder-line').count()) === 1
@@ -199,7 +199,7 @@ try {
     await until(async () => (await kit.getByTestId('film-effect-controls').getAttribute('data-settled')) === 'true' && (await drawnOrder()).join() === 'gaussian_blur,invert'),
     `Effect Controls draws the undone order: ${await drawnOrder()}`,
   )
-  await kit.getByTestId('film-ec-effect-gaussian_blur').locator('.film-ec-effect-name').click({ button: 'right' })
+  await kit.getByTestId('film-ec-effect-gaussianBlur').locator('.film-ec-effect-name').click({ button: 'right' })
   assert.equal(await kit.getByTestId('film-ec-menu-move-up').isDisabled(), true, 'the first standard effect cannot move up past the fixed ones')
   assert.equal(await kit.getByTestId('film-ec-menu-move-down').textContent(), zh('Move Effect Down'), 'its menu says Move Effect Down in Chinese')
   await kit.getByTestId('film-ec-menu-move-down').click()
@@ -208,7 +208,7 @@ try {
     await until(async () => (await kit.getByTestId('film-effect-controls').getAttribute('data-settled')) === 'true' && (await drawnOrder()).join() === 'invert,gaussian_blur'),
     `Effect Controls draws the moved order: ${await drawnOrder()}`,
   )
-  await kit.getByTestId('film-ec-effect-gaussian_blur').locator('.film-ec-effect-name').click({ button: 'right' })
+  await kit.getByTestId('film-ec-effect-gaussianBlur').locator('.film-ec-effect-name').click({ button: 'right' })
   await kit.getByTestId('film-ec-menu-move-up').click()
   assert.ok(await until(async () => (await standard()).join() === 'gaussian_blur,invert'), `Move Effect Up: ${await effectsOf(10)}`)
   for (const effect of ['gaussianBlur', 'invert']) await kit.getByTestId(`film-ec-effect-${effect}-fold`).click()
@@ -231,7 +231,7 @@ try {
   // A transition dragged near the cut on the right clip shows "Center at Cut" and lands centred there.
   await kit.getByTestId('film-workspace-tab-effects').click()
   await search.fill('cross dissolve')
-  const dissolve = await kit.getByTestId('film-effects-item-cross_dissolve').boundingBox()
+  const dissolve = await kit.getByTestId('film-effects-item-crossDissolve').boundingBox()
   const rightBox = await kit.getByTestId(`film-clip-${right.clip}`).boundingBox()
   let label = null
   const transitionSteps = await undoSteps()
@@ -242,7 +242,7 @@ try {
   assert.equal(label, zh('Center at Cut'), 'the drop preview names its alignment')
   assert.ok(await until(async () => (await v1()).transitions.length === 1), `the drop adds a transition (${await message()})`)
   let [transition] = (await v1()).transitions
-  assert.deepEqual([transition.effect, transition.from, transition.to], ['cross_dissolve', left.clip, right.clip], 'Cross Dissolve between the two clips')
+  assert.deepEqual([transition.effect, transition.from, transition.to], ['crossDissolve', left.clip, right.clip], 'Cross Dissolve between the two clips')
   assert.ok(transition.start < right.start && transition.start + transition.duration > right.start, 'centred over the cut')
   assert.equal(await undoSteps(), transitionSteps + 1, 'one undo step')
   const drawn = () => kit.getByTestId(`film-transition-${transition.id}`)
@@ -265,7 +265,7 @@ try {
   assert.ok(widened, 'the transition is drawn longer while its end is dragged')
   assert.ok(await until(async () => (await v1()).transitions[0]?.duration > before.duration), `releasing lengthens it: ${before.duration} → ${(await v1()).transitions[0]?.duration}`)
   transition = (await v1()).transitions[0]
-  assert.equal(transition.effect, 'cross_dissolve', 'the same transition')
+  assert.equal(transition.effect, 'crossDissolve', 'the same transition')
   assert.ok(transition.start < before.start, 'centred: both ends moved')
   assert.equal(await undoSteps(), resizeSteps + 1, 'the resize is one undo step')
   assert.ok(await until(async () => (await drawn().getAttribute('aria-selected')) === 'true'), 'it stays selected')
@@ -320,13 +320,13 @@ try {
   // A transition's menu in the Effects panel makes it the default one.
   await kit.getByTestId('film-workspace-tab-effects').click()
   await search.fill('dip to black')
-  await kit.getByTestId('film-effects-item-dip_to_black').click({ button: 'right' })
+  await kit.getByTestId('film-effects-item-dipToBlack').click({ button: 'right' })
   await kit.getByTestId('film-effects-menu-default').click()
   const defaultOf = async () => {
     const state = await frame.evaluate(() => window.filmPreview.run('state.inspect', {}))
     return (typeof state === 'string' ? JSON.parse(state) : state)?.defaultVideoTransition
   }
-  assert.ok(await until(async () => (await defaultOf()) === 'dip_to_black'), `Set Selected as Default Transition: ${await defaultOf()}`)
+  assert.ok(await until(async () => (await defaultOf()) === 'dipToBlack'), `Set Selected as Default Transition: ${await defaultOf()}`)
 
   assert.deepEqual(errors, [], 'no page errors')
   console.log(`effects ${which}: ok`)

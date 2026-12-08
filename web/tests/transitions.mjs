@@ -72,7 +72,7 @@ try {
   const search = kit.getByTestId('film-effects-search')
   await search.click()
   await search.fill('cross dissolve')
-  const dissolve = () => kit.getByTestId('film-effects-item-cross_dissolve').boundingBox()
+  const dissolve = () => kit.getByTestId('film-effects-item-crossDissolve').boundingBox()
   const clipBox = (id) => kit.getByTestId(`film-clip-${id}`).boundingBox()
   /** Drags Cross Dissolve to `x` on V1, reads the preview's label, and answers it. */
   const dropAt = async (x) => {

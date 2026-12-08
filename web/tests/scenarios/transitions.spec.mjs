@@ -17,7 +17,7 @@ test('F34 default Cross Dissolve joins two shots with exact handles and the expe
   await film.menu('sequence.applyVideoTransition')
   await expect.poll(async () => (await film.sequence()).video[0].transitions.length).toBe(1)
   const after = await film.sequence()
-  expect(after.video[0].transitions[0]).toMatchObject({ effect: 'cross_dissolve', start: 9 * TICKS / 24, duration: 6 * TICKS / 24, from: clips(before)[0].clip, to: clips(before)[1].clip })
+  expect(after.video[0].transitions[0]).toMatchObject({ effect: 'crossDissolve', start: 9 * TICKS / 24, duration: 6 * TICKS / 24, from: clips(before)[0].clip, to: clips(before)[1].clip })
   expect(clips(after)).toEqual(clips(before))
   expect((await film.history()).undo).toHaveLength(history.undo.length + 1)
   await film.undo()

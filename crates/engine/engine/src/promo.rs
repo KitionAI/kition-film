@@ -357,7 +357,7 @@ fn cut_effect(name: &str, cmd: &str) -> Result<(Option<&'static kition_film_proj
         "whip" => ("whip", 8),
         "flash" => ("flash", 6),
         "push" => ("push", 10),
-        "crosszoom" | "cross_zoom" => ("cross_zoom", 10),
+        "crosszoom" | "crossZoom" => ("crossZoom", 10),
         _ => (name, 8),
     };
     let def = kition_film_project::vtransition::find_transition(id, EffectKind::VideoTransition).ok_or_else(|| {

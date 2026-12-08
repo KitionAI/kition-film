@@ -283,7 +283,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 vec![Layer::new(Card::flat().rot_z(hub, a), t.a), Layer::new(Card::flat().rot_z(hub, a - gap * sign), t.b)]
             })
         }
-        "roll_3d" => {
+        "roll3d" => {
             // a cube: A on the front face, B on the face that turns to the front
             let side = if horiz { w } else { h };
             let cc: V3 = [w / 2.0, h / 2.0, side / 2.0];
@@ -299,7 +299,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 ]
             })
         }
-        "film_roll" => {
+        "filmRoll" => {
             let gap = t.px("gap");
             let gcol = t.color("gapColor");
             let step = travel + gap;
@@ -349,7 +349,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             })
         }
         // ---------------- Animation ----------------
-        "block_motion" => {
+        "blockMotion" => {
             let cols = t.num("blocks").round().clamp(2.0, 32.0);
             let rows = (cols * h / w).round().clamp(1.0, 32.0);
             let (lanes, cells) = if horiz { (rows, cols) } else { (cols, rows) };
@@ -392,9 +392,9 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 })
             })
         }
-        "flip_motion" | "spin_3d" => {
+        "flipMotion" | "spin3d" => {
             let focal = focal_for(w, h, t.frac("perspective"));
-            let flip = id == "flip_motion";
+            let flip = id == "flipMotion";
             let sign = if horiz { dx.signum() } else { -dy.signum() };
             let blur = if flip { shutter(t, 0.06) } else { (0.0, 1) };
             scene(t, focal, blur, move |q| {
@@ -410,7 +410,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 vec![Layer::new(card, t.a).with_back(t.b, !horiz).shaded()]
             })
         }
-        "spinback_3d" => {
+        "spinback3d" => {
             let depth = t.frac("depth");
             let focal = focal_for(w, h, 0.6);
             let sign = if horiz { dx.signum() } else { -dy.signum() };
@@ -427,7 +427,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 }
             })
         }
-        "fold_motion" => {
+        "foldMotion" => {
             // The entry half folds over onto the exit half (showing its back), then the folded
             // stack swings towards the viewer about the exit edge, revealing B.
             let focal = focal_for(w, h, t.frac("perspective"));
@@ -457,7 +457,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 ]
             })
         }
-        "pop_motion" => {
+        "popMotion" => {
             let s = t.frac("overshoot") * 4.0;
             scene(t, far, shutter(t, 0.05), move |q| {
                 let sa = 1.0 - 0.3 * ease_in((q / 0.6).min(1.0));
@@ -470,7 +470,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 vec![la, lb]
             })
         }
-        "pull_motion" => scene(t, far, shutter(t, 0.1), move |q| {
+        "pullMotion" => scene(t, far, shutter(t, 0.1), move |q| {
             let e = ease_in_out(q);
             let s = 1.0 - 0.25 * bell(q);
             vec![
@@ -478,7 +478,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 Layer::new(Card::flat().scale_about(c, s).translate([dx * travel * (e - 1.0), dy * travel * (e - 1.0), 0.0]), t.b),
             ]
         }),
-        "spin_motion" => {
+        "spinMotion" => {
             let turn = t.num("rotation").to_radians() * if t.choice("spin") == 1 { -1.0 } else { 1.0 };
             scene(t, far, shutter(t, 0.06), move |q| {
                 if q < 0.5 {
@@ -490,7 +490,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 }
             })
         }
-        "spring_motion" => {
+        "springMotion" => {
             let bounce = t.frac("bounce");
             scene(t, far, shutter(t, 0.08), move |q| {
                 let e = spring(q, bounce);
@@ -500,7 +500,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 ]
             })
         }
-        "travel_motion" => {
+        "travelMotion" => {
             let zoom = t.frac("zoom");
             let step = travel * 1.08;
             scene(t, far, shutter(t, 0.08), move |q| {
@@ -576,7 +576,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 [c[0] * light, c[1] * light, c[2] * light, c[3]]
             })
         }
-        "mirror_transition" => {
+        "mirrorTransition" => {
             let (lo, hi) = (0.0f32, travel);
             let refl = travel * 0.3;
             let e = lo - refl + ease_in_out(t.p) * (hi - lo + 2.0 * refl);
@@ -604,7 +604,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 a
             })
         }
-        "page_peel" => page_peel(t),
+        "pagePeel" => page_peel(t),
         "slice" => {
             let n = t.num("slices").round().clamp(1.0, 64.0);
             let ang = t.num("angle").to_radians();
@@ -665,7 +665,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             })
         }
         // ---------------- Smart Tools (camera-style) ----------------
-        "motion_camera" => {
+        "motionCamera" => {
             let zoom = t.frac("zoom");
             let rot = t.num("rotation").to_radians();
             let mb = t.frac("motionBlur");
@@ -688,7 +688,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 mix(a, b, k)
             })
         }
-        "motion_tween" => {
+        "motionTween" => {
             let s = t.frac("scale");
             let p = t.p;
             let e = ease_in_out(p);

@@ -132,11 +132,11 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
     let (w, h) = (t.wf, t.hf);
     let asp = w / h.max(1.0);
     Some(match id {
-        "linear_wipe" | "soft_wipe" => {
+        "linearWipe" | "softWipe" => {
             let (dx, dy) = angle_dir(t.num("angle"));
             field_wipe(t, st, move |x, y| x * dx + y * dy)
         }
-        "clock_wipe" => {
+        "clockWipe" => {
             let start = t.num("start").to_radians();
             let scale = (w + h) * 0.5;
             field_wipe(t, st, move |x, y| {
@@ -144,7 +144,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 a.rem_euclid(TAU) / TAU * scale
             })
         }
-        "radial_wipe" => {
+        "radialWipe" => {
             let corner = t.choice("corner");
             let (ox, oy, a0) = match corner {
                 1 => (w, 0.0, FRAC_PI_2),
@@ -161,7 +161,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 a / FRAC_PI_2 * scale
             })
         }
-        "star_wipe" => {
+        "starWipe" => {
             let n = t.num("points").round().clamp(3.0, 24.0) as u32;
             let inner = t.frac("inner");
             let r0 = t.num("rotation");
@@ -170,7 +170,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 star_dist(u, v, n, inner)
             })
         }
-        "panel_wipe" => {
+        "panelWipe" => {
             let (dx, dy) = t.dir();
             let n = t.num("panels").round().clamp(1.0, 64.0);
             let along_len = t.travel();
@@ -182,7 +182,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 along + idx * along_len * 0.6 / n
             })
         }
-        "plateau_wipe" => {
+        "plateauWipe" => {
             let (dx, dy) = super::wipe::angle_dir(t.num("angle"));
             let n = t.num("plateaus").round().clamp(1.0, 64.0);
             let (lo, hi) = field_range(w, h, &|x: f32, y: f32| -x * dy + y * dx);
@@ -195,7 +195,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 along + (idx - (n - 1.0) / 2.0).abs() * step
             })
         }
-        "stretch_wipe" => {
+        "stretchWipe" => {
             let (dx, dy) = t.dir();
             let s_len = t.px("stretch").max(1.0);
             let (lo, hi) = field_range(w, h, &|x: f32, y: f32| x * dx + y * dy);
@@ -213,7 +213,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 }
             })
         }
-        "neon_wipe" => {
+        "neonWipe" => {
             let (dx, dy) = angle_dir(t.num("angle"));
             let glow = t.px("glow").max(1.0);
             let col = t.color("color");
@@ -233,15 +233,15 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             })
         }
         // Legacy wipes rebuilt on the field engine (border / anti-aliasing / centre).
-        "iris_round" => field_wipe(t, st, move |x, y| ((x - cx).powi(2) + (y - cy).powi(2)).sqrt()),
-        "iris_box" => field_wipe(t, st, move |x, y| (x - cx).abs().max((y - cy).abs() * asp)),
-        "iris_diamond" => field_wipe(t, st, move |x, y| (x - cx).abs() + (y - cy).abs() * asp),
-        "iris_cross" => field_wipe(t, st, move |x, y| {
+        "irisRound" => field_wipe(t, st, move |x, y| ((x - cx).powi(2) + (y - cy).powi(2)).sqrt()),
+        "irisBox" => field_wipe(t, st, move |x, y| (x - cx).abs().max((y - cy).abs() * asp)),
+        "irisDiamond" => field_wipe(t, st, move |x, y| (x - cx).abs() + (y - cy).abs() * asp),
+        "irisCross" => field_wipe(t, st, move |x, y| {
             let (u, v) = ((x - cx).abs(), (y - cy).abs() * asp);
             let k = 0.3;
             (u / k).max(v).min(u.max(v / k))
         }),
-        "barn_doors" => {
+        "barnDoors" => {
             let vertical = t.choice("orientation") == 1;
             field_wipe(t, st, move |x, y| if vertical { (x - cx).abs() } else { (y - cy).abs() * asp })
         }
@@ -254,7 +254,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             };
             field_wipe(t, st, move |x, y| (x - ox).abs().max((y - oy).abs() * asp))
         }
-        "vr_iris_wipe" => {
+        "vrIrisWipe" => {
             // great-circle distance on the equirectangular sphere
             let lon = |x: f32| x / w * TAU - PI;
             let lat = |y: f32| FRAC_PI_2 - y / h * PI;

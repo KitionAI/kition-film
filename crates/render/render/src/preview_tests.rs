@@ -94,7 +94,7 @@ fn transitions_are_their_own_segments() {
     let r = FrameRate::FPS_24;
     let tr = kition_film_project::Transition {
         id: Default::default(),
-        effect: find_effect("cross_dissolve").unwrap().instance(),
+        effect: find_effect("crossDissolve").unwrap().instance(),
         start: r.tick_of(36),
         duration: r.tick_of(24),
         from: Some(a),

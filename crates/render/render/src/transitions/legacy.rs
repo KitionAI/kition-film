@@ -54,33 +54,33 @@ pub(super) fn apply(e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Option<
     let base = id.strip_suffix("_legacy").unwrap_or(id);
     let known = matches!(
         id,
-        "cross_dissolve"
-            | "cross_dissolve_legacy"
-            | "morph_cut"
-            | "film_dissolve"
-            | "film_dissolve_legacy"
-            | "additive_dissolve"
-            | "additive_dissolve_legacy"
-            | "dip_to_black"
-            | "dip_to_black_legacy"
-            | "dip_to_white"
-            | "dip_to_white_legacy"
+        "crossDissolve"
+            | "crossDissolveLegacy"
+            | "morphCut"
+            | "filmDissolve"
+            | "filmDissolveLegacy"
+            | "additiveDissolve"
+            | "additiveDissolveLegacy"
+            | "dipToBlack"
+            | "dipToBlackLegacy"
+            | "dipToWhite"
+            | "dipToWhiteLegacy"
             | "wipe"
-            | "clock_wipe_legacy"
-            | "radial_wipe_legacy"
-            | "venetian_blinds"
-            | "checker_wipe"
-            | "gradient_wipe"
-            | "center_split"
-            | "split_legacy"
-            | "band_slide"
-            | "push_legacy"
-            | "whip_legacy"
-            | "slide_legacy"
-            | "cross_zoom_legacy"
-            | "flip_over"
-            | "cube_spin"
-            | "page_turn"
+            | "clockWipeLegacy"
+            | "radialWipeLegacy"
+            | "venetianBlinds"
+            | "checkerWipe"
+            | "gradientWipe"
+            | "centerSplit"
+            | "splitLegacy"
+            | "bandSlide"
+            | "pushLegacy"
+            | "whipLegacy"
+            | "slideLegacy"
+            | "crossZoomLegacy"
+            | "flipOver"
+            | "cubeSpin"
+            | "pageTurn"
     );
     if !known {
         return None;
@@ -93,8 +93,8 @@ fn legacy(id: &str, e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Image {
     let aspect = (a.w as f32) / (a.h as f32).max(1.0);
     let pd = p as f64;
     match id {
-        "cross_dissolve" | "morph_cut" => masked(a, b, |_, _| p),
-        "film_dissolve" => {
+        "crossDissolve" | "morphCut" => masked(a, b, |_, _| p),
+        "filmDissolve" => {
             // blend in a gamma-2.2-like space for a filmic, less-dippy dissolve
             let mut out = Image::new(a.w, a.h);
             out.px.par_iter_mut().zip(a.px.par_iter().zip(b.px.par_iter())).for_each(|(o, (x, y))| {
@@ -104,14 +104,14 @@ fn legacy(id: &str, e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Image {
             });
             out
         }
-        "additive_dissolve" => {
+        "additiveDissolve" => {
             let (ka, kb) = ((2.0 * (1.0 - p)).min(1.0), (2.0 * p).min(1.0));
             let mut out = Image::new(a.w, a.h);
             out.px.par_iter_mut().zip(a.px.par_iter().zip(b.px.par_iter())).for_each(|(o, (x, y))| *o = (x * ka + y * kb).min(1.0));
             out
         }
-        "dip_to_black" | "dip_to_white" => {
-            let col = if id == "dip_to_black" { [0.0, 0.0, 0.0, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
+        "dipToBlack" | "dipToWhite" => {
+            let col = if id == "dipToBlack" { [0.0, 0.0, 0.0, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
             let mut out = Image::filled(a.w, a.h, col);
             let (src, k) = if p < 0.5 { (a, 1.0 - p * 2.0) } else { (b, (p - 0.5) * 2.0) };
             let mut s = src.clone();
@@ -128,25 +128,25 @@ fn legacy(id: &str, e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Image {
                 _ => 1.0 - step(p, u),
             })
         }
-        "clock_wipe" | "radial_wipe" => masked(a, b, |u, v| {
+        "clockWipe" | "radialWipe" => masked(a, b, |u, v| {
             let ang = ((u - 0.5) * aspect).atan2(-(v - 0.5)) / std::f32::consts::TAU;
             let ang = ang.rem_euclid(1.0);
             1.0 - step(p, ang)
         }),
-        "venetian_blinds" => masked(a, b, |_, v| 1.0 - step(p, (v * 10.0).fract())),
-        "checker_wipe" => masked(a, b, |u, v| {
+        "venetianBlinds" => masked(a, b, |_, v| 1.0 - step(p, (v * 10.0).fract())),
+        "checkerWipe" => masked(a, b, |u, v| {
             let cxv = (u * 8.0).floor() as i32 + (v * 8.0).floor() as i32;
             let off = if cxv % 2 == 0 { 0.0 } else { 0.5 };
             1.0 - step((p * 2.0 - off).clamp(0.0, 1.0), (u * 8.0).fract())
         }),
-        "gradient_wipe" => {
+        "gradientWipe" => {
             let soft = e.f64_at("softness", kition_film_time::Tick::ZERO) as f32 / 100.0 + 0.02;
             masked(a, b, move |u, v| {
                 let g = (u * 0.7 + v * 0.3).clamp(0.0, 1.0);
                 ((p * (1.0 + soft) - g) / soft).clamp(0.0, 1.0)
             })
         }
-        "center_split" => {
+        "centerSplit" => {
             let mut out = b.clone();
             let off_x = w * 0.5 * pd;
             let off_y = h * 0.5 * pd;
@@ -166,7 +166,7 @@ fn legacy(id: &str, e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Image {
             over(&mut out, &shifted(&right, w * 0.5 * pd, 0.0));
             out
         }
-        "band_slide" => {
+        "bandSlide" => {
             let mut out = a.clone();
             let bands = 6;
             let bb = masked(&Image::new(a.w, a.h), b, |_, _| 1.0);
@@ -206,7 +206,7 @@ fn legacy(id: &str, e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Image {
             over(&mut out, &shifted(b, dx * (1.0 - pd), dy * (1.0 - pd)));
             out
         }
-        "cross_zoom" => {
+        "crossZoom" => {
             let z = 1.0 + 3.0 * (if pd < 0.5 { pd * 2.0 } else { (1.0 - pd) * 2.0 });
             let src = if pd < 0.5 { a } else { b };
             let m = Affine::translate(w / 2.0, h / 2.0).then_apply(&Affine::scale(z, z)).then_apply(&Affine::translate(-w / 2.0, -h / 2.0));
@@ -217,13 +217,13 @@ fn legacy(id: &str, e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Image {
             }
             out
         }
-        "flip_over" | "cube_spin" => {
+        "flipOver" | "cubeSpin" => {
             // Horizontal squeeze approximating a 3D rotation (A shrinks, then B grows).
             let (src, k) = if pd < 0.5 { (a, 1.0 - pd * 2.0) } else { (b, (pd - 0.5) * 2.0) };
             let k = k.max(0.001);
-            let cxp = if id == "cube_spin" { if pd < 0.5 { 0.0 } else { w } } else { w / 2.0 };
+            let cxp = if id == "cubeSpin" { if pd < 0.5 { 0.0 } else { w } } else { w / 2.0 };
             let m = Affine::translate(cxp, 0.0).then_apply(&Affine::scale(k, 1.0)).then_apply(&Affine::translate(-cxp, 0.0));
-            if id == "cube_spin" {
+            if id == "cubeSpin" {
                 let ma = Affine::scale(1.0 - pd, 1.0);
                 let mb = Affine::translate(w * (1.0 - pd), 0.0).then_apply(&Affine::scale(pd.max(0.001), 1.0));
                 let mut out = a.transformed(a.w, a.h, &ma);
@@ -232,7 +232,7 @@ fn legacy(id: &str, e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Image {
             }
             src.transformed(a.w, a.h, &m)
         }
-        "page_turn" => {
+        "pageTurn" => {
             // Diagonal fold line sweeping from the bottom-right corner, with a shaded curl band.
             let mut out = masked(a, b, |u, v| step(1.0 - p * 1.1, 1.0 - (u + v) * 0.5 + 0.0) * 0.0 + if (u + v) * 0.5 > 1.0 - p { 1.0 } else { 0.0 });
             let w_ = a.w;

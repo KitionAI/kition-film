@@ -34,7 +34,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
     let k = mid_mix(p);
     let env = bell(p);
     Some(match id {
-        "burn_chroma" => {
+        "burnChroma" => {
             let amt = t.frac("amount");
             let hue = p * PI * 2.0;
             let tint = [1.0 + 0.5 * hue.cos(), 1.0 + 0.5 * (hue + 2.1).cos(), 1.0 + 0.5 * (hue + 4.2).cos(), 1.0];
@@ -45,10 +45,10 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 [c[0] * (1.0 + g * tint[0]) + l * g * 0.3, c[1] * (1.0 + g * tint[1]) + l * g * 0.2, c[2] * (1.0 + g * tint[2]) + l * g * 0.1, c[3]]
             })
         }
-        "chroma_leak" | "light_leak" => {
+        "chromaLeak" | "lightLeak" => {
             let amt = t.frac("amount");
             let s = t.seed();
-            let leak = id == "light_leak";
+            let leak = id == "lightLeak";
             let user = t.color("color");
             let cols: [[f32; 4]; 3] = if leak {
                 [user, [user[0], user[1] * 0.8, user[2] * 0.5, 1.0], [1.0, 0.9, 0.7, 1.0]]
@@ -73,10 +73,10 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 c
             })
         }
-        "cross_zoom" | "zoom_blur" => {
+        "crossZoom" | "zoomBlur" => {
             let (cx, cy) = t.center();
             let st = t.frac("strength");
-            let zooms = id == "cross_zoom";
+            let zooms = id == "crossZoom";
             let za = if zooms { 1.0 + 3.0 * st * ease_in((p / 0.5).min(1.0)) } else { 1.0 + 0.1 * st * ease_in(p) };
             let zb = if zooms { 1.0 + 3.0 * st * (1.0 - ease_out(((p - 0.5) / 0.5).clamp(0.0, 1.0))) } else { 1.0 + 0.1 * st * (1.0 - ease_out(p)) };
             let blur = st * env * 0.6;
@@ -88,7 +88,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 mix(a, b, k)
             })
         }
-        "directional_blur_transition" => {
+        "directionalBlurTransition" => {
             let (dx, dy) = angle_dir(t.num("angle"));
             let len = t.px("blur") * env;
             let n = taps(len * 2.0);
@@ -140,7 +140,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 [c[0] + gl[0] * gain, c[1] + gl[1] * gain, c[2] + gl[2] * gain, c[3].max(gl[3] * gain.min(1.0))]
             })
         }
-        "lens_blur" => {
+        "lensBlur" => {
             let r = t.px("radius");
             let ra = r * smoothstep(0.0, 0.55, p);
             let rb = r * (1.0 - smoothstep(0.45, 1.0, p));
@@ -151,7 +151,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 mix(a, b, k)
             })
         }
-        "light_sweep" => {
+        "lightSweep" => {
             let (dx, dy) = angle_dir(t.num("angle"));
             let bw = t.px("width").max(2.0);
             let col = t.color("color");
@@ -178,7 +178,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 add_light(c, col, l * persist * 1.5)
             })
         }
-        "radial_blur" => {
+        "radialBlur" => {
             let (cx, cy) = t.center();
             let max = t.num("angle").to_radians();
             let ang = max * env;

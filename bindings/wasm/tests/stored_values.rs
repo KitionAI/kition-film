@@ -114,7 +114,7 @@ fn everything_project() -> (Project, ClipId) {
     });
     q.caption_tracks.push(track);
     let clips: Vec<ClipId> = q.video_tracks[0].items.iter().map(|clip| clip.id).collect();
-    let dissolve = effect_defs().iter().find(|def| def.id == "cross_dissolve").unwrap().instance();
+    let dissolve = effect_defs().iter().find(|def| def.id == "crossDissolve").unwrap().instance();
     let cut = q.video_tracks[0].items.iter().map(|clip| clip.start).max().unwrap();
     q.video_tracks[0].transitions.push(Transition {
         id: transition,

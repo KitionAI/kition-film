@@ -611,10 +611,10 @@ pub(crate) fn standard_effects(ti: &TrackItem) -> impl Iterator<Item = &EffectIn
 pub(crate) fn transition_effect(name: &str, audio: bool, report: &mut Report) -> EffectInstance {
     let n = name.trim().to_ascii_lowercase();
     let alias = match n.as_str() {
-        "dissolve" | "cross dissolve" | "smpte_dissolve" | "d" | "crossdissolve" => Some(if audio { "constantPower" } else { "cross_dissolve" }),
+        "dissolve" | "cross dissolve" | "smpte_dissolve" | "d" | "crossdissolve" => Some(if audio { "constantPower" } else { "crossDissolve" }),
         "cross fade (+3db)" | "cross fade +3db" | "crossfade (+3db)" | "cross fade" => Some("constantPower"),
         "cross fade (0db)" | "cross fade 0db" | "crossfade (0db)" => Some("constantGain"),
-        "dip to color dissolve" | "fade in fade out dissolve" | "fade to color" => Some("dip_to_black"),
+        "dip to color dissolve" | "fade in fade out dissolve" | "fade to color" => Some("dipToBlack"),
         "edge wipe" | "wipe" | "smpte_wipe" => Some("wipe"),
         _ => None,
     };
@@ -627,7 +627,7 @@ pub(crate) fn transition_effect(name: &str, audio: bool, report: &mut Report) ->
     if let Some(d) = find_effect_by_name(name.trim()).filter(|d| d.kind == want) {
         return d.instance();
     }
-    let fallback = if audio { "constantPower" } else { "cross_dissolve" };
+    let fallback = if audio { "constantPower" } else { "crossDissolve" };
     report.warn(format!("transition \"{name}\" is not supported; imported as {}", find_effect(fallback).map(|d| d.name).unwrap_or(fallback)));
     find_effect(fallback).map(|d| d.instance()).unwrap_or_else(|| EffectInstance {
         effect: fallback.into(),

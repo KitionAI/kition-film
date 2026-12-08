@@ -20,7 +20,7 @@ test('the engine places a transition centred on a cut, from a free In, or up to 
 })
 
 test('a new length is the same transition set again by its id: sequence.setTransition with its frames (its settings stay)', () => {
-  const info = { id: 9, effect: 'dip_to_color', start: 85, duration: 30, from: 1, to: 2, params: { color: '#ff0000' }, reverse: true }
+  const info = { id: 9, effect: 'dipToColor', start: 85, duration: 30, from: 1, to: 2, params: { color: '#ff0000' }, reverse: true }
   // Between two clips: its length, and the alignment chosen with it.
   assert.deepEqual(durationCommand(info, 'video', 12), { id: 'sequence.setTransition', params: { transition: 9, duration: { frames: 12 } } })
   assert.deepEqual(durationCommand(info, 'video', 12, 'start'), { id: 'sequence.setTransition', params: { transition: 9, duration: { frames: 12 }, align: 'start' } })

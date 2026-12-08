@@ -76,7 +76,7 @@ fn expected_drop_frame_dissolves() {
     assert_eq!(ts.len(), 3);
     assert_eq!((ts[0].start, ts[0].duration, ts[0].from, ts[0].to), (f(r, 120), f(r, 30), Some(a.id), Some(b.id)));
     assert_eq!(ts[0].align, TransitionAlign::StartAtCut);
-    assert_eq!(ts[0].effect.effect, "cross_dissolve");
+    assert_eq!(ts[0].effect.effect, "crossDissolve");
     assert_eq!((ts[1].from, ts[1].to, ts[1].duration), (None, Some(c.id), f(r, 15)));
     assert_eq!((ts[2].from, ts[2].to, ts[2].start, ts[2].duration), (Some(c.id), None, f(r, 390), f(r, 10)));
     assert_eq!(ts[2].align, TransitionAlign::EndAtCut);
@@ -137,9 +137,9 @@ fn demo_project(rate: FrameRate, df: bool) -> (kition_film_project::Project, kit
     let aa = clip(&mut p, s, TrackKind::Audio, 0, a, 0, 100, 10);
     link(&mut p, s, &[va, aa]);
     let vb = clip(&mut p, s, TrackKind::Video, 0, b, 100, 60, 200);
-    transition(&mut p, s, TrackKind::Video, 0, "cross_dissolve", Some(va), Some(vb), 100, 20, TransitionAlign::StartAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "crossDissolve", Some(va), Some(vb), 100, 20, TransitionAlign::StartAtCut);
     let vc = clip(&mut p, s, TrackKind::Video, 0, a, 200, 50, 500);
-    transition(&mut p, s, TrackKind::Video, 0, "dip_to_black", None, Some(vc), 200, 10, TransitionAlign::StartAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "dipToBlack", None, Some(vc), 200, 10, TransitionAlign::StartAtCut);
     p.sequence_mut(s).unwrap().find_item_mut(vc).unwrap().1.speed = 2.0;
     clip(&mut p, s, TrackKind::Audio, 1, m, 0, 250, 0);
     (p, s)
@@ -255,7 +255,7 @@ fn freeze_reverse_and_fade_out() {
         q.find_item_mut(c1).unwrap().1.reverse = true;
         q.find_item_mut(c2).unwrap().1.frame_hold = Some(r.tick_of(310));
     }
-    transition(&mut p, s, TrackKind::Video, 0, "cross_dissolve", Some(c3), None, 84, 12, TransitionAlign::EndAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "crossDissolve", Some(c3), None, 84, 12, TransitionAlign::EndAtCut);
     let (imp, text, _) = roundtrip(&p, s, Format::Edl, &ExportOptions::default());
     assert!(text.contains("-024.0"), "{text}");
     assert!(text.contains("000.0"), "{text}");
@@ -343,7 +343,7 @@ proptest! {
                 let d = d.min(g.dur - 1);
                 let from = prev.filter(|(_, end)| *end == t).map(|(c, _)| c);
                 if g.src >= d * 2 {
-                    transition(&mut p, s, TrackKind::Video, 0, "cross_dissolve", from, Some(v), t, d, TransitionAlign::StartAtCut);
+                    transition(&mut p, s, TrackKind::Video, 0, "crossDissolve", from, Some(v), t, d, TransitionAlign::StartAtCut);
                     has_tr = true;
                 }
             }

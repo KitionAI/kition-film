@@ -75,7 +75,7 @@ fn apply_default_transitions_to_selected_clips() {
     let vt = &q.video_tracks[0].transitions;
     assert_eq!(vt.len(), before_v + 1, "only the free in edge of the video clip gets one: {r}");
     let cut = vt.iter().find(|t| t.to == Some(c.id)).expect("transition at the in point");
-    assert_eq!(cut.effect.effect, "cross_dissolve");
+    assert_eq!(cut.effect.effect, "crossDissolve");
     assert_eq!(cut.start + Tick(cut.duration.0 / 2), c.start, "centred on the cut");
     // the linked audio clip (selected with it) gets audio transitions at its free edges
     assert!(q.audio_tracks[0].transitions.len() > before_a);

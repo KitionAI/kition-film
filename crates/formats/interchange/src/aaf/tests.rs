@@ -60,7 +60,7 @@ fn project() -> (Project, ItemId) {
         let q = p.sequence_mut(s).unwrap();
         q.tracks_mut(kind)[0].items.push(ti);
     }
-    for (kind, i, eff) in [(TrackKind::Video, 0, "cross_dissolve"), (TrackKind::Audio, 2, "constantPower")] {
+    for (kind, i, eff) in [(TrackKind::Video, 0, "crossDissolve"), (TrackKind::Audio, 2, "constantPower")] {
         let id = TransitionId(p.alloc_id());
         let q = p.sequence_mut(s).unwrap();
         q.tracks_mut(kind)[0].transitions.push(kition_film_project::Transition {

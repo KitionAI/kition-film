@@ -8,7 +8,7 @@ const defs = effectDefsOf([
   { id: 'sharpen', name: 'Sharpen', kind: 'video', category: ['Video Effects', 'Blur & Sharpen'] },
   { id: 'old', name: 'Old Thing', kind: 'video', category: ['Video Effects', 'Obsolete'] },
   { id: 'tint', name: 'Tint', kind: 'video', category: ['Video Effects', 'Color Correction'] },
-  { id: 'cross_dissolve', name: 'Cross Dissolve', kind: 'videoTransition', category: ['Video Transitions', 'Dissolve'] },
+  { id: 'crossDissolve', name: 'Cross Dissolve', kind: 'videoTransition', category: ['Video Transitions', 'Dissolve'] },
   { id: 'iris', name: 'Iris Box', kind: 'videoTransition', category: ['Obsolete', 'Video Transitions'] },
   { id: 'volume_x', name: 'Mute', kind: 'audio', category: ['Audio Effects'] },
   { id: 'amplify', name: 'Amplify', kind: 'audio', category: ['Audio Effects', 'Amplitude and Compression'] },

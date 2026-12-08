@@ -125,7 +125,7 @@ fn cross_dissolve_midpoint() {
     let r = FrameRate::FPS_24;
     let tr = kition_film_project::Transition {
         id: kition_film_project::TransitionId(999),
-        effect: kition_film_project::find_effect("cross_dissolve").unwrap().instance(),
+        effect: kition_film_project::find_effect("crossDissolve").unwrap().instance(),
         start: r.tick_of(18),
         duration: r.tick_of(12),
         from: Some(a),
@@ -140,7 +140,7 @@ fn cross_dissolve_midpoint() {
     // Iris Round at 50 %: B opens in the centre; reversed, A closes into the centre instead.
     for reverse in [false, true] {
         let trs = &mut p.sequence_mut(seq).unwrap().video_tracks[0].transitions;
-        trs[0].effect = kition_film_project::find_effect("iris_round").unwrap().instance();
+        trs[0].effect = kition_film_project::find_effect("irisRound").unwrap().instance();
         trs[0].reverse = reverse;
         let opts = RenderOptions { scale: 0.25, ..RenderOptions::default() };
         let img = render_sequence(&p, seq, r.tick_of(24), opts, &map);

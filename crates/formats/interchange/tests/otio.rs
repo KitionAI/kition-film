@@ -135,7 +135,7 @@ fn expected_gaps_and_transitions() {
         (Some(a.id), Some(b.id), r.tick_of(54), r.tick_of(12), TransitionAlign::CenterAtCut)
     );
     assert_eq!((ts[2].from, ts[2].to, ts[2].start, ts[2].align), (Some(c.id), None, r.tick_of(144), TransitionAlign::EndAtCut));
-    assert!(ts.iter().all(|t| t.effect.effect == "cross_dissolve"), "{rep}");
+    assert!(ts.iter().all(|t| t.effect.effect == "crossDissolve"), "{rep}");
     let amb = &s.audio_tracks[0].items[0];
     assert_eq!(amb.duration, r.tick_of(150));
     assert!(rep.mentions("Reverb"), "{rep}");
@@ -159,7 +159,7 @@ fn project() -> (Project, kition_film_project::ItemId) {
     let a1 = clip(&mut p, s, TrackKind::Audio, 0, a, 0, 48, 24);
     link(&mut p, s, &[v1, a1]);
     let v2 = clip(&mut p, s, TrackKind::Video, 0, nest, 48, 40, 3);
-    transition(&mut p, s, TrackKind::Video, 0, "iris_round", Some(v1), Some(v2), 40, 16, TransitionAlign::CenterAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "irisRound", Some(v1), Some(v2), 40, 16, TransitionAlign::CenterAtCut);
     clip(&mut p, s, TrackKind::Video, 1, g, 10, 20, 0);
     {
         let q = p.sequence_mut(s).unwrap();
@@ -236,7 +236,7 @@ fn lossless_roundtrip_with_kition_film_metadata() {
     );
     assert_eq!(qs.audio_tracks[1].items[0].gain, 4.5);
     assert_eq!(qs.audio_tracks[1].items[0].start, ps.audio_tracks[1].items[0].start);
-    assert_eq!(qs.video_tracks[0].transitions[0].effect.effect, "iris_round");
+    assert_eq!(qs.video_tracks[0].transitions[0].effect.effect, "irisRound");
     // media info and generator restored
     let qa_media = q.item(qa.item).unwrap().as_media().unwrap();
     assert_eq!(qa_media.info, p.item(pa.item).unwrap().as_media().unwrap().info);
@@ -337,10 +337,10 @@ proptest! {
             let d = g.tr_len;
             let adjacent = g.gap == 0 && prev[g.track].is_some();
             match g.tr {
-                0 if adjacent => transition(&mut p, s, TrackKind::Video, g.track, "cross_dissolve", prev[g.track], Some(v), t - d / 2, d, TransitionAlign::CenterAtCut),
-                1 if adjacent => transition(&mut p, s, TrackKind::Video, g.track, "dip_to_white", prev[g.track], Some(v), t, d, TransitionAlign::StartAtCut),
+                0 if adjacent => transition(&mut p, s, TrackKind::Video, g.track, "crossDissolve", prev[g.track], Some(v), t - d / 2, d, TransitionAlign::CenterAtCut),
+                1 if adjacent => transition(&mut p, s, TrackKind::Video, g.track, "dipToWhite", prev[g.track], Some(v), t, d, TransitionAlign::StartAtCut),
                 2 if adjacent => transition(&mut p, s, TrackKind::Video, g.track, "push", prev[g.track], Some(v), t - d, d, TransitionAlign::EndAtCut),
-                3 if !adjacent => transition(&mut p, s, TrackKind::Video, g.track, "cross_dissolve", None, Some(v), t, d, TransitionAlign::StartAtCut),
+                3 if !adjacent => transition(&mut p, s, TrackKind::Video, g.track, "crossDissolve", None, Some(v), t, d, TransitionAlign::StartAtCut),
                 _ => {}
             }
             // Audio at sample (not frame) positions, linked to the video.

@@ -62,8 +62,8 @@ What the definitions do not say:
 
 - A parameter's number is in the unit its effect's definition declares (`ParamDef`'s `unit`: `%`,
   `px`, `°`, `dB`, ...): the same number commands take and answer and Effect Controls shows. An
-  `Effect`'s `def` and the keys of its `params` are the effect catalogue's ids (`cross_dissolve`,
-  `anti_flicker`), which commands, presets and the interchange formats use too. A `choice`
+  `Effect`'s `def` and the keys of its `params` are the effect catalogue's ids (`crossDissolve`,
+  `antiFlicker`), which commands, presets and the interchange formats use too. A `choice`
   parameter holds the index of its entry in the definition's list.
 - An item's `props` follow its `Item.kind`: a media item holds `media`, a subclip `range`, an
   adjustment layer its frame and `duration`, a graphic item its canvas, a sequence `common` alone
@@ -240,7 +240,7 @@ read-only (kept as read); computed by the kit, never stored.
 | `enabled` | boolean |  | optional |
 | `layer` | json | [`LayerExtra`](#layerextra) | optional |
 | `masks` | json | array of [`Mask`](#mask) | optional |
-| `params` | map | entries `*`; entries name `Param` objects | owns, The effect’s parameters by parameter id, as the effect’s definition names them (`opacity`, `anti_flicker`). |
+| `params` | map | entries `*`; entries name `Param` objects | owns, The effect’s parameters by parameter id, as the effect’s definition names them (`opacity`, `antiFlicker`). |
 | `postFader` | boolean |  | optional |
 
 `Effect.params` entries:

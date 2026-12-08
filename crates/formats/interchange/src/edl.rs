@@ -999,7 +999,7 @@ fn src_tc(x: &Exp, l: &OutLine, t: Tick) -> i64 {
 fn edl_transition(e: &kition_film_project::EffectInstance, report: &mut Report) -> (String, String) {
     let name = transition_name(e).to_ascii_uppercase();
     match e.effect.as_str() {
-        "cross_dissolve" | "constantPower" | "constantGain" | "exponentialFade" | "film_dissolve" | "additive_dissolve" | "non_additive_dissolve" => {
+        "crossDissolve" | "constantPower" | "constantGain" | "exponentialFade" | "filmDissolve" | "additiveDissolve" | "nonAdditiveDissolve" => {
             ("D".into(), name)
         }
         "wipe" => {

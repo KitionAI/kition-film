@@ -179,10 +179,10 @@ fn project() -> (Project, kition_film_project::ItemId) {
     let a1 = clip(&mut p, s, TrackKind::Audio, 0, a, 0, 90, 30);
     link(&mut p, s, &[v1, a1]);
     let v2 = clip(&mut p, s, TrackKind::Video, 0, b, 90, 60, 0);
-    transition(&mut p, s, TrackKind::Video, 0, "cross_dissolve", Some(v1), Some(v2), 80, 20, TransitionAlign::CenterAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "crossDissolve", Some(v1), Some(v2), 80, 20, TransitionAlign::CenterAtCut);
     let v3 = clip(&mut p, s, TrackKind::Video, 0, a, 200, 40, 500);
-    transition(&mut p, s, TrackKind::Video, 0, "dip_to_black", None, Some(v3), 200, 10, TransitionAlign::StartAtCut);
-    transition(&mut p, s, TrackKind::Video, 0, "dip_to_black", Some(v3), None, 230, 10, TransitionAlign::EndAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "dipToBlack", None, Some(v3), 200, 10, TransitionAlign::StartAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "dipToBlack", Some(v3), None, 230, 10, TransitionAlign::EndAtCut);
     let up = clip(&mut p, s, TrackKind::Video, 1, nest, 30, 60, 0);
     clip(&mut p, s, TrackKind::Video, 2, b, 160, 30, 10);
     clip(&mut p, s, TrackKind::Audio, 2, mus, 0, 260, 0);
@@ -320,10 +320,10 @@ proptest! {
             let adjacent = g.gap == 0 && prev[g.track].is_some();
             if g.track == 0 {
                 match g.tr {
-                    0 if adjacent && d >= 2 => transition(&mut p, s, TrackKind::Video, 0, "cross_dissolve", prev[0], Some(v), t - d / 2, d, TransitionAlign::CenterAtCut),
-                    1 if adjacent => transition(&mut p, s, TrackKind::Video, 0, "dip_to_white", prev[0], Some(v), t, d, TransitionAlign::StartAtCut),
+                    0 if adjacent && d >= 2 => transition(&mut p, s, TrackKind::Video, 0, "crossDissolve", prev[0], Some(v), t - d / 2, d, TransitionAlign::CenterAtCut),
+                    1 if adjacent => transition(&mut p, s, TrackKind::Video, 0, "dipToWhite", prev[0], Some(v), t, d, TransitionAlign::StartAtCut),
                     2 if adjacent => transition(&mut p, s, TrackKind::Video, 0, "push", prev[0], Some(v), t - d, d, TransitionAlign::EndAtCut),
-                    3 if !adjacent => transition(&mut p, s, TrackKind::Video, 0, "cross_dissolve", None, Some(v), t, d, TransitionAlign::StartAtCut),
+                    3 if !adjacent => transition(&mut p, s, TrackKind::Video, 0, "crossDissolve", None, Some(v), t, d, TransitionAlign::StartAtCut),
                     _ => {}
                 }
             }

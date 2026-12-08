@@ -159,7 +159,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 mix(plain, kal, smoothstep(0.0, 0.6, env))
             })
         }
-        "liquid_distortion" => {
+        "liquidDistortion" => {
             let amt = t.px("amount");
             let sc = t.px("scale").max(4.0);
             paint(t.w, t.h, |x, y| {
@@ -168,7 +168,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 ab(t, x + ox, y + oy, k)
             })
         }
-        "tv_power" => {
+        "tvPower" => {
             let glow = t.color("glowColor");
             let line = t.px("line").max(1.0);
             let (img, q) = if p < 0.5 { (t.a, p * 2.0) } else { (t.b, (1.0 - p) * 2.0) };
@@ -193,7 +193,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
                 add_light(c, glow, halo * 0.8)
             })
         }
-        "vhs_damage" => {
+        "vhsDamage" => {
             let amt = t.frac("amount");
             let frame = (p * 30.0).floor() as u32;
             let band_y = h * (1.2 - 1.4 * p);

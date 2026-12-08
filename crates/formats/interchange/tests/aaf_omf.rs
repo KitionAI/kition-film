@@ -37,9 +37,9 @@ fn sample(rate: FrameRate, df: bool) -> (Project, ItemId) {
     let v2 = clip(&mut p, s, TrackKind::Video, 0, b, 100, 80, 50);
     let v3 = clip(&mut p, s, TrackKind::Video, 0, a, 220, 60, 300);
     clip(&mut p, s, TrackKind::Video, 1, b, 30, 40, 0);
-    transition(&mut p, s, TrackKind::Video, 0, "cross_dissolve", None, Some(v1), 0, 12, TransitionAlign::StartAtCut);
-    transition(&mut p, s, TrackKind::Video, 0, "cross_dissolve", Some(v1), Some(v2), 90, 20, TransitionAlign::CenterAtCut);
-    transition(&mut p, s, TrackKind::Video, 0, "dip_to_black", Some(v3), None, 266, 14, TransitionAlign::EndAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "crossDissolve", None, Some(v1), 0, 12, TransitionAlign::StartAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "crossDissolve", Some(v1), Some(v2), 90, 20, TransitionAlign::CenterAtCut);
+    transition(&mut p, s, TrackKind::Video, 0, "dipToBlack", Some(v3), None, 266, 14, TransitionAlign::EndAtCut);
     let a1 = clip(&mut p, s, TrackKind::Audio, 0, a, 0, 100, 20);
     let a2 = clip(&mut p, s, TrackKind::Audio, 0, b, 100, 80, 50);
     let a3 = clip(&mut p, s, TrackKind::Audio, 0, a, 220, 60, 300);
@@ -476,7 +476,7 @@ fn nested(rate: FrameRate) -> (Project, [ItemId; 3]) {
     let inner = sequence(&mut p, "Inner", rate, false);
     let i1 = clip(&mut p, inner, TrackKind::Video, 0, a, 0, 60, 10);
     let i2 = clip(&mut p, inner, TrackKind::Video, 0, b, 60, 60, 100);
-    transition(&mut p, inner, TrackKind::Video, 0, "cross_dissolve", Some(i1), Some(i2), 54, 12, TransitionAlign::CenterAtCut);
+    transition(&mut p, inner, TrackKind::Video, 0, "crossDissolve", Some(i1), Some(i2), 54, 12, TransitionAlign::CenterAtCut);
     clip(&mut p, inner, TrackKind::Video, 1, deep, 20, 30, 5);
     let ia = clip(&mut p, inner, TrackKind::Audio, 0, a, 0, 60, 10);
     clip(&mut p, inner, TrackKind::Audio, 1, m, 0, 120, 0);

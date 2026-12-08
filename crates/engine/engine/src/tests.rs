@@ -340,7 +340,7 @@ fn every_video_transition_applies_via_command() {
     // names shared with video effects resolve to the transition here
     let r = s.execute("sequence.applyVideoTransition", json!({"effect": "Mosaic"})).unwrap();
     let q = s.active_sequence().unwrap();
-    assert!(q.video_tracks[0].transitions.iter().any(|t| t.id.0 == r["transition"].as_u64().unwrap() && t.effect.effect == "mosaic_transition"));
+    assert!(q.video_tracks[0].transitions.iter().any(|t| t.id.0 == r["transition"].as_u64().unwrap() && t.effect.effect == "mosaicTransition"));
     assert!(s.execute("sequence.applyVideoTransition", json!({"effect": "Constant Power"})).is_err());
 }
 
@@ -374,7 +374,7 @@ fn transition_params_and_reverse_via_commands() {
     assert_eq!(find(&s).effect.params["borderWidth"].value, kition_film_project::ParamValue::Float(0.0));
     let seq = s.execute("sequence.inspect", json!({})).unwrap();
     let js = seq["video"][0]["transitions"].as_array().unwrap().iter().find(|t| t["id"] == id).unwrap().clone();
-    assert_eq!(js["effect"], "iris_round");
+    assert_eq!(js["effect"], "irisRound");
     assert!(js["params"]["borderWidth"].is_object() || js["params"]["borderWidth"].is_number(), "{js}");
 }
 
@@ -388,7 +388,7 @@ fn effects_list_reports_transition_folders() {
     let wipes = s.execute("effect.list", json!({"folder": "Video Transitions/Wipe", "detail": true})).unwrap();
     let wipes = wipes.as_array().unwrap();
     assert_eq!(wipes.len(), 9);
-    let lw = wipes.iter().find(|e| e["id"] == "linear_wipe").unwrap();
+    let lw = wipes.iter().find(|e| e["id"] == "linearWipe").unwrap();
     assert_eq!(lw["folder"], "Wipe");
     assert_eq!(lw["path"], "Video Transitions/Wipe");
     let aa = lw["paramInfo"].as_array().unwrap().iter().find(|p| p["id"] == "antialias").unwrap();
@@ -398,7 +398,7 @@ fn effects_list_reports_transition_folders() {
     assert_eq!(legacy.as_array().unwrap().len(), 21);
     // the default transition accepts names shared with video effects
     s.execute("effect.setDefaultTransition", json!({"effect": "Mosaic"})).unwrap();
-    assert_eq!(s.state.default_video_transition, "mosaic_transition");
+    assert_eq!(s.state.default_video_transition, "mosaicTransition");
 }
 
 #[test]
@@ -1378,7 +1378,7 @@ mod write_back {
         let id = s
             .execute(
                 "sequence.applyVideoTransition",
-                json!({"effect": "iris_round", "params": {"borderWidth": 12.0, "borderColor": {"rgb": "#FF0000"}}}),
+                json!({"effect": "irisRound", "params": {"borderWidth": 12.0, "borderColor": {"rgb": "#FF0000"}}}),
             )
             .unwrap()["transition"]
             .clone();
