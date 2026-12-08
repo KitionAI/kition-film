@@ -517,7 +517,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             set(e, "shadow", ParamValue::Bool(true));
             set(e, "shadowDistance", ParamValue::Float(3.0));
             set(e, "shadowBlur", ParamValue::Float(12.0));
-            set(e, "shadowOpacity", ParamValue::Float(60.0));
+            set(e, "shadowOpacity", ParamValue::Float(0.6));
         };
         shadow(&mut name);
         let mut rule = shape(2, "Rule", 0, (300.0, 920.0), (320.0, 5.0), 0x22d3ee);
@@ -575,13 +575,13 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         set(&mut title, "fillColor", rgb(0x111827));
         set(&mut title, "background", ParamValue::Bool(true));
         set(&mut title, "backgroundColor", rgb(0xfef3c7));
-        set(&mut title, "backgroundOpacity", ParamValue::Float(100.0));
+        set(&mut title, "backgroundOpacity", ParamValue::Float(1.0));
         set(&mut title, "backgroundSize", ParamValue::Float(36.0));
         set(&mut title, "backgroundRadius", ParamValue::Float(10.0));
         set(&mut title, "shadow", ParamValue::Bool(true));
         set(&mut title, "shadowDistance", ParamValue::Float(8.0));
         set(&mut title, "shadowBlur", ParamValue::Float(30.0));
-        set(&mut title, "shadowOpacity", ParamValue::Float(45.0));
+        set(&mut title, "shadowOpacity", ParamValue::Float(0.45));
         v.push(builtin(
             "title-boxed",
             "Title – Boxed",
@@ -593,7 +593,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
                 ctl("title", "Title", 1, "text"),
                 ctl("textColor", "Text Color", 1, "fillColor"),
                 ctl("boxColor", "Box Color", 1, "backgroundColor"),
-                slider("boxOpacity", "Box Opacity", 1, "backgroundOpacity", 0.0, 100.0),
+                slider("boxOpacity", "Box Opacity", 1, "backgroundOpacity", 0.0, 1.0),
                 ctl("position", "Position", 1, "position"),
             ],
         ));
@@ -631,7 +631,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         set(&mut label, "fillColor", rgb(0xffffff));
         set(&mut label, "background", ParamValue::Bool(true));
         set(&mut label, "backgroundColor", rgb(0xdc2626));
-        set(&mut label, "backgroundOpacity", ParamValue::Float(100.0));
+        set(&mut label, "backgroundOpacity", ParamValue::Float(1.0));
         set(&mut label, "backgroundSize", ParamValue::Float(18.0));
         set(&mut label, "backgroundRadius", ParamValue::Float(6.0));
         let mut dot = shape(2, "Pointer", 1, (1200.0, 470.0), (34.0, 34.0), 0xdc2626);
@@ -691,7 +691,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         );
         set(&mut line, "background", ParamValue::Bool(true));
         set(&mut line, "backgroundColor", rgb(0x111827));
-        set(&mut line, "backgroundOpacity", ParamValue::Float(85.0));
+        set(&mut line, "backgroundOpacity", ParamValue::Float(0.85));
         set(&mut line, "backgroundSize", ParamValue::Float(14.0));
         let mut t = builtin(
             "ticker-crawl",

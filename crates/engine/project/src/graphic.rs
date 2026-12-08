@@ -80,12 +80,12 @@ fn appearance() -> Vec<ParamDef> {
         chc("stroke2Type", "Stroke 2 Type", STROKE_OPTS, 0, A),
         bo("background", "Background", false, A),
         co("backgroundColor", "Background Color", [0.0, 0.0, 0.0, 1.0], A),
-        fl("backgroundOpacity", "Background Opacity", 75.0, (0.0, 100.0), (0.0, 100.0), "%", A),
+        ratio("backgroundOpacity", "Background Opacity", 0.75, (0.0, 1.0), (0.0, 1.0), A),
         fl("backgroundSize", "Background Size", 12.0, (0.0, 1000.0), (0.0, 100.0), "", A),
         fl("backgroundRadius", "Background Corner Radius", 0.0, (0.0, 1000.0), (0.0, 100.0), "", A),
         bo("shadow", "Shadow", false, A),
         co("shadowColor", "Shadow Color", [0.0, 0.0, 0.0, 1.0], A),
-        fl("shadowOpacity", "Shadow Opacity", 75.0, (0.0, 100.0), (0.0, 100.0), "%", A),
+        ratio("shadowOpacity", "Shadow Opacity", 0.75, (0.0, 1.0), (0.0, 1.0), A),
         p("shadowAngle", "Shadow Angle", ParamKind::Angle, ParamValue::Float(135.0), true, A),
         fl("shadowDistance", "Shadow Distance", 10.0, (0.0, 1000.0), (0.0, 100.0), "", A),
         fl("shadowSize", "Shadow Size", 0.0, (0.0, 1000.0), (0.0, 100.0), "", A),
@@ -323,12 +323,12 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
     }
     let background = bb(e, "background", t).then(|| {
         let mut c = cc(e, "backgroundColor", t);
-        c[3] *= (ff(e, "backgroundOpacity", t) / 100.0).clamp(0.0, 1.0);
+        c[3] *= ff(e, "backgroundOpacity", t).clamp(0.0, 1.0);
         (c, ff(e, "backgroundSize", t).max(0.0), ff(e, "backgroundRadius", t).max(0.0))
     });
     let shadow = bb(e, "shadow", t).then(|| {
         let mut c = cc(e, "shadowColor", t);
-        c[3] *= (ff(e, "shadowOpacity", t) / 100.0).clamp(0.0, 1.0);
+        c[3] *= ff(e, "shadowOpacity", t).clamp(0.0, 1.0);
         // 135° casts the shadow down and to the right.
         let a = (ff(e, "shadowAngle", t) - 90.0).to_radians();
         let d = ff(e, "shadowDistance", t);

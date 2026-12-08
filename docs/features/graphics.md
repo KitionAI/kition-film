@@ -25,7 +25,7 @@ kerning and ligatures, bidi, line breaking, all drawn as vectors in linear light
 |---|---|
 | Text | `text` (Source Text), `fontFamily`, `fontStyle`, `fontSize` (px), `align` (Left/Center/Right/Justify), `tracking` (1/1000 em), `kerning`, `ligatures`, `leading` (px added to the natural line height), `baselineShift`, `fauxBold`, `fauxItalic`, `caps` (Normal/All Caps/Small Caps), `underline`, `boxWidth` (0 = point text, else paragraph text wrapped at that width), `boxHeight` (paragraph text: lines that do not fit are not shown; 0 = as tall as the text) |
 | Shape | `shape` (Rectangle/Ellipse/Polygon/Path), `width`, `height`, `sides`, `cornerRadius`, `points` (path vertices relative to the layer origin) |
-| Appearance | `fill`, `fillColor`; `stroke`, `strokeColor`, `strokeWidth`, `strokeType` (Outer/Center/Inner) and the same for `stroke2`; `background`, `backgroundColor`, `backgroundOpacity`, `backgroundSize` (padding), `backgroundRadius`; `shadow`, `shadowColor`, `shadowOpacity`, `shadowAngle` (135° = down-right), `shadowDistance`, `shadowSize`, `shadowBlur` |
+| Appearance | `fill`, `fillColor`; `stroke`, `strokeColor`, `strokeWidth`, `strokeType` (Outer/Center/Inner) and the same for `stroke2`; `background`, `backgroundColor`, `backgroundOpacity` (0 to 1), `backgroundSize` (padding), `backgroundRadius`; `shadow`, `shadowColor`, `shadowOpacity` (0 to 1), `shadowAngle` (135° = down-right), `shadowDistance`, `shadowSize`, `shadowBlur` |
 | Transform | `position` (graphic canvas px), `origin` (the anchor point, layer px), `scale`, `scaleWidth` (ratios, 1 = 100%), `uniformScale`, `rotation`, `opacity` (0 to 1) |
 
 Point text's origin is its alignment point on the first baseline (the click point of the Type

@@ -887,7 +887,7 @@ fn upgrade_caption(s: &mut Session, p: &Value) -> Result<Value> {
         if st.background {
             set(&mut layer, "background", ParamValue::Bool(true));
             set(&mut layer, "backgroundColor", ParamValue::Color(col(st.background_color)));
-            set(&mut layer, "backgroundOpacity", ParamValue::Float(st.background_color[3] as f64 / 2.55));
+            set(&mut layer, "backgroundOpacity", ParamValue::Float(st.background_color[3] as f64 / 255.0));
             set(&mut layer, "backgroundSize", ParamValue::Float(size * 0.2));
         }
         if st.outline > 0.0 {
