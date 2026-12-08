@@ -996,15 +996,17 @@ impl Session {
             out.extend(item.map(|item| Premise::content(item, &["sequence.captionTracks", "sequence.captions"])));
         }
         // A time given as a count of frames, `{"frames": n}`, is resolved at the open sequence's
-        // frame rate (`commands::settle_tick_params`): the call reads that rate. (On the Source
+        // frame rate (`commands::settle_tick_params`), and a marker's `{"seconds": x}` lands on
+        // one of its frames (`commands::SECONDS_ON_FRAMES`): the call reads that rate. (On the Source
         // monitor it counts the media's frames.)
         const RATE: &str = "sequence.settings.settings.frameRate";
         if program
             && let Some(item) = item
             && crate::commands::find(command).is_some_and(|spec| {
                 crate::commands::tick_keys(spec.params).iter().any(|key| {
-                    !crate::commands::OWN_FRAME_RATE.contains(&(command, key.as_str()))
-                        && params.get(key).is_some_and(kition_film_time::Tick::is_frame_count)
+                    (!crate::commands::OWN_FRAME_RATE.contains(&(command, key.as_str()))
+                        && params.get(key).is_some_and(kition_film_time::Tick::is_frame_count))
+                        || crate::commands::seconds_on_frames(command, key, params).is_some()
                 })
             })
             && !out.iter().any(|premise| premise.id == item && premise.fields.as_ref().is_none_or(|fields| fields.iter().any(|field| field == RATE)))

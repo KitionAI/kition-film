@@ -66,10 +66,7 @@ fn seed(row: &str) -> Vec<u8> {
         doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","duration":{"frames":6}})).unwrap();
     }
     for t in [1.5, 4.5, 8.5] {
-        // On the frame that shows `t`, where a step `at.time` t puts the playhead (a time written
-        // {"seconds": t} is the nearest tick, which need not start a frame).
-        doc.execute("playhead.set", json!({"time":{"seconds": t}})).unwrap();
-        doc.execute("marker.add", json!({"name":format!("M{t}")})).unwrap();
+        doc.execute("marker.add", json!({"time":{"seconds": t},"name":format!("M{t}")})).unwrap();
         doc.execute("caption.add", json!({"time":{"seconds": t-0.5},"duration":{"seconds": 1},"text":format!("C{t}")})).unwrap();
     }
     doc.execute("marker.markIn", json!({"time":{"seconds": 4}})).unwrap();

@@ -237,11 +237,35 @@ pub fn tick_keys(notation: &str) -> Vec<String> {
 /// sequence's `offset`, at the rate of the clip they make).
 pub(crate) const OWN_FRAME_RATE: [(&str, &str); 2] = [("clip.mergeClips", "offset"), ("clip.addMulticam", "offset")];
 
+/// The sequence-marker places whose `{"seconds": x}` lands on a frame of the open sequence, as these
+/// commands' `seconds` (the frame that shows the time) and `durationSeconds` (the nearest frame)
+/// put it: (command, parameter, nearest frame). Ticks and frame counts are kept as given, as
+/// they were; a Source marker (`"target": "source"`) keeps its seconds exact, as it did.
+pub(crate) const SECONDS_ON_FRAMES: [(&str, &str, bool); 5] = [
+    ("marker.add", "time", false),
+    ("marker.addRange", "time", false),
+    ("marker.addRange", "duration", true),
+    ("marker.addChapter", "time", false),
+    ("marker.addFlashCue", "time", false),
+];
+
+/// Whether `value`, given for `key` of `command`, is a `{"seconds": x}` that [`SECONDS_ON_FRAMES`]
+/// puts on a frame (the call reads the sequence's frame rate).
+pub(crate) fn seconds_on_frames(command: &str, key: &str, params: &Value) -> Option<bool> {
+    if params.get("target").and_then(Value::as_str) == Some("source") {
+        return None;
+    }
+    params.get(key)?.as_object().filter(|members| members.contains_key("seconds"))?;
+    SECONDS_ON_FRAMES.iter().find(|(id, name, _)| *id == command && *name == key).map(|(_, _, nearest)| *nearest)
+}
+
 /// Reads every time parameter of `spec` ([`tick_keys`]) as `kdm.Tick` and writes it back as
 /// ticks, so a handler reads ticks whichever form the caller used: ticks, `{"seconds": x}`, or
 /// `{"frames": n}`, whole frames at `rate` (the open sequence's frame rate; refused without one); a value that is not a time
 /// is refused, naming the parameter, what it got and how to write it.
 pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &mut Value, rate: Option<FrameRate>) -> Result<()> {
+    let aligned: Vec<(String, bool)> =
+        tick_keys(spec.params).into_iter().filter_map(|key| seconds_on_frames(spec.id, &key, params).map(|nearest| (key, nearest))).collect();
     let Some(object) = params.as_object_mut() else { return Ok(()) };
     for key in tick_keys(spec.params) {
         let Some(value) = object.get_mut(&key).filter(|value| !value.is_null()) else { continue };
@@ -261,7 +285,11 @@ pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &mut Value, rate: O
                 *item = Value::from(read(item)?.0);
             }
         } else {
-            *value = Value::from(read(value)?.0);
+            let mut tick = read(value)?;
+            if let (Some((_, nearest)), Some(rate)) = (aligned.iter().find(|(name, _)| *name == key), rate) {
+                tick = if *nearest { rate.snap_nearest(tick) } else { rate.snap(tick) };
+            }
+            *value = Value::from(tick.0);
         }
     }
     Ok(())
@@ -316,9 +344,13 @@ pub(crate) fn marker_color_p(p: &Value, cmd: &str) -> Result<Option<Label>> {
     }
 }
 
-/// A marker's time: `time` (ticks or `{"seconds": x}`), `frame` or `timecode`.
+/// A sequence marker's time: `time` (ticks as given, or `{"seconds": x}` on the frame that shows
+/// it, [`SECONDS_ON_FRAMES`]), `frame` or `timecode`. Reads the parameters before or after
+/// [`settle_tick_params`] alike (the premises read them before).
 pub(crate) fn marker_time_p(s: &Session, p: &Value) -> Option<Tick> {
-    time_p(s, p, "")
+    let t = time_p(s, p, "")?;
+    let seconds = p.get("time").is_some_and(|time| time.get("seconds").is_some());
+    Some(if seconds { s.sequence_rate().snap(t) } else { t })
 }
 
 /// A marker's duration: `duration` (ticks or `{"seconds": x}`), at least 0, on the nearest whole

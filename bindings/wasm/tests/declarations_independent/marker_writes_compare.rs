@@ -34,7 +34,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x473b2dba4b9db7f7
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x5569dfc04b4d5793
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x018c2005de8b1601
         && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == 0x4e9427c9d41c82ed
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0x1f5c4b9688e99b24
@@ -68,10 +68,18 @@ pub fn more(command: &str, path: &str) -> Vec<&'static str> {
 #[test]
 fn private_source_tick_facts_keep_exact_values_and_honor_requested_names() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let source = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 60_000}})).unwrap()["item"].as_u64().unwrap();
+    // A time past ±2^53 ticks (about 9.85 hours) is refused (owner, 2026-12-08), naming the
+    // parameter and the limit; nothing is made.
+    let items = |doc: &mut FilmDocument| kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project.items.len();
+    let before = items(&mut doc);
+    let refused = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 60_000}})).unwrap_err().to_string();
+    assert!(refused.contains("`duration`") && refused.contains("9007199254740992"), "{refused}");
+    assert_eq!(items(&mut doc), before, "nothing was made");
+    // A long source within the range keeps its exact tick.
+    let source = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 35_000}})).unwrap()["item"].as_u64().unwrap();
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let duration = project.item(ItemId(source)).unwrap().as_media().unwrap().duration().0;
-    assert!(duration > 9_007_199_254_740_992);
+    assert_eq!(duration, 35_000 * 254_016_000_000);
     for id in [json!(source), json!(source.to_string())] {
         let facts = doc.derived(&[id], &["sourceEnd".into()]).unwrap();
         assert_eq!(facts.len(), 1);
@@ -122,8 +130,8 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
                             0
                         } else if add {
                             if let Some(time) = p.get("time") {
-                                // ticks as given, or `{"seconds": 1.5}` on the nearest tick
-                                time.as_i64().unwrap_or_else(|| Tick::from_seconds_f64(1.5).0)
+                                // ticks as given; `{"seconds": 1.5}` on the frame that shows it
+                                time.as_i64().unwrap_or_else(|| q.settings.frame_rate.snap(Tick::from_seconds_f64(1.5)).0)
                             } else if p.get("frame").is_some() {
                                 q.settings.frame_rate.tick_of(12).0
                             } else if p.get("seconds").is_some() {
@@ -164,8 +172,9 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
                     let duration = matches!(command, "marker.add" | "marker.addRange" | "marker.edit")
                         && !(command == "marker.addRange" && p.get("duration").is_some())
                         && (p.get("duration").is_some());
-                    let converted = add && (p.get("frame").is_some() || p.get("timecode").is_some() || p.get("seconds").is_some());
-                    if duration || converted || command == "marker.addRange" && p.get("duration").is_none() {
+                    let seconds = |key: &str| p.get(key).is_some_and(|value| value.get("seconds").is_some());
+                    let converted = add && (p.get("frame").is_some() || p.get("timecode").is_some() || p.get("seconds").is_some() || seconds("time"));
+                    if duration || converted || command == "marker.addRange" && (p.get("duration").is_none() || seconds("duration")) {
                         let mut fields = vec!["sequence.settings.settings.frameRate"];
                         if add && p.get("timecode").is_some() {
                             fields.push("sequence.settings.settings.dropFrame");

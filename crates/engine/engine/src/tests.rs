@@ -868,17 +868,19 @@ fn razor_answers_the_new_clip_ids() {
     }
 }
 
-/// Marker commands take marker colour words, refuse an unknown colour instead of saving Green, and
-/// take a time written `{"seconds": x}`: the nearest tick, as every time parameter reads it.
+/// Marker commands take marker colour names (Red, Orange, Cyan…) as well as label names,
+/// refuse an unknown colour instead of saving Green, and take `seconds` (snapped to a frame) like
+/// `timeline.place`.
 #[test]
 fn markers_take_colour_names_and_seconds() {
     use kition_film_project::Label;
     let mut s = demo();
+    let rate = s.sequence_rate();
     let r = s.execute("marker.add", json!({"time": {"seconds": 3.4}, "color": "rose", "name": "Hit"})).unwrap();
     let id = r["marker"].as_u64().unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == id).unwrap().clone();
     assert_eq!(m.color, Label::Rose, "rose is the red marker colour");
-    assert_eq!(m.start, Tick::from_seconds_f64(3.4), "{{\"seconds\": x}} is the nearest tick");
+    assert_eq!(m.start, rate.snap(Tick::from_seconds_f64(3.4)), "seconds land on a frame");
     assert_eq!(m.color.marker_rgb(), [0xc1, 0x3c, 0x3d]);
     for (name, want) in [
         ("mango", Label::Mango),
@@ -900,7 +902,7 @@ fn markers_take_colour_names_and_seconds() {
     assert!(s.execute("marker.edit", json!({"marker": id, "color": "Chartreuse"})).is_err());
     let r = s.execute("marker.addRange", json!({"time": {"seconds": 2}, "duration": {"seconds": 1.5}, "color": "teal"})).unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == r["marker"].as_u64().unwrap()).unwrap().clone();
-    assert_eq!((m.start, m.duration, m.color), (Tick::from_seconds_f64(2.0), Tick::from_seconds_f64(1.5), Label::Teal));
+    assert_eq!((m.start, m.duration, m.color), (rate.snap(Tick::from_seconds_f64(2.0)), rate.snap_nearest(Tick::from_seconds_f64(1.5)), Label::Teal));
     let r = s.execute("marker.addChapter", json!({"time": {"seconds": 5}, "color": "mango"})).unwrap();
     assert!(r["marker"].is_u64());
     assert!(s.execute("marker.addFlashCue", json!({"time": {"seconds": 6}, "color": "nope"})).is_err());
