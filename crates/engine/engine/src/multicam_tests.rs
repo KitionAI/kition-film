@@ -653,11 +653,11 @@ fn many_angles(n: usize) -> (Session, ItemId) {
     let mut items = Vec::new();
     for k in 0..n {
         let [r, g, b] = cam_rgb(k);
-        let hex = format!("#{r:02x}{g:02x}{b:02x}");
+        let hex = format!("#{r:02X}{g:02X}{b:02X}");
         let r = s
             .execute(
                 "item.newColorMatte",
-                json!({"color": hex, "duration": {"seconds": 4.0}, "width": 64, "height": 36, "name": format!("Cam {}", k + 1)}),
+                json!({"color": {"rgb": hex}, "duration": {"seconds": 4.0}, "width": 64, "height": 36, "name": format!("Cam {}", k + 1)}),
             )
             .unwrap();
         items.push(ItemId(r["item"].as_u64().unwrap()));

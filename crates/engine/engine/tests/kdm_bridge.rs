@@ -580,7 +580,9 @@ fn a_file_newer_than_its_stored_replica_wins_on_open() {
 }
 
 /// A collaborator's changes that the repair after the import refuses (made here by hand, raw on
-/// a replica of `a`'s: a clip whose `start` is not a number): a collaborator's rename of the
+/// a replica of `a`'s: a clip to the last tick with another starting inside it, which the repair
+/// cannot move apart, the first with `props` that are not a clip's props, a `json` field the
+/// replica takes as it is and the reader parses): a collaborator's rename of the
 /// project rides along. `listed` puts the bad clip on one of the sequence's own tracks (so the
 /// project cannot be read back either), otherwise on a track no sequence lists (the repair still
 /// visits it, the reader never does).
@@ -598,9 +600,15 @@ fn changes_the_repair_refuses(a: &mut Session, listed: bool) -> Vec<u8> {
             let fields = json!({}).as_object().cloned().unwrap();
             tx.create("Track", fields)?
         };
-        let clip = json!({"item": item.as_str(), "start": "not a tick", "duration": "1", "sourceIn": "0", "speed": 1.0, "reverse": false});
+        // A clip to the last tick and one that starts inside it: the repair would move the second
+        // past the last tick a time can hold, and refuses.
+        let last = 9_007_199_254_740_992i64;
+        let clip = json!({"item": item.as_str(), "start": 1, "duration": last, "sourceIn": 0, "speed": 1.0, "reverse": false, "props": "not a clip's props"});
         let clip = tx.create("Clip", clip.as_object().cloned().unwrap())?;
         tx.list_insert(&track, "clips", 0, &clip)?;
+        let inside = json!({"item": item.as_str(), "start": 2, "duration": 1, "sourceIn": 0, "speed": 1.0, "reverse": false});
+        let inside = tx.create("Clip", inside.as_object().cloned().unwrap())?;
+        tx.list_insert(&track, "clips", 1, &inside)?;
         Ok(())
     })
     .unwrap();

@@ -33,7 +33,7 @@ fn graphic_duration_does_not_set_its_timeline_position() {
                 s.execute("sequence.new", json!({"name": "Placement", "fps": 24, "width": 128, "height": 128, "video": 1, "audio": 1})).unwrap();
                 s.execute("playhead.set", json!({"frame": playhead_frame})).unwrap();
                 let start = s.playhead();
-                let r = s.execute(command, json!({"time": {"seconds": seconds}})).unwrap();
+                let r = s.execute(command, json!({"duration": {"seconds": seconds}})).unwrap();
                 let clip = ClipId(r["clip"].as_u64().unwrap());
                 let q = s.active_sequence().unwrap();
                 let (_, it) = q.find_item(clip).unwrap();

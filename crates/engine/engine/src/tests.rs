@@ -296,7 +296,7 @@ fn add_keyframe_toggles_the_keyframe_at_the_playhead() {
     assert_eq!(scale(&s), (1, 1.0));
     // the stopwatch ends the animation and keeps the value at the playhead
     s.execute("effect.toggleAnimation", key).unwrap();
-    assert_eq!(scale(&s), (0, 100.0));
+    assert_eq!(scale(&s), (0, 1.0));
 }
 
 #[test]
@@ -352,7 +352,7 @@ fn transition_params_and_reverse_via_commands() {
     let r = s
         .execute(
             "sequence.applyVideoTransition",
-            json!({"effect": "Iris Round", "params": {"borderWidth": 12.0, "borderColor": {"rgb": "#FF0000"}, "antialias": "High"}, "reverse": true}),
+            json!({"effect": "Iris Round", "params": {"borderWidth": 12.0, "borderColor": {"rgb": "#FF0000"}, "antialias": "high"}, "reverse": true}),
         )
         .unwrap();
     let id = r["transition"].as_u64().unwrap();
@@ -825,7 +825,7 @@ fn set_param_takes_effect_names_and_choice_names() {
     let c = s.active_sequence().unwrap().video_tracks[0].items[1].id.0;
     s.execute("effect.apply", json!({"clips": [c], "effect": "Gaussian Blur"})).unwrap();
     s.execute("effect.setParam", json!({"clip": c, "effect": "Gaussian Blur", "param": "blurriness", "value": 12.0})).unwrap();
-    s.execute("effect.setParam", json!({"clip": c, "effect": "Gaussian Blur", "param": "dimensions", "value": "Horizontal"})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c, "effect": "Gaussian Blur", "param": "dimensions", "value": "horizontal"})).unwrap();
     s.execute("effect.setParam", json!({"clip": c, "effect": "opacity", "param": "blend", "value": "screen"})).unwrap();
     s.execute("effect.toggleAnimation", json!({"clip": c, "effect": "Gaussian Blur", "param": "blurriness"})).unwrap();
     let it = s.active_sequence().unwrap().find_item(kition_film_project::ClipId(c)).unwrap().1.clone();
@@ -838,7 +838,7 @@ fn set_param_takes_effect_names_and_choice_names() {
     let screen = names.iter().position(|n| *n == "Screen").unwrap() as u32;
     assert_eq!(it.effect("opacity").unwrap().params["blend"].value, ParamValue::Choice(screen));
     let err = s.execute("effect.setParam", json!({"clip": c, "effect": "Gaussian Blur", "param": "dimensions", "value": "Sideways"})).unwrap_err();
-    assert!(err.to_string().contains("Horizontal"), "{err}");
+    assert!(err.to_string().contains("horizontal"), "{err}");
 }
 
 /// `timeline.razor` answers the clips its cuts made (`clips`, the right-hand pieces) and
@@ -868,19 +868,17 @@ fn razor_answers_the_new_clip_ids() {
     }
 }
 
-/// Marker commands take marker colour names (Red, Orange, Cyan…) as well as label names,
-/// refuse an unknown colour instead of saving Green, and take `seconds` (snapped to a frame) like
-/// `timeline.place`.
+/// Marker commands take marker colour words, refuse an unknown colour instead of saving Green, and
+/// take a time written `{"seconds": x}`: the nearest tick, as every time parameter reads it.
 #[test]
 fn markers_take_colour_names_and_seconds() {
     use kition_film_project::Label;
     let mut s = demo();
-    let rate = s.sequence_rate();
     let r = s.execute("marker.add", json!({"time": {"seconds": 3.4}, "color": "rose", "name": "Hit"})).unwrap();
     let id = r["marker"].as_u64().unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == id).unwrap().clone();
     assert_eq!(m.color, Label::Rose, "rose is the red marker colour");
-    assert_eq!(m.start, rate.snap(Tick::from_seconds_f64(3.4)), "seconds land on a frame");
+    assert_eq!(m.start, Tick::from_seconds_f64(3.4), "{{\"seconds\": x}} is the nearest tick");
     assert_eq!(m.color.marker_rgb(), [0xc1, 0x3c, 0x3d]);
     for (name, want) in [
         ("mango", Label::Mango),
@@ -902,7 +900,7 @@ fn markers_take_colour_names_and_seconds() {
     assert!(s.execute("marker.edit", json!({"marker": id, "color": "Chartreuse"})).is_err());
     let r = s.execute("marker.addRange", json!({"time": {"seconds": 2}, "duration": {"seconds": 1.5}, "color": "teal"})).unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == r["marker"].as_u64().unwrap()).unwrap().clone();
-    assert_eq!((m.start, m.duration, m.color), (rate.snap(Tick::from_seconds_f64(2.0)), rate.snap_nearest(Tick::from_seconds_f64(1.5)), Label::Teal));
+    assert_eq!((m.start, m.duration, m.color), (Tick::from_seconds_f64(2.0), Tick::from_seconds_f64(1.5), Label::Teal));
     let r = s.execute("marker.addChapter", json!({"time": {"seconds": 5}, "color": "mango"})).unwrap();
     assert!(r["marker"].is_u64());
     assert!(s.execute("marker.addFlashCue", json!({"time": {"seconds": 6}, "color": "nope"})).is_err());
@@ -1081,7 +1079,7 @@ fn transitions_align_move_resize_and_clear() {
         json!({"transition": id, "start": a.start.0 - f(1)}),
         json!({"transition": id, "duration": (b.end() - a.start).0 + 1}),
         json!({"transition": id, "duration": {"frames": 0}}),
-        json!({"transition": id, "frames": 3, "duration": f(3)}),
+        json!({"transition": id, "duration": {"frames": 3, "seconds": 0.125}}),
         json!({"transition": id, "start": cut.0, "align": "end"}),
         json!({"transition": id, "align": "custom"}),
         json!({"transition": id, "start": i64::MAX, "duration": i64::MAX}),
@@ -1335,7 +1333,7 @@ mod write_back {
     fn effect_params(s: &mut Session, clip: u64, effect: &str) -> Value {
         let seq = inspect(s);
         let items = seq["video"].as_array().unwrap().iter().flat_map(|t| t["items"].as_array().unwrap().clone()).collect::<Vec<_>>();
-        let item = items.into_iter().find(|i| i["id"] == clip).unwrap();
+        let item = items.into_iter().find(|i| i["clip"] == clip).unwrap();
         item["effects"].as_array().unwrap().iter().find(|e| e["effect"] == effect).unwrap()["params"].clone()
     }
 
@@ -1418,7 +1416,7 @@ mod write_back {
         let mut s = demo();
         let clip = clip_ids(&s, 0)[0];
         s.execute("edit.label.mango", json!({"clips": [clip]})).unwrap();
-        let read = |s: &mut Session| inspect(s)["video"][0]["items"].as_array().unwrap().iter().find(|i| i["id"] == clip).unwrap()["label"].clone();
+        let read = |s: &mut Session| inspect(s)["video"][0]["items"].as_array().unwrap().iter().find(|i| i["clip"] == clip).unwrap()["label"].clone();
         let label = read(&mut s);
         let before = project(&s);
         s.execute(&format!("edit.label.{}", label.as_str().unwrap()), json!({"clips": [clip]})).unwrap();

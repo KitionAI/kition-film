@@ -99,7 +99,7 @@ fn remix_shorter_and_longer_hits_target_at_beats_with_undo() {
     assert_eq!(s.history.undo.len(), n0 + 5, "one undo step per remix");
     // properties: read and change the sliders (keeps the target)
     let p = s.execute("clip.remix.properties", json!({})).unwrap();
-    assert_eq!(p["targetSeconds"].as_f64().unwrap(), 70.0);
+    assert_eq!(p["target"].as_i64().unwrap(), Tick::from_seconds_f64(70.0).0);
     let few = s.execute("clip.remix.properties", json!({"segments": 0.0})).unwrap();
     let many = s.execute("clip.remix.properties", json!({"segments": 100.0})).unwrap();
     assert!(few["pieces"].as_array().unwrap().len() < many["pieces"].as_array().unwrap().len());

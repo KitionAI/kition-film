@@ -100,20 +100,20 @@ fn a_project_saved_after_an_interchange_import_opens_again() {
     assert_eq!(clip.effect("motion").unwrap().f64_at("scale", Tick::ZERO), 0.5);
     assert_eq!(motion_point(&clip, "position"), Vec2::new(960.0, 540.0), "the frame centre, as placing a clip resolves it");
     assert!(motion_point(&clip, "origin").x.is_nan(), "the anchor waits for the media's real size");
-    assert_eq!(auto_points(&s.project), ["motion.anchor"]);
+    assert_eq!(auto_points(&s.project), ["motion.origin"]);
     // the saved file opens again and holds the same project (NaN != NaN, so compare what is written)
     let path = d.join("p.kfilm").to_string_lossy().to_string();
     s.execute("file.saveAs", json!({"path": path})).unwrap();
     let mut t = Session::default();
     t.execute("file.open", json!({"path": path})).unwrap();
     assert_eq!(kdm_model::file::encode(&t.project), kdm_model::file::encode(&s.project));
-    assert_eq!(auto_points(&t.project), ["motion.anchor"]);
+    assert_eq!(auto_points(&t.project), ["motion.origin"]);
     assert_eq!(motion_point(&first_clip(&t, seq), "position"), Vec2::new(960.0, 540.0));
     // without a link step the import is one undo step
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
     s.execute("edit.redo", json!({})).unwrap();
-    assert_eq!(auto_points(&s.project), ["motion.anchor"]);
+    assert_eq!(auto_points(&s.project), ["motion.origin"]);
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -209,7 +209,7 @@ fn relinking_later_resolves_the_anchor_that_waited_for_the_real_size() {
     assert!(t.project.next_id >= linked.next_id, "undo never reuses allocated IDs");
     let restored = crate::ignoring_next_id((*t.project).clone(), &waiting);
     assert_eq!(kdm_model::file::encode(&restored), kdm_model::file::encode(&waiting));
-    assert_eq!(auto_points(&t.project), ["motion.anchor"]);
+    assert_eq!(auto_points(&t.project), ["motion.origin"]);
     t.execute("edit.redo", json!({})).unwrap();
     assert!(t.project.next_id >= linked.next_id, "redo never reuses allocated IDs");
     assert_eq!(crate::ignoring_next_id((*t.project).clone(), &linked), *linked);

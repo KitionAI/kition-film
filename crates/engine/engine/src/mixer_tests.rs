@@ -522,5 +522,5 @@ fn surround_sequence_settings_and_panner_lanes() {
     assert_eq!(q.settings.audio_master, kition_film_project::AudioChannels::Surround51);
     assert!(q.audio_tracks.iter().all(|t| t.channels == kition_film_project::AudioChannels::Surround51));
     assert!(s.execute("sequence.new", json!({"mix": "7.1"})).is_err());
-    s.execute("sequence.new", json!({"trackType": "Standard"})).unwrap();
+    s.execute("sequence.new", json!({"trackType": "stereo"})).unwrap();
 }

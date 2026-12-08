@@ -289,10 +289,10 @@ fn text_layer_keys_change_size_leading_alignment_and_position() {
         it.effects[*idx.last().unwrap()].clone()
     };
     let f = |s: &Session, p: &str| layer(s).params[p].value.as_f64().unwrap_or(f64::NAN);
-    let size0 = f(&s, "size");
+    let size0 = f(&s, "fontSize");
     s.execute("graphics.fontSizeUp", json!({})).unwrap();
     s.execute("graphics.fontSizeUp5", json!({})).unwrap();
-    assert_eq!(f(&s, "size"), size0 + 6.0);
+    assert_eq!(f(&s, "fontSize"), size0 + 6.0);
     s.execute("graphics.leadingDown", json!({})).unwrap();
     assert_eq!(f(&s, "leading"), -1.0);
     s.execute("graphics.alignTextRight", json!({})).unwrap();
@@ -309,7 +309,7 @@ fn text_layer_keys_change_size_leading_alignment_and_position() {
     for _ in 0..6 {
         s.undo();
     }
-    assert_eq!(f(&s, "size"), size0);
+    assert_eq!(f(&s, "fontSize"), size0);
     assert_eq!(pos(&s), p0);
 }
 

@@ -39,9 +39,11 @@ fn sequence_inspect_reports_clip_ends_gain_and_marker_comments() {
                 assert_eq!(j["sourceOut"], c.source_out().0, "{j}");
                 assert_eq!(j["gain"], c.gain);
                 // the keys that were there before stay
-                for old in ["item", "name", "start", "duration", "end", "sourceOut", "sourceIn", "speed", "enabled", "link", "label", "effects"] {
+                for old in ["item", "name", "start", "duration", "end", "sourceOut", "sourceIn", "speed", "enabled", "label", "effects"] {
                     assert!(j.get(old).is_some(), "{old} is still reported");
                 }
+                // An absent optional member is left out: `link` is there exactly when the clip has one.
+                assert_eq!(j.get("link").and_then(serde_json::Value::as_u64), c.link, "{j}");
                 if c.id == fast {
                     assert_eq!(j["speed"], 2.0);
                     assert_eq!(

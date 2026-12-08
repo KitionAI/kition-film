@@ -467,7 +467,7 @@ fn graphics_text_uses_the_text_settings() {
     let layer = |s: &Session| {
         let c = s.state.selection[0];
         let it = s.active_sequence().unwrap().find_item(c).unwrap().1.clone();
-        it.effects.iter().rev().find(|e| e.effect.contains("text")).cloned().unwrap()
+        it.effects.iter().rev().find(|e| e.effect == "graphicText").cloned().unwrap()
     };
     let l = layer(&s);
     assert_eq!(l.params["text"].value, ParamValue::Text("“Hi”".into()));

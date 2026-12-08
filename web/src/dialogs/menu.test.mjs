@@ -23,8 +23,8 @@ const settings = (tab, current = { ...general, ingest }) => ({
 })
 const answers = { 'file.projectSettings.general': settings('general'), 'project.ingestSettings': settings('ingest') }
 const markers = [
-  { id: 41, start: 2, duration: 0, kind: 'Comment', name: 'Cue', comment: 'note', color: 'green' },
-  { id: 42, start: 5, duration: 1.5, kind: 'Comment', name: '', comment: '', color: 'iris' },
+  { id: 41, start: 2, duration: 0, kind: 'comment', name: 'Cue', comment: 'note', color: 'green' },
+  { id: 42, start: 5, duration: 1.5, kind: 'comment', name: '', comment: '', color: 'iris' },
 ]
 const film = { fps: 24, activeSequence: 1, name: 'Sequence 01', playhead: 5, selection: [7], tracks: [{ id: 2, kind: 'video', clips: [{ id: 7, item: 9, name: 'bars.mp4' }] }], markers, root: { id: 1, name: 'root', children: [{ item: 9, name: 'bars.mp4', kind: 'movie' }, { item: 12, name: 'tone.wav', kind: 'audioOnly' }] } }
 const context = ({ reads = answers, on = film, params = {}, command, projectSelection = [], asks = {} } = {}) => ({

@@ -494,7 +494,7 @@ fn a_sequence_row_stamp_follows_its_own_content_only() {
     // Another item's label, a new bin, and the playhead leave it.
     let m = media(&s)[0];
     s.execute("project.select", json!({"items": [m.0]})).unwrap();
-    s.execute("edit.label", json!({"label": "Iris"})).unwrap();
+    s.execute("edit.label", json!({"label": "iris"})).unwrap();
     s.execute("bin.add", json!({"name": "Other"})).unwrap();
     s.execute("playhead.set", json!({"time": {"seconds": 1.0}})).unwrap();
     assert_eq!(stamp(&mut s, seq), first);

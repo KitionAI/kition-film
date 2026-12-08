@@ -29,7 +29,7 @@ function film({ video = [], audio = [], selection = [], markers = [], sequence =
         video: video.map(track),
         audio: audio.map(track),
         selection,
-        markers: markers.map(([id, start, name = '', color = 'Green']) => ({ id, start: start * T, duration: 0, kind: 'Comment', name, comment: '', color })),
+        markers: markers.map(([id, start, name = '', color = 'green']) => ({ id, start: start * T, duration: 0, kind: 'comment', name, comment: '', color })),
       },
     },
   })
