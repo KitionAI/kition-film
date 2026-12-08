@@ -128,10 +128,10 @@ fn caption_commands_need_tracks_and_navigate() {
     s.execute("caption.previous", json!({})).unwrap();
     let id = s.state.caption_selection[0];
     assert_eq!(s.active_sequence().unwrap().find_caption(id).unwrap().1.text, "one");
-    s.execute("caption.setStyle", json!({"color": "#ffff00", "anchor": "top", "size": 40})).unwrap();
+    s.execute("caption.setStyle", json!({"color": {"rgb": "#FFFF00"}, "verticalAlign": "top", "fontSize": 40})).unwrap();
     let st = &s.active_sequence().unwrap().caption_tracks[0].style;
     assert_eq!(st.color, [255, 255, 0, 255]);
-    assert!(s.execute("caption.setStyle", json!({"anchor": "sideways"})).is_err());
+    assert!(s.execute("caption.setStyle", json!({"verticalAlign": "sideways"})).is_err());
     s.execute("caption.setTimes", json!({"caption": id.0, "startSeconds": 0.5, "endSeconds": 2.5})).unwrap();
     assert!(s.execute("caption.setTimes", json!({"caption": id.0, "endSeconds": 3.5})).is_err(), "would overlap `two`");
     s.execute("caption.deleteTrack", json!({"track": "C1"})).unwrap();

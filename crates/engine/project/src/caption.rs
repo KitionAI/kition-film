@@ -68,7 +68,7 @@ pub enum CaptionAlign {
 #[serde(rename_all = "camelCase")]
 pub enum CaptionAnchor {
     Top,
-    Middle,
+    Center,
     #[default]
     Bottom,
 }
@@ -79,16 +79,22 @@ pub enum CaptionAnchor {
 pub struct CaptionStyle {
     /// Font family name, drawn SemiBold (or its nearest weight) when captions are burned in; a
     /// family that is not installed falls back to the bundled Inter.
+    #[serde(rename = "fontFamily")]
     pub font: String,
     /// Font size in pixels for a 1080-line frame (scaled with the frame height).
+    #[serde(rename = "fontSize")]
     pub size: f32,
-    /// Text colour, sRGB + alpha.
+    /// Text colour, sRGB + alpha, stored as `kdm.Color`.
+    #[serde(with = "kition_film_color::kdm::rgba8")]
     pub color: [u8; 4],
     /// Draw a background box behind each line.
     pub background: bool,
-    /// Background box colour, sRGB + alpha.
+    /// Background box colour, sRGB + alpha, stored as `kdm.Color`.
+    #[serde(with = "kition_film_color::kdm::rgba8")]
     pub background_color: [u8; 4],
     pub align: CaptionAlign,
+    /// Where the caption block sits in the frame: top, center or bottom.
+    #[serde(rename = "verticalAlign")]
     pub anchor: CaptionAnchor,
     /// Distance from the anchored frame edge, as a fraction of the frame height.
     pub margin: f32,
@@ -96,9 +102,11 @@ pub struct CaptionStyle {
     pub line_spacing: f32,
     /// Text outline width in pixels at 1080 lines (0 = none).
     pub outline: f32,
+    #[serde(with = "kition_film_color::kdm::rgba8")]
     pub outline_color: [u8; 4],
     /// Karaoke: the colour of the word being sung (captions with WebVTT `<00:00:01.000>` word
     /// timestamps), sRGB + alpha.
+    #[serde(with = "kition_film_color::kdm::rgba8")]
     pub highlight_color: [u8; 4],
     /// Karaoke: the size of the word being sung relative to the others (1 = same size).
     pub highlight_scale: f32,

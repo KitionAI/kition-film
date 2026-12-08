@@ -8,6 +8,7 @@
 use serde_json::{Value, json};
 
 use kition_film_captions::{Document, Format, WriteOptions};
+use kition_film_color::kdm::json8;
 use kition_film_edit as edit;
 use kition_film_edit::Edge;
 use kition_film_project::{CaptionAlign, CaptionAnchor, CaptionFormat, CaptionStyle, CaptionTrack, ClipId, SequenceSettings, TrackId};
@@ -77,26 +78,12 @@ fn one_caption(s: &Session, p: &Value, cmd: &str) -> Result<ClipId> {
     caption_ids(s, p).first().copied().ok_or_else(|| bad(cmd, "no caption (pass `caption` or select one)"))
 }
 
-fn parse_color(v: &Value) -> Option<[u8; 4]> {
-    if let Some(a) = v.as_array() {
-        let c: Vec<u8> = a.iter().filter_map(|x| x.as_u64().map(|n| n.min(255) as u8)).collect();
-        return match c.len() {
-            3 => Some([c[0], c[1], c[2], 255]),
-            4 => Some([c[0], c[1], c[2], c[3]]),
-            _ => None,
-        };
+/// An 8-bit colour parameter (`kdm.Color`); `None` when it is not given.
+fn color8_p(p: &Value, key: &str) -> Result<Option<[u8; 4]>> {
+    match p.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => kition_film_color::kdm::param8(v).map(Some).map_err(|e| bad("caption.setStyle", format!("`{key}`: {e}, not {v}"))),
     }
-    let h = v.as_str()?.trim_start_matches('#');
-    let b = |i: usize| u8::from_str_radix(h.get(i..i + 2)?, 16).ok();
-    match h.len() {
-        6 => Some([b(0)?, b(2)?, b(4)?, 255]),
-        8 => Some([b(0)?, b(2)?, b(4)?, b(6)?]),
-        _ => None,
-    }
-}
-
-fn hex(c: [u8; 4]) -> String {
-    format!("#{:02x}{:02x}{:02x}{:02x}", c[0], c[1], c[2], c[3])
 }
 
 /// The caption format of a file, if it is one (extension `.srt` / `.vtt` / `.scc` / `.mcc` /
@@ -193,11 +180,11 @@ fn track_json(s: &Session, t: &CaptionTrack, index: usize) -> Value {
         "locked": t.locked,
         "syncLock": t.sync_lock,
         "style": {
-            "font": t.style.font, "size": t.style.size, "color": hex(t.style.color),
-            "background": t.style.background, "backgroundColor": hex(t.style.background_color),
-            "align": format!("{:?}", t.style.align).to_lowercase(), "anchor": format!("{:?}", t.style.anchor).to_lowercase(),
-            "margin": t.style.margin, "lineSpacing": t.style.line_spacing, "outline": t.style.outline, "outlineColor": hex(t.style.outline_color),
-            "highlightColor": hex(t.style.highlight_color), "highlightScale": t.style.highlight_scale,
+            "fontFamily": t.style.font, "fontSize": t.style.size, "color": json8(t.style.color),
+            "background": t.style.background, "backgroundColor": json8(t.style.background_color),
+            "align": t.style.align, "verticalAlign": t.style.anchor,
+            "margin": t.style.margin, "lineSpacing": t.style.line_spacing, "outline": t.style.outline, "outlineColor": json8(t.style.outline_color),
+            "highlightColor": json8(t.style.highlight_color), "highlightScale": t.style.highlight_scale,
         },
         "captions": t.captions.iter().map(|c| caption_json(s, c)).collect::<Vec<_>>(),
     })
@@ -365,7 +352,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Caption Track Style",
             &[],
             None,
-            r##"{"track":id|"C1","font":str?,"size":f32?,"color":"#rrggbb[aa]"?,"background":bool?,"backgroundColor":"#rrggbbaa"?,"align":"left|center|right"?,"anchor":"top|middle|bottom"?,"margin":0..0.45 (fraction of frame height)?,"lineSpacing":f32?,"outline":f32?,"outlineColor":str?,"highlightColor":"#rrggbb[aa]" (karaoke word)?,"highlightScale":0.25..4 (karaoke word size)?,"reset":bool?}"##,
+            r##"{"track":id|"C1","fontFamily":str?,"fontSize":px?,"color":kdm.Color?,"background":bool?,"backgroundColor":kdm.Color?,"align":"left|center|right"?,"verticalAlign":"top|center|bottom"?,"margin":0..0.45 (fraction of frame height)?,"lineSpacing":f32?,"outline":px?,"outlineColor":kdm.Color?,"highlightColor":kdm.Color (karaoke word)?,"highlightScale":0.25..4 (karaoke word size)?,"reset":bool?}"##,
             has_caption_track,
             |s, p| {
                 let tid = track_param(s, p).ok_or_else(|| bad("caption.setStyle", "no such caption track"))?;
@@ -377,25 +364,25 @@ pub fn commands() -> Vec<CommandSpec> {
                     if bool_p(&p, "reset").unwrap_or(false) {
                         *y = CaptionStyle::default();
                     }
-                    if let Some(v) = str_p(&p, "font") {
+                    if let Some(v) = str_p(&p, "fontFamily") {
                         y.font = v.to_string();
                     }
-                    if let Some(v) = f64_p(&p, "size") {
+                    if let Some(v) = f64_p(&p, "fontSize") {
                         y.size = (v as f32).clamp(4.0, 400.0);
                     }
-                    if let Some(c) = p.get("color").and_then(parse_color) {
+                    if let Some(c) = color8_p(&p, "color")? {
                         y.color = c;
                     }
                     if let Some(b) = bool_p(&p, "background") {
                         y.background = b;
                     }
-                    if let Some(c) = p.get("backgroundColor").and_then(parse_color) {
+                    if let Some(c) = color8_p(&p, "backgroundColor")? {
                         y.background_color = c;
                     }
-                    if let Some(c) = p.get("outlineColor").and_then(parse_color) {
+                    if let Some(c) = color8_p(&p, "outlineColor")? {
                         y.outline_color = c;
                     }
-                    if let Some(c) = p.get("highlightColor").and_then(parse_color) {
+                    if let Some(c) = color8_p(&p, "highlightColor")? {
                         y.highlight_color = c;
                     }
                     if let Some(v) = f64_p(&p, "highlightScale").filter(|v| v.is_finite()) {
@@ -414,14 +401,14 @@ pub fn commands() -> Vec<CommandSpec> {
                         Some("left") => y.align = CaptionAlign::Left,
                         Some("right") => y.align = CaptionAlign::Right,
                         Some("center") => y.align = CaptionAlign::Center,
-                        Some(o) => return Err(bad("caption.setStyle", format!("unknown align `{o}`"))),
+                        Some(o) => return Err(bad("caption.setStyle", format!("`align` is left, center or right, not `{o}`"))),
                         None => {}
                     }
-                    match str_p(&p, "anchor") {
+                    match str_p(&p, "verticalAlign") {
                         Some("top") => y.anchor = CaptionAnchor::Top,
-                        Some("middle") => y.anchor = CaptionAnchor::Middle,
+                        Some("center") => y.anchor = CaptionAnchor::Center,
                         Some("bottom") => y.anchor = CaptionAnchor::Bottom,
-                        Some(o) => return Err(bad("caption.setStyle", format!("unknown anchor `{o}`"))),
+                        Some(o) => return Err(bad("caption.setStyle", format!("`verticalAlign` is top, center or bottom, not `{o}`"))),
                         None => {}
                     }
                     Ok(())

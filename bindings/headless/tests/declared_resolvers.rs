@@ -290,12 +290,12 @@ async fn batch_color_receipt_reports_stored_precision() {
     f.ok("run", json!({"steps": [{"command": "effect.apply", "params": {"clips": [clip], "effect": "tint"}}]})).await;
     let (sequence, _) = f.inspect().await;
     let slot = sequence["video"][0]["items"][0]["effects"].as_array().unwrap().iter().position(|effect| effect["effect"] == "tint").unwrap();
-    let path = format!("effects.{slot}.params.black.value.rgba");
+    let path = format!("effects.{slot}.params.black.value.value");
     let ran = f
         .ok(
             "batch",
             json!({"changes": "all", "ops": [{"op": "set", "target": clip,
-        "field": path, "value": [0.123456789, 0.2, 0.3, 1.0]}]}),
+        "field": path, "value": {"rgbFloat": [0.123456789, 0.2, 0.3]}}]}),
         )
         .await;
     let edits = entry(&ran["changes"]["changed"], &clip.to_string())["edits"].as_array().unwrap();
@@ -303,8 +303,10 @@ async fn batch_color_receipt_reports_stored_precision() {
     // colour's first channel, read at the path that is left.
     let told = format!("effects.{slot}.params.black.value");
     let edit = edits.iter().find(|edit| edit["field"].as_str().unwrap().starts_with(&told)).unwrap_or_else(|| panic!("{ran}"));
-    let inside: Vec<&str> =
-        ["rgba", "0"].into_iter().skip(edit["field"].as_str().unwrap()[told.len()..].split('.').filter(|part| !part.is_empty()).count()).collect();
+    let inside: Vec<&str> = ["value", "rgbFloat", "0"]
+        .into_iter()
+        .skip(edit["field"].as_str().unwrap()[told.len()..].split('.').filter(|part| !part.is_empty()).count())
+        .collect();
     let after = inside.iter().fold(&edit["after"], |at, key| key.parse::<usize>().map_or(&at[*key], |index| &at[index]));
     let disk = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
     let clip = &disk.project.sequence(kition_film_project::ItemId(sequence["id"].as_u64().unwrap())).unwrap().video_tracks[0].items[0];

@@ -825,13 +825,13 @@ impl Session {
                             vec![format!("{path}.style")]
                         } else {
                             [
-                                ("font", "font"),
-                                ("size", "size"),
+                                ("fontFamily", "fontFamily"),
+                                ("fontSize", "fontSize"),
                                 ("color", "color"),
                                 ("background", "background"),
                                 ("backgroundColor", "backgroundColor"),
                                 ("align", "align"),
-                                ("anchor", "anchor"),
+                                ("verticalAlign", "verticalAlign"),
                                 ("margin", "margin"),
                                 ("lineSpacing", "lineSpacing"),
                                 ("outline", "outline"),

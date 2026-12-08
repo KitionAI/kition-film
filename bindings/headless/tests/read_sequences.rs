@@ -56,11 +56,11 @@ async fn caption_style_patch_holds_its_field_and_allows_track_name_changes() {
         let (f, track, _, _) = captions();
         let (_, basis) = f.inspect().await;
         f.colleague(&[if same_field {
-            ("caption.setStyle", json!({"track":track,"size":31}))
+            ("caption.setStyle", json!({"track":track,"fontSize":31}))
         } else {
             ("caption.setTrack", json!({"track":track,"name":"Theirs"}))
         }]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"caption.setStyle","params":{"track":track,"size":40}}]})).await;
+        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"caption.setStyle","params":{"track":track,"fontSize":40}}]})).await;
         if same_field {
             assert_eq!(answer.unwrap_err()["error"]["code"], "conflict");
         } else {

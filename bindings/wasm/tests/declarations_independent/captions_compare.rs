@@ -87,18 +87,18 @@ fn caption_track_patches_compare_all_subsets_resets_and_native_track_addresses()
         ("syncLock", "syncLock", json!(false)),
     ];
     let style = [
-        ("font", "font", json!("Sans")),
-        ("size", "size", json!(40)),
-        ("color", "color", json!("#ffffff")),
+        ("fontFamily", "fontFamily", json!("Sans")),
+        ("fontSize", "fontSize", json!(40)),
+        ("color", "color", json!({"rgb": "#FFFFFF"})),
         ("background", "background", json!(true)),
-        ("backgroundColor", "backgroundColor", json!("#000000ff")),
+        ("backgroundColor", "backgroundColor", json!({"rgb": "#000000"})),
         ("align", "align", json!("left")),
-        ("anchor", "anchor", json!("top")),
+        ("verticalAlign", "verticalAlign", json!("top")),
         ("margin", "margin", json!(0.1)),
         ("lineSpacing", "lineSpacing", json!(1.2)),
         ("outline", "outline", json!(2)),
-        ("outlineColor", "outlineColor", json!("#000000")),
-        ("highlightColor", "highlightColor", json!("#ffff00")),
+        ("outlineColor", "outlineColor", json!({"rgb": "#000000"})),
+        ("highlightColor", "highlightColor", json!({"rgb": "#FFFF00"})),
         ("highlightScale", "highlightScale", json!(1.2)),
     ];
     for command in ["caption.deleteTrack", "caption.setTrack", "caption.setStyle"] {

@@ -9,7 +9,7 @@ use kition_film_time::Tick;
 use serde::{Deserialize, Serialize};
 
 /// A parameter's value. Its JSON names the shape by `kind` ([`crate::stored::ParamValueForm`]):
-/// `{"kind":"float","value":0.5}`, `{"kind":"point","x":960,"y":540}`, `{"kind":"color","rgba":[1,0.5,0,1]}`,
+/// `{"kind":"float","value":0.5}`, `{"kind":"point","x":960,"y":540}`, `{"kind":"color","value":{"rgbFloat":[1,0.5,0]}}`,
 /// `{"kind":"bool","value":true}`, `{"kind":"choice","index":2}`, `{"kind":"text","text":"Title"}`,
 /// `{"kind":"curve","points":[[0,0],[1,1]]}`, `{"kind":"path","path":{…}}`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

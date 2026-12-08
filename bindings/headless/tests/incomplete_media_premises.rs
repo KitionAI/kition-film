@@ -97,7 +97,7 @@ async fn caption_track_commands_hold_only_the_named_track() {
             }]);
             let params = match command {
                 "caption.setTrack" => json!({"track": track, "name": "Mine again"}),
-                "caption.setStyle" => json!({"track": track, "size": 40}),
+                "caption.setStyle" => json!({"track": track, "fontSize": 40}),
                 _ => json!({"track": track}),
             };
             let answer = f.call("run", json!({"basis": basis, "steps": [{"command": command, "params": params}]})).await;
@@ -113,7 +113,7 @@ async fn caption_track_commands_hold_only_the_named_track() {
                 let mine = saved["tracks"].as_array().unwrap().iter().find(|found| found["id"] == track);
                 match command {
                     "caption.setTrack" => assert_eq!(mine.unwrap()["name"], "Mine again"),
-                    "caption.setStyle" => assert_eq!(mine.unwrap()["style"]["size"], 40.0),
+                    "caption.setStyle" => assert_eq!(mine.unwrap()["style"]["fontSize"], 40.0),
                     _ => assert!(mine.is_none()),
                 }
                 if change == "clip" {

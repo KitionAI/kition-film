@@ -42,8 +42,8 @@ impl DemoScene {
     }
 }
 
-/// A synthetic source. Its JSON names its shape by `kind` (`{"kind":"colorMatte","color":[r,g,b,a]}`,
-/// `{"kind":"demo","scene":"aurora"}`, `{"kind":"barsAndTone"}`), colour channels as fractions.
+/// A synthetic source. Its JSON names its shape by `kind` (`{"kind":"colorMatte","color":{"rgb":"#FF0000"}}`,
+/// `{"kind":"demo","scene":"aurora"}`, `{"kind":"barsAndTone"}`), a colour as `kdm.Color`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(into = "GeneratorForm", from = "GeneratorForm")]
 pub enum Generator {
@@ -67,12 +67,20 @@ pub enum Generator {
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum GeneratorForm {
     BarsAndTone,
-    ColorMatte { color: [f32; 4] },
+    ColorMatte {
+        #[serde(with = "kition_film_color::kdm::rgba32")]
+        color: [f32; 4],
+    },
     BlackVideo,
     TransparentVideo,
     CountingLeader,
-    Demo { scene: DemoScene },
-    Tone { hz: f32, db: f32 },
+    Demo {
+        scene: DemoScene,
+    },
+    Tone {
+        hz: f32,
+        db: f32,
+    },
 }
 
 impl From<Generator> for GeneratorForm {

@@ -461,50 +461,18 @@
     "CaptionStyle": {
       "description": "A caption track’s style.",
       "members": {
-        "font": {"kind":"string","description":"The font family."},
-        "size": {"kind":"number","description":"The font size in pixels of a 1080-line frame, scaled with the frame height.","unit":"px"},
-        "color": {
-          "tuple": [
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255}
-          ],
-          "description": "The text colour, `[r, g, b, a]` in 8-bit channel values."
-        },
+        "fontFamily": {"kind":"string","description":"The font family."},
+        "fontSize": {"kind":"number","description":"The font size in pixels of a 1080-line frame, scaled with the frame height.","unit":"px"},
+        "color": {"type":"kdm.Color","description":"The text colour, an 8-bit colour with its opacity."},
         "background": {"kind":"boolean","description":"A box behind each line."},
-        "backgroundColor": {
-          "tuple": [
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255}
-          ],
-          "description": "The box’s colour, `[r, g, b, a]` in 8-bit channel values."
-        },
+        "backgroundColor": {"type":"kdm.Color","description":"The box’s colour, an 8-bit colour with its opacity."},
         "align": {"values":["left","center","right"]},
-        "anchor": {"values":["top","middle","bottom"]},
+        "verticalAlign": {"values":["top","center","bottom"],"description":"Where the caption block sits in the frame."},
         "margin": {"kind":"number","description":"The distance from the anchored edge, a fraction of the frame height.","unit":"ratio"},
         "lineSpacing": {"kind":"number","description":"The line height, a multiple of the font size."},
         "outline": {"kind":"number","description":"The outline width in pixels of a 1080-line frame (0 for none).","unit":"px","minimum":0},
-        "outlineColor": {
-          "tuple": [
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255}
-          ],
-          "description": "The outline colour, `[r, g, b, a]` in 8-bit channel values."
-        },
-        "highlightColor": {
-          "tuple": [
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255},
-            {"kind":"integer","minimum":0,"maximum":255}
-          ],
-          "description": "The colour of the word being sung (karaoke), `[r, g, b, a]` in 8-bit channel values."
-        },
+        "outlineColor": {"type":"kdm.Color","description":"The outline colour, an 8-bit colour with its opacity."},
+        "highlightColor": {"type":"kdm.Color","description":"The colour of the word being sung (karaoke), an 8-bit colour with its opacity."},
         "highlightScale": {"kind":"number","description":"The size of the word being sung relative to the others, 1 being the same.","unit":"ratio"}
       }
     },
@@ -601,15 +569,7 @@
         "barsAndTone": {"description":"Bars and tone."},
         "colorMatte": {
           "members": {
-            "color": {
-              "tuple": [
-                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
-                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
-                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
-                {"kind":"number","unit":"ratio","minimum":0,"maximum":1}
-              ],
-              "description": "The matte colour, `[r, g, b, a]` as fractions."
-            }
+            "color": {"type":"kdm.Color","description":"The matte colour."}
           }
         },
         "blackVideo": {"description":"Black video."},
@@ -875,19 +835,7 @@
           "description": "A point in pixels; a coordinate left out is automatic (the frame’s centre).",
           "members": {"x":{"kind":"number","unit":"px","optional":true},"y":{"kind":"number","unit":"px","optional":true}}
         },
-        "color": {
-          "members": {
-            "rgba": {
-              "tuple": [
-                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
-                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
-                {"kind":"number","unit":"ratio","minimum":0,"maximum":1},
-                {"kind":"number","unit":"ratio","minimum":0,"maximum":1}
-              ],
-              "description": "`[r, g, b, a]` as fractions."
-            }
-          }
-        },
+        "color": {"members":{"value":{"type":"kdm.Color"}}},
         "bool": {"members":{"value":{"kind":"boolean"}}},
         "choice": {"members":{"index":{"kind":"integer","description":"The index of the chosen entry in the parameter definition’s list.","minimum":0}}},
         "text": {

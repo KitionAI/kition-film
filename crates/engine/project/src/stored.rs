@@ -62,7 +62,8 @@ pub enum ParamValueForm {
         y: Option<f64>,
     },
     Color {
-        rgba: [f32; 4],
+        #[serde(with = "kition_film_color::kdm::rgba32")]
+        value: [f32; 4],
     },
     Bool {
         value: bool,
@@ -93,7 +94,7 @@ impl From<crate::ParamValue> for ParamValueForm {
         match value {
             V::Float(value) => ParamValueForm::Float { value },
             V::Vec2(point) => ParamValueForm::Point { x: coordinate(point.x), y: coordinate(point.y) },
-            V::Color(rgba) => ParamValueForm::Color { rgba },
+            V::Color(value) => ParamValueForm::Color { value },
             V::Bool(value) => ParamValueForm::Bool { value },
             V::Choice(index) => ParamValueForm::Choice { index },
             V::Text(text) => ParamValueForm::Text { text },
@@ -109,7 +110,7 @@ impl From<ParamValueForm> for crate::ParamValue {
         match form {
             ParamValueForm::Float { value } => V::Float(value),
             ParamValueForm::Point { x, y } => V::Vec2(kition_film_geom::Vec2::new(x.unwrap_or(f64::NAN), y.unwrap_or(f64::NAN))),
-            ParamValueForm::Color { rgba } => V::Color(rgba),
+            ParamValueForm::Color { value } => V::Color(value),
             ParamValueForm::Bool { value } => V::Bool(value),
             ParamValueForm::Choice { index } => V::Choice(index),
             ParamValueForm::Text { text } => V::Text(text),

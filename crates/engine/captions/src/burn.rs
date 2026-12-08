@@ -304,7 +304,7 @@ pub fn render_caption_at(c: &Caption, style: &CaptionStyle, w: usize, h: usize, 
     let top = match (line_override, style.anchor) {
         (Some(f), _) => (f * h as f32).min(h as f32 - block_h),
         (None, CaptionAnchor::Top) => margin,
-        (None, CaptionAnchor::Middle) => (h as f32 - block_h) / 2.0,
+        (None, CaptionAnchor::Center) => (h as f32 - block_h) / 2.0,
         (None, CaptionAnchor::Bottom) => h as f32 - margin - block_h,
     }
     .max(0.0)

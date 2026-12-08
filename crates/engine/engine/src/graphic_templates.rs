@@ -887,7 +887,7 @@ fn upgrade_caption(s: &mut Session, p: &Value) -> Result<Value> {
         let first_baseline = match st.anchor {
             kition_film_project::CaptionAnchor::Bottom => h as f64 - margin - (lines - 1.0) * line_h - size * 0.25,
             kition_film_project::CaptionAnchor::Top => margin + size,
-            kition_film_project::CaptionAnchor::Middle => h as f64 / 2.0 - (lines - 1.0) * line_h / 2.0 + size * 0.35,
+            kition_film_project::CaptionAnchor::Center => h as f64 / 2.0 - (lines - 1.0) * line_h / 2.0 + size * 0.35,
         };
         let mut layer = graphic::new_text_layer(&text, Vec2::new(x, first_baseline), size);
         let set = |e: &mut EffectInstance, k: &str, v: ParamValue| {
