@@ -150,9 +150,14 @@ impl Session {
                 .comments
                 .iter()
                 .map(|comment| {
-                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body, "created": comment.created });
-                    if let (Some(name), Some(fields)) = (&comment.name, out.as_object_mut()) {
-                        fields.insert("name".into(), json!(name));
+                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body });
+                    if let Some(fields) = out.as_object_mut() {
+                        if let Some(created) = &comment.created {
+                            fields.insert("created".into(), json!(created));
+                        }
+                        if let Some(name) = &comment.name {
+                            fields.insert("name".into(), json!(name));
+                        }
                     }
                     out
                 })
@@ -387,7 +392,7 @@ fn new_comment(command: &str, params: &Value, caller: &Caller<'_>) -> Result<New
         Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
         _ => None,
     };
-    let created = opt_str(command, params, "created")?.unwrap_or(caller.now).to_owned();
+    let created = Some(opt_str(command, params, "created")?.unwrap_or(caller.now).to_owned());
     Ok(NewComment { author, name, body, created })
 }
 
