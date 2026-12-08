@@ -1245,18 +1245,6 @@ pub fn sanitize(v: &mut Value, defaults: &Value) {
     }
 }
 
-/// Upgrade an older preferences file (`version` missing = v1) to [`PREFS_VERSION`].
-pub fn migrate(v: &mut Value) {
-    let Some(m) = v.as_object_mut() else { return };
-    let ver = m.get("version").and_then(Value::as_u64).unwrap_or(1);
-    if ver < 2 {
-        // v1 kept the Trim Monitor's loop choice and pre/postroll; v2 adds every other category
-        // (filled in from defaults by serde). The v1 "Auto Save" dialog wrote integer seconds for
-        // pre/postroll; v2 stores them as reals, which serde reads either way.
-        m.insert("version".into(), json!(2));
-    }
-}
-
 impl crate::autosave::Preferences {
     /// Settings ▸ Playback ▸ Hardware decoding as the process-wide switch the hardware decoder
     /// factories consult (new decoders only).

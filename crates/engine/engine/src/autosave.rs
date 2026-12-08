@@ -149,7 +149,9 @@ impl Default for TrimPrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Preferences {
-    /// File layout version ([`crate::settings::PREFS_VERSION`]); older files are migrated on load.
+    /// File layout version ([`crate::settings::PREFS_VERSION`]), written on every save. Older
+    /// layouts are not read: a key the file lacks takes its default, a value the schema refuses
+    /// is repaired.
     pub version: u32,
     pub general: settings::GeneralPrefs,
     pub appearance: settings::AppearancePrefs,
@@ -398,9 +400,8 @@ impl Preferences {
         self.version = settings::PREFS_VERSION;
     }
 
-    /// Parse a preferences document: migrate older layouts, repair values against the schema.
+    /// Parse a preferences document: repair values against the schema, defaults for missing keys.
     pub fn from_value(mut v: Value) -> Self {
-        settings::migrate(&mut v);
         settings::sanitize(&mut v, &Self::default().to_value());
         let mut p: Preferences = serde_json::from_value(v).unwrap_or_default();
         p.clamp();

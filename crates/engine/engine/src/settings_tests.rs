@@ -152,10 +152,10 @@ fn prefs_persist_through_the_data_directory() {
 }
 
 #[test]
-fn v1_preferences_migrate_and_bad_values_are_repaired() {
-    let dir = tmp_dir("prefs-migrate");
+fn a_partial_preferences_file_is_read_and_bad_values_are_repaired() {
+    let dir = tmp_dir("prefs-partial");
     let path = dir.join("preferences.json");
-    // a v1 file: only the old groups, no version
+    // a file with a few groups and no version: what it has is read, the rest takes the defaults
     let v1 = json!({
         "autoSave": {"enabled": false, "interval": 540000, "maxVersions": 3},
         "playback": {"preroll": 1_016_064_000_000_i64, "postroll": 254_016_000_000_i64},

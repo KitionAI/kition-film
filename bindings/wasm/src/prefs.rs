@@ -23,7 +23,7 @@ impl FilmDocument {
     }
 
     /// Takes stored preferences (a JSON object, as [`Self::prefs_value`]'s `values`): read as
-    /// upstream reads its preferences file (migrated, repaired against the schema, clamped) and
+    /// upstream reads its preferences file (repaired against the schema, clamped) and
     /// set as `prefs.set` sets them, without running a command, but only while the revision is
     /// still `expected` (the one the editor merged from): a command that changed a preference
     /// since would otherwise be lost. Answers `{loaded, version, values}`, the preferences as the
