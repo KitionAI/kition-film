@@ -105,7 +105,7 @@ fn every_schema_key_exists_with_a_valid_default() {
         settings::validate(f.key, &v).unwrap_or_else(|e| panic!("default of {}: {e}", f.key));
         match f.kind {
             Kind::Bool => assert!(v.is_boolean(), "{}", f.key),
-            Kind::Int { .. } | Kind::Float { .. } => assert!(v.is_number(), "{}", f.key),
+            Kind::Int { .. } | Kind::Bytes { .. } | Kind::Float { .. } => assert!(v.is_number(), "{}", f.key),
             Kind::Duration => assert!(settings::DefaultDuration::from_value(&v).is_some(), "{}", f.key),
             _ => {}
         }
@@ -182,7 +182,7 @@ fn v1_preferences_migrate_and_bad_values_are_repaired() {
         "version": 2,
         "timeline": {"autoScroll": "sideways", "stillImageDuration": {"seconds": -4}, "videoTransitionDuration": {"frames": 1e9}},
         "appearance": {"highlightColor": "blue"},
-        "memory": {"frameCacheMb": 1},
+        "memory": {"frameCache": 1_048_576},
         "labels": {"colors": {"violet": {"name": "Purple-ish", "color": "#zzzzzz"}, "nope": {"name": "x", "color": "#000000"}}},
         "unknownCategory": {"x": 1}
     });
@@ -192,7 +192,7 @@ fn v1_preferences_migrate_and_bad_values_are_repaired() {
     assert_eq!(p.timeline.still_image_duration, settings::DefaultDuration::Seconds(0.01));
     assert_eq!(p.timeline.video_transition_duration, settings::DefaultDuration::Frames(100_000));
     assert_eq!(p.appearance.highlight_color, settings::DEFAULT_HIGHLIGHT);
-    assert_eq!(p.memory.frame_cache_mb, 64);
+    assert_eq!(p.memory.frame_cache, 64 * 1_048_576);
     assert_eq!(p.labels.name(Label::Violet), "Purple-ish");
     assert_eq!(p.labels.rgb(Label::Violet), Label::Violet.rgb());
     assert!(!p.labels.colors.contains_key("nope"));
@@ -219,8 +219,8 @@ fn prefs_set_validates_and_reset_works_per_category() {
     assert!(s.execute("prefs.set", json!({"key": "audioHardware.bufferSize", "value": 300})).is_err());
     set(&mut s, "playback.stepManyFrames", json!(12.0));
     assert_eq!(s.prefs.playback.step_many_frames, 12);
-    set(&mut s, "memory.frameCacheMb", json!(10_000_000));
-    assert_eq!(s.prefs.memory.frame_cache_mb, 65_536);
+    set(&mut s, "memory.frameCache", json!(10_000_000u64 * 1_048_576));
+    assert_eq!(s.prefs.memory.frame_cache, 65_536 * 1_048_576);
     set(&mut s, "labels.defaults.movie", json!("rose"));
     set(&mut s, "timeline.autoScroll", json!("smoothScroll"));
     set(&mut s, "general.showToolTips", json!(false));

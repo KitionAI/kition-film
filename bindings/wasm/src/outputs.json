@@ -2354,11 +2354,13 @@
      "memory": {
       "additionalProperties": true,
       "properties": {
-       "frameCacheMb": {
-        "type": "integer"
+       "frameCache": {
+        "type": "integer",
+        "unit": "byte"
        },
-       "ramReservedGb": {
-        "type": "integer"
+       "ramReserved": {
+        "type": "integer",
+        "unit": "byte"
        }
       },
       "type": "object"

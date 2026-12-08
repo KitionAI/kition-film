@@ -387,15 +387,19 @@ impl Default for MediaCachePrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MemoryPrefs {
-    /// "RAM reserved for other applications" (GB).
-    pub ram_reserved_gb: u32,
-    /// Decoded-frame cache budget of the monitors and thumbnails (MB).
-    pub frame_cache_mb: u32,
+    /// "RAM reserved for other applications", in bytes (shown in GB, 2^30 bytes).
+    pub ram_reserved: u64,
+    /// Decoded-frame cache budget of the monitors and thumbnails, in bytes (shown in MB, 2^20 bytes).
+    pub frame_cache: u64,
 }
+
+/// A megabyte and a gigabyte as Settings ▸ Memory shows them: 2^20 and 2^30 bytes.
+pub const MB: u64 = 1 << 20;
+pub const GB: u64 = 1 << 30;
 
 impl Default for MemoryPrefs {
     fn default() -> Self {
-        Self { ram_reserved_gb: 4, frame_cache_mb: 768 }
+        Self { ram_reserved: 4 * GB, frame_cache: 768 * MB }
     }
 }
 
@@ -573,6 +577,13 @@ pub fn timebase_rate(v: &str) -> FrameRate {
 #[derive(Clone, Copy, Debug)]
 pub enum Kind {
     Bool,
+    /// A size in whole bytes with a range in bytes, shown to a person in `display` (`MB` or `GB`,
+    /// 2^20 or 2^30 bytes): an editor converts at its display boundary, the value stays bytes.
+    Bytes {
+        min: f64,
+        max: f64,
+        display: &'static str,
+    },
     /// Whole number with a range and unit.
     Int {
         min: f64,
@@ -663,6 +674,9 @@ const fn sub(key: &'static str, label: &'static str, kind: Kind, by: &'static st
 }
 const fn int(min: f64, max: f64, unit: &'static str) -> Kind {
     Kind::Int { min, max, unit }
+}
+const fn bytes(min: u64, max: u64, display: &'static str) -> Kind {
+    Kind::Bytes { min: min as f64, max: max as f64, display }
 }
 const fn float(min: f64, max: f64, decimals: usize, unit: &'static str) -> Kind {
     Kind::Float { min, max, decimals, unit }
@@ -1031,8 +1045,8 @@ static CATEGORIES: &[Category] = &[
         title: "Memory",
         rows: &[
             Row::Custom("memoryInfo"),
-            f("memory.ramReservedGb", "RAM reserved for other applications", int(1.0, 1024.0, "GB"), false),
-            f("memory.frameCacheMb", "Frame cache for monitors and thumbnails", int(64.0, 65_536.0, "MB"), true),
+            f("memory.ramReserved", "RAM reserved for other applications", bytes(GB, 1024 * GB, "GB"), false),
+            f("memory.frameCache", "Frame cache for monitors and thumbnails", bytes(64 * MB, 65_536 * MB, "MB"), true),
         ],
     },
     Category {
@@ -1186,7 +1200,7 @@ pub fn sanitize(v: &mut Value, defaults: &Value) {
             Kind::Choice(_) | Kind::Color if validate(f.key, slot).is_err() => {
                 *slot = def;
             }
-            Kind::Int { min, max, .. } => match slot.as_f64().filter(|x| x.is_finite()) {
+            Kind::Int { min, max, .. } | Kind::Bytes { min, max, .. } => match slot.as_f64().filter(|x| x.is_finite()) {
                 Some(x) => *slot = json!(x.round().clamp(min, max) as u64),
                 None => *slot = def,
             },
@@ -1466,6 +1480,7 @@ fn kind_json(k: Kind) -> Value {
     match k {
         Kind::Bool => json!({"type": "bool"}),
         Kind::Int { min, max, unit } => json!({"type": "int", "min": min, "max": max, "unit": unit}),
+        Kind::Bytes { min, max, display } => json!({"type": "int", "min": min, "max": max, "unit": "byte", "display": display}),
         Kind::Float { min, max, decimals, unit } => json!({"type": "float", "min": min, "max": max, "decimals": decimals, "unit": unit}),
         Kind::Choice(o) => json!({"type": "choice", "choices": o.iter().map(|(v, l)| json!({"value": v, "label": l})).collect::<Vec<_>>()}),
         Kind::Duration => json!({"type": "duration", "unit": "tick"}),
