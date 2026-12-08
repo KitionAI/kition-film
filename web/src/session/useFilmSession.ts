@@ -44,9 +44,13 @@ export type FilmSessionState = {
 
 /** The label colours and names (`prefs.get {"key":"labels"}`), by lower-case label (`violet`). */
 export type FilmLabels = {
-  colors: Record<string, { color: string; name: string }>
+  /** Each label's name and colour, a kdm.Color (`{ rgb: '#380EA7' }`). */
+  colors: Record<string, { color: { rgb?: string } | null | undefined; name: string }>
   defaults: Record<string, string>
 }
+
+/** A label's kdm.Color as a CSS colour (its `#RRGGBB`), or undefined when it has none. */
+export const labelCss = (color: FilmLabels['colors'][string]['color']): string | undefined => (typeof color?.rgb === 'string' ? color.rgb : undefined)
 
 type RawState = {
   snapping?: boolean

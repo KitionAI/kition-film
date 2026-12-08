@@ -118,7 +118,7 @@ fn every_schema_key_exists_with_a_valid_default() {
     assert_eq!(p.get("timeline.stillImageDuration"), Some(json!({"seconds": 5.0})));
     assert_eq!(p.get("playback.stepManyFrames"), Some(json!(5)));
     assert_eq!(p.get("media.indeterminateTimebase"), Some(json!("29.97df")));
-    assert_eq!(p.get("labels.colors.violet.color"), Some(json!("#380ea7")));
+    assert_eq!(p.get("labels.colors.violet.color"), Some(json!({"rgb": "#380EA7"})));
     assert_eq!(p.get("labels.defaults.movie"), Some(json!("iris")));
     assert_eq!(p.get("audioHardware.bufferSize"), Some(json!(512)));
     assert_eq!(p.version, settings::PREFS_VERSION);
@@ -345,7 +345,7 @@ fn label_defaults_names_and_colours() {
     assert_eq!(l.for_media(K::Movie, true, false), Label::Violet);
     assert_eq!(l.for_media(K::AudioOnly, false, true), Label::Caribbean);
     // editable names and colours
-    s.execute("prefs.set", json!({"values": {"labels.colors.teal.name": "B-roll", "labels.colors.teal.color": "#00ff80"}})).unwrap();
+    s.execute("prefs.set", json!({"values": {"labels.colors.teal.name": "B-roll", "labels.colors.teal.color": {"rgb": "#00ff80"}}})).unwrap();
     assert_eq!(s.prefs.labels.name(Label::Teal), "B-roll");
     assert_eq!(s.prefs.labels.rgb(Label::Teal), [0, 255, 128]);
     assert!(s.execute("prefs.set", json!({"key": "labels.colors.teal.color", "value": "green"})).is_err());

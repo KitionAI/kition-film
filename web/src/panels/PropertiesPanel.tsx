@@ -4,7 +4,7 @@ import type { KitEngine, Phrases } from '@kition/sdk/editor'
 import { useProgramTime, type Playback } from '../session/playback'
 import type { InvokeOptions } from '../session/invoke'
 import { TICKS_PER_SECOND, type FilmInfo } from '../film'
-import type { FilmLabels } from '../session/useFilmSession'
+import { labelCss, type FilmLabels } from '../session/useFilmSession'
 import { Placeholder } from './Placeholder'
 import { Choice, IconButton, useReadOnly } from '@kition/sdk/editor'
 import { Disclosure } from '@kition/tessera/ui'
@@ -162,7 +162,7 @@ export function PropertiesPanel({ film, doc, revision, playback, labels, invoke,
   const families = useFontFamilies(doc, invoke, textLayer != null)
   if (!chosen) return <Placeholder text={phrase('Select a clip to see its properties')} panel="properties" />
   const clip = chosen.clip
-  const swatch = labels?.colors[clip.label.toLowerCase()]?.color ?? 'transparent'
+  const swatch = labelCss(labels?.colors[clip.label.toLowerCase()]?.color) ?? 'transparent'
   const collapsed = collapsedOf(doc)
   // A viewer's sections (UI-K7) have no Reset Effect.
 

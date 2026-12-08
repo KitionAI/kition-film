@@ -3,7 +3,7 @@ import { type IconComponent } from '@kition/sdk/editor'
 import { TesseraIcons } from '@kition/sdk/editor'
 import { deviceScale, type Phrases } from '@kition/sdk/editor'
 import { TICKS_PER_SECOND } from '../film'
-import type { FilmLabels } from '../session/useFilmSession'
+import { labelCss, type FilmLabels } from '../session/useFilmSession'
 import { paintFrame, type Thumbnails } from '../timeline/thumbnails'
 import { hoverTicks, posterTicks, thumbnailTicks, thumbnailWidth, type ProjectRow, type ProjectUi } from './projectModel'
 
@@ -28,7 +28,7 @@ export const MARK_BLUE = '#5a9bf0'
 export const ICONS: Readonly<Record<string, IconComponent>> = { audio: AudioLines, image: Image, film: Film, sequence: Clapperboard, adjust: Layers }
 
 /** A label's colour from the engine's label preferences (by lower-case name). */
-export const labelColor = (labels: FilmLabels | null, label: string | undefined) => (label ? labels?.colors[label.toLowerCase()]?.color : undefined) ?? 'transparent'
+export const labelColor = (labels: FilmLabels | null, label: string | undefined) => (label ? labelCss(labels?.colors[label.toLowerCase()]?.color) : undefined) ?? 'transparent'
 
 /** `m:ss` or `h:mm:ss` (upstream's card duration). */
 export function shortDuration(ticks: number) {

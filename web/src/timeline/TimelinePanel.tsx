@@ -4,7 +4,7 @@ import { IconButton, MenuButton, MenuItem, MenuSeparator, TimecodeField, isMac, 
 import { Tabs, type TabItem } from '@kition/tessera/ui'
 import { tabClosePress, tabPressEndsEdit } from '../workspace/editorFocus'
 import { TICKS_PER_SECOND, projectItems, type FilmClip, type FilmInfo, type FilmProjectItem, type FilmTrack } from '../film'
-import type { FilmLabels, FilmSessionState } from '../session/useFilmSession'
+import { labelCss, type FilmLabels, type FilmSessionState } from '../session/useFilmSession'
 import { useProgramTime, type Playback } from '../session/playback'
 import type { Scrub } from '../session/scrub'
 import { ClipView } from './ClipView'
@@ -575,7 +575,7 @@ export function TimelinePanel(props: TimelinePanelProps) {
   }, [film == null])
 
   const items = useMemo(() => projectItems(film?.root ?? null), [film?.root])
-  const colors = useMemo(() => Object.fromEntries(Object.entries(labels?.colors ?? {}).map(([key, value]) => [key, value.color])), [labels])
+  const colors = useMemo(() => Object.fromEntries(Object.entries(labels?.colors ?? {}).flatMap(([key, value]) => { const css = labelCss(value.color); return css ? [[key, css]] : [] })), [labels])
   const headerWidth = headerWidthFor(view.headerWidth, size.width)
   const contentWidth = Math.max(0, size.width - headerWidth - RIGHT_GUTTER)
   const duration = film?.duration ?? 0

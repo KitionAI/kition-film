@@ -132,7 +132,7 @@ test('Help ends with Keyboard Shortcuts and About', () => {
 })
 
 test('Edit ▸ Label rows show the names from the label preferences', () => {
-  const named = withLabelNames(FILM_MENUS, { colors: { violet: { color: '#380ea7', name: 'Interviews' } }, defaults: {} })
+  const named = withLabelNames(FILM_MENUS, { colors: { violet: { color: { rgb: '#380EA7' }, name: 'Interviews' } }, defaults: {} })
   assert.equal(named.find((row) => row.command === 'edit.label.violet').label, 'Interviews')
   assert.equal(named.find((row) => row.command === 'edit.label.iris').label, 'Iris')
   assert.equal(withLabelNames(FILM_MENUS, null), FILM_MENUS)

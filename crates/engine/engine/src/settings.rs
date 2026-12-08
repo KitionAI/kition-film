@@ -211,14 +211,20 @@ impl Default for GraphicsPrefs {
 #[serde(rename_all = "camelCase", default)]
 pub struct LabelColor {
     pub name: String,
-    /// `#rrggbb`.
-    pub color: String,
+    /// The label's colour, opaque, stored and read as a `kdm.Color` (`{"rgb": "#380ea7"}`).
+    #[serde(with = "kition_film_color::kdm::rgb8")]
+    pub color: [u8; 3],
 }
 
 impl Default for LabelColor {
     fn default() -> Self {
-        Self { name: String::new(), color: "#808080".into() }
+        Self { name: String::new(), color: [0x80, 0x80, 0x80] }
     }
+}
+
+/// Whether preference `key` is a label's colour (`labels.colors.<label>.color`).
+fn is_label_color(key: &str) -> bool {
+    key.strip_prefix("labels.colors.").and_then(|rest| rest.strip_suffix(".color")).is_some_and(|id| !id.is_empty() && !id.contains('.'))
 }
 
 /// Settings ▸ Labels ▸ Label Defaults (which label new items get).
@@ -271,11 +277,7 @@ pub fn label_id(l: Label) -> String {
 }
 
 fn default_label_color(l: Label) -> LabelColor {
-    LabelColor { name: l.name().into(), color: hex(l.rgb()) }
-}
-
-pub fn hex(c: [u8; 3]) -> String {
-    format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+    LabelColor { name: l.name().into(), color: l.rgb() }
 }
 
 /// `#rrggbb` (or `rrggbb`) → bytes.
@@ -291,7 +293,7 @@ pub fn parse_hex(s: &str) -> Option<[u8; 3]> {
 impl LabelPrefs {
     /// The colour of label `l` (the user's, else the built-in one).
     pub fn rgb(&self, l: Label) -> [u8; 3] {
-        self.colors.get(&label_id(l)).and_then(|c| parse_hex(&c.color)).unwrap_or_else(|| l.rgb())
+        self.colors.get(&label_id(l)).map_or_else(|| l.rgb(), |c| c.color)
     }
     /// The display name of label `l`.
     pub fn name(&self, l: Label) -> String {
@@ -311,9 +313,6 @@ impl LabelPrefs {
     pub(crate) fn sanitize_labels(&mut self) {
         for l in Label::ALL {
             let c = self.colors.entry(label_id(l)).or_insert_with(|| default_label_color(l));
-            if parse_hex(&c.color).is_none() {
-                c.color = hex(l.rgb());
-            }
             c.name = c.name.chars().take(64).collect();
         }
         self.colors.retain(|k, _| Label::ALL.iter().any(|l| label_id(*l) == *k));
@@ -1157,9 +1156,13 @@ pub fn field(key: &str) -> Option<Field> {
 
 /// Check a value for `key` against the schema (choices, colours). Ranges are clamped later.
 pub fn validate(key: &str, v: &Value) -> std::result::Result<(), String> {
+    if is_label_color(key) {
+        return kition_film_color::kdm::param_rgb(v)
+            .map(|_| ())
+            .map_err(|why| format!("`{key}` is an opaque kdm.Color such as {{\"rgb\": \"#2f6bdf\"}}, got {v}: {why}"));
+    }
     let kind = match field(key) {
         Some(f) => f.kind,
-        None if key.starts_with("labels.colors.") && key.ends_with(".color") => Kind::Color,
         None => return Ok(()),
     };
     match kind {
@@ -1227,6 +1230,17 @@ pub fn sanitize(v: &mut Value, defaults: &Value) {
                 None => *slot = def,
             },
             _ => {}
+        }
+    }
+    // A label's colour that is not an opaque kdm.Color goes back to the label's own.
+    let Some(colors) = v.get_mut("labels").and_then(|l| l.get_mut("colors")).and_then(Value::as_object_mut) else { return };
+    for (id, entry) in colors.iter_mut() {
+        let Some(entry) = entry.as_object_mut() else { continue };
+        if entry.get("color").is_some_and(|c| kition_film_color::kdm::param_rgb(c).is_err()) {
+            match defaults.get("labels").and_then(|l| l.get("colors")).and_then(|c| c.get(id)).and_then(|c| c.get("color")) {
+                Some(def) => entry.insert("color".into(), def.clone()),
+                None => entry.remove("color"),
+            };
         }
     }
 }
