@@ -886,7 +886,11 @@ mod tests {
                 ("media.makeOffline", json!({ "items": [ids.tone] })),
                 ("media.offlineAll", json!({})),
                 ("media.relink", json!({ "item": ids.lost, "path": "tone.wav", "force": true })),
-                ("clip.editSubclip", json!({ "item": ids.subclip, "start": 0, "end": 1000, "convertToMaster": true })),
+                // 1000 ticks, written as seconds: a bare number this small is refused as seconds without {"seconds": x}
+                (
+                    "clip.editSubclip",
+                    json!({ "item": ids.subclip, "start": 0, "end": { "seconds": 1000.0 / kition_film_engine::time::TICKS_PER_SECOND as f64 }, "convertToMaster": true }),
+                ),
                 ("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 1.0 } })),
                 ("clip.mergeClips", json!({ "items": [ids.matte, ids.tone], "method": "in" })),
             ];

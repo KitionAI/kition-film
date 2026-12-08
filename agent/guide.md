@@ -423,10 +423,11 @@ effects to the frames that matter. Each command below is one undo step.
   it `accepts`. Amounts such as `motionBlur` take a number or `true` / `false`; a choice takes its
   option's word, as reads give it (`direction`: `fromNorth`, `fromEast`, `fromSouth`, `fromWest`).
 - **Karaoke captions:** [`caption.add`](/kits/film/commands/caption.add/) `{ "words": [{ "text":
-  "卡点", "start": 1.03, "end": 1.47 }, …] }` (sequence seconds) makes one caption over the words;
+  "卡点", "start": { "seconds": 1.03 }, "end": { "seconds": 1.47 } }, …] }` (sequence times) makes one
+  caption over the words;
   burned in, the word being sung takes the track's
-  [`caption.setStyle`](/kits/film/commands/caption.setStyle/) `{ "highlightColor": "#ffd60a",
-  "highlightScale": 1.2 }`. Give Chinese per word or per character, as you want it lit; lines break
+  [`caption.setStyle`](/kits/film/commands/caption.setStyle/) `{ "highlightColor": { "rgb":
+  "#FFD60A" }, "highlightScale": 1.2 }`. Give Chinese per word or per character, as you want it lit; lines break
   between words. For Chinese text call the host's `addFont` with a CJK font and set the track
   `font` first.
 - **Music bed:** [`audio.bed`](/kits/film/commands/audio.bed/) `{ "item": <music> }` lays the music
