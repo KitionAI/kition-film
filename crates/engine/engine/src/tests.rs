@@ -1318,3 +1318,158 @@ fn move_keyframe_takes_a_value_and_merges_a_drag() {
         assert_eq!(keys(&s), before, "{bad}");
     }
 }
+
+/// A value a read answers goes back unchanged to the command that writes it, and the project does
+/// not change: read, write the value back, read again.
+mod write_back {
+    use super::*;
+
+    fn project(s: &Session) -> Value {
+        serde_json::to_value(&s.project).unwrap()
+    }
+
+    fn inspect(s: &mut Session) -> Value {
+        s.execute("sequence.inspect", json!({})).unwrap()
+    }
+
+    fn effect_params(s: &mut Session, clip: u64, effect: &str) -> Value {
+        let seq = inspect(s);
+        let items = seq["video"].as_array().unwrap().iter().flat_map(|t| t["items"].as_array().unwrap().clone()).collect::<Vec<_>>();
+        let item = items.into_iter().find(|i| i["id"] == clip).unwrap();
+        item["effects"].as_array().unwrap().iter().find(|e| e["effect"] == effect).unwrap()["params"].clone()
+    }
+
+    #[test]
+    fn a_caption_style_written_back_changes_nothing() {
+        let mut s = demo();
+        s.execute("caption.newTrack", json!({"format": "Subtitle", "name": "Subtitles"})).unwrap();
+        s.execute("caption.setStyle", json!({"track": "C1", "fontSize": 40, "color": {"rgb": "#FFEE00"}, "align": "left", "margin": 0.1})).unwrap();
+        let list = s.execute("caption.list", json!({})).unwrap();
+        let (track, style) = (list["tracks"][0]["id"].clone(), list["tracks"][0]["style"].clone());
+        let before = project(&s);
+        let mut params = style.clone();
+        params["track"] = track;
+        s.execute("caption.setStyle", params).unwrap();
+        assert_eq!(s.execute("caption.list", json!({})).unwrap()["tracks"][0]["style"], style);
+        assert_eq!(project(&s), before);
+    }
+
+    #[test]
+    fn an_effect_colour_and_choice_written_back_change_nothing() {
+        let mut s = demo();
+        let clip = clip_ids(&s, 0)[0];
+        s.execute("effect.apply", json!({"clips": [clip], "effect": "tint"})).unwrap();
+        s.execute("effect.setParam", json!({"clip": clip, "effect": "tint", "param": "white", "value": {"rgb": "#80C0FF"}})).unwrap();
+        s.execute("effect.setParam", json!({"clip": clip, "effect": "opacity", "param": "blend", "value": "multiply"})).unwrap();
+        for (effect, param) in [("tint", "white"), ("opacity", "blend")] {
+            let read = effect_params(&mut s, clip, effect)[param].clone();
+            let before = project(&s);
+            s.execute("effect.setParam", json!({"clip": clip, "effect": effect, "param": param, "value": read["value"]})).unwrap();
+            assert_eq!(effect_params(&mut s, clip, effect)[param], read, "{effect}.{param}");
+            assert_eq!(project(&s), before, "{effect}.{param}");
+        }
+    }
+
+    #[test]
+    fn a_transition_written_back_changes_nothing() {
+        let mut s = demo();
+        let cut = s.active_sequence().unwrap().video_tracks[0].items[2].start;
+        s.execute("playhead.set", json!({"time": cut.0})).unwrap();
+        let id = s
+            .execute(
+                "sequence.applyVideoTransition",
+                json!({"effect": "iris_round", "params": {"borderWidth": 12.0, "borderColor": {"rgb": "#FF0000"}}}),
+            )
+            .unwrap()["transition"]
+            .clone();
+        let read = |s: &mut Session| inspect(s)["video"][0]["transitions"].as_array().unwrap().iter().find(|t| t["id"] == id).unwrap().clone();
+        let first = read(&mut s);
+        let before = project(&s);
+        let params: serde_json::Map<String, Value> =
+            first["params"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v["value"].clone())).collect();
+        s.execute("sequence.setTransition", json!({"transition": id, "params": params, "reverse": first["reverse"], "duration": first["duration"]}))
+            .unwrap();
+        assert_eq!(read(&mut s), first);
+        assert_eq!(project(&s), before);
+    }
+
+    #[test]
+    fn a_marker_and_a_duration_in_frames_written_back_change_nothing() {
+        let mut s = demo();
+        let id = s
+            .execute("marker.add", json!({"time": {"frames": 24}, "duration": {"frames": 12}, "name": "Beat", "comment": "drop", "color": "rose"}))
+            .unwrap()["marker"]
+            .clone();
+        let read = |s: &mut Session| inspect(s)["markers"].as_array().unwrap().iter().find(|m| m["id"] == id).unwrap().clone();
+        let first = read(&mut s);
+        assert_eq!(first["duration"], json!(s.sequence_rate().tick_of(12).0), "a frame count reads as ticks");
+        let before = project(&s);
+        s.execute(
+            "marker.edit",
+            json!({"target": "program", "marker": id, "time": first["start"], "duration": first["duration"], "name": first["name"], "comment": first["comment"], "color": first["color"]}),
+        )
+        .unwrap();
+        assert_eq!(read(&mut s), first);
+        assert_eq!(project(&s), before);
+    }
+
+    #[test]
+    fn a_clip_label_written_back_changes_nothing() {
+        let mut s = demo();
+        let clip = clip_ids(&s, 0)[0];
+        s.execute("edit.label.mango", json!({"clips": [clip]})).unwrap();
+        let read = |s: &mut Session| inspect(s)["video"][0]["items"].as_array().unwrap().iter().find(|i| i["id"] == clip).unwrap()["label"].clone();
+        let label = read(&mut s);
+        let before = project(&s);
+        s.execute(&format!("edit.label.{}", label.as_str().unwrap()), json!({"clips": [clip]})).unwrap();
+        assert_eq!(read(&mut s), label);
+        assert_eq!(project(&s), before);
+    }
+
+    #[test]
+    fn a_track_volume_and_pan_written_back_change_nothing() {
+        let mut s = demo();
+        s.execute("timeline.setTrack", json!({"track": "A1", "volume": -4.5, "pan": -0.25})).unwrap();
+        let read = |s: &mut Session| {
+            let a1 = inspect(s)["audio"][0].clone();
+            (a1["volume"].clone(), a1["pan"].clone())
+        };
+        let (volume, pan) = read(&mut s);
+        let before = project(&s);
+        s.execute("timeline.setTrack", json!({"track": "A1", "volume": volume, "pan": pan})).unwrap();
+        assert_eq!(read(&mut s), (volume, pan));
+        assert_eq!(project(&s), before);
+    }
+
+    #[test]
+    fn a_char_style_written_back_changes_nothing() {
+        let mut s = demo();
+        let clip = s.execute("graphics.newText", json!({"text": "Hello World", "newClip": true})).unwrap()["clip"].clone();
+        s.execute(
+            "graphics.setCharStyle",
+            json!({"clip": clip, "start": 6, "end": 11, "style": {"fauxBold": true, "fill": {"rgb": "#FF0000"}, "fontSize": 140, "caps": "smallCaps"}}),
+        )
+        .unwrap();
+        let read = |s: &mut Session| s.execute("graphics.list", json!({"clip": clip})).unwrap()["layers"][0]["styles"].clone();
+        let styles = read(&mut s);
+        let before = project(&s);
+        for run in styles.as_array().unwrap() {
+            let mut style = run.as_object().unwrap().clone();
+            let (start, end) = (style.remove("start").unwrap(), style.remove("end").unwrap());
+            s.execute("graphics.setCharStyle", json!({"clip": clip, "start": start, "end": end, "style": style})).unwrap();
+        }
+        assert_eq!(read(&mut s), styles);
+        assert_eq!(project(&s), before);
+    }
+
+    #[test]
+    fn a_label_colour_written_back_changes_nothing() {
+        let mut s = demo();
+        s.execute("prefs.set", json!({"key": "labels.colors.rose.color", "value": {"rgb": "#380EA7"}})).unwrap();
+        let read = s.execute("prefs.get", json!({"key": "labels.colors.rose.color"})).unwrap();
+        let before = s.prefs.clone();
+        s.execute("prefs.set", json!({"key": "labels.colors.rose.color", "value": read})).unwrap();
+        assert_eq!(s.execute("prefs.get", json!({"key": "labels.colors.rose.color"})).unwrap(), read);
+        assert_eq!(s.prefs, before);
+    }
+}

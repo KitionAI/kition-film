@@ -86,6 +86,30 @@ mod tests {
         assert!(b.session.events.contains(&kition_film_engine::Event::OpenSequence(ItemId(second))), "the Timeline shows it");
     }
 
+    /// The view state a document answers, put back into it, changes nothing: neither the view it
+    /// answers next nor the document.
+    #[test]
+    fn a_view_state_written_back_changes_nothing() {
+        let (file, [_, second]) = two_sequences();
+        let mut a = FilmDocument::open("Edit.kfilm", &file).unwrap();
+        a.execute("sequence.open", json!({ "item": second })).unwrap();
+        let shown = SequenceView {
+            pixels_per_second: 125.5,
+            scroll: Tick(3 * TICKS_PER_SECOND / 2),
+            video_scroll: 12.0,
+            audio_scroll: 4.0,
+            video_track_height: 72.0,
+            audio_track_height: 48.0,
+        };
+        a.session.state.timeline_views.insert(ItemId(second), shown);
+        let state = a.view_state();
+        let (revision, steps, project) = (a.session.revision, a.session.history.undo.len(), a.session.project.clone());
+        assert!(a.restore_view(&state));
+        assert_eq!(a.view_state(), state);
+        assert_eq!((a.session.revision, a.session.history.undo.len()), (revision, steps));
+        assert_eq!(a.session.project, project);
+    }
+
     /// A value the kit cannot read, or of another version, is ignored; with "Restore open
     /// sequences" off nothing is put back.
     #[test]
