@@ -76,12 +76,12 @@ impl Uses {
         if let Some(extra) = &effect.layer {
             for (index, run) in extra.runs.iter().enumerate() {
                 // replace_fonts only assigns runs with an explicit font.
-                if let Some(font) = &run.style.font {
+                if let Some(font) = &run.style.font_family {
                     self.add(
                         font,
                         run.style.font_style.as_deref().unwrap_or(style),
                         json!([location, "run", index]),
-                        json!(run.style.font),
+                        json!(run.style.font_family),
                         json!(run.style.font_style),
                     );
                 }
