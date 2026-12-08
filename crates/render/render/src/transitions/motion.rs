@@ -301,7 +301,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
         }
         "film_roll" => {
             let gap = t.px("gap");
-            let gcol = t.color("gap_color");
+            let gcol = t.color("gapColor");
             let step = travel + gap;
             let (sh, n) = shutter(t, 0.1);
             let inside = move |u: f32, v: f32| u >= 0.0 && v >= 0.0 && u < w && v < h;
@@ -514,8 +514,8 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
         }
         // ---------------- Transformers ----------------
         "frame" => {
-            let fw = t.px("frame_width");
-            let fc = t.color("frame_color");
+            let fw = t.px("frameWidth");
+            let fc = t.color("frameColor");
             let smin = t.frac("scale").clamp(0.05, 1.0);
             let p = t.p;
             // phase: shrink into a frame, travel across, grow out of the frame
@@ -668,7 +668,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
         "motion_camera" => {
             let zoom = t.frac("zoom");
             let rot = t.num("rotation").to_radians();
-            let mb = t.frac("motion_blur");
+            let mb = t.frac("motionBlur");
             let p = t.p;
             let k = mid_mix(p);
             // A pushes in and turns; B arrives from the same push, settling to rest

@@ -19,7 +19,7 @@ pub struct WipeStyle {
 impl WipeStyle {
     pub(crate) fn of(t: &Tx) -> Self {
         let aa = [0.5, 1.0, 1.75, 2.5][t.choice("antialias").min(3) as usize] * t.scale.clamp(0.25, 1.0);
-        WipeStyle { feather: t.px("feather"), border: t.px("border_width"), border_color: t.color("border_color"), aa }
+        WipeStyle { feather: t.px("feather"), border: t.px("borderWidth"), border_color: t.color("borderColor"), aa }
     }
     fn margin(&self) -> f32 {
         self.border + self.feather + 2.0 * self.aa + 1.0

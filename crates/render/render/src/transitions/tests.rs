@@ -117,7 +117,7 @@ fn changed(def: &kition_film_project::ParamDef) -> Option<ParamValue> {
             let hi = if *max > 1e5 { v * 2.0 + 10.0 } else { *max };
             let target = if (hi - v).abs() > (v - min).abs() { v + (hi - v) * 0.5 } else { v - (v - min) * 0.5 };
             // pixel sizes are authored for 1080p; keep them meaningful on the small test frame
-            ParamValue::Float(if def.id == "border_width" {
+            ParamValue::Float(if def.id == "borderWidth" {
                 6.0
             } else if matches!(&def.kind, ParamKind::Float { unit: "px", .. }) && *v > 20.0 {
                 v * 0.25
@@ -153,17 +153,17 @@ fn every_parameter_changes_the_picture() {
         for pd in &d.params {
             let Some(v) = changed(pd) else { continue };
             let mut base = base.clone();
-            if pd.id == "border_color"
-                && let Some(bw) = base.params.get_mut("border_width")
+            if pd.id == "borderColor"
+                && let Some(bw) = base.params.get_mut("borderWidth")
             {
                 bw.value = ParamValue::Float(6.0);
             }
             let base = base;
             let mut e = base.clone();
             e.params.get_mut(pd.id).unwrap().value = v;
-            if pd.id == "border_width" {
+            if pd.id == "borderWidth" {
                 // a border only shows if it differs from the content
-                if let Some(c) = e.params.get_mut("border_color") {
+                if let Some(c) = e.params.get_mut("borderColor") {
                     c.value = ParamValue::Color([0.0, 1.0, 0.0, 1.0]);
                 }
             }
@@ -195,8 +195,8 @@ fn wipe_border_and_centre() {
     let (a, b) = (frame_a(), frame_b());
     let def = kition_film_project::find_effect("iris_round").unwrap();
     let mut e = def.instance();
-    e.params.get_mut("border_width").unwrap().value = ParamValue::Float(3.0);
-    e.params.get_mut("border_color").unwrap().value = ParamValue::Color([0.0, 1.0, 0.0, 1.0]);
+    e.params.get_mut("borderWidth").unwrap().value = ParamValue::Float(3.0);
+    e.params.get_mut("borderColor").unwrap().value = ParamValue::Color([0.0, 1.0, 0.0, 1.0]);
     let m = apply(&e, &a, &b, 0.4);
     let green = m.px.chunks(4).filter(|c| c[1] > 0.9 && c[0] < 0.1 && c[2] < 0.1).count();
     assert!(green > 20, "border drawn ({green} px)");
@@ -224,7 +224,7 @@ fn linear_wipe_reveals_from_the_trailing_side() {
 fn push_moves_frames_by_the_eased_distance() {
     let (a, b) = (frame_a(), frame_b());
     let mut e = kition_film_project::find_effect("push").unwrap().instance();
-    e.params.get_mut("motion_blur").unwrap().value = ParamValue::Float(0.0);
+    e.params.get_mut("motionBlur").unwrap().value = ParamValue::Float(0.0);
     let m = apply(&e, &a, &b, 0.5); // eased 0.5 → half a frame, from the west
     for x in [4usize, 20, 28] {
         let want = b.get(x + W / 2, 12);
@@ -376,7 +376,7 @@ fn push_motion_blur_is_a_streak_not_ghost_copies() {
     let b = paint(w, h, |_, _| [0.0, 0.0, 0.0, 1.0]);
     for id in ["push", "slide"] {
         let mut e = kition_film_project::find_effect(id).unwrap().instance();
-        e.params.get_mut("motion_blur").unwrap().value = ParamValue::Float(100.0);
+        e.params.get_mut("motionBlur").unwrap().value = ParamValue::Float(100.0);
         // Slide moves the incoming frame: put the line there
         let (a, b) = if id == "slide" { (&b, &a) } else { (&a, &b) };
         let m = apply(&e, a, b, 0.5);

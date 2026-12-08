@@ -22,7 +22,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             ba.lerp(&bb, k)
         }
         "burn_alpha" => {
-            let col = t.color("burn_color");
+            let col = t.color("burnColor");
             let soft = t.frac("softness").clamp(0.01, 1.0) * 0.3;
             let seed = t.seed();
             let scale = (220.0 * t.unit()).max(1.0);
@@ -67,7 +67,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             })
         }
         "mosaic_transition" => {
-            let max = t.px("block_size").max(1.0);
+            let max = t.px("blockSize").max(1.0);
             let bs = 1.0 + (max - 1.0) * bell(p);
             let k = mid_mix(p);
             let per_block = t.flag("dissolve");

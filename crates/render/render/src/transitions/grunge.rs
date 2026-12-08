@@ -85,7 +85,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             })
         }
         "glass" => {
-            let cell = t.px("cell_size").max(4.0);
+            let cell = t.px("cellSize").max(4.0);
             let refr = t.px("refraction");
             paint(t.w, t.h, |x, y| {
                 let (gx, gy) = ((x / cell).floor() as i32, (y / cell).floor() as i32);
@@ -138,7 +138,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
         }
         "grunge" => {
             let scale = t.px("scale").max(4.0);
-            let st = WipeStyle { feather: 2.0 * t.scale, border: t.px("edge_width"), border_color: t.color("edge_color"), aa: 1.0 };
+            let st = WipeStyle { feather: 2.0 * t.scale, border: t.px("edgeWidth"), border_color: t.color("edgeColor"), aa: 1.0 };
             field_wipe(t, st, move |x, y| {
                 let n = fbm(x / scale, y / scale, s) * 0.8 + vnoise(x / (scale * 0.15), y / (scale * 0.15), s + 9) * 0.2;
                 n * scale * 3.0
@@ -169,7 +169,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             })
         }
         "tv_power" => {
-            let glow = t.color("glow_color");
+            let glow = t.color("glowColor");
             let line = t.px("line").max(1.0);
             let (img, q) = if p < 0.5 { (t.a, p * 2.0) } else { (t.b, (1.0 - p) * 2.0) };
             // q: 0 = full picture, 1 = collapsed to a dot

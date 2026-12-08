@@ -352,30 +352,30 @@ fn transition_params_and_reverse_via_commands() {
     let r = s
         .execute(
             "sequence.applyVideoTransition",
-            json!({"effect": "Iris Round", "params": {"border_width": 12.0, "border_color": {"rgb": "#FF0000"}, "antialias": "High"}, "reverse": true}),
+            json!({"effect": "Iris Round", "params": {"borderWidth": 12.0, "borderColor": {"rgb": "#FF0000"}, "antialias": "High"}, "reverse": true}),
         )
         .unwrap();
     let id = r["transition"].as_u64().unwrap();
     let find = |s: &Session| s.active_sequence().unwrap().video_tracks[0].transitions.iter().find(|t| t.id.0 == id).cloned().unwrap();
     let tr = find(&s);
     assert!(tr.reverse);
-    assert_eq!(tr.effect.params["border_width"].value, kition_film_project::ParamValue::Float(12.0));
+    assert_eq!(tr.effect.params["borderWidth"].value, kition_film_project::ParamValue::Float(12.0));
     assert_eq!(tr.effect.params["antialias"].value, kition_film_project::ParamValue::Choice(3));
-    s.execute("sequence.setTransition", json!({"transition": id, "params": {"center": [100.0, 50.0], "border_width": 9999.0}, "reverse": false}))
+    s.execute("sequence.setTransition", json!({"transition": id, "params": {"center": [100.0, 50.0], "borderWidth": 9999.0}, "reverse": false}))
         .unwrap();
     let tr = find(&s);
     assert!(!tr.reverse);
-    assert_eq!(tr.effect.params["border_width"].value, kition_film_project::ParamValue::Float(200.0), "clamped to the range");
+    assert_eq!(tr.effect.params["borderWidth"].value, kition_film_project::ParamValue::Float(200.0), "clamped to the range");
     assert!(s.execute("sequence.setTransition", json!({"transition": id, "params": {"nope": 1}})).is_err());
     assert!(s.execute("sequence.setTransition", json!({"transition": id, "params": {"antialias": "Ultra"}})).is_err());
     s.execute("edit.undo", json!({})).unwrap();
     assert!(find(&s).reverse, "setTransition is one undo step");
     s.execute("sequence.setTransition", json!({"transition": id, "reset": true})).unwrap();
-    assert_eq!(find(&s).effect.params["border_width"].value, kition_film_project::ParamValue::Float(0.0));
+    assert_eq!(find(&s).effect.params["borderWidth"].value, kition_film_project::ParamValue::Float(0.0));
     let seq = s.execute("sequence.inspect", json!({})).unwrap();
     let js = seq["video"][0]["transitions"].as_array().unwrap().iter().find(|t| t["id"] == id).unwrap().clone();
     assert_eq!(js["effect"], "iris_round");
-    assert!(js["params"]["border_width"].is_object() || js["params"]["border_width"].is_number(), "{js}");
+    assert!(js["params"]["borderWidth"].is_object() || js["params"]["borderWidth"].is_number(), "{js}");
 }
 
 #[test]

@@ -93,7 +93,7 @@ pub(super) fn apply(id: &str, t: &Tx) -> Option<Image> {
             })
         }
         "vr_random_blocks" => {
-            let bs = t.px("block_size").max(2.0);
+            let bs = t.px("blockSize").max(2.0);
             let soft = t.frac("softness").clamp(0.0, 0.45).max(0.01);
             paint(t.w, t.h, |x, y| {
                 let (bx, by) = ((x / bs).floor() as i32, (y / bs).floor() as i32);

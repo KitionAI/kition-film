@@ -67,7 +67,7 @@ fn direction() -> ParamDef {
     ch("direction", "Direction", DIR_OPTS, 3)
 }
 fn motion_blur() -> ParamDef {
-    num("motion_blur", "Motion Blur", 50.0, 100.0, "%")
+    num("motionBlur", "Motion Blur", 50.0, 100.0, "%")
 }
 fn seed() -> ParamDef {
     range("seed", "Random Seed", 1.0, 0.0, 9999.0, "")
@@ -81,8 +81,8 @@ fn feather(def: f64) -> ParamDef {
 /// Border Width / Border Color / Anti-aliasing Quality (the wipe and iris controls).
 fn border() -> [ParamDef; 3] {
     [
-        num("border_width", "Border Width", 0.0, 200.0, "px"),
-        colour("border_color", "Border Color", [0.0, 0.0, 0.0, 1.0]),
+        num("borderWidth", "Border Width", 0.0, 200.0, "px"),
+        colour("borderColor", "Border Color", [0.0, 0.0, 0.0, 1.0]),
         ch("antialias", "Anti-aliasing Quality", AA_OPTS, 1),
     ]
 }
@@ -141,7 +141,7 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             "Burn Alpha",
             DISSOLVE,
             m,
-            vec![colour("burn_color", "Burn Color", [1.0, 0.45, 0.1, 1.0]), num("softness", "Softness", 25.0, 100.0, "%"), seed()],
+            vec![colour("burnColor", "Burn Color", [1.0, 0.45, 0.1, 1.0]), num("softness", "Softness", 25.0, 100.0, "%"), seed()],
         ),
         tr("cross_dissolve", "Cross Dissolve", DISSOLVE, m, vec![]),
         tr("dip_to_black", "Dip to Black", DISSOLVE, m, vec![]),
@@ -165,7 +165,7 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             "Mosaic",
             DISSOLVE,
             m,
-            vec![num("block_size", "Maximum Block Size", 64.0, 400.0, "px"), b("dissolve", "Dissolve Blocks", true)],
+            vec![num("blockSize", "Maximum Block Size", 64.0, 400.0, "px"), b("dissolve", "Dissolve Blocks", true)],
         ),
         // ---- Grunge & Distort ----
         tr("chaos", "Chaos", GRUNGE, m, vec![amount(60.0), seed()]),
@@ -176,7 +176,7 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             "Glass",
             GRUNGE,
             m,
-            vec![num("cell_size", "Shard Size", 90.0, 1000.0, "px"), num("refraction", "Refraction", 40.0, 400.0, "px"), seed()],
+            vec![num("cellSize", "Shard Size", 90.0, 1000.0, "px"), num("refraction", "Refraction", 40.0, 400.0, "px"), seed()],
         ),
         tr("glitch", "Glitch", GRUNGE, m, vec![amount(60.0), seed()]),
         tr(
@@ -186,8 +186,8 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             m,
             vec![
                 num("scale", "Scale", 120.0, 1000.0, "px"),
-                colour("edge_color", "Edge Color", [0.22, 0.14, 0.08, 1.0]),
-                num("edge_width", "Edge Width", 12.0, 200.0, "px"),
+                colour("edgeColor", "Edge Color", [0.22, 0.14, 0.08, 1.0]),
+                num("edgeWidth", "Edge Width", 12.0, 200.0, "px"),
                 seed(),
             ],
         ),
@@ -204,7 +204,7 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             "TV Power",
             GRUNGE,
             m,
-            vec![colour("glow_color", "Glow Color", [0.85, 0.95, 1.0, 1.0]), num("line", "Line Thickness", 4.0, 50.0, "px")],
+            vec![colour("glowColor", "Glow Color", [0.85, 0.95, 1.0, 1.0]), num("line", "Line Thickness", 4.0, 50.0, "px")],
         ),
         tr("vhs_damage", "VHS Damage", GRUNGE, m, vec![amount(60.0), seed()]),
         // ---- Immersive Video (flat equirectangular approximations; see the render crate) ----
@@ -225,7 +225,7 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             "VR Random Blocks",
             IMMERSIVE,
             m,
-            vec![num("block_size", "Block Size", 80.0, 1000.0, "px"), num("softness", "Softness", 10.0, 100.0, "%"), seed()],
+            vec![num("blockSize", "Block Size", 80.0, 1000.0, "px"), num("softness", "Softness", 10.0, 100.0, "%"), seed()],
         ),
         tr("vr_spherical_blur", "VR Spherical Blur", IMMERSIVE, m, vec![num("blur", "Blur", 60.0, 400.0, "px")]),
         // ---- Lights & Blurs ----
@@ -281,7 +281,7 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             "Film Roll",
             SLIDE,
             m,
-            vec![direction(), num("gap", "Gap", 40.0, 400.0, "px"), colour("gap_color", "Gap Color", [0.03, 0.03, 0.03, 1.0]), motion_blur()],
+            vec![direction(), num("gap", "Gap", 40.0, 400.0, "px"), colour("gapColor", "Gap Color", [0.03, 0.03, 0.03, 1.0]), motion_blur()],
         ),
         tr("push", "Push", SLIDE, m, vec![direction(), motion_blur()]),
         tr("roll", "Roll", SLIDE, m, vec![direction(), motion_blur()]),
@@ -343,8 +343,8 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
             TRANSFORMERS,
             m,
             vec![
-                num("frame_width", "Frame Width", 24.0, 200.0, "px"),
-                colour("frame_color", "Frame Color", [1.0, 1.0, 1.0, 1.0]),
+                num("frameWidth", "Frame Width", 24.0, 200.0, "px"),
+                colour("frameColor", "Frame Color", [1.0, 1.0, 1.0, 1.0]),
                 range("scale", "Scale", 60.0, 10.0, 95.0, "%"),
             ],
         ),

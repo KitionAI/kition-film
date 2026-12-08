@@ -414,7 +414,7 @@ effects to the frames that matter. Each command below is one undo step.
   straight cuts and only adds the sounds.
 - **Transition parameters:** [`effect.list`](/kits/film/commands/effect.list/)
   `{ "effect": "push" }` answers each parameter's type, range, options (`{value, label}`) and what
-  it `accepts`. Amounts such as `motion_blur` take a number or `true` / `false`; a choice takes its
+  it `accepts`. Amounts such as `motionBlur` take a number or `true` / `false`; a choice takes its
   option's word, as reads give it (`direction`: `fromNorth`, `fromEast`, `fromSouth`, `fromWest`).
 - **Karaoke captions:** [`caption.add`](/kits/film/commands/caption.add/) `{ "words": [{ "text":
   "卡点", "start": 1.03, "end": 1.47 }, …] }` (sequence seconds) makes one caption over the words;
