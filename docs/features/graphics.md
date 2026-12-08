@@ -89,7 +89,7 @@ The Timecode and Clip Name effects also draw with the text engine.
 | `graphics.set` | Properties panel | `clip`, `layer`, `props` {stored parameter id (`fontFamily`, `fontSize`, `fillColor`, …): value; choices by index or name}, `time` |
 | `graphics.selectLayer` | layer list / monitor click | `clip`, `layers` |
 | `graphics.deleteLayer`, `graphics.arrangeLayer` | layer list | `clip`, `layer`, `to` (front/back/forward/backward/index) |
-| `graphics.align` | Align and Transform | `align` (left/hcenter/right/top/vcenter/bottom), `to` (frame/group/selection), `layers` |
+| `graphics.align` | Align and Transform | `horizontal` (left/center/right) and/or `vertical` (top/center/bottom), `to` (frame/group/selection), `layers` |
 | `graphics.alignFrame.<how>` | Align to Video Frame ▸ Left / Center Horizontally / Right / Top / Center Vertically / Bottom | each selected layer to the frame |
 | `graphics.alignGroup.<how>` | Align to Video Frame as Group ▸ … | the selected layers' union to the frame (2+ layers; relative positions kept) |
 | `graphics.alignSelection.<how>` | Align to Selection ▸ … | each selected layer to the selection's union (2+ layers) |

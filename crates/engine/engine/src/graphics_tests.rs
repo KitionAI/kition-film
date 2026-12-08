@@ -156,12 +156,12 @@ fn align_and_distribute_layers() {
     let clip = r["clip"].as_u64().unwrap();
     s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": clip, "frame": {"x": 480, "y": 380, "width": 40, "height": 40}})).unwrap();
     s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": clip, "frame": {"x": 1480, "y": 880, "width": 40, "height": 40}})).unwrap();
-    s.execute("graphics.align", json!({"clip": clip, "layers": [0], "align": "left"})).unwrap();
-    s.execute("graphics.align", json!({"clip": clip, "layers": [0], "align": "bottom"})).unwrap();
+    s.execute("graphics.align", json!({"clip": clip, "layers": [0], "horizontal": "left"})).unwrap();
+    s.execute("graphics.align", json!({"clip": clip, "layers": [0], "vertical": "bottom"})).unwrap();
     let l = layers(&s, ClipId(clip));
     assert!((l[0].transform.position.x - 50.0).abs() < 1e-6, "left edge on the frame edge");
     assert!((l[0].transform.position.y - (h - 30.0)).abs() < 1e-6);
-    s.execute("graphics.align", json!({"clip": clip, "layers": [1, 2], "align": "vcenter", "to": "selection"})).unwrap();
+    s.execute("graphics.align", json!({"clip": clip, "layers": [1, 2], "vertical": "center", "to": "selection"})).unwrap();
     let l = layers(&s, ClipId(clip));
     assert!((l[1].transform.position.y - l[2].transform.position.y).abs() < 1e-6);
     s.execute("graphics.distribute", json!({"clip": clip, "layers": [0, 1, 2], "axis": "horizontal"})).unwrap();

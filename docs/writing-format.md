@@ -272,7 +272,8 @@ schema says which.
 | Parameter | Values | Used by |
 | --- | --- | --- |
 | `align` | `left`, `center`, `right` | `caption.setStyle` |
-| `align` | `left`, `hcenter`, `right`, `top`, `vcenter`, `bottom` | `graphics.align` |
+| `horizontal` | `left`, `center`, `right` | `graphics.align` |
+| `vertical` | `top`, `center`, `bottom` | `graphics.align` |
 | `audioFormat` | `wav`, `aiff`, `mxf` | `file.export` |
 | `audioMedia` | `embedded`, `separate`, `linked` | `file.export` |
 | `audioType` | `stereo`, `surround51`, `adaptive`, `mono` | `sequence.addTracks` |

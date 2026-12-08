@@ -448,7 +448,7 @@ pub fn description(id: &str) -> &'static str {
         "file.templates" => "Lists the saved project templates.",
         "font.list" => "Lists the available font families and styles (bundled plus system fonts when `system`).",
         "graphics.align" => {
-            "Aligns graphic `layers` (default selected) of a graphic clip `left|hcenter|right|top|vcenter|bottom`, relative to the `frame`, their union (`group`) or the selection."
+            "Aligns graphic `layers` (default selected) of a graphic clip by `horizontal` (left|center|right) and/or `vertical` (top|center|bottom), relative to the `frame`, their union (`group`) or the selection."
         }
         "graphics.alignFrame.bottom" => "Aligns the bottom edges of the selected graphic layers to the frame.",
         "graphics.alignFrame.hcenter" => "Aligns the horizontal centres of the selected graphic layers to the frame.",

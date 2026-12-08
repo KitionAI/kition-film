@@ -471,16 +471,58 @@ enum AlignTo {
     Selection,
 }
 
-fn align_delta(how: &str, r: [f64; 4], b: [f64; 4]) -> Result<(f64, f64)> {
-    Ok(match how {
-        "left" => (r[0] - b[0], 0.0),
-        "right" => (r[2] - b[2], 0.0),
-        "hcenter" | "center" => ((r[0] + r[2]) / 2.0 - (b[0] + b[2]) / 2.0, 0.0),
-        "top" => (0.0, r[1] - b[1]),
-        "bottom" => (0.0, r[3] - b[3]),
-        "vcenter" | "middle" => (0.0, (r[1] + r[3]) / 2.0 - (b[1] + b[3]) / 2.0),
-        o => return Err(bad("graphics.align", format!("unknown alignment `{o}`"))),
-    })
+/// How layers line up: `horizontal` (`left`, `center`, `right`) and/or `vertical` (`top`,
+/// `center`, `bottom`), as every kit's align takes them.
+#[derive(Clone, Copy)]
+struct Align {
+    horizontal: Option<&'static str>,
+    vertical: Option<&'static str>,
+}
+
+impl Align {
+    const fn h(word: &'static str) -> Align {
+        Align { horizontal: Some(word), vertical: None }
+    }
+    const fn v(word: &'static str) -> Align {
+        Align { horizontal: None, vertical: Some(word) }
+    }
+
+    /// `graphics.align`'s `horizontal` and `vertical`: at least one, each one of its three words.
+    fn from_params(p: &Value) -> Result<Align> {
+        let word = |key: &str, words: &[&'static str]| -> Result<Option<&'static str>> {
+            match p.get(key).filter(|v| !v.is_null()) {
+                None => Ok(None),
+                Some(v) => v
+                    .as_str()
+                    .and_then(|w| words.iter().copied().find(|x| *x == w))
+                    .map(Some)
+                    .ok_or_else(|| bad("graphics.align", format!("`{key}` is one of {}, got {v}", words.join(", ")))),
+            }
+        };
+        let align =
+            Align { horizontal: word("horizontal", &["left", "center", "right"])?, vertical: word("vertical", &["top", "center", "bottom"])? };
+        if align.horizontal.is_none() && align.vertical.is_none() {
+            return Err(bad("graphics.align", "give `horizontal` (left, center, right), `vertical` (top, center, bottom) or both"));
+        }
+        Ok(align)
+    }
+
+    /// How far a box `b` moves to line up with `r` (both `[x0, y0, x1, y1]`).
+    fn delta(self, r: [f64; 4], b: [f64; 4]) -> (f64, f64) {
+        let dx = match self.horizontal {
+            Some("left") => r[0] - b[0],
+            Some("right") => r[2] - b[2],
+            Some(_) => (r[0] + r[2]) / 2.0 - (b[0] + b[2]) / 2.0,
+            None => 0.0,
+        };
+        let dy = match self.vertical {
+            Some("top") => r[1] - b[1],
+            Some("bottom") => r[3] - b[3],
+            Some(_) => (r[1] + r[3]) / 2.0 - (b[1] + b[3]) / 2.0,
+            None => 0.0,
+        };
+        (dx, dy)
+    }
 }
 
 fn union_box(boxes: &[(usize, Vec2, [f64; 4])]) -> [f64; 4] {
@@ -488,20 +530,20 @@ fn union_box(boxes: &[(usize, Vec2, [f64; 4])]) -> [f64; 4] {
 }
 
 /// Graphics ▸ Align to Video Frame / Align to Video Frame as Group / Align to Selection.
-fn align_layers(s: &mut Session, p: &Value, how: &str, mode: AlignTo) -> Result<Value> {
+fn align_layers(s: &mut Session, p: &Value, how: Align, mode: AlignTo) -> Result<Value> {
     let clip = target_clip(s, p).ok_or_else(|| bad("graphics.align", "no graphic clip"))?;
     let layers = layers_p(s, clip, p)?;
     let (boxes, size) = layer_boxes(s, clip, &layers)?;
     let frame = [0.0, 0.0, size.0 as f64, size.1 as f64];
     let mode = if mode == AlignTo::Selection && boxes.len() < 2 { AlignTo::Frame } else { mode };
     let union = union_box(&boxes);
-    let group = align_delta(how, frame, union)?;
+    let group = how.delta(frame, union);
     let mut moves = Vec::new();
     for (ei, pos, b) in &boxes {
         let (dx, dy) = match mode {
-            AlignTo::Frame => align_delta(how, frame, *b)?,
+            AlignTo::Frame => how.delta(frame, *b),
             AlignTo::FrameGroup => group,
-            AlignTo::Selection => align_delta(how, union, *b)?,
+            AlignTo::Selection => how.delta(union, *b),
         };
         moves.push((*ei, Vec2::new(pos.x + dx, pos.y + dy)));
     }
@@ -648,7 +690,7 @@ fn has_graphics_in_seq(s: &Session) -> std::result::Result<(), String> {
 const ALIGN_PARAMS: &str = r#"{"clip":id?,"layers":[n]? (default: the selected layers)}"#;
 
 macro_rules! align_cmd {
-    ($id:literal, $label:literal, $menu:expr, $how:literal, $mode:expr, $en:expr) => {
+    ($id:literal, $label:literal, $menu:expr, $how:expr, $mode:expr, $en:expr) => {
         spec($id, $label, &["Graphics and Titles", $menu], None, ALIGN_PARAMS, $en, |s, p| align_layers(s, p, $how, $mode))
     };
 }
@@ -824,24 +866,24 @@ fn menu_commands() -> Vec<CommandSpec> {
                 Ok(json!({"clip": clip.0, "item": item.0}))
             },
         ),
-        align_cmd!("graphics.alignFrame.left", "Left", F, "left", AlignTo::Frame, has_graphic),
-        align_cmd!("graphics.alignFrame.hcenter", "Center Horizontally", F, "hcenter", AlignTo::Frame, has_graphic),
-        align_cmd!("graphics.alignFrame.right", "Right", F, "right", AlignTo::Frame, has_graphic),
-        align_cmd!("graphics.alignFrame.top", "Top", F, "top", AlignTo::Frame, has_graphic),
-        align_cmd!("graphics.alignFrame.vcenter", "Center Vertically", F, "vcenter", AlignTo::Frame, has_graphic),
-        align_cmd!("graphics.alignFrame.bottom", "Bottom", F, "bottom", AlignTo::Frame, has_graphic),
-        align_cmd!("graphics.alignGroup.left", "Left", G, "left", AlignTo::FrameGroup, has_two_layers),
-        align_cmd!("graphics.alignGroup.hcenter", "Center Horizontally", G, "hcenter", AlignTo::FrameGroup, has_two_layers),
-        align_cmd!("graphics.alignGroup.right", "Right", G, "right", AlignTo::FrameGroup, has_two_layers),
-        align_cmd!("graphics.alignGroup.top", "Top", G, "top", AlignTo::FrameGroup, has_two_layers),
-        align_cmd!("graphics.alignGroup.vcenter", "Center Vertically", G, "vcenter", AlignTo::FrameGroup, has_two_layers),
-        align_cmd!("graphics.alignGroup.bottom", "Bottom", G, "bottom", AlignTo::FrameGroup, has_two_layers),
-        align_cmd!("graphics.alignSelection.left", "Left", S, "left", AlignTo::Selection, has_two_layers),
-        align_cmd!("graphics.alignSelection.hcenter", "Center Horizontally", S, "hcenter", AlignTo::Selection, has_two_layers),
-        align_cmd!("graphics.alignSelection.right", "Right", S, "right", AlignTo::Selection, has_two_layers),
-        align_cmd!("graphics.alignSelection.top", "Top", S, "top", AlignTo::Selection, has_two_layers),
-        align_cmd!("graphics.alignSelection.vcenter", "Center Vertically", S, "vcenter", AlignTo::Selection, has_two_layers),
-        align_cmd!("graphics.alignSelection.bottom", "Bottom", S, "bottom", AlignTo::Selection, has_two_layers),
+        align_cmd!("graphics.alignFrame.left", "Left", F, Align::h("left"), AlignTo::Frame, has_graphic),
+        align_cmd!("graphics.alignFrame.hcenter", "Center Horizontally", F, Align::h("center"), AlignTo::Frame, has_graphic),
+        align_cmd!("graphics.alignFrame.right", "Right", F, Align::h("right"), AlignTo::Frame, has_graphic),
+        align_cmd!("graphics.alignFrame.top", "Top", F, Align::v("top"), AlignTo::Frame, has_graphic),
+        align_cmd!("graphics.alignFrame.vcenter", "Center Vertically", F, Align::v("center"), AlignTo::Frame, has_graphic),
+        align_cmd!("graphics.alignFrame.bottom", "Bottom", F, Align::v("bottom"), AlignTo::Frame, has_graphic),
+        align_cmd!("graphics.alignGroup.left", "Left", G, Align::h("left"), AlignTo::FrameGroup, has_two_layers),
+        align_cmd!("graphics.alignGroup.hcenter", "Center Horizontally", G, Align::h("center"), AlignTo::FrameGroup, has_two_layers),
+        align_cmd!("graphics.alignGroup.right", "Right", G, Align::h("right"), AlignTo::FrameGroup, has_two_layers),
+        align_cmd!("graphics.alignGroup.top", "Top", G, Align::v("top"), AlignTo::FrameGroup, has_two_layers),
+        align_cmd!("graphics.alignGroup.vcenter", "Center Vertically", G, Align::v("center"), AlignTo::FrameGroup, has_two_layers),
+        align_cmd!("graphics.alignGroup.bottom", "Bottom", G, Align::v("bottom"), AlignTo::FrameGroup, has_two_layers),
+        align_cmd!("graphics.alignSelection.left", "Left", S, Align::h("left"), AlignTo::Selection, has_two_layers),
+        align_cmd!("graphics.alignSelection.hcenter", "Center Horizontally", S, Align::h("center"), AlignTo::Selection, has_two_layers),
+        align_cmd!("graphics.alignSelection.right", "Right", S, Align::h("right"), AlignTo::Selection, has_two_layers),
+        align_cmd!("graphics.alignSelection.top", "Top", S, Align::v("top"), AlignTo::Selection, has_two_layers),
+        align_cmd!("graphics.alignSelection.vcenter", "Center Vertically", S, Align::v("center"), AlignTo::Selection, has_two_layers),
+        align_cmd!("graphics.alignSelection.bottom", "Bottom", S, Align::v("bottom"), AlignTo::Selection, has_two_layers),
         spec("graphics.distributeVertically", "Distribute Vertically", D, None, ALIGN_PARAMS, has_three_layers, |s, p| {
             distribute_layers(s, p, true, false)
         }),
@@ -1077,16 +1119,16 @@ pub fn commands() -> Vec<CommandSpec> {
             "Align Layers",
             &[],
             None,
-            r#"{"clip":id?,"layers":[n]?,"align":"left|hcenter|right|top|vcenter|bottom","to":"frame|group|selection"="frame" (frame: each layer; group: the layers' union; one layer always aligns to the frame)}"#,
+            r#"{"clip":id?,"layers":[n]?,"horizontal":"left|center|right"?,"vertical":"top|center|bottom"? (one or both),"to":"frame|group|selection"="frame" (frame: each layer; group: the layers' union; one layer always aligns to the frame)}"#,
             has_graphic,
             |s, p| {
-                let how = str_p(p, "align").ok_or_else(|| bad("graphics.align", "need `align`"))?.to_string();
+                let how = Align::from_params(p)?;
                 let mode = match str_p(p, "to") {
                     Some("selection") => AlignTo::Selection,
                     Some("group") => AlignTo::FrameGroup,
                     _ => AlignTo::Frame,
                 };
-                align_layers(s, p, &how, mode)
+                align_layers(s, p, how, mode)
             },
         ),
         spec(
