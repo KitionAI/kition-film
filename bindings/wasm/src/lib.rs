@@ -2171,7 +2171,7 @@ pub(crate) mod tests {
         let version = doc.version().unwrap();
         let steps = doc.session.history.undo.len();
         let started = doc
-            .execute("clip.sceneEditDetection", json!({ "clips": [clip], "applyCuts": false, "generateMarkers": true, "sensitivity": 100.0 }))
+            .execute("clip.sceneEditDetection", json!({ "clips": [clip], "applyCuts": false, "generateMarkers": true, "sensitivity": 1.0 }))
             .unwrap();
         let job = started["job"].as_u64().unwrap();
         assert_eq!(doc.session.history.undo.len(), steps, "the command returns before the analysis");

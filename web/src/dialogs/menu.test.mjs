@@ -100,10 +100,10 @@ test("Scene Edit Detection opens on upstream's draft, OK is Analyze and sends up
     ['createSubclips', true],
     ['sensitivity', 87.5],
   ])
-  assert.deepEqual(step, { command: 'clip.sceneEditDetection', params: { applyCuts: false, createSubclips: true, generateMarkers: true, sensitivity: 87.5 } })
+  assert.deepEqual(step, { command: 'clip.sceneEditDetection', params: { applyCuts: false, createSubclips: true, generateMarkers: true, sensitivity: 0.875 } })
   // The slider's range is upstream's 0 to 100.
   const [clamped] = await ok('clip.sceneEditDetection', [['sensitivity', 140]])
-  assert.equal(clamped.params.sensitivity, 100)
+  assert.equal(clamped.params.sensitivity, 1)
   // Nothing chosen: nothing previews, and OK still runs for the engine's own refusal.
   const none = setAll('clip.sceneEditDetection', draft, [['applyCuts', false]], context())
   assert.deepEqual(previewSteps(scene, none, context()), [])
@@ -118,7 +118,7 @@ test("Scene Edit Detection's job preview settles each animation frame with its p
   const handle = preview.handle()
   const draft = setAll('clip.sceneEditDetection', await opened('clip.sceneEditDetection'), [['generateMarkers', true]], context())
   await handle.begin({ kinds: scene.preview, steps: previewSteps(scene, draft, context()), job: scene.job })
-  assert.deepEqual(JSON.parse(engine.named('previewBegin')[0][2]), { applyCuts: true, createSubclips: false, generateMarkers: true, sensitivity: 50 })
+  assert.deepEqual(JSON.parse(engine.named('previewBegin')[0][2]), { applyCuts: true, createSubclips: false, generateMarkers: true, sensitivity: 0.5 })
   assert.equal(preview.get().progress, 0)
   await clock.run()
   await clock.run()

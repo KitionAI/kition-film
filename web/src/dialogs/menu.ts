@@ -7,6 +7,7 @@ import type { FilmBin, FilmInfo, FilmMarker } from '../film.ts'
 import { engineDefaults } from './clip.ts'
 import type { DiffEntry, DiffPartName, PreviewCovers, PreviewDiff } from './preview.ts'
 import { dialogFps, type DialogContext, type DialogSpec, type DialogStep, type Draft, type FieldRow, type Params } from './registry.ts'
+import { ratioOf } from '../displayUnits.ts'
 
 /** A draft's `info` field, as an object. */
 const infoOf = (draft: Draft) => (draft.info && typeof draft.info === 'object' ? (draft.info as Record<string, unknown>) : {})
@@ -45,7 +46,7 @@ const sceneDetect: DialogSpec = {
     { kind: 'check', field: 'applyCuts', label: 'Apply a cut at each detected cut point' },
     { kind: 'check', field: 'createSubclips', label: 'Create a subclip for each detected cut point' },
     { kind: 'check', field: 'generateMarkers', label: 'Generate clip markers at each detected cut point' },
-    // Upstream's `Slider` (0 to 100), a number field with its scrub here.
+    // Upstream's `Slider` (0 to 100), a number field with its scrub here; the engine takes the ratio.
     { kind: 'number', field: 'sensitivity', label: 'Sensitivity:', upstream: ['sceneDetect.sensitivity'], min: 0, max: 100, step: 1, width: 200 },
   ],
   defaults: () => ({ ...SCENE_DETECT }),
@@ -54,7 +55,7 @@ const sceneDetect: DialogSpec = {
     applyCuts: draft.applyCuts === true,
     createSubclips: draft.createSubclips === true,
     generateMarkers: draft.generateMarkers === true,
-    sensitivity: clamp(draft.sensitivity, 0, 100, 50),
+    sensitivity: ratioOf(clamp(draft.sensitivity, 0, 100, 50)),
   }),
   // Nothing chosen to do: nothing to preview; OK still runs, for the engine's "choose at least one".
   previewable: (draft) => draft.applyCuts === true || draft.createSubclips === true || draft.generateMarkers === true,

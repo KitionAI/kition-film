@@ -176,7 +176,7 @@ pub fn description(id: &str) -> &'static str {
             "Toggles Scale to Frame Size on the selected clips: rendered at the frame size rather than their native resolution."
         }
         "clip.sceneEditDetection" => {
-            "Detects shot changes in the selected video `clips` (`sensitivity` 0–100, shortest shot `minShotDuration`, 6 frames by default) and cuts there, and/or makes subclips or markers; `wait` blocks until analysis ends."
+            "Detects shot changes in the selected video `clips` (`sensitivity` a ratio 0–1, shortest shot `minShotDuration`, 6 frames by default) and cuts there, and/or makes subclips or markers; `wait` blocks until analysis ends."
         }
         "clip.setPosterFrame" => "Sets a project `item`'s poster (thumbnail) frame to `time` or its Source playhead.",
         "clip.setTimeInterpolation" => {

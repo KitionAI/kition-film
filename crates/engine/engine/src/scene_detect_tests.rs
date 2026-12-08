@@ -339,7 +339,7 @@ fn detects_the_cuts_of_an_ffmpeg_concat_and_cuts_linked_audio() {
     s.project = Arc::new(p);
     s.reset_kdm();
     select_v1(&mut s);
-    for sensitivity in [20.0, 50.0, 80.0] {
+    for sensitivity in [0.2, 0.5, 0.8] {
         let r = s
             .execute("clip.sceneEditDetection", json!({"wait": true, "applyCuts": false, "generateMarkers": true, "sensitivity": sensitivity}))
             .unwrap();

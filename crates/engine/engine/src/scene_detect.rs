@@ -1,6 +1,6 @@
 //! Clip ▸ Scene Edit Detection…
 //!
-//! `clip.sceneEditDetection {clips?, sensitivity=50, minShotDuration={"frames": 6}, applyCuts=true,
+//! `clip.sceneEditDetection {clips?, sensitivity=0.5, minShotDuration={"frames": 6}, applyCuts=true,
 //! createSubclips=false, generateMarkers=false, wait=false}` analyses the selected timeline video
 //! clips in a background job (`job.list` shows the progress, `job.cancel` stops it without
 //! changing anything). Every sequence frame of each clip is decoded at reduced size and compared
@@ -31,7 +31,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         label: "Scene Edit Detection…",
         menu: &["Clip"],
         shortcut: None,
-        params: r#"{"clips":[id]?,"sensitivity":0..100=50,"minShotDuration":ticks? (6 frames; shorter shots join the one before),"applyCuts":bool=true,"createSubclips":bool=false,"generateMarkers":bool=false,"wait":bool=false}"#,
+        params: r#"{"clips":[id]?,"sensitivity":ratio=0.5 (0 only the most obvious cuts … 1 also subtle ones),"minShotDuration":ticks? (6 frames; shorter shots join the one before),"applyCuts":bool=true,"createSubclips":bool=false,"generateMarkers":bool=false,"wait":bool=false}"#,
         enabled: has_video_selection,
         run: detect,
         journal: true,
@@ -113,8 +113,7 @@ fn detect(s: &mut Session, p: &Value) -> Result<Value> {
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
     let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
     let fd = q.settings.frame_rate.frame_duration();
-    let opts =
-        SceneOptions { sensitivity: f64_p(p, "sensitivity").unwrap_or(50.0).clamp(0.0, 100.0) as f32, min_shot_frames: min_shot_frames(p, fd)? };
+    let opts = SceneOptions { sensitivity: f64_p(p, "sensitivity").unwrap_or(0.5).clamp(0.0, 1.0) as f32, min_shot_frames: min_shot_frames(p, fd)? };
     let apply = SceneApply {
         cuts: bool_p(p, "applyCuts").unwrap_or(true),
         subclips: bool_p(p, "createSubclips").unwrap_or(false),

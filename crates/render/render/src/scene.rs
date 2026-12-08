@@ -70,7 +70,7 @@ pub fn difference(a: &Signature, b: &Signature) -> f32 {
 /// Detection settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneOptions {
-    /// 0 (only the most obvious cuts) … 100 (also subtle ones). Default 50.
+    /// A ratio: 0 (only the most obvious cuts) … 1 (also subtle ones). Default 0.5.
     pub sensitivity: f32,
     /// Shortest shot kept, in frames (a cut closer than this to the previous one is ignored).
     pub min_shot_frames: usize,
@@ -78,14 +78,14 @@ pub struct SceneOptions {
 
 impl Default for SceneOptions {
     fn default() -> Self {
-        SceneOptions { sensitivity: 50.0, min_shot_frames: 6 }
+        SceneOptions { sensitivity: 0.5, min_shot_frames: 6 }
     }
 }
 
 impl SceneOptions {
     /// The absolute difference a cut must exceed.
     pub fn threshold(&self) -> f32 {
-        let s = self.sensitivity.clamp(0.0, 100.0) / 100.0;
+        let s = self.sensitivity.clamp(0.0, 1.0);
         0.45 - 0.33 * s
     }
 }
@@ -202,7 +202,7 @@ mod tests {
         let cuts = run(&[(0, 20), (1, 15), (2, 25), (3, 12), (0, 10)], &SceneOptions::default());
         assert_eq!(cuts, vec![20, 35, 60, 72]);
         // one continuous moving shot: no cuts at any sensitivity
-        for s in [0.0, 50.0, 100.0] {
+        for s in [0.0, 0.5, 1.0] {
             assert!(run(&[(2, 60)], &SceneOptions { sensitivity: s, ..Default::default() }).is_empty(), "sensitivity {s}");
         }
     }
@@ -232,8 +232,8 @@ mod tests {
         let diff = d.diffs()[15];
         assert!(diff > 0.1 && diff < 0.4, "subtle diff {diff}");
         assert!(d.cuts(&SceneOptions { sensitivity: 0.0, ..Default::default() }).is_empty());
-        assert_eq!(d.cuts(&SceneOptions { sensitivity: 100.0, ..Default::default() }), vec![15]);
-        assert!(SceneOptions { sensitivity: 100.0, ..Default::default() }.threshold() < SceneOptions::default().threshold());
+        assert_eq!(d.cuts(&SceneOptions { sensitivity: 1.0, ..Default::default() }), vec![15]);
+        assert!(SceneOptions { sensitivity: 1.0, ..Default::default() }.threshold() < SceneOptions::default().threshold());
     }
 
     #[test]

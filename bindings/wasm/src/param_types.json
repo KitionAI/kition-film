@@ -115,6 +115,15 @@
    "type": "integer"
   }
  },
+ "clip.sceneEditDetection": {
+  "sensitivity": {
+   "description": "0 only the most obvious cuts to 1 also subtle ones",
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1,
+   "unit": "ratio"
+  }
+ },
  "clip.synchronize": {
   "reference": {
    "description": "clip?",

@@ -1046,7 +1046,7 @@ mod tests {
             let leader = doc.execute("item.newCountingLeader", json!({})).unwrap()["item"].as_u64().unwrap();
             doc.execute("timeline.place", json!({ "item": leader, "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
             let clip = clip_at(&doc, 0, 0);
-            let params = json!({ "clips": [clip], "applyCuts": false, "generateMarkers": true, "sensitivity": 100.0 });
+            let params = json!({ "clips": [clip], "applyCuts": false, "generateMarkers": true, "sensitivity": 1.0 });
             let before = untouched(&mut doc, Some(dir));
             let started = doc.preview_begin("clip.sceneEditDetection", params.clone()).unwrap();
             let frames = started["frames"].as_u64().unwrap();
