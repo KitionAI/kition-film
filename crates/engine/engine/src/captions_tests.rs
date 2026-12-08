@@ -39,8 +39,8 @@ fn captions_import_edit_export_and_burn_in() {
     assert_eq!(s.active_sequence().unwrap().caption_tracks[0].captions.len(), 3);
     s.execute("caption.merge", json!({"captions": [second.0, right.0]})).unwrap();
     assert_eq!(s.active_sequence().unwrap().caption_tracks[0].captions.len(), 2);
-    s.execute("caption.trim", json!({"caption": second.0, "edge": "out", "delta": s.sequence_rate().tick_of(12).0})).unwrap();
-    s.execute("caption.move", json!({"captions": [second.0], "delta": s.sequence_rate().tick_of(24).0})).unwrap();
+    s.execute("caption.trim", json!({"caption": second.0, "edge": "out", "delta": {"frames": 12}})).unwrap();
+    s.execute("caption.move", json!({"captions": [second.0], "delta": {"frames": 24}})).unwrap();
     s.execute("playhead.set", json!({"time": {"seconds": 8.0}})).unwrap();
     let r = s.execute("caption.add", json!({"text": "Added"})).unwrap();
     let added = ClipId(r["caption"].as_u64().unwrap());

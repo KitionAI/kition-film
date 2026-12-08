@@ -82,10 +82,11 @@ Commands by namespace (the part of the id before the first dot):
 
 ### Time and addressing
 
-- **Ticks:** times in the project are ticks, 254,016,000,000 per second. Many commands take
-  `"seconds"` instead (`timeline.place { "seconds": 2 }`, `item.newColorMatte { "seconds": 2 }`);
-  use seconds where the schema offers them. Times in diagnostics and their fixes are ticks: pass
-  them on unchanged.
+- **Ticks:** times in the project are ticks, 254,016,000,000 per second. Every time and duration a
+  command takes is also written `{ "seconds": 2 }` (the nearest tick) or `{ "frames": 12 }` (whole
+  frames at the rate of the sequence the command acts on): `timeline.place { "time": { "seconds": 2 } }`,
+  `item.newColorMatte { "duration": { "seconds": 2 } }`, `timeline.trim { "delta": { "frames": -3 } }`.
+  Answers are always ticks. Times in diagnostics and their fixes are ticks: pass them on unchanged.
 - **Tracks** are named `V1`, `V2`, … and `A1`, `A2`, … in commands, counted from 1. Their display
   names ("Video 1") are not accepted.
 - **Ids:** items and clips have numeric ids. Commands answer the ids they make
@@ -311,13 +312,13 @@ schema says which.
 On a new project, `film_check` answers `film.empty-sequence` for `Sequence 01` (`sequence:7`).
 
 ```json
-film_run { "path": "edit.kfilm", "steps": [{ "command": "item.newColorMatte", "params": { "color": "#1f4e8c", "seconds": 2 } }] }
+film_run { "path": "edit.kfilm", "steps": [{ "command": "item.newColorMatte", "params": { "color": { "rgb": "#1F4E8C" }, "duration": { "seconds": 2 } } }] }
 ```
 
 It answers `{ "item": 8 }`. Place that item:
 
 ```json
-film_run { "path": "edit.kfilm", "steps": [{ "command": "timeline.place", "params": { "item": 8, "track": "V1", "seconds": 0 } }] }
+film_run { "path": "edit.kfilm", "steps": [{ "command": "timeline.place", "params": { "item": 8, "track": "V1", "time": 0 } }] }
 ```
 
 It answers `{ "clips": [9] }`, and `film_check` then answers `the kit found nothing wrong`.

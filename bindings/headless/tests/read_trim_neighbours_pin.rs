@@ -39,7 +39,7 @@ async fn rolling_a_cut_retains_the_transition_start_it_assigns() {
     let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
     let left = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
     let right = doc.execute("timeline.razor", json!({"clip":left,"time":SECOND})).unwrap()["clips"][0].clone();
-    doc.execute("sequence.applyVideoTransition", json!({"clip":right,"edge":"in","duration":84_756_672_000i64})).unwrap();
+    doc.execute("sequence.applyVideoTransition", json!({"clip":right,"edge":"in","duration":{"frames":8}})).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
     let (_, basis) = f.inspect().await;

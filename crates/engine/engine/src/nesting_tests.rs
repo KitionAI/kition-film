@@ -231,7 +231,7 @@ fn a_nest_keeps_its_length_when_its_sequence_gets_shorter() {
     assert_eq!(with_mix.channels, without_mix.channels, "nothing to hear past the contents");
     s.execute("clip.enable", json!({})).unwrap();
     // it cannot be trimmed out further, and trimming the empty part off leaves a sound nest
-    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": s.sequence_rate().tick_of(12).0})).ok();
+    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": {"frames": 12}})).ok();
     assert!(nest_clip(&s, nest).duration <= whole.duration, "no more empty time is added");
     let back = nest_clip(&s, nest).duration - first;
     s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": -back.0})).unwrap();
@@ -261,9 +261,9 @@ fn a_nest_can_be_trimmed_out_to_reveal_what_its_sequence_gained() {
     // the nest did not grow by itself
     assert_eq!(nest_clip(&s, nest).range(), whole.range());
     // trimming reveals the new material, up to the end of the contents and no further
-    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": s.sequence_rate().tick_of(10).0})).unwrap();
+    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": {"frames": 10}})).unwrap();
     assert_eq!(nest_clip(&s, nest).duration, whole.duration + rate.tick_of(10));
-    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": s.sequence_rate().tick_of(500).0})).ok();
+    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": {"frames": 500}})).ok();
     let c = nest_clip(&s, nest);
     assert_eq!(c.duration, whole.duration + rate.tick_of(48));
     assert_eq!(s.project.nest_overhang(&c), None);

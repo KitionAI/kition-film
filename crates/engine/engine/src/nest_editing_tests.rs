@@ -174,7 +174,7 @@ fn match_frame_on_a_nest_loads_the_nested_sequence_at_the_frame_it_shows() {
     s.execute("sequence.matchFrame", json!({})).unwrap();
     assert_eq!((s.state.source_item, s.state.source_playhead), (Some(nested), rate.tick_of(9)));
     // trimmed in by 5 frames: the same timeline frame now shows frame 9 still, 4 frames into the clip
-    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "in", "delta": s.sequence_rate().tick_of(5).0})).unwrap();
+    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "in", "delta": {"frames": 5}})).unwrap();
     s.set_playhead(clip(&s).start + rate.tick_of(4));
     s.execute("sequence.matchFrame", json!({})).unwrap();
     assert_eq!(s.state.source_playhead, rate.tick_of(9));

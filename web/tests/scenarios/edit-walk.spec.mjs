@@ -50,9 +50,9 @@ for (const [num, den, seed] of [[24, 1, 0x241], [25, 1, 0x251], [30000, 1001, 0x
         if (kind === 0 && clip.duration >= 3 * frame) {
           command = 'sequence.addEdit'; params = { time: clip.start + Math.floor(clip.duration / frame / 2) * frame }
         } else if (kind === 1 && clip.duration >= 2 * frame) {
-          command = 'timeline.trim'; params = { clip: clip.clip, edge: 'out', mode: 'regular', delta: -frame }
+          command = 'timeline.trim'; params = { clip: clip.clip, edge: 'out', mode: 'regular', delta: { frames: -1 } }
         } else if (kind === 2) {
-          command = 'timeline.slip'; params = { clip: clip.clip, delta: next(2) ? frame : -frame }
+          command = 'timeline.slip'; params = { clip: clip.clip, delta: { frames: next(2) ? 1 : -1 } }
         } else if (kind === 3) {
           command = 'marker.add'; params = { time: next(96) * frame, name: `Seed ${seed} mark ${index}`, target: 'program' }
         } else {

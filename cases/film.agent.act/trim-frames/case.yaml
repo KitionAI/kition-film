@@ -2,8 +2,8 @@ format: 1
 id: film.agent.act/trim-frames
 feature: film.agent.act
 intent: >-
-  The agent trims a clip to an exact length in frames, converting the frames to ticks at the
-  sequence's frame rate rather than guessing seconds; the clip keeps its start.
+  The agent trims a clip to an exact length in frames, giving the delta as a frame count
+  ({"frames": n}, or converting it to ticks) rather than seconds; the clip keeps its start.
 layer: eval
 source:
   kind: synthetic
@@ -31,6 +31,6 @@ expected:
       details.sequence.video.0.items.0.sourceIn: 0
 solution:
   - tool: film_run
-    args: { path: edit.kfilm, steps: [{ command: timeline.trim, params: { clip: 9, edge: out, delta: -254270016000 } }] }
+    args: { path: edit.kfilm, steps: [{ command: timeline.trim, params: { clip: 9, edge: out, delta: { frames: -24 } } }] }
 since: "2026-11-17"
 timeout_s: 600

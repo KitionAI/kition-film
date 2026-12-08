@@ -1274,13 +1274,15 @@ fn param_types() -> &'static serde_json::Map<String, serde_json::Value> {
     TYPES.get_or_init(|| serde_json::from_str(include_str!("param_types.json")).unwrap_or_default())
 }
 
-/// A time or duration parameter's schema: the shared `kdm.Tick`, ticks (254,016,000,000 a second)
-/// or `{"seconds": x}`, the nearest tick. Reads answer ticks.
+/// A time or duration parameter's schema: the shared `kdm.Tick`, ticks (254,016,000,000 a second),
+/// `{"seconds": x}`, the nearest tick, or `{"frames": n}`, whole frames at the frame rate of the
+/// sequence the command acts on. Reads answer ticks.
 pub(crate) fn tick_schema() -> Value {
     json!({
         "oneOf": [
             { "type": "integer", "unit": "tick", "description": "ticks, 254016000000 a second" },
-            { "type": "object", "additionalProperties": false, "properties": { "seconds": { "type": "number", "unit": "seconds", "required": true } } }
+            { "type": "object", "additionalProperties": false, "properties": { "seconds": { "type": "number", "unit": "seconds", "required": true } } },
+            { "type": "object", "additionalProperties": false, "properties": { "frames": { "type": "integer", "unit": "frame", "required": true, "description": "whole frames at the sequence's frame rate" } } }
         ]
     })
 }

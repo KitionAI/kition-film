@@ -99,7 +99,7 @@ fn n04_regular_trim_shortens_linked_picture_and_sound_by_exactly_twenty_four_fra
     let mut doc = fixture();
     let before = sequence(&doc);
     let clip = before["video"][0]["items"][0]["clip"].clone();
-    run(&mut doc, "timeline.trim", json!({"clip": clip, "edge": "out", "mode": "regular", "delta": -24 * FRAME}));
+    run(&mut doc, "timeline.trim", json!({"clip": clip, "edge": "out", "mode": "regular", "delta": {"frames": -24}}));
     let after = sequence(&doc);
     for kind in ["video", "audio"] {
         assert_eq!(after[kind][0]["items"][0]["duration"], 72 * FRAME);
@@ -115,16 +115,16 @@ fn n04_regular_trim_shortens_linked_picture_and_sound_by_exactly_twenty_four_fra
 #[test]
 fn n05_bad_trim_and_move_parameters_never_panic_or_damage_the_project() {
     let cases = [
-        ("timeline.trim", json!({"edge": "out", "delta": i64::MAX})),
-        ("timeline.trim", json!({"edge": "in", "delta": i64::MIN})),
-        ("timeline.trim", json!({"edge": "bad", "delta": -FRAME})),
-        ("timeline.trim", json!({"mode": "bad", "delta": -FRAME})),
-        ("timeline.trim", json!({"edge": true, "delta": -FRAME})),
-        ("timeline.trim", json!({"delta": "12"})),
+        ("timeline.trim", json!({"edge": "out", "delta": {"frames": i64::MAX}})),
+        ("timeline.trim", json!({"edge": "in", "delta": {"frames": i64::MIN}})),
+        ("timeline.trim", json!({"edge": "bad", "delta": {"frames": -1}})),
+        ("timeline.trim", json!({"mode": "bad", "delta": {"frames": -1}})),
+        ("timeline.trim", json!({"edge": true, "delta": {"frames": -1}})),
+        ("timeline.trim", json!({"delta": {"frames": "12"}})),
         ("timeline.trim", json!({"delta": false})),
-        ("timeline.slip", json!({"delta": i64::MAX})),
-        ("timeline.slide", json!({"delta": i64::MIN})),
-        ("timeline.rateStretch", json!({"edge": "bad", "delta": -FRAME})),
+        ("timeline.slip", json!({"delta": {"frames": i64::MAX}})),
+        ("timeline.slide", json!({"delta": {"frames": i64::MIN}})),
+        ("timeline.rateStretch", json!({"edge": "bad", "delta": {"frames": -1}})),
         ("timeline.move", json!({"moves": [{"clip": 999999, "track": "V1", "time": i64::MAX}]})),
     ];
     for (command, mut params) in cases {

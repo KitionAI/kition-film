@@ -55,7 +55,7 @@
         "importOptions": {"description":"Local media import, analysis and label options consumed by import dispatch.","premiseOnly":true},
         "voiceoverOptions": {"description":"Recording settings, input hardware and active take used by voice-over commands.","premiseOnly":true},
         "binNames": {"description":"Distinct child-bin names used to choose an unused default bin name.","premiseOnly":true},
-        "subclipOptions": {"description":"Still-image duration and unit used for default subclip ranges.","premiseOnly":true},
+        "subclipOptions": {"description":"The Still Image Default Duration used for default subclip ranges.","premiseOnly":true},
         "itemIds": {"description":"Ordered project item identities selected by Select All Project Items.","premiseOnly":true},
         "renameSelection": {"description":"First timeline clip used by an implicit rename.","premiseOnly":true,"onDemand":true},
         "interpolationSelection": {"description":"Timeline clips used by implicit time interpolation.","premiseOnly":true,"onDemand":true},

@@ -590,7 +590,7 @@ pub const ROWS: &[Row] = &[
         command: "caption.move",
         path: "delta",
         resolves: "caption/captions IDs; absent caption_selection; absent first track caption under playhead (including disabled/locked tracks)",
-        reads: "each owner.locked; selected start,duration; all nonmoving peers ranges for overlap and clamp; assigned start; sequence frameRate",
+        reads: "each owner.locked; selected start,duration; all nonmoving peers ranges for overlap and clamp; assigned start; sequence frameRate for a delta in frames",
         editor: "part,selection(caption),time",
         writes: "selected starts,sorted track lists",
         proof: "captions.rs (commands); edit/captions.rs (move_captions)",

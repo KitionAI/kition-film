@@ -85,7 +85,7 @@ async fn caption_trim_reads_neighbour_time_and_does_not_read_neighbour_text() {
             ("caption.setText", json!({"caption":b,"text":"colleague"}))
         }]);
         let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"caption.trim","params":{"caption":a,"edge":"out","delta":1_271_350_080_000i64}}]}))
+            .call("run", json!({"basis":basis,"steps":[{"command":"caption.trim","params":{"caption":a,"edge":"out","delta":{"frames":120}}}]}))
             .await;
         if timing {
             assert_eq!(answer.unwrap_err()["error"]["code"], "conflict");

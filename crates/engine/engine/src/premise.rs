@@ -902,7 +902,7 @@ impl Session {
                         out.push(Premise { id: item, fields: Some(fields), positions: Some(Vec::new()) });
                     } else if command == "caption.add" || command == "caption.trim" || command == "caption.setTimes" || command == "caption.move" {
                         let mut fields = Vec::new();
-                        if command != "caption.move" || params.get("delta").and_then(Value::as_i64).is_none() {
+                        if command != "caption.move" || params.get("delta").is_none_or(kition_film_time::Tick::is_frame_count) {
                             fields.push("sequence.settings.settings.frameRate".to_owned());
                         }
                         let track = crate::captions::track_param(self, params);
@@ -994,6 +994,22 @@ impl Session {
         }
         if command == "sequence.addEditAllTracks" {
             out.extend(item.map(|item| Premise::content(item, &["sequence.captionTracks", "sequence.captions"])));
+        }
+        // A time given as a count of frames, `{"frames": n}`, is resolved at the open sequence's
+        // frame rate (`commands::settle_tick_params`): the call reads that rate. (On the Source
+        // monitor it counts the media's frames.)
+        const RATE: &str = "sequence.settings.settings.frameRate";
+        if program
+            && let Some(item) = item
+            && crate::commands::find(command).is_some_and(|spec| {
+                crate::commands::tick_keys(spec.params).iter().any(|key| {
+                    !crate::commands::OWN_FRAME_RATE.contains(&(command, key.as_str()))
+                        && params.get(key).is_some_and(kition_film_time::Tick::is_frame_count)
+                })
+            })
+            && !out.iter().any(|premise| premise.id == item && premise.fields.as_ref().is_none_or(|fields| fields.iter().any(|field| field == RATE)))
+        {
+            out.push(Premise::content(item, &[RATE]));
         }
         out
     }

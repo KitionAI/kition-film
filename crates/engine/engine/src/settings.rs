@@ -403,13 +403,9 @@ impl Default for MemoryPrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct TimelinePrefs {
-    pub video_transition_duration: f64,
-    /// `frames` | `seconds`.
-    pub video_transition_unit: String,
-    pub audio_transition_duration: f64,
-    pub audio_transition_unit: String,
-    pub still_image_duration: f64,
-    pub still_image_unit: String,
+    pub video_transition_duration: DefaultDuration,
+    pub audio_transition_duration: DefaultDuration,
+    pub still_image_duration: DefaultDuration,
     /// "Timeline Playback Auto-Scrolling": `noScroll` | `pageScroll` | `smoothScroll`.
     pub auto_scroll: String,
     /// "Timeline Mouse Scrolling": `vertical` | `horizontal`.
@@ -433,12 +429,9 @@ pub struct TimelinePrefs {
 impl Default for TimelinePrefs {
     fn default() -> Self {
         Self {
-            video_transition_duration: 30.0,
-            video_transition_unit: "frames".into(),
-            audio_transition_duration: 1.0,
-            audio_transition_unit: "seconds".into(),
-            still_image_duration: 5.0,
-            still_image_unit: "seconds".into(),
+            video_transition_duration: DefaultDuration::Frames(30),
+            audio_transition_duration: DefaultDuration::Seconds(1.0),
+            still_image_duration: DefaultDuration::Seconds(5.0),
             auto_scroll: "pageScroll".into(),
             mouse_scrolling: "vertical".into(),
             mono_media_tracks: "useFile".into(),
@@ -458,23 +451,98 @@ impl Default for TimelinePrefs {
     }
 }
 
-fn duration_in(value: f64, unit: &str, rate: FrameRate) -> Tick {
-    let d = if unit == "frames" { rate.tick_of(value.max(1.0).round() as i64) } else { rate.snap_nearest(Tick::from_seconds_f64(value.max(0.0))) };
-    d.max(rate.frame_duration())
+/// A default duration setting (Settings ▸ Timeline), stored in one of the three forms a time
+/// parameter takes: ticks (a JSON integer), `{"seconds": x}`, or `{"frames": n}`, whole frames that
+/// follow the rate of the sequence the duration is used in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DefaultDuration {
+    Ticks(Tick),
+    Seconds(f64),
+    Frames(i64),
+}
+
+impl DefaultDuration {
+    /// The longest default duration, an hour (or 100,000 frames), and the shortest, 0.01 seconds
+    /// (or one frame).
+    const MAX_SECONDS: f64 = 3600.0;
+    const MIN_SECONDS: f64 = 0.01;
+    const MAX_FRAMES: i64 = 100_000;
+
+    /// Reads a stored or given value; `None` when it is none of the three forms.
+    pub fn from_value(v: &Value) -> Option<Self> {
+        if let Some(members) = v.as_object() {
+            if members.len() != 1 {
+                return None;
+            }
+            if let Some(seconds) = members.get("seconds") {
+                return seconds.as_f64().filter(|x| x.is_finite()).map(DefaultDuration::Seconds);
+            }
+            // A whole number of frames; `1e9` written as a number without a fraction counts.
+            let frames = members.get("frames")?;
+            return frames
+                .as_i64()
+                .or_else(|| frames.as_f64().filter(|x| x.is_finite() && x.fract() == 0.0).map(|x| x.clamp(i64::MIN as f64, i64::MAX as f64) as i64))
+                .map(DefaultDuration::Frames);
+        }
+        Tick::from_param(v).ok().map(DefaultDuration::Ticks)
+    }
+
+    pub fn to_value(self) -> Value {
+        match self {
+            DefaultDuration::Ticks(t) => json!(t.0),
+            DefaultDuration::Seconds(x) => json!({ "seconds": x }),
+            DefaultDuration::Frames(n) => json!({ "frames": n }),
+        }
+    }
+
+    /// Kept within its range: 0.01 seconds to an hour, or one to 100,000 frames.
+    pub fn clamped(self) -> Self {
+        match self {
+            DefaultDuration::Ticks(t) => {
+                DefaultDuration::Ticks(t.clamp(Tick::from_seconds_f64(Self::MIN_SECONDS), Tick::from_seconds_f64(Self::MAX_SECONDS)))
+            }
+            DefaultDuration::Seconds(x) => DefaultDuration::Seconds(x.clamp(Self::MIN_SECONDS, Self::MAX_SECONDS)),
+            DefaultDuration::Frames(n) => DefaultDuration::Frames(n.clamp(1, Self::MAX_FRAMES)),
+        }
+    }
+
+    /// The duration in a sequence at `rate`: whole frames, at least one.
+    pub fn at(self, rate: FrameRate) -> Tick {
+        let d = match self.clamped() {
+            DefaultDuration::Frames(n) => rate.tick_of(n),
+            DefaultDuration::Seconds(x) => rate.snap_nearest(Tick::from_seconds_f64(x)),
+            DefaultDuration::Ticks(t) => rate.snap_nearest(t),
+        };
+        d.max(rate.frame_duration())
+    }
+}
+
+impl Serialize for DefaultDuration {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        self.to_value().serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for DefaultDuration {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        let v = Value::deserialize(d)?;
+        DefaultDuration::from_value(&v)
+            .ok_or_else(|| serde::de::Error::custom(format!("a default duration is ticks, {{\"seconds\": x}} or {{\"frames\": n}}, not {v}")))
+    }
 }
 
 impl TimelinePrefs {
     /// "Still Image Default Duration" at a sequence rate (whole frames, at least one).
     pub fn still_duration(&self, rate: FrameRate) -> Tick {
-        duration_in(self.still_image_duration, &self.still_image_unit, rate)
+        self.still_image_duration.at(rate)
     }
     /// "Video Transition Default Duration".
     pub fn video_transition_duration(&self, rate: FrameRate) -> Tick {
-        duration_in(self.video_transition_duration, &self.video_transition_unit, rate)
+        self.video_transition_duration.at(rate)
     }
     /// "Audio Transition Default Duration".
     pub fn audio_transition_duration(&self, rate: FrameRate) -> Tick {
-        duration_in(self.audio_transition_duration, &self.audio_transition_unit, rate)
+        self.audio_transition_duration.at(rate)
     }
 }
 
@@ -520,10 +588,8 @@ pub enum Kind {
     },
     /// One of (value, label).
     Choice(&'static [(&'static str, &'static str)]),
-    /// A number whose unit is the choice field `unit_key` (`frames` / `seconds`).
-    Duration {
-        unit_key: &'static str,
-    },
+    /// A default duration ([`DefaultDuration`]): ticks, `{"seconds": x}` or `{"frames": n}`.
+    Duration,
     /// Free text.
     Text,
     /// A folder; empty = the default location.
@@ -663,7 +729,6 @@ const AUTO_SCROLL: &[(&str, &str)] = &[("noScroll", "No Scroll"), ("pageScroll",
 const MOUSE_SCROLL: &[(&str, &str)] = &[("vertical", "Vertical"), ("horizontal", "Horizontal")];
 const HW_DECODE: &[(&str, &str)] = &[("auto", "Auto"), ("off", "Off")];
 const TRACKS: &[(&str, &str)] = &[("useFile", "Use File"), ("mono", "Mono"), ("stereo", "Stereo"), ("5.1", "5.1"), ("adaptive", "Adaptive")];
-pub const DURATION_UNITS: &[(&str, &str)] = &[("frames", "Frames"), ("seconds", "Seconds")];
 
 /// The Settings categories in order (Plugins is a stub).
 pub fn categories() -> &'static [Category] {
@@ -999,19 +1064,9 @@ static CATEGORIES: &[Category] = &[
         id: "timeline",
         title: "Timeline",
         rows: &[
-            f(
-                "timeline.videoTransitionDuration",
-                "Video Transition Default Duration",
-                Kind::Duration { unit_key: "timeline.videoTransitionUnit" },
-                true,
-            ),
-            f(
-                "timeline.audioTransitionDuration",
-                "Audio Transition Default Duration",
-                Kind::Duration { unit_key: "timeline.audioTransitionUnit" },
-                true,
-            ),
-            f("timeline.stillImageDuration", "Still Image Default Duration", Kind::Duration { unit_key: "timeline.stillImageUnit" }, true),
+            f("timeline.videoTransitionDuration", "Video Transition Default Duration", Kind::Duration, true),
+            f("timeline.audioTransitionDuration", "Audio Transition Default Duration", Kind::Duration, true),
+            f("timeline.stillImageDuration", "Still Image Default Duration", Kind::Duration, true),
             f("timeline.autoScroll", "Timeline Playback Auto-Scrolling", Kind::Choice(AUTO_SCROLL), true),
             f("timeline.mouseScrolling", "Timeline Mouse Scrolling", Kind::Choice(MOUSE_SCROLL), true),
             Row::Group(
@@ -1076,7 +1131,6 @@ pub fn field(key: &str) -> Option<Field> {
 pub fn validate(key: &str, v: &Value) -> std::result::Result<(), String> {
     let kind = match field(key) {
         Some(f) => f.kind,
-        None if is_unit_key(key) => Kind::Choice(DURATION_UNITS),
         None if key.starts_with("labels.colors.") && key.ends_with(".color") => Kind::Color,
         None => return Ok(()),
     };
@@ -1094,6 +1148,9 @@ pub fn validate(key: &str, v: &Value) -> std::result::Result<(), String> {
             }
         }
         Kind::Color if v.as_str().and_then(parse_hex).is_none() => Err(format!("`{key}` must be a colour like \"#2f6bdf\"")),
+        Kind::Duration if DefaultDuration::from_value(v).is_none() => {
+            Err(format!("`{key}` is a duration: ticks, {{\"seconds\": x}} or {{\"frames\": n}}, not {v}"))
+        }
         _ => Ok(()),
     }
 }
@@ -1112,25 +1169,15 @@ pub fn folder_refused(key: &str) -> String {
     )
 }
 
-/// Whether `key` is the unit (`frames` / `seconds`) of a duration field.
-pub fn is_unit_key(key: &str) -> bool {
-    fields().iter().any(|(_, f)| matches!(f.kind, Kind::Duration { unit_key } if unit_key == key))
+/// Whether preference `key` is a default duration ([`Kind::Duration`]): one value, even when it is
+/// written `{"seconds": x}` or `{"frames": n}`.
+pub fn is_duration(key: &str) -> bool {
+    field(key).is_some_and(|f| matches!(f.kind, Kind::Duration))
 }
 
 /// Repair a preferences value in place against the schema: unknown choices and bad colours go back
 /// to their defaults, numbers are clamped to their ranges.
 pub fn sanitize(v: &mut Value, defaults: &Value) {
-    for (_, f) in fields() {
-        if let Kind::Duration { unit_key } = f.kind {
-            let ptr = format!("/{}", unit_key.replace('.', "/"));
-            let def = defaults.pointer(&ptr).cloned().unwrap_or(json!("seconds"));
-            if let Some(slot) = v.pointer_mut(&ptr)
-                && validate(unit_key, slot).is_err()
-            {
-                *slot = def;
-            }
-        }
-    }
     for (_, f) in fields() {
         let path: Vec<&str> = f.key.split('.').collect();
         let Some(slot) = path.iter().try_fold(&mut *v, |v, k| v.get_mut(*k)) else { continue };
@@ -1147,18 +1194,10 @@ pub fn sanitize(v: &mut Value, defaults: &Value) {
                 Some(x) => *slot = json!(x.clamp(min, max)),
                 None => *slot = def,
             },
-            Kind::Duration { unit_key } => {
-                let ptr = format!("/{}", unit_key.replace('.', "/"));
-                let unit = v.pointer(&ptr).or(defaults.pointer(&ptr)).and_then(Value::as_str).unwrap_or("seconds").to_string();
-                let Some(slot) = path.iter().try_fold(&mut *v, |v, k| v.get_mut(*k)) else { continue };
-                let max = if unit == "frames" { 100_000.0 } else { 3600.0 };
-                let min = if unit == "frames" { 1.0 } else { 0.01 };
-                match slot.as_f64().filter(|x| x.is_finite()) {
-                    Some(x) if unit == "frames" => *slot = json!(x.round().clamp(min, max)),
-                    Some(x) => *slot = json!(x.clamp(min, max)),
-                    None => *slot = def,
-                }
-            }
+            Kind::Duration => match DefaultDuration::from_value(slot) {
+                Some(d) => *slot = d.clamped().to_value(),
+                None => *slot = def,
+            },
             _ => {}
         }
     }
@@ -1429,7 +1468,7 @@ fn kind_json(k: Kind) -> Value {
         Kind::Int { min, max, unit } => json!({"type": "int", "min": min, "max": max, "unit": unit}),
         Kind::Float { min, max, decimals, unit } => json!({"type": "float", "min": min, "max": max, "decimals": decimals, "unit": unit}),
         Kind::Choice(o) => json!({"type": "choice", "choices": o.iter().map(|(v, l)| json!({"value": v, "label": l})).collect::<Vec<_>>()}),
-        Kind::Duration { unit_key } => json!({"type": "duration", "unitKey": unit_key}),
+        Kind::Duration => json!({"type": "duration", "unit": "tick"}),
         Kind::Text => json!({"type": "text"}),
         Kind::Path => json!({"type": "path"}),
         Kind::Color => json!({"type": "color"}),

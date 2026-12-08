@@ -37,7 +37,7 @@ export function TransitionDurationDialog({ id, film, invoke, onClose, phrase }: 
   const limit = alignedMaxFrames(found.info, found.clips, alignment, frame)
   const ok = async () => {
     const align = alignment !== 'custom' && alignment !== initial ? alignment : undefined
-    const command = durationCommand(found.info, found.kind, Math.min(limit, Math.max(1, frames)), frame, align)
+    const command = durationCommand(found.info, found.kind, Math.min(limit, Math.max(1, frames)), align)
     onClose()
     if (!command) return
     await invoke(command.id, command.params)

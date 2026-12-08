@@ -365,9 +365,7 @@ fn automate_to_sequence_places_clips_with_overlap_and_transitions() {
     s.execute("project.select", json!({"items": ids.iter().map(|i| i.0).collect::<Vec<_>>()})).unwrap();
     assert!(s.is_enabled("clip.automateToSequence"));
     let n_undo = s.history.undo.len();
-    let r = s
-        .execute("clip.automateToSequence", json!({"ordering": "selection", "method": "overwrite", "overlap": s.sequence_rate().tick_of(12).0}))
-        .unwrap();
+    let r = s.execute("clip.automateToSequence", json!({"ordering": "selection", "method": "overwrite", "overlap": {"frames": 12}})).unwrap();
     assert_eq!(s.history.undo.len(), n_undo + 1, "one undo step");
     assert_eq!(r["placed"], 3);
     let q = s.active_sequence().unwrap();

@@ -302,11 +302,11 @@ async fn a_slip_of_the_clip_under_the_time_is_refused_and_a_trim_clear_of_it_app
         let f = Fixture::new(CLIPS);
         let (sequence, _) = f.inspect().await;
         let mine = v1(&sequence)[2];
-        f.colleague(&[("timeline.trim", json!({ "clip": mine, "edge": "out", "mode": "regular", "delta": -127_135_008_000i64 }))]);
+        f.colleague(&[("timeline.trim", json!({ "clip": mine, "edge": "out", "mode": "regular", "delta": {"frames":-12} }))]);
         let (_, basis) = f.inspect().await;
         let step = match change {
-            "slip" => ("timeline.slip", json!({ "clip": mine, "delta": 31_783_752_000i64 })),
-            _ => ("timeline.trim", json!({ "clip": mine, "edge": "out", "mode": "regular", "delta": -31_783_752_000i64 })),
+            "slip" => ("timeline.slip", json!({ "clip": mine, "delta": {"frames":3} })),
+            _ => ("timeline.trim", json!({ "clip": mine, "edge": "out", "mode": "regular", "delta": {"frames":-3} })),
         };
         f.colleague(&[step]);
         let cut = json!({ "command": "timeline.razor", "params": { "track": "V1" }, "at": { "time": 2.25 } });
@@ -638,7 +638,7 @@ async fn fifty_rounds_of_mixed_editing() {
             Theirs::InsertBefore => insert_at(next(MINE + 1)),
             Theirs::InsertAfter => insert_at(MINE + 1 + next(N - MINE)),
             Theirs::Delete => ("edit.delete", json!({ "clips": [clips[other]] })),
-            Theirs::Trim => ("timeline.trim", json!({ "clip": clips[other], "edge": "out", "mode": "regular", "delta": -31_783_752_000i64 })),
+            Theirs::Trim => ("timeline.trim", json!({ "clip": clips[other], "edge": "out", "mode": "regular", "delta": {"frames":-3} })),
         };
         let seen_cut = cut_at(&f.file(), t);
         f.colleague(std::slice::from_ref(&theirs));
@@ -704,7 +704,7 @@ async fn a_change_next_to_the_place_does_not_refuse_a_write_by_place() {
         let step = match change {
             "insert at its end" => ("timeline.place", json!({ "item": items[0]["item"], "track": "V1", "time": items[3]["start"], "insert": true })),
             "delete the next" => ("edit.delete", json!({ "clips": [clips[3]] })),
-            _ => ("timeline.trim", json!({ "clip": clips[1], "edge": "out", "mode": "regular", "delta": -31_783_752_000i64 })),
+            _ => ("timeline.trim", json!({ "clip": clips[1], "edge": "out", "mode": "regular", "delta": {"frames":-3} })),
         };
         let t = items[2]["start"].as_i64().unwrap() + items[2]["duration"].as_i64().unwrap() / 2;
         let seen = cut_at(&f.file(), t);
@@ -787,14 +787,14 @@ async fn s10b_changes_of_the_clip_under_the_place() {
             let (sequence, _) = f.inspect().await;
             let clips = v1(&sequence);
             let mine = clips[MINE];
-            f.colleague(&[("timeline.trim", json!({ "clip": mine, "edge": "out", "mode": "regular", "delta": -127_135_008_000i64 }))]);
+            f.colleague(&[("timeline.trim", json!({ "clip": mine, "edge": "out", "mode": "regular", "delta": {"frames":-12} }))]);
             let (sequence, basis) = f.inspect().await;
             let items = sequence["video"][0]["items"].as_array().unwrap().clone();
             let t = items[MINE]["start"].as_i64().unwrap() + items[MINE]["duration"].as_i64().unwrap() / 2;
             let seen = cut_at(&f.file(), t);
             let theirs = match change {
-                "SlipUnder" => ("timeline.slip", json!({ "clip": mine, "delta": 31_783_752_000i64 })),
-                "TrimUncover" => ("timeline.trim", json!({ "clip": mine, "edge": "out", "mode": "regular", "delta": -84_756_672_000i64 })),
+                "SlipUnder" => ("timeline.slip", json!({ "clip": mine, "delta": {"frames":3} })),
+                "TrimUncover" => ("timeline.trim", json!({ "clip": mine, "edge": "out", "mode": "regular", "delta": {"frames":-8} })),
                 _ => ("timeline.place", json!({ "item": items[3]["item"], "track": "V1", "time": t - 3 * FRAME, "duration": 10 * FRAME })),
             };
             f.colleague(&[theirs]);

@@ -158,7 +158,7 @@ async fn source_sequences_hold_copied_material_and_each_destination() {
             let first = doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
             let last = doc.execute("timeline.place", json!({"item":media,"track":"V1","time":SECOND})).unwrap()["clips"][0].as_u64().unwrap();
             if change == "deleted-transition" {
-                doc.execute("sequence.applyVideoTransition", json!({"clip":first,"edge":"out","duration":63_567_504_000i64})).unwrap();
+                doc.execute("sequence.applyVideoTransition", json!({"clip":first,"edge":"out","duration":{"frames":6}})).unwrap();
             }
             doc.execute("timeline.place", json!({"item":media,"track":"V2","time":0})).unwrap();
             if change == "outside-name" {

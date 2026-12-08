@@ -2489,10 +2489,31 @@
         "type": "boolean"
        },
        "audioTransitionDuration": {
-        "type": "number"
-       },
-       "audioTransitionUnit": {
-        "type": "string"
+        "description": "ticks, {\"seconds\": x} or {\"frames\": n} (frames of the sequence it is used in)",
+        "oneOf": [
+         {
+          "type": "integer",
+          "unit": "tick"
+         },
+         {
+          "properties": {
+           "seconds": {
+            "type": "number",
+            "unit": "seconds"
+           }
+          },
+          "type": "object"
+         },
+         {
+          "properties": {
+           "frames": {
+            "type": "integer",
+            "unit": "frame"
+           }
+          },
+          "type": "object"
+         }
+        ]
        },
        "autoScroll": {
         "type": "string"
@@ -2534,19 +2555,61 @@
         "type": "string"
        },
        "stillImageDuration": {
-        "type": "number"
-       },
-       "stillImageUnit": {
-        "type": "string"
+        "description": "ticks, {\"seconds\": x} or {\"frames\": n} (frames of the sequence it is used in)",
+        "oneOf": [
+         {
+          "type": "integer",
+          "unit": "tick"
+         },
+         {
+          "properties": {
+           "seconds": {
+            "type": "number",
+            "unit": "seconds"
+           }
+          },
+          "type": "object"
+         },
+         {
+          "properties": {
+           "frames": {
+            "type": "integer",
+            "unit": "frame"
+           }
+          },
+          "type": "object"
+         }
+        ]
        },
        "surroundMediaTracks": {
         "type": "string"
        },
        "videoTransitionDuration": {
-        "type": "number"
-       },
-       "videoTransitionUnit": {
-        "type": "string"
+        "description": "ticks, {\"seconds\": x} or {\"frames\": n} (frames of the sequence it is used in)",
+        "oneOf": [
+         {
+          "type": "integer",
+          "unit": "tick"
+         },
+         {
+          "properties": {
+           "seconds": {
+            "type": "number",
+            "unit": "seconds"
+           }
+          },
+          "type": "object"
+         },
+         {
+          "properties": {
+           "frames": {
+            "type": "integer",
+            "unit": "frame"
+           }
+          },
+          "type": "object"
+         }
+        ]
        }
       },
       "type": "object"

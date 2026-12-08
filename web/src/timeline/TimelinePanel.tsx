@@ -42,6 +42,7 @@ import { FILM_DRAG_TYPE, endFilmDrag, filmDrag } from './drop'
 import { useDragView, type DragViewStore } from './dragView'
 import { ClipMenu } from './ClipMenu'
 import { useGestures, type GestureGeometry, type StillDuration, type TransitionDurations } from './useGestures'
+import type { DefaultDuration } from './transitions'
 import { TransitionMenu, TransitionDurationDialog } from './TransitionControls'
 import { localSelection, useLocalSelection } from '../session/localSelection'
 import { PreviewGhosts } from './PreviewGhosts'
@@ -75,7 +76,7 @@ const FADE_IN = fade(Math.sin)
 
 /** Settings ▸ Timeline and ▸ Trim, as the panel reads them. */
 type Prefs = { autoScroll: string; mouseScrolling: string; still: StillDuration; rollRipple: boolean; transitions: TransitionDurations }
-const DEFAULT_PREFS: Prefs = { autoScroll: 'pageScroll', mouseScrolling: 'vertical', still: { amount: 5, unit: 'seconds' }, rollRipple: false, transitions: { video: { duration: 30, unit: 'frames' }, audio: { duration: 1, unit: 'seconds' } } }
+const DEFAULT_PREFS: Prefs = { autoScroll: 'pageScroll', mouseScrolling: 'vertical', still: { seconds: 5 }, rollRipple: false, transitions: { video: { frames: 30 }, audio: { seconds: 1 } } }
 
 /** Transition names by effect id, and which effects are audio transitions (the engine's `effect.list`). */
 type Transitions = { names: Record<string, string>; audio: ReadonlySet<string> }
@@ -625,15 +626,15 @@ export function TimelinePanel(props: TimelinePanelProps) {
     })
     void Promise.all([query('prefs.get', { key: 'timeline' }), query('prefs.get', { key: 'trim' })])
       .then(([timeline, trim]) => {
-        const value = timeline as { autoScroll?: string; mouseScrolling?: string; stillImageDuration?: number; stillImageUnit?: string; videoTransitionDuration?: number; videoTransitionUnit?: string; audioTransitionDuration?: number; audioTransitionUnit?: string } | null
+        const value = timeline as { autoScroll?: string; mouseScrolling?: string; stillImageDuration?: DefaultDuration; videoTransitionDuration?: DefaultDuration; audioTransitionDuration?: DefaultDuration } | null
         setPrefs({
           autoScroll: value?.autoScroll ?? DEFAULT_PREFS.autoScroll,
           mouseScrolling: value?.mouseScrolling ?? DEFAULT_PREFS.mouseScrolling,
-          still: { amount: value?.stillImageDuration ?? DEFAULT_PREFS.still.amount, unit: value?.stillImageUnit ?? DEFAULT_PREFS.still.unit },
+          still: value?.stillImageDuration ?? DEFAULT_PREFS.still,
           rollRipple: (trim as { selectionToolRollRipple?: boolean } | null)?.selectionToolRollRipple ?? false,
           transitions: {
-            video: { duration: value?.videoTransitionDuration ?? DEFAULT_PREFS.transitions.video.duration, unit: value?.videoTransitionUnit ?? DEFAULT_PREFS.transitions.video.unit },
-            audio: { duration: value?.audioTransitionDuration ?? DEFAULT_PREFS.transitions.audio.duration, unit: value?.audioTransitionUnit ?? DEFAULT_PREFS.transitions.audio.unit },
+            video: value?.videoTransitionDuration ?? DEFAULT_PREFS.transitions.video,
+            audio: value?.audioTransitionDuration ?? DEFAULT_PREFS.transitions.audio,
           },
         })
       })

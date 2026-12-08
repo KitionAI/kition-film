@@ -126,7 +126,7 @@ fn tracks_and_clips_survive_save_and_reopen() {
     run(&mut doc, "timeline.razor", json!({ "track": "V1", "time": 2 * SECOND }));
     let first = clips(&doc, "video", 0)[0]["clip"].clone();
     assert_eq!(first, bars);
-    run(&mut doc, "timeline.trim", json!({ "clip": first, "edge": "out", "delta": -63_504_000_000i64 }));
+    run(&mut doc, "timeline.trim", json!({ "clip": first, "edge": "out", "delta": { "frames": -6 } }));
     run(&mut doc, "clip.rename", json!({ "clip": first, "name": "Opening 中文 ✓" }));
     let overlay = clips(&doc, "video", 1)[0]["clip"].clone();
     run(&mut doc, "clip.speedDuration", json!({ "clips": [overlay], "speed": 50 }));
@@ -141,7 +141,7 @@ fn tracks_and_clips_survive_save_and_reopen() {
 #[test]
 fn markers_and_in_out_survive_save_and_reopen() {
     let mut doc = project();
-    run(&mut doc, "marker.add", json!({ "time": SECOND, "name": "Beat", "comment": "drop 中文", "color": "Forest", "duration": 127_008_000_000i64 }));
+    run(&mut doc, "marker.add", json!({ "time": SECOND, "name": "Beat", "comment": "drop 中文", "color": "Forest", "duration": { "frames": 12 } }));
     run(&mut doc, "marker.add", json!({ "time": 3 * SECOND, "name": "End" }));
     run(&mut doc, "marker.markIn", json!({ "time": 12 * FRAME }));
     run(&mut doc, "marker.markOut", json!({ "time": 3 * SECOND }));
@@ -172,13 +172,9 @@ fn transitions_survive_save_and_reopen() {
     let mut doc = project();
     run(&mut doc, "timeline.razor", json!({ "track": "V1", "time": 2 * SECOND }));
     let first = clips(&doc, "video", 0)[0]["clip"].clone();
-    run(
-        &mut doc,
-        "sequence.applyVideoTransition",
-        json!({ "clip": first, "edge": "out", "effect": "cross_dissolve", "duration": 127_008_000_000i64 }),
-    );
+    run(&mut doc, "sequence.applyVideoTransition", json!({ "clip": first, "edge": "out", "effect": "cross_dissolve", "duration": { "frames": 12 } }));
     let audio = clips(&doc, "audio", 0)[0]["clip"].clone();
-    run(&mut doc, "sequence.applyAudioTransition", json!({ "clip": audio, "effect": "constant_power", "duration": 127_008_000_000i64 }));
+    run(&mut doc, "sequence.applyAudioTransition", json!({ "clip": audio, "effect": "constant_power", "duration": { "frames": 12 } }));
     let cut = sequence(&doc);
     assert_eq!(cut["video"][0]["transitions"].as_array().unwrap().len(), 1, "{cut}");
     assert_eq!(cut["audio"][0]["transitions"].as_array().unwrap().len(), 1, "{cut}");

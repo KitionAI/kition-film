@@ -385,7 +385,7 @@ fn range_and_chapter_markers() {
     let id = s.execute("marker.addRange", json!({})).unwrap()["marker"].as_u64().unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == id).unwrap().clone();
     assert_eq!((m.start, m.duration), (f(&s, 24), f(&s, 24)), "one second");
-    s.execute("marker.addRange", json!({"duration": s.sequence_rate().tick_of(10).0, "color": "rose"})).unwrap();
+    s.execute("marker.addRange", json!({"duration": {"frames": 10}, "color": "rose"})).unwrap();
     assert!(!s.is_enabled("marker.addRangeInOut"));
     s.execute("marker.markIn", json!({"frame": 48})).unwrap();
     s.execute("marker.markOut", json!({"frame": 71})).unwrap();
@@ -439,7 +439,7 @@ fn ripple_sequence_markers_follow_ripple_edits() {
     // ripple trim of the first clip's out point moves the later markers
     let first = s.active_sequence().unwrap().video_tracks[0].items[0].clone();
     s.execute("timeline.setTrack", json!({"track": "A2", "syncLock": false})).unwrap();
-    s.execute("timeline.trim", json!({"clip": first.id.0, "edge": "out", "mode": "ripple", "delta": s.sequence_rate().tick_of(-6).0})).unwrap();
+    s.execute("timeline.trim", json!({"clip": first.id.0, "edge": "out", "mode": "ripple", "delta": {"frames": -6}})).unwrap();
     let st = starts(&s);
     assert_eq!(st.last(), Some(&f(&s, 206)), "{st:?}");
 }

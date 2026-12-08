@@ -144,7 +144,7 @@ async fn moves_hold_the_transitions_they_remove() {
         let f = Fixture::new(8);
         let (sequence, _) = f.inspect().await;
         let clips = v1(&sequence);
-        let made = f.colleague(&[("sequence.applyVideoTransition", json!({"clip": clips[2], "edge": "out", "duration": 42_378_336_000i64}))]);
+        let made = f.colleague(&[("sequence.applyVideoTransition", json!({"clip": clips[2], "edge": "out", "duration": {"frames":4}}))]);
         let transition = made[0]["transition"].clone();
         let (_, basis) = f.inspect().await;
         f.colleague(&[if changed {

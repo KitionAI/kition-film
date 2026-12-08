@@ -143,8 +143,8 @@ fn speed_with_ripple_on_a_split_edit() {
     let f = |n: i64| s.sequence_rate().tick_of(n);
     let (f48, f144, f156, f168) = (f(48), f(144), f(156), f(168));
     s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
-    s.execute("timeline.trim", json!({"clip": sound3.0, "edge": "in", "mode": "regular", "delta": s.sequence_rate().tick_of(12).0})).unwrap();
-    s.execute("timeline.trim", json!({"clip": sound2.0, "edge": "out", "mode": "regular", "delta": s.sequence_rate().tick_of(12).0})).unwrap();
+    s.execute("timeline.trim", json!({"clip": sound3.0, "edge": "in", "mode": "regular", "delta": {"frames": 12}})).unwrap();
+    s.execute("timeline.trim", json!({"clip": sound2.0, "edge": "out", "mode": "regular", "delta": {"frames": 12}})).unwrap();
     s.execute("sequence.linkedSelection", json!({"on": true})).unwrap();
     s.execute("clip.speedDuration", json!({"clips": [picture2.0], "speed": 50, "ripple": true})).unwrap();
     s.active_sequence().unwrap().check().unwrap();

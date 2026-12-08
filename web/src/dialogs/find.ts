@@ -198,11 +198,6 @@ const radios = (field: string, label: string, options: ReadonlyArray<readonly [s
 const FRAMES_WIDTH = 240
 
 /** Upstream's Automate To Sequence draft (`defaults`). */
-/** The frame rate the Automate to Sequence dialog counts in (kept in its `info`). */
-const draftFps = (draft: Draft) => {
-  const fps = (draft.info as { fps?: unknown } | undefined)?.fps
-  return typeof fps === 'number' && fps > 0 ? fps : 24
-}
 const AUTOMATE: Draft = { ordering: 'sort', placement: 'sequentially', method: 'insert', overlapFrames: 30, stillFrames: 150, videoTransition: true, audioTransition: true, ignoreAudio: false, ignoreVideo: false }
 
 /**
@@ -254,13 +249,13 @@ const automate: DialogSpec = {
     }
     return { ...AUTOMATE, info: { sequence: ctx.film?.activeSequence != null ? (ctx.film.name ?? '') : null, fps } }
   },
-  // Whole frames, rounded, sent as ticks (the engine puts them on the sequence's frames).
+  // Whole frames, rounded, sent as `{ frames }` (the engine counts them at the sequence's rate).
   toParams: (draft) => ({
     ordering: String(draft.ordering ?? 'sort'),
     placement: String(draft.placement ?? 'sequentially'),
     method: String(draft.method ?? 'insert'),
-    overlap: Math.round((whole(draft.overlapFrames, 0, 600, 30) * TICKS_PER_SECOND) / draftFps(draft)),
-    still: Math.round((whole(draft.stillFrames, 1, 100_000, 150) * TICKS_PER_SECOND) / draftFps(draft)),
+    overlap: { frames: whole(draft.overlapFrames, 0, 600, 30) },
+    still: { frames: whole(draft.stillFrames, 1, 100_000, 150) },
     videoTransition: draft.videoTransition !== false,
     audioTransition: draft.audioTransition !== false,
     ignoreAudio: draft.ignoreAudio === true,

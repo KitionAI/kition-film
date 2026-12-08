@@ -106,7 +106,7 @@ fn every_schema_key_exists_with_a_valid_default() {
         match f.kind {
             Kind::Bool => assert!(v.is_boolean(), "{}", f.key),
             Kind::Int { .. } | Kind::Float { .. } => assert!(v.is_number(), "{}", f.key),
-            Kind::Duration { unit_key } => assert!(v.is_number() && p.get(unit_key).is_some(), "{}", f.key),
+            Kind::Duration => assert!(settings::DefaultDuration::from_value(&v).is_some(), "{}", f.key),
             _ => {}
         }
         if let Some(by) = f.enabled_by {
@@ -114,9 +114,8 @@ fn every_schema_key_exists_with_a_valid_default() {
         }
     }
     // factory defaults
-    assert_eq!(p.get("timeline.videoTransitionDuration"), Some(json!(30.0)));
-    assert_eq!(p.get("timeline.videoTransitionUnit"), Some(json!("frames")));
-    assert_eq!(p.get("timeline.stillImageDuration"), Some(json!(5.0)));
+    assert_eq!(p.get("timeline.videoTransitionDuration"), Some(json!({"frames": 30})));
+    assert_eq!(p.get("timeline.stillImageDuration"), Some(json!({"seconds": 5.0})));
     assert_eq!(p.get("playback.stepManyFrames"), Some(json!(5)));
     assert_eq!(p.get("media.indeterminateTimebase"), Some(json!("29.97df")));
     assert_eq!(p.get("labels.colors.violet.color"), Some(json!("#380ea7")));
@@ -132,17 +131,17 @@ fn prefs_persist_through_the_data_directory() {
     s.start_autosave(crate::autosave::AutosaveConfig::new(&dir)).unwrap();
     s.execute(
         "prefs.set",
-        json!({"values": {"timeline.stillImageDuration": 3, "appearance.colorTheme": "light", "labels.colors.rose.name": "Hero", "audioHardware.sampleRate": "96000"}}),
+        json!({"values": {"timeline.stillImageDuration": {"seconds": 3}, "appearance.colorTheme": "light", "labels.colors.rose.name": "Hero", "audioHardware.sampleRate": "96000"}}),
     )
     .unwrap();
     s.shutdown();
     let file: Value = serde_json::from_slice(&std::fs::read(dir.join("preferences.json")).unwrap()).unwrap();
     assert_eq!(file["version"], settings::PREFS_VERSION);
-    assert_eq!(file["timeline"]["stillImageDuration"], 3.0);
+    assert_eq!(file["timeline"]["stillImageDuration"], json!({"seconds": 3.0}));
 
     let mut s2 = Session::default();
     s2.start_autosave(crate::autosave::AutosaveConfig::new(&dir)).unwrap();
-    assert_eq!(s2.prefs.timeline.still_image_duration, 3.0);
+    assert_eq!(s2.prefs.timeline.still_image_duration, settings::DefaultDuration::Seconds(3.0));
     assert_eq!(s2.prefs.appearance.color_theme, "light");
     assert_eq!(s2.prefs.labels.name(Label::Rose), "Hero");
     assert_eq!(s2.prefs.audio_hardware.sample_rate, 96_000);
@@ -181,7 +180,7 @@ fn v1_preferences_migrate_and_bad_values_are_repaired() {
     // values a hand-edited (or future) file may carry are repaired, not fatal
     let bad = json!({
         "version": 2,
-        "timeline": {"autoScroll": "sideways", "stillImageDuration": -4, "stillImageUnit": "fortnights", "videoTransitionDuration": 1e9},
+        "timeline": {"autoScroll": "sideways", "stillImageDuration": {"seconds": -4}, "videoTransitionDuration": {"frames": 1e9}},
         "appearance": {"highlightColor": "blue"},
         "memory": {"frameCacheMb": 1},
         "labels": {"colors": {"violet": {"name": "Purple-ish", "color": "#zzzzzz"}, "nope": {"name": "x", "color": "#000000"}}},
@@ -190,9 +189,8 @@ fn v1_preferences_migrate_and_bad_values_are_repaired() {
     std::fs::write(&path, serde_json::to_vec(&bad).unwrap()).unwrap();
     let p = Preferences::load(&path);
     assert_eq!(p.timeline.auto_scroll, "pageScroll");
-    assert_eq!(p.timeline.still_image_unit, "seconds");
-    assert_eq!(p.timeline.still_image_duration, 0.01);
-    assert_eq!(p.timeline.video_transition_duration, 100_000.0);
+    assert_eq!(p.timeline.still_image_duration, settings::DefaultDuration::Seconds(0.01));
+    assert_eq!(p.timeline.video_transition_duration, settings::DefaultDuration::Frames(100_000));
     assert_eq!(p.appearance.highlight_color, settings::DEFAULT_HIGHLIGHT);
     assert_eq!(p.memory.frame_cache_mb, 64);
     assert_eq!(p.labels.name(Label::Violet), "Purple-ish");
@@ -210,7 +208,7 @@ fn prefs_set_validates_and_reset_works_per_category() {
     let e = s.execute("prefs.set", json!({"key": "timeline.autoScroll", "value": "sideways"})).unwrap_err().to_string();
     assert!(e.contains("noScroll"), "{e}");
     assert!(s.execute("prefs.set", json!({"key": "appearance.highlightColor", "value": "blue"})).is_err());
-    assert!(s.execute("prefs.set", json!({"key": "timeline.stillImageUnit", "value": "weeks"})).is_err());
+    assert!(s.execute("prefs.set", json!({"key": "timeline.stillImageDuration", "value": {"weeks": 1}})).is_err());
     assert!(s.execute("prefs.set", json!({"key": "labels.defaults.movie", "value": "Chartreuse"})).is_err());
     assert!(s.execute("prefs.set", json!({"key": "nope.key", "value": 1})).is_err());
     // numeric choices accept numbers and strings; ints accept floats; ranges clamp
@@ -265,14 +263,14 @@ fn still_image_default_duration_and_indeterminate_timebase() {
     let still = import_png(&mut s, &dir, "a.png", 64, 36);
     let m = s.project.item(still).unwrap().as_media().unwrap();
     assert_eq!(m.info.frame_rate(), FrameRate::FPS_25, "stills take the indeterminate media timebase");
-    set(&mut s, "timeline.stillImageDuration", json!(3));
+    set(&mut s, "timeline.stillImageDuration", json!({"seconds": 3}));
     let end = s.active_sequence().unwrap().duration();
     let r = s.execute("timeline.place", json!({"item": still.0, "track": "V1", "time": end.0})).unwrap();
     let clip = kition_film_project::ClipId(r["clips"][0].as_u64().unwrap());
     let dur = s.active_sequence().unwrap().find_item(clip).unwrap().1.duration;
     assert_eq!(dur, rate.snap_nearest(Tick::from_seconds_f64(3.0)));
     // in frames
-    s.execute("prefs.set", json!({"values": {"timeline.stillImageUnit": "frames", "timeline.stillImageDuration": 10}})).unwrap();
+    s.execute("prefs.set", json!({"values": {"timeline.stillImageDuration": {"frames": 10}}})).unwrap();
     let end = s.active_sequence().unwrap().duration();
     let r = s.execute("timeline.place", json!({"item": still.0, "track": "V1", "time": end.0})).unwrap();
     let clip = kition_film_project::ClipId(r["clips"][0].as_u64().unwrap());
@@ -297,18 +295,18 @@ fn default_transition_durations() {
     let q = s.active_sequence().unwrap();
     let cut = q.video_tracks[0].items[2].start;
     let aclip = q.audio_tracks[0].items[1].id.0;
-    set(&mut s, "timeline.videoTransitionDuration", json!(10));
+    set(&mut s, "timeline.videoTransitionDuration", json!({"frames": 10}));
     s.execute("playhead.set", json!({"time": cut.0})).unwrap();
     let r = s.execute("sequence.applyVideoTransition", json!({})).unwrap();
     assert_eq!(transition_duration(&s, &r), rate.tick_of(10));
     // audio: 0.5 seconds, snapped to frames
-    s.execute("prefs.set", json!({"values": {"timeline.audioTransitionDuration": 0.5, "timeline.audioTransitionUnit": "seconds"}})).unwrap();
+    s.execute("prefs.set", json!({"values": {"timeline.audioTransitionDuration": {"seconds": 0.5}}})).unwrap();
     let r = s.execute("sequence.applyAudioTransition", json!({"clip": aclip})).unwrap();
     assert_eq!(transition_duration(&s, &r), rate.snap_nearest(Tick::from_seconds_f64(0.5)));
     // an explicit duration still wins
     let cut2 = s.active_sequence().unwrap().video_tracks[0].items[3].start;
     s.execute("playhead.set", json!({"time": cut2.0})).unwrap();
-    let r = s.execute("sequence.applyVideoTransition", json!({"duration": rate.tick_of(4).0})).unwrap();
+    let r = s.execute("sequence.applyVideoTransition", json!({"duration": {"frames": 4}})).unwrap();
     assert_eq!(transition_duration(&s, &r), rate.tick_of(4));
 }
 

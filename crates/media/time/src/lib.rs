@@ -74,6 +74,29 @@ impl Tick {
         Ok(tick)
     }
 
+    /// A time as a command parameter gives it, with the third form a frame count takes:
+    /// `{"frames": n}`, `n` whole frames (negative where the parameter allows a negative delta) at
+    /// `rate`, the frame rate of the sequence the command acts on. Without a rate, a frame count is
+    /// refused saying so; ticks and `{"seconds": x}` read as [`Tick::from_param`].
+    pub fn from_param_at(value: &serde_json::Value, rate: Option<FrameRate>) -> Result<Tick, String> {
+        let Some(frames) = value.as_object().filter(|members| members.contains_key("frames")) else { return Tick::from_param(value) };
+        let count = match (frames.get("frames"), frames.len()) {
+            (Some(n), 1) => n.as_i64().ok_or_else(|| format!("`frames` is a whole number of frames, not {n}"))?,
+            _ => return Err("a frame count is written {\"frames\": n} alone".into()),
+        };
+        let rate = rate.ok_or("a frame count needs a sequence's frame rate, and no sequence is open; give ticks or {\"seconds\": x}")?;
+        let tick = rate.tick_of(count);
+        if rate.frame_at(tick) != count {
+            return Err(format!("{count} frames is outside the representable time range"));
+        }
+        Ok(tick)
+    }
+
+    /// Whether a command parameter's value is a frame count, `{"frames": n}` ([`Tick::from_param_at`]).
+    pub fn is_frame_count(value: &serde_json::Value) -> bool {
+        value.as_object().is_some_and(|members| members.contains_key("frames"))
+    }
+
     /// A time as a stored value gives it: a whole number of ticks within ±2^53.
     pub fn from_value(value: &serde_json::Value) -> Result<Tick, String> {
         kition_kdm::tick::Tick::from_value(value).map(|t| Tick(t.ticks()))

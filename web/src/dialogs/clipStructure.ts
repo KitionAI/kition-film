@@ -295,13 +295,12 @@ export const SYNC_METHODS = [
 ] as const
 
 /**
- * The Offset field counts whole frames of the open sequence (`info.fps`, 24 without one); the
- * command's `offset` is a time in ticks: frames × ticks per second ÷ frames per second, rounded.
+ * The Offset field counts whole frames; the command's `offset` takes them as `{ frames }`, which
+ * the engine counts at the sequence's rate (Merge Clips and Multi-Camera at the new clip's).
  */
-function offsetTicks(draft: Draft): number {
+function offsetFrames(draft: Draft): 0 | { frames: number } {
   const frames = Math.trunc(Number(draft.offset) || 0)
-  const fps = typeof infoOf(draft).fps === 'number' && (infoOf(draft).fps as number) > 0 ? (infoOf(draft).fps as number) : 24
-  return frames === 0 ? 0 : Math.round((frames * TICKS_PER_SECOND) / fps)
+  return frames === 0 ? 0 : { frames }
 }
 
 /**
@@ -311,7 +310,7 @@ function offsetTicks(draft: Draft): number {
  * follows).
  */
 export function syncParams(draft: Draft, merge: boolean): Params {
-  const params: Params = { method: typeof draft.method === 'string' ? draft.method : 'audio', offset: offsetTicks(draft), ignoreHours: draft.ignoreHours === true }
+  const params: Params = { method: typeof draft.method === 'string' ? draft.method : 'audio', offset: offsetFrames(draft), ignoreHours: draft.ignoreHours === true }
   if (typeof draft.marker === 'string' && draft.marker !== '') params.marker = draft.marker
   if (merge) {
     params.items = Array.isArray(draft.items) ? draft.items.filter((each) => typeof each === 'number') : []

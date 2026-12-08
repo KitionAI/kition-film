@@ -20,7 +20,7 @@ async fn slip_keys_hold_source_windows_and_allow_unused_names() {
             let (_, basis) = f.inspect().await;
             match change {
                 "source" => {
-                    f.colleague(&[("timeline.slip", json!({"clip":clip,"delta":21_189_168_000i64}))]);
+                    f.colleague(&[("timeline.slip", json!({"clip":clip,"delta":{"frames":2}}))]);
                 }
                 "bounds" => {
                     f.colleague(&[("clip.editSubclip", json!({"item":sub,"start":0,"end":2*SECOND,"restrictTrims":true}))]);
@@ -30,7 +30,7 @@ async fn slip_keys_hold_source_windows_and_allow_unused_names() {
                 }
             }
             let step = if command == "timeline.slip" {
-                json!({"command":command,"params":{"clip":clip,"delta":10_594_584_000i64}})
+                json!({"command":command,"params":{"clip":clip,"delta":{"frames":1}}})
             } else {
                 json!({"command":command,"on":[clip],"params":{}})
             };

@@ -815,7 +815,7 @@ fn replace_from_bin_keeps_the_source_in_on_request() {
     s.execute("timeline.select", json!({"clips": []})).unwrap();
     assert!(matches!(s.execute("clip.replaceFromBin", json!({"keepSourceIn": true})), Err(crate::EngineError::Disabled(..))));
     // give the clip a source In that is not the start of its media
-    s.execute("timeline.trim", json!({"clip": c.id.0, "edge": "in", "mode": "regular", "delta": s.sequence_rate().tick_of(7).0})).unwrap();
+    s.execute("timeline.trim", json!({"clip": c.id.0, "edge": "in", "mode": "regular", "delta": {"frames": 7}})).unwrap();
     let trimmed = clip(&s, c.id.0);
     assert_eq!(trimmed.source_in, c.source_in + rate.tick_of(7));
     select(&mut s, &[c.id.0]);
@@ -939,7 +939,7 @@ fn replace_with_clip_reports_clips_that_run_past_the_new_media() {
     s.execute("edit.undo", json!({})).unwrap();
 
     // never more than the clip itself: an In that lies past the end of the new media altogether
-    s.execute("timeline.trim", json!({"clip": c.id.0, "edge": "in", "mode": "regular", "delta": s.sequence_rate().tick_of(7).0})).unwrap();
+    s.execute("timeline.trim", json!({"clip": c.id.0, "edge": "in", "mode": "regular", "delta": {"frames": 7}})).unwrap();
     let trimmed = clip(&s, c.id.0);
     s.execute("sequence.new", json!({"name": "Brief"})).unwrap();
     let brief = s.state.active_sequence.unwrap();
@@ -1011,7 +1011,7 @@ fn subclip_source_monitor_trims_and_markers() {
     assert_eq!((clip(&s, c).source_in, clip(&s, c).duration), (f(24), f(48)));
     // restricted trims: no handles beyond the subclip on either side
     let trim = |s: &mut Session, edge: &str, d: i64| {
-        s.execute("timeline.trim", json!({"clip": c, "edge": edge, "delta": s.sequence_rate().tick_of(d).0})).unwrap();
+        s.execute("timeline.trim", json!({"clip": c, "edge": edge, "delta": {"frames": d}})).unwrap();
         let it = clip(s, c);
         (r24.frame_at(it.start - start), r24.frame_at(it.source_in), r24.frame_at(it.duration))
     };
@@ -1021,15 +1021,15 @@ fn subclip_source_monitor_trims_and_markers() {
     assert_eq!(trim(&mut s, "in", -10), (0, 24, 48), "only back to the subclip's In");
     // slip stays inside the subclip too
     trim(&mut s, "out", -8);
-    s.execute("timeline.slip", json!({"clip": c, "delta": s.sequence_rate().tick_of(-20).0})).unwrap();
+    s.execute("timeline.slip", json!({"clip": c, "delta": {"frames": -20}})).unwrap();
     assert_eq!(r24.frame_at(clip(&s, c).source_in), 24);
-    s.execute("timeline.slip", json!({"clip": c, "delta": s.sequence_rate().tick_of(20).0})).unwrap();
+    s.execute("timeline.slip", json!({"clip": c, "delta": {"frames": 20}})).unwrap();
     assert_eq!(r24.frame_at(clip(&s, c).source_in), 32, "In + 40 frames used = the subclip's Out");
     // without the restriction the master clip's media is the limit (and the monitor shows it all,
     // with the subclip's range as In / Out)
     s.execute("project.select", json!({"items": [sub.0]})).unwrap();
     s.execute("clip.editSubclip", json!({"restrictTrims": false})).unwrap();
-    s.execute("timeline.slip", json!({"clip": c, "delta": s.sequence_rate().tick_of(-20).0})).unwrap();
+    s.execute("timeline.slip", json!({"clip": c, "delta": {"frames": -20}})).unwrap();
     assert_eq!(r24.frame_at(clip(&s, c).source_in), 12);
     let v = s.execute("source.inspect", json!({})).unwrap();
     assert_eq!((v["start"].as_i64(), v["markIn"].as_i64(), v["markOut"].as_i64()), (Some(0), Some(f(24).0), Some(f(71).0)));

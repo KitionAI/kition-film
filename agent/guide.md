@@ -59,14 +59,16 @@ The object model's types are the project's `Project`, `Bin`, `Item`, `Sequence`,
 
   | Spelling | Unit | Where |
   |---|---|---|
-  | `time`, `duration`, `sourceIn`, `delta`, `mediaTime`, `start`/`end`, `fadeIn`, `tolerance`, … in a command | ticks, or `{ "seconds": 2 }` | every time and duration a command takes ([`timeline.place`](/kits/film/commands/timeline.place/) `{ "time": { "seconds": 2 } }`); `mediaTime` is the clip's media time; answers are always ticks |
+  | `time`, `duration`, `sourceIn`, `delta`, `mediaTime`, `start`/`end`, `fadeIn`, `tolerance`, … in a command | ticks, `{ "seconds": 2 }`, or `{ "frames": 12 }` | every time and duration a command takes ([`timeline.place`](/kits/film/commands/timeline.place/) `{ "time": { "seconds": 2 } }`, [`timeline.trim`](/kits/film/commands/timeline.trim/) `{ "delta": { "frames": -3 } }`); `mediaTime` is the clip's media time; answers are always ticks |
   | `frame`, `startFrame`, `endFrame` | a frame of the sequence, from **0** | where the schema offers them (a place, not a duration) |
   | `timecode` | `HH:MM:SS:FF` of the sequence | where the schema offers it |
   | a step's `at.time` | seconds | any step (see [Steps](#steps-on-and-at)) |
   | a preview's `target.time`, `target.range`; caption word times | seconds | `film_inspect`, `caption.add` |
   | diagnostics and their fixes | ticks | pass them on unchanged |
 
-  Write a time in seconds as `{ "seconds": 3.5 }` (the nearest tick); a bare number is ticks, and
+  Write a time in seconds as `{ "seconds": 3.5 }` (the nearest tick), and a count of frames as
+  `{ "frames": 12 }` (whole frames at the frame rate of the sequence the command acts on, of the
+  Source clip for a Source marker; refused when no sequence is open); a bare number is ticks, and
   a whole number below 100,000 is refused as almost certainly seconds. A command whose optional
   `time` defaults to the playhead ([`timeline.razor`](/kits/film/commands/timeline.razor/),
   [`marker.add`](/kits/film/commands/marker.add/),
@@ -280,7 +282,7 @@ synchronization and editor-input paths still need comparison.
   and reads nothing of where the transition is. A write by id whose needs are not stated here is
   held on every field and position of its clip (the default above).
 - **When you name by time, pass `basis`.** A step that names no clip and acts at a time
-  (`at.time`, or the command's own `time`, `seconds`, `frame`, `timecode`) and on tracks (its
+  (`at.time`, or the command's own `time`, `frame`, `timecode`) and on tracks (its
   `track`, the targeted tracks, the source patching) acts on whatever is there when it runs:
   `timeline.selectClipAtPlayhead`, a razor cut on a track, Add Edit, an insert or overwrite
   (`timeline.place`, `source.insert`, `source.overwrite`), a marker, a caption or a title put at
@@ -432,7 +434,7 @@ effects to the frames that matter. Each command below is one undo step.
 On a new project, `film_check` answers `film.empty-sequence` for `Sequence 01` (`sequence:7`).
 
 ```json
-film_run { "path": "edit.kfilm", "steps": [{ "command": "item.newColorMatte", "params": { "color": "#1f4e8c", "duration": { "seconds": 2 } } }] }
+film_run { "path": "edit.kfilm", "steps": [{ "command": "item.newColorMatte", "params": { "color": { "rgb": "#1F4E8C" }, "duration": { "seconds": 2 } } }] }
 ```
 
 It answers `{ "item": 8 }`. Place that item:
@@ -492,7 +494,7 @@ editor back afterwards, so Main is still the open sequence. To see Other's clips
   was before the call and nothing is saved (an item made in step 0 is gone). Read `error.index`
   for the failing step, fix it, and send the whole run again.
 - **Ticks or seconds:** a `time`, `duration` or `sourceIn` in a command is in ticks; write seconds
-  as `{ "seconds": 1.5 }`, or use the step's `at.time`. A preview's `target.time` and
+  as `{ "seconds": 1.5 }` and frames as `{ "frames": 36 }`, or use the step's `at.time`. A preview's `target.time` and
   `target.range` are seconds.
 - **The open sequence after a run:** the run puts it back; name another sequence in each step's
   `at.part` (or the run's `target`).

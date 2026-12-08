@@ -208,7 +208,7 @@ fn edit_edge(p: &Value, command: &str) -> Result<Edge> {
 
 /// The top-level parameters `notation` (a command's `{…}` parameters) types `ticks` or `[ticks]`:
 /// times and durations, the shared `kdm.Tick` (ticks, 254,016,000,000 a second, or
-/// `{"seconds": x}`).
+/// `{"seconds": x}`), or a count of frames `{"frames": n}` at the sequence's frame rate.
 pub fn tick_keys(notation: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for (at, _) in notation.match_indices("\":") {
@@ -230,16 +230,28 @@ pub fn tick_keys(notation: &str) -> Vec<String> {
     found
 }
 
+/// The time parameters whose frame count (`{"frames": n}`) counts frames of what the command makes,
+/// not of the open sequence: the handler resolves it (Merge Clips' and a multi-camera source
+/// sequence's `offset`, at the rate of the clip they make).
+pub(crate) const OWN_FRAME_RATE: [(&str, &str); 2] = [("clip.mergeClips", "offset"), ("clip.addMulticam", "offset")];
+
 /// Reads every time parameter of `spec` ([`tick_keys`]) as `kdm.Tick` and writes it back as
-/// ticks, so a handler reads ticks whichever form the caller used; a value that is not a time
+/// ticks, so a handler reads ticks whichever form the caller used: ticks, `{"seconds": x}`, or
+/// `{"frames": n}`, whole frames at `rate` (the open sequence's frame rate; refused without one); a value that is not a time
 /// is refused, naming the parameter, what it got and how to write it.
-pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &mut Value) -> Result<()> {
+pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &mut Value, rate: Option<FrameRate>) -> Result<()> {
     let Some(object) = params.as_object_mut() else { return Ok(()) };
     for key in tick_keys(spec.params) {
         let Some(value) = object.get_mut(&key).filter(|value| !value.is_null()) else { continue };
+        if OWN_FRAME_RATE.contains(&(spec.id, key.as_str())) && Tick::is_frame_count(value) {
+            continue;
+        }
         let read = |value: &Value| {
-            Tick::from_param(value).map_err(|why| {
-                bad(spec.id, format!("`{key}` is a time, ticks ({TICKS_PER_SECOND} a second) or {{\"seconds\": x}}, not {value}: {why}"))
+            Tick::from_param_at(value, rate).map_err(|why| {
+                bad(
+                    spec.id,
+                    format!("`{key}` is a time, ticks ({TICKS_PER_SECOND} a second), {{\"seconds\": x}} or {{\"frames\": n}}, not {value}: {why}"),
+                )
             })
         };
         if let Value::Array(items) = value {

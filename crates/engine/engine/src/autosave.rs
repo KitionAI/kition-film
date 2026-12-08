@@ -418,7 +418,8 @@ impl Preferences {
     pub fn keys(&self) -> Vec<String> {
         fn walk(prefix: &str, v: &Value, out: &mut Vec<String>) {
             match v {
-                Value::Object(m) => {
+                // A default duration written `{"seconds": x}` or `{"frames": n}` is one value.
+                Value::Object(m) if !settings::is_duration(prefix) => {
                     for (k, c) in m {
                         walk(&if prefix.is_empty() { k.clone() } else { format!("{prefix}.{k}") }, c, out);
                     }
@@ -443,7 +444,7 @@ impl Preferences {
         for k in key.split('.') {
             slot = slot.get_mut(k).ok_or_else(|| format!("unknown preference `{key}`"))?;
         }
-        if slot.is_object() {
+        if slot.is_object() && !settings::is_duration(key) {
             return Err(format!("`{key}` is a group; set one of its keys"));
         }
         settings::validate(key, &value)?;

@@ -93,10 +93,7 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<Derive
         values.insert("binNames".into(), json!(names));
     }
     if names.is_empty() || names.iter().any(|name| name == "subclipOptions") {
-        values.insert(
-            "subclipOptions".into(),
-            json!({"duration":session.prefs.timeline.still_image_duration,"unit":session.prefs.timeline.still_image_unit}),
-        );
+        values.insert("subclipOptions".into(), json!({"duration":session.prefs.timeline.still_image_duration}));
     }
     if values.is_empty() { Vec::new() } else { vec![DerivedValues { id: json!("project"), values }] }
 }

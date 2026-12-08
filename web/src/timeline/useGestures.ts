@@ -15,16 +15,16 @@ import { localSelection } from '../session/localSelection'
 import { viewerCommands } from '../session/viewer'
 import { FADER_MAX_DB, FADER_MIN_DB, bandHit, bandOf, dbText, draggedDb, draggedKey, keysAround, levelAt, type VolumeKey } from './volumeBand'
 import { draggedFrames, fadeAt, fadeCommand, onHandle } from './fades'
-import { ALIGNMENT_LABELS, alignedMaxFrames, alignmentAt, alignmentOf, boundsOf, cutOf, defaultDuration, dragEnd, dropAlignment, dropEdge, durationCommand, grabEnd, maxFrames, removeCommand, slideSpan, spanCommand, transitionSpan, type SpanClip, type TransitionGrab, type TransitionInfo } from './transitions'
+import { type DefaultDuration, ALIGNMENT_LABELS, alignedMaxFrames, alignmentAt, alignmentOf, boundsOf, cutOf, defaultDuration, dragEnd, dropAlignment, dropEdge, durationCommand, grabEnd, maxFrames, removeCommand, slideSpan, spanCommand, transitionSpan, type SpanClip, type TransitionGrab, type TransitionInfo } from './transitions'
 
 /** Where the track rows are this render: the header's width, the content's, the rows (y from the panel's top), and the video half's scroll range. */
 export type GestureGeometry = { headerWidth: number; contentWidth: number; rows: readonly Row[]; maxVideo: number }
 
 /** Settings ▸ Timeline ▸ Still Image Default Duration, which a dropped still's preview spans. */
-export type StillDuration = { amount: number; unit: string }
+export type StillDuration = DefaultDuration
 
 /** Settings ▸ Timeline ▸ Video and Audio Transition Default Duration, which a dropped transition's preview spans. */
-export type TransitionDurations = { video: { duration?: number; unit?: string }; audio: { duration?: number; unit?: string } }
+export type TransitionDurations = { video: DefaultDuration; audio: DefaultDuration }
 
 /** A transition on the document as the gestures read it (ticks), with its track's kind, and the clips by id. */
 export type FoundTransition = { info: TransitionInfo; kind: 'video' | 'audio'; track: number; clips: ReadonlyMap<number, SpanClip> }
@@ -842,7 +842,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
           const found = findTransition(latest.current.film, id)
           if (!found) return
           if (grab && grab.alignment !== 'custom') {
-            if (frames > 0 && frames !== grab.frames && scene) void commitTransition(id, durationCommand(found.info, found.kind, frames, scene.frame))
+            if (frames > 0 && frames !== grab.frames && scene) void commitTransition(id, durationCommand(found.info, found.kind, frames))
           } else if (span) void commitTransition(id, spanCommand(found.info, span.start, span.duration))
         }
         return
@@ -1029,7 +1029,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
         return
       }
       const item = items.get(payload.item)
-      const stillSeconds = still.unit === 'frames' ? still.amount * film.frame : still.amount
+      const stillSeconds = defaultDuration(still, film.frame * scene.tps, scene.tps) / scene.tps
       const seconds = payload.duration != null ? payload.duration / scene.tps : item && item.duration > 0 && item.type !== 'Still' ? item.duration : stillSeconds
       dragView.set({ drop: { x: xOf(scene, layout, snapped.time), width: seconds * layout.pps, top: row.top, height: row.height, insert: modsOf(event).command }, snapX: snapped.x })
     },

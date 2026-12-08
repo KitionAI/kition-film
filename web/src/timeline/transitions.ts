@@ -130,13 +130,14 @@ export function resizedFrames(cut: number, alignment: Alignment, t: number, fram
 }
 
 /**
- * The one command that gives `transition` a length of `frames` whole frames of `frame` ticks
- * (`sequence.setTransition`'s `duration`, ticks), resized as its alignment says, or with `align`
- * placed so on its cut first. One undo step.
+ * The one command that gives `transition` a length of `frames` whole frames
+ * (`sequence.setTransition`'s `duration` as `{ frames }`, which the engine counts at the
+ * sequence's rate), resized as its alignment says, or with `align` placed so on its cut first.
+ * One undo step.
  */
-export function durationCommand(transition: TransitionInfo, _kind: 'video' | 'audio', frames: number, frame: number, align?: Alignment): Command | null {
-  if ((transition.from == null && transition.to == null) || !(frames >= 1) || !(frame > 0)) return null
-  const params: Record<string, unknown> = { transition: transition.id, duration: Math.round(frames) * Math.round(frame) }
+export function durationCommand(transition: TransitionInfo, _kind: 'video' | 'audio', frames: number, align?: Alignment): Command | null {
+  if ((transition.from == null && transition.to == null) || !(frames >= 1)) return null
+  const params: Record<string, unknown> = { transition: transition.id, duration: { frames: Math.round(frames) } }
   if (align && transition.from != null && transition.to != null) params.align = align
   return { id: 'sequence.setTransition', params }
 }
@@ -176,10 +177,13 @@ export function dropAlignment(drop: { cut: number; alignment: Alignment }, t: nu
   return t < drop.cut ? 'end' : 'start'
 }
 
-/** Settings ▸ Timeline's default transition duration (`videoTransitionDuration` in `videoTransitionUnit`), in ticks. */
-export function defaultDuration(prefs: { duration?: number; unit?: string } | null, frame: number, ticksPerSecond: number): number {
-  const amount = prefs?.duration != null && Number.isFinite(prefs.duration) && prefs.duration > 0 ? prefs.duration : 1
-  return prefs?.unit === 'frames' ? amount * frame : amount * ticksPerSecond
+/** A default duration of Settings ▸ Timeline as the engine stores it: ticks, `{ seconds }`, or `{ frames }` of the sequence it is used in. */
+export type DefaultDuration = number | { seconds: number } | { frames: number }
+
+/** Settings ▸ Timeline's default duration `value` in ticks, `frame` ticks a frame; one second when it is missing or not positive. */
+export function defaultDuration(value: DefaultDuration | null | undefined, frame: number, ticksPerSecond: number): number {
+  const ticks = typeof value === 'number' ? value : value && 'frames' in value ? value.frames * frame : value && 'seconds' in value ? value.seconds * ticksPerSecond : NaN
+  return Number.isFinite(ticks) && ticks > 0 ? ticks : ticksPerSecond
 }
 
 /** A press on an end of a transition: the cut it sits on, its alignment, which end (+1 the right one, -1 the left one), and where that end was. */

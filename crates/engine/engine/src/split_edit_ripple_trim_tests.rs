@@ -27,7 +27,7 @@ fn j_cut(s: &mut Session) -> (ClipId, ClipId, ClipId) {
     let (first, second, sound) = (q.video_tracks[0].items[0].id, q.video_tracks[0].items[1].id, q.audio_tracks[1].items[0].id);
     // the split: only the sound's In edge moves, so Linked Selection is off for this one trim
     s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
-    s.execute("timeline.trim", json!({"clip": sound.0, "edge": "in", "mode": "regular", "delta": s.sequence_rate().tick_of(-12).0})).unwrap();
+    s.execute("timeline.trim", json!({"clip": sound.0, "edge": "in", "mode": "regular", "delta": {"frames": -12}})).unwrap();
     s.execute("sequence.linkedSelection", json!({"on": true})).unwrap();
     assert_eq!(start(s, second) - start(s, sound), rate.tick_of(12), "the sound leads its picture by 12 frames");
     (first, second, sound)
@@ -53,8 +53,7 @@ fn ripple_and_check(frames: i64) {
     let rate = s.sequence_rate();
     let (picture_at, sound_at) = (start(&s, second), start(&s, sound));
     let before = s.project.clone();
-    let r =
-        s.execute("timeline.trim", json!({"clip": first.0, "edge": "out", "mode": "ripple", "delta": s.sequence_rate().tick_of(frames).0})).unwrap();
+    let r = s.execute("timeline.trim", json!({"clip": first.0, "edge": "out", "mode": "ripple", "delta": {"frames": frames}})).unwrap();
     let by = rate.tick_of(frames);
     assert_eq!(r["delta"], json!(by.0));
     assert_eq!(start(&s, second), picture_at + by, "the later picture ripples");
@@ -76,16 +75,14 @@ fn ripple_trim_is_refused_when_the_early_sound_has_no_room() {
     let rate = s.sequence_rate();
     let before = s.project.clone();
     // the sound starts at frame 36: 40 frames earlier is before the sequence starts
-    let e =
-        s.execute("timeline.trim", json!({"clip": first.0, "edge": "out", "mode": "ripple", "delta": s.sequence_rate().tick_of(-40).0})).unwrap_err();
+    let e = s.execute("timeline.trim", json!({"clip": first.0, "edge": "out", "mode": "ripple", "delta": {"frames": -40}})).unwrap_err();
     assert!(e.to_string().contains("sync"), "{e}");
     assert_eq!(*s.project, *before, "a refused trim changes nothing");
     let tone = s.project.items.values().find(|i| !i.has_video() && i.has_audio() && i.as_media().is_some()).map(|i| i.id).unwrap();
     s.execute("timeline.place", json!({"item": tone.0, "audioTrack": "A2", "frame": 12, "duration": rate.tick_of(24).0})).unwrap();
     let before = s.project.clone();
     assert_eq!(s.active_sequence().unwrap().audio_tracks[1].items[0].end(), start(&s, sound));
-    let e =
-        s.execute("timeline.trim", json!({"clip": first.0, "edge": "out", "mode": "ripple", "delta": s.sequence_rate().tick_of(-8).0})).unwrap_err();
+    let e = s.execute("timeline.trim", json!({"clip": first.0, "edge": "out", "mode": "ripple", "delta": {"frames": -8}})).unwrap_err();
     assert!(e.to_string().contains("sync"), "{e}");
     assert_eq!(*s.project, *before, "a refused trim changes nothing");
     assert_eq!(start(&s, second) - start(&s, sound), rate.tick_of(12));
@@ -101,15 +98,15 @@ fn shortening_the_head_after_an_l_cut_keeps_the_earlier_sound_in_place() {
     let rate = s.sequence_rate();
     // undo the J cut, then run the first clip's sound (A1) 6 frames past its picture
     s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
-    s.execute("timeline.trim", json!({"clip": sound.0, "edge": "in", "mode": "regular", "delta": s.sequence_rate().tick_of(12).0})).unwrap();
+    s.execute("timeline.trim", json!({"clip": sound.0, "edge": "in", "mode": "regular", "delta": {"frames": 12}})).unwrap();
     let first_sound = s.active_sequence().unwrap().audio_tracks[0].items[0].id;
-    s.execute("timeline.trim", json!({"clip": first_sound.0, "edge": "out", "mode": "regular", "delta": s.sequence_rate().tick_of(6).0})).unwrap();
+    s.execute("timeline.trim", json!({"clip": first_sound.0, "edge": "out", "mode": "regular", "delta": {"frames": 6}})).unwrap();
     s.execute("sequence.linkedSelection", json!({"on": true})).unwrap();
     let end = |s: &Session, c: ClipId| s.active_sequence().unwrap().find_item(c).map(|(_, i)| i.end()).unwrap();
     assert_eq!(end(&s, first_sound), start(&s, second) + rate.tick_of(6), "the L cut runs 6 frames into the second picture");
     let (l_cut_ends, picture_at, picture_ends) = (end(&s, first_sound), start(&s, second), end(&s, second));
     let before = s.project.clone();
-    s.execute("timeline.trim", json!({"clip": second.0, "edge": "in", "mode": "ripple", "delta": s.sequence_rate().tick_of(3).0})).unwrap();
+    s.execute("timeline.trim", json!({"clip": second.0, "edge": "in", "mode": "ripple", "delta": {"frames": 3}})).unwrap();
     assert_eq!(end(&s, first_sound), l_cut_ends, "the L cut still ends where it did");
     assert_eq!((start(&s, first), start(&s, first_sound)), (Tick::ZERO, Tick::ZERO));
     assert_eq!((start(&s, second), end(&s, second)), (picture_at, picture_ends - rate.tick_of(3)), "the second picture is 3 frames shorter");
@@ -146,7 +143,7 @@ fn shorter_head_on_a_j_cut_take(grab_sound: bool) {
     let r = s
         .execute(
             "timeline.trim",
-            json!({"clip": if grab_sound { sound.0 } else { second.0 }, "edge": "in", "mode": "ripple", "delta": s.sequence_rate().tick_of(8).0}),
+            json!({"clip": if grab_sound { sound.0 } else { second.0 }, "edge": "in", "mode": "ripple", "delta": {"frames": 8}}),
         )
         .unwrap();
     let by = rate.tick_of(8);
@@ -170,8 +167,7 @@ fn shorter_head_is_refused_when_a_sync_locked_track_has_material_in_the_stretch(
     let tone = s.project.items.values().find(|i| !i.has_video() && i.has_audio() && i.as_media().is_some()).map(|i| i.id).unwrap();
     s.execute("timeline.place", json!({"item": tone.0, "audioTrack": "A1", "frame": 50, "duration": rate.tick_of(24).0})).unwrap();
     let before = s.project.clone();
-    let e =
-        s.execute("timeline.trim", json!({"clip": second.0, "edge": "in", "mode": "ripple", "delta": s.sequence_rate().tick_of(8).0})).unwrap_err();
+    let e = s.execute("timeline.trim", json!({"clip": second.0, "edge": "in", "mode": "ripple", "delta": {"frames": 8}})).unwrap_err();
     assert!(e.to_string().contains("sync"), "{e}");
     assert_eq!(*s.project, *before, "a refused trim changes nothing");
 }

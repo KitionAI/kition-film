@@ -155,8 +155,8 @@ Opened `recap.kfilm`: 1280 × 720
   A1  52 Ambient_Score.wav, gain 0 dB
 
 > film_run {"path":"recap.kfilm","steps":[
-    {"command":"sequence.applyVideoTransition","params":{"clip":61,"edge":"in","effect":"cross_dissolve","duration":{"seconds":0.5}}},
-    {"command":"sequence.applyAudioTransition","params":{"clip":52,"edge":"out","duration":{"seconds":1}}},
+    {"command":"sequence.applyVideoTransition","params":{"clip":61,"edge":"in","effect":"cross_dissolve","duration":{"frames":12}}},
+    {"command":"sequence.applyAudioTransition","params":{"clip":52,"edge":"out","duration":{"frames":24}}},
     {"command":"clip.audioGain","params":{"clips":[52],"mode":"set","db":-6}}]}
 Ran 3 commands on `recap.kfilm` (saved): 1280 × 720 Changes: objects 2 created, 1 changed.
 

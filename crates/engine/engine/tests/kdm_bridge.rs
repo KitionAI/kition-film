@@ -69,7 +69,7 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
     let cases: Vec<(&str, fn(&mut Session))> = vec![
         ("timeline.trim", |s| {
             let c = first_video_clip(s).0;
-            s.execute("timeline.trim", json!({"clip": c, "edge": "in", "mode": "regular", "delta": s.sequence_rate().tick_of(3).0})).unwrap();
+            s.execute("timeline.trim", json!({"clip": c, "edge": "in", "mode": "regular", "delta": {"frames": 3}})).unwrap();
         }),
         ("edit.rippleDelete", |s| {
             // Ripple shifts every sync-locked track; unlock the others first so it is not
@@ -126,7 +126,7 @@ fn undo_after_a_remote_edit_keeps_it_and_reverts_only_the_local_one() {
     let source_in_before = a.active_sequence().unwrap().find_item(ClipId(shared)).unwrap().1.source_in;
 
     // One line of changes: the local trim reaches `b`, then `b`'s edit reaches `a`.
-    a.execute("timeline.trim", json!({"clip": shared, "edge": "in", "mode": "regular", "delta": a.sequence_rate().tick_of(3).0})).unwrap();
+    a.execute("timeline.trim", json!({"clip": shared, "edge": "in", "mode": "regular", "delta": {"frames": 3}})).unwrap();
     sync(&mut a, &mut b);
     b.execute("effect.setParam", json!({"clip": other_on_b, "effect": "motion", "param": "scale", "value": 42.0})).unwrap();
     sync(&mut a, &mut b);
@@ -697,7 +697,7 @@ fn random_wide_command(s: &mut Session, rng: &mut Rng) -> String {
         0 => match pick(rng) {
             Some(c) => (
                 "timeline.trim",
-                json!({"clip": c, "edge": if rng.below(2) == 0 {"in"} else {"out"}, "mode": "regular", "delta": seq.settings.frame_rate.tick_of(rng.below(20) as i64 - 10).0}),
+                json!({"clip": c, "edge": if rng.below(2) == 0 {"in"} else {"out"}, "mode": "regular", "delta": {"frames": rng.below(20) as i64 - 10}}),
             ),
             None => return "no clip".into(),
         },
