@@ -121,7 +121,7 @@ What `film_inspect` reports for a new document made at that size (generated from
         {
           "duration": 0,
           "item": 7,
-          "label": "Forest",
+          "label": "forest",
           "name": "Sequence 01",
           "type": "Sequence"
         }
@@ -150,9 +150,11 @@ What `film_inspect` reports for a new document made at that size (generated from
         "locked": false,
         "muted": false,
         "name": "Audio 1",
+        "pan": 0.0,
         "solo": false,
         "syncLock": true,
-        "transitions": []
+        "transitions": [],
+        "volume": 0.0
       },
       {
         "enabled": true,
@@ -161,9 +163,11 @@ What `film_inspect` reports for a new document made at that size (generated from
         "locked": false,
         "muted": false,
         "name": "Audio 2",
+        "pan": 0.0,
         "solo": false,
         "syncLock": true,
-        "transitions": []
+        "transitions": [],
+        "volume": 0.0
       },
       {
         "enabled": true,
@@ -172,43 +176,45 @@ What `film_inspect` reports for a new document made at that size (generated from
         "locked": false,
         "muted": false,
         "name": "Audio 3",
+        "pan": 0.0,
         "solo": false,
         "syncLock": true,
-        "transitions": []
+        "transitions": [],
+        "volume": 0.0
       }
     ],
     "duration": 0,
     "id": 7,
-    "in": null,
+    "markIn": null,
+    "markOut": null,
     "markers": [],
     "name": "Sequence 01",
-    "out": null,
     "playhead": null,
     "selection": [],
     "settings": {
-      "audioMaster": "Stereo",
+      "audioMaster": "stereo",
       "color": {
         "autoToneMap": true,
         "wideGamut": false,
         "working": "rec709"
       },
-      "drop_frame": false,
-      "frame_rate": {
+      "dropFrame": false,
+      "frameRate": {
         "den": 1001,
         "num": 24000
       },
       "height": 1080,
-      "max_bit_depth": false,
-      "max_render_quality": false,
+      "maxBitDepth": false,
+      "maxRenderQuality": false,
       "par": [
         1,
         1
       ],
       "preset": "1920x1080 23.976",
-      "preview_codec": "ProRes 422",
-      "sample_rate": 48000,
+      "previewCodec": "ProRes 422",
+      "sampleRate": 48000,
       "width": 1920,
-      "working_space": "Rec. 709"
+      "workingSpace": "rec709"
     },
     "split": {},
     "video": [
@@ -219,9 +225,11 @@ What `film_inspect` reports for a new document made at that size (generated from
         "locked": false,
         "muted": false,
         "name": "Video 1",
+        "pan": null,
         "solo": false,
         "syncLock": true,
-        "transitions": []
+        "transitions": [],
+        "volume": null
       },
       {
         "enabled": true,
@@ -230,9 +238,11 @@ What `film_inspect` reports for a new document made at that size (generated from
         "locked": false,
         "muted": false,
         "name": "Video 2",
+        "pan": null,
         "solo": false,
         "syncLock": true,
-        "transitions": []
+        "transitions": [],
+        "volume": null
       },
       {
         "enabled": true,
@@ -241,9 +251,11 @@ What `film_inspect` reports for a new document made at that size (generated from
         "locked": false,
         "muted": false,
         "name": "Video 3",
+        "pan": null,
         "solo": false,
         "syncLock": true,
-        "transitions": []
+        "transitions": [],
+        "volume": null
       }
     ]
   },
@@ -261,12 +273,11 @@ schema says which.
 | --- | --- | --- |
 | `align` | `left`, `center`, `right` | `caption.setStyle` |
 | `align` | `left`, `hcenter`, `right`, `top`, `vcenter`, `bottom` | `graphics.align` |
-| `anchor` | `top`, `middle`, `bottom` | `caption.setStyle` |
 | `audioFormat` | `wav`, `aiff`, `mxf` | `file.export` |
 | `audioMedia` | `embedded`, `separate`, `linked` | `file.export` |
-| `audioType` | `standard`, `5.1`, `adaptive`, `mono` | `sequence.addTracks` |
-| `bitrateMode` | `cbr`, `vbr1Pass`, `vbr2Pass` | `file.export` |
-| `caps` | `normal`, `all caps`, `small caps` | `graphics.setCharStyle` |
+| `audioType` | `stereo`, `surround51`, `adaptive`, `mono` | `sequence.addTracks` |
+| `bitrateMode` | `cbr`, `vbr1Pass`, `vbr2Pass`, `quality` | `file.export` |
+| `caps` | `normal`, `allCaps`, `smallCaps` | `graphics.setCharStyle` |
 | `captionSidecar` | `srt`, `vtt` | `file.export` |
 | `captureFormat` | `DV`, `HDV` | `file.projectSettings.general` |
 | `codec` | `h264`, `hevc`, `prores`, `dnxhr`, `apv`, `mjpeg` | `file.export` |
@@ -277,7 +288,7 @@ schema says which.
 | `fileTypes` | `all`, `video`, `audio`, `image`, `project`, `caption`, `<ext>` | `mediaBrowser.settings` |
 | `fontSize` | `small`, `medium`, `large`, `extraLarge` | `project.view.set` |
 | `format` | `mp4`, `mov`, `mxf`, `png`, `tif`, `bmp`, `gif`, `wav`, `aif`, `edl`, `xml`, `fcpxml`, `otio`, `aaf`, `omf`, `ale` | `file.export` |
-| `format` | `mono`, `stereo`, `5.1`, `adaptive` | `clip.audioChannels` |
+| `format` | `mono`, `stereo`, `surround51`, `adaptive` | `clip.audioChannels` |
 | `format` | `Subtitle`, `CEA-608`, `CEA-708`, `Teletext` | `caption.newTrack` |
 | `format` | `srt`, `vtt`, `scc`, `mcc`, `stl`, `ttml`, `dfxp` | `caption.export` |
 | `format` | `cube`, `3dl` | `lut.export` |
@@ -288,7 +299,8 @@ schema says which.
 | `kind` | `Video`, `Audio`, `VideoTransition`, `AudioTransition` | `effect.list` |
 | `layout` | `auto`, `2x2`, `3x3`, `4x4` | `multicam.gridLayout` |
 | `mixdownFormat` | `mov`, `mxf` | `file.export` |
-| `mode` | `Off`, `Read`, `Latch`, `Touch`, `Write` | `clipMixer.setMode`, `mixer.setStrip` |
+| `mix` | `stereo`, `mono`, `surround51`, `adaptive` | `sequence.new`, `sequence.settings` |
+| `mode` | `off`, `read`, `latch`, `touch`, `write` | `clipMixer.setMode`, `mixer.setStrip` |
 | `mode` | `set`, `adjust`, `normalizeMax`, `normalizeAll` | `clip.audioGain` |
 | `mode` | `regular`, `ripple` | `timeline.trim` |
 | `mode` | `off`, `roll`, `crawlLeft`, `crawlRight` | `graphics.setRoll` |
@@ -299,8 +311,9 @@ schema says which.
 | `preset` | `prores_proxy_quarter`, `prores_proxy_half`, `prores_lt_half`, `h264_quarter`, `h264_half` | `media.addProxies` |
 | `shape` | `rectangle`, `ellipse`, `polygon`, `path` | `graphics.newShape` |
 | `shape` | `ellipse`, `polygon`, `bezier` | `mask.add` |
-| `submixType` | `stereo`, `5.1`, `adaptive`, `mono` | `sequence.addTracks` |
-| `trackType` | `Standard`, `Mono`, `5.1`, `Adaptive` | `sequence.new` |
+| `submixType` | `stereo`, `surround51`, `adaptive`, `mono` | `sequence.addTracks` |
+| `trackType` | `stereo`, `mono`, `surround51`, `adaptive` | `sequence.new` |
+| `verticalAlign` | `top`, `center`, `bottom` | `caption.setStyle` |
 | `type` | `dialogue`, `music`, `sfx`, `ambience` | `audioMixing.applyPreset`, `audioMixing.deletePreset`, `audioMixing.setType` |
 | `type` | `point`, `paragraph` | `graphics.setTextType` |
 | `waveformType` | `rgb`, `luma`, `yc`, `ycNoChroma` | `scope.read` |

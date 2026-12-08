@@ -142,7 +142,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Audio Channels…",
             &["Clip", "Modify"],
             Some("Shift+G"),
-            r#"{"items":[id]?,"format":"mono|stereo|5.1|adaptive","clips":[[channel]]?,"channels":[channel]?}"#,
+            r#"{"items":[id]?,"format":"mono|stereo|surround51|adaptive","clips":[[channel]]?,"channels":[channel]?}"#,
             has_audio_target,
             audio_channels,
         ),
@@ -1386,7 +1386,7 @@ fn audio_channels(s: &mut Session, p: &Value) -> Result<Value> {
             }
             None => AudioChannelMap::for_format(fmt, n as u16),
         };
-        out.push(json!({"item": i.0, "format": format!("{:?}", map.format), "clips": map.clips}));
+        out.push(json!({"item": i.0, "format": crate::mixer::channels_name(map.format), "clips": map.clips}));
         maps.push((*i, map));
     }
     s.edit("Modify Audio Channels", |pr, _| {
