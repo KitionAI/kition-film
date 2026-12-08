@@ -6,10 +6,11 @@ import type { InvokeOptions } from '../session/invoke'
 import { TICKS_PER_SECOND, type FilmInfo } from '../film'
 import { labelCss, type FilmLabels } from '../session/useFilmSession'
 import { Placeholder } from './Placeholder'
+import { percentOf, ratioOf } from '../displayUnits'
 import { Choice, IconButton, useReadOnly } from '@kition/sdk/editor'
 import { Disclosure } from '@kition/tessera/ui'
 import { ColorValue, Hot, KeyframeNav, collapsedOf, type Invoke } from './EffectControls'
-import { readClipEffects, selectedClip, useClipEffects, useParamEdit, type ClipEffect, type ClipEffects, type ClipTimes, type EffectParam } from './effects'
+import { isRatio, readClipEffects, selectedClip, useClipEffects, useParamEdit, type ClipEffect, type ClipEffects, type ClipTimes, type EffectParam } from './effects'
 
 const RotateCcw = TesseraIcons.RotateCcwIcon
 /** The Text section's alignment buttons (upstream `properties.rs`: Left, Center, Right Align Text, Justify; `align` 0–3) and style toggles (Faux Bold, Faux Italic). */
@@ -278,6 +279,9 @@ const PropRow = memo(function PropRow({ row, clip, param, applied, mediaTime, ti
         {hot(`${phrase(row.label)} Y`, y ?? 0, ' Y', (next, final) => set([x ?? next, next], final), `${testId}-y`)}
       </>
     )
+  } else if (typeof value === 'number' && param != null && isRatio(param)) {
+    // Scale, Opacity and Pan hold ratios; the row shows and takes the percentage (a pan -100 to 100).
+    field = hot(phrase(row.label), percentOf(value), row.unit, (next, final) => set(ratioOf(next), final), testId)
   } else if (typeof value === 'number') {
     field = hot(phrase(row.label), value, row.unit, set, testId)
   }

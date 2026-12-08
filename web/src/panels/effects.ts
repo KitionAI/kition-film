@@ -1,6 +1,7 @@
 // Imports carry `.ts` so `node --test` loads this module as it is.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { frameLatest } from '../monitors/throttle.ts'
+import { percentOf } from '../displayUnits.ts'
 
 /**
  * Effect Controls' and Properties' model (upstream `panels/effect_controls.rs`): the clip they
@@ -131,7 +132,7 @@ const isIdentityCurve = (points: unknown) => Array.isArray(points) && points.len
 export function paramText(param: Pick<EffectParam, 'id' | 'kind' | 'value' | 'lutLabel'>, phrase: Phrase = same): string {
   const { id, kind, value } = param
   if (kind === 'text' && typeof value === 'string') {
-    if (id.endsWith('_lut')) return param.lutLabel ?? (value === '' ? phrase('None') : value)
+    if (id.endsWith('Lut')) return param.lutLabel ?? (value === '' ? phrase('None') : value)
     return value === '' ? phrase('None') : value
   }
   if (kind === 'curve' && Array.isArray(value)) {
@@ -154,12 +155,20 @@ export function stepOf(decimals: number): number {
   return decimals <= 0 ? 1 : Number(`0.${'0'.repeat(decimals - 1)}1`)
 }
 
+/** Whether a float parameter holds a ratio (`unit: "ratio"`, 1 = 100%), which a person sees and types as a percentage (displayUnits.ts). */
+export const isRatio = (param: Pick<EffectParam, 'kind' | 'unit'>) => param.kind === 'float' && param.unit === 'ratio'
+
 /** Upstream `param_row`'s hot number for a float, angle, or point parameter: its range, drag speed per pixel, decimals, and suffix. */
 export function numberSpec(param: EffectParam): { min: number; max: number; speed: number; decimals: number; unit: string } {
   if (param.kind === 'angle') return { min: -36000, max: 36000, speed: 0.5, decimals: 1, unit: '°' }
   if (param.kind === 'point') return { min: -100_000, max: 100_000, speed: 1, decimals: 1, unit: '' }
   const softMin = param.softMin ?? param.min ?? 0
   const softMax = param.softMax ?? param.max ?? 100
+  if (isRatio(param)) {
+    // A ratio (1 = 100%) shows and takes the percentage; a signed one (a balance, -1 to 1) shows -100 to 100 without a sign.
+    const min = param.min ?? 0
+    return { min: percentOf(min), max: percentOf(param.max ?? 1), speed: Math.max(percentOf(softMax - softMin) / 400, 0.01), decimals: Math.max((param.decimals ?? 3) - 2, 0), unit: min < 0 ? '' : '%' }
+  }
   return { min: param.min ?? -Infinity, max: param.max ?? Infinity, speed: Math.max((softMax - softMin) / 400, 0.01), decimals: param.decimals ?? 1, unit: param.unit ?? '' }
 }
 

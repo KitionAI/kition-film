@@ -447,11 +447,11 @@ fn clip_mixer_latch_and_write_hold_until_stop() {
     s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "write"})).unwrap();
     let r = s.execute("mixer.recordStart", json!({"time": t0.0})).unwrap();
     assert_eq!(r["writing"], 2, "volume and pan");
-    s.execute("clipMixer.touch", json!({"track": "A1", "lane": "pan", "value": -40.0, "time": t0.0 + sec(0.2)})).unwrap();
+    s.execute("clipMixer.touch", json!({"track": "A1", "lane": "pan", "value": -0.4, "time": t0.0 + sec(0.2)})).unwrap();
     s.execute("mixer.recordStop", json!({"time": t1.0})).unwrap();
     let (_, c) = s.active_sequence().unwrap().find_item(clip).unwrap();
     let bal = c.effect("panner").unwrap().f64_at("balance", c.source_time_at(Tick(t1.0 - sec(0.01))));
-    assert!((bal + 40.0).abs() < 1e-6, "{bal}");
+    assert!((bal + 0.4).abs() < 1e-8, "{bal}");
     // Read mode: touching does not record; without a pass a release commits the value once
     let mut s = demo();
     let (clip, t0, _) = a1_clip(&s);
@@ -494,11 +494,11 @@ fn surround_sequence_settings_and_panner_lanes() {
     assert_eq!(v["strips"][0]["pans51"], true);
     assert_eq!(v["strips"][0]["outputChannels"], "surround51");
     assert_eq!(v["strips"].as_array().unwrap().last().unwrap()["channels"], "surround51");
-    s.execute("mixer.setValue", json!({"strip": "A1", "lane": "pan51.x", "value": -50.0})).unwrap();
-    s.execute("mixer.setValue", json!({"strip": "A1", "lane": "pan51.center", "value": 250.0})).unwrap();
+    s.execute("mixer.setValue", json!({"strip": "A1", "lane": "pan51.x", "value": -0.5})).unwrap();
+    s.execute("mixer.setValue", json!({"strip": "A1", "lane": "pan51.center", "value": 2.5})).unwrap();
     let v = s.execute("mixer.inspect", json!({})).unwrap();
-    assert_eq!(v["strips"][0]["pan51"]["x"], -50.0);
-    assert_eq!(v["strips"][0]["pan51"]["center"], 100.0, "clamped");
+    assert_eq!(v["strips"][0]["pan51"]["x"], -0.5);
+    assert_eq!(v["strips"][0]["pan51"]["center"], 1.0, "clamped");
     assert!(s.execute("mixer.setValue", json!({"strip": "Mix", "lane": "pan51.x", "value": 1.0})).is_err());
     s.execute("edit.undo", json!({})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();

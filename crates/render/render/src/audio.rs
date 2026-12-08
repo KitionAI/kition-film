@@ -239,8 +239,8 @@ fn mix_item(
         let (cl, cr) = chv.map(|e| (db_to_gain(e.f64_at("left", mt)), db_to_gain(e.f64_at("right", mt)))).unwrap_or((1.0, 1.0));
         let balance = |auto: f64| live.pan.map(|o| o.at(t_tl, auto)).unwrap_or(auto);
         let (pl, pr) = match pan {
-            Some(e) => pan_gains((balance(e.f64_at("balance", mt)) / 100.0) as f32),
-            None if live.pan.is_some() => pan_gains((balance(0.0) / 100.0) as f32),
+            Some(e) => pan_gains(balance(e.f64_at("balance", mt)) as f32),
+            None if live.pan.is_some() => pan_gains(balance(0.0) as f32),
             None => (1.0, 1.0),
         };
         let g = clip_gain * v * extra;

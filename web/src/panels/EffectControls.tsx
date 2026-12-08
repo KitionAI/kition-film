@@ -7,11 +7,12 @@ import { animationFrameLatest } from '../monitors/throttle'
 import type { InvokeOptions } from '../session/invoke'
 import { useProgramTime, type Playback } from '../session/playback'
 import { Placeholder } from './Placeholder'
+import { percentOf, ratioOf } from '../displayUnits'
 import { localSelection, useLocalSelection } from '../session/localSelection'
 import { carriesEffect, effectDrag, endEffectDrag } from '../timeline/effectDrag'
 import { fitsTrack, isTransition } from './effectsTree'
 import { dropIndex, effectOrderKey, neighbourIndex, type OrderRow } from './effectOrder'
-import { keyframeMoveTarget, laneRuler, numberSpec, paramText, selectedClip, stepOf, timelineTimeOf, useClipEffectsAt, useParamEdit, type ClipEffect, type ClipTimes, type EffectParam, type ParamTarget } from './effects'
+import { isRatio, keyframeMoveTarget, laneRuler, numberSpec, paramText, selectedClip, stepOf, timelineTimeOf, useClipEffectsAt, useParamEdit, type ClipEffect, type ClipTimes, type EffectParam, type ParamTarget } from './effects'
 
 const RotateCcw = TesseraIcons.RotateCcwIcon
 const Timer = TesseraIcons.TimerIcon
@@ -178,6 +179,9 @@ function ParamValue({ param, target, edit, invoke, phrase, testId }: { param: Ef
     )
   }
   const spec = param.kind === 'float' || param.kind === 'angle' || param.kind === 'point' ? numberSpec(param) : null
+  if (spec && isRatio(param) && typeof value === 'number') {
+    return <Hot label={label} value={percentOf(value)} {...spec} onChange={(next, final) => edit(target, ratioOf(next), final)} testId={testId} />
+  }
   if (spec && (param.kind === 'float' || param.kind === 'angle') && typeof value === 'number') {
     return <Hot label={label} value={value} {...spec} onChange={(next, final) => edit(target, next, final)} testId={testId} />
   }
@@ -210,7 +214,7 @@ function ParamValue({ param, target, edit, invoke, phrase, testId }: { param: Ef
   if (param.kind === 'color' && typeof value === 'string') {
     return <ColorValue value={value} label={label} onChange={(hex, final) => edit(target, hex, final)} testId={testId} />
   }
-  if (param.kind === 'text' && typeof value === 'string' && !param.id.endsWith('_lut')) {
+  if (param.kind === 'text' && typeof value === 'string' && !param.id.endsWith('Lut')) {
     return <TextValue value={value} label={label} onCommit={(text) => void invoke('effect.setParam', { ...target, value: text })} testId={testId} />
   }
   // Curves, colour wheels, mask paths, and LUT references are read-only here (no Color panel or mask editing yet).

@@ -11,8 +11,8 @@
 //! | `pan` | pan / balance, a ratio −1 … 1 | `MixerStrip::lanes` |
 //! | `mute` | 0 / 1 (hold) | `MixerStrip::lanes` |
 //! | `send.<i>.level` | send `i` level, dB | `MixerStrip::lanes` |
-//! | `pan51.x`, `pan51.y` | 5.1 panner puck, −100 (left / rear) … 100 (right / front) | `MixerStrip::lanes` (static value = the lane's value) |
-//! | `pan51.center` | 5.1 panner Center %, 0 … 100 | `MixerStrip::lanes` |
+//! | `pan51.x`, `pan51.y` | 5.1 panner puck, a ratio −1 (left / rear) … 1 (right / front) | `MixerStrip::lanes` (static value = the lane's value) |
+//! | `pan51.center` | 5.1 panner Center, a ratio 0 … 1 | `MixerStrip::lanes` |
 //! | `pan51.lfe` | 5.1 panner LFE level, dB | `MixerStrip::lanes` |
 //! | `fx.<slot>.<param>` | insert effect parameter | the effect's own `Param` keyframes |
 //!
@@ -42,13 +42,13 @@ pub const LANE_PAN51_LFE: &str = "pan51.lfe";
 pub const PAN51_LANES: [&str; 4] = [LANE_PAN51_X, LANE_PAN51_Y, LANE_PAN51_CENTER, LANE_PAN51_LFE];
 
 /// Default value of a 5.1 panner lane for a strip of channel format `channels`: puck at front
-/// centre, Center 100 %, LFE 0 dB for 5.1 strips (their LFE channel passes) and −∞ for mono /
+/// centre, Center 1 (all of it), LFE 0 dB for 5.1 strips (their LFE channel passes) and −∞ for mono /
 /// stereo strips (nothing is sent to the subwoofer unless asked for).
 pub fn pan51_default(key: &str, channels: crate::AudioChannels) -> Option<f64> {
     match key {
         LANE_PAN51_X => Some(0.0),
-        LANE_PAN51_Y => Some(100.0),
-        LANE_PAN51_CENTER => Some(100.0),
+        LANE_PAN51_Y => Some(1.0),
+        LANE_PAN51_CENTER => Some(1.0),
         LANE_PAN51_LFE => Some(if channels == crate::AudioChannels::Surround51 { 0.0 } else { FADER_MIN_DB }),
         _ => None,
     }
@@ -229,8 +229,8 @@ pub fn lane_info(key: &str) -> Option<LaneInfo> {
         LANE_VOLUME => Some(LaneInfo { min: FADER_MIN_DB, max: FADER_MAX_DB, hold: false, unit: "dB" }),
         LANE_PAN => Some(LaneInfo { min: -1.0, max: 1.0, hold: false, unit: "ratio" }),
         LANE_MUTE => Some(LaneInfo { min: 0.0, max: 1.0, hold: true, unit: "" }),
-        LANE_PAN51_X | LANE_PAN51_Y => Some(LaneInfo { min: -100.0, max: 100.0, hold: false, unit: "" }),
-        LANE_PAN51_CENTER => Some(LaneInfo { min: 0.0, max: 100.0, hold: false, unit: "%" }),
+        LANE_PAN51_X | LANE_PAN51_Y => Some(LaneInfo { min: -1.0, max: 1.0, hold: false, unit: "ratio" }),
+        LANE_PAN51_CENTER => Some(LaneInfo { min: 0.0, max: 1.0, hold: false, unit: "ratio" }),
         LANE_PAN51_LFE => Some(LaneInfo { min: FADER_MIN_DB, max: FADER_MAX_DB, hold: false, unit: "dB" }),
         k if parse_send_lane(k).is_some() => Some(LaneInfo { min: FADER_MIN_DB, max: FADER_MAX_DB, hold: false, unit: "dB" }),
         _ => None,
@@ -615,17 +615,17 @@ mod tests {
     #[test]
     fn pan51_lanes_have_defaults_and_store_statics_in_lanes() {
         let mut t = tr();
-        assert_eq!(t.lane_static(LANE_PAN51_Y), Some(100.0));
-        assert_eq!(t.lane_static(LANE_PAN51_CENTER), Some(100.0));
+        assert_eq!(t.lane_static(LANE_PAN51_Y), Some(1.0));
+        assert_eq!(t.lane_static(LANE_PAN51_CENTER), Some(1.0));
         assert_eq!(t.lane_static(LANE_PAN51_LFE), Some(FADER_MIN_DB));
         t.channels = crate::AudioChannels::Surround51;
         assert_eq!(t.lane_static(LANE_PAN51_LFE), Some(0.0));
-        assert!(t.set_lane_static(LANE_PAN51_X, -250.0));
-        assert_eq!(t.lane_static(LANE_PAN51_X), Some(-100.0));
+        assert!(t.set_lane_static(LANE_PAN51_X, -2.5));
+        assert_eq!(t.lane_static(LANE_PAN51_X), Some(-1.0));
         assert!(t.automated_lanes().is_empty());
         let p = t.lane_mut(LANE_PAN51_X).unwrap();
-        p.keyframes.push(Keyframe::new(Tick(0), ParamValue::Float(-100.0)));
-        p.keyframes.push(Keyframe::new(Tick(100), ParamValue::Float(100.0)));
+        p.keyframes.push(Keyframe::new(Tick(0), ParamValue::Float(-1.0)));
+        p.keyframes.push(Keyframe::new(Tick(100), ParamValue::Float(1.0)));
         assert_eq!(t.lane_value(LANE_PAN51_X, Tick(50)), 0.0);
         assert_eq!(t.automated_lanes(), vec![LANE_PAN51_X.to_string()]);
         let back: Track = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();

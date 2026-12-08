@@ -521,7 +521,7 @@ fn build_effects() -> Vec<EffectDef> {
             name: "Panner",
             kind: EffectKind::Audio,
             category: &[],
-            params: vec![fs("balance", "Balance", 0.0, (-100.0, 100.0), (-100.0, 100.0), "", 1)],
+            params: vec![fs("balance", "Balance", 0.0, (-1.0, 1.0), (-1.0, 1.0), "ratio", 3)],
             intrinsic: true,
             accelerated: false,
             float32: true,

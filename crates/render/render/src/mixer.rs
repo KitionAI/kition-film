@@ -30,7 +30,7 @@
 //!   constant-power curve normalised to the centre).
 //! * **Channels.** Buses are 2 channels wide, or 6 (L, R, C, LFE, Ls, Rs) for 5.1 tracks, 5.1
 //!   submixes and a 5.1 Mix (`SequenceSettings::audio_master`). A strip feeding a 5.1 bus pans with
-//!   the 5.1 panner (lanes `pan51.x`, `pan51.y`, `pan51.center`, `pan51.lfe`;
+//!   the 5.1 panner (lanes `pan51.x`, `pan51.y`, `pan51.center` as ratios, `pan51.lfe` in dB;
 //!   [`kition_film_audio_dsp::channels::pan51_matrix`]); a 5.1 strip feeding a stereo bus is folded
 //!   with the ITU-R BS.775 downmix and then balanced. Sends convert between widths with the same
 //!   BS.775 matrices. [`mix_graph`] returns the Mix's width; [`crate::audio::mix_sequence`] always
@@ -797,7 +797,7 @@ fn pan51(buf: &Bus, layout: Layout, tr: &Track, id: TrackId, ovs: &HashMap<(Trac
     let n = buf.first().map_or(0, Vec::len);
     let lanes = [LANE_PAN51_X, LANE_PAN51_Y, LANE_PAN51_CENTER, LANE_PAN51_LFE].map(|k| Lane::new(tr, id, k, ovs));
     let input: Vec<&[f32]> = if layout == Layout::Mono { vec![buf[0].as_slice()] } else { buf.iter().map(Vec::as_slice).collect() };
-    let pan = |v: [f64; 4]| Pan51 { x: (v[0] / 100.0) as f32, y: (v[1] / 100.0) as f32, center: (v[2] / 100.0) as f32, lfe: db_gain(v[3]) };
+    let pan = |v: [f64; 4]| Pan51 { x: v[0] as f32, y: v[1] as f32, center: v[2] as f32, lfe: db_gain(v[3]) };
     let consts: Vec<Option<f64>> = lanes.iter().map(Lane::constant).collect();
     if consts.iter().all(Option::is_some) {
         let m = chans::pan51_matrix(layout, pan([0, 1, 2, 3].map(|i| consts[i].unwrap_or(0.0))));

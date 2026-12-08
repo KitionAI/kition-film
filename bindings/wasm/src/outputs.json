@@ -1498,17 +1498,26 @@
        "additionalProperties": true,
        "properties": {
         "center": {
-         "type": "number"
+         "type": "number",
+         "unit": "ratio",
+         "minimum": 0,
+         "maximum": 1
         },
         "lfe": {
          "type": "number",
          "unit": "dB"
         },
         "x": {
-         "type": "number"
+         "type": "number",
+         "unit": "ratio",
+         "minimum": -1,
+         "maximum": 1
         },
         "y": {
-         "type": "number"
+         "type": "number",
+         "unit": "ratio",
+         "minimum": -1,
+         "maximum": 1
         }
        },
        "type": "object"

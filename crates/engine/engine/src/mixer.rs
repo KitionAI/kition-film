@@ -223,7 +223,7 @@ fn clamp_lane(lane: &str, v: f64) -> f64 {
         return v.clamp(FADER_MIN_DB, FADER_MAX_DB);
     }
     if lane == CLIP_LANE_PAN {
-        return v.clamp(-100.0, 100.0);
+        return v.clamp(-1.0, 1.0);
     }
     match lane_info(lane) {
         Some(i) if i.hold => {
@@ -381,7 +381,7 @@ pub fn record_stop(s: &mut Session, t_stop: Tick) -> Result<Value> {
             let tol = if hold {
                 0.0
             } else if prefs.linear_keyframe_thinning {
-                if g.lane == LANE_PAN || g.lane == CLIP_LANE_PAN || PAN51_LANES.contains(&g.lane.as_str()) { 0.25 } else { 0.05 }
+                if g.lane == LANE_PAN || g.lane == CLIP_LANE_PAN || PAN51_LANES.contains(&g.lane.as_str()) { 0.0025 } else { 0.05 }
             } else {
                 0.0
             };
@@ -1066,7 +1066,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Result<Value> {
         let mt = it.source_time_at(t.clamp(it.start, it.end()));
         let e = it.effect_mut(&effect).ok_or_else(|| bad("clipMixer.set", format!("the clip has no `{effect}` effect")))?;
         let par = e.param_mut(&param).ok_or_else(|| bad("clipMixer.set", format!("no parameter `{param}`")))?;
-        let v = if param == "level" { v.clamp(FADER_MIN_DB, FADER_MAX_DB) } else { v.clamp(-100.0, 100.0) };
+        let v = if param == "level" { v.clamp(FADER_MIN_DB, FADER_MAX_DB) } else { v.clamp(-1.0, 1.0) };
         if kf || par.is_animated() {
             par.put_keyframe(mt, ParamValue::Float(v));
         } else {
@@ -1307,7 +1307,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Audio Clip Mixer Adjust",
             &[],
             None,
-            r#"{"clip":id,"effect":"volume"|"panner","param":"level"|"balance","value":f64,"keyframe":bool?,"time":ticks?,"begin":bool?}"#,
+            r#"{"clip":id,"effect":"volume"|"panner","param":"level"|"balance","value":f64 (dB; a balance is a ratio -1 … 1),"keyframe":bool?,"time":ticks?,"begin":bool?}"#,
             has_seq,
             clip_set,
             true,
@@ -1333,7 +1333,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Touch Clip Mixer Control",
             &[],
             None,
-            r#"{"track":"A1"|id,"lane":"volume|pan","value":f64,"time":ticks?}"#,
+            r#"{"track":"A1"|id,"lane":"volume|pan","value":f64 (dB; a pan is a ratio -1 … 1),"time":ticks?}"#,
             has_seq,
             |s, p| {
                 let id = clip_track_p(s, p, "clipMixer.touch")?;

@@ -259,7 +259,7 @@ impl Default for Ducking {
 #[serde(rename_all = "camelCase", default)]
 pub struct Pan {
     pub enabled: bool,
-    /// −100 (left) … +100 (right).
+    /// −1 (left) … 1 (right), a ratio.
     pub value: f64,
 }
 
@@ -424,7 +424,7 @@ impl AudioMixing {
         c(&mut self.ducking.reduce, -40.0, 0.0, -15.0);
         self.ducking.fade = self.ducking.fade.clamp(Tick::ZERO, Tick::from_units(5, 1));
         self.ducking.against.dedup();
-        c(&mut self.pan.value, -100.0, 100.0, 0.0);
+        c(&mut self.pan.value, -1.0, 1.0, 0.0);
         c(&mut self.volume.level, -96.0, 15.0, 0.0);
         c(&mut self.loudness.gain, -96.0, 96.0, 0.0);
     }
@@ -750,11 +750,11 @@ pub fn builtin_presets() -> Vec<Preset> {
         mk(Sfx, DEFAULT_PRESET, &|_| {}),
         mk(Sfx, "From the Left", &|s| {
             s.pan.enabled = true;
-            s.pan.value = -60.0;
+            s.pan.value = -0.6;
         }),
         mk(Sfx, "From the Right", &|s| {
             s.pan.enabled = true;
-            s.pan.value = 60.0;
+            s.pan.value = 0.6;
         }),
         mk(Sfx, "In a Room", &|s| {
             s.creative.reverb = Slot::at(4.0);
@@ -894,12 +894,12 @@ mod tests {
         let mut s = AudioMixing::new(AudioType::Sfx);
         s.loudness.gain = -5.0;
         s.volume = ClipVolume { on: true, level: -3.0 };
-        s.pan = Pan { enabled: true, value: 40.0 };
+        s.pan = Pan { enabled: true, value: 0.4 };
         it.audio_mixing = Some(s.clone());
         apply(&mut it, None, Tick::ZERO);
         assert_eq!(it.gain, -3.0);
         assert_eq!(it.effect("volume").unwrap().f64_at("level", Tick::ZERO), -3.0);
-        assert_eq!(it.effect("panner").unwrap().f64_at("balance", Tick::ZERO), 40.0);
+        assert_eq!(it.effect("panner").unwrap().f64_at("balance", Tick::ZERO), 0.4);
         let old = s.clone();
         it.audio_mixing = None;
         apply(&mut it, Some(&old), Tick::ZERO);

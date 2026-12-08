@@ -586,8 +586,8 @@ fn stereo_and_mono_tracks_into_a_51_mix_use_the_51_panner() {
     let m = mix_all(&r, 0, 256);
     assert!(close(at(&m, 2), 0.15, 1e-6) && at(&m, 0).abs() < 1e-6 && at(&m, 4).abs() < 1e-6);
     // hard rear right
-    r.track(0).set_lane_static(LANE_PAN51_X, 100.0);
-    r.track(0).set_lane_static(LANE_PAN51_Y, -100.0);
+    r.track(0).set_lane_static(LANE_PAN51_X, 1.0);
+    r.track(0).set_lane_static(LANE_PAN51_Y, -1.0);
     let m = mix_all(&r, 0, 256);
     assert!(close(at(&m, 5), 0.15, 1e-6));
     // room centre, 0 % centre: equal power over L, R, Ls, Rs (−6 dB each)
@@ -649,7 +649,7 @@ fn stereo_track_through_a_51_submix_into_a_stereo_mix() {
     r.track(0).mixer.output = Some(sub);
     // puck hard left at the front: source L on L, source R at front centre (C); folded into stereo
     // L = L + k·C, R = k·C
-    r.track(0).set_lane_static(kition_film_project::mixer::LANE_PAN51_X, -100.0);
+    r.track(0).set_lane_static(kition_film_project::mixer::LANE_PAN51_X, -1.0);
     let st = mix_all(&r, 0, 128);
     let k = std::f32::consts::FRAC_1_SQRT_2;
     assert!(close(st[0][50], 0.1 + k * 0.2, 1e-6) && close(st[1][50], k * 0.2, 1e-6), "{} {}", st[0][50], st[1][50]);
@@ -661,8 +661,8 @@ fn pan51_automation_is_block_invariant() {
     let mut r = Rig::new(&[noise]);
     set_master_51(&mut r);
     let p = r.track(0).lane_mut(LANE_PAN51_X).unwrap();
-    p.keyframes.push(kf(0, -100.0));
-    p.keyframes.push(kf(12_000, 100.0));
+    p.keyframes.push(kf(0, -1.0));
+    p.keyframes.push(kf(12_000, 1.0));
     let whole = mix_all(&r, 0, 12_000);
     let mut cut: Vec<Vec<f32>> = vec![Vec::new(); 6];
     let mut pos = 0i64;

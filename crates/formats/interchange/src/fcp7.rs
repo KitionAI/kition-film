@@ -564,7 +564,7 @@ impl<'a, 'i> Imp<'a, 'i, '_> {
             }
             "audiopan" => {
                 if let Some(p) = find("pan") {
-                    set_param(ti, "panner", "balance", read_param(p, rate, |v| v * 100.0));
+                    set_param(ti, "panner", "balance", read_param(p, rate, |v| v));
                 }
             }
             _ => {
@@ -1148,7 +1148,7 @@ impl Exp<'_, '_> {
             }
             if param_modified(c, "panner", "balance") {
                 self.open_effect("Audio Pan", "audiopan", "audiopan", "audiopan", "audio", true);
-                self.float_param(c, "panner", "balance", "Pan", -1.0, 1.0, rate, |v| v / 100.0, "pan");
+                self.float_param(c, "panner", "balance", "Pan", -1.0, 1.0, rate, |v| v, "pan");
                 self.close_effect();
             }
             if param_modified(c, "channelVolume", "left") || param_modified(c, "channelVolume", "right") {
