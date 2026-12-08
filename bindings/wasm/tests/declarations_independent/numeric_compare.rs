@@ -31,7 +31,7 @@ fn native_scalar_id_spellings_have_identical_premises() {
         ("clip.timeInterpolation.frameBlending", "clip", clip, json!({})),
         ("clip.timeInterpolation.opticalFlow", "clip", clip, json!({})),
         ("preset.save", "clip", clip, json!({"name":"New"})),
-        ("color.applyMatch", "clip", clip, json!({"referenceSeconds":1.5})),
+        ("color.applyMatch", "clip", clip, json!({"referenceTime":{"seconds":1.5}})),
         ("project.freeform.stack", "item", source, json!({})),
         ("project.freeform.unstack", "item", source, json!({})),
         ("project.freeform.alignToGrid", "bin", bin, json!({})),

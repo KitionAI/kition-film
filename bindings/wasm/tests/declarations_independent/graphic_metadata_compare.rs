@@ -40,7 +40,7 @@ fn graphic_metadata_compares_partial_assignments_duration_spellings_template_con
                 .as_u64()
                 .unwrap();
             if established {
-                doc.execute("graphics.setResponsiveTime", json!({"clip":target,"introFrames":2,"outroFrames":2})).unwrap();
+                doc.execute("graphics.setResponsiveTime", json!({"clip":target,"intro":21_189_168_000i64,"outro":21_189_168_000i64})).unwrap();
             }
             if shared {
                 let item = doc.execute("graphics.upgradeToSourceGraphic", json!({"clip":target})).unwrap()["item"].clone();

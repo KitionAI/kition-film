@@ -15,7 +15,7 @@ test('F60 moving an analyzed clip discards obsolete scene cuts; a fresh analysis
   await film.command('file.newProject', { name: 'Scene analysis edits' })
   await film.command('sequence.new', { name: 'Scenes', width: 64, height: 36, fps: 24, video: 1, audio: 0 })
   const { items: [item] } = await film.command('file.import', { paths: ['../media/two-shots.mp4'] })
-  await film.command('timeline.place', { item, seconds: 0 })
+  await film.command('timeline.place', { item, time: { seconds: 0 } })
   const clip = clips(await film.sequence())[0].clip
   await film.command('timeline.select', { clips: [clip] })
   const gate = await holdWorkerCall(film, 'jobsStep')

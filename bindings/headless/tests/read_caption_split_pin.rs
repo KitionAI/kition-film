@@ -48,7 +48,7 @@ async fn caption_timecodes_hold_drop_frame_but_tick_addresses_do_not() {
             } else if timecode {
                 json!({"caption":caption,"startTimecode":"00:01:01:00","endTimecode":"00:01:02:00"})
             } else {
-                json!({"caption":caption,"startTime":61*SECOND,"endTime":62*SECOND})
+                json!({"caption":caption,"start":61*SECOND,"end":62*SECOND})
             };
             let before = std::fs::read(f.file()).unwrap();
             let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;

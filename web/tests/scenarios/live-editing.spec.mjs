@@ -12,8 +12,8 @@ const setPeers = (page, presence, scopes) => page.evaluate(([presence, leases]) 
 const version = page => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
 
 async function twoTitles(film) {
-  const { clip: first } = await film.command('graphics.newText', { text: 'Opening title', newClip: true, track: 0, frame: 0, seconds: 1 })
-  const { clip: second } = await film.command('graphics.newText', { text: 'Credits', newClip: true, track: 0, frame: 48, seconds: 1 })
+  const { clip: first } = await film.command('graphics.newText', { text: 'Opening title', newClip: true, track: 0, frame: 0, duration: { seconds: 1 } })
+  const { clip: second } = await film.command('graphics.newText', { text: 'Credits', newClip: true, track: 0, frame: 48, duration: { seconds: 1 } })
   const sequence = await film.sequence()
   const track = sequence.video.find(t => t.items.some(c => c.clip === second))
   return { first, second, track: track.id, sequence: sequence.id }

@@ -7,8 +7,8 @@ test('F40 opacity keyframes blend two video tracks in linear light; disabling th
   await film.command('file.newProject', { name: 'Original opacity animation' })
   await film.command('sequence.new', { name: 'Opacity', width: 64, height: 36, fps: 24, video: 2, audio: 0 })
   for (const [track, color] of [['V1', '#ff0000'], ['V2', '#0000ff']]) {
-    const { item } = await film.command('item.newColorMatte', { color, seconds: 0.5 })
-    await film.command('timeline.place', { item, track, seconds: 0 })
+    const { item } = await film.command('item.newColorMatte', { color, duration: { seconds: 0.5 } })
+    await film.command('timeline.place', { item, track, time: { seconds: 0 } })
   }
   const clip = (await film.sequence()).video[1].items[0].clip
   await film.command('playhead.set', { frame: 0 })

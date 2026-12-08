@@ -323,7 +323,7 @@ const newColorMatte: DialogSpec = {
     return { color: '#000000', name: 'Color Matte', width: ctx.film?.width || 1920, height: ctx.film?.height || 1080, seconds: 5 }
   },
   // Whole pixels: the engine reads the size as a whole number.
-  toParams: (draft) => ({ color: String(draft.color ?? '#000000'), name: String(draft.name ?? ''), width: Math.max(1, Math.round(Number(draft.width) || 1)), height: Math.max(1, Math.round(Number(draft.height) || 1)), duration: { seconds: Number(draft.seconds) || 5 } }),
+  toParams: (draft) => ({ color: String(draft.color ?? '#000000'), name: String(draft.name ?? ''), width: Math.max(1, Math.round(Number(draft.width) || 1)), height: Math.max(1, Math.round(Number(draft.height) || 1)), duration: Math.round((Number(draft.seconds) || 5) * TICKS_PER_SECOND) }),
   stripItem: (result) => {
     const item = (result as { item?: unknown } | null)?.item
     return typeof item === 'number' ? item : null

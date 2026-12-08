@@ -193,7 +193,7 @@ fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_tim
                     json!({}),
                     json!({"delta":1,"time":1}),
                     json!({"deltaFrames":1,"frame":1}),
-                    json!({"startTime":1,"endTime":2}),
+                    json!({"start":1,"end":2}),
                     json!({"startTimecode":"00:00:00:01"}),
                     json!({"timecode":"00:00:00:01"}),
                 ] {

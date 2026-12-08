@@ -56,7 +56,7 @@ test('V2 viewer: a clip press selects it but neither moves nor trims it; a right
   await film.focus()
   for (const key of ['Backspace', 'Delete', 'ControlOrMeta+x', 'ControlOrMeta+v']) await page.keyboard.press(key)
   // A command after them flushes anything queued before the document is read.
-  await film.command('playhead.set', { seconds: 0 })
+  await film.command('playhead.set', { time: { seconds: 0 } })
   expect(editState(await film.sequence())).toEqual(editState(before))
   await expect(film.kit.getByTestId('film-message')).toHaveCount(0)
   expect(await version(film)).toBe(written)
@@ -85,7 +85,7 @@ test("V4 viewer: playing, stepping and moving the Timeline's zoom bar write noth
   await film.kit.getByTestId('film-program-transport-playback.toggle').click()
   const ruler = await film.kit.getByTestId('film-timeline-zoombar').boundingBox()
   await page.mouse.click(ruler.x + ruler.width / 2, ruler.y + ruler.height / 2)
-  await film.command('playhead.set', { seconds: 0 })
+  await film.command('playhead.set', { time: { seconds: 0 } })
   expect(editState(await film.sequence())).toEqual(editState(before.sequence))
   expect(await version(film)).toBe(written)
   await expect(film.kit.getByTestId('film-message')).toHaveCount(0)

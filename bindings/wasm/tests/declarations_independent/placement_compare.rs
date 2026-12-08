@@ -285,7 +285,7 @@ fn placements_compare_named_default_auto_source_and_automation_layouts() {
                         } else {
                             // Ordering by the bins or by the list, with and without default transitions.
                             for (ordering, transitions) in [("selection", false), ("sort", false), ("selection", true)] {
-                                variants.push(json!({"items":[item,sub],"ordering":ordering,"placement":if path.starts_with("unnumbered"){"unnumberedMarkers"}else{"sequentially"},"method":if insert{"insert"}else{"overwrite"},"overlapFrames":0,"videoTransition":transitions,"audioTransition":transitions}));
+                                variants.push(json!({"items":[item,sub],"ordering":ordering,"placement":if path.starts_with("unnumbered"){"unnumberedMarkers"}else{"sequentially"},"method":if insert{"insert"}else{"overwrite"},"overlap":0,"videoTransition":transitions,"audioTransition":transitions}));
                             }
                         }
                         for p in &variants {

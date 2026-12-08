@@ -22,9 +22,9 @@ test('a new thread goes on the selected clip, else at the playhead, and nowhere 
 
 test('the pins are the open sequence\'s threads, orphans left out', () => {
   const threads = [
-    { id: 'a', resolved: false, anchor: { label: 'Clip: A' }, sequence: 7, clip: 12, seconds: 4, comments: [{ body: 'x' }] },
-    { id: 'b', resolved: true, anchor: {}, sequence: 7, seconds: 1.25, comments: [{ body: 'A beat here' }] },
-    { id: 'c', resolved: false, anchor: {}, sequence: 8, seconds: 2, comments: [{ body: 'other' }] },
+    { id: 'a', resolved: false, anchor: { label: 'Clip: A' }, sequence: 7, clip: 12, time: 4 * 254_016_000_000, comments: [{ body: 'x' }] },
+    { id: 'b', resolved: true, anchor: {}, sequence: 7, time: 1.25 * 254_016_000_000, comments: [{ body: 'A beat here' }] },
+    { id: 'c', resolved: false, anchor: {}, sequence: 8, time: 2 * 254_016_000_000, comments: [{ body: 'other' }] },
     { id: 'd', resolved: false, anchor: {}, orphaned: true, comments: [{ body: 'gone' }] },
   ]
   assert.deepEqual(pinsOf(threads, 7), [

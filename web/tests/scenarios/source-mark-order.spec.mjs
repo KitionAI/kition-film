@@ -9,10 +9,10 @@ for (const [keys, clear, shortcut] of [
     await film.open()
     await film.command('file.newProject', { name: 'Pending marks then clear' })
     await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
-    const item = (await film.command('item.newBarsAndTone', { seconds: 10 })).item
+    const item = (await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })).item
     await film.command('source.open', { item })
     await film.command('project.setMarks', { item, in: TICKS, out: 9 * TICKS })
-    await film.command('source.setPlayhead', { seconds: 3 })
+    await film.command('source.setPlayhead', { time: { seconds: 3 } })
     await expect(film.kit.getByTestId('film-source-time')).toHaveText('00:00:03:00')
     await film.kit.getByTestId('film-source').click()
     await film.focus()

@@ -42,8 +42,8 @@ test('Choose asks for a folder only when a numbered picture export writes more t
   assert.equal(folder({ format: 'png' }), false)
   assert.equal(folder({ format: 'png', timeSpan: 'inOut' }), false)
   assert.equal(folder({ format: 'tif', timeSpan: 'entire' }), true)
-  assert.equal(folder({ format: 'bmp', timeSpan: 'custom', startSeconds: 1, endSeconds: 1.25 }), true)
-  assert.equal(folder({ format: 'png', timeSpan: 'custom', startSeconds: 1, endSeconds: 1 + 1 / 48 }), false)
+  assert.equal(folder({ format: 'bmp', timeSpan: 'custom', startFrame: 24, endFrame: 30 }), true)
+  assert.equal(folder({ format: 'png', timeSpan: 'custom', startFrame: 24, endFrame: 25 }), false)
   // A higher output rate puts more frames in the same span.
   assert.equal(folder({ format: 'png', timeSpan: 'inOut', fps: 60 }), true)
   // What the editor cannot count (the work area, another sequence) asks for a folder.

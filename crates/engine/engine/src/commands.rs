@@ -327,11 +327,12 @@ pub(crate) fn marker_time_p(s: &Session, p: &Value) -> Option<Tick> {
     time_p(s, p, "")
 }
 
-/// A marker's duration: `duration` (ticks or `{"seconds": x}`), at least 0.
-pub(crate) fn marker_duration_p(p: &Value, cmd: &str) -> Result<Option<Tick>> {
+/// A marker's duration: `duration` (ticks or `{"seconds": x}`), at least 0, on the nearest whole
+/// frame of the sequence.
+pub(crate) fn marker_duration_p(s: &Session, p: &Value, cmd: &str) -> Result<Option<Tick>> {
     match tick_p(p, "duration") {
         Some(d) if d < Tick::ZERO => Err(bad(cmd, format!("`duration` is at least 0, got {} ticks", d.0))),
-        other => Ok(other),
+        other => Ok(other.map(|d| s.sequence_rate().snap_nearest(d))),
     }
 }
 
@@ -2102,7 +2103,7 @@ fn build() -> Vec<CommandSpec> {
                 let name = str_p(p, "name").unwrap_or("").to_string();
                 let comment = str_p(p, "comment").unwrap_or("").to_string();
                 let color = marker_color_p(p, "marker.add")?.unwrap_or(Label::Green);
-                let dur = marker_duration_p(p, "marker.add")?.unwrap_or_default();
+                let dur = marker_duration_p(s, p, "marker.add")?.unwrap_or_default();
                 let id = s.edit_sequence("Add Marker", |q, ctx, _| {
                     let id = MarkerId(ctx.alloc());
                     q.markers.push(Marker { id, start: t, duration: dur, name, comment, kind: MarkerKind::Comment, color });
@@ -2175,7 +2176,7 @@ fn build() -> Vec<CommandSpec> {
                 }
                 let id = u64_p(p, "marker").map(MarkerId).ok_or_else(|| bad(CMD, "need `marker`"))?;
                 let color = marker_color_p(p, CMD)?;
-                let duration = marker_duration_p(p, CMD)?;
+                let duration = marker_duration_p(s, p, CMD)?;
                 let p = p.clone();
                 s.edit_sequence("Edit Marker", |q, _, _| {
                     let m = q.markers.iter_mut().find(|m| m.id == id).ok_or_else(|| bad(CMD, "no such marker"))?;

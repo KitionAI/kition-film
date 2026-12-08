@@ -73,11 +73,11 @@ async function multicamProject(film) {
   await film.command('file.newProject', { name: 'Original multicam colors' })
   const { sequence: source } = await newSequence(film, 'Cameras', 2)
   for (const [track, color] of [['V1', '#ff0000'], ['V2', '#0000ff']]) {
-    const { item } = await film.command('item.newColorMatte', { color, seconds: 2 })
-    await film.command('timeline.place', { item, track, seconds: 0 })
+    const { item } = await film.command('item.newColorMatte', { color, duration: { seconds: 2 } })
+    await film.command('timeline.place', { item, track, time: { seconds: 0 } })
   }
   await newSequence(film, 'Program')
-  await film.command('timeline.place', { item: source, seconds: 0 })
+  await film.command('timeline.place', { item: source, time: { seconds: 0 } })
   await film.command('timeline.select', { clips: clips(await film.sequence()).map(clip => clip.clip) })
   await film.command('clip.multicamEnable', { enabled: true })
 }

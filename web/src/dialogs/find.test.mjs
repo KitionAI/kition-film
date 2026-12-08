@@ -19,7 +19,7 @@ const blank = { column: 'Name', operator: 'contains', text: '' }
 const answers = {
   'project.find': { params: { scope: 'project', rows: [{ column: 'Media Type', operator: 'beginsWith', text: 'Aud' }, blank], matchAll: true, caseSensitive: false, in: 'all' }, info: {} },
   'clip.automateToSequence': {
-    params: { ordering: 'sort', placement: 'sequentially', method: 'insert', overlapFrames: 30, stillFrames: 150, videoTransition: true, audioTransition: true, ignoreAudio: false, ignoreVideo: false },
+    params: { ordering: 'sort', placement: 'sequentially', method: 'insert', overlap: 317_520_000_000, still: 1_587_600_000_000, videoTransition: true, audioTransition: true, ignoreAudio: false, ignoreVideo: false },
     info: { sequence: 'Sequence 01' },
   },
 }
@@ -200,7 +200,7 @@ test("Automate's ordering, placement, and method map to upstream's values, its f
   ])
   assert.deepEqual(step, {
     command: 'clip.automateToSequence',
-    params: { ordering: 'selection', placement: 'unnumberedMarkers', method: 'overwrite', overlapFrames: 12, stillFrames: 1, videoTransition: true, audioTransition: false, ignoreAudio: false, ignoreVideo: true },
+    params: { ordering: 'selection', placement: 'unnumberedMarkers', method: 'overwrite', overlap: 127_008_000_000, still: 10_584_000_000, videoTransition: true, audioTransition: false, ignoreAudio: false, ignoreVideo: true },
   })
   // Opened as upstream's defaults, OK sends them as they are.
   assert.deepEqual((await ok('clip.automateToSequence'))[0].params, answers['clip.automateToSequence'].params)

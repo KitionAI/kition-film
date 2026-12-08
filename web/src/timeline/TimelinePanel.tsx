@@ -3,7 +3,7 @@ import { TesseraIcons } from '@kition/sdk/editor'
 import { IconButton, MenuButton, MenuItem, MenuSeparator, TimecodeField, isMac, useReadOnly, useUi, type IconComponent, type Phrases } from '@kition/sdk/editor'
 import { Tabs, type TabItem } from '@kition/tessera/ui'
 import { tabClosePress, tabPressEndsEdit } from '../workspace/editorFocus'
-import { projectItems, type FilmClip, type FilmInfo, type FilmProjectItem, type FilmTrack } from '../film'
+import { TICKS_PER_SECOND, projectItems, type FilmClip, type FilmInfo, type FilmProjectItem, type FilmTrack } from '../film'
 import type { FilmLabels, FilmSessionState } from '../session/useFilmSession'
 import { useProgramTime, type Playback } from '../session/playback'
 import type { Scrub } from '../session/scrub'
@@ -593,8 +593,8 @@ export function TimelinePanel(props: TimelinePanelProps) {
   useEffect(() => {
     if (!hasSequence || revision == null) return undefined
     const stopBar = media.read(`renderBar@${revision}`, async () => {
-      const answer = (await query('sequence.renderBar')) as { segments?: Array<{ startSeconds?: number; endSeconds?: number; state?: string }> } | null
-      setRenderBar((answer?.segments ?? []).filter((segment) => segment.state === 'yellow' || segment.state === 'red' || segment.state === 'green').map((segment) => ({ start: segment.startSeconds ?? 0, end: segment.endSeconds ?? 0, state: segment.state as RenderSpan['state'] })))
+      const answer = (await query('sequence.renderBar')) as { segments?: Array<{ start?: number; end?: number; state?: string }> } | null
+      setRenderBar((answer?.segments ?? []).filter((segment) => segment.state === 'yellow' || segment.state === 'red' || segment.state === 'green').map((segment) => ({ start: (segment.start ?? 0) / TICKS_PER_SECOND, end: (segment.end ?? 0) / TICKS_PER_SECOND, state: segment.state as RenderSpan['state'] })))
     })
     const stopMix = media.read(`mix@${revision}`, async () => {
       const answer = (await query('mixer.inspect')) as { strips?: Array<{ kind?: string; volumeDb?: number }> } | null

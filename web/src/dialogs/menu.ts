@@ -150,7 +150,8 @@ const editMarker: DialogSpec = {
     name: text(draft.name),
     comment: text(draft.comment),
     color: text(draft.color),
-    durationFrames: Math.max(0, Math.round(clamp(draft.duration, 0, Number.MAX_SAFE_INTEGER, 0) * dialogFps(ctx))),
+    // Whole frames, as seconds: the engine puts the duration on the sequence's nearest frame.
+    duration: { seconds: Math.max(0, Math.round(clamp(draft.duration, 0, Number.MAX_SAFE_INTEGER, 0) * dialogFps(ctx))) / dialogFps(ctx) },
   }),
   baseline: (draft) => {
     const current = infoOf(draft).current as Record<string, unknown> | undefined

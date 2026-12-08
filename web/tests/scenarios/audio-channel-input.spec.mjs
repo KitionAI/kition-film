@@ -5,8 +5,8 @@ for (const target of ['source', 'timeline']) {
     await film.open()
     await film.command('file.newProject', { name: 'Channel input validation' })
     await film.command('sequence.new', { name: 'Stereo', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-    const { item } = await film.command('item.newBarsAndTone', { seconds: 0.5 })
-    await film.command('timeline.place', { item, seconds: 0 })
+    const { item } = await film.command('item.newBarsAndTone', { duration: { seconds: 0.5 } })
+    await film.command('timeline.place', { item, time: { seconds: 0 } })
     await film.command('project.select', { items: target === 'source' ? [item] : [] })
     const audio = clips(await film.sequence(), 'audio')[0].clip
     await film.command('timeline.select', { clips: [audio] })

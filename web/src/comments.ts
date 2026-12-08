@@ -6,10 +6,13 @@
  * A Film anchor is on a clip (`{ ids: ['clip:<id>'], page: 'sequence:<id>' }`, the pin at the
  * clip's start, following the clip) or at a time of a sequence (`{ page, point: { x: seconds } }`).
  * The engine stores the replica's ids and answers where each thread shows now (`comment.list`:
- * `sequence`, `clip`, `seconds`, or `orphaned`). Comments are not markers.
+ * `sequence`, `clip`, `time` in ticks, or `orphaned`). Comments are not markers.
  *
  * No React or browser here, so it runs under `node --test`.
  */
+
+/** Ticks in a second (kdm.Tick), as `film.ts` has it; kept here so this module needs no other. */
+const TICKS_PER_SECOND = 254_016_000_000
 
 /** A thread as `comment.list` answers it (the fields the pins read). */
 export type ListedThread = {
@@ -18,7 +21,8 @@ export type ListedThread = {
   anchor: { label?: string }
   sequence?: number
   clip?: number
-  seconds?: number
+  /** Where it shows on the sequence, in ticks. */
+  time?: number
   orphaned?: boolean
   comments: Array<{ body: string }>
 }
@@ -55,10 +59,10 @@ export function anchorFor(source: AnchorSource): { ids?: string[]; page: string;
 export function pinsOf(threads: readonly ListedThread[], sequence: number | null): CommentPin[] {
   if (sequence == null) return []
   return threads
-    .filter((thread) => !thread.orphaned && thread.sequence === sequence && typeof thread.seconds === 'number')
+    .filter((thread) => !thread.orphaned && thread.sequence === sequence && typeof thread.time === 'number')
     .map((thread) => ({
       id: thread.id,
-      seconds: thread.seconds as number,
+      seconds: (thread.time as number) / TICKS_PER_SECOND,
       clip: thread.clip ?? null,
       resolved: thread.resolved,
       label: thread.anchor.label ?? thread.comments[0]?.body ?? '',

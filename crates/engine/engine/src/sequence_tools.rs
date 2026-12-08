@@ -958,7 +958,7 @@ fn add_marker(s: &mut Session, label: &str, t: Tick, dur: Tick, kind: MarkerKind
 fn add_range_marker(s: &mut Session, p: &Value) -> Result<Value> {
     let rate = s.sequence_rate();
     let t = crate::commands::marker_time_p(s, p).unwrap_or(s.playhead());
-    let dur = crate::commands::marker_duration_p(p, "marker.addRange")?.unwrap_or(rate.tick_of(rate.timecode_base()));
+    let dur = crate::commands::marker_duration_p(s, p, "marker.addRange")?.unwrap_or(rate.tick_of(rate.timecode_base()));
     if dur <= Tick::ZERO {
         return Err(bad("marker.addRange", "the duration must be positive"));
     }

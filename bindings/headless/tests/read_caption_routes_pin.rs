@@ -18,7 +18,7 @@ async fn caption_routes_refuse_changed_inputs_and_allow_unrelated_sequence_names
                 ("sequence.settings", json!({"name":"Independent"}))
             } else {
                 match command {
-                    "caption.goTo" => ("caption.setTimes", json!({"caption":caption,"startTime":2*SECOND,"endTime":3*SECOND})),
+                    "caption.goTo" => ("caption.setTimes", json!({"caption":caption,"start":2*SECOND,"end":3*SECOND})),
                     _ => ("caption.setTrack", json!({"track":track,"enabled":false})),
                 }
             };

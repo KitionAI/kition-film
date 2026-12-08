@@ -22,7 +22,7 @@ const answers = {
     params: { name: 'Sequence 01 (Simplified)', removeDisabled: true, removeEmptyTracks: true, closeGaps: false, moveClipsDown: false, removeVideoEffects: false, removeAudioEffects: false, removeText: false, keep: 'both' },
     info: { current: { name: 'Sequence 01 (Simplified)' } },
   },
-  'item.newColorMatte': { params: { color: '#000000', name: 'Color Matte', width: 1920, height: 1080, seconds: 5 }, info: null },
+  'item.newColorMatte': { params: { color: '#000000', name: 'Color Matte', width: 1920, height: 1080, duration: 1_270_080_000_000 }, info: null },
   'project.matteColor': { params: { item: 12, color: '#ff0000' }, info: { current: { color: '#ff0000' } } },
 }
 /** The active sequence: V1 and V2, A1. */
@@ -140,7 +140,7 @@ test("Simplify's keep maps to upstream's params, its name and remove options tra
 })
 
 test('New Color Matte sends the colour, name, whole size, and seconds; Color Matte Color the item and colour', async () => {
-  assert.deepEqual(await ok('item.newColorMatte', [['color', '#ff0000'], ['width', 640.4], ['height', 360]]), [{ command: 'item.newColorMatte', params: { color: '#ff0000', name: 'Color Matte', width: 640, height: 360, seconds: 5 } }])
+  assert.deepEqual(await ok('item.newColorMatte', [['color', '#ff0000'], ['width', 640.4], ['height', 360]]), [{ command: 'item.newColorMatte', params: { color: '#ff0000', name: 'Color Matte', width: 640, height: 360, duration: 1_270_080_000_000 } }])
   assert.deepEqual(await ok('project.matteColor', [['color', '#0000ff']]), [{ command: 'project.matteColor', params: { item: 12, color: '#0000ff' } }])
   assert.deepEqual(spec('item.newColorMatte').preview, ['project'])
   assert.equal(spec('item.newColorMatte').stripItem({ item: 31 }), 31, 'the strip shows the new matte')

@@ -66,14 +66,14 @@ test('F03 revoking then restoring move permission cancels the held drag', async 
   await film.configure({ disable: [] })
   await page.mouse.up()
   // A subsequent command flushes queued pointer commands before inspecting the document.
-  await film.command('playhead.set', { seconds: 0 })
+  await film.command('playhead.set', { time: { seconds: 0 } })
   expect(editState(await film.sequence())).toEqual(editState(before))
 })
 
 test('F04 viewer can seek but cannot cut the timeline through keys or the razor', async ({ film, page }) => {
   await film.open('&role=viewer')
   const before = await film.sequence()
-  await film.command('playhead.set', { seconds: 1 })
+  await film.command('playhead.set', { time: { seconds: 1 } })
   await film.focus()
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.press('c')

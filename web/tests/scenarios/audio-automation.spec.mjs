@@ -6,8 +6,8 @@ test('F54 Latch automation holds after release, changes gain at the next touch, 
   await film.open()
   await film.command('file.newProject', { name: 'Original automation tone' })
   await film.command('sequence.new', { name: 'Latch', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-  const { item } = await film.command('item.newBarsAndTone', { seconds: 0.5 })
-  await film.command('timeline.place', { item, seconds: 0 })
+  const { item } = await film.command('item.newBarsAndTone', { duration: { seconds: 0.5 } })
+  await film.command('timeline.place', { item, time: { seconds: 0 } })
   const exportWindows = async (path, name) => {
     await film.exportMovie()
     await expect.poll(() => page.evaluate(path => window.devHost.files.has(path), path), { timeout: 30_000 }).toBe(true)

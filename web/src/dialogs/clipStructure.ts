@@ -235,7 +235,7 @@ const newOfflineFile: DialogSpec = {
   toParams: (draft) => {
     const { seconds, ...params } = withoutInfo(draft)
     if (params.name === '') delete params.name
-    return { ...params, duration: { seconds: Number(seconds) || 10 } }
+    return { ...params, duration: Math.round((Number(seconds) || 10) * TICKS_PER_SECOND) }
   },
 }
 

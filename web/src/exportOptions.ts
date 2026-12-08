@@ -97,8 +97,9 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
     const inOut = scope === undefined || scope === String(active.id) ? active.inOut : false
     choice('timeSpan', 'Time span', [option('entire', phrase('Entire sequence')), option('inOut', phrase('In to Out')), option('workArea', phrase('Work area')), option('custom', phrase('Custom'))], inOut ? 'inOut' : 'entire')
     if (value.timeSpan === 'custom') {
-      number('startSeconds', 'Start', { unit: 's', min: 0, step: 0.1 })
-      number('endSeconds', 'End', { unit: 's', min: 0, step: 0.1 })
+      // Frames of the sequence: whole numbers the engine reads as they are (`startFrame`, `endFrame`).
+      number('startFrame', 'Start', { unit: 'frames', min: 0, step: 1 })
+      number('endFrame', 'End', { unit: 'frames', min: 0, step: 1 })
     }
   }
 
@@ -163,6 +164,9 @@ const NUMBERED = new Set(['png', 'tif', 'bmp'])
  * (frames `[floor(start × rate), ceil(end × rate))`), or undefined when the editor does not know
  * (another sequence than the active one, or the work area).
  */
+/** A frame number of the sequence as seconds; not a number stays as it is (no count then). */
+const framesToSeconds = (frame: unknown, fps: number) => (typeof frame === 'number' && fps > 0 ? frame / fps : frame)
+
 export function exportFrameCount(context: Pick<FilmExportContext, 'active' | 'timing'>, value: ExportValue, scope: string | undefined): number | undefined {
   const active = context.active()
   if (scope !== undefined && scope !== String(active.id)) return undefined
@@ -170,7 +174,7 @@ export function exportFrameCount(context: Pick<FilmExportContext, 'active' | 'ti
   const fps = typeof value.fps === 'number' && value.fps > 0 ? value.fps : timing.fps
   const span = value.timeSpan ?? (active.inOut ? 'inOut' : 'entire')
   const range: [unknown, unknown] | undefined =
-    span === 'entire' ? [0, timing.duration] : span === 'inOut' ? [timing.in, timing.out] : span === 'custom' ? [value.startSeconds, value.endSeconds] : undefined
+    span === 'entire' ? [0, timing.duration] : span === 'inOut' ? [timing.in, timing.out] : span === 'custom' ? [framesToSeconds(value.startFrame, timing.fps), framesToSeconds(value.endFrame, timing.fps)] : undefined
   if (!range || !(fps > 0)) return undefined
   const [start, end] = range
   if (typeof start !== 'number' || typeof end !== 'number' || !Number.isFinite(start) || !Number.isFinite(end)) return undefined

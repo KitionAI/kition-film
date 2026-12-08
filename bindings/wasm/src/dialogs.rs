@@ -454,10 +454,11 @@ fn find(s: &Session) -> Value {
 
 /// Automate to Sequence: upstream's draft, and the sequence it places into.
 fn automate(s: &Session) -> (Value, Value) {
+    let rate = s.sequence_rate();
     let sequence = s.active_sequence().map(|_| s.state.active_sequence.and_then(|q| s.project.item(q)).map(|i| i.name.clone()).unwrap_or_default());
     (
         json!({
-            "ordering": "sort", "placement": "sequentially", "method": "insert", "overlapFrames": 30, "stillFrames": 150,
+            "ordering": "sort", "placement": "sequentially", "method": "insert", "overlap": rate.tick_of(30).0, "still": rate.tick_of(150).0,
             "videoTransition": true, "audioTransition": true, "ignoreAudio": false, "ignoreVideo": false,
         }),
         json!({ "sequence": sequence }),
@@ -945,7 +946,7 @@ mod tests {
             assert_eq!(state(doc), before, "a read changes nothing");
             assert_eq!(
                 shown["params"],
-                json!({ "ordering": "sort", "placement": "sequentially", "method": "insert", "overlapFrames": 30, "stillFrames": 150, "videoTransition": true, "audioTransition": true, "ignoreAudio": false, "ignoreVideo": false })
+                json!({ "ordering": "sort", "placement": "sequentially", "method": "insert", "overlap": doc.session.sequence_rate().tick_of(30).0, "still": doc.session.sequence_rate().tick_of(150).0, "videoTransition": true, "audioTransition": true, "ignoreAudio": false, "ignoreVideo": false })
             );
             assert_eq!(shown["info"], json!({ "sequence": name }));
         });

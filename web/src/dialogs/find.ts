@@ -2,6 +2,7 @@
 // `defaults`, `show`, `run`): each one's title, draft, fields, and params. Imports carry `.ts` so
 // `node --test` loads this module as it is.
 import { engineDefaults } from './clip.ts'
+import { TICKS_PER_SECOND } from '../film.ts'
 import type { DialogContext, DialogSpec, Draft, FieldRow, Params } from './registry.ts'
 
 /** The columns a Find row and a search bin search (engine `find::COLUMNS`, in its order). */
@@ -197,6 +198,11 @@ const radios = (field: string, label: string, options: ReadonlyArray<readonly [s
 const FRAMES_WIDTH = 240
 
 /** Upstream's Automate To Sequence draft (`defaults`). */
+/** The frame rate the Automate to Sequence dialog counts in (kept in its `info`). */
+const draftFps = (draft: Draft) => {
+  const fps = (draft.info as { fps?: unknown } | undefined)?.fps
+  return typeof fps === 'number' && fps > 0 ? fps : 24
+}
 const AUTOMATE: Draft = { ordering: 'sort', placement: 'sequentially', method: 'insert', overlapFrames: 30, stillFrames: 150, videoTransition: true, audioTransition: true, ignoreAudio: false, ignoreVideo: false }
 
 /**
@@ -238,17 +244,23 @@ const automate: DialogSpec = {
   // What it places follows the sequence, the Project panel's selection, and the playhead.
   dependsOn: (ctx) => ({ sequence: ctx.film?.activeSequence ?? null, items: ctx.session?.projectSelection ?? [], playhead: ctx.film?.playhead ?? 0 }),
   defaults: async (ctx: DialogContext) => {
+    // The engine reads the overlap and the still duration in ticks; the fields count frames.
+    const fps = ctx.film?.fps || 24
     const read = await engineDefaults(ctx, 'clip.automateToSequence')
-    if (read) return { ...read.params, info: read.info }
-    return { ...AUTOMATE, info: { sequence: ctx.film?.activeSequence != null ? (ctx.film.name ?? '') : null } }
+    if (read) {
+      const { overlap, still, ...params } = read.params as Params
+      const frames = (ticks: unknown, fallback: number) => (typeof ticks === 'number' ? Math.round((ticks / TICKS_PER_SECOND) * fps) : fallback)
+      return { ...params, overlapFrames: frames(overlap, 30), stillFrames: frames(still, 150), info: { ...((read.info as object) ?? {}), fps } }
+    }
+    return { ...AUTOMATE, info: { sequence: ctx.film?.activeSequence != null ? (ctx.film.name ?? '') : null, fps } }
   },
-  // Whole frames, rounded (upstream's f64 DragValue sends 30.0, which the engine truncates to 30).
+  // Whole frames, rounded, sent as ticks (the engine puts them on the sequence's frames).
   toParams: (draft) => ({
     ordering: String(draft.ordering ?? 'sort'),
     placement: String(draft.placement ?? 'sequentially'),
     method: String(draft.method ?? 'insert'),
-    overlapFrames: whole(draft.overlapFrames, 0, 600, 30),
-    stillFrames: whole(draft.stillFrames, 1, 100_000, 150),
+    overlap: Math.round((whole(draft.overlapFrames, 0, 600, 30) * TICKS_PER_SECOND) / draftFps(draft)),
+    still: Math.round((whole(draft.stillFrames, 1, 100_000, 150) * TICKS_PER_SECOND) / draftFps(draft)),
     videoTransition: draft.videoTransition !== false,
     audioTransition: draft.audioTransition !== false,
     ignoreAudio: draft.ignoreAudio === true,

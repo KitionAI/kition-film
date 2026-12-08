@@ -229,7 +229,7 @@ fn duration(p: &Value, view: &crate::clip_ops::SourceView, id: &str) -> Result<T
     if d < Tick::ZERO || d.0 > span {
         return Err(bad(id, format!("`duration` {} ticks is outside the Source clip (0 to {span})", d.0)));
     }
-    Ok(d)
+    Ok(view.rate.snap_nearest(d).min(Tick(span)))
 }
 
 #[cfg(test)]

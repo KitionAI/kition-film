@@ -152,10 +152,12 @@ export function servesMonitorView(id: string) {
   return id === SET_REFERENCE || id === SNAP || GUIDE_ROUTE.has(id) || change(id, DEFAULT_VIEW, {}) != null
 }
 
-/** The reference `view.compare.setReference` sets: `params.time` (ticks), else `params.seconds`, else the program playhead. */
+/** The reference `view.compare.setReference` sets: `params.time` (ticks or `{ seconds }`), else the program playhead. */
 function referenceOf(params: Params, playhead: number) {
-  if (typeof params.time === 'number' && Number.isFinite(params.time)) return Math.trunc(params.time)
-  if (typeof params.seconds === 'number' && Number.isFinite(params.seconds)) return Math.round(params.seconds * TICKS_PER_SECOND)
+  const time = params.time as unknown
+  if (typeof time === 'number' && Number.isFinite(time)) return Math.trunc(time)
+  const seconds = (time as { seconds?: unknown } | null)?.seconds
+  if (typeof seconds === 'number' && Number.isFinite(seconds)) return Math.round(seconds * TICKS_PER_SECOND)
   return playhead
 }
 

@@ -113,7 +113,7 @@ test("Modify Timecode drops the timecode when Use the file's timecode is checked
 })
 
 test('New Offline File drops an empty name, keeps a typed one, and disables the picture fields without video', async () => {
-  const offline = { fileName: 'Offline.mov', name: '', tapeName: '', description: '', video: true, audio: true, width: 1920, height: 1080, fps: 24, timecode: '00:00:00:00', seconds: 10 }
+  const offline = { fileName: 'Offline.mov', name: '', tapeName: '', description: '', video: true, audio: true, width: 1920, height: 1080, fps: 24, timecode: '00:00:00:00', duration: 2_540_160_000_000 }
   const ctx = engine({ 'item.newOfflineFile': { params: offline, info: null } })
   const { name, ...unnamed } = offline
   assert.deepEqual(await ok('item.newOfflineFile', ctx), [{ command: 'item.newOfflineFile', params: unnamed }])

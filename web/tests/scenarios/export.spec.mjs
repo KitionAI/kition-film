@@ -56,8 +56,8 @@ test('F20 exported sound is a 1 kHz stereo tone; muting its track produces silen
   await film.open()
   await film.command('file.newProject', { name: 'Original bars and tone' })
   await film.command('sequence.new', { name: 'Tone', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-  const { item } = await film.command('item.newBarsAndTone', { seconds: 0.5 })
-  await film.command('timeline.place', { item, seconds: 0 })
+  const { item } = await film.command('item.newBarsAndTone', { duration: { seconds: 0.5 } })
+  await film.command('timeline.place', { item, time: { seconds: 0 } })
   const ffmpeg = process.env.KITION_FILM_FFMPEG ?? 'ffmpeg'
   const ffprobe = process.env.KITION_FILM_FFPROBE ?? 'ffprobe'
   for (const muted of [false, true]) {

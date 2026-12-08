@@ -1177,9 +1177,12 @@ pub(crate) fn automation_plan(s: &Session, p: &Value) -> Result<AutomationPlan> 
     if vdest.is_none() && adest.is_none() {
         return Err(EngineError::Other("no destination track (check source patching, or don't ignore both audio and video)".into()));
     }
-    let overlap =
-        if placement == "sequentially" { crate::commands::tick_p(p, "overlap").unwrap_or(rate.tick_of(30)).max(Tick::ZERO) } else { Tick::ZERO };
-    let still = crate::commands::tick_p(p, "still").map(|t| t.max(rate.frame_duration()));
+    let overlap = if placement == "sequentially" {
+        crate::commands::tick_p(p, "overlap").map_or(rate.tick_of(30), |t| rate.snap_nearest(t)).max(Tick::ZERO)
+    } else {
+        Tick::ZERO
+    };
+    let still = crate::commands::tick_p(p, "still").map(|t| rate.snap_nearest(t).max(rate.frame_duration()));
     // each item's range (In/Out marks; stills: `still` or the default still duration)
     let mut plan: Vec<(ItemId, TimeRange)> = Vec::new();
     for id in &items {

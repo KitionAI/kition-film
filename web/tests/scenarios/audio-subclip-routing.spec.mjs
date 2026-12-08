@@ -27,7 +27,7 @@ for (const split of [false, true]) {
     await film.command('clip.audioChannels', { format: 'mono', clips: split ? [[1], [0]] : [[1]] })
     const { item } = await film.command('clip.makeSubclip', { item: parent, start: TICKS / 2, end: TICKS })
     const before = editState(await film.sequence())
-    await film.command('timeline.place', { item, track: 'A1', seconds: 0 })
+    await film.command('timeline.place', { item, track: 'A1', time: { seconds: 0 } })
     const placed = editState(await film.sequence())
     expect(clips(placed)).toHaveLength(0)
     expect(clips(placed, 'audio')).toHaveLength(split ? 2 : 1)

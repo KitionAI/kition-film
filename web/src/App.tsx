@@ -1233,7 +1233,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const scrub = useMemo(
     () =>
       createScrub({
-        seek: (seconds) => ((moves.current += 1), runQuietly('playhead.set', { seconds: Math.max(0, seconds) }, NO_DAMAGE)),
+        seek: (seconds) => ((moves.current += 1), runQuietly('playhead.set', { time: { seconds: Math.max(0, seconds) } }, NO_DAMAGE)),
         paint: () => canvas.current?.retryRender() ?? Promise.resolve(false),
         motion: (motion) => docNow.current?.invoke('setProgramMotion', motion) ?? Promise.resolve(),
         exact: async () => (await docNow.current?.invoke('programFrameExact')) !== false,

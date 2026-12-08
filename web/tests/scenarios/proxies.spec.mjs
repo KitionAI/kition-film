@@ -16,7 +16,7 @@ test('F52 attached proxy changes the monitor, full-resolution export stays origi
   const imported = await film.command('file.import', { paths: ['../clips/original.mp4'] })
   expect(imported.errors).toEqual([])
   const item = imported.items[0]
-  await film.command('timeline.place', { item, seconds: 0 })
+  await film.command('timeline.place', { item, time: { seconds: 0 } })
   await film.command('playhead.set', { frame: 3 })
   const before = editState(await film.sequence())
   const center = () => film.kit.locator('[data-testid="film-program"] canvas').first().evaluate(canvas => {

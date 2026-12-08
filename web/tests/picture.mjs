@@ -327,7 +327,7 @@ try {
   await moveFollows('at 1/2 resolution', 70, -20)
 
   // A clip on V2 over V1: a click selects the top-most under the pointer; a click off it selects V1's.
-  await person('timeline.place', { item: 8, track: 'V2', seconds: 0 })
+  await person('timeline.place', { item: 8, track: 'V2', time: { seconds: 0 } })
   const top = async () => (await sequence()).video[1].items[0]?.clip ?? null
   assert.ok(await until(async () => (await top()) != null), 'set up: a clip on V2')
   const upper = await top()

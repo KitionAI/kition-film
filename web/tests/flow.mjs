@@ -3277,7 +3277,7 @@ try {
       // Merge Clips… bars.mp4 with an audio-only (offline) file: upstream's Audio method cannot
       // synchronize a file with no sound, so its preview turns off and says why; In Points and
       // Preview again show the merged item row, named as typed.
-      const tone = (await person([{ command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, seconds: 3 } }])).completed[0].result?.item ?? null
+      const tone = (await person([{ command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, duration: { seconds: 3 } } }])).completed[0].result?.item ?? null
       await person([{ command: 'timeline.select', params: { clips: [] } }, { command: 'project.select', params: { items: [media.item, tone] } }])
       const mergedName = 'Merged A'
       const byIn = (prefix) => async () => kit.getByTestId(`film-dialog-${prefix}-method-in`).check()
@@ -3953,7 +3953,7 @@ try {
       const toneNamed = async () => itemsOf((await details()).project?.root).filter((each) => /tone/i.test(each.name ?? ''))
       let toneItems = await toneNamed()
       if (toneItems.length === 0) {
-        await person([{ command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, seconds: 3 } }])
+        await person([{ command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, duration: { seconds: 3 } } }])
         toneItems = await toneNamed()
       }
       const tone = toneItems[0]?.item ?? null
@@ -4203,7 +4203,7 @@ try {
       const leader = (await person([{ command: 'item.newCountingLeader', params: {} }])).completed[0].result?.item ?? null
       const end = (await details()).sequence?.duration ?? 0
       await person([{ command: 'timeline.place', params: { item: leader, track: 'V1', time: end } }])
-      const longMatte = (await person([{ command: 'item.newColorMatte', params: { color: '#203040', seconds: 300 } }])).completed[0].result?.item ?? null
+      const longMatte = (await person([{ command: 'item.newColorMatte', params: { color: '#203040', duration: { seconds: 300 } } }])).completed[0].result?.item ?? null
       await person([{ command: 'timeline.place', params: { item: longMatte, track: 'V1', time: (await details()).sequence?.duration ?? 0 } }])
       const analysed = (await details()).sequence.video.flatMap((track) => track.items ?? []).filter((clip) => clip.item === leader || clip.item === longMatte).map((clip) => clip.clip)
       await person([{ command: 'timeline.select', params: { clips: analysed } }, { command: 'source.open', params: { item: leader } }, { command: 'playhead.set', params: { time: end } }])
@@ -5586,7 +5586,7 @@ try {
     {
       let shown = null
       const result = await previewThenCancel({
-        open: openFake({ id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: '#ff0000', seconds: 2 } }),
+        open: openFake({ id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: '#ff0000', duration: { seconds: 2 } } }),
         change: null,
         expectPreview: async () => {
           const added = kit.locator('[data-testid="film-project"] [data-testid^="film-project-item-"][data-preview="added"]')
@@ -6243,7 +6243,7 @@ try {
     const thumbsBack = await until(async () => (await thumbs()) > 0, 40)
     step("the Timeline panel menu's Video Thumbnails hides and shows the thumbnails", thumbsOn && thumbsOff && thumbsBack, JSON.stringify({ thumbsOn, thumbsOff, thumbsBack }))
     // Begin Text Editing (Cmd+Alt+'): the graphic's text layer opens in the Program monitor with its whole text selected.
-    const made = await person([{ command: 'graphics.newText', params: { text: 'Title', seconds: 2, time: 0 } }, { command: 'playhead.set', params: { seconds: 0.5 } }])
+    const made = await person([{ command: 'graphics.newText', params: { text: 'Title', duration: { seconds: 2 }, time: 0 } }, { command: 'playhead.set', params: { seconds: 0.5 } }])
     const textClip = made.completed[0].result?.clip
     await person([{ command: 'timeline.select', params: { clips: [textClip] } }])
     await kit.locator('.kui-app').focus()

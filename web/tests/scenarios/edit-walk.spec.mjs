@@ -11,7 +11,7 @@ for (const [num, den, seed] of [[24, 1, 0x241], [25, 1, 0x251], [30000, 1001, 0x
     await film.command('sequence.new', { name: 'Walk', width: 64, height: 36, fps: num / den, video: 1, audio: 1 })
     const frame = TICKS * den / num
     expect((await film.sequence()).settings.frame_rate).toEqual({ num, den })
-    const { item } = await film.command('item.newBarsAndTone', { seconds: 10 })
+    const { item } = await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })
     for (const at of [0, 24, 48]) await film.command('timeline.place', { item, track: 'V1', time: at * frame, sourceIn: 24 * frame, duration: 12 * frame })
     let random = seed
     const next = maximum => { random = (Math.imul(random, 1664525) + 1013904223) >>> 0; return random % maximum }

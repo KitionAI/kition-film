@@ -23,8 +23,8 @@ const locale = process.env.SHOTS_LOCALE ?? null
 async function timelineProject(page, kit) {
   const steps = []
   for (let index = 0; index < 6; index += 1) {
-    steps.push({ command: 'timeline.place', params: { item: 8, track: 1, audioTrack: 4, seconds: 2.5 + index * 2.5 } })
-    steps.push({ command: 'timeline.place', params: { item: 8, track: 2, audioTrack: 5, seconds: 3.5 + index * 2.5 } })
+    steps.push({ command: 'timeline.place', params: { item: 8, track: 1, audioTrack: 4, time: { seconds: 2.5 + index * 2.5 } } })
+    steps.push({ command: 'timeline.place', params: { item: 8, track: 2, audioTrack: 5, time: { seconds: 3.5 + index * 2.5 } } })
   }
   steps.push({ command: 'playhead.set', params: { seconds: 3 } }, { command: 'marker.add', params: {} }, { command: 'playhead.set', params: { seconds: 9 } }, { command: 'marker.add', params: {} })
   steps.push({ command: 'marker.markIn', params: {} }, { command: 'playhead.set', params: { seconds: 12 } }, { command: 'marker.markOut', params: {} }, { command: 'timeline.select', params: { clips: [10] } })
@@ -944,7 +944,7 @@ const STATES = [
     name: 'dialog-merge-clips',
     setup: async (page, kit) => {
       await projectPlain(page, kit)
-      const made = await run(page, [{ command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, seconds: 3 } }])
+      const made = await run(page, [{ command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, duration: { seconds: 3 } } }])
       await run(page, [{ command: 'timeline.select', params: { clips: [] } }, { command: 'project.select', params: { items: [8, made.completed[0].result.item] } }])
     },
     dialog: 'clip.mergeClips',
@@ -1082,7 +1082,7 @@ const STATES = [
     name: 'dialog-matte-color',
     show: async (page, kit) => {
       await projectShown(page, kit)
-      const made = await page.evaluate(async () => (await window.devHost.connection().ai.run([{ command: 'item.newColorMatte', params: { color: '#d83a3a', seconds: 2 } }], false)).completed[0].result?.item)
+      const made = await page.evaluate(async () => (await window.devHost.connection().ai.run([{ command: 'item.newColorMatte', params: { color: '#d83a3a', duration: { seconds: 2 } } }], false)).completed[0].result?.item)
       const row = kit.locator(`[data-testid="film-project"] [data-testid="film-project-item-${made}"]`).first()
       await row.scrollIntoViewIfNeeded()
       await row.dblclick()
@@ -1129,7 +1129,7 @@ const STATES = [
     name: 'dialog-search-bin',
     show: async (page, kit) => {
       await projectShown(page, kit)
-      await run(page, [{ command: 'item.newOfflineFile', params: { name: 'Room Tone', video: false, audio: true, seconds: 3 } }])
+      await run(page, [{ command: 'item.newOfflineFile', params: { name: 'Room Tone', video: false, audio: true, duration: { seconds: 3 } } }])
       await kit.getByTestId('film-project-view-list').click()
       await kit.getByTestId('film-project-list').waitFor()
       await fromMenu(page, kit, 'bin.addSearch')
@@ -1149,7 +1149,7 @@ const STATES = [
         const all = (node) => [...(node?.item != null ? [node] : []), ...(node?.children ?? []).flatMap(all)]
         return all((await window.devHost.connection().ai.inspect()).details.project.root).filter((each) => each.type !== 'Sequence').map((each) => each.item)
       })
-      const tone = (await run(page, [{ command: 'item.newOfflineFile', params: { name: 'Room Tone', video: false, audio: true, seconds: 3 } }])).completed[0].result?.item
+      const tone = (await run(page, [{ command: 'item.newOfflineFile', params: { name: 'Room Tone', video: false, audio: true, duration: { seconds: 3 } } }])).completed[0].result?.item
       await run(page, [{ command: 'project.select', params: { items: [...items.slice(0, 1), tone] } }, { command: 'playhead.set', params: { seconds: 1 } }])
       await kit.getByTestId('film-project-automate').click()
       await kit.getByTestId('film-dialog-automate').waitFor({ timeout: 10000 })
@@ -1169,7 +1169,7 @@ const STATES = [
     show: async (page, kit) => {
       await timelineProject(page, kit)
       const leader = (await run(page, [{ command: 'item.newCountingLeader', params: {} }])).completed[0].result?.item
-      await run(page, [{ command: 'timeline.place', params: { item: leader, track: 'V3', seconds: 0 } }])
+      await run(page, [{ command: 'timeline.place', params: { item: leader, track: 'V3', time: { seconds: 0 } } }])
       const clip = await page.evaluate(async (item) => (await window.devHost.connection().ai.inspect()).details.sequence.video.flatMap((track) => track.items ?? []).find((each) => each.item === item)?.clip, leader)
       await run(page, [{ command: 'timeline.select', params: { clips: [clip] } }, { command: 'source.open', params: { item: leader } }])
       await fromMenu(page, kit, 'clip.sceneEditDetection')
@@ -1272,7 +1272,7 @@ const STATES = [
     setup: async (page, kit) => {
       await projectPlain(page, kit)
       await run(page, [
-        { command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, seconds: 3 } },
+        { command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, duration: { seconds: 3 } } },
         { command: 'media.makeOffline', params: { items: [8] } },
       ])
     },
@@ -1398,7 +1398,7 @@ const STATES = [
     name: 'preview-project',
     show: async (page, kit) => {
       await projectShown(page, kit)
-      await openFake(page, { id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: '#3a8fd8', seconds: 2 } })
+      await openFake(page, { id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: '#3a8fd8', duration: { seconds: 2 } } })
       const added = kit.locator('[data-testid^="film-project-item-"][data-preview="added"]').first()
       await added.waitFor({ timeout: 10000 })
       await added.scrollIntoViewIfNeeded()
@@ -1412,7 +1412,7 @@ const STATES = [
       await projectShown(page, kit)
       await kit.getByTestId('film-project-view-list').click()
       await kit.getByTestId('film-project-list').waitFor()
-      await openFake(page, { id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: '#3a8fd8', seconds: 2 } })
+      await openFake(page, { id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: '#3a8fd8', duration: { seconds: 2 } } })
       await kit.locator('[data-testid^="film-project-item-"][data-preview="added"]').first().waitFor({ timeout: 10000 })
       await page.waitForTimeout(600)
     },
@@ -1426,7 +1426,7 @@ const STATES = [
       // The playhead away from the cue, so the cue's outline shows on its own.
       await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { seconds: 3.5 } }], false))
       await page.waitForTimeout(400)
-      await openFake(page, { id: 'marker.addFlashCue', family: 'menu', title: 'Flash Cue Marker', prefix: 'flashCue', preview: ['markers'], draft: { name: 'Cue Point 1', seconds: 6 } })
+      await openFake(page, { id: 'marker.addFlashCue', family: 'menu', title: 'Flash Cue Marker', prefix: 'flashCue', preview: ['markers'], draft: { name: 'Cue Point 1', time: { seconds: 6 } } })
       await kit.locator('[data-testid^="film-markers-row-"][data-preview="added"]').first().waitFor({ timeout: 10000 })
       await page.waitForTimeout(600)
     },

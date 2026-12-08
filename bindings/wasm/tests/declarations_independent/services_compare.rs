@@ -80,7 +80,7 @@ fn local_service_paths_compare_all_parameter_families_without_document_holds() {
             json!({"category":"graphics"}),
             json!({"name":"Working","type":"dialogue","effect":"cross_dissolve","layout":"2x2","favorite":false}),
             json!({"command":"timeline.razor","keys":"Cmd+K","panel":"Timeline","add":true,"keepConflicts":true,"activate":false,"overwrite":false}),
-            json!({"source":"synthetic","inputChannel":1,"name":"Take","countdownSoundCues":false,"prerollSeconds":2,"postrollSeconds":1}),
+            json!({"source":"synthetic","inputChannel":1,"name":"Take","countdownSoundCues":false,"preroll":{"seconds":2},"postroll":{"seconds":1}}),
             json!({"from":"Match Source","settings":{"width":1920,"height":1080},"format":"h264","width":64,"height":36,"fps":24,"scale":0.5,"quality":80}),
         ] {
             assert_eq!(doc.under(command, &params).unwrap(), None, "{command}/{params}");

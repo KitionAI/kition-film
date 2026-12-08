@@ -58,7 +58,7 @@ test('view.compare.setReference: its time in ticks, else its seconds, else the p
   const at = (params) => monitorViewCommand(DEFAULT_VIEWS, 'view.compare.setReference', params, 'source', 3 * TPS)
   assert.deepEqual(at({ time: 2 * TPS }).result, { reference: 2 * TPS })
   assert.equal(at({ time: 2 * TPS }).views.program.compareRef, 2 * TPS)
-  assert.equal(at({ seconds: 1.5 }).views.program.compareRef, 1.5 * TPS)
+  assert.equal(at({ time: { seconds: 1.5 } }).views.program.compareRef, 1.5 * TPS)
   assert.deepEqual(at({}).result, { reference: 3 * TPS })
   // It sets the reference only: the display mode stays.
   assert.equal(at({}).views.program.display, 'composite')
