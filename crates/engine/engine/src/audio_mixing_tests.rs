@@ -189,7 +189,7 @@ fn type_settings_effects_undo_redo_and_clear() {
     s.execute("edit.redo", json!({})).unwrap();
     // inspect
     let v = s.execute("audioMixing.inspect", json!({})).unwrap();
-    assert_eq!(v["type"], "dialogue");
+    assert_eq!(v["kind"], "dialogue");
     assert_eq!(v["clips"][0]["settings"]["repair"]["noise"]["amount"], 4.0);
     assert_eq!(v["clips"][0]["effects"].as_array().unwrap().len(), 2);
     assert!(v["presets"]["dialogue"].as_array().unwrap().len() > 3);

@@ -335,7 +335,7 @@ pub fn description(id: &str) -> &'static str {
             "Writes volume keyframes on the selected music `clips` that duck them under dialogue clips, per their ducking settings."
         }
         "audioMixing.inspect" => {
-            "Reads the audio mixing settings of the selected or listed audio `clips`: type, repair, clarity, creative, ducking and loudness."
+            "Reads the audio mixing settings of the selected or listed audio `clips`: `kind` (the audio type), repair, clarity, creative, ducking and loudness."
         }
         "audioMixing.savePreset" => "Saves the audio mixing settings of the first selected or listed clip as preset `name`.",
         "audioMixing.set" => {

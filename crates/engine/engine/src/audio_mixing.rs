@@ -107,17 +107,21 @@ fn type_p(p: &Value, cmd: &str) -> Result<Option<AudioType>> {
 fn clip_json(s: &Session, it: &TrackItem, track: &str) -> Value {
     let t = s.playhead();
     let level = it.effect("volume").map(|e| e.f64_at("level", mt_of(it, t))).unwrap_or(0.0);
-    json!({
+    let mut v = json!({
         "clip": it.id.0,
         "name": it.name,
         "track": track,
-        "type": it.audio_mixing.as_ref().map(|e| e.kind.id()),
-        "settings": it.audio_mixing.as_ref().map(AudioMixing::to_value),
         "gain": it.gain,
         "volume": level,
         "volumeAnimated": it.effect("volume").and_then(|e| e.param("level")).is_some_and(|p| p.is_animated()),
         "effects": it.effects.iter().enumerate().filter(|(_, e)| e.audio_mixing).map(|(i, e)| json!({"index": i, "effect": e.effect, "enabled": e.enabled})).collect::<Vec<_>>(),
-    })
+    });
+    // a clip with no audio type has no kind and no settings: the members are left out
+    if let Some(mixing) = &it.audio_mixing {
+        v["kind"] = json!(mixing.kind.id());
+        v["settings"] = mixing.to_value();
+    }
+    v
 }
 
 fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
@@ -133,22 +137,26 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     kinds.dedup();
+    // one kind for every clip, "mixed" for several; left out when no clip has an audio type
     let kind = match kinds.as_slice() {
-        [Some(k)] => json!(k.id()),
-        [None] | [] => Value::Null,
-        _ => json!("mixed"),
+        [Some(k)] => Some(json!(k.id())),
+        [None] | [] => None,
+        _ => Some(json!("mixed")),
     };
     let ps = presets(s);
     let by_type = |t: AudioType| ps.iter().filter(|p| p.kind == t).map(|p| json!({"name": p.name, "builtin": p.builtin})).collect::<Vec<_>>();
-    Ok(json!({
+    let mut v = json!({
         "clips": out,
-        "type": kind,
         "presets": AudioType::ALL.iter().map(|t| (t.id().to_string(), json!(by_type(*t)))).collect::<serde_json::Map<_, _>>(),
         "sections": AudioType::ALL.iter().map(|t| (t.id().to_string(), json!(t.sections().iter().map(|s| s.word()).collect::<Vec<_>>()))).collect::<serde_json::Map<_, _>>(),
         "targets": AudioType::ALL.iter().map(|t| (t.id().to_string(), json!(s.prefs.audio.loudness_target(*t)))).collect::<serde_json::Map<_, _>>(),
         "eqPresets": es::EQ_PRESETS.iter().map(|p| p.name).collect::<Vec<_>>(),
         "reverbPresets": es::REVERB_PRESETS.iter().map(|p| p.name).collect::<Vec<_>>(),
-    }))
+    });
+    if let Some(kind) = kind {
+        v["kind"] = kind;
+    }
+    Ok(v)
 }
 
 fn set_type(s: &mut Session, p: &Value) -> Result<Value> {
@@ -160,7 +168,7 @@ fn set_type(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({"clips": n, "type": t.id()}))
+    Ok(json!({"clips": n, "kind": t.id()}))
 }
 
 fn clear_type(s: &mut Session, p: &Value) -> Result<Value> {
@@ -246,7 +254,7 @@ fn save_preset(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     });
-    Ok(json!({"name": name, "type": kind.id()}))
+    Ok(json!({"name": name, "kind": kind.id()}))
 }
 
 fn delete_preset(s: &mut Session, p: &Value) -> Result<Value> {
