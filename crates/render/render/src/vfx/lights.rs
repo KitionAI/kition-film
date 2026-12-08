@@ -276,7 +276,7 @@ pub fn volumetric_rays(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
 pub fn wonder_glow(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let mut hi = highlights(img, fv(e, "threshold", cx) / 100.0, 0.15);
     saturate_image(&mut hi, fv(e, "saturation", cx) / 100.0);
-    if bv(e, "use_color") {
+    if bv(e, "useColor") {
         tint(&mut hi, lin(cv(e, "color", cx)), 1.0);
     }
     let r = fv(e, "radius", cx) * cx.px_scale * 0.5;
@@ -295,7 +295,7 @@ pub fn lens_flare(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let c = pv(e, "center", cx, img);
     let br = fv(e, "brightness", cx) / 100.0;
     let blend = fv(e, "blend", cx) / 100.0;
-    let lens = chv(e, "lens_type");
+    let lens = chv(e, "lensType");
     let tintc = lin(cv(e, "color", cx));
     let size = (fv(e, "size", cx) / 100.0).max(0.05) as f64;
     let ghosts = fv(e, "ghosts", cx).clamp(0.0, 8.0) as usize;
@@ -354,10 +354,10 @@ pub fn alpha_glow(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         return;
     }
     let bright = fv(e, "brightness", cx) / 255.0;
-    let sc = lin(cv(e, "start_color", cx));
-    let ec = lin(cv(e, "end_color", cx));
-    let use_end = bv(e, "use_end");
-    let fade = bv(e, "fade_out");
+    let sc = lin(cv(e, "startColor", cx));
+    let ec = lin(cv(e, "endColor", cx));
+    let use_end = bv(e, "useEnd");
+    let fade = bv(e, "fadeOut");
     let a = alpha_of(img);
     let g = blur_plane(&a, img.w, img.h, r);
     img.px.par_chunks_mut(4).enumerate().for_each(|(i, p)| {

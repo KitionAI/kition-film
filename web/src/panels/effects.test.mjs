@@ -8,21 +8,21 @@ import { createEffectsReader, createParamEdit, createPressTracker, keyframeMoveT
 const TPS = 254_016_000_000
 
 test('param_text: a LUT reference reads its label, empty text reads None, other text itself', () => {
-  assert.equal(paramText({ id: 'look_lut', kind: 'text', value: 'builtin:look-teal-orange', lutLabel: 'Teal & Orange' }), 'Teal & Orange')
-  assert.equal(paramText({ id: 'input_lut', kind: 'text', value: '', lutLabel: 'None' }), 'None')
+  assert.equal(paramText({ id: 'lookLut', kind: 'text', value: 'builtin:look-teal-orange', lutLabel: 'Teal & Orange' }), 'Teal & Orange')
+  assert.equal(paramText({ id: 'inputLut', kind: 'text', value: '', lutLabel: 'None' }), 'None')
   assert.equal(paramText({ id: 'label', kind: 'text', value: '' }), 'None')
   assert.equal(paramText({ id: 'label', kind: 'text', value: 'Reel 3' }), 'Reel 3')
 })
 
 test('param_text: a curve reads Default when it is the identity or empty, else Custom (n points)', () => {
-  assert.equal(paramText({ id: 'curve_luma', kind: 'curve', value: [[0, 0], [1, 1]] }), 'Default')
-  assert.equal(paramText({ id: 'hue_vs_sat', kind: 'curve', value: [] }), 'Default')
-  assert.equal(paramText({ id: 'curve_luma', kind: 'curve', value: [[0, 0], [0.5, 0.6], [1, 1]] }), 'Custom (3 points)')
+  assert.equal(paramText({ id: 'curveLuma', kind: 'curve', value: [[0, 0], [1, 1]] }), 'Default')
+  assert.equal(paramText({ id: 'hueVsSat', kind: 'curve', value: [] }), 'Default')
+  assert.equal(paramText({ id: 'curveLuma', kind: 'curve', value: [[0, 0], [0.5, 0.6], [1, 1]] }), 'Custom (3 points)')
 })
 
 test("param_text: the other kinds read as upstream's Debug text of the value", () => {
-  assert.equal(paramText({ id: 'wheel_shadows', kind: 'wheel', value: [0, 0] }), 'Vec2(Vec2 { x: 0.0, y: 0.0 })')
-  assert.equal(paramText({ id: 'wheel_midtones', kind: 'wheel', value: [0.25, -0.5] }), 'Vec2(Vec2 { x: 0.25, y: -0.5 })')
+  assert.equal(paramText({ id: 'wheelShadows', kind: 'wheel', value: [0, 0] }), 'Vec2(Vec2 { x: 0.0, y: 0.0 })')
+  assert.equal(paramText({ id: 'wheelMidtones', kind: 'wheel', value: [0.25, -0.5] }), 'Vec2(Vec2 { x: 0.25, y: -0.5 })')
   assert.equal(paramText({ id: 'scale', kind: 'float', value: 100 }), 'Float(100.0)')
   assert.equal(paramText({ id: 'uniformScale', kind: 'bool', value: true }), 'Bool(true)')
   assert.equal(paramText({ id: 'blend', kind: 'choice', value: 2 }), 'Choice(2)')

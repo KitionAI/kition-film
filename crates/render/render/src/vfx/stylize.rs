@@ -90,7 +90,7 @@ pub fn color_emboss(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
 
 /// Roughen Edges: fractal-eroded alpha edges (Roughen, Cut, Spiky, Rusty, Photocopy…).
 pub fn roughen_edges(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
-    let kind = chv(e, "edge_type");
+    let kind = chv(e, "edgeType");
     let border = fv(e, "border", cx) * cx.px_scale;
     if border < 0.5 {
         return;
@@ -103,7 +103,7 @@ pub fn roughen_edges(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let cplx = fv(e, "complexity", cx).clamp(1.0, 10.0);
     let evo = fv(e, "evolution", cx) / 360.0;
     let seed = fv(e, "seed", cx).max(0.0) as u64;
-    let ec = lin(cv(e, "edge_color", cx));
+    let ec = lin(cv(e, "edgeColor", cx));
     let colored = matches!(kind, 1 | 5 | 7);
     let a = alpha_of(img);
     let depth = blur_plane(&a, img.w, img.h, border * 0.5);
@@ -306,8 +306,8 @@ pub fn stroke(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
 pub fn gradient(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let s = pv(e, "start", cx, img);
     let en = pv(e, "end", cx, img);
-    let sc = cv(e, "start_color", cx);
-    let ec = cv(e, "end_color", cx);
+    let sc = cv(e, "startColor", cx);
+    let ec = cv(e, "endColor", cx);
     let shape = chv(e, "shape");
     let scatter = fv(e, "scatter", cx) / 100.0;
     let mid = (fv(e, "midpoint", cx) / 100.0).clamp(0.01, 0.99);
@@ -343,8 +343,8 @@ pub fn block_dissolve(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     if c <= 0.0 {
         return;
     }
-    let bw = (fv(e, "block_w", cx) * cx.px_scale).max(1.0);
-    let bh = (fv(e, "block_h", cx) * cx.px_scale).max(1.0);
+    let bw = (fv(e, "blockW", cx) * cx.px_scale).max(1.0);
+    let bh = (fv(e, "blockH", cx) * cx.px_scale).max(1.0);
     let fe = fv(e, "feather", cx) / 100.0 * 0.5;
     let soft = bv(e, "soft");
     let w = img.w;
@@ -499,7 +499,7 @@ pub fn lightning(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let dist = ((en.x - s.x).hypot(en.y - s.y)) as f32;
     let amp = fv(e, "amplitude", cx) / 100.0 * dist * 0.5;
     let levels = fv(e, "detail", cx).clamp(0.0, 6.0) as usize;
-    let damp = fv(e, "detail_amplitude", cx);
+    let damp = fv(e, "detailAmplitude", cx);
     let branching = fv(e, "branching", cx);
     let speed = fv(e, "speed", cx) as f64;
     let width = (fv(e, "width", cx) * cx.px_scale).max(0.5);
@@ -779,7 +779,7 @@ pub fn write_on(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let r = (fv(e, "size", cx) * cx.px_scale / 2.0).max(0.5);
     let hard = fv(e, "hardness", cx) / 100.0;
     let op = fv(e, "opacity", cx) / 100.0;
-    let stroke_len = fv(e, "stroke_length", cx) as f64;
+    let stroke_len = fv(e, "strokeLength", cx) as f64;
     let spacing = (fv(e, "spacing", cx) as f64).max(0.001);
     let style = chv(e, "style");
     let elapsed = cx.seconds.max(0.0);

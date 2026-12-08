@@ -29,11 +29,11 @@ pub const SIMPLE_BLEND: &[&str] = &["Normal", "Add", "Screen", "Multiply", "Over
 const LIGHT_TYPES: &[&str] = &["None", "Directional", "Omni", "Spotlight"];
 /// Per-light parameter ids of Lighting Effects: (type, color, center, major, minor, angle, intensity, focus).
 pub const LIGHT_IDS: [[&str; 8]; 5] = [
-    ["l1_type", "l1_color", "l1_center", "l1_major", "l1_minor", "l1_angle", "l1_intensity", "l1_focus"],
-    ["l2_type", "l2_color", "l2_center", "l2_major", "l2_minor", "l2_angle", "l2_intensity", "l2_focus"],
-    ["l3_type", "l3_color", "l3_center", "l3_major", "l3_minor", "l3_angle", "l3_intensity", "l3_focus"],
-    ["l4_type", "l4_color", "l4_center", "l4_major", "l4_minor", "l4_angle", "l4_intensity", "l4_focus"],
-    ["l5_type", "l5_color", "l5_center", "l5_major", "l5_minor", "l5_angle", "l5_intensity", "l5_focus"],
+    ["l1Type", "l1Color", "l1Center", "l1Major", "l1Minor", "l1Angle", "l1Intensity", "l1Focus"],
+    ["l2Type", "l2Color", "l2Center", "l2Major", "l2Minor", "l2Angle", "l2Intensity", "l2Focus"],
+    ["l3Type", "l3Color", "l3Center", "l3Major", "l3Minor", "l3Angle", "l3Intensity", "l3Focus"],
+    ["l4Type", "l4Color", "l4Center", "l4Major", "l4Minor", "l4Angle", "l4Intensity", "l4Focus"],
+    ["l5Type", "l5Color", "l5Center", "l5Major", "l5Minor", "l5Angle", "l5Intensity", "l5Focus"],
 ];
 const LIGHT_GROUPS: [&str; 5] = ["Light 1", "Light 2", "Light 3", "Light 4", "Light 5"];
 
@@ -44,7 +44,7 @@ fn px(id: &'static str, label: &'static str, def: f64, max: f64, soft: f64) -> P
     fs(id, label, def, (0.0, max), (0.0, soft), "", 1)
 }
 fn layout() -> ParamDef {
-    ch("frame_layout", "Frame Layout", FRAME_LAYOUTS, 0)
+    ch("frameLayout", "Frame Layout", FRAME_LAYOUTS, 0)
 }
 fn seed() -> ParamDef {
     fs("seed", "Random Seed", 0.0, (0.0, 10000.0), (0.0, 1000.0), "", 0)
@@ -57,17 +57,17 @@ fn blend_orig() -> ParamDef {
 /// centre is not right (Corner Pin corners, gradient ends, Lightning endpoints…).
 pub fn auto_point(effect: &str, param: &str) -> Option<(f64, f64)> {
     Some(match (effect, param) {
-        ("corner_pin", "upper_left") => (0.0, 0.0),
-        ("corner_pin", "upper_right") => (1.0, 0.0),
-        ("corner_pin", "lower_left") => (0.0, 1.0),
-        ("corner_pin", "lower_right") => (1.0, 1.0),
+        ("cornerPin", "upperLeft") => (0.0, 0.0),
+        ("cornerPin", "upperRight") => (1.0, 0.0),
+        ("cornerPin", "lowerLeft") => (0.0, 1.0),
+        ("cornerPin", "lowerRight") => (1.0, 1.0),
         ("gradient", "start") => (0.5, 0.0),
         ("gradient", "end") => (0.5, 1.0),
         ("lightning", "start") => (0.1, 0.1),
         ("lightning", "end") => (0.9, 0.9),
         ("checkerboard", "origin") => (0.0, 0.0),
-        ("write_on", "brush") => (0.5, 0.5),
-        ("volumetric_rays", "center") => (0.5, 0.25),
+        ("writeOn", "brush") => (0.5, 0.5),
+        ("volumetricRays", "center") => (0.5, 0.25),
         _ => return None,
     })
 }
@@ -85,14 +85,14 @@ fn lighting_effects() -> EffectDef {
         ps.push(grp(fs(ids[6], "Intensity", 20.0, (-100.0, 100.0), (-100.0, 100.0), "", 1), g));
         ps.push(grp(f(ids[7], "Focus", 50.0, 0.0, 100.0, ""), g));
     }
-    ps.push(col("ambient_color", "Ambience Light Color", [1.0, 1.0, 1.0, 1.0]));
+    ps.push(col("ambientColor", "Ambience Light Color", [1.0, 1.0, 1.0, 1.0]));
     ps.push(fs("ambient", "Ambience Intensity", 20.0, (-100.0, 100.0), (-100.0, 100.0), "", 1));
     ps.push(fs("gloss", "Surface Gloss", 0.0, (-100.0, 100.0), (-100.0, 100.0), "", 1));
     ps.push(fs("material", "Surface Material", 0.0, (-100.0, 100.0), (-100.0, 100.0), "", 1));
     ps.push(fs("exposure", "Exposure", 0.0, (-100.0, 100.0), (-100.0, 100.0), "", 1));
-    ps.push(fs("bump_height", "Bump Height", 0.0, (-100.0, 100.0), (-100.0, 100.0), "", 1));
-    ps.push(b("white_high", "White Is High", true));
-    video("lighting_effects", "Lighting Effects", ADJUST, ps)
+    ps.push(fs("bumpHeight", "Bump Height", 0.0, (-100.0, 100.0), (-100.0, 100.0), "", 1));
+    ps.push(b("whiteHigh", "White Is High", true));
+    video("lightingEffects", "Lighting Effects", ADJUST, ps)
 }
 
 fn immersive() -> Vec<EffectDef> {
@@ -101,45 +101,45 @@ fn immersive() -> Vec<EffectDef> {
         video(id, name, IMMERSIVE, ps)
     };
     vec![
-        vr("vr_blur", "VR Blur", vec![fs("blurriness", "Blurriness", 0.0, (0.0, 1000.0), (0.0, 100.0), "", 1)]),
+        vr("vrBlur", "VR Blur", vec![fs("blurriness", "Blurriness", 0.0, (0.0, 1000.0), (0.0, 100.0), "", 1)]),
         vr(
-            "vr_chromatic_aberrations",
+            "vrChromaticAberrations",
             "VR Chromatic Aberrations",
             vec![
                 fs("red", "Chromatic Aberration (Red)", 0.0, (-100.0, 100.0), (-50.0, 50.0), "", 1),
                 fs("green", "Chromatic Aberration (Green)", 0.0, (-100.0, 100.0), (-50.0, 50.0), "", 1),
                 fs("blue", "Chromatic Aberration (Blue)", 0.0, (-100.0, 100.0), (-50.0, 50.0), "", 1),
-                fs("center_x", "Center Point (Longitude)", 0.0, (-180.0, 180.0), (-180.0, 180.0), "°", 1),
-                fs("center_y", "Center Point (Latitude)", 0.0, (-90.0, 90.0), (-90.0, 90.0), "°", 1),
+                fs("centerX", "Center Point (Longitude)", 0.0, (-180.0, 180.0), (-180.0, 180.0), "°", 1),
+                fs("centerY", "Center Point (Latitude)", 0.0, (-90.0, 90.0), (-90.0, 90.0), "°", 1),
                 pct("falloff", "Falloff", 50.0),
                 b("inverse", "Inverse Falloff", false),
             ],
         ),
         vr(
-            "vr_color_gradients",
+            "vrColorGradients",
             "VR Color Gradients",
             vec![
                 col("c1", "Point 1 Color", [1.0, 0.25, 0.25, 1.0]),
-                fs("p1_lon", "Point 1 Longitude", -120.0, (-180.0, 180.0), (-180.0, 180.0), "°", 1),
-                fs("p1_lat", "Point 1 Latitude", 20.0, (-90.0, 90.0), (-90.0, 90.0), "°", 1),
+                fs("p1Lon", "Point 1 Longitude", -120.0, (-180.0, 180.0), (-180.0, 180.0), "°", 1),
+                fs("p1Lat", "Point 1 Latitude", 20.0, (-90.0, 90.0), (-90.0, 90.0), "°", 1),
                 col("c2", "Point 2 Color", [0.25, 1.0, 0.4, 1.0]),
-                fs("p2_lon", "Point 2 Longitude", 0.0, (-180.0, 180.0), (-180.0, 180.0), "°", 1),
-                fs("p2_lat", "Point 2 Latitude", -20.0, (-90.0, 90.0), (-90.0, 90.0), "°", 1),
+                fs("p2Lon", "Point 2 Longitude", 0.0, (-180.0, 180.0), (-180.0, 180.0), "°", 1),
+                fs("p2Lat", "Point 2 Latitude", -20.0, (-90.0, 90.0), (-90.0, 90.0), "°", 1),
                 col("c3", "Point 3 Color", [0.3, 0.4, 1.0, 1.0]),
-                fs("p3_lon", "Point 3 Longitude", 120.0, (-180.0, 180.0), (-180.0, 180.0), "°", 1),
-                fs("p3_lat", "Point 3 Latitude", 20.0, (-90.0, 90.0), (-90.0, 90.0), "°", 1),
+                fs("p3Lon", "Point 3 Longitude", 120.0, (-180.0, 180.0), (-180.0, 180.0), "°", 1),
+                fs("p3Lat", "Point 3 Latitude", 20.0, (-90.0, 90.0), (-90.0, 90.0), "°", 1),
                 f("blend", "Blend", 50.0, 1.0, 100.0, ""),
                 pct("opacity", "Opacity", 100.0),
                 ch("mode", "Blending Mode", SIMPLE_BLEND, 0),
             ],
         ),
         vr(
-            "vr_denoise",
+            "vrDenoise",
             "VR De-Noise",
-            vec![pct("amount", "Noise Level", 0.0), ch("noise_type", "Noise Type", &["Fast", "Slow"], 0), b("show_noise", "Show Only Noise", false)],
+            vec![pct("amount", "Noise Level", 0.0), ch("noiseType", "Noise Type", &["Fast", "Slow"], 0), b("showNoise", "Show Only Noise", false)],
         ),
         vr(
-            "vr_digital_glitch",
+            "vrDigitalGlitch",
             "VR Digital Glitch",
             vec![
                 pct("amplitude", "Master Amplitude", 0.0),
@@ -151,10 +151,10 @@ fn immersive() -> Vec<EffectDef> {
             ],
         ),
         vr(
-            "vr_fractal_noise",
+            "vrFractalNoise",
             "VR Fractal Noise",
             vec![
-                ch("fractal_type", "Fractal Type", &["Basic", "Turbulent Smooth", "Turbulent Sharp"], 0),
+                ch("fractalType", "Fractal Type", &["Basic", "Turbulent Smooth", "Turbulent Sharp"], 0),
                 b("invert", "Invert", false),
                 fs("contrast", "Contrast", 100.0, (0.0, 1000.0), (0.0, 400.0), "", 1),
                 fs("brightness", "Brightness", 0.0, (-200.0, 200.0), (-200.0, 200.0), "", 1),
@@ -166,19 +166,19 @@ fn immersive() -> Vec<EffectDef> {
             ],
         ),
         vr(
-            "vr_glow",
+            "vrGlow",
             "VR Glow",
             vec![
                 pct("threshold", "Luminance Threshold", 70.0),
                 fs("radius", "Glow Radius", 30.0, (0.0, 1000.0), (0.0, 200.0), "", 1),
                 fs("brightness", "Glow Brightness", 1.0, (0.0, 10.0), (0.0, 4.0), "", 2),
                 fs("saturation", "Glow Saturation", 1.0, (0.0, 4.0), (0.0, 4.0), "", 2),
-                b("use_tint", "Use Tint Color", false),
+                b("useTint", "Use Tint Color", false),
                 col("tint", "Tint Color", [1.0, 1.0, 1.0, 1.0]),
             ],
         ),
         vr(
-            "vr_plane_to_sphere",
+            "vrPlaneToSphere",
             "VR Plane to Sphere",
             vec![
                 fs("scale", "Scale (Degrees)", 60.0, (1.0, 180.0), (1.0, 180.0), "°", 1),
@@ -189,7 +189,7 @@ fn immersive() -> Vec<EffectDef> {
             ],
         ),
         vr(
-            "vr_projection",
+            "vrProjection",
             "VR Projection",
             vec![
                 fs("fov", "Target Field of View", 360.0, (10.0, 360.0), (10.0, 360.0), "°", 1),
@@ -200,11 +200,11 @@ fn immersive() -> Vec<EffectDef> {
             ],
         ),
         vr(
-            "vr_rotate_sphere",
+            "vrRotateSphere",
             "VR Rotate Sphere",
             vec![ang("tilt", "Tilt (X Axis)", 0.0), ang("pan", "Pan (Y Axis)", 0.0), ang("roll", "Roll (Z Axis)", 0.0)],
         ),
-        vr("vr_sharpen", "VR Sharpen", vec![fs("amount", "Sharpen Amount", 0.0, (0.0, 500.0), (0.0, 100.0), "", 0)]),
+        vr("vrSharpen", "VR Sharpen", vec![fs("amount", "Sharpen Amount", 0.0, (0.0, 500.0), (0.0, 100.0), "", 0)]),
     ]
 }
 
@@ -214,7 +214,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
         lighting_effects(),
         // ---- Blur & Sharpen ----
         video(
-            "bokeh_blur",
+            "bokehBlur",
             "Bokeh Blur",
             BLUR,
             vec![
@@ -226,7 +226,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "channel_blur",
+            "channelBlur",
             "Channel Blur",
             BLUR,
             vec![
@@ -234,12 +234,12 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 px("green", "Green Blurriness", 0.0, 1000.0, 100.0),
                 px("blue", "Blue Blurriness", 0.0, 1000.0, 100.0),
                 px("alpha", "Alpha Blurriness", 0.0, 1000.0, 100.0),
-                b("repeat_edge", "Repeat Edge Pixels", false),
+                b("repeatEdge", "Repeat Edge Pixels", false),
                 ch("dimensions", "Blur Dimensions", &["Horizontal and Vertical", "Horizontal", "Vertical"], 0),
             ],
         ),
         video(
-            "compound_blur",
+            "compoundBlur",
             "Compound Blur",
             BLUR,
             vec![
@@ -250,7 +250,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "focus_blur",
+            "focusBlur",
             "Focus Blur",
             BLUR,
             vec![
@@ -263,40 +263,40 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 b("show", "Show Focus Area", false),
             ],
         ),
-        video("reduce_interlace_flicker", "Reduce Interlace Flicker", BLUR, vec![fs("softness", "Softness", 0.0, (0.0, 10.0), (0.0, 10.0), "", 2)]),
+        video("reduceInterlaceFlicker", "Reduce Interlace Flicker", BLUR, vec![fs("softness", "Softness", 0.0, (0.0, 10.0), (0.0, 10.0), "", 2)]),
         // ---- Color Correction ----
         video(
-            "asc_cdl",
+            "ascCdl",
             "ASC CDL",
             COLOR_CORR,
             vec![
-                fs("r_slope", "Red Slope", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
-                fs("r_offset", "Red Offset", 0.0, (-1.0, 1.0), (-1.0, 1.0), "", 3),
-                fs("r_power", "Red Power", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
-                fs("g_slope", "Green Slope", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
-                fs("g_offset", "Green Offset", 0.0, (-1.0, 1.0), (-1.0, 1.0), "", 3),
-                fs("g_power", "Green Power", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
-                fs("b_slope", "Blue Slope", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
-                fs("b_offset", "Blue Offset", 0.0, (-1.0, 1.0), (-1.0, 1.0), "", 3),
-                fs("b_power", "Blue Power", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
+                fs("rSlope", "Red Slope", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
+                fs("rOffset", "Red Offset", 0.0, (-1.0, 1.0), (-1.0, 1.0), "", 3),
+                fs("rPower", "Red Power", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
+                fs("gSlope", "Green Slope", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
+                fs("gOffset", "Green Offset", 0.0, (-1.0, 1.0), (-1.0, 1.0), "", 3),
+                fs("gPower", "Green Power", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
+                fs("bSlope", "Blue Slope", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
+                fs("bOffset", "Blue Offset", 0.0, (-1.0, 1.0), (-1.0, 1.0), "", 3),
+                fs("bPower", "Blue Power", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
                 fs("saturation", "Saturation", 1.0, (0.0, 10.0), (0.0, 4.0), "", 3),
             ],
         ),
         video(
-            "video_limiter",
+            "videoLimiter",
             "Video Limiter",
             COLOR_CORR,
             vec![
                 ch(
-                    "clip_level",
+                    "clipLevel",
                     "Clip Level",
                     &["100 IRE", "101 IRE", "102 IRE", "103 IRE", "104 IRE", "105 IRE", "106 IRE", "107 IRE", "108 IRE", "109 IRE"],
                     0,
                 ),
                 ch("compression", "Compression Before Clipping", &["None", "3%", "5%", "10%", "20%"], 1),
                 ch("axis", "Reduce Axis", &["Luma", "Chroma", "Luma and Chroma", "Smart Limit"], 3),
-                b("gamut_warning", "Gamut Warning", false),
-                col("warning_color", "Gamut Warning Color", [1.0, 0.0, 0.0, 1.0]),
+                b("gamutWarning", "Gamut Warning", false),
+                col("warningColor", "Gamut Warning Color", [1.0, 0.0, 0.0, 1.0]),
             ],
         ),
         video(
@@ -313,14 +313,14 @@ pub(super) fn defs() -> Vec<EffectDef> {
         ),
         // ---- Distort ----
         video(
-            "corner_pin",
+            "cornerPin",
             "Corner Pin",
             DISTORT,
             vec![
-                pt("upper_left", "Upper Left", f64::NAN, f64::NAN),
-                pt("upper_right", "Upper Right", f64::NAN, f64::NAN),
-                pt("lower_left", "Lower Left", f64::NAN, f64::NAN),
-                pt("lower_right", "Lower Right", f64::NAN, f64::NAN),
+                pt("upperLeft", "Upper Left", f64::NAN, f64::NAN),
+                pt("upperRight", "Upper Right", f64::NAN, f64::NAN),
+                pt("lowerLeft", "Lower Left", f64::NAN, f64::NAN),
+                pt("lowerRight", "Lower Right", f64::NAN, f64::NAN),
             ],
         ),
         video(
@@ -344,7 +344,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             vec![px("radius", "Radius", 0.0, 2500.0, 600.0), pt("center", "Center of Sphere", f64::NAN, f64::NAN)],
         ),
         video(
-            "turbulent_displace",
+            "turbulentDisplace",
             "Turbulent Displace",
             DISTORT,
             vec![
@@ -370,30 +370,30 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 fs("complexity", "Complexity", 1.0, (1.0, 10.0), (1.0, 10.0), "", 1),
                 ang("evolution", "Evolution", 0.0),
                 grp(b("cycle", "Cycle Evolution", false), "Evolution Options"),
-                grp(fs("cycle_revs", "Cycle (in Revolutions)", 1.0, (1.0, 100.0), (1.0, 20.0), "", 0), "Evolution Options"),
+                grp(fs("cycleRevs", "Cycle (in Revolutions)", 1.0, (1.0, 100.0), (1.0, 20.0), "", 0), "Evolution Options"),
                 grp(seed(), "Evolution Options"),
                 ch("pinning", "Pinning", &["None", "Pin All", "Pin Horizontal", "Pin Vertical"], 1),
                 ch("antialias", "Antialiasing for Best Quality", &["Low", "High"], 0),
             ],
         ),
         video(
-            "warp_stabilizer",
+            "warpStabilizer",
             "Warp Stabilizer",
             DISTORT,
             vec![
                 grp(ch("result", "Result", &["Smooth Motion", "No Motion"], 0), "Stabilization"),
                 grp(fs("smoothness", "Smoothness", 50.0, (0.0, 1000.0), (0.0, 200.0), "%", 0), "Stabilization"),
                 grp(ch("method", "Method", &["Position", "Position, Scale, Rotation", "Perspective", "Subspace Warp"], 1), "Stabilization"),
-                grp(b("preserve_scale", "Preserve Scale", false), "Stabilization"),
+                grp(b("preserveScale", "Preserve Scale", false), "Stabilization"),
                 grp(
                     ch("framing", "Framing", &["Stabilize Only", "Stabilize, Crop", "Stabilize, Crop, Auto-scale", "Stabilize, Synthesize Edges"], 2),
                     "Borders",
                 ),
-                grp(fs("max_scale", "Maximum Scale", 150.0, (100.0, 1000.0), (100.0, 300.0), "%", 0), "Borders"),
-                grp(pct("action_safe", "Action-Safe Margin", 0.0), "Borders"),
-                grp(fs("additional_scale", "Additional Scale", 100.0, (50.0, 400.0), (50.0, 200.0), "%", 0), "Borders"),
+                grp(fs("maxScale", "Maximum Scale", 150.0, (100.0, 1000.0), (100.0, 300.0), "%", 0), "Borders"),
+                grp(pct("actionSafe", "Action-Safe Margin", 0.0), "Borders"),
+                grp(fs("additionalScale", "Additional Scale", 100.0, (50.0, 400.0), (50.0, 200.0), "%", 0), "Borders"),
                 grp(b("detailed", "Detailed Analysis", false), "Advanced"),
-                grp(pct("crop_less", "Crop Less <-> Smooth More", 50.0), "Advanced"),
+                grp(pct("cropLess", "Crop Less <-> Smooth More", 50.0), "Advanced"),
             ],
         ),
         // ---- Generate ----
@@ -403,9 +403,9 @@ pub(super) fn defs() -> Vec<EffectDef> {
             GENERATE,
             vec![
                 pt("start", "Gradient Start", f64::NAN, f64::NAN),
-                col("start_color", "Start Color", [0.0, 0.0, 0.0, 1.0]),
+                col("startColor", "Start Color", [0.0, 0.0, 0.0, 1.0]),
                 pt("end", "Gradient End", f64::NAN, f64::NAN),
-                col("end_color", "End Color", [1.0, 1.0, 1.0, 1.0]),
+                col("endColor", "End Color", [1.0, 1.0, 1.0, 1.0]),
                 ch("shape", "Gradient Shape", &["Linear", "Radial", "Reflected", "Diamond"], 0),
                 pct("scatter", "Gradient Scatter", 0.0),
                 pct("midpoint", "Midpoint", 50.0),
@@ -414,7 +414,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
         ),
         // ---- Image Control ----
         video(
-            "channel_mix",
+            "channelMix",
             "Channel Mix",
             IMAGE_CONTROL,
             vec![
@@ -434,7 +434,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "color_replace",
+            "colorReplace",
             "Color Replace",
             IMAGE_CONTROL,
             vec![
@@ -445,7 +445,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "rounded_crop",
+            "roundedCrop",
             "Rounded Crop",
             IMAGE_CONTROL,
             vec![
@@ -456,23 +456,23 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 px("radius", "Roundness", 40.0, 2000.0, 400.0),
                 px("feather", "Feather", 0.0, 500.0, 100.0),
                 px("border", "Border Width", 0.0, 500.0, 100.0),
-                col("border_color", "Border Color", [1.0, 1.0, 1.0, 1.0]),
+                col("borderColor", "Border Color", [1.0, 1.0, 1.0, 1.0]),
             ],
         ),
         // ---- Keying ----
         video(
-            "alpha_adjust",
+            "alphaAdjust",
             "Alpha Adjust",
             KEYING,
             vec![
                 pct("opacity", "Opacity", 100.0),
                 b("ignore", "Ignore Alpha", false),
                 b("invert", "Invert Alpha", false),
-                b("mask_only", "Mask Only", false),
+                b("maskOnly", "Mask Only", false),
             ],
         ),
         video(
-            "logo_cutout",
+            "logoCutout",
             "Logo Cutout",
             KEYING,
             vec![
@@ -486,7 +486,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
         ),
         // ---- Lights & Glows ----
         video(
-            "echo_glow",
+            "echoGlow",
             "Echo Glow",
             LIGHTS,
             vec![
@@ -500,7 +500,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "edge_glow",
+            "edgeGlow",
             "Edge Glow",
             LIGHTS,
             vec![
@@ -527,7 +527,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "light_leaks",
+            "lightLeaks",
             "Light Leaks",
             LIGHTS,
             vec![
@@ -542,7 +542,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "rgb_split",
+            "rgbSplit",
             "RGB Split",
             LIGHTS,
             vec![
@@ -554,7 +554,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "volumetric_rays",
+            "volumetricRays",
             "Volumetric Rays",
             LIGHTS,
             vec![
@@ -567,7 +567,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "wonder_glow",
+            "wonderGlow",
             "Wonder Glow",
             LIGHTS,
             vec![
@@ -575,14 +575,14 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 px("radius", "Radius", 25.0, 1000.0, 200.0),
                 fs("intensity", "Intensity", 100.0, (0.0, 1000.0), (0.0, 400.0), "%", 0),
                 fs("saturation", "Saturation", 100.0, (0.0, 400.0), (0.0, 200.0), "%", 0),
-                b("use_color", "Use Glow Color", false),
+                b("useColor", "Use Glow Color", false),
                 col("color", "Glow Color", [1.0, 0.8, 0.5, 1.0]),
                 ch("mode", "Blending Mode", &["Add", "Screen"], 0),
             ],
         ),
         // ---- Perspective ----
         video(
-            "long_shadow",
+            "longShadow",
             "Long Shadow",
             PERSPECTIVE,
             vec![
@@ -596,7 +596,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
         ),
         // ---- Stylize ----
         video(
-            "brush_strokes",
+            "brushStrokes",
             "Brush Strokes",
             STYLIZE,
             vec![
@@ -610,7 +610,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "color_emboss",
+            "colorEmboss",
             "Color Emboss",
             STYLIZE,
             vec![
@@ -621,17 +621,12 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "roughen_edges",
+            "roughenEdges",
             "Roughen Edges",
             STYLIZE,
             vec![
-                ch(
-                    "edge_type",
-                    "Edge Type",
-                    &["Roughen", "Roughen Color", "Cut", "Spiky", "Rusty", "Rusty Color", "Photocopy", "Photocopy Color"],
-                    0,
-                ),
-                col("edge_color", "Edge Color", [0.8, 0.5, 0.2, 1.0]),
+                ch("edgeType", "Edge Type", &["Roughen", "Roughen Color", "Cut", "Spiky", "Rusty", "Rusty Color", "Photocopy", "Photocopy Color"], 0),
+                col("edgeColor", "Edge Color", [0.8, 0.5, 0.2, 1.0]),
                 px("border", "Border", 8.0, 500.0, 100.0),
                 fs("sharpness", "Edge Sharpness", 1.0, (0.0, 10.0), (0.0, 10.0), "", 2),
                 fs("influence", "Fractal Influence", 1.0, (0.0, 1.0), (0.0, 1.0), "", 2),
@@ -644,23 +639,23 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         // ---- Time ----
-        video("posterize_time", "Posterize Time", TIME, vec![fs("rate", "Frame Rate", 12.0, (0.1, 99.0), (1.0, 60.0), "", 2)]),
+        video("posterizeTime", "Posterize Time", TIME, vec![fs("rate", "Frame Rate", 12.0, (0.1, 99.0), (1.0, 60.0), "", 2)]),
         // ---- Transform ----
         video(
-            "rotate_3d",
+            "rotate3d",
             "3D Rotate",
             TRANSFORM,
             vec![
-                ang("rot_x", "X Rotation", 0.0),
-                ang("rot_y", "Y Rotation", 0.0),
-                ang("rot_z", "Z Rotation", 0.0),
+                ang("rotX", "X Rotation", 0.0),
+                ang("rotY", "Y Rotation", 0.0),
+                ang("rotZ", "Z Rotation", 0.0),
                 fs("perspective", "Perspective", 50.0, (0.0, 100.0), (0.0, 100.0), "", 0),
                 fs("z", "Z Position", 0.0, (-10000.0, 10000.0), (-2000.0, 2000.0), "", 0),
-                b("hide_back", "Hide Back Face", false),
+                b("hideBack", "Hide Back Face", false),
             ],
         ),
         video(
-            "auto_reframe",
+            "autoReframe",
             "Auto Reframe",
             TRANSFORM,
             vec![
@@ -671,7 +666,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "camera_shake",
+            "cameraShake",
             "Camera Shake",
             TRANSFORM,
             vec![
@@ -680,7 +675,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 pct("zoom", "Zoom Amount", 5.0),
                 fs("frequency", "Frequency", 4.0, (0.1, 60.0), (0.1, 20.0), "Hz", 2),
                 fs("complexity", "Complexity", 3.0, (1.0, 6.0), (1.0, 6.0), "", 0),
-                pct("motion_blur", "Motion Blur", 0.0),
+                pct("motionBlur", "Motion Blur", 0.0),
                 seed(),
             ],
         ),
@@ -714,7 +709,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 pt("from", "Offset From", -100.0, 0.0),
                 pt("to", "Offset To", 0.0, 0.0),
                 ch("easing", "Easing", EASINGS, 3),
-                pct("motion_blur", "Motion Blur", 0.0),
+                pct("motionBlur", "Motion Blur", 0.0),
             ],
         ),
         video(
@@ -758,26 +753,26 @@ pub(super) fn defs() -> Vec<EffectDef> {
         ),
         // ---- Utility ----
         video(
-            "auto_align",
+            "autoAlign",
             "Auto Align",
             UTILITY,
             vec![
                 ch("horizontal", "Horizontal Alignment", &["None", "Left", "Center", "Right"], 2),
                 ch("vertical", "Vertical Alignment", &["None", "Top", "Center", "Bottom"], 2),
-                px("margin_x", "Horizontal Margin", 0.0, 4000.0, 400.0),
-                px("margin_y", "Vertical Margin", 0.0, 4000.0, 400.0),
+                px("marginX", "Horizontal Margin", 0.0, 4000.0, 400.0),
+                px("marginY", "Vertical Margin", 0.0, 4000.0, 400.0),
             ],
         ),
         video(
-            "cineon_converter",
+            "cineonConverter",
             "Cineon Converter",
             UTILITY,
             vec![
                 ch("conversion", "Conversion Type", &["Log to Linear", "Linear to Log", "Log to Log"], 0),
                 fs("black10", "10 Bit Black Point", 95.0, (0.0, 1023.0), (0.0, 1023.0), "", 0),
-                fs("black_internal", "Internal Black Point", 0.0, (0.0, 255.0), (0.0, 255.0), "", 0),
+                fs("blackInternal", "Internal Black Point", 0.0, (0.0, 255.0), (0.0, 255.0), "", 0),
                 fs("white10", "10 Bit White Point", 685.0, (0.0, 1023.0), (0.0, 1023.0), "", 0),
-                fs("white_internal", "Internal White Point", 255.0, (0.0, 255.0), (0.0, 255.0), "", 0),
+                fs("whiteInternal", "Internal White Point", 255.0, (0.0, 255.0), (0.0, 255.0), "", 0),
                 fs("gamma", "Gamma", 1.7, (0.1, 5.0), (0.1, 5.0), "", 2),
                 fs("rolloff", "Highlight Rolloff", 20.0, (0.0, 255.0), (0.0, 100.0), "", 0),
             ],
@@ -807,7 +802,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
         ),
         // ---- Video ----
         video(
-            "metadata_burnin",
+            "metadataBurnin",
             "Metadata & Timecode Burn-in",
             VIDEO,
             vec![
@@ -843,7 +838,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 fs("segments", "Segments", 7.0, (1.0, 100.0), (1.0, 40.0), "", 0),
                 fs("amplitude", "Amplitude", 10.0, (0.0, 100.0), (0.0, 100.0), "", 1),
                 fs("detail", "Detail Level", 2.0, (0.0, 10.0), (0.0, 10.0), "", 0),
-                fs("detail_amplitude", "Detail Amplitude", 0.3, (0.0, 1.0), (0.0, 1.0), "", 2),
+                fs("detailAmplitude", "Detail Amplitude", 0.3, (0.0, 1.0), (0.0, 1.0), "", 2),
                 fs("branching", "Branching", 0.3, (0.0, 1.0), (0.0, 1.0), "", 2),
                 fs("speed", "Speed", 10.0, (0.0, 100.0), (0.0, 100.0), "", 0),
                 px("width", "Width", 10.0, 200.0, 60.0),
@@ -855,7 +850,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "cell_pattern",
+            "cellPattern",
             "Cell Pattern",
             OBSOLETE,
             vec![
@@ -906,7 +901,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "paint_bucket",
+            "paintBucket",
             "Paint Bucket",
             OBSOLETE,
             vec![
@@ -920,7 +915,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "write_on",
+            "writeOn",
             "Write-on",
             OBSOLETE,
             vec![
@@ -929,45 +924,45 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 px("size", "Brush Size", 8.0, 500.0, 100.0),
                 pct("hardness", "Brush Hardness", 75.0),
                 pct("opacity", "Brush Opacity", 100.0),
-                fs("stroke_length", "Stroke Length (secs)", 0.0, (0.0, 3600.0), (0.0, 30.0), "", 2),
+                fs("strokeLength", "Stroke Length (secs)", 0.0, (0.0, 3600.0), (0.0, 30.0), "", 2),
                 fs("spacing", "Brush Spacing (secs)", 0.01, (0.001, 1.0), (0.001, 0.2), "", 3),
                 ch("style", "Paint Style", &["On Original Image", "On Transparent", "Reveal Original Image"], 0),
             ],
         ),
         // ---- Legacy bin ----
         video(
-            "alpha_glow",
+            "alphaGlow",
             "Alpha Glow",
             LEGACY,
             vec![
                 fs("glow", "Glow", 30.0, (0.0, 100.0), (0.0, 100.0), "", 0),
                 fs("brightness", "Brightness", 252.0, (0.0, 255.0), (0.0, 255.0), "", 0),
-                col("start_color", "Start Color", [1.0, 1.0, 1.0, 1.0]),
-                col("end_color", "End Color", [1.0, 1.0, 1.0, 1.0]),
-                b("use_end", "Use End Color", false),
-                b("fade_out", "Fade Out", true),
+                col("startColor", "Start Color", [1.0, 1.0, 1.0, 1.0]),
+                col("endColor", "End Color", [1.0, 1.0, 1.0, 1.0]),
+                b("useEnd", "Use End Color", false),
+                b("fadeOut", "Fade Out", true),
             ],
         ),
         video(
-            "block_dissolve",
+            "blockDissolve",
             "Block Dissolve",
             LEGACY,
             vec![
                 pct("completion", "Transition Completion", 0.0),
-                px("block_w", "Block Width", 1.0, 4000.0, 200.0),
-                px("block_h", "Block Height", 1.0, 4000.0, 200.0),
+                px("blockW", "Block Width", 1.0, 4000.0, 200.0),
+                px("blockH", "Block Height", 1.0, 4000.0, 200.0),
                 px("feather", "Feather", 0.0, 100.0, 20.0),
                 b("soft", "Soft Edges (Best Quality)", true),
             ],
         ),
         video(
-            "directional_blur_legacy",
+            "directionalBlurLegacy",
             "Directional Blur (Legacy)",
             LEGACY,
             vec![ang("direction", "Direction", 0.0), fs("length", "Blur Length", 0.0, (0.0, 1000.0), (0.0, 20.0), "", 1)],
         ),
         video(
-            "gaussian_blur_legacy",
+            "gaussianBlurLegacy",
             "Gaussian Blur (Legacy)",
             LEGACY,
             vec![
@@ -976,7 +971,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "gradient_wipe_legacy",
+            "gradientWipeLegacy",
             "Gradient Wipe (Legacy)",
             LEGACY,
             vec![
@@ -988,13 +983,13 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "linear_wipe_legacy",
+            "linearWipeLegacy",
             "Linear Wipe (Legacy)",
             LEGACY,
             vec![pct("completion", "Transition Completion", 0.0), ang("angle", "Wipe Angle", 90.0), px("feather", "Feather", 0.0, 4000.0, 400.0)],
         ),
         video(
-            "magnify_legacy",
+            "magnifyLegacy",
             "Magnify (Legacy)",
             LEGACY,
             vec![
@@ -1008,7 +1003,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "mosaic_legacy",
+            "mosaicLegacy",
             "Mosaic (Legacy)",
             LEGACY,
             vec![
@@ -1018,13 +1013,13 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "noise_legacy",
+            "noiseLegacy",
             "Noise (Legacy)",
             LEGACY,
             vec![pct("amount", "Amount of Noise", 0.0), b("color", "Use Color Noise", true), b("clip", "Clipping", true)],
         ),
         video(
-            "twirl_legacy",
+            "twirlLegacy",
             "Twirl (Legacy)",
             LEGACY,
             vec![
@@ -1043,37 +1038,37 @@ pub(super) fn defs() -> Vec<EffectDef> {
 pub(super) fn extend_core(v: &mut [EffectDef]) {
     for e in v.iter_mut() {
         match e.id {
-            "ultra_key" => e.params.extend([
+            "ultraKey" => e.params.extend([
                 grp(f("contrast", "Contrast", 0.0, 0.0, 100.0, ""), "Matte Cleanup"),
-                grp(f("mid_point", "Mid Point", 50.0, 0.0, 100.0, ""), "Matte Cleanup"),
+                grp(f("midPoint", "Mid Point", 50.0, 0.0, 100.0, ""), "Matte Cleanup"),
                 grp(f("desaturate", "Desaturate", 25.0, 0.0, 100.0, ""), "Spill Suppression"),
                 grp(f("range", "Range", 50.0, 0.0, 100.0, ""), "Spill Suppression"),
-                grp(f("spill_luma", "Luma", 50.0, 0.0, 100.0, ""), "Spill Suppression"),
-                grp(fs("cc_saturation", "Saturation", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "Color Correction"),
-                grp(ang("cc_hue", "Hue", 0.0), "Color Correction"),
-                grp(fs("cc_luminance", "Luminance", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "Color Correction"),
+                grp(f("spillLuma", "Luma", 50.0, 0.0, 100.0, ""), "Spill Suppression"),
+                grp(fs("ccSaturation", "Saturation", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "Color Correction"),
+                grp(ang("ccHue", "Hue", 0.0), "Color Correction"),
+                grp(fs("ccLuminance", "Luminance", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "Color Correction"),
             ]),
-            "lens_flare" => e.params.extend([
-                ch("lens_type", "Lens Type", &["50-300mm Zoom", "35mm Prime", "105mm Prime", "Anamorphic"], 0),
+            "lensFlare" => e.params.extend([
+                ch("lensType", "Lens Type", &["50-300mm Zoom", "35mm Prime", "105mm Prime", "Anamorphic"], 0),
                 col("color", "Flare Color", [1.0, 0.9, 0.75, 1.0]),
                 fs("size", "Size", 100.0, (10.0, 400.0), (10.0, 300.0), "%", 0),
                 fs("ghosts", "Ghosts", 3.0, (0.0, 8.0), (0.0, 8.0), "", 0),
             ]),
-            "track_matte" => {
+            "trackMatte" => {
                 if let Some(p) = e.params.iter_mut().find(|p| p.id == "matte") {
                     p.kind = ParamKind::Choice(TRACK_CHOICES);
                 }
             }
-            "noise" => e.params.push(fs("grain_size", "Grain Size", 1.0, (1.0, 10.0), (1.0, 6.0), "", 1)),
+            "noise" => e.params.push(fs("grainSize", "Grain Size", 1.0, (1.0, 10.0), (1.0, 6.0), "", 1)),
             "mosaic" => e.params.push(pct("softness", "Softness", 0.0)),
-            "simple_text" => e.params.extend([
+            "simpleText" => e.params.extend([
                 ParamDef { default: ParamValue::Text("Simple Text".into()), ..txt("text", "Text") },
                 pt("position", "Position", f64::NAN, f64::NAN),
                 fs("size", "Size", 64.0, (1.0, 1000.0), (4.0, 300.0), "", 0),
                 ch("font", "Font", &["Inter", "JetBrains Mono"], 0),
                 ch("alignment", "Alignment", &["Left", "Center", "Right"], 1),
                 col("color", "Color", [1.0, 1.0, 1.0, 1.0]),
-                pct("bg_opacity", "Background Opacity", 0.0),
+                pct("bgOpacity", "Background Opacity", 0.0),
             ]),
             _ => {}
         }
@@ -1087,40 +1082,40 @@ pub(super) fn apply_badges(v: &mut [EffectDef]) {
         let folder = e.category.get(1).copied().unwrap_or("");
         let a32 = matches!(
             id,
-            "bokeh_blur"
-                | "channel_blur"
-                | "compound_blur"
-                | "directional_blur"
-                | "focus_blur"
-                | "gaussian_blur"
-                | "asc_cdl"
+            "bokehBlur"
+                | "channelBlur"
+                | "compoundBlur"
+                | "directionalBlur"
+                | "focusBlur"
+                | "gaussianBlur"
+                | "ascCdl"
                 | "color"
-                | "video_limiter"
+                | "videoLimiter"
                 | "vignette"
                 | "magnify"
                 | "twirl"
                 | "gradient"
-                | "channel_mix"
-                | "rounded_crop"
-                | "logo_cutout"
-                | "luma_key"
-                | "track_matte"
+                | "channelMix"
+                | "roundedCrop"
+                | "logoCutout"
+                | "lumaKey"
+                | "trackMatte"
                 | "noise"
-                | "long_shadow"
+                | "longShadow"
                 | "mosaic"
-                | "rotate_3d"
-                | "camera_shake"
+                | "rotate3d"
+                | "cameraShake"
                 | "grow"
                 | "move"
                 | "shrink"
                 | "spacer"
                 | "spin"
                 | "wiggle"
-                | "proc_amp"
+                | "procAmp"
         ) || folder == "Lights & Glows";
-        let yuv = matches!(id, "proc_amp" | "color" | "video_limiter" | "black_white" | "alpha_adjust" | "luma_key" | "track_matte");
+        let yuv = matches!(id, "procAmp" | "color" | "videoLimiter" | "blackWhite" | "alphaAdjust" | "lumaKey" | "trackMatte");
         let accel = match e.category.first().copied() {
-            Some("Legacy") => !matches!(id, "camera_blur"),
+            Some("Legacy") => !matches!(id, "cameraBlur"),
             _ if folder == "Obsolete" => false,
             _ => !matches!(id, "clone" | "stroke"),
         };
@@ -1258,11 +1253,11 @@ mod tests {
 
     #[test]
     fn auto_points_resolve_to_frame_fractions() {
-        let mut e = find_effect("corner_pin").unwrap().instance();
+        let mut e = find_effect("cornerPin").unwrap().instance();
         crate::resolve_auto_points(&mut e, (1920, 1080), (1920, 1080));
         let v = |k: &str| e.param(k).unwrap().value.as_vec2().unwrap();
-        assert_eq!((v("upper_left").x, v("upper_left").y), (0.0, 0.0));
-        assert_eq!((v("lower_right").x, v("lower_right").y), (1920.0, 1080.0));
-        assert_eq!((v("upper_right").x, v("upper_right").y), (1920.0, 0.0));
+        assert_eq!((v("upperLeft").x, v("upperLeft").y), (0.0, 0.0));
+        assert_eq!((v("lowerRight").x, v("lowerRight").y), (1920.0, 1080.0));
+        assert_eq!((v("upperRight").x, v("upperRight").y), (1920.0, 0.0));
     }
 }

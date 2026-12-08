@@ -79,7 +79,7 @@ fn add_effects(s: &mut Session) {
     let m = it.effect_mut("motion").unwrap();
     m.params.get_mut("scale").unwrap().value = ParamValue::Float(70.0);
     m.params.get_mut("rotation").unwrap().value = ParamValue::Float(8.0);
-    let mut blur = find_effect("gaussian_blur").unwrap().instance();
+    let mut blur = find_effect("gaussianBlur").unwrap().instance();
     if let Some(b) = blur.params.get_mut("blurriness") {
         b.value = ParamValue::Float(6.0);
     }

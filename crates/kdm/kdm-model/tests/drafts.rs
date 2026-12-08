@@ -200,7 +200,7 @@ fn an_effect_insert_and_a_param_edit_are_both_kept() {
     let mut doc = first(&project);
     let (mut agent, base) = draft(&doc, 2);
     edit(&mut agent, "agent", |p, s| {
-        let blur = kition_film_project::find_effect("gaussian_blur").unwrap_or_else(|| panic!("no gaussian_blur effect def")).instance();
+        let blur = kition_film_project::find_effect("gaussianBlur").unwrap_or_else(|| panic!("no gaussianBlur effect def")).instance();
         p.sequence_mut(s).unwrap().video_tracks[0].items[0].effects.insert(0, blur);
     });
     edit(&mut doc, "doc", |p, s| {
@@ -210,7 +210,7 @@ fn an_effect_insert_and_a_param_edit_are_both_kept() {
     merge(&mut doc, &agent, &base);
     let clip = &v1(&doc)[0];
     assert_eq!(clip.effects.len(), 4, "3 intrinsic effects plus the draft's inserted one");
-    assert!(clip.effect("gaussian_blur").is_some(), "the draft's inserted effect survives");
+    assert!(clip.effect("gaussianBlur").is_some(), "the draft's inserted effect survives");
     assert_eq!(clip.effect("opacity").unwrap().params["opacity"].value, ParamValue::Float(42.0), "the document's param edit survives");
 }
 
@@ -295,7 +295,7 @@ fn a_transition_whose_neighbour_the_draft_deleted_is_removed() {
 
     // Refused: the document deletes the clip the draft gives an effect.
     let (mut agent, base) = draft(&doc, 2);
-    edit(&mut agent, "agent", |p, s| p.sequence_mut(s).unwrap().video_tracks[0].items[1].effects.push(effect("gaussian_blur")));
+    edit(&mut agent, "agent", |p, s| p.sequence_mut(s).unwrap().video_tracks[0].items[1].effects.push(effect("gaussianBlur")));
     edit(&mut doc, "doc", |p, s| {
         p.sequence_mut(s).unwrap().video_tracks[0].items.remove(1);
     });

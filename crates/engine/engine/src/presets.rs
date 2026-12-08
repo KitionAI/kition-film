@@ -197,9 +197,9 @@ fn preset(name: &str, description: &str, keyframes: KeyframeMode, secs: f64, eff
 /// Presets that ship with Kition Film (original work: parameter values chosen by us).
 pub fn builtin_presets() -> Vec<EffectPreset> {
     let f = ParamValue::Float;
-    let mut blur_in = effect("gaussian_blur", &[]);
+    let mut blur_in = effect("gaussianBlur", &[]);
     animate(&mut blur_in, "blurriness", vec![kf(0.0, f(60.0)), kf(1.0, f(0.0))]);
-    let mut blur_out = effect("gaussian_blur", &[]);
+    let mut blur_out = effect("gaussianBlur", &[]);
     animate(&mut blur_out, "blurriness", vec![kf(9.0, f(0.0)), kf(10.0, f(60.0))]);
     let mut fade_in = effect("opacity", &[]);
     animate(&mut fade_in, "opacity", vec![kf(0.0, f(0.0)), kf(1.0, f(100.0))]);
@@ -209,12 +209,12 @@ pub fn builtin_presets() -> Vec<EffectPreset> {
     animate(&mut mosaic_in, "horizontal", vec![kf(0.0, f(8.0)), kf(1.0, f(400.0))]);
     animate(&mut mosaic_in, "vertical", vec![kf(0.0, f(5.0)), kf(1.0, f(225.0))]);
     // soft oval vignette: darken outside an inverted, heavily feathered ellipse
-    let mut vignette = effect("brightness_contrast", &[("brightness", f(-60.0))]);
+    let mut vignette = effect("brightnessContrast", &[("brightness", f(-60.0))]);
     let mut m = Mask::new("Mask (1)", MaskPath::ellipse(Vec2::new(960.0, 540.0), Vec2::new(900.0, 520.0)));
     m.inverted = true;
     m.feather.value = f(320.0);
     vignette.masks.push(m);
-    let mut spotlight = effect("brightness_contrast", &[("brightness", f(18.0)), ("contrast", f(10.0))]);
+    let mut spotlight = effect("brightnessContrast", &[("brightness", f(18.0)), ("contrast", f(10.0))]);
     let mut m = Mask::new("Mask (1)", MaskPath::ellipse(Vec2::new(960.0, 540.0), Vec2::new(420.0, 420.0)));
     m.feather.value = f(160.0);
     spotlight.masks.push(m);

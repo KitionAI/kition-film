@@ -1125,7 +1125,7 @@ impl Exp<'_, '_> {
                 self.close_effect();
             }
             if c.speed != 1.0 || c.reverse || c.frame_hold.is_some() {
-                if param(c, "time_remap", "speed").is_some_and(|p| p.is_animated()) {
+                if param(c, "timeRemap", "speed").is_some_and(|p| p.is_animated()) {
                     self.report.warn("speed ramps (time remapping keyframes) are not exported to FCP7 XML");
                 }
                 self.open_effect("Time Remap", "timeremap", "motion", "motion", "video", true);

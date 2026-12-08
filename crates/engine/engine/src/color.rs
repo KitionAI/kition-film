@@ -59,10 +59,10 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         spec("lut.remove", "Remove LUT", &[], r#"{"id":str}"#, always, remove),
         query("lut.export", "Export LUT", r#"{"lut":"lib:<id>"|"builtin:<id>","path":str,"format":"cube"|"3dl"?}"#, export),
         spec("color.setInputLut", "Set Input LUT", &[], r#"{"clip":id?,"lut":"lib:<id>"|"builtin:<id>"|""?,"path":str?}"#, has_seq, |s, p| {
-            set_lut(s, p, "input_lut")
+            set_lut(s, p, "inputLut")
         }),
         spec("color.setLook", "Set Creative Look", &[], r#"{"clip":id?,"lut":"lib:<id>"|"builtin:<id>"|""?,"path":str?}"#, has_seq, |s, p| {
-            set_lut(s, p, "look_lut")
+            set_lut(s, p, "lookLut")
         }),
         spec(
             "color.applyMatch",
@@ -204,7 +204,7 @@ pub(crate) fn set_color_param(s: &mut Session, clip: ClipId, idx: usize, param: 
 }
 
 fn set_lut(s: &mut Session, p: &Value, param: &str) -> Result<Value> {
-    let cmd = if param == "input_lut" { "color.setInputLut" } else { "color.setLook" };
+    let cmd = if param == "inputLut" { "color.setInputLut" } else { "color.setLook" };
     let r = match (str_p(p, "path"), str_p(p, "lut")) {
         (Some(path), _) => {
             let path = path.to_string();
@@ -217,19 +217,19 @@ fn set_lut(s: &mut Session, p: &Value, param: &str) -> Result<Value> {
         return Err(bad(cmd, format!("unknown LUT `{r}`")));
     }
     let (clip, idx) = color_clip(s, p, cmd)?;
-    set_color_param(s, clip, idx, param, ParamValue::Text(r.clone()), if param == "input_lut" { "Input LUT" } else { "Creative Look" })?;
+    set_color_param(s, clip, idx, param, ParamValue::Text(r.clone()), if param == "inputLut" { "Input LUT" } else { "Creative Look" })?;
     Ok(json!({"clip": clip.0, "lut": r, "name": kition_film_render::luts::label(Some(&s.project), &r)}))
 }
 
 fn set_section(s: &mut Session, p: &Value) -> Result<Value> {
     let sec = str_p(p, "section").ok_or_else(|| bad("color.setSection", "need `section`"))?;
     let param = match sec.to_ascii_lowercase().as_str() {
-        "basic" | "basic correction" => "basic_on",
-        "creative" => "creative_on",
-        "curves" => "curves_on",
-        "wheels" | "color wheels" | "color wheels & match" => "wheels_on",
-        "hsl" | "hsl secondary" => "hsl_on",
-        "vignette" => "vignette_on",
+        "basic" | "basic correction" => "basicOn",
+        "creative" => "creativeOn",
+        "curves" => "curvesOn",
+        "wheels" | "color wheels" | "color wheels & match" => "wheelsOn",
+        "hsl" | "hsl secondary" => "hslOn",
+        "vignette" => "vignetteOn",
         o => return Err(bad("color.setSection", format!("unknown section `{o}`"))),
     };
     let (clip, idx) = color_clip(s, p, "color.setSection")?;
@@ -237,7 +237,7 @@ fn set_section(s: &mut Session, p: &Value) -> Result<Value> {
         .active_sequence()
         .and_then(|q| q.find_item(clip))
         .and_then(|(_, it)| it.effects.get(idx).and_then(|e| e.param(param)).and_then(|v| v.value.as_bool()))
-        .unwrap_or(param != "hsl_on");
+        .unwrap_or(param != "hslOn");
     let v = bool_p(p, "on").unwrap_or(!cur);
     set_color_param(s, clip, idx, param, ParamValue::Bool(v), "Color Section")?;
     Ok(json!({"clip": clip.0, "param": param, "on": v}))
@@ -461,14 +461,14 @@ fn apply_match(s: &mut Session, p: &Value) -> Result<Value> {
     let m = kition_film_render::color_match::solve(&current, &reference, &base, skin);
     let v2 = |a: [f32; 2]| ParamValue::Vec2(kition_film_geom::Vec2::new(a[0] as f64, a[1] as f64));
     let values = [
-        ("wheel_shadows", v2(m.shadows)),
-        ("wheel_midtones", v2(m.midtones)),
-        ("wheel_highlights", v2(m.highlights)),
-        ("wheel_shadows_l", ParamValue::Float(m.lightness[0] as f64)),
-        ("wheel_midtones_l", ParamValue::Float(m.lightness[1] as f64)),
-        ("wheel_highlights_l", ParamValue::Float(m.lightness[2] as f64)),
+        ("wheelShadows", v2(m.shadows)),
+        ("wheelMidtones", v2(m.midtones)),
+        ("wheelHighlights", v2(m.highlights)),
+        ("wheelShadowsL", ParamValue::Float(m.lightness[0] as f64)),
+        ("wheelMidtonesL", ParamValue::Float(m.lightness[1] as f64)),
+        ("wheelHighlightsL", ParamValue::Float(m.lightness[2] as f64)),
         ("saturation", ParamValue::Float(m.saturation as f64)),
-        ("wheels_on", ParamValue::Bool(true)),
+        ("wheelsOn", ParamValue::Bool(true)),
     ];
     s.edit_sequence("Apply Match", |q, _, _| {
         let (_, it) = q.find_item_mut(clip).ok_or(kition_film_edit::EditError::NoItem(clip))?;

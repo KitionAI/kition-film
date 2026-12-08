@@ -9,7 +9,7 @@ import { handleX } from './fades'
 /** The name band's height (`draw_clip`'s `name_h`). */
 const NAME_H = 16
 /** The engine's built-in effects every clip has (upstream `has_standard_effects` counts the others). */
-const INTRINSIC = new Set(['motion', 'opacity', 'time_remap', 'volume', 'channel_volume', 'panner'])
+const INTRINSIC = new Set(['motion', 'opacity', 'timeRemap', 'volume', 'channel_volume', 'panner'])
 /** At most this many 4 s chunks are asked for one clip's view of its waveform. */
 const MAX_CHUNKS = 256
 

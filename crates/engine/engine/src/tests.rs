@@ -244,10 +244,10 @@ fn effects_and_keyframes() {
     let mut s = demo();
     let c = s.active_sequence().unwrap().video_tracks[0].items[1].id.0;
     s.execute("effect.apply", json!({"clips": [c], "effect": "Gaussian Blur"})).unwrap();
-    s.execute("effect.setParam", json!({"clip": c, "effect": "gaussian_blur", "param": "blurriness", "value": 25.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c, "effect": "gaussianBlur", "param": "blurriness", "value": 25.0})).unwrap();
     let q = s.active_sequence().unwrap();
     let it = q.find_item(kition_film_project::ClipId(c)).unwrap().1;
-    assert_eq!(it.effects[0].effect, "gaussian_blur", "standard effects render before intrinsics");
+    assert_eq!(it.effects[0].effect, "gaussianBlur", "standard effects render before intrinsics");
     assert_eq!(it.effects[0].params["blurriness"].value, kition_film_project::ParamValue::Float(25.0));
     s.execute("effect.toggleAnimation", json!({"clip": c, "effect": "motion", "param": "scale"})).unwrap();
     let it = s.active_sequence().unwrap().find_item(kition_film_project::ClipId(c)).unwrap().1.clone();
@@ -829,7 +829,7 @@ fn set_param_takes_effect_names_and_choice_names() {
     s.execute("effect.setParam", json!({"clip": c, "effect": "opacity", "param": "blend", "value": "screen"})).unwrap();
     s.execute("effect.toggleAnimation", json!({"clip": c, "effect": "Gaussian Blur", "param": "blurriness"})).unwrap();
     let it = s.active_sequence().unwrap().find_item(kition_film_project::ClipId(c)).unwrap().1.clone();
-    let blur = it.effect("gaussian_blur").unwrap();
+    let blur = it.effect("gaussianBlur").unwrap();
     assert_eq!(blur.params["blurriness"].value, ParamValue::Float(12.0));
     assert!(blur.params["blurriness"].is_animated());
     assert_eq!(blur.params["dimensions"].value, ParamValue::Choice(1));
@@ -1125,10 +1125,10 @@ fn effects_move_reorders_standard_effects() {
         s.active_sequence().unwrap().find_item(kition_film_project::ClipId(c)).unwrap().1.effects.iter().map(|e| e.effect.clone()).collect()
     };
     let before = names(&s);
-    assert_eq!(&before[..2], ["gaussian_blur", "invert"]);
+    assert_eq!(&before[..2], ["gaussianBlur", "invert"]);
     let undo = s.history.undo.len();
     s.execute("effect.move", json!({"clip": c, "index": 1, "to": 0})).unwrap();
-    assert_eq!(&names(&s)[..2], ["invert", "gaussian_blur"]);
+    assert_eq!(&names(&s)[..2], ["invert", "gaussianBlur"]);
     assert_eq!(names(&s)[2..], before[2..], "the fixed effects stay");
     assert_eq!(s.history.undo.len(), undo + 1);
     s.undo();

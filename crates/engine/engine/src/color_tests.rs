@@ -59,7 +59,7 @@ fn import_lut_set_input_and_look_then_undo() {
     let lref = r["lut"].as_str().unwrap().to_string();
     assert!(lref.starts_with("lib:"));
     assert_eq!(s.project.luts.len(), 1);
-    assert_eq!(color_text(&s, clip, "input_lut"), lref);
+    assert_eq!(color_text(&s, clip, "inputLut"), lref);
     let after = mean(&s.render_program(0.125).unwrap());
     assert!((after[0] - before[2]).abs() < 0.02 && (after[2] - before[0]).abs() < 0.02, "{before:?} → {after:?}");
     // importing the same file again reuses the library entry
@@ -86,7 +86,7 @@ fn import_lut_set_input_and_look_then_undo() {
     for _ in 0..4 {
         s.execute("edit.undo", json!({})).unwrap();
     }
-    assert_eq!(color_text(&s, clip, "look_lut"), "");
+    assert_eq!(color_text(&s, clip, "lookLut"), "");
     let _ = std::fs::remove_file(&path);
 }
 
@@ -124,11 +124,11 @@ fn set_param_fills_in_parameters_missing_from_old_instances() {
     s.edit_sequence("strip", |q, _, _| {
         let (_, it) = q.find_item_mut(clip).unwrap();
         let e = it.effects.iter_mut().find(|e| e.effect == "color").unwrap();
-        e.params.remove("vignette_on");
+        e.params.remove("vignetteOn");
         Ok(())
     })
     .unwrap();
-    s.execute("effect.setParam", json!({"clip": clip.0, "effect": "color", "param": "vignette_on", "value": false})).unwrap();
+    s.execute("effect.setParam", json!({"clip": clip.0, "effect": "color", "param": "vignetteOn", "value": false})).unwrap();
 }
 
 #[test]
@@ -144,7 +144,7 @@ fn apply_match_grades_the_clip_towards_the_reference() {
     assert!(after < before * 0.8, "match improves the statistics distance: {r}");
     let q = s.active_sequence().unwrap();
     let e = q.find_item(clip).unwrap().1.effects.iter().find(|e| e.effect == "color").unwrap().clone();
-    let moved = ["wheel_shadows", "wheel_midtones", "wheel_highlights"]
+    let moved = ["wheelShadows", "wheelMidtones", "wheelHighlights"]
         .iter()
         .any(|w| e.param(w).and_then(|p| p.value.as_vec2()).is_some_and(|v| v.x.abs() + v.y.abs() > 1e-3));
     assert!(moved, "{r}");
@@ -152,7 +152,7 @@ fn apply_match_grades_the_clip_towards_the_reference() {
     s.execute("edit.undo", json!({})).unwrap();
     let q = s.active_sequence().unwrap();
     let e = q.find_item(clip).unwrap().1.effects.iter().find(|e| e.effect == "color").unwrap();
-    assert_eq!(e.param("wheel_midtones").and_then(|p| p.value.as_vec2()).map(|v| v.x), Some(0.0));
+    assert_eq!(e.param("wheelMidtones").and_then(|p| p.value.as_vec2()).map(|v| v.x), Some(0.0));
     // a reference inside the clip itself is refused
     let inside = s.playhead();
     assert!(s.execute("color.applyMatch", json!({"referenceTime": inside.0})).is_err());
@@ -244,11 +244,11 @@ fn hdr_color_and_mastering_metadata_through_commands() {
     }
     assert!(up.px.as_chunks::<4>().0.iter().any(|p| p[1] > 1.2), "values above reference white survive");
     // HDR White / HDR Specular / HDR Range are ordinary Color effect parameters
-    s.execute("effect.setParam", json!({"clip": clip.0, "effect": idx, "param": "hdr_white", "value": 2000.0})).unwrap();
-    s.execute("effect.setParam", json!({"clip": clip.0, "effect": idx, "param": "hdr_specular", "value": -50.0})).unwrap();
-    s.execute("effect.setParam", json!({"clip": clip.0, "effect": idx, "param": "curves_hdr_range", "value": 4000.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": clip.0, "effect": idx, "param": "hdrWhite", "value": 2000.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": clip.0, "effect": idx, "param": "hdrSpecular", "value": -50.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": clip.0, "effect": idx, "param": "curvesHdrRange", "value": 4000.0})).unwrap();
     let it = s.active_sequence().unwrap().find_item(clip).unwrap().1.clone();
-    assert_eq!(it.effects[idx].param("hdr_white").unwrap().value, ParamValue::Float(2000.0));
+    assert_eq!(it.effects[idx].param("hdrWhite").unwrap().value, ParamValue::Float(2000.0));
     // media.colorInfo reports the HDR metadata (none for the demo's generated media)
     let item = it.item;
     let r = s.execute("media.colorInfo", json!({"item": item.0})).unwrap();

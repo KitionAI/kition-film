@@ -231,7 +231,7 @@ fn expected_layered_nested_and_transitions() {
     let pos = c2.effect("motion").unwrap().param("position").unwrap().value.as_vec2().unwrap();
     assert!((pos.x - (960.0 + 480.0)).abs() < 1e-9 && (pos.y - (540.0 - 108.0)).abs() < 1e-9, "{pos:?}");
     assert_eq!(c2.effect("opacity").unwrap().param("opacity").unwrap().value, ParamValue::Float(50.0));
-    assert!(c2.effect("gaussian_blur").is_some());
+    assert!(c2.effect("gaussianBlur").is_some());
     assert!(rep.mentions("Mystery Glow Pro"), "{rep}");
     assert_eq!(c2.markers.len(), 1);
     assert_eq!((c2.markers[0].name.as_str(), c2.markers[0].start), ("wave peak", r.tick_of(130)));
@@ -290,7 +290,7 @@ fn rich_project() -> (Project, kition_film_project::ItemId) {
         sc.keyframes.push(Keyframe::new(r.tick_of(330), ParamValue::Float(80.0)));
         it.effect_mut("motion").unwrap().params.insert("scale".into(), sc);
         it.effect_mut("opacity").unwrap().params.insert("opacity".into(), Param::new(ParamValue::Float(75.0)));
-        it.effects.push(kition_film_project::find_effect("gaussian_blur").unwrap().instance());
+        it.effects.push(kition_film_project::find_effect("gaussianBlur").unwrap().instance());
         it.markers.push(Marker {
             id: MarkerId(900),
             start: r.tick_of(310),
@@ -346,7 +346,7 @@ fn rich_roundtrip() {
     assert_eq!(v2.label, Label::Rose);
     assert_eq!(v2.effect("motion").unwrap().param("scale"), pv2.effect("motion").unwrap().param("scale"));
     assert_eq!(v2.effect("opacity").unwrap().param("opacity").unwrap().value, ParamValue::Float(75.0));
-    assert!(v2.effect("gaussian_blur").is_some());
+    assert!(v2.effect("gaussianBlur").is_some());
     assert_eq!(
         v2.markers.iter().map(|m| (&m.name, m.start, m.duration)).collect::<Vec<_>>(),
         pv2.markers.iter().map(|m| (&m.name, m.start, m.duration)).collect::<Vec<_>>()

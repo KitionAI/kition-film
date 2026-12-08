@@ -102,10 +102,10 @@ try {
   await kit.getByTestId('film-clip-10').click()
   const steps = await undoSteps()
   await kit.getByTestId('film-effects-item-gaussian_blur').dblclick()
-  assert.ok(await until(async () => (await effectsOf(10)).includes('gaussian_blur')), `a double-click applies Gaussian Blur to the selected clip: ${await effectsOf(10)} (${await message()})`)
+  assert.ok(await until(async () => (await effectsOf(10)).includes('gaussianBlur')), `a double-click applies Gaussian Blur to the selected clip: ${await effectsOf(10)} (${await message()})`)
   assert.equal(await undoSteps(), steps + 1, 'one undo step')
   await undo()
-  assert.ok(await until(async () => !(await effectsOf(10)).includes('gaussian_blur')), 'undo takes it back')
+  assert.ok(await until(async () => !(await effectsOf(10)).includes('gaussianBlur')), 'undo takes it back')
 
   // A drag onto the clip outlines it while it hovers, and applies it there on release.
   await kit.getByTestId('film-timeline').click({ position: { x: 5, y: 5 } }).catch(() => undefined)
@@ -116,7 +116,7 @@ try {
     outlined = await until(async () => (await kit.getByTestId('film-timeline-effect-drop').count()) === 1, 20)
   })
   assert.ok(outlined, 'the clip under the pointer is outlined while the effect hovers it')
-  assert.ok(await until(async () => (await effectsOf(10)).includes('gaussian_blur')), `the drop applies Gaussian Blur to the clip: ${await effectsOf(10)} (${await message()})`)
+  assert.ok(await until(async () => (await effectsOf(10)).includes('gaussianBlur')), `the drop applies Gaussian Blur to the clip: ${await effectsOf(10)} (${await message()})`)
   assert.equal(await kit.getByTestId('film-timeline-effect-drop').count(), 0, 'the outline goes with the drop')
 
   // Effect Controls shows it; scrubbing Blurriness changes it and the Program picture, one undo step.
@@ -126,7 +126,7 @@ try {
   await hot.waitFor({ timeout: 10_000 })
   await until(async () => (await picture()).lit > 50)
   const sharp = await picture()
-  const blurred = async () => Number((await clipOf(10))?.effects.find((effect) => effect.effect === 'gaussian_blur')?.params.blurriness.value)
+  const blurred = async () => Number((await clipOf(10))?.effects.find((effect) => effect.effect === 'gaussianBlur')?.params.blurriness.value)
   const blurFrom = await blurred()
   const scrubSteps = await undoSteps()
   const hotBox = await hot.boundingBox()
@@ -142,14 +142,14 @@ try {
   assert.equal(await kit.getByTestId('film-ec-effect-gaussian_blur').getAttribute('aria-selected'), 'true', 'a click on the header selects the effect')
   assert.equal(await kit.getByTestId('film-ec-gaussian_blur-blurriness').count(), 1, 'and leaves it open (only the arrow folds it)')
   await page.keyboard.press('Delete')
-  assert.ok(await until(async () => !(await effectsOf(10)).includes('gaussian_blur')), `Delete removes the selected effect (${await message()})`)
+  assert.ok(await until(async () => !(await effectsOf(10)).includes('gaussianBlur')), `Delete removes the selected effect (${await message()})`)
   assert.ok((await effectsOf(10)).includes('motion'), 'the fixed effects stay')
   await undo()
-  assert.ok(await until(async () => (await effectsOf(10)).includes('gaussian_blur')), 'undo brings it back')
+  assert.ok(await until(async () => (await effectsOf(10)).includes('gaussianBlur')), 'undo brings it back')
   await kit.getByTestId('film-ec-effect-gaussian_blur').waitFor({ timeout: 5000 })
   await kit.getByTestId('film-ec-effect-gaussian_blur').click({ button: 'right' })
   await kit.getByTestId('film-ec-menu-remove').click()
-  assert.ok(await until(async () => !(await effectsOf(10)).includes('gaussian_blur')), 'its menu ▸ Clear removes it')
+  assert.ok(await until(async () => !(await effectsOf(10)).includes('gaussianBlur')), 'its menu ▸ Clear removes it')
 
   // An effect dragged onto Effect Controls goes on the clip it shows.
   await kit.getByTestId('film-workspace-tab-effects').click()
@@ -158,22 +158,22 @@ try {
   await kit.getByTestId('film-workspace-tab-effectControls').click()
   const panel = await kit.getByTestId('film-effect-controls').boundingBox()
   await drag(center(fromRow), center(panel))
-  assert.ok(await until(async () => (await effectsOf(10)).includes('gaussian_blur')), `a drop on Effect Controls applies to its clip: ${await effectsOf(10)} (${await message()})`)
+  assert.ok(await until(async () => (await effectsOf(10)).includes('gaussianBlur')), `a drop on Effect Controls applies to its clip: ${await effectsOf(10)} (${await message()})`)
   await undo()
-  assert.ok(await until(async () => !(await effectsOf(10)).includes('gaussian_blur')), 'undo takes it back')
+  assert.ok(await until(async () => !(await effectsOf(10)).includes('gaussianBlur')), 'undo takes it back')
 
   // Two standard effects swap places by dragging one's header over the other, one undo step; its
   // menu moves it up and down among the standard effects only (the fixed ones keep theirs).
   await kit.getByTestId('film-clip-10').click()
-  await frame.evaluate(() => window.filmPreview.run('effect.apply', { clips: [10], effect: 'gaussian_blur' }))
+  await frame.evaluate(() => window.filmPreview.run('effect.apply', { clips: [10], effect: 'gaussianBlur' }))
   await frame.evaluate(() => window.filmPreview.run('effect.apply', { clips: [10], effect: 'invert' }))
-  const standard = async () => (await effectsOf(10)).filter((effect) => ['gaussian_blur', 'invert'].includes(effect))
+  const standard = async () => (await effectsOf(10)).filter((effect) => ['gaussianBlur', 'invert'].includes(effect))
   assert.ok(await until(async () => (await standard()).join() === 'gaussian_blur,invert'), `Gaussian Blur then Invert: ${await effectsOf(10)}`)
   await kit.getByTestId('film-workspace-tab-effectControls').click()
   await kit.getByTestId('film-ec-effect-invert').waitFor({ timeout: 10_000 })
-  const fixedBefore = (await effectsOf(10)).filter((effect) => !['gaussian_blur', 'invert'].includes(effect))
+  const fixedBefore = (await effectsOf(10)).filter((effect) => !['gaussianBlur', 'invert'].includes(effect))
   // Both folded, so their headers are on screen together.
-  for (const effect of ['gaussian_blur', 'invert']) {
+  for (const effect of ['gaussianBlur', 'invert']) {
     await kit.getByTestId(`film-ec-effect-${effect}-fold`).click()
     await until(async () => (await kit.getByTestId(`film-ec-effect-${effect}-fold`).getAttribute('aria-expanded')) === 'false', 20)
   }
@@ -187,14 +187,14 @@ try {
   })
   assert.ok(line, 'a line shows where the dragged effect would land')
   assert.ok(await until(async () => (await standard()).join() === 'invert,gaussian_blur'), `the drag puts Invert first: ${await effectsOf(10)} (${await message()})`)
-  assert.deepEqual((await effectsOf(10)).filter((effect) => !['gaussian_blur', 'invert'].includes(effect)), fixedBefore, 'the fixed effects keep their places')
+  assert.deepEqual((await effectsOf(10)).filter((effect) => !['gaussianBlur', 'invert'].includes(effect)), fixedBefore, 'the fixed effects keep their places')
   assert.equal(await undoSteps(), orderSteps + 1, 'the move is one undo step')
   await undo()
   assert.ok(await until(async () => (await standard()).join() === 'gaussian_blur,invert'), 'one undo puts it back')
   // The panel reads the effects again after the undo and draws them a moment later: the right-click
   // waits until it is settled (drawn from the engine's revision now) in the engine's order, so it
   // reaches Gaussian Blur's row however fast the browser draws.
-  const drawnOrder = async () => (await kit.locator('.film-ec-effect[data-effect-index]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-testid')))).map((id) => id.replace('film-ec-effect-', '')).filter((effect) => ['gaussian_blur', 'invert'].includes(effect))
+  const drawnOrder = async () => (await kit.locator('.film-ec-effect[data-effect-index]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-testid')))).map((id) => id.replace('film-ec-effect-', '')).filter((effect) => ['gaussianBlur', 'invert'].includes(effect))
   assert.ok(
     await until(async () => (await kit.getByTestId('film-effect-controls').getAttribute('data-settled')) === 'true' && (await drawnOrder()).join() === 'gaussian_blur,invert'),
     `Effect Controls draws the undone order: ${await drawnOrder()}`,
@@ -211,8 +211,8 @@ try {
   await kit.getByTestId('film-ec-effect-gaussian_blur').locator('.film-ec-effect-name').click({ button: 'right' })
   await kit.getByTestId('film-ec-menu-move-up').click()
   assert.ok(await until(async () => (await standard()).join() === 'gaussian_blur,invert'), `Move Effect Up: ${await effectsOf(10)}`)
-  for (const effect of ['gaussian_blur', 'invert']) await kit.getByTestId(`film-ec-effect-${effect}-fold`).click()
-  for (const effect of ['invert', 'gaussian_blur']) {
+  for (const effect of ['gaussianBlur', 'invert']) await kit.getByTestId(`film-ec-effect-${effect}-fold`).click()
+  for (const effect of ['invert', 'gaussianBlur']) {
     const index = (await clipOf(10)).effects.findIndex((each) => each.effect === effect)
     await frame.evaluate((at) => window.filmPreview.run('effect.remove', { clip: 10, index: at }), index)
   }

@@ -308,7 +308,7 @@ fn hash_item(h: &mut Fnv128, project: &Project, it: &TrackItem, origin: Tick, de
     c.markers.clear();
     c.link = None;
     c.group = None;
-    if !c.effects.iter().any(|e| e.effect == "clip_name") {
+    if !c.effects.iter().any(|e| e.effect == "clipName") {
         c.name.clear();
     }
     h.json(&c);
@@ -372,46 +372,46 @@ fn hash_source(h: &mut Fnv128, project: &Project, id: ItemId, depth: u32) {
 pub fn effect_cost_ms(id: &str) -> f64 {
     match id {
         "sharpen"
-        | "unsharp_mask"
+        | "unsharpMask"
         | "posterize"
-        | "leave_color"
+        | "leaveColor"
         | "levels"
-        | "drop_shadow"
+        | "dropShadow"
         | "emboss"
         | "invert"
-        | "ultra_key"
-        | "four_color_gradient"
+        | "ultraKey"
+        | "fourColorGradient"
         | "color"
-        | "color_balance"
-        | "gamma_correction"
-        | "wave_warp"
-        | "gaussian_blur"
-        | "directional_blur"
-        | "camera_blur"
+        | "colorBalance"
+        | "gammaCorrection"
+        | "waveWarp"
+        | "gaussianBlur"
+        | "directionalBlur"
+        | "cameraBlur"
         | "median"
         // multi-pass, multi-frame or analysis effects
-        | "bokeh_blur"
-        | "compound_blur"
-        | "focus_blur"
-        | "channel_blur"
-        | "turbulent_displace"
-        | "warp_stabilizer"
-        | "auto_reframe"
+        | "bokehBlur"
+        | "compoundBlur"
+        | "focusBlur"
+        | "channelBlur"
+        | "turbulentDisplace"
+        | "warpStabilizer"
+        | "autoReframe"
         | "echo"
-        | "echo_glow"
+        | "echoGlow"
         | "glint"
-        | "wonder_glow"
-        | "edge_glow"
-        | "volumetric_rays"
-        | "brush_strokes"
-        | "roughen_edges"
-        | "lighting_effects"
-        | "vr_blur"
-        | "vr_glow"
-        | "vr_denoise"
-        | "vr_sharpen" => 50.0,
-        "vertical_flip" | "horizontal_flip" | "crop" | "timecode" | "black_white" | "extract" | "clip_name" | "strobe" | "mosaic" | "mirror"
-        | "simple_text" | "track_matte" => 6.0,
+        | "wonderGlow"
+        | "edgeGlow"
+        | "volumetricRays"
+        | "brushStrokes"
+        | "roughenEdges"
+        | "lightingEffects"
+        | "vrBlur"
+        | "vrGlow"
+        | "vrDenoise"
+        | "vrSharpen" => 50.0,
+        "verticalFlip" | "horizontalFlip" | "crop" | "timecode" | "blackWhite" | "extract" | "clipName" | "strobe" | "mosaic" | "mirror"
+        | "simpleText" | "trackMatte" => 6.0,
         _ => 20.0,
     }
 }

@@ -114,13 +114,13 @@ fn editing_one_clip_invalidates_only_its_segments() {
     let (mut p, matte, ocean, seq) = setup();
     let a = place(&mut p, seq, 0, ocean, 0, 48);
     let b = place(&mut p, seq, 0, matte, 48, 48);
-    add_fx(&mut p, seq, a, "gaussian_blur");
+    add_fx(&mut p, seq, a, "gaussianBlur");
     add_fx(&mut p, seq, b, "tint");
     let before = video_segments(&p, seq);
     // change a parameter of A's effect
     let q = p.sequence_mut(seq).unwrap();
     let (_, it) = q.find_item_mut(a).unwrap();
-    it.effect_mut("gaussian_blur").unwrap().params.values_mut().next().unwrap().value = ParamValue::Float(42.0);
+    it.effect_mut("gaussianBlur").unwrap().params.values_mut().next().unwrap().value = ParamValue::Float(42.0);
     let after = video_segments(&p, seq);
     assert_ne!(by_frame(&before, 10), by_frame(&after, 10), "A changed");
     assert_eq!(by_frame(&before, 60), by_frame(&after, 60), "B untouched");
@@ -170,7 +170,7 @@ fn hashes_are_stable_across_save_and_load() {
     let a = place(&mut p, seq, 0, ocean, 0, 48);
     let b = place(&mut p, seq, 1, matte, 24, 48);
     add_fx(&mut p, seq, a, "color");
-    add_fx(&mut p, seq, b, "gaussian_blur");
+    add_fx(&mut p, seq, b, "gaussianBlur");
     let q = p.sequence_mut(seq).unwrap();
     let (_, it) = q.find_item_mut(b).unwrap();
     let m = it.effect_mut("motion").unwrap();
@@ -191,7 +191,7 @@ fn need_classification_none_yellow_red() {
     let b = place(&mut p, seq, 0, matte, 24, 24);
     let c = place(&mut p, seq, 0, matte, 48, 24);
     add_fx(&mut p, seq, b, "tint");
-    for fx in ["gaussian_blur", "sharpen", "color", "noise"] {
+    for fx in ["gaussianBlur", "sharpen", "color", "noise"] {
         add_fx(&mut p, seq, c, fx);
     }
     let s = video_segments(&p, seq);
@@ -213,7 +213,7 @@ fn need_classification_none_yellow_red() {
 fn effect_tiers_are_ordered() {
     assert!(effect_cost_ms("color") > effect_cost_ms("tint"));
     assert!(effect_cost_ms("tint") > effect_cost_ms("crop"));
-    assert_eq!(effect_cost_ms("gaussian_blur"), effect_cost_ms("color"));
+    assert_eq!(effect_cost_ms("gaussianBlur"), effect_cost_ms("color"));
 }
 
 /// Times every standard video effect on a 1080p frame (run with `--release --ignored --nocapture`)

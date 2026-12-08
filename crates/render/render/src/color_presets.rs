@@ -78,12 +78,7 @@ pub fn presets() -> Vec<ColorPreset> {
             "Cinematic",
             "Teal Shadows, Warm Skin",
             "Cyan-teal shadows and warm highlights with a little more contrast",
-            vec![
-                ("shadow_tint", rgb(0.36, 0.52, 0.6)),
-                ("highlight_tint", rgb(0.64, 0.53, 0.42)),
-                ("contrast", fl(20.0)),
-                ("creative_sat", fl(110.0)),
-            ],
+            vec![("shadowTint", rgb(0.36, 0.52, 0.6)), ("highlightTint", rgb(0.64, 0.53, 0.42)), ("contrast", fl(20.0)), ("creativeSat", fl(110.0))],
         ),
         p(
             "Cinematic",
@@ -93,8 +88,8 @@ pub fn presets() -> Vec<ColorPreset> {
                 ("temperature", fl(-45.0)),
                 ("exposure", fl(-0.9)),
                 ("contrast", fl(15.0)),
-                ("creative_sat", fl(70.0)),
-                ("shadow_tint", rgb(0.4, 0.45, 0.62)),
+                ("creativeSat", fl(70.0)),
+                ("shadowTint", rgb(0.4, 0.45, 0.62)),
             ],
         ),
         p(
@@ -106,7 +101,7 @@ pub fn presets() -> Vec<ColorPreset> {
                 ("tint", fl(8.0)),
                 ("highlights", fl(-15.0)),
                 ("vibrance", fl(20.0)),
-                ("highlight_tint", rgb(0.66, 0.55, 0.4)),
+                ("highlightTint", rgb(0.66, 0.55, 0.4)),
             ],
         ),
         p(
@@ -126,22 +121,22 @@ pub fn presets() -> Vec<ColorPreset> {
             "Film Emulation",
             "Faded Print",
             "Lifted blacks, softer contrast, muted colour",
-            vec![("faded_film", fl(45.0)), ("contrast", fl(-10.0)), ("creative_sat", fl(85.0))],
+            vec![("fadedFilm", fl(45.0)), ("contrast", fl(-10.0)), ("creativeSat", fl(85.0))],
         ),
         p(
             "Film Emulation",
             "Silver Retention",
             "Bleach-bypass style: desaturated with hard contrast",
-            vec![("look", ParamValue::Choice(4)), ("look_intensity", fl(80.0))],
+            vec![("look", ParamValue::Choice(4)), ("lookIntensity", fl(80.0))],
         ),
         p(
             "Film Emulation",
             "Cross Processed",
             "Yellow-green highlights and blue-lifted shadows from crossed channel curves",
             vec![
-                ("curve_red", curve(&[[0.0, 0.0], [0.5, 0.56], [1.0, 1.0]])),
-                ("curve_green", curve(&[[0.0, 0.02], [0.5, 0.54], [1.0, 0.98]])),
-                ("curve_blue", curve(&[[0.0, 0.12], [1.0, 0.82]])),
+                ("curveRed", curve(&[[0.0, 0.0], [0.5, 0.56], [1.0, 1.0]])),
+                ("curveGreen", curve(&[[0.0, 0.02], [0.5, 0.54], [1.0, 0.98]])),
+                ("curveBlue", curve(&[[0.0, 0.12], [1.0, 0.82]])),
             ],
         ),
         p(
@@ -162,9 +157,9 @@ pub fn presets() -> Vec<ColorPreset> {
             "Monochrome",
             "Sepia Tone",
             "Monochrome toned warm brown",
-            vec![("look", ParamValue::Choice(6)), ("wheel_midtones", wheel(30.0, 0.35)), ("wheel_highlights", wheel(45.0, 0.2))],
+            vec![("look", ParamValue::Choice(6)), ("wheelMidtones", wheel(30.0, 0.35)), ("wheelHighlights", wheel(45.0, 0.2))],
         ),
-        p("Monochrome", "Cold Mono", "Monochrome toned cyan-blue", vec![("look", ParamValue::Choice(6)), ("wheel_midtones", wheel(210.0, 0.3))]),
+        p("Monochrome", "Cold Mono", "Monochrome toned cyan-blue", vec![("look", ParamValue::Choice(6)), ("wheelMidtones", wheel(210.0, 0.3))]),
         // ---- Technical
         p("Technical", "Lift Shadows", "Opens up the shadows", vec![("shadows", fl(40.0)), ("blacks", fl(10.0))]),
         p("Technical", "Protect Highlights", "Pulls highlights and whites down", vec![("highlights", fl(-40.0)), ("whites", fl(-15.0))]),
@@ -174,7 +169,7 @@ pub fn presets() -> Vec<ColorPreset> {
             "Technical",
             "Legal Range Squeeze",
             "Maps full-range levels into 16–235 (video range) with a luma curve",
-            vec![("curve_luma", curve(&[[0.0, 16.0 / 255.0], [1.0, 235.0 / 255.0]]))],
+            vec![("curveLuma", curve(&[[0.0, 16.0 / 255.0], [1.0, 235.0 / 255.0]]))],
         ),
     ]
 }

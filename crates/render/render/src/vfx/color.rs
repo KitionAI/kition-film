@@ -35,12 +35,12 @@ pub fn lighting(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         })
         .filter(|l| l.kind != 0)
         .collect();
-    let amb = lin(cv(e, "ambient_color", cx)).map(|v| v * fv(e, "ambient", cx) / 100.0);
+    let amb = lin(cv(e, "ambientColor", cx)).map(|v| v * fv(e, "ambient", cx) / 100.0);
     let gloss = fv(e, "gloss", cx) / 100.0;
     let material = (fv(e, "material", cx) / 100.0 + 1.0) / 2.0;
     let exposure = 2f32.powf(fv(e, "exposure", cx) / 100.0 * 2.0);
-    let bump = fv(e, "bump_height", cx) / 100.0 * 4.0;
-    let white_high = bv(e, "white_high");
+    let bump = fv(e, "bumpHeight", cx) / 100.0 * 4.0;
+    let white_high = bv(e, "whiteHigh");
     let src = img.clone();
     let lum = |x: isize, y: isize| {
         let p = src.get_clamped(x, y);
@@ -113,11 +113,11 @@ pub(crate) fn cdl(c: [f32; 3], s: [f32; 3], o: [f32; 3], p: [f32; 3], sat: f32) 
 /// Video Limiter: keeps Y′CbCr (Rec. 709, display-encoded) within 0…Clip Level with an
 /// exponential soft knee that starts `compression` below the limit.
 pub fn video_limiter(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
-    let max = 1.0 + chv(e, "clip_level") as f32 / 100.0;
+    let max = 1.0 + chv(e, "clipLevel") as f32 / 100.0;
     let comp = [0.0, 0.03, 0.05, 0.10, 0.20][chv(e, "compression").min(4) as usize];
     let axis = chv(e, "axis");
-    let warn = bv(e, "gamut_warning");
-    let wc = lin(cv(e, "warning_color", cx));
+    let warn = bv(e, "gamutWarning");
+    let wc = lin(cv(e, "warningColor", cx));
     img.map_rgb(|c, _, _| {
         let v = [linear_to_enc(c[0]), linear_to_enc(c[1]), linear_to_enc(c[2])];
         let out = limit(v, max, comp, axis);
@@ -261,7 +261,7 @@ pub fn logo_cutout(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
 /// Ultra Key: a colour-difference keyer working in Y′CbCr against the key colour's chroma, with
 /// matte generation, cleanup, spill suppression and colour correction stages.
 pub fn ultra_key(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
-    let kc = cv(e, "key_color", cx);
+    let kc = cv(e, "keyColor", cx);
     let k = rgb_to_ycbcr(kc[0], kc[1], kc[2], Matrix::Bt709);
     let kmag2 = (k[1] * k[1] + k[2] * k[2]).max(1e-6);
     let setting = chv(e, "setting");
@@ -306,7 +306,7 @@ pub fn ultra_key(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let choke = fv(e, "choke", cx) / 100.0;
     let soften = fv(e, "soften", cx) / 100.0;
     let contrast = fv(e, "contrast", cx) / 100.0;
-    let mid = fv(e, "mid_point", cx) / 100.0;
+    let mid = fv(e, "midPoint", cx) / 100.0;
     if choke > 0.0 {
         let r = (choke * 4.0 * cx.px_scale).max(0.5);
         let b = blur_plane(&alpha, img.w, img.h, r);
@@ -324,8 +324,8 @@ pub fn ultra_key(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let spill = fv(e, "spill", cx) / 100.0;
     let desat = fv(e, "desaturate", cx) / 100.0;
     let range = fv(e, "range", cx) / 100.0;
-    let sluma = fv(e, "spill_luma", cx) / 100.0;
-    let (cc_s, cc_h, cc_l) = (fv(e, "cc_saturation", cx) / 100.0, fv(e, "cc_hue", cx) / 360.0, fv(e, "cc_luminance", cx) / 100.0);
+    let sluma = fv(e, "spillLuma", cx) / 100.0;
+    let (cc_s, cc_h, cc_l) = (fv(e, "ccSaturation", cx) / 100.0, fv(e, "ccHue", cx) / 360.0, fv(e, "ccLuminance", cx) / 100.0);
     let cc = (cc_s - 1.0).abs() > 1e-4 || cc_h.abs() > 1e-6 || (cc_l - 1.0).abs() > 1e-4;
     img.px.par_chunks_mut(4).zip(alpha.par_iter()).for_each(|(p, &a)| {
         let src_a = p[3];
@@ -399,8 +399,8 @@ pub fn cineon(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let mode = chv(e, "conversion");
     let black = fv(e, "black10", cx);
     let white = fv(e, "white10", cx).max(black + 1.0);
-    let ib = fv(e, "black_internal", cx) / 255.0;
-    let iw = fv(e, "white_internal", cx) / 255.0;
+    let ib = fv(e, "blackInternal", cx) / 255.0;
+    let iw = fv(e, "whiteInternal", cx) / 255.0;
     let gamma = fv(e, "gamma", cx).max(0.1);
     let roll = fv(e, "rolloff", cx) / 255.0;
     img.map_rgb(|c, _, _| dec(enc(c).map(|v| cineon_value(v, mode, black, white, ib, iw, gamma, roll))));
@@ -443,7 +443,7 @@ pub fn noise(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     }
     let colored = bv(e, "color");
     let clip = bv(e, "clip");
-    let grain = (fv(e, "grain_size", cx).max(1.0) * cx.px_scale).max(1.0);
+    let grain = (fv(e, "grainSize", cx).max(1.0) * cx.px_scale).max(1.0);
     let frame = (cx.seconds * 30.0) as u64;
     let w = img.w;
     img.px.par_chunks_mut(w * 4).enumerate().for_each(|(y, row)| {

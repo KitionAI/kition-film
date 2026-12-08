@@ -151,7 +151,7 @@ async function clipDialogSetup(page, { copy }) {
     const target = clips.find((clip) => clip.clip !== 10) ?? clips[0]
     const steps = copying
       ? [
-          { command: 'effect.apply', params: { clips: [10], effect: 'gaussian_blur' } },
+          { command: 'effect.apply', params: { clips: [10], effect: 'gaussianBlur' } },
           { command: 'effect.setParam', params: { clip: 10, effect: 'opacity', param: 'opacity', value: 40 } },
           { command: 'timeline.select', params: { clips: [10], linked: false } },
           { command: 'edit.copy', params: {} },

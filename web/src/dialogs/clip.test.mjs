@@ -47,8 +47,8 @@ const ok = async (id, ctx, change = (draft) => draft) => {
 }
 
 const pasteDefaults = {
-  params: { motion: true, opacity: true, timeRemapping: true, volume: false, channelVolume: false, panner: false, effects: ['gaussian_blur', 'color'], scaleTimes: true },
-  info: { video: true, audio: false, effects: [['gaussian_blur', 'Gaussian Blur'], ['color', 'Color']] },
+  params: { motion: true, opacity: true, timeRemapping: true, volume: false, channelVolume: false, panner: false, effects: ['gaussianBlur', 'color'], scaleTimes: true },
+  info: { video: true, audio: false, effects: [['gaussianBlur', 'Gaussian Blur'], ['color', 'Color']] },
 }
 
 test('Paste Attributes opens on what the engine says was copied, and OK sends upstream\'s params for the selected clips', async () => {

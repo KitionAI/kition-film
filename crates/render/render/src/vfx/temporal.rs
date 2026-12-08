@@ -387,13 +387,13 @@ pub fn warp_stabilizer(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let n = path.steps.len() + 1;
     let k = ((cx.seconds * path.fps).round().max(0.0) as usize).min(n - 1);
     let smooth = fv(e, "smoothness", cx) as f64 / 100.0 * path.fps;
-    let crop_less = fv(e, "crop_less", cx) as f64 / 100.0;
-    let corr = corrections(&path, smooth * (0.5 + crop_less), chv(e, "result") == 1, bv(e, "preserve_scale"));
+    let crop_less = fv(e, "cropLess", cx) as f64 / 100.0;
+    let corr = corrections(&path, smooth * (0.5 + crop_less), chv(e, "result") == 1, bv(e, "preserveScale"));
     let framing = chv(e, "framing");
     let (aw, ah) = (path.w as f64, path.h as f64);
-    let max_scale = (fv(e, "max_scale", cx) as f64 / 100.0).max(1.0);
-    let safe = 1.0 + fv(e, "action_safe", cx) as f64 / 100.0;
-    let extra = fv(e, "additional_scale", cx) as f64 / 100.0;
+    let max_scale = (fv(e, "maxScale", cx) as f64 / 100.0).max(1.0);
+    let safe = 1.0 + fv(e, "actionSafe", cx) as f64 / 100.0;
+    let extra = fv(e, "additionalScale", cx) as f64 / 100.0;
     let zoom = match framing {
         2 => corr.iter().map(|c| cover_scale(c, aw, ah, max_scale)).fold(1.0, f64::max) * safe,
         _ => 1.0,

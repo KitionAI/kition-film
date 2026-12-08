@@ -293,7 +293,7 @@ pub fn description(id: &str) -> &'static str {
             "Adds a keyframe of an effect parameter at `time` (sequence ticks, default playhead) with its current value, or removes it if one is there. `mask` targets a mask's parameter."
         }
         "effect.apply" => {
-            "Adds `effect` (id like gaussian_blur or its name; see effect.list) to the selected or listed `clips`, at the end of each clip's effect stack."
+            "Adds `effect` (id like gaussianBlur or its name; see effect.list) to the selected or listed `clips`, at the end of each clip's effect stack."
         }
         "effect.deleteKeyframe" => {
             "Deletes the keyframe of an effect parameter at `mediaTime` (ticks of the clip's media time, as sequence.inspect lists each keyframe's `mediaTime`). `mask` targets a mask's parameter."

@@ -1073,7 +1073,7 @@ fn attr_sel(p: &Value) -> AttrSel {
     for (k, id) in [
         ("motion", "motion"),
         ("opacity", "opacity"),
-        ("timeRemapping", "time_remap"),
+        ("timeRemapping", "timeRemap"),
         ("volume", "volume"),
         ("channelVolume", "channel_volume"),
         ("panner", "panner"),

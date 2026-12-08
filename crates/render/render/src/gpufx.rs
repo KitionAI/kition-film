@@ -166,37 +166,37 @@ pub enum FxOp {
 
 /// Effect ids [`FxOp::eval`] understands (the GPU-capable standard effects).
 pub const GPU_EFFECTS: &[&str] = &[
-    "brightness_contrast",
-    "proc_amp",
+    "brightnessContrast",
+    "procAmp",
     "tint",
-    "black_white",
-    "color_balance",
-    "leave_color",
-    "change_to_color",
-    "color_pass",
-    "gamma_correction",
+    "blackWhite",
+    "colorBalance",
+    "leaveColor",
+    "changeToColor",
+    "colorPass",
+    "gammaCorrection",
     "levels",
     "extract",
     "invert",
     "posterize",
-    "gaussian_blur",
-    "gaussian_blur_legacy",
-    "camera_blur",
-    "directional_blur",
-    "directional_blur_legacy",
+    "gaussianBlur",
+    "gaussianBlurLegacy",
+    "cameraBlur",
+    "directionalBlur",
+    "directionalBlurLegacy",
     "sharpen",
-    "unsharp_mask",
+    "unsharpMask",
     "crop",
-    "edge_feather",
+    "edgeFeather",
     "transform",
-    "horizontal_flip",
-    "vertical_flip",
+    "horizontalFlip",
+    "verticalFlip",
     "mirror",
     "offset",
-    "asc_cdl",
-    "channel_mix",
-    "color_replace",
-    "alpha_adjust",
+    "ascCdl",
+    "channelMix",
+    "colorReplace",
+    "alphaAdjust",
 ];
 
 /// `Image::transformed` without the mip path: the destination rectangle it writes and the inverse.
@@ -228,8 +228,8 @@ impl FxOp {
             return None;
         }
         Some(match e.effect.as_str() {
-            "brightness_contrast" => FxOp::BrightnessContrast { br: f(e, "brightness", cx) / 100.0 * 0.4, co: 1.0 + f(e, "contrast", cx) / 100.0 },
-            "proc_amp" => FxOp::ProcAmp {
+            "brightnessContrast" => FxOp::BrightnessContrast { br: f(e, "brightness", cx) / 100.0 * 0.4, co: 1.0 + f(e, "contrast", cx) / 100.0 },
+            "procAmp" => FxOp::ProcAmp {
                 br: f(e, "brightness", cx) / 100.0 * 0.4,
                 co: f(e, "contrast", cx) / 100.0,
                 hue: f(e, "hue", cx) / 360.0,
@@ -239,17 +239,17 @@ impl FxOp {
                 let (bl, wh) = (color(e, "black", cx), color(e, "white", cx));
                 FxOp::Tint { black: [bl[0], bl[1], bl[2]], white: [wh[0], wh[1], wh[2]], amount: f(e, "amount", cx) / 100.0 }
             }
-            "black_white" => FxOp::BlackWhite,
-            "color_balance" => {
+            "blackWhite" => FxOp::BlackWhite,
+            "colorBalance" => {
                 let g = |k: &str| f(e, k, cx) / 100.0 * 0.25;
                 FxOp::ColorBalance {
-                    sh: [g("shadow_r"), g("shadow_g"), g("shadow_b")],
-                    md: [g("mid_r"), g("mid_g"), g("mid_b")],
-                    hi: [g("hi_r"), g("hi_g"), g("hi_b")],
+                    sh: [g("shadowR"), g("shadowG"), g("shadowB")],
+                    md: [g("midR"), g("midG"), g("midB")],
+                    hi: [g("hiR"), g("hiG"), g("hiB")],
                     preserve: b(e, "preserve"),
                 }
             }
-            "leave_color" => {
+            "leaveColor" => {
                 let key = color(e, "color", cx);
                 FxOp::LeaveColor {
                     amount: f(e, "amount", cx) / 100.0,
@@ -258,27 +258,27 @@ impl FxOp {
                     soft: f(e, "softness", cx) / 100.0 + 1e-4,
                 }
             }
-            "change_to_color" => {
+            "changeToColor" => {
                 let (from, to) = (color(e, "from", cx), color(e, "to", cx));
                 FxOp::ChangeToColor {
                     from_hue: rgb_to_hsl(from[0], from[1], from[2])[0],
                     to_hue: rgb_to_hsl(to[0], to[1], to[2])[0],
-                    tol: f(e, "hue_tol", cx) / 100.0,
+                    tol: f(e, "hueTol", cx) / 100.0,
                     soft: f(e, "softness", cx) / 100.0 * 0.3 + 1e-4,
                 }
             }
-            "color_pass" => {
+            "colorPass" => {
                 let key = color(e, "color", cx);
                 FxOp::ColorPass { key: [key[0], key[1], key[2]], sim: f(e, "similarity", cx) / 100.0, reverse: b(e, "reverse") }
             }
-            "gamma_correction" => FxOp::Gamma { g: f(e, "gamma", cx) / 10.0 },
+            "gammaCorrection" => FxOp::Gamma { g: f(e, "gamma", cx) / 10.0 },
             "levels" => {
-                let ib = f(e, "in_black", cx) / 255.0;
+                let ib = f(e, "inBlack", cx) / 255.0;
                 FxOp::Levels {
                     ib,
-                    iw: (f(e, "in_white", cx) / 255.0).max(ib + 1e-3),
-                    ob: f(e, "out_black", cx) / 255.0,
-                    ow: f(e, "out_white", cx) / 255.0,
+                    iw: (f(e, "inWhite", cx) / 255.0).max(ib + 1e-3),
+                    ob: f(e, "outBlack", cx) / 255.0,
+                    ow: f(e, "outWhite", cx) / 255.0,
                     g: 100.0 / f(e, "gamma", cx).max(1.0),
                 }
             }
@@ -290,18 +290,18 @@ impl FxOp {
             },
             "invert" => FxOp::Invert { channel: choice(e, "channel"), blend: f(e, "blend", cx) / 100.0 },
             "posterize" => FxOp::Posterize { n: f(e, "levels", cx).max(2.0) - 1.0 },
-            "gaussian_blur" | "gaussian_blur_legacy" => {
+            "gaussianBlur" | "gaussianBlurLegacy" => {
                 let r = f(e, "blurriness", cx) * cx.px_scale * 0.5;
                 let dims = choice(e, "dimensions");
                 let (rx, ry) = gaussian_boxes(w, h, if dims == 2 { 0.0 } else { r }, if dims == 1 { 0.0 } else { r });
-                FxOp::Gaussian { rx, ry, repeat: b(e, "repeat_edge") }
+                FxOp::Gaussian { rx, ry, repeat: b(e, "repeatEdge") }
             }
-            "camera_blur" => {
+            "cameraBlur" => {
                 let r = f(e, "percent", cx) * cx.px_scale * 0.3;
                 let (rx, ry) = gaussian_boxes(w, h, r, r);
                 FxOp::Gaussian { rx, ry, repeat: true }
             }
-            "directional_blur" | "directional_blur_legacy" => {
+            "directionalBlur" | "directionalBlurLegacy" => {
                 let len = f(e, "length", cx) * cx.px_scale * 2.0;
                 let dir = (f(e, "direction", cx) as f64).to_radians();
                 if len < 0.5 {
@@ -316,7 +316,7 @@ impl FxOp {
                 let (rx, ry) = gaussian_boxes(w, h, r, r);
                 FxOp::Unsharp { rx, ry, amount: f(e, "amount", cx) / 100.0, threshold: 0.0 }
             }
-            "unsharp_mask" => {
+            "unsharpMask" => {
                 let r = f(e, "radius", cx) * cx.px_scale;
                 let (rx, ry) = gaussian_boxes(w, h, r, r);
                 FxOp::Unsharp { rx, ry, amount: f(e, "amount", cx) / 100.0, threshold: f(e, "threshold", cx) / 255.0 }
@@ -339,7 +339,7 @@ impl FxOp {
                     FxOp::crop_rect(w, h, l, t, r, bt, f(e, "feather", cx) * cx.px_scale)
                 }
             }
-            "edge_feather" => {
+            "edgeFeather" => {
                 let amt = f(e, "amount", cx) / 100.0 * (w.min(h) as f32) * 0.5;
                 FxOp::crop_rect(w, h, 0.0, 0.0, 0.0, 0.0, amt)
             }
@@ -368,8 +368,8 @@ impl FxOp {
                 }
                 FxOp::Resample(resample(w, h, &m, op))
             }
-            "horizontal_flip" => FxOp::HFlip,
-            "vertical_flip" => FxOp::VFlip,
+            "horizontalFlip" => FxOp::HFlip,
+            "verticalFlip" => FxOp::VFlip,
             "mirror" => {
                 let img = Image { w, h, px: Vec::new() };
                 let c = point(e, "center", cx, &img);
@@ -386,16 +386,16 @@ impl FxOp {
                     blend: f(e, "blend", cx) / 100.0,
                 }
             }
-            "asc_cdl" => {
+            "ascCdl" => {
                 use crate::vfx::fv;
                 FxOp::AscCdl {
-                    slope: [fv(e, "r_slope", cx), fv(e, "g_slope", cx), fv(e, "b_slope", cx)],
-                    offset: [fv(e, "r_offset", cx), fv(e, "g_offset", cx), fv(e, "b_offset", cx)],
-                    power: [fv(e, "r_power", cx), fv(e, "g_power", cx), fv(e, "b_power", cx)],
+                    slope: [fv(e, "rSlope", cx), fv(e, "gSlope", cx), fv(e, "bSlope", cx)],
+                    offset: [fv(e, "rOffset", cx), fv(e, "gOffset", cx), fv(e, "bOffset", cx)],
+                    power: [fv(e, "rPower", cx), fv(e, "gPower", cx), fv(e, "bPower", cx)],
                     sat: fv(e, "saturation", cx),
                 }
             }
-            "channel_mix" => {
+            "channelMix" => {
                 use crate::vfx::{bv, fv};
                 let g = |k: &str| fv(e, k, cx) / 100.0;
                 let mut m = [[g("rr"), g("rg"), g("rb"), g("rc")], [g("gr"), g("gg"), g("gb"), g("gc")], [g("br"), g("bg"), g("bb"), g("bc")]];
@@ -404,7 +404,7 @@ impl FxOp {
                 }
                 FxOp::ChannelMix { m }
             }
-            "color_replace" => {
+            "colorReplace" => {
                 use crate::vfx::{bv, cv, fv};
                 let t = cv(e, "target", cx);
                 let r = cv(e, "replace", cx);
@@ -416,13 +416,13 @@ impl FxOp {
                     replace_hsl: rgb_to_hsl(r[0], r[1], r[2]),
                 }
             }
-            "alpha_adjust" => {
+            "alphaAdjust" => {
                 use crate::vfx::{bv, fv};
                 FxOp::AlphaAdjust {
                     opacity: fv(e, "opacity", cx) / 100.0,
                     ignore: bv(e, "ignore"),
                     invert: bv(e, "invert"),
-                    mask_only: bv(e, "mask_only"),
+                    mask_only: bv(e, "maskOnly"),
                 }
             }
             _ => return None,

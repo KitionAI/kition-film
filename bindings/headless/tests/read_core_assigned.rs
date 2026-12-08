@@ -79,7 +79,7 @@ async fn effect_default_points_hold_sequence_size_but_not_sequence_name() {
         let (seq, basis) = f.inspect().await;
         f.colleague(&[("sequence.settings", if related { json!({"width":640}) } else { json!({"name":"Unrelated"}) })]);
         let answer =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"effect.apply","params":{"clips":[v1(&seq)[1]],"effect":"lens_flare"}}]})).await;
+            f.call("run", json!({"basis":basis,"steps":[{"command":"effect.apply","params":{"clips":[v1(&seq)[1]],"effect":"lensFlare"}}]})).await;
         if related {
             assert_eq!(answer.expect_err("the default flare center moved")["error"]["code"], "conflict");
         } else {

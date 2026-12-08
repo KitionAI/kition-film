@@ -60,85 +60,85 @@ fn max_diff(a: &Image, b: &Image) -> f32 {
 
 /// The effect ids these tests cover.
 const NEW_IDS: &[&str] = &[
-    "lighting_effects",
-    "bokeh_blur",
-    "channel_blur",
-    "compound_blur",
-    "focus_blur",
-    "reduce_interlace_flicker",
-    "asc_cdl",
-    "video_limiter",
+    "lightingEffects",
+    "bokehBlur",
+    "channelBlur",
+    "compoundBlur",
+    "focusBlur",
+    "reduceInterlaceFlicker",
+    "ascCdl",
+    "videoLimiter",
     "vignette",
-    "corner_pin",
+    "cornerPin",
     "magnify",
     "spherize",
-    "turbulent_displace",
-    "warp_stabilizer",
+    "turbulentDisplace",
+    "warpStabilizer",
     "gradient",
-    "channel_mix",
-    "color_replace",
-    "rounded_crop",
-    "vr_blur",
-    "vr_chromatic_aberrations",
-    "vr_color_gradients",
-    "vr_denoise",
-    "vr_digital_glitch",
-    "vr_fractal_noise",
-    "vr_glow",
-    "vr_plane_to_sphere",
-    "vr_projection",
-    "vr_rotate_sphere",
-    "vr_sharpen",
-    "alpha_adjust",
-    "logo_cutout",
-    "echo_glow",
-    "edge_glow",
+    "channelMix",
+    "colorReplace",
+    "roundedCrop",
+    "vrBlur",
+    "vrChromaticAberrations",
+    "vrColorGradients",
+    "vrDenoise",
+    "vrDigitalGlitch",
+    "vrFractalNoise",
+    "vrGlow",
+    "vrPlaneToSphere",
+    "vrProjection",
+    "vrRotateSphere",
+    "vrSharpen",
+    "alphaAdjust",
+    "logoCutout",
+    "echoGlow",
+    "edgeGlow",
     "glint",
-    "light_leaks",
-    "rgb_split",
-    "volumetric_rays",
-    "wonder_glow",
-    "long_shadow",
-    "brush_strokes",
-    "color_emboss",
-    "roughen_edges",
-    "posterize_time",
-    "rotate_3d",
-    "auto_reframe",
-    "camera_shake",
+    "lightLeaks",
+    "rgbSplit",
+    "volumetricRays",
+    "wonderGlow",
+    "longShadow",
+    "brushStrokes",
+    "colorEmboss",
+    "roughenEdges",
+    "posterizeTime",
+    "rotate3d",
+    "autoReframe",
+    "cameraShake",
     "grow",
     "shrink",
     "move",
     "spin",
     "spacer",
     "wiggle",
-    "auto_align",
-    "cineon_converter",
+    "autoAlign",
+    "cineonConverter",
     "clone",
     "stroke",
-    "metadata_burnin",
+    "metadataBurnin",
     "echo",
     "lightning",
-    "cell_pattern",
+    "cellPattern",
     "checkerboard",
     "ellipse",
-    "paint_bucket",
-    "write_on",
-    "alpha_glow",
-    "block_dissolve",
-    "directional_blur_legacy",
-    "gaussian_blur_legacy",
-    "gradient_wipe_legacy",
-    "linear_wipe_legacy",
-    "magnify_legacy",
-    "mosaic_legacy",
-    "noise_legacy",
-    "twirl_legacy",
+    "paintBucket",
+    "writeOn",
+    "alphaGlow",
+    "blockDissolve",
+    "directionalBlurLegacy",
+    "gaussianBlurLegacy",
+    "gradientWipeLegacy",
+    "linearWipeLegacy",
+    "magnifyLegacy",
+    "mosaicLegacy",
+    "noiseLegacy",
+    "twirlLegacy",
     // rebuilt
-    "ultra_key",
-    "lens_flare",
-    "track_matte",
-    "simple_text",
+    "ultraKey",
+    "lensFlare",
+    "trackMatte",
+    "simpleText",
     "noise",
     "mosaic",
 ];
@@ -213,55 +213,52 @@ fn every_choice_value_runs() {
 fn neutral_parameters_are_identity() {
     let img = picture(32, 24);
     let cases: Vec<(&str, Vec<(&str, ParamValue)>)> = vec![
-        ("asc_cdl", vec![]),
-        ("channel_mix", vec![]),
+        ("ascCdl", vec![]),
+        ("channelMix", vec![]),
         ("vignette", vec![("amount", ParamValue::Float(0.0))]),
-        ("corner_pin", vec![]),
+        ("cornerPin", vec![]),
         ("spherize", vec![]),
-        ("turbulent_displace", vec![("amount", ParamValue::Float(0.0))]),
-        ("rotate_3d", vec![]),
+        ("turbulentDisplace", vec![("amount", ParamValue::Float(0.0))]),
+        ("rotate3d", vec![]),
         ("grow", vec![]),
         ("spin", vec![]),
-        ("alpha_adjust", vec![]),
-        ("rounded_crop", vec![("radius", ParamValue::Float(0.0))]),
-        ("block_dissolve", vec![]),
-        ("gradient_wipe_legacy", vec![]),
-        ("linear_wipe_legacy", vec![]),
-        ("channel_blur", vec![]),
-        ("bokeh_blur", vec![("amount", ParamValue::Float(0.0))]),
-        ("reduce_interlace_flicker", vec![]),
-        ("vr_blur", vec![]),
-        ("vr_sharpen", vec![]),
-        ("vr_denoise", vec![]),
-        ("vr_digital_glitch", vec![]),
-        ("vr_chromatic_aberrations", vec![]),
-        ("vr_rotate_sphere", vec![]),
-        ("vr_projection", vec![]),
-        ("rgb_split", vec![("amount", ParamValue::Float(0.0))]),
-        ("color_replace", vec![("target", ParamValue::Color([0.0, 0.0, 0.0, 1.0])), ("similarity", ParamValue::Float(0.0))]),
+        ("alphaAdjust", vec![]),
+        ("roundedCrop", vec![("radius", ParamValue::Float(0.0))]),
+        ("blockDissolve", vec![]),
+        ("gradientWipeLegacy", vec![]),
+        ("linearWipeLegacy", vec![]),
+        ("channelBlur", vec![]),
+        ("bokehBlur", vec![("amount", ParamValue::Float(0.0))]),
+        ("reduceInterlaceFlicker", vec![]),
+        ("vrBlur", vec![]),
+        ("vrSharpen", vec![]),
+        ("vrDenoise", vec![]),
+        ("vrDigitalGlitch", vec![]),
+        ("vrChromaticAberrations", vec![]),
+        ("vrRotateSphere", vec![]),
+        ("vrProjection", vec![]),
+        ("rgbSplit", vec![("amount", ParamValue::Float(0.0))]),
+        ("colorReplace", vec![("target", ParamValue::Color([0.0, 0.0, 0.0, 1.0])), ("similarity", ParamValue::Float(0.0))]),
         ("clone", vec![("columns", ParamValue::Float(1.0))]),
-        ("auto_align", vec![("horizontal", ParamValue::Choice(0)), ("vertical", ParamValue::Choice(0))]),
-        ("auto_align", vec![]),
+        ("autoAlign", vec![("horizontal", ParamValue::Choice(0)), ("vertical", ParamValue::Choice(0))]),
+        ("autoAlign", vec![]),
         ("magnify", vec![("magnification", ParamValue::Float(100.0))]),
         ("stroke", vec![("width", ParamValue::Float(0.0))]),
-        ("long_shadow", vec![("length", ParamValue::Float(0.0))]),
-        ("roughen_edges", vec![("border", ParamValue::Float(0.0))]),
-        ("posterize_time", vec![]),
+        ("longShadow", vec![("length", ParamValue::Float(0.0))]),
+        ("roughenEdges", vec![("border", ParamValue::Float(0.0))]),
+        ("posterizeTime", vec![]),
         ("echo", vec![]),
-        ("warp_stabilizer", vec![]),
-        ("track_matte", vec![]),
+        ("warpStabilizer", vec![]),
+        ("trackMatte", vec![]),
         ("noise", vec![]),
-        ("noise_legacy", vec![]),
-        ("gaussian_blur_legacy", vec![]),
-        ("directional_blur_legacy", vec![]),
-        ("video_limiter", vec![("compression", ParamValue::Choice(0))]),
-        (
-            "cineon_converter",
-            vec![("conversion", ParamValue::Choice(2)), ("black10", ParamValue::Float(95.0)), ("white10", ParamValue::Float(685.0))],
-        ),
-        ("light_leaks", vec![("intensity", ParamValue::Float(0.0))]),
-        ("lens_flare", vec![("brightness", ParamValue::Float(0.0))]),
-        ("simple_text", vec![("text", ParamValue::Text(String::new()))]),
+        ("noiseLegacy", vec![]),
+        ("gaussianBlurLegacy", vec![]),
+        ("directionalBlurLegacy", vec![]),
+        ("videoLimiter", vec![("compression", ParamValue::Choice(0))]),
+        ("cineonConverter", vec![("conversion", ParamValue::Choice(2)), ("black10", ParamValue::Float(95.0)), ("white10", ParamValue::Float(685.0))]),
+        ("lightLeaks", vec![("intensity", ParamValue::Float(0.0))]),
+        ("lensFlare", vec![("brightness", ParamValue::Float(0.0))]),
+        ("simpleText", vec![("text", ParamValue::Text(String::new()))]),
     ];
     for (id, params) in cases {
         let mut e = inst(id);
@@ -295,20 +292,20 @@ fn asc_cdl_known_values() {
     assert!(out.iter().all(|v| close(*v, 0.25, 1e-6)), "{out:?}");
     let grey = color::cdl([1.0, 0.0, 0.0], [1.0; 3], [0.0; 3], [1.0; 3], 0.0);
     assert!(grey.iter().all(|v| close(*v, 0.2126, 1e-5)), "{grey:?}");
-    let mut e = inst("asc_cdl");
-    setf(&mut e, "r_slope", 2.0);
-    let o = run("asc_cdl", &e, &solid(4, 4, [0.25, 0.25, 0.25]), &cx());
+    let mut e = inst("ascCdl");
+    setf(&mut e, "rSlope", 2.0);
+    let o = run("ascCdl", &e, &solid(4, 4, [0.25, 0.25, 0.25]), &cx());
     let p = enc_px(&o, 1, 1);
     assert!(close(p[0], 0.5, 2e-3) && close(p[1], 0.25, 2e-3), "{p:?}");
 }
 
 #[test]
 fn channel_mix_swaps_channels() {
-    let mut e = inst("channel_mix");
+    let mut e = inst("channelMix");
     for (k, v) in [("rr", 0.0), ("rb", 100.0), ("bb", 0.0), ("br", 100.0)] {
         setf(&mut e, k, v);
     }
-    let o = run("channel_mix", &e, &solid(4, 4, [0.8, 0.4, 0.1]), &cx());
+    let o = run("channelMix", &e, &solid(4, 4, [0.8, 0.4, 0.1]), &cx());
     let p = enc_px(&o, 0, 0);
     assert!(close(p[0], 0.1, 2e-3) && close(p[1], 0.4, 2e-3) && close(p[2], 0.8, 2e-3), "{p:?}");
 }
@@ -316,19 +313,19 @@ fn channel_mix_swaps_channels() {
 #[test]
 fn video_limiter_clips_super_whites() {
     let img = Image::filled(4, 4, [3.0, 3.0, 3.0, 1.0]);
-    let o = run("video_limiter", &inst("video_limiter"), &img, &cx());
+    let o = run("videoLimiter", &inst("videoLimiter"), &img, &cx());
     let p = o.get(0, 0);
     assert!(p[0] <= 1.0 + 1e-4 && p[0] > 0.9, "{p:?}");
     // 105 IRE allows a little more
-    let mut e = inst("video_limiter");
-    set(&mut e, "clip_level", ParamValue::Choice(5));
+    let mut e = inst("videoLimiter");
+    set(&mut e, "clipLevel", ParamValue::Choice(5));
     set(&mut e, "compression", ParamValue::Choice(0));
-    let o = run("video_limiter", &e, &img, &cx());
+    let o = run("videoLimiter", &e, &img, &cx());
     assert!(o.get(0, 0)[0] > 1.0, "{:?}", o.get(0, 0));
     // gamut warning paints the clipped pixels
-    let mut e = inst("video_limiter");
-    set(&mut e, "gamut_warning", ParamValue::Bool(true));
-    let o = run("video_limiter", &e, &img, &cx());
+    let mut e = inst("videoLimiter");
+    set(&mut e, "gamutWarning", ParamValue::Bool(true));
+    let o = run("videoLimiter", &e, &img, &cx());
     let p = o.get(0, 0);
     assert!(p[0] > 0.9 && p[1] < 0.01, "{p:?}");
     // the limiter keeps legal R′G′B′ and the luma knee
@@ -347,13 +344,13 @@ fn vignette_darkens_corners_only() {
 #[test]
 fn corner_pin_maps_corners() {
     let img = picture(40, 30);
-    let mut e = inst("corner_pin");
+    let mut e = inst("cornerPin");
     // shrink the right half to the middle: UR (40,0)→(20,0), LR (40,30)→(20,30)
-    set(&mut e, "upper_left", ParamValue::Vec2(Vec2::new(0.0, 0.0)));
-    set(&mut e, "lower_left", ParamValue::Vec2(Vec2::new(0.0, 30.0)));
-    set(&mut e, "upper_right", ParamValue::Vec2(Vec2::new(20.0, 0.0)));
-    set(&mut e, "lower_right", ParamValue::Vec2(Vec2::new(20.0, 30.0)));
-    let o = run("corner_pin", &e, &img, &cx());
+    set(&mut e, "upperLeft", ParamValue::Vec2(Vec2::new(0.0, 0.0)));
+    set(&mut e, "lowerLeft", ParamValue::Vec2(Vec2::new(0.0, 30.0)));
+    set(&mut e, "upperRight", ParamValue::Vec2(Vec2::new(20.0, 0.0)));
+    set(&mut e, "lowerRight", ParamValue::Vec2(Vec2::new(20.0, 30.0)));
+    let o = run("cornerPin", &e, &img, &cx());
     assert_eq!(o.get(30, 15)[3], 0.0, "outside the pinned quad is clear");
     // output x maps to source 2x
     let a = o.get(5, 10);
@@ -391,7 +388,7 @@ fn magnify_and_spherize_enlarge_the_centre() {
 #[test]
 fn turbulent_displace_moves_pixels_and_pins_edges() {
     let img = picture(48, 48);
-    let o = run("turbulent_displace", &inst("turbulent_displace"), &img, &cx());
+    let o = run("turbulentDisplace", &inst("turbulentDisplace"), &img, &cx());
     assert!(max_diff(&o, &img) > 0.01);
     // Pin All: the corners stay
     for (x, y) in [(0, 0), (47, 0), (0, 47), (47, 47)] {
@@ -399,7 +396,7 @@ fn turbulent_displace_moves_pixels_and_pins_edges() {
         assert!((0..4).all(|k| close(a[k], b[k], 0.03)), "{x},{y}: {a:?} {b:?}");
     }
     // evolution changes the pattern; seed too
-    let mut e = inst("turbulent_displace");
+    let mut e = inst("turbulentDisplace");
     setf(&mut e, "evolution", 90.0);
     assert!(max_diff(&run("t", &e, &img, &cx()), &o) > 1e-3);
 }
@@ -407,9 +404,9 @@ fn turbulent_displace_moves_pixels_and_pins_edges() {
 #[test]
 fn rotate_3d_z_matches_a_2d_rotation() {
     let img = picture(41, 41);
-    let mut e = inst("rotate_3d");
-    setf(&mut e, "rot_z", 90.0);
-    let o = run("rotate_3d", &e, &img, &cx());
+    let mut e = inst("rotate3d");
+    setf(&mut e, "rotZ", 90.0);
+    let o = run("rotate3d", &e, &img, &cx());
     // rotating 90° clockwise about the centre: output (x,y) samples source (y, 41−x)
     let a = o.get(30, 10);
     let b = img.sample_bilinear(10.5, 41.0 - 30.5);
@@ -417,9 +414,9 @@ fn rotate_3d_z_matches_a_2d_rotation() {
         assert!(close(a[k], b[k], 0.02), "{a:?} {b:?}");
     }
     // a Y rotation past 90° shows the back face; Hide Back Face clears it
-    setf(&mut e, "rot_z", 0.0);
-    setf(&mut e, "rot_y", 180.0);
-    set(&mut e, "hide_back", ParamValue::Bool(true));
+    setf(&mut e, "rotZ", 0.0);
+    setf(&mut e, "rotY", 180.0);
+    set(&mut e, "hideBack", ParamValue::Bool(true));
     assert!(run("r", &e, &img, &cx()).px.iter().all(|v| *v == 0.0));
 }
 
@@ -477,16 +474,16 @@ fn track_matte_uses_the_other_tracks_alpha_and_luma() {
     let env = Env(matte);
     let c = FxCtx { env: Some(&env), ..cx() };
     let img = solid(8, 4, [0.5, 0.5, 0.5]);
-    let mut e = inst("track_matte");
+    let mut e = inst("trackMatte");
     set(&mut e, "matte", ParamValue::Choice(2));
-    let o = run("track_matte", &e, &img, &c);
+    let o = run("trackMatte", &e, &img, &c);
     assert!(close(o.get(1, 1)[3], 1.0, 1e-4) && close(o.get(6, 1)[3], 0.0, 1e-4));
     set(&mut e, "reverse", ParamValue::Bool(true));
-    let o = run("track_matte", &e, &img, &c);
+    let o = run("trackMatte", &e, &img, &c);
     assert!(close(o.get(1, 1)[3], 0.0, 1e-4) && close(o.get(6, 1)[3], 1.0, 1e-4));
     set(&mut e, "reverse", ParamValue::Bool(false));
     set(&mut e, "composite", ParamValue::Choice(1));
-    let o = run("track_matte", &e, &img, &c);
+    let o = run("trackMatte", &e, &img, &c);
     assert!(close(o.get(1, 1)[3], 1.0, 1e-3) && close(o.get(6, 1)[3], 0.0, 1e-4));
 }
 
@@ -500,16 +497,16 @@ fn keyers_known_values() {
             img.px[(y * 8 + x) * 4..(y * 8 + x) * 4 + 4].copy_from_slice(&[grey[0], grey[1], grey[2], 1.0]);
         }
     }
-    let o = run("ultra_key", &inst("ultra_key"), &img, &cx());
+    let o = run("ultraKey", &inst("ultraKey"), &img, &cx());
     assert!(o.get(1, 0)[3] < 0.05, "screen {:?}", o.get(1, 0));
     assert!(o.get(6, 0)[3] > 0.95, "fg {:?}", o.get(6, 0));
-    let mut e = inst("ultra_key");
+    let mut e = inst("ultraKey");
     set(&mut e, "output", ParamValue::Choice(1));
-    let m = run("ultra_key", &e, &img, &cx());
+    let m = run("ultraKey", &e, &img, &cx());
     assert!(m.get(1, 0)[0] < 0.05 && m.get(6, 0)[0] > 0.9 && m.get(1, 0)[3] == 1.0);
     // Alpha Adjust: invert and opacity
     let mut a = Image::filled(2, 2, [0.1, 0.1, 0.1, 0.25]);
-    let mut e = inst("alpha_adjust");
+    let mut e = inst("alphaAdjust");
     set(&mut e, "invert", ParamValue::Bool(true));
     setf(&mut e, "opacity", 50.0);
     crate::effects::apply(&mut a, &e, &cx());
@@ -517,21 +514,21 @@ fn keyers_known_values() {
     // Logo Cutout: the white background goes, a black logo stays black and opaque
     let mut img = solid(4, 1, [1.0, 1.0, 1.0]);
     img.px[0..4].copy_from_slice(&[0.0, 0.0, 0.0, 1.0]);
-    let o = run("logo_cutout", &inst("logo_cutout"), &img, &cx());
+    let o = run("logoCutout", &inst("logoCutout"), &img, &cx());
     assert_eq!(o.get(2, 0)[3], 0.0);
     assert!(close(o.get(0, 0)[3], 1.0, 1e-4) && o.get(0, 0)[0] < 1e-4);
     // 50 % grey over white un-multiplies to black at alpha 0.5
-    let mut e = inst("logo_cutout");
+    let mut e = inst("logoCutout");
     setf(&mut e, "threshold", 0.0);
     setf(&mut e, "softness", 100.0);
-    let o = run("logo_cutout", &e, &solid(1, 1, [0.5, 0.5, 0.5]), &cx());
+    let o = run("logoCutout", &e, &solid(1, 1, [0.5, 0.5, 0.5]), &cx());
     let p = o.get(0, 0);
     assert!(close(p[3], 0.5, 1e-3) && p[0] < 1e-3, "{p:?}");
 }
 
 #[test]
 fn colour_replace_and_cineon() {
-    let o = run("color_replace", &inst("color_replace"), &solid(2, 2, [1.0, 0.0, 0.0]), &cx());
+    let o = run("colorReplace", &inst("colorReplace"), &solid(2, 2, [1.0, 0.0, 0.0]), &cx());
     let p = enc_px(&o, 0, 0);
     assert!(p[2] > 0.9 && p[0] < 0.1, "{p:?}");
     // Cineon: code 685 → white, 95 → black; log→lin→log round trip
@@ -554,7 +551,7 @@ fn lights_add_light_around_highlights() {
         }
     }
     let total = |i: &Image| i.px.as_chunks::<4>().0.iter().map(|p| p[0] as f64).sum::<f64>();
-    for id in ["echo_glow", "glint", "wonder_glow", "volumetric_rays", "edge_glow"] {
+    for id in ["echoGlow", "glint", "wonderGlow", "volumetricRays", "edgeGlow"] {
         let o = run(id, &inst(id), &img, &cx());
         let added = total(&o) - total(&img);
         assert!(added > 0.5, "{id}: added only {added}");
@@ -568,9 +565,9 @@ fn lights_add_light_around_highlights() {
     // RGB Split: red sampled from the left
     let mut s = Image::new(9, 1);
     s.px[4 * 4..4 * 4 + 4].copy_from_slice(&[1.0, 1.0, 1.0, 1.0]);
-    let mut e = inst("rgb_split");
+    let mut e = inst("rgbSplit");
     setf(&mut e, "amount", 2.0);
-    let o = run("rgb_split", &e, &s, &cx());
+    let o = run("rgbSplit", &e, &s, &cx());
     assert!(close(o.get(6, 0)[0], 1.0, 1e-4) && close(o.get(2, 0)[2], 1.0, 1e-4) && close(o.get(4, 0)[1], 1.0, 1e-4));
 }
 
@@ -583,12 +580,12 @@ fn long_shadow_and_stroke_geometry() {
             img.px[(y * 24 + x) * 4..(y * 24 + x) * 4 + 4].copy_from_slice(&[1.0, 1.0, 1.0, 1.0]);
         }
     }
-    let mut e = inst("long_shadow");
+    let mut e = inst("longShadow");
     setf(&mut e, "angle", 90.0); // to the right
     setf(&mut e, "length", 10.0);
     set(&mut e, "fade", ParamValue::Bool(false));
     setf(&mut e, "opacity", 100.0);
-    let o = run("long_shadow", &e, &img, &cx());
+    let o = run("longShadow", &e, &img, &cx());
     assert!(o.get(14, 5)[3] > 0.8, "shadow to the right {:?}", o.get(14, 5));
     assert!(o.get(20, 5)[3] < 0.2, "ends after Length {:?}", o.get(20, 5));
     assert!(o.get(5, 14)[3] < 0.05, "not below {:?}", o.get(5, 14));
@@ -630,7 +627,7 @@ fn generators_known_values() {
     let o = run("ellipse", &e, &img, &cx());
     assert!(o.get(28, 10)[3] > 0.8 && o.get(20, 10)[3] < 0.01, "{:?} {:?}", o.get(28, 10), o.get(20, 10));
     // Cell Pattern is opaque grey in 0..1
-    let o = run("cell_pattern", &inst("cell_pattern"), &img, &cx());
+    let o = run("cellPattern", &inst("cellPattern"), &img, &cx());
     assert!(o.px.as_chunks::<4>().0.iter().all(|p| p[3] == 1.0 && p[0] >= 0.0 && p[0] <= 1.0 && p[0] == p[1]));
     // Lightning: deterministic per seed, different across seeds and strikes
     let a = run("lightning", &inst("lightning"), &img, &cx());
@@ -651,10 +648,10 @@ fn paint_bucket_fills_the_connected_region() {
             img.px[(y * 10 + x) * 4..(y * 10 + x) * 4 + 4].copy_from_slice(&[blue[0], blue[1], blue[2], 1.0]);
         }
     }
-    let mut e = inst("paint_bucket");
+    let mut e = inst("paintBucket");
     set(&mut e, "point", ParamValue::Vec2(Vec2::new(1.0, 1.0)));
     set(&mut e, "color", ParamValue::Color([0.0, 1.0, 0.0, 1.0]));
-    let o = run("paint_bucket", &e, &img, &cx());
+    let o = run("paintBucket", &e, &img, &cx());
     assert!(enc_px(&o, 1, 1)[1] > 0.95 && enc_px(&o, 1, 1)[0] < 0.05);
     assert!(enc_px(&o, 8, 1)[2] > 0.95 && enc_px(&o, 8, 1)[1] < 0.05);
 }
@@ -663,7 +660,7 @@ fn paint_bucket_fills_the_connected_region() {
 fn write_on_follows_the_animated_brush() {
     use kition_film_project::{Interpolation, Keyframe};
     let img = solid(40, 20, [0.0, 0.0, 0.0]);
-    let mut e = inst("write_on");
+    let mut e = inst("writeOn");
     let p = e.params.get_mut("brush").unwrap();
     p.keyframes = vec![
         Keyframe {
@@ -683,7 +680,7 @@ fn write_on_follows_the_animated_brush() {
     ];
     // half way: painted from x=5 to x=20, not beyond
     let c = FxCtx { t: Tick::from_seconds_f64(0.5), seconds: 0.5, ..cx() };
-    let o = run("write_on", &e, &img, &c);
+    let o = run("writeOn", &e, &img, &c);
     assert!(enc_px(&o, 12, 10)[0] > 0.9, "{:?}", enc_px(&o, 12, 10));
     assert!(enc_px(&o, 30, 10)[0] < 0.05, "{:?}", enc_px(&o, 30, 10));
 }
@@ -750,7 +747,7 @@ fn transform_presets_animate_over_the_clip() {
     // Move from (−100, 0) to (0, 0): at the end identity, at the start shifted out
     assert!(max_diff(&run("move", &inst("move"), &img, &end), &img) < 1e-4);
     // burn-in text sources
-    let e = inst("metadata_burnin");
+    let e = inst("metadataBurnin");
     assert_eq!(text::burnin_text(&e, &end), "01:00:00:00");
     let mut e2 = e.clone();
     set(&mut e2, "source", ParamValue::Choice(1));
@@ -779,14 +776,14 @@ fn clone_auto_align_and_rounded_crop() {
             layer.px[(y * 20 + x) * 4..(y * 20 + x) * 4 + 4].copy_from_slice(&[1.0, 1.0, 1.0, 1.0]);
         }
     }
-    let mut e = inst("auto_align");
+    let mut e = inst("autoAlign");
     set(&mut e, "horizontal", ParamValue::Choice(1));
     set(&mut e, "vertical", ParamValue::Choice(1));
-    let o = run("auto_align", &e, &layer, &cx());
+    let o = run("autoAlign", &e, &layer, &cx());
     assert_eq!(o.get(0, 0)[3], 1.0);
     assert_eq!(o.get(4, 0)[3], 0.0);
     // Rounded Crop: corners are cut, the centre stays
-    let o = run("rounded_crop", &inst("rounded_crop"), &picture(100, 100), &cx());
+    let o = run("roundedCrop", &inst("roundedCrop"), &picture(100, 100), &cx());
     assert_eq!(o.get(0, 0)[3], 0.0);
     assert_eq!(o.get(50, 50)[3], 1.0);
 }
@@ -794,7 +791,7 @@ fn clone_auto_align_and_rounded_crop() {
 #[test]
 fn vr_rotate_sphere_pans_exactly() {
     let img = picture(64, 32);
-    let mut e = inst("vr_rotate_sphere");
+    let mut e = inst("vrRotateSphere");
     setf(&mut e, "pan", 360.0);
     assert!(max_diff(&run("vr", &e, &img, &cx()), &img) < 1e-4);
     setf(&mut e, "pan", 90.0);
@@ -811,18 +808,18 @@ fn vr_rotate_sphere_pans_exactly() {
     }
     assert!(moved < 2e-3, "{moved}");
     // VR Blur is seamless across the ±180° edge
-    let mut e = inst("vr_blur");
+    let mut e = inst("vrBlur");
     setf(&mut e, "blurriness", 8.0);
-    let o = run("vr_blur", &e, &img, &cx());
+    let o = run("vrBlur", &e, &img, &cx());
     let seam = |i: &Image| (0..3).map(|k| (i.get(0, 16)[k] - i.get(63, 16)[k]).abs()).fold(0.0, f32::max);
     assert!(seam(&o) < seam(&img) * 0.3, "{} vs {}", seam(&o), seam(&img));
     // Plane to Sphere: the flat picture lands in front (lon 0), nothing behind
-    let o = run("vr_plane_to_sphere", &inst("vr_plane_to_sphere"), &img, &cx());
+    let o = run("vrPlaneToSphere", &inst("vrPlaneToSphere"), &img, &cx());
     assert!(o.get(32, 16)[3] > 0.99 && o.get(0, 16)[3] == 0.0);
     // stereoscopic layouts process each half
-    let mut e = inst("vr_rotate_sphere");
+    let mut e = inst("vrRotateSphere");
     setf(&mut e, "pan", 90.0);
-    set(&mut e, "frame_layout", ParamValue::Choice(1));
+    set(&mut e, "frameLayout", ParamValue::Choice(1));
     let o = run("vr", &e, &img, &cx());
     assert_eq!((o.w, o.h), (64, 32));
 }
@@ -831,7 +828,7 @@ fn vr_rotate_sphere_pans_exactly() {
 fn bokeh_and_focus_blur() {
     let mut img = solid(48, 48, [0.0, 0.0, 0.0]);
     img.px[(24 * 48 + 24) * 4..(24 * 48 + 24) * 4 + 4].copy_from_slice(&[1.0, 1.0, 1.0, 1.0]);
-    let mut e = inst("bokeh_blur");
+    let mut e = inst("bokehBlur");
     setf(&mut e, "amount", 8.0);
     set(&mut e, "shape", ParamValue::Choice(2)); // square
     setf(&mut e, "rotation", 45.0); // axis-aligned, half-side 8/√2
@@ -843,7 +840,7 @@ fn bokeh_and_focus_blur() {
     assert!(o.get(31, 24)[0] > 1e-4);
     // Focus Blur: the focus point stays sharp
     let pic = picture(64, 64);
-    let mut e = inst("focus_blur");
+    let mut e = inst("focusBlur");
     setf(&mut e, "size", 20.0);
     setf(&mut e, "feather", 10.0);
     setf(&mut e, "amount", 20.0);
@@ -956,7 +953,7 @@ fn posterize_time_and_echo_read_other_frames() {
     }
     let mk = |now: f64| ClipEnv { w: 64, h: 8, fps: 24.0, secs: 1.0, now, key: 77, seq: (64, 8), pic: moving };
     // 12 fps: frames 0.0 and 1/24 show the same picture; 2/24 is new
-    let e = inst("posterize_time");
+    let e = inst("posterizeTime");
     let at = |now: f64| {
         let env = mk(now);
         let mut img = env.render(now, 1.0);
@@ -980,7 +977,7 @@ fn posterize_time_and_echo_read_other_frames() {
 fn warp_stabilizer_removes_camera_jitter() {
     let (w, h) = (192, 128);
     let mk = |now: f64| ClipEnv { w, h, fps: 24.0, secs: 1.0, now, key: 0xC0FFEE, seq: (w as u32, h as u32), pic: shaky };
-    let mut e = inst("warp_stabilizer");
+    let mut e = inst("warpStabilizer");
     set(&mut e, "result", ParamValue::Choice(1)); // No Motion
     set(&mut e, "framing", ParamValue::Choice(0)); // Stabilize Only
     clear_stabilizer_cache();
@@ -1033,7 +1030,7 @@ fn auto_reframe_follows_the_subject() {
     // 16:9 source in a 9:16 sequence → zoom to fill the height and pan to the subject
     let env = ClipEnv { w: 160, h: 90, fps: 24.0, secs: 1.0, now: 0.5, key: 0xBEEF, seq: (90, 160), pic: subject };
     let mut img = env.render(0.5, 1.0);
-    crate::effects::apply(&mut img, &inst("auto_reframe"), &FxCtx { seconds: 0.5, env: Some(&env), ..cx() });
+    crate::effects::apply(&mut img, &inst("autoReframe"), &FxCtx { seconds: 0.5, env: Some(&env), ..cx() });
     // the layer centre now shows the subject side of the frame (texture, not the flat grey)
     let c = img.get(80, 45);
     assert!((c[0] - 0.2).abs() > 1e-3 || (img.get(85, 40)[0] - 0.2).abs() > 1e-3, "{c:?}");
@@ -1041,7 +1038,7 @@ fn auto_reframe_follows_the_subject() {
     let env = ClipEnv { seq: (160, 90), key: 0xBEF0, ..env };
     let raw = env.render(0.5, 1.0);
     let mut img = raw.clone();
-    crate::effects::apply(&mut img, &inst("auto_reframe"), &FxCtx { seconds: 0.5, env: Some(&env), ..cx() });
+    crate::effects::apply(&mut img, &inst("autoReframe"), &FxCtx { seconds: 0.5, env: Some(&env), ..cx() });
     assert_eq!(img.px, raw.px);
 }
 
@@ -1099,7 +1096,7 @@ mod pipeline {
             GeneratorSource::new(Generator::ColorMatte { color: [1.0, 1.0, 1.0, 1.0] }, 64, 36, FrameRate::FPS_24, Tick(10 * TICKS_PER_SECOND)),
         );
         let seq = p.new_sequence("s", SequenceSettings { width: 64, height: 36, frame_rate: FrameRate::FPS_24, ..Default::default() }, 2, 0, None);
-        let mut pt = inst("posterize_time");
+        let mut pt = inst("posterizeTime");
         setf(&mut pt, "rate", 6.0);
         place(&mut p, seq, 0, ocean, vec![pt]);
         let r = FrameRate::FPS_24;
@@ -1109,7 +1106,7 @@ mod pipeline {
         let c0 = render_sequence(&p, seq, r.tick_of(0), RenderOptions::default(), &map);
         assert_eq!(a.px, c0.px);
         // Track Matte Key on V2 (white) using V1's luma
-        let mut tm = inst("track_matte");
+        let mut tm = inst("trackMatte");
         set(&mut tm, "matte", ParamValue::Choice(1));
         set(&mut tm, "composite", ParamValue::Choice(1));
         place(&mut p, seq, 1, white, vec![tm]);

@@ -161,13 +161,13 @@ fn vr_blur_image(img: &mut Image, sigma: f32) {
 }
 
 pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
-    let layout = chv(e, "frame_layout");
+    let layout = chv(e, "frameLayout");
     match e.effect.as_str() {
-        "vr_blur" => {
+        "vrBlur" => {
             let s = fv(e, "blurriness", cx) * cx.px_scale * 0.5;
             per_view(img, layout, |v| vr_blur_image(v, s));
         }
-        "vr_sharpen" => {
+        "vrSharpen" => {
             let amt = fv(e, "amount", cx) / 100.0;
             if amt <= 0.0 {
                 return;
@@ -183,13 +183,13 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 });
             });
         }
-        "vr_denoise" => {
+        "vrDenoise" => {
             let level = fv(e, "amount", cx) / 100.0;
             if level <= 0.0 {
                 return;
             }
-            let slow = chv(e, "noise_type") == 1;
-            let show = bv(e, "show_noise");
+            let slow = chv(e, "noiseType") == 1;
+            let show = bv(e, "showNoise");
             let s = (level * if slow { 3.0 } else { 1.8 }) * cx.px_scale.max(0.35);
             let thr = 0.02 + level * 0.12;
             per_view(img, layout, |v| {
@@ -209,12 +209,12 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 });
             });
         }
-        "vr_glow" => {
+        "vrGlow" => {
             let th = fv(e, "threshold", cx) / 100.0;
             let r = fv(e, "radius", cx) * cx.px_scale * 0.5;
             let br = fv(e, "brightness", cx);
             let sat = fv(e, "saturation", cx);
-            let tint = bv(e, "use_tint").then(|| lin(cv(e, "tint", cx)));
+            let tint = bv(e, "useTint").then(|| lin(cv(e, "tint", cx)));
             per_view(img, layout, |v| {
                 let mut hi = highlights(v, th, 0.1);
                 vr_blur_image(&mut hi, r);
@@ -228,12 +228,12 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 });
             });
         }
-        "vr_chromatic_aberrations" => {
+        "vrChromaticAberrations" => {
             let ab = [fv(e, "red", cx), fv(e, "green", cx), fv(e, "blue", cx)];
             if ab.iter().all(|a| a.abs() < 1e-4) {
                 return;
             }
-            let center = dir((fv(e, "center_x", cx) as f64).to_radians(), (fv(e, "center_y", cx) as f64).to_radians());
+            let center = dir((fv(e, "centerX", cx) as f64).to_radians(), (fv(e, "centerY", cx) as f64).to_radians());
             let p = 0.5 + fv(e, "falloff", cx) as f64 / 50.0;
             let inverse = bv(e, "inverse");
             per_view(img, layout, |v| {
@@ -267,11 +267,11 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 });
             });
         }
-        "vr_color_gradients" => {
+        "vrColorGradients" => {
             let pts: Vec<(V3, [f32; 3])> = (1..=3)
                 .map(|i| {
-                    let lon = fv(e, ["p1_lon", "p2_lon", "p3_lon"][i - 1], cx) as f64;
-                    let lat = fv(e, ["p1_lat", "p2_lat", "p3_lat"][i - 1], cx) as f64;
+                    let lon = fv(e, ["p1Lon", "p2Lon", "p3Lon"][i - 1], cx) as f64;
+                    let lat = fv(e, ["p1Lat", "p2Lat", "p3Lat"][i - 1], cx) as f64;
                     (dir(lon.to_radians(), lat.to_radians()), lin(cv(e, ["c1", "c2", "c3"][i - 1], cx)))
                 })
                 .collect();
@@ -304,7 +304,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 });
             });
         }
-        "vr_digital_glitch" => {
+        "vrDigitalGlitch" => {
             let amp = fv(e, "amplitude", cx) / 100.0;
             if amp <= 0.0 {
                 return;
@@ -342,8 +342,8 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 });
             });
         }
-        "vr_fractal_noise" => {
-            let kind = chv(e, "fractal_type");
+        "vrFractalNoise" => {
+            let kind = chv(e, "fractalType");
             let invert = bv(e, "invert");
             let contrast = fv(e, "contrast", cx) / 100.0;
             let bright = fv(e, "brightness", cx) / 100.0;
@@ -379,7 +379,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 });
             });
         }
-        "vr_plane_to_sphere" => {
+        "vrPlaneToSphere" => {
             let fov = (fv(e, "scale", cx) as f64).to_radians().clamp(1e-3, PI * 0.999);
             let r = transpose(rotation(fv(e, "tilt", cx) as f64, fv(e, "pan", cx) as f64, fv(e, "roll", cx) as f64));
             let feather = fv(e, "feather", cx) / 100.0;
@@ -409,10 +409,10 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 });
             });
         }
-        "vr_projection" | "vr_rotate_sphere" => {
+        "vrProjection" | "vrRotateSphere" => {
             let r = rotation(fv(e, "tilt", cx) as f64, fv(e, "pan", cx) as f64, fv(e, "roll", cx) as f64);
-            let fov = if e.effect == "vr_projection" { fv(e, "fov", cx) as f64 } else { 360.0 };
-            let stretch = e.effect == "vr_projection" && bv(e, "stretch");
+            let fov = if e.effect == "vrProjection" { fv(e, "fov", cx) as f64 } else { 360.0 };
+            let stretch = e.effect == "vrProjection" && bv(e, "stretch");
             let ident = (0..3).all(|i| (0..3).all(|j| (r[i][j] - if i == j { 1.0 } else { 0.0 }).abs() < 1e-12));
             if ident && (fov - 360.0).abs() < 1e-9 {
                 return;

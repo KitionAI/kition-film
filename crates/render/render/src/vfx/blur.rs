@@ -93,7 +93,7 @@ fn blur_channel(img: &mut Image, ch: usize, sx: f32, sy: f32, repeat: bool) {
 /// Channel Blur: independent Gaussian blur per R, G, B and alpha.
 pub fn channel_blur(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let dims = chv(e, "dimensions");
-    let repeat = bv(e, "repeat_edge");
+    let repeat = bv(e, "repeatEdge");
     for (ch, id) in ["red", "green", "blue", "alpha"].iter().enumerate() {
         let s = fv(e, id, cx) * cx.px_scale * 0.5;
         blur_channel(img, ch, if dims == 2 { 0.0 } else { s }, if dims == 1 { 0.0 } else { s }, repeat);

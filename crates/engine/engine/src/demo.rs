@@ -138,7 +138,7 @@ fn build_demo(pool: &MediaPool) -> Option<(Project, ItemId)> {
         m.params.get_mut("scale").map(|s| s.value = ParamValue::Float(32.0));
         m.params.get_mut("position").map(|s| s.value = ParamValue::Vec2(kition_film_geom::Vec2::new(1540.0, 820.0)));
     }
-    if let Some(mut ds) = find_effect("drop_shadow").map(|d| d.instance()) {
+    if let Some(mut ds) = find_effect("dropShadow").map(|d| d.instance()) {
         ds.params.get_mut("distance").map(|v| v.value = ParamValue::Float(18.0));
         ds.params.get_mut("softness").map(|v| v.value = ParamValue::Float(40.0));
         ov.effects.insert(0, ds);
@@ -156,7 +156,7 @@ fn build_demo(pool: &MediaPool) -> Option<(Project, ItemId)> {
     if let Some(mut lum) = find_effect("color").map(|d| d.instance()) {
         lum.params.get_mut("temperature").map(|v| v.value = ParamValue::Float(18.0));
         lum.params.get_mut("contrast").map(|v| v.value = ParamValue::Float(22.0));
-        lum.params.get_mut("vignette_amount").map(|v| v.value = ParamValue::Float(-1.4));
+        lum.params.get_mut("vignetteAmount").map(|v| v.value = ParamValue::Float(-1.4));
         let s = p.sequence_mut(seq)?;
         if let Some(it) = s.video_tracks[0].items.get_mut(3) {
             it.effects.insert(0, lum);

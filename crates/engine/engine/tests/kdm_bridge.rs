@@ -266,12 +266,12 @@ fn effect_order(s: &Session, clip: u64) -> Vec<String> {
 fn an_effect_moved_among_the_standard_ones_undoes_to_its_place() {
     let mut s = new_session();
     let c = first_video_clip(&s).0;
-    for effect in ["gaussian_blur", "invert"] {
+    for effect in ["gaussianBlur", "invert"] {
         s.execute("effect.apply", json!({"clips": [c], "effect": effect})).unwrap();
     }
     let before = effect_order(&s, c);
     let at = |name: &str| before.iter().position(|effect| effect == name).unwrap();
-    let (blur, invert) = (at("gaussian_blur"), at("invert"));
+    let (blur, invert) = (at("gaussianBlur"), at("invert"));
     assert!(blur < invert, "{before:?}");
     s.execute("effect.move", json!({"clip": c, "index": invert, "to": blur})).unwrap();
     let moved = effect_order(&s, c);

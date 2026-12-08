@@ -136,7 +136,7 @@ fn simplify_sequence_makes_a_clean_copy() {
     s.execute("timeline.select", json!({"clips": [c2.0]})).unwrap();
     s.execute("clip.enable", json!({})).unwrap();
     let blur = orig.video_tracks[0].items[0].id;
-    s.execute("effect.apply", json!({"clips": [blur.0], "effect": "gaussian_blur"})).unwrap();
+    s.execute("effect.apply", json!({"clips": [blur.0], "effect": "gaussianBlur"})).unwrap();
     let n_items = s.project.items.len();
     let r = s
         .execute("sequence.simplify", json!({"removeDisabled": true, "removeEmptyTracks": true, "closeGaps": true, "removeVideoEffects": true}))

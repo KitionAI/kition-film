@@ -139,7 +139,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
             let by = f(e, "vertical", cx).max(1.0) as usize;
             mosaic(img, bx, by);
         }
-        "find_edges" => {
+        "findEdges" => {
             let inv = b(e, "invert");
             let blend = f(e, "blend", cx) / 100.0;
             let src = img.clone();
@@ -223,7 +223,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 (c.x + dx * co - dy * s, c.y + dx * s + dy * co)
             });
         }
-        "wave_warp" => {
+        "waveWarp" => {
             let hgt = f(e, "height", cx) as f64 * cx.px_scale as f64;
             let wid = (f(e, "width", cx) as f64 * cx.px_scale as f64).max(1.0);
             let dir = (f(e, "direction", cx) as f64).to_radians();
@@ -257,11 +257,11 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 (x - uy * off, y + ux * off)
             });
         }
-        "lens_distortion" => {
+        "lensDistortion" => {
             let k = f(e, "curvature", cx) as f64 / 100.0;
             let (cxp, cyp) = (
-                img.w as f64 / 2.0 + f(e, "h_decentering", cx) as f64 / 100.0 * img.w as f64 / 2.0,
-                img.h as f64 / 2.0 + f(e, "v_decentering", cx) as f64 / 100.0 * img.h as f64 / 2.0,
+                img.w as f64 / 2.0 + f(e, "hDecentering", cx) as f64 / 100.0 * img.w as f64 / 2.0,
+                img.h as f64 / 2.0 + f(e, "vDecentering", cx) as f64 / 100.0 * img.h as f64 / 2.0,
             );
             let norm = (img.w as f64 / 2.0).hypot(img.h as f64 / 2.0);
             warp(img, |x, y| {
@@ -271,7 +271,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 (cxp + dx * s * norm, cyp + dy * s * norm)
             });
         }
-        "basic_3d" => {
+        "basic3d" => {
             let sw = (f(e, "swivel", cx) as f64).to_radians();
             let tl = (f(e, "tilt", cx) as f64).to_radians();
             let dist = f(e, "distance", cx) as f64;
@@ -302,7 +302,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 Some((su + w / 2.0, sv + h / 2.0))
             });
         }
-        "drop_shadow" => {
+        "dropShadow" => {
             let c = color(e, "color", cx);
             let op = f(e, "opacity", cx) / 100.0;
             let dir = (f(e, "direction", cx) as f64).to_radians();
@@ -327,7 +327,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
             }
             *img = sh;
         }
-        "bevel_alpha" => {
+        "bevelAlpha" => {
             let th = f(e, "thickness", cx) * cx.px_scale;
             let ang = (f(e, "angle", cx) as f64).to_radians();
             let inten = f(e, "intensity", cx) / 100.0;
@@ -347,8 +347,8 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 }
             });
         }
-        "ultra_key" | "color_key" => key(img, e, cx),
-        "luma_key" => {
+        "ultraKey" | "colorKey" => key(img, e, cx),
+        "lumaKey" => {
             let th = f(e, "threshold", cx) / 100.0;
             let cut = f(e, "cutoff", cx) / 100.0;
             img.px.par_chunks_mut(4).for_each(|p| {
@@ -368,7 +368,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 }
             });
         }
-        "four_color_gradient" => {
+        "fourColorGradient" => {
             let cs = [color(e, "c1", cx), color(e, "c2", cx), color(e, "c3", cx), color(e, "c4", cx)];
             let op = f(e, "opacity", cx) / 100.0;
             let (w, h) = (img.w as f32, img.h as f32);
@@ -391,8 +391,8 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         "ramp" => {
             let s = point(e, "start", cx, img);
             let en = point(e, "end", cx, img);
-            let sc = color(e, "start_color", cx);
-            let ec = color(e, "end_color", cx);
+            let sc = color(e, "startColor", cx);
+            let ec = color(e, "endColor", cx);
             let radial = choice(e, "shape") == 1;
             let blend = f(e, "blend", cx) / 100.0;
             let (vx, vy) = (en.x - s.x, en.y - s.y);
@@ -451,7 +451,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 }
             });
         }
-        "lens_flare" => {
+        "lensFlare" => {
             let c = point(e, "center", cx, img);
             let br = f(e, "brightness", cx) / 100.0;
             let blend = f(e, "blend", cx) / 100.0;
@@ -483,7 +483,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 }
             });
         }
-        "timecode" | "clip_name" => {
+        "timecode" | "clipName" => {
             let (text, family) =
                 if e.effect == "timecode" { (cx.timecode.to_string(), "JetBrains Mono") } else { (cx.clip_name.to_string(), "Inter") };
             let pos = point(e, "position", cx, img);
@@ -553,8 +553,8 @@ pub(crate) fn crop_px(img: &mut Image, x0: f32, x1: f32, y0: f32, y1: f32, fe: f
 }
 
 pub(crate) fn key(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
-    let ultra = e.effect == "ultra_key";
-    let kc = if ultra { color(e, "key_color", cx) } else { color(e, "color", cx) };
+    let ultra = e.effect == "ultraKey";
+    let kc = if ultra { color(e, "keyColor", cx) } else { color(e, "color", cx) };
     let kycc = kition_film_color::rgb_to_ycbcr(kc[0], kc[1], kc[2], kition_film_color::Matrix::Bt709);
     let (tol, soft, spill, output) = if ultra {
         let tol = 0.05 + f(e, "tolerance", cx) / 100.0 * 0.25 + f(e, "transparency", cx) / 100.0 * 0.05;
@@ -620,13 +620,13 @@ fn within_unit(v: [f32; 3], hdr: bool, f: impl Fn([f32; 3]) -> [f32; 3]) -> [f32
 }
 
 fn color_grade(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
-    let (basic_on, creative_on, vignette_on) = (on(e, "basic_on"), on(e, "creative_on"), on(e, "vignette_on"));
-    let input_lut = if basic_on { crate::luts::resolve(cx.project, text(e, "input_lut")) } else { None };
+    let (basic_on, creative_on, vignette_on) = (on(e, "basicOn"), on(e, "creativeOn"), on(e, "vignetteOn"));
+    let input_lut = if basic_on { crate::luts::resolve(cx.project, text(e, "inputLut")) } else { None };
     let bf = |id: &str| if basic_on { f(e, id, cx) } else { 0.0 };
     // HDR: the sliders work on the PQ / HLG signal normalised to HDR White (cd/m²)
-    let gs = grade_space(e, cx, "hdr_white");
+    let gs = grade_space(e, cx, "hdrWhite");
     let hdr = gs.is_hdr();
-    let specular = if hdr { bf("hdr_specular") / 100.0 } else { 0.0 };
+    let specular = if hdr { bf("hdrSpecular") / 100.0 } else { 0.0 };
     let temp = bf("temperature") / 100.0;
     let tint = bf("tint") / 100.0;
     let exposure = 2f32.powf(bf("exposure"));
@@ -635,15 +635,15 @@ fn color_grade(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let sh = bf("shadows") / 100.0;
     let wh = bf("whites") / 100.0;
     let bl = bf("blacks") / 100.0;
-    let sat = if basic_on { f(e, "saturation", cx) / 100.0 } else { 1.0 } * if creative_on { f(e, "creative_sat", cx) / 100.0 } else { 1.0 };
+    let sat = if basic_on { f(e, "saturation", cx) / 100.0 } else { 1.0 } * if creative_on { f(e, "creativeSat", cx) / 100.0 } else { 1.0 };
     let vib = if creative_on { f(e, "vibrance", cx) / 100.0 } else { 0.0 };
-    let faded = if creative_on { f(e, "faded_film", cx) / 100.0 } else { 0.0 };
-    let st = color(e, "shadow_tint", cx);
-    let ht = color(e, "highlight_tint", cx);
-    let va = if vignette_on { f(e, "vignette_amount", cx) } else { 0.0 };
-    let vmid = f(e, "vignette_midpoint", cx) / 100.0;
-    let vround = f(e, "vignette_roundness", cx) / 100.0;
-    let vfeather = f(e, "vignette_feather", cx) / 100.0;
+    let faded = if creative_on { f(e, "fadedFilm", cx) / 100.0 } else { 0.0 };
+    let st = color(e, "shadowTint", cx);
+    let ht = color(e, "highlightTint", cx);
+    let va = if vignette_on { f(e, "vignetteAmount", cx) } else { 0.0 };
+    let vmid = f(e, "vignetteMidpoint", cx) / 100.0;
+    let vround = f(e, "vignetteRoundness", cx) / 100.0;
+    let vfeather = f(e, "vignetteFeather", cx) / 100.0;
     let sharpen = if creative_on { f(e, "sharpen", cx) / 100.0 } else { 0.0 };
     let gains = [1.0 + 0.35 * temp, 1.0 - 0.3 * tint, 1.0 - 0.35 * temp];
     let (w, h) = (img.w as f32, img.h as f32);
@@ -929,7 +929,7 @@ mod tests {
     /// clip stays whole.
     #[test]
     fn wave_warp_pinning_keeps_the_edges_still() {
-        let def = find_effect("wave_warp").unwrap();
+        let def = find_effect("waveWarp").unwrap();
         let opaque = |img: &Image, y: usize| (0..img.w).all(|x| img.get(x, y)[3] > 0.999);
         let mut free = Image::filled(320, 180, [0.2, 0.4, 0.8, 1.0]);
         apply(&mut free, &def.instance(), &cx());
@@ -993,7 +993,7 @@ mod tests {
     fn flip_and_crop() {
         let mut img = Image::new(4, 1);
         img.px[0..4].copy_from_slice(&[1.0, 0.0, 0.0, 1.0]);
-        apply(&mut img, &find_effect("horizontal_flip").unwrap().instance(), &cx());
+        apply(&mut img, &find_effect("horizontalFlip").unwrap().instance(), &cx());
         assert_eq!(img.get(3, 0), [1.0, 0.0, 0.0, 1.0]);
         let mut e = find_effect("crop").unwrap().instance();
         e.params.get_mut("right").unwrap().value = ParamValue::Float(50.0);
@@ -1132,18 +1132,18 @@ pub fn apply_look(look: u32, c: [f32; 3]) -> [f32; 3] {
 
 fn color_grade_advanced(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     const N: usize = 1024;
-    let (creative_on, curves_on, wheels_on) = (on(e, "creative_on"), on(e, "curves_on"), on(e, "wheels_on"));
+    let (creative_on, curves_on, wheels_on) = (on(e, "creativeOn"), on(e, "curvesOn"), on(e, "wheelsOn"));
     let lut = |id: &str| curve_param(e, id).filter(|c| curves_on && !is_identity_curve(c)).map(|c| curve_lut(&c, N));
-    let (luma_c, red_c, green_c, blue_c) = (lut("curve_luma"), lut("curve_red"), lut("curve_green"), lut("curve_blue"));
+    let (luma_c, red_c, green_c, blue_c) = (lut("curveLuma"), lut("curveRed"), lut("curveGreen"), lut("curveBlue"));
     let hue = |id: &str| curve_param(e, id).filter(|_| curves_on).and_then(|c| hue_lut(&c, N));
-    let (hvs, hvh, hvl, lvs, svs) = (hue("hue_vs_sat"), hue("hue_vs_hue"), hue("hue_vs_luma"), hue("luma_vs_sat"), hue("sat_vs_sat"));
+    let (hvs, hvh, hvl, lvs, svs) = (hue("hueVsSat"), hue("hueVsHue"), hue("hueVsLuma"), hue("lumaVsSat"), hue("satVsSat"));
     // Creative ▸ Look: a LUT ("Browse…" / built-in) takes precedence over the procedural menu
-    let look_lut = if creative_on { crate::luts::resolve(cx.project, text(e, "look_lut")) } else { None };
+    let look_lut = if creative_on { crate::luts::resolve(cx.project, text(e, "lookLut")) } else { None };
     let look = if creative_on && look_lut.is_none() { choice(e, "look") } else { 0 };
-    let look_k = f(e, "look_intensity", cx) / 100.0;
+    let look_k = f(e, "lookIntensity", cx) / 100.0;
     let v2 = |id: &str| e.param(id).map(|p| p.vec2_at(cx.t)).unwrap_or_default();
-    let (ws, wm, wh) = (wheel_rgb(v2("wheel_shadows")), wheel_rgb(v2("wheel_midtones")), wheel_rgb(v2("wheel_highlights")));
-    let (ls, lm, lh) = (f(e, "wheel_shadows_l", cx) / 100.0, f(e, "wheel_midtones_l", cx) / 100.0, f(e, "wheel_highlights_l", cx) / 100.0);
+    let (ws, wm, wh) = (wheel_rgb(v2("wheelShadows")), wheel_rgb(v2("wheelMidtones")), wheel_rgb(v2("wheelHighlights")));
+    let (ls, lm, lh) = (f(e, "wheelShadowsL", cx) / 100.0, f(e, "wheelMidtonesL", cx) / 100.0, f(e, "wheelHighlightsL", cx) / 100.0);
     let wheels = wheels_on && (ws.iter().chain(&wm).chain(&wh).any(|v| v.abs() > 1e-5) || ls.abs() + lm.abs() + lh.abs() > 1e-5);
     let any = luma_c.is_some()
         || red_c.is_some()
@@ -1161,7 +1161,7 @@ fn color_grade_advanced(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         return;
     }
     // HDR: curves, wheels and looks span 0 … the curves' HDR Range (cd/m²)
-    let gs = grade_space(e, cx, "curves_hdr_range");
+    let gs = grade_space(e, cx, "curvesHdrRange");
     let hdr = gs.is_hdr();
     let sample = |l: &Vec<f32>, x: f32| {
         // above HDR White a curve continues with slope 1 from its end point
@@ -1253,18 +1253,18 @@ fn hsl_key(v: [f32; 3], hc: f32, hr: f32, smin: f32, lmin: f32, lmax: f32, soft:
 /// - **Blur** softens the key's edges: a Gaussian (σ up to 20 px at full resolution, three box
 ///   passes) on the key.
 fn hsl_secondary(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
-    if !b(e, "hsl_on") {
+    if !b(e, "hslOn") {
         return;
     }
-    let gs = grade_space(e, cx, "curves_hdr_range");
+    let gs = grade_space(e, cx, "curvesHdrRange");
     let hdr = gs.is_hdr();
-    let (hc, hr) = (f(e, "hsl_hue", cx) / 360.0, (f(e, "hsl_hue_range", cx) / 360.0).max(1e-3));
-    let (smin, lmin, lmax) = (f(e, "hsl_sat_min", cx) / 100.0, f(e, "hsl_luma_min", cx) / 100.0, f(e, "hsl_luma_max", cx) / 100.0);
-    let soft = (f(e, "hsl_soft", cx) / 100.0 * 0.3).max(0.01);
-    let show_mask = choice(e, "hsl_show_mask");
+    let (hc, hr) = (f(e, "hslHue", cx) / 360.0, (f(e, "hslHueRange", cx) / 360.0).max(1e-3));
+    let (smin, lmin, lmax) = (f(e, "hslSatMin", cx) / 100.0, f(e, "hslLumaMin", cx) / 100.0, f(e, "hslLumaMax", cx) / 100.0);
+    let soft = (f(e, "hslSoft", cx) / 100.0 * 0.3).max(0.01);
+    let show_mask = choice(e, "hslShowMask");
     let (htemp, htint, hsat, hshift) =
-        (f(e, "hsl_temp", cx) / 100.0, f(e, "hsl_tint", cx) / 100.0, f(e, "hsl_sat", cx) / 100.0, f(e, "hsl_hue_shift", cx) / 360.0);
-    let (denoise, blur) = (f(e, "hsl_denoise", cx).clamp(0.0, 100.0) / 100.0, f(e, "hsl_blur", cx).clamp(0.0, 100.0) / 100.0);
+        (f(e, "hslTemp", cx) / 100.0, f(e, "hslTint", cx) / 100.0, f(e, "hslSat", cx) / 100.0, f(e, "hslHueShift", cx) / 360.0);
+    let (denoise, blur) = (f(e, "hslDenoise", cx).clamp(0.0, 100.0) / 100.0, f(e, "hslBlur", cx).clamp(0.0, 100.0) / 100.0);
     let (w, h) = (img.w, img.h);
     let unit = |c: [f32; 3]| {
         let v = gs.encode(c);

@@ -109,8 +109,8 @@ fn keyframed_mask_path_interpolates() {
 #[test]
 fn merged_drag_is_one_undo_step_and_project_round_trips() {
     let (mut s, _) = demo();
-    s.execute("effect.apply", json!({"effect": "gaussian_blur"})).unwrap();
-    s.execute("mask.add", json!({"effect": "gaussian_blur", "shape": "ellipse"})).unwrap();
+    s.execute("effect.apply", json!({"effect": "gaussianBlur"})).unwrap();
+    s.execute("mask.add", json!({"effect": "gaussianBlur", "shape": "ellipse"})).unwrap();
     let n = s.history.undo.len();
     for _ in 0..5 {
         s.execute("mask.translate", json!({"delta": [3, 1], "merge": "drag-1"})).unwrap();

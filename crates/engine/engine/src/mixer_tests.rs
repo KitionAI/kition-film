@@ -101,7 +101,7 @@ fn submixes_sends_and_inserts() {
     s.execute("mixer.setStrip", json!({"strip": "S1", "output": "S2"})).unwrap();
     assert!(s.execute("mixer.setStrip", json!({"strip": "S2", "output": "S1"})).is_err(), "no feedback");
     assert!(s.execute("mixer.addSend", json!({"strip": "S2", "target": "S1"})).is_err(), "no feedback");
-    assert!(s.execute("mixer.addInsert", json!({"strip": "A1", "effect": "gaussian_blur"})).is_err());
+    assert!(s.execute("mixer.addInsert", json!({"strip": "A1", "effect": "gaussianBlur"})).is_err());
     let q = s.active_sequence().unwrap();
     assert_eq!(q.audio_tracks[0].mixer.sends[0].level, -6.0);
     assert!(q.audio_tracks[0].effects[0].post_fader);

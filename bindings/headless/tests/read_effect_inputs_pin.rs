@@ -24,7 +24,7 @@ async fn ordinary_effect_selection_is_independent_of_unselected_program_material
         .unwrap();
     let (_, basis) = f.inspect().await;
     f.colleague(&[("clip.rename", json!({"clip":clips[0],"name":"Independent"}))]);
-    f.call("run", json!({"basis":basis,"steps":[{"command":"effect.apply","params":{"effect":"gaussian_blur"}}]}))
+    f.call("run", json!({"basis":basis,"steps":[{"command":"effect.apply","params":{"effect":"gaussianBlur"}}]}))
         .await
         .unwrap_or_else(|error| panic!("the effect acts on the selection: {error}"));
     f.shutdown().await;

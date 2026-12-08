@@ -4,7 +4,7 @@ import { effectDefsOf, effectRows, fitsTrack, matchesQuery, presetsOf } from './
 
 const defs = effectDefsOf([
   { id: 'motion', name: 'Motion', kind: 'video', category: [] },
-  { id: 'gaussian_blur', name: 'Gaussian Blur', kind: 'video', category: ['Video Effects', 'Blur & Sharpen'] },
+  { id: 'gaussianBlur', name: 'Gaussian Blur', kind: 'video', category: ['Video Effects', 'Blur & Sharpen'] },
   { id: 'sharpen', name: 'Sharpen', kind: 'video', category: ['Video Effects', 'Blur & Sharpen'] },
   { id: 'old', name: 'Old Thing', kind: 'video', category: ['Video Effects', 'Obsolete'] },
   { id: 'tint', name: 'Tint', kind: 'video', category: ['Video Effects', 'Color Correction'] },
@@ -35,7 +35,7 @@ test('a closed folder hides what it holds; a search opens every folder with a ma
   const closed = effectRows(defs, presets, '', new Set())
   assert.ok(closed.every((row) => row.kind === 'folder' && row.depth === 0))
   const found = effectRows(defs, presets, 'blur', new Set())
-  assert.deepEqual(found.filter((row) => row.kind !== 'folder').map((row) => (row.kind === 'effect' ? row.def.id : row.preset.name)), ['Blur In', 'gaussian_blur'])
+  assert.deepEqual(found.filter((row) => row.kind !== 'folder').map((row) => (row.kind === 'effect' ? row.def.id : row.preset.name)), ['Blur In', 'gaussianBlur'])
   assert.ok(found.every((row) => row.kind !== 'folder' || row.open))
   // The translated name matches too.
   const zh = (text) => ({ 'Gaussian Blur': '高斯模糊' })[text] ?? text

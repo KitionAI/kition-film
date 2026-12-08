@@ -522,7 +522,7 @@ mod tests {
     #[test]
     fn paste_attributes_offers_the_copied_clips_kinds_and_standard_effects() {
         with_clips(|doc, video, _| {
-            doc.execute("effect.apply", json!({ "clips": [video], "effect": "gaussian_blur" })).unwrap();
+            doc.execute("effect.apply", json!({ "clips": [video], "effect": "gaussianBlur" })).unwrap();
             doc.execute("timeline.select", json!({ "clips": [video], "linked": false })).unwrap();
             doc.execute("edit.copy", json!({})).unwrap();
             let before = state(doc);
@@ -535,10 +535,10 @@ mod tests {
             for key in ["volume", "channelVolume", "panner"] {
                 assert_eq!(params[key], false, "{key} in {shown}");
             }
-            assert_eq!(params["effects"], json!(["gaussian_blur"]));
+            assert_eq!(params["effects"], json!(["gaussianBlur"]));
             assert_eq!(shown["info"]["video"], true);
             assert_eq!(shown["info"]["audio"], false);
-            assert_eq!(shown["info"]["effects"], json!([["gaussian_blur", "Gaussian Blur"]]), "each effect once, no intrinsic one");
+            assert_eq!(shown["info"]["effects"], json!([["gaussianBlur", "Gaussian Blur"]]), "each effect once, no intrinsic one");
         });
     }
 

@@ -177,7 +177,7 @@ fn project() -> (Project, kition_film_project::ItemId) {
         op.keyframes.push(Keyframe::new(r.tick_of(24), ParamValue::Float(0.0)));
         op.keyframes.push(Keyframe::new(r.tick_of(36), ParamValue::Float(100.0)));
         it.effect_mut("opacity").unwrap().params.insert("opacity".into(), op);
-        it.effects.push(kition_film_project::find_effect("gaussian_blur").unwrap().instance());
+        it.effects.push(kition_film_project::find_effect("gaussianBlur").unwrap().instance());
         it.markers.push(Marker {
             id: MarkerId(5),
             start: r.tick_of(30),

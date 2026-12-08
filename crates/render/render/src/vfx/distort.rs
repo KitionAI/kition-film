@@ -56,7 +56,7 @@ pub(crate) fn h_apply(m: &H3, x: f64, y: f64) -> Option<(f64, f64)> {
 /// Corner Pin: the layer's corners moved to four points (a projective warp).
 pub fn corner_pin(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let (w, h) = (img.w as f64, img.h as f64);
-    let q = [pv(e, "upper_left", cx, img), pv(e, "upper_right", cx, img), pv(e, "lower_right", cx, img), pv(e, "lower_left", cx, img)];
+    let q = [pv(e, "upperLeft", cx, img), pv(e, "upperRight", cx, img), pv(e, "lowerRight", cx, img), pv(e, "lowerLeft", cx, img)];
     let ident = [Vec2::new(0.0, 0.0), Vec2::new(w, 0.0), Vec2::new(w, h), Vec2::new(0.0, h)];
     if q.iter().zip(&ident).all(|(a, b)| (*a - *b).length() < 1e-6) {
         return;
@@ -138,7 +138,7 @@ pub fn turbulent_displace(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let seed = fv(e, "seed", cx).max(0.0) as u64;
     let evo = fv(e, "evolution", cx) / 360.0;
     let (ex, ey, ez) = if bv(e, "cycle") {
-        let revs = fv(e, "cycle_revs", cx).max(1.0);
+        let revs = fv(e, "cycleRevs", cx).max(1.0);
         let th = (evo.rem_euclid(revs) / revs) * std::f32::consts::TAU;
         (th.cos() * 0.8, th.sin() * 0.8, 0.0)
     } else {
@@ -187,7 +187,7 @@ pub fn turbulent_displace(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
 
 /// 3D Rotate: rotates the layer about its centre in 3-D (X, then Y, then Z) with perspective.
 pub fn rotate_3d(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
-    let (ax, ay, az) = ((fv(e, "rot_x", cx) as f64).to_radians(), (fv(e, "rot_y", cx) as f64).to_radians(), (fv(e, "rot_z", cx) as f64).to_radians());
+    let (ax, ay, az) = ((fv(e, "rotX", cx) as f64).to_radians(), (fv(e, "rotY", cx) as f64).to_radians(), (fv(e, "rotZ", cx) as f64).to_radians());
     let z = fv(e, "z", cx) as f64 * cx.px_scale as f64;
     if ax.abs() < 1e-9 && ay.abs() < 1e-9 && az.abs() < 1e-9 && z.abs() < 1e-9 {
         return;
@@ -195,7 +195,7 @@ pub fn rotate_3d(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let persp = fv(e, "perspective", cx).clamp(0.0, 100.0) as f64;
     let (w, h) = (img.w as f64, img.h as f64);
     let f = if persp <= 0.0 { 1e7 } else { w.max(h) * (0.6 + (100.0 - persp) / 100.0 * 4.0) };
-    let hide = bv(e, "hide_back");
+    let hide = bv(e, "hideBack");
     let (sx, cxr) = ax.sin_cos();
     let (sy, cy) = ay.sin_cos();
     let (sz, cz) = az.sin_cos();
@@ -273,7 +273,7 @@ pub fn move_fx(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let p = clip_progress(cx);
     let kind = chv(e, "easing");
     let (a, b) = (offv(e, "from", cx), offv(e, "to", cx));
-    let blur = fv(e, "motion_blur", cx) as f64 / 100.0;
+    let blur = fv(e, "motionBlur", cx) as f64 / 100.0;
     let span = cx.env.map_or(0.0, |env| 1.0 / (env.frame_rate() * env.clip_seconds()).max(1.0));
     let c = Vec2::new(img.w as f64 / 2.0, img.h as f64 / 2.0);
     let n = if blur > 0.0 && span > 0.0 { 5 } else { 1 };
@@ -314,7 +314,7 @@ pub fn camera_shake(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let rot = fv(e, "rotation", cx) as f64;
     let zoom = fv(e, "zoom", cx) as f64 / 100.0;
     let octaves = fv(e, "complexity", cx).clamp(1.0, 6.0) as usize;
-    let blur = fv(e, "motion_blur", cx) as f64 / 100.0;
+    let blur = fv(e, "motionBlur", cx) as f64 / 100.0;
     let fps = cx.env.map_or(30.0, |env| env.frame_rate());
     let shake = |t: f64, ch: u64| -> f64 {
         let (mut s, mut a, mut f, mut norm) = (0.0, 1.0, 1.0, 0.0);
@@ -403,7 +403,7 @@ pub fn rounded_crop(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let rad = (fv(e, "radius", cx) * cx.px_scale).min(((r - l).min(b - t) / 2.0).max(0.0));
     let fe = fv(e, "feather", cx) * cx.px_scale;
     let border = fv(e, "border", cx) * cx.px_scale;
-    let bc = lin(cv(e, "border_color", cx));
+    let bc = lin(cv(e, "borderColor", cx));
     let wi = img.w;
     img.px.par_chunks_mut(wi * 4).enumerate().for_each(|(y, row)| {
         for x in 0..wi {
@@ -480,7 +480,7 @@ pub fn auto_align(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         return;
     }
     let (x0, x1, y0, y1) = (bounds.0 as f64, bounds.1 as f64 + 1.0, bounds.2 as f64, bounds.3 as f64 + 1.0);
-    let (mx, my) = ((fv(e, "margin_x", cx) * cx.px_scale) as f64, (fv(e, "margin_y", cx) * cx.px_scale) as f64);
+    let (mx, my) = ((fv(e, "marginX", cx) * cx.px_scale) as f64, (fv(e, "marginY", cx) * cx.px_scale) as f64);
     let (fw, fh) = (img.w as f64, img.h as f64);
     let dx = match hz {
         1 => mx - x0,

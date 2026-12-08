@@ -23,7 +23,7 @@ fn picture(session: &Session, clip: &TrackItem, answer: &mut Under) {
         "props.graphic",
     ];
     // Clip Name is the only effect that consumes the display name.
-    if clip.effects.iter().any(|e| e.enabled && e.effect == "clip_name") {
+    if clip.effects.iter().any(|e| e.enabled && e.effect == "clipName") {
         fields.push("props.name");
     }
     answer.premises.push(Premise::on(json!(clip.id.0)).fields(fields).positions(["start", "duration"]));

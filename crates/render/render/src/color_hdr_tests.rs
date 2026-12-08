@@ -67,7 +67,7 @@ fn whites_and_contrast_scale_with_hdr_white() {
     // Whites +100 stretches the signal so 85 % of HDR White becomes HDR White
     for white in [1000.0f32, 4000.0] {
         let gs = GradeSpace::new(WorkingSpace::Rec2100Pq, white);
-        let e = color_effect(&[("whites", F(100.0)), ("hdr_white", F(white as f64))]);
+        let e = color_effect(&[("whites", F(100.0)), ("hdrWhite", F(white as f64))]);
         let src = gs.nits_of_signal(0.85);
         let got = grade(WorkingSpace::Rec2100Pq, &[0.0, src], &e);
         assert!(got[0].abs() < 1e-3, "black stays black");
@@ -91,16 +91,16 @@ fn whites_and_contrast_scale_with_hdr_white() {
 
 #[test]
 fn hdr_specular_sets_highlights_above_hdr_white() {
-    let e = color_effect(&[("hdr_specular", F(-100.0))]);
+    let e = color_effect(&[("hdrSpecular", F(-100.0))]);
     let got = grade(WorkingSpace::Rec2100Pq, &[203.0, 1000.0, 4000.0], &e);
     close(&got, &[203.0, 1000.0, 1000.0], 3e-3);
     let gs = GradeSpace::new(WorkingSpace::Rec2100Pq, 1000.0);
-    let e = color_effect(&[("hdr_specular", F(50.0))]);
+    let e = color_effect(&[("hdrSpecular", F(50.0))]);
     let got = grade(WorkingSpace::Rec2100Pq, &[1000.0, 4000.0], &e);
     let want = gs.nits_of_signal(1.0 + (gs.signal_of_nits(4000.0) - 1.0) * 1.5);
     close(&got, &[1000.0, want], 3e-3);
     // no effect in SDR (the slider is HDR-only)
-    let sdr = grade(WorkingSpace::Rec709, &[150.0], &color_effect(&[("hdr_specular", F(-100.0))]));
+    let sdr = grade(WorkingSpace::Rec709, &[150.0], &color_effect(&[("hdrSpecular", F(-100.0))]));
     assert!((sdr[0] - 150.0).abs() < 0.2);
 }
 
@@ -110,7 +110,7 @@ fn curves_span_the_hdr_range() {
     let curve = ParamValue::Curve(vec![[0.0, 0.0], [0.5, 0.6], [1.0, 1.0]]);
     for range in [1000.0f32, 2000.0] {
         let gs = GradeSpace::new(WorkingSpace::Rec2100Pq, range);
-        let e = color_effect(&[("curve_luma", curve.clone()), ("curves_hdr_range", F(range as f64))]);
+        let e = color_effect(&[("curveLuma", curve.clone()), ("curvesHdrRange", F(range as f64))]);
         let got = grade(WorkingSpace::Rec2100Pq, &[gs.nits_of_signal(0.5), range, 6000.0], &e);
         close(&got, &[gs.nits_of_signal(0.6), range, 6000.0], 4e-3);
     }
@@ -134,12 +134,12 @@ fn keyed_image() -> Image {
 fn key(denoise: f64, blur: f64) -> Image {
     let mut img = keyed_image();
     let e = color_effect(&[
-        ("hsl_on", ParamValue::Bool(true)),
-        ("hsl_hue", F(0.0)),
-        ("hsl_hue_range", F(40.0)),
-        ("hsl_show_mask", ParamValue::Choice(3)),
-        ("hsl_denoise", F(denoise)),
-        ("hsl_blur", F(blur)),
+        ("hslOn", ParamValue::Bool(true)),
+        ("hslHue", F(0.0)),
+        ("hslHueRange", F(40.0)),
+        ("hslShowMask", ParamValue::Choice(3)),
+        ("hslDenoise", F(denoise)),
+        ("hslBlur", F(blur)),
     ]);
     apply(&mut img, &e, &cx(WorkingSpace::Rec709));
     img
@@ -174,11 +174,11 @@ fn hsl_refine_blur_softens_the_key() {
     // the correction follows the refined key: a hue shift inside, soft at the edge
     let mut img = keyed_image();
     let e = color_effect(&[
-        ("hsl_on", ParamValue::Bool(true)),
-        ("hsl_hue", F(0.0)),
-        ("hsl_hue_range", F(40.0)),
-        ("hsl_hue_shift", F(120.0)),
-        ("hsl_denoise", F(100.0)),
+        ("hslOn", ParamValue::Bool(true)),
+        ("hslHue", F(0.0)),
+        ("hslHueRange", F(40.0)),
+        ("hslHueShift", F(120.0)),
+        ("hslDenoise", F(100.0)),
     ]);
     apply(&mut img, &e, &cx(WorkingSpace::Rec709));
     let inside = img.get(20, 20);

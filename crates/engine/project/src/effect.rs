@@ -480,7 +480,7 @@ fn build_effects() -> Vec<EffectDef> {
             yuv: true,
         },
         EffectDef {
-            id: "time_remap",
+            id: "timeRemap",
             name: "Time Remapping",
             kind: EffectKind::Video,
             category: &[],
@@ -529,7 +529,7 @@ fn build_effects() -> Vec<EffectDef> {
         },
         // ---- video effects ----
         video(
-            "brightness_contrast",
+            "brightnessContrast",
             "Brightness & Contrast",
             COLOR_CORR,
             vec![f("brightness", "Brightness", 0.0, -100.0, 100.0, ""), f("contrast", "Contrast", 0.0, -100.0, 100.0, "")],
@@ -545,24 +545,24 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "color_balance",
+            "colorBalance",
             "Color Balance",
             vfx::OBSOLETE,
             vec![
-                f("shadow_r", "Shadow Red Balance", 0.0, -100.0, 100.0, ""),
-                f("shadow_g", "Shadow Green Balance", 0.0, -100.0, 100.0, ""),
-                f("shadow_b", "Shadow Blue Balance", 0.0, -100.0, 100.0, ""),
-                f("mid_r", "Midtone Red Balance", 0.0, -100.0, 100.0, ""),
-                f("mid_g", "Midtone Green Balance", 0.0, -100.0, 100.0, ""),
-                f("mid_b", "Midtone Blue Balance", 0.0, -100.0, 100.0, ""),
-                f("hi_r", "Highlight Red Balance", 0.0, -100.0, 100.0, ""),
-                f("hi_g", "Highlight Green Balance", 0.0, -100.0, 100.0, ""),
-                f("hi_b", "Highlight Blue Balance", 0.0, -100.0, 100.0, ""),
+                f("shadowR", "Shadow Red Balance", 0.0, -100.0, 100.0, ""),
+                f("shadowG", "Shadow Green Balance", 0.0, -100.0, 100.0, ""),
+                f("shadowB", "Shadow Blue Balance", 0.0, -100.0, 100.0, ""),
+                f("midR", "Midtone Red Balance", 0.0, -100.0, 100.0, ""),
+                f("midG", "Midtone Green Balance", 0.0, -100.0, 100.0, ""),
+                f("midB", "Midtone Blue Balance", 0.0, -100.0, 100.0, ""),
+                f("hiR", "Highlight Red Balance", 0.0, -100.0, 100.0, ""),
+                f("hiG", "Highlight Green Balance", 0.0, -100.0, 100.0, ""),
+                f("hiB", "Highlight Blue Balance", 0.0, -100.0, 100.0, ""),
                 b("preserve", "Preserve Luminosity", false),
             ],
         ),
         video(
-            "leave_color",
+            "leaveColor",
             "Leave Color",
             vfx::OBSOLETE,
             vec![
@@ -573,13 +573,13 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "change_to_color",
+            "changeToColor",
             "Change to Color",
             vfx::OBSOLETE,
             vec![
                 col("from", "From", [1.0, 0.0, 0.0, 1.0]),
                 col("to", "To", [0.0, 0.0, 1.0, 1.0]),
-                f("hue_tol", "Hue Tolerance", 5.0, 0.0, 100.0, "%"),
+                f("hueTol", "Hue Tolerance", 5.0, 0.0, 100.0, "%"),
                 f("softness", "Softness", 50.0, 0.0, 100.0, "%"),
             ],
         ),
@@ -588,8 +588,8 @@ fn build_effects() -> Vec<EffectDef> {
             "Color",
             COLOR_CORR,
             vec![
-                grp(b("basic_on", "Basic Correction", true), "Basic Correction"),
-                grp(txt("input_lut", "Input LUT"), "Basic Correction"),
+                grp(b("basicOn", "Basic Correction", true), "Basic Correction"),
+                grp(txt("inputLut", "Input LUT"), "Basic Correction"),
                 grp(f("temperature", "Temperature", 0.0, -100.0, 100.0, ""), "Basic Correction"),
                 grp(f("tint", "Tint", 0.0, -100.0, 100.0, ""), "Basic Correction"),
                 grp(fs("exposure", "Exposure", 0.0, (-5.0, 5.0), (-5.0, 5.0), "", 1), "Basic Correction"),
@@ -600,9 +600,9 @@ fn build_effects() -> Vec<EffectDef> {
                 grp(f("blacks", "Blacks", 0.0, -100.0, 100.0, ""), "Basic Correction"),
                 grp(fs("saturation", "Saturation", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "Basic Correction"),
                 // HDR mode (PQ / HLG sequences): the grading range in cd/m² and the speculars above it
-                grp(fs("hdr_white", "HDR White", 1000.0, (100.0, 10_000.0), (100.0, 10_000.0), "nits", 0), "Basic Correction"),
-                grp(f("hdr_specular", "HDR Specular", 0.0, -100.0, 100.0, ""), "Basic Correction"),
-                grp(b("creative_on", "Creative", true), "Creative"),
+                grp(fs("hdrWhite", "HDR White", 1000.0, (100.0, 10_000.0), (100.0, 10_000.0), "nits", 0), "Basic Correction"),
+                grp(f("hdrSpecular", "HDR Specular", 0.0, -100.0, 100.0, ""), "Basic Correction"),
+                grp(b("creativeOn", "Creative", true), "Creative"),
                 grp(
                     ch(
                         "look",
@@ -612,72 +612,72 @@ fn build_effects() -> Vec<EffectDef> {
                     ),
                     "Creative",
                 ),
-                grp(txt("look_lut", "Look LUT"), "Creative"),
-                grp(fs("look_intensity", "Intensity", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "Creative"),
-                grp(f("faded_film", "Faded Film", 0.0, 0.0, 100.0, ""), "Creative"),
+                grp(txt("lookLut", "Look LUT"), "Creative"),
+                grp(fs("lookIntensity", "Intensity", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "Creative"),
+                grp(f("fadedFilm", "Faded Film", 0.0, 0.0, 100.0, ""), "Creative"),
                 grp(f("sharpen", "Sharpen", 0.0, -100.0, 100.0, ""), "Creative"),
                 grp(f("vibrance", "Vibrance", 0.0, -100.0, 100.0, ""), "Creative"),
-                grp(fs("creative_sat", "Saturation", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "Creative"),
-                grp(col("shadow_tint", "Shadow Tint", [0.5, 0.5, 0.5, 1.0]), "Creative"),
-                grp(col("highlight_tint", "Highlight Tint", [0.5, 0.5, 0.5, 1.0]), "Creative"),
-                grp(b("curves_on", "Curves", true), "Curves"),
-                grp(curve("curve_luma", "Luma Curve", false), "Curves"),
-                grp(curve("curve_red", "Red Curve", false), "Curves"),
-                grp(curve("curve_green", "Green Curve", false), "Curves"),
-                grp(curve("curve_blue", "Blue Curve", false), "Curves"),
-                grp(curve("hue_vs_sat", "Hue vs Sat", true), "Curves"),
-                grp(curve("hue_vs_hue", "Hue vs Hue", true), "Curves"),
-                grp(curve("hue_vs_luma", "Hue vs Luma", true), "Curves"),
-                grp(curve("luma_vs_sat", "Luma vs Sat", true), "Curves"),
-                grp(curve("sat_vs_sat", "Sat vs Sat", true), "Curves"),
-                grp(fs("curves_hdr_range", "HDR Range", 1000.0, (100.0, 10_000.0), (100.0, 10_000.0), "nits", 0), "Curves"),
-                grp(b("wheels_on", "Color Wheels & Match", true), "Color Wheels & Match"),
-                grp(wheel("wheel_shadows", "Shadows"), "Color Wheels & Match"),
-                grp(f("wheel_shadows_l", "Shadows Lightness", 0.0, -100.0, 100.0, ""), "Color Wheels & Match"),
-                grp(wheel("wheel_midtones", "Midtones"), "Color Wheels & Match"),
-                grp(f("wheel_midtones_l", "Midtones Lightness", 0.0, -100.0, 100.0, ""), "Color Wheels & Match"),
-                grp(wheel("wheel_highlights", "Highlights"), "Color Wheels & Match"),
-                grp(f("wheel_highlights_l", "Highlights Lightness", 0.0, -100.0, 100.0, ""), "Color Wheels & Match"),
-                grp(b("hsl_on", "Enable HSL Secondary", false), "HSL Secondary"),
-                grp(fs("hsl_hue", "Hue Center", 0.0, (0.0, 360.0), (0.0, 360.0), "°", 0), "HSL Secondary"),
-                grp(fs("hsl_hue_range", "Hue Range", 30.0, (1.0, 180.0), (1.0, 180.0), "°", 0), "HSL Secondary"),
-                grp(fs("hsl_sat_min", "Saturation Min", 10.0, (0.0, 100.0), (0.0, 100.0), "", 0), "HSL Secondary"),
-                grp(fs("hsl_luma_min", "Luma Min", 5.0, (0.0, 100.0), (0.0, 100.0), "", 0), "HSL Secondary"),
-                grp(fs("hsl_luma_max", "Luma Max", 95.0, (0.0, 100.0), (0.0, 100.0), "", 0), "HSL Secondary"),
-                grp(f("hsl_soft", "Soften", 20.0, 0.0, 100.0, ""), "HSL Secondary"),
-                grp(ch("hsl_show_mask", "Show Mask", &["Off", "Color/Gray", "Color/Black", "White/Black"], 0), "HSL Secondary"),
-                grp(f("hsl_denoise", "Denoise", 0.0, 0.0, 100.0, ""), "HSL Secondary"),
-                grp(f("hsl_blur", "Blur", 0.0, 0.0, 100.0, ""), "HSL Secondary"),
-                grp(f("hsl_temp", "Temperature", 0.0, -100.0, 100.0, ""), "HSL Secondary"),
-                grp(f("hsl_tint", "Tint", 0.0, -100.0, 100.0, ""), "HSL Secondary"),
-                grp(fs("hsl_sat", "Saturation", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "HSL Secondary"),
-                grp(f("hsl_hue_shift", "Hue Shift", 0.0, -180.0, 180.0, "°"), "HSL Secondary"),
-                grp(b("vignette_on", "Vignette", true), "Vignette"),
-                grp(f("vignette_amount", "Amount", 0.0, -5.0, 5.0, ""), "Vignette"),
-                grp(f("vignette_midpoint", "Midpoint", 50.0, 0.0, 100.0, ""), "Vignette"),
-                grp(f("vignette_roundness", "Roundness", 0.0, -100.0, 100.0, ""), "Vignette"),
-                grp(f("vignette_feather", "Feather", 50.0, 0.0, 100.0, ""), "Vignette"),
+                grp(fs("creativeSat", "Saturation", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "Creative"),
+                grp(col("shadowTint", "Shadow Tint", [0.5, 0.5, 0.5, 1.0]), "Creative"),
+                grp(col("highlightTint", "Highlight Tint", [0.5, 0.5, 0.5, 1.0]), "Creative"),
+                grp(b("curvesOn", "Curves", true), "Curves"),
+                grp(curve("curveLuma", "Luma Curve", false), "Curves"),
+                grp(curve("curveRed", "Red Curve", false), "Curves"),
+                grp(curve("curveGreen", "Green Curve", false), "Curves"),
+                grp(curve("curveBlue", "Blue Curve", false), "Curves"),
+                grp(curve("hueVsSat", "Hue vs Sat", true), "Curves"),
+                grp(curve("hueVsHue", "Hue vs Hue", true), "Curves"),
+                grp(curve("hueVsLuma", "Hue vs Luma", true), "Curves"),
+                grp(curve("lumaVsSat", "Luma vs Sat", true), "Curves"),
+                grp(curve("satVsSat", "Sat vs Sat", true), "Curves"),
+                grp(fs("curvesHdrRange", "HDR Range", 1000.0, (100.0, 10_000.0), (100.0, 10_000.0), "nits", 0), "Curves"),
+                grp(b("wheelsOn", "Color Wheels & Match", true), "Color Wheels & Match"),
+                grp(wheel("wheelShadows", "Shadows"), "Color Wheels & Match"),
+                grp(f("wheelShadowsL", "Shadows Lightness", 0.0, -100.0, 100.0, ""), "Color Wheels & Match"),
+                grp(wheel("wheelMidtones", "Midtones"), "Color Wheels & Match"),
+                grp(f("wheelMidtonesL", "Midtones Lightness", 0.0, -100.0, 100.0, ""), "Color Wheels & Match"),
+                grp(wheel("wheelHighlights", "Highlights"), "Color Wheels & Match"),
+                grp(f("wheelHighlightsL", "Highlights Lightness", 0.0, -100.0, 100.0, ""), "Color Wheels & Match"),
+                grp(b("hslOn", "Enable HSL Secondary", false), "HSL Secondary"),
+                grp(fs("hslHue", "Hue Center", 0.0, (0.0, 360.0), (0.0, 360.0), "°", 0), "HSL Secondary"),
+                grp(fs("hslHueRange", "Hue Range", 30.0, (1.0, 180.0), (1.0, 180.0), "°", 0), "HSL Secondary"),
+                grp(fs("hslSatMin", "Saturation Min", 10.0, (0.0, 100.0), (0.0, 100.0), "", 0), "HSL Secondary"),
+                grp(fs("hslLumaMin", "Luma Min", 5.0, (0.0, 100.0), (0.0, 100.0), "", 0), "HSL Secondary"),
+                grp(fs("hslLumaMax", "Luma Max", 95.0, (0.0, 100.0), (0.0, 100.0), "", 0), "HSL Secondary"),
+                grp(f("hslSoft", "Soften", 20.0, 0.0, 100.0, ""), "HSL Secondary"),
+                grp(ch("hslShowMask", "Show Mask", &["Off", "Color/Gray", "Color/Black", "White/Black"], 0), "HSL Secondary"),
+                grp(f("hslDenoise", "Denoise", 0.0, 0.0, 100.0, ""), "HSL Secondary"),
+                grp(f("hslBlur", "Blur", 0.0, 0.0, 100.0, ""), "HSL Secondary"),
+                grp(f("hslTemp", "Temperature", 0.0, -100.0, 100.0, ""), "HSL Secondary"),
+                grp(f("hslTint", "Tint", 0.0, -100.0, 100.0, ""), "HSL Secondary"),
+                grp(fs("hslSat", "Saturation", 100.0, (0.0, 200.0), (0.0, 200.0), "", 1), "HSL Secondary"),
+                grp(f("hslHueShift", "Hue Shift", 0.0, -180.0, 180.0, "°"), "HSL Secondary"),
+                grp(b("vignetteOn", "Vignette", true), "Vignette"),
+                grp(f("vignetteAmount", "Amount", 0.0, -5.0, 5.0, ""), "Vignette"),
+                grp(f("vignetteMidpoint", "Midpoint", 50.0, 0.0, 100.0, ""), "Vignette"),
+                grp(f("vignetteRoundness", "Roundness", 0.0, -100.0, 100.0, ""), "Vignette"),
+                grp(f("vignetteFeather", "Feather", 50.0, 0.0, 100.0, ""), "Vignette"),
             ],
         ),
         video(
-            "gaussian_blur",
+            "gaussianBlur",
             "Gaussian Blur",
             BLUR,
             vec![
                 fs("blurriness", "Blurriness", 0.0, (0.0, 3000.0), (0.0, 100.0), "", 1),
                 ch("dimensions", "Blur Dimensions", &["Horizontal and Vertical", "Horizontal", "Vertical"], 0),
-                b("repeat_edge", "Repeat Edge Pixels", false),
+                b("repeatEdge", "Repeat Edge Pixels", false),
             ],
         ),
         video(
-            "directional_blur",
+            "directionalBlur",
             "Directional Blur",
             BLUR,
             vec![ang("direction", "Direction", 0.0), fs("length", "Blur Length", 0.0, (0.0, 1000.0), (0.0, 20.0), "", 1)],
         ),
         video("sharpen", "Sharpen", BLUR, vec![fs("amount", "Sharpen Amount", 0.0, (0.0, 4000.0), (0.0, 100.0), "", 0)]),
         video(
-            "unsharp_mask",
+            "unsharpMask",
             "Unsharp Mask",
             BLUR,
             vec![
@@ -686,15 +686,15 @@ fn build_effects() -> Vec<EffectDef> {
                 fs("threshold", "Threshold", 0.0, (0.0, 255.0), (0.0, 255.0), "", 0),
             ],
         ),
-        video("camera_blur", "Camera Blur", vfx::LEGACY, vec![f("percent", "Percent Blur", 0.0, 0.0, 100.0, "")]),
-        video("black_white", "Black & White", IMAGE_CONTROL, vec![]),
+        video("cameraBlur", "Camera Blur", vfx::LEGACY, vec![f("percent", "Percent Blur", 0.0, 0.0, 100.0, "")]),
+        video("blackWhite", "Black & White", IMAGE_CONTROL, vec![]),
         video(
-            "color_pass",
+            "colorPass",
             "Color Pass",
             IMAGE_CONTROL,
             vec![col("color", "Color", [1.0, 0.0, 0.0, 1.0]), f("similarity", "Similarity", 10.0, 0.0, 100.0, ""), b("reverse", "Reverse", false)],
         ),
-        video("gamma_correction", "Gamma Correction", IMAGE_CONTROL, vec![fs("gamma", "Gamma", 10.0, (1.0, 28.0), (1.0, 28.0), "", 0)]),
+        video("gammaCorrection", "Gamma Correction", IMAGE_CONTROL, vec![fs("gamma", "Gamma", 10.0, (1.0, 28.0), (1.0, 28.0), "", 0)]),
         video(
             "invert",
             "Invert",
@@ -706,15 +706,15 @@ fn build_effects() -> Vec<EffectDef> {
             "Levels",
             ADJUST,
             vec![
-                fs("in_black", "(RGB) Input Black Level", 0.0, (0.0, 255.0), (0.0, 255.0), "", 0),
-                fs("in_white", "(RGB) Input White Level", 255.0, (0.0, 255.0), (0.0, 255.0), "", 0),
-                fs("out_black", "(RGB) Output Black Level", 0.0, (0.0, 255.0), (0.0, 255.0), "", 0),
-                fs("out_white", "(RGB) Output White Level", 255.0, (0.0, 255.0), (0.0, 255.0), "", 0),
+                fs("inBlack", "(RGB) Input Black Level", 0.0, (0.0, 255.0), (0.0, 255.0), "", 0),
+                fs("inWhite", "(RGB) Input White Level", 255.0, (0.0, 255.0), (0.0, 255.0), "", 0),
+                fs("outBlack", "(RGB) Output Black Level", 0.0, (0.0, 255.0), (0.0, 255.0), "", 0),
+                fs("outWhite", "(RGB) Output White Level", 255.0, (0.0, 255.0), (0.0, 255.0), "", 0),
                 fs("gamma", "(RGB) Gamma", 100.0, (10.0, 1000.0), (10.0, 300.0), "", 0),
             ],
         ),
         video(
-            "proc_amp",
+            "procAmp",
             "ProcAmp",
             ADJUST,
             vec![
@@ -746,7 +746,7 @@ fn build_effects() -> Vec<EffectDef> {
                 b("sharp", "Sharp Colors", false),
             ],
         ),
-        video("find_edges", "Find Edges", STYLIZE, vec![b("invert", "Invert", false), f("blend", "Blend With Original", 0.0, 0.0, 100.0, "%")]),
+        video("findEdges", "Find Edges", STYLIZE, vec![b("invert", "Invert", false), f("blend", "Blend With Original", 0.0, 0.0, 100.0, "%")]),
         video(
             "emboss",
             "Emboss",
@@ -790,9 +790,9 @@ fn build_effects() -> Vec<EffectDef> {
                 fs("feather", "Edge Feather", 0.0, (0.0, 1000.0), (0.0, 100.0), "", 0),
             ],
         ),
-        video("horizontal_flip", "Horizontal Flip", TRANSFORM, vec![]),
-        video("vertical_flip", "Vertical Flip", TRANSFORM, vec![]),
-        video("edge_feather", "Edge Feather", vfx::LEGACY, vec![fs("amount", "Amount", 0.0, (0.0, 100.0), (0.0, 100.0), "", 0)]),
+        video("horizontalFlip", "Horizontal Flip", TRANSFORM, vec![]),
+        video("verticalFlip", "Vertical Flip", TRANSFORM, vec![]),
+        video("edgeFeather", "Edge Feather", vfx::LEGACY, vec![fs("amount", "Amount", 0.0, (0.0, 100.0), (0.0, 100.0), "", 0)]),
         video(
             "transform",
             "Transform",
@@ -818,13 +818,13 @@ fn build_effects() -> Vec<EffectDef> {
             vec![pt("shift", "Shift Center To", f64::NAN, f64::NAN), f("blend", "Blend With Original", 0.0, 0.0, 100.0, "%")],
         ),
         video(
-            "lens_distortion",
+            "lensDistortion",
             "Lens Distortion",
             DISTORT,
             vec![
                 f("curvature", "Curvature", 0.0, -100.0, 100.0, ""),
-                f("v_decentering", "Vertical Decentering", 0.0, -100.0, 100.0, ""),
-                f("h_decentering", "Horizontal Decentering", 0.0, -100.0, 100.0, ""),
+                f("vDecentering", "Vertical Decentering", 0.0, -100.0, 100.0, ""),
+                f("hDecentering", "Horizontal Decentering", 0.0, -100.0, 100.0, ""),
             ],
         ),
         video(
@@ -838,7 +838,7 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "wave_warp",
+            "waveWarp",
             "Wave Warp",
             DISTORT,
             vec![
@@ -850,7 +850,7 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "basic_3d",
+            "basic3d",
             "Basic 3D",
             PERSPECTIVE,
             vec![
@@ -860,7 +860,7 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "drop_shadow",
+            "dropShadow",
             "Drop Shadow",
             PERSPECTIVE,
             vec![
@@ -873,7 +873,7 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "bevel_alpha",
+            "bevelAlpha",
             "Bevel Alpha",
             vfx::OBSOLETE,
             vec![
@@ -884,11 +884,11 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "ultra_key",
+            "ultraKey",
             "Ultra Key",
             KEYING,
             vec![
-                col("key_color", "Key Color", [0.0, 0.8, 0.2, 1.0]),
+                col("keyColor", "Key Color", [0.0, 0.8, 0.2, 1.0]),
                 ch("output", "Output", &["Composite", "Alpha Channel", "Color Channel"], 0),
                 ch("setting", "Setting", &["Default", "Relaxed", "Aggressive", "Custom"], 0),
                 grp(f("transparency", "Transparency", 45.0, 0.0, 100.0, ""), "Matte Generation"),
@@ -902,7 +902,7 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "track_matte",
+            "trackMatte",
             "Track Matte Key",
             KEYING,
             vec![
@@ -912,7 +912,7 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "color_key",
+            "colorKey",
             "Color Key",
             KEYING,
             vec![
@@ -922,9 +922,9 @@ fn build_effects() -> Vec<EffectDef> {
                 fs("feather", "Edge Feather", 0.0, (0.0, 50.0), (0.0, 50.0), "", 1),
             ],
         ),
-        video("luma_key", "Luma Key", KEYING, vec![f("threshold", "Threshold", 0.0, 0.0, 100.0, "%"), f("cutoff", "Cutoff", 0.0, 0.0, 100.0, "%")]),
+        video("lumaKey", "Luma Key", KEYING, vec![f("threshold", "Threshold", 0.0, 0.0, 100.0, "%"), f("cutoff", "Cutoff", 0.0, 0.0, 100.0, "%")]),
         video(
-            "four_color_gradient",
+            "fourColorGradient",
             "4-Color Gradient",
             GENERATE,
             vec![
@@ -942,9 +942,9 @@ fn build_effects() -> Vec<EffectDef> {
             vfx::LEGACY,
             vec![
                 pt("start", "Start of Ramp", f64::NAN, 0.0),
-                col("start_color", "Start Color", [0.0, 0.0, 0.0, 1.0]),
+                col("startColor", "Start Color", [0.0, 0.0, 0.0, 1.0]),
                 pt("end", "End of Ramp", f64::NAN, f64::NAN),
-                col("end_color", "End Color", [1.0, 1.0, 1.0, 1.0]),
+                col("endColor", "End Color", [1.0, 1.0, 1.0, 1.0]),
                 ch("shape", "Ramp Shape", &["Linear Ramp", "Radial Ramp"], 0),
                 f("blend", "Blend With Original", 0.0, 0.0, 100.0, "%"),
             ],
@@ -972,7 +972,7 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "lens_flare",
+            "lensFlare",
             "Lens Flare",
             vfx::LIGHTS,
             vec![
@@ -992,12 +992,12 @@ fn build_effects() -> Vec<EffectDef> {
             ],
         ),
         video(
-            "clip_name",
+            "clipName",
             "Clip Name",
             vfx::OBSOLETE,
             vec![pt("position", "Position", f64::NAN, f64::NAN), fs("size", "Size", 15.0, (1.0, 100.0), (1.0, 50.0), "%", 1)],
         ),
-        video("simple_text", "Simple Text", vfx::UTILITY, vec![]),
+        video("simpleText", "Simple Text", vfx::UTILITY, vec![]),
         // ---- audio effects ----
         // (defined in effect/audio.rs; appended below)
         EffectDef {
@@ -1041,7 +1041,7 @@ fn build_effects() -> Vec<EffectDef> {
     v.extend(crate::graphic::layer_defs());
     // YUV badge for the colour/intrinsic set
     for e in &mut v {
-        if matches!(e.id, "brightness_contrast" | "proc_amp" | "crop" | "gaussian_blur" | "tint" | "color") {
+        if matches!(e.id, "brightnessContrast" | "procAmp" | "crop" | "gaussianBlur" | "tint" | "color") {
             e.yuv = true;
         }
     }
@@ -1067,7 +1067,7 @@ pub fn find_effect_by_name(name: &str) -> Option<&'static EffectDef> {
 
 /// Intrinsic video effects every video track item carries (Motion, Opacity, Time Remapping).
 pub fn intrinsic_video() -> Vec<EffectInstance> {
-    ["motion", "opacity", "time_remap"].iter().filter_map(|id| find_effect(id)).map(EffectDef::instance).collect()
+    ["motion", "opacity", "timeRemap"].iter().filter_map(|id| find_effect(id)).map(EffectDef::instance).collect()
 }
 
 pub fn intrinsic_audio() -> Vec<EffectInstance> {
@@ -1087,7 +1087,7 @@ mod tests {
             assert_eq!(inst.params.len(), e.params.len());
         }
         assert!(effect_defs().len() > 90);
-        assert_eq!(find_effect_by_name("Gaussian Blur").unwrap().id, "gaussian_blur");
+        assert_eq!(find_effect_by_name("Gaussian Blur").unwrap().id, "gaussianBlur");
         assert_eq!(intrinsic_video().len(), 3);
     }
 }

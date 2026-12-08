@@ -3373,7 +3373,7 @@ fn mark(s: &mut Session, p: &Value, is_in: bool) -> Result<Value> {
     Ok(Value::Null)
 }
 
-/// The effect a command names on a clip: its index, its id (`gaussian_blur`), or its display name
+/// The effect a command names on a clip: its index, its id (`gaussianBlur`), or its display name
 /// (`Gaussian Blur`, any case).
 pub(crate) fn effect_position(effects: &[kition_film_project::EffectInstance], v: &Value) -> Option<usize> {
     match v {

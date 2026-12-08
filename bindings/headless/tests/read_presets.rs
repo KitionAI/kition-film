@@ -15,14 +15,14 @@ async fn preset_library_survives_unrelated_file_refresh() {
         let sequence = ItemId(q["id"].as_u64().unwrap());
         let clip = ClipId(v1(&q)[0]);
         let source = ItemId(q["video"][0]["items"][0]["item"].as_u64().unwrap());
-        f.colleague(&[("effect.apply", json!({"clips":[clip.0],"effect":"gaussian_blur"}))]);
+        f.colleague(&[("effect.apply", json!({"clips":[clip.0],"effect":"gaussianBlur"}))]);
         rewrite(&f.file(), |p| {
             let it = p.sequence_mut(sequence).unwrap().find_item_mut(clip).unwrap().1;
             let mut zero = it.duration;
             zero.0 = 0;
             let end = it.duration;
             let effect = &mut it.effects[0];
-            assert_eq!(effect.effect, "gaussian_blur");
+            assert_eq!(effect.effect, "gaussianBlur");
             let param = effect.params.get_mut("blurriness").unwrap();
             param.put_keyframe(zero, ParamValue::Float(10.0));
             param.put_keyframe(end, ParamValue::Float(20.0));
@@ -61,7 +61,7 @@ async fn preset_library_survives_unrelated_file_refresh() {
             let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
             let it = saved.project.sequence(sequence).unwrap().find_item(clip).unwrap().1;
             let effects: Vec<_> = it.effects.iter().map(|e| e.effect.as_str()).collect();
-            if effects.iter().filter(|e| **e == "gaussian_blur").count() != 2 {
+            if effects.iter().filter(|e| **e == "gaussianBlur").count() != 2 {
                 failures.push(format!("{change}: the named user preset changed to a built-in: {effects:?}"));
             }
             if change == "metadata" {

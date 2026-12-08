@@ -26,13 +26,13 @@ fn effects_list_reports_folders_and_badges() {
     let list = s.execute("effect.list", json!({})).unwrap();
     let arr = list.as_array().unwrap();
     let find = |id: &str| arr.iter().find(|e| e["id"] == id).cloned().unwrap_or_else(|| panic!("{id} not listed"));
-    let wsz = find("warp_stabilizer");
+    let wsz = find("warpStabilizer");
     assert_eq!(wsz["folder"], "Distort");
     assert_eq!(wsz["category"], json!(["Video Effects", "Distort"]));
-    assert_eq!(find("vr_rotate_sphere")["folder"], "Immersive Video");
+    assert_eq!(find("vrRotateSphere")["folder"], "Immersive Video");
     assert_eq!(find("crop")["category"], json!(["Legacy", "Video Effects"]));
-    assert_eq!(find("luma_key")["badges"], json!({"accelerated": true, "float32": true, "yuv": true}));
-    assert_eq!(find("lens_flare")["folder"], "Lights & Glows");
+    assert_eq!(find("lumaKey")["badges"], json!({"accelerated": true, "float32": true, "yuv": true}));
+    assert_eq!(find("lensFlare")["folder"], "Lights & Glows");
     let n = arr
         .iter()
         .filter(|e| e["kind"] == "video" && e["category"][0] == "Video Effects" && e["folder"] != "Obsolete" && e["folder"] != Value::Null)
@@ -54,7 +54,7 @@ fn every_video_effect_applies_by_id_and_name_and_renders() {
                 assert!(v.x.is_finite() && v.y.is_finite(), "{}.{k} unresolved", d.id);
             }
         }
-        if !matches!(d.id, "warp_stabilizer" | "auto_reframe" | "echo") {
+        if !matches!(d.id, "warpStabilizer" | "autoReframe" | "echo") {
             let img = s.render_program(0.125).unwrap();
             assert!(img.px.iter().all(|v| v.is_finite()), "{} rendered non-finite pixels", d.id);
         }
@@ -75,17 +75,17 @@ fn new_effect_params_are_settable_and_keyframable() {
     let mut s = demo();
     let clip = first_v1_clip(&s);
     s.execute("effect.apply", json!({"clips": [clip], "effect": "Turbulent Displace"})).unwrap();
-    s.execute("effect.setParam", json!({"clip": clip, "effect": "turbulent_displace", "param": "amount", "value": 120.0})).unwrap();
-    s.execute("effect.toggleAnimation", json!({"clip": clip, "effect": "turbulent_displace", "param": "evolution"})).unwrap();
-    s.execute("effect.apply", json!({"clips": [clip], "effect": "simple_text"})).unwrap();
-    s.execute("effect.setParam", json!({"clip": clip, "effect": "simple_text", "param": "text", "value": "Hello"})).unwrap();
-    s.execute("effect.apply", json!({"clips": [clip], "effect": "corner_pin"})).unwrap();
-    s.execute("effect.setParam", json!({"clip": clip, "effect": "corner_pin", "param": "upper_left", "value": [100.0, 50.0]})).unwrap();
+    s.execute("effect.setParam", json!({"clip": clip, "effect": "turbulentDisplace", "param": "amount", "value": 120.0})).unwrap();
+    s.execute("effect.toggleAnimation", json!({"clip": clip, "effect": "turbulentDisplace", "param": "evolution"})).unwrap();
+    s.execute("effect.apply", json!({"clips": [clip], "effect": "simpleText"})).unwrap();
+    s.execute("effect.setParam", json!({"clip": clip, "effect": "simpleText", "param": "text", "value": "Hello"})).unwrap();
+    s.execute("effect.apply", json!({"clips": [clip], "effect": "cornerPin"})).unwrap();
+    s.execute("effect.setParam", json!({"clip": clip, "effect": "cornerPin", "param": "upperLeft", "value": [100.0, 50.0]})).unwrap();
     let it = s.active_sequence().unwrap().find_item(kition_film_project::ClipId(clip)).unwrap().1.clone();
-    let td = it.effect("turbulent_displace").unwrap();
+    let td = it.effect("turbulentDisplace").unwrap();
     assert_eq!(td.param("amount").unwrap().value.as_f64(), Some(120.0));
     assert!(td.param("evolution").unwrap().is_animated() || !td.param("evolution").unwrap().keyframes.is_empty());
-    assert!(matches!(&it.effect("simple_text").unwrap().param("text").unwrap().value, kition_film_project::ParamValue::Text(t) if t == "Hello"));
+    assert!(matches!(&it.effect("simpleText").unwrap().param("text").unwrap().value, kition_film_project::ParamValue::Text(t) if t == "Hello"));
     let img = s.render_program(0.125).unwrap();
     assert!(img.px.iter().all(|v| v.is_finite()));
 }

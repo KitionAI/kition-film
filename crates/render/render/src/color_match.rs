@@ -169,15 +169,15 @@ fn set_params(base: &EffectInstance, x: &[f32; 10]) -> EffectInstance {
         let prm = e.params.entry(id.to_string()).or_insert_with(|| kition_film_project::Param::new(v.clone()));
         prm.value = v;
     };
-    put("wheel_shadows", ParamValue::Vec2(Vec2::new(x[0] as f64, x[1] as f64)));
-    put("wheel_midtones", ParamValue::Vec2(Vec2::new(x[2] as f64, x[3] as f64)));
-    put("wheel_highlights", ParamValue::Vec2(Vec2::new(x[4] as f64, x[5] as f64)));
-    put("wheel_shadows_l", ParamValue::Float(x[6] as f64 * 100.0));
-    put("wheel_midtones_l", ParamValue::Float(x[7] as f64 * 100.0));
-    put("wheel_highlights_l", ParamValue::Float(x[8] as f64 * 100.0));
+    put("wheelShadows", ParamValue::Vec2(Vec2::new(x[0] as f64, x[1] as f64)));
+    put("wheelMidtones", ParamValue::Vec2(Vec2::new(x[2] as f64, x[3] as f64)));
+    put("wheelHighlights", ParamValue::Vec2(Vec2::new(x[4] as f64, x[5] as f64)));
+    put("wheelShadowsL", ParamValue::Float(x[6] as f64 * 100.0));
+    put("wheelMidtonesL", ParamValue::Float(x[7] as f64 * 100.0));
+    put("wheelHighlightsL", ParamValue::Float(x[8] as f64 * 100.0));
     put("saturation", ParamValue::Float((1.0 + x[9] as f64) * 100.0));
-    put("wheels_on", ParamValue::Bool(true));
-    put("basic_on", ParamValue::Bool(true));
+    put("wheelsOn", ParamValue::Bool(true));
+    put("basicOn", ParamValue::Bool(true));
     e.enabled = true;
     e
 }

@@ -33,8 +33,8 @@ test('a drag lands before the row whose middle is below the pointer', () => {
 // Invert moved Gaussian Blur). The menu keeps the order its row was drawn from and closes when the
 // panel draws another; the key tells the two apart.
 test('the order key changes when two effects swap and only then', () => {
-  const blurFirst = [{ index: 0, id: 'gaussian_blur' }, { index: 1, id: 'invert' }, { index: 2, id: 'motion' }]
-  const invertFirst = [{ index: 0, id: 'invert' }, { index: 1, id: 'gaussian_blur' }, { index: 2, id: 'motion' }]
+  const blurFirst = [{ index: 0, id: 'gaussianBlur' }, { index: 1, id: 'invert' }, { index: 2, id: 'motion' }]
+  const invertFirst = [{ index: 0, id: 'invert' }, { index: 1, id: 'gaussianBlur' }, { index: 2, id: 'motion' }]
   assert.notEqual(effectOrderKey(10, blurFirst), effectOrderKey(10, invertFirst), 'a swap is another order')
   assert.equal(effectOrderKey(10, blurFirst), effectOrderKey(10, blurFirst.map((effect) => ({ ...effect, enabled: false }))), 'values do not change the order')
   assert.notEqual(effectOrderKey(10, blurFirst), effectOrderKey(11, blurFirst), 'another clip is another order')

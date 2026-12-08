@@ -902,10 +902,10 @@ mod tests {
     fn clip_effects_name_a_lut_reference_as_upstream_param_text_reads_it() {
         let (mut doc, clip) = with_clip();
         doc.execute("effect.apply", json!({ "clips": [clip], "effect": "color" })).unwrap();
-        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "color", "param": "look_lut", "value": "builtin:look-teal-orange" })).unwrap();
+        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "color", "param": "lookLut", "value": "builtin:look-teal-orange" })).unwrap();
         let fx = doc.clip_effects(clip).unwrap();
-        assert_eq!(param(&fx, "color", "look_lut")["lutLabel"], "Teal & Orange");
-        assert_eq!(param(&fx, "color", "input_lut")["lutLabel"], "None");
+        assert_eq!(param(&fx, "color", "lookLut")["lutLabel"], "Teal & Orange");
+        assert_eq!(param(&fx, "color", "inputLut")["lutLabel"], "None");
         assert!(param(&fx, "motion", "scale").get("lutLabel").is_none(), "only LUT references carry one");
     }
 

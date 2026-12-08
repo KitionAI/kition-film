@@ -218,8 +218,8 @@ fn shortcuts_give_the_general_paths_bits() {
     // not placed as it is, or with effects: the general path
     check("moved camera", &[Spec { motion_scale: Some(50.0), ..cam() }, ban(bar)], 1.0);
     check("scaled banner", &[cam(), Spec { motion_scale: Some(60.0), ..ban(corner) }], 1.0);
-    check("camera with an effect", &[Spec { effect: Some("brightness_contrast"), ..cam() }, ban(bar)], 1.0);
-    check("banner with an effect", &[cam(), Spec { effect: Some("gaussian_blur"), ..ban(bar) }], 1.0);
+    check("camera with an effect", &[Spec { effect: Some("brightnessContrast"), ..cam() }, ban(bar)], 1.0);
+    check("banner with an effect", &[cam(), Spec { effect: Some("gaussianBlur"), ..ban(bar) }], 1.0);
     // a source of another size than the sequence's
     check("bigger banner", &[cam(), Spec::new(banner(W * 2, H * 2, (0, H * 2 - 18, W * 2, H * 2)))], 1.0);
     // reduced-resolution rendering decimates every frame
@@ -251,8 +251,7 @@ fn which_layers_take_a_shortcut() {
         _ => panic!("a transparent banner is an empty region"),
     }
     // an effect or a move keeps the clip on the general path
-    for spec in
-        [Spec { effect: Some("brightness_contrast"), ..Spec::new(camera(W, H)) }, Spec { motion_scale: Some(50.0), ..Spec::new(camera(W, H)) }]
+    for spec in [Spec { effect: Some("brightnessContrast"), ..Spec::new(camera(W, H)) }, Spec { motion_scale: Some(50.0), ..Spec::new(camera(W, H)) }]
     {
         let (p, seq, map) = scene(&[spec]);
         let s = p.sequence(seq).expect("sequence");
