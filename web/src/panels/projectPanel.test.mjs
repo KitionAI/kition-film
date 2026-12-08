@@ -12,10 +12,10 @@ const rows = (extra = []) => [
   ...extra,
   { bin: 7, name: 'Footage', depth: 0, items: 3 },
   { bin: 9, name: 'Selects', depth: 1, items: 1 },
-  { item: 30, name: 'Take Three.mov', depth: 2, label: 'Violet', cells: { Name: 'Take Three.mov', 'Media Type': 'Movie' } },
-  { item: 10, name: 'Beach.MOV', depth: 1, label: 'Iris', cells: { Name: 'Beach.MOV', 'Media Type': 'Movie' } },
+  { item: 30, name: 'Take Three.mov', depth: 2, label: 'violet', cells: { Name: 'Take Three.mov', 'Media Type': 'Movie' } },
+  { item: 10, name: 'Beach.MOV', depth: 1, label: 'iris', cells: { Name: 'Beach.MOV', 'Media Type': 'Movie' } },
   { item: 11, name: 'surf.wav', depth: 1, label: 'Forest', cells: { Name: 'surf.wav', 'Media Type': 'Audio' } },
-  { item: 20, name: 'Sequence 01', depth: 0, label: 'Rose', cells: { Name: 'Sequence 01', 'Media Type': 'Sequence' } },
+  { item: 20, name: 'Sequence 01', depth: 0, label: 'rose', cells: { Name: 'Sequence 01', 'Media Type': 'Sequence' } },
 ]
 
 const names = (shown) => shown.map((row) => row.name)

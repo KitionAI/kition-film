@@ -131,7 +131,7 @@ fn label_paths_compare_all_target_presence_and_selection_combinations() {
                         }
                         let mut execute = params.clone();
                         if generic {
-                            execute["label"] = json!("Violet");
+                            execute["label"] = json!("violet");
                         }
                         assert_eq!(doc.execute(command, execute).is_ok(), succeeds, "native eligibility: {command}/{params}");
                     }

@@ -399,7 +399,7 @@ fn marker_entry(&(kind, sequence, owner, id): &(&'static str, u64, u64, u64), ma
         entry.insert("name".to_owned(), json!(marker.name));
         entry.insert("comment".to_owned(), json!(marker.comment));
         entry.insert("kind".to_owned(), json!(format!("{:?}", marker.kind)));
-        entry.insert("color".to_owned(), json!(marker.color.name()));
+        entry.insert("color".to_owned(), json!(marker.color.word()));
     }
     entry
 }

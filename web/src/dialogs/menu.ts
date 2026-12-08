@@ -88,8 +88,14 @@ const flashCue: DialogSpec = {
 
 // ---- the marker dialog
 
-/** Upstream's marker colours (`MARKER_FILTER`), each chip of the Markers panel's filter. */
-export const MARKER_COLORS = ['Green', 'Red', 'Purple', 'Orange', 'Yellow', 'Blue', 'Cyan'] as const
+/** The marker colours of the Markers panel's filter, as the stored words commands take and reads give. */
+export const MARKER_COLORS = ['green', 'rose', 'purple', 'mango', 'yellow', 'blue', 'teal'] as const
+
+/** What the editor shows for a marker colour's stored word: the marker colours by their marker names. */
+const MARKER_COLOR_LABELS: Readonly<Record<string, string>> = { green: 'Green', rose: 'Red', purple: 'Purple', mango: 'Orange', yellow: 'Yellow', blue: 'Blue', teal: 'Cyan' }
+
+/** A marker colour's label: the marker name of the seven, the label name (`iris` -> `Iris`) of the others. */
+export const markerColorLabel = (word: string) => MARKER_COLOR_LABELS[word] ?? (word ? word[0].toUpperCase() + word.slice(1) : word)
 
 /** The draft keys of the marker dialog, compared with a peer's change (`info.current`). */
 const MARKER_KEYS = ['name', 'comment', 'color', 'duration'] as const
@@ -132,9 +138,9 @@ const editMarker: DialogSpec = {
       width: 160,
       // The filter's seven, and the marker's own colour when it is another label's.
       options: (draft) => {
-        const listed = MARKER_COLORS.map((color) => [color, color] as const)
+        const listed = MARKER_COLORS.map((color) => [color, markerColorLabel(color)] as const)
         const own = text(infoOf(draft).color)
-        return own && !(MARKER_COLORS as readonly string[]).includes(own) ? [...listed, [own, own] as const] : listed
+        return own && !(MARKER_COLORS as readonly string[]).includes(own) ? [...listed, [own, markerColorLabel(own)] as const] : listed
       },
     },
   ],

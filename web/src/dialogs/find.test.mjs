@@ -143,7 +143,7 @@ test('the Timeline highlights every clip and marker Find matched, where the copy
           video: [{ id: 1, name: 'V1', items: [9, 10].map((clip, k) => ({ clip, item: 8, name: 'city', start: k * 2 * T, duration: 2 * T, sourceIn: 0, sourceOut: 2 * T, speed: 1 })) }],
           audio: [],
           selection,
-          markers: [{ id: 30, start: T, duration: 0, kind: 'Comment', name: 'city hall', comment: '', color: 'Green' }],
+          markers: [{ id: 30, start: T, duration: 0, kind: 'Comment', name: 'city hall', comment: '', color: 'green' }],
         },
       },
     })

@@ -537,7 +537,7 @@ test("a media item's stamp reaches the bins, so its thumbnails draw again when i
               name: 'bars.mp4',
               type: 'Movie',
               duration: 0,
-              label: 'Iris',
+              label: 'iris',
               stamp: '1234',
             },
             {
@@ -545,7 +545,7 @@ test("a media item's stamp reaches the bins, so its thumbnails draw again when i
               name: 'Sequence 01',
               type: 'Sequence',
               duration: 0,
-              label: 'Forest',
+              label: 'forest',
             },
           ],
         },

@@ -7,7 +7,7 @@ import { Placeholder } from './Placeholder'
 import { useDrawsPreview, usePreviewFilm, usePreviewState } from '../dialogs/usePreview'
 import { previewMarkers, type PreviewMark } from '../dialogs/previewViews'
 import type { PreviewCovers } from '../dialogs/preview'
-import { MARKER_COLORS } from '../dialogs/menu'
+import { MARKER_COLORS, markerColorLabel } from '../dialogs/menu'
 
 /** Upstream's `MARKER_FILTER`: each chip stands for the labels that share its marker colour. */
 const MARKER_FILTER = MARKER_COLORS
@@ -101,10 +101,10 @@ export function MarkersPanel({ markers: documentMarkers, sequence, fps, dropFram
               size="4xs"
               pressed={on}
               data-on={on ? 'true' : 'false'}
-              aria-label={t(on ? 'markers.filterShown' : 'markers.filterHidden', { color: phrase(label) })}
-              title={phrase('Show or hide {color} markers').replace('{color}', phrase(label))}
+              aria-label={t(on ? 'markers.filterShown' : 'markers.filterHidden', { color: phrase(markerColorLabel(label)) })}
+              title={phrase('Show or hide {color} markers').replace('{color}', phrase(markerColorLabel(label)))}
               data-kit-ui-id="control:markers.filter"
-              data-testid={`film-markers-filter-${label}`}
+              data-testid={`film-markers-filter-${markerColorLabel(label)}`}
               onClick={() => void invoke('marker.filterColors', { color: label, visible: !on })}
             />
           )

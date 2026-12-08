@@ -4361,8 +4361,8 @@ try {
         await row.dblclick()
         await kit.getByTestId('film-dialog-marker').waitFor({ timeout: 10000 })
       }
-      // The dialog lists the marker colours (the Markers filter's seven), so the Rose label is
-      // its Red, as the engine names a marker's colour (`Label::marker_name`).
+      // The dialog lists the marker colours (the Markers filter's seven) by their labels: Red is the
+      // stored word `rose`.
       const toRed = async () => kit.getByTestId('film-dialog-marker-color').selectOption('Red')
       let shownMarker = null
       const markerCancel = row
@@ -4384,7 +4384,7 @@ try {
         const red = (await markerNow())?.color
         await personUndo()
         const back = (await markerNow())?.color
-        step('the marker dialog\'s OK makes the marker Red in one history step, as previewed, and one undo restores its colour', markerOk.ok && red === 'Red' && back === marker.color && (await history()) === steps, JSON.stringify({ ...markerOk, red, back, was: marker.color }))
+        step('the marker dialog\'s OK makes the marker Red in one history step, as previewed, and one undo restores its colour', markerOk.ok && red === 'rose' && back === marker.color && (await history()) === steps, JSON.stringify({ ...markerOk, red, back, was: marker.color }))
       }
 
       // Flash Cue Marker: the named cue previews at the playhead in the Markers panel and on the

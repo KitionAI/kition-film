@@ -111,7 +111,7 @@ fn clip_json(s: &Session, it: &TrackItem, track: &str) -> Value {
         "clip": it.id.0,
         "name": it.name,
         "track": track,
-        "type": it.audio_mixing.as_ref().map(|e| e.kind.label()),
+        "type": it.audio_mixing.as_ref().map(|e| e.kind.id()),
         "settings": it.audio_mixing.as_ref().map(AudioMixing::to_value),
         "gainDb": it.gain_db,
         "volumeDb": level,
@@ -134,7 +134,7 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
     }
     kinds.dedup();
     let kind = match kinds.as_slice() {
-        [Some(k)] => json!(k.label()),
+        [Some(k)] => json!(k.id()),
         [None] | [] => Value::Null,
         _ => json!("mixed"),
     };
@@ -143,9 +143,9 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({
         "clips": out,
         "type": kind,
-        "presets": AudioType::ALL.iter().map(|t| (t.label().to_string(), json!(by_type(*t)))).collect::<serde_json::Map<_, _>>(),
-        "sections": AudioType::ALL.iter().map(|t| (t.label().to_string(), json!(t.sections().iter().map(|s| s.label()).collect::<Vec<_>>()))).collect::<serde_json::Map<_, _>>(),
-        "targets": AudioType::ALL.iter().map(|t| (t.label().to_string(), json!(s.prefs.audio.loudness_target(*t)))).collect::<serde_json::Map<_, _>>(),
+        "presets": AudioType::ALL.iter().map(|t| (t.id().to_string(), json!(by_type(*t)))).collect::<serde_json::Map<_, _>>(),
+        "sections": AudioType::ALL.iter().map(|t| (t.id().to_string(), json!(t.sections().iter().map(|s| s.word()).collect::<Vec<_>>()))).collect::<serde_json::Map<_, _>>(),
+        "targets": AudioType::ALL.iter().map(|t| (t.id().to_string(), json!(s.prefs.audio.loudness_target(*t)))).collect::<serde_json::Map<_, _>>(),
         "eqPresets": es::EQ_PRESETS.iter().map(|p| p.name).collect::<Vec<_>>(),
         "reverbPresets": es::REVERB_PRESETS.iter().map(|p| p.name).collect::<Vec<_>>(),
     }))
@@ -160,7 +160,7 @@ fn set_type(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({"clips": n, "type": t.label()}))
+    Ok(json!({"clips": n, "type": t.id()}))
 }
 
 fn clear_type(s: &mut Session, p: &Value) -> Result<Value> {
@@ -246,7 +246,7 @@ fn save_preset(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     });
-    Ok(json!({"name": name, "type": kind.label()}))
+    Ok(json!({"name": name, "type": kind.id()}))
 }
 
 fn delete_preset(s: &mut Session, p: &Value) -> Result<Value> {

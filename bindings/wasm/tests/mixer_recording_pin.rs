@@ -9,7 +9,7 @@ fn live_controls_and_recorded_gestures_change_the_declared_mode() {
     let before = doc.editor_state()["mode"].clone();
     doc.execute("mixer.touch", json!({"strip":strip,"lane":"volume","value":-6,"time":0})).unwrap();
     assert_ne!(doc.editor_state()["mode"], before, "Release consumes the held value");
-    doc.execute("mixer.setStrip", json!({"strip":strip,"mode":"Touch"})).unwrap();
+    doc.execute("mixer.setStrip", json!({"strip":strip,"mode":"touch"})).unwrap();
     doc.execute("mixer.recordStart", json!({"time":0})).unwrap();
     let before = doc.editor_state()["mode"].clone();
     doc.execute("mixer.touch", json!({"strip":strip,"lane":"volume","value":-9,"time":254_016_000})).unwrap();
@@ -26,7 +26,7 @@ fn stopping_a_pass_retains_recorded_lane_values_and_all_write_mode_assignments()
     let seen = doc.inspect().unwrap();
     let sequence = seen["sequence"]["id"].clone();
     let strip = seen["sequence"]["audio"][0]["id"].clone();
-    doc.execute("mixer.setStrip", json!({"strip":strip,"mode":"Touch"})).unwrap();
+    doc.execute("mixer.setStrip", json!({"strip":strip,"mode":"touch"})).unwrap();
     doc.execute("mixer.recordStart", json!({"time":0})).unwrap();
     doc.execute("mixer.touch", json!({"strip":strip,"lane":"volume","value":-9,"time":254_016_000})).unwrap();
     let under = doc.under("mixer.recordStop", &json!({"time":254_016_000_000i64})).unwrap().unwrap();

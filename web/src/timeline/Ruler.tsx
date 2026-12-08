@@ -15,12 +15,11 @@ const RENDER: Record<RenderSpan['state'], { color: string; tip: string }> = {
   green: { color: '#2d9d78', tip: 'Rendered preview' },
 }
 
-/** `Color::marker_rgb`: a marker's colour by its label name. */
+/** `Color::marker_rgb`: a marker's colour by its label's stored word. */
 export function markerColor(name: string) {
-  switch (name.toLowerCase()) {
+  switch (name) {
     case 'rose':
     case 'magenta':
-    case 'red':
       return '#c13c3d'
     case 'purple':
     case 'violet':
@@ -29,7 +28,6 @@ export function markerColor(name: string) {
     case 'mango':
     case 'brown':
     case 'tan':
-    case 'orange':
       return '#da7639'
     case 'yellow':
       return '#c9a344'
@@ -39,7 +37,6 @@ export function markerColor(name: string) {
       return '#568bf4'
     case 'teal':
     case 'caribbean':
-    case 'cyan':
       return '#72f0d7'
     default:
       return '#758542'

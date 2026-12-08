@@ -45,7 +45,7 @@ for (const interruption of ['project', 'sequence']) {
 test('F49 stale audio automation cannot write reused project IDs; a fresh pass writes one undoable set of keyframes', async ({ film }) => {
   await film.open()
   await newProject(film)
-  await film.command('mixer.setStrip', { strip: 'A1', mode: 'Latch' })
+  await film.command('mixer.setStrip', { strip: 'A1', mode: 'latch' })
   await film.command('mixer.recordStart', { time: 0 })
   await film.command('mixer.touch', { strip: 'A1', lane: 'volume', value: -12, time: 0 })
   await newProject(film)
@@ -56,7 +56,7 @@ test('F49 stale audio automation cannot write reused project IDs; a fresh pass w
   await film.command('mixer.recordStop', { time: TICKS })
   expect(await film.command('mixer.inspect')).toEqual(before)
   expect(await film.history()).toEqual(history)
-  await film.command('mixer.setStrip', { strip: 'A1', mode: 'Latch' })
+  await film.command('mixer.setStrip', { strip: 'A1', mode: 'latch' })
   const freshHistory = await film.history()
   await film.command('mixer.recordStart', { time: 0 })
   await film.command('mixer.touch', { strip: 'A1', lane: 'volume', value: -6, time: 0 })

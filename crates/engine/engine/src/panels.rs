@@ -193,7 +193,7 @@ pub fn metadata_fields(p: &Project, id: ItemId) -> Vec<Field> {
     let mut out = Vec::new();
     let mut add = |section, name: &str, value: String, editable| out.push(Field { section, name: name.to_string(), value, editable });
     add("Clip", "Name", it.name.clone(), true);
-    add("Clip", "Label", it.label.name().to_string(), true);
+    add("Clip", "Label", it.label.word().to_string(), true);
     add("Clip", "Media Type", it.type_label().to_string(), false);
     let col = |c: &str| kition_film_project::find::column_text(p, it, c);
     add("Clip", "Frame Rate", col("Frame Rate"), false);
@@ -299,8 +299,8 @@ fn metadata_set(s: &mut Session, p: &Value) -> Result<Value> {
         if k.trim().is_empty() {
             return Err(bad("metadata.set", "empty field name"));
         }
-        if k.eq_ignore_ascii_case("label") && Label::from_name(v).is_none() {
-            return Err(bad("metadata.set", format!("unknown label `{v}`")));
+        if k.eq_ignore_ascii_case("label") && Label::from_word(v).is_none() {
+            return Err(bad("metadata.set", format!("unknown label `{v}`: one of {}", Label::words())));
         }
         if k.eq_ignore_ascii_case("name") && v.trim().is_empty() {
             return Err(bad("metadata.set", "the name cannot be empty"));
@@ -313,7 +313,7 @@ fn metadata_set(s: &mut Session, p: &Value) -> Result<Value> {
         let it = s.project.item(id).ok_or_else(|| bad("metadata.set", "no such item"))?;
         changes.iter().all(|(k, v)| match k.to_ascii_lowercase().as_str() {
             "name" => it.name == *v,
-            "label" => Label::from_name(v) == Some(it.label),
+            "label" => Label::from_word(v) == Some(it.label),
             _ => it.metadata.get(k).map(String::as_str).unwrap_or("") == v.as_str(),
         })
     };
@@ -323,7 +323,7 @@ fn metadata_set(s: &mut Session, p: &Value) -> Result<Value> {
             for (k, v) in &changes {
                 match k.to_ascii_lowercase().as_str() {
                     "name" => it.name = v.trim().to_string(),
-                    "label" => it.label = Label::from_name(v).unwrap_or(it.label),
+                    "label" => it.label = Label::from_word(v).unwrap_or(it.label),
                     _ if v.is_empty() => {
                         it.metadata.remove(k);
                     }
@@ -336,7 +336,7 @@ fn metadata_set(s: &mut Session, p: &Value) -> Result<Value> {
         })?;
     }
     let it = s.project.item(id).ok_or_else(|| bad("metadata.set", "no such item"))?;
-    Ok(json!({"item": id.0, "name": it.name, "label": it.label.name(), "metadata": it.metadata, "changed": !unchanged}))
+    Ok(json!({"item": id.0, "name": it.name, "label": it.label.word(), "metadata": it.metadata, "changed": !unchanged}))
 }
 
 // ------------------------------------------------------------------------------------ registry

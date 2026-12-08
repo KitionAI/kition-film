@@ -71,9 +71,9 @@ async fn field_pairs(commands: &[&str], explicit: bool) {
             } else if command == "clip.enable" {
                 json!({"command":command,"params":{"clips":[clip.0]}})
             } else if !explicit {
-                json!({"command":command,"params":if command == "edit.label" {json!({"label":"Violet"})} else {json!({})}})
+                json!({"command":command,"params":if command == "edit.label" {json!({"label":"violet"})} else {json!({})}})
             } else if command == "edit.label" {
-                json!({"command":command,"on":[clip.0],"params":{"label":"Violet"}})
+                json!({"command":command,"on":[clip.0],"params":{"label":"violet"}})
             } else {
                 json!({"command":command,"params":{"clips":[clip.0]}})
             };

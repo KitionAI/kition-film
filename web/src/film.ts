@@ -235,7 +235,7 @@ export function describe(info: KitEngineInfo): FilmInfo {
       link: item.link ?? null,
       enabled: item.enabled ?? true,
       gainDb: item.gainDb ?? 0,
-      label: item.label ?? 'Violet',
+      label: item.label ?? 'violet',
       selected: selection.includes(item.clip ?? -1),
       effects: (item.effects ?? []).map((effect) => ({
         effect: effect.effect ?? '',

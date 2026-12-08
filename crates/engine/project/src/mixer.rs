@@ -100,8 +100,19 @@ impl AutomationMode {
             AutomationMode::Write => "Write",
         }
     }
-    pub fn from_name(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|m| m.label().eq_ignore_ascii_case(s))
+    /// The stored word (`off`, `read`, `latch`, `touch`, `write`): what commands take and reads give.
+    pub fn word(self) -> &'static str {
+        match self {
+            AutomationMode::Off => "off",
+            AutomationMode::Read => "read",
+            AutomationMode::Latch => "latch",
+            AutomationMode::Touch => "touch",
+            AutomationMode::Write => "write",
+        }
+    }
+    /// The mode whose stored word is `s` (exactly).
+    pub fn from_word(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|m| m.word() == s)
     }
     /// Plays stored automation.
     pub fn reads(self) -> bool {
@@ -141,8 +152,19 @@ impl InputMap {
             InputMap::Mono => "Mono",
         }
     }
-    pub fn from_name(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|m| m.label().eq_ignore_ascii_case(s))
+    /// The stored word (`stereo`, `left`, `right`, `swap`, `mono`): what commands take and reads give.
+    pub fn word(self) -> &'static str {
+        match self {
+            InputMap::Stereo => "stereo",
+            InputMap::Left => "left",
+            InputMap::Right => "right",
+            InputMap::Swap => "swap",
+            InputMap::Mono => "mono",
+        }
+    }
+    /// The input map whose stored word is `s` (exactly).
+    pub fn from_word(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|m| m.word() == s)
     }
 }
 
@@ -528,7 +550,7 @@ mod tests {
     #[test]
     fn mode_names_roundtrip() {
         for m in AutomationMode::ALL {
-            assert_eq!(AutomationMode::from_name(m.label()), Some(m));
+            assert_eq!(AutomationMode::from_word(m.word()), Some(m));
         }
         assert_eq!(AutomationMode::default(), AutomationMode::Read);
         assert!(!AutomationMode::Off.reads() && AutomationMode::Touch.writes() && !AutomationMode::Read.writes());

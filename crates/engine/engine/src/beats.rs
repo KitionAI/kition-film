@@ -147,7 +147,7 @@ fn detect_beats(s: &mut Session, p: &Value) -> Result<Value> {
         // one undo step, the marker.add way: comment markers, sorted by time
         let name = str_p(p, "name").unwrap_or("Beat").to_string();
         let color = match str_p(p, "color") {
-            Some(n) => Label::from_name(n).ok_or_else(|| bad(CMD, format!("unknown colour `{n}`")))?,
+            Some(n) => Label::from_word(n).ok_or_else(|| bad(CMD, format!("`color` got `{n}`: one of {}", Label::words())))?,
             None => Label::Green,
         };
         let ids = s.edit_sequence("Add Beat Markers", |q, ctx, _| {

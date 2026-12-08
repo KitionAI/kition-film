@@ -876,20 +876,20 @@ fn markers_take_colour_names_and_seconds() {
     use kition_film_project::Label;
     let mut s = demo();
     let rate = s.sequence_rate();
-    let r = s.execute("marker.add", json!({"time": {"seconds": 3.4}, "color": "Red", "name": "Hit"})).unwrap();
+    let r = s.execute("marker.add", json!({"time": {"seconds": 3.4}, "color": "rose", "name": "Hit"})).unwrap();
     let id = r["marker"].as_u64().unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == id).unwrap().clone();
-    assert_eq!(m.color, Label::Rose, "Red is the red marker colour");
+    assert_eq!(m.color, Label::Rose, "rose is the red marker colour");
     assert_eq!(m.start, rate.snap(Tick::from_seconds_f64(3.4)), "seconds land on a frame");
     assert_eq!(m.color.marker_rgb(), [0xc1, 0x3c, 0x3d]);
     for (name, want) in [
-        ("orange", Label::Mango),
-        ("Cyan", Label::Teal),
-        ("Purple", Label::Purple),
-        ("Blue", Label::Blue),
-        ("Yellow", Label::Yellow),
-        ("Green", Label::Green),
-        ("Lavender", Label::Lavender),
+        ("mango", Label::Mango),
+        ("teal", Label::Teal),
+        ("purple", Label::Purple),
+        ("blue", Label::Blue),
+        ("yellow", Label::Yellow),
+        ("green", Label::Green),
+        ("lavender", Label::Lavender),
     ] {
         s.execute("marker.edit", json!({"marker": id, "color": name})).unwrap();
         let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == id).unwrap().clone();
@@ -897,13 +897,13 @@ fn markers_take_colour_names_and_seconds() {
     }
     let n = s.active_sequence().unwrap().markers.len();
     let err = s.execute("marker.add", json!({"time": {"seconds": 1}, "color": "Chartreuse"})).unwrap_err();
-    assert!(err.to_string().contains("Red"), "the error lists the colours: {err}");
+    assert!(err.to_string().contains("rose"), "the error lists the colours: {err}");
     assert_eq!(s.active_sequence().unwrap().markers.len(), n, "nothing was added");
     assert!(s.execute("marker.edit", json!({"marker": id, "color": "Chartreuse"})).is_err());
-    let r = s.execute("marker.addRange", json!({"time": {"seconds": 2}, "duration": {"seconds": 1.5}, "color": "Cyan"})).unwrap();
+    let r = s.execute("marker.addRange", json!({"time": {"seconds": 2}, "duration": {"seconds": 1.5}, "color": "teal"})).unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == r["marker"].as_u64().unwrap()).unwrap().clone();
     assert_eq!((m.start, m.duration, m.color), (rate.snap(Tick::from_seconds_f64(2.0)), rate.snap_nearest(Tick::from_seconds_f64(1.5)), Label::Teal));
-    let r = s.execute("marker.addChapter", json!({"time": {"seconds": 5}, "color": "Orange"})).unwrap();
+    let r = s.execute("marker.addChapter", json!({"time": {"seconds": 5}, "color": "mango"})).unwrap();
     assert!(r["marker"].is_u64());
     assert!(s.execute("marker.addFlashCue", json!({"time": {"seconds": 6}, "color": "nope"})).is_err());
 }

@@ -476,7 +476,7 @@ impl SourceView {
         json!({
             "item": self.item.0, "media": self.media.0, "start": self.start.0, "end": self.end.0, "fps": self.rate.as_f64(),
             "playhead": playhead.0, "markIn": self.mark_in.map(|t| t.0), "markOut": self.mark_out.map(|t| t.0),
-            "markers": self.markers.iter().map(|m| json!({"id": m.id.0, "start": m.start.0, "name": m.name, "duration": m.duration.0, "color": m.color.name()})).collect::<Vec<_>>(),
+            "markers": self.markers.iter().map(|m| json!({"id": m.id.0, "start": m.start.0, "name": m.name, "duration": m.duration.0, "color": m.color.word()})).collect::<Vec<_>>(),
             "subclip": self.subclip.map(|(r, restrict)| json!({"start": r.start.0, "end": r.end().0, "restrictTrims": restrict})),
         })
     }
@@ -938,7 +938,7 @@ fn apply_label(s: &mut Session, p: &Value, l: Label) -> Result<Value> {
         }
         Ok(n)
     })?;
-    Ok(json!({"label": l.name(), "labelled": n}))
+    Ok(json!({"label": l.word(), "labelled": n}))
 }
 
 fn select_label_group(s: &mut Session, _: &Value) -> Result<Value> {

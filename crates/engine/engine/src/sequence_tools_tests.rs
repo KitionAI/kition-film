@@ -385,7 +385,7 @@ fn range_and_chapter_markers() {
     let id = s.execute("marker.addRange", json!({})).unwrap()["marker"].as_u64().unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == id).unwrap().clone();
     assert_eq!((m.start, m.duration), (f(&s, 24), f(&s, 24)), "one second");
-    s.execute("marker.addRange", json!({"duration": s.sequence_rate().tick_of(10).0, "color": "Rose"})).unwrap();
+    s.execute("marker.addRange", json!({"duration": s.sequence_rate().tick_of(10).0, "color": "rose"})).unwrap();
     assert!(!s.is_enabled("marker.addRangeInOut"));
     s.execute("marker.markIn", json!({"frame": 48})).unwrap();
     s.execute("marker.markOut", json!({"frame": 71})).unwrap();
@@ -397,7 +397,7 @@ fn range_and_chapter_markers() {
     assert_eq!((m.kind, m.name.as_str(), m.start), (MarkerKind::Chapter, "Chapter 1", f(&s, 100)));
     // colour filter + Show All Marker Colors
     assert!(!s.is_enabled("marker.showAllMarkerColors"));
-    s.execute("marker.filterColors", json!({"color": "Rose", "visible": false})).unwrap();
+    s.execute("marker.filterColors", json!({"color": "rose", "visible": false})).unwrap();
     assert_eq!(s.state.hidden_marker_colors, vec![Label::Rose]);
     s.execute("marker.showAllMarkerColors", json!({})).unwrap();
     assert!(s.state.hidden_marker_colors.is_empty());

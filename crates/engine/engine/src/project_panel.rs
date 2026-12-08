@@ -362,7 +362,7 @@ pub fn cell(p: &Project, it: &ProjectItem, column: &str) -> (String, SortKey) {
     };
     match column {
         "Name" => text(it.name.clone()),
-        "Label" => text(it.label.name().to_string()),
+        "Label" => text(it.label.word().to_string()),
         "Media Type" => text(it.type_label().to_string()),
         "Frame Rate" if has_v => (format!("{} fps", rate.label()), SortKey::Num(rate.num as f64 / rate.den.max(1) as f64)),
         "Frame Rate" => (String::new(), SortKey::Num(0.0)),
@@ -1151,7 +1151,7 @@ fn item_row(rc: &Rows, it: &ProjectItem, depth: usize) -> Value {
         _ => Tick::ZERO,
     };
     json!({
-        "item": it.id.0, "name": it.name, "label": it.label.name(), "depth": depth, "cells": cells,
+        "item": it.id.0, "name": it.name, "label": it.label.word(), "depth": depth, "cells": cells,
         "type": it.type_label(), "kind": kind, "icon": icon,
         "start": start.0, "duration": it.duration().0, "frame": media.map_or_else(|| it.frame_rate(), |m| m.frame_rate()).frame_duration().0,
         "poster": crate::keyboard::poster_frame(it).map(|t| t.0),

@@ -23,8 +23,8 @@ const settings = (tab, current = { ...general, ingest }) => ({
 })
 const answers = { 'file.projectSettings.general': settings('general'), 'project.ingestSettings': settings('ingest') }
 const markers = [
-  { id: 41, start: 2, duration: 0, kind: 'Comment', name: 'Cue', comment: 'note', color: 'Green' },
-  { id: 42, start: 5, duration: 1.5, kind: 'Comment', name: '', comment: '', color: 'Iris' },
+  { id: 41, start: 2, duration: 0, kind: 'Comment', name: 'Cue', comment: 'note', color: 'green' },
+  { id: 42, start: 5, duration: 1.5, kind: 'Comment', name: '', comment: '', color: 'iris' },
 ]
 const film = { fps: 24, activeSequence: 1, name: 'Sequence 01', playhead: 5, selection: [7], tracks: [{ id: 2, kind: 'video', clips: [{ id: 7, item: 9, name: 'bars.mp4' }] }], markers, root: { id: 1, name: 'root', children: [{ item: 9, name: 'bars.mp4', type: 'Movie' }, { item: 12, name: 'tone.wav', type: 'Audio' }] } }
 const context = ({ reads = answers, on = film, params = {}, command, projectSelection = [], asks = {} } = {}) => ({
@@ -155,23 +155,23 @@ test('the marker dialog opens on the marker a Markers row names (or the one at t
   assert.equal(routeOf('marker.edit', { marker: 41, name: 'X' }, 'markers'), 'session')
   const draft = await opened('marker.edit', context({ params: { marker: 41 } }))
   assert.equal(draft.marker, 41)
-  assert.deepEqual([draft.name, draft.comment, draft.color, draft.duration], ['Cue', 'note', 'Green', 0])
+  assert.deepEqual([draft.name, draft.comment, draft.color, draft.duration], ['Cue', 'note', 'green', 0])
   const [step] = await ok(
     'marker.edit',
     [
       ['name', 'Cue 2'],
       ['comment', 'two lines\nhere'],
-      ['color', 'Rose'],
+      ['color', 'rose'],
       ['duration', 2],
     ],
     context({ params: { marker: 41 } }),
   )
-  assert.deepEqual(step, { command: 'marker.edit', params: { marker: 41, name: 'Cue 2', comment: 'two lines\nhere', color: 'Rose', duration: { seconds: 2 } } })
+  assert.deepEqual(step, { command: 'marker.edit', params: { marker: 41, name: 'Cue 2', comment: 'two lines\nhere', color: 'rose', duration: { seconds: 2 } } })
   // No marker named: the one at the playhead (5 s), its own colour listed though the filter's seven lack it.
   const at = await opened('marker.edit')
   assert.equal(at.marker, 42)
   const colors = rowsOf('marker.edit').get('color').options(at, context())
-  assert.deepEqual(colors.map(([value]) => value), [...MARKER_COLORS, 'Iris'])
+  assert.deepEqual(colors.map(([value]) => value), [...MARKER_COLORS, 'iris'])
   await assert.rejects(() => opened('marker.edit', context({ on: { ...film, playhead: 3 } })), /no marker at the playhead/)
 })
 
@@ -180,10 +180,10 @@ test("the marker dialog rebases on a peer's change to a field left alone, and ke
   assert.equal(edit.rebase, true)
   const ctx = context({ params: { marker: 41 } })
   const draft = setAll('marker.edit', await opened('marker.edit', ctx), [['name', 'Mine']], ctx)
-  const peer = context({ params: { marker: 41 }, on: { ...film, markers: [{ ...markers[0], name: 'Theirs', color: 'Blue' }, markers[1]] } })
+  const peer = context({ params: { marker: 41 }, on: { ...film, markers: [{ ...markers[0], name: 'Theirs', color: 'blue' }, markers[1]] } })
   const rebased = rebaseDraft(edit, draft, await opened('marker.edit', peer))
   assert.equal(rebased.name, 'Mine')
-  assert.equal(rebased.color, 'Blue')
+  assert.equal(rebased.color, 'blue')
 })
 
 // ---- Update Metadata
@@ -298,23 +298,23 @@ test("the safe margins draw the project's areas (upstream's 90% and 80% by defau
 // ---- the Source monitor's bar
 
 test("the Source monitor's bar draws a preview's markers of the item it shows: added and changed outlined; others it leaves to the strip", () => {
-  const view = { item: 9, media: 9, markers: [{ start: 2 * T, color: 'Green' }] }
+  const view = { item: 9, media: 9, markers: [{ start: 2 * T, color: 'green' }] }
   const diff = {
     markers: {
       added: [
-        { id: 70, owner: 9, ownerKind: 'item', start: 1 * T, duration: 0, name: 'Scene Edit', color: 'Green' },
-        { id: 71, owner: 33, ownerKind: 'item', start: 3 * T, color: 'Green' },
-        { id: 72, owner: 1, ownerKind: 'sequence', sequence: 1, start: 3 * T, color: 'Green' },
+        { id: 70, owner: 9, ownerKind: 'item', start: 1 * T, duration: 0, name: 'Scene Edit', color: 'green' },
+        { id: 71, owner: 33, ownerKind: 'item', start: 3 * T, color: 'green' },
+        { id: 72, owner: 1, ownerKind: 'sequence', sequence: 1, start: 3 * T, color: 'green' },
       ],
       removed: [{ id: 73, owner: 9, ownerKind: 'item' }],
-      changed: [{ id: 74, owner: 9, ownerKind: 'item', start: 4 * T, color: 'Rose', fields: ['color'] }],
+      changed: [{ id: 74, owner: 9, ownerKind: 'item', start: 4 * T, color: 'rose', fields: ['color'] }],
     },
   }
   const { markers: drawn, covers } = sourcePreviewMarkers(view, diff)
   assert.deepEqual(drawn, [
-    { start: 2 * T, color: 'Green' },
-    { start: 1 * T, color: 'Green', mark: 'added' },
-    { start: 4 * T, color: 'Rose', mark: 'changed' },
+    { start: 2 * T, color: 'green' },
+    { start: 1 * T, color: 'green', mark: 'added' },
+    { start: 4 * T, color: 'rose', mark: 'changed' },
   ])
   assert.equal(covers('markers', diff.markers.added[0]), true)
   assert.equal(covers('markers', diff.markers.added[1]), false, "another item's")

@@ -217,12 +217,12 @@ test("every id upstream's Metadata Display and view preset dialogs register has 
 test("a column change previews in the List view without marking every row changed: a cell of a column one side does not show is no change", () => {
   const row = (item, cells) => ({ item, name: `item ${item}`, depth: 0, cells })
   const doc = [row(8, { 'Frame Rate': '25', 'Media Duration': '00:00:04:00' }), row(9, { 'Frame Rate': '30', 'Media Duration': '00:00:02:00' })]
-  const shown = [row(8, { 'Frame Rate': '25', Label: 'Violet' }), row(9, { 'Frame Rate': '30', Label: 'Iris' })]
+  const shown = [row(8, { 'Frame Rate': '25', Label: 'violet' }), row(9, { 'Frame Rate': '30', Label: 'iris' })]
   const { rows, marks } = previewProjectRows(doc, shown, { items: { added: [], removed: [], changed: [] } })
   assert.equal(marks.size, 0)
   // The preview's own rows, which carry the new column's cells.
   assert.equal(rows[0], shown[0])
-  assert.equal(rows[0].cells.Label, 'Violet')
+  assert.equal(rows[0].cells.Label, 'violet')
   // A cell both show that differs is still a change.
   const renamed = previewProjectRows(doc, [row(8, { 'Frame Rate': '50' }), doc[1]], null)
   assert.deepEqual(renamed.marks.get('i8'), { mark: 'changed', cells: 'Frame Rate' })

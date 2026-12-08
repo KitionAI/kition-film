@@ -998,5 +998,5 @@ fn filter_colors(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         return Err(bad("marker.filterColors", "need `hidden` or `color`"));
     }
-    Ok(json!({"hidden": s.state.hidden_marker_colors.iter().map(|c| c.name()).collect::<Vec<_>>()}))
+    Ok(json!({"hidden": s.state.hidden_marker_colors.iter().map(|c| c.word()).collect::<Vec<_>>()}))
 }

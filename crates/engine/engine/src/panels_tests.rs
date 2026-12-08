@@ -53,7 +53,7 @@ fn metadata_edits_are_undoable_and_saved_in_the_project() {
     assert_eq!(s.history.undo.len(), undo0 + 1);
     assert_eq!(s.history.undo.last().unwrap().0, "Edit Metadata");
     // several fields in one step, including the name and the label
-    s.execute("metadata.set", json!({"item": id.0, "fields": {"Scene": "12", "Shot": "4B", "Name": "Hero Shot", "Label": "Mango"}})).unwrap();
+    s.execute("metadata.set", json!({"item": id.0, "fields": {"Scene": "12", "Shot": "4B", "Name": "Hero Shot", "Label": "mango"}})).unwrap();
     assert_eq!(s.history.undo.len(), undo0 + 2);
     let it = s.project.item(id).unwrap();
     assert_eq!((it.name.as_str(), it.label, it.metadata["Scene"].as_str(), it.metadata["Shot"].as_str()), ("Hero Shot", Label::Mango, "12", "4B"));

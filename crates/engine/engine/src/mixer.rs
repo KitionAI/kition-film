@@ -557,8 +557,25 @@ fn set_keyframe(p: &mut Param, t: Tick, v: f64, hold: bool) {
     }
 }
 
-fn mode_p(p: &Value) -> Option<AutomationMode> {
-    str_p(p, "mode").and_then(AutomationMode::from_name)
+/// The `mode` parameter: an automation mode's word. `Ok(None)` when it is not given; anything else
+/// than one of the words is an error that lists them.
+fn mode_p(p: &Value, cmd: &str) -> Result<Option<AutomationMode>> {
+    let Some(given) = p.get("mode") else { return Ok(None) };
+    given
+        .as_str()
+        .and_then(AutomationMode::from_word)
+        .map(Some)
+        .ok_or_else(|| bad(cmd, format!("`mode` got {given}: one of {}", AutomationMode::ALL.map(AutomationMode::word).join(", "))))
+}
+
+/// The `inputMap` parameter, as [`mode_p`].
+fn input_map_p(p: &Value, cmd: &str) -> Result<Option<InputMap>> {
+    let Some(given) = p.get("inputMap") else { return Ok(None) };
+    given
+        .as_str()
+        .and_then(InputMap::from_word)
+        .map(Some)
+        .ok_or_else(|| bad(cmd, format!("`inputMap` got {given}: one of {}", InputMap::ALL.map(InputMap::word).join(", "))))
 }
 
 pub(crate) fn channels_name(c: AudioChannels) -> &'static str {
@@ -607,14 +624,14 @@ pub fn strip_json(s: &Session, seq: &Sequence, id: TrackId, t: Tick) -> Value {
         "name": tr.name,
         "kind": kind,
         "channels": channels_name(tr.channels),
-        "mode": tr.mixer.mode.label(),
+        "mode": tr.mixer.mode.word(),
         "volumeDb": tr.volume_db,
         "pan": tr.pan,
         "muted": tr.muted,
         "solo": tr.solo,
         "recordArm": tr.mixer.record_arm,
         "soloSafe": tr.mixer.solo_safe,
-        "inputMap": tr.mixer.input_map.label(),
+        "inputMap": tr.mixer.input_map.word(),
         "output": tr.mixer.output.map(|o| strip_label(seq, o)).unwrap_or_else(|| if id == MASTER_STRIP { String::new() } else { "Mix".into() }),
         "inserts": tr.effects.iter().enumerate().map(|(i, e)| json!({"slot": i, "effect": e.effect, "name": e.def().map(|d| d.name).unwrap_or(""), "enabled": e.enabled, "postFader": e.post_fader, "params": insert_params(e)})).collect::<Vec<_>>(),
         "sends": tr.mixer.sends.iter().enumerate().map(|(i, sd)| json!({"send": i, "target": strip_label(seq, sd.target), "levelDb": sd.level_db, "pan": sd.pan, "preFader": sd.pre_fader, "muted": sd.muted})).collect::<Vec<_>>(),
@@ -633,10 +650,10 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({
         "strips": strips,
         "recording": s.mixrec.active(),
-        "gestures": s.mixrec.gestures.iter().map(|g| json!({"strip": strip_label(seq, g.strip), "lane": g.lane, "mode": g.mode.label(), "touching": g.touching, "points": g.points.len(), "value": g.value()})).collect::<Vec<_>>(),
+        "gestures": s.mixrec.gestures.iter().map(|g| json!({"strip": strip_label(seq, g.strip), "lane": g.lane, "mode": g.mode.word(), "touching": g.touching, "points": g.points.len(), "value": g.value()})).collect::<Vec<_>>(),
         "latencySamples": kition_film_render::mixer::graph_latency(seq),
         "automatchTime": s.prefs.audio.automatch_time,
-        "clipModes": seq.audio_tracks.iter().map(|t| json!({"track": strip_label(seq, t.id), "mode": clip_mode(s, t.id).label()})).collect::<Vec<_>>(),
+        "clipModes": seq.audio_tracks.iter().map(|t| json!({"track": strip_label(seq, t.id), "mode": clip_mode(s, t.id).word()})).collect::<Vec<_>>(),
     }))
 }
 
@@ -659,6 +676,8 @@ fn set_strip(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
     };
+    let mode = mode_p(p, "mixer.setStrip")?;
+    let input_map = input_map_p(p, "mixer.setStrip")?;
     let p = p.clone();
     s.edit_sequence("Track Mixer Settings", move |q, _, _| {
         q.with_strip_mut(id, |t| {
@@ -683,10 +702,10 @@ fn set_strip(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(v) = bool_p(&p, "soloSafe") {
                 t.mixer.solo_safe = v;
             }
-            if let Some(m) = mode_p(&p) {
+            if let Some(m) = mode {
                 t.mixer.mode = m;
             }
-            if let Some(m) = str_p(&p, "inputMap").and_then(InputMap::from_name) {
+            if let Some(m) = input_map {
                 t.mixer.input_map = m;
             }
             if let Some(c) = str_p(&p, "channels").and_then(channels_from) {
@@ -1195,7 +1214,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Track Mixer Settings",
             &[],
             None,
-            r#"{"strip":"A1"|"S1"|"Mix"|id,"name":str?,"volumeDb":f64?,"pan":f64?,"muted":bool?,"solo":bool?,"recordArm":bool?,"soloSafe":bool?,"mode":"Off|Read|Latch|Touch|Write"?,"output":"Mix"|"S1"?,"inputMap":"Stereo|Left|Right|Swap|Mono"?,"channels":"Mono|Stereo|5.1"?}"#,
+            r#"{"strip":"A1"|"S1"|"Mix"|id,"name":str?,"volumeDb":f64?,"pan":f64?,"muted":bool?,"solo":bool?,"recordArm":bool?,"soloSafe":bool?,"mode":"off|read|latch|touch|write"?,"output":"Mix"|"S1"?,"inputMap":"stereo|left|right|swap|mono"?,"channels":"Mono|Stereo|5.1"?}"#,
             has_seq,
             set_strip,
             true,
@@ -1293,13 +1312,14 @@ pub fn commands() -> Vec<CommandSpec> {
             "Audio Clip Mixer Automation Mode",
             &[],
             None,
-            r#"{"track":"A1"|id,"mode":"Off|Read|Latch|Touch|Write"}"#,
+            r#"{"track":"A1"|id,"mode":"off|read|latch|touch|write"}"#,
             has_seq,
             |s, p| {
                 let id = clip_track_p(s, p, "clipMixer.setMode")?;
-                let m = mode_p(p).ok_or_else(|| bad("clipMixer.setMode", "need `mode` (Off, Read, Latch, Touch, Write)"))?;
+                let m =
+                    mode_p(p, "clipMixer.setMode")?.ok_or_else(|| bad("clipMixer.setMode", "need `mode`: one of off, read, latch, touch, write"))?;
                 s.state.clip_mixer_modes.insert(id.0, m);
-                Ok(json!({"track": id.0, "mode": m.label()}))
+                Ok(json!({"track": id.0, "mode": m.word()}))
             },
             false,
         ),

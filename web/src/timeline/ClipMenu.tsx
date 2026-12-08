@@ -65,7 +65,7 @@ export function ClipMenu({ at, onClose, film, labels, clip, invoke, query, phras
               return (
                 <SubMenu key={command} label={label} path="Edit/Label">
                   {LABELS.map((row) => (
-                    <MenuItem key={row.key} label={phrase(labels?.colors[row.key]?.name ?? row.name)} uiId={`command:${LABEL_ROW}${row.key}`} testId={`film-clip-menu-label-${row.key}`} onSelect={() => void invoke('edit.label', { label: row.name })} />
+                    <MenuItem key={row.key} label={phrase(labels?.colors[row.key]?.name ?? row.name)} uiId={`command:${LABEL_ROW}${row.key}`} testId={`film-clip-menu-label-${row.key}`} onSelect={() => void invoke('edit.label', { label: row.key })} />
                   ))}
                 </SubMenu>
               )

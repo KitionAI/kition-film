@@ -132,7 +132,7 @@ async fn agent_runs_restore_marker_and_multicamera_switches() {
         ("sequence.showThroughEdits", json!({})),
         ("marker.rippleSequenceMarkers", json!({})),
         ("marker.copyPasteIncludesSequenceMarkers", json!({})),
-        ("marker.filterColors", json!({"color":"Red"})),
+        ("marker.filterColors", json!({"color":"rose"})),
         ("multicam.audioFollowsVideo", json!({})),
         ("multicam.selectionTopDown", json!({})),
         ("multicam.showPreviewMonitor", json!({})),
@@ -212,15 +212,15 @@ async fn agent_runs_restore_the_persons_clip_mixer_modes() {
             view.kit_id,
             &view.document_id,
             "clipMixer.setMode",
-            json!({"track":"A1","mode":"Touch"}).as_object().unwrap().clone(),
+            json!({"track":"A1","mode":"touch"}).as_object().unwrap().clone(),
         )
         .await
         .unwrap()
         .result
         .unwrap();
-    f.ok("run", json!({"steps":[{"command":"clipMixer.setMode","params":{"track":"A1","mode":"Off"}}]})).await;
+    f.ok("run", json!({"steps":[{"command":"clipMixer.setMode","params":{"track":"A1","mode":"off"}}]})).await;
     let actual =
         f.kits.execute(kition_kits::Caller::User, view.kit_id, &view.document_id, "mixer.inspect", Default::default()).await.unwrap().result.unwrap();
-    assert_eq!(actual["clipModes"][0]["mode"], "Touch", "the agent's clip mixer mode leaked: {actual}");
+    assert_eq!(actual["clipModes"][0]["mode"], "touch", "the agent's clip mixer mode leaked: {actual}");
     f.shutdown().await;
 }

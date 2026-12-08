@@ -290,30 +290,10 @@ pub(crate) fn tick_p(p: &Value, k: &str) -> Option<Tick> {
     p.get(k).and_then(Value::as_i64).map(Tick)
 }
 
-/// A marker colour: a marker colour name (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or a
-/// label name (Violet, Iris, …), any case. An unknown name is an error naming the colours: a
-/// marker never silently becomes Green.
+/// A marker colour: a label's stored word (`rose`, `violet`, …). An unknown word is an error naming
+/// the words: a marker never silently becomes green.
 pub(crate) fn marker_color(name: &str, cmd: &str) -> Result<Label> {
-    const MARKER: [(&str, Label); 7] = [
-        ("Red", Label::Rose),
-        ("Orange", Label::Mango),
-        ("Yellow", Label::Yellow),
-        ("Green", Label::Green),
-        ("Cyan", Label::Teal),
-        ("Blue", Label::Blue),
-        ("Purple", Label::Purple),
-    ];
-    let name = name.trim();
-    MARKER.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, l)| *l).or_else(|| Label::from_name(name)).ok_or_else(|| {
-        bad(
-            cmd,
-            format!(
-                "unknown marker colour `{name}`: {} or a label colour ({})",
-                MARKER.map(|(n, _)| n).join(", "),
-                Label::ALL.iter().map(|l| l.name()).collect::<Vec<_>>().join(", ")
-            ),
-        )
-    })
+    Label::from_word(name).ok_or_else(|| bad(cmd, format!("unknown marker colour `{name}`: one of {}", Label::words())))
 }
 
 /// The `color` parameter of a marker command ([`marker_color`]); `None` when it is not given.
@@ -1505,8 +1485,10 @@ fn build() -> Vec<CommandSpec> {
             })?;
             Ok(json!({"items": ids.iter().map(|i| i.0).collect::<Vec<_>>()}))
         }),
-        cmd!("edit.label", "Label", [], None, r#"{"label":"Violet|Iris|…"}"#, always, |s, p| {
-            let l = str_p(p, "label").and_then(Label::from_name).ok_or_else(|| bad("edit.label", "unknown label"))?;
+        cmd!("edit.label", "Label", [], None, r#"{"label":"violet|iris|…"}"#, always, |s, p| {
+            let l = str_p(p, "label")
+                .and_then(Label::from_word)
+                .ok_or_else(|| bad("edit.label", format!("`label` got {}: one of {}", p.get("label").unwrap_or(&Value::Null), Label::words())))?;
             let clips = s.state.selection.clone();
             let items = s.state.project_selection.clone();
             let seq = s.state.active_sequence;
@@ -4109,7 +4091,7 @@ pub fn inspect_project(s: &Session) -> Value {
             "children": b.children.iter().map(|c| match c {
                 kition_film_project::BinEntry::Item(i) => {
                     let it = p.item(*i);
-                    let mut child = json!({"item": i.0, "name": it.map(|x| x.name.clone()), "type": it.map(|x| x.type_label()), "duration": it.map(|x| x.duration().0), "label": it.map(|x| x.label.name())});
+                    let mut child = json!({"item": i.0, "name": it.map(|x| x.name.clone()), "type": it.map(|x| x.type_label()), "duration": it.map(|x| x.duration().0), "label": it.map(|x| x.label.word())});
                     if let Some(stamp) = it.and_then(|x| crate::project_panel::document_media_stamp(p, x)) {
                         child["stamp"] = json!(stamp);
                     }
@@ -4217,7 +4199,7 @@ pub fn inspect_sequence(s: &Session, id: ItemId, q: &kition_film_project::Sequen
                 "clip": i.id.0, "item": i.item.0, "name": i.name, "start": i.start.0, "duration": i.duration.0,
                 "sourceIn": i.source_in.0, "speed": i.speed, "reverse": i.reverse,
                 "end": i.end().0, "sourceOut": i.source_out().0, "gainDb": i.gain_db,
-                "enabled": i.enabled, "link": i.link, "label": i.label.name(), "timeInterpolation": i.time_interpolation.name(),
+                "enabled": i.enabled, "link": i.link, "label": i.label.word(), "timeInterpolation": i.time_interpolation.name(),
                 "frameHold": i.frame_hold.map(|t| json!({"mediaTime": t.0, "holdFilters": i.hold_filters})),
                 "effects": i.effects.iter().map(|e| json!({"effect": e.effect, "enabled": e.enabled, "masks": e.masks.len(), "params": e.params.iter().map(|(k, p)| (k.clone(), param_inspect(i, e, k, p))).collect::<serde_json::Map<_, _>>()})).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
@@ -4235,7 +4217,7 @@ pub fn inspect_sequence(s: &Session, id: ItemId, q: &kition_film_project::Sequen
         "in": q.mark_in.map(|t| t.0),
         "out": q.mark_out.map(|t| t.0),
         "split": q.split,
-        "markers": q.markers.iter().map(|m| json!({"id": m.id.0, "start": m.start.0, "duration": m.duration.0, "kind": m.kind, "name": m.name, "comment": m.comment, "color": m.color.marker_name()})).collect::<Vec<_>>(),
+        "markers": q.markers.iter().map(|m| json!({"id": m.id.0, "start": m.start.0, "duration": m.duration.0, "kind": m.kind, "name": m.name, "comment": m.comment, "color": m.color.word()})).collect::<Vec<_>>(),
         "video": q.video_tracks.iter().map(tr).collect::<Vec<_>>(),
         "audio": q.audio_tracks.iter().map(tr).collect::<Vec<_>>(),
         "selection": s.state.selection.iter().map(|c| c.0).collect::<Vec<_>>(),

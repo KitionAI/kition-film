@@ -100,17 +100,7 @@ impl Label {
         Label::Brown,
         Label::Yellow,
     ];
-    /// The colour as a marker names it: the marker colours (Red, Orange, Yellow, Green, Cyan,
-    /// Blue, Purple) by those names, the other labels by their label names.
-    pub fn marker_name(self) -> &'static str {
-        match self {
-            Label::Rose => "Red",
-            Label::Mango => "Orange",
-            Label::Teal => "Cyan",
-            other => other.name(),
-        }
-    }
-
+    /// The display name (the Label menu's): the editor and interchange files show it.
     pub fn name(self) -> &'static str {
         match self {
             Label::Violet => "Violet",
@@ -164,8 +154,41 @@ impl Label {
             _ => [0x75, 0x85, 0x42],
         }
     }
+    /// The display name, as an interchange file (FCP7 `label2`, FCPXML, EDL) writes it.
     pub fn from_name(s: &str) -> Option<Label> {
         Self::ALL.iter().copied().find(|l| l.name().eq_ignore_ascii_case(s))
+    }
+
+    /// The stored word (`rose`, `violet`): what the file stores, commands take and reads give.
+    pub fn word(self) -> &'static str {
+        match self {
+            Label::Violet => "violet",
+            Label::Iris => "iris",
+            Label::Caribbean => "caribbean",
+            Label::Lavender => "lavender",
+            Label::Cerulean => "cerulean",
+            Label::Forest => "forest",
+            Label::Rose => "rose",
+            Label::Mango => "mango",
+            Label::Purple => "purple",
+            Label::Blue => "blue",
+            Label::Teal => "teal",
+            Label::Magenta => "magenta",
+            Label::Tan => "tan",
+            Label::Green => "green",
+            Label::Brown => "brown",
+            Label::Yellow => "yellow",
+        }
+    }
+
+    /// The label whose stored word is `s` (exactly: no display names, no other case).
+    pub fn from_word(s: &str) -> Option<Label> {
+        Self::ALL.iter().copied().find(|l| l.word() == s)
+    }
+
+    /// The stored words, for an error that lists the allowed values.
+    pub fn words() -> String {
+        Self::ALL.iter().map(|l| l.word()).collect::<Vec<_>>().join(", ")
     }
 }
 

@@ -437,7 +437,7 @@ fn a_media_row_stamp_follows_its_file_offline_state_and_proxy() {
     assert!(first.0.is_string() && first.1.is_string(), "{first:?}");
     // another edit leaves both alone
     s.execute("project.select", json!({"items": [ids[1].0]})).unwrap();
-    s.execute("edit.label", json!({"label": "Rose"})).unwrap();
+    s.execute("edit.label", json!({"label": "rose"})).unwrap();
     assert_eq!((row(&mut s, ids[0]), inspected(&s, ids[0])), first);
     // made offline (the document's own change) both move; linked again, both are back
     let set_offline = |s: &mut Session, item: ItemId, offline: bool| {

@@ -55,7 +55,7 @@ export function SortIconsRows({ sort, run, phrase }: { sort: ProjectView['view']
 }
 
 const LABEL_ROW = 'edit.label.'
-/** Upstream's label rows (`Label::ALL`): the engine's name (`Violet`) and its key (`violet`). */
+/** Upstream's label rows (`Label::ALL`): the menu's name (`Violet`) and the stored word the command takes (`violet`). */
 const LABELS = FILM_MENUS.filter((row) => row.command.startsWith(LABEL_ROW) && row.path.join('/') === 'Edit/Label').map((row) => ({ name: row.label, key: row.command.slice(LABEL_ROW.length) }))
 
 /** A row upstream draws whose dialog the editor does not build: drawn, disabled. */
@@ -112,7 +112,7 @@ function ItemMenuRows({ row, invoke, phrase, labels, ui }: Omit<ItemMenuProps, '
       ) : null}
       <SubMenu label="Label" path="Label" uiId="control:project.itemMenu.label" testId="film-project-item-label">
         {LABELS.map((label) => (
-          <MenuItem key={label.key} label={phrase(labels?.colors[label.key]?.name ?? label.name)} uiId={`command:${LABEL_ROW}${label.key}`} testId={`film-project-item-label-${label.key}`} onSelect={() => then('edit.label', { label: label.name })} />
+          <MenuItem key={label.key} label={phrase(labels?.colors[label.key]?.name ?? label.name)} uiId={`command:${LABEL_ROW}${label.key}`} testId={`film-project-item-label-${label.key}`} onSelect={() => then('edit.label', { label: label.key })} />
         ))}
       </SubMenu>
       {row.file ? (

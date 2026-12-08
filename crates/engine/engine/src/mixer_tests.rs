@@ -68,7 +68,7 @@ impl Session {
 #[test]
 fn strip_settings_undo_redo_and_inspect() {
     let mut s = demo();
-    s.execute("mixer.setStrip", json!({"strip": "A1", "volumeDb": -6.0, "pan": -30.0, "mode": "Touch", "recordArm": true, "solo": true})).unwrap();
+    s.execute("mixer.setStrip", json!({"strip": "A1", "volumeDb": -6.0, "pan": -30.0, "mode": "touch", "recordArm": true, "solo": true})).unwrap();
     let t = a1(&s);
     assert_eq!((t.volume_db, t.pan, t.mixer.mode, t.mixer.record_arm, t.solo), (-6.0, -30.0, AutomationMode::Touch, true, true));
     s.execute("mixer.setStrip", json!({"strip": "Mix", "volumeDb": -3.0})).unwrap();
@@ -82,7 +82,7 @@ fn strip_settings_undo_redo_and_inspect() {
     let strips = v["strips"].as_array().unwrap();
     assert_eq!(strips.last().unwrap()["ref"], "Mix");
     assert_eq!(strips[0]["ref"], "A1");
-    assert_eq!(strips[0]["mode"], "Touch");
+    assert_eq!(strips[0]["mode"], "touch");
     // errors
     assert!(s.execute("mixer.setStrip", json!({"strip": "A99"})).is_err());
     assert!(s.execute("mixer.setValue", json!({"strip": "Mix", "lane": "pan", "value": 3})).is_err(), "Mix has no pan");
@@ -158,7 +158,7 @@ fn gesture(s: &mut Session, strip: &str, pts: &[(f64, f64)]) {
 #[test]
 fn touch_records_while_held_and_returns_over_automatch() {
     let mut s = demo();
-    set_mode(&mut s, "A1", "Touch");
+    set_mode(&mut s, "A1", "touch");
     s.execute("mixer.recordStart", json!({"time": 0})).unwrap();
     assert!(s.execute("mixer.recordStart", json!({})).is_err(), "already recording");
     // hold -10 dB from 1 s to 2 s (frames every 1/30 s)
@@ -186,7 +186,7 @@ fn touch_over_existing_automation_and_custom_automatch() {
     let mut s = demo();
     s.execute("prefs.set", json!({"key": "audio.automatchTime", "value": 2.0})).unwrap();
     s.execute("mixer.writeAutomation", json!({"strip": "A1", "points": [[0, -20.0], [sec(8.0), -20.0]]})).unwrap();
-    set_mode(&mut s, "A1", "Touch");
+    set_mode(&mut s, "A1", "touch");
     s.execute("mixer.recordStart", json!({"time": sec(0.5)})).unwrap();
     gesture(&mut s, "A1", &[(1.0, 0.0), (1.5, 0.0)]);
     s.execute("mixer.release", json!({"strip": "A1", "time": sec(1.5)})).unwrap();
@@ -202,7 +202,7 @@ fn touch_over_existing_automation_and_custom_automatch() {
 fn latch_holds_until_stop() {
     let mut s = demo();
     s.execute("mixer.writeAutomation", json!({"strip": "A1", "points": [[0, 0.0], [sec(8.0), 0.0]]})).unwrap();
-    set_mode(&mut s, "A1", "Latch");
+    set_mode(&mut s, "A1", "latch");
     s.execute("mixer.recordStart", json!({"time": 0})).unwrap();
     gesture(&mut s, "A1", &[(1.0, -4.0), (1.5, -8.0), (2.0, -12.0)]);
     s.execute("mixer.release", json!({"strip": "A1", "time": sec(2.0)})).unwrap();
@@ -218,7 +218,7 @@ fn latch_holds_until_stop() {
 fn write_overwrites_from_start_and_switches_to_touch() {
     let mut s = demo();
     s.execute("mixer.writeAutomation", json!({"strip": "A1", "points": [[0, -30.0], [sec(8.0), 0.0]]})).unwrap();
-    s.execute("mixer.setStrip", json!({"strip": "A1", "mode": "Write"})).unwrap();
+    s.execute("mixer.setStrip", json!({"strip": "A1", "mode": "write"})).unwrap();
     s.execute("mixer.recordStart", json!({"time": sec(2.0)})).unwrap();
     let start_val = -30.0 + 30.0 * 2.0 / 8.0;
     // untouched until 3 s: the fader's value at the start is written
@@ -234,7 +234,7 @@ fn write_overwrites_from_start_and_switches_to_touch() {
     assert!(a1(&s).lane_keyframes("pan").len() >= 2 && a1(&s).lane_keyframes("mute").len() >= 2);
     // the preference can keep Write
     s.execute("prefs.set", json!({"key": "audio.switchToTouchAfterWrite", "value": false})).unwrap();
-    s.execute("mixer.setStrip", json!({"strip": "A1", "mode": "Write"})).unwrap();
+    s.execute("mixer.setStrip", json!({"strip": "A1", "mode": "write"})).unwrap();
     s.execute("mixer.recordStart", json!({"time": sec(6.0)})).unwrap();
     s.execute("mixer.recordStop", json!({"time": sec(7.0)})).unwrap();
     assert_eq!(a1(&s).mixer.mode, AutomationMode::Write);
@@ -263,7 +263,7 @@ fn recorded_pass_plays_back_through_the_mix() {
     let mut s = demo();
     // only A1 (the demo has music on another track)
     s.execute("mixer.setStrip", json!({"strip": "A1", "solo": true})).unwrap();
-    set_mode(&mut s, "A1", "Latch");
+    set_mode(&mut s, "A1", "latch");
     s.execute("mixer.recordStart", json!({"time": 0})).unwrap();
     gesture(&mut s, "A1", &[(0.5, -96.0)]);
     s.execute("mixer.release", json!({"strip": "A1", "time": sec(0.5)})).unwrap();
@@ -391,9 +391,9 @@ fn clip_mixer_touch_writes_clip_keyframes_and_ramps_back() {
     let base = clip_level(&s, clip, t0);
     let kf0 = clip_level_kfs(&s, clip);
     let mid = Tick((t0.0 + t1.0) / 2);
-    assert!(s.execute("clipMixer.setMode", json!({"track": "Mix", "mode": "Touch"})).is_err(), "audio tracks only");
-    s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "Touch"})).unwrap();
-    assert_eq!(s.execute("mixer.inspect", json!({})).unwrap()["clipModes"][0]["mode"], "Touch");
+    assert!(s.execute("clipMixer.setMode", json!({"track": "Mix", "mode": "touch"})).is_err(), "audio tracks only");
+    s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "touch"})).unwrap();
+    assert_eq!(s.execute("mixer.inspect", json!({})).unwrap()["clipModes"][0]["mode"], "touch");
     let undo0 = s.history.undo.len();
     s.execute("mixer.recordStart", json!({"time": t0.0})).unwrap();
     // a dense linear fader move from 0 to −12 dB over [t0, mid], then let go
@@ -434,7 +434,7 @@ fn clip_mixer_latch_and_write_hold_until_stop() {
     let mid = Tick((t0.0 + t1.0) / 2);
     let base = clip_level(&s, clip, t0);
     // Latch: from the first touch, the last value holds until playback stops
-    s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "Latch"})).unwrap();
+    s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "latch"})).unwrap();
     s.execute("mixer.recordStart", json!({"time": t0.0})).unwrap();
     s.execute("clipMixer.touch", json!({"track": "A1", "lane": "volume", "value": -6.0, "time": mid.0})).unwrap();
     s.execute("clipMixer.release", json!({"track": "A1", "lane": "volume", "time": mid.0 + sec(0.1)})).unwrap();
@@ -444,7 +444,7 @@ fn clip_mixer_latch_and_write_hold_until_stop() {
     // Write: records from the start of playback (pan too), even without a touch
     let mut s = demo();
     let (clip, t0, t1) = a1_clip(&s);
-    s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "Write"})).unwrap();
+    s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "write"})).unwrap();
     let r = s.execute("mixer.recordStart", json!({"time": t0.0})).unwrap();
     assert_eq!(r["writing"], 2, "volume and pan");
     s.execute("clipMixer.touch", json!({"track": "A1", "lane": "pan", "value": -40.0, "time": t0.0 + sec(0.2)})).unwrap();
@@ -473,7 +473,7 @@ fn clip_automation_spanning_two_clips_writes_both() {
     let (c0, c1) = (&tr.items[0], &tr.items[1]);
     let (ta, tb) = (Tick(c0.end().0 - sec(0.5)), Tick(c1.start.0 + sec(0.5)));
     let base1 = clip_level(&s, c1.id, Tick(c1.start.0 + sec(1.0)));
-    s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "Latch"})).unwrap();
+    s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "latch"})).unwrap();
     s.execute("mixer.recordStart", json!({"time": ta.0})).unwrap();
     s.execute("clipMixer.touch", json!({"track": "A1", "lane": "volume", "value": -9.0, "time": ta.0})).unwrap();
     s.execute("mixer.recordStop", json!({"time": tb.0})).unwrap();
@@ -509,7 +509,7 @@ fn surround_sequence_settings_and_panner_lanes() {
     assert_eq!(kition_film_render::mixer::mix_graph(&s.project, q, 0, 480, &provider, None).channels.len(), 6);
     assert_eq!(kition_film_render::audio::mix_sequence(&s.project, q, 0, 480, &provider).channels.len(), 2);
     // a Write pass on a strip feeding 5.1 records the puck, not the stereo pan
-    set_mode(&mut s, "A1", "Write");
+    set_mode(&mut s, "A1", "write");
     let r = s.execute("mixer.recordStart", json!({"time": 0})).unwrap();
     assert_eq!(r["writing"], 4);
     s.execute("mixer.recordStop", json!({"time": sec(1.0)})).unwrap();

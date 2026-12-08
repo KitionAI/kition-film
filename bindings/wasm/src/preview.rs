@@ -1068,7 +1068,7 @@ mod tests {
             let added: Vec<&Value> =
                 diff["markers"]["added"].as_array().unwrap().iter().filter(|m| m["ownerKind"] == "item" && m["owner"] == leader).collect();
             assert!(added.len() >= 3, "the leader's cut markers on the copy: {diff}");
-            assert!(added.iter().all(|m| m["name"] == "Scene Edit" && m["color"] == "Green"), "{added:?}");
+            assert!(added.iter().all(|m| m["name"] == "Scene Edit" && m["color"] == "green"), "{added:?}");
             doc.preview_end();
             assert_eq!(untouched(&mut doc, Some(dir)), before, "the document is untouched");
 

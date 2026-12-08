@@ -196,7 +196,7 @@ test("a Source drag carries the media and the marked span, and only the streams 
   assert.equal(sourceDragPayload(view, false, true), null)
   assert.equal(sourceViewOf({ item: null }), null)
   // Markers keep their label colour (upstream draws them in `marker_rgb`).
-  assert.deepEqual(sourceViewOf({ ...raw, markers: [{ start: fd, color: 'Green' }] }).markers, [{ start: fd, color: 'Green' }])
+  assert.deepEqual(sourceViewOf({ ...raw, markers: [{ start: fd, color: 'green' }] }).markers, [{ start: fd, color: 'green' }])
 })
 
 test('a scrub sends at most once per animation frame, the latest value, one in flight', async () => {

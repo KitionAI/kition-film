@@ -189,11 +189,11 @@ fn type_settings_effects_undo_redo_and_clear() {
     s.execute("edit.redo", json!({})).unwrap();
     // inspect
     let v = s.execute("audioMixing.inspect", json!({})).unwrap();
-    assert_eq!(v["type"], "Dialogue");
+    assert_eq!(v["type"], "dialogue");
     assert_eq!(v["clips"][0]["settings"]["repair"]["noise"]["amount"], 4.0);
     assert_eq!(v["clips"][0]["effects"].as_array().unwrap().len(), 2);
-    assert!(v["presets"]["Dialogue"].as_array().unwrap().len() > 3);
-    assert_eq!(v["targets"]["Dialogue"], -23.0);
+    assert!(v["presets"]["dialogue"].as_array().unwrap().len() > 3);
+    assert_eq!(v["targets"]["dialogue"], -23.0);
     // type change resets, clear removes everything
     s.execute("audioMixing.setType", json!({"type": "music"})).unwrap();
     assert!(es_ids(&s, c).is_empty());
@@ -224,7 +224,7 @@ fn presets_apply_save_and_delete() {
     s.execute("audioMixing.applyPreset", json!({"clips": [c.0], "preset": "My Voice"})).unwrap();
     assert!(es_ids(&s, c).contains(&"studio_reverb".to_string()));
     let v = s.execute("audioMixing.inspect", json!({"clips": [c.0]})).unwrap();
-    assert!(v["presets"]["Dialogue"].as_array().unwrap().iter().any(|p| p["name"] == "My Voice" && p["builtin"] == false));
+    assert!(v["presets"]["dialogue"].as_array().unwrap().iter().any(|p| p["name"] == "My Voice" && p["builtin"] == false));
     s.execute("audioMixing.deletePreset", json!({"name": "My Voice"})).unwrap();
     assert!(s.execute("audioMixing.deletePreset", json!({"name": "Podcast Voice"})).is_err());
     assert!(s.execute("audioMixing.applyPreset", json!({"clips": [c.0], "preset": "My Voice"})).is_err());

@@ -42,7 +42,7 @@ impl AudioType {
             AudioType::Ambience => "Ambience",
         }
     }
-    /// Command-parameter id (`dialogue`, `music`, `sfx`, `ambience`).
+    /// The stored word (`dialogue`, `music`, `sfx`, `ambience`): what commands take and reads give.
     pub fn id(self) -> &'static str {
         match self {
             AudioType::Dialogue => "dialogue",
@@ -51,8 +51,9 @@ impl AudioType {
             AudioType::Ambience => "ambience",
         }
     }
+    /// The type whose stored word is `s` (exactly: no display names, no other case).
     pub fn parse(s: &str) -> Option<AudioType> {
-        AudioType::ALL.into_iter().find(|t| t.id().eq_ignore_ascii_case(s) || t.label().eq_ignore_ascii_case(s))
+        AudioType::ALL.into_iter().find(|t| t.id() == s)
     }
     /// The sections the panel shows for this type.
     pub fn sections(self) -> &'static [Section] {
@@ -91,6 +92,18 @@ impl Section {
             Section::Ducking => "Ducking",
             Section::Duration => "Duration",
             Section::Pan => "Pan",
+        }
+    }
+    /// The stored word (`loudness`, `repair`, …).
+    pub fn word(self) -> &'static str {
+        match self {
+            Section::Loudness => "loudness",
+            Section::Repair => "repair",
+            Section::Clarity => "clarity",
+            Section::Creative => "creative",
+            Section::Ducking => "ducking",
+            Section::Duration => "duration",
+            Section::Pan => "pan",
         }
     }
     /// Settings key of the section's on/off switch (`None` for Duration, which has none).

@@ -217,7 +217,7 @@
    "presets": {
     "additionalProperties": true,
     "properties": {
-     "Ambience": {
+     "ambience": {
       "items": {
        "additionalProperties": true,
        "properties": {
@@ -232,7 +232,7 @@
       },
       "type": "array"
      },
-     "Dialogue": {
+     "dialogue": {
       "items": {
        "additionalProperties": true,
        "properties": {
@@ -247,7 +247,7 @@
       },
       "type": "array"
      },
-     "Music": {
+     "music": {
       "items": {
        "additionalProperties": true,
        "properties": {
@@ -262,7 +262,7 @@
       },
       "type": "array"
      },
-     "SFX": {
+     "sfx": {
       "items": {
        "additionalProperties": true,
        "properties": {
@@ -289,25 +289,25 @@
    "sections": {
     "additionalProperties": true,
     "properties": {
-     "Ambience": {
+     "ambience": {
       "items": {
        "type": "string"
       },
       "type": "array"
      },
-     "Dialogue": {
+     "dialogue": {
       "items": {
        "type": "string"
       },
       "type": "array"
      },
-     "Music": {
+     "music": {
       "items": {
        "type": "string"
       },
       "type": "array"
      },
-     "SFX": {
+     "sfx": {
       "items": {
        "type": "string"
       },
@@ -319,16 +319,16 @@
    "targets": {
     "additionalProperties": true,
     "properties": {
-     "Ambience": {
+     "ambience": {
       "type": "number"
      },
-     "Dialogue": {
+     "dialogue": {
       "type": "number"
      },
-     "Music": {
+     "music": {
       "type": "number"
      },
-     "SFX": {
+     "sfx": {
       "type": "number"
      }
     },

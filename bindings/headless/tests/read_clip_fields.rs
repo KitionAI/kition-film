@@ -54,7 +54,7 @@ async fn explicit_and_selected_clip_patches_hold_the_assigned_field() {
                     target.time_interpolation = TimeInterpolation::OpticalFlow;
                 }
             });
-            let mut params = if command == "edit.label" { json!({"label":"Violet"}) } else { json!({"clips":[clip]}) };
+            let mut params = if command == "edit.label" { json!({"label":"violet"}) } else { json!({"clips":[clip]}) };
             if command == "clip.fieldOptions" {
                 params["processing"] = json!("none");
             }
@@ -96,7 +96,7 @@ async fn item_labels_hold_labels_and_allow_unrelated_metadata() {
                 }
             });
             let step = if command == "edit.label" {
-                json!({"command":command,"on":[item],"params":{"label":"Violet"}})
+                json!({"command":command,"on":[item],"params":{"label":"violet"}})
             } else {
                 json!({"command":command,"params":{"items":[item]}})
             };
@@ -125,7 +125,7 @@ fn label_resolution_matches_explicit_suppression_and_both_default_selections() {
         ("edit.label.blue", json!({}), vec![clip, item]),
         ("edit.label.blue", json!({"clips":[clip]}), vec![clip]),
         ("edit.label.blue", json!({"items":[item]}), vec![item]),
-        ("edit.label", json!({"label":"Blue"}), vec![clip, item]),
+        ("edit.label", json!({"label":"blue"}), vec![clip, item]),
     ] {
         let under = doc.under(command, &params).unwrap().expect("label field premises");
         let actual: std::collections::BTreeSet<_> = under.premises.iter().map(|premise| premise.id.clone().as_u64().unwrap()).collect();

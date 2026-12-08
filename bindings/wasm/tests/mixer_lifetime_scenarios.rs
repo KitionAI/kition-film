@@ -22,7 +22,7 @@ fn new_sequence(doc: &mut FilmDocument) {
 fn n13_unfinished_automation_cannot_write_into_a_replacement_project_with_reused_ids() {
     let mut doc = FilmDocument::create("Mixer.kfilm", 64, 36).unwrap();
     new_project(&mut doc);
-    run(&mut doc, "mixer.setStrip", json!({"strip": "A1", "mode": "Latch"}));
+    run(&mut doc, "mixer.setStrip", json!({"strip": "A1", "mode": "latch"}));
     run(&mut doc, "mixer.recordStart", json!({"time": 0}));
     run(&mut doc, "mixer.touch", json!({"strip": "A1", "lane": "volume", "value": -12, "time": 0}));
     new_project(&mut doc);
@@ -35,7 +35,7 @@ fn n13_unfinished_automation_cannot_write_into_a_replacement_project_with_reused
     assert_eq!(mix["recording"], false);
     assert_eq!(mix["strips"][0]["lanes"], json!({}));
     // A fresh recording remains available after the cancelled pass.
-    run(&mut doc, "mixer.setStrip", json!({"strip": "A1", "mode": "Latch"}));
+    run(&mut doc, "mixer.setStrip", json!({"strip": "A1", "mode": "latch"}));
     run(&mut doc, "mixer.recordStart", json!({"time": 0}));
     run(&mut doc, "mixer.touch", json!({"strip": "A1", "lane": "volume", "value": -6, "time": 0}));
     run(&mut doc, "mixer.recordStop", json!({"time": SECOND}));

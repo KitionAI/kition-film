@@ -22,7 +22,7 @@ test('F54 Latch automation holds after release, changes gain at the next touch, 
     }))
   }
   const baseline = await exportWindows('films/Sample.mp4', 'flat-tone.mp4')
-  await film.command('mixer.setStrip', { strip: 'A1', mode: 'Latch' })
+  await film.command('mixer.setStrip', { strip: 'A1', mode: 'latch' })
   const history = await film.history()
   await film.command('mixer.recordStart', { time: 0 })
   await film.command('mixer.touch', { strip: 'A1', lane: 'volume', value: -6, time: 0 })
