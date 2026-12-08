@@ -37,7 +37,7 @@ values in `props`:
 
 ```json
 { "$type": "Clip", "start": "0", "duration": "508032000000", "sourceIn": "0", "speed": 1, "reverse": false,
-  "gain": { "gainDb": 0 },
+  "gain": 0,
   "props": { "name": "Color Matte", "label": "iris", "enabled": true, "scaleToFrame": false,
              "timeInterpolation": "frameSampling", "holdFilters": false, "sourceChannels": [], "audioStream": 0 } }
 ```
@@ -87,7 +87,7 @@ What the definitions do not say:
 | A caption's font size and outline | pixels of a 1080-line frame, scaled with the frame height |
 | A pixel aspect ratio | `[num, den]` |
 | A sample rate, a tone, a hum filter | hertz |
-| Clip gain, track and master volume (`volumeDb`, `masterVolumeDb`), send levels, Audio Mixing levels | decibels |
+| Clip gain, track and master volume (`gain`, `volume`, `masterVolume`), send levels, Audio Mixing levels | decibels |
 | Track and send pan, Audio Mixing pan | −100 (left) to 100 (right) |
 | Clip speed (`speed`) | a fraction of normal speed, 1 being 100% |
 | A colour of a matte, a colour parameter, a graphic's fill (`rgba`, `color`, `fill`) | `[r, g, b, a]`, channels as fractions 0 to 1 |
@@ -100,7 +100,7 @@ What the definitions do not say:
 | A graphic's tracking | thousandths of an em |
 | A media identity's and a LUT's `size`, a media file's `fileSize` | bytes |
 | A video stream's `bitrate` | bits per second |
-| A start timecode (`startTimecode`), `defaultTransitionDurationFrames` | frames |
+| A start timecode (`startTimecode`) | frames |
 
 ## Kept members
 
@@ -1157,7 +1157,7 @@ what it stores, its ids aside):
         "captureFormat": "dv",
         "defaultAudioTransitionDuration": 254016000000,
         "defaultStillDuration": 1270080000000,
-        "defaultTransitionDurationFrames": 24,
+        "defaultTransitionDuration": 254016000000,
         "ingest": {"action": "createProxies", "enabled": false, "preset": ""},
         "renderer": "gpu",
         "scratch": {},

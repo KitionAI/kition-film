@@ -1159,7 +1159,7 @@ pub struct ProjectSettings {
     /// Kept for file compatibility; the editor uses Settings ▸ Timeline (user preferences) for
     /// still and transition default durations.
     pub default_still_duration: Tick,
-    pub default_transition_duration_frames: i64,
+    pub default_transition_duration: Tick,
     pub default_audio_transition_duration: Tick,
     /// Project Settings ▸ Ingest Settings: what happens to media on import.
     #[serde(default)]
@@ -1283,7 +1283,7 @@ impl Default for ProjectSettings {
             video_display: kition_film_time::TimeDisplay::Timecode,
             audio_display_samples: true,
             default_still_duration: Tick(5 * TICKS_PER_SECOND),
-            default_transition_duration_frames: 24,
+            default_transition_duration: Tick(TICKS_PER_SECOND),
             default_audio_transition_duration: Tick(TICKS_PER_SECOND),
             ingest: IngestSettings::default(),
             title_safe: title_safe_default(),

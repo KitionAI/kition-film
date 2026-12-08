@@ -856,7 +856,7 @@
         "videoDisplay": {"values":["timecode","frames","feet16","feet35","audioSamples","seconds"],"description":"How video time is shown."},
         "audioDisplaySamples": {"kind":"boolean","description":"Audio time is shown in samples (else in milliseconds)."},
         "defaultStillDuration": {"type":"kdm.Tick"},
-        "defaultTransitionDurationFrames": {"kind":"integer","description":"Frames.","minimum":0},
+        "defaultTransitionDuration": {"type":"kdm.Tick","description":"Put on the nearest frame of the sequence it is used in, at least one frame."},
         "defaultAudioTransitionDuration": {"type":"kdm.Tick"},
         "ingest": {
           "description": "Ingest settings.",

@@ -111,7 +111,7 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
         if p["placement"] != "unnumberedMarkers" && (p["videoTransition"] != false || p["audioTransition"] != false) {
             want.premises.push(leaf(
                 json!("project"),
-                &["settings.default_video_transition", "settings.default_audio_transition", "settings.defaultTransitionDurationFrames"],
+                &["settings.default_video_transition", "settings.default_audio_transition", "settings.defaultTransitionDuration"],
             ));
         }
         if p["placement"] == "unnumberedMarkers" {

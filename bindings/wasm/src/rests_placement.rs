@@ -88,7 +88,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             // when there is no overlap.
             answer.premises.push(leaf(
                 json!("project"),
-                &["settings.default_video_transition", "settings.default_audio_transition", "settings.defaultTransitionDurationFrames"],
+                &["settings.default_video_transition", "settings.default_audio_transition", "settings.defaultTransitionDuration"],
             ));
         }
         if params.get("placement").and_then(Value::as_str) == Some("unnumberedMarkers") {
