@@ -54,8 +54,8 @@ const TIMELINE_VIEW_IDS = new Set([
   'timeline.prevScreen',
   'view.dynamicAudioWaveforms',
 ])
-const MONITOR_VIEW_PREFIXES = ['view.playbackRes.', 'view.pausedRes.', 'view.magnification.', 'view.programZoom', 'view.sourceZoom', 'view.display.', 'view.guideTemplates.']
-const MONITOR_VIEW_IDS = new Set(['view.highQualityPlayback', 'view.safeMargins', 'view.compare.setReference', 'view.showRulers', 'view.showGuides', 'view.lockGuides', 'view.clearGuides', 'view.addGuide', 'view.snapInProgramMonitor'])
+const MONITOR_VIEW_PREFIXES = ['view.playbackRes.', 'view.pausedRes.', 'view.programZoom', 'view.sourceZoom', 'view.display.', 'view.guideTemplates.']
+const MONITOR_VIEW_IDS = new Set(['view.zoom', 'view.zoomToFit', 'view.highQualityPlayback', 'view.safeMargins', 'view.compare.setReference', 'view.showRulers', 'view.showGuides', 'view.lockGuides', 'view.clearGuides', 'view.addGuide', 'view.snapInProgramMonitor'])
 const SOURCE_STEPS = new Set(['playhead.stepBack', 'playhead.stepForward', 'playhead.stepBack5', 'playhead.stepForward5'])
 const SOURCE_MARK_EDITS = new Set(['marker.markIn', 'marker.markOut', 'marker.clearIn', 'marker.clearOut', 'marker.clearInOut'])
 /** The Program monitor's own UI commands (`keyboard.rs`): Begin Text Editing for a Graphic Layer. */

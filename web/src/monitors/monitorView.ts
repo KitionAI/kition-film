@@ -24,7 +24,7 @@ export const RESOLUTIONS: Readonly<Record<Resolution, { scale: number; label: st
   sixteenth: { scale: 0.0625, label: '1/16' },
 }
 
-/** Upstream's `ZOOMS`: View ▸ Magnification's levels and their factors (Fit is null). */
+/** Upstream's `ZOOMS`: View ▸ Magnification's levels (`view.zoom`'s `zoom` ratios) and their labels in percent (Fit is `view.zoomToFit`). */
 export const ZOOMS: ReadonlyArray<readonly [string, number]> = [
   ['10', 0.1],
   ['25', 0.25],
@@ -75,6 +75,8 @@ type Params = Record<string, unknown>
 
 /** `keyboard.rs`'s Zoom Program/Source Monitor to 100% or Fit: each names its monitor. */
 const ZOOM_KEY = /^view\.(program|source)Zoom(100|Fit)$/
+/** View ▸ Magnification's one command: `view.zoom {zoom}`, a ratio. */
+const ZOOM = 'view.zoom'
 
 /** `which_of`: the monitor a `view.*` command acts on, `params.monitor` else the focused monitor. */
 export function monitorOf(focused: string, params: Params = {}): MonitorId {
@@ -83,7 +85,6 @@ export function monitorOf(focused: string, params: Params = {}): MonitorId {
 }
 
 const isResolution = (name: string): name is Resolution => Object.hasOwn(RESOLUTIONS, name)
-const zoomOf = (name: string) => (name === 'fit' ? null : (ZOOMS.find(([level]) => level === name)?.[1] ?? undefined))
 
 /** A change to one monitor's view, with upstream's answer; null for an id this module does not run. */
 function change(id: string, view: MonitorView, params: Params): { next: Partial<MonitorView>; answer: Params } | null {
@@ -103,10 +104,14 @@ function change(id: string, view: MonitorView, params: Params): { next: Partial<
     const res = rest.slice('pausedRes.'.length)
     return isResolution(res) ? { next: { pausedRes: res }, answer: { pausedRes: RESOLUTIONS[res].label } } : null
   }
-  if (rest.startsWith('magnification.')) {
-    const zoom = zoomOf(rest.slice('magnification.'.length))
-    return zoom === undefined ? null : { next: { zoom, zoomPick: view.zoomPick + 1 }, answer: { zoom } }
+  // View ▸ Magnification: `view.zoom {zoom}` (a ratio, 1 = one frame pixel per screen pixel) and
+  // `view.zoomToFit`. A zoom that is not a positive number is refused, naming what it got.
+  if (rest === 'zoom') {
+    const zoom = params.zoom
+    if (typeof zoom !== 'number' || !Number.isFinite(zoom) || zoom <= 0) throw new Error(`view.zoom: \`zoom\` is a ratio above 0 (1 = 100%, 0.25 = 25%), got ${JSON.stringify(zoom ?? null)}`)
+    return { next: { zoom, zoomPick: view.zoomPick + 1 }, answer: { zoom } }
   }
+  if (rest === 'zoomToFit') return { next: { zoom: null, zoomPick: view.zoomPick + 1 }, answer: { zoom: null } }
   if (rest === 'highQualityPlayback') {
     const highQuality = toggled(view.highQuality)
     return { next: { highQuality }, answer: { highQuality } }
@@ -149,7 +154,7 @@ export const GUIDE_ROUTE: ReadonlySet<string> = new Set(['view.addGuide', 'view.
 /** Whether this module (or the editor's guide route, `GUIDE_ROUTE`) runs `id` (not Multi-Camera). */
 export function servesMonitorView(id: string) {
   if (id.startsWith(DISPLAY)) return isDisplayMode(id.slice(DISPLAY.length))
-  return id === SET_REFERENCE || id === SNAP || GUIDE_ROUTE.has(id) || change(id, DEFAULT_VIEW, {}) != null
+  return id === ZOOM || id === SET_REFERENCE || id === SNAP || GUIDE_ROUTE.has(id) || change(id, DEFAULT_VIEW, {}) != null
 }
 
 /** The reference `view.compare.setReference` sets: `params.time` (ticks or `{ seconds }`), else the program playhead. */
@@ -190,14 +195,12 @@ export function monitorViewCommand(views: MonitorViews, id: string, params: Para
 }
 
 /** Upstream's `monitor_view::checked`: a `view.*` row's check mark for the focused monitor, or undefined for a row that does not toggle. */
-export function monitorViewChecked(views: MonitorViews, id: string, focused: string): boolean | undefined {
+export function monitorViewChecked(views: MonitorViews, id: string, focused: string, params?: Params): boolean | undefined {
   const view = views[monitorOf(focused)]
   if (id.startsWith('view.playbackRes.')) return isResolution(id.slice('view.playbackRes.'.length)) ? view.res === id.slice('view.playbackRes.'.length) : undefined
   if (id.startsWith('view.pausedRes.')) return isResolution(id.slice('view.pausedRes.'.length)) ? view.pausedRes === id.slice('view.pausedRes.'.length) : undefined
-  if (id.startsWith('view.magnification.')) {
-    const zoom = zoomOf(id.slice('view.magnification.'.length))
-    return zoom === undefined ? undefined : view.zoom === zoom
-  }
+  if (id === 'view.zoomToFit') return view.zoom == null
+  if (id === 'view.zoom') return typeof params?.zoom === 'number' ? view.zoom === params.zoom : undefined
   if (id === 'view.highQualityPlayback') return view.highQuality
   if (id === 'view.safeMargins') return view.safeMargins
   if (id === 'view.showRulers') return view.showRulers

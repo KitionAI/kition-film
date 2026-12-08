@@ -23,7 +23,7 @@ test('routes each id to the part of the editor that owns it', () => {
     ['view.playbackRes.quarter', 'monitorView'],
     ['view.pausedRes.half', 'monitorView'],
     ['view.highQualityPlayback', 'monitorView'],
-    ['view.magnification.50', 'monitorView'],
+    ['view.zoom', 'monitorView'],
     ['view.safeMargins', 'monitorView'],
     ['view.programZoomFit', 'monitorView'],
     ['view.sourceZoom100', 'monitorView'],

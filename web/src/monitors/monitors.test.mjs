@@ -88,7 +88,7 @@ test("magnification: Fit, then upstream's ten levels, and their labels", () => {
   assert.deepEqual(ZOOMS.map(([, factor]) => factor), [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 4, 8, 16])
   assert.equal(zoomLabel(null), 'Fit')
   assert.equal(zoomLabel(1.5), '150%')
-  for (const [level] of ZOOMS) assert.equal(servesMonitorView(`view.magnification.${level}`), true)
+  for (const id of ['view.zoom', 'view.zoomToFit']) assert.equal(servesMonitorView(id), true)
 })
 
 test('the Program and Source zoom keys set their own monitor to 100% or Fit, whichever has focus', () => {
@@ -283,9 +283,9 @@ test("a range drag ends without an edit when the engine's revision or the item c
 })
 
 test('choosing a magnification counts a pick, even the same level again; other view changes do not', () => {
-  const picked = monitorViewCommand(DEFAULT_VIEWS, 'view.magnification.200', {}, 'program').views
+  const picked = monitorViewCommand(DEFAULT_VIEWS, 'view.zoom', { zoom: 2 }, 'program').views
   assert.equal(picked.program.zoomPick, DEFAULT_VIEWS.program.zoomPick + 1)
-  const again = monitorViewCommand(picked, 'view.magnification.200', {}, 'program').views
+  const again = monitorViewCommand(picked, 'view.zoom', { zoom: 2 }, 'program').views
   assert.equal(again.program.zoomPick, picked.program.zoomPick + 1)
   assert.equal(monitorViewCommand(again, 'view.programZoomFit', {}, 'source').views.program.zoomPick, again.program.zoomPick + 1)
   for (const id of ['view.safeMargins', 'view.pausedRes.quarter', 'view.playbackRes.eighth', 'view.highQualityPlayback']) {

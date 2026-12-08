@@ -20,9 +20,9 @@ test('a command acts on params.monitor, else on the focused monitor (Program by 
 })
 
 test('magnification, high quality, and safe margins', () => {
-  const zoomed = monitorViewCommand(DEFAULT_VIEWS, 'view.magnification.200', {}, 'program')
+  const zoomed = monitorViewCommand(DEFAULT_VIEWS, 'view.zoom', { zoom: 2 }, 'program')
   assert.deepEqual([zoomed.views.program.zoom, zoomed.result.zoom], [2, 2])
-  assert.equal(monitorViewCommand(zoomed.views, 'view.magnification.fit', {}, 'program').views.program.zoom, null)
+  assert.equal(monitorViewCommand(zoomed.views, 'view.zoomToFit', {}, 'program').views.program.zoom, null)
   const high = monitorViewCommand(DEFAULT_VIEWS, 'view.highQualityPlayback', {}, 'program')
   assert.equal(high.views.program.highQuality, true)
   assert.equal(monitorViewCommand(high.views, 'view.highQualityPlayback', {}, 'program').views.program.highQuality, false)
@@ -35,13 +35,13 @@ test('answers the check marks of the focused monitor', () => {
   assert.equal(monitorViewChecked(views, 'view.playbackRes.quarter', 'source'), true)
   assert.equal(monitorViewChecked(views, 'view.playbackRes.quarter', 'timeline'), false)
   assert.equal(monitorViewChecked(views, 'view.playbackRes.half', 'timeline'), true)
-  assert.equal(monitorViewChecked(views, 'view.magnification.fit', 'timeline'), true)
-  assert.equal(monitorViewChecked(views, 'view.magnification.100', 'timeline'), false)
+  assert.equal(monitorViewChecked(views, 'view.zoomToFit', 'timeline'), true)
+  assert.equal(monitorViewChecked(views, 'view.zoom', 'timeline', { zoom: 1 }), false)
   assert.equal(monitorViewChecked(views, 'view.zoomIn', 'timeline'), undefined)
 })
 
 test('serves the view options and refuses unknown ones', () => {
-  for (const id of ['view.playbackRes.full', 'view.pausedRes.sixteenth', 'view.magnification.1600', 'view.highQualityPlayback', 'view.safeMargins', 'view.showRulers']) assert.equal(servesMonitorView(id), true, id)
+  for (const id of ['view.playbackRes.full', 'view.pausedRes.sixteenth', 'view.zoom', 'view.highQualityPlayback', 'view.safeMargins', 'view.showRulers']) assert.equal(servesMonitorView(id), true, id)
   for (const id of ['view.showRuler', 'view.playbackRes.third', 'view.magnification.30']) assert.equal(servesMonitorView(id), false, id)
   assert.throws(() => monitorViewCommand(DEFAULT_VIEWS, 'view.playbackRes.third', {}, 'program'))
 })

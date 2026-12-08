@@ -155,10 +155,10 @@ export function Monitor(props: MonitorProps) {
       <div className="film-monitor-row">
         <PlayheadTimecode clock={clock} fps={fps} dropFrame={dropFrame} label={phrase('Timecode')} testId={which === 'program' ? 'film-timecode' : 'film-source-time'} onSeek={props.onSeek} />
         <MenuButton trigger={({ open, toggle }) => <Dropdown text={phrase(zoomLabel(zoom))} label={phrase('Select Zoom Level')} uiId="control:monitor.zoom" testId={`${testId}-zoom`} open={open} toggle={toggle} />}>
-          <Row uiId="control:view.magnification.fit" label={phrase('Fit')} checked={zoom == null} testId={`${testId}-zoom-fit`} onSelect={() => void invoke('view.magnification.fit', params)} />
+          <Row uiId="control:view.zoomToFit" label={phrase('Fit')} checked={zoom == null} testId={`${testId}-zoom-fit`} onSelect={() => void invoke('view.zoomToFit', params)} />
           <MenuSeparator />
           {ZOOMS.map(([level, factor]) => (
-            <Row key={level} uiId={`control:view.magnification.${level}`} label={`${level}%`} checked={zoom === factor} testId={`${testId}-zoom-${level}`} onSelect={() => void invoke(`view.magnification.${level}`, params)} />
+            <Row key={level} uiId={`control:view.zoom.${level}`} label={`${level}%`} checked={zoom === factor} testId={`${testId}-zoom-${level}`} onSelect={() => void invoke('view.zoom', { ...params, zoom: factor })} />
           ))}
         </MenuButton>
         <span className="film-monitor-middle">{middle}</span>

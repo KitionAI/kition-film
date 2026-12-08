@@ -147,7 +147,7 @@ test("check marks: the workspace in use and the focused monitor's view, as upstr
   assert.equal(checked('kit:view.playbackRes.half'), true)
   assert.equal(checked('kit:view.playbackRes.quarter'), false)
   assert.equal(checked('kit:view.pausedRes.full'), true)
-  assert.equal(checked('kit:view.magnification.fit'), true)
+  assert.equal(checked('kit:view.zoomToFit'), true)
   assert.equal(checked('kit:view.highQualityPlayback'), false)
   assert.equal(checked('kit:view.safeMargins'), false)
   // Upstream checks only `view.*` and workspace rows: the engine's toggles draw plain.

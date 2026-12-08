@@ -86,7 +86,7 @@ const TRACK: readonly KitUiItem[] = [
  * `source_drag.rs`). A control with the same meaning in both carries one id, standing
  * for upstream's two (`MONITOR_ALIASES`); the Source-only drag buttons and Loop marked range keep
  * upstream's own ids. The zoom, resolution, and wrench rows reuse the View menu's ids
- * (`control:view.magnification.200`), which mean the same.
+ * (`control:view.zoom.200`, `control:view.zoomToFit`), which mean the same.
  */
 export const MONITOR_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'control:monitor.picture': ['program.picture', 'source.picture'],
