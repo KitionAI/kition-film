@@ -17,8 +17,8 @@ use kition_film_time::Tick;
 use crate::effect::{EffectDef, EffectInstance, EffectKind, ParamDef, ParamKind};
 use crate::keyframe::{Param, ParamValue};
 
-pub const TEXT_LAYER: &str = "graphic_text";
-pub const SHAPE_LAYER: &str = "graphic_shape";
+pub const TEXT_LAYER: &str = "graphicText";
+pub const SHAPE_LAYER: &str = "graphicShape";
 
 pub const ALIGN_OPTS: &[&str] = &["Left", "Center", "Right", "Justify"];
 pub const CAPS_OPTS: &[&str] = &["Normal", "All Caps", "Small Caps"];

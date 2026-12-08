@@ -777,7 +777,7 @@ mod tests {
         let mut big = Image::new(400, 400);
         render_graphic_layers(&[e], Tick::ZERO, (200, 200), &Affine::scale(2.0, 2.0), &mut big);
         assert!((big.get(200, 110)[3] - 0.5).abs() < 0.02);
-        let q = layer_quad(&eval_layer(&find_effect("graphic_shape").unwrap().instance(), Tick::ZERO, (200, 200)).unwrap());
+        let q = layer_quad(&eval_layer(&find_effect("graphicShape").unwrap().instance(), Tick::ZERO, (200, 200)).unwrap());
         assert!((q[0].x - (100.0 - 200.0)).abs() < 1e-6 && (q[2].y - (100.0 + 100.0)).abs() < 1e-6);
     }
 

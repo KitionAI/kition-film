@@ -29,7 +29,7 @@ fn project_with_a_title() -> (Project, ItemId) {
     let q = p.sequence_mut(s).unwrap();
     let (_, t) = q.find_item_mut(title).unwrap();
     t.name = "Opening \"line\"".into();
-    let mut text = find_effect("graphic_text").unwrap().instance();
+    let mut text = find_effect("graphicText").unwrap().instance();
     text.params.get_mut("text").unwrap().value = ParamValue::Text("Opening line".into());
     t.effects.push(text);
     q.find_item_mut(adj).unwrap().1.name = "Grade".into();

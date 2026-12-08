@@ -60,12 +60,12 @@ export type PropertiesPanelProps = {
 
 /**
  * A graphic clip's text layer the Text section styles (its effect on the clip): the selected layer
- * when it is text, else the clip's first text layer. Layers are the clip's `graphic_text` and
- * `graphic_shape` effects in their order (the engine's `layer_indices`).
+ * when it is text, else the clip's first text layer. Layers are the clip's `graphicText` and
+ * `graphicShape` effects in their order (the engine's `layer_indices`).
  */
 export function textLayerOf(effects: ClipEffects, chosen: readonly number[]): ClipEffect | null {
-  const layers = effects.effects.filter((effect) => effect.id === 'graphic_text' || effect.id === 'graphic_shape').sort((a, b) => a.index - b.index)
-  const texts = layers.map((effect, layer) => ({ effect, layer })).filter((each) => each.effect.id === 'graphic_text')
+  const layers = effects.effects.filter((effect) => effect.id === 'graphicText' || effect.id === 'graphicShape').sort((a, b) => a.index - b.index)
+  const texts = layers.map((effect, layer) => ({ effect, layer })).filter((each) => each.effect.id === 'graphicText')
   return (texts.find((each) => chosen.includes(each.layer)) ?? texts[0])?.effect ?? null
 }
 

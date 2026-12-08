@@ -13,7 +13,7 @@
 //!   "description": "", "author": "", "license": "", "tags": [],
 //!   "canvas": [1920, 1080],
 //!   "duration": 1270080000000,
-//!   "layers": [ /* graphic_text / graphic_shape effect instances, as in a project file */ ],
+//!   "layers": [ /* graphicText / graphicShape effect instances, as in a project file */ ],
 //!   "graphic": { /* roll, intro / outro (GraphicMeta) */ },
 //!   "controls": [ { "id": "name", "name": "Name", "kind": "text", "layer": 1, "param": "text" } ],
 //!   "resources": { "fonts": [ { "family": "…", "style": "…", "license": "OFL-1.1", "data": "<base64>" } ] }
@@ -502,10 +502,10 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![
                 ctl("name", "Name", 2, "text"),
                 ctl("role", "Role", 3, "text"),
-                ctl("slab_color", "Slab Color", 1, "fillColor"),
-                ctl("accent_color", "Accent Color", 4, "fillColor"),
-                ctl("text_color", "Name Color", 2, "fillColor"),
-                ctl("show_role", "Show Role", 3, "enabled"),
+                ctl("slabColor", "Slab Color", 1, "fillColor"),
+                ctl("accentColor", "Accent Color", 4, "fillColor"),
+                ctl("textColor", "Name Color", 2, "fillColor"),
+                ctl("showRole", "Show Role", 3, "enabled"),
                 ctl("font", "Font", 2, "fontFamily"),
             ],
         ));
@@ -535,9 +535,9 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![
                 ctl("name", "Name", 1, "text"),
                 ctl("role", "Role", 3, "text"),
-                ctl("rule_color", "Rule Color", 2, "fillColor"),
+                ctl("ruleColor", "Rule Color", 2, "fillColor"),
                 ctl("font", "Font", 1, "fontFamily"),
-                slider("name_size", "Name Size", 1, "fontSize", 24.0, 140.0),
+                slider("nameSize", "Name Size", 1, "fontSize", 24.0, 140.0),
             ],
         ));
     }
@@ -561,8 +561,8 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![
                 ctl("title", "Title", 1, "text"),
                 ctl("subtitle", "Subtitle", 3, "text"),
-                slider("title_size", "Title Size", 1, "fontSize", 40.0, 240.0),
-                ctl("title_color", "Title Color", 1, "fillColor"),
+                slider("titleSize", "Title Size", 1, "fontSize", 40.0, 240.0),
+                ctl("titleColor", "Title Color", 1, "fillColor"),
                 ctl("accent", "Accent Color", 2, "fillColor"),
                 ctl("font", "Font", 1, "fontFamily"),
             ],
@@ -591,9 +591,9 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![title],
             vec![
                 ctl("title", "Title", 1, "text"),
-                ctl("text_color", "Text Color", 1, "fillColor"),
-                ctl("box_color", "Box Color", 1, "backgroundColor"),
-                slider("box_opacity", "Box Opacity", 1, "backgroundOpacity", 0.0, 100.0),
+                ctl("textColor", "Text Color", 1, "fillColor"),
+                ctl("boxColor", "Box Color", 1, "backgroundColor"),
+                slider("boxOpacity", "Box Opacity", 1, "backgroundOpacity", 0.0, 100.0),
                 ctl("position", "Position", 1, "position"),
             ],
         ));
@@ -673,9 +673,9 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![tag, dot, label],
             vec![
                 ctl("text", "Text", 2, "text"),
-                ctl("tag_color", "Tag Color", 1, "fillColor"),
-                ctl("dot_color", "Dot Color", 3, "fillColor"),
-                ctl("show_dot", "Show Dot", 3, "enabled"),
+                ctl("tagColor", "Tag Color", 1, "fillColor"),
+                ctl("dotColor", "Dot Color", 3, "fillColor"),
+                ctl("showDot", "Show Dot", 3, "enabled"),
             ],
         ));
     }
@@ -700,11 +700,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             "A news-style line that crawls in from the right and leaves at the left.",
             15,
             vec![line],
-            vec![
-                ctl("text", "Text", 1, "text"),
-                ctl("text_color", "Text Color", 1, "fillColor"),
-                ctl("bar_color", "Bar Color", 1, "backgroundColor"),
-            ],
+            vec![ctl("text", "Text", 1, "text"), ctl("textColor", "Text Color", 1, "fillColor"), ctl("barColor", "Bar Color", 1, "backgroundColor")],
         );
         t.graphic.roll = Roll { mode: RollMode::CrawlLeft, start_off_screen: true, end_off_screen: true, ..Default::default() };
         v.push(t);

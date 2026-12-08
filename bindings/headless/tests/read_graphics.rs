@@ -19,15 +19,13 @@ fn graphics() -> (Fixture, u64, u64, u64, u64, u64) {
 
 fn text(project: &Project, sequence: u64, clip: u64) -> String {
     let (_, clip) = project.sequence(ItemId(sequence)).unwrap().find_item(ClipId(clip)).unwrap();
-    let ParamValue::Text(text) = &clip.effects.iter().find(|e| e.effect == "graphic_text").unwrap().params["text"].value else {
-        panic!("text value")
-    };
+    let ParamValue::Text(text) = &clip.effects.iter().find(|e| e.effect == "graphicText").unwrap().params["text"].value else { panic!("text value") };
     text.clone()
 }
 
 fn change_text(project: &mut Project, sequence: u64, clip: u64, value: &str) {
     let (_, clip) = project.sequence_mut(ItemId(sequence)).unwrap().find_item_mut(ClipId(clip)).unwrap();
-    clip.effects.iter_mut().find(|e| e.effect == "graphic_text").unwrap().params.get_mut("text").unwrap().value = ParamValue::Text(value.to_owned());
+    clip.effects.iter_mut().find(|e| e.effect == "graphicText").unwrap().params.get_mut("text").unwrap().value = ParamValue::Text(value.to_owned());
 }
 
 #[tokio::test(flavor = "multi_thread")]

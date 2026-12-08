@@ -10,7 +10,7 @@ kerning and ligatures, bidi, line breaking, all drawn as vectors in linear light
 - A graphic clip's project item is an `ItemKind::Graphic { width, height, rate }`: a transparent
   canvas the size of the sequence frame, with unlimited duration. These items are internal and do
   not appear in the Project panel.
-- Its **layers** are effect instances `graphic_text` / `graphic_shape` in the clip's effect list,
+- Its **layers** are effect instances `graphicText` / `graphicShape` in the clip's effect list,
   in paint order (first = back). They are hidden from the Effects panel. Because they are effect
   instances they save with the project, take keyframes on every animatable property (Source Text
   keyframes hold), appear in Effect Controls and copy with the clip. Standard effects on a graphic

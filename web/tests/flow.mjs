@@ -5769,9 +5769,9 @@ try {
       const made = await person([{ command: 'graphics.newText', params: { text: 'Hello', position: [200, 200] } }])
       const textClip = made.completed[0].result?.clip
       await person([{ command: 'timeline.select', params: { clips: [textClip] } }])
-      const sourceText = kit.getByTestId('film-ec-graphic_text-text-value')
+      const sourceText = kit.getByTestId('film-ec-graphicText-text-value')
       const textShown = await sourceText.waitFor({ timeout: 10000 }).then(() => true, () => false)
-      const textOf = async () => (await clipOf(textClip))?.effects?.find((each) => each.effect === 'graphic_text')?.params?.text?.value ?? null
+      const textOf = async () => (await clipOf(textClip))?.effects?.find((each) => each.effect === 'graphicText')?.params?.text?.value ?? null
       const textBefore = await textOf()
       const textSteps = await history()
       await sourceText.click()
@@ -5789,7 +5789,7 @@ try {
       const focusedField = await kitFrame().evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.className ?? null)
       const scaleSet = await until(async () => number(await fx('motion', 'scale')) === 90 || number((await clipOf(textClip))?.effects?.find((each) => each.effect === 'motion')?.params?.scale) === 90)
       await sourceText.press('Escape')
-      step('a hot number ended by clicking a text field commits, and the focus stays in the text field', focusedField === 'film-ec-graphic_text-text-value' && scaleSet, JSON.stringify({ focusedField, scaleSet }))
+      step('a hot number ended by clicking a text field commits, and the focus stays in the text field', focusedField === 'film-ec-graphicText-text-value' && scaleSet, JSON.stringify({ focusedField, scaleSet }))
     }
     // On the empty Timeline (no sequence open), a dropped item makes a sequence from it (upstream `empty_state`).
     const project = async () => (await details()).project

@@ -413,7 +413,7 @@ try {
   await person('timeline.select', { clips: [titleClip] })
   await kit.getByTestId('film-props-text-size').waitFor({ timeout: 10_000 })
   const textParams = async () => {
-    const effect = (await clipOf(titleClip))?.effects.find((each) => each.effect === 'graphic_text')
+    const effect = (await clipOf(titleClip))?.effects.find((each) => each.effect === 'graphicText')
     return Object.fromEntries(Object.entries(effect?.params ?? {}).map(([key, param]) => [key, param.value]))
   }
   const style0 = await textParams()

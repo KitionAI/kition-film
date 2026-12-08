@@ -1,6 +1,6 @@
 //! Graphics commands (`graphics.*`, `font.list`): graphic clips with text and shape layers.
 //!
-//! A graphic clip's layers are the `graphic_text` / `graphic_shape` effect instances on the clip
+//! A graphic clip's layers are the `graphicText` / `graphicShape` effect instances on the clip
 //! (see `kition_film_project::graphic`). Commands address a clip by `clip` (default: the first
 //! selected graphic clip, else the topmost graphic clip under the playhead) and a layer by
 //! `layer` = index among the clip's graphic layers, 0 = back (default: the selected layer, else

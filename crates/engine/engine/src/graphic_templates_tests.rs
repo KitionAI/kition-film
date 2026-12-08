@@ -308,7 +308,7 @@ fn responsive_time_protects_intro_and_outro_when_trimmed() {
     s.edit_sequence("kf", |q, _, _| {
         let (_, it) = q.find_item_mut(c).unwrap();
         let (si, d) = (it.source_in, it.duration);
-        let e = it.effects.iter_mut().find(|e| e.effect == "graphic_text").unwrap();
+        let e = it.effects.iter_mut().find(|e| e.effect == "graphicText").unwrap();
         let p = e.params.get_mut("opacity").unwrap();
         p.toggle_animation(si);
         p.set_at(si, ParamValue::Float(0.0));
@@ -459,7 +459,7 @@ fn upgrade_caption_to_graphic() {
     let it = item(&s, c);
     assert_eq!(it.start.0, cap["start"].as_i64().unwrap());
     assert_eq!(it.end().0, cap["end"].as_i64().unwrap());
-    let ex = it.effects.iter().find(|e| e.effect == "graphic_text").unwrap().layer.as_ref().unwrap();
+    let ex = it.effects.iter().find(|e| e.effect == "graphicText").unwrap().layer.as_ref().unwrap();
     assert_eq!((ex.runs[0].start, ex.runs[0].end, ex.runs[0].style.faux_italic), (6, 11, Some(true)));
     let after = s.execute("caption.list", json!({})).unwrap()["tracks"][0]["captions"].as_array().unwrap().len();
     assert_eq!(after, before - 1, "the caption became a graphic");
@@ -483,7 +483,7 @@ fn source_graphics_share_edits() {
     s.execute("graphics.setText", json!({"clip": c2.0, "text": "Edited once"})).unwrap();
     assert_eq!(texts(&s, c), vec!["Edited once"], "the other instance follows");
     s.execute("graphics.set", json!({"clip": c.0, "props": {"fontSize": 60}})).unwrap();
-    let size = |s: &Session, cl: ClipId| item(s, cl).effects.iter().find(|e| e.effect == "graphic_text").unwrap().params["fontSize"].value.clone();
+    let size = |s: &Session, cl: ClipId| item(s, cl).effects.iter().find(|e| e.effect == "graphicText").unwrap().params["fontSize"].value.clone();
     assert_eq!(size(&s, c2), ParamValue::Float(60.0));
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(size(&s, c2), size(&s, c), "undo restores both");

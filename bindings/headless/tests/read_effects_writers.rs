@@ -150,7 +150,7 @@ async fn source_graphic_peer_same_field_is_protected_and_enabled_is_unrelated() 
             let qid = p.sequences().next().unwrap().id;
             let (_, copy) = p.sequence_mut(qid).unwrap().find_item_mut(ClipId(peer)).unwrap();
             if related {
-                copy.effect_mut("graphic_text").unwrap().param_mut("text").unwrap().value = kition_film_project::ParamValue::Text("colleague".into());
+                copy.effect_mut("graphicText").unwrap().param_mut("text").unwrap().value = kition_film_project::ParamValue::Text("colleague".into());
             } else {
                 copy.enabled = false;
             }
