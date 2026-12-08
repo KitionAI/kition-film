@@ -154,7 +154,7 @@ fn link_and_speed_take_explicit_clips_without_a_selection() {
     s.execute("edit.undo", json!({})).unwrap();
     // Speed/Duration on the last clip of V1 (nothing after it to run into)
     let last = v1(&s).last().unwrap().clone();
-    s.execute("clip.speedDuration", json!({"clips": [last.id.0], "speed": 200})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [last.id.0], "speed": 2})).unwrap();
     let fast = clip(&s, last.id).unwrap();
     assert!(fast.duration < last.duration, "{:?} -> {:?}", last.duration, fast.duration);
     s.execute("edit.undo", json!({})).unwrap();
@@ -169,7 +169,7 @@ fn naming_targets_lifts_only_the_selection_condition() {
     // no sequence: named clips cannot stand in for one
     let mut empty = Session::default();
     assert_eq!(disabled(empty.execute("edit.delete", json!({"clips": [1]}))), "no sequence is open");
-    assert_eq!(disabled(empty.execute("clip.speedDuration", json!({"clips": [1], "speed": 50}))), "no sequence is open");
+    assert_eq!(disabled(empty.execute("clip.speedDuration", json!({"clips": [1], "speed": 0.5}))), "no sequence is open");
 
     let mut s = demo();
     let a = v1(&s)[0].clone();

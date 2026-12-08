@@ -727,7 +727,7 @@ mod tests {
                 if preview_first {
                     // Clip gain applies after clip effects, so the preview changes what the
                     // reverb hears with the speed instead.
-                    doc.preview_begin("clip.speedDuration", json!({ "clips": [clip], "speed": 50.0 })).unwrap();
+                    doc.preview_begin("clip.speedDuration", json!({ "clips": [clip], "speed": 0.5 })).unwrap();
                     doc.preview_audio(0.0, 24_000).unwrap();
                 }
                 out = doc.audio(0.5, 24_000).unwrap();

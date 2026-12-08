@@ -17,7 +17,7 @@ fn sequence_inspect_reports_clip_ends_gain_and_marker_comments() {
         (q.video_tracks[0].items.last().unwrap().id, q.audio_tracks[0].items[0].id)
     };
     s.execute("timeline.select", json!({"clips": [fast.0]})).unwrap();
-    s.execute("clip.speedDuration", json!({"speed": 200})).unwrap();
+    s.execute("clip.speedDuration", json!({"speed": 2})).unwrap();
     s.execute("timeline.select", json!({"clips": [loud.0]})).unwrap();
     s.execute("clip.audioGain", json!({"mode": "set", "db": -6.5})).unwrap();
     let marker =
@@ -80,7 +80,7 @@ fn sequence_inspect_reports_a_reversed_clip() {
     assert!(all(&js).iter().all(|(_, reversed)| !reversed), "nothing plays backward yet");
     s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
     s.execute("timeline.select", json!({"clips": [backward.0]})).unwrap();
-    s.execute("clip.speedDuration", json!({"speed": 100, "reverse": true})).unwrap();
+    s.execute("clip.speedDuration", json!({"speed": 1, "reverse": true})).unwrap();
     let js = s.execute("sequence.inspect", json!({})).unwrap();
     let reversed: Vec<u64> = all(&js).into_iter().filter(|(_, r)| *r).map(|(c, _)| c).collect();
     assert_eq!(reversed, vec![backward.0], "only the reversed clip says so");

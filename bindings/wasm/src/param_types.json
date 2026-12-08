@@ -124,6 +124,14 @@
    "unit": "ratio"
   }
  },
+ "clip.speedDuration": {
+  "speed": {
+   "description": "1 normal speed; 0.5 half; 2 double",
+   "type": "number",
+   "minimum": 0,
+   "unit": "ratio"
+  }
+ },
  "clip.synchronize": {
   "reference": {
    "description": "clip?",

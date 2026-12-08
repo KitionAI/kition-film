@@ -49,7 +49,7 @@ async fn ripple_speed_holds_later_positions_and_accepts_earlier_appearance_edits
             opacity(clips[0], 0.25)
         }]);
         let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"clip.speedDuration","params":{"clips":[clips[2]],"speed":50,"ripple":true}}]}))
+            .call("run", json!({"basis":basis,"steps":[{"command":"clip.speedDuration","params":{"clips":[clips[2]],"speed":0.5,"ripple":true}}]}))
             .await;
         if dependent {
             assert!(answer.is_err(), "ripple speed accepted a changed later placement: {answer:?}");
@@ -66,7 +66,7 @@ async fn non_ripple_speed_does_not_hold_distant_later_placements() {
     let (sequence, basis) = f.inspect().await;
     let clips = v1(&sequence);
     f.colleague(&[("timeline.move", json!({"moves":[{"clip":clips[4],"track":"V2","time":4*SECOND}],"linked":false}))]);
-    f.ok("run", json!({"basis":basis,"steps":[{"command":"clip.speedDuration","params":{"clips":[clips[1]],"speed":200,"ripple":false}}]})).await;
+    f.ok("run", json!({"basis":basis,"steps":[{"command":"clip.speedDuration","params":{"clips":[clips[1]],"speed":2,"ripple":false}}]})).await;
     f.shutdown().await;
 }
 

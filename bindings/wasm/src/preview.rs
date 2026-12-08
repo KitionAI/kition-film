@@ -654,7 +654,7 @@ mod tests {
             "clip.mergeClips" => json!({ "items": [ids.matte, ids.tone], "method": "in" }),
             "clip.setTimecode" => json!({ "timecode": "01:00:00:00" }),
             "clip.nest" => json!({ "name": "Nested Sequence 01" }),
-            "clip.speedDuration" => json!({ "speed": 50.0 }),
+            "clip.speedDuration" => json!({ "speed": 0.5 }),
             "clip.synchronize" => json!({ "method": "in", "clips": [ids.red, ids.blue] }),
             "project.find" => json!({ "text": "Color" }),
             "item.newColorMatte" => json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 5.0 } }),
@@ -684,7 +684,7 @@ mod tests {
         with_host("begin", |dir| {
             let (mut doc, ids) = rich();
             let before = untouched(&mut doc, Some(dir));
-            doc.preview_begin("clip.speedDuration", json!({ "clips": [ids.red], "speed": 50.0 })).unwrap();
+            doc.preview_begin("clip.speedDuration", json!({ "clips": [ids.red], "speed": 0.5 })).unwrap();
             assert_eq!(doc.with_preview(|scratch| Ok(scratch.journal.len())).unwrap(), 1, "the copy keeps its own journal");
             let speed = |inspected: &Value| inspected["sequence"]["video"][0]["items"][0]["speed"].as_f64().unwrap();
             let copy = doc.with_preview(|scratch| Ok(inspect_session(scratch))).unwrap();
@@ -768,9 +768,9 @@ mod tests {
             doc.with_preview(|scratch| Ok(inspect_session(scratch)["sequence"]["video"][0]["items"][0]["duration"].as_i64().unwrap())).unwrap()
         };
         let own = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["duration"].as_i64().unwrap();
-        doc.preview_begin("clip.speedDuration", json!({ "clips": [red], "speed": 50.0 })).unwrap();
+        doc.preview_begin("clip.speedDuration", json!({ "clips": [red], "speed": 0.5 })).unwrap();
         assert_eq!(duration(&doc), own * 2);
-        doc.preview_begin("clip.speedDuration", json!({ "clips": [red], "speed": 200.0 })).unwrap();
+        doc.preview_begin("clip.speedDuration", json!({ "clips": [red], "speed": 2.0 })).unwrap();
         assert_eq!(duration(&doc), own / 2, "from the document, not from the previous preview");
     }
 
@@ -1112,7 +1112,7 @@ mod tests {
         let tracks =
             |doc: &FilmDocument| doc.with_preview(|scratch| Ok(inspect_session(scratch)["sequence"]["video"].as_array().unwrap().len())).unwrap();
 
-        a.preview_begin("clip.speedDuration", json!({ "clips": [red], "speed": 50.0 })).unwrap();
+        a.preview_begin("clip.speedDuration", json!({ "clips": [red], "speed": 0.5 })).unwrap();
         let shown = tracks(&a);
         b.execute("sequence.addTracks", json!({ "video": 2, "audio": 0 })).unwrap();
         let since = a.version().unwrap();
@@ -1120,7 +1120,7 @@ mod tests {
         assert_eq!(a.inspect().unwrap()["sequence"]["video"].as_array().unwrap().len(), shown + 2, "the document has the peer's tracks");
         assert_eq!(tracks(&a), shown, "the open preview is unchanged");
 
-        a.preview_begin("clip.speedDuration", json!({ "clips": [red], "speed": 50.0 })).unwrap();
+        a.preview_begin("clip.speedDuration", json!({ "clips": [red], "speed": 0.5 })).unwrap();
         assert_eq!(tracks(&a), shown + 2, "the next preview sees the peer's change");
     }
 
@@ -1224,7 +1224,7 @@ mod tests {
             assert!(listed(&diff, "bins", "added").is_empty(), "{diff}");
 
             // Speed / Duration with ripple: the red clip's speed and duration, the blue clip's start
-            doc.preview_begin("clip.speedDuration", json!({ "clips": [ids.red], "speed": 50.0, "ripple": true })).unwrap();
+            doc.preview_begin("clip.speedDuration", json!({ "clips": [ids.red], "speed": 0.5, "ripple": true })).unwrap();
             let diff = doc.preview_diff().unwrap();
             let red = changed(&diff, "clips", ids.red);
             assert!(red.contains(&"speed".to_owned()) && red.contains(&"duration".to_owned()), "{red:?} in {diff}");
@@ -1325,7 +1325,7 @@ mod tests {
             // new tracks and moved clips in one change: both are reported
             let diff = diff_after(&doc, |copy| {
                 copy.execute("sequence.addTracks", json!({ "video": 1, "audio": 0 })).unwrap();
-                copy.execute("clip.speedDuration", json!({ "clips": [ids.red], "speed": 50.0, "ripple": true })).unwrap();
+                copy.execute("clip.speedDuration", json!({ "clips": [ids.red], "speed": 0.5, "ripple": true })).unwrap();
             });
             let fields = changed(&diff, "sequences", active);
             assert!(fields.contains(&"tracks".to_owned()) && fields.contains(&"clips".to_owned()), "{fields:?}");
@@ -1524,7 +1524,7 @@ mod tests {
         };
         let resident = rss();
         for speed in 0..50 {
-            doc.preview_begin("clip.speedDuration", json!({ "clips": [clip], "speed": 30.0 + f64::from(speed), "ripple": true })).unwrap();
+            doc.preview_begin("clip.speedDuration", json!({ "clips": [clip], "speed": (30.0 + f64::from(speed)) / 100.0, "ripple": true })).unwrap();
         }
         eprintln!("50 previews in a row, one open: resident {} KiB more", rss() - resident);
         doc.preview_end();
@@ -1535,10 +1535,10 @@ mod tests {
             eprintln!("{label}: {:?}", started.elapsed());
         };
         timed("previewBegin clip.speedDuration (ripple)", &mut || {
-            drop(doc.preview_begin("clip.speedDuration", json!({ "clips": [clip], "speed": 50.0, "ripple": true })).unwrap())
+            drop(doc.preview_begin("clip.speedDuration", json!({ "clips": [clip], "speed": 0.5, "ripple": true })).unwrap())
         });
         timed("previewBegin again (an update)", &mut || {
-            drop(doc.preview_begin("clip.speedDuration", json!({ "clips": [clip], "speed": 25.0, "ripple": true })).unwrap())
+            drop(doc.preview_begin("clip.speedDuration", json!({ "clips": [clip], "speed": 0.25, "ripple": true })).unwrap())
         });
         timed("previewFrame 960 px", &mut || drop(doc.preview_frame(1.0, 960).unwrap()));
         let mut changes = 0;
@@ -1552,7 +1552,7 @@ mod tests {
         timed("previewAudio 0.1 s", &mut || drop(doc.preview_audio(1.0, 4_800).unwrap()));
         timed("previewEnd", &mut || doc.preview_end());
         timed("execute clip.speedDuration (ripple), for comparison", &mut || {
-            drop(doc.execute("clip.speedDuration", json!({ "clips": [clip], "speed": 50.0, "ripple": true })).unwrap())
+            drop(doc.execute("clip.speedDuration", json!({ "clips": [clip], "speed": 0.5, "ripple": true })).unwrap())
         });
         let undo = doc.session.history.undo.len();
         timed("previewBegin sequence.addTracks", &mut || drop(doc.preview_begin("sequence.addTracks", json!({})).unwrap()));

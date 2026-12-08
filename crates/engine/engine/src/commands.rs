@@ -1539,10 +1539,10 @@ fn build() -> Vec<CommandSpec> {
             "Speed/Duration…",
             ["Clip"],
             Some("Cmd+R"),
-            r#"{"clips":[id]?,"speed":percent=100,"reverse":bool,"ripple":bool,"interpolation":"frameSampling|frameBlending|opticalFlow"?}"#,
+            r#"{"clips":[id]?,"speed":ratio=1 (1 normal speed; 0.5 half; 2 double),"reverse":bool,"ripple":bool,"interpolation":"frameSampling|frameBlending|opticalFlow"?}"#,
             has_selection,
             |s, p| {
-                let speed = f64_p(p, "speed").unwrap_or(100.0) / 100.0;
+                let speed = f64_p(p, "speed").unwrap_or(1.0);
                 let reverse = bool_p(p, "reverse").unwrap_or(false);
                 let ripple = bool_p(p, "ripple").unwrap_or(false);
                 let interp = match str_p(p, "interpolation") {

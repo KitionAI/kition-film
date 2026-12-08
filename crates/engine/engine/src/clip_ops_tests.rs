@@ -647,7 +647,7 @@ fn field_options_and_time_interpolation_are_stored() {
     assert_eq!(clip(&s, c).time_interpolation, TimeInterpolation::FrameBlending);
     s.execute("clip.setTimeInterpolation", json!({"mode": "opticalFlow"})).unwrap();
     assert_eq!(clip(&s, c).time_interpolation, TimeInterpolation::OpticalFlow);
-    s.execute("clip.speedDuration", json!({"speed": 50.0, "interpolation": "frameSampling"})).unwrap();
+    s.execute("clip.speedDuration", json!({"speed": 0.5, "interpolation": "frameSampling"})).unwrap();
     assert_eq!(clip(&s, c).time_interpolation, TimeInterpolation::FrameSampling);
     // survives a save / load
     let bytes = kdm_model::file::encode(&s.project);
@@ -684,7 +684,7 @@ fn frame_blending_renders_in_between_frames() {
     select(&mut s, &[c.id.0]);
     s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
     select(&mut s, &[c.id.0]);
-    s.execute("clip.speedDuration", json!({"speed": 50.0})).unwrap();
+    s.execute("clip.speedDuration", json!({"speed": 0.5})).unwrap();
     let rate = s.sequence_rate();
     // an odd frame at 50 % lands half-way between two source frames
     let t = c.start + rate.tick_of(31);
@@ -714,7 +714,7 @@ fn frame_blending_renders_in_between_frames() {
     s.execute("playhead.set", json!({"time": t.0})).unwrap();
     assert!(mean_abs_diff(&s.render_program(0.125).unwrap(), &blended) < 1e-6);
     // at 100 % nothing is blended
-    s.execute("clip.speedDuration", json!({"speed": 100.0})).unwrap();
+    s.execute("clip.speedDuration", json!({"speed": 1.0})).unwrap();
     assert!(kition_film_render::interpolation_blend(&clip(&s, c.id.0), t, src_rate).is_none());
 }
 

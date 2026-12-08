@@ -34,7 +34,7 @@ fn slower_with_ripple_moves_later_clips_once() {
     let f = |n: i64| s.sequence_rate().tick_of(n);
     let (f48, f144, f192) = (f(48), f(144), f(192));
     let before = s.project.clone();
-    s.execute("clip.speedDuration", json!({"clips": [picture2.0], "speed": 50, "ripple": true})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [picture2.0], "speed": 0.5, "ripple": true})).unwrap();
     let q = s.active_sequence().unwrap();
     q.check().unwrap();
     assert_eq!((range(&s, picture2), range(&s, sound2)), ((f48, f144), (f48, f144)), "the clip and its sound are twice as long");
@@ -55,7 +55,7 @@ fn faster_with_ripple_moves_later_clips_once() {
     let [(picture1, sound1), (picture2, sound2), (picture3, sound3)] = three_clips(&mut s);
     let f = |n: i64| s.sequence_rate().tick_of(n);
     let (f0, f24, f72, f120) = (f(0), f(24), f(72), f(120));
-    s.execute("clip.speedDuration", json!({"clips": [picture1.0], "speed": 200, "ripple": true})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [picture1.0], "speed": 2, "ripple": true})).unwrap();
     s.active_sequence().unwrap().check().unwrap();
     for (picture, sound, at) in [(picture1, sound1, (f0, f24)), (picture2, sound2, (f24, f72)), (picture3, sound3, (f72, f120))] {
         assert_eq!((range(&s, picture), range(&s, sound)), (at, at));
@@ -69,8 +69,8 @@ fn speed_on_a_missing_clip_is_an_error() {
     let [_, (picture2, _), _] = three_clips(&mut s);
     let before = s.project.clone();
     let undo = s.history.undo.len();
-    assert!(s.execute("clip.speedDuration", json!({"clips": [999_999], "speed": 50, "ripple": true})).is_err());
-    assert!(s.execute("clip.speedDuration", json!({"clips": [picture2.0, 999_999], "speed": 50, "ripple": true})).is_err());
+    assert!(s.execute("clip.speedDuration", json!({"clips": [999_999], "speed": 0.5, "ripple": true})).is_err());
+    assert!(s.execute("clip.speedDuration", json!({"clips": [picture2.0, 999_999], "speed": 0.5, "ripple": true})).is_err());
     assert_eq!(*s.project, *before);
     assert_eq!(s.history.undo.len(), undo);
 }
@@ -82,7 +82,7 @@ fn speed_with_ripple_on_two_clips_ripples_each() {
     let [(picture1, sound1), (picture2, sound2), (picture3, sound3)] = three_clips(&mut s);
     let f = |n: i64| s.sequence_rate().tick_of(n);
     let (f0, f24, f48, f96) = (f(0), f(24), f(48), f(96));
-    s.execute("clip.speedDuration", json!({"clips": [picture1.0, picture2.0], "speed": 200, "ripple": true})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [picture1.0, picture2.0], "speed": 2, "ripple": true})).unwrap();
     s.active_sequence().unwrap().check().unwrap();
     for (picture, sound, at) in [(picture1, sound1, (f0, f24)), (picture2, sound2, (f24, f48)), (picture3, sound3, (f48, f96))] {
         assert_eq!((range(&s, picture), range(&s, sound)), (at, at));
@@ -96,7 +96,7 @@ fn speed_without_ripple_leaves_later_clips() {
     let [_, (picture2, sound2), (picture3, sound3)] = three_clips(&mut s);
     let f = |n: i64| s.sequence_rate().tick_of(n);
     let (f48, f72, f96, f144) = (f(48), f(72), f(96), f(144));
-    s.execute("clip.speedDuration", json!({"clips": [picture2.0], "speed": 200})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [picture2.0], "speed": 2})).unwrap();
     assert_eq!((range(&s, picture2), range(&s, sound2)), ((f48, f72), (f48, f72)));
     assert_eq!((range(&s, picture3), range(&s, sound3)), ((f96, f144), (f96, f144)));
 }
@@ -109,7 +109,7 @@ fn speed_with_ripple_on_a_named_picture_and_sound() {
     let f = |n: i64| s.sequence_rate().tick_of(n);
     let (f48, f144, f192) = (f(48), f(144), f(192));
     s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
-    s.execute("clip.speedDuration", json!({"clips": [picture2.0, sound2.0], "speed": 50, "ripple": true})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [picture2.0, sound2.0], "speed": 0.5, "ripple": true})).unwrap();
     assert_eq!((range(&s, picture2), range(&s, sound2)), ((f48, f144), (f48, f144)));
     assert_eq!((range(&s, picture3), range(&s, sound3)), ((f144, f192), (f144, f192)));
 }
@@ -129,7 +129,7 @@ fn speed_with_ripple_on_linked_clips_of_one_track() {
     s.execute("clip.link", json!({})).unwrap();
     assert_eq!(s.execute("clip.link", json!({})).unwrap()["linked"], true);
     s.execute("sequence.linkedSelection", json!({"on": true})).unwrap();
-    s.execute("clip.speedDuration", json!({"clips": [picture1.0], "speed": 50, "ripple": true})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [picture1.0], "speed": 0.5, "ripple": true})).unwrap();
     s.active_sequence().unwrap().check().unwrap();
     assert_eq!((range(&s, picture1), range(&s, picture2), range(&s, picture3)), ((f0, f96), (f96, f192), (f192, f240)));
 }
@@ -146,7 +146,7 @@ fn speed_with_ripple_on_a_split_edit() {
     s.execute("timeline.trim", json!({"clip": sound3.0, "edge": "in", "mode": "regular", "delta": {"frames": 12}})).unwrap();
     s.execute("timeline.trim", json!({"clip": sound2.0, "edge": "out", "mode": "regular", "delta": {"frames": 12}})).unwrap();
     s.execute("sequence.linkedSelection", json!({"on": true})).unwrap();
-    s.execute("clip.speedDuration", json!({"clips": [picture2.0], "speed": 50, "ripple": true})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [picture2.0], "speed": 0.5, "ripple": true})).unwrap();
     s.active_sequence().unwrap().check().unwrap();
     assert_eq!((range(&s, picture2), range(&s, sound2)), ((f48, f144), (f48, f168)), "picture 48 to 96 frames, sound 60 to 120");
     assert_eq!((range(&s, picture3).0, range(&s, sound3).0), (f156, f168), "the next sound still starts 12 after its picture");

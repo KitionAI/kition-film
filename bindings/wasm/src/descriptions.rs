@@ -184,7 +184,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "clip.sourceSettings" => "Reads the source settings of a media `item` (codec-specific decode options) as Clip ▸ Source Settings shows them.",
         "clip.speedDuration" => {
-            "Changes the selected or listed `clips`' `speed` in percent (100 = normal; length scales by 100/speed), `reverse`, `ripple` (move later clips) and time `interpolation`."
+            "Changes the selected or listed `clips`' `speed`, a ratio (1 = normal speed; length scales by 1/speed), `reverse`, `ripple` (move later clips) and time `interpolation`."
         }
         "clip.synchronize" => {
             "Aligns the selected timeline clips to a `reference` clip by in, out, timecode, a named clip `marker` or audio waveform, plus `offset` (a time: ticks or {\"seconds\": x})."

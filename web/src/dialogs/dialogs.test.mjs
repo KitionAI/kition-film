@@ -73,11 +73,11 @@ const film = {
   tracks: [{ id: 2, kind: 'video', clips: [{ id: 3, item: 8, name: 'bars.mp4', start: 0, duration: 4, speed: 1, reverse: false }] }],
 }
 const ctx = { film, session: null, params: {}, query: async () => null }
-const request = (steps = [{ command: 'clip.speedDuration', params: { speed: 50 } }], kinds = ['picture', 'timeline']) => ({ kinds, steps })
+const request = (steps = [{ command: 'clip.speedDuration', params: { speed: 0.5 } }], kinds = ['picture', 'timeline']) => ({ kinds, steps })
 
 test("invoke('clip.speedDuration', {}) opens the dialog; with params it runs at once", async () => {
   assert.equal(routeOf('clip.speedDuration', {}, 'timeline'), 'dialog')
-  assert.equal(routeOf('clip.speedDuration', { speed: 50 }, 'timeline'), 'session')
+  assert.equal(routeOf('clip.speedDuration', { speed: 0.5 }, 'timeline'), 'session')
   const ran = []
   const opened = []
   const invoke = createInvoke({
@@ -89,9 +89,9 @@ test("invoke('clip.speedDuration', {}) opens the dialog; with params it runs at 
     dialog: Object.assign(async (id, params) => (opened.push({ id, params }), { dialog: id }), { serves: (id) => DIALOGS.has(id) }),
   })
   await invoke('clip.speedDuration', {})
-  await invoke('clip.speedDuration', { speed: 50 })
+  await invoke('clip.speedDuration', { speed: 0.5 })
   assert.deepEqual(opened, [{ id: 'clip.speedDuration', params: {} }])
-  assert.deepEqual(ran, [{ id: 'clip.speedDuration', params: { speed: 50 } }])
+  assert.deepEqual(ran, [{ id: 'clip.speedDuration', params: { speed: 0.5 } }])
   assert.ok(invoke.serves('clip.speedDuration'))
   // OK's own call runs the command even when its params are empty, never the dialog again.
   await invoke('clip.speedDuration', {}, { direct: true })
@@ -102,9 +102,9 @@ test("invoke('clip.speedDuration', {}) opens the dialog; with params it runs at 
 test('invoke with throws: true hands a failure to the caller (the dialog), not the status bar', async () => {
   const said = []
   const invoke = createInvoke({ run: async () => Promise.reject(new Error('no clip selected')), query: async () => null, focused: () => 'timeline', status: (text) => said.push(text), tool: () => true })
-  await assert.rejects(invoke('clip.speedDuration', { speed: 50 }, { throws: true }), /no clip selected/)
+  await assert.rejects(invoke('clip.speedDuration', { speed: 0.5 }, { throws: true }), /no clip selected/)
   assert.deepEqual(said, [])
-  assert.equal(await invoke('clip.speedDuration', { speed: 50 }), null)
+  assert.equal(await invoke('clip.speedDuration', { speed: 0.5 }), null)
   assert.deepEqual(said, ['no clip selected'])
 })
 
@@ -126,7 +126,7 @@ test('OK sends toParams(draft) once', async () => {
   const draft = { ...(await spec.defaults(ctx)), speed: 50, ripple: true }
   const sent = []
   await runDialog(spec, draft, ctx, async (command, params) => sent.push({ command, params }))
-  assert.deepEqual(sent, [{ command: 'clip.speedDuration', params: { clips: [3], speed: 50, reverse: false, ripple: true } }])
+  assert.deepEqual(sent, [{ command: 'clip.speedDuration', params: { clips: [3], speed: 0.5, reverse: false, ripple: true } }])
   // A draft that runs nothing (toParams null) sends nothing.
   assert.deepEqual(dialogSteps(DIALOGS.get('help.about'), { tab: 'about' }, ctx), [])
 })
@@ -148,20 +148,20 @@ test('a draft change calls previewBegin again, at most once per animation frame,
   assert.equal(engine.named('previewBegin').length, 1)
   assert.equal(preview.get().open, true)
   assert.equal(preview.get().serial, 1)
-  let speed = 60
+  let speed = 0.6
   const latest = () => request([{ command: 'clip.speedDuration', params: { speed } }])
   // Idle, the first change runs at once; the next, in the same animation frame, waits for the next one.
   await settleAll()
   const one = handle.update(latest)
-  speed = 70
+  speed = 0.7
   const two = handle.update(latest)
-  speed = 80
+  speed = 0.8
   const three = handle.update(latest)
   await one
-  assert.deepEqual(engine.named('previewBegin').map((call) => JSON.parse(call[2]).speed), [50, 60], 'the first at once')
+  assert.deepEqual(engine.named('previewBegin').map((call) => JSON.parse(call[2]).speed), [0.5, 0.6], 'the first at once')
   await clock.run()
   await Promise.all([two, three])
-  assert.deepEqual(engine.named('previewBegin').map((call) => JSON.parse(call[2]).speed), [50, 60, 80], 'then the latest, once')
+  assert.deepEqual(engine.named('previewBegin').map((call) => JSON.parse(call[2]).speed), [0.5, 0.6, 0.8], 'then the latest, once')
   assert.equal(preview.get().serial, 3)
   await handle.end()
   await handle.end()
@@ -322,11 +322,11 @@ test('an update while idle runs at once, with no animation frame to wait for', a
   const preview = createPreview({ engine: () => engine, schedule: clock.schedule })
   const handle = preview.handle()
   await handle.begin(request())
-  await handle.update(() => request([{ command: 'clip.speedDuration', params: { speed: 25 } }]))
+  await handle.update(() => request([{ command: 'clip.speedDuration', params: { speed: 0.25 } }]))
   assert.equal(engine.named('previewBegin').length, 2)
   // A frame later it is idle again: the next change runs at once too.
   await clock.run()
-  await handle.update(() => request([{ command: 'clip.speedDuration', params: { speed: 30 } }]))
+  await handle.update(() => request([{ command: 'clip.speedDuration', params: { speed: 0.3 } }]))
   assert.equal(engine.named('previewBegin').length, 3)
   const key = { document: 0, revision: 1, serial: 1 }
   const pictures = createPreviewFrames({ engine: () => engine, schedule: clock.schedule, current: () => key, onFrame: () => undefined })
@@ -508,12 +508,12 @@ test("kit-editor's run with no params or {} and ask open the dialog; ask keeps i
   const { editorOpens } = await import('./registry.ts')
   assert.equal(editorOpens('clip.speedDuration', undefined), true)
   assert.equal(editorOpens('clip.speedDuration', {}), true)
-  assert.equal(editorOpens('clip.speedDuration', { speed: 50 }), false)
+  assert.equal(editorOpens('clip.speedDuration', { speed: 0.5 }), false)
   assert.equal(editorOpens('timeline.razor', {}), false)
   const opened = []
   const invoke = createInvoke({ run: async () => null, query: async () => null, focused: () => 'timeline', status: () => undefined, tool: () => true, dialog: Object.assign(async (id, params) => opened.push({ id, params }), { serves: () => true }) })
-  await invoke('clip.speedDuration', { speed: 20 }, { dialog: true })
-  assert.deepEqual(opened, [{ id: 'clip.speedDuration', params: { speed: 20 } }])
+  await invoke('clip.speedDuration', { speed: 0.2 }, { dialog: true })
+  assert.deepEqual(opened, [{ id: 'clip.speedDuration', params: { speed: 0.2 } }])
 })
 
 test("a radio's options carry one id each, as upstream's", () => {

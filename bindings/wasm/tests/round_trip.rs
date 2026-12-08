@@ -129,7 +129,7 @@ fn tracks_and_clips_survive_save_and_reopen() {
     run(&mut doc, "timeline.trim", json!({ "clip": first, "edge": "out", "delta": { "frames": -6 } }));
     run(&mut doc, "clip.rename", json!({ "clip": first, "name": "Opening 中文 ✓" }));
     let overlay = clips(&doc, "video", 1)[0]["clip"].clone();
-    run(&mut doc, "clip.speedDuration", json!({ "clips": [overlay], "speed": 50 }));
+    run(&mut doc, "clip.speedDuration", json!({ "clips": [overlay], "speed": 0.5 }));
     let video = clips(&doc, "video", 0);
     assert_eq!(video.len(), 2);
     assert_eq!(video[0]["duration"], 42 * FRAME);

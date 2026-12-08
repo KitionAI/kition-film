@@ -1,6 +1,7 @@
 // Upstream's clip dialogs (`panels/clip_dialogs.rs`): each one's title and prefix (`meta()`),
 // draft (`defaults()`), fields (`show`), and params (`finish()`). Imports carry `.ts` so
 // `node --test` loads this module as it is.
+import { percentOf, ratioOf } from '../displayUnits.ts'
 import { timecode, type FilmClip, type FilmInfo } from '../film.ts'
 import { dialogFps, rememberedDraft, type DialogContext, type DialogSpec, type Draft, type FieldRow, type Params } from './registry.ts'
 
@@ -29,16 +30,17 @@ function firstSelected(ctx: DialogContext): FilmClip | null {
  */
 export function speedDurationReadout(draft: Draft, ctx: DialogContext): string | null {
   const clip = firstSelected(ctx)
-  const now = Number(draft.speed) / 100
+  const now = ratioOf(Number(draft.speed))
   if (!clip || !(clip.duration > 0) || !(now > 0)) return null
   const was = Math.abs(clip.speed) || 1
   return timecode((clip.duration * was) / now, dialogFps(ctx))
 }
 
 /**
- * Clip Speed / Duration (`clip.speedDuration`): the first selected clip's speed in percent (two
- * decimals), Reverse, no Ripple, and its time interpolation, as upstream's `defaults()`. OK and the
- * preview name the selected clips (`clips`), so OK changes the clips the preview showed.
+ * Clip Speed / Duration (`clip.speedDuration`): the first selected clip's speed shown in percent
+ * (two decimals; the command takes the ratio, 1 = normal speed), Reverse, no Ripple, and its time
+ * interpolation, as upstream's `defaults()`. OK and the preview name the selected clips (`clips`),
+ * so OK changes the clips the preview showed.
  *
  * Reverse is on for a negative speed (upstream's test) or a reversed clip: the engine keeps a
  * clip's reverse apart from its speed, so upstream's test alone would open a reversed clip
@@ -61,10 +63,10 @@ const speedDuration: DialogSpec = {
   defaults: (ctx) => {
     const clip = firstSelected(ctx)
     const speed = clip?.speed ?? 1
-    return { speed: Math.round(Math.abs(speed) * 100 * 100) / 100, reverse: speed < 0 || clip?.reverse === true, ripple: false, interpolation: clip?.timeInterpolation ?? null }
+    return { speed: Math.round(percentOf(Math.abs(speed)) * 100) / 100, reverse: speed < 0 || clip?.reverse === true, ripple: false, interpolation: clip?.timeInterpolation ?? null }
   },
   toParams: (draft, ctx) => {
-    const params: Record<string, unknown> = { clips: [...(ctx.film?.selection ?? [])], speed: Number(draft.speed), reverse: draft.reverse === true, ripple: draft.ripple === true }
+    const params: Record<string, unknown> = { clips: [...(ctx.film?.selection ?? [])], speed: ratioOf(Number(draft.speed)), reverse: draft.reverse === true, ripple: draft.ripple === true }
     if (typeof draft.interpolation === 'string') params.interpolation = draft.interpolation
     return params
   },

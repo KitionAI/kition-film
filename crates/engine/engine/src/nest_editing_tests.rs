@@ -180,7 +180,7 @@ fn match_frame_on_a_nest_loads_the_nested_sequence_at_the_frame_it_shows() {
     assert_eq!(s.state.source_playhead, rate.tick_of(9));
     // at double speed, 4 frames in is 8 frames further into the sequence
     s.execute("timeline.select", json!({"clips": [nest.0]})).unwrap();
-    s.execute("clip.speedDuration", json!({"speed": 200.0})).unwrap();
+    s.execute("clip.speedDuration", json!({"speed": 2.0})).unwrap();
     s.set_playhead(clip(&s).start + rate.tick_of(4));
     s.execute("sequence.matchFrame", json!({})).unwrap();
     assert_eq!((s.state.source_item, s.state.source_playhead), (Some(nested), rate.tick_of(5 + 8)));

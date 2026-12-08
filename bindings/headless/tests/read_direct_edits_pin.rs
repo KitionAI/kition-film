@@ -28,7 +28,7 @@ async fn implicit_speed_retains_neighbour_positions_and_allows_their_names() {
         } else {
             f.colleague(&[("clip.rename", json!({"clip":next,"name":"Unconsumed"}))]);
         }
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.speedDuration","on":[middle],"params":{"speed":50}}]})).await;
+        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.speedDuration","on":[middle],"params":{"speed":0.5}}]})).await;
         if related {
             assert_eq!(result.expect_err("implicit speed reads its next boundary")["error"]["code"], "conflict");
         } else {

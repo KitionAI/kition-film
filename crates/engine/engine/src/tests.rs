@@ -735,7 +735,7 @@ fn a_scratch_session_edits_a_copy_without_a_replica_history_or_journal() {
     assert!(scratch.kdm().is_none() && scratch.persistence.is_none() && scratch.prefs_path.is_none());
     assert!(scratch.history.undo.is_empty() && scratch.journal.is_empty() && scratch.jobs.is_empty());
 
-    scratch.execute("clip.speedDuration", json!({"speed": 50.0})).unwrap();
+    scratch.execute("clip.speedDuration", json!({"speed": 0.5})).unwrap();
     scratch.execute("sequence.addTracks", json!({})).unwrap();
     scratch.poll_persistence();
     assert!(scratch.kdm().is_none(), "a scratch session never makes a replica");
