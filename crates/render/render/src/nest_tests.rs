@@ -106,7 +106,7 @@ fn a_smaller_nest_is_shown_at_its_own_size_in_the_middle() {
     // Motion ▸ Scale 200% (what Fit to frame sets here) does the same
     let c = r.clip(outer, nest);
     c.scale_to_frame = false;
-    c.effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(200.0);
+    c.effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(2.0);
     let img = r.frame(outer, Tick(1000));
     assert!(close(img.get(10, 10), RED) && close(img.get(630, 350), RED));
 }
@@ -189,14 +189,14 @@ fn opacity_and_effects_on_a_nest_apply_to_its_whole_picture() {
     r.put(inner, red, 48);
     let outer = r.seq("outer", 320, 180, FrameRate::FPS_24);
     let nest = r.put(outer, inner, 48);
-    r.clip(outer, nest).effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(50.0);
+    r.clip(outer, nest).effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(0.5);
     for img in [r.frame(outer, Tick(1000)), r.planned(outer, Tick(1000))] {
         let c = img.get(160, 90);
         assert!((c[3] - 0.5).abs() < 0.02, "half transparent: {c:?}");
     }
     // a crop on the nest cuts its picture like any clip's
     let c = r.clip(outer, nest);
-    c.effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(100.0);
+    c.effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(1.0);
     let mut crop = kition_film_project::effect::find_effect("crop").unwrap().instance();
     crop.params.get_mut("left").unwrap().value = ParamValue::Float(50.0);
     c.effects.push(crop);
@@ -285,7 +285,7 @@ fn two_layer_nest(r: &mut Rig) -> (ItemId, ItemId, ClipId) {
     r.put(inner, ocean, 96);
     let rate = FrameRate::FPS_24;
     let mut top = r.p.make_track_item(red, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(96)), rate).unwrap();
-    top.effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(50.0);
+    top.effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(0.5);
     r.p.sequence_mut(inner).unwrap().video_tracks[1].items.push(top);
     let outer = r.seq("outer", w, h, FrameRate::FPS_24);
     let nest = r.put(outer, inner, 96);
@@ -325,10 +325,10 @@ fn a_nest_that_is_not_plain_is_still_drawn_right() {
     // each of these keeps the nest one layer (rendered on the CPU), and the plan matches the reference
     let cases: [(&str, fn(&mut Rig, ItemId, ItemId, ClipId)); 5] = [
         ("half-transparent nest", |r, _, outer, nest| {
-            r.clip(outer, nest).effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(50.0);
+            r.clip(outer, nest).effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(0.5);
         }),
         ("moved nest", |r, _, outer, nest| {
-            r.clip(outer, nest).effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(60.0);
+            r.clip(outer, nest).effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(0.6);
         }),
         ("nest with an effect", |r, _, outer, nest| {
             let mut crop = kition_film_project::effect::find_effect("crop").unwrap().instance();

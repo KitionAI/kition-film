@@ -108,7 +108,7 @@ async fn navigation_allows_unconsumed_looks_and_unselected_track_geometry() {
         let clip = v1(&seen)[0];
         f.colleague(&[("timeline.setTargeting", json!({"track":"V2","targeted":false}))]);
         let (_, basis) = f.inspect().await;
-        f.colleague(&[("effect.setParam", json!({"clip":clip,"effect":"opacity","param":"opacity","value":25}))]);
+        f.colleague(&[("effect.setParam", json!({"clip":clip,"effect":"opacity","param":"opacity","value":0.25}))]);
         let params = if command == "playhead.step" { json!({"frames":1}) } else { json!({}) };
         f.ok("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
         f.shutdown().await;

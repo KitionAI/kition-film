@@ -77,11 +77,11 @@ async fn an_effect_parameter_by_id_on_an_animated_clip_after_a_ripple_insert_is_
     let f = Fixture::new(CLIPS);
     let (sequence, _) = f.inspect().await;
     let mine = v1(&sequence)[2];
-    f.colleague(&[("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 80, "time": {"seconds": 2.5} }))]);
+    f.colleague(&[("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 0.8, "time": {"seconds": 2.5} }))]);
     let (sequence, basis) = f.inspect().await;
     f.colleague(&[ripple_insert(&sequence)]);
     let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_conflict(&refused, &mine.to_string(), "relocated");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
@@ -94,10 +94,10 @@ async fn an_effect_parameter_by_id_after_a_change_of_its_effects_is_refused() {
     let f = Fixture::new(CLIPS);
     let (sequence, basis) = f.inspect().await;
     let mine = v1(&sequence)[2];
-    f.colleague(&[opacity(mine, 30.0)]);
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    f.colleague(&[opacity(mine, 0.3)]);
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_conflict(&refused, &mine.to_string(), "changed");
-    assert_eq!(opacity_on_disk(&f.file(), mine), 30.0, "the colleague's value kept");
+    assert_eq!(opacity_on_disk(&f.file(), mine), 0.3, "the colleague's value kept");
     f.shutdown().await;
 }
 
@@ -110,20 +110,20 @@ async fn a_keyframe_edit_by_media_time_applies_after_a_move_and_is_refused_after
         let f = Fixture::new(CLIPS);
         let (sequence, _) = f.inspect().await;
         let mine = v1(&sequence)[2];
-        f.colleague(&[("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 80, "time": {"seconds": 2.5} }))]);
+        f.colleague(&[("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 0.8, "time": {"seconds": 2.5} }))]);
         let key = first_key(&f.file(), mine);
         let (sequence, basis) = f.inspect().await;
         let theirs = match change {
             "ripple insert" => ripple_insert(&sequence),
-            _ => ("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 10, "time": {"seconds": 2.75} })),
+            _ => ("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 0.1, "time": {"seconds": 2.75} })),
         };
         f.colleague(&[theirs]);
-        let step = json!({ "command": "effect.setKeyframe", "params": { "clip": mine, "effect": "opacity", "param": "opacity", "mediaTime": key, "value": 40 } });
+        let step = json!({ "command": "effect.setKeyframe", "params": { "clip": mine, "effect": "opacity", "param": "opacity", "mediaTime": key, "value": 0.4 } });
         let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
         match change {
             "ripple insert" => {
                 answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-                assert_eq!(opacity_param(&f.file(), mine)["keyframes"][0]["value"], json!(40.0), "{change}");
+                assert_eq!(opacity_param(&f.file(), mine)["keyframes"][0]["value"], json!(0.4), "{change}");
             }
             _ => {
                 let refused = answer.expect_err(change);
@@ -146,7 +146,7 @@ async fn enabling_a_clip_needs_its_switch_and_its_links_alone() {
         let clips = v1(&sequence);
         let mine = clips[2];
         let theirs = match change {
-            "opacity" => opacity(mine, 30.0),
+            "opacity" => opacity(mine, 0.3),
             "ripple insert" => ripple_insert(&sequence),
             _ => ("clip.link", json!({ "clips": [mine, clips[5]] })),
         };
@@ -175,7 +175,7 @@ async fn renaming_a_clip_needs_its_name_alone() {
         let (sequence, basis) = f.inspect().await;
         let mine = v1(&sequence)[2];
         let theirs = match change {
-            "opacity" => opacity(mine, 30.0),
+            "opacity" => opacity(mine, 0.3),
             _ => ("clip.rename", json!({ "clip": mine, "name": "Theirs" })),
         };
         f.colleague(&[theirs]);
@@ -523,7 +523,7 @@ async fn a_caption_or_marker_write_applies_after_a_change_of_a_clip() {
             .colleague(&[("caption.add", json!({ "text": "first", "time": { "seconds": 1 } })), ("marker.add", json!({ "time": { "seconds": 5 } }))]);
         let (caption, marker) = (made[0]["caption"].as_u64().unwrap(), made[1]["marker"].as_u64().unwrap());
         let (sequence, basis) = f.inspect().await;
-        f.colleague(&[opacity(v1(&sequence)[6], 30.0)]);
+        f.colleague(&[opacity(v1(&sequence)[6], 0.3)]);
         let step = match write {
             "caption" => json!({ "command": "caption.setText", "params": { "caption": caption, "text": "mine" } }),
             _ => json!({ "command": "marker.edit", "params": { "marker": marker, "name": "Mine" } }),

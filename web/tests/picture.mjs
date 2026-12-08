@@ -109,8 +109,8 @@ try {
   }
 
   // The sample's clip is small (160×90 in a 1280×720 sequence): scaled up first, as the person would.
-  await person('effect.setParam', { clip: 10, effect: 'motion', param: 'scale', value: 300 })
-  assert.ok(await until(async () => (await motion(10)).scale === 300), 'set up: the clip at 300%')
+  await person('effect.setParam', { clip: 10, effect: 'motion', param: 'scale', value: 3 })
+  assert.ok(await until(async () => (await motion(10)).scale === 3), 'set up: the clip at 300%')
   // Nothing selected: no box.
   await kit.getByTestId('film-timeline').click({ position: { x: 5, y: 5 } }).catch(() => undefined)
   await person('timeline.select', { clips: [] })
@@ -172,7 +172,7 @@ try {
   let steps2 = await undoSteps()
   let liveScale = false
   await drag(box.handles[2], { x: box.handles[2].x + 60, y: box.handles[2].y + 34 }, async () => {
-    liveScale = await until(async () => (await motion(10)).scale > 330, 20)
+    liveScale = await until(async () => (await motion(10)).scale > 3.3, 20)
   })
   assert.ok(liveScale, 'the scale grows while the handle is held')
   assert.ok(await until(async () => (await undoSteps()) === steps2 + 1), `one undo step for the scale: ${await undoSteps()} after ${steps2}`)
@@ -271,12 +271,12 @@ try {
   const widthFrom = await scaleWidth()
   let liveCorner = false
   await drag(box.handles[2], { x: box.handles[2].x + 60, y: box.handles[2].y + 10 }, async () => {
-    liveCorner = await until(async () => (await scaleWidth()).width > widthFrom.width + 10, 20)
+    liveCorner = await until(async () => (await scaleWidth()).width > widthFrom.width + 0.1, 20)
   })
   assert.ok(liveCorner, `the width grows while the corner is held: ${JSON.stringify(await scaleWidth())}`)
   assert.ok(await until(async () => (await undoSteps()) === steps4 + 1), `the corner's drag is one undo step: ${await undoSteps()} after ${steps4}`)
   const stretched = await scaleWidth()
-  assert.ok(stretched.width - widthFrom.width > stretched.height - widthFrom.height + 5, `wider more than taller: ${JSON.stringify(widthFrom)} → ${JSON.stringify(stretched)}`)
+  assert.ok(stretched.width - widthFrom.width > stretched.height - widthFrom.height + 0.05, `wider more than taller: ${JSON.stringify(widthFrom)} → ${JSON.stringify(stretched)}`)
   await undo()
   assert.ok(await until(async () => JSON.stringify(await scaleWidth()) === JSON.stringify(widthFrom)), 'one undo puts both scales back')
   await undo()
@@ -331,7 +331,7 @@ try {
   const top = async () => (await sequence()).video[1].items[0]?.clip ?? null
   assert.ok(await until(async () => (await top()) != null), 'set up: a clip on V2')
   const upper = await top()
-  await person('effect.setParam', { clip: upper, effect: 'motion', param: 'scale', value: 150 })
+  await person('effect.setParam', { clip: upper, effect: 'motion', param: 'scale', value: 1.5 })
   await person('timeline.select', { clips: [] })
   await page.mouse.click(middle.x, middle.y)
   assert.ok(await until(async () => (await selection()).includes(upper) && !(await selection()).includes(10)), `the top-most clip under the pointer is selected: ${await selection()}`)

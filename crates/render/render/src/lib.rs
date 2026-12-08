@@ -324,7 +324,7 @@ fn with_opacity(mut img: Image, op: f32) -> Image {
 pub(crate) fn opacity_blend(item: &TrackItem, mt: Tick) -> (f32, Blend) {
     match item.effect("opacity") {
         Some(e) if e.enabled => {
-            let op = (e.f64_at("opacity", mt) / 100.0).clamp(0.0, 1.0) as f32;
+            let op = e.f64_at("opacity", mt).clamp(0.0, 1.0) as f32;
             let bl = match e.param("blend").map(|p| &p.value) {
                 Some(ParamValue::Choice(c)) => Blend::from_index(*c),
                 _ => Blend::Normal,
@@ -357,9 +357,9 @@ pub fn motion_matrix(seq: &Sequence, item: &TrackItem, src: (u32, u32), mt: Tick
         if !a.x.is_nan() && m.param("origin").is_some() {
             anchor = a;
         }
-        let s = m.f64_at("scale", mt) / 100.0;
+        let s = m.f64_at("scale", mt);
         let uniform = m.param("uniformScale").and_then(|p| p.value.as_bool()).unwrap_or(true);
-        let swid = if uniform { s } else { m.f64_at("scaleWidth", mt) / 100.0 };
+        let swid = if uniform { s } else { m.f64_at("scaleWidth", mt) };
         scale = Vec2::new(swid, s);
         rot = m.f64_at("rotation", mt);
     }

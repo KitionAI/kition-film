@@ -44,8 +44,8 @@ async fn a_colleagues_change_of_another_clip_applies_and_others_names_that_clip_
     let (sequence, basis) = f.inspect().await;
     let clips = v1(&sequence);
     let (mine, theirs) = (clips[2], clips[5]);
-    f.colleague(&[opacity(theirs, 30.0)]);
-    let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    f.colleague(&[opacity(theirs, 0.3)]);
+    let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), [mine.to_string()], "{ran}");
     let others = &ran["others"];
     assert_eq!(others["by"], json!(["outside"]), "{ran}");
@@ -57,7 +57,7 @@ async fn a_colleagues_change_of_another_clip_applies_and_others_names_that_clip_
     }
     assert!(others.get("unnamed").is_none_or(Value::is_null), "{others}");
     println!("s1: others for one unrelated opacity change: {} bytes: {others}", others.to_string().len());
-    assert_eq!((opacity_on_disk(&f.file(), mine), opacity_on_disk(&f.file(), theirs)), (50.0, 30.0));
+    assert_eq!((opacity_on_disk(&f.file(), mine), opacity_on_disk(&f.file(), theirs)), (0.5, 0.3));
     f.shutdown().await;
 }
 
@@ -70,16 +70,16 @@ async fn a_colleagues_change_of_the_target_is_refused_as_changed_and_the_retry_a
     let f = Fixture::new(CLIPS);
     let (sequence, basis) = f.inspect().await;
     let mine = v1(&sequence)[2];
-    f.colleague(&[opacity(mine, 30.0)]);
+    f.colleague(&[opacity(mine, 0.3)]);
     let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_conflict(&refused, &mine.to_string(), "changed");
     assert_eq!(ids(&refused["others"]["changed"]), [mine.to_string()], "{refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     println!("s2: refusal's others {} bytes", refused["others"].to_string().len());
     let (_, basis) = f.inspect().await;
-    f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
-    assert_eq!(opacity_on_disk(&f.file(), mine), 50.0);
+    f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
+    assert_eq!(opacity_on_disk(&f.file(), mine), 0.5);
     f.shutdown().await;
 }
 
@@ -96,10 +96,10 @@ async fn s3a_a_ripple_insert_before_the_target_does_not_refuse_an_effect_paramet
     let (sequence, basis) = f.inspect().await;
     let mine = v1(&sequence)[2];
     f.colleague(&[ripple_insert_at_start(&sequence["video"][0]["items"][0]["item"])]);
-    let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     let others = &ran["others"];
     assert_eq!(others["created"].as_array().map(Vec::len), Some(1), "{others}");
-    assert_eq!(opacity_on_disk(&f.file(), mine), 50.0);
+    assert_eq!(opacity_on_disk(&f.file(), mine), 0.5);
     println!("s3a: applied; others {} bytes: {others}", others.to_string().len());
     f.shutdown().await;
 }
@@ -171,7 +171,7 @@ async fn s3d_a_cut_by_track_and_time_after_a_change_elsewhere_applies() {
         f.ok("run", json!({ "basis": basis, "steps": [{ "command": "timeline.razor", "params": { "track": "V1" }, "at": { "time": 2.5 } }] })).await;
     assert_eq!(ran["completed"][0]["result"]["pieces"][0]["left"], json!(clips[2]), "{ran}");
     let basis = revision(&ran);
-    f.colleague(&[opacity(clips[6], 20.0)]);
+    f.colleague(&[opacity(clips[6], 0.2)]);
     let ran =
         f.ok("run", json!({ "basis": basis, "steps": [{ "command": "timeline.razor", "params": { "track": "V1" }, "at": { "time": 1.5 } }] })).await;
     assert_eq!(ran["completed"][0]["result"]["pieces"][0]["left"], json!(clips[1]), "{ran}");
@@ -337,7 +337,7 @@ async fn a_colleague_deleting_the_target_is_refused_as_deleted() {
     let mine = v1(&sequence)[2];
     f.colleague(&[("edit.rippleDelete", json!({ "clips": [mine] }))]);
     let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_conflict(&refused, &mine.to_string(), "deleted");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
@@ -384,19 +384,19 @@ async fn epoch_refuses_an_unrelated_change_and_off_overwrites_the_targets() {
     let f = Fixture::with(CLIPS, CallOptions { guard: Guard::Epoch, ..CallOptions::default() });
     let (sequence, basis) = f.inspect().await;
     let clips = v1(&sequence);
-    f.colleague(&[opacity(clips[5], 30.0)]);
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(clips[2], 50.0)] })).await;
+    f.colleague(&[opacity(clips[5], 0.3)]);
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(clips[2], 0.5)] })).await;
     assert_eq!(refused["error"]["code"], "conflict", "{refused}");
-    assert_eq!(opacity_on_disk(&f.file(), clips[2]), 100.0, "nothing written");
+    assert_eq!(opacity_on_disk(&f.file(), clips[2]), 1.0, "nothing written");
     f.shutdown().await;
 
     let f = Fixture::with(CLIPS, CallOptions { guard: Guard::Off, ..CallOptions::default() });
     let (sequence, basis) = f.inspect().await;
     let mine = v1(&sequence)[2];
-    f.colleague(&[opacity(mine, 30.0)]);
-    let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+    f.colleague(&[opacity(mine, 0.3)]);
+    let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
     assert_eq!(ids(&ran["others"]["changed"]), [mine.to_string()], "{ran}");
-    assert_eq!(opacity_on_disk(&f.file(), mine), 50.0, "the colleague's 30 overwritten");
+    assert_eq!(opacity_on_disk(&f.file(), mine), 0.5, "the colleague's 30 overwritten");
     f.shutdown().await;
 }
 
@@ -421,7 +421,7 @@ async fn a_file_saved_again_unchanged_is_no_change() {
         // The engine writes the same bytes again (only the file's time differs); the bare rewrite
         // writes other bytes (pretty JSON).
         assert_eq!(std::fs::read(f.file()).unwrap() == bytes, how == "engine", "{how}");
-        let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0)] })).await;
+        let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
         assert!(ran.get("others").is_none_or(Value::is_null), "{how}: {ran}");
         if how == "engine" {
             f.colleague(&[]);
@@ -430,7 +430,7 @@ async fn a_file_saved_again_unchanged_is_no_change() {
         }
         let seen = f.ok("inspect", json!({})).await;
         assert!(seen.get("changedOutside").is_none_or(|told| told.is_null() || told == false), "{how}: {seen}");
-        f.ok("run", json!({ "steps": [set_opacity(mine, 60.0)] })).await;
+        f.ok("run", json!({ "steps": [set_opacity(mine, 0.6)] })).await;
         f.shutdown().await;
     }
 }
@@ -457,8 +457,11 @@ async fn fifty_unrelated_file_changes_refuse_no_write_under_premise_and_every_wr
             seed ^= seed >> 7;
             seed ^= seed << 17;
             let theirs = clips[usize::try_from(seed % 23).unwrap()];
-            f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()))]);
-            match f.call("run", json!({ "basis": basis, "steps": [set_opacity(mine, 50.0 + f64::from(u32::try_from(round % 2).unwrap()))] })).await {
+            f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()) / 100.0)]);
+            match f
+                .call("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5 + f64::from(u32::try_from(round % 2).unwrap()) / 100.0)] }))
+                .await
+            {
                 Ok(ran) => {
                     assert_eq!(ids(&ran["others"]["changed"]), [theirs.to_string()], "{ran}");
                     basis = revision(&ran);
@@ -495,8 +498,8 @@ async fn s8c_fifty_unrelated_file_changes_refuse_no_write_by_on_under_premise_an
             seed ^= seed >> 7;
             seed ^= seed << 17;
             let theirs = clips[usize::try_from(seed % 23).unwrap()];
-            f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()))]);
-            match f.call("run", json!({ "basis": basis, "steps": [{ "command": "effect.setParam", "on": [mine], "params": { "effect": "opacity", "param": "opacity", "value": 50.0 + f64::from(u32::try_from(round % 2).unwrap()) } }] })).await {
+            f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()) / 100.0)]);
+            match f.call("run", json!({ "basis": basis, "steps": [{ "command": "effect.setParam", "on": [mine], "params": { "effect": "opacity", "param": "opacity", "value": 0.5 + f64::from(u32::try_from(round % 2).unwrap()) / 100.0 } }] })).await {
                 Ok(ran) => {
                     assert_eq!(ids(&ran["others"]["changed"]), [theirs.to_string()], "{ran}");
                     basis = revision(&ran);
@@ -535,7 +538,7 @@ async fn s8b_fifty_unrelated_file_changes_refuse_no_write_by_time_under_premise_
             seed ^= seed >> 7;
             seed ^= seed << 17;
             let theirs = clips[usize::try_from(seed % 23).unwrap()];
-            f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()))]);
+            f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()) / 100.0)]);
             let steps = json!([
                 { "command": "timeline.selectClipAtPlayhead", "at": { "time": 7.5 } },
                 { "command": "clip.enable" },
@@ -634,7 +637,7 @@ async fn fifty_rounds_of_mixed_editing() {
             ("timeline.place", json!({ "item": items[0]["item"], "track": "V1", "time": at, "insert": true }))
         };
         let theirs = match kind {
-            Theirs::Property => opacity(clips[other], 30.0),
+            Theirs::Property => opacity(clips[other], 0.3),
             Theirs::InsertBefore => insert_at(next(MINE + 1)),
             Theirs::InsertAfter => insert_at(MINE + 1 + next(N - MINE)),
             Theirs::Delete => ("edit.delete", json!({ "clips": [clips[other]] })),
@@ -841,19 +844,19 @@ async fn timings_of_a_write() {
         let mut unrelated = Vec::new();
         let mut conflict = Vec::new();
         for round in 0..10u32 {
-            let value = f64::from(round);
+            let value = f64::from(round) / 100.0;
             let start = Instant::now();
             f.ok("run", json!({ "steps": [set_opacity(mine, value)] })).await;
             plain.push(start.elapsed().as_secs_f64() * 1000.0);
             let (_, basis) = f.inspect().await;
             let start = Instant::now();
-            let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, value + 0.5)] })).await;
+            let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, value + 0.005)] })).await;
             based.push(start.elapsed().as_secs_f64() * 1000.0);
             f.colleague(&[opacity(theirs, value)]);
             let start = Instant::now();
-            let ran = f.ok("run", json!({ "basis": revision(&ran), "steps": [set_opacity(mine, value + 0.25)] })).await;
+            let ran = f.ok("run", json!({ "basis": revision(&ran), "steps": [set_opacity(mine, value + 0.0025)] })).await;
             unrelated.push(start.elapsed().as_secs_f64() * 1000.0);
-            f.colleague(&[opacity(mine, value + 0.75)]);
+            f.colleague(&[opacity(mine, value + 0.0075)]);
             let start = Instant::now();
             let refused = f.refused("run", json!({ "basis": revision(&ran), "steps": [set_opacity(mine, value)] })).await;
             conflict.push(start.elapsed().as_secs_f64() * 1000.0);

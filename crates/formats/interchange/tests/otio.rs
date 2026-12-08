@@ -173,9 +173,9 @@ fn project() -> (Project, kition_film_project::ItemId) {
         q.audio_tracks[1].items.push(ai);
         let (_, it) = q.find_item_mut(v1).unwrap();
         it.label = Label::Teal;
-        let mut op = Param::new(ParamValue::Float(100.0));
+        let mut op = Param::new(ParamValue::Float(1.0));
         op.keyframes.push(Keyframe::new(r.tick_of(24), ParamValue::Float(0.0)));
-        op.keyframes.push(Keyframe::new(r.tick_of(36), ParamValue::Float(100.0)));
+        op.keyframes.push(Keyframe::new(r.tick_of(36), ParamValue::Float(1.0)));
         it.effect_mut("opacity").unwrap().params.insert("opacity".into(), op);
         it.effects.push(kition_film_project::find_effect("gaussianBlur").unwrap().instance());
         it.markers.push(Marker {

@@ -129,7 +129,7 @@ async function effectControlsShown(page, kit) {
       { command: 'effect.toggleAnimation', params: { clip: 10, effect: 'motion', param: 'scale' } },
       { command: 'effect.toggleAnimation', params: { clip: 10, effect: 'motion', param: 'position' } },
       { command: 'playhead.set', params: { time: at(0.8) } },
-      { command: 'effect.setParam', params: { clip: 10, effect: 'motion', param: 'scale', value: 140 } },
+      { command: 'effect.setParam', params: { clip: 10, effect: 'motion', param: 'scale', value: 1.4 } },
       { command: 'effect.setParam', params: { clip: 10, effect: 'motion', param: 'position', value: [700, 400] } },
       { command: 'playhead.set', params: { time: at(0.5) } },
     ])

@@ -74,6 +74,11 @@ The object model's types are the project's `Project`, `Bin`, `Item`, `Sequence`,
   [`marker.add`](/kits/film/commands/marker.add/),
   [`effect.addKeyframe`](/kits/film/commands/effect.addKeyframe/), the mixer and multicam
   commands, …) also takes the step's `at.time` (seconds).
+- **Ratios:** a scale, an opacity, a pan or a balance is a ratio, 1 being 100%: Motion's `scale`
+  and `scaleWidth` (0.5 is half size, 2 is double), Opacity's `opacity` (0 to 1), a graphic
+  layer's `scale`, `scaleWidth` and `opacity`, the Transform effect's `scaleHeight`, `scaleWidth`
+  and `opacity`, and a pan or balance from -1 (left) to 1 (right). `effect.list` gives each such
+  parameter `"unit": "ratio"`; the editor shows them as percentages.
 - A sequence renders what its tracks hold at each moment. A preview shows the sequence and the
   time you name (see [Previews](#previews)); it never depends on the playhead or on which sequence
   is open.

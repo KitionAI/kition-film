@@ -28,16 +28,16 @@ fn a_keyframe_at_the_clip_end_stays_there() {
     let mut doc = fixture();
     let item = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#203040"}, "duration": { "seconds": 6 } }))["item"].clone();
     let clip = run(&mut doc, "timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": 0 } }))["clips"][0].clone();
-    run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "value": 100, "time": {"seconds": 0} }));
+    run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "value": 1, "time": {"seconds": 0} }));
     run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "value": 0, "time": {"seconds": 6} }));
     let keys = effects(&doc, 0)[1]["params"]["opacity"]["keyframes"].clone();
     assert_eq!(keys[1]["time"], json!(6 * SECOND), "{keys}");
     assert_eq!(keys[1]["mediaTime"], json!(6 * SECOND), "{keys}");
     // Past the end is still the end.
-    run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "value": 50, "time": {"seconds": 9} }));
+    run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "value": 0.5, "time": {"seconds": 9} }));
     let keys = effects(&doc, 0)[1]["params"]["opacity"]["keyframes"].clone();
     assert_eq!(keys.as_array().unwrap().len(), 2, "{keys}");
-    assert_eq!(keys[1]["value"], json!(50.0), "{keys}");
+    assert_eq!(keys[1]["value"], json!(0.5), "{keys}");
 }
 
 #[test]

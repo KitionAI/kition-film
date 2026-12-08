@@ -226,11 +226,11 @@ fn expected_layered_nested_and_transitions() {
     let scale = c2.effect("motion").unwrap().param("scale").unwrap();
     assert_eq!(scale.keyframes.len(), 2);
     assert_eq!(scale.keyframes[1].time, r.tick_of(160));
-    assert_eq!(scale.keyframes[1].value, ParamValue::Float(150.0));
+    assert_eq!(scale.keyframes[1].value, ParamValue::Float(1.5));
     assert_eq!(c2.effect("motion").unwrap().param("rotation").unwrap().value, ParamValue::Float(-12.5));
     let pos = c2.effect("motion").unwrap().param("position").unwrap().value.as_vec2().unwrap();
     assert!((pos.x - (960.0 + 480.0)).abs() < 1e-9 && (pos.y - (540.0 - 108.0)).abs() < 1e-9, "{pos:?}");
-    assert_eq!(c2.effect("opacity").unwrap().param("opacity").unwrap().value, ParamValue::Float(50.0));
+    assert_eq!(c2.effect("opacity").unwrap().param("opacity").unwrap().value, ParamValue::Float(0.5));
     assert!(c2.effect("gaussianBlur").is_some());
     assert!(rep.mentions("Mystery Glow Pro"), "{rep}");
     assert_eq!(c2.markers.len(), 1);
@@ -285,11 +285,11 @@ fn rich_project() -> (Project, kition_film_project::ItemId) {
         let (_, it) = q.find_item_mut(v2).unwrap();
         it.speed = 1.5;
         it.label = Label::Rose;
-        let mut sc = Param::new(ParamValue::Float(100.0));
-        sc.keyframes.push(Keyframe::new(r.tick_of(300), ParamValue::Float(100.0)));
-        sc.keyframes.push(Keyframe::new(r.tick_of(330), ParamValue::Float(80.0)));
+        let mut sc = Param::new(ParamValue::Float(1.0));
+        sc.keyframes.push(Keyframe::new(r.tick_of(300), ParamValue::Float(1.0)));
+        sc.keyframes.push(Keyframe::new(r.tick_of(330), ParamValue::Float(0.8)));
         it.effect_mut("motion").unwrap().params.insert("scale".into(), sc);
-        it.effect_mut("opacity").unwrap().params.insert("opacity".into(), Param::new(ParamValue::Float(75.0)));
+        it.effect_mut("opacity").unwrap().params.insert("opacity".into(), Param::new(ParamValue::Float(0.75)));
         it.effects.push(kition_film_project::find_effect("gaussianBlur").unwrap().instance());
         it.markers.push(Marker {
             id: MarkerId(900),
@@ -345,7 +345,7 @@ fn rich_roundtrip() {
     let pv2 = &ps.video_tracks[0].items[1];
     assert_eq!(v2.label, Label::Rose);
     assert_eq!(v2.effect("motion").unwrap().param("scale"), pv2.effect("motion").unwrap().param("scale"));
-    assert_eq!(v2.effect("opacity").unwrap().param("opacity").unwrap().value, ParamValue::Float(75.0));
+    assert_eq!(v2.effect("opacity").unwrap().param("opacity").unwrap().value, ParamValue::Float(0.75));
     assert!(v2.effect("gaussianBlur").is_some());
     assert_eq!(
         v2.markers.iter().map(|m| (&m.name, m.start, m.duration)).collect::<Vec<_>>(),

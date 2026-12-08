@@ -95,7 +95,7 @@ struct Spec {
 
 impl Spec {
     fn new(frame: Arc<VideoFrame>) -> Self {
-        Self { frame, opacity: 100.0, blend: 0, motion_scale: None, effect: None }
+        Self { frame, opacity: 1.0, blend: 0, motion_scale: None, effect: None }
     }
 }
 
@@ -209,15 +209,15 @@ fn shortcuts_give_the_general_paths_bits() {
     check("camera + transparent banner", &[cam(), ban((0, 0, 0, 0))], 1.0);
     // opacity and blend modes (every mode, over the camera and as the first layer)
     for mode in 0..Blend::ALL.len() as u32 {
-        check(&format!("banner blend {mode}"), &[cam(), Spec { opacity: 70.0, blend: mode, ..ban(corner) }], 1.0);
-        check(&format!("camera blend {mode} first"), &[Spec { opacity: 100.0, blend: mode, ..cam() }, ban(bar)], 1.0);
+        check(&format!("banner blend {mode}"), &[cam(), Spec { opacity: 0.7, blend: mode, ..ban(corner) }], 1.0);
+        check(&format!("camera blend {mode} first"), &[Spec { opacity: 1.0, blend: mode, ..cam() }, ban(bar)], 1.0);
     }
-    check("camera at half opacity", &[Spec { opacity: 50.0, ..cam() }, ban(bar)], 1.0);
+    check("camera at half opacity", &[Spec { opacity: 0.5, ..cam() }, ban(bar)], 1.0);
     check("camera at zero opacity", &[Spec { opacity: 0.0, ..cam() }, ban(bar)], 1.0);
     check("banner at zero opacity", &[cam(), Spec { opacity: 0.0, ..ban(bar) }], 1.0);
     // not placed as it is, or with effects: the general path
-    check("moved camera", &[Spec { motion_scale: Some(50.0), ..cam() }, ban(bar)], 1.0);
-    check("scaled banner", &[cam(), Spec { motion_scale: Some(60.0), ..ban(corner) }], 1.0);
+    check("moved camera", &[Spec { motion_scale: Some(0.5), ..cam() }, ban(bar)], 1.0);
+    check("scaled banner", &[cam(), Spec { motion_scale: Some(0.6), ..ban(corner) }], 1.0);
     check("camera with an effect", &[Spec { effect: Some("brightnessContrast"), ..cam() }, ban(bar)], 1.0);
     check("banner with an effect", &[cam(), Spec { effect: Some("gaussianBlur"), ..ban(bar) }], 1.0);
     // a source of another size than the sequence's
@@ -251,7 +251,7 @@ fn which_layers_take_a_shortcut() {
         _ => panic!("a transparent banner is an empty region"),
     }
     // an effect or a move keeps the clip on the general path
-    for spec in [Spec { effect: Some("brightnessContrast"), ..Spec::new(camera(W, H)) }, Spec { motion_scale: Some(50.0), ..Spec::new(camera(W, H)) }]
+    for spec in [Spec { effect: Some("brightnessContrast"), ..Spec::new(camera(W, H)) }, Spec { motion_scale: Some(0.5), ..Spec::new(camera(W, H)) }]
     {
         let (p, seq, map) = scene(&[spec]);
         let s = p.sequence(seq).expect("sequence");

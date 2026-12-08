@@ -574,8 +574,11 @@
  },
  "mask.set": {
   "opacity": {
-   "description": "pct?",
-   "type": "number"
+   "description": "0..1?",
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1,
+   "unit": "ratio"
   }
  },
  "mediaBrowser.import": {

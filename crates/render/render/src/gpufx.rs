@@ -347,12 +347,12 @@ impl FxOp {
                 let img = Image { w, h, px: Vec::new() };
                 let anchor = point(e, "origin", cx, &img);
                 let pos = point(e, "position", cx, &img);
-                let sh = f(e, "scaleHeight", cx) as f64 / 100.0;
-                let sw = if b(e, "uniformScale") { sh } else { f(e, "scaleWidth", cx) as f64 / 100.0 };
+                let sh = f(e, "scaleHeight", cx) as f64;
+                let sw = if b(e, "uniformScale") { sh } else { f(e, "scaleWidth", cx) as f64 };
                 let rot = f(e, "rotation", cx) as f64;
                 let skew = (f(e, "skew", cx) as f64).to_radians().tan();
                 let skew_axis = f(e, "skewAxis", cx) as f64;
-                let op = f(e, "opacity", cx) / 100.0;
+                let op = f(e, "opacity", cx);
                 let sk = Affine::rotate_deg(skew_axis)
                     .then_apply(&Affine { a: 1.0, b: 0.0, c: skew, d: 1.0, e: 0.0, f: 0.0 })
                     .then_apply(&Affine::rotate_deg(-skew_axis));

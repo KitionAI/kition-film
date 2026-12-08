@@ -366,20 +366,20 @@ fn default_media_scaling() {
     };
     let none = place(&mut s);
     assert!(!none.scale_to_frame);
-    assert_eq!(none.effect("motion").unwrap().params["scale"].value, ParamValue::Float(100.0));
+    assert_eq!(none.effect("motion").unwrap().params["scale"].value, ParamValue::Float(1.0));
     set(&mut s, "media.defaultMediaScaling", json!("scaleToFrameSize"));
     assert!(place(&mut s).scale_to_frame);
     set(&mut s, "media.defaultMediaScaling", json!("setToFrameSize"));
     let set_to = place(&mut s);
     assert!(!set_to.scale_to_frame);
-    assert_eq!(set_to.effect("motion").unwrap().params["scale"].value, ParamValue::Float(50.0));
+    assert_eq!(set_to.effect("motion").unwrap().params["scale"].value, ParamValue::Float(0.5));
     // media already at frame size is left alone
     let fit = import_png(&mut s, &dir, "fit.png", w, h);
     let end = s.active_sequence().unwrap().duration();
     let r = s.execute("timeline.place", json!({"item": fit.0, "track": "V1", "time": end.0})).unwrap();
     let c = kition_film_project::ClipId(r["clips"][0].as_u64().unwrap());
     let it = s.active_sequence().unwrap().find_item(c).unwrap().1.clone();
-    assert_eq!(it.effect("motion").unwrap().params["scale"].value, ParamValue::Float(100.0));
+    assert_eq!(it.effect("motion").unwrap().params["scale"].value, ParamValue::Float(1.0));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

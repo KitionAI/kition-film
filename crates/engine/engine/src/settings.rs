@@ -1334,7 +1334,7 @@ pub fn apply_media_scaling(ti: &mut kition_film_project::TrackItem, scaling: &st
             let fit = (frame.0 as f64 / src.0 as f64).min(frame.1 as f64 / src.1 as f64);
             if let Some(m) = ti.effects.iter_mut().find(|e| e.effect == "motion") {
                 m.params
-                    .insert("scale".into(), kition_film_project::Param::new(kition_film_project::ParamValue::Float((fit * 1000.0).round() / 10.0)));
+                    .insert("scale".into(), kition_film_project::Param::new(kition_film_project::ParamValue::Float((fit * 1000.0).round() / 1000.0)));
             }
         }
         _ => {}

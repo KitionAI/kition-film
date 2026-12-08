@@ -202,9 +202,9 @@ pub fn builtin_presets() -> Vec<EffectPreset> {
     let mut blur_out = effect("gaussianBlur", &[]);
     animate(&mut blur_out, "blurriness", vec![kf(9.0, f(0.0)), kf(10.0, f(60.0))]);
     let mut fade_in = effect("opacity", &[]);
-    animate(&mut fade_in, "opacity", vec![kf(0.0, f(0.0)), kf(1.0, f(100.0))]);
+    animate(&mut fade_in, "opacity", vec![kf(0.0, f(0.0)), kf(1.0, f(1.0))]);
     let mut fade_out = effect("opacity", &[]);
-    animate(&mut fade_out, "opacity", vec![kf(9.0, f(100.0)), kf(10.0, f(0.0))]);
+    animate(&mut fade_out, "opacity", vec![kf(9.0, f(1.0)), kf(10.0, f(0.0))]);
     let mut mosaic_in = effect("mosaic", &[]);
     animate(&mut mosaic_in, "horizontal", vec![kf(0.0, f(8.0)), kf(1.0, f(400.0))]);
     animate(&mut mosaic_in, "vertical", vec![kf(0.0, f(5.0)), kf(1.0, f(225.0))]);
@@ -222,7 +222,7 @@ pub fn builtin_presets() -> Vec<EffectPreset> {
         "tint",
         &[("black", ParamValue::Color([0.08, 0.04, 0.02, 1.0])), ("white", ParamValue::Color([1.0, 0.93, 0.8, 1.0])), ("amount", f(35.0))],
     );
-    let mut pip = effect("motion", &[("scale", f(35.0)), ("position", ParamValue::Vec2(Vec2::new(1530.0, 270.0)))]);
+    let mut pip = effect("motion", &[("scale", f(0.35)), ("position", ParamValue::Vec2(Vec2::new(1530.0, 270.0)))]);
     pip.enabled = true;
     vec![
         preset("Blur In", "Gaussian Blur from 60 to 0 over the first second", KeyframeMode::AnchorToIn, 10.0, vec![blur_in]),

@@ -465,7 +465,7 @@ fn masks_are_placed_in_frame_pixels() {
     let (fw, fh) = (seq.width as f64, seq.height as f64);
     // the clip at half size, its centre a quarter of the way into the frame
     let (cx, cy) = (fw * 0.25, fh * 0.25);
-    s.execute("effect.setParam", json!({"clip": clip.0, "effect": "motion", "param": "scale", "value": 50.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": clip.0, "effect": "motion", "param": "scale", "value": 0.5})).unwrap();
     s.execute("effect.setParam", json!({"clip": clip.0, "effect": "motion", "param": "position", "value": [cx, cy]})).unwrap();
     s.execute("mask.add", json!({"clip": clip.0, "shape": "polygon", "center": [cx, cy], "size": [fw * 0.1, fh * 0.1]})).unwrap();
     s.execute("mask.set", json!({"feather": 0})).unwrap();

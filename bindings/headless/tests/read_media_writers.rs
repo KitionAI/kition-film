@@ -87,7 +87,7 @@ async fn preset_effect_assignment_allows_a_clip_rename_but_protects_existing_eff
         let f = Fixture::new(2);
         let (seq, basis) = f.inspect().await;
         let clip = v1(&seq)[0];
-        f.colleague(&[if related { opacity(clip, 50.0) } else { ("clip.rename", json!({"clip":clip,"name":"unrelated"})) }]);
+        f.colleague(&[if related { opacity(clip, 0.5) } else { ("clip.rename", json!({"clip":clip,"name":"unrelated"})) }]);
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip],"preset":"Fade In"}}]})).await;
         if related {
             assert_eq!(answer.expect_err("intrinsic opacity replacement protects the assigned effect")["error"]["code"], "conflict");

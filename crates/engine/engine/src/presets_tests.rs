@@ -132,7 +132,7 @@ fn presets_with_masks_and_intrinsics_round_trip_through_files() {
     s.state.selection = vec![a];
     s.execute("effect.apply", json!({"effect": "blackWhite"})).unwrap();
     s.execute("mask.add", json!({"effect": "blackWhite", "shape": "ellipse", "center": [960, 540], "size": [800, 400]})).unwrap();
-    s.execute("effect.setParam", json!({"clip": a.0, "effect": "opacity", "param": "opacity", "value": 50.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": a.0, "effect": "opacity", "param": "opacity", "value": 0.5})).unwrap();
     let ia = item(&s, a);
     let bw = ia.effects.iter().position(|e| e.effect == "blackWhite").unwrap();
     let op = ia.effects.iter().position(|e| e.effect == "opacity").unwrap();
@@ -159,7 +159,7 @@ fn presets_with_masks_and_intrinsics_round_trip_through_files() {
     let e = it.effects.iter().find(|e| e.effect == "blackWhite").unwrap();
     assert_eq!(e.masks.len(), 1);
     assert_eq!(it.effects.iter().filter(|e| e.effect == "opacity").count(), 1, "intrinsic replaced, not duplicated");
-    assert_eq!(it.effect("opacity").unwrap().param("opacity").unwrap().value, ParamValue::Float(50.0));
+    assert_eq!(it.effect("opacity").unwrap().param("opacity").unwrap().value, ParamValue::Float(0.5));
     // garbage is rejected
     std::fs::write(dir.join("bad.json"), b"{\"format\":\"something\",\"version\":1,\"presets\":[]}").unwrap();
     assert!(s2.execute("preset.import", json!({"path": dir.join("bad.json").to_string_lossy()})).is_err());

@@ -101,7 +101,7 @@ fn applies_to_everything_below_but_not_above() {
     assert!(near(img.get(160, 90), [0.0, 1.0, 1.0], 1e-4), "red inverted to cyan: {:?}", img.get(160, 90));
     // a small blue layer above the adjustment layer is untouched
     let top = place(&mut s.p, s.seq, 2, blue);
-    clip(&mut s, top).effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(25.0);
+    clip(&mut s, top).effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(0.25);
     let img = render(&s);
     assert!(near(img.get(160, 90), [0.0, 0.0, 1.0], 1e-4), "{:?}", img.get(160, 90));
     assert!(near(img.get(10, 10), [0.0, 1.0, 1.0], 1e-4));
@@ -114,12 +114,12 @@ fn opacity_and_blend_mode_mix_over_the_original() {
     place(&mut s.p, s.seq, 0, red);
     let adj = adjustment(&mut s.p, s.seq, 1);
     fx(&mut s, adj, "invert");
-    clip(&mut s, adj).effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(25.0);
+    clip(&mut s, adj).effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(0.25);
     let c = render(&s).get(100, 100);
     assert!(near(c, [0.75, 0.25, 0.25], 1e-3), "{c:?}");
     // Multiply: red × cyan = black at 100 %
     let op = clip(&mut s, adj).effect_mut("opacity").unwrap();
-    op.params.get_mut("opacity").unwrap().value = ParamValue::Float(100.0);
+    op.params.get_mut("opacity").unwrap().value = ParamValue::Float(1.0);
     op.params.get_mut("blend").unwrap().value =
         ParamValue::Choice(kition_film_project::effect::BLEND_MODES.iter().position(|b| *b == "Multiply").unwrap() as u32);
     let c = render(&s).get(100, 100);
@@ -134,11 +134,11 @@ fn motion_and_masks_restrict_the_region() {
     let adj = adjustment(&mut s.p, s.seq, 1);
     fx(&mut s, adj, "invert");
     // Motion: scaled to 50 % around the centre → only the middle is inverted
-    clip(&mut s, adj).effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(50.0);
+    clip(&mut s, adj).effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(0.5);
     let img = render(&s);
     assert!(near(img.get(160, 90), [0.0, 1.0, 1.0], 1e-4), "{:?}", img.get(160, 90));
     assert!(near(img.get(10, 10), [1.0, 0.0, 0.0], 1e-4), "{:?}", img.get(10, 10));
-    clip(&mut s, adj).effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(100.0);
+    clip(&mut s, adj).effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(1.0);
     // a mask on the adjustment layer's effect (sequence pixels): left half
     let inv = clip(&mut s, adj).effects.iter_mut().find(|e| e.effect == "invert").unwrap();
     let mut m = Mask::new("m", MaskPath::rect(0.0, 0.0, 160.0, 180.0));
@@ -183,7 +183,7 @@ fn nested_adjustment_layers_stay_in_their_sequence() {
     // outer: ocean on V1, the nested sequence (scaled to 50 %) on V2
     place(&mut s.p, s.seq, 0, ocean);
     let nest = place(&mut s.p, s.seq, 1, inner);
-    clip(&mut s, nest).effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(50.0);
+    clip(&mut s, nest).effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value = ParamValue::Float(0.5);
     let img = render(&s);
     assert!(near(img.get(160, 90), [0.0, 1.0, 1.0], 1e-4), "inner adjusted: {:?}", img.get(160, 90));
     // the outer V1 (outside the nest) is untouched

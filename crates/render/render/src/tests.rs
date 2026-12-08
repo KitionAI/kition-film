@@ -61,7 +61,7 @@ fn composites_tracks_and_opacity() {
     // 50% opacity shows the bottom layer through
     let s = p.sequence_mut(seq).unwrap();
     let (_, it) = s.find_item_mut(top).unwrap();
-    it.effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(50.0);
+    it.effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(0.5);
     let img = render_sequence(&p, seq, Tick(1000), RenderOptions::default(), &map);
     let c = img.get(160, 20);
     assert!(c[0] > 0.5 && c[0] < 1.0 && c[2] > 0.0, "{c:?}");
@@ -88,7 +88,7 @@ fn motion_scale_and_position() {
     let s = p.sequence_mut(seq).unwrap();
     let (_, it) = s.find_item_mut(id).unwrap();
     let m = it.effect_mut("motion").unwrap();
-    m.params.get_mut("scale").unwrap().value = ParamValue::Float(50.0);
+    m.params.get_mut("scale").unwrap().value = ParamValue::Float(0.5);
     m.params.get_mut("position").unwrap().value = ParamValue::Vec2(kition_film_geom::Vec2::new(80.0, 45.0));
     let img = render_sequence(&p, seq, Tick(0), RenderOptions::default(), &map);
     assert!(img.get(80, 45)[3] > 0.99);
@@ -194,9 +194,9 @@ fn plan_matches_reference_renderer() {
         let s = p.sequence_mut(seq).unwrap();
         let (_, it) = s.find_item_mut(top).unwrap();
         let m = it.effect_mut("motion").unwrap();
-        m.params.get_mut("scale").unwrap().value = ParamValue::Float(40.0);
+        m.params.get_mut("scale").unwrap().value = ParamValue::Float(0.4);
         m.params.get_mut("rotation").unwrap().value = ParamValue::Float(15.0);
-        it.effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(70.0);
+        it.effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value = ParamValue::Float(0.7);
     }
     let r = FrameRate::FPS_24;
     for f in [0, 12, 20, 40] {
@@ -220,8 +220,8 @@ fn push_plan_preserves_reference_track_order_and_reverse() {
     let rate = FrameRate::FPS_24;
     let s = p.sequence_mut(seq).unwrap();
     for item in &mut s.video_tracks[1].items {
-        item.effect_mut("opacity").unwrap().param_mut("opacity").unwrap().value = ParamValue::Float(55.0);
-        item.effect_mut("motion").unwrap().param_mut("scale").unwrap().value = ParamValue::Float(75.0);
+        item.effect_mut("opacity").unwrap().param_mut("opacity").unwrap().value = ParamValue::Float(0.55);
+        item.effect_mut("motion").unwrap().param_mut("scale").unwrap().value = ParamValue::Float(0.75);
     }
     s.video_tracks[1].transitions.push(kition_film_project::Transition {
         id: kition_film_project::TransitionId(999),

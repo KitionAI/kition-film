@@ -103,7 +103,7 @@ async fn integral_float_dimensions_hold_motion_scaling_inputs() {
             let (sequence, basis) = f.inspect().await;
             let clip = v1(&sequence)[3];
             f.colleague(&[if related {
-                ("effect.setParam", json!({"clip":clip,"effect":"motion","param":"scale","value":75}))
+                ("effect.setParam", json!({"clip":clip,"effect":"motion","param":"scale","value":0.75}))
             } else {
                 ("clip.rename", json!({"clip":clip,"name":"Unrelated"}))
             }]);

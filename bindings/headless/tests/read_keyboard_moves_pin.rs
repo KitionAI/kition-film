@@ -42,7 +42,7 @@ async fn keyboard_moves_retain_geometry_timebase_and_destination_material() {
                     f.colleague(&[("sequence.settings", json!({"fps":30}))]);
                 }
                 _ => {
-                    f.colleague(&[opacity(selected, 42.0)]);
+                    f.colleague(&[opacity(selected, 0.42)]);
                 }
             }
             let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"on":[selected],"at":{"time":0.0}}]})).await;

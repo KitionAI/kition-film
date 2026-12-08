@@ -16,7 +16,7 @@ test('F40 opacity keyframes blend two video tracks in linear light; disabling th
   await film.command('effect.setParam', { ...param, value: 0 })
   await film.command('effect.toggleAnimation', param)
   const before = await film.sequence()
-  await film.command('effect.setParam', { ...param, value: 100, time: 11 * TICKS / 24 })
+  await film.command('effect.setParam', { ...param, value: 1, time: 11 * TICKS / 24 })
   const after = await film.sequence()
   expect(after.video[1].items[0].effects.find(effect => effect.effect === 'opacity').params.opacity.keyframes).toHaveLength(2)
   await film.undo()

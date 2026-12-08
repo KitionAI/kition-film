@@ -42,7 +42,7 @@ fn open(name: &str) -> (Headless<FilmDocument>, String, std::path::PathBuf) {
                 .clone(),
         );
     }
-    for (value, seconds) in [(0, 0), (100, 1)] {
+    for (value, seconds) in [(0.0, 0), (1.0, 1)] {
         doc.execute(
             "effect.setParam",
             json!({ "clip": clips[0], "effect": "opacity", "param": "opacity", "value": value, "time": {"seconds": seconds} }),

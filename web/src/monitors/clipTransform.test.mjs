@@ -6,12 +6,12 @@ import { beginBoxDrag, boxChanges, clipUnder, followRotation, grabAt, motionMatr
 
 const SEQ = { width: 1920, height: 1080 }
 const FIT = { zoom: 0.5, x: 0, y: 0 }
-const motion = (over = {}) => ({ position: [960, 540], anchor: [320, 180], scale: 100, scaleWidth: 100, rotation: 0, uniform: true, enabled: true, ...over })
+const motion = (over = {}) => ({ position: [960, 540], anchor: [320, 180], scale: 1, scaleWidth: 1, rotation: 0, uniform: true, enabled: true, ...over })
 const clip = (over = {}, size = { width: 640, height: 360 }) => ({ clip: 7, size, motion: motion(over) })
 const close = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-6, `${label}: ${a} != ${b}`)
 
 test('the matrix is the engine motion_matrix: translate to Position, rotate, scale, minus the anchor point', () => {
-  const m = motionMatrix(clip({ scale: 200, rotation: 90 }), SEQ)
+  const m = motionMatrix(clip({ scale: 2, rotation: 90 }), SEQ)
   // The anchor point lands on Position.
   close(m[0] * 320 + m[2] * 180 + m[4], 960, 'anchor x')
   close(m[1] * 320 + m[3] * 180 + m[5], 540, 'anchor y')
@@ -21,7 +21,7 @@ test('the matrix is the engine motion_matrix: translate to Position, rotate, sca
   // Auto points are the frame's and the source's centres; a Motion that is off places the clip unscaled at the centre.
   const auto = motionMatrix(clip({ position: null, anchor: null }), SEQ)
   close(auto[4], 960 - 320, 'auto e')
-  const off = motionMatrix(clip({ enabled: false, scale: 50, position: [0, 0] }), SEQ)
+  const off = motionMatrix(clip({ enabled: false, scale: 0.5, position: [0, 0] }), SEQ)
   close(off[0], 1, 'off scale')
   close(off[4], 640, 'off e')
 })
@@ -50,10 +50,10 @@ test('handles scale about the anchor point: uniform both ways, one side alone wi
   close(fx, 2, 'corner fx')
   close(fy, 2, 'corner fy')
   const corner = beginBoxDrag(pl, { kind: 'handle', n: 2 }, pl.quad[2])
-  assert.deepEqual(boxChanges(corner, { x: 800, y: 450 }, { x: 160, y: 90 }), [['scale', 200]])
+  assert.deepEqual(boxChanges(corner, { x: 800, y: 450 }, { x: 160, y: 90 }), [['scale', 2]])
   const free = placementOf(clip({ uniform: false }), SEQ, FIT)
   const side = beginBoxDrag(free, { kind: 'handle', n: 5 }, { x: 640, y: 270 })
-  assert.deepEqual(boxChanges(side, { x: 560, y: 270 }, { x: -80, y: 0 }), [['scaleWidth', 50]])
+  assert.deepEqual(boxChanges(side, { x: 560, y: 270 }, { x: -80, y: 0 }), [['scaleWidth', 0.5]])
   const both = beginBoxDrag(free, { kind: 'handle', n: 2 }, free.quad[2])
   assert.deepEqual(boxChanges(both, { x: 640, y: 450 }, { x: 0, y: 90 }).map(([param]) => param), ['scale', 'scaleWidth'])
 })
@@ -67,7 +67,7 @@ test('a rotation adds up its turn about the anchor point, past a half turn', () 
 })
 
 test('the clip under the pointer is the front-most whose box holds it', () => {
-  const small = { ...clip({ scale: 50 }), clip: 9 }
+  const small = { ...clip({ scale: 0.5 }), clip: 9 }
   const big = clip()
   assert.equal(clipUnder([small, big], SEQ, FIT, { x: 480, y: 270 })?.clip, 9)
   assert.equal(clipUnder([small, big], SEQ, FIT, { x: 330, y: 190 })?.clip, 7)
@@ -75,7 +75,7 @@ test('the clip under the pointer is the front-most whose box holds it', () => {
 })
 
 test("Motion's values read from clipEffects or inspect, and a frame size from itemInfo's video line", () => {
-  assert.deepEqual(motionOf({ enabled: true, params: [{ id: 'position', value: [1, 2] }, { id: 'scale', value: 50 }, { id: 'uniformScale', value: false }] }), { position: [1, 2], anchor: null, scale: 50, scaleWidth: 100, rotation: 0, uniform: false, enabled: true })
+  assert.deepEqual(motionOf({ enabled: true, params: [{ id: 'position', value: [1, 2] }, { id: 'scale', value: 0.5 }, { id: 'uniformScale', value: false }] }), { position: [1, 2], anchor: null, scale: 0.5, scaleWidth: 1, rotation: 0, uniform: false, enabled: true })
   assert.equal(motionOf({ params: { rotation: { value: 30 } } }).rotation, 30)
   assert.equal(motionOf(null), null)
   assert.deepEqual(sizeOfVideoLine('30 fps, 1920 x 1080 (1.0000)'), { width: 1920, height: 1080 })

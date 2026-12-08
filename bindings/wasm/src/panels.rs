@@ -827,10 +827,10 @@ mod tests {
         let scale = param(&fx, "motion", "scale");
         assert_eq!(scale["label"], "Scale");
         assert_eq!(scale["kind"], "float");
-        assert_eq!((scale["min"].as_f64(), scale["max"].as_f64()), (Some(0.0), Some(10_000.0)));
-        assert_eq!((scale["softMin"].as_f64(), scale["softMax"].as_f64()), (Some(0.0), Some(100.0)));
-        assert_eq!((scale["unit"].as_str(), scale["decimals"].as_u64()), (Some(""), Some(1)));
-        assert_eq!((scale["value"].as_f64(), scale["default"].as_f64()), (Some(100.0), Some(100.0)));
+        assert_eq!((scale["min"].as_f64(), scale["max"].as_f64()), (Some(0.0), Some(100.0)));
+        assert_eq!((scale["softMin"].as_f64(), scale["softMax"].as_f64()), (Some(0.0), Some(1.0)));
+        assert_eq!((scale["unit"].as_str(), scale["decimals"].as_u64()), (Some("ratio"), Some(3)));
+        assert_eq!((scale["value"].as_f64(), scale["default"].as_f64()), (Some(1.0), Some(1.0)));
         assert_eq!((scale["animatable"].as_bool(), scale["group"].is_null()), (Some(true), true));
         assert_eq!(scale["keyframes"], json!([]));
 
@@ -844,20 +844,20 @@ mod tests {
         let blend = param(&fx, "opacity", "blend");
         assert_eq!((blend["kind"].as_str(), blend["value"].as_u64()), (Some("choice"), Some(0)));
         assert_eq!(blend["choices"][0], "Normal");
-        assert_eq!(param(&fx, "opacity", "opacity")["unit"], "%");
+        assert_eq!(param(&fx, "opacity", "opacity")["unit"], "ratio");
     }
 
     #[test]
     fn clip_effects_follow_edits_and_keyframes() {
         let (mut doc, clip) = with_clip();
-        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "value": 50.0 })).unwrap();
-        assert_eq!(param(&doc.clip_effects(clip).unwrap(), "opacity", "opacity")["value"], 50.0);
+        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "value": 0.5 })).unwrap();
+        assert_eq!(param(&doc.clip_effects(clip).unwrap(), "opacity", "opacity")["value"], 0.5);
 
         let tick = |seconds: f64| Tick::from_seconds_f64(seconds).0;
         for seconds in [0.5, 2.0] {
             doc.execute("effect.addKeyframe", json!({ "clip": clip, "effect": "motion", "param": "scale", "time": tick(seconds) })).unwrap();
         }
-        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": 50.0, "time": tick(2.0) })).unwrap();
+        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": 0.5, "time": tick(2.0) })).unwrap();
         let fx = doc.clip_effects(clip).unwrap();
         let keyframes = param(&fx, "motion", "scale")["keyframes"].as_array().unwrap().clone();
         assert_eq!(keyframes.len(), 2);
@@ -878,7 +878,7 @@ mod tests {
         doc.execute("playhead.set", json!({ "time": { "seconds": 3.0 } })).unwrap();
         let fx = doc.clip_effects(clip).unwrap();
         assert_eq!(fx["mediaTime"], doc.session.playhead().0, "the playhead on a clip at its start, at full speed");
-        assert_eq!(param(&fx, "motion", "scale")["value"], 50.0);
+        assert_eq!(param(&fx, "motion", "scale")["value"], 0.5);
 
         doc.execute("effect.apply", json!({ "clips": [clip], "effect": "tint" })).unwrap();
         doc.execute("effect.setParam", json!({ "clip": clip, "effect": "tint", "param": "black", "value": {"rgb": "#336699"} })).unwrap();
@@ -1074,7 +1074,7 @@ mod tests {
         assert_eq!(shown["target"]["matrix"], json!([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]));
 
         // The clip's Motion moves its layers: 50% about the frame's centre.
-        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": 50.0 })).unwrap();
+        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": 0.5 })).unwrap();
         let halved = doc.graphic_layers().unwrap();
         assert!(near(&corners(&halved["layers"][0]), &[(910.0, 515.0), (1010.0, 515.0), (1010.0, 565.0), (910.0, 565.0)]), "{}", halved["layers"][0]);
         assert_eq!(halved["target"]["matrix"], json!([0.5, 0.0, 0.0, 0.5, 480.0, 270.0]));
@@ -1140,7 +1140,7 @@ mod tests {
         assert!(near(&corners(shape), &mapped), "{shape}");
 
         // The clip's Motion at 50% about the frame's centre: the canvas map takes it, and the layer's map composes it.
-        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": 50.0 })).unwrap();
+        doc.execute("effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": 0.5 })).unwrap();
         let halved = doc.graphic_layers().unwrap();
         let shape = &halved["layers"][1];
         assert_eq!(shape["canvas"], json!([0.5, 0.0, 0.0, 0.5, 480.0, 270.0]), "{shape}");

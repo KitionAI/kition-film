@@ -528,7 +528,7 @@ impl<'a, 'i> Imp<'a, 'i, '_> {
             "timeremap" => {}
             "basic" => {
                 if let Some(p) = find("scale") {
-                    set_param(ti, "motion", "scale", read_param(p, rate, |v| v));
+                    set_param(ti, "motion", "scale", read_param(p, rate, |v| v / 100.0));
                 }
                 if let Some(p) = find("rotation") {
                     set_param(ti, "motion", "rotation", read_param(p, rate, |v| v));
@@ -554,7 +554,7 @@ impl<'a, 'i> Imp<'a, 'i, '_> {
             }
             "opacity" => {
                 if let Some(p) = find("opacity") {
-                    set_param(ti, "opacity", "opacity", read_param(p, rate, |v| v));
+                    set_param(ti, "opacity", "opacity", read_param(p, rate, |v| v / 100.0));
                 }
             }
             "audiolevels" => {
@@ -682,6 +682,12 @@ impl<'a, 'i> Imp<'a, 'i, '_> {
 fn read_color(v: Node) -> [f32; 4] {
     let c = |n: &str, d: f64| (child_f64(v, n).unwrap_or(d) / 255.0) as f32;
     [c("red", 0.0), c("green", 0.0), c("blue", 0.0), c("alpha", 255.0)]
+}
+
+/// A ratio (1 = 100%) as the percentage FCP 7 XML writes for scale and opacity, to a billionth
+/// (0.07 writes 7, not 7.000000000000001).
+fn percent(ratio: f64) -> f64 {
+    (ratio * 100.0 * 1e9).round() / 1e9
 }
 
 fn read_param(p: Node, rate: FrameRate, map: impl Fn(f64) -> f64) -> Param {
@@ -1108,7 +1114,7 @@ impl Exp<'_, '_> {
                 }
                 let enabled = c.effect("motion").is_none_or(|e| e.enabled);
                 self.open_effect("Basic Motion", "basic", "motion", "motion", "video", enabled);
-                self.float_param(c, "motion", "scale", "Scale", 0.0, 1000.0, rate, |v| v, "scale");
+                self.float_param(c, "motion", "scale", "Scale", 0.0, 1000.0, rate, percent, "scale");
                 self.float_param(c, "motion", "rotation", "Rotation", -8640.0, 8640.0, rate, |v| v, "rotation");
                 self.point_param(c, "motion", "position", "Center", rate, "center", (fw, fh), |v| ((v.x - fw / 2.0) / fw, (v.y - fh / 2.0) / fh));
                 self.point_param(c, "motion", "origin", "Anchor Point", rate, "centerOffset", (sw, sh), |v| {
@@ -1121,7 +1127,7 @@ impl Exp<'_, '_> {
             }
             if param_modified(c, "opacity", "opacity") {
                 self.open_effect("Opacity", "opacity", "motion", "motion", "video", true);
-                self.float_param(c, "opacity", "opacity", "opacity", 0.0, 100.0, rate, |v| v, "opacity");
+                self.float_param(c, "opacity", "opacity", "opacity", 0.0, 100.0, rate, percent, "opacity");
                 self.close_effect();
             }
             if c.speed != 1.0 || c.reverse || c.frame_hold.is_some() {

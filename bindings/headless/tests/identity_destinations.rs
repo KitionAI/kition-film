@@ -46,7 +46,7 @@ async fn ripple_speed_holds_later_positions_and_accepts_earlier_appearance_edits
         f.colleague(&[if dependent {
             ("timeline.move", json!({"moves":[{"clip":clips[4],"track":"V2","time":4*SECOND}],"linked":false}))
         } else {
-            opacity(clips[0], 25.0)
+            opacity(clips[0], 0.25)
         }]);
         let answer = f
             .call("run", json!({"basis":basis,"steps":[{"command":"clip.speedDuration","params":{"clips":[clips[2]],"speed":50,"ripple":true}}]}))
@@ -80,7 +80,7 @@ async fn ripple_trim_and_roll_hold_the_neighbours_they_change() {
             f.colleague(&[if dependent {
                 ("timeline.move", json!({"moves":[{"clip":clips[3],"track":"V2","time":3*SECOND}],"linked":false}))
             } else {
-                opacity(clips[0], 25.0)
+                opacity(clips[0], 0.25)
             }]);
             let params = if command == "timeline.trim" {
                 json!({"clip":clips[2],"edge":"out","mode":"ripple","delta":{"frames":-3}})
@@ -114,7 +114,7 @@ async fn expanded_nests_hold_the_source_state_they_copy() {
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (shown, basis) = f.inspect().await;
         assert_eq!(shown["id"], outer, "the file opens on its first sequence, the outer one");
-        f.colleague(&[("sequence.open", json!({"item":inner})), opacity(inside, 25.0), ("sequence.open", json!({"item":outer}))]);
+        f.colleague(&[("sequence.open", json!({"item":inner})), opacity(inside, 0.25), ("sequence.open", json!({"item":outer}))]);
         // The file keeps no placement mode (it is the person's view state): nesting is the
         // default, and the run turns it off to expand.
         let mut steps = vec![json!({"command":"timeline.place","params":{"item":inner,"track":"V2","time":{"seconds": 6}}})];
@@ -141,8 +141,8 @@ async fn a_local_effect_does_not_hold_an_adjustment_layer() {
         f.colleague(&[("timeline.place", json!({"item":item,"track":"V2","time":{"seconds": 0}}))]);
         let (sequence, basis) = f.inspect().await;
         let adjustment = sequence["video"][1]["items"][0]["clip"].as_u64().unwrap();
-        f.colleague(&[opacity(if dependent { target } else { adjustment }, 25.0)]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[set_opacity(target,75.0)]})).await;
+        f.colleague(&[opacity(if dependent { target } else { adjustment }, 0.25)]);
+        let answer = f.call("run", json!({"basis":basis,"steps":[set_opacity(target,0.75)]})).await;
         if dependent {
             assert!(answer.is_err(), "the authored effect changed");
         } else {
@@ -170,7 +170,7 @@ async fn multicam_flatten_holds_the_angle_it_copies() {
         doc.execute("clip.multicamEnable", json!({"clips":[target],"enabled":true})).unwrap();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
-        f.colleague(&[("sequence.open", json!({"item":source})), opacity(inside, 25.0), ("sequence.open", json!({"item":program}))]);
+        f.colleague(&[("sequence.open", json!({"item":source})), opacity(inside, 0.25), ("sequence.open", json!({"item":program}))]);
         // The file keeps no open sequence (the person's view state): the run opens the program.
         let steps = json!([{"command":"sequence.open","params":{"item":program}},{"command":"clip.multicamFlatten","params":{"clips":[target]}}]);
         let answer = f.call("run", json!({"basis":basis,"steps":steps})).await;

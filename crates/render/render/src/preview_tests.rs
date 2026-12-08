@@ -175,7 +175,7 @@ fn hashes_are_stable_across_save_and_load() {
     let (_, it) = q.find_item_mut(b).unwrap();
     let m = it.effect_mut("motion").unwrap();
     m.params.get_mut("scale").unwrap().toggle_animation(Tick(0));
-    m.params.get_mut("scale").unwrap().set_at(Tick(TICKS_PER_SECOND), ParamValue::Float(80.0));
+    m.params.get_mut("scale").unwrap().set_at(Tick(TICKS_PER_SECOND), ParamValue::Float(0.8));
     let before = video_segments(&p, seq);
     let loaded = Project::from_json(&p.to_json()).unwrap();
     let after = video_segments(&loaded, seq);

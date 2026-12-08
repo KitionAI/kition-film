@@ -2746,7 +2746,7 @@ try {
       // Paste Attributes… (Opacity only): B's 20% opacity, copied, shows on A's picture at the
       // playhead, and on the Timeline as A's changed effects; Motion (the same on both) is pasted too.
       const copyB = [
-        { command: 'effect.setParam', params: { clip: B.clip, effect: 'opacity', param: 'opacity', value: 20 } },
+        { command: 'effect.setParam', params: { clip: B.clip, effect: 'opacity', param: 'opacity', value: 0.2 } },
         { command: 'timeline.select', params: { clips: [B.clip], linked: false } },
         { command: 'edit.copy', params: {} },
       ]
@@ -2777,10 +2777,10 @@ try {
       const pasteOk = await previewThenOk({ open: pasteOpen, change: opacityOn })
       const pastedOpacity = await opacityOf(A.clip)
       await edited(undoKey, async () => (await opacityOf(A.clip)) !== pastedOpacity)
-      step("Paste Attributes… OK pastes B's opacity onto A in one history step, as previewed, and one undo restores it", pasteOk.ok && Math.abs(pastedOpacity - 20) < 0.01 && (await opacityOf(A.clip)) !== pastedOpacity, JSON.stringify({ ...pasteOk, pastedOpacity, after: await opacityOf(A.clip) }))
+      step("Paste Attributes… OK pastes B's opacity onto A in one history step, as previewed, and one undo restores it", pasteOk.ok && Math.abs(pastedOpacity - 0.2) < 0.0001 && (await opacityOf(A.clip)) !== pastedOpacity, JSON.stringify({ ...pasteOk, pastedOpacity, after: await opacityOf(A.clip) }))
 
       // Remove Attributes… (Opacity only) on A at 20%: the picture brightens back.
-      await onA([{ command: 'effect.setParam', params: { clip: A.clip, effect: 'opacity', param: 'opacity', value: 20 } }])
+      await onA([{ command: 'effect.setParam', params: { clip: A.clip, effect: 'opacity', param: 'opacity', value: 0.2 } }])
       const removeOpen = async () => {
         await fromMenu('edit.removeAttributes')
         await kit.getByTestId('film-dialog-removeAttributes').waitFor({ timeout: 10000 })
@@ -2806,11 +2806,11 @@ try {
       step("Remove Attributes… (Opacity) previews A's picture at full opacity again, and Cancel leaves the document as it was", removeCancel.ok, JSON.stringify({ ...removeCancel, removed }))
       const removeOk = await previewThenOk({ open: removeOpen, change: async () => kit.getByTestId('film-dialog-removeAttributes-opacity').check() })
       const removedOpacity = await opacityOf(A.clip)
-      await edited(undoKey, async () => Math.abs((await opacityOf(A.clip)) - 20) < 0.01)
-      step("Remove Attributes… OK resets A's opacity in one history step, as previewed, and one undo restores it", removeOk.ok && Math.abs(removedOpacity - 100) < 0.01, JSON.stringify({ ...removeOk, removedOpacity }))
+      await edited(undoKey, async () => Math.abs((await opacityOf(A.clip)) - 0.2) < 0.0001)
+      step("Remove Attributes… OK resets A's opacity in one history step, as previewed, and one undo restores it", removeOk.ok && Math.abs(removedOpacity - 1) < 0.0001, JSON.stringify({ ...removeOk, removedOpacity }))
       // Back to the clips as they were: undo A's and B's opacity.
-      await edited(undoKey, async () => (await opacityOf(A.clip)) !== 20)
-      await edited(undoKey, async () => (await opacityOf(B.clip)) !== 20)
+      await edited(undoKey, async () => (await opacityOf(A.clip)) !== 0.2)
+      await edited(undoKey, async () => (await opacityOf(B.clip)) !== 0.2)
 
       // Frame Hold Options… from the clip menu: Hold On (In Point) holds A's first frame.
       await onA()
@@ -5708,7 +5708,7 @@ try {
       await checkIds()
       await until(async () => (await picture()).lit > 100)
       const pictureBefore = await picture()
-      const scaled = await edited(() => typeInto('film-ec-motion-scale-value', '50'), async () => number(await fx('motion', 'scale')) === 50)
+      const scaled = await edited(() => typeInto('film-ec-motion-scale-value', '50'), async () => number(await fx('motion', 'scale')) === 0.5)
       // The scaled picture covers less of the frame: fewer lit samples, other pixels.
       const smaller = await until(async () => {
         const now = await picture()
@@ -5752,7 +5752,7 @@ try {
       const held = await edited(() => kit.getByTestId('film-ec-menu-hold').click(), async () => (await lane.locator('.kui-keyframe').nth(0).getAttribute('data-shape')) === 'square')
       step("a keyframe's menu sets Hold, drawn as a square", held, JSON.stringify({ shape: await lane.locator('.kui-keyframe').nth(0).getAttribute('data-shape') }))
 
-      const viaProperties = await edited(() => typeInto('film-props-opacity-opacity', '70'), async () => number(await fx('opacity', 'opacity')) === 70)
+      const viaProperties = await edited(() => typeInto('film-props-opacity-opacity', '70'), async () => number(await fx('opacity', 'opacity')) === 0.7)
       const inEffectControls = await until(async () => (await kit.getByTestId('film-ec-opacity-opacity-value-value').textContent()) === '70.0%')
       step('Properties ▸ Opacity 70 is set, and Effect Controls shows it', viaProperties && inEffectControls, JSON.stringify({ viaProperties, shown: await kit.getByTestId('film-ec-opacity-opacity-value-value').textContent() }))
 
@@ -5787,7 +5787,7 @@ try {
       await kitFrame().evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       await paintFrames()
       const focusedField = await kitFrame().evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.className ?? null)
-      const scaleSet = await until(async () => number(await fx('motion', 'scale')) === 90 || number((await clipOf(textClip))?.effects?.find((each) => each.effect === 'motion')?.params?.scale) === 90)
+      const scaleSet = await until(async () => number(await fx('motion', 'scale')) === 0.9 || number((await clipOf(textClip))?.effects?.find((each) => each.effect === 'motion')?.params?.scale) === 0.9)
       await sourceText.press('Escape')
       step('a hot number ended by clicking a text field commits, and the focus stays in the text field', focusedField === 'film-ec-graphicText-text-value' && scaleSet, JSON.stringify({ focusedField, scaleSet }))
     }

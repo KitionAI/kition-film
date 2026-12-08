@@ -9,8 +9,8 @@
 
 use kition_film_project::{ParamValue, Sequence, TrackKind};
 
-/// Motion Scale's upper bound (the parameter's range, in %).
-const MAX_SCALE: f64 = 10_000.0;
+/// Motion Scale's upper bound (the parameter's range, a ratio: 100 is 10,000%).
+const MAX_SCALE: f64 = 100.0;
 
 /// The uniform factor `k` and the old and new frame centres for `from` → `to`, or `None` for an
 /// empty frame on either side.
@@ -137,73 +137,73 @@ mod tests {
 
     #[test]
     fn same_aspect_scales_position_and_scale_together() {
-        let mut seq = seq_with(vec![clip(1, (960.0, 540.0), 100.0), clip(2, (300.0, 90.0), 50.0)]);
+        let mut seq = seq_with(vec![clip(1, (960.0, 540.0), 1.0), clip(2, (300.0, 90.0), 0.5)]);
         assert_eq!(scale_motion(&mut seq, (1920, 1080), (1280, 720)), 2);
         assert!(close(pos(&seq, 0), (640.0, 360.0)), "{:?}", pos(&seq, 0));
         assert!(close(pos(&seq, 1), (200.0, 60.0)), "{:?}", pos(&seq, 1));
-        assert!((scale(&seq, 0) - 100.0 * 2.0 / 3.0).abs() < 1e-9);
-        assert!((scale(&seq, 1) - 50.0 * 2.0 / 3.0).abs() < 1e-9);
+        assert!((scale(&seq, 0) - 1.0 * 2.0 / 3.0).abs() < 1e-11);
+        assert!((scale(&seq, 1) - 0.5 * 2.0 / 3.0).abs() < 1e-11);
     }
 
     #[test]
     fn aspect_change_fits_the_old_frame_inside_the_new_one() {
         // 1920x1080 -> 1080x1920: k = min(1080/1920, 1920/1080) = 0.5625, centred
-        let mut seq = seq_with(vec![clip(1, (960.0, 540.0), 100.0), clip(2, (0.0, 0.0), 100.0)]);
+        let mut seq = seq_with(vec![clip(1, (960.0, 540.0), 1.0), clip(2, (0.0, 0.0), 1.0)]);
         scale_motion(&mut seq, (1920, 1080), (1080, 1920));
         assert!(close(pos(&seq, 0), (540.0, 960.0)), "{:?}", pos(&seq, 0));
         // the old top-left corner lands on the new frame's left edge, letterboxed vertically
         assert!(close(pos(&seq, 1), (0.0, 960.0 - 0.5625 * 540.0)), "{:?}", pos(&seq, 1));
-        assert!((scale(&seq, 0) - 56.25).abs() < 1e-9);
+        assert!((scale(&seq, 0) - 0.5625).abs() < 1e-11);
     }
 
     #[test]
     fn keyframes_scale_too() {
-        let mut c = clip(1, (960.0, 540.0), 100.0);
+        let mut c = clip(1, (960.0, 540.0), 1.0);
         let m = c.effect_mut("motion").unwrap();
         m.param_mut("position").unwrap().keyframes = vec![
             Keyframe::new(Tick::ZERO, ParamValue::Vec2(kition_film_geom::Vec2::new(0.0, 0.0))),
             Keyframe::new(Tick(10), ParamValue::Vec2(kition_film_geom::Vec2::new(1920.0, 1080.0))),
         ];
         m.param_mut("scale").unwrap().keyframes =
-            vec![Keyframe::new(Tick::ZERO, ParamValue::Float(100.0)), Keyframe::new(Tick(10), ParamValue::Float(200.0))];
+            vec![Keyframe::new(Tick::ZERO, ParamValue::Float(1.0)), Keyframe::new(Tick(10), ParamValue::Float(2.0))];
         let mut seq = seq_with(vec![c]);
         scale_motion(&mut seq, (1920, 1080), (3840, 2160));
         let m = seq.video_tracks[0].items[0].effect("motion").unwrap();
         let kp: Vec<_> = m.param("position").unwrap().keyframes.iter().map(|k| k.value.clone()).collect();
         assert_eq!(kp, vec![ParamValue::Vec2(kition_film_geom::Vec2::new(0.0, 0.0)), ParamValue::Vec2(kition_film_geom::Vec2::new(3840.0, 2160.0))]);
         let ks: Vec<_> = m.param("scale").unwrap().keyframes.iter().map(|k| k.value.clone()).collect();
-        assert_eq!(ks, vec![ParamValue::Float(200.0), ParamValue::Float(400.0)]);
+        assert_eq!(ks, vec![ParamValue::Float(2.0), ParamValue::Float(4.0)]);
     }
 
     #[test]
     fn automatic_position_stays_automatic() {
-        let mut seq = seq_with(vec![clip(1, (f64::NAN, f64::NAN), 100.0)]);
+        let mut seq = seq_with(vec![clip(1, (f64::NAN, f64::NAN), 1.0)]);
         scale_motion(&mut seq, (1920, 1080), (1280, 720));
         let (x, y) = pos(&seq, 0);
         assert!(x.is_nan() && y.is_nan());
-        assert!((scale(&seq, 0) - 100.0 * 2.0 / 3.0).abs() < 1e-9);
+        assert!((scale(&seq, 0) - 1.0 * 2.0 / 3.0).abs() < 1e-11);
     }
 
     #[test]
     fn scale_to_frame_clips_keep_their_scale_but_move() {
-        let mut c = clip(1, (480.0, 270.0), 100.0);
+        let mut c = clip(1, (480.0, 270.0), 1.0);
         c.scale_to_frame = true;
         let mut seq = seq_with(vec![c]);
         scale_motion(&mut seq, (1920, 1080), (3840, 2160));
         assert!(close(pos(&seq, 0), (960.0, 540.0)), "{:?}", pos(&seq, 0));
-        assert_eq!(scale(&seq, 0), 100.0);
+        assert_eq!(scale(&seq, 0), 1.0);
     }
 
     #[test]
     fn scale_is_capped_at_the_parameter_range() {
-        let mut seq = seq_with(vec![clip(1, (1.0, 1.0), 5000.0)]);
+        let mut seq = seq_with(vec![clip(1, (1.0, 1.0), 50.0)]);
         scale_motion(&mut seq, (2, 2), (8, 8));
         assert_eq!(scale(&seq, 0), MAX_SCALE);
     }
 
     #[test]
     fn same_size_or_empty_frame_changes_nothing() {
-        let mut seq = seq_with(vec![clip(1, (100.0, 100.0), 100.0)]);
+        let mut seq = seq_with(vec![clip(1, (100.0, 100.0), 1.0)]);
         let before = seq.clone();
         assert_eq!(scale_motion(&mut seq, (1920, 1080), (1920, 1080)), 0);
         assert_eq!(scale_motion(&mut seq, (0, 1080), (1280, 720)), 0);

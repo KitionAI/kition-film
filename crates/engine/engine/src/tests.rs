@@ -184,7 +184,7 @@ fn sequence_settings_scales_motion_with_the_frame_size_in_one_undo_step() {
     let (id1, p1, s1) = first_motion(&s);
     assert_eq!(id1, id);
     assert!((p1.0 - p0.0 * 2.0 / 3.0).abs() < 1e-9 && (p1.1 - p0.1 * 2.0 / 3.0).abs() < 1e-9, "{p0:?} -> {p1:?}");
-    assert!((s1 - s0 * 2.0 / 3.0).abs() < 1e-9, "{s0} -> {s1}");
+    assert!((s1 - s0 * 2.0 / 3.0).abs() < 1e-11, "{s0} -> {s1}");
     let after = (*s.project).clone();
     s.execute("edit.undo", json!({})).unwrap();
     // `next_id` can differ across the KDM replica round trip (see `ignoring_next_id`); everything
@@ -269,18 +269,18 @@ fn add_keyframe_toggles_the_keyframe_at_the_playhead() {
     let key = json!({"clip": c, "effect": "motion", "param": "scale"});
     s.execute("playhead.set", json!({"time": {"seconds": 0.5}})).unwrap();
     s.execute("effect.addKeyframe", key.clone()).unwrap();
-    assert_eq!(scale(&s), (1, 100.0), "the first keyframe turns animation on");
+    assert_eq!(scale(&s), (1, 1.0), "the first keyframe turns animation on");
     s.execute("playhead.set", json!({"time": {"seconds": 2.5}})).unwrap();
     s.execute("effect.addKeyframe", key.clone()).unwrap();
-    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 50.0})).unwrap();
-    assert_eq!(scale(&s), (2, 50.0));
+    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 0.5})).unwrap();
+    assert_eq!(scale(&s), (2, 0.5));
     // on a keyframe: only that keyframe goes, and Scale is the other keyframe's 100 again
     s.execute("effect.addKeyframe", key.clone()).unwrap();
-    assert_eq!(scale(&s), (1, 100.0));
+    assert_eq!(scale(&s), (1, 1.0));
     s.undo();
-    assert_eq!(scale(&s), (2, 50.0));
+    assert_eq!(scale(&s), (2, 0.5));
     s.redo();
-    assert_eq!(scale(&s), (1, 100.0));
+    assert_eq!(scale(&s), (1, 1.0));
     // parameters that name nothing are errors and change nothing
     for bad in [
         json!({}),
@@ -293,7 +293,7 @@ fn add_keyframe_toggles_the_keyframe_at_the_playhead() {
     ] {
         assert!(s.execute("effect.addKeyframe", bad.clone()).is_err(), "{bad}");
     }
-    assert_eq!(scale(&s), (1, 100.0));
+    assert_eq!(scale(&s), (1, 1.0));
     // the stopwatch ends the animation and keeps the value at the playhead
     s.execute("effect.toggleAnimation", key).unwrap();
     assert_eq!(scale(&s), (0, 100.0));
@@ -704,14 +704,14 @@ fn dragging_an_effect_parameter_is_one_undo_step() {
         s.execute("effect.setParam", json!({"clip": id, "effect": "opacity", "param": "opacity", "value": v, "merge": true, "begin": begin}))
             .unwrap();
     };
-    set(&mut s, 90.0, true);
-    set(&mut s, 70.0, false);
-    set(&mut s, 30.0, false);
-    set(&mut s, 50.0, true); // a second drag
-    set(&mut s, 60.0, false);
-    assert_eq!(opacity(&s), 60.0);
+    set(&mut s, 0.9, true);
+    set(&mut s, 0.7, false);
+    set(&mut s, 0.3, false);
+    set(&mut s, 0.5, true); // a second drag
+    set(&mut s, 0.6, false);
+    assert_eq!(opacity(&s), 0.6);
     s.undo();
-    assert_eq!(opacity(&s), 30.0, "undo takes back the whole second drag");
+    assert_eq!(opacity(&s), 0.3, "undo takes back the whole second drag");
     s.undo();
     assert_eq!(opacity(&s), start, "and then the whole first one");
 }
@@ -921,8 +921,8 @@ fn inspect_answers_json_values_keyframes_holds_and_track_mix() {
     s.execute("effect.setParam", json!({"clip": c, "effect": "opacity", "param": "blend", "value": "dissolve"})).unwrap();
     let rate = s.sequence_rate();
     let (t0, t1) = (it.start, it.start + rate.tick_of(12));
-    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 50.0, "time": t0.0})).unwrap();
-    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 80.0, "time": t1.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 0.5, "time": t0.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 0.8, "time": t1.0})).unwrap();
     s.execute("timeline.setTrack", json!({"track": "A1", "volume": -6.0, "pan": 0.25})).unwrap();
     let r = s
         .execute("clip.insertFrameHoldSegment", json!({"clip": c, "time": (it.start + rate.tick_of(30)).0, "duration": {"seconds": 1}}))
@@ -935,8 +935,8 @@ fn inspect_answers_json_values_keyframes_holds_and_track_mix() {
     let scale = &motion["params"]["scale"];
     let keys = scale["keyframes"].as_array().unwrap_or_else(|| panic!("keyframes are listed: {scale}"));
     assert_eq!(keys.len(), 2);
-    assert_eq!(keys[0]["value"], json!(50.0));
-    assert_eq!(keys[1]["value"], json!(80.0));
+    assert_eq!(keys[0]["value"], json!(0.5));
+    assert_eq!(keys[1]["value"], json!(0.8));
     assert_eq!(keys[0]["time"], json!(t0.0));
     assert_eq!(keys[1]["time"], json!(t1.0));
     assert_eq!(keys[1]["mediaTime"], json!(it.source_time_at(t1).0));
@@ -973,7 +973,7 @@ fn effects_list_ranks_the_exact_id_and_keyframe_commands_take_mask() {
     }
     let c = s.active_sequence().unwrap().video_tracks[0].items[1].clone();
     let t = c.start;
-    s.execute("effect.setParam", json!({"clip": c.id.0, "effect": "motion", "param": "scale", "value": 50.0, "time": t.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c.id.0, "effect": "motion", "param": "scale", "value": 0.5, "time": t.0})).unwrap();
     let mt = c.source_time_at(t).0;
     let err = s.execute(
         "effect.setInterpolation",
@@ -1002,12 +1002,12 @@ fn settings_preset_follows_and_scale_width_needs_uniform_scale_off() {
     let m = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FFFFFF"}, "duration": {"seconds": 2}})).unwrap();
     let r = s.execute("timeline.place", json!({"item": m["item"], "track": "V1", "time": {"seconds": 0}})).unwrap();
     let c = r["clips"][0].as_u64().unwrap();
-    let err = s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scaleWidth", "value": 50.0})).unwrap_err();
+    let err = s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scaleWidth", "value": 0.5})).unwrap_err();
     assert!(err.to_string().contains("uniformScale"), "{err}");
     let err = s.execute("effect.toggleAnimation", json!({"clip": c, "effect": "motion", "param": "scaleWidth"})).unwrap_err();
     assert!(err.to_string().contains("uniformScale"), "{err}");
     s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "uniformScale", "value": false})).unwrap();
-    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scaleWidth", "value": 50.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scaleWidth", "value": 0.5})).unwrap();
     let img = s.render_program(0.25).unwrap();
     // half as wide: the matte covers the middle half of the frame only
     assert!(img.get(img.w / 2, img.h / 2)[0] > 0.9);
@@ -1164,7 +1164,7 @@ fn set_param_merge_key_joins_parameters() {
     s.execute("effect.setParam", json!({"clip": c, "param": "position", "value": [1.0, 1.0], "merge": "anchor", "begin": true})).unwrap();
     assert_eq!(s.history.undo.len(), undo + 2);
     // a boolean merge still merges one parameter only
-    s.execute("effect.setParam", json!({"clip": c, "param": "scale", "value": 50.0, "merge": true, "begin": true})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c, "param": "scale", "value": 0.5, "merge": true, "begin": true})).unwrap();
     s.execute("effect.setParam", json!({"clip": c, "param": "rotation", "value": 5.0, "merge": true})).unwrap();
     assert_eq!(s.history.undo.len(), undo + 4);
 }
@@ -1279,8 +1279,8 @@ fn move_keyframe_takes_a_value_and_merges_a_drag() {
     let c = s.active_sequence().unwrap().video_tracks[0].items[1].clone();
     let rate = s.sequence_rate();
     let (t0, t1) = (c.start, c.start + rate.tick_of(12));
-    s.execute("effect.setParam", json!({"clip": c.id.0, "param": "scale", "value": 50.0, "time": t0.0})).unwrap();
-    s.execute("effect.setParam", json!({"clip": c.id.0, "param": "scale", "value": 80.0, "time": t1.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c.id.0, "param": "scale", "value": 0.5, "time": t0.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c.id.0, "param": "scale", "value": 0.8, "time": t1.0})).unwrap();
     let keys = |s: &Session| {
         let it = s.active_sequence().unwrap().find_item(c.id).unwrap().1.clone();
         it.effect("motion").unwrap().params["scale"].keyframes.iter().map(|k| (k.time, k.value.as_f64())).collect::<Vec<_>>()
@@ -1288,7 +1288,7 @@ fn move_keyframe_takes_a_value_and_merges_a_drag() {
     let m1 = c.source_time_at(t1);
     let undo = s.history.undo.len();
     let mut at = m1;
-    for (i, (df, v)) in [(1, 70.0), (2, 60.0), (3, 55.0)].into_iter().enumerate() {
+    for (i, (df, v)) in [(1, 0.7), (2, 0.6), (3, 0.55)].into_iter().enumerate() {
         let to = m1 + rate.tick_of(df);
         s.execute(
             "effect.moveKeyframe",
@@ -1298,19 +1298,19 @@ fn move_keyframe_takes_a_value_and_merges_a_drag() {
         at = to;
     }
     assert_eq!(s.history.undo.len(), undo + 1, "a drag is one undo step");
-    assert_eq!(keys(&s)[1], (m1 + rate.tick_of(3), Some(55.0)));
+    assert_eq!(keys(&s)[1], (m1 + rate.tick_of(3), Some(0.55)));
     s.undo();
-    assert_eq!(keys(&s)[1], (m1, Some(80.0)), "one undo takes the whole drag back");
+    assert_eq!(keys(&s)[1], (m1, Some(0.8)), "one undo takes the whole drag back");
     // without merge each move is its own step; without a value the level stays
     s.execute("effect.moveKeyframe", json!({"clip": c.id.0, "param": "scale", "mediaTime": m1.0, "to": (m1 + rate.tick_of(1)).0})).unwrap();
-    assert_eq!(keys(&s)[1], (m1 + rate.tick_of(1), Some(80.0)));
+    assert_eq!(keys(&s)[1], (m1 + rate.tick_of(1), Some(0.8)));
     assert_eq!(s.history.undo.len(), undo + 1);
     let before = keys(&s);
     let at = m1 + rate.tick_of(1);
     for bad in [
         json!({"clip": c.id.0, "param": "scale", "mediaTime": at.0, "to": at.0, "value": "loud"}),
         json!({"clip": c.id.0, "param": "scale", "mediaTime": at.0, "to": at.0, "value": [1, 2]}),
-        json!({"clip": c.id.0, "param": "scale", "mediaTime": at.0, "value": 3.0}),
+        json!({"clip": c.id.0, "param": "scale", "mediaTime": at.0, "value": 0.03}),
         json!({"clip": c.id.0, "param": "nope", "mediaTime": at.0, "to": at.0, "value": 3.0}),
         json!({"clip": u64::MAX, "param": "scale", "mediaTime": at.0, "to": at.0}),
     ] {

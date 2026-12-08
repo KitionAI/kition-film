@@ -52,7 +52,7 @@ async fn replacement_holds_copied_source_fields_but_preserves_unrelated_clip_con
                         .unwrap()
                         .param_mut("opacity")
                         .unwrap()
-                        .value = ParamValue::Float(37.0);
+                        .value = ParamValue::Float(0.37);
                 }
                 _ => p.sequence_mut(sequence).unwrap().find_item_mut(clip).unwrap().1.start.0 += SECOND / 10,
             });
@@ -77,7 +77,7 @@ async fn replacement_holds_copied_source_fields_but_preserves_unrelated_clip_con
                 if change == "source-metadata" {
                     assert_eq!(saved.project.item(ItemId(source)).unwrap().metadata["note"], "Colleague", "{label}");
                 } else if change == "target-effect" {
-                    assert_eq!(target.effect("opacity").unwrap().params["opacity"].value, ParamValue::Float(37.0), "{label}");
+                    assert_eq!(target.effect("opacity").unwrap().params["opacity"].value, ParamValue::Float(0.37), "{label}");
                 } else {
                     assert_eq!((target.start.0, target.source_in.0), (SECOND / 10, 0), "{label}");
                 }

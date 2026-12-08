@@ -135,7 +135,7 @@ fn build_demo(pool: &MediaPool) -> Option<(Project, ItemId)> {
         resolve_auto_points(e, (1920, 1080), (1920, 1080));
     }
     if let Some(m) = ov.effect_mut("motion") {
-        m.params.get_mut("scale").map(|s| s.value = ParamValue::Float(32.0));
+        m.params.get_mut("scale").map(|s| s.value = ParamValue::Float(0.32));
         m.params.get_mut("position").map(|s| s.value = ParamValue::Vec2(kition_film_geom::Vec2::new(1540.0, 820.0)));
     }
     if let Some(mut ds) = find_effect("dropShadow").map(|d| d.instance()) {
@@ -148,8 +148,8 @@ fn build_demo(pool: &MediaPool) -> Option<(Project, ItemId)> {
     if let Some(o) = ov.effect_mut("opacity").and_then(|o| o.params.get_mut("opacity")) {
         o.toggle_animation(Tick::ZERO);
         o.set_at(Tick::ZERO, ParamValue::Float(0.0));
-        o.set_at(r.tick_of(12), ParamValue::Float(100.0));
-        o.set_at(r.tick_of(84), ParamValue::Float(100.0));
+        o.set_at(r.tick_of(12), ParamValue::Float(1.0));
+        o.set_at(r.tick_of(84), ParamValue::Float(1.0));
         o.set_at(r.tick_of(95), ParamValue::Float(0.0));
     }
     // Grade on the dunes shot.

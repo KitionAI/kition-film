@@ -319,7 +319,7 @@ fn paste_attributes_with_scaled_keyframes_and_remove_attributes() {
     let mut s = demo();
     let (a, b) = (v1(&s)[0].clone(), v1(&s)[2].clone());
     s.execute("effect.setParam", json!({"clip": a.id.0, "effect": "motion", "param": "rotation", "value": 30.0})).unwrap();
-    s.execute("effect.setParam", json!({"clip": a.id.0, "effect": "opacity", "param": "opacity", "value": 40.0})).unwrap();
+    s.execute("effect.setParam", json!({"clip": a.id.0, "effect": "opacity", "param": "opacity", "value": 0.4})).unwrap();
     s.execute("timeline.select", json!({"clips": [a.id.0]})).unwrap();
     s.execute("effect.apply", json!({"clips": [a.id.0], "effect": "gaussianBlur"})).unwrap();
     // animate scale over the whole of clip A (media time keyframes)
@@ -329,8 +329,8 @@ fn paste_attributes_with_scaled_keyframes_and_remove_attributes() {
         let seq = s.state.active_sequence.unwrap();
         let it = p.sequence_mut(seq).unwrap().find_item_mut(a.id).unwrap().1;
         let sc = it.effect_mut("motion").unwrap().param_mut("scale").unwrap();
-        sc.put_keyframe(a_now.source_in, kition_film_project::ParamValue::Float(100.0));
-        sc.put_keyframe(a_now.source_out(), kition_film_project::ParamValue::Float(200.0));
+        sc.put_keyframe(a_now.source_in, kition_film_project::ParamValue::Float(1.0));
+        sc.put_keyframe(a_now.source_out(), kition_film_project::ParamValue::Float(2.0));
         s.project = std::sync::Arc::new(p);
     }
     select(&mut s, &[a.id.0]);
@@ -342,7 +342,7 @@ fn paste_attributes_with_scaled_keyframes_and_remove_attributes() {
     assert_eq!(r["clips"], 1, "video only; the audio partner has nothing different to paste: {r}");
     let got = clip(&s, b.id.0);
     assert_eq!(f64_param(&got, "motion", "rotation"), 30.0);
-    assert_eq!(f64_param(&got, "opacity", "opacity"), 100.0, "opacity left alone");
+    assert_eq!(f64_param(&got, "opacity", "opacity"), 1.0, "opacity left alone");
     assert!(got.effect("gaussianBlur").is_some());
     let kf: Vec<Tick> = got.effect("motion").unwrap().param("scale").unwrap().keyframes.iter().map(|k| k.time).collect();
     assert_eq!(kf, vec![got.source_in, got.source_out()], "Scale Attribute Times fits A's keyframes to B");
@@ -354,17 +354,17 @@ fn paste_attributes_with_scaled_keyframes_and_remove_attributes() {
     let kf: Vec<Tick> = got.effect("motion").unwrap().param("scale").unwrap().keyframes.iter().map(|k| k.time).collect();
     assert_eq!(kf, vec![got.source_in, got.source_in + (a_now.source_out() - a_now.source_in)]);
     assert!(got.effect("gaussianBlur").is_none(), "effects unticked");
-    assert_eq!(f64_param(&got, "opacity", "opacity"), 40.0);
+    assert_eq!(f64_param(&got, "opacity", "opacity"), 0.4);
     // Remove Attributes: Motion back to defaults, effects gone, opacity kept when unticked
     s.execute("edit.pasteAttributes", json!({})).unwrap();
     s.execute("edit.removeAttributes", json!({"opacity": false})).unwrap();
     let got = clip(&s, b.id.0);
     assert_eq!(f64_param(&got, "motion", "rotation"), 0.0);
-    assert_eq!(f64_param(&got, "motion", "scale"), 100.0);
+    assert_eq!(f64_param(&got, "motion", "scale"), 1.0);
     assert!(got.effect("motion").unwrap().param("scale").unwrap().keyframes.is_empty());
     assert_eq!(got.effect("motion").unwrap().param("position").unwrap().value.as_vec2().unwrap(), kition_film_geom::Vec2::new(960.0, 540.0));
     assert!(got.effect("gaussianBlur").is_none());
-    assert_eq!(f64_param(&got, "opacity", "opacity"), 40.0);
+    assert_eq!(f64_param(&got, "opacity", "opacity"), 0.4);
     // audio: volume pasted onto another audio clip
     let aud = s.active_sequence().unwrap().audio_tracks[0].items.clone();
     s.execute("timeline.select", json!({"clips": [aud[0].id.0]})).unwrap();
@@ -727,13 +727,13 @@ fn fit_and_fill_frame() {
     let c = r["clips"][0].as_u64().unwrap();
     select(&mut s, &[c]);
     s.execute("clip.fillFrame", json!({})).unwrap();
-    assert!((f64_param(&clip(&s, c), "motion", "scale") - 200.0).abs() < 1e-9);
+    assert!((f64_param(&clip(&s, c), "motion", "scale") - 2.0).abs() < 1e-11);
     s.execute("clip.fitToFrame", json!({})).unwrap();
     let got = clip(&s, c);
-    assert!((f64_param(&got, "motion", "scale") - 100.0).abs() < 1e-9);
+    assert!((f64_param(&got, "motion", "scale") - 1.0).abs() < 1e-11);
     assert_eq!(got.effect("motion").unwrap().param("origin").unwrap().value.as_vec2().unwrap(), kition_film_geom::Vec2::new(480.0, 540.0));
     s.execute("edit.undo", json!({})).unwrap();
-    assert!((f64_param(&clip(&s, c), "motion", "scale") - 200.0).abs() < 1e-9);
+    assert!((f64_param(&clip(&s, c), "motion", "scale") - 2.0).abs() < 1e-11);
     s.state.selection.clear();
     assert!(s.execute("clip.fitToFrame", json!({})).is_err());
 }

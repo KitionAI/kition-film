@@ -120,7 +120,7 @@ fn expected_connected_clips() {
     assert_eq!(media_key(p, pier.item), "/Media/pier wide.mov");
     let pos = pier.effect("motion").unwrap().param("position").unwrap().value.as_vec2().unwrap();
     assert!((pos.x - 1068.0).abs() < 1e-9 && (pos.y - 594.0).abs() < 1e-9, "{pos:?}");
-    assert_eq!(pier.effect("motion").unwrap().param("scale").unwrap().value, ParamValue::Float(150.0));
+    assert_eq!(pier.effect("motion").unwrap().param("scale").unwrap().value, ParamValue::Float(1.5));
     assert_eq!(pier.effect("motion").unwrap().param("rotation").unwrap().value, ParamValue::Float(-90.0));
     // retimed clip: 2x, source in = 10 s into an asset whose timecode starts at 3600 s
     assert_eq!(boats.speed, 2.0);
@@ -138,7 +138,7 @@ fn expected_connected_clips() {
     assert_eq!((v2.items[0].start, v2.items[0].duration), (r.tick_of(72), r.tick_of(24)));
     let op = v2.items[0].effect("opacity").unwrap().param("opacity").unwrap();
     assert_eq!(op.keyframes.len(), 2);
-    assert_eq!(op.keyframes[1].value, ParamValue::Float(100.0));
+    assert_eq!(op.keyframes[1].value, ParamValue::Float(1.0));
     assert_eq!(op.keyframes[1].time, r.tick_of(12));
     assert_eq!(v2.items[1].start, r.tick_of(120));
     assert!(matches!(p.item(v2.items[1].item).unwrap().kind, ItemKind::Sequence(_)));
@@ -190,14 +190,14 @@ fn project() -> (Project, kition_film_project::ItemId) {
         let q = p.sequence_mut(s).unwrap();
         let (_, it) = q.find_item_mut(v2).unwrap();
         it.speed = 2.0;
-        let mut sc = Param::new(ParamValue::Float(100.0));
-        sc.keyframes.push(Keyframe::new(r.tick_of(0), ParamValue::Float(100.0)));
-        sc.keyframes.push(Keyframe::new(r.tick_of(60), ParamValue::Float(120.0)));
+        let mut sc = Param::new(ParamValue::Float(1.0));
+        sc.keyframes.push(Keyframe::new(r.tick_of(0), ParamValue::Float(1.0)));
+        sc.keyframes.push(Keyframe::new(r.tick_of(60), ParamValue::Float(1.2)));
         it.effect_mut("motion").unwrap().params.insert("scale".into(), sc);
         it.effect_mut("motion").unwrap().params.insert("rotation".into(), Param::new(ParamValue::Float(15.0)));
         let (_, u) = q.find_item_mut(up).unwrap();
         u.enabled = false;
-        u.effect_mut("opacity").unwrap().params.insert("opacity".into(), Param::new(ParamValue::Float(40.0)));
+        u.effect_mut("opacity").unwrap().params.insert("opacity".into(), Param::new(ParamValue::Float(0.4)));
         u.markers.push(Marker {
             id: MarkerId(77),
             start: r.tick_of(10),
@@ -249,7 +249,7 @@ fn roundtrip_all_versions() {
         assert_eq!(qv.effect("motion").unwrap().param("scale"), pv.effect("motion").unwrap().param("scale"), "{text}");
         assert_eq!(qv.effect("motion").unwrap().param("rotation").unwrap().value, ParamValue::Float(15.0));
         let up = &qs.video_tracks[1].items[0];
-        assert_eq!(up.effect("opacity").unwrap().param("opacity").unwrap().value, ParamValue::Float(40.0));
+        assert_eq!(up.effect("opacity").unwrap().param("opacity").unwrap().value, ParamValue::Float(0.4));
         assert_eq!(
             up.markers.iter().map(|m| (&m.name, m.start)).collect::<Vec<_>>(),
             vec![(&"in nest".to_string(), FrameRate::FPS_29_97.tick_of(10))]

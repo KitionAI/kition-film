@@ -704,7 +704,7 @@ mod tests {
         let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": { "seconds": 2.0 } })).unwrap();
         doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 4.0 } })).unwrap();
         let faded = clip_at(&doc, 0, 1);
-        doc.execute("effect.setParam", json!({ "clip": faded, "effect": "opacity", "param": "opacity", "value": 25.0 })).unwrap();
+        doc.execute("effect.setParam", json!({ "clip": faded, "effect": "opacity", "param": "opacity", "value": 0.25 })).unwrap();
         doc.execute("timeline.select", json!({ "clips": [faded] })).unwrap();
         doc.execute("edit.copy", json!({})).unwrap();
         let own = program_frame(&doc.session, 1.0, 1.0, 64).unwrap();

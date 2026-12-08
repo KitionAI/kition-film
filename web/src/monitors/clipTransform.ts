@@ -19,7 +19,7 @@ import type { CanvasView, Point } from './graphicsTools.ts'
 export type Motion = {
   position: readonly [number, number] | null
   anchor: readonly [number, number] | null
-  /** Scale (the height when Uniform Scale is off) and Scale Width, in percent. */
+  /** Scale (the height when Uniform Scale is off) and Scale Width, as ratios (1 = 100%). */
   scale: number
   scaleWidth: number
   rotation: number
@@ -59,7 +59,7 @@ export const ANCHOR_GRAB = 11
 export const ROTATE_REACH = 24
 /** The ranges Effect Controls' fields take. */
 const POINT_RANGE = 100_000
-const SCALE_MAX = 10_000
+const SCALE_MAX = 100
 const ROTATION_RANGE = 36_000
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
@@ -88,8 +88,8 @@ export function motionOf(effect: { enabled?: boolean; params?: unknown } | null 
   return {
     position: pairOf(values.get('position')),
     anchor: pairOf(values.get('origin')),
-    scale: number('scale', 100),
-    scaleWidth: number('scaleWidth', 100),
+    scale: number('scale', 1),
+    scaleWidth: number('scaleWidth', 1),
     rotation: number('rotation', 0),
     uniform: values.get('uniformScale') !== false,
     enabled: effect.enabled !== false,
@@ -116,8 +116,8 @@ export function motionMatrix(frame: ClipFrame, sequence: { width: number; height
   const on = motion.enabled
   const [px, py] = (on && motion.position) || [sequence.width / 2, sequence.height / 2]
   const [ax, ay] = (on && motion.anchor) || [size.width / 2, size.height / 2]
-  const sy = on ? motion.scale / 100 : 1
-  const sx = on ? (motion.uniform ? motion.scale : motion.scaleWidth) / 100 : 1
+  const sy = on ? motion.scale : 1
+  const sx = on ? (motion.uniform ? motion.scale : motion.scaleWidth) : 1
   const radians = ((on ? motion.rotation : 0) * Math.PI) / 180
   const cos = Math.cos(radians)
   const sin = Math.sin(radians)

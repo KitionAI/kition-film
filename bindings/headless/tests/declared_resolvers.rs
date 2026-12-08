@@ -43,7 +43,7 @@ async fn a_nested_move_holds_the_linked_partner_it_moves() {
         let clips = v1(&sequence);
         f.colleague(&[("clip.link", json!({"clips": [clips[0], clips[1]]}))]);
         let (_, basis) = f.inspect().await;
-        f.colleague(&[opacity(clips[if changed { 1 } else { 2 }], 25.0)]);
+        f.colleague(&[opacity(clips[if changed { 1 } else { 2 }], 0.25)]);
         let answer = f
             .call(
                 "run",
@@ -84,7 +84,7 @@ async fn nested_move_holds_the_clip_it_names() {
         let f = Fixture::new(3);
         let (sequence, basis) = f.inspect().await;
         let clips = v1(&sequence);
-        f.colleague(&[opacity(clips[usize::from(!changed)], 25.0)]);
+        f.colleague(&[opacity(clips[usize::from(!changed)], 0.25)]);
         let answer = f
             .call(
                 "run",
@@ -109,11 +109,11 @@ async fn a_move_holds_its_destination_instead_of_the_playhead() {
         let (sequence, basis) = f.inspect().await;
         let clips = v1(&sequence);
         f.colleague(&[match change {
-            "inside" => opacity(clips[4], 25.0),
+            "inside" => opacity(clips[4], 0.25),
             "deleted" => ("edit.delete", json!({"clips": [clips[4]]})),
-            "playhead" => opacity(clips[0], 25.0),
+            "playhead" => opacity(clips[0], 0.25),
             "unrelated lock" => ("timeline.setTrack", json!({"track": "V3", "locked": true})),
-            _ => opacity(clips[6], 25.0),
+            _ => opacity(clips[6], 0.25),
         }]);
         let before = std::fs::read(f.file()).unwrap();
         let answer = f
@@ -150,7 +150,7 @@ async fn moves_hold_the_transitions_they_remove() {
         f.colleague(&[if changed {
             ("sequence.setTransition", json!({"transition": transition, "reverse": true}))
         } else {
-            opacity(clips[6], 25.0)
+            opacity(clips[6], 0.25)
         }]);
         let answer = f
             .call(
@@ -177,7 +177,7 @@ async fn insert_moves_hold_the_captions_they_ripple() {
         let clips = v1(&sequence);
         let made = f.colleague(&[("caption.add", json!({"text": "Mine", "time": {"seconds": 6}}))]);
         let (_, basis) = f.inspect().await;
-        f.colleague(&[if changed { ("caption.setText", json!({"caption": made[0]["caption"], "text": "Theirs"})) } else { opacity(clips[1], 25.0) }]);
+        f.colleague(&[if changed { ("caption.setText", json!({"caption": made[0]["caption"], "text": "Theirs"})) } else { opacity(clips[1], 0.25) }]);
         let answer = f
             .call(
                 "run",
@@ -227,7 +227,7 @@ async fn mixer_references_hold_names_ordinals_outputs_and_send_targets() {
                 f.colleague(&[("mixer.addSend", json!({"strip": audio, "target": "S2"}))]);
             }
             let (_, basis) = f.inspect().await;
-            f.colleague(&[if changed { ("mixer.setStrip", json!({"strip": submix, "volume": -7})) } else { opacity(v1(&sequence)[0], 25.0) }]);
+            f.colleague(&[if changed { ("mixer.setStrip", json!({"strip": submix, "volume": -7})) } else { opacity(v1(&sequence)[0], 0.25) }]);
             let step = match reference {
                 "name" => json!({"command": "mixer.setStrip", "params": {"strip": "Dialogue", "pan": 0.1}}),
                 "folded name" => json!({"command": "mixer.setStrip", "params": {"strip": " dialogue ", "pan": 0.1}}),
@@ -354,7 +354,7 @@ async fn batch_effect_numbers_obey_the_engines_hard_limits() {
     let (sequence, _) = f.inspect().await;
     let clip = v1(&sequence)[0];
     let before = std::fs::read(f.file()).unwrap();
-    f.refused("batch", json!({"ops": [{"op": "set", "target": clip, "field": "effects.1.params.opacity.value.value", "value": 101}]})).await;
+    f.refused("batch", json!({"ops": [{"op": "set", "target": clip, "field": "effects.1.params.opacity.value.value", "value": 1.01}]})).await;
     assert_eq!(std::fs::read(f.file()).unwrap(), before);
     f.shutdown().await;
 }

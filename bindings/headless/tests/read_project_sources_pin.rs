@@ -58,7 +58,7 @@ async fn sequences_from_clips_hold_source_defaults_and_allow_existing_timeline_a
         if related {
             f.colleague(&[("clip.rename", json!({"item":item,"name":"Copied name"}))]);
         } else {
-            f.colleague(&[("effect.setParam", json!({"clip":clip,"effect":"opacity","param":"opacity","value":45}))]);
+            f.colleague(&[("effect.setParam", json!({"clip":clip,"effect":"opacity","param":"opacity","value":0.45}))]);
         }
         let result = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.newFromClip","params":{"items":[item]}}]})).await;
         if related {

@@ -92,7 +92,7 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
         }),
         ("effect.setParam", |s| {
             let c = first_video_clip(s).0;
-            s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 50.0})).unwrap();
+            s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 0.5})).unwrap();
         }),
         ("sequence.addTracks", |s| {
             s.execute("sequence.addTracks", json!({})).unwrap();
@@ -128,14 +128,14 @@ fn undo_after_a_remote_edit_keeps_it_and_reverts_only_the_local_one() {
     // One line of changes: the local trim reaches `b`, then `b`'s edit reaches `a`.
     a.execute("timeline.trim", json!({"clip": shared, "edge": "in", "mode": "regular", "delta": {"frames": 3}})).unwrap();
     sync(&mut a, &mut b);
-    b.execute("effect.setParam", json!({"clip": other_on_b, "effect": "motion", "param": "scale", "value": 42.0})).unwrap();
+    b.execute("effect.setParam", json!({"clip": other_on_b, "effect": "motion", "param": "scale", "value": 0.42})).unwrap();
     sync(&mut a, &mut b);
     assert_same(&mut a, &mut b, "exchanged");
-    assert_eq!(scale_of(&a, other_on_a), 42.0, "the remote change arrived");
+    assert_eq!(scale_of(&a, other_on_a), 0.42, "the remote change arrived");
 
     assert!(a.undo().is_some(), "the local trim undoes");
     assert_eq!(a.active_sequence().unwrap().find_item(ClipId(shared)).unwrap().1.source_in, source_in_before, "the local trim is gone");
-    assert_eq!(scale_of(&a, other_on_a), 42.0, "the remote change survives the local undo");
+    assert_eq!(scale_of(&a, other_on_a), 0.42, "the remote change survives the local undo");
     assert_eq!(scale_of(&a, shared), scale_before);
 
     sync(&mut a, &mut b);
@@ -148,7 +148,7 @@ fn a_coalesced_drag_is_one_undo_step() {
     let c = first_video_clip(&s).0;
     let before = scale_of(&s, c);
     let past = s.history.undo.len();
-    for v in [90.0, 70.0, 50.0, 30.0] {
+    for v in [0.9, 0.7, 0.5, 0.3] {
         s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": v, "merge": true})).unwrap();
     }
     assert_eq!(s.history.undo.len(), past + 1, "one history step");
@@ -156,7 +156,7 @@ fn a_coalesced_drag_is_one_undo_step() {
     assert!(s.undo().is_some());
     assert_eq!(scale_of(&s, c), before, "one undo takes the whole drag back");
     assert!(s.redo().is_some());
-    assert_eq!(scale_of(&s, c), 30.0);
+    assert_eq!(scale_of(&s, c), 0.3);
 }
 
 #[test]
@@ -184,11 +184,11 @@ fn agent_edits_record_their_origin_and_undo_in_their_own_scope() {
     let agent = Origin::agent("test");
     let c = first_video_clip(&s).0;
     let before = scale_of(&s, c);
-    s.execute_as("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 55.0}), &agent).unwrap();
+    s.execute_as("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 0.55}), &agent).unwrap();
     assert_eq!(s.origin(), kition_film_engine::kdm_bridge::local_person(), "the origin is restored after the call");
-    assert_eq!(scale_of(&s, c), 55.0);
+    assert_eq!(scale_of(&s, c), 0.55);
     assert!(s.undo().is_none(), "the person has no step of their own to undo");
-    assert_eq!(scale_of(&s, c), 55.0, "and the person's undo keeps the agent's edit");
+    assert_eq!(scale_of(&s, c), 0.55, "and the person's undo keeps the agent's edit");
     s.execute_as("edit.undo", json!({}), &agent).unwrap();
     assert_eq!(scale_of(&s, c), before, "the agent's undo takes it back");
     assert_same_as_replica(&mut s);
@@ -204,13 +204,13 @@ fn an_agent_undo_under_the_persons_later_step_keeps_the_persons_edit() {
     let items = &s.active_sequence().unwrap().video_tracks[0].items;
     let (c, d) = (items[0].id.0, items[1].id.0);
     let before = scale_of(&s, c);
-    s.execute_as("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 55.0}), &agent).unwrap();
+    s.execute_as("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 0.55}), &agent).unwrap();
     s.execute("effect.setParam", json!({"clip": d, "effect": "motion", "param": "rotation", "value": 30.0})).unwrap();
     s.execute("edit.undo", json!({"scope": "agent"})).unwrap();
     assert_eq!(scale_of(&s, c), before, "the agent's step is undone");
     assert_eq!(rotation_of(&s, d), 30.0, "the person's later edit stays");
     s.execute_as("edit.redo", json!({}), &agent).unwrap();
-    assert_eq!(scale_of(&s, c), 55.0, "the agent's redo brings its step back");
+    assert_eq!(scale_of(&s, c), 0.55, "the agent's redo brings its step back");
     assert_eq!(rotation_of(&s, d), 30.0);
     assert!(s.execute("edit.undo", json!({"scope": "other"})).is_err(), "an unknown scope is refused");
     assert_same_as_replica(&mut s);
@@ -716,7 +716,7 @@ fn random_wide_command(s: &mut Session, rng: &mut Rng) -> String {
             None => return "no clip".into(),
         },
         5 => match pick(rng) {
-            Some(c) => ("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": rng.below(200) as f64})),
+            Some(c) => ("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": rng.below(200) as f64 / 100.0})),
             None => return "no clip".into(),
         },
         6 => {

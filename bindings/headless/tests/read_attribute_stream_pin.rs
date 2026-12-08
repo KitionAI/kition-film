@@ -14,7 +14,7 @@ async fn paste_attributes_refuses_a_changed_target_stream_and_allows_unused_name
         f.ok(
             "run",
             json!({"steps":[
-                {"command":"effect.setParam","params":{"clip":clips[0],"effect":"opacity","param":"opacity","value":27.0}},
+                {"command":"effect.setParam","params":{"clip":clips[0],"effect":"opacity","param":"opacity","value":0.27}},
                 {"command":"edit.copy","on":[clips[0]]}
             ]}),
         )
@@ -36,7 +36,7 @@ async fn paste_attributes_refuses_a_changed_target_stream_and_allows_unused_name
             assert_eq!(error["error"]["code"], "conflict", "{error}");
         } else {
             assert!(result.is_ok(), "{change}: {result:?}");
-            assert_eq!(opacity_on_disk(&f.file(), clips[1]), 27.0);
+            assert_eq!(opacity_on_disk(&f.file(), clips[1]), 0.27);
         }
         f.shutdown().await;
     }

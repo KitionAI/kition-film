@@ -59,7 +59,7 @@ async fn ids_survive_a_save_a_reopen_and_another_program_rewriting_the_file() {
     let f = Fixture::new(3);
     let before = model_clip_ids(&f).await;
     let (sequence, _) = f.inspect().await;
-    f.ok("run", json!({ "steps": [set_opacity(v1(&sequence)[1], 40.0)] })).await;
+    f.ok("run", json!({ "steps": [set_opacity(v1(&sequence)[1], 0.4)] })).await;
     let bytes = std::fs::read(f.file()).unwrap();
     f.shutdown().await;
     let g = Fixture::from_bytes(&bytes, CallOptions::default());
@@ -76,7 +76,7 @@ async fn a_receipt_names_an_effect_or_keyframe_change_under_its_clip() {
     let f = Fixture::new(3);
     let (sequence, _) = f.inspect().await;
     let clip = v1(&sequence)[1];
-    let ran = f.ok("run", json!({ "steps": [set_opacity(clip, 50.0)] })).await;
+    let ran = f.ok("run", json!({ "steps": [set_opacity(clip, 0.5)] })).await;
     let changed = &ran["changes"]["changed"];
     assert_eq!(ids(changed), [clip.to_string()], "{ran}");
     let told = entry(changed, &clip.to_string());
@@ -87,7 +87,7 @@ async fn a_receipt_names_an_effect_or_keyframe_change_under_its_clip() {
     }
     println!("receipt of one opacity change: {} bytes", ran["changes"].to_string().len());
     let keyed = f
-        .ok("run", json!({ "steps": [{ "command": "effect.setParam", "params": { "clip": clip, "effect": "opacity", "param": "opacity", "value": 20, "time": {"seconds": 1.5} } }] }))
+        .ok("run", json!({ "steps": [{ "command": "effect.setParam", "params": { "clip": clip, "effect": "opacity", "param": "opacity", "value": 0.2, "time": {"seconds": 1.5} } }] }))
         .await;
     assert_eq!(ids(&keyed["changes"]["changed"]), [clip.to_string()], "{keyed}");
     assert_eq!(entry(&keyed["changes"]["changed"], &clip.to_string())["fields"], json!(["effects.1.params.opacity.keyframes"]), "{keyed}");
@@ -205,7 +205,7 @@ async fn a_part_is_a_sequence_named_by_its_item_id() {
 async fn no_receipt_names_an_object_id_minted_on_a_read() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
-    let ran = f.ok("run", json!({ "steps": [set_opacity(v1(&sequence)[0], 10.0), { "command": "clip.enable", "on": [v1(&sequence)[1]] }] })).await;
+    let ran = f.ok("run", json!({ "steps": [set_opacity(v1(&sequence)[0], 0.1), { "command": "clip.enable", "on": [v1(&sequence)[1]] }] })).await;
     for list in ["created", "changed", "moved", "deleted"] {
         for id in ids(&ran["changes"][list]) {
             assert!(id.parse::<u64>().is_ok(), "{list} names {id}: {ran}");
@@ -224,10 +224,10 @@ async fn a_tool_id_written_as_a_string_is_taken_in_on_and_in_a_clip_parameter() 
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
     let clip = v1(&sequence)[1].to_string();
-    let step = json!({ "command": "effect.setParam", "params": { "clip": clip, "effect": "opacity", "param": "opacity", "value": 25 } });
+    let step = json!({ "command": "effect.setParam", "params": { "clip": clip, "effect": "opacity", "param": "opacity", "value": 0.25 } });
     let ran = f.ok("run", json!({ "steps": [step] })).await;
     assert_eq!(ran["changes"]["changed"][0]["id"], json!(v1(&sequence)[1]), "{ran}");
-    assert_eq!(opacity_on_disk(&f.file(), v1(&sequence)[1]), 25.0, "{ran}");
+    assert_eq!(opacity_on_disk(&f.file(), v1(&sequence)[1]), 0.25, "{ran}");
     let ran = f.ok("run", json!({ "steps": [{ "command": "clip.enable", "on": [clip] }] })).await;
     assert_eq!(ran["changes"]["changed"][0]["id"], json!(v1(&sequence)[1]), "{ran}");
     f.shutdown().await;

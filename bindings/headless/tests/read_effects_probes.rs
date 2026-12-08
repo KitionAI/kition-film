@@ -95,7 +95,7 @@ async fn removing_attributes_holds_linked_effects_and_source_size_but_not_names(
             } else {
                 let clip = p.sequence_mut(sequence).unwrap().find_item_mut(ClipId(clips[1])).unwrap().1;
                 if change == "effects" {
-                    clip.effect_mut("motion").unwrap().param_mut("scale").unwrap().value = ParamValue::Float(75.0);
+                    clip.effect_mut("motion").unwrap().param_mut("scale").unwrap().value = ParamValue::Float(0.75);
                 } else {
                     clip.name = "Unrelated".into();
                 }
@@ -117,7 +117,7 @@ async fn colour_match_holds_the_rendered_reference_but_not_its_name() {
         let f = Fixture::new(4);
         let (seq, basis) = f.inspect().await;
         let clips = v1(&seq);
-        f.colleague(&[if related { opacity(clips[3], 50.0) } else { ("clip.rename", json!({"clip":clips[3],"name":"Unrelated"})) }]);
+        f.colleague(&[if related { opacity(clips[3], 0.5) } else { ("clip.rename", json!({"clip":clips[3],"name":"Unrelated"})) }]);
         let answer = f
             .call("run", json!({"basis":basis,"steps":[{"command":"color.applyMatch","params":{"clip":clips[0],"referenceTime":3*SECOND+SECOND/2}}]}))
             .await;

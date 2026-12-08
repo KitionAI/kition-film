@@ -51,7 +51,7 @@ async fn gap_navigation_holds_the_linked_selection_at_its_destination() {
                 project.sequence_mut(id).unwrap().find_item_mut(ClipId(sound)).unwrap().1.link = None;
             });
         } else {
-            f.colleague(&[("effect.setParam", json!({"clip":picture,"effect":"opacity","param":"opacity","value":25}))]);
+            f.colleague(&[("effect.setParam", json!({"clip":picture,"effect":"opacity","param":"opacity","value":0.25}))]);
         }
         let result =
             f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.goToNextGapInTrack","params":{"track":"V1"},"at":{"time":0}}]})).await;
@@ -92,7 +92,7 @@ async fn enabling_playhead_selection_holds_the_group_it_will_select() {
                     project.sequence_mut(id).unwrap().find_item_mut(ClipId(sound)).unwrap().1.link = None;
                 });
             } else {
-                f.colleague(&[("effect.setParam", json!({"clip":picture,"effect":"opacity","param":"opacity","value":25}))]);
+                f.colleague(&[("effect.setParam", json!({"clip":picture,"effect":"opacity","param":"opacity","value":0.25}))]);
             }
             let result =
                 f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.selectionFollowsPlayhead","params":params,"at":{"time":0}}]})).await;

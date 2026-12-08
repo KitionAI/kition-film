@@ -179,16 +179,16 @@ fn param_edits_of_different_effects_on_one_clip_are_both_kept() {
     let (mut agent, base) = draft(&doc, 2);
     edit(&mut agent, "agent", |p, s| {
         p.sequence_mut(s).unwrap().video_tracks[0].items[0].effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value =
-            ParamValue::Float(40.0)
+            ParamValue::Float(0.4)
     });
     edit(&mut doc, "doc", |p, s| {
         p.sequence_mut(s).unwrap().video_tracks[0].items[0].effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value =
-            ParamValue::Float(50.0)
+            ParamValue::Float(0.5)
     });
     merge(&mut doc, &agent, &base);
     let clip = &v1(&doc)[0];
-    assert_eq!(clip.effect("motion").unwrap().params["scale"].value, ParamValue::Float(50.0), "the document's edit kept");
-    assert_eq!(clip.effect("opacity").unwrap().params["opacity"].value, ParamValue::Float(40.0), "the draft's edit merged");
+    assert_eq!(clip.effect("motion").unwrap().params["scale"].value, ParamValue::Float(0.5), "the document's edit kept");
+    assert_eq!(clip.effect("opacity").unwrap().params["opacity"].value, ParamValue::Float(0.4), "the draft's edit merged");
 }
 
 /// The draft inserts an effect at the top of a clip's list while the document changes a
@@ -205,13 +205,13 @@ fn an_effect_insert_and_a_param_edit_are_both_kept() {
     });
     edit(&mut doc, "doc", |p, s| {
         p.sequence_mut(s).unwrap().video_tracks[0].items[0].effect_mut("opacity").unwrap().params.get_mut("opacity").unwrap().value =
-            ParamValue::Float(42.0)
+            ParamValue::Float(0.42)
     });
     merge(&mut doc, &agent, &base);
     let clip = &v1(&doc)[0];
     assert_eq!(clip.effects.len(), 4, "3 intrinsic effects plus the draft's inserted one");
     assert!(clip.effect("gaussianBlur").is_some(), "the draft's inserted effect survives");
-    assert_eq!(clip.effect("opacity").unwrap().params["opacity"].value, ParamValue::Float(42.0), "the document's param edit survives");
+    assert_eq!(clip.effect("opacity").unwrap().params["opacity"].value, ParamValue::Float(0.42), "the document's param edit survives");
 }
 
 /// The draft and the document each move a different clip into the same gap: the repair leaves no
@@ -533,11 +533,11 @@ fn two_params_of_one_effect_are_both_kept() {
     });
     edit(&mut doc, "doc", |p, s| {
         p.sequence_mut(s).unwrap().video_tracks[0].items[0].effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value =
-            ParamValue::Float(50.0)
+            ParamValue::Float(0.5)
     });
     merge(&mut doc, &agent, &base);
     let motion = v1(&doc)[0].effect("motion").unwrap().clone();
-    assert_eq!(motion.params["scale"].value, ParamValue::Float(50.0));
+    assert_eq!(motion.params["scale"].value, ParamValue::Float(0.5));
     assert_eq!(motion.params["rotation"].value, ParamValue::Float(15.0));
 }
 
@@ -546,18 +546,18 @@ fn the_value_and_the_keyframes_of_one_param_are_both_kept() {
     use kition_film_project::Keyframe;
     let mut doc = first(&captioned());
     let (mut agent, base) = draft(&doc, 2);
-    let keys = vec![Keyframe::new(Tick::ZERO, ParamValue::Float(100.0)), Keyframe::new(Tick(5_000), ParamValue::Float(200.0))];
+    let keys = vec![Keyframe::new(Tick::ZERO, ParamValue::Float(1.0)), Keyframe::new(Tick(5_000), ParamValue::Float(2.0))];
     let draft_keys = keys.clone();
     edit(&mut agent, "agent", move |p, s| {
         p.sequence_mut(s).unwrap().video_tracks[0].items[0].effect_mut("motion").unwrap().params.get_mut("scale").unwrap().keyframes = draft_keys
     });
     edit(&mut doc, "doc", |p, s| {
         p.sequence_mut(s).unwrap().video_tracks[0].items[0].effect_mut("motion").unwrap().params.get_mut("scale").unwrap().value =
-            ParamValue::Float(50.0)
+            ParamValue::Float(0.5)
     });
     merge(&mut doc, &agent, &base);
     let motion = v1(&doc)[0].effect("motion").unwrap().clone();
-    assert_eq!(motion.params["scale"].value, ParamValue::Float(50.0));
+    assert_eq!(motion.params["scale"].value, ParamValue::Float(0.5));
     assert_eq!(motion.params["scale"].keyframes, keys);
 }
 

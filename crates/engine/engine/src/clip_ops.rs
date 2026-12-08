@@ -1641,11 +1641,11 @@ fn fit_fill(s: &mut Session, p: &Value, fill: bool) -> Result<Value> {
         for (c, (w, h)) in &sizes {
             let Some((_, it)) = q.find_item_mut(*c) else { continue };
             let (sx, sy) = (fw / (*w).max(1) as f64, fh / (*h).max(1) as f64);
-            let pct = (if fill { sx.max(sy) } else { sx.min(sy) }) * 100.0;
+            let scale = if fill { sx.max(sy) } else { sx.min(sy) };
             it.scale_to_frame = false;
             let Some(m) = it.effect_mut("motion") else { continue };
             for (k, v) in [
-                ("scale", ParamValue::Float(pct)),
+                ("scale", ParamValue::Float(scale)),
                 ("uniformScale", ParamValue::Bool(true)),
                 ("position", ParamValue::Vec2(kition_film_geom::Vec2::new(fw / 2.0, fh / 2.0))),
                 ("origin", ParamValue::Vec2(kition_film_geom::Vec2::new(*w as f64 / 2.0, *h as f64 / 2.0))),
@@ -1660,7 +1660,7 @@ fn fit_fill(s: &mut Session, p: &Value, fill: bool) -> Result<Value> {
                     }
                 }
             }
-            out.push(json!({"clip": c.0, "scale": pct}));
+            out.push(json!({"clip": c.0, "scale": scale}));
         }
         Ok(out)
     })?;

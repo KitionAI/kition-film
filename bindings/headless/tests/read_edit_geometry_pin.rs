@@ -27,7 +27,7 @@ async fn geometry_commands_refuse_changed_edges_and_allow_distant_opacity() {
                     f.colleague(&[("timeline.rateStretch", json!({"clip":next,"edge":"out","delta":SECOND/4}))]);
                 }
                 _ => {
-                    f.colleague(&[("effect.setParam", json!({"clip":distant,"effect":"opacity","param":"opacity","value":55}))]);
+                    f.colleague(&[("effect.setParam", json!({"clip":distant,"effect":"opacity","param":"opacity","value":0.55}))]);
                 }
             }
             let params = if command == "timeline.rateStretch" {

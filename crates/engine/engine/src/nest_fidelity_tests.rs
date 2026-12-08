@@ -36,7 +36,7 @@ fn motion(it: &TrackItem, param: &str) -> f64 {
 fn a_nest_of_another_size_comes_in_at_its_own_size() {
     let (s, nest) = small_nest();
     let it = clip(&s, nest);
-    assert!((motion(&it, "scale") - 100.0).abs() < 1e-9 && !it.scale_to_frame);
+    assert!((motion(&it, "scale") - 1.0).abs() < 1e-11 && !it.scale_to_frame);
     assert_eq!(kition_film_render::source_size(&s.project, it.item), Some((1280, 720)));
 }
 
@@ -46,11 +46,11 @@ fn fit_and_fill_frame_scale_a_nest_to_the_sequence() {
     s.execute("timeline.select", json!({"clips": [nest.0]})).unwrap();
     // 1280x720 into 1920x1080: 150% either way (the same shape)
     s.execute("clip.fitToFrame", json!({})).unwrap();
-    assert!((motion(&clip(&s, nest), "scale") - 150.0).abs() < 1e-6);
+    assert!((motion(&clip(&s, nest), "scale") - 1.5).abs() < 1e-8);
     s.execute("edit.undo", json!({})).unwrap();
-    assert!((motion(&clip(&s, nest), "scale") - 100.0).abs() < 1e-9);
+    assert!((motion(&clip(&s, nest), "scale") - 1.0).abs() < 1e-11);
     s.execute("clip.fillFrame", json!({})).unwrap();
-    assert!((motion(&clip(&s, nest), "scale") - 150.0).abs() < 1e-6);
+    assert!((motion(&clip(&s, nest), "scale") - 1.5).abs() < 1e-8);
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn scale_to_frame_size_on_a_nest_fills_the_frame_and_leaves_scale_alone() {
     s.execute("timeline.select", json!({"clips": [nest.0]})).unwrap();
     s.execute("clip.scaleToFrameSize", json!({})).unwrap();
     let it = clip(&s, nest);
-    assert!(it.scale_to_frame && (motion(&it, "scale") - 100.0).abs() < 1e-9);
+    assert!(it.scale_to_frame && (motion(&it, "scale") - 1.0).abs() < 1e-11);
     // the picture: the nest's corner is now the frame's corner
     let provider = s.media.full_res_provider(s.project.clone(), s.services.clone());
     let opts = kition_film_render::RenderOptions { scale: 0.25, ..Default::default() };

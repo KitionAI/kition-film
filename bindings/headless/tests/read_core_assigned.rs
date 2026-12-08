@@ -56,7 +56,7 @@ async fn proportional_motion_scaling_holds_distant_motion_but_not_names() {
         let (seq, basis) = f.inspect().await;
         let clip = v1(&seq)[3];
         f.colleague(&[if related {
-            ("effect.setParam", json!({"clip":clip,"effect":"motion","param":"scale","value":75}))
+            ("effect.setParam", json!({"clip":clip,"effect":"motion","param":"scale","value":0.75}))
         } else {
             ("clip.rename", json!({"clip":clip,"name":"Unrelated"}))
         }]);

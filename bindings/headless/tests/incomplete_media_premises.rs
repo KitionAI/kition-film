@@ -91,7 +91,7 @@ async fn caption_track_commands_hold_only_the_named_track() {
             let track = tracks["completed"][0]["result"]["tracks"][0]["id"].as_u64().unwrap();
             let (sequence, basis) = f.inspect().await;
             f.colleague(&[match change {
-                "clip" => opacity(v1(&sequence)[0], 30.0),
+                "clip" => opacity(v1(&sequence)[0], 0.3),
                 "other track" => ("caption.setTrack", json!({"track": "C2", "name": "Theirs"})),
                 _ => ("caption.setTrack", json!({"track": track, "name": "Theirs"})),
             }]);
@@ -117,7 +117,7 @@ async fn caption_track_commands_hold_only_the_named_track() {
                     _ => assert!(mine.is_none()),
                 }
                 if change == "clip" {
-                    assert_eq!(opacity_on_disk(&f.file(), v1(&sequence)[0]), 30.0);
+                    assert_eq!(opacity_on_disk(&f.file(), v1(&sequence)[0]), 0.3);
                 } else {
                     assert!(saved["tracks"].as_array().unwrap().iter().any(|found| found["name"] == "Theirs"));
                 }

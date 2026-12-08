@@ -19,7 +19,7 @@ async fn mixed_selection_nudges_hold_each_motion_position_and_allow_unrelated_op
                 if changed_position {
                     json!({"clip":clip,"effect":"motion","param":"position","value":[30,40]})
                 } else {
-                    json!({"clip":clip,"effect":"opacity","param":"opacity","value":25})
+                    json!({"clip":clip,"effect":"opacity","param":"opacity","value":0.25})
                 },
             )]);
             let before = std::fs::read(f.file()).unwrap();

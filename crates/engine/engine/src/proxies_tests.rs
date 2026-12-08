@@ -77,7 +77,7 @@ fn add_effects(s: &mut Session) {
     let q = p.sequence_mut(seq).unwrap();
     let it = &mut q.video_tracks[0].items[0];
     let m = it.effect_mut("motion").unwrap();
-    m.params.get_mut("scale").unwrap().value = ParamValue::Float(70.0);
+    m.params.get_mut("scale").unwrap().value = ParamValue::Float(0.7);
     m.params.get_mut("rotation").unwrap().value = ParamValue::Float(8.0);
     let mut blur = find_effect("gaussianBlur").unwrap().instance();
     if let Some(b) = blur.params.get_mut("blurriness") {

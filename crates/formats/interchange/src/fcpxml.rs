@@ -536,7 +536,7 @@ impl<'a, 'i> Imp<'a, 'i, '_> {
                     if let Some(p) = self.kparam(a, "scale", &kt, |v| {
                         let (x, y) = pair(v);
                         nonuniform |= (x - y).abs() > 1e-9;
-                        ParamValue::Float(x * 100.0)
+                        ParamValue::Float(x)
                     }) {
                         set_param(ti, "motion", "scale", p);
                     }
@@ -553,7 +553,7 @@ impl<'a, 'i> Imp<'a, 'i, '_> {
                     }
                 }
                 ("adjust-blend", TrackKind::Video) => {
-                    if let Some(p) = self.kparam(a, "amount", &kt, |v| ParamValue::Float(v.trim().parse::<f64>().unwrap_or(1.0) * 100.0)) {
+                    if let Some(p) = self.kparam(a, "amount", &kt, |v| ParamValue::Float(v.trim().parse::<f64>().unwrap_or(1.0))) {
                         set_param(ti, "opacity", "opacity", p);
                     }
                 }
@@ -1145,7 +1145,7 @@ impl Exp<'_, '_> {
             for (id, attr, f) in [
                 ("position", "position", &pos as &dyn Fn(&ParamValue) -> String),
                 ("scale", "scale", &|v: &ParamValue| {
-                    let s = v.as_f64().unwrap_or(100.0) / 100.0;
+                    let s = v.as_f64().unwrap_or(1.0);
                     format!("{} {}", num(s), num(s))
                 }),
                 ("rotation", "rotation", &|v: &ParamValue| num(-v.as_f64().unwrap_or(0.0))),
@@ -1169,15 +1169,7 @@ impl Exp<'_, '_> {
             out.push(wrap("adjust-transform", &attrs.concat(), &params));
         }
         if param_modified(it, "opacity", "opacity") {
-            out.push(kparam_xml(
-                "adjust-blend",
-                "amount",
-                param(it, "opacity", "opacity"),
-                rate,
-                to_local,
-                |v| num(v.as_f64().unwrap_or(100.0) / 100.0),
-                "1",
-            ));
+            out.push(kparam_xml("adjust-blend", "amount", param(it, "opacity", "opacity"), rate, to_local, |v| num(v.as_f64().unwrap_or(1.0)), "1"));
         }
         if param(it, "opacity", "blend").and_then(|p| p.value.as_f64()).is_some_and(|b| b != 0.0) {
             self.report.warn("blend modes are not exported to FCPXML");

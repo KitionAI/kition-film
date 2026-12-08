@@ -97,7 +97,7 @@ fn a_project_saved_after_an_interchange_import_opens_again() {
     let (r, seq) = import(&mut s, &doc);
     assert_eq!((r["linkedMedia"].as_u64(), r["offlineMedia"].as_array().map(Vec::len)), (Some(0), Some(1)), "{r}");
     let clip = first_clip(&s, seq);
-    assert_eq!(clip.effect("motion").unwrap().f64_at("scale", Tick::ZERO), 50.0);
+    assert_eq!(clip.effect("motion").unwrap().f64_at("scale", Tick::ZERO), 0.5);
     assert_eq!(motion_point(&clip, "position"), Vec2::new(960.0, 540.0), "the frame centre, as placing a clip resolves it");
     assert!(motion_point(&clip, "origin").x.is_nan(), "the anchor waits for the media's real size");
     assert_eq!(auto_points(&s.project), ["motion.anchor"]);

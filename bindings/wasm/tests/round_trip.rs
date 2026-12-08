@@ -205,9 +205,9 @@ fn effects_keyframes_and_masks_survive_save_and_reopen() {
     let mut doc = project();
     let clip = clips(&doc, "video", 0)[0]["clip"].clone();
     run(&mut doc, "effect.apply", json!({ "clips": [clip], "effect": "gaussianBlur" }));
-    run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": 120.0 }));
+    run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": 1.2 }));
     run(&mut doc, "effect.addKeyframe", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "time": 0 }));
-    run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "time": 2 * SECOND, "value": 40.0 }));
+    run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "time": 2 * SECOND, "value": 0.4 }));
     run(&mut doc, "mask.add", json!({ "clip": clip, "shape": "ellipse", "center": [32, 18], "size": [30, 20] }));
     let effects = &clips(&doc, "video", 0)[0]["effects"];
     assert!(effects.to_string().contains("gaussianBlur"), "{effects}");

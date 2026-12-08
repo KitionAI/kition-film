@@ -22,7 +22,7 @@ async fn preset_geometry_uses_source_dimensions_but_a_scalar_fade_does_not() {
                     let it = p.sequence_mut(sequence).unwrap().find_item_mut(clip).unwrap().1;
                     let id = if preset == "Fade In" { "opacity" } else { "motion" };
                     let param = if preset == "Fade In" { "opacity" } else { "scale" };
-                    it.effect_mut(id).unwrap().param_mut(param).unwrap().value = ParamValue::Float(50.0);
+                    it.effect_mut(id).unwrap().param_mut(param).unwrap().value = ParamValue::Float(0.5);
                 }
             });
             let result = f.call("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip.0],"preset":preset}}]})).await;
