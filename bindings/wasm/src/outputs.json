@@ -180,6 +180,12 @@
      "type": "string"
     },
     "kind": {
+     "enum": [
+      "video",
+      "audio",
+      "videoTransition",
+      "audioTransition"
+     ],
      "type": "string"
     },
     "name": {
