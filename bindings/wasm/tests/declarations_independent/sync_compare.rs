@@ -136,7 +136,7 @@ fn sync_paths_compare_all_methods_source_routes_addresses_and_camera_defaults() 
                 for explicit in [false, true] {
                     for camera in ["clip", "metadata", "cameraAngle", "label", "track"] {
                         for processed in [false, true] {
-                            let mut params = json!({"method":method,"offset":1,"ignoreHours":true,"marker":"Sync"});
+                            let mut params = json!({"method":method,"offset":10_594_584_000i64,"ignoreHours":true,"marker":"Sync"});
                             if explicit {
                                 params[if command == "clip.synchronize" { "clips" } else { "items" }] =
                                     json!(if command == "clip.synchronize" { &clips } else { &selected });

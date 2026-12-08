@@ -138,7 +138,7 @@ const syncDraft = { items: [8, 9], name: '', method: 'audio', ignoreHours: false
 test("Synchronize by marker sends marker, drops an empty marker and track, and sends upstream's params exactly (the engine syncs the selection)", async () => {
   const ctx = engine({ 'clip.synchronize': { params: syncDraft, info: { names: ['bars.mp4', 'tone.wav'] } } })
   assert.deepEqual(await ok('clip.synchronize', ctx), [{ command: 'clip.synchronize', params: { method: 'audio', offset: 0, ignoreHours: false } }])
-  assert.deepEqual((await ok('clip.synchronize', ctx, (draft) => ({ ...draft, method: 'marker', marker: 'Clap', track: 'A1', offset: -2 })))[0].params, { method: 'marker', offset: -2, ignoreHours: false, marker: 'Clap', track: 'A1' })
+  assert.deepEqual((await ok('clip.synchronize', ctx, (draft) => ({ ...draft, method: 'marker', marker: 'Clap', track: 'A1', offset: -2 })))[0].params, { method: 'marker', offset: -21_168_000_000, ignoreHours: false, marker: 'Clap', track: 'A1' })
   assert.deepEqual(syncParams({ ...syncDraft, method: 'timecode', ignoreHours: true }, false), { method: 'timecode', offset: 0, ignoreHours: true })
   // The preview follows the selection (the default dependsOn), so OK syncs what was previewed.
   assert.equal(spec('clip.synchronize').dependsOn, undefined)

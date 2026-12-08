@@ -295,13 +295,23 @@ export const SYNC_METHODS = [
 ] as const
 
 /**
+ * The Offset field counts whole frames of the open sequence (`info.fps`, 24 without one); the
+ * command's `offset` is a time in ticks: frames × ticks per second ÷ frames per second, rounded.
+ */
+function offsetTicks(draft: Draft): number {
+  const frames = Math.trunc(Number(draft.offset) || 0)
+  const fps = typeof infoOf(draft).fps === 'number' && (infoOf(draft).fps as number) > 0 ? (infoOf(draft).fps as number) : 24
+  return frames === 0 ? 0 : Math.round((frames * TICKS_PER_SECOND) / fps)
+}
+
+/**
  * multicam.rs's OK, exactly: the method, the offset, and Ignore Hours, a marker when typed; Merge
  * Clips its items, Remove Audio from AV Clip, and a name when there is one; Synchronize the
  * reference track when typed (the engine syncs the timeline's selection, which the preview
  * follows).
  */
 export function syncParams(draft: Draft, merge: boolean): Params {
-  const params: Params = { method: typeof draft.method === 'string' ? draft.method : 'audio', offset: Math.trunc(Number(draft.offset) || 0), ignoreHours: draft.ignoreHours === true }
+  const params: Params = { method: typeof draft.method === 'string' ? draft.method : 'audio', offset: offsetTicks(draft), ignoreHours: draft.ignoreHours === true }
   if (typeof draft.marker === 'string' && draft.marker !== '') params.marker = draft.marker
   if (merge) {
     params.items = Array.isArray(draft.items) ? draft.items.filter((each) => typeof each === 'number') : []
@@ -312,7 +322,7 @@ export function syncParams(draft: Draft, merge: boolean): Params {
 }
 
 /** Upstream's `SyncDraft::default()` for the Project selection (what the engine answers with no project). */
-const syncFallback = (ctx: DialogContext): Draft => ({ items: [...(ctx.session?.projectSelection ?? [])], name: '', method: 'audio', ignoreHours: false, marker: '', offset: 0, track: '', removeVideoAudio: false, info: { names: [] } })
+const syncFallback = (ctx: DialogContext): Draft => ({ items: [...(ctx.session?.projectSelection ?? [])], name: '', method: 'audio', ignoreHours: false, marker: '', offset: 0, track: '', removeVideoAudio: false, info: { names: [], fps: ctx.film?.fps ?? 24 } })
 
 const syncControls = (merge: boolean) => [
   ...(merge ? [{ field: 'name', label: 'Clip Name:', upstream: ['{}.name'] }] : []),

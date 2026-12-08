@@ -187,7 +187,7 @@ pub fn description(id: &str) -> &'static str {
             "Changes the selected or listed `clips`' `speed` in percent (100 = normal; length scales by 100/speed), `reverse`, `ripple` (move later clips) and time `interpolation`."
         }
         "clip.synchronize" => {
-            "Aligns the selected timeline clips to a `reference` clip by in, out, timecode, a named clip `marker` or audio waveform, plus `offset` frames."
+            "Aligns the selected timeline clips to a `reference` clip by in, out, timecode, a named clip `marker` or audio waveform, plus `offset` (a time: ticks or {\"seconds\": x})."
         }
         "clip.timeInterpolation.frameBlending" => {
             "Sets the selected clips' time interpolation to Frame Blending (blends neighbouring frames when speed changes)."

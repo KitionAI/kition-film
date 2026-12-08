@@ -148,7 +148,7 @@ fn base_commands() -> Vec<CommandSpec> {
             "clip.synchronize",
             "Synchronize…",
             &["Clip"],
-            r#"{"method":"in|out|timecode|marker|audio","clips":[id]?,"reference":clip?,"track":"V1"|"A1"?,"ignoreHours":bool?,"marker":str?,"offset":frames?}"#,
+            r#"{"method":"in|out|timecode|marker|audio","clips":[id]?,"reference":clip?,"track":"V1"|"A1"?,"ignoreHours":bool?,"marker":str?,"offset":ticks?}"#,
             can_synchronize,
             synchronize,
             true,
@@ -157,7 +157,7 @@ fn base_commands() -> Vec<CommandSpec> {
             "clip.mergeClips",
             "Merge Clips…",
             &["Clip"],
-            r#"{"items":[id]?,"method":"in|out|timecode|marker|audio","name":str?,"removeVideoAudio":bool?,"ignoreHours":bool?,"marker":str?,"offset":frames?}"#,
+            r#"{"items":[id]?,"method":"in|out|timecode|marker|audio","name":str?,"removeVideoAudio":bool?,"ignoreHours":bool?,"marker":str?,"offset":ticks?}"#,
             has_two_items,
             merge_clips,
             true,
@@ -166,7 +166,7 @@ fn base_commands() -> Vec<CommandSpec> {
             "clip.addMulticam",
             "Create Multi-Camera Source Sequence…",
             &["Clip"],
-            r#"{"items":[id]?,"name":str?,"method":"in|out|timecode|marker|audio","ignoreHours":bool?,"marker":str?,"offset":frames?,"audio":"camera1|all|switch","cameraNames":"clip|track|metadata","processedBin":bool?,"reference":item?}"#,
+            r#"{"items":[id]?,"name":str?,"method":"in|out|timecode|marker|audio","ignoreHours":bool?,"marker":str?,"offset":ticks?,"audio":"camera1|all|switch","cameraNames":"clip|track|metadata","processedBin":bool?,"reference":item?}"#,
             has_items,
             create_multicam,
             true,
@@ -302,8 +302,9 @@ fn method_p(p: &Value, cmd: &str) -> Result<Method> {
     Method::from_params(p).map_err(|e| bad(cmd, e))
 }
 
-fn offset_p(p: &Value, rate: FrameRate) -> Tick {
-    p.get("offset").and_then(Value::as_i64).map(|f| rate.tick_of(f)).unwrap_or(Tick::ZERO)
+/// `offset`: a time (ticks, or `{"seconds": x}`) every clip but the reference moves later by.
+fn offset_p(p: &Value) -> Tick {
+    crate::commands::tick_p(p, "offset").unwrap_or(Tick::ZERO)
 }
 
 /// Run `f` on sequence `seq_id` of `p` with an edit context (ids, media durations), then check it.
@@ -419,7 +420,7 @@ fn synchronize(s: &mut Session, p: &Value) -> Result<Value> {
         (0..units.len()).min_by_key(|&i| (if units[i].rep_track.0 == TrackKind::Video { 0 } else { 1 }, units[i].rep_track.1)).unwrap_or(0)
     };
     let clips: Vec<SyncClip> = units.iter().map(|u| sync::timeline_clip(&s.project, &u.rep)).collect();
-    let anchors = sync::anchors(s, &clips, reference, &method, offset_p(p, rate))?;
+    let anchors = sync::anchors(s, &clips, reference, &method, offset_p(p))?;
     // timeline time of each unit's anchor must equal the reference's
     let at = |u: &Unit, a: Tick| u.rep.start + Tick(((a - u.rep.source_in).0 as f64 / u.rep.speed.abs().max(1e-9)).round() as i64);
     let t_ref = at(&units[reference], anchors[reference].anchor);
@@ -554,7 +555,7 @@ fn merge_clips(s: &mut Session, p: &Value) -> Result<Value> {
     let clips: Vec<SyncClip> = order.iter().map(|&i| clips[i].clone()).collect();
     let settings = settings_for(s, clips[0].item);
     let rate = settings.frame_rate;
-    let anchors = sync::anchors(s, &clips, 0, &method, offset_p(p, rate))?;
+    let anchors = sync::anchors(s, &clips, 0, &method, offset_p(p))?;
     let starts = sync::placements(&clips, &anchors, rate, false);
     let remove_video_audio = bool_p(p, "removeVideoAudio").unwrap_or(false);
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| format!("{} - Merged", clips[0].name));
@@ -634,7 +635,7 @@ fn create_multicam(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let settings = settings_for(s, clips[reference].item);
     let rate = settings.frame_rate;
-    let anchors = sync::anchors(s, &clips, reference, &method, offset_p(p, rate))?;
+    let anchors = sync::anchors(s, &clips, reference, &method, offset_p(p))?;
     let starts = sync::placements(&clips, &anchors, rate, false);
     let rep = sync::report(&clips, &anchors, &starts);
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| format!("{} Multicam", clips[reference].name));

@@ -285,7 +285,8 @@ fn edit_offline(s: &Session) -> Value {
     p
 }
 
-/// Synchronize and Merge Clips (`multicam.rs` `route`): upstream's `SyncDraft` for the Project selection.
+/// Synchronize and Merge Clips (`multicam.rs` `route`): upstream's `SyncDraft` for the Project selection;
+/// the draft's `offset` is the Offset field's frame count, `info.fps` the rate it counts in.
 fn sync_draft(s: &Session, merge: bool) -> (Value, Value) {
     let items: Vec<u64> = s.state.project_selection.iter().map(|i| i.0).collect();
     let names: Vec<String> = s.state.project_selection.iter().filter_map(|i| s.project.item(*i).map(|it| it.name.clone())).collect();
@@ -293,7 +294,8 @@ fn sync_draft(s: &Session, merge: bool) -> (Value, Value) {
     let name = if merge { format!("{first} - Merged") } else { String::new() };
     (
         json!({ "items": items, "name": name, "method": "audio", "ignoreHours": false, "marker": "", "offset": 0, "track": "", "removeVideoAudio": false }),
-        json!({ "names": names }),
+        // The Offset field counts frames of the open sequence; the dialog sends it as ticks.
+        json!({ "names": names, "fps": s.sequence_rate().as_f64() }),
     )
 }
 
