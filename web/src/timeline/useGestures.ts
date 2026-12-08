@@ -842,7 +842,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
           const found = findTransition(latest.current.film, id)
           if (!found) return
           if (grab && grab.alignment !== 'custom') {
-            if (frames > 0 && frames !== grab.frames) void commitTransition(id, durationCommand(found.info, found.kind, frames))
+            if (frames > 0 && frames !== grab.frames && scene) void commitTransition(id, durationCommand(found.info, found.kind, frames, scene.frame))
           } else if (span) void commitTransition(id, spanCommand(found.info, span.start, span.duration))
         }
         return

@@ -31,6 +31,10 @@ use serde_json::{Value, json};
 use web_time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::settings;
+use kition_film_time::Tick;
+
+/// The longest playback preroll or postroll: one minute.
+pub const MAX_ROLL: Tick = Tick(60 * kition_film_time::TICKS_PER_SECOND);
 
 // ------------------------------------------------------------------ preferences
 
@@ -40,7 +44,8 @@ use crate::settings;
 pub struct AutoSavePrefs {
     /// "Automatically save projects".
     pub enabled: bool,
-    /// "Automatically Save Every: N minute(s)" (unit `min`).
+    /// "Automatically Save Every": wall-clock time in whole milliseconds (unit `ms`), one minute
+    /// to one day.
     pub interval: u32,
     /// "Maximum Project Versions".
     pub max_versions: u32,
@@ -54,13 +59,13 @@ pub struct AutoSavePrefs {
 
 impl Default for AutoSavePrefs {
     fn default() -> Self {
-        Self { enabled: true, interval: 5, max_versions: 20, save_current_project: false, recovery_journal: true, recovery_interval: 5_000 }
+        Self { enabled: true, interval: 300_000, max_versions: 20, save_current_project: false, recovery_journal: true, recovery_interval: 5_000 }
     }
 }
 
 impl AutoSavePrefs {
     fn clamp(&mut self) {
-        self.interval = self.interval.clamp(1, 1440);
+        self.interval = self.interval.clamp(60_000, 86_400_000);
         self.max_versions = self.max_versions.clamp(1, 1000);
         self.recovery_interval = self.recovery_interval.clamp(1_000, 600_000);
     }
@@ -70,10 +75,11 @@ impl AutoSavePrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PlaybackPrefs {
-    /// "Preroll" (Play Around, trim-mode loop playback), in milliseconds.
-    pub preroll: u32,
-    /// "Postroll", in milliseconds.
-    pub postroll: u32,
+    /// "Preroll" (Play Around, trim-mode loop playback, play In to Out with preroll): a media
+    /// duration, kdm.Tick (unit `tick`), at most a minute.
+    pub preroll: Tick,
+    /// "Postroll": a media duration, kdm.Tick, at most a minute.
+    pub postroll: Tick,
     /// "Step forward/back many: N frames" (Shift+Right / Shift+Left).
     pub step_many_frames: u32,
     pub pause_encoder_queue: bool,
@@ -93,8 +99,8 @@ pub struct PlaybackPrefs {
 impl Default for PlaybackPrefs {
     fn default() -> Self {
         Self {
-            preroll: 3_000,
-            postroll: 2_000,
+            preroll: Tick::from_units(3, 1),
+            postroll: Tick::from_units(2, 1),
             step_many_frames: 5,
             pause_encoder_queue: true,
             enable_transmit: false,
@@ -388,8 +394,8 @@ impl Preferences {
     fn clamp(&mut self) {
         self.auto_save.clamp();
         self.audio.clamp();
-        self.playback.preroll = self.playback.preroll.min(60_000);
-        self.playback.postroll = self.playback.postroll.min(60_000);
+        self.playback.preroll = self.playback.preroll.clamp(Tick::ZERO, MAX_ROLL);
+        self.playback.postroll = self.playback.postroll.clamp(Tick::ZERO, MAX_ROLL);
         self.trim.large_trim_offset = self.trim.large_trim_offset.clamp(1, 1000);
         self.labels.sanitize_labels();
         self.version = settings::PREFS_VERSION;
@@ -884,7 +890,7 @@ struct Worker {
 
 impl Worker {
     fn autosave_interval(&self) -> Duration {
-        Duration::from_secs(self.prefs.interval as u64 * 60)
+        Duration::from_millis(u64::from(self.prefs.interval))
     }
 
     fn journal_due(&self) -> Option<Instant> {

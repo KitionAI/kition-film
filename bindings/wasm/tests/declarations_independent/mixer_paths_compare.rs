@@ -201,7 +201,7 @@ fn inserts_sends_and_lanes_compare_index_fields_parameter_types_and_keyframe_rou
                 for index in [0, 1, 2, 99] {
                     for lane in ["volume", "pan", "mute", "pan51.x", "send.0.level", "send.1.level", "fx.0.wet", "fx.1.room"] {
                         for mask in 0..8 {
-                            let mut p = json!({"strip":address,"slot":index,"send":index,"lane":lane,"time":1,"newTime":2,"value":-9,"effect":"studio_reverb","points":[[1,-9],[2,-6]]});
+                            let mut p = json!({"strip":address,"slot":index,"send":index,"lane":lane,"time":254_016_000,"newTime":508_032_000,"value":-9,"effect":"studio_reverb","points":[[1,-9],[2,-6]]});
                             let mut want = addressed(sequence, strip, &address);
                             let mut fields = Vec::new();
                             match command {

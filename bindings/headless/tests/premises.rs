@@ -219,7 +219,7 @@ async fn moving_a_caption_needs_the_caption_tracks() {
         let mut expected_mine = before_sequence.find_caption(kition_film_project::ClipId(mine)).unwrap().1.clone();
         expected_mine.start += before_sequence.settings.frame_rate.tick_of(2);
         let expected_other = before_sequence.find_caption(kition_film_project::ClipId(other)).unwrap().1.clone();
-        let step = json!({ "command": "caption.move", "params": { "captions": [mine], "deltaFrames": 2 } });
+        let step = json!({ "command": "caption.move", "params": { "captions": [mine], "delta": 21_189_168_000i64 } });
         let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
         answer.unwrap_or_else(|error| panic!("{change}: {error}"));
         let after = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
@@ -499,7 +499,7 @@ async fn transition_at_a_time_holds_the_lanes_before_its_cut_not_the_lane_order(
             }
             q.video_tracks.insert(0, lane);
         });
-        let step = json!({ "command": "sequence.applyVideoTransition", "at": { "time": 4 }, "params": { "frames": 6 } });
+        let step = json!({ "command": "sequence.applyVideoTransition", "at": { "time": 4 }, "params": { "duration": 63_567_504_000i64 } });
         let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
         if change == "empty lane above" {
             answer.unwrap_or_else(|error| panic!("{change}: {error}"));

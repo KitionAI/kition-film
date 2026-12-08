@@ -91,7 +91,7 @@ Preferences ▸ Auto Save:
 | Setting | Key | Default |
 |---|---|---|
 | Automatically save projects | `autoSave.enabled` | on |
-| Automatically Save Every N minute(s) | `autoSave.interval` (minutes) | 5 (1–1440) |
+| Automatically Save Every N minute(s) | `autoSave.interval` (whole milliseconds) | 300000 (one minute to one day) |
 | Maximum Project Versions | `autoSave.maxVersions` | 20 (1–1000) |
 | Auto Save also saves the current project(s) | `autoSave.saveCurrentProject` | off |
 | Keep a recovery copy of unsaved changes | `autoSave.recoveryJournal` | on |
@@ -182,7 +182,7 @@ draw the Preferences window (`app.settings.<category>`) yet.
 | Media Analysis & Transcription | auto-transcribe imported clips (scope "all imported"), speech model, default language / auto-detect, speaker labelling (defaults of `transcript.generate`) |
 | Media Cache | location (`<data dir>/Media Cache` by default; unsaved projects' render previews live there), automatic deletion (older than N days / beyond N GB), Delete… (`mediaCache.clean {all?}`, `mediaCache.info`) |
 | Memory | frame cache budget of the monitors and thumbnails |
-| Playback | preroll / postroll (Play Around, trim loop), Step forward/back many |
+| Playback | preroll / postroll (Play Around, trim loop; ticks), Step forward/back many |
 | Plugins | stub (no plugins) |
 | Timeline | video / audio transition and still image default durations (frames or seconds), playback auto-scrolling (none / page / smooth), snap playhead, return to beginning at playback end, play after rendering previews |
 | Trim | Large Trim Offset, Selection tool picks roll (on the cut) / ripple (on the edge) without a modifier, playhead determines trim loop |

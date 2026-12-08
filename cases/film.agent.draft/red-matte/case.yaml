@@ -26,7 +26,7 @@ expected:
     compare: values
     value:
       details.sequence.video.0.items: { count: 2 }
-      details.sequence.video.0.items.1.startFrame: 48
+      details.sequence.video.0.items.1.start: 508540032000
       details.sequence.video.0.items.1.enabled: false
       details.sequence.video.0.items.0.enabled: true
   - actual: out:after

@@ -1,5 +1,8 @@
 import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 for (const operation of ['insert', 'overwrite']) {
   test(`F13 source In/Out ${operation} uses the inclusive source range, keeps sequence marks and survives undo/save`, async ({ film, page }) => {
     await film.open()
@@ -24,11 +27,11 @@ for (const operation of ['insert', 'overwrite']) {
     await page.keyboard.press(operation === 'insert' ? ',' : '.')
     await expect.poll(async () => clips(await film.sequence()).length).toBe(3)
     const after = await film.sequence()
-    expect(clips(after).map(clip => [clip.startFrame, clip.durationFrames])).toEqual(operation === 'insert' ? [[0, 24], [24, 12], [36, 72]] : [[0, 24], [24, 12], [36, 60]])
+    expect(clips(after).map(clip => [clip.start / FRAME, clip.duration / FRAME])).toEqual(operation === 'insert' ? [[0, 24], [24, 12], [36, 72]] : [[0, 24], [24, 12], [36, 60]])
     const placed = clips(after)[1]
     expect(placed.item).toBe(source)
     expect([placed.sourceIn, placed.sourceOut]).toEqual([TICKS / 2, TICKS])
-    expect(clips(after, 'audio').map(clip => [clip.startFrame, clip.durationFrames, clip.sourceIn, clip.sourceOut])).toEqual([[24, 12, TICKS / 2, TICKS]])
+    expect(clips(after, 'audio').map(clip => [clip.start / FRAME, clip.duration / FRAME, clip.sourceIn, clip.sourceOut])).toEqual([[24, 12, TICKS / 2, TICKS]])
     expect([after.in, after.out]).toEqual([before.in, before.out])
     expect(after.duration).toBe(operation === 'insert' ? TICKS * 4.5 : TICKS * 4)
     await film.undo()

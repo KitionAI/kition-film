@@ -177,7 +177,6 @@ What `film_inspect` reports for a new document made at that size (generated from
       }
     ],
     "duration": 0,
-    "durationFrames": 0,
     "id": 7,
     "in": null,
     "markers": [],

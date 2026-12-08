@@ -147,7 +147,7 @@ fn new_sequences_compare_empty_destinations_all_sources_parameter_overrides_and_
     let finite = doc.execute("item.newOfflineFile", json!({"name":"Finite","duration":{"seconds": 4}})).unwrap()["item"].as_u64().unwrap();
     let first = doc.execute("timeline.place", json!({"item":finite,"track":"V1","audioTrack":"A1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
     let second = doc.execute("timeline.razor", json!({"clip":first,"time":254_016_000_000i64})).unwrap()["clips"][0].clone();
-    doc.execute("sequence.applyVideoTransition", json!({"clip":second,"edge":"in","frames":8})).unwrap();
+    doc.execute("sequence.applyVideoTransition", json!({"clip":second,"edge":"in","duration":84_756_672_000i64})).unwrap();
     let adjustment = doc.execute("item.newAdjustmentLayer", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     let synthetic = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     let restricted = doc.execute("clip.makeSubclip", json!({"item":finite,"start":0,"end":508_032_000_000i64})).unwrap()["item"].as_u64().unwrap();

@@ -1,5 +1,8 @@
 import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
 
+/** One frame of the opened project's 23.976 fps sequence, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = (254_016_000_000 * 1001) / 24000
+
 test('F17 a huge forward frame step never wraps backward and the editor remains usable', async ({ film }) => {
   await film.open()
   await film.command('playhead.set', { frame: 2400 })
@@ -94,9 +97,9 @@ test('F09 trimming a clip tail trims its linked sound by twelve frames and survi
   await page.mouse.down()
   await page.mouse.move(box.x + box.width * 0.75 - 3, box.y + box.height / 2, { steps: 6 })
   await page.mouse.up()
-  await expect.poll(async () => clips(await film.sequence())[0].durationFrames).toBe(36)
+  await expect.poll(async () => clips(await film.sequence())[0].duration / FRAME).toBe(36)
   const after = await film.sequence()
-  expect(clips(after, 'audio')[0].durationFrames).toBe(36)
+  expect(clips(after, 'audio')[0].duration / FRAME).toBe(36)
   expect(clips(after)[0].sourceIn).toBe(clip.sourceIn)
   await film.undo()
   await expect.poll(async () => editState(await film.sequence())).toEqual(editState(before))
@@ -117,7 +120,7 @@ test('F10 add-edit respects a locked video track while splitting unlocked sound'
   await expect.poll(async () => clips(await film.sequence(), 'audio').length).toBe(2)
   const after = await film.sequence()
   expect(after.video).toEqual(before.video)
-  expect(clips(after, 'audio').map(clip => clip.durationFrames)).toEqual([24, 24])
+  expect(clips(after, 'audio').map(clip => clip.duration / FRAME)).toEqual([24, 24])
   await film.undo()
   await expect.poll(async () => editState(await film.sequence())).toEqual(editState(before))
   await film.redo()

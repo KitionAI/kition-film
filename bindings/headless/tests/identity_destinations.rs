@@ -83,9 +83,9 @@ async fn ripple_trim_and_roll_hold_the_neighbours_they_change() {
                 opacity(clips[0], 25.0)
             }]);
             let params = if command == "timeline.trim" {
-                json!({"clip":clips[2],"edge":"out","mode":"ripple","deltaFrames":-3})
+                json!({"clip":clips[2],"edge":"out","mode":"ripple","delta":-31_783_752_000i64})
             } else {
-                json!({"left":clips[2],"right":clips[3],"deltaFrames":-3})
+                json!({"left":clips[2],"right":clips[3],"delta":-31_783_752_000i64})
             };
             let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
             if dependent {

@@ -16,7 +16,7 @@ function harness({ program = {}, source = null, prefs = {}, audio = false } = {}
   const ran = []
   const view = { playhead: 0, duration: 10, in: null, out: null, frame: 1 / 25, sourceItem: source?.item ?? null, ...program }
   const sourceView = source ? { start: 0, end: 4 * TPS, fps: 25, playhead: 0, markIn: null, markOut: null, ...source } : { item: null }
-  const preferences = { 'timeline.returnToBeginning': true, 'playback.preroll': 2000, 'playback.postroll': 2000, ...prefs }
+  const preferences = { 'timeline.returnToBeginning': true, 'playback.preroll': 2 * TPS, 'playback.postroll': 2 * TPS, ...prefs }
   const streams = []
   const output = {
     resumed: 0,
@@ -48,7 +48,7 @@ function harness({ program = {}, source = null, prefs = {}, audio = false } = {}
     run: async (id, asked, refresh) => {
       let params = asked
       ran.push({ id, params, refresh })
-      if (id === 'playhead.set') view.playhead = params.seconds
+      if (id === 'playhead.set') view.playhead = params.time.seconds
       if (id === 'source.setPlayhead') {
         // As the engine: `time` is whole ticks (`as_i64`); anything else is no time, so 0.
         if (!Number.isInteger(params.time)) params = { ...params, time: 0 }
@@ -143,7 +143,7 @@ test('frames the engine has not answered are dropped by the clock, never queued'
   await new Promise((resolve) => setTimeout(resolve, 0))
   // The second request is the latest time, 3; 2 was never sent.
   assert.equal(slow.length, 2)
-  assert.ok(Math.abs(slow[1].params.seconds - 3) < 1e-9, String(slow[1].params.seconds))
+  assert.ok(Math.abs(slow[1].params.time.seconds - 3) < 1e-9, String(slow[1].params.time.seconds))
 })
 
 test('Space toggles; play from the end starts again at 0 when returnToBeginning is on', async () => {
@@ -151,7 +151,7 @@ test('Space toggles; play from the end starts again at 0 when returnToBeginning 
   await playback.invoke('playback.toggle', {}, 'timeline')
   await settle()
   assert.equal(playback.state().program.playing, true)
-  assert.equal(last('playhead.set').seconds, 0)
+  assert.equal(last('playhead.set').time.seconds, 0)
   await playback.invoke('playback.toggle', {}, 'timeline')
   assert.equal(playback.state().program.playing, false)
   const off = harness({ program: { playhead: 9.99 }, prefs: { 'timeline.returnToBeginning': false } })
@@ -177,7 +177,7 @@ test('inToOut seeks to In and stops after Out', async () => {
   const { playback, advance, view, ran } = harness({ program: { playhead: 7, in: 2, out: 3 } })
   await playback.invoke('playback.inToOut', {}, 'timeline')
   await advance(50)
-  assert.equal(ran.find((step) => step.id === 'playhead.set').params.seconds, 2)
+  assert.equal(ran.find((step) => step.id === 'playhead.set').params.time.seconds, 2)
   await advance(1200)
   assert.equal(playback.state().program.playing, false)
   assert.ok(Math.abs(view.playhead - (3 + 1 / 25)) < 1e-9, String(view.playhead))
@@ -201,7 +201,7 @@ test('play to Out and play In to Out with preroll and postroll', async () => {
   const preroll = harness({ program: { playhead: 7, in: 3, out: 3.96 } })
   await preroll.playback.invoke('playback.inToOutPreroll', {}, 'timeline')
   await preroll.advance(50)
-  assert.equal(preroll.ran.find((step) => step.id === 'playhead.set').params.seconds, 1)
+  assert.equal(preroll.ran.find((step) => step.id === 'playhead.set').params.time.seconds, 1)
 })
 
 test('starting source playback stops program playback, and the other way round', async () => {
@@ -285,7 +285,7 @@ test('the program playhead moves once per sequence frame at most, snapped to fra
   const sets = ran.filter((step) => step.id === 'playhead.set')
   // 60 animation frames in the second, 25 sequence frames.
   assert.ok(sets.length <= 26, `${sets.length} playhead moves in 1 s at 25 fps`)
-  for (const { params } of sets) assert.ok(Math.abs(params.seconds * 25 - Math.round(params.seconds * 25)) < 1e-6, String(params.seconds))
+  for (const { params } of sets) assert.ok(Math.abs(params.time.seconds * 25 - Math.round(params.time.seconds * 25)) < 1e-6, String(params.time.seconds))
 })
 
 test("while playing, program moves only repaint and source moves refresh nothing; a stop refreshes everything once", async () => {
@@ -411,7 +411,7 @@ test("the dropped-frame count (upstream PlaybackMeter): frames the clock passed 
     query: async () => false,
     run: (id, params) =>
       new Promise((resolve) => {
-        if (id === 'playhead.set') view.playhead = params.seconds
+        if (id === 'playhead.set') view.playhead = params.time.seconds
         slow.push({ id, params, resolve })
       }),
   })
@@ -482,7 +482,7 @@ test("time the page was hidden, or a gap over 250 ms between frames, is not coun
     program: () => view,
     query: async () => false,
     run: async (id, params) => {
-      if (id === 'playhead.set') view.playhead = params.seconds
+      if (id === 'playhead.set') view.playhead = params.time.seconds
       return null
     },
   })

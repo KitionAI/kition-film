@@ -458,7 +458,7 @@ fn synchronize(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     let starts: Vec<Tick> = units.iter().zip(&deltas).map(|(u, d)| u.rep.start + *d).collect();
-    let rep = sync::report(&clips, &anchors, &starts, rate);
+    let rep = sync::report(&clips, &anchors, &starts);
     if moved > 0 {
         let media = s.media.clone();
         s.edit(&format!("Synchronize ({})", method.name()), |pr, st| {
@@ -562,7 +562,7 @@ fn merge_clips(s: &mut Session, p: &Value) -> Result<Value> {
     let vid_audio = video.is_some() && has_a(&clips[0]) && !remove_video_audio;
     let audio_items: Vec<usize> = (1..clips.len()).collect();
     let n_audio = audio_items.len() + vid_audio as usize;
-    let rep = sync::report(&clips, &anchors, &starts, rate);
+    let rep = sync::report(&clips, &anchors, &starts);
     let bin = s.project.root.parent_of(clips[0].item).filter(|b| *b != s.project.root.id);
     let id = s.edit("Merge Clips", |pr, st| {
         let sid = pr.new_sequence(&name, settings.clone(), video.is_some() as usize, n_audio, bin);
@@ -636,7 +636,7 @@ fn create_multicam(s: &mut Session, p: &Value) -> Result<Value> {
     let rate = settings.frame_rate;
     let anchors = sync::anchors(s, &clips, reference, &method, offset_p(p, rate))?;
     let starts = sync::placements(&clips, &anchors, rate, false);
-    let rep = sync::report(&clips, &anchors, &starts, rate);
+    let rep = sync::report(&clips, &anchors, &starts);
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| format!("{} Multicam", clips[reference].name));
     let move_processed = bool_p(p, "processedBin").unwrap_or(false);
     let flags: Vec<(bool, bool)> = clips.iter().map(|c| (has_v(s, c), has_a(s, c))).collect();

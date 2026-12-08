@@ -217,7 +217,7 @@ pub fn placements(clips: &[SyncClip], anchors: &[Anchor], rate: FrameRate, snap:
 }
 
 /// JSON report of one sync for agents.
-pub fn report(clips: &[SyncClip], anchors: &[Anchor], starts: &[Tick], rate: FrameRate) -> Value {
+pub fn report(clips: &[SyncClip], anchors: &[Anchor], starts: &[Tick]) -> Value {
     Value::Array(
         clips
             .iter()
@@ -228,7 +228,6 @@ pub fn report(clips: &[SyncClip], anchors: &[Anchor], starts: &[Tick], rate: Fra
                     "item": c.item.0,
                     "name": c.name,
                     "start": st.0,
-                    "startFrame": rate.frame_at(*st),
                     "anchor": a.anchor.0,
                     "audio": a.audio.map(|r| json!({"lagSamples": r.lag, "lagFine": r.lag_fine, "confidence": r.confidence, "distinct": r.distinct, "reliable": r.reliable(), "inverted": r.inverted})),
                 })

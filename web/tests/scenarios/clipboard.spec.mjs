@@ -1,5 +1,8 @@
 import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 test('F37 Copy and Paste Insert duplicate linked sound/picture, ripple once, and give the new pair an independent link', async ({ film, page }) => {
   await film.open()
   await film.command('file.newProject', { name: 'Linked clipboard' })
@@ -17,7 +20,7 @@ test('F37 Copy and Paste Insert duplicate linked sound/picture, ripple once, and
   await expect.poll(async () => clips(await film.sequence()).length).toBe(3)
   const after = await film.sequence()
   for (const kind of ['video', 'audio']) {
-    expect(clips(after, kind).map(clip => [clip.startFrame, clip.durationFrames, clip.sourceIn, clip.sourceOut])).toEqual([
+    expect(clips(after, kind).map(clip => [clip.start / FRAME, clip.duration / FRAME, clip.sourceIn, clip.sourceOut])).toEqual([
       [0, 24, 0, TICKS], [24, 24, 0, TICKS], [48, 24, TICKS, 2 * TICKS],
     ])
     expect(new Set(clips(after, kind).map(clip => clip.link)).size).toBe(3)

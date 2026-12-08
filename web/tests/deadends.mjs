@@ -41,7 +41,11 @@ try {
   const kit = page.frameLocator('#kit')
   await kit.getByTestId('film-clip-10').waitFor({ timeout: 60_000 })
   const details = async () => (await page.evaluate(() => window.devHost.connection().ai.inspect())).details
-  const v1 = async () => (await details()).sequence.video[0].items.map((item) => [item.startFrame, item.durationFrames])
+  const v1 = async () => {
+    const q = (await details()).sequence
+    const frame = (254_016_000_000 * q.settings.frameRate.den) / q.settings.frameRate.num
+    return q.video[0].items.map((item) => [item.start / frame, item.duration / frame])
+  }
   const message = async () => ((await kit.getByTestId('film-message').textContent({ timeout: 300 }).catch(() => '')) ?? '').trim()
   const clearMessage = async () => {
     if (await kit.getByTestId('film-message').count()) await kit.getByTestId('film-message').click().catch(() => undefined)

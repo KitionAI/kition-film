@@ -180,6 +180,12 @@ pub fn complete(id: &str, schema: &mut Value) {
             .collect::<serde_json::Map<_, _>>();
         properties.insert("items".to_owned(), json!({"type": "object", "properties": fields, "additionalProperties": false}));
     }
+    if matches!(id, "trim.shuttle" | "trim.shuttleStop" | "trim.playAround" | "trim.tick")
+        && let Some(clock) = properties.get_mut("clock").and_then(Value::as_object_mut)
+    {
+        // the caller's playback clock: wall-clock time, whole milliseconds
+        clock.insert("unit".to_owned(), json!("ms"));
+    }
     if id == "transition.beatCut" {
         properties.insert("sfx".to_owned(), json!({"oneOf": [{"type": "integer"}, {"type": "array", "items": {"type": "integer"}}], "description": "project sound item id, or ids used in turn"}));
     }

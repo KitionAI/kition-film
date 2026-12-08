@@ -1,5 +1,8 @@
 import { test, expect, holdWorkerCall, clips, editState, TICKS } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 for (const interruption of ['new project', 'new sequence', 'permissions']) {
   test(`F16 pending Sequence Settings cannot open after ${interruption}`, async ({ film }) => {
     await film.open()
@@ -108,7 +111,7 @@ test('F19 Speed Duration ripple changes linked picture and sound and moves the f
   await expect.poll(async () => (await film.sequence()).duration).toBe(4 * TICKS)
   const after = await film.sequence()
   for (const kind of ['video', 'audio']) {
-    expect(clips(after, kind).map(clip => [clip.startFrame, clip.durationFrames])).toEqual([[0, 24], [24, 48], [72, 24]])
+    expect(clips(after, kind).map(clip => [clip.start / FRAME, clip.duration / FRAME])).toEqual([[0, 24], [24, 48], [72, 24]])
     expect(clips(after, kind)[1].speed).toBe(0.5)
   }
   expect((await film.history()).undo).toHaveLength(history.undo.length + 1)

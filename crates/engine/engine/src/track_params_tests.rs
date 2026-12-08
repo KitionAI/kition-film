@@ -50,7 +50,7 @@ fn naming_a_missing_track_is_an_error_not_a_default() {
     assert!(s.execute("sequence.deleteTrack", json!({"track": 999_999})).is_err());
     assert!(s.execute("timeline.setTrack", json!({"track": "A2", "muted": true})).is_err());
     assert!(s.execute("timeline.setTargeting", json!({"track": "V2", "targeted": true})).is_err());
-    assert!(s.execute("timeline.razor", json!({"track": "A2", "time": 10})).is_err());
+    assert!(s.execute("timeline.razor", json!({"track": "A2", "time": {"seconds": 10}})).is_err());
     assert!(s.execute("sequence.goToNextGapInTrack", json!({"track": "V2"})).is_err());
     assert_eq!(*s.project, *before, "nothing was edited");
     assert_eq!(s.history.undo.len(), undo, "and nothing was added to the undo history");

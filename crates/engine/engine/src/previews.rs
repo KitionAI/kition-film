@@ -738,7 +738,6 @@ pub fn bar_json(s: &Session) -> Result<Value> {
         "segments": segs.iter().map(|g| json!({
             "start": g.start.0,
             "end": g.end.0,
-            "startFrame": g.first_frame,
             "frames": g.frames,
             "state": s.previews.state_of(g),
             "cost": g.cost_ms.round() as u64,

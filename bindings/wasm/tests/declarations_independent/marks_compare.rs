@@ -186,11 +186,11 @@ fn mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides() {
             let program = path == "program";
             for (mut params, at, rate, drop_frame) in [
                 (json!({}), 0, false, false),
-                (json!({"time":1}), 1, false, false),
+                (json!({"time":254_016_000}), 254_016_000, false, false),
                 (json!({"frame":1}), sequence.settings.frame_rate.tick_of(1).0, true, false),
                 (json!({"time":{"seconds": 0.5}}), 127_008_000_000, false, false),
                 (json!({"timecode":"00:00:00:01"}), sequence.settings.frame_rate.tick_of(1).0, true, true),
-                (json!({"time":1,"frame":9,"timecode":"00:00:00:08"}), 1, false, false),
+                (json!({"time":254_016_000,"frame":9,"timecode":"00:00:00:08"}), 254_016_000, false, false),
             ] {
                 if (!timed && params != json!({}))
                     || (!program && params.get("frame").is_some() && !split)

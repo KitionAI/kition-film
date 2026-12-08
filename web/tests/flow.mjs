@@ -560,7 +560,7 @@ try {
   const beforeMany = await details()
   await page.keyboard.press('Shift+ArrowRight')
   await until(async () => (await details()).playhead > beforeMany.playhead)
-  const rate = beforeMany.sequence.settings.frame_rate
+  const rate = beforeMany.sequence.settings.frameRate
   const stepped = Math.round((((await details()).playhead - beforeMany.playhead) * rate.num) / (254016000000 * rate.den))
   step('Shift+Right steps five frames (playhead.stepForward5)', stepped === 5, `${stepped} frames`)
   await page.keyboard.press('i')
@@ -2396,7 +2396,7 @@ try {
       const find = (node) => (node?.name?.includes('bars') && node.item != null ? node : (node?.children ?? []).map(find).find(Boolean))
       return find((await window.devHost.connection().ai.inspect()).details.project?.root)
     })
-    const rate = (await seq()).settings.frame_rate
+    const rate = (await seq()).settings.frameRate
     const frameTicks = (T * rate.den) / rate.num
     const piece = Math.floor(media.duration / 4 / frameTicks) * frameTicks
     await person([
@@ -3418,7 +3418,7 @@ try {
         }
         const idle = await previewIdle((await previewState()).serial)
         await closeDialog()
-        const rate = `${was.frame_rate.num}/${was.frame_rate.den}`
+        const rate = `${was.frameRate.num}/${was.frameRate.den}`
         const gcd = (a, b) => (b ? gcd(b, a % b) : a)
         const ratio = `${was.width / gcd(was.width, was.height)}:${was.height / gcd(was.width, was.height)}`
         step("Sequence Settings… opens on the active sequence with its General, Color Management, and VR Properties tabs, the greyed fields drawn disabled with upstream's hint, and previews nothing until a change", tabs.general.ids > 20 && tabs.general.disabled >= 12 && tabs.color.ids >= 3 && tabs.color.disabled === 0 && tabs.vr.disabled === 4 && general.timebase === rate && general.aspect === ratio && general.hint === zh('Not supported in Kition Film yet') && general.greyed < 0.7 && general.button.title === general.hint && general.button.description === general.hint && idle, JSON.stringify({ tabs, general, rate, ratio, idle }))
@@ -6085,7 +6085,7 @@ try {
     await until(async () => (await scale4()) === pausedScale, 30)
     await playheadSettled(page4)
     const sequence4 = await details4()
-    const rate4 = sequence4.sequence.settings.frame_rate
+    const rate4 = sequence4.sequence.settings.frameRate
     const frames4 = Math.floor((sequence4.playhead * rate4.num) / (254016000000 * rate4.den) + 1e-6)
     const base4 = Math.ceil(rate4.num / rate4.den - 1e-9)
     const pad = (value) => String(value).padStart(2, '0')

@@ -118,9 +118,9 @@ fn dynamic_commands_compare_empty_active_and_looping_passes_and_all_source_route
         let (mut doc, sequence, clip) = fixture();
         doc.execute("trim.selectEditPoint", json!({"clip":clip,"edge":"out","kind":"roll"})).unwrap();
         if phase == "dynamic" {
-            doc.execute("trim.shuttle", json!({"clock":10})).unwrap();
+            doc.execute("trim.shuttle", json!({"clock":10000})).unwrap();
         } else if phase == "around" {
-            doc.execute("trim.playAround", json!({"clock":10})).unwrap();
+            doc.execute("trim.playAround", json!({"clock":10000})).unwrap();
         }
         let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();
@@ -154,7 +154,7 @@ fn dynamic_commands_compare_empty_active_and_looping_passes_and_all_source_route
             let spec = doc.commands().into_iter().find(|spec| spec.id == command).unwrap();
             assert_eq!(spec.reads, vec![EditorState::Part, EditorState::Time, EditorState::Mode, EditorState::Active]);
             assert!(spec.enabled && spec.mutates && spec.targets.is_none() && spec.objects.is_empty() && spec.places.is_empty());
-            for clock in [Value::Null, json!(0), json!(10.5)] {
+            for clock in [Value::Null, json!(0), json!(10500)] {
                 assert_eq!(
                     normalized(doc.under(command, &json!({"clock":clock})).unwrap().unwrap()),
                     normalized(want.clone()),

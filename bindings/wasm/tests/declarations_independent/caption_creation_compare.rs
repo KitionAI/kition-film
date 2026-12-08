@@ -31,7 +31,7 @@ fn caption_creation_compares_append_counts_automatic_destinations_formats_and_ti
         for address in [Value::Null, json!("C1"), json!("c1"), json!("1")] {
             for timing in [
                 json!({}),
-                json!({"time":1}),
+                json!({"time":254_016_000}),
                 json!({"time":{"seconds": 1.0}}),
                 json!({"frame":1}),
                 json!({"timecode":"00:00:00:01"}),

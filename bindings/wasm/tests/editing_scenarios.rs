@@ -44,8 +44,8 @@ fn n01_linked_cut_preserves_source_ranges_history_and_saved_project() {
     for kind in ["video", "audio"] {
         let items = after[kind][0]["items"].as_array().unwrap();
         assert_eq!(items.len(), 2);
-        assert_eq!(items[0]["durationFrames"], 48);
-        assert_eq!(items[1]["durationFrames"], 48);
+        assert_eq!(items[0]["duration"], 48 * FRAME);
+        assert_eq!(items[1]["duration"], 48 * FRAME);
         assert_eq!(items[0]["sourceIn"], 0);
         assert_eq!(items[0]["sourceOut"], 2 * SECOND);
         assert_eq!(items[1]["sourceIn"], 2 * SECOND);
@@ -66,7 +66,7 @@ fn n02_locked_sound_stays_while_linked_picture_moves_and_undo_restores_it() {
     let before = sequence(&doc);
     run(&mut doc, "timeline.move", json!({"moves": [{"clip": clip, "track": "V1", "time": SECOND}]}));
     let moved = sequence(&doc);
-    assert_eq!(moved["video"][0]["items"][0]["startFrame"], 24);
+    assert_eq!(moved["video"][0]["items"][0]["start"], 24 * FRAME);
     assert_eq!(moved["audio"], before["audio"]);
     round_trip(&doc);
     run(&mut doc, "edit.undo", json!({}));
@@ -99,10 +99,10 @@ fn n04_regular_trim_shortens_linked_picture_and_sound_by_exactly_twenty_four_fra
     let mut doc = fixture();
     let before = sequence(&doc);
     let clip = before["video"][0]["items"][0]["clip"].clone();
-    run(&mut doc, "timeline.trim", json!({"clip": clip, "edge": "out", "mode": "regular", "deltaFrames": -24}));
+    run(&mut doc, "timeline.trim", json!({"clip": clip, "edge": "out", "mode": "regular", "delta": -24 * FRAME}));
     let after = sequence(&doc);
     for kind in ["video", "audio"] {
-        assert_eq!(after[kind][0]["items"][0]["durationFrames"], 72);
+        assert_eq!(after[kind][0]["items"][0]["duration"], 72 * FRAME);
         assert_eq!(after[kind][0]["items"][0]["sourceOut"], 3 * SECOND);
     }
     round_trip(&doc);
@@ -115,16 +115,16 @@ fn n04_regular_trim_shortens_linked_picture_and_sound_by_exactly_twenty_four_fra
 #[test]
 fn n05_bad_trim_and_move_parameters_never_panic_or_damage_the_project() {
     let cases = [
-        ("timeline.trim", json!({"edge": "out", "deltaFrames": i64::MAX})),
-        ("timeline.trim", json!({"edge": "in", "deltaFrames": i64::MIN})),
-        ("timeline.trim", json!({"edge": "bad", "deltaFrames": -1})),
-        ("timeline.trim", json!({"mode": "bad", "deltaFrames": -1})),
-        ("timeline.trim", json!({"edge": true, "deltaFrames": -1})),
-        ("timeline.trim", json!({"deltaFrames": "12"})),
+        ("timeline.trim", json!({"edge": "out", "delta": i64::MAX})),
+        ("timeline.trim", json!({"edge": "in", "delta": i64::MIN})),
+        ("timeline.trim", json!({"edge": "bad", "delta": -FRAME})),
+        ("timeline.trim", json!({"mode": "bad", "delta": -FRAME})),
+        ("timeline.trim", json!({"edge": true, "delta": -FRAME})),
+        ("timeline.trim", json!({"delta": "12"})),
         ("timeline.trim", json!({"delta": false})),
-        ("timeline.slip", json!({"deltaFrames": i64::MAX})),
-        ("timeline.slide", json!({"deltaFrames": i64::MIN})),
-        ("timeline.rateStretch", json!({"edge": "bad", "deltaFrames": -1})),
+        ("timeline.slip", json!({"delta": i64::MAX})),
+        ("timeline.slide", json!({"delta": i64::MIN})),
+        ("timeline.rateStretch", json!({"edge": "bad", "delta": -FRAME})),
         ("timeline.move", json!({"moves": [{"clip": 999999, "track": "V1", "time": i64::MAX}]})),
     ];
     for (command, mut params) in cases {
@@ -149,7 +149,7 @@ fn n06_new_edit_after_undo_clears_redo_and_survives_reopen() {
     run(&mut doc, "sequence.addEdit", json!({"time": 2 * SECOND}));
     assert_eq!(doc.inspect().unwrap()["canRedo"], false);
     let reopened = round_trip(&doc);
-    assert_eq!(sequence(&reopened)["video"][0]["items"][0]["durationFrames"], 48);
+    assert_eq!(sequence(&reopened)["video"][0]["items"][0]["duration"], 48 * FRAME);
 }
 
 #[test]

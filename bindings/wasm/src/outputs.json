@@ -812,7 +812,7 @@
      },
      "interval": {
       "type": "integer",
-      "unit": "min"
+      "unit": "ms"
      },
      "maxVersions": {
       "type": "integer"
@@ -1924,7 +1924,7 @@
        },
        "interval": {
         "type": "integer",
-        "unit": "min"
+        "unit": "ms"
        },
        "maxVersions": {
         "type": "integer"
@@ -2380,11 +2380,11 @@
        },
        "postroll": {
         "type": "integer",
-        "unit": "ms"
+        "unit": "tick"
        },
        "preroll": {
         "type": "integer",
-        "unit": "ms"
+        "unit": "tick"
        },
        "stepManyFrames": {
         "type": "integer"
@@ -3588,9 +3588,6 @@
    "duration": {
     "type": "integer"
    },
-   "durationFrames": {
-    "type": "integer"
-   },
    "id": {
     "type": "integer"
    },
@@ -3781,9 +3778,6 @@
        "type": "string"
       },
       "start": {
-       "type": "integer"
-      },
-      "startFrame": {
        "type": "integer"
       },
       "state": {

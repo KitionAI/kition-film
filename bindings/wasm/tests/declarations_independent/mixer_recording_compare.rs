@@ -141,7 +141,7 @@ fn recorded_lanes_compare_modes_sampling_and_clip_source_mappings() {
         doc.execute("mixer.setStrip", json!({"strip":audio,"mode":"Touch"})).unwrap();
         doc.execute("clipMixer.setMode", json!({"track":audio,"mode":"Touch"})).unwrap();
         doc.execute("mixer.recordStart", json!({"time":0})).unwrap();
-        let mut touch = json!({"lane":"volume","value":-6,"time":1});
+        let mut touch = json!({"lane":"volume","value":-6,"time":254_016_000});
         touch[if clip_lane { "track" } else { "strip" }] = json!(audio);
         doc.execute(if clip_lane { "clipMixer.touch" } else { "mixer.touch" }, touch).unwrap();
         let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;

@@ -962,10 +962,10 @@ pub fn description(id: &str) -> &'static str {
             "Adds `video`, `audio` and `submix` tracks, each after a given track (`videoAfter` \"first\", \"V2\" or an index), with `audioType` and `submixType` channel layouts."
         }
         "sequence.applyAudioTransition" => {
-            "Applies an audio transition (`effect`, default the default audio transition, `frames` long) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there. Its length is kept inside the clips it joins."
+            "Applies an audio transition (`effect`, default the default audio transition, `duration` long: ticks or {\"seconds\": x}, on the sequence's frames) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there. Its length is kept inside the clips it joins."
         }
         "sequence.applyVideoTransition" => {
-            "Applies a video transition (`effect` e.g. cross_dissolve, `frames` long, default from preferences) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there; `params` and `reverse` set it up. Its length is kept inside the clips it joins."
+            "Applies a video transition (`effect` e.g. cross_dissolve, `duration` long: ticks or {\"seconds\": x}, on the sequence's frames, default from preferences) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there; `params` and `reverse` set it up. Its length is kept inside the clips it joins."
         }
         "sequence.close" => "Closes the timeline tab of sequence `item` (default the active one); the sequence stays in the project.",
         "sequence.closeGap" => {
@@ -1022,7 +1022,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets whether the clips under the playhead on targeted tracks are selected automatically as it moves (`on`, toggles when omitted)."
         }
         "sequence.setTransition" => {
-            "Changes an applied `transition` by id: effect `params`, `reverse`, `reset` to defaults, and where it sits: `duration` (ticks) or `frames` resizes it as its alignment says, `align` (center, start, end) puts it on its cut, `start` (ticks) moves it, with `duration` one end. It stays over its cut and inside the clips it joins. `merge` makes a drag's calls one undo step (`begin` starts a new one). Answers its `start`, `duration` and `align`."
+            "Changes an applied `transition` by id: effect `params`, `reverse`, `reset` to defaults, and where it sits: `duration` (ticks or {\"seconds\": x}) resizes it as its alignment says, `align` (center, start, end) puts it on its cut, `start` (ticks) moves it, with `duration` one end. It stays over its cut and inside the clips it joins. `merge` makes a drag's calls one undo step (`begin` starts a new one). Answers its `start`, `duration` and `align`."
         }
         "sequence.removeTransition" => "Removes the applied `transitions` (ids) in one undo step; the clips stay.",
         "sequence.settings" => {
@@ -1227,7 +1227,7 @@ pub fn description(id: &str) -> &'static str {
             "Trims every selected edit point by `frames` (sequence frames; negative is earlier), using each point's ripple/roll/trim type. Needs selected edit points."
         }
         "trim.playAround" => {
-            "Plays from preroll before the first selected edit to postroll after it (loops by default); `clock` is the caller's playback time in seconds, `toggle` stops it if playing."
+            "Plays from preroll before the first selected edit to postroll after it (loops by default); `clock` is the caller's playback time in whole milliseconds, `toggle` stops it if playing."
         }
         "trim.previous" => {
             "Trims the clip edge at the previous edit on targeted tracks up to the playhead, removing that material and leaving a gap (no ripple). Use trim.ripplePrevious to close the gap."
@@ -1245,13 +1245,13 @@ pub fn description(id: &str) -> &'static str {
             "Selects, on each targeted track (all tracks when none), the edit point nearest the playhead as `kind` rippleIn|rippleOut|roll|trimIn|trimOut."
         }
         "trim.shuttle" => {
-            "Starts or speeds up a dynamic trim of the selected edit points in `direction` (pressing again doubles speed up to 8×, `slow` for slow); `clock` is playback time in seconds. Commit with trim.shuttleStop."
+            "Starts or speeds up a dynamic trim of the selected edit points in `direction` (pressing again doubles speed up to 8×, `slow` for slow); `clock` is playback time in whole milliseconds. Commit with trim.shuttleStop."
         }
         "trim.shuttleStop" => {
-            "Stops a dynamic trim and commits it as one undo step, and stops trim loop playback; `clock` is the playback time in seconds."
+            "Stops a dynamic trim and commits it as one undo step, and stops trim loop playback; `clock` is the playback time in whole milliseconds."
         }
         "trim.tick" => {
-            "Advances a dynamic trim or Play Around Edit to playback time `clock` (seconds) and answers the trim status; the host calls it while playing."
+            "Advances a dynamic trim or Play Around Edit to playback time `clock` (whole milliseconds) and answers the trim status; the host calls it while playing."
         }
         "trim.toggleType" => "Cycles every selected edit point Ripple → Roll → Trim.",
         _ => "",

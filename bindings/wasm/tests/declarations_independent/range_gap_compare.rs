@@ -110,7 +110,7 @@ fn range_and_gap_compare_marks_boundary_material_transitions_sync_flags_and_mark
     let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
     for at in [0, 2, 4] {
         let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": at}})).unwrap()["clips"][0].clone();
-        doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","frames":6})).unwrap();
+        doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","duration":63_567_504_000i64})).unwrap();
     }
     for markers in [false, true] {
         doc.execute("marker.rippleSequenceMarkers", json!({"on":markers})).unwrap();

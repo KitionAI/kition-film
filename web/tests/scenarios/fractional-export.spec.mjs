@@ -16,9 +16,9 @@ for (const num of [30000, 60000]) {
       await film.command('timeline.place', { item, track: 'V2', time, duration: duration / 2 })
     }
     const before = await film.sequence()
-    expect(before.settings.frame_rate).toEqual({ num, den: 1001 })
+    expect(before.settings.frameRate).toEqual({ num, den: 1001 })
     expect(before.duration).toBe(duration)
-    expect(before.durationFrames).toBe(frames)
+    expect(before.duration / ((TICKS * 1001) / num)).toBe(frames)
     await film.saveReopen()
     expect(editState(await film.sequence())).toEqual(editState(before))
     await film.exportMovie()

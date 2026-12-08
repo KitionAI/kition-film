@@ -2,6 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 async function newSequence(film, name = 'Mix', video = 1) {
   return film.command('sequence.new', { name, width: 64, height: 36, fps: 24, video, audio: 1 })
 }
@@ -99,7 +102,7 @@ test('F50 stale multicam recording cannot reapply old cuts to a replacement proj
   await film.command('multicam.cut', { camera: 2, time: TICKS })
   await film.command('multicam.recordStop', { time: 2 * TICKS })
   const after = await film.sequence()
-  expect(clips(after).map(clip => [clip.startFrame, clip.durationFrames])).toEqual([[0, 24], [24, 24]])
+  expect(clips(after).map(clip => [clip.start / FRAME, clip.duration / FRAME])).toEqual([[0, 24], [24, 24]])
   expect((await film.history()).undo).toHaveLength(history.undo.length + 1)
   await film.undo()
   await expect.poll(async () => editState(await film.sequence())).toEqual(editState(before))
@@ -123,7 +126,7 @@ test('F51 multicam camera cuts and Flatten retain all exported red/blue frames a
       await film.menu('clip.multicamFlatten')
       await expect.poll(async () => clips(await film.sequence()).every(clip => clip.item !== clips(before)[0].item)).toBe(true)
       const after = await film.sequence()
-      expect(clips(after).map(clip => [clip.startFrame, clip.durationFrames, clip.sourceIn])).toEqual([[0, 24, 0], [24, 24, TICKS]])
+      expect(clips(after).map(clip => [clip.start / FRAME, clip.duration / FRAME, clip.sourceIn])).toEqual([[0, 24, 0], [24, 24, TICKS]])
       await film.undo()
       await expect.poll(async () => editState(await film.sequence())).toEqual(editState(before))
       await film.redo()

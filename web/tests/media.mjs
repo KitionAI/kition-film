@@ -115,7 +115,7 @@ try {
   // key waited for by the engine's state (a key pressed while a step's seek is on its way may be
   // dropped, as in the flow test's steps).
   const settings = (await sequence()).settings
-  const frameTicks = (254_016_000_000 * settings.frame_rate.den) / settings.frame_rate.num
+  const frameTicks = (254_016_000_000 * settings.frameRate.den) / settings.frameRate.num
   const frameNow = async () => Math.round((await sequence()).playhead / frameTicks)
   const press = async (key, check, what) => {
     await kit.locator('.kui-app').focus()
@@ -134,7 +134,7 @@ try {
   await stepTo(30)
   await press('o', async () => (await sequence()).out === (await sequence()).playhead && (await sequence()).in != null, 'O marks Out at the playhead (frame 30), In kept')
   const marked = await sequence()
-  const fps = marked.settings.frame_rate.num / marked.settings.frame_rate.den
+  const fps = marked.settings.frameRate.num / marked.settings.frameRate.den
   // The Out mark includes its frame.
   const inOutSeconds = (marked.out - marked.in) / 254_016_000_000 + 1 / fps
   await openExport()

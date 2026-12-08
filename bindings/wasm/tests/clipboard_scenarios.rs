@@ -68,7 +68,7 @@ fn n12_deleted_clipboard_source_cannot_create_dangling_timeline_items() {
             let items = q["video"][track]["items"].as_array().unwrap();
             assert_eq!(items.len(), 2);
             assert_eq!(items[1]["item"], *source);
-            assert_eq!(items[1]["startFrame"], 24);
+            assert_eq!(items[1]["start"], 254_016_000_000i64);
         }
         let saved = doc.save(None).unwrap();
         let reopened = FilmDocument::open("Clipboard.kfilm", &saved).unwrap();

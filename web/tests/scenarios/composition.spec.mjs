@@ -2,6 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 test('F25 Nest preserves two colored shots through history, reopen, and actual exported frames', async ({ film, page }, testInfo) => {
   await film.open()
   await film.command('file.newProject', { name: 'Nested colors' })
@@ -19,7 +22,7 @@ test('F25 Nest preserves two colored shots through history, reopen, and actual e
   await expect.poll(async () => clips(await film.sequence()).length).toBe(1)
   const after = await film.sequence()
   const nested = clips(after)[0].item
-  expect(clips(after)[0].durationFrames).toBe(12)
+  expect(clips(after)[0].duration / FRAME).toBe(12)
   expect((await film.history()).undo).toHaveLength(history.undo.length + 1)
   await film.undo()
   await expect.poll(async () => editState(await film.sequence())).toEqual(editState(before))
@@ -28,7 +31,7 @@ test('F25 Nest preserves two colored shots through history, reopen, and actual e
   await film.command('sequence.open', { item: nested })
   const inside = await film.sequence()
   expect(inside.name).toBe('双色 · Nested')
-  expect(clips(inside).map(clip => [clip.startFrame, clip.durationFrames, clip.sourceIn])).toEqual([[0, 6, 0], [6, 6, 0]])
+  expect(clips(inside).map(clip => [clip.start / FRAME, clip.duration / FRAME, clip.sourceIn])).toEqual([[0, 6, 0], [6, 6, 0]])
   await film.command('sequence.open', { item: outer })
   await film.saveReopen()
   expect(editState(await film.sequence())).toEqual(editState(after))
@@ -66,7 +69,7 @@ for (const operation of ['lift', 'extract']) {
     expect(after.duration).toBe((operation === 'lift' ? 4 : 3) * TICKS)
     expect([after.in, after.out]).toEqual(operation === 'lift' ? [before.in, before.out] : [null, null])
     for (const kind of ['video', 'audio']) {
-      expect(clips(after, kind).map(clip => [clip.startFrame, clip.durationFrames, clip.sourceIn, clip.sourceOut])).toEqual([
+      expect(clips(after, kind).map(clip => [clip.start / FRAME, clip.duration / FRAME, clip.sourceIn, clip.sourceOut])).toEqual([
         [0, 24, 0, TICKS], [operation === 'lift' ? 48 : 24, 48, 2 * TICKS, 4 * TICKS],
       ])
     }

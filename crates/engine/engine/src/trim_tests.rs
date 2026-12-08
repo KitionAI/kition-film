@@ -35,7 +35,7 @@ fn dynamic_replay_and_cancel_preserve_outside_project_edits() {
         let mut s = demo();
         select_first_cut(&mut s, "roll");
         s.execute("trim.shuttle", json!({"clock":0})).unwrap();
-        s.execute("trim.tick", json!({"clock":0.25})).unwrap();
+        s.execute("trim.tick", json!({"clock":250})).unwrap();
         // The outside edit arrives mid-gesture, on one line of changes: it follows the version the
         // project's replica is at once the gesture so far is written (as an import writes it).
         let mut peer = Session::default();
@@ -44,7 +44,7 @@ fn dynamic_replay_and_cancel_preserve_outside_project_edits() {
         Arc::make_mut(&mut peer.project).name = "Outside edit".into();
         let outside = peer.export_changes(&version).unwrap();
         s.import_changes(&outside).unwrap();
-        s.execute(command, json!({"clock":0.5})).unwrap();
+        s.execute(command, json!({"clock":500})).unwrap();
         assert_eq!(s.project.name, "Outside edit", "{command} discarded an outside edit");
         if command == "trim.shuttleStop" {
             s.execute("edit.undo", json!({})).unwrap();
@@ -58,13 +58,13 @@ fn dynamic_replay_refuses_changed_pass_material_without_losing_it() {
     let mut s = demo();
     let (clip, _) = select_first_cut(&mut s, "roll");
     s.execute("trim.shuttle", json!({"clock":0})).unwrap();
-    s.execute("trim.tick", json!({"clock":0.25})).unwrap();
+    s.execute("trim.tick", json!({"clock":250})).unwrap();
     let sequence = s.state.active_sequence.unwrap();
     let q = Arc::make_mut(&mut s.project).sequence_mut(sequence).unwrap();
     let track = q.video_tracks.first_mut().unwrap();
     track.items.iter_mut().find(|item| item.id.0 == clip).unwrap().name = "Outside name".into();
     let before = s.project.to_json();
-    let error = s.execute("trim.tick", json!({"clock":0.5})).unwrap_err();
+    let error = s.execute("trim.tick", json!({"clock":500})).unwrap_err();
     assert!(error.to_string().contains("changed during"), "{error}");
     assert_eq!(s.project.to_json(), before);
     assert!(s.execute("trim.cancelDynamic", json!({})).is_err());
@@ -79,9 +79,9 @@ fn dynamic_roll_forward_is_one_undo_step() {
     let undo0 = s.history.undo.len();
     let journal0 = s.journal.len();
     let dur0 = s.active_sequence().unwrap().duration();
-    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10.0})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10000})).unwrap();
     // live: the cut moves with the clock, no history yet
-    s.execute("trim.tick", json!({"clock": 10.5})).unwrap();
+    s.execute("trim.tick", json!({"clock": 10500})).unwrap();
     let mid = v1(&s).into_iter().find(|c| c.0 == left).unwrap();
     assert_eq!(mid.2, cut + rate.tick_of(frames(&s, 0.5)), "half a second of roll");
     assert_eq!(s.playhead(), mid.2, "the Program monitor follows the edit");
@@ -91,7 +91,7 @@ fn dynamic_roll_forward_is_one_undo_step() {
     assert_eq!(info["outShift"], json!(frames(&s, 0.5)));
     assert_eq!(info["inShift"], json!(frames(&s, 0.5)), "roll moves both sides");
     // K commits
-    let r = s.execute("trim.shuttleStop", json!({"clock": 11.0})).unwrap();
+    let r = s.execute("trim.shuttleStop", json!({"clock": 11000})).unwrap();
     assert_eq!(r["committed"], json!(true), "{r}");
     assert_eq!(r["offset"], json!(rate.tick_of(frames(&s, 1.0)).0));
     let after = v1(&s).into_iter().find(|c| c.0 == left).unwrap();
@@ -114,25 +114,25 @@ fn pressing_l_again_doubles_speed_and_j_reverses() {
     let mut s = demo();
     let (left, cut) = select_first_cut(&mut s, "roll");
     let rate = s.sequence_rate();
-    let r = s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0.0})).unwrap();
+    let r = s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0})).unwrap();
     assert_eq!(r["speed"], json!(1.0));
-    let r = s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0.5})).unwrap();
+    let r = s.execute("trim.shuttle", json!({"direction": "forward", "clock": 500})).unwrap();
     assert_eq!(r["speed"], json!(2.0));
     // 0.5 s at 1× + 0.5 s at 2×
     let a = frames(&s, 0.5);
-    s.execute("trim.tick", json!({"clock": 1.0})).unwrap();
+    s.execute("trim.tick", json!({"clock": 1000})).unwrap();
     let expect = a + frames(&s, 1.0);
     assert_eq!(v1(&s).into_iter().find(|c| c.0 == left).unwrap().2, cut + rate.tick_of(expect));
     // J: reverse at 1×
-    let r = s.execute("trim.shuttle", json!({"direction": "reverse", "clock": 1.0})).unwrap();
+    let r = s.execute("trim.shuttle", json!({"direction": "reverse", "clock": 1000})).unwrap();
     assert_eq!(r["speed"], json!(-1.0));
-    s.execute("trim.tick", json!({"clock": 1.25})).unwrap();
+    s.execute("trim.tick", json!({"clock": 1250})).unwrap();
     let back = expect - frames(&s, 0.25);
     assert_eq!(v1(&s).into_iter().find(|c| c.0 == left).unwrap().2, cut + rate.tick_of(back));
     // slow (Shift+J / Shift+L) = quarter speed
-    let r = s.execute("trim.shuttle", json!({"direction": "forward", "slow": true, "clock": 1.25})).unwrap();
+    let r = s.execute("trim.shuttle", json!({"direction": "forward", "slow": true, "clock": 1250})).unwrap();
     assert_eq!(r["speed"], json!(0.25));
-    let r = s.execute("trim.shuttleStop", json!({"clock": 2.25})).unwrap();
+    let r = s.execute("trim.shuttleStop", json!({"clock": 2250})).unwrap();
     assert_eq!(r["offset"], json!(s.sequence_rate().tick_of(back + frames(&s, 0.25)).0));
     assert_eq!(s.history.undo.last().unwrap().0, "Dynamic Rolling Edit");
 }
@@ -145,13 +145,13 @@ fn dynamic_ripple_backward_shortens_and_stops_at_a_limit() {
     let start0 = v1(&s)[0].1;
     let v1_end = |s: &Session| v1(s).last().unwrap().2;
     let dur0 = v1_end(&s);
-    s.execute("trim.shuttle", json!({"direction": "reverse", "clock": 0.0})).unwrap();
-    s.execute("trim.tick", json!({"clock": 0.25})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "reverse", "clock": 0})).unwrap();
+    s.execute("trim.tick", json!({"clock": 250})).unwrap();
     let n = frames(&s, 0.25);
     assert_eq!(v1(&s)[0].2, end0 - rate.tick_of(n));
     assert_eq!(v1_end(&s), dur0 - rate.tick_of(n), "ripple pulls later material in");
     // keep going for a minute: the clip can't get shorter than one frame
-    s.execute("trim.tick", json!({"clock": 600.0})).unwrap();
+    s.execute("trim.tick", json!({"clock": 600000})).unwrap();
     let info = s.execute("trim.monitor", json!({})).unwrap();
     assert_eq!(info["dynamic"]["atLimit"], json!(true), "{info}");
     assert_eq!(info["dynamic"]["speed"], json!(0.0));
@@ -169,8 +169,8 @@ fn another_command_commits_first_and_cancel_restores() {
     let mut s = demo();
     let (left, cut) = select_first_cut(&mut s, "roll");
     let undo0 = s.history.undo.len();
-    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0.0})).unwrap();
-    s.execute("trim.tick", json!({"clock": 0.5})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0})).unwrap();
+    s.execute("trim.tick", json!({"clock": 500})).unwrap();
     // Undo mid-trim: the dynamic trim is committed, then undone as a single step
     s.execute("edit.undo", json!({})).unwrap();
     assert!(s.trim_play.dynamic.is_none());
@@ -179,16 +179,16 @@ fn another_command_commits_first_and_cancel_restores() {
     assert_eq!(s.history.redo.last().unwrap().0, "Dynamic Rolling Edit");
     // Esc cancels without an undo step (and restores the counters)
     let shift0 = s.execute("trim.monitor", json!({})).unwrap()["outShift"].clone();
-    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0.0})).unwrap();
-    s.execute("trim.tick", json!({"clock": 0.5})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0})).unwrap();
+    s.execute("trim.tick", json!({"clock": 500})).unwrap();
     assert_ne!(v1(&s).into_iter().find(|c| c.0 == left).unwrap().2, cut);
     s.execute("trim.cancelDynamic", json!({})).unwrap();
     assert_eq!(v1(&s).into_iter().find(|c| c.0 == left).unwrap().2, cut);
     assert_eq!(s.history.undo.len(), undo0);
     assert_eq!(s.execute("trim.monitor", json!({})).unwrap()["outShift"], shift0);
     // K with nothing moved commits nothing
-    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0.0})).unwrap();
-    let r = s.execute("trim.shuttleStop", json!({"clock": 0.0})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0})).unwrap();
+    let r = s.execute("trim.shuttleStop", json!({"clock": 0})).unwrap();
     assert_eq!(r["committed"], json!(false));
     assert_eq!(s.history.undo.len(), undo0);
 }
@@ -198,19 +198,19 @@ fn play_around_loops_preroll_to_postroll() {
     let mut s = demo();
     let (_, cut) = select_first_cut(&mut s, "roll");
     let rate = s.sequence_rate();
-    s.execute("prefs.set", json!({"values": {"playback.preroll": 1000, "playback.postroll": 500}})).unwrap();
-    let r = s.execute("trim.playAround", json!({"clock": 100.0})).unwrap();
+    s.execute("prefs.set", json!({"values": {"playback.preroll": 254_016_000_000_i64, "playback.postroll": 127_008_000_000_i64}})).unwrap();
+    let r = s.execute("trim.playAround", json!({"clock": 100000})).unwrap();
     let start = rate.snap(cut - Tick::from_seconds_f64(1.0));
     let end = rate.snap(cut + Tick::from_seconds_f64(0.5));
     assert_eq!(r["start"], json!(start.0));
     assert_eq!(r["end"], json!(end.0));
     assert_eq!(s.playhead(), start);
-    s.execute("trim.tick", json!({"clock": 101.0})).unwrap();
+    s.execute("trim.tick", json!({"clock": 101000})).unwrap();
     assert_eq!(s.playhead(), rate.snap(start + Tick::from_seconds_f64(1.0)));
     // loops: 1.5 s later we're back at the start + (elapsed mod length)
     let len = (end - start).seconds();
     let el = 1.75 % len;
-    s.execute("trim.tick", json!({"clock": 101.75})).unwrap();
+    s.execute("trim.tick", json!({"clock": 101750})).unwrap();
     assert_eq!(s.playhead(), rate.snap(start + Tick::from_seconds_f64(el)));
     // trim buttons keep the loop running; other commands stop it
     s.execute("trim.forward", json!({})).unwrap();
@@ -220,9 +220,9 @@ fn play_around_loops_preroll_to_postroll() {
     // playhead mode
     s.execute("prefs.set", json!({"key": "trim.playheadDeterminesLoop", "value": true})).unwrap();
     s.execute("playhead.set", json!({"time": (cut + rate.tick_of(48)).0})).unwrap();
-    let r = s.execute("trim.playAround", json!({"clock": 0.0, "loop": false})).unwrap();
+    let r = s.execute("trim.playAround", json!({"clock": 0, "loop": false})).unwrap();
     assert_eq!(r["start"], json!(rate.snap(cut + rate.tick_of(48) - Tick::from_seconds_f64(1.0)).0));
-    s.execute("trim.tick", json!({"clock": 5.0})).unwrap();
+    s.execute("trim.tick", json!({"clock": 5000})).unwrap();
     assert!(s.trim_play.around.is_none(), "one-shot play-around stops at the postroll");
 }
 

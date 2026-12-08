@@ -1,5 +1,8 @@
 import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 for (const removeBin of [false, true]) {
   test(`F57 deleting a subclip's ${removeBin ? 'parent bin' : 'parent source'} refuses atomically; explicit deletion and undo restore usable media`, async ({ film, page }) => {
     await film.open()
@@ -11,7 +14,7 @@ for (const removeBin of [false, true]) {
     await film.command('project.moveToBin', { items: [parent], bin })
     await film.command('timeline.place', { item: subclip, time: { seconds: 0 } })
     const timeline = editState(await film.sequence())
-    expect(clips(await film.sequence()).map(clip => [clip.item, clip.startFrame, clip.durationFrames, clip.sourceIn])).toEqual([[subclip, 0, 12, TICKS / 2]])
+    expect(clips(await film.sequence()).map(clip => [clip.item, clip.start / FRAME, clip.duration / FRAME, clip.sourceIn])).toEqual([[subclip, 0, 12, TICKS / 2]])
     await film.command('project.select', { items: [removeBin ? bin : parent] })
     const history = await film.history()
     const project = await film.command('project.items')

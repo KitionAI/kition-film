@@ -37,8 +37,9 @@ async fn marker_duration_frames_hold_the_timebase() {
     let (_, basis) = f.inspect().await;
     f.colleague(&[("sequence.settings", json!({"fps":30}))]);
     let before = std::fs::read(f.file()).unwrap();
-    let answer =
-        f.call("run", json!({"basis":basis,"steps":[{"command":"marker.add","params":{"time":0,"durationFrames":12,"name":"Assigned"}}]})).await;
+    let answer = f
+        .call("run", json!({"basis":basis,"steps":[{"command":"marker.add","params":{"time":0,"duration":127_135_008_000i64,"name":"Assigned"}}]}))
+        .await;
     assert_eq!(answer.expect_err("duration uses the observed rate")["error"]["code"], "conflict");
     assert_eq!(std::fs::read(f.file()).unwrap(), before);
     f.shutdown().await;

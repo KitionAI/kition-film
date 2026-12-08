@@ -2,6 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 test('F59 a nonzero subclip range retains linked picture and tone through history, reopen, and actual export', async ({ film, page }, testInfo) => {
   await film.open()
   await film.command('file.newProject', { name: 'Subclip picture and sound' })
@@ -13,7 +16,7 @@ test('F59 a nonzero subclip range retains linked picture and tone through histor
   const after = editState(await film.sequence())
   expect(clips(after)).toHaveLength(1)
   expect(clips(after, 'audio')).toHaveLength(1)
-  for (const kind of ['video', 'audio']) expect(clips(after, kind).map(clip => [clip.item, clip.startFrame, clip.durationFrames, clip.sourceIn])).toEqual([[item, 0, 12, TICKS / 2]])
+  for (const kind of ['video', 'audio']) expect(clips(after, kind).map(clip => [clip.item, clip.start / FRAME, clip.duration / FRAME, clip.sourceIn])).toEqual([[item, 0, 12, TICKS / 2]])
   await film.command('timeline.select', { clips: [clips(after)[0].clip], linked: true })
   expect((await film.sequence()).selection.slice().sort()).toEqual([clips(after)[0].clip, clips(after, 'audio')[0].clip].sort())
   await film.undo()

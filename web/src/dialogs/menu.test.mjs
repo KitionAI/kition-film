@@ -166,7 +166,7 @@ test('the marker dialog opens on the marker a Markers row names (or the one at t
     ],
     context({ params: { marker: 41 } }),
   )
-  assert.deepEqual(step, { command: 'marker.edit', params: { marker: 41, name: 'Cue 2', comment: 'two lines\nhere', color: 'Rose', durationFrames: 48 } })
+  assert.deepEqual(step, { command: 'marker.edit', params: { marker: 41, name: 'Cue 2', comment: 'two lines\nhere', color: 'Rose', duration: { seconds: 2 } } })
   // No marker named: the one at the playhead (5 s), its own colour listed though the filter's seven lack it.
   const at = await opened('marker.edit')
   assert.equal(at.marker, 42)

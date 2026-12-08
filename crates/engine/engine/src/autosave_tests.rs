@@ -40,11 +40,11 @@ fn preferences_get_set_and_persist() {
     let d = temp_dir("prefs");
     let mut s = Session::default();
     start(&mut s, &d);
-    assert_eq!(s.execute("prefs.get", json!({"key": "autoSave.interval"})).unwrap(), json!(5));
+    assert_eq!(s.execute("prefs.get", json!({"key": "autoSave.interval"})).unwrap(), json!(300_000));
     assert_eq!(s.execute("prefs.get", json!({"key": "autoSave.maxVersions"})).unwrap(), json!(20));
-    s.execute("prefs.set", json!({"key": "autoSave.interval", "value": 12.0})).unwrap();
+    s.execute("prefs.set", json!({"key": "autoSave.interval", "value": 720_000.0})).unwrap();
     s.execute("prefs.set", json!({"values": {"autoSave.maxVersions": 5000, "autoSave.saveCurrentProject": true}})).unwrap();
-    assert_eq!(s.prefs.auto_save.interval, 12);
+    assert_eq!(s.prefs.auto_save.interval, 720_000);
     assert_eq!(s.prefs.auto_save.max_versions, 1000, "clamped");
     assert!(s.execute("prefs.set", json!({"key": "autoSave.nope", "value": 1})).is_err());
     assert!(s.execute("prefs.set", json!({"key": "autoSave.enabled", "value": "yes"})).is_err());
@@ -53,7 +53,7 @@ fn preferences_get_set_and_persist() {
     s.shutdown();
     let mut t = Session::default();
     start(&mut t, &d);
-    assert_eq!(t.prefs.auto_save.interval, 12);
+    assert_eq!(t.prefs.auto_save.interval, 720_000);
     assert!(t.prefs.auto_save.save_current_project);
     t.shutdown();
     let _ = std::fs::remove_dir_all(&d);

@@ -563,7 +563,7 @@ impl Session {
                 }
             }
             "sequence.setTransition"
-                if !["params", "start", "duration", "frames", "align"].iter().any(|key| given(params, key))
+                if !["params", "start", "duration", "align"].iter().any(|key| given(params, key))
                     && params.get("reset").and_then(Value::as_bool) != Some(true) =>
             {
                 // Only `reverse` is written; the transition's place and its clips are not read.

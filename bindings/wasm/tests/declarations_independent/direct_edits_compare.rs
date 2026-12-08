@@ -150,9 +150,9 @@ fn direct_edits_compare_implicit_operands_links_source_bounds_neighbours_and_rip
                             }
                             let mut p = match command {
                                 "clip.speedDuration" => json!({"speed":1.2,"ripple":ripple}),
-                                "timeline.trim" => json!({"edge":"in","delta":1,"mode":if ripple{"ripple"}else{"regular"}}),
-                                "timeline.roll" => json!({"left":first,"right":second,"delta":1}),
-                                _ => json!({"delta":1}),
+                                "timeline.trim" => json!({"edge":"in","delta":254_016_000,"mode":if ripple{"ripple"}else{"regular"}}),
+                                "timeline.roll" => json!({"left":first,"right":second,"delta":254_016_000}),
+                                _ => json!({"delta":254_016_000}),
                             };
                             if explicit && command != "timeline.roll" {
                                 if command == "clip.speedDuration" {

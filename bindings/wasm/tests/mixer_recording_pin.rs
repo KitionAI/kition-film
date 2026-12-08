@@ -12,7 +12,7 @@ fn live_controls_and_recorded_gestures_change_the_declared_mode() {
     doc.execute("mixer.setStrip", json!({"strip":strip,"mode":"Touch"})).unwrap();
     doc.execute("mixer.recordStart", json!({"time":0})).unwrap();
     let before = doc.editor_state()["mode"].clone();
-    doc.execute("mixer.touch", json!({"strip":strip,"lane":"volume","value":-9,"time":1})).unwrap();
+    doc.execute("mixer.touch", json!({"strip":strip,"lane":"volume","value":-9,"time":254_016_000})).unwrap();
     assert_ne!(doc.editor_state()["mode"], before, "Stop consumes the recorded gesture");
     for id in ["mixer.release", "clipMixer.release", "mixer.recordStop"] {
         let spec = doc.commands().into_iter().find(|spec| spec.id == id).unwrap();
@@ -28,7 +28,7 @@ fn stopping_a_pass_retains_recorded_lane_values_and_all_write_mode_assignments()
     let strip = seen["sequence"]["audio"][0]["id"].clone();
     doc.execute("mixer.setStrip", json!({"strip":strip,"mode":"Touch"})).unwrap();
     doc.execute("mixer.recordStart", json!({"time":0})).unwrap();
-    doc.execute("mixer.touch", json!({"strip":strip,"lane":"volume","value":-9,"time":1})).unwrap();
+    doc.execute("mixer.touch", json!({"strip":strip,"lane":"volume","value":-9,"time":254_016_000})).unwrap();
     let under = doc.under("mixer.recordStop", &json!({"time":254_016_000_000i64})).unwrap().unwrap();
     for (id, field) in [(strip.clone(), "props.mixer.lanes.volume"), (strip, "props.mixer.mode"), (sequence, "sequence.settings.settings.sampleRate")]
     {

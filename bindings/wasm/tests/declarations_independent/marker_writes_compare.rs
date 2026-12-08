@@ -106,7 +106,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
                 for patch in [
                     json!({}),
                     json!({"name":"Assigned","comment":"Text","color":"red"}),
-                    json!({"durationFrames":12}),
+                    json!({"duration":127_135_008_000i64}),
                     json!({"duration":{"seconds": 0.5}}),
                     json!({"duration":SECOND}),
                 ] {
@@ -162,7 +162,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
                     }
                     let duration = matches!(command, "marker.add" | "marker.addRange" | "marker.edit")
                         && !(command == "marker.addRange" && p.get("duration").is_some())
-                        && (p.get("durationFrames").is_some() || p.get("durationSeconds").is_some());
+                        && (p.get("duration").is_some());
                     let converted = add && (p.get("frame").is_some() || p.get("timecode").is_some() || p.get("seconds").is_some());
                     if duration || converted || command == "marker.addRange" && p.get("duration").is_none() {
                         let mut fields = vec!["sequence.settings.settings.frameRate"];
@@ -256,8 +256,8 @@ fn source_marker_writes_compare_parent_routes_filtered_destinations_and_duration
                 for patch in [
                     json!({}),
                     json!({"name":"Assigned"}),
-                    json!({"durationFrames":12}),
-                    json!({"name":"Assigned","comment":"Text","color":"red","durationFrames":12}),
+                    json!({"duration":127_135_008_000i64}),
+                    json!({"name":"Assigned","comment":"Text","color":"red","duration":127_135_008_000i64}),
                 ] {
                     let mut p = patch;
                     p["target"] = json!("source");
@@ -268,12 +268,12 @@ fn source_marker_writes_compare_parent_routes_filtered_destinations_and_duration
                     if source != root {
                         route.push(root);
                     }
-                    if command != "marker.add" || p.get("durationFrames").is_some() {
+                    if command != "marker.add" || p.get("duration").is_some() {
                         for &id in &route {
                             want.premises.push(leaf(id, ["kind", "props.parent"]));
                         }
                     }
-                    if p.get("durationFrames").is_some() && matches!(command, "marker.add" | "marker.edit") {
+                    if p.get("duration").is_some() && matches!(command, "marker.add" | "marker.edit") {
                         want.premises.push(leaf(
                             root,
                             [if root == sequence { "sequence.settings.settings.frameRate" } else { "props.media.info.video.frameRate" }],
@@ -286,7 +286,7 @@ fn source_marker_writes_compare_parent_routes_filtered_destinations_and_duration
                             fields.extend(
                                 ["name", "comment", "color"].iter().filter(|key| p.get(**key).is_some()).map(|key| format!("{prefix}.{key}")),
                             );
-                            if p.get("durationFrames").is_some() {
+                            if p.get("duration").is_some() {
                                 fields.extend([format!("{prefix}.start"), format!("{prefix}.duration")]);
                             }
                             fields
@@ -316,9 +316,9 @@ fn source_marker_writes_compare_parent_routes_filtered_destinations_and_duration
                         } else {
                             false
                         };
-                        if destination || command == "marker.add" || command == "marker.edit" && p.get("durationFrames").is_some() {
+                        if destination || command == "marker.add" || command == "marker.edit" && p.get("duration").is_some() {
                             fields.extend(["~sourceStart", "~sourceEnd"]);
-                            if destination || p.get("durationFrames").is_some() {
+                            if destination || p.get("duration").is_some() {
                                 fields.push("~sourceRate");
                             }
                         }

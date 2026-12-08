@@ -2,6 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { test, expect, clips, editState, lendMedia, holdWorkerCall, TICKS } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 test('F60 moving an analyzed clip discards obsolete scene cuts; a fresh analysis cuts at its new position and survives reopen', async ({ film }, testInfo) => {
   const movie = testInfo.outputPath('two-shots.mp4')
   execFileSync(process.env.KITION_FILM_FFMPEG ?? 'ffmpeg', [
@@ -33,7 +36,7 @@ test('F60 moving an analyzed clip discards obsolete scene cuts; a fresh analysis
   const fresh = await film.command('clip.sceneEditDetection', { ...params, wait: true })
   expect(fresh.clips[0].cuts).toEqual([3 * TICKS / 4])
   const after = editState(await film.sequence())
-  expect(clips(after).map(clip => [clip.startFrame, clip.durationFrames, clip.sourceIn])).toEqual([[6, 12, 0], [18, 12, TICKS / 2]])
+  expect(clips(after).map(clip => [clip.start / FRAME, clip.duration / FRAME, clip.sourceIn])).toEqual([[6, 12, 0], [18, 12, TICKS / 2]])
   expect((await film.history()).undo).toHaveLength(history.undo.length + 1)
   await film.undo()
   await expect.poll(async () => editState(await film.sequence())).toEqual(before)

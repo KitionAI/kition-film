@@ -1,5 +1,8 @@
 import { test, expect, clips, editState } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 async function copiedLayers(film) {
   await film.open()
   await film.command('file.newProject', { name: 'Clipboard boundaries' })
@@ -50,7 +53,7 @@ for (const command of ['edit.paste', 'edit.pasteInsert']) {
     await film.menu(command)
     await expect.poll(async () => clips(await film.sequence()).length).toBe(2)
     const after = await film.sequence()
-    expect(after.video.map(track => track.items.map(item => [item.item, item.startFrame, item.durationFrames]))).toEqual(sources.map(source => [[source, 0, 24]]))
+    expect(after.video.map(track => track.items.map(item => [item.item, item.start / FRAME, item.duration / FRAME]))).toEqual(sources.map(source => [[source, 0, 24]]))
     expect(new Set(clips(after).map(item => item.clip)).size).toBe(2)
     await film.undo()
     await expect.poll(async () => editState(await film.sequence())).toEqual(editState(before))
@@ -71,7 +74,7 @@ for (const command of ['edit.paste', 'edit.pasteInsert']) {
     await film.menu(command)
     await expect.poll(async () => clips(await film.sequence()).length).toBe(4)
     const after = await film.sequence()
-    expect(after.video.map(track => track.items.map(item => [item.item, item.startFrame, item.durationFrames]))).toEqual(sources.map(source => [[source, 0, 24], [source, 24, 24]]))
+    expect(after.video.map(track => track.items.map(item => [item.item, item.start / FRAME, item.duration / FRAME]))).toEqual(sources.map(source => [[source, 0, 24], [source, 24, 24]]))
     await film.saveReopen()
     expect(editState(await film.sequence())).toEqual(editState(after))
   })

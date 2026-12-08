@@ -191,9 +191,9 @@ fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_tim
             for address in [Value::Null, json!(captions[0][1]), json!([captions[0][1], captions[1][1]])] {
                 for timing in [
                     json!({}),
-                    json!({"delta":1,"time":1}),
-                    json!({"deltaFrames":1,"frame":1}),
-                    json!({"start":1,"end":2}),
+                    json!({"delta":10_594_584_000i64,"time":10_594_584_000i64}),
+                    json!({"delta":10_594_584_000i64,"frame":1}),
+                    json!({"start":10_594_584_000i64,"end":21_189_168_000i64}),
                     json!({"startTimecode":"00:00:00:01"}),
                     json!({"timecode":"00:00:00:01"}),
                 ] {
@@ -211,7 +211,7 @@ fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_tim
                             params["speaker"] = Value::Null;
                         }
                         if path == "words" {
-                            params["words"] = json!([{"text":"Word","start":1,"end":2}]);
+                            params["words"] = json!([{"text":"Word","start":10_594_584_000i64,"end":21_189_168_000i64}]);
                         }
                         let ids = if address.is_array() {
                             address.as_array().unwrap().iter().map(|id| id.as_u64().unwrap()).collect()

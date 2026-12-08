@@ -263,7 +263,7 @@ fn geometry_commands_compare_empty_selections_link_modes_locked_lanes_and_explic
                         assert!(compared_path(command, path));
                         assert!(doc.commands().into_iter().find(|s| s.id == command).unwrap().mutates);
                         for mut params in [
-                            json!({"clip":clips[2],"edge":"in","delta":1}),
+                            json!({"clip":clips[2],"edge":"in","delta":254_016_000}),
                             json!({}),
                             json!({"clip":clips[2],"time":381_024_000_000i64}),
                             json!({"clips":[]}),

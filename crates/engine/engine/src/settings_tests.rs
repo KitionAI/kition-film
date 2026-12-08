@@ -158,8 +158,8 @@ fn v1_preferences_migrate_and_bad_values_are_repaired() {
     let path = dir.join("preferences.json");
     // a v1 file: only the old groups, no version
     let v1 = json!({
-        "autoSave": {"enabled": false, "interval": 9, "maxVersions": 3},
-        "playback": {"preroll": 4000, "postroll": 1000},
+        "autoSave": {"enabled": false, "interval": 540000, "maxVersions": 3},
+        "playback": {"preroll": 1_016_064_000_000_i64, "postroll": 254_016_000_000_i64},
         "trim": {"largeTrimOffset": 12, "playheadDeterminesLoop": true},
         "media": {"enableProxies": true},
         "guides": {"templates": [{"name": "T", "guides": [{"vertical": true, "position": 10.0}]}]}
@@ -168,8 +168,8 @@ fn v1_preferences_migrate_and_bad_values_are_repaired() {
     let p = Preferences::load(&path);
     assert_eq!(p.version, settings::PREFS_VERSION);
     assert!(!p.auto_save.enabled);
-    assert_eq!((p.auto_save.interval, p.auto_save.max_versions), (9, 3));
-    assert_eq!((p.playback.preroll, p.playback.postroll), (4000, 1000));
+    assert_eq!((p.auto_save.interval, p.auto_save.max_versions), (540_000, 3));
+    assert_eq!((p.playback.preroll.0, p.playback.postroll.0), (1_016_064_000_000, 254_016_000_000));
     assert_eq!(p.playback.step_many_frames, 5, "new key gets its default");
     assert_eq!((p.trim.large_trim_offset, p.trim.playhead_determines_loop), (12, true));
     assert!(p.media.enable_proxies);
@@ -305,10 +305,10 @@ fn default_transition_durations() {
     s.execute("prefs.set", json!({"values": {"timeline.audioTransitionDuration": 0.5, "timeline.audioTransitionUnit": "seconds"}})).unwrap();
     let r = s.execute("sequence.applyAudioTransition", json!({"clip": aclip})).unwrap();
     assert_eq!(transition_duration(&s, &r), rate.snap_nearest(Tick::from_seconds_f64(0.5)));
-    // explicit frames still win
+    // an explicit duration still wins
     let cut2 = s.active_sequence().unwrap().video_tracks[0].items[3].start;
     s.execute("playhead.set", json!({"time": cut2.0})).unwrap();
-    let r = s.execute("sequence.applyVideoTransition", json!({"frames": 4})).unwrap();
+    let r = s.execute("sequence.applyVideoTransition", json!({"duration": rate.tick_of(4).0})).unwrap();
     assert_eq!(transition_duration(&s, &r), rate.tick_of(4));
 }
 

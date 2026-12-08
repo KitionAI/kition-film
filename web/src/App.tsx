@@ -893,17 +893,17 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     }
   }, [commentDoc, commentRevision, state?.activeSequence])
   const goToThread = useCallback(
-    (sequence: number | undefined, clip: number | null | undefined, seconds: number | undefined) => {
+    (sequence: number | undefined, clip: number | null | undefined, time: number | undefined) => {
       const run = session.run
       void (async () => {
         if (sequence != null && sequence !== state?.activeSequence) await run('sequence.open', { item: sequence })
         if (clip != null) await run('timeline.select', { clips: [clip] })
-        if (seconds != null) await run('playhead.set', { time: Math.round(seconds * (state?.ticksPerSecond ?? 0)) })
+        if (time != null) await run('playhead.set', { time: Math.max(0, Math.round(time)) })
       })().catch(() => undefined)
     },
     [session.run, state?.activeSequence, state?.ticksPerSecond],
   )
-  useEffect(() => commentPins.onPress((pin) => goToThread(state?.activeSequence ?? undefined, pin.clip, pin.seconds)), [goToThread, state?.activeSequence])
+  useEffect(() => commentPins.onPress((pin) => goToThread(state?.activeSequence ?? undefined, pin.clip, Math.round(pin.seconds * TICKS_PER_SECOND))), [goToThread, state?.activeSequence])
   const commentOptions = useMemo<CommentsOptions>(
     () => ({
       revisionKey: commentRevision ?? undefined,
@@ -924,7 +924,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       },
       onActivate: (thread) => {
         const found = threadsNow.current.find((each) => each.id === thread.id)
-        if (found) goToThread(found.sequence, found.clip, found.seconds)
+        if (found) goToThread(found.sequence, found.clip, found.time)
       },
     }),
     [commentRevision, goToThread, state, t],

@@ -1795,7 +1795,7 @@ fn build() -> Vec<CommandSpec> {
             "Apply Video Transition",
             ["Sequence"],
             Some("Cmd+D"),
-            r#"{"clip":id?,"effect":"cross_dissolve|Cross Dissolve|…"?,"frames":i64?,"edge":"in"|"out"?,"align":"center"|"start"|"end"?,"params":{param:value}?,"reverse":bool?}"#,
+            r#"{"clip":id?,"effect":"cross_dissolve|Cross Dissolve|…"?,"duration":ticks? (on the sequence's frames),"edge":"in"|"out"?,"align":"center"|"start"|"end"?,"params":{param:value}?,"reverse":bool?}"#,
             has_seq,
             |s, p| apply_transition(s, p, TrackKind::Video)
         ),
@@ -1804,7 +1804,7 @@ fn build() -> Vec<CommandSpec> {
             "Apply Audio Transition",
             ["Sequence"],
             Some("Cmd+Shift+D"),
-            r#"{"clip":id?,"effect":str?,"frames":i64?,"edge":"in"|"out"?,"align":"center"|"start"|"end"?}"#,
+            r#"{"clip":id?,"effect":str?,"duration":ticks? (on the sequence's frames),"edge":"in"|"out"?,"align":"center"|"start"|"end"?}"#,
             has_seq,
             |s, p| apply_transition(s, p, TrackKind::Audio)
         ),
@@ -1813,7 +1813,7 @@ fn build() -> Vec<CommandSpec> {
             "Edit Transition Settings",
             [],
             None,
-            r#"{"transition":id,"params":{param:value}?,"reverse":bool?,"reset":bool?,"duration":ticks?,"frames":i64?,"align":"center"|"start"|"end"?,"start":ticks?,"merge":bool?,"begin":bool?}"#,
+            r#"{"transition":id,"params":{param:value}?,"reverse":bool?,"reset":bool?,"duration":ticks?,"align":"center"|"start"|"end"?,"start":ticks?,"merge":bool?,"begin":bool?}"#,
             has_seq,
             set_transition
         ),
@@ -2559,23 +2559,34 @@ fn build() -> Vec<CommandSpec> {
             "Dynamic Trim (Shuttle)",
             [],
             None,
-            r#"{"direction":"forward|reverse","slow":bool?,"clock":seconds}"#,
+            r#"{"direction":"forward|reverse","slow":bool?,"clock":i64 (playback clock, whole milliseconds)}"#,
             has_edit_points,
             |s, p| { crate::trim::shuttle(s, p) }
         ),
-        cmd!("trim.shuttleStop", "Dynamic Trim Stop", [], None, r#"{"clock":seconds?}"#, has_seq, |s, p| crate::trim::stop(s, p)),
-        cmd!("trim.cancelDynamic", "Cancel Dynamic Trim", [], None, "{}", has_seq, |s, _| crate::trim::cancel(s)),
-        cmd!("trim.playAround", "Play Around Edit", [], None, r#"{"clock":seconds,"loop":bool=true,"toggle":bool?}"#, has_seq, |s, p| {
-            crate::trim::play_around(s, p)
+        cmd!("trim.shuttleStop", "Dynamic Trim Stop", [], None, r#"{"clock":i64? (playback clock, whole milliseconds)}"#, has_seq, |s, p| {
+            crate::trim::stop(s, p)
         }),
+        cmd!("trim.cancelDynamic", "Cancel Dynamic Trim", [], None, "{}", has_seq, |s, _| crate::trim::cancel(s)),
+        cmd!(
+            "trim.playAround",
+            "Play Around Edit",
+            [],
+            None,
+            r#"{"clock":i64 (playback clock, whole milliseconds),"loop":bool=true,"toggle":bool?}"#,
+            has_seq,
+            |s, p| { crate::trim::play_around(s, p) }
+        ),
         CommandSpec {
             id: "trim.tick",
             label: "Advance Trim Playback",
             menu: &[],
             shortcut: None,
-            params: r#"{"clock":seconds}"#,
+            params: r#"{"clock":i64 (playback clock, whole milliseconds)}"#,
             enabled: has_seq,
-            run: |s, p| crate::trim::tick(s, p.get("clock").and_then(Value::as_f64).unwrap_or(0.0)),
+            run: |s, p| {
+                let clock = crate::trim::clock_p("trim.tick", p)?;
+                crate::trim::tick(s, clock)
+            },
             journal: false,
         },
         query!("trim.monitor", "Trim Monitor State", "{}", |s, _| Ok(crate::trim::monitor_info(s))),
@@ -2756,55 +2767,63 @@ fn build() -> Vec<CommandSpec> {
             Ok(Value::Null)
         }),
         // ================= Effects =================
-        cmd!("effect.apply", "Apply Effect", [], None, r#"{"clips":[id]?,"effect":"gaussian_blur|Gaussian Blur|…"}"#, has_seq, |s, p| {
-            let name = str_p(p, "effect").ok_or_else(|| bad("effect.apply", "need `effect`"))?;
-            let def = resolve_effect_name(s, p, name).ok_or_else(|| bad("effect.apply", format!("unknown effect `{name}`")))?;
-            if kition_film_project::graphic::is_layer_id(def.id) {
-                return Err(bad("effect.apply", "graphic layers are added with graphics.newText / graphics.newShape"));
-            }
-            if matches!(def.kind, kition_film_project::EffectKind::VideoTransition | kition_film_project::EffectKind::AudioTransition) {
-                let mut q = p.clone();
-                q["effect"] = json!(def.id);
-                if let Some(clips) = p.get("clips").and_then(Value::as_array) {
-                    let [clip] = clips.as_slice() else {
-                        return Err(bad("effect.apply", "a transition effect takes exactly one clip in `clips`"));
-                    };
-                    let clip = clip.as_u64().ok_or_else(|| bad("effect.apply", "a transition clip must be an id"))?;
-                    q["clip"] = json!(clip);
+        cmd!(
+            "effect.apply",
+            "Apply Effect",
+            [],
+            None,
+            r#"{"clips":[id]?,"effect":"gaussian_blur|Gaussian Blur|…","duration":ticks? (a transition's, on the sequence's frames)}"#,
+            has_seq,
+            |s, p| {
+                let name = str_p(p, "effect").ok_or_else(|| bad("effect.apply", "need `effect`"))?;
+                let def = resolve_effect_name(s, p, name).ok_or_else(|| bad("effect.apply", format!("unknown effect `{name}`")))?;
+                if kition_film_project::graphic::is_layer_id(def.id) {
+                    return Err(bad("effect.apply", "graphic layers are added with graphics.newText / graphics.newShape"));
                 }
-                return apply_transition(
-                    s,
-                    &q,
-                    if def.kind == kition_film_project::EffectKind::VideoTransition { TrackKind::Video } else { TrackKind::Audio },
-                );
-            }
-            let clips = clips_p(s, p);
-            if clips.is_empty() {
-                return Err(bad("effect.apply", "select clips first"));
-            }
-            let is_audio = def.kind == kition_film_project::EffectKind::Audio;
-            let (fw, fh) = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).unwrap_or((1920, 1080));
-            let label = format!("Apply {}", def.name);
-            s.edit_sequence(&label, |q, _, _| {
-                let mut n = 0;
-                for t in q.all_tracks_mut() {
-                    if (t.kind == TrackKind::Audio) != is_audio {
-                        continue;
+                if matches!(def.kind, kition_film_project::EffectKind::VideoTransition | kition_film_project::EffectKind::AudioTransition) {
+                    let mut q = p.clone();
+                    q["effect"] = json!(def.id);
+                    if let Some(clips) = p.get("clips").and_then(Value::as_array) {
+                        let [clip] = clips.as_slice() else {
+                            return Err(bad("effect.apply", "a transition effect takes exactly one clip in `clips`"));
+                        };
+                        let clip = clip.as_u64().ok_or_else(|| bad("effect.apply", "a transition clip must be an id"))?;
+                        q["clip"] = json!(clip);
                     }
-                    for i in t.items.iter_mut().filter(|i| clips.contains(&i.id)) {
-                        let mut inst = def.instance();
-                        resolve_auto_points(&mut inst, (fw, fh), (fw, fh));
-                        // standard effects go before the intrinsic ones (render order)
-                        let pos = i.effects.iter().position(|e| e.def().is_some_and(|d| d.intrinsic)).unwrap_or(i.effects.len());
-                        let pos = if is_audio { i.effects.len() } else { pos };
-                        i.effects.insert(pos, inst);
-                        n += 1;
-                    }
+                    return apply_transition(
+                        s,
+                        &q,
+                        if def.kind == kition_film_project::EffectKind::VideoTransition { TrackKind::Video } else { TrackKind::Audio },
+                    );
                 }
-                Ok(n)
-            })?;
-            Ok(Value::Null)
-        }),
+                let clips = clips_p(s, p);
+                if clips.is_empty() {
+                    return Err(bad("effect.apply", "select clips first"));
+                }
+                let is_audio = def.kind == kition_film_project::EffectKind::Audio;
+                let (fw, fh) = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).unwrap_or((1920, 1080));
+                let label = format!("Apply {}", def.name);
+                s.edit_sequence(&label, |q, _, _| {
+                    let mut n = 0;
+                    for t in q.all_tracks_mut() {
+                        if (t.kind == TrackKind::Audio) != is_audio {
+                            continue;
+                        }
+                        for i in t.items.iter_mut().filter(|i| clips.contains(&i.id)) {
+                            let mut inst = def.instance();
+                            resolve_auto_points(&mut inst, (fw, fh), (fw, fh));
+                            // standard effects go before the intrinsic ones (render order)
+                            let pos = i.effects.iter().position(|e| e.def().is_some_and(|d| d.intrinsic)).unwrap_or(i.effects.len());
+                            let pos = if is_audio { i.effects.len() } else { pos };
+                            i.effects.insert(pos, inst);
+                            n += 1;
+                        }
+                    }
+                    Ok(n)
+                })?;
+                Ok(Value::Null)
+            }
+        ),
         cmd!("effect.remove", "Remove Effect", [], None, r#"{"clip":id,"index":n}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("effect.remove", "need `clip`"))?;
             let idx = u64_p(p, "index").ok_or_else(|| bad("effect.remove", "need `index`"))? as usize;
@@ -3881,7 +3900,7 @@ pub(crate) fn move_effect_order(effects: &[kition_film_project::EffectInstance],
 }
 
 /// `sequence.setTransition`: edit an applied transition (Effect Controls, the Timeline): its
-/// settings, Reverse, and where it sits. `duration` / `frames` resize it the way its alignment
+/// settings, Reverse, and where it sits. `duration` resizes it the way its alignment
 /// says (Center at Cut and Custom Start: both ends; Start at Cut: the end; End at Cut: the
 /// beginning), `align` re-aligns it on its cut, `start` moves it (dragging it over the cut; with
 /// `duration`, dragging one edge). It stays inside the clips it joins and over their cut. One undo
@@ -3899,12 +3918,18 @@ fn set_transition(s: &mut Session, p: &Value) -> Result<Value> {
     let (lo, cut, hi) = edit::transitions::bounds(track, &cur).ok_or_else(|| bad(CMD, "the transition's clips are gone"))?;
     // times outside the clips it joins are refused before any frame arithmetic (hostile input)
     let room = Tick(hi.0.saturating_sub(lo.0));
-    let duration = match (p.get("frames").and_then(Value::as_i64), p.get("duration").and_then(Value::as_i64)) {
-        (Some(_), Some(_)) => return Err(bad(CMD, "give `duration` or `frames`, not both")),
-        (Some(f), None) if (1..=10_000_000).contains(&f) && rate.tick_of(f) <= room => Some(rate.tick_of(f)),
-        (None, Some(d)) if d > 0 && d <= room.0 => Some(rate.snap_nearest(Tick(d)).max(frame)),
-        (Some(_), None) | (None, Some(_)) => return Err(bad(CMD, "a transition lasts at least one frame and can't extend past the clips it joins")),
-        (None, None) => None,
+    let duration = match p.get("duration").and_then(Value::as_i64) {
+        Some(d) if d > 0 && d <= room.0 => Some(rate.snap_nearest(Tick(d)).max(frame)),
+        Some(d) => {
+            return Err(bad(
+                CMD,
+                format!(
+                    "`duration` got {d} ticks: a transition lasts at least one frame and can't extend past the clips it joins ({} ticks here)",
+                    room.0
+                ),
+            ));
+        }
+        None => None,
     };
     let align = match str_p(p, "align") {
         Some(a) => Some(edit::transitions::Alignment::parse(a).ok_or_else(|| bad(CMD, format!("`align` is center, start or end, not `{a}`")))?),
@@ -3987,8 +4012,11 @@ fn apply_transition(s: &mut Session, p: &Value, kind: TrackKind) -> Result<Value
     let reverse = p.get("reverse").and_then(Value::as_bool).unwrap_or(false);
     let rate = s.sequence_rate();
     // Settings ▸ Timeline ▸ Video / Audio Transition Default Duration
-    let dur = match p.get("frames").and_then(Value::as_i64) {
-        Some(frames) => rate.tick_of(frames),
+    let dur = match p.get("duration").and_then(Value::as_i64) {
+        Some(d) if d > 0 => rate.snap_nearest(Tick(d)).max(rate.frame_duration()),
+        Some(d) => {
+            return Err(bad("transition", format!("`duration` got {d} ticks: a transition lasts at least one frame (ticks, or {{\"seconds\": x}})")));
+        }
         None if kind == TrackKind::Video => s.prefs.timeline.video_transition_duration(rate),
         None => s.prefs.timeline.audio_transition_duration(rate),
     };
@@ -4198,8 +4226,8 @@ pub fn inspect_sequence(s: &Session, id: ItemId, q: &kition_film_project::Sequen
             "id": t.id.0, "name": t.name, "locked": t.locked, "syncLock": t.sync_lock, "enabled": t.enabled, "muted": t.muted, "solo": t.solo,
             "items": t.items.iter().map(|i| json!({
                 "clip": i.id.0, "item": i.item.0, "name": i.name, "start": i.start.0, "duration": i.duration.0,
-                "startFrame": rate.frame_at(i.start), "durationFrames": rate.frame_at(i.duration), "sourceIn": i.source_in.0, "speed": i.speed, "reverse": i.reverse,
-                "end": i.end().0, "endFrame": rate.frame_at(i.end()), "sourceOut": i.source_out().0, "gainDb": i.gain_db,
+                "sourceIn": i.source_in.0, "speed": i.speed, "reverse": i.reverse,
+                "end": i.end().0, "sourceOut": i.source_out().0, "gainDb": i.gain_db,
                 "enabled": i.enabled, "link": i.link, "label": i.label.name(), "timeInterpolation": i.time_interpolation.name(),
                 "frameHold": i.frame_hold.map(|t| json!({"mediaTime": t.0, "holdFilters": i.hold_filters})),
                 "effects": i.effects.iter().map(|e| json!({"effect": e.effect, "enabled": e.enabled, "masks": e.masks.len(), "params": e.params.iter().map(|(k, p)| (k.clone(), param_inspect(i, e, k, p))).collect::<serde_json::Map<_, _>>()})).collect::<Vec<_>>(),
@@ -4214,7 +4242,6 @@ pub fn inspect_sequence(s: &Session, id: ItemId, q: &kition_film_project::Sequen
         "name": s.project.item(id).map(|i| i.name.clone()),
         "settings": q.settings,
         "duration": q.duration().0,
-        "durationFrames": rate.frame_at(q.duration()),
         "playhead": s.state.playheads.get(&id).map(|t| t.0),
         "in": q.mark_in.map(|t| t.0),
         "out": q.mark_out.map(|t| t.0),

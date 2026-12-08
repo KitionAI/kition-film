@@ -1131,7 +1131,7 @@ fn generate_waveform(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Clip ▸ Automate to Sequence…: place the selected Project panel items in the active sequence
 /// at the playhead (sequentially, or at the sequence's unnumbered — unnamed — markers), by insert
-/// or overwrite, on the source-patched tracks. Consecutive clips overlap by `overlapFrames`
+/// or overwrite, on the source-patched tracks. Consecutive clips overlap by `overlap`
 /// (taken from the outgoing clip's tail) and get the default transitions over the overlap. One
 /// undo step.
 /// The command and its premise use the same sorted sources, snapped lengths and overlap layout.
@@ -1280,10 +1280,10 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
                 }
             }
         }
-        let frames = if overlap > Tick::ZERO { rate.frame_at(overlap) } else { s.project.settings.default_transition_duration_frames };
+        let duration = if overlap > Tick::ZERO { overlap } else { rate.tick_of(s.project.settings.default_transition_duration_frames) };
         for (c, video) in edges {
             let id = if video { "sequence.applyVideoTransition" } else { "sequence.applyAudioTransition" };
-            if s.execute(id, json!({"clip": c.0, "edge": "in", "frames": frames})).is_ok() {
+            if s.execute(id, json!({"clip": c.0, "edge": "in", "duration": duration.0})).is_ok() {
                 transitions += 1;
             }
         }

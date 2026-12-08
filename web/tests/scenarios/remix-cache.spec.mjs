@@ -1,5 +1,8 @@
 import { test, expect, clips, editState, lendMedia } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 // Original 120 BPM pulse-and-bass fixture; no recorded or third-party audio is used.
 function wav(silent) {
   const rate = 8000, frames = rate * 16
@@ -54,7 +57,7 @@ for (const replacement of ['project', 'relink']) {
     expect(restored.pieces).toEqual(report.pieces)
     const after = editState(await film.sequence())
     await film.undo()
-    await expect.poll(async () => clips(await film.sequence(), 'audio')[0].durationFrames).toBe(384)
+    await expect.poll(async () => clips(await film.sequence(), 'audio')[0].duration / FRAME).toBe(384)
     await film.redo()
     await expect.poll(async () => editState(await film.sequence())).toEqual(after)
     await film.saveReopen()

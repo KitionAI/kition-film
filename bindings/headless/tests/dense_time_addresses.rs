@@ -63,7 +63,7 @@ fn seed(row: &str) -> Vec<u8> {
     let mut doc = FilmDocument::open(FILE, &project(10)).unwrap();
     if row.starts_with("transition-") {
         let clip = v1(&doc.inspect().unwrap()["sequence"])[4];
-        doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","frames":6})).unwrap();
+        doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","duration":63_567_504_000i64})).unwrap();
     }
     for t in [1.5, 4.5, 8.5] {
         doc.execute("marker.add", json!({"time":{"seconds": t},"name":format!("M{t}")})).unwrap();
@@ -190,7 +190,7 @@ fn step(row: &str, q: &Value) -> Value {
     let item = &q["video"][lane]["items"][0]["item"];
     let command = |id: &str, params: Value| json!({"command":id,"params":params});
     match row {
-        "clip-id" => command("timeline.slip", json!({"clip":clip,"deltaFrames":1})),
+        "clip-id" => command("timeline.slip", json!({"clip":clip,"delta":10_594_584_000i64})),
         "clip-id-local" => command("clip.rename", json!({"clip":clip,"name":"Mine"})),
         "clip-time" => command("timeline.razor", json!({"track":"V2","time":{"seconds": 4.5}})),
         "point-insert" | "point-overwrite" => {
@@ -209,7 +209,7 @@ fn step(row: &str, q: &Value) -> Value {
         "track-id" => command("timeline.setTrack", json!({"track":q["video"][1]["id"],"name":"Mine"})),
         "track-index" => command("timeline.setTrack", json!({"track":"V2","name":"Mine"})),
         "transition-id" => command("sequence.setTransition", json!({"transition":q["video"][lane]["transitions"][0]["id"],"reverse":true})),
-        "transition-cut" => json!({"command":"sequence.applyVideoTransition","at":{"time":4},"params":{"frames":6}}),
+        "transition-cut" => json!({"command":"sequence.applyVideoTransition","at":{"time":4},"params":{"duration":63_567_504_000i64}}),
         "playhead" => json!({"command":"timeline.razor","at":{"time":4.5},"params":{"track":"V2"}}),
         _ => panic!("unknown row {row}"),
     }

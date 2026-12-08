@@ -108,9 +108,12 @@ fn mask_paths_compare_target_effect_mask_defaults_geometry_and_animation() {
                         let clip = clips[index];
                         for effect in [Value::Null, json!(1), json!("opacity"), json!("missing")] {
                             for mask in [Value::Null, json!(0), json!(999)] {
-                                for value in
-                                    [json!({}), json!({"name":"Assigned"}), json!({"feather":5,"time":1}), json!({"path":[[10,10],[50,10],[50,50]]})]
-                                {
+                                for value in [
+                                    json!({}),
+                                    json!({"name":"Assigned"}),
+                                    json!({"feather":5,"time":254_016_000}),
+                                    json!({"path":[[10,10],[50,10],[50,50]]}),
+                                ] {
                                     let mut params =
                                         json!({"effect":effect,"mask":mask,"vertex":0,"after":1,"at":[30,30],"delta":[1,1],"to":[20,20]});
                                     params.as_object_mut().unwrap().extend(value.as_object().unwrap().clone());

@@ -5,6 +5,7 @@
  * the fade's length in from that end; dragging it sets the length, to nothing clears it. Each drag
  * is one engine command, one undo step. Pure, so `node --test` runs it. Times are seconds.
  */
+import { TICKS_PER_SECOND } from '../film.ts'
 import type { Command } from './transitions.ts'
 
 /** What a fade reads of a track: its clips and transitions (seconds). */
@@ -60,12 +61,14 @@ export function draggedFrames(edge: 'in' | 'out', x: number, width: number, pps:
 /**
  * The one command a fade drag ends with, or null when it changed nothing: a new fade applies the
  * track's default transition at the free end with that length, a fade dragged to nothing is
- * cleared, any other length is set on the transition there.
+ * cleared, any other length is set on the transition there. `frame` is seconds; the command's
+ * `duration` is ticks (whole frames).
  */
 export function fadeCommand(kind: 'video' | 'audio', clip: number, edge: 'in' | 'out', existing: { id: number; duration: number } | null, frames: number, frame: number): Command | null {
   const current = existing ? Math.round(existing.duration / frame) : 0
   if (frames === current) return null
-  if (!existing) return { id: kind === 'video' ? 'sequence.applyVideoTransition' : 'sequence.applyAudioTransition', params: { clip, edge, frames } }
+  const duration = Math.round(frames * frame * TICKS_PER_SECOND)
+  if (!existing) return { id: kind === 'video' ? 'sequence.applyVideoTransition' : 'sequence.applyAudioTransition', params: { clip, edge, duration } }
   if (frames <= 0) return { id: 'sequence.removeTransition', params: { transitions: [existing.id] } }
-  return { id: 'sequence.setTransition', params: { transition: existing.id, frames } }
+  return { id: 'sequence.setTransition', params: { transition: existing.id, duration } }
 }

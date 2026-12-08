@@ -13,7 +13,7 @@
 //! shuttle speed (L forward, J backward, pressing again doubles the speed up to 8×, Shift = slow)
 //! and the sequence updates live. K stops and commits: the whole dynamic trim is **one** undo step.
 //! Space loops playback around the edit (Preferences ▸ Playback preroll/postroll). Everything is
-//! driven by a caller-supplied clock (`clock`, seconds): the UI passes its frame time, tests pass
+//! driven by a caller-supplied clock (`clock`, whole milliseconds): the UI passes its frame time, tests pass
 //! exact values, so dynamic trims are deterministic.
 
 use std::sync::Arc;
@@ -407,8 +407,15 @@ pub struct PlayAround {
     clock0: f64,
 }
 
-fn clock_p(p: &Value) -> f64 {
-    p.get("clock").and_then(Value::as_f64).unwrap_or(0.0)
+/// The caller's playback clock, `clock`: whole milliseconds of wall-clock time (0 when left out),
+/// as seconds for the arithmetic here. Another value is refused, naming the parameter.
+pub(crate) fn clock_p(cmd: &str, p: &Value) -> Result<f64> {
+    match p.get("clock") {
+        None | Some(Value::Null) => Ok(0.0),
+        Some(v) => v.as_i64().map(|ms| ms as f64 / 1000.0).ok_or_else(|| {
+            crate::commands::bad(cmd, format!("`clock` is the playback clock in whole milliseconds (an integer such as 1500), not {v}"))
+        }),
+    }
 }
 
 fn direction_p(p: &Value) -> f64 {
@@ -430,7 +437,7 @@ fn frames_for(s: &Session, secs: f64) -> Tick {
 /// dynamic trim, speed it up (pressing the same direction again doubles the speed, up to 8×) or
 /// reverse it.
 pub fn shuttle(s: &mut Session, p: &Value) -> Result<Value> {
-    let clock = clock_p(p);
+    let clock = clock_p("trim.shuttle", p)?;
     let dir = direction_p(p);
     let slow = p.get("slow").and_then(Value::as_bool).unwrap_or(false);
     s.trim_play.around = None;
@@ -594,9 +601,8 @@ fn rebased_before(current: &Arc<Project>, dynamic: &DynamicTrim) -> Result<Arc<P
 /// `trim.shuttleStop {clock?}` (K in trim mode): stop dynamic trimming and commit it as one undo
 /// step, and stop loop playback.
 pub fn stop(s: &mut Session, p: &Value) -> Result<Value> {
-    if let Some(c) = p.get("clock").and_then(Value::as_f64)
-        && s.trim_play.dynamic.is_some()
-    {
+    if p.get("clock").is_some_and(|c| !c.is_null()) && s.trim_play.dynamic.is_some() {
+        let c = clock_p("trim.shuttleStop", p)?;
         tick(s, c)?;
     }
     s.trim_play.around = None;
@@ -657,11 +663,12 @@ pub fn play_around(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let rate = seq.settings.frame_rate;
     let dur = seq.duration();
-    let start = rate.snap((center - Tick::from_units(i64::from(s.prefs.playback.preroll), 1000)).max(Tick::ZERO));
-    let end = rate.snap((center + Tick::from_units(i64::from(s.prefs.playback.postroll), 1000)).min(dur.max(center + rate.frame_duration())));
+    let start = rate.snap((center - s.prefs.playback.preroll).max(Tick::ZERO));
+    let end = rate.snap((center + s.prefs.playback.postroll).min(dur.max(center + rate.frame_duration())));
     let end = end.max(start + rate.frame_duration());
     let looping = p.get("loop").and_then(Value::as_bool).unwrap_or(true);
-    s.trim_play.around = Some(PlayAround { start, end, looping, clock0: clock_p(p) });
+    let clock0 = clock_p("trim.playAround", p)?;
+    s.trim_play.around = Some(PlayAround { start, end, looping, clock0 });
     s.set_playhead(start);
     Ok(json!({"start": start.0, "end": end.0, "loop": looping}))
 }

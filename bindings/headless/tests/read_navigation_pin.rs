@@ -199,7 +199,7 @@ async fn source_marker_routes_retain_bounds_and_destination_timebases() {
             });
         }
         let params = match command {
-            "marker.edit" => json!({"target":"source","marker":marker,"durationFrames":12}),
+            "marker.edit" => json!({"target":"source","marker":marker,"duration":127_135_008_000i64}),
             "marker.add" => json!({"target":"source","time":0}),
             _ => json!({"target":"source"}),
         };

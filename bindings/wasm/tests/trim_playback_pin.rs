@@ -9,7 +9,7 @@ fn trim_playback_is_checkpointed_and_survives_an_outside_reread() {
     let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
     doc.execute("trim.selectEditPoint", json!({"clip":clip,"edge":"out"})).unwrap();
     let before = doc.editor_state()["mode"].clone();
-    doc.execute("trim.shuttle", json!({"clock":10})).unwrap();
+    doc.execute("trim.shuttle", json!({"clock":10000})).unwrap();
     assert_ne!(doc.editor_state()["mode"], before, "dynamic playback is a command input");
     let saved = doc.save(None).unwrap();
     let mut reread = FilmDocument::open("Edit.kfilm", &saved).unwrap();

@@ -782,7 +782,7 @@ static CATEGORIES: &[Category] = &[
                 "Local Projects",
                 &[
                     b("autoSave.enabled", "Automatically save projects", true),
-                    sub("autoSave.interval", "Automatically Save Every", int(1.0, 1440.0, "min"), "autoSave.enabled", true),
+                    sub("autoSave.interval", "Automatically Save Every", int(60_000.0, 86_400_000.0, "ms"), "autoSave.enabled", true),
                     sub("autoSave.maxVersions", "Maximum Project Versions", int(1.0, 1000.0, ""), "autoSave.enabled", true),
                     sub("autoSave.saveCurrentProject", "Auto Save also saves the current project(s)", Kind::Bool, "autoSave.enabled", true),
                 ],
@@ -974,8 +974,8 @@ static CATEGORIES: &[Category] = &[
         id: "playback",
         title: "Playback",
         rows: &[
-            f("playback.preroll", "Preroll", int(0.0, 60_000.0, "ms"), true),
-            f("playback.postroll", "Postroll", int(0.0, 60_000.0, "ms"), true),
+            f("playback.preroll", "Preroll", int(0.0, 15_240_960_000_000.0, "tick"), true),
+            f("playback.postroll", "Postroll", int(0.0, 15_240_960_000_000.0, "tick"), true),
             f("playback.stepManyFrames", "Step forward/back many", int(1.0, 1000.0, "frames"), true),
             b("playback.pauseEncoderQueue", "Pause Media Encoder queue during playback", false),
             b("playback.enableTransmit", "Enable Mercury Transmit", false),

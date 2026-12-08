@@ -74,7 +74,8 @@ try {
   if (process.env.DEBUG_TL) page.on('console', (m) => console.log('console:', m.text()))
   const tps = (await sequence()).ticksPerSecond ?? 254_016_000_000
   const clip10 = (await v1()).items[0]
-  const frameTicks = Math.round(clip10.duration / clip10.durationFrames)
+  const rate = (await sequence()).settings.frameRate
+  const frameTicks = (254_016_000_000 * rate.den) / rate.num
 
   // ---- B8: a short Timeline shows all three video tracks below the ruler, each whole.
   const ruler = await box('film-ruler')
@@ -310,7 +311,7 @@ try {
     const area = await box('film-ruler')
     return { x: clip.x + clip.width * f, y: area.y + area.height / 2 }
   }
-  const frameAt = (f) => Math.round(f * clip10.durationFrames)
+  const frameAt = (f) => Math.round((f * clip10.duration) / frameTicks)
   const near = (a, b) => Math.abs(a - b) <= 1
   const rulerMenu = async (f) => {
     const spot = await rulerAt(f)
@@ -374,7 +375,7 @@ try {
     markerMoving = (await box(`film-marker-${marker.id}`)).x > markerFrom.x + 30
   })
   assert.ok(markerMoving, 'the marker follows the drag')
-  const movedBy = Math.round((60 / (await box('film-clip-10')).width) * clip10.durationFrames)
+  const movedBy = Math.round(((60 / (await box('film-clip-10')).width) * clip10.duration) / frameTicks)
   assert.ok(await until(async () => Math.abs((await sequence()).markers[0].start / frameTicks - (marker.start / frameTicks + movedBy)) <= 1), `the marker moves by the drag: ${(await sequence()).markers[0].start / frameTicks} for ${marker.start / frameTicks + movedBy} (${await message()})`)
   assert.equal((await sequence()).markers.length, 1, 'still one marker')
   assert.equal((await sequence()).markers[0].id, marker.id, 'the same marker')

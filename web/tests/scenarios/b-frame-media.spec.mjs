@@ -2,6 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { test, expect, clips, editState, lendMedia, TICKS } from './fixtures.mjs'
 
+/** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
+const FRAME = 254_016_000_000 / 24
+
 test('F44 real H.264 B-frames decode in presentation order after a source trim, reopen and reverse export', async ({ film, page }, testInfo) => {
   const ffmpeg = process.env.KITION_FILM_FFMPEG ?? 'ffmpeg'
   const source = testInfo.outputPath('original-b-frames.mp4')
@@ -27,7 +30,7 @@ test('F44 real H.264 B-frames decode in presentation order after a source trim, 
       await expect.poll(async () => clips(await film.sequence())[0].reverse).toBe(true)
     }
     const before = await film.sequence()
-    expect(clips(before)[0]).toMatchObject({ sourceIn: TICKS / 4, sourceOut: TICKS * 3 / 4, durationFrames: 12, reverse: reversed })
+    expect(clips(before)[0]).toMatchObject({ sourceIn: TICKS / 4, sourceOut: TICKS * 3 / 4, duration: 12 * FRAME, reverse: reversed })
     await film.saveReopen()
     expect(editState(await film.sequence())).toEqual(editState(before))
     // Visit both ends first so export cannot depend on a decoder left at the first source frame.

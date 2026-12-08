@@ -103,7 +103,7 @@ fn sequence_copy_paths_compare_selection_range_settings_layout_transitions_and_f
                         .filter_map(Value::as_u64),
                 );
             }
-            doc.execute("sequence.applyVideoTransition", json!({"clip":clips[0],"edge":"in","frames":8})).unwrap();
+            doc.execute("sequence.applyVideoTransition", json!({"clip":clips[0],"edge":"in","duration":84_756_672_000i64})).unwrap();
             doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
             if marked {
                 doc.execute("marker.markIn", json!({"time":254_016_000_000i64})).unwrap();

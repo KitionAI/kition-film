@@ -26,15 +26,15 @@ expected:
   - actual: out:after
     compare: values
     value:
-      details.sequence.video.0.items.1.startFrame: 48
+      details.sequence.video.0.items.1.start: 508540032000
   - actual: out:after
     compare: values
     collateral: true
     value:
       details.sequence.video.0.items: { count: 2 }
-      details.sequence.video.0.items.0.startFrame: 0
-      details.sequence.video.0.items.0.durationFrames: 48
-      details.sequence.video.0.items.1.durationFrames: 48
+      details.sequence.video.0.items.0.start: 0
+      details.sequence.video.0.items.0.duration: 508540032000
+      details.sequence.video.0.items.1.duration: 508540032000
 solution:
   - tool: film_run
     args: { path: cut.kfilm, steps: [{ command: sequence.closeGap, params: { time: 508540032000, track: V1 } }] }

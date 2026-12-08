@@ -195,7 +195,7 @@ export function createPlayback(deps: PlaybackDeps) {
   /** Longer than this between two clock frames, the page was not drawing (a hidden tab): the clock resyncs, nothing counted. */
   const RESYNC_MS = 250
   const sendProgram = latestOnly(
-    ({ seconds, refresh }: { seconds: number; refresh: PlaybackRefresh }) => deps.run('playhead.set', { seconds }, refresh),
+    ({ seconds, refresh }: { seconds: number; refresh: PlaybackRefresh }) => deps.run('playhead.set', { time: { seconds } }, refresh),
     fail,
     () => {
       if (program.playing) meter.dropped += 1
@@ -341,9 +341,9 @@ export function createPlayback(deps: PlaybackDeps) {
     let start = view.playhead
     let stop = end
     if (preroll) {
-      // The preferences are milliseconds; the program's times here are seconds.
-      const before = Number((await pref('playback.preroll')) ?? 0) / 1000
-      const after = Number((await pref('playback.postroll')) ?? 0) / 1000
+      // The preferences are ticks (a media duration); the program's times here are seconds.
+      const before = Number((await pref('playback.preroll')) ?? 0) / TICKS_PER_SECOND
+      const after = Number((await pref('playback.postroll')) ?? 0) / TICKS_PER_SECOND
       start = Math.max(0, (view.in ?? 0) - before)
       stop = end + after
     }
@@ -493,8 +493,9 @@ export function createPlayback(deps: PlaybackDeps) {
       const range = selectedRange(clip, frame)
       if (range.end <= range.start) throw new Error('Source marked range is empty')
       const roll = async (key: string) => {
-        const seconds = Number((await pref(key)) ?? 0) / 1000
-        return Math.round((Number.isFinite(seconds) ? Math.min(3600, Math.max(0, seconds)) : 0) * TICKS_PER_SECOND)
+        // The preference is ticks (a media duration), at most a minute.
+        const ticks = Number((await pref(key)) ?? 0)
+        return Math.round(Number.isFinite(ticks) ? Math.min(60 * TICKS_PER_SECOND, Math.max(0, ticks)) : 0)
       }
       const start = fromPlayhead ? (view.playhead ?? clip.start) : preroll ? Math.max(clip.start, range.start - (await roll('playback.preroll'))) : range.start
       if (!sourceCurrent(intent)) return null

@@ -802,8 +802,8 @@ fn a_scratch_session_settles_the_documents_live_trim_on_the_copy() {
     let mut s = demo();
     let first = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
     s.execute("trim.selectEditPoint", json!({"clip": first, "edge": "out", "kind": "roll"})).unwrap();
-    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10.0})).unwrap();
-    s.execute("trim.tick", json!({"clock": 10.5})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10000})).unwrap();
+    s.execute("trim.tick", json!({"clock": 10500})).unwrap();
     let (project, steps) = (s.project.clone(), s.history.undo.len());
 
     let mut scratch = s.scratch();
@@ -1032,21 +1032,25 @@ fn transitions_align_move_resize_and_clear() {
         t.map(|t| (t.start.0, t.duration.0, t.align))
     };
     // applied Start at Cut and End at Cut
-    let id = s.execute("sequence.applyVideoTransition", json!({"clip": b.id.0, "edge": "in", "frames": 10, "align": "start"})).unwrap()["transition"]
-        .as_u64()
-        .unwrap();
+    let id =
+        s.execute("sequence.applyVideoTransition", json!({"clip": b.id.0, "edge": "in", "duration": f(10), "align": "start"})).unwrap()["transition"]
+            .as_u64()
+            .unwrap();
     assert_eq!(span(&s, id), Some((cut.0, f(10), TransitionAlign::StartAtCut)));
-    let id = s.execute("sequence.applyVideoTransition", json!({"clip": b.id.0, "edge": "in", "frames": 10, "align": "end"})).unwrap()["transition"]
-        .as_u64()
-        .unwrap();
+    let id =
+        s.execute("sequence.applyVideoTransition", json!({"clip": b.id.0, "edge": "in", "duration": f(10), "align": "end"})).unwrap()["transition"]
+            .as_u64()
+            .unwrap();
     assert_eq!(span(&s, id), Some((cut.0 - f(10), f(10), TransitionAlign::EndAtCut)));
     assert!(s.execute("sequence.applyVideoTransition", json!({"clip": b.id.0, "edge": "in", "align": "middle"})).is_err());
     // a duration longer than the clips is clamped to them
-    let id =
-        s.execute("sequence.applyVideoTransition", json!({"clip": b.id.0, "edge": "in", "frames": 100_000})).unwrap()["transition"].as_u64().unwrap();
+    let id = s.execute("sequence.applyVideoTransition", json!({"clip": b.id.0, "edge": "in", "duration": f(100_000)})).unwrap()["transition"]
+        .as_u64()
+        .unwrap();
     let room = (cut - a.start).min(b.end() - cut).0 * 2;
     assert_eq!(span(&s, id).unwrap().1, room);
-    let id = s.execute("sequence.applyVideoTransition", json!({"clip": b.id.0, "edge": "in", "frames": 20})).unwrap()["transition"].as_u64().unwrap();
+    let id =
+        s.execute("sequence.applyVideoTransition", json!({"clip": b.id.0, "edge": "in", "duration": f(20)})).unwrap()["transition"].as_u64().unwrap();
     assert_eq!(span(&s, id), Some((cut.0 - f(10), f(20), TransitionAlign::CenterAtCut)));
     let inspected = s.execute("sequence.inspect", json!({})).unwrap();
     let js = inspected["video"][0]["transitions"].as_array().unwrap().iter().find(|t| t["id"] == id).unwrap().clone();
@@ -1066,7 +1070,7 @@ fn transitions_align_move_resize_and_clear() {
     // re-aligned, and resized by its alignment
     s.execute("sequence.setTransition", json!({"transition": id, "align": "start"})).unwrap();
     assert_eq!(span(&s, id), Some((cut.0, f(30), TransitionAlign::StartAtCut)));
-    s.execute("sequence.setTransition", json!({"transition": id, "frames": 12})).unwrap();
+    s.execute("sequence.setTransition", json!({"transition": id, "duration": f(12)})).unwrap();
     assert_eq!(span(&s, id), Some((cut.0, f(12), TransitionAlign::StartAtCut)), "Start at Cut keeps its start");
     // refused: off the cut, past the clips, both start and align, no frames, hostile numbers
     let before = s.active_sequence().unwrap().clone();
@@ -1074,14 +1078,14 @@ fn transitions_align_move_resize_and_clear() {
         json!({"transition": id, "start": cut.0 + f(1)}),
         json!({"transition": id, "start": a.start.0 - f(1)}),
         json!({"transition": id, "duration": (b.end() - a.start).0 + 1}),
-        json!({"transition": id, "frames": 0}),
+        json!({"transition": id, "duration": f(0)}),
         json!({"transition": id, "frames": 3, "duration": f(3)}),
         json!({"transition": id, "start": cut.0, "align": "end"}),
         json!({"transition": id, "align": "custom"}),
         json!({"transition": id, "start": i64::MAX, "duration": i64::MAX}),
         json!({"transition": id, "start": i64::MIN}),
-        json!({"transition": id, "frames": i64::MIN}),
-        json!({"transition": u64::MAX, "frames": 3}),
+        json!({"transition": id, "duration": i64::MIN}),
+        json!({"transition": u64::MAX, "duration": f(3)}),
     ] {
         assert!(s.execute("sequence.setTransition", bad.clone()).is_err(), "{bad}");
         assert_eq!(s.active_sequence().unwrap(), &before, "{bad}");
@@ -1104,7 +1108,7 @@ fn transitions_align_move_resize_and_clear() {
     })
     .unwrap();
     assert!(s.execute("sequence.removeTransition", json!({"transitions": [id]})).is_err());
-    assert!(s.execute("sequence.setTransition", json!({"transition": id, "frames": 4})).is_err());
+    assert!(s.execute("sequence.setTransition", json!({"transition": id, "duration": f(4)})).is_err());
 }
 
 /// `effect.move` reorders a clip's standard effects (Effect Controls' drag), one undo step;
@@ -1253,7 +1257,7 @@ fn markers_edit_moves_a_marker_in_time() {
     assert_eq!(s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == a).unwrap().start, rate.tick_of(60));
     let before = starts(&s);
     for bad in [
-        json!({"marker": a, "time": -1}),
+        json!({"marker": a, "time": {"seconds": -1}}),
         json!({"marker": a, "time": "soon"}),
         json!({"marker": a, "time": 1.5}),
         json!({"marker": a, "time": i64::MAX, "duration": s.sequence_rate().tick_of(10).0}),

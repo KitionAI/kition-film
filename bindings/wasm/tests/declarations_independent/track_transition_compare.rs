@@ -48,7 +48,7 @@ fn set_transition(q: &Sequence, seq: u64, transition: u64, p: &Value) -> Under {
         // the transition whole (its default): no premise
         return want;
     }
-    if !["start", "duration", "frames", "align"].iter().any(|key| given(key)) {
+    if !["start", "duration", "align"].iter().any(|key| given(key)) {
         want.premises.push(leaf(transition, &["reverse"]));
         return want;
     }
@@ -71,7 +71,8 @@ fn track_and_transition_paths_compare_ordinals_id_defaults_and_patch_masks() {
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
     let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
-    let transition = doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","frames":8})).unwrap()["transition"].clone();
+    let transition =
+        doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","duration":84_756_672_000i64})).unwrap()["transition"].clone();
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(seq)).unwrap();
     for at in [0, 254_016_000_000i64, 1_270_080_000_000] {
@@ -118,8 +119,10 @@ fn transition_spans_clears_and_effect_order_hold_what_they_read() {
     let first = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
     let second = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":762_048_000_000i64})).unwrap()["clips"][0].clone();
     // a transition between two clips, and a fade from nothing at the first clip's In
-    let between = doc.execute("sequence.applyVideoTransition", json!({"clip":second,"edge":"in","frames":8})).unwrap()["transition"].clone();
-    let fade = doc.execute("sequence.applyVideoTransition", json!({"clip":first,"edge":"in","frames":4})).unwrap()["transition"].clone();
+    let between =
+        doc.execute("sequence.applyVideoTransition", json!({"clip":second,"edge":"in","duration":84_756_672_000i64})).unwrap()["transition"].clone();
+    let fade =
+        doc.execute("sequence.applyVideoTransition", json!({"clip":first,"edge":"in","duration":42_378_336_000i64})).unwrap()["transition"].clone();
     doc.execute("effect.apply", json!({"clips":[first],"effect":"gaussian_blur"})).unwrap();
     doc.execute("effect.apply", json!({"clips":[first],"effect":"invert"})).unwrap();
     for locked in [false, true] {
@@ -132,13 +135,13 @@ fn transition_spans_clears_and_effect_order_hold_what_they_read() {
             for transition in [&between, &fade] {
                 let id = transition.as_u64().unwrap();
                 for p in [
-                    json!({"transition":transition,"frames":6}),
+                    json!({"transition":transition,"duration":63_567_504_000i64}),
                     json!({"transition":transition,"duration":100_000_000_000i64}),
                     json!({"transition":transition,"align":"start"}),
                     json!({"transition":transition,"start":700_000_000_000i64,"merge":true}),
                     json!({"transition":transition,"start":700_000_000_000i64,"merge":true,"begin":true}),
                     json!({"transition":transition,"start":700_000_000_000i64,"duration":100_000_000_000i64,"reverse":true}),
-                    json!({"transition":transition,"frames":6,"params":{"mix":0.5}}),
+                    json!({"transition":transition,"duration":63_567_504_000i64,"params":{"mix":0.5}}),
                     json!({"transition":transition,"align":"end","reset":true}),
                     json!({"transition":transition,"reverse":false,"merge":true}),
                 ] {

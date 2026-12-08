@@ -76,7 +76,7 @@ fn source_frame_export_works_without_an_active_sequence_and_rejects_bad_params()
     for params in [
         json!({"target":"wrong"}),
         json!({"target":3}),
-        json!({"target":"source","time":-1}),
+        json!({"target":"source","time":{"seconds": -1}}),
         json!({"target":"source","time":"bad"}),
         json!({"target":"source","item":0}),
         json!({"target":"source","format":false}),
