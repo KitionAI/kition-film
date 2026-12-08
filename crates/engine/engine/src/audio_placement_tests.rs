@@ -112,7 +112,7 @@ fn missing_audio_tracks_are_cloned_from_the_destination() {
     assert!(have >= 1);
     if let Some(t) = p.sequence_mut(seq).and_then(|q| q.audio_tracks.get_mut(0)) {
         t.channels = AudioChannels::Mono;
-        t.volume_db = -3.0;
+        t.volume = -3.0;
         t.locked = true;
     }
     let ids = ensure_audio_tracks(&mut p, seq, 0, have + 3, "test").unwrap();
@@ -121,7 +121,7 @@ fn missing_audio_tracks_are_cloned_from_the_destination() {
     for t in &q.audio_tracks[have..] {
         assert_eq!(t.kind, TrackKind::Audio);
         assert_eq!(t.channels, AudioChannels::Mono);
-        assert_eq!(t.volume_db, -3.0);
+        assert_eq!(t.volume, -3.0);
         assert!(t.items.is_empty() && !t.locked);
     }
     let mut unique = ids.clone();

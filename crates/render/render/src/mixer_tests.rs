@@ -198,18 +198,18 @@ fn audio_clips_from_one_container_mix_distinct_streams() {
 #[test]
 fn fader_gain_is_sample_exact() {
     let mut r = Rig::new(&[dc]);
-    r.track(0).volume_db = -6.0;
+    r.track(0).volume = -6.0;
     let [l, rr] = r.mix(1000, 256);
     let g = 0.5 * 10f32.powf(-6.0 / 20.0);
     assert!(l.iter().chain(&rr).all(|&s| close(s, g, 1e-6)), "{} vs {g}", l[0]);
     // −∞ silences; +15 dB is the top of the fader
-    r.track(0).volume_db = -96.0;
+    r.track(0).volume = -96.0;
     assert!(r.mix(0, 64)[0].iter().all(|&s| s == 0.0));
-    r.track(0).volume_db = 15.0;
+    r.track(0).volume = 15.0;
     assert!(close(r.mix(0, 64)[0][10], 0.5 * 10f32.powf(0.75), 1e-5));
     // Mix fader multiplies on top
-    r.track(0).volume_db = -6.0;
-    r.p.sequence_mut(r.seq).unwrap().master_volume_db = -6.0;
+    r.track(0).volume = -6.0;
+    r.p.sequence_mut(r.seq).unwrap().master_volume = -6.0;
     assert!(close(r.mix(0, 64)[0][3], 0.5 * 10f32.powf(-12.0 / 20.0), 1e-6));
 }
 
@@ -367,26 +367,26 @@ fn sends_route_to_submixes() {
     let g6 = 10f32.powf(-6.0 / 20.0);
     assert!(close(level(&r), 0.5 + 0.5 * g6, 1e-6), "post-fader send adds to the Mix");
     // post-fader send follows the fader
-    r.track(0).volume_db = -6.0;
+    r.track(0).volume = -6.0;
     assert!(close(level(&r), 0.5 * g6 + 0.5 * g6 * g6, 1e-6));
     // pre-fader send ignores fader and mute
     r.track(0).mixer.sends[0].pre_fader = true;
     r.track(0).muted = true;
     assert!(close(level(&r), 0.5 * g6, 1e-6), "pre-fader send of a muted track");
     r.track(0).muted = false;
-    r.track(0).volume_db = -96.0;
+    r.track(0).volume = -96.0;
     assert!(close(level(&r), 0.5 * g6, 1e-6));
     // send level automation and submix fader
     r.track(0).lane_mut(&send_lane(0)).unwrap().keyframes = vec![kf(0, 0.0), kf(4000, 0.0)];
-    r.submix(fx).volume_db = -6.0;
+    r.submix(fx).volume = -6.0;
     assert!(close(level(&r), 0.5 * g6, 1e-6));
     // the track output can go to a submix; submixes chain forward only
-    r.track(0).volume_db = 0.0;
+    r.track(0).volume = 0.0;
     r.track(0).mixer.sends.clear();
     r.track(0).mixer.output = Some(fx);
     let fx2 = r.add_submix("Bus 2");
     r.submix(fx).mixer.output = Some(fx2);
-    r.submix(fx2).volume_db = -6.0;
+    r.submix(fx2).volume = -6.0;
     assert!(close(level(&r), 0.5 * g6 * g6, 1e-6));
     // a backwards route (feedback) falls back to the Mix
     r.submix(fx2).mixer.output = Some(fx);

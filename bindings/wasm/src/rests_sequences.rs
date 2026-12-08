@@ -619,7 +619,7 @@ fn copy_sequence(session: &Session, command: &str, params: &Value) -> Option<Und
     let mut fields = if simplify {
         vec![
             "sequence.settings",
-            "sequence.masterVolumeDb",
+            "sequence.masterVolume",
             "sequence.masterEffects",
             "sequence.mixer",
             "sequence.captionTracks",

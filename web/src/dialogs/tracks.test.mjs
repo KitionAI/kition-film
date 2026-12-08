@@ -124,7 +124,7 @@ test('Normalize Mix Track sends db, and the strip names the gain it applies from
   assert.deepEqual(await ok('sequence.normalizeMixTrack'), [{ command: 'sequence.normalizeMixTrack', params: { db: 0 } }])
   assert.deepEqual(await ok('sequence.normalizeMixTrack', [['db', -3]]), [{ command: 'sequence.normalizeMixTrack', params: { db: -3 } }])
   const t = (key, values = {}) => `${key} ${JSON.stringify(values)}`
-  assert.deepEqual(normalizeLines({ peakBeforeDb: -6.02, peakDb: -0.004, gainDb: 6.016, masterVolumeDb: 6.016 }, t), ['preview.normalizeGain {"gain":"+6.0 dB","before":"-6.0 dB","after":"-0.0 dB"}'])
+  assert.deepEqual(normalizeLines({ peakBefore: -6.02, peak: -0.004, gain: 6.016, masterVolume: 6.016 }, t), ['preview.normalizeGain {"gain":"+6.0 dB","before":"-6.0 dB","after":"-0.0 dB"}'])
   assert.deepEqual(normalizeLines(null, t), [])
   assert.deepEqual(spec('sequence.normalizeMixTrack').preview, ['sound'])
 })

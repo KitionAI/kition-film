@@ -219,7 +219,7 @@ fn mix_item(
         effected(item, &|m0, len| src.audio_stream(item.audio_stream, m0, len, sr).ok(), a0, n, sr, w, live.owner)
     };
     // gains: clip gain × Volume (keyframed, per 64-sample block) × channel volume × panner
-    let clip_gain = db_to_gain(item.gain_db);
+    let clip_gain = db_to_gain(item.gain);
     let vol = item.effect("volume").filter(|e| e.enabled && !e.param("bypass").and_then(|p| p.value.as_bool()).unwrap_or(false));
     let chv = item.effect("channel_volume").filter(|e| e.enabled && !e.param("bypass").and_then(|p| p.value.as_bool()).unwrap_or(false));
     let pan = item.effect("panner").filter(|e| e.enabled);
@@ -346,7 +346,7 @@ pub fn clip_signal(item: &TrackItem, start: i64, frames: usize, sr: u32, sources
     if a1 > a0 {
         let n = (a1 - a0) as usize;
         let off = (a0 - start) as usize;
-        let g = db_to_gain(item.gain_db);
+        let g = db_to_gain(item.gain);
         let buf = effected(item, &|m0, len| src.audio_stream(item.audio_stream, m0, len, sr).ok(), a0, n, sr, 2, 0);
         for (dst, b) in out.iter_mut().zip(&buf) {
             for (d, x) in dst[off..off + n].iter_mut().zip(b) {

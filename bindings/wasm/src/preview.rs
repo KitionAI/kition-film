@@ -1374,7 +1374,7 @@ mod tests {
                 for sequence in [active, twin] {
                     let clip =
                         project.sequence_mut(ItemId(sequence)).unwrap().video_tracks[0].items.iter_mut().find(|clip| clip.id.0 == ids.red).unwrap();
-                    clip.gain_db = 6.0;
+                    clip.gain = 6.0;
                 }
             });
             for sequence in [active, twin] {

@@ -16,7 +16,7 @@ async fn deleting_a_submix_retains_removed_values_and_route_membership_and_allow
         let (_, basis) = f.inspect().await;
         match change {
             "bus" => {
-                f.colleague(&[("mixer.setStrip", json!({"strip":bus,"volumeDb":-9}))]);
+                f.colleague(&[("mixer.setStrip", json!({"strip":bus,"volume":-9}))]);
             }
             "new-output" => {
                 f.colleague(&[("mixer.setStrip", json!({"strip":audio,"output":bus}))]);

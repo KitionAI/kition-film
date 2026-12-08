@@ -389,11 +389,11 @@ A promo is cut to music: put the music down, read its beats, cut picture on them
 effects to the frames that matter. Each command below is one undo step.
 
 - **Many sounds at once:** [`timeline.placeMany`](/kits/film/commands/timeline.placeMany/)
-  `{ "items": [{ "item": 12, "frame": 45, "alignPeak": true, "gainDb": -5.2 }, …] }` puts each
+  `{ "items": [{ "item": 12, "frame": 45, "alignPeak": true, "gain": -5.2 }, …] }` puts each
   sound on the first audio track with room for it (never over another sound). `alignPeak` lands the
   sound's loudest moment on `frame` instead of its start: a whoosh or impact has a silent or rising
-  head, and placing its start on the cut makes it late. Volume is `gainDb` (or `volume`, linear:
-  0.55 → −5.2 dB); `fadeIn` / `fadeOut` fade the edges; `duration` cuts a long sample short (times:
+  head, and placing its start on the cut makes it late. Volume is `gain` in dB (a linear
+  0.55 is −5.2 dB); `fadeIn` / `fadeOut` fade the edges; `duration` cuts a long sample short (times:
   ticks or `{ "seconds": 0.5 }`).
 - **Stock phrases:** [`sound.phrase`](/kits/film/commands/sound.phrase/) `{ "preset": "closing",
   "frame": 300, "items": { "riser": 21, "impact": 22, "sparkle": 23 } }` builds the closing phrase:

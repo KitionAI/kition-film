@@ -468,7 +468,7 @@ impl Session {
                         ("muted", "props.muted"),
                         ("solo", "props.solo"),
                         ("name", "props.name"),
-                        ("volumeDb", "volumeDb"),
+                        ("volume", "volume"),
                         ("pan", "pan"),
                     ]
                     .into_iter()

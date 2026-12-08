@@ -227,7 +227,7 @@ async fn mixer_references_hold_names_ordinals_outputs_and_send_targets() {
                 f.colleague(&[("mixer.addSend", json!({"strip": audio, "target": "S2"}))]);
             }
             let (_, basis) = f.inspect().await;
-            f.colleague(&[if changed { ("mixer.setStrip", json!({"strip": submix, "volumeDb": -7})) } else { opacity(v1(&sequence)[0], 25.0) }]);
+            f.colleague(&[if changed { ("mixer.setStrip", json!({"strip": submix, "volume": -7})) } else { opacity(v1(&sequence)[0], 25.0) }]);
             let step = match reference {
                 "name" => json!({"command": "mixer.setStrip", "params": {"strip": "Dialogue", "pan": 10}}),
                 "folded name" => json!({"command": "mixer.setStrip", "params": {"strip": " dialogue ", "pan": 10}}),
@@ -241,7 +241,7 @@ async fn mixer_references_hold_names_ordinals_outputs_and_send_targets() {
             // checking the exact named/ordinal destination and assigned patch.
             let written = answer.unwrap_or_else(|error| panic!("{reference}: {error}"));
             let sub = f.ok("query", json!({"objects":[submix]})).await;
-            assert_eq!(sub["objects"][0]["fields"]["volumeDb"], if changed { json!(-7) } else { json!(0) }, "{reference}: {sub}");
+            assert_eq!(sub["objects"][0]["fields"]["volume"], if changed { json!(-7) } else { json!(0) }, "{reference}: {sub}");
             if matches!(reference, "name" | "folded name" | "ordinal") {
                 assert_eq!(written["completed"][0]["result"]["id"], submix, "{reference}: {written}");
                 assert_eq!(sub["objects"][0]["fields"]["pan"], 10, "{reference}: {sub}");
@@ -265,11 +265,11 @@ async fn numeric_model_limits_are_declared_and_enforced() {
     let (sequence, _) = f.inspect().await;
     let audio = sequence["audio"][0]["id"].clone();
     let described = f.ok("query", json!({"describe": "*"})).await;
-    for (ty, field, min, max) in [("Track", "volumeDb", -96, 15), ("Track", "pan", -100, 100), ("Sequence", "masterVolumeDb", -96, 15)] {
+    for (ty, field, min, max) in [("Track", "volume", -96, 15), ("Track", "pan", -100, 100), ("Sequence", "masterVolume", -96, 15)] {
         let schema = &described["describe"]["types"][ty]["fields"][field];
         assert_eq!((schema["minimum"].clone(), schema["maximum"].clone()), (json!(min), json!(max)), "{ty}.{field}: {schema}");
     }
-    for (field, bad, good) in [("volumeDb", 16, -12), ("pan", -101, 40)] {
+    for (field, bad, good) in [("volume", 16, -12), ("pan", -101, 40)] {
         let before = std::fs::read(f.file()).unwrap();
         f.refused("batch", json!({"ops": [{"op": "set", "target": audio, "field": field, "value": bad}]})).await;
         assert_eq!(std::fs::read(f.file()).unwrap(), before);

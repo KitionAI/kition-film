@@ -224,8 +224,8 @@ fn audio_levels_survive_save_and_reopen() {
     let clip = clips(&doc, "audio", 0)[0]["clip"].clone();
     run(&mut doc, "clip.audioGain", json!({ "clips": [clip], "db": -6.0, "mode": "set" }));
     run(&mut doc, "clipMixer.set", json!({ "clip": clip, "effect": "volume", "param": "level", "value": -3.0, "time": SECOND, "keyframe": true }));
-    run(&mut doc, "timeline.setTrack", json!({ "track": "A1", "volumeDb": -2.0, "pan": -0.3 }));
-    run(&mut doc, "mixer.setStrip", json!({ "strip": "Mix", "volumeDb": -1.5 }));
-    assert_eq!(clips(&doc, "audio", 0)[0]["gainDb"], -6.0);
+    run(&mut doc, "timeline.setTrack", json!({ "track": "A1", "volume": -2.0, "pan": -0.3 }));
+    run(&mut doc, "mixer.setStrip", json!({ "strip": "Mix", "volume": -1.5 }));
+    assert_eq!(clips(&doc, "audio", 0)[0]["gain"], -6.0);
     assert_round_trip(&mut doc);
 }

@@ -5,17 +5,17 @@ import { faderDb, faderY, levelText, panText, stripsOf } from './mixerModel.ts'
 test('mixer.inspect reads into the audio tracks\' strips, then the Mix; submixes are left out', () => {
   const strips = stripsOf({
     strips: [
-      { id: 0, ref: 'Mix', name: 'Mix', kind: 'mix', volumeDb: -3, pan: 0, muted: false, solo: false, at: { volumeDb: -3, pan: 0 } },
-      { id: 5, ref: 'A1', name: 'Audio 1', kind: 'audio', volumeDb: 0, pan: 0, muted: true, solo: false, at: { volumeDb: -6, pan: -20 } },
+      { id: 0, ref: 'Mix', name: 'Mix', kind: 'mix', volume: -3, pan: 0, muted: false, solo: false, at: { volume: -3, pan: 0 } },
+      { id: 5, ref: 'A1', name: 'Audio 1', kind: 'audio', volume: 0, pan: 0, muted: true, solo: false, at: { volume: -6, pan: -20 } },
       { id: 9, ref: 'S1', name: 'Submix 1', kind: 'submix' },
       null,
-      { id: 6, ref: 'A2', name: 'Audio 2', kind: 'audio', volumeDb: 2, pan: 500, solo: true },
+      { id: 6, ref: 'A2', name: 'Audio 2', kind: 'audio', volume: 2, pan: 500, solo: true },
     ],
   })
   assert.deepEqual(strips, [
-    { ref: 'A1', track: 5, name: 'Audio 1', kind: 'audio', volumeDb: -6, pan: -20, muted: true, solo: false },
-    { ref: 'A2', track: 6, name: 'Audio 2', kind: 'audio', volumeDb: 2, pan: 100, muted: false, solo: true },
-    { ref: 'Mix', track: 0, name: 'Mix', kind: 'mix', volumeDb: -3, pan: 0, muted: false, solo: false },
+    { ref: 'A1', track: 5, name: 'Audio 1', kind: 'audio', volume: -6, pan: -20, muted: true, solo: false },
+    { ref: 'A2', track: 6, name: 'Audio 2', kind: 'audio', volume: 2, pan: 100, muted: false, solo: true },
+    { ref: 'Mix', track: 0, name: 'Mix', kind: 'mix', volume: -3, pan: 0, muted: false, solo: false },
   ])
   assert.deepEqual(stripsOf(null), [])
 })

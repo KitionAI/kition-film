@@ -43,7 +43,7 @@ fn normalization_stays_representable_by_the_project_model() {
     let tone = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
     doc.execute("timeline.place", json!({"item":tone,"track":"A1","time":0})).unwrap();
     let normalized = doc.execute("sequence.normalizeMixTrack", json!({"db":-3})).unwrap();
-    assert!(normalized["masterVolumeDb"].as_f64().unwrap() <= 15.0, "the schema's Mix fader maximum is +15 dB: {normalized}");
+    assert!(normalized["masterVolume"].as_f64().unwrap() <= 15.0, "the schema's Mix fader maximum is +15 dB: {normalized}");
 }
 
 #[test]
@@ -72,7 +72,7 @@ async fn mix_normalization_holds_audio_gain_but_not_audio_names() {
         rewrite(&f.file(), |p| {
             let clip = p.sequence_mut(ItemId(seq["id"].as_u64().unwrap())).unwrap().find_item_mut(ClipId(clip)).unwrap().1;
             if related {
-                clip.gain_db = -6.0;
+                clip.gain = -6.0;
             } else {
                 clip.name = "Unrelated".into();
             }

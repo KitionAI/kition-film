@@ -251,7 +251,7 @@ fn write_track_shell(tx: &mut Tx<'_>, track: &Track, ids: &mut Ids) -> KdmResult
         channels: track.channels,
         mixer: track.mixer.clone(),
     })?;
-    let object = tx.create("Track", fields(json!({ "props": props, "trackId": track.id.0, "volumeDb": track.volume_db, "pan": track.pan })))?;
+    let object = tx.create("Track", fields(json!({ "props": props, "trackId": track.id.0, "volume": track.volume, "pan": track.pan })))?;
     ids.tracks.insert(object.clone(), track.id);
     Ok(object)
 }
@@ -284,7 +284,7 @@ fn clip_fields(clip: &TrackItem, ids: &Ids) -> KdmResult<Map<String, Value>> {
         "reverse": clip.reverse,
         "link": clip.link.map(|v| v.to_string()),
         "group": clip.group.map(|v| v.to_string()),
-        "gain": crate::big::to_value(props::ClipGain { gain_db: clip.gain_db })?,
+        "gain": clip.gain,
         "props": crate::big::to_value(props)?,
     })))
 }
@@ -342,7 +342,7 @@ fn write_sequence_transitions(tx: &mut Tx<'_>, seq_obj: &ObjectId, seq: &Sequenc
 fn finalize_sequence_extras(tx: &mut Tx<'_>, seq_obj: &ObjectId, seq: &Sequence, ids: &Ids) -> KdmResult<()> {
     tx.set(seq_obj, "duration", tick::to_value(seq.duration())?)?;
     tx.set(seq_obj, "settings", crate::big::to_value(props::build_sequence_settings(seq, ids))?)?;
-    tx.set(seq_obj, "masterVolumeDb", json!(seq.master_volume_db))?;
+    tx.set(seq_obj, "masterVolume", json!(seq.master_volume))?;
     write_effects(tx, seq_obj, "masterEffects", &seq.master_effects)?;
     if seq.master_mixer != Default::default() {
         tx.set(seq_obj, "mixer", crate::big::to_value(&seq.master_mixer)?)?;
@@ -658,8 +658,8 @@ fn diff_sequence(tx: &mut Tx<'_>, seq_obj: &ObjectId, before: Option<&Sequence>,
         tx.set(seq_obj, "settings", after_value)?;
         wrote = true;
     }
-    if before.map(|s| s.master_volume_db) != Some(after.master_volume_db) {
-        tx.set(seq_obj, "masterVolumeDb", json!(after.master_volume_db))?;
+    if before.map(|s| s.master_volume) != Some(after.master_volume) {
+        tx.set(seq_obj, "masterVolume", json!(after.master_volume))?;
         wrote = true;
     }
     wrote |= diff_effects(tx, seq_obj, "masterEffects", before.map(|s| s.master_effects.as_slice()).unwrap_or_default(), &after.master_effects)?;
@@ -758,7 +758,7 @@ fn diff_track_fields(tx: &mut Tx<'_>, object: &ObjectId, before: &Track, after: 
         tx.set(object, "props", after_value)?;
         wrote = true;
     }
-    for (field, old, new) in [("volumeDb", before.volume_db, after.volume_db), ("pan", before.pan, after.pan)] {
+    for (field, old, new) in [("volume", before.volume, after.volume), ("pan", before.pan, after.pan)] {
         if old != new {
             tx.set(object, field, json!(new))?;
             wrote = true;
@@ -894,8 +894,8 @@ fn diff_clip_fields(tx: &mut Tx<'_>, object: &ObjectId, before: &TrackItem, afte
         tx.set(object, "group", json!(after.group.map(|v| v.to_string())))?;
         wrote = true;
     }
-    if before.gain_db != after.gain_db {
-        tx.set(object, "gain", crate::big::to_value(props::ClipGain { gain_db: after.gain_db })?)?;
+    if before.gain != after.gain {
+        tx.set(object, "gain", json!(after.gain))?;
         wrote = true;
     }
     wrote |= objects::diff_markers(tx, object, "markers", &before.markers, &after.markers)?;

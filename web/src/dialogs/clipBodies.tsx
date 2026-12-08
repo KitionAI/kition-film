@@ -31,7 +31,7 @@ export function AudioGainBody({ spec, draft, set, ctx, revision, phrase, t }: Di
   useEffect(() => {
     let live = true
     void query.current('clip.audioPeak', {}).then(
-      (answer) => live && setPeak((answer as { peakDb?: unknown } | null)?.peakDb ?? null),
+      (answer) => live && setPeak((answer as { peak?: unknown } | null)?.peak ?? null),
       () => live && setPeak(null),
     )
     return () => {
@@ -78,7 +78,7 @@ function usePreviewPeak(): { serial: number; value: unknown } | null {
     void engine.invoke('previewQuery', 'clip.audioPeak', '{}').then(
       (raw) => {
         const now = context?.preview.get()
-        if (live && now?.open && now.serial === serial && now.document === document) setRead({ serial, document, value: (parse(raw) as { peakDb?: unknown } | null)?.peakDb })
+        if (live && now?.open && now.serial === serial && now.document === document) setRead({ serial, document, value: (parse(raw) as { peak?: unknown } | null)?.peak })
       },
       () => undefined,
     )

@@ -316,7 +316,7 @@ fn a_clip_a_transition_a_parameter_a_marker_and_a_lut_are_written_as_the_file_ho
             "sourceIn": 0,
             "speed": 1,
             "reverse": false,
-            "gain": { "gainDb": 0 },
+            "gain": 0,
             "props": {
                 "name": "Color Matte",
                 "label": held["props"]["label"],

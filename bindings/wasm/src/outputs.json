@@ -26,7 +26,7 @@
     },
     "type": "array"
    },
-   "peakDb": {
+   "peak": {
     "type": "json"
    }
   },
@@ -1422,7 +1422,7 @@
         "time": {
          "type": "integer"
         },
-        "volumeDb": {
+        "volume": {
          "type": "number"
         }
        },
@@ -1508,7 +1508,7 @@
       "soloSafe": {
        "type": "boolean"
       },
-      "volumeDb": {
+      "volume": {
        "type": "number"
       }
      },

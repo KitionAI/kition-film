@@ -625,7 +625,7 @@ pub fn strip_json(s: &Session, seq: &Sequence, id: TrackId, t: Tick) -> Value {
         "kind": kind,
         "channels": channels_name(tr.channels),
         "mode": tr.mixer.mode.word(),
-        "volumeDb": tr.volume_db,
+        "volume": tr.volume,
         "pan": tr.pan,
         "muted": tr.muted,
         "solo": tr.solo,
@@ -635,7 +635,7 @@ pub fn strip_json(s: &Session, seq: &Sequence, id: TrackId, t: Tick) -> Value {
         "output": tr.mixer.output.map(|o| strip_label(seq, o)).unwrap_or_else(|| if id == MASTER_STRIP { String::new() } else { "Mix".into() }),
         "inserts": tr.effects.iter().enumerate().map(|(i, e)| json!({"slot": i, "effect": e.effect, "name": e.def().map(|d| d.name).unwrap_or(""), "enabled": e.enabled, "postFader": e.post_fader, "params": insert_params(e)})).collect::<Vec<_>>(),
         "sends": tr.mixer.sends.iter().enumerate().map(|(i, sd)| json!({"send": i, "target": strip_label(seq, sd.target), "levelDb": sd.level_db, "pan": sd.pan, "preFader": sd.pre_fader, "muted": sd.muted})).collect::<Vec<_>>(),
-        "at": {"time": t.0, "volumeDb": shown(LANE_VOLUME), "pan": shown(LANE_PAN), "mute": shown(LANE_MUTE) >= 0.5},
+        "at": {"time": t.0, "volume": shown(LANE_VOLUME), "pan": shown(LANE_PAN), "mute": shown(LANE_MUTE) >= 0.5},
         "outputChannels": channels_name(seq.output_channels(id)),
         "pans51": seq.pans_51(id),
         "pan51": {"x": shown(LANE_PAN51_X), "y": shown(LANE_PAN51_Y), "center": shown(pm::LANE_PAN51_CENTER), "lfeDb": shown(pm::LANE_PAN51_LFE)},
@@ -684,8 +684,8 @@ fn set_strip(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(v) = str_p(&p, "name") {
                 t.name = v.to_string();
             }
-            if let Some(v) = f64_p(&p, "volumeDb") {
-                t.volume_db = v.clamp(FADER_MIN_DB, FADER_MAX_DB);
+            if let Some(v) = f64_p(&p, "volume") {
+                t.volume = v.clamp(FADER_MIN_DB, FADER_MAX_DB);
             }
             if let Some(v) = f64_p(&p, "pan") {
                 t.pan = v.clamp(-100.0, 100.0);
@@ -1116,12 +1116,12 @@ fn gain_targets(s: &Session, p: &Value) -> Vec<kition_film_project::ClipId> {
 pub fn audio_peak(s: &mut Session, p: &Value) -> Result<Value> {
     let clips = gain_targets(s, p);
     let seq = active_seq(s)?;
-    let gain = |c: kition_film_project::ClipId| seq.find_item(c).map(|(_, i)| i.gain_db).unwrap_or(0.0);
+    let gain = |c: kition_film_project::ClipId| seq.find_item(c).map(|(_, i)| i.gain).unwrap_or(0.0);
     let peaks = clip_peaks(s, &clips);
     let max = peaks.iter().map(|(c, pk)| pk + gain(*c)).fold(f64::NEG_INFINITY, f64::max);
     Ok(json!({
-        "peakDb": if max.is_finite() { json!(max) } else { Value::Null },
-        "clips": peaks.iter().map(|(c, pk)| json!({"clip": c.0, "sourcePeakDb": pk, "gainDb": gain(*c)})).collect::<Vec<_>>(),
+        "peak": if max.is_finite() { json!(max) } else { Value::Null },
+        "clips": peaks.iter().map(|(c, pk)| json!({"clip": c.0, "sourcePeak": pk, "gain": gain(*c)})).collect::<Vec<_>>(),
     }))
 }
 
@@ -1137,7 +1137,7 @@ pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
         "set" => clips.iter().map(|c| (*c, db)).collect(),
         "adjust" => {
             let seq = active_seq(s)?;
-            clips.iter().filter_map(|c| seq.find_item(*c).map(|(_, i)| (*c, i.gain_db + db))).collect()
+            clips.iter().filter_map(|c| seq.find_item(*c).map(|(_, i)| (*c, i.gain + db))).collect()
         }
         "normalizeMax" | "normalizeAll" => {
             let peaks = clip_peaks(s, &clips);
@@ -1145,7 +1145,7 @@ pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
                 return Err(bad("clip.audioGain", "no audio clips with audio in the selection"));
             }
             let seq = active_seq(s)?;
-            let gain = |c: kition_film_project::ClipId| seq.find_item(c).map(|(_, i)| i.gain_db).unwrap_or(0.0);
+            let gain = |c: kition_film_project::ClipId| seq.find_item(c).map(|(_, i)| i.gain).unwrap_or(0.0);
             if mode == "normalizeAll" {
                 peaks.iter().map(|(c, pk)| (*c, db - pk)).collect()
             } else {
@@ -1161,14 +1161,14 @@ pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
         for t in q.audio_tracks.iter_mut() {
             for i in t.items.iter_mut() {
                 if let Some((_, g)) = new_gain.iter().find(|(c, _)| *c == i.id) {
-                    i.gain_db = g.clamp(-96.0, 96.0);
-                    applied.push((i.id, i.gain_db));
+                    i.gain = g.clamp(-96.0, 96.0);
+                    applied.push((i.id, i.gain));
                 }
             }
         }
         Ok(applied)
     })?;
-    Ok(json!({"mode": mode, "clips": applied.len(), "gainDb": applied.iter().map(|(c, g)| json!({"clip": c.0, "gainDb": g})).collect::<Vec<_>>()}))
+    Ok(json!({"mode": mode, "clips": applied.len(), "gain": applied.iter().map(|(c, g)| json!({"clip": c.0, "gain": g})).collect::<Vec<_>>()}))
 }
 
 /// Effects panel ▸ Set Selected as Default Transition (video or audio, from the effect's kind).
@@ -1214,7 +1214,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Track Mixer Settings",
             &[],
             None,
-            r#"{"strip":"A1"|"S1"|"Mix"|id,"name":str?,"volumeDb":f64?,"pan":f64?,"muted":bool?,"solo":bool?,"recordArm":bool?,"soloSafe":bool?,"mode":"off|read|latch|touch|write"?,"output":"Mix"|"S1"?,"inputMap":"stereo|left|right|swap|mono"?,"channels":"Mono|Stereo|5.1"?}"#,
+            r#"{"strip":"A1"|"S1"|"Mix"|id,"name":str?,"volume":db?,"pan":f64?,"muted":bool?,"solo":bool?,"recordArm":bool?,"soloSafe":bool?,"mode":"off|read|latch|touch|write"?,"output":"Mix"|"S1"?,"inputMap":"stereo|left|right|swap|mono"?,"channels":"Mono|Stereo|5.1"?}"#,
             has_seq,
             set_strip,
             true,

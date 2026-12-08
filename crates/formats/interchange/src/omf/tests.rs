@@ -58,7 +58,7 @@ fn project() -> (Project, ItemId) {
         align: TransitionAlign::CenterAtCut,
         reverse: false,
     });
-    q.audio_tracks[0].items[0].gain_db = 6.0;
+    q.audio_tracks[0].items[0].gain = 6.0;
     (p, s)
 }
 

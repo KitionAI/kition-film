@@ -597,8 +597,8 @@ export function TimelinePanel(props: TimelinePanelProps) {
       setRenderBar((answer?.segments ?? []).filter((segment) => segment.state === 'yellow' || segment.state === 'red' || segment.state === 'green').map((segment) => ({ start: (segment.start ?? 0) / TICKS_PER_SECOND, end: (segment.end ?? 0) / TICKS_PER_SECOND, state: segment.state as RenderSpan['state'] })))
     })
     const stopMix = media.read(`mix@${revision}`, async () => {
-      const answer = (await query('mixer.inspect')) as { strips?: Array<{ kind?: string; volumeDb?: number }> } | null
-      setMixDb(answer?.strips?.find((strip) => strip.kind === 'mix')?.volumeDb ?? 0)
+      const answer = (await query('mixer.inspect')) as { strips?: Array<{ kind?: string; volume?: number }> } | null
+      setMixDb(answer?.strips?.find((strip) => strip.kind === 'mix')?.volume ?? 0)
     })
     return () => {
       stopBar()

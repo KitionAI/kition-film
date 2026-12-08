@@ -75,7 +75,7 @@ fn project() -> (Project, ItemId) {
         });
     }
     let q = p.sequence_mut(s).unwrap();
-    q.audio_tracks[0].items[1].gain_db = -3.0;
+    q.audio_tracks[0].items[1].gain = -3.0;
     (p, s)
 }
 

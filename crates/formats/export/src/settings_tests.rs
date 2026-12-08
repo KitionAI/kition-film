@@ -283,7 +283,7 @@ fn loudness_normalization_hits_target_and_true_peak() {
         assert!((i - target).abs() < 0.5, "target {target}: measured {i:.2} LUFS");
         assert!(tp <= -0.9, "true peak {tp:.2} dBTP");
         let rep = prog.loudness.lock().unwrap().unwrap();
-        assert!((rep.measured_lufs - (target - rep.gain_db)).abs() < 1e-6);
+        assert!((rep.measured_lufs - (target - rep.gain)).abs() < 1e-6);
     }
     // a target the peaks cannot reach: the limiter holds the true-peak ceiling
     let path = dir.path("hot.wav");

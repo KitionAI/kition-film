@@ -1,7 +1,7 @@
 //! Audio Track Mixer model: automation modes and lanes, sends, submix routing, channel mapping.
 //!
 //! Every audio track, every submix track ([`crate::Sequence::submix_tracks`]) and the Mix (master)
-//! track has a [`MixerStrip`]. Static values stay where they always were (`Track::volume_db`,
+//! track has a [`MixerStrip`]. Static values stay where they always were (`Track::volume`,
 //! `Track::pan`, `Track::muted`, `TrackSend::level_db`, effect parameter values); automation is
 //! keyframes in **sequence time** on top of them:
 //!
@@ -251,7 +251,7 @@ impl Track {
     /// Static (un-automated) value of a lane.
     pub fn lane_static(&self, key: &str) -> Option<f64> {
         match key {
-            LANE_VOLUME => Some(self.volume_db),
+            LANE_VOLUME => Some(self.volume),
             LANE_PAN => Some(self.pan),
             LANE_MUTE => Some(if self.muted { 1.0 } else { 0.0 }),
             k if PAN51_LANES.contains(&k) => self.mixer.lanes.get(k).and_then(|p| p.value.as_f64()).or_else(|| pan51_default(k, self.channels)),
@@ -316,7 +316,7 @@ impl Track {
     /// Set a lane's static value (fader moves in Off/Read mode, or no automation yet).
     pub fn set_lane_static(&mut self, key: &str, v: f64) -> bool {
         match key {
-            LANE_VOLUME => self.volume_db = v.clamp(FADER_MIN_DB, FADER_MAX_DB),
+            LANE_VOLUME => self.volume = v.clamp(FADER_MIN_DB, FADER_MAX_DB),
             LANE_PAN => self.pan = v.clamp(-100.0, 100.0),
             LANE_MUTE => self.muted = v >= 0.5,
             k if PAN51_LANES.contains(&k) => {
@@ -383,7 +383,7 @@ impl crate::Sequence {
     /// The Mix track as a [`Track`] (volume, inserts and mixer state; no clips).
     pub fn master_strip(&self) -> Track {
         let mut m = Track::new(MASTER_STRIP, crate::TrackKind::Audio, "Mix".into());
-        m.volume_db = self.master_volume_db;
+        m.volume = self.master_volume;
         m.effects = self.master_effects.clone();
         m.mixer = self.master_mixer.clone();
         m.channels = self.settings.audio_master;
@@ -403,7 +403,7 @@ impl crate::Sequence {
         if id == MASTER_STRIP {
             let mut m = self.master_strip();
             let r = f(&mut m);
-            self.master_volume_db = m.volume_db;
+            self.master_volume = m.volume;
             self.master_effects = m.effects;
             self.master_mixer = m.mixer;
             return Some(r);
@@ -441,7 +441,7 @@ impl crate::Sequence {
     pub fn master_volume_at(&self, t: Tick) -> f64 {
         match self.master_mixer.lanes.get(LANE_VOLUME) {
             Some(p) if p.is_animated() && self.master_mixer.mode.reads() => p.scalar_at(t),
-            _ => self.master_volume_db,
+            _ => self.master_volume,
         }
     }
 }
@@ -559,7 +559,7 @@ mod tests {
     #[test]
     fn lanes_read_static_and_keyframes() {
         let mut t = tr();
-        t.volume_db = -6.0;
+        t.volume = -6.0;
         assert_eq!(t.lane_value(LANE_VOLUME, Tick(0)), -6.0);
         let p = t.lane_mut(LANE_VOLUME).unwrap();
         p.keyframes.push(Keyframe::new(Tick(0), ParamValue::Float(0.0)));

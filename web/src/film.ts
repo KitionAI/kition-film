@@ -19,12 +19,12 @@ export type FilmClip = {
   /** The clip it is linked to (its video's audio), or null. */
   link: number | null
   enabled: boolean
-  gainDb: number
+  gain: number
   label: string
   selected: boolean
   effects: FilmEffectSummary[]
   /** The Volume effect's level, in dB, which the Volume line shows. */
-  volumeDb: number
+  volume: number
   /** The Volume level's keyframes: timeline time (seconds), media time (ticks), level (dB), in time order. */
   volumeKeys: Array<{ time: number; mediaTime: number; value: number }>
   /** Its time interpolation (`frameSampling`, `frameBlending`, `opticalFlow`), or null when the engine does not say. */
@@ -130,7 +130,7 @@ type InspectedItem = {
   reverse?: boolean
   link?: number | null
   enabled?: boolean
-  gainDb?: number
+  gain?: number
   label?: string
   timeInterpolation?: string
   effects?: Array<{ effect?: string; enabled?: boolean; masks?: number; params?: Record<string, { keyframes?: unknown[]; value?: unknown }> }>
@@ -234,7 +234,7 @@ export function describe(info: KitEngineInfo): FilmInfo {
       reverse: item.reverse ?? false,
       link: item.link ?? null,
       enabled: item.enabled ?? true,
-      gainDb: item.gainDb ?? 0,
+      gain: item.gain ?? 0,
       label: item.label ?? 'violet',
       selected: selection.includes(item.clip ?? -1),
       effects: (item.effects ?? []).map((effect) => ({
@@ -243,7 +243,7 @@ export function describe(info: KitEngineInfo): FilmInfo {
         masks: effect.masks ?? 0,
         keyframed: Object.entries(effect.params ?? {}).filter(([, param]) => (param.keyframes?.length ?? 0) > 0).map(([name]) => name),
       })),
-      volumeDb: floatParam(item.effects?.find((effect) => effect.effect === 'volume')?.params?.level?.value) ?? 0,
+      volume: floatParam(item.effects?.find((effect) => effect.effect === 'volume')?.params?.level?.value) ?? 0,
       volumeKeys: volumeKeysOf(item.effects?.find((effect) => effect.effect === 'volume')?.params?.level?.keyframes, tps),
       timeInterpolation: item.timeInterpolation ?? null,
     })),

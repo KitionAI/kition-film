@@ -65,7 +65,7 @@ fn continuous(a: &TrackItem, b: &TrackItem) -> bool {
         && b.frame_hold.is_none()
         && a.source_out() == b.source_in
         && a.enabled == b.enabled
-        && a.gain_db == b.gain_db
+        && a.gain == b.gain
         && a.effects == b.effects
 }
 

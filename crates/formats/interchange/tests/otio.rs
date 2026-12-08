@@ -169,7 +169,7 @@ fn project() -> (Project, kition_film_project::ItemId) {
         ai.link = None;
         ai.start = Tick(TICKS_PER_SECOND * 3 + TICKS_PER_SECOND / 48_000 * 7);
         ai.duration = Tick(TICKS_PER_SECOND / 48_000 * 33_333);
-        ai.gain_db = 4.5;
+        ai.gain = 4.5;
         q.audio_tracks[1].items.push(ai);
         let (_, it) = q.find_item_mut(v1).unwrap();
         it.label = Label::Teal;
@@ -191,7 +191,7 @@ fn project() -> (Project, kition_film_project::ItemId) {
         n.reverse = true;
         n.speed = 1.5;
         q.video_tracks[1].locked = true;
-        q.audio_tracks[1].volume_db = -3.0;
+        q.audio_tracks[1].volume = -3.0;
         q.markers.push(Marker {
             id: MarkerId(6),
             start: r.tick_of(70),
@@ -225,7 +225,7 @@ fn lossless_roundtrip_with_kition_film_metadata() {
         ps.markers.iter().map(|m| (&m.name, m.start, m.kind, m.color)).collect::<Vec<_>>()
     );
     assert!(qs.video_tracks[1].locked);
-    assert_eq!(qs.audio_tracks[1].volume_db, -3.0);
+    assert_eq!(qs.audio_tracks[1].volume, -3.0);
     // clip-level fields restored exactly
     let (qa, pa) = (&qs.video_tracks[0].items[0], &ps.video_tracks[0].items[0]);
     assert_eq!(format!("{:?}", qa.effects), format!("{:?}", pa.effects)); // NaN auto points compare unequal
@@ -234,7 +234,7 @@ fn lossless_roundtrip_with_kition_film_metadata() {
         qa.markers.iter().map(|m| (&m.name, m.start, m.duration)).collect::<Vec<_>>(),
         pa.markers.iter().map(|m| (&m.name, m.start, m.duration)).collect::<Vec<_>>()
     );
-    assert_eq!(qs.audio_tracks[1].items[0].gain_db, 4.5);
+    assert_eq!(qs.audio_tracks[1].items[0].gain, 4.5);
     assert_eq!(qs.audio_tracks[1].items[0].start, ps.audio_tracks[1].items[0].start);
     assert_eq!(qs.video_tracks[0].transitions[0].effect.effect, "iris_round");
     // media info and generator restored

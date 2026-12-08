@@ -319,7 +319,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       // Keyframes are set through their timeline time, which names them exactly only at normal speed, forward, inside the clip.
       const exact = Math.abs(body.clip.speed - 1) < 1e-9 && !body.clip.reverse && body.clip.volumeKeys.every((key) => key.time >= body.clip.start && key.time <= body.clip.start + body.clip.duration)
       if (!exact) return null
-      const hit = bandHit(body.clip.volumeKeys, body.clip.volumeDb, body.clip.start, body.clip.duration, body.width, body.height, x - body.left, y - body.top)
+      const hit = bandHit(body.clip.volumeKeys, body.clip.volume, body.clip.start, body.clip.duration, body.width, body.height, x - body.left, y - body.top)
       if (!hit || (hit.kind === 'line' && !edgeFree)) return null
       return { body, key: hit.kind === 'key' ? hit.index : null }
     },
@@ -728,7 +728,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
         const t = clip.start + (x - band.body.left) / Math.max(1e-9, layoutNow().pps)
         const key = band.key != null ? clip.volumeKeys[band.key] : undefined
         const around = band.key == null && clip.volumeKeys.length ? keysAround(clip.volumeKeys, t).map((index) => ({ ticks: Math.round(clip.volumeKeys[index].time * scene.tps), value: clip.volumeKeys[index].value })) : []
-        const from = key ? key.value : levelAt(clip.volumeKeys, clip.volumeDb, t)
+        const from = key ? key.value : levelAt(clip.volumeKeys, clip.volume, t)
         current.volume = { clip: clip.id, key: band.key, from, around, origin: key ?? null, token: { merge: `volume-line-${(volumeDrags += 1)}`, begun: false, at: key?.mediaTime }, keyTime: null }
         localSelection.set({ transition: null, keyframe: key ? { clip: clip.id, mediaTime: key.mediaTime } : null })
       }

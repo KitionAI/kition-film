@@ -533,7 +533,7 @@ impl Exporter<'_> {
         if source.key.starts_with("clip:") {
             return None; // rendered: effects baked in
         }
-        let g = c.gain_db;
+        let g = c.gain;
         match param(c, "volume", "level") {
             Some(p) if p.is_animated() => {
                 let speed = if c.speed.abs() > 1e-9 { c.speed.abs() } else { 1.0 };

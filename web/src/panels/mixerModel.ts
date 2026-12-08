@@ -7,10 +7,10 @@ import { FADER_MAX_DB, FADER_MIN_DB, dbToPos, posToDb } from '../timeline/volume
  * and the pan's pointer arithmetic on upstream's taper (`volumeBand.ts` `dbToPos`, `posToDb`).
  */
 
-/** One strip: an audio track (`A1` …) or the Mix. `volumeDb` and `pan` are what plays at the playhead. */
-export type MixerStrip = { ref: string; track: number; name: string; kind: 'audio' | 'mix'; volumeDb: number; pan: number; muted: boolean; solo: boolean }
+/** One strip: an audio track (`A1` …) or the Mix. `volume` and `pan` are what plays at the playhead. */
+export type MixerStrip = { ref: string; track: number; name: string; kind: 'audio' | 'mix'; volume: number; pan: number; muted: boolean; solo: boolean }
 
-type Inspected = { strips?: Array<{ id?: number; ref?: string; name?: string; kind?: string; volumeDb?: number; pan?: number; muted?: boolean; solo?: boolean; at?: { volumeDb?: number; pan?: number } } | null> }
+type Inspected = { strips?: Array<{ id?: number; ref?: string; name?: string; kind?: string; volume?: number; pan?: number; muted?: boolean; solo?: boolean; at?: { volume?: number; pan?: number } } | null> }
 
 /** The audio tracks' strips in track order, then the Mix (submixes are not drawn). */
 export function stripsOf(inspected: unknown): MixerStrip[] {
@@ -18,14 +18,14 @@ export function stripsOf(inspected: unknown): MixerStrip[] {
   const out: MixerStrip[] = []
   for (const strip of strips) {
     if (!strip || (strip.kind !== 'audio' && strip.kind !== 'mix') || typeof strip.ref !== 'string') continue
-    const volumeDb = Number(strip.at?.volumeDb ?? strip.volumeDb ?? 0)
+    const volume = Number(strip.at?.volume ?? strip.volume ?? 0)
     const pan = Number(strip.at?.pan ?? strip.pan ?? 0)
     out.push({
       ref: strip.ref,
       track: Number(strip.id ?? -1),
       name: strip.kind === 'mix' ? 'Mix' : (strip.name ?? strip.ref),
       kind: strip.kind,
-      volumeDb: Number.isFinite(volumeDb) ? volumeDb : 0,
+      volume: Number.isFinite(volume) ? volume : 0,
       pan: Number.isFinite(pan) ? Math.min(100, Math.max(-100, pan)) : 0,
       muted: strip.muted === true,
       solo: strip.solo === true,

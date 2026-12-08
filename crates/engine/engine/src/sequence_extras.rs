@@ -198,7 +198,7 @@ fn normalize_mix(s: &mut Session, p: &Value) -> Result<Value> {
     if !(-96.0..=24.0).contains(&target) {
         return Err(bad("sequence.normalizeMixTrack", "the target must be between -96 and +24 dB"));
     }
-    let before = s.active_sequence().map(|q| q.master_volume_db).unwrap_or(0.0);
+    let before = s.active_sequence().map(|q| q.master_volume).unwrap_or(0.0);
     let first = mix_peak_db(s)?;
     if !first.is_finite() {
         return Err(EngineError::Other("the mix is silent: nothing to normalize".into()));
@@ -211,15 +211,14 @@ fn normalize_mix(s: &mut Session, p: &Value) -> Result<Value> {
             break;
         }
         s.edit_sequence("Normalize Mix Track", |q, _, _| {
-            q.master_volume_db =
-                (q.master_volume_db + delta).clamp(kition_film_project::mixer::FADER_MIN_DB, kition_film_project::mixer::FADER_MAX_DB);
+            q.master_volume = (q.master_volume + delta).clamp(kition_film_project::mixer::FADER_MIN_DB, kition_film_project::mixer::FADER_MAX_DB);
             Ok(())
         })?;
         peak = mix_peak_db(s)?;
     }
     crate::clip_ops::collapse_history(s, history, "Normalize Mix Track");
-    let after = s.active_sequence().map(|q| q.master_volume_db).unwrap_or(0.0);
-    Ok(json!({"peakBeforeDb": first, "peakDb": peak, "gainDb": after - before, "masterVolumeDb": after}))
+    let after = s.active_sequence().map(|q| q.master_volume).unwrap_or(0.0);
+    Ok(json!({"peakBefore": first, "peak": peak, "gain": after - before, "masterVolume": after}))
 }
 
 // ---------------------------------------------------------------------------------------------

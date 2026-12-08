@@ -134,7 +134,7 @@ const ClipWaveform = memo(function ClipWaveform({ media, clip, revision, bodyWid
       return chunks.get(index)
     }
     if (loudest > 0) {
-      const gain = waveformDisplayGain(loudest, clip.gainDb)
+      const gain = waveformDisplayGain(loudest, clip.gain)
       context.fillStyle = color
       const pairsPerSecond = PEAK_RATE / PEAK_SAMPLES
       for (let x = 0; x < width; x += 1) {
@@ -182,7 +182,7 @@ const ClipWaveform = memo(function ClipWaveform({ media, clip, revision, bodyWid
  * never reads (a source time is relative to the clip's start), so a clip a ripple or a preview
  * only moves does not draw its waveform again.
  */
-const waveOf = (clip: FilmClip) => `${clip.item}|${clip.sourceIn}|${clip.sourceOut}|${clip.speed}|${clip.reverse}|${clip.duration}|${clip.gainDb}`
+const waveOf = (clip: FilmClip) => `${clip.item}|${clip.sourceIn}|${clip.sourceOut}|${clip.speed}|${clip.reverse}|${clip.duration}|${clip.gain}`
 
 /** What the Volume line shows of a gesture: the line hovered or dragged, a keyframe hovered or dragged (and where a drag in time has it). */
 export type VolumeShown = { line: boolean; key: number | null; keyTime: number | null }
@@ -197,11 +197,11 @@ const VolumeLine = memo(function VolumeLine({ clip, start, duration, width, heig
   if (!band || width < 2) return null
   // A keyframe dragged in time is drawn where the drag has it.
   const keys = shown?.key != null && shown.keyTime != null ? clip.volumeKeys.map((key, index) => (index === shown.key ? { ...key, time: shown.keyTime! } : key)).sort((a, b) => a.time - b.time) : clip.volumeKeys
-  const points = linePoints(keys, clip.volumeDb, start, duration, width, band)
+  const points = linePoints(keys, clip.volume, start, duration, width, band)
   const path = points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
   const xOf = (t: number) => (duration > 0 ? ((t - start) / duration) * width : 0)
   return (
-    <svg className="film-clip-volume" width={width} height={height} data-hover={shown?.line || undefined} aria-hidden="true" data-kit-ui-id="control:timeline.clip.volume" data-testid={`film-clip-volume-${clip.id}`} data-level={clip.volumeDb.toFixed(2)}>
+    <svg className="film-clip-volume" width={width} height={height} data-hover={shown?.line || undefined} aria-hidden="true" data-kit-ui-id="control:timeline.clip.volume" data-testid={`film-clip-volume-${clip.id}`} data-level={clip.volume.toFixed(2)}>
       <polyline className="film-clip-volume-shadow" points={path} transform="translate(0 1)" />
       <polyline className="film-clip-volume-line" points={path} />
       {keys.map((key, index) => {

@@ -31,7 +31,7 @@ fn the_fixture_loads() {
     let clip = &seq.video_tracks[0].items[0];
     assert_eq!(clip.id, ClipId(29));
     assert_eq!(clip.source_in, Tick(243_675_432_000));
-    assert!(!clip.reverse && clip.link.is_none() && clip.gain_db == 0.0 && !clip.scale_to_frame);
+    assert!(!clip.reverse && clip.link.is_none() && clip.gain == 0.0 && !clip.scale_to_frame);
     assert_eq!(clip.effects.len(), 3);
     assert!(seq.audio_tracks[0].effects.is_empty());
     seq.check().unwrap();

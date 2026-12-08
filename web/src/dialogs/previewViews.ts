@@ -297,7 +297,7 @@ const CLIP_FIELDS: ReadonlyArray<readonly [string, (clip: FilmClip) => unknown]>
   ['enabled', (clip) => clip.enabled],
   ['link', (clip) => clip.link],
   ['name', (clip) => clip.name],
-  ['gain', (clip) => clip.gainDb],
+  ['gain', (clip) => clip.gain],
   ['effects', (clip) => JSON.stringify(clip.effects)],
 ]
 

@@ -10,7 +10,7 @@ async fn writing_automation_holds_the_mode_used_to_sample_preserved_boundaries()
     for change in ["mode", "pan"] {
         let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
         let strip = doc.inspect().unwrap()["sequence"]["audio"][0]["id"].clone();
-        doc.execute("mixer.setStrip", json!({"strip":strip,"volumeDb":-6,"mode":"read"})).unwrap();
+        doc.execute("mixer.setStrip", json!({"strip":strip,"volume":-6,"mode":"read"})).unwrap();
         for (time, value) in [(0, -12), (3 * SECOND, -24)] {
             doc.execute("mixer.setKeyframe", json!({"strip":strip,"time":time,"value":value})).unwrap();
         }

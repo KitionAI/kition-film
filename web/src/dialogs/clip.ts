@@ -240,7 +240,7 @@ export function audioGainParams(draft: Draft, ctx: DialogContext): Params {
 export const audioPeakKey = (revision: number | null, film: Pick<FilmInfo, 'selection'> | null) => `${revision ?? ''}:${(film?.selection ?? []).join(',')}`
 
 /** Peak Amplitude as upstream prints it (`{p:.1} dB`, or — without one). */
-export const peakText = (peakDb: unknown) => (typeof peakDb === 'number' && Number.isFinite(peakDb) ? `${peakDb.toFixed(1)} dB` : '—')
+export const peakText = (peak: unknown) => (typeof peak === 'number' && Number.isFinite(peak) ? `${peak.toFixed(1)} dB` : '—')
 
 /**
  * Clip ▸ Audio Options ▸ Audio Gain… (`audioGain`, upstream `dialogs.rs` `audio_gain`): Set Gain

@@ -1063,8 +1063,8 @@ impl Exp<'_, '_> {
             self.transform(it, seq, &to_local, &mut children);
         }
         if let Some(a) = audio.or((kind == TrackKind::Audio).then_some(it)) {
-            if param_modified(a, "volume", "level") || a.gain_db != 0.0 {
-                let g = a.gain_db;
+            if param_modified(a, "volume", "level") || a.gain != 0.0 {
+                let g = a.gain;
                 children.push(kparam_xml(
                     "adjust-volume",
                     "amount",

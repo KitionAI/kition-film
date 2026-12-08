@@ -29,7 +29,7 @@ async fn gain_holds_linked_audio_assigned_gain_and_allows_its_name() {
             let q = p.sequences().next().unwrap().id;
             let (_, clip) = p.sequence_mut(q).unwrap().find_item_mut(ClipId(audio)).unwrap();
             if related {
-                clip.gain_db = -7.0;
+                clip.gain = -7.0;
             } else {
                 clip.name = "colleague".into();
             }
@@ -80,7 +80,7 @@ async fn deleting_submix_holds_dependent_send_and_allows_unrelated_fader() {
         f.colleague(&[if related {
             ("mixer.setSend", json!({"strip":"A1","send":0,"levelDb":-6}))
         } else {
-            ("mixer.setStrip", json!({"strip":"A1","volumeDb":-6}))
+            ("mixer.setStrip", json!({"strip":"A1","volume":-6}))
         }]);
         {
             use kition_kit::KitDocument;

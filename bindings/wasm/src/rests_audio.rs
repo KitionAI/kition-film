@@ -25,9 +25,7 @@ fn audio_track(session: &Session, value: &Value) -> Option<TrackId> {
 }
 
 fn mixed_track(session: &Session, track: &Track, answer: &mut Under) {
-    answer
-        .premises
-        .push(need(track.id.0, &["volumeDb", "pan", "effects", "props.channels", "props.muted", "props.solo", "props.mixer", "~clipOrder"]));
+    answer.premises.push(need(track.id.0, &["volume", "pan", "effects", "props.channels", "props.muted", "props.solo", "props.mixer", "~clipOrder"]));
     for transition in &track.transitions {
         answer.premises.push(Premise::on(json!(transition.id.0)));
     }
@@ -70,7 +68,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 .fields([
                     "~audioTrackOrder",
                     "~submixTrackOrder",
-                    "sequence.masterVolumeDb",
+                    "sequence.masterVolume",
                     "sequence.masterEffects",
                     "sequence.mixer",
                     "sequence.settings.settings.sampleRate",

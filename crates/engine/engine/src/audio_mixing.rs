@@ -113,8 +113,8 @@ fn clip_json(s: &Session, it: &TrackItem, track: &str) -> Value {
         "track": track,
         "type": it.audio_mixing.as_ref().map(|e| e.kind.id()),
         "settings": it.audio_mixing.as_ref().map(AudioMixing::to_value),
-        "gainDb": it.gain_db,
-        "volumeDb": level,
+        "gain": it.gain,
+        "volume": level,
         "volumeAnimated": it.effect("volume").and_then(|e| e.param("level")).is_some_and(|p| p.is_animated()),
         "effects": it.effects.iter().enumerate().filter(|(_, e)| e.audio_mixing).map(|(i, e)| json!({"index": i, "effect": e.effect, "enabled": e.enabled})).collect::<Vec<_>>(),
     })
@@ -317,7 +317,7 @@ fn auto_match(s: &mut Session, p: &Value) -> Result<Value> {
         let measured = l - current;
         let gain = kition_film_audio_dsp::normalize_gain_db(measured, target);
         matches.push((it.id, measured, target, gain));
-        report.push(json!({"clip": it.id.0, "measuredLufs": measured, "targetLufs": target, "gainDb": gain}));
+        report.push(json!({"clip": it.id.0, "measuredLufs": measured, "targetLufs": target, "gain": gain}));
     }
     if matches.is_empty() {
         return Err(bad(cmd, "no clips with an audio type and audible audio in the selection"));
@@ -328,7 +328,7 @@ fn auto_match(s: &mut Session, p: &Value) -> Result<Value> {
             st.loudness.enabled = true;
             st.loudness.measured_lufs = Some(m.1);
             st.loudness.target_lufs = Some(m.2);
-            st.loudness.gain_db = m.3;
+            st.loudness.gain = m.3;
         }
         Ok(())
     })?;

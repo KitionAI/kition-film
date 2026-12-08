@@ -2688,7 +2688,7 @@ fn build() -> Vec<CommandSpec> {
             "Track Settings",
             [],
             None,
-            r#"{"track":"V1"|id,"locked":bool?,"syncLock":bool?,"enabled":bool?,"muted":bool?,"solo":bool?,"name":str?,"volumeDb":f64?,"pan":f64?}"#,
+            r#"{"track":"V1"|id,"locked":bool?,"syncLock":bool?,"enabled":bool?,"muted":bool?,"solo":bool?,"name":str?,"volume":db?,"pan":f64?}"#,
             has_seq,
             |s, p| {
                 let tr = track_p(s, p, "track", "timeline.setTrack")?.ok_or_else(|| bad("timeline.setTrack", "need `track`"))?;
@@ -2713,8 +2713,8 @@ fn build() -> Vec<CommandSpec> {
                     if let Some(v) = str_p(&p, "name") {
                         t.name = v.to_string();
                     }
-                    if let Some(v) = f64_p(&p, "volumeDb") {
-                        t.volume_db = v;
+                    if let Some(v) = f64_p(&p, "volume") {
+                        t.volume = v;
                     }
                     if let Some(v) = f64_p(&p, "pan") {
                         t.pan = v.clamp(-100.0, 100.0);
@@ -4195,12 +4195,12 @@ pub fn inspect_sequence(s: &Session, id: ItemId, q: &kition_film_project::Sequen
             "items": t.items.iter().map(|i| json!({
                 "clip": i.id.0, "item": i.item.0, "name": i.name, "start": i.start.0, "duration": i.duration.0,
                 "sourceIn": i.source_in.0, "speed": i.speed, "reverse": i.reverse,
-                "end": i.end().0, "sourceOut": i.source_out().0, "gainDb": i.gain_db,
+                "end": i.end().0, "sourceOut": i.source_out().0, "gain": i.gain,
                 "enabled": i.enabled, "link": i.link, "label": i.label.word(), "timeInterpolation": i.time_interpolation.name(),
                 "frameHold": i.frame_hold.map(|t| json!({"mediaTime": t.0, "holdFilters": i.hold_filters})),
                 "effects": i.effects.iter().map(|e| json!({"effect": e.effect, "enabled": e.enabled, "masks": e.masks.len(), "params": e.params.iter().map(|(k, p)| (k.clone(), param_inspect(i, e, k, p))).collect::<serde_json::Map<_, _>>()})).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
-            "volumeDb": (t.kind == TrackKind::Audio).then_some(t.volume_db),
+            "volume": (t.kind == TrackKind::Audio).then_some(t.volume),
             "pan": (t.kind == TrackKind::Audio).then_some(t.pan),
             "transitions": t.transitions.iter().map(|x| json!({"id": x.id.0, "effect": x.effect.effect, "start": x.start.0, "duration": x.duration.0, "from": x.from.map(|c| c.0), "to": x.to.map(|c| c.0), "reverse": x.reverse, "align": edit::transitions::bounds(t, x).map(|b| edit::transitions::alignment(x, b.1, rate.frame_duration()).id()), "params": x.effect.params.iter().map(|(k, v)| (k.clone(), param_value_inspect(&x.effect, k, &v.value))).collect::<serde_json::Map<_, _>>()})).collect::<Vec<_>>(),
         })

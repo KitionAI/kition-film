@@ -772,7 +772,7 @@ async fn mixer_name_time_matrix() {
             });
         }
         let saved = std::fs::read(f.file()).unwrap();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"mixer.setStrip","params":{"strip":"Voice","volumeDb":-6}}]})).await;
+        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"mixer.setStrip","params":{"strip":"Voice","volume":-6}}]})).await;
         counts[0] += 1;
         let valid = if want == 'A' {
             answer.is_ok()

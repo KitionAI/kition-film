@@ -264,7 +264,7 @@ fn strip_field(session: &Session, strip: TrackId, name: &str) -> Option<Premise>
         return Some(content(strip.0, &[name]));
     }
     let name = match name {
-        "volumeDb" => "sequence.masterVolumeDb".to_owned(),
+        "volume" => "sequence.masterVolume".to_owned(),
         "effects" => "sequence.masterEffects".to_owned(),
         "props.channels" => "sequence.settings.settings.audioMaster".to_owned(),
         n if n.starts_with("props.mixer") => format!("sequence.mixer{}", n.strip_prefix("props.mixer").unwrap_or_default()),
@@ -289,7 +289,7 @@ fn lane_fields(session: &Session, under: &mut Under, strip: TrackId, lane: &str)
         let lane_field = if lane.contains('.') { "props.mixer.lanes".to_owned() } else { format!("props.mixer.lanes.{lane}") };
         add_strip(session, under, strip, &lane_field);
         let stat = match lane {
-            "volume" => "volumeDb".to_owned(),
+            "volume" => "volume".to_owned(),
             "pan" => "pan".to_owned(),
             "mute" => "props.muted".to_owned(),
             key if parse_send_lane(key).is_some() => format!("props.mixer.sends.{}", parse_send_lane(key).unwrap_or_default()),
@@ -389,7 +389,7 @@ fn mixer(session: &Session, command: &str, params: &Value) -> Option<Under> {
         "mixer.setStrip" => {
             for (param, field) in [
                 ("name", "props.name"),
-                ("volumeDb", "volumeDb"),
+                ("volume", "volume"),
                 ("pan", "pan"),
                 ("muted", "props.muted"),
                 ("solo", "props.solo"),

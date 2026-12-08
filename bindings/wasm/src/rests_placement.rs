@@ -235,7 +235,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         }
         // Newly created lanes inherit the first audio lane's mixer profile.
         if target && track.kind == TrackKind::Audio && placed.iter().any(|(id, _)| q.track(*id).is_none()) {
-            answer.premises.push(leaf(json!(track.id.0), &["props.channels", "props.enabled", "volumeDb", "pan", "effects"]));
+            answer.premises.push(leaf(json!(track.id.0), &["props.channels", "props.enabled", "volume", "pan", "effects"]));
         }
         let starts = after
             .and_then(|q| q.track(track.id))

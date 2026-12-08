@@ -259,12 +259,12 @@ fn auto_match_hits_the_target_loudness() {
         assert!((got - want).abs() <= 0.5, "mix {got} LUFS, target {want}");
         let st = item(&s, c).audio_mixing.unwrap();
         assert_eq!(st.loudness.target_lufs, Some(want));
-        assert!((item(&s, c).gain_db - st.loudness.gain_db).abs() < 1e-9, "match gain is clip gain");
+        assert!((item(&s, c).gain - st.loudness.gain).abs() < 1e-9, "match gain is clip gain");
         // matching again is stable; switching Loudness off removes the gain
         s.execute("audioMixing.autoMatch", json!({"clips": [c.0]})).unwrap();
         assert!((lufs(&mix(&s, 0, 12 * SR as usize, 48_000)) - want).abs() <= 0.5);
         s.execute("audioMixing.set", json!({"clips": [c.0], "key": "loudness.enabled", "value": false})).unwrap();
-        assert!(item(&s, c).gain_db.abs() < 1e-9);
+        assert!(item(&s, c).gain.abs() < 1e-9);
     }
 }
 
@@ -296,7 +296,7 @@ fn auto_match_measures_a_mono_clip_as_one_channel() {
     assert!((one - want).abs() <= 0.1, "mono clip {one} LUFS, the file reads {want} LUFS");
     assert!((two - one - 3.0103).abs() <= 0.1, "dual mono {two} LUFS should read 3.01 LU above mono {one} LUFS");
     let st = item(&s, mono).audio_mixing.unwrap();
-    assert!((st.loudness.gain_db - (-23.0 - want)).abs() <= 0.1, "match gain {} dB for {want} LUFS", st.loudness.gain_db);
+    assert!((st.loudness.gain - (-23.0 - want)).abs() <= 0.1, "match gain {} dB for {want} LUFS", st.loudness.gain);
     // one picked channel of the stereo file plays on both sides: measured as mono too
     s.execute("clip.audioChannels", json!({"clips": [stereo.0], "channels": [0]})).unwrap();
     let picked = measured(&mut s, stereo);

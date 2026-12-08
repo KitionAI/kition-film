@@ -3,6 +3,7 @@
   "kit": "kit.film",
   "schemaVersion": 1,
   "root": "Project",
+  "units": {"dB": {"description": "Decibels: a level or gain relative to full scale (0 dB is unchanged)."}},
   "types": {
     "SearchPremises": {
       "projected": true,
@@ -237,7 +238,7 @@
         "markers": {"kind":"list","of":"Marker"},
         "masterEffects": {"kind":"list","of":"Effect"},
         "mixer": {"kind":"json","optional":true,"type":"MixerStrip","description":"The master strip; left out while it holds the defaults."},
-        "masterVolumeDb": {"kind":"number","optional":true,"minimum":-96,"maximum":15}
+        "masterVolume": {"kind":"number","unit":"dB","optional":true,"minimum":-96,"maximum":15}
       }
     },
     "CaptionTrack": {
@@ -296,7 +297,7 @@
       },
       "fields": {
         "props": {"kind":"json","optional":true,"type":"TrackProps"},
-        "volumeDb": {"kind":"number","optional":true,"minimum":-96,"maximum":15},
+        "volume": {"kind":"number","unit":"dB","optional":true,"minimum":-96,"maximum":15},
         "pan": {"kind":"number","optional":true,"minimum":-100,"maximum":100},
         "effects": {"kind":"list","of":"Effect"},
         "clips": {"kind":"list","of":"Clip"},
@@ -326,7 +327,7 @@
         "reverse": {"kind":"boolean"},
         "link": {"kind":"string","optional":true},
         "group": {"kind":"string","optional":true},
-        "gain": {"kind":"json","optional":true,"members":{"gainDb":{"kind":"number","description":"Clip gain in decibels."}}},
+        "gain": {"kind":"number","unit":"dB","optional":true,"description":"Clip gain."},
         "markers": {"kind":"list","of":"Marker"},
         "props": {"kind":"json","optional":true,"type":"ClipProps"},
         "effects": {"kind":"list","of":"Effect"},
@@ -392,7 +393,7 @@
             "enabled": {"kind":"boolean"},
             "measuredLufs": {"kind":"number","description":"LUFS.","optional":true},
             "targetLufs": {"kind":"number","description":"LUFS.","optional":true},
-            "gainDb": {"kind":"number","description":"Decibels."}
+            "gain": {"kind":"number","unit":"dB"}
           }
         },
         "repair": {

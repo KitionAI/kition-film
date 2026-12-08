@@ -32,7 +32,7 @@ test('F54 Latch automation holds after release, changes gain at the next touch, 
   await film.command('mixer.recordStop', { time: TICKS / 2 })
   const lanes = (await film.command('mixer.inspect')).strips[0].lanes
   expect((await film.history()).undo).toHaveLength(history.undo.length + 1)
-  for (const [time, value] of [[TICKS / 5, -6], [2 * TICKS / 5, 0]]) expect((await film.command('mixer.inspect', { time })).strips[0].at.volumeDb).toBe(value)
+  for (const [time, value] of [[TICKS / 5, -6], [2 * TICKS / 5, 0]]) expect((await film.command('mixer.inspect', { time })).strips[0].at.volume).toBe(value)
   await film.undo()
   expect((await film.command('mixer.inspect')).strips[0].lanes).toEqual({})
   await film.redo()

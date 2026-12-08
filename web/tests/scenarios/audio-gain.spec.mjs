@@ -47,7 +47,7 @@ test('F36 Audio Gain preview cancels cleanly; committed +6 dB survives history/r
     }
   }
   const after = await film.sequence()
-  expect(clips(after, 'audio')[0].gainDb).toBe(6)
+  expect(clips(after, 'audio')[0].gain).toBe(6)
   expect(clips(after)).toEqual(clips(before))
   expect((await film.history()).undo).toHaveLength(history.undo.length + 1)
   await film.undo()

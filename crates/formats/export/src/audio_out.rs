@@ -20,7 +20,7 @@ use crate::{ExportError, ExportSettings, Result};
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize)]
 pub struct LoudnessReport {
     pub measured_lufs: f64,
-    pub gain_db: f64,
+    pub gain: f64,
 }
 
 pub(crate) struct AudioOut {
@@ -83,9 +83,9 @@ impl AudioOut {
             pos += n as i64;
         }
         let measured = meter.integrated();
-        let gain_db = kition_film_audio_dsp::normalize_gain_db(measured, ln.target_lufs);
-        self.gain = 10f64.powf(gain_db / 20.0) as f32;
-        self.loudness = Some(LoudnessReport { measured_lufs: measured, gain_db });
+        let gain = kition_film_audio_dsp::normalize_gain_db(measured, ln.target_lufs);
+        self.gain = 10f64.powf(gain / 20.0) as f32;
+        self.loudness = Some(LoudnessReport { measured_lufs: measured, gain });
         Ok(())
     }
 

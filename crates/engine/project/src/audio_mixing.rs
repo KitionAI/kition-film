@@ -148,12 +148,12 @@ pub struct Loudness {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_lufs: Option<f64>,
     /// Gain the match applied (dB); part of the clip gain while the section is on.
-    pub gain_db: f64,
+    pub gain: f64,
 }
 
 impl Default for Loudness {
     fn default() -> Self {
-        Loudness { enabled: true, measured_lufs: None, target_lufs: None, gain_db: 0.0 }
+        Loudness { enabled: true, measured_lufs: None, target_lufs: None, gain: 0.0 }
     }
 }
 
@@ -426,12 +426,12 @@ impl AudioMixing {
         self.ducking.against.dedup();
         c(&mut self.pan.value, -100.0, 100.0, 0.0);
         c(&mut self.volume.level_db, -96.0, 15.0, 0.0);
-        c(&mut self.loudness.gain_db, -96.0, 96.0, 0.0);
+        c(&mut self.loudness.gain, -96.0, 96.0, 0.0);
     }
 
     /// Clip gain this state contributes (the Auto-Match gain while Loudness is on).
     pub fn loudness_gain_db(&self) -> f64 {
-        if self.loudness.enabled { self.loudness.gain_db } else { 0.0 }
+        if self.loudness.enabled { self.loudness.gain } else { 0.0 }
     }
     /// Offset this state adds to the Volume level.
     pub fn volume_offset_db(&self) -> f64 {
@@ -588,7 +588,7 @@ pub fn apply(item: &mut TrackItem, old: Option<&AudioMixing>, mt: Tick) {
     let g_old = old.map(AudioMixing::loudness_gain_db).unwrap_or(0.0);
     let g_new = new.as_ref().map(AudioMixing::loudness_gain_db).unwrap_or(0.0);
     if (g_new - g_old).abs() > 1e-12 {
-        item.gain_db = (item.gain_db + g_new - g_old).clamp(-96.0, 96.0);
+        item.gain = (item.gain + g_new - g_old).clamp(-96.0, 96.0);
     }
     let v_old = old.map(AudioMixing::volume_offset_db).unwrap_or(0.0);
     let v_new = new.as_ref().map(AudioMixing::volume_offset_db).unwrap_or(0.0);
@@ -786,7 +786,7 @@ pub fn with_preset(current: Option<&AudioMixing>, preset: &Preset) -> AudioMixin
     if let Some(c) = current.filter(|c| c.kind == preset.kind) {
         s.loudness.measured_lufs = c.loudness.measured_lufs;
         s.loudness.target_lufs = c.loudness.target_lufs;
-        s.loudness.gain_db = c.loudness.gain_db;
+        s.loudness.gain = c.loudness.gain;
         s.volume = c.volume.clone();
         s.mute = c.mute;
     }
@@ -815,7 +815,7 @@ mod tests {
             group: None,
             effects: intrinsic_audio(),
             markers: vec![],
-            gain_db: 0.0,
+            gain: 0.0,
             frame_hold: None,
             scale_to_frame: false,
             audio_mixing: None,
@@ -890,20 +890,20 @@ mod tests {
     #[test]
     fn gain_volume_and_pan_are_deltas() {
         let mut it = clip();
-        it.gain_db = 2.0;
+        it.gain = 2.0;
         let mut s = AudioMixing::new(AudioType::Sfx);
-        s.loudness.gain_db = -5.0;
+        s.loudness.gain = -5.0;
         s.volume = ClipVolume { on: true, level_db: -3.0 };
         s.pan = Pan { enabled: true, value: 40.0 };
         it.audio_mixing = Some(s.clone());
         apply(&mut it, None, Tick::ZERO);
-        assert_eq!(it.gain_db, -3.0);
+        assert_eq!(it.gain, -3.0);
         assert_eq!(it.effect("volume").unwrap().f64_at("level", Tick::ZERO), -3.0);
         assert_eq!(it.effect("panner").unwrap().f64_at("balance", Tick::ZERO), 40.0);
         let old = s.clone();
         it.audio_mixing = None;
         apply(&mut it, Some(&old), Tick::ZERO);
-        assert_eq!(it.gain_db, 2.0);
+        assert_eq!(it.gain, 2.0);
         assert_eq!(it.effect("volume").unwrap().f64_at("level", Tick::ZERO), 0.0);
         assert_eq!(it.effect("panner").unwrap().f64_at("balance", Tick::ZERO), 0.0);
     }

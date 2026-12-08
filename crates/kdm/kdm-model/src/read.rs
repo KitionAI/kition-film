@@ -335,7 +335,7 @@ fn empty_sequence() -> Sequence {
         mark_out: None,
         work_area: None,
         start_timecode: 0,
-        master_volume_db: 0.0,
+        master_volume: 0.0,
         master_effects: Vec::new(),
         master_mixer: Default::default(),
         submix_tracks: Vec::new(),
@@ -419,7 +419,7 @@ fn read_tracks(replica: &Replica, seq_object: &ObjectId, field: &str, known: &Kn
         track.muted = props.muted;
         track.solo = props.solo;
         track.channels = props.channels;
-        track.volume_db = replica.get(&object, "volumeDb")?.as_f64().unwrap_or(0.0);
+        track.volume = replica.get(&object, "volume")?.as_f64().unwrap_or(0.0);
         track.pan = replica.get(&object, "pan")?.as_f64().unwrap_or(0.0);
         track.mixer = props.mixer;
         track.effects = objects::read_effects(replica, &object, "effects")?;
@@ -450,8 +450,7 @@ fn read_clip(replica: &Replica, object: &ObjectId, known: &Known, mint: &mut Min
     let reverse = replica.get(object, "reverse")?.as_bool().unwrap_or(false);
     let link = replica.get(object, "link")?.as_str().and_then(|s| s.parse::<u64>().ok());
     let group = replica.get(object, "group")?.as_str().and_then(|s| s.parse::<u64>().ok());
-    let gain_value = replica.get(object, "gain")?;
-    let gain: props::ClipGain = if gain_value.is_null() { Default::default() } else { crate::big::from_value(gain_value)? };
+    let gain = replica.get(object, "gain")?.as_f64().unwrap_or(0.0);
     let markers = objects::read_markers(replica, object, "markers", &mut |_, stored| mint.data(stored))?;
     let props_value = replica.get(object, "props")?;
     let props: Option<props::ClipProps> = if props_value.is_null() { None } else { Some(crate::big::from_value(props_value)?) };
@@ -472,7 +471,7 @@ fn read_clip(replica: &Replica, object: &ObjectId, known: &Known, mint: &mut Min
         group,
         effects,
         markers,
-        gain_db: gain.gain_db,
+        gain,
         frame_hold: props.as_ref().and_then(|p| p.frame_hold),
         scale_to_frame: props.as_ref().map(|p| p.scale_to_frame).unwrap_or(false),
         audio_mixing: props.as_ref().and_then(|p| p.audio_mixing.clone()),
@@ -541,7 +540,7 @@ fn read_transition(
 }
 
 fn apply_sequence_extras(replica: &Replica, seq_object: &ObjectId, seq: &mut Sequence, mint: &mut Mint) -> KdmResult<()> {
-    seq.master_volume_db = replica.get(seq_object, "masterVolumeDb")?.as_f64().unwrap_or(0.0);
+    seq.master_volume = replica.get(seq_object, "masterVolume")?.as_f64().unwrap_or(0.0);
     seq.master_effects = objects::read_effects(replica, seq_object, "masterEffects")?;
     let mixer_value = replica.get(seq_object, "mixer")?;
     if !mixer_value.is_null() {

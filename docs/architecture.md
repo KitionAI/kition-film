@@ -189,9 +189,9 @@ Track
 ├─ locked, sync lock, targeting, mute/solo/visibility
 ├─ items: Vec<TrackItem>             sorted, never overlapping
 ├─ transitions: Vec<Transition>
-└─ audio: volume_db, pan, effects (mixer inserts), mixer: MixerStrip
+└─ audio: volume, pan, effects (mixer inserts), mixer: MixerStrip
      (automation mode + lanes, sends, output, record arm, solo safe, input map)
-Sequence (audio) ─ submix_tracks: Vec<Track>, master_volume_db / master_effects / master_mixer
+Sequence (audio) ─ submix_tracks: Vec<Track>, master_volume / master_effects / master_mixer
 TrackItem (a clip instance)
 ├─ item: ItemId, start (timeline ticks), source_in (media ticks), duration, speed
 ├─ link group, label, enabled
@@ -231,7 +231,7 @@ interchange formats (EDL, FCP 7 XML, FCPXML, AAF, OMF, OTIO's own members) are w
 Rust values, so their output does not follow from this JSON; OTIO's `kition-film` metadata member
 is this JSON.
 
-- **Form.** Member names are lower camelCase (`frameRate`, `markIn`, `gainDb`, `sourceChannels`);
+- **Form.** Member names are lower camelCase (`frameRate`, `markIn`, `gain`, `sourceChannels`);
   words are lower camelCase (`"chapter"`, `"webLink"`, `"lavender"`, `"frameSampling"`; the
   primaries BT.601 625-line and 525-line are `"bt601Line625"` and `"bt601Line525"`). A value of
   several shapes names its shape by `kind`: a parameter value (`{"kind":"float","value":0.5}`,
@@ -262,7 +262,7 @@ Units:
 | A frame or an item's size, a mask's vertices, feather and expansion, a motion position | pixels of the frame (or the clip, for a mask) |
 | A pixel aspect ratio | `[num, den]` |
 | A sample rate | hertz |
-| Clip gain (`Clip.gain.gainDb`), track and master volume (`volumeDb`, `masterVolumeDb`), send levels, Audio Mixing levels | decibels |
+| Clip gain (`Clip.gain`), track and master volume (`volume`, `masterVolume`), send levels, Audio Mixing levels | decibels |
 | Track and send pan | −100 (left) … 100 (right), the mixer's pan lane unit |
 | Clip speed (`speed`) | a fraction of normal speed, 1 being 100%, negative for reverse |
 | A colour of a matte or a colour parameter (`rgba`) | channels as fractions 0 … 1 |
@@ -395,7 +395,7 @@ Mix:  bus sum → pre-fader inserts → fader → meter → post-fader inserts �
 ```
 
 - **Model** (`project::mixer`). Every audio track, submix and the Mix has a `MixerStrip`. Static
-  values stay in `Track::volume_db`, `pan`, `muted` and the send/effect parameters; automation is
+  values stay in `Track::volume`, `pan`, `muted` and the send/effect parameters; automation is
   keyframes in sequence ticks: lanes `volume`, `pan`, `mute` (hold), `send.<i>.level` in
   `MixerStrip::lanes`, and insert parameters (`fx.<slot>.<param>`) in the effect's own keyframes.
   Up to 5 inserts (`EffectInstance::post_fader` picks the side) and 5 sends per strip. Submixes feed

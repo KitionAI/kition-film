@@ -2735,7 +2735,7 @@ try {
         return (diff?.clips?.changed ?? []).filter((entry) => entry.id === clip).flatMap((entry) => entry.fields ?? [])
       }
       const topStep = async () => (await waitForEngine(page, () => true, { history: true })).history?.undo?.at(-1) ?? null
-      const peakNow = async () => (await person([{ command: 'clip.audioPeak', params: {} }])).completed[0].result?.peakDb ?? null
+      const peakNow = async () => (await person([{ command: 'clip.audioPeak', params: {} }])).completed[0].result?.peak ?? null
       const opacityOf = async (clip) => {
         const effects = (await clipOf(clip))?.effects ?? []
         // inspect() answers a parameter's value as JSON (a number for Opacity).
@@ -3844,7 +3844,7 @@ try {
           expectPreview: async () => {
             const result = (await previewState()).result
             level = { result, line: await kit.getByTestId('film-preview-result').textContent().catch(() => null), play: await kit.getByTestId('film-preview-play').count() }
-            return Math.abs((result?.peakDb ?? 0) + 6) < 0.5 && Number.isFinite(result?.gainDb) && pattern(ztRaw('preview.normalizeGain'), { gain: '[+-]\\d+\\.\\d dB', before: '.+', after: '.+' }, { start: true, end: true }).test(level.line ?? '') && level.play === 1
+            return Math.abs((result?.peak ?? 0) + 6) < 0.5 && Number.isFinite(result?.gain) && pattern(ztRaw('preview.normalizeGain'), { gain: '[+-]\\d+\\.\\d dB', before: '.+', after: '.+' }, { start: true, end: true }).test(level.line ?? '') && level.play === 1
           },
         })
         step('Normalize Mix Track… to −6 dB previews the mix peaking at −6 dB, with Play and the gain it applies in the strip; Cancel leaves the document as it was', normalizeCancel.ok, JSON.stringify({ ...normalizeCancel, level }))

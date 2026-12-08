@@ -268,10 +268,3 @@ pub(crate) struct ClipProps {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub graphic: Option<Box<kition_film_project::GraphicMeta>>,
 }
-
-/// `Clip.gain`: the one scalar the design calls out on its own, left room to grow.
-#[derive(Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-pub(crate) struct ClipGain {
-    pub gain_db: f64,
-}

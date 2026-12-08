@@ -1137,11 +1137,11 @@ impl Exp<'_, '_> {
                 self.close_effect();
             }
         } else {
-            if c.gain_db != 0.0 {
+            if c.gain != 0.0 {
                 self.report.info("clip gain was folded into Audio Levels");
             }
-            if param_modified(c, "volume", "level") || c.gain_db != 0.0 {
-                let g = c.gain_db;
+            if param_modified(c, "volume", "level") || c.gain != 0.0 {
+                let g = c.gain;
                 self.open_effect("Audio Levels", "audiolevels", "audiolevels", "audiolevels", "audio", true);
                 self.float_param(c, "volume", "level", "Level", 0.0, 3.98109, rate, move |v| db_to_gain(v + g), "level");
                 self.close_effect();

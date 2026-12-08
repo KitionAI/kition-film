@@ -37,7 +37,7 @@ fn sequence_inspect_reports_clip_ends_gain_and_marker_comments() {
                 assert_eq!(j["end"].as_i64(), j["start"].as_i64().zip(j["duration"].as_i64()).map(|(a, b)| a + b));
                 assert_eq!(j["end"], c.end().0);
                 assert_eq!(j["sourceOut"], c.source_out().0, "{j}");
-                assert_eq!(j["gainDb"], c.gain_db);
+                assert_eq!(j["gain"], c.gain);
                 // the keys that were there before stay
                 for old in ["item", "name", "start", "duration", "end", "sourceOut", "sourceIn", "speed", "enabled", "link", "label", "effects"] {
                     assert!(j.get(old).is_some(), "{old} is still reported");
@@ -52,7 +52,7 @@ fn sequence_inspect_reports_clip_ends_gain_and_marker_comments() {
                     seen += 1;
                 }
                 if c.id == loud {
-                    assert_eq!(j["gainDb"], -6.5);
+                    assert_eq!(j["gain"], -6.5);
                     seen += 1;
                 }
             }

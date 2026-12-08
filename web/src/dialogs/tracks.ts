@@ -212,9 +212,9 @@ const level = (value: number) => `${value.toFixed(1)} dB`
 
 /** What the strip says of a Normalize Mix Track preview: the gain it applies to the Mix, and the peak before and after (`sequence.normalizeMixTrack`'s answer). */
 export function normalizeLines(result: unknown, t: Translate): string[] {
-  const answer = result as { gainDb?: unknown; peakBeforeDb?: unknown; peakDb?: unknown } | null
-  if (!answer || typeof answer.gainDb !== 'number' || typeof answer.peakBeforeDb !== 'number' || typeof answer.peakDb !== 'number') return []
-  return [t('preview.normalizeGain', { gain: db(answer.gainDb), before: level(answer.peakBeforeDb), after: level(answer.peakDb) })]
+  const answer = result as { gain?: unknown; peakBefore?: unknown; peak?: unknown } | null
+  if (!answer || typeof answer.gain !== 'number' || typeof answer.peakBefore !== 'number' || typeof answer.peak !== 'number') return []
+  return [t('preview.normalizeGain', { gain: db(answer.gain), before: level(answer.peakBefore), after: level(answer.peak) })]
 }
 
 /** Sequence ▸ Normalize Mix Track… (`normalizeMix`): the level the Mix peaks at, −96 to +24 dB (0 dBFS). */

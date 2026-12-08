@@ -60,8 +60,8 @@ fn n14_held_master_fader_cannot_commit_after_project_or_sequence_switch() {
         assert_eq!(run(&mut doc, "history.list", json!({})), history);
         let mix = run(&mut doc, "mixer.inspect", json!({}));
         let master = mix["strips"].as_array().unwrap().iter().find(|strip| strip["ref"] == "Mix").unwrap();
-        assert_eq!(master["volumeDb"], 0.0);
-        assert_eq!(master["at"]["volumeDb"], 0.0, "preview audio must not retain the old held value");
+        assert_eq!(master["volume"], 0.0);
+        assert_eq!(master["at"]["volume"], 0.0, "preview audio must not retain the old held value");
     }
 }
 

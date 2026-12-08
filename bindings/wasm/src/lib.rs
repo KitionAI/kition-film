@@ -839,7 +839,7 @@ impl KitDocument for FilmDocument {
                         if let Some(item) = self.session.state.active_sequence {
                             under.objects.push(json!(item.0));
                             under.premises.push(kition_kit::Premise::on(json!(item.0)).fields([
-                                "sequence.masterVolumeDb",
+                                "sequence.masterVolume",
                                 "sequence.masterEffects",
                                 "sequence.mixer",
                             ]));

@@ -103,7 +103,7 @@ mod tests {
             group: None,
             effects: vec![motion],
             markers: vec![],
-            gain_db: 0.0,
+            gain: 0.0,
             frame_hold: None,
             scale_to_frame: false,
             audio_mixing: None,

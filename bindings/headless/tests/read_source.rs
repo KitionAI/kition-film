@@ -303,7 +303,7 @@ async fn split_media_source_holds_secondary_destinations_and_new_track_templates
                     "track-name" => q.audio_tracks[1].name = "Uncopied lane name".into(),
                     "far-lock" => q.audio_tracks[2].locked = true,
                     "before-primary" => q.audio_tracks.insert(0, Track::new(allocated, TrackKind::Audio, "Before patched destination".into())),
-                    "template-volume" => q.audio_tracks[0].volume_db = -12.0,
+                    "template-volume" => q.audio_tracks[0].volume = -12.0,
                     _ => q.audio_tracks[0].name = "Uncopied template name".into(),
                 }
             });

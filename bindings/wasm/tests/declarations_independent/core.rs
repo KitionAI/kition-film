@@ -1136,7 +1136,7 @@ pub const ROWS: &[Row] = &[
         command: "timeline.setTrack",
         path: "partial",
         resolves: "track Vn/An index or id",
-        reads: "assigned locked,sync_lock,enabled,muted,solo,name,volume_db,pan only; no unrelated track fields",
+        reads: "assigned locked,sync_lock,enabled,muted,solo,name,volume,pan only; no unrelated track fields",
         editor: "part",
         writes: "supplied track fields",
         proof: "crates/engine/engine/src/commands.rs (build: timeline.setTrack); commands.rs (build: effect.toggleAnimation)",

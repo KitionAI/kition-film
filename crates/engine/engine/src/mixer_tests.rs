@@ -68,16 +68,16 @@ impl Session {
 #[test]
 fn strip_settings_undo_redo_and_inspect() {
     let mut s = demo();
-    s.execute("mixer.setStrip", json!({"strip": "A1", "volumeDb": -6.0, "pan": -30.0, "mode": "touch", "recordArm": true, "solo": true})).unwrap();
+    s.execute("mixer.setStrip", json!({"strip": "A1", "volume": -6.0, "pan": -30.0, "mode": "touch", "recordArm": true, "solo": true})).unwrap();
     let t = a1(&s);
-    assert_eq!((t.volume_db, t.pan, t.mixer.mode, t.mixer.record_arm, t.solo), (-6.0, -30.0, AutomationMode::Touch, true, true));
-    s.execute("mixer.setStrip", json!({"strip": "Mix", "volumeDb": -3.0})).unwrap();
-    assert_eq!(s.active_sequence().unwrap().master_volume_db, -3.0);
+    assert_eq!((t.volume, t.pan, t.mixer.mode, t.mixer.record_arm, t.solo), (-6.0, -30.0, AutomationMode::Touch, true, true));
+    s.execute("mixer.setStrip", json!({"strip": "Mix", "volume": -3.0})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().master_volume, -3.0);
     s.execute("edit.undo", json!({})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
-    assert_eq!(a1(&s).volume_db, 0.0);
+    assert_eq!(a1(&s).volume, 0.0);
     s.execute("edit.redo", json!({})).unwrap();
-    assert_eq!(a1(&s).volume_db, -6.0);
+    assert_eq!(a1(&s).volume, -6.0);
     let v = s.execute("mixer.inspect", json!({})).unwrap();
     let strips = v["strips"].as_array().unwrap();
     assert_eq!(strips.last().unwrap()["ref"], "Mix");
@@ -252,9 +252,9 @@ fn read_mode_does_not_record_and_commits_once_without_a_pass() {
     // stopped: a drag is heard live, then committed as one undo step
     let undo0 = s.history.undo.len();
     gesture(&mut s, "A1", &[(0.0, -2.0), (0.0, -4.0), (0.0, -5.0)]);
-    assert_eq!(a1(&s).volume_db, 0.0);
+    assert_eq!(a1(&s).volume, 0.0);
     s.execute("mixer.release", json!({"strip": "A1"})).unwrap();
-    assert_eq!(a1(&s).volume_db, -5.0);
+    assert_eq!(a1(&s).volume, -5.0);
     assert_eq!(s.history.undo.len(), undo0 + 1);
 }
 
@@ -287,26 +287,26 @@ fn audio_gain_modes_and_peak() {
     let clips: Vec<u64> = a1(&s).items.iter().take(3).map(|i| i.id.0).collect();
     s.execute("timeline.select", json!({"clips": clips})).unwrap();
     let pk = s.execute("clip.audioPeak", json!({})).unwrap();
-    let peak = pk["peakDb"].as_f64().unwrap();
+    let peak = pk["peak"].as_f64().unwrap();
     assert!(peak.is_finite() && peak > -60.0, "{pk}");
     // adjust (and the old {db, relative} form)
     s.execute("clip.audioGain", json!({"mode": "adjust", "db": -2.0})).unwrap();
-    assert_eq!(a1(&s).items[0].gain_db, -2.0);
+    assert_eq!(a1(&s).items[0].gain, -2.0);
     s.execute("clip.audioGain", json!({"db": 1.0, "relative": true})).unwrap();
-    assert_eq!(a1(&s).items[0].gain_db, -1.0);
+    assert_eq!(a1(&s).items[0].gain, -1.0);
     s.execute("clip.audioGain", json!({"mode": "set", "db": 3.0})).unwrap();
-    assert!(a1(&s).items.iter().take(3).all(|i| i.gain_db == 3.0));
+    assert!(a1(&s).items.iter().take(3).all(|i| i.gain == 3.0));
     // normalize max peak: the loudest clip lands on the target, the others keep their offsets
     s.execute("clip.audioGain", json!({"mode": "normalizeMax", "db": -1.0})).unwrap();
     let pk = s.execute("clip.audioPeak", json!({})).unwrap();
-    assert!((pk["peakDb"].as_f64().unwrap() + 1.0).abs() < 1e-6, "{pk}");
-    let g: Vec<f64> = a1(&s).items.iter().take(3).map(|i| i.gain_db).collect();
+    assert!((pk["peak"].as_f64().unwrap() + 1.0).abs() < 1e-6, "{pk}");
+    let g: Vec<f64> = a1(&s).items.iter().take(3).map(|i| i.gain).collect();
     assert!(g.windows(2).all(|w| (w[0] - w[1]).abs() < 1e-9), "same adjustment for all: {g:?}");
     // normalize all peaks: every clip on the target
     s.execute("clip.audioGain", json!({"mode": "normalizeAll", "db": -6.0})).unwrap();
     let pk = s.execute("clip.audioPeak", json!({})).unwrap();
     for c in pk["clips"].as_array().unwrap() {
-        let total = c["sourcePeakDb"].as_f64().unwrap() + c["gainDb"].as_f64().unwrap();
+        let total = c["sourcePeak"].as_f64().unwrap() + c["gain"].as_f64().unwrap();
         assert!((total + 6.0).abs() < 1e-6, "{c}");
     }
     assert!(s.execute("clip.audioGain", json!({"mode": "loud"})).is_err());
@@ -322,15 +322,15 @@ fn audio_gain_reports_only_audio_items_it_updates() {
                 let r = s.execute("clip.audioGain", json!({"clips": [target], "mode": mode, "db": -6})).unwrap();
                 let applied = linked || target == 30;
                 assert_eq!(r["clips"], usize::from(applied), "{mode}, target {target}, linked {linked}: {r}");
-                assert_eq!(r["gainDb"], if applied { json!([{"clip": 30, "gainDb": -6.0}]) } else { json!([]) });
+                assert_eq!(r["gain"], if applied { json!([{"clip": 30, "gain": -6.0}]) } else { json!([]) });
                 let q = s.active_sequence().unwrap();
-                assert_eq!(q.find_item(ClipId(29)).unwrap().1.gain_db, 0.0);
-                assert_eq!(q.find_item(ClipId(30)).unwrap().1.gain_db, if applied { -6.0 } else { 0.0 });
+                assert_eq!(q.find_item(ClipId(29)).unwrap().1.gain, 0.0);
+                assert_eq!(q.find_item(ClipId(30)).unwrap().1.gain, if applied { -6.0 } else { 0.0 });
                 if applied {
                     s.execute("edit.undo", json!({})).unwrap();
-                    assert_eq!(s.active_sequence().unwrap().find_item(ClipId(30)).unwrap().1.gain_db, 0.0);
+                    assert_eq!(s.active_sequence().unwrap().find_item(ClipId(30)).unwrap().1.gain, 0.0);
                     s.execute("edit.redo", json!({})).unwrap();
-                    assert_eq!(s.active_sequence().unwrap().find_item(ClipId(30)).unwrap().1.gain_db, -6.0);
+                    assert_eq!(s.active_sequence().unwrap().find_item(ClipId(30)).unwrap().1.gain, -6.0);
                 }
             }
         }
@@ -344,9 +344,9 @@ fn audio_gain_reports_the_clamped_stored_gain() {
             let mut s = demo();
             s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
             let r = s.execute("clip.audioGain", json!({"clips": [30], "mode": mode, "db": db})).unwrap();
-            let stored = s.active_sequence().unwrap().find_item(ClipId(30)).unwrap().1.gain_db;
+            let stored = s.active_sequence().unwrap().find_item(ClipId(30)).unwrap().1.gain;
             assert_eq!(stored, db.clamp(-96.0, 96.0));
-            assert_eq!(r["gainDb"], json!([{"clip": 30, "gainDb": stored}]));
+            assert_eq!(r["gain"], json!([{"clip": 30, "gain": stored}]));
         }
     }
 }

@@ -586,7 +586,7 @@ pub struct TrackItem {
     pub markers: Vec<Marker>,
     /// Clip gain in dB (Audio Gain dialog), separate from the Volume effect.
     #[serde(default)]
-    pub gain_db: f64,
+    pub gain: f64,
     /// Frame hold: media time frozen (Frame Hold Options).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub frame_hold: Option<Tick>,
@@ -809,7 +809,7 @@ pub struct Track {
     /// Audio track channel format.
     pub channels: AudioChannels,
     /// Audio track volume (dB) and pan (-100..100) for the Track Mixer.
-    pub volume_db: f64,
+    pub volume: f64,
     pub pan: f64,
     /// Track-level audio effects (mixer inserts, slots 1–5; `EffectInstance::post_fader` picks the side).
     #[serde(default)]
@@ -833,7 +833,7 @@ impl Track {
             muted: false,
             solo: false,
             channels: AudioChannels::Stereo,
-            volume_db: 0.0,
+            volume: 0.0,
             pan: 0.0,
             effects: Vec::new(),
             mixer: MixerStrip::default(),
@@ -992,7 +992,7 @@ pub struct Sequence {
     pub start_timecode: i64,
     /// Master audio volume (dB).
     #[serde(default)]
-    pub master_volume_db: f64,
+    pub master_volume: f64,
     /// Mix track inserts (`EffectInstance::post_fader` picks the side).
     #[serde(default)]
     pub master_effects: Vec<EffectInstance>,
@@ -1629,7 +1629,7 @@ impl Project {
             mark_out: None,
             work_area: None,
             start_timecode: 0,
-            master_volume_db: 0.0,
+            master_volume: 0.0,
             master_effects: Vec::new(),
             master_mixer: MixerStrip::default(),
             submix_tracks: Vec::new(),
@@ -1736,7 +1736,7 @@ impl Project {
             group: None,
             effects,
             markers: Vec::new(),
-            gain_db: 0.0,
+            gain: 0.0,
             frame_hold: None,
             scale_to_frame: false,
             audio_mixing: None,

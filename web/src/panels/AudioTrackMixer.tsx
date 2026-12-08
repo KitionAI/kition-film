@@ -107,7 +107,7 @@ function Strip({ strip, invoke, feed, playing, phrase }: { strip: MixerStrip; in
     const box = track.current?.getBoundingClientRect()
     return box ? faderDb(box.height, event.clientY - box.top) : 0
   }
-  const shownDb = dragDb ?? strip.volumeDb
+  const shownDb = dragDb ?? strip.volume
   const shownPan = dragPan ?? strip.pan
   const id = strip.ref
   const label = strip.kind === 'mix' ? phrase('Mix') : `${strip.ref} ${strip.name}`
@@ -213,7 +213,7 @@ function Strip({ strip, invoke, feed, playing, phrase }: { strip: MixerStrip; in
                   if (!step) return
                   event.preventDefault()
                   event.stopPropagation()
-                  void invoke('mixer.setValue', { strip: strip.ref, lane: 'volume', value: Math.max(FADER_MIN_DB, Math.round(strip.volumeDb + step)) })
+                  void invoke('mixer.setValue', { strip: strip.ref, lane: 'volume', value: Math.max(FADER_MIN_DB, Math.round(strip.volume + step)) })
                 },
               })}
         >

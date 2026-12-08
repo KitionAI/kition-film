@@ -145,7 +145,7 @@ impl Exp<'_, '_> {
             "label": it.label,
             "settings": s.settings,
             "start_timecode": s.start_timecode,
-            "master_volume_db": s.master_volume_db,
+            "master_volume_db": s.master_volume,
             "master_effects": s.master_effects,
         })
     }
@@ -204,7 +204,7 @@ impl Exp<'_, '_> {
             "enabled": t.enabled,
             "metadata": {"kition-film": {
                 "locked": t.locked, "sync_lock": t.sync_lock, "muted": t.muted, "solo": t.solo,
-                "channels": t.channels, "volume_db": t.volume_db, "pan": t.pan, "effects": t.effects,
+                "channels": t.channels, "volume_db": t.volume, "pan": t.pan, "effects": t.effects,
             }},
         })
     }
@@ -260,7 +260,7 @@ impl Exp<'_, '_> {
         }
         let meta = json!({"kition-film": {
             "label": it.label, "link": it.link, "group": it.group, "effects": it.effects,
-            "gain_db": it.gain_db, "scale_to_frame": it.scale_to_frame, "source_in_ticks": it.source_in.0,
+            "gain_db": it.gain, "scale_to_frame": it.scale_to_frame, "source_in_ticks": it.source_in.0,
             "duration_ticks": it.duration.0,
         }});
         let markers: Vec<Value> = it.markers.iter().map(|m| marker_json(m, rate)).collect();
@@ -448,7 +448,7 @@ impl Imp<'_, '_> {
         let mut seq = empty_sequence(settings);
         if let Some(m) = meta {
             seq.start_timecode = m.get("start_timecode").and_then(Value::as_i64).unwrap_or(0);
-            seq.master_volume_db = m.get("master_volume_db").and_then(Value::as_f64).unwrap_or(0.0);
+            seq.master_volume = m.get("master_volume_db").and_then(Value::as_f64).unwrap_or(0.0);
             seq.master_effects = effects_from(m.get("master_effects")).unwrap_or_default();
         }
         seq.markers = self.markers(stack);
@@ -481,7 +481,7 @@ impl Imp<'_, '_> {
             track.sync_lock = g("sync_lock").unwrap_or(true);
             track.muted = g("muted").unwrap_or(false);
             track.solo = g("solo").unwrap_or(false);
-            track.volume_db = m.get("volume_db").and_then(Value::as_f64).unwrap_or(0.0);
+            track.volume = m.get("volume_db").and_then(Value::as_f64).unwrap_or(0.0);
             track.pan = m.get("pan").and_then(Value::as_f64).unwrap_or(0.0);
             if let Some(c) = m.get("channels").and_then(|c| serde_json::from_value(c.clone()).ok()) {
                 track.channels = c;
@@ -611,7 +611,7 @@ impl Imp<'_, '_> {
             let next = self.b.alloc();
             ti.group = Some(*self.groups.entry(g).or_insert(next));
         }
-        ti.gain_db = m.get("gain_db").and_then(Value::as_f64).unwrap_or(0.0);
+        ti.gain = m.get("gain_db").and_then(Value::as_f64).unwrap_or(0.0);
         ti.scale_to_frame = m.get("scale_to_frame").and_then(Value::as_bool).unwrap_or(false);
         // Exact ticks for sub-frame values (audio) when the rational values were rounded.
         if let Some(s) = m.get("source_in_ticks").and_then(Value::as_i64)
