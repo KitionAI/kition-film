@@ -203,9 +203,9 @@ fn param_id(k: &str) -> &str {
     }
 }
 
-/// JSON value for a property, accepting names for choices ("center", "small caps", "ellipse"…).
+/// JSON value for a property; a choice is its option's word (`center`, `smallCaps`, `ellipse`).
 pub(crate) fn to_param(template: &ParamValue, id: &str, v: &Value) -> Option<ParamValue> {
-    if let (ParamValue::Choice(_), Value::String(name)) = (template, v) {
+    if let (ParamValue::Choice(_), Value::String(word)) = (template, v) {
         let opts: &[&str] = match id {
             "align" => graphic::ALIGN_OPTS,
             "caps" => graphic::CAPS_OPTS,
@@ -213,9 +213,7 @@ pub(crate) fn to_param(template: &ParamValue, id: &str, v: &Value) -> Option<Par
             "shape" => SHAPE_OPTS,
             _ => &[],
         };
-        let n = name.to_ascii_lowercase().replace('_', " ");
-        let n = if n == "centre" { "center".to_string() } else { n };
-        return opts.iter().position(|o| o.to_ascii_lowercase() == n).map(|i| ParamValue::Choice(i as u32));
+        return kition_film_project::option_words(opts).iter().position(|w| w == word).map(|i| ParamValue::Choice(i as u32));
     }
     crate::commands::json_to_param(template, v)
 }

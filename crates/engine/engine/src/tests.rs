@@ -826,7 +826,7 @@ fn set_param_takes_effect_names_and_choice_names() {
     s.execute("effect.apply", json!({"clips": [c], "effect": "Gaussian Blur"})).unwrap();
     s.execute("effect.setParam", json!({"clip": c, "effect": "Gaussian Blur", "param": "blurriness", "value": 12.0})).unwrap();
     s.execute("effect.setParam", json!({"clip": c, "effect": "Gaussian Blur", "param": "dimensions", "value": "Horizontal"})).unwrap();
-    s.execute("effect.setParam", json!({"clip": c, "effect": "opacity", "param": "blend", "value": "Screen"})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c, "effect": "opacity", "param": "blend", "value": "screen"})).unwrap();
     s.execute("effect.toggleAnimation", json!({"clip": c, "effect": "Gaussian Blur", "param": "blurriness"})).unwrap();
     let it = s.active_sequence().unwrap().find_item(kition_film_project::ClipId(c)).unwrap().1.clone();
     let blur = it.effect("gaussian_blur").unwrap();
@@ -918,7 +918,7 @@ fn inspect_answers_json_values_keyframes_holds_and_track_mix() {
     let it = q.video_tracks[0].items[1].clone();
     let c = it.id.0;
     s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "position", "value": [100.0, 200.0]})).unwrap();
-    s.execute("effect.setParam", json!({"clip": c, "effect": "opacity", "param": "blend", "value": 1})).unwrap();
+    s.execute("effect.setParam", json!({"clip": c, "effect": "opacity", "param": "blend", "value": "dissolve"})).unwrap();
     let rate = s.sequence_rate();
     let (t0, t1) = (it.start, it.start + rate.tick_of(12));
     s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 50.0, "time": t0.0})).unwrap();
@@ -942,7 +942,7 @@ fn inspect_answers_json_values_keyframes_holds_and_track_mix() {
     assert_eq!(keys[1]["mediaTime"], json!(it.source_time_at(t1).0));
     assert_eq!(keys[0]["interpolation"], "linear");
     let opacity = effect("opacity");
-    assert_eq!(opacity["params"]["blend"]["value"], json!(1));
+    assert_eq!(opacity["params"]["blend"]["value"], json!("dissolve"));
     assert!(opacity["params"]["blend"]["option"].is_string(), "{opacity}");
     assert!(opacity["params"]["opacity"]["value"].is_number());
     let a1 = &seq["audio"][0];

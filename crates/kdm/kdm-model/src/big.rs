@@ -70,6 +70,18 @@ pub(crate) fn to_value<T: Serialize>(value: T) -> Result<Value, KdmError> {
     serde_json::to_value(value).map(encode).map_err(kdm_err)
 }
 
+/// Reads `value` with `read`, as [`from_value`] reads: as it is, then with its integers beyond
+/// ±2^53 restored.
+pub(crate) fn read_with<T>(value: Value, read: impl Fn(Value) -> Result<T, String>) -> Result<T, KdmError> {
+    match read(value.clone()) {
+        Ok(read) => Ok(read),
+        Err(error) => match decode(&value) {
+            Some(restored) => read(restored).map_err(kdm_err),
+            None => Err(kdm_err(error)),
+        },
+    }
+}
+
 /// Reads what [`to_value`] wrote, with its integers beyond ±2^53 exact.
 pub(crate) fn from_value<T: DeserializeOwned>(value: Value) -> Result<T, KdmError> {
     match serde_json::from_value(value.clone()) {

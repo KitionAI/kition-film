@@ -828,7 +828,7 @@
         },
         "color": {"members":{"value":{"type":"kdm.Color"}}},
         "bool": {"members":{"value":{"kind":"boolean"}}},
-        "choice": {"members":{"index":{"kind":"integer","description":"The index of the chosen entry in the parameter definition’s list.","minimum":0}}},
+        "choice": {"members":{"value":{"kind":"string","description":"The chosen option’s word: its label in the parameter definition’s list in lower camelCase (`screen`, `linearDodgeAdd`, `fromEast`)."}}},
         "text": {
           "members": {
             "text": {

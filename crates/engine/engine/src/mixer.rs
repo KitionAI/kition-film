@@ -752,6 +752,8 @@ fn insert_params(e: &kition_film_project::EffectInstance) -> Value {
     for (k, p) in &e.params {
         let v = match &p.value {
             ParamValue::Bool(b) => json!(b),
+            // A choice reads as its option's word, as mixer.setInsert takes it.
+            ParamValue::Choice(_) => crate::commands::param_json(e.def().and_then(|d| d.param(k)), &p.value),
             v => v.as_f64().map_or(Value::Null, |x| json!(x)),
         };
         m.insert(k.clone(), v);
@@ -810,10 +812,11 @@ fn set_insert(s: &mut Session, p: &Value) -> Result<Value> {
                     {
                         e.params.insert(k.clone(), kition_film_project::Param::new(d.default.clone()));
                     }
+                    let def = e.def().and_then(|d| d.param(k));
                     let par = e.param_mut(k).ok_or_else(|| bad("mixer.setInsert", format!("no parameter `{k}`")))?;
                     par.value = match (&par.value, v) {
                         (ParamValue::Bool(_), Value::Bool(b)) => ParamValue::Bool(*b),
-                        (ParamValue::Choice(_), v) => ParamValue::Choice(v.as_u64().unwrap_or(0) as u32),
+                        (ParamValue::Choice(_), v) => crate::commands::json_to_param_of(&par.value, def, v, "mixer.setInsert")?,
                         (_, v) => ParamValue::Float(v.as_f64().ok_or_else(|| bad("mixer.setInsert", format!("`{k}` needs a number")))?),
                     };
                 }

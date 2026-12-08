@@ -246,12 +246,12 @@ impl FilmDocument {
                         {
                             row["lutLabel"] = json!(kition_film_engine::render::luts::label(Some(&self.session.project), spec));
                         }
-                        row["value"] = param_json(&value);
+                        row["value"] = param_json(Some(param_def), &value);
                         row["keyframes"] = param
                             .keyframes
                             .iter()
                             .map(
-                                |key| json!({ "time": key.time.0, "value": param_json(&key.value), "interpolation": interpolation_name(key.interp) }),
+                                |key| json!({ "time": key.time.0, "value": param_json(Some(param_def), &key.value), "interpolation": interpolation_name(key.interp) }),
                             )
                             .collect();
                         Some(row)
@@ -460,7 +460,7 @@ fn param_schema(def: &ParamDef) -> Value {
         "label": def.label,
         "group": def.group,
         "animatable": def.animatable,
-        "default": param_json(&def.default),
+        "default": param_json(Some(def), &def.default),
     });
     let kind = match &def.kind {
         ParamKind::Float { min, max, soft_min, soft_max, unit, decimals } => {
@@ -480,7 +480,9 @@ fn param_schema(def: &ParamDef) -> Value {
         ParamKind::Color => "color",
         ParamKind::Bool => "bool",
         ParamKind::Choice(choices) => {
+            // The labels the drop-down shows, and in the same order the words its value is.
             row["choices"] = json!(choices);
+            row["words"] = json!(kition_film_engine::project::option_words(choices));
             "choice"
         }
         ParamKind::Angle => "angle",

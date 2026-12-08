@@ -229,6 +229,7 @@ fn control_value(it: &TrackItem, c: &TemplateControl, mt: Tick) -> Value {
         return json!(e.enabled);
     }
     let Some(prm) = e.params.get(&c.param) else { return Value::Null };
+    let def = e.def().and_then(|d| d.param(&c.param));
     match prm.value_at(mt) {
         ParamValue::Text(t) if c.kind == ControlKind::Font => {
             let style = match e.params.get("font_style").map(|p| p.value_at(mt)) {
@@ -242,7 +243,7 @@ fn control_value(it: &TrackItem, c: &TemplateControl, mt: Tick) -> Value {
         ParamValue::Vec2(v) => json!([v.x, v.y]),
         ParamValue::Bool(b) => json!(b),
         ParamValue::Float(f) => json!(f),
-        ParamValue::Choice(c) => json!(c),
+        ParamValue::Choice(index) => def.and_then(|d| d.choice_word(index)).map_or(Value::Null, Value::from),
         _ => Value::Null,
     }
 }

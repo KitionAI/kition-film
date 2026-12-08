@@ -68,6 +68,9 @@ pub enum ParamValueForm {
     Bool {
         value: bool,
     },
+    /// The engine's form of a choice, by the option's index. Stored and read JSON names the
+    /// option's word instead (`{"kind":"choice","value":"screen"}`): [`crate::stored_value`] and
+    /// [`crate::value_from_stored`] map the two through the parameter's definition.
     Choice {
         index: u32,
     },

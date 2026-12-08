@@ -25,7 +25,9 @@ export type EffectParam = {
   softMax?: number
   unit?: string
   decimals?: number
+  /** A choice's labels, and in the same order the words its `value` is and effect.setParam takes. */
   choices?: string[]
+  words?: string[]
   value: unknown
   default?: unknown
   keyframes: EffectKeyframe[]

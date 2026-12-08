@@ -111,7 +111,7 @@ fn typing_coalesces_into_one_undo_step_and_props_set() {
     }
     assert_eq!(s.history.undo.len(), before + 1, "one undo step for the typing session");
     assert_eq!(text_of(&layers(&s, clip)[0]), "Title");
-    s.execute("graphics.set", json!({"clip": clip.0, "props": {"font_style": "Bold", "fontSize": 140, "align": "center", "fill_color": {"rgb": "#FFCC00"}, "stroke": true, "caps": "small caps"}})).unwrap();
+    s.execute("graphics.set", json!({"clip": clip.0, "props": {"font_style": "Bold", "fontSize": 140, "align": "center", "fill_color": {"rgb": "#FFCC00"}, "stroke": true, "caps": "smallCaps"}})).unwrap();
     let l = &layers(&s, clip)[0];
     let LayerContent::Text(t) = &l.content else { panic!() };
     assert_eq!((t.style.as_str(), t.size, t.align, t.caps), ("Bold", 140.0, 1, 2));

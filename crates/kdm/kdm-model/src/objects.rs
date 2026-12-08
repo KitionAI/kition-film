@@ -159,7 +159,12 @@ pub(crate) fn effect_registers(effect: &EffectInstance) -> KdmResult<Map<String,
 
 /// An effect's parameters, by parameter id, as the `params` map holds them.
 pub(crate) fn effect_params(effect: &EffectInstance) -> KdmResult<BTreeMap<String, Value>> {
-    effect.params.iter().map(|(name, param)| Ok((name.clone(), to_value(param)?))).collect()
+    effect.params.iter().map(|(name, param)| Ok((name.clone(), Value::Object(param_registers(param_def(effect, name), param)?)))).collect()
+}
+
+/// The definition of parameter `name` of `effect`, which maps a choice to its option's word.
+pub(crate) fn param_def(effect: &EffectInstance, name: &str) -> Option<&'static kition_film_project::ParamDef> {
+    kition_film_project::find_effect(&effect.effect).and_then(|def| def.param(name))
 }
 
 /// The effect as one comparable value (registers and parameters), as this crate writes it: an
@@ -169,9 +174,9 @@ pub(crate) fn effect_value(effect: &EffectInstance) -> KdmResult<Value> {
 }
 
 /// A parameter's registers (`value`, and `keyframes` when it has any), as its `Param` object
-/// holds them.
-pub(crate) fn param_registers(param: &Param) -> KdmResult<Map<String, Value>> {
-    Ok(object_of(to_value(param)?))
+/// holds them: a choice by its option's word (`def`, the parameter's definition).
+pub(crate) fn param_registers(def: Option<&kition_film_project::ParamDef>, param: &Param) -> KdmResult<Map<String, Value>> {
+    Ok(object_of(crate::big::encode(kition_film_project::stored_param(def, param))))
 }
 
 /// The `value` of a text parameter whose text is kept in the `Param` object's `text` field.
@@ -201,8 +206,8 @@ pub(crate) fn stored_param_registers(tx: &Tx<'_>, object: &ObjectId) -> KdmResul
     Ok(fields)
 }
 
-fn create_param(tx: &mut Tx<'_>, name: &str, param: &Param) -> KdmResult<ObjectId> {
-    let mut fields = param_registers(param)?;
+fn create_param(tx: &mut Tx<'_>, def: Option<&kition_film_project::ParamDef>, name: &str, param: &Param) -> KdmResult<ObjectId> {
+    let mut fields = param_registers(def, param)?;
     let title = (name == "text").then(|| text_of(&fields["value"])).flatten().map(str::to_owned);
     if title.is_some() {
         fields.insert("value".into(), text_kept_apart());
@@ -232,7 +237,7 @@ pub(crate) fn param_objects(tx: &Tx<'_>, effect: &ObjectId) -> KdmResult<BTreeMa
 pub(crate) fn create_effect(tx: &mut Tx<'_>, effect: &EffectInstance) -> KdmResult<ObjectId> {
     let object = tx.create("Effect", effect_registers(effect)?)?;
     for (name, param) in &effect.params {
-        let child = create_param(tx, name, param)?;
+        let child = create_param(tx, param_def(effect, name), name, param)?;
         tx.map_set(&object, "params", name, json!(child.as_str()))?;
     }
     Ok(object)
@@ -245,11 +250,12 @@ pub(crate) fn update_effect(tx: &mut Tx<'_>, object: &ObjectId, before: &EffectI
     let mut wrote = set_changed(tx, object, &effect_registers(before)?, &effect_registers(after)?)?;
     let held = param_objects(tx, object)?;
     for (name, param) in &after.params {
-        let mut new = param_registers(param)?;
+        let def = param_def(after, name);
+        let mut new = param_registers(def, param)?;
         match held.get(name) {
             Some(child) => {
                 let mut old = match before.params.get(name) {
-                    Some(old) => param_registers(old)?,
+                    Some(old) => param_registers(def, old)?,
                     None => stored_param_registers(tx, child)?,
                 };
                 if name == "text"
@@ -270,7 +276,7 @@ pub(crate) fn update_effect(tx: &mut Tx<'_>, object: &ObjectId, before: &EffectI
                 }
             }
             None => {
-                let child = create_param(tx, name, param)?;
+                let child = create_param(tx, def, name, param)?;
                 tx.map_set(object, "params", name, json!(child.as_str()))?;
                 wrote = true;
             }
@@ -287,7 +293,7 @@ pub(crate) fn update_effect(tx: &mut Tx<'_>, object: &ObjectId, before: &EffectI
 }
 
 /// Reads a `Param` object.
-fn read_param(replica: &Replica, object: &ObjectId) -> KdmResult<Param> {
+fn read_param(replica: &Replica, def: Option<&kition_film_project::ParamDef>, object: &ObjectId) -> KdmResult<Param> {
     let mut fields = Map::new();
     let value = with_text(replica.get(object, "value")?, || replica.text(object, "text"))?;
     fields.insert("value".into(), value);
@@ -295,7 +301,7 @@ fn read_param(replica: &Replica, object: &ObjectId) -> KdmResult<Param> {
     if !keyframes.is_null() {
         fields.insert("keyframes".into(), keyframes);
     }
-    crate::big::from_value(Value::Object(fields))
+    crate::big::read_with(Value::Object(fields), |json| kition_film_project::param_from_stored(def, json))
 }
 
 /// Reads an `Effect` object. A parameter that does not read as one is an error, never dropped.
@@ -307,7 +313,8 @@ pub(crate) fn read_effect(replica: &Replica, object: &ObjectId) -> KdmResult<Eff
         if !replica.exists(&child) {
             continue;
         }
-        params.insert(name, read_param(replica, &child)?);
+        let param = read_param(replica, kition_film_project::find_effect(&def).and_then(|d| d.param(&name)), &child)?;
+        params.insert(name, param);
     }
     let masks = match replica.get(object, "masks")? {
         Value::Null => Vec::new(),

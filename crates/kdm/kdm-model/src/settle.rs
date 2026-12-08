@@ -46,9 +46,10 @@ pub fn settle_batch(tx: &mut Tx<'_>) -> Result<(), KdmError> {
         let def = tx.get(&object, "def")?.as_str().unwrap_or_default().to_owned();
         let mut params = Vec::new();
         for (name, child) in crate::objects::param_objects(tx, &object)? {
+            let param_def = kition_film_project::find_effect(&def).and_then(|d| d.param(&name));
             let before = crate::objects::stored_param_registers(tx, &child)?;
-            let param: Param = crate::big::from_value(Value::Object(before.clone()))?;
-            let after = crate::objects::param_registers(&param)?;
+            let param: Param = crate::big::read_with(Value::Object(before.clone()), |json| kition_film_project::param_from_stored(param_def, json))?;
+            let after = crate::objects::param_registers(param_def, &param)?;
             for (field, value) in &after {
                 if before.get(field) != Some(value) {
                     tx.set(&child, field, value.clone())?;

@@ -3415,16 +3415,16 @@ pub(crate) fn check_scale_width(e: &kition_film_project::EffectInstance, pid: &s
     Ok(())
 }
 
-/// [`json_to_param`] for a parameter with definition `def`: a choice may also be given by its
-/// option's name (`"Screen"`, any case). An unknown option is an error naming the options.
+/// [`json_to_param`] for a parameter with definition `def`: a choice is given by its option's word
+/// (`"screen"`, as reads give it); anything else is an error naming the words.
 pub(crate) fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_project::ParamDef>, v: &Value, cmd: &str) -> Result<ParamValue> {
-    if let (ParamValue::Choice(_), Some(kition_film_project::ParamKind::Choice(options))) = (template, def.map(|d| &d.kind)) {
-        let index = match v {
-            Value::String(name) => options.iter().position(|o| o.eq_ignore_ascii_case(name.trim())),
-            Value::Number(n) => n.as_u64().filter(|i| (*i as usize) < options.len()).map(|i| i as usize),
-            _ => None,
-        };
-        return index.map(|i| ParamValue::Choice(i as u32)).ok_or_else(|| bad(cmd, format!("`{v}` is not one of {}", options.join(", "))));
+    if let (ParamValue::Choice(_), Some(def)) = (template, def) {
+        let words = def.kind.option_words().unwrap_or_default();
+        return v
+            .as_str()
+            .and_then(|word| def.choice_index(word).ok())
+            .map(ParamValue::Choice)
+            .ok_or_else(|| bad(cmd, format!("`value` of `{}` is one of {}, got {v}", def.id, words.join(", "))));
     }
     json_to_param(template, v).ok_or_else(|| {
         let form = match template {
@@ -3432,7 +3432,7 @@ pub(crate) fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_p
             ParamValue::Float(_) => "a number",
             ParamValue::Vec2(_) => "[x, y]",
             ParamValue::Bool(_) => "true or false",
-            ParamValue::Choice(_) => "one of the options",
+            ParamValue::Choice(_) => "one of the option words",
             ParamValue::Text(_) => "a string",
             ParamValue::Path(_) => "a mask path",
             ParamValue::Curve(_) => "curve points [[x, y], …]",
@@ -3450,7 +3450,8 @@ pub(crate) fn json_to_param(template: &ParamValue, v: &Value) -> Option<ParamVal
         }
         ParamValue::Color(_) => ParamValue::Color(kition_film_color::kdm::param(v).ok()?),
         ParamValue::Bool(_) => ParamValue::Bool(v.as_bool()?),
-        ParamValue::Choice(_) => ParamValue::Choice(v.as_u64()? as u32),
+        // A choice is its option's word: only its definition reads it ([`json_to_param_of`]).
+        ParamValue::Choice(_) => return None,
         ParamValue::Text(_) => ParamValue::Text(v.as_str()?.to_string()),
         ParamValue::Path(_) => ParamValue::Path(crate::masks::path_from_json(v)?),
         ParamValue::Curve(_) => ParamValue::Curve(v.as_array()?.iter().filter_map(|p| Some([p.get(0)?.as_f64()?, p.get(1)?.as_f64()?])).collect()),
@@ -3776,10 +3777,11 @@ fn list_effects(p: &Value) -> Value {
 
 fn param_info(p: &kition_film_project::ParamDef) -> Value {
     use kition_film_project::ParamKind as K;
-    let mut j = json!({"id": p.id, "label": p.label, "animatable": p.animatable, "default": serde_json::to_value(&p.default).unwrap_or_default()});
+    let mut j = json!({"id": p.id, "label": p.label, "animatable": p.animatable, "default": p.stored_value(&p.default)});
     let ty = match &p.kind {
         K::Choice(opts) => {
-            j["options"] = json!(opts);
+            let words = kition_film_project::option_words(opts);
+            j["options"] = json!(opts.iter().zip(words).map(|(label, word)| json!({"value": word, "label": label})).collect::<Vec<_>>());
             "choice"
         }
         K::Float { min, max, unit, .. } => {
@@ -3802,34 +3804,16 @@ fn param_info(p: &kition_film_project::ParamDef) -> Value {
     j
 }
 
-/// The index of choice `name` in `opts` (case-insensitive). Directions also take where the picture
-/// moves (`left` = "From East", `right` = "From West", `up` = "From South", `down` = "From North")
-/// and compass names (`east` = "From East").
-fn choice_index(opts: &[&str], name: &str) -> Option<usize> {
-    if let Some(i) = opts.iter().position(|o| o.eq_ignore_ascii_case(name)) {
-        return Some(i);
-    }
-    if opts != kition_film_project::vtransition::DIR_OPTS {
-        return None;
-    }
-    let from = match name.trim().to_ascii_lowercase().as_str() {
-        "left" | "east" | "fromeast" | "from_east" => "From East",
-        "right" | "west" | "fromwest" | "from_west" => "From West",
-        "up" | "south" | "fromsouth" | "from_south" => "From South",
-        "down" | "north" | "fromnorth" | "from_north" => "From North",
-        _ => return None,
-    };
-    opts.iter().position(|o| *o == from)
+/// The index of the option whose word is `word` (exactly: one word per option, no other names).
+fn choice_index(opts: &[&str], word: &str) -> Option<usize> {
+    kition_film_project::option_words(opts).iter().position(|w| w == word)
 }
 
 /// What a parameter accepts, in words for agents ("number 0–100 %, or true/false").
 fn param_accepts(p: &kition_film_project::ParamDef) -> String {
     use kition_film_project::ParamKind as K;
     match &p.kind {
-        K::Choice(opts) if *opts == kition_film_project::vtransition::DIR_OPTS => {
-            format!("one of {opts:?} or its index, or left / right / up / down (where the picture moves)")
-        }
-        K::Choice(opts) => format!("one of {opts:?} or its index"),
+        K::Choice(opts) => format!("one of {:?}", kition_film_project::option_words(opts)),
         K::Float { min, max, unit, .. } => {
             let unit = if unit.is_empty() { String::new() } else { format!(" {unit}") };
             format!("number {min}–{max}{unit} (clamped), or true / false (default amount / off)")
@@ -3845,8 +3829,8 @@ fn param_accepts(p: &kition_film_project::ParamDef) -> String {
     }
 }
 
-/// Set transition parameters from a JSON object (`{"direction": 1}` or `{"direction": "From East"}`,
-/// colours as `kdm.Color`, points as `[x,y]`). Floats are clamped to their range.
+/// Set transition parameters from a JSON object (a choice by its option's word, `{"direction":
+/// "fromEast"}`, colours as `kdm.Color`, points as `[x,y]`). Floats are clamped to their range.
 pub(crate) fn set_transition_params(e: &mut kition_film_project::EffectInstance, params: &Value, cmd: &str) -> Result<()> {
     use kition_film_project::{ParamKind as K, ParamValue as V};
     let Some(obj) = params.as_object() else { return Err(bad(cmd, "`params` must be an object")) };
@@ -3854,11 +3838,12 @@ pub(crate) fn set_transition_params(e: &mut kition_film_project::EffectInstance,
     for (k, v) in obj {
         let pd = def.param(k).ok_or_else(|| bad(cmd, format!("`{}` has no param `{k}`", def.name)))?;
         let val = match (&pd.kind, v) {
-            (K::Choice(opts), Value::String(sv)) => V::Choice(choice_index(opts, sv).ok_or_else(|| {
-                let short =
-                    if *opts == kition_film_project::vtransition::DIR_OPTS { " (or left, right, up, down: where the picture moves)" } else { "" };
-                bad(cmd, format!("`{k}` must be one of {opts:?}{short}"))
-            })? as u32),
+            (K::Choice(opts), v) => V::Choice(
+                v.as_str()
+                    .and_then(|word| choice_index(opts, word))
+                    .ok_or_else(|| bad(cmd, format!("`{k}` is one of {:?}, got {v}", kition_film_project::option_words(opts))))?
+                    as u32,
+            ),
             // on / off for an amount: on is the default amount (the full amount when that is 0)
             (K::Float { min, max, .. }, Value::Bool(on)) => {
                 let d = pd.default.as_f64().filter(|d| *d > *min).unwrap_or(*max);
@@ -4147,15 +4132,16 @@ pub fn inspect_project(s: &Session) -> Value {
 
 /// A parameter value as the commands take it back (`effect.setParam` `value`): a number, `[x,
 /// y]` (an automatic coordinate is `null`), a `kdm.Color` (`{"rgb": "#rrggbb"}`), a bool,
-/// a choice index, a string, curve points `[[x, y], …]`, or a mask path.
-pub fn param_json(value: &ParamValue) -> Value {
+/// a choice's option word (by the parameter's definition `def`), a string, curve points
+/// `[[x, y], …]`, or a mask path.
+pub fn param_json(def: Option<&kition_film_project::ParamDef>, value: &ParamValue) -> Value {
     let number = |n: f64| if n.is_finite() { json!(n) } else { Value::Null };
     match value {
         ParamValue::Float(n) => number(*n),
         ParamValue::Vec2(point) => json!([number(point.x), number(point.y)]),
         ParamValue::Color(color) => kition_film_color::kdm::json(*color),
         ParamValue::Bool(on) => json!(on),
-        ParamValue::Choice(index) => json!(index),
+        ParamValue::Choice(index) => def.and_then(|def| def.choice_word(*index)).map_or_else(|| json!(index), Value::from),
         ParamValue::Text(text) => json!(text),
         ParamValue::Curve(points) => points.iter().map(|[x, y]| json!([x, y])).collect(),
         ParamValue::Path(path) => crate::masks::path_to_json(path),
@@ -4188,9 +4174,9 @@ pub fn timeline_time_of(it: &kition_film_project::TrackItem, mt: Tick) -> Tick {
 }
 
 /// A parameter's value as `inspect` answers it: `{value}` as the commands take it
-/// ([`param_json`]), and a choice also names its `option`.
+/// ([`param_json`]: a choice's option word), and a choice also names its `option` (the label).
 fn param_value_inspect(e: &kition_film_project::EffectInstance, id: &str, value: &ParamValue) -> Value {
-    let mut out = json!({ "value": param_json(value) });
+    let mut out = json!({ "value": param_json(e.def().and_then(|d| d.param(id)), value) });
     if let (ParamValue::Choice(i), Some(kition_film_project::ParamKind::Choice(options))) =
         (value, e.def().and_then(|d| d.param(id)).map(|d| &d.kind))
         && let Some(name) = options.get(*i as usize)
@@ -4211,7 +4197,7 @@ fn param_inspect(it: &kition_film_project::TrackItem, e: &kition_film_project::E
             json!({
                 "mediaTime": k.time.0,
                 "time": timeline_time_of(it, k.time).0,
-                "value": param_json(&k.value),
+                "value": param_json(e.def().and_then(|d| d.param(id)), &k.value),
                 "interpolation": interpolation_name(k.interp),
             })
         })

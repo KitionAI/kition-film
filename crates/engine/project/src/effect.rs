@@ -101,8 +101,122 @@ impl EffectDef {
     }
 }
 
+/// The word a choice option is stored, taken and read as: its label in lower camelCase
+/// (`Linear Dodge (Add)` is `linearDodgeAdd`, `From East` is `fromEast`, `60 Hz` is `60Hz`).
+pub fn option_word(label: &str) -> String {
+    let mut out = String::new();
+    for (i, part) in label.split(|c: char| !c.is_ascii_alphanumeric()).filter(|part| !part.is_empty()).enumerate() {
+        if i == 0 {
+            out.push_str(&part.to_ascii_lowercase());
+        } else {
+            let mut chars = part.chars();
+            out.extend(chars.next().map(|c| c.to_ascii_uppercase()));
+            out.push_str(chars.as_str());
+        }
+    }
+    out
+}
+
+/// The words of a choice's options ([`option_word`] of each label, in order); an option whose word
+/// is empty or already taken is `option<n>` (n from 1).
+pub fn option_words(options: &[&str]) -> Vec<String> {
+    let mut words: Vec<String> = Vec::with_capacity(options.len());
+    for (i, label) in options.iter().enumerate() {
+        let word = option_word(label);
+        words.push(if word.is_empty() || words.contains(&word) { format!("option{}", i + 1) } else { word });
+    }
+    words
+}
+
+impl ParamKind {
+    /// A choice's option words ([`option_words`]); `None` for other kinds.
+    pub fn option_words(&self) -> Option<Vec<String>> {
+        match self {
+            ParamKind::Choice(options) => Some(option_words(options)),
+            _ => None,
+        }
+    }
+}
+
+impl ParamDef {
+    /// The word of option `index` of a choice parameter.
+    pub fn choice_word(&self, index: u32) -> Option<String> {
+        self.kind.option_words()?.into_iter().nth(index as usize)
+    }
+
+    /// The option a word names, as an index. An unknown word is an error naming the words.
+    pub fn choice_index(&self, word: &str) -> Result<u32, String> {
+        let words = self.kind.option_words().ok_or_else(|| format!("`{}` is not a choice", self.id))?;
+        words
+            .iter()
+            .position(|w| w == word)
+            .map(|i| i as u32)
+            .ok_or_else(|| format!("`{word}` is not an option of `{}`; one of {}", self.id, words.join(", ")))
+    }
+
+    /// A value as stored and read ([`crate::ParamValue`]'s JSON): a choice is `{"kind": "choice",
+    /// "value": <option word>}`.
+    pub fn stored_value(&self, value: &ParamValue) -> serde_json::Value {
+        stored_value(Some(self), value)
+    }
+}
+
+/// [`ParamValue`]'s JSON as a project stores it and reads answer it. A choice needs its
+/// parameter's definition `def`: `{"kind": "choice", "value": "<option word>"}`; without one (or
+/// for an index beyond the options) it keeps the engine's index form, which no read takes back.
+pub fn stored_value(def: Option<&ParamDef>, value: &ParamValue) -> serde_json::Value {
+    let mut json = serde_json::to_value(value).unwrap_or_default();
+    if let ParamValue::Choice(index) = value
+        && let Some(word) = def.and_then(|def| def.choice_word(*index))
+    {
+        json = serde_json::json!({ "kind": "choice", "value": word });
+    }
+    json
+}
+
+/// [`stored_value`]'s inverse: a choice by its option's word. A choice stored by an index, or by a
+/// word that is not an option of `def`, is an error naming the words.
+pub fn value_from_stored(def: Option<&ParamDef>, mut json: serde_json::Value) -> Result<ParamValue, String> {
+    if json["kind"] == "choice" {
+        let def = def.ok_or("a choice needs its parameter's definition")?;
+        let word = json["value"]
+            .as_str()
+            .ok_or_else(|| format!("`{}` is stored as its option's word ({{\"kind\": \"choice\", \"value\": \"<word>\"}}), got {json}", def.id))?;
+        let index = def.choice_index(word)?;
+        json = serde_json::json!({ "kind": "choice", "index": index });
+    }
+    serde_json::from_value(json).map_err(|e| e.to_string())
+}
+
+/// A parameter (value and keyframes) as stored: each value as [`stored_value`].
+pub fn stored_param(def: Option<&ParamDef>, param: &Param) -> serde_json::Value {
+    let mut json = serde_json::to_value(param).unwrap_or_default();
+    json["value"] = stored_value(def, &param.value);
+    if let Some(keys) = json.get_mut("keyframes").and_then(serde_json::Value::as_array_mut) {
+        for (key, keyframe) in keys.iter_mut().zip(&param.keyframes) {
+            key["value"] = stored_value(def, &keyframe.value);
+        }
+    }
+    json
+}
+
+/// [`stored_param`]'s inverse.
+pub fn param_from_stored(def: Option<&ParamDef>, mut json: serde_json::Value) -> Result<Param, String> {
+    let value = value_from_stored(def, json["value"].take())?;
+    if let Some(keys) = json.get_mut("keyframes").and_then(serde_json::Value::as_array_mut) {
+        for key in keys.iter_mut() {
+            let stored = key["value"].take();
+            key["value"] = serde_json::to_value(value_from_stored(def, stored)?).map_err(|e| e.to_string())?;
+        }
+    }
+    json["value"] = serde_json::to_value(value).map_err(|e| e.to_string())?;
+    serde_json::from_value(json).map_err(|e| e.to_string())
+}
+
+/// An effect instance on a clip, track or graphic. Its JSON stores each choice parameter by its
+/// option's word ([`stored_param`]), mapped through the effect's definition.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", into = "EffectInstanceForm", try_from = "EffectInstanceForm")]
 pub struct EffectInstance {
     pub effect: String,
     pub enabled: bool,
@@ -119,6 +233,60 @@ pub struct EffectInstance {
     /// ([`crate::graphic_design::LayerExtra`]). Schema v12.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layer: Option<Box<crate::graphic_design::LayerExtra>>,
+}
+
+/// [`EffectInstance`] as stored: its parameters as [`stored_param`] gives them.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EffectInstanceForm {
+    effect: String,
+    enabled: bool,
+    params: BTreeMap<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    masks: Vec<Mask>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    post_fader: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    audio_mixing: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    layer: Option<Box<crate::graphic_design::LayerExtra>>,
+}
+
+impl From<EffectInstance> for EffectInstanceForm {
+    fn from(e: EffectInstance) -> Self {
+        let def = find_effect(&e.effect);
+        let params = e.params.iter().map(|(id, param)| (id.clone(), stored_param(def.and_then(|d| d.param(id)), param))).collect();
+        EffectInstanceForm {
+            effect: e.effect,
+            enabled: e.enabled,
+            params,
+            masks: e.masks,
+            post_fader: e.post_fader,
+            audio_mixing: e.audio_mixing,
+            layer: e.layer,
+        }
+    }
+}
+
+impl TryFrom<EffectInstanceForm> for EffectInstance {
+    type Error = String;
+    fn try_from(form: EffectInstanceForm) -> Result<Self, String> {
+        let def = find_effect(&form.effect);
+        let mut params = BTreeMap::new();
+        for (id, json) in form.params {
+            let param = param_from_stored(def.and_then(|d| d.param(&id)), json).map_err(|e| format!("{}.{id}: {e}", form.effect))?;
+            params.insert(id, param);
+        }
+        Ok(EffectInstance {
+            effect: form.effect,
+            enabled: form.enabled,
+            params,
+            masks: form.masks,
+            post_fader: form.post_fader,
+            audio_mixing: form.audio_mixing,
+            layer: form.layer,
+        })
+    }
 }
 
 impl EffectInstance {

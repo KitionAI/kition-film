@@ -235,8 +235,8 @@ is this JSON.
   words are lower camelCase (`"chapter"`, `"webLink"`, `"lavender"`, `"frameSampling"`; the
   primaries BT.601 625-line and 525-line are `"bt601Line625"` and `"bt601Line525"`). A value of
   several shapes names its shape by `kind`: a parameter value (`{"kind":"float","value":0.5}`,
-  `{"kind":"point","x":960,"y":540}`, `{"kind":"color","rgba":[1,0,0,1]}`, `{"kind":"bool",…}`,
-  `{"kind":"choice","index":2}`, `{"kind":"text","text":"…"}`, `{"kind":"curve","points":[…]}`,
+  `{"kind":"point","x":960,"y":540}`, `{"kind":"color","value":{"rgb":"#FF0000"}}`, `{"kind":"bool",…}`,
+  `{"kind":"choice","value":"screen"}` (the option's word, by the effect's definition), `{"kind":"text","text":"…"}`, `{"kind":"curve","points":[…]}`,
   `{"kind":"path","path":{…}}`), a generator (`{"kind":"colorMatte","color":[…]}`,
   `{"kind":"demo","scene":"oceanSunset"}`), an item kind (`{"kind":"subclip","parent":7,…}`), a
   bin entry and a pin target. No `null` is written: an unset member is left out, an unset

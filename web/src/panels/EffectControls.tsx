@@ -197,11 +197,13 @@ function ParamValue({ param, target, edit, invoke, phrase, testId }: { param: Ef
       </span>
     )
   }
-  if (param.kind === 'choice' && typeof value === 'number') {
-    const choices = (param.choices ?? []).map((choice, index) => [String(index), phrase(choice)] as const)
+  if (param.kind === 'choice' && typeof value === 'string') {
+    // The value is the option's word; the drop-down shows its label.
+    const words = param.words ?? []
+    const choices = (param.choices ?? []).map((choice, index) => [words[index] ?? String(index), phrase(choice)] as const)
     return (
       <span className="film-ec-choice" data-kit-ui-id="control:effects.value">
-        <Choice quiet label={label} value={String(value)} choices={choices} onChange={(next) => edit(target, Number(next), true)} testId={testId} />
+        <Choice quiet label={label} value={value} choices={choices} onChange={(next) => edit(target, next, true)} testId={testId} />
       </span>
     )
   }
