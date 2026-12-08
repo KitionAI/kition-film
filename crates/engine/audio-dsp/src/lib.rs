@@ -52,7 +52,8 @@ pub enum Unit {
     Ratio,
     Semitones,
     Bpm,
-    /// Pan / balance position, −100 (left) … +100 (right).
+    /// Pan / balance position, left negative, right positive; the spec's `min`/`max` give the
+    /// range (−1 … 1 for Balance, −100 … 100 for the Stereo Expander's centre pan).
     Pan,
     /// Boolean toggle: 0 = off, 1 = on.
     Toggle,

@@ -122,7 +122,7 @@ pub struct Balance {
 
 impl Balance {
     pub const PARAMS: &'static [ParamSpec] = &[
-        ParamSpec::new("balance", "Balance", -100.0, 100.0, 0.0, Unit::Pan),
+        ParamSpec::new("balance", "Balance", -1.0, 1.0, 0.0, Unit::Pan),
         ParamSpec::choice("mode", "Mode", &["Balance", "Pan (constant power)"], 0),
     ];
 
@@ -138,7 +138,7 @@ impl Balance {
         s
     }
     fn apply_params(&mut self, snap: bool) {
-        let p = self.pv.v("balance") / 100.0;
+        let p = self.pv.v("balance");
         self.pan_mode = self.pv.idx("mode") == 1;
         let (l, r) = if self.pan_mode {
             let (l, r) = constant_power_pan(p);
@@ -314,7 +314,7 @@ mod tests {
         assert!(l.abs() < 1e-6 && r == 1.0);
         let mut b = Balance::new(48000.0, 2);
         b.set_param("mode", 1.0);
-        b.set_param("balance", 100.0);
+        b.set_param("balance", 1.0);
         b.reset();
         let mut l = vec![0.5f32; 4];
         let mut r = vec![0.5f32; 4];

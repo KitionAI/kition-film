@@ -588,7 +588,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             ],
         ),
         // ---- loose items ----
-        audio("balanceA", "Balance", A_ROOT, vec![num("balance", "Balance", 0.0, -100.0, 100.0, "", 1)]),
+        audio("balanceA", "Balance", A_ROOT, vec![num("balance", "Balance", 0.0, -1.0, 1.0, "ratio", 3)]),
         audio("mute", "Mute", A_ROOT, vec![mute_param()]),
         audio("volumeA", "Volume", A_ROOT, vec![b("bypass", "Bypass", false), fs("level", "Level", 0.0, (-96.0, 15.0), (-60.0, 15.0), "dB", 1)]),
     ]
