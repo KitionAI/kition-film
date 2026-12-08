@@ -1206,6 +1206,12 @@ pub fn is_duration(key: &str) -> bool {
     field(key).is_some_and(|f| matches!(f.kind, Kind::Duration))
 }
 
+/// Whether preference `key` is one value although it is written as an object: a default duration
+/// ([`is_duration`]) or a label's colour (a kdm.Color, `{"rgb": "#RRGGBB"}`).
+pub fn is_one_value(key: &str) -> bool {
+    is_duration(key) || is_label_color(key)
+}
+
 /// Repair a preferences value in place against the schema: unknown choices and bad colours go back
 /// to their defaults, numbers are clamped to their ranges.
 pub fn sanitize(v: &mut Value, defaults: &Value) {

@@ -242,7 +242,7 @@ impl FilmDocument {
                         let value = param.value_at(media_time);
                         // Upstream's `param_text` names a LUT reference ("Teal & Orange", "None").
                         if let ParamValue::Text(spec) = &value
-                            && param_def.id.ends_with("_lut")
+                            && param_def.id.ends_with("Lut")
                         {
                             row["lutLabel"] = json!(kition_film_engine::render::luts::label(Some(&self.session.project), spec));
                         }

@@ -474,7 +474,7 @@ fn edit_layers(s: &mut Session, label: &str, param: &'static str, text_only: boo
 }
 
 fn font_size(s: &mut Session, d: f64) -> Result<Value> {
-    edit_layers(s, "Font Size", "size", true, |v| match v {
+    edit_layers(s, "Font Size", "fontSize", true, |v| match v {
         ParamValue::Float(x) => Some(ParamValue::Float((x + d).clamp(1.0, 2000.0))),
         _ => None,
     })

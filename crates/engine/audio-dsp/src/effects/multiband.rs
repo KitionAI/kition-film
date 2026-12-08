@@ -232,13 +232,13 @@ pub const MB_BANDS: usize = 4;
 macro_rules! mb_band {
     ($n:literal) => {
         [
-            ParamSpec::new(concat!("b", $n, "_threshold"), concat!("Band ", $n, " Threshold"), -60.0, 0.0, -18.0, Unit::Decibels),
-            ParamSpec::new(concat!("b", $n, "_ratio"), concat!("Band ", $n, " Ratio"), 1.0, 30.0, 3.0, Unit::Ratio),
-            ParamSpec::log(concat!("b", $n, "_attack"), concat!("Band ", $n, " Attack"), 0.1, 500.0, 10.0, Unit::Milliseconds),
-            ParamSpec::log(concat!("b", $n, "_release"), concat!("Band ", $n, " Release"), 1.0, 5000.0, 100.0, Unit::Milliseconds),
-            ParamSpec::new(concat!("b", $n, "_gain"), concat!("Band ", $n, " Gain"), -18.0, 18.0, 0.0, Unit::Decibels),
-            ParamSpec::toggle(concat!("b", $n, "_solo"), concat!("Band ", $n, " Solo"), false),
-            ParamSpec::toggle(concat!("b", $n, "_bypass"), concat!("Band ", $n, " Bypass"), false),
+            ParamSpec::new(concat!("b", $n, "Threshold"), concat!("Band ", $n, " Threshold"), -60.0, 0.0, -18.0, Unit::Decibels),
+            ParamSpec::new(concat!("b", $n, "Ratio"), concat!("Band ", $n, " Ratio"), 1.0, 30.0, 3.0, Unit::Ratio),
+            ParamSpec::log(concat!("b", $n, "Attack"), concat!("Band ", $n, " Attack"), 0.1, 500.0, 10.0, Unit::Milliseconds),
+            ParamSpec::log(concat!("b", $n, "Release"), concat!("Band ", $n, " Release"), 1.0, 5000.0, 100.0, Unit::Milliseconds),
+            ParamSpec::new(concat!("b", $n, "Gain"), concat!("Band ", $n, " Gain"), -18.0, 18.0, 0.0, Unit::Decibels),
+            ParamSpec::toggle(concat!("b", $n, "Solo"), concat!("Band ", $n, " Solo"), false),
+            ParamSpec::toggle(concat!("b", $n, "Bypass"), concat!("Band ", $n, " Bypass"), false),
         ]
     };
 }

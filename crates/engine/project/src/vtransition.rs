@@ -5,7 +5,7 @@
 //! `kition-film-render` (`transitions`), looked up by id. Ids are stable: projects reference
 //! transitions by id, so an id is never renamed (a few modern transitions reuse the id of the
 //! transition they replaced, e.g. `push`, `clockWipe`, `pagePeel`; the old behaviour lives on
-//! under a `*_legacy` id).
+//! under a `*Legacy` id).
 
 use crate::effect::{EffectDef, EffectKind, ParamDef, ang, b, ch, col, fs, pt};
 
@@ -446,11 +446,13 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
     ]
 }
 
-/// Case-insensitive lookup of a transition of `kind` by id or display name (names such as
+/// A transition of `kind` by its id, or by its display name in any ASCII case (names such as
 /// "Mosaic" or "Mirror" also name video effects, so plain name lookup is ambiguous).
 pub fn find_transition(name: &str, kind: EffectKind) -> Option<&'static EffectDef> {
-    let n = name.trim().to_ascii_lowercase();
-    crate::effect::effect_defs().iter().filter(|d| d.kind == kind).find(|d| d.id == n || d.name.to_ascii_lowercase() == n)
+    let n = name.trim();
+    let defs = || crate::effect::effect_defs().iter().filter(move |d| d.kind == kind);
+    // An id exactly (ids are camelCase), else a display name in any ASCII case.
+    defs().find(|d| d.id == n).or_else(|| defs().find(|d| d.name.eq_ignore_ascii_case(n)))
 }
 
 /// The Effects panel folder tree for video transitions: `(folder path, transition ids)` in panel

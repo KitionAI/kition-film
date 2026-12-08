@@ -1058,11 +1058,11 @@ pub fn find_effect(id: &str) -> Option<&'static EffectDef> {
     effect_defs().iter().find(|e| e.id == id)
 }
 
-/// Case-insensitive lookup by id or display name.
+/// An effect by its id, or by its display name in any ASCII case.
 pub fn find_effect_by_name(name: &str) -> Option<&'static EffectDef> {
-    let n = name.to_ascii_lowercase();
-    // an id beats a display name another effect happens to share (`dynamics` vs Dynamics)
-    find_effect(&n).or_else(|| effect_defs().iter().find(|e| e.name.to_ascii_lowercase() == n))
+    // An id exactly (ids are camelCase) beats a display name another effect happens to share
+    // (`dynamics` vs Dynamics); a display name matches in any ASCII case.
+    find_effect(name).or_else(|| effect_defs().iter().find(|e| e.name.eq_ignore_ascii_case(name)))
 }
 
 /// Intrinsic video effects every video track item carries (Motion, Opacity, Time Remapping).

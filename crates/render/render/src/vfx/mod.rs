@@ -534,7 +534,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) -> bool {
         // Text
         "simpleText" => text::simple_text(img, e, cx),
         "metadataBurnin" => text::metadata_burnin(img, e, cx),
-        id if id.starts_with("vr_") => immersive::apply(img, e, cx),
+        id if id.strip_prefix("vr").is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase())) => immersive::apply(img, e, cx),
         _ => return false,
     }
     true

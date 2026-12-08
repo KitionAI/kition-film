@@ -51,7 +51,7 @@ fn step(edge: f32, x: f32) -> f32 {
 /// Render `e` if it is one of the legacy implementations; `None` for every other id.
 pub(super) fn apply(e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Option<Image> {
     let id = e.effect.as_str();
-    let base = id.strip_suffix("_legacy").unwrap_or(id);
+    let base = id.strip_suffix("Legacy").unwrap_or(id);
     let known = matches!(
         id,
         "crossDissolve"

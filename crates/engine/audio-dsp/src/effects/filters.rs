@@ -216,10 +216,10 @@ pub const SLOPES: &[&str] = &["12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct"
 macro_rules! peq_band {
     ($p:literal, $name:literal, $f:expr, $q:expr) => {
         [
-            ParamSpec::toggle(concat!($p, "_on"), concat!($name, " On"), true),
-            ParamSpec::log(concat!($p, "_freq"), concat!($name, " Frequency"), 20.0, 20000.0, $f, Unit::Hertz),
-            ParamSpec::new(concat!($p, "_gain"), concat!($name, " Gain"), -30.0, 30.0, 0.0, Unit::Decibels),
-            ParamSpec::log(concat!($p, "_q"), concat!($name, " Q"), 0.1, 30.0, $q, Unit::Q),
+            ParamSpec::toggle(concat!($p, "On"), concat!($name, " On"), true),
+            ParamSpec::log(concat!($p, "Freq"), concat!($name, " Frequency"), 20.0, 20000.0, $f, Unit::Hertz),
+            ParamSpec::new(concat!($p, "Gain"), concat!($name, " Gain"), -30.0, 30.0, 0.0, Unit::Decibels),
+            ParamSpec::log(concat!($p, "Q"), concat!($name, " Q"), 0.1, 30.0, $q, Unit::Q),
         ]
     };
 }
@@ -350,9 +350,9 @@ const NOTCH_Q: [f32; 3] = [8.0, 20.0, 50.0];
 macro_rules! notch {
     ($n:literal, $f:expr) => {
         [
-            ParamSpec::toggle(concat!("n", $n, "_on"), concat!("Notch ", $n, " On"), false),
-            ParamSpec::log(concat!("n", $n, "_freq"), concat!("Notch ", $n, " Frequency"), 20.0, 20000.0, $f, Unit::Hertz),
-            ParamSpec::new(concat!("n", $n, "_gain"), concat!("Notch ", $n, " Gain"), -90.0, 0.0, -30.0, Unit::Decibels),
+            ParamSpec::toggle(concat!("n", $n, "On"), concat!("Notch ", $n, " On"), false),
+            ParamSpec::log(concat!("n", $n, "Freq"), concat!("Notch ", $n, " Frequency"), 20.0, 20000.0, $f, Unit::Hertz),
+            ParamSpec::new(concat!("n", $n, "Gain"), concat!("Notch ", $n, " Gain"), -90.0, 0.0, -30.0, Unit::Decibels),
         ]
     };
 }
@@ -557,8 +557,8 @@ const FFT_POINT_IDS: [[&str; 2]; FFT_POINTS] = [
 macro_rules! fft_point {
     ($n:literal, $f:expr) => {
         [
-            ParamSpec::log(concat!("p", $n, "_freq"), concat!("Point ", $n, " Frequency"), 20.0, 20000.0, $f, Unit::Hertz),
-            ParamSpec::new(concat!("p", $n, "_gain"), concat!("Point ", $n, " Gain"), -60.0, 20.0, 0.0, Unit::Decibels),
+            ParamSpec::log(concat!("p", $n, "Freq"), concat!("Point ", $n, " Frequency"), 20.0, 20000.0, $f, Unit::Hertz),
+            ParamSpec::new(concat!("p", $n, "Gain"), concat!("Point ", $n, " Gain"), -60.0, 20.0, 0.0, Unit::Decibels),
         ]
     };
 }

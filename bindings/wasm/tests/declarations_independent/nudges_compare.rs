@@ -20,7 +20,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     COMMANDS.contains(&command)
         && matches!(path, "graphic layers" | "video clip Motion")
-        && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0xfd792e10d5e6441a
+        && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0x90991fc7b9c6cdbf
         && graphics_compare::compared_path("graphics.setText", "text layer edit")
 }
 

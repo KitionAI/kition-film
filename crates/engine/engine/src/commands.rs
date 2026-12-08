@@ -3439,8 +3439,10 @@ pub(crate) fn json_to_param(template: &ParamValue, v: &Value) -> Option<ParamVal
     Some(match template {
         ParamValue::Float(_) => ParamValue::Float(v.as_f64()?),
         ParamValue::Vec2(_) => {
+            // An automatic coordinate is `null`, as `param_json` reads it.
+            let coordinate = |c: &Value| if c.is_null() { Some(f64::NAN) } else { c.as_f64() };
             let a = v.as_array()?;
-            ParamValue::Vec2(kition_film_geom::Vec2::new(a.first()?.as_f64()?, a.get(1)?.as_f64()?))
+            ParamValue::Vec2(kition_film_geom::Vec2::new(coordinate(a.first()?)?, coordinate(a.get(1)?)?))
         }
         ParamValue::Color(_) => ParamValue::Color(kition_film_color::kdm::param(v).ok()?),
         ParamValue::Bool(_) => ParamValue::Bool(v.as_bool()?),
