@@ -227,7 +227,8 @@ const normalizeMix: DialogSpec = {
   layout: [{ kind: 'row', label: 'Normalize Mix Track to:', rows: [{ kind: 'number', field: 'db', label: 'Normalize Mix Track to:', bare: true, min: -96, max: 24, step: 0.1, unit: 'dB', width: 110 }] }],
   dependsOn: onSequence,
   defaults: () => ({ db: 0 }),
-  toParams: (draft) => ({ db: Math.max(-96, Math.min(24, Number(draft.db) || 0)) }),
+  // The draft's `db` field is sent as the peak to reach.
+  toParams: (draft) => ({ peak: Math.max(-96, Math.min(24, Number(draft.db) || 0)) }),
   resultLines: normalizeLines,
 }
 

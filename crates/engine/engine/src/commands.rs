@@ -1651,7 +1651,7 @@ fn build() -> Vec<CommandSpec> {
             "Audio Gain…",
             ["Clip", "Audio Options"],
             Some("G"),
-            r#"{"clips":[id]?,"mode":"set|adjust|normalizeMax|normalizeAll"?,"db":f64,"relative":bool?}"#,
+            r#"{"clips":[id]?,"mode":"set|adjust|normalizeMax|normalizeAll"="adjust","gain":f64 (dB; mode set: the clip gain)?,"delta":f64 (dB; mode adjust: added to the clip gain)?,"peak":f64 (dB; normalizeMax and normalizeAll: the peak to reach)?}"#,
             has_selection,
             |s, p| crate::mixer::audio_gain(s, p)
         ),

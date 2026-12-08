@@ -121,8 +121,8 @@ test('Delete Tracks sends only the kinds checked, with All Empty Tracks or a tra
 })
 
 test('Normalize Mix Track sends db, and the strip names the gain it applies from the preview\'s result', async () => {
-  assert.deepEqual(await ok('sequence.normalizeMixTrack'), [{ command: 'sequence.normalizeMixTrack', params: { db: 0 } }])
-  assert.deepEqual(await ok('sequence.normalizeMixTrack', [['db', -3]]), [{ command: 'sequence.normalizeMixTrack', params: { db: -3 } }])
+  assert.deepEqual(await ok('sequence.normalizeMixTrack'), [{ command: 'sequence.normalizeMixTrack', params: { peak: 0 } }])
+  assert.deepEqual(await ok('sequence.normalizeMixTrack', [['db', -3]]), [{ command: 'sequence.normalizeMixTrack', params: { peak: -3 } }])
   const t = (key, values = {}) => `${key} ${JSON.stringify(values)}`
   assert.deepEqual(normalizeLines({ peakBefore: -6.02, peak: -0.004, gain: 6.016, masterVolume: 6.016 }, t), ['preview.normalizeGain {"gain":"+6.0 dB","before":"-6.0 dB","after":"-0.0 dB"}'])
   assert.deepEqual(normalizeLines(null, t), [])

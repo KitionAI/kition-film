@@ -458,7 +458,7 @@ mod tests {
         with_tone(|doc| {
             assert!(doc.preview_levels_at(0.1).unwrap_err().contains("no preview"));
             let clip = doc.inspect().unwrap()["sequence"]["audio"][0]["items"][0]["clip"].as_u64().unwrap();
-            doc.preview_begin("clip.audioGain", json!({ "clips": [clip], "mode": "set", "db": -20.0 })).unwrap();
+            doc.preview_begin("clip.audioGain", json!({ "clips": [clip], "mode": "set", "gain": -20.0 })).unwrap();
             let before = state(doc);
             doc.preview_audio(0.1, 4_800).unwrap();
             let quiet = doc.preview_levels_at(0.1).unwrap();
@@ -470,7 +470,7 @@ mod tests {
             assert_eq!(state(doc), before);
             doc.preview_end();
             // A new preview has none of the last one's levels.
-            doc.preview_begin("clip.audioGain", json!({ "clips": [clip], "mode": "set", "db": -10.0 })).unwrap();
+            doc.preview_begin("clip.audioGain", json!({ "clips": [clip], "mode": "set", "gain": -10.0 })).unwrap();
             assert_eq!(doc.preview_levels_at(0.1).unwrap(), Value::Null);
             doc.preview_end();
         });
@@ -710,7 +710,7 @@ mod tests {
         // A preview 30 dB quieter mixes [0, 0.5 s) first: the document's chunk must not pick up
         // the preview's reverb state where that chunk ended.
         let after_preview = reverb_tail(|doc, clip| {
-            doc.preview_begin("clip.audioGain", json!({ "clips": [clip], "mode": "set", "db": -30.0 })).unwrap();
+            doc.preview_begin("clip.audioGain", json!({ "clips": [clip], "mode": "set", "gain": -30.0 })).unwrap();
             doc.preview_audio(0.0, 24_000).unwrap();
         });
         let difference = alone.iter().zip(&after_preview).fold(0f32, |a, (x, y)| a.max((x - y).abs()));
@@ -746,7 +746,7 @@ mod tests {
             with_tone(|doc| {
                 doc.execute("mixer.addInsert", json!({ "strip": "A1", "effect": "studioReverb" })).unwrap();
                 let clip = doc.inspect().unwrap()["sequence"]["audio"][0]["items"][0]["clip"].as_u64().unwrap();
-                doc.preview_begin("clip.audioGain", json!({ "clips": [clip], "mode": "set", "db": -30.0 })).unwrap();
+                doc.preview_begin("clip.audioGain", json!({ "clips": [clip], "mode": "set", "gain": -30.0 })).unwrap();
                 if document_first {
                     doc.audio(0.0, 24_000).unwrap();
                 }

@@ -218,7 +218,7 @@ fn effects_keyframes_and_masks_survive_save_and_reopen() {
 fn audio_levels_survive_save_and_reopen() {
     let mut doc = project();
     let clip = clips(&doc, "audio", 0)[0]["clip"].clone();
-    run(&mut doc, "clip.audioGain", json!({ "clips": [clip], "db": -6.0, "mode": "set" }));
+    run(&mut doc, "clip.audioGain", json!({ "clips": [clip], "gain": -6.0, "mode": "set" }));
     run(&mut doc, "clipMixer.set", json!({ "clip": clip, "effect": "volume", "param": "level", "value": -3.0, "time": SECOND, "keyframe": true }));
     run(&mut doc, "timeline.setTrack", json!({ "track": "A1", "volume": -2.0, "pan": -0.3 }));
     run(&mut doc, "mixer.setStrip", json!({ "strip": "Mix", "volume": -1.5 }));

@@ -229,10 +229,13 @@ export const AUDIO_GAIN_MODES = [
   ['normalizeAll', 'Normalize All Peaks to:'],
 ] as const
 
+/** The value each Audio Gain mode takes, in dB: the gain to set, the change to add, or the peak to reach. */
+const AUDIO_GAIN_VALUES: Record<string, string> = { set: 'gain', adjust: 'delta', normalizeMax: 'peak', normalizeAll: 'peak' }
+
 /** OK's params for Audio Gain (upstream's `apply`): the mode and its row's dB (Adjust's for any other mode), naming the selected clips. */
 export function audioGainParams(draft: Draft, ctx: DialogContext): Params {
   const mode = AUDIO_GAIN_MODES.some(([each]) => each === draft.mode) ? String(draft.mode) : 'adjust'
-  return { clips: selectedClips(ctx), mode, db: Number(draft[mode]) || 0 }
+  return { clips: selectedClips(ctx), mode, [AUDIO_GAIN_VALUES[mode]]: Number(draft[mode]) || 0 }
 }
 
 /**

@@ -79,7 +79,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets how project `items`' audio channels map to clips: `format` mono|stereo|5.1|adaptive and which source `channels` each clip carries. Applies to clips made after; existing timeline clips keep theirs."
         }
         "clip.audioGain" => {
-            "Changes clip gain of the selected or listed audio `clips`: `mode` set (to `db`), adjust (by `db`), normalizeMax (loudest peak to `db`) or normalizeAll (each clip's peak to `db`)."
+            "Changes clip gain of the selected or listed audio `clips`: `mode` set (to `gain`), adjust (by `delta`), normalizeMax (loudest peak to `peak`) or normalizeAll (each clip's peak to `peak`), all in dB."
         }
         "clip.audioPeak" => {
             "Reads the peak amplitude (dBFS) of the selected or listed audio clips at their current gain, as the Audio Gain dialog shows it."
@@ -1006,7 +1006,7 @@ pub fn description(id: &str) -> &'static str {
         "sequence.matchFrame" => "Opens the source of the topmost clip under the playhead in the Source monitor at the matching source frame.",
         "sequence.moveTab" => "Moves the timeline tab of sequence `item` to position `index` (0-based) among the open tabs.",
         "sequence.nestSequences" => "Sets whether sequences placed into a timeline go in as one nested clip (`on`) or as their individual clips.",
-        "sequence.normalizeMixTrack" => "Sets the Mix track fader so the whole mix peaks at `db` (default 0 dBFS).",
+        "sequence.normalizeMixTrack" => "Sets the Mix track fader so the whole mix peaks at `peak` dB (default 0 dBFS).",
         "sequence.open" => "Opens sequence `item` in a timeline tab and makes it the active sequence that other commands act on.",
         "sequence.renderAudio" => "Renders audio previews (float WAV) for In–Out or the whole sequence; `wait` blocks until done.",
         "sequence.renderBar" => "Reads the active sequence's render bar: the spans that are rendered, need rendering or play in real time.",

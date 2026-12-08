@@ -42,7 +42,7 @@ fn normalization_stays_representable_by_the_project_model() {
     let mut doc = kition_film_kit::FilmDocument::open(FILE, &project(1)).unwrap();
     let tone = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
     doc.execute("timeline.place", json!({"item":tone,"track":"A1","time":0})).unwrap();
-    let normalized = doc.execute("sequence.normalizeMixTrack", json!({"db":-3})).unwrap();
+    let normalized = doc.execute("sequence.normalizeMixTrack", json!({"peak":-3})).unwrap();
     assert!(normalized["masterVolume"].as_f64().unwrap() <= 15.0, "the schema's Mix fader maximum is +15 dB: {normalized}");
 }
 
@@ -77,7 +77,7 @@ async fn mix_normalization_holds_audio_gain_but_not_audio_names() {
                 clip.name = "Unrelated".into();
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.normalizeMixTrack","params":{"db":-3}}]})).await;
+        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.normalizeMixTrack","params":{"peak":-3}}]})).await;
         if related {
             assert_eq!(answer.expect_err("normalization measures this gain")["error"]["code"], "conflict");
         } else {

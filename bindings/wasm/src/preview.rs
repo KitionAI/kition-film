@@ -647,7 +647,7 @@ mod tests {
         let half = kition_film_engine::time::TICKS_PER_SECOND / 2;
         match command {
             "clip.audioChannels" => json!({ "items": [ids.tone], "format": "stereo" }),
-            "clip.audioGain" => json!({ "db": 3.0 }),
+            "clip.audioGain" => json!({ "delta": 3.0 }),
             "clip.editOffline" => json!({ "item": ids.lost, "mediaName": "Lost Tape" }),
             "clip.editSubclip" => json!({ "item": ids.subclip, "start": 0, "end": half / 2, "convertToMaster": true }),
             "clip.interpretFootage" => json!({ "colorSpace": "auto" }),

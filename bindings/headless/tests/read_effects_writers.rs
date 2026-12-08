@@ -35,7 +35,7 @@ async fn gain_holds_linked_audio_assigned_gain_and_allows_its_name() {
             }
         });
         let result =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"clip.audioGain","params":{"clips":[video],"mode":"set","db":-3}}]})).await;
+            f.call("run", json!({"basis":basis,"steps":[{"command":"clip.audioGain","params":{"clips":[video],"mode":"set","gain":-3}}]})).await;
         if related {
             assert_conflict(&result.expect_err("same-field linked audio gain must refuse"), &audio.to_string(), "changed");
         } else {

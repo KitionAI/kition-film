@@ -102,10 +102,10 @@ test("Field Options opens on upstream's defaults and sends its two fields", asyn
 test("Audio Gain sends the chosen mode with its row's dB, opens on Adjust, and keeps its draft for next time", async () => {
   const fresh = await spec('clip.audioGain').defaults(context())
   assert.equal(fresh.mode, 'adjust')
-  assert.deepEqual(dialogSteps(spec('clip.audioGain'), { ...fresh, mode: 'set', set: 3, adjust: 6 }, context()), [{ command: 'clip.audioGain', params: { clips: [3, 4], mode: 'set', db: 3 } }])
-  assert.deepEqual(dialogSteps(spec('clip.audioGain'), { ...fresh, adjust: 6 }, context())[0].params, { clips: [3, 4], mode: 'adjust', db: 6 })
+  assert.deepEqual(dialogSteps(spec('clip.audioGain'), { ...fresh, mode: 'set', set: 3, adjust: 6 }, context()), [{ command: 'clip.audioGain', params: { clips: [3, 4], mode: 'set', gain: 3 } }])
+  assert.deepEqual(dialogSteps(spec('clip.audioGain'), { ...fresh, adjust: 6 }, context())[0].params, { clips: [3, 4], mode: 'adjust', delta: 6 })
   // An unknown mode sends Adjust's dB, as upstream's `_ => adjust_db`.
-  assert.deepEqual(dialogSteps(spec('clip.audioGain'), { ...fresh, mode: 'loud', adjust: -2 }, context())[0].params, { clips: [3, 4], mode: 'adjust', db: -2 })
+  assert.deepEqual(dialogSteps(spec('clip.audioGain'), { ...fresh, mode: 'loud', adjust: -2 }, context())[0].params, { clips: [3, 4], mode: 'adjust', delta: -2 })
   rememberDraft('clip.audioGain', { ...fresh, mode: 'normalizeMax', normalizeMax: -1 })
   assert.deepEqual(await spec('clip.audioGain').defaults(context()), { ...fresh, mode: 'normalizeMax', normalizeMax: -1 })
   assert.equal(rememberedDraft('clip.audioGain').mode, 'normalizeMax')

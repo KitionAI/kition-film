@@ -115,6 +115,23 @@
    "type": "integer"
   }
  },
+ "clip.audioGain": {
+  "delta": {
+   "description": "mode adjust: dB added to the clip gain",
+   "type": "number",
+   "unit": "dB"
+  },
+  "gain": {
+   "description": "mode set: the clip gain, dB",
+   "type": "number",
+   "unit": "dB"
+  },
+  "peak": {
+   "description": "modes normalizeMax and normalizeAll: the peak to reach, dB",
+   "type": "number",
+   "unit": "dB"
+  }
+ },
  "clip.sceneEditDetection": {
   "sensitivity": {
    "description": "0 only the most obvious cuts to 1 also subtle ones",
@@ -1026,6 +1043,13 @@
   "fromItem": {
    "description": "a project item id",
    "type": "integer"
+  }
+ },
+ "sequence.normalizeMixTrack": {
+  "peak": {
+   "description": "the peak the mix reaches, dB (default 0)",
+   "type": "number",
+   "unit": "dB"
   }
  },
  "sequence.transcribe": {

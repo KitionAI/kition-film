@@ -289,21 +289,21 @@ fn audio_gain_modes_and_peak() {
     let pk = s.execute("clip.audioPeak", json!({})).unwrap();
     let peak = pk["peak"].as_f64().unwrap();
     assert!(peak.is_finite() && peak > -60.0, "{pk}");
-    // adjust (and the old {db, relative} form)
-    s.execute("clip.audioGain", json!({"mode": "adjust", "db": -2.0})).unwrap();
+    // adjust (also the default mode)
+    s.execute("clip.audioGain", json!({"mode": "adjust", "delta": -2.0})).unwrap();
     assert_eq!(a1(&s).items[0].gain, -2.0);
-    s.execute("clip.audioGain", json!({"db": 1.0, "relative": true})).unwrap();
+    s.execute("clip.audioGain", json!({"delta": 1.0})).unwrap();
     assert_eq!(a1(&s).items[0].gain, -1.0);
-    s.execute("clip.audioGain", json!({"mode": "set", "db": 3.0})).unwrap();
+    s.execute("clip.audioGain", json!({"mode": "set", "gain": 3.0})).unwrap();
     assert!(a1(&s).items.iter().take(3).all(|i| i.gain == 3.0));
     // normalize max peak: the loudest clip lands on the target, the others keep their offsets
-    s.execute("clip.audioGain", json!({"mode": "normalizeMax", "db": -1.0})).unwrap();
+    s.execute("clip.audioGain", json!({"mode": "normalizeMax", "peak": -1.0})).unwrap();
     let pk = s.execute("clip.audioPeak", json!({})).unwrap();
     assert!((pk["peak"].as_f64().unwrap() + 1.0).abs() < 1e-6, "{pk}");
     let g: Vec<f64> = a1(&s).items.iter().take(3).map(|i| i.gain).collect();
     assert!(g.windows(2).all(|w| (w[0] - w[1]).abs() < 1e-9), "same adjustment for all: {g:?}");
     // normalize all peaks: every clip on the target
-    s.execute("clip.audioGain", json!({"mode": "normalizeAll", "db": -6.0})).unwrap();
+    s.execute("clip.audioGain", json!({"mode": "normalizeAll", "peak": -6.0})).unwrap();
     let pk = s.execute("clip.audioPeak", json!({})).unwrap();
     for c in pk["clips"].as_array().unwrap() {
         let total = c["sourcePeak"].as_f64().unwrap() + c["gain"].as_f64().unwrap();
@@ -319,7 +319,9 @@ fn audio_gain_reports_only_audio_items_it_updates() {
             for linked in [true, false] {
                 let mut s = demo();
                 s.execute("sequence.linkedSelection", json!({"on": linked})).unwrap();
-                let r = s.execute("clip.audioGain", json!({"clips": [target], "mode": mode, "db": -6})).unwrap();
+                let r = s
+                    .execute("clip.audioGain", json!({"clips": [target], "mode": mode, (if mode == "set" { "gain" } else { "delta" }): -6}))
+                    .unwrap();
                 let applied = linked || target == 30;
                 assert_eq!(r["clips"], usize::from(applied), "{mode}, target {target}, linked {linked}: {r}");
                 assert_eq!(r["gain"], if applied { json!([{"clip": 30, "gain": -6.0}]) } else { json!([]) });
@@ -343,7 +345,7 @@ fn audio_gain_reports_the_clamped_stored_gain() {
         for db in [-200.0_f64, 200.0] {
             let mut s = demo();
             s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
-            let r = s.execute("clip.audioGain", json!({"clips": [30], "mode": mode, "db": db})).unwrap();
+            let r = s.execute("clip.audioGain", json!({"clips": [30], "mode": mode, (if mode == "set" { "gain" } else { "delta" }): db})).unwrap();
             let stored = s.active_sequence().unwrap().find_item(ClipId(30)).unwrap().1.gain;
             assert_eq!(stored, db.clamp(-96.0, 96.0));
             assert_eq!(r["gain"], json!([{"clip": 30, "gain": stored}]));

@@ -1133,12 +1133,21 @@ pub fn audio_peak(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// `clip.audioGain`: Set Gain to / Adjust Gain by / Normalize Max Peak to / Normalize All Peaks to.
+/// Each mode reads its own value, in dB: `gain` (set), `delta` (adjust) or `peak` (the peak the
+/// normalize modes bring the clips to); a value of another mode is refused.
 pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
-    let db = f64_p(p, "db").unwrap_or(0.0);
-    let mode = match str_p(p, "mode") {
-        Some(m) => m.to_string(),
-        None => if bool_p(p, "relative").unwrap_or(true) { "adjust" } else { "set" }.to_string(),
+    const CMD: &str = "clip.audioGain";
+    let mode = str_p(p, "mode").unwrap_or("adjust").to_string();
+    let param = match mode.as_str() {
+        "set" => "gain",
+        "adjust" => "delta",
+        "normalizeMax" | "normalizeAll" => "peak",
+        m => return Err(bad(CMD, format!("`mode` got `{m}`; one of set, adjust, normalizeMax, normalizeAll"))),
     };
+    if let Some(other) = ["gain", "delta", "peak"].into_iter().find(|k| *k != param && p.get(*k).is_some()) {
+        return Err(bad(CMD, format!("mode {mode} takes `{param}`, not `{other}`")));
+    }
+    let db = f64_p(p, param).ok_or_else(|| bad(CMD, format!("mode {mode} needs `{param}` (dB)")))?;
     let clips = gain_targets(s, p);
     let new_gain: Vec<(kition_film_project::ClipId, f64)> = match mode.as_str() {
         "set" => clips.iter().map(|c| (*c, db)).collect(),
@@ -1161,7 +1170,7 @@ pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
                 peaks.iter().map(|(c, _)| (*c, gain(*c) + delta)).collect()
             }
         }
-        m => return Err(bad("clip.audioGain", format!("unknown mode `{m}` (set, adjust, normalizeMax, normalizeAll)"))),
+        _ => unreachable!("the mode was checked above"),
     };
     let applied = s.edit_sequence("Audio Gain", move |q, _, _| {
         let mut applied = Vec::new();

@@ -88,7 +88,7 @@ fn normalize_mix_track_hits_the_target_peak() {
     let mut s = demo();
     let before = crate::sequence_extras::mix_peak_db(&s).unwrap();
     assert!(before.is_finite());
-    let r = s.execute("sequence.normalizeMixTrack", json!({"db": -3.0})).unwrap();
+    let r = s.execute("sequence.normalizeMixTrack", json!({"peak": -3.0})).unwrap();
     let after = crate::sequence_extras::mix_peak_db(&s).unwrap();
     assert!((after + 3.0).abs() < 0.05, "peak {after} dB ({r})");
     assert!((r["peakBefore"].as_f64().unwrap() - before).abs() < 1e-9);
@@ -96,7 +96,7 @@ fn normalize_mix_track_hits_the_target_peak() {
     assert_eq!(s.history.undo.last().unwrap().0, "Normalize Mix Track");
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.active_sequence().unwrap().master_volume, 0.0);
-    assert!(s.execute("sequence.normalizeMixTrack", json!({"db": 40.0})).is_err());
+    assert!(s.execute("sequence.normalizeMixTrack", json!({"peak": 40.0})).is_err());
     // no audio: disabled
     s.execute("sequence.new", json!({"name": "Empty"})).unwrap();
     assert!(!s.is_enabled("sequence.normalizeMixTrack"));

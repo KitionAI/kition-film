@@ -92,7 +92,7 @@ fn clip_commands_take_explicit_clips_without_a_selection() {
     s.execute("edit.undo", json!({})).unwrap();
     // Audio Gain
     let au = a1(&s)[0].clone();
-    s.execute("clip.audioGain", json!({"clips": [au.id.0], "mode": "set", "db": -6.0})).unwrap();
+    s.execute("clip.audioGain", json!({"clips": [au.id.0], "mode": "set", "gain": -6.0})).unwrap();
     assert_eq!(clip(&s, au.id).unwrap().gain, -6.0);
     // Enable
     s.execute("clip.enable", json!({"clips": [a.id.0]})).unwrap();

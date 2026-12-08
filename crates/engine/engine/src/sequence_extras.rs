@@ -50,7 +50,15 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             has_clips_or_edit_points,
             apply_default_transitions,
         ),
-        spec("sequence.normalizeMixTrack", "Normalize Mix Track…", &["Sequence"], None, r#"{"db":f64=0}"#, has_audio_clips, normalize_mix),
+        spec(
+            "sequence.normalizeMixTrack",
+            "Normalize Mix Track…",
+            &["Sequence"],
+            None,
+            r#"{"peak":f64 (dB, the peak the mix reaches)=0}"#,
+            has_audio_clips,
+            normalize_mix,
+        ),
         spec(
             "sequence.transcribe",
             "Transcribe Sequence…",
@@ -190,13 +198,13 @@ pub fn mix_peak_db(s: &Session) -> Result<f64> {
     Ok(if peak > 0.0 { 20.0 * (peak as f64).log10() } else { f64::NEG_INFINITY })
 }
 
-/// Sequence ▸ Normalize Mix Track…: set the Mix fader so the mix peaks at `db` (default 0 dBFS).
+/// Sequence ▸ Normalize Mix Track…: set the Mix fader so the mix peaks at `peak` (default 0 dBFS).
 /// The mix is measured, the fader moved by the difference, and measured again (post-fader
 /// effects such as a limiter are not linear), up to three times. One undo step.
 fn normalize_mix(s: &mut Session, p: &Value) -> Result<Value> {
-    let target = f64_p(p, "db").unwrap_or(0.0);
+    let target = f64_p(p, "peak").unwrap_or(0.0);
     if !(-96.0..=24.0).contains(&target) {
-        return Err(bad("sequence.normalizeMixTrack", "the target must be between -96 and +24 dB"));
+        return Err(bad("sequence.normalizeMixTrack", "`peak` must be between -96 and +24 dB"));
     }
     let before = s.active_sequence().map(|q| q.master_volume).unwrap_or(0.0);
     let first = mix_peak_db(s)?;
