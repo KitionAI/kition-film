@@ -54,8 +54,8 @@ test('Add Tracks with 0, 0, 0 sends nothing and previews nothing; otherwise all 
     { command: 'sequence.addTracks', params: { video: 1, videoAfter: 2, audio: 1, audioAfter: 1, audioType: 'standard', submix: 0, submixAfter: 0, submixType: 'stereo' } },
   ])
   // Two audio tracks after A1 (placement 1), 5.1; no video.
-  assert.deepEqual(await ok('sequence.addTracks', [['video.amount', 0], ['audio.amount', 2], ['audio.placement', '1'], ['audio.type', '5.1']]), [
-    { command: 'sequence.addTracks', params: { video: 0, videoAfter: 2, audio: 2, audioAfter: 1, audioType: '5.1', submix: 0, submixAfter: 0, submixType: 'stereo' } },
+  assert.deepEqual(await ok('sequence.addTracks', [['video.amount', 0], ['audio.amount', 2], ['audio.placement', '1'], ['audio.type', 'surround51']]), [
+    { command: 'sequence.addTracks', params: { video: 0, videoAfter: 2, audio: 2, audioAfter: 1, audioType: 'surround51', submix: 0, submixAfter: 0, submixType: 'stereo' } },
   ])
   // Amounts are whole, 0 to 99 (upstream's DragValue range).
   const [step] = await ok('sequence.addTracks', [['video.amount', 140.6], ['audio.amount', -3]])
@@ -81,8 +81,8 @@ test("Add Tracks' placement options list the current tracks, Before First Track 
   assert.equal(shownValue(rows.get('video.placement'), draft, context()), '2', 'after the last track')
   assert.equal(rows.get('submix.placement').enabled(draft), false, 'no submix track: nowhere to choose from')
   assert.equal(rows.get('video.placement').enabled(draft), true)
-  assert.deepEqual(optionsOf(rows.get('audio.type').options, draft, context()).map(([value]) => value), ['standard', '5.1', 'adaptive', 'mono'])
-  assert.deepEqual(optionsOf(rows.get('submix.type').options, draft, context()).map(([value]) => value), ['stereo', '5.1', 'adaptive', 'mono'])
+  assert.deepEqual(optionsOf(rows.get('audio.type').options, draft, context()).map(([value]) => value), ['stereo', 'surround51', 'adaptive', 'mono'])
+  assert.deepEqual(optionsOf(rows.get('submix.type').options, draft, context()).map(([value]) => value), ['stereo', 'surround51', 'adaptive', 'mono'])
   assert.equal(rows.has('video.type'), false, 'video tracks have no type')
   // A placement past the tracks there are now (a peer deleted one) is upstream's min(len).
   const [step] = dialogSteps(spec('sequence.addTracks'), { ...draft, videoAfter: 9 }, context())

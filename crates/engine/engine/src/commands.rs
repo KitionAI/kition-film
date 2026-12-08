@@ -1017,7 +1017,7 @@ fn build() -> Vec<CommandSpec> {
                 }
                 if let Some(m) = str_p(p, "mix") {
                     st.audio_master = crate::mixer::channels_from(m)
-                        .ok_or_else(|| bad("sequence.new", format!("unknown mix `{m}` (Stereo, Mono, 5.1, Adaptive)")))?;
+                        .ok_or_else(|| bad("sequence.new", format!("`mix` got {m:?}: one of {}", crate::mixer::CHANNEL_WORDS)))?;
                 }
                 let track_type = match str_p(p, "trackType") {
                     Some(t) => Some(
@@ -1887,9 +1887,9 @@ fn build() -> Vec<CommandSpec> {
                 let id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
                 let fps = fps_p(p, CMD)?;
                 let mix = match str_p(p, "mix") {
-                    Some(m) => {
-                        Some(crate::mixer::channels_from(m).ok_or_else(|| bad(CMD, format!("unknown mix `{m}` (Stereo, Mono, 5.1, Adaptive)")))?)
-                    }
+                    Some(m) => Some(
+                        crate::mixer::channels_from(m).ok_or_else(|| bad(CMD, format!("`mix` got {m:?}: one of {}", crate::mixer::CHANNEL_WORDS)))?,
+                    ),
                     None => None,
                 };
                 let working = match str_p(p, "workingSpace") {

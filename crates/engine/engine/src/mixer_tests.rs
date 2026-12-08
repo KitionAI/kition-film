@@ -488,12 +488,12 @@ fn clip_automation_spanning_two_clips_writes_both() {
 fn surround_sequence_settings_and_panner_lanes() {
     let mut s = demo();
     assert_eq!(s.execute("mixer.inspect", json!({})).unwrap()["strips"][0]["pans51"], false);
-    s.execute("sequence.settings", json!({"mix": "5.1"})).unwrap();
+    s.execute("sequence.settings", json!({"mix": "surround51"})).unwrap();
     assert_eq!(s.active_sequence().unwrap().settings.audio_master, kition_film_project::AudioChannels::Surround51);
     let v = s.execute("mixer.inspect", json!({})).unwrap();
     assert_eq!(v["strips"][0]["pans51"], true);
-    assert_eq!(v["strips"][0]["outputChannels"], "5.1");
-    assert_eq!(v["strips"].as_array().unwrap().last().unwrap()["channels"], "5.1");
+    assert_eq!(v["strips"][0]["outputChannels"], "surround51");
+    assert_eq!(v["strips"].as_array().unwrap().last().unwrap()["channels"], "surround51");
     s.execute("mixer.setValue", json!({"strip": "A1", "lane": "pan51.x", "value": -50.0})).unwrap();
     s.execute("mixer.setValue", json!({"strip": "A1", "lane": "pan51.center", "value": 250.0})).unwrap();
     let v = s.execute("mixer.inspect", json!({})).unwrap();
@@ -514,7 +514,7 @@ fn surround_sequence_settings_and_panner_lanes() {
     assert_eq!(r["writing"], 4);
     s.execute("mixer.recordStop", json!({"time": sec(1.0)})).unwrap();
     // New Sequence with a 5.1 Mix and 5.1 tracks
-    s.execute("sequence.new", json!({"name": "surround", "mix": "5.1", "trackType": "5.1", "audio": 2})).unwrap();
+    s.execute("sequence.new", json!({"name": "surround", "mix": "surround51", "trackType": "surround51", "audio": 2})).unwrap();
     let q = s.active_sequence().unwrap();
     assert_eq!(q.settings.audio_master, kition_film_project::AudioChannels::Surround51);
     assert!(q.audio_tracks.iter().all(|t| t.channels == kition_film_project::AudioChannels::Surround51));

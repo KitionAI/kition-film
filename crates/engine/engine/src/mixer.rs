@@ -578,21 +578,26 @@ fn input_map_p(p: &Value, cmd: &str) -> Result<Option<InputMap>> {
         .ok_or_else(|| bad(cmd, format!("`inputMap` got {given}: one of {}", InputMap::ALL.map(InputMap::word).join(", "))))
 }
 
+/// A channel format's stored word.
 pub(crate) fn channels_name(c: AudioChannels) -> &'static str {
     match c {
-        AudioChannels::Mono => "Mono",
-        AudioChannels::Stereo => "Stereo",
-        AudioChannels::Surround51 => "5.1",
-        AudioChannels::Adaptive => "Adaptive",
+        AudioChannels::Mono => "mono",
+        AudioChannels::Stereo => "stereo",
+        AudioChannels::Surround51 => "surround51",
+        AudioChannels::Adaptive => "adaptive",
     }
 }
 
-/// Parse a channel format / track type name (`Mono`, `Stereo` or `Standard`, `5.1`, `Adaptive`).
+/// The stored words of the channel formats, for an error that lists them.
+pub(crate) const CHANNEL_WORDS: &str = "mono, stereo, surround51, adaptive";
+
+/// A channel format or track type from its stored word (`mono`, `stereo`, `surround51`,
+/// `adaptive`).
 pub(crate) fn channels_from(s: &str) -> Option<AudioChannels> {
-    match s.to_ascii_lowercase().as_str() {
+    match s {
         "mono" => Some(AudioChannels::Mono),
-        "stereo" | "standard" => Some(AudioChannels::Stereo),
-        "5.1" | "surround51" => Some(AudioChannels::Surround51),
+        "stereo" => Some(AudioChannels::Stereo),
+        "surround51" => Some(AudioChannels::Surround51),
         "adaptive" => Some(AudioChannels::Adaptive),
         _ => None,
     }

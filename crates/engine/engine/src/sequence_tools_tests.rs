@@ -234,7 +234,7 @@ fn add_tracks_places_and_types_them() {
     assert_eq!(q.audio_tracks[0].channels, AudioChannels::Mono);
     assert_eq!(q.audio_tracks[1].id, before.audio_tracks[0].id);
     // a number counts the tracks before the new ones; "Standard" is a stereo track
-    for (ty, want) in [("standard", AudioChannels::Stereo), ("5.1", AudioChannels::Surround51), ("adaptive", AudioChannels::Adaptive)] {
+    for (ty, want) in [("stereo", AudioChannels::Stereo), ("surround51", AudioChannels::Surround51), ("adaptive", AudioChannels::Adaptive)] {
         let r = s.execute("sequence.addTracks", json!({"video": 0, "audio": 1, "audioAfter": 2, "audioType": ty})).unwrap();
         let q = s.active_sequence().unwrap();
         assert_eq!((q.audio_tracks[2].id.0, q.audio_tracks[2].channels), (r["audio"][0].as_u64().unwrap(), want), "{ty}");
@@ -243,7 +243,7 @@ fn add_tracks_places_and_types_them() {
     // submix tracks: stereo unless said, placed among the submix tracks
     assert!(before.submix_tracks.is_empty());
     s.execute("sequence.addTracks", json!({"video": 0, "submix": 2})).unwrap();
-    s.execute("sequence.addTracks", json!({"video": 0, "submix": 1, "submixAfter": "S1", "submixType": "5.1"})).unwrap();
+    s.execute("sequence.addTracks", json!({"video": 0, "submix": 1, "submixAfter": "S1", "submixType": "surround51"})).unwrap();
     let q = s.active_sequence().unwrap();
     assert_eq!(
         q.submix_tracks.iter().map(|t| (t.name.as_str(), t.channels)).collect::<Vec<_>>(),

@@ -1299,13 +1299,7 @@ fn edit_subclip(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn parse_format(f: &str) -> Option<AudioChannels> {
-    match f.to_ascii_lowercase().as_str() {
-        "mono" => Some(AudioChannels::Mono),
-        "stereo" => Some(AudioChannels::Stereo),
-        "5.1" | "surround51" | "surround" => Some(AudioChannels::Surround51),
-        "adaptive" => Some(AudioChannels::Adaptive),
-        _ => None,
-    }
+    crate::mixer::channels_from(f)
 }
 
 fn audio_channel_list(value: &Value) -> Result<Vec<u16>> {
@@ -1358,7 +1352,9 @@ fn audio_channels(s: &mut Session, p: &Value) -> Result<Value> {
         return Ok(json!({"clips": clips.iter().map(|c| c.0).collect::<Vec<_>>(), "channels": chans}));
     }
     let format = match str_p(p, "format") {
-        Some(f) => Some(parse_format(f).ok_or_else(|| bad("clip.audioChannels", "format is mono, stereo, 5.1 or adaptive"))?),
+        Some(f) => {
+            Some(parse_format(f).ok_or_else(|| bad("clip.audioChannels", format!("`format` got {f:?}: one of {}", crate::mixer::CHANNEL_WORDS)))?)
+        }
         None => None,
     };
     let custom: Option<Vec<Vec<u16>>> = p

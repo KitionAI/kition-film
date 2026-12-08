@@ -14,7 +14,7 @@ const TIMEBASES = [
 const SPACES = [['rec709', 'Rec. 709'], ['rec2100-pq', 'Rec. 2100 PQ'], ['rec2100-hlg', 'Rec. 2100 HLG']]
 
 /** The active sequence as `dialogDefaults` reads it: 1920 × 1080 at 23.976, stereo at 48 kHz, named "Sequence 01". */
-const current = { name: 'Sequence 01', fpsNum: 24000, fpsDen: 1001, width: 1920, height: 1080, dropFrame: false, mix: 'Stereo', sampleRate: 48000, maxRenderQuality: false, workingSpace: 'rec709', wideGamut: false, autoToneMap: true }
+const current = { name: 'Sequence 01', fpsNum: 24000, fpsDen: 1001, width: 1920, height: 1080, dropFrame: false, mix: 'stereo', sampleRate: 48000, maxRenderQuality: false, workingSpace: 'rec709', wideGamut: false, autoToneMap: true }
 const info = (keys = current) => ({ current: keys, par: [1, 1], previewCodec: 'ProRes 422', maxBitDepth: false, audioDisplaySamples: true, timebases: TIMEBASES, workingSpaces: SPACES })
 const draftOf = (keys, newSequence) => ({ tab: 'general', ...keys, newSequence, video: 3, audio: 3, scaleMotion: true })
 const answers = {
@@ -53,10 +53,10 @@ test('Sequence Settings sends only what changed (changes()), and nothing at all 
   assert.deepEqual(await ok('sequence.settings', [['workingSpace', 'rec2100-pq'], ['autoToneMap', false]]), [{ command: 'sequence.settings', params: { workingSpace: 'rec2100-pq', autoToneMap: false } }])
 })
 
-test('a 5.1 channel format sends mix "5.1", and a new sample rate its number', async () => {
-  assert.deepEqual(await ok('sequence.settings', [['channelFormat', '5.1']]), [{ command: 'sequence.settings', params: { mix: '5.1' } }])
+test('a 5.1 channel format sends mix "surround51", and a new sample rate its number', async () => {
+  assert.deepEqual(await ok('sequence.settings', [['channelFormat', 'surround51']]), [{ command: 'sequence.settings', params: { mix: 'surround51' } }])
   assert.deepEqual(await ok('sequence.settings', [['sampleRate', '44100']]), [{ command: 'sequence.settings', params: { sampleRate: 44100 } }])
-  const draft = setAll('sequence.settings', await spec('sequence.settings').defaults(context()), [['channelFormat', '5.1']], context())
+  const draft = setAll('sequence.settings', await spec('sequence.settings').defaults(context()), [['channelFormat', 'surround51']], context())
   assert.equal(rowsOf('sequence.settings').get('channels').text(draft), '6', 'Number of Channels follows the format')
 })
 
@@ -94,7 +94,7 @@ test("upstream's labels: the aspect, the pixel aspect ratio, and the rates", () 
 
 test('New Sequence sends sequence.new, and its second step only when drop-frame or Maximum Render Quality needs it', async () => {
   const name = await ok('sequence.new', [['name', ' Shorts '], ['width', 1080], ['height', 1920], ['tracks.video', 2], ['tracks.audio', 4]])
-  assert.deepEqual(name, [{ command: 'sequence.new', params: { name: 'Shorts', width: 1080, height: 1920, fps: 24000 / 1001, sampleRate: 48000, mix: 'Stereo', video: 2, audio: 4 } }], 'everything else is the default: one step')
+  assert.deepEqual(name, [{ command: 'sequence.new', params: { name: 'Shorts', width: 1080, height: 1920, fps: 24000 / 1001, sampleRate: 48000, mix: 'stereo', video: 2, audio: 4 } }], 'everything else is the default: one step')
   const both = await ok('sequence.new', [['name', ' '], ['timebase', '30000/1001'], ['maxRenderQuality', true]])
   assert.equal(both.length, 2)
   assert.equal(both[0].params.name, undefined, 'a blank name lets the command name it')

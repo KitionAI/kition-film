@@ -231,7 +231,7 @@ fn format_name(format: AudioChannels) -> &'static str {
     match format {
         AudioChannels::Mono => "mono",
         AudioChannels::Stereo => "stereo",
-        AudioChannels::Surround51 => "5.1",
+        AudioChannels::Surround51 => "surround51",
         AudioChannels::Adaptive => "adaptive",
     }
 }
@@ -336,10 +336,10 @@ fn settings_keys(st: &SequenceSettings, name: &str) -> Value {
 /// Upstream's `mix_name`.
 fn channels_name(c: AudioChannels) -> &'static str {
     match c {
-        AudioChannels::Mono => "Mono",
-        AudioChannels::Stereo => "Stereo",
-        AudioChannels::Surround51 => "5.1",
-        AudioChannels::Adaptive => "Adaptive",
+        AudioChannels::Mono => "mono",
+        AudioChannels::Stereo => "stereo",
+        AudioChannels::Surround51 => "surround51",
+        AudioChannels::Adaptive => "adaptive",
     }
 }
 
@@ -394,7 +394,7 @@ fn add_tracks(s: &Session) -> (Value, Value) {
     let after = json!({ "videoAfter": video.len(), "audioAfter": audio.len(), "submixAfter": submix.len() });
     (
         json!({
-            "video": 1, "videoAfter": video.len(), "audio": 1, "audioAfter": audio.len(), "audioType": "standard",
+            "video": 1, "videoAfter": video.len(), "audio": 1, "audioAfter": audio.len(), "audioType": "stereo",
             "submix": 0, "submixAfter": submix.len(), "submixType": "stereo",
         }),
         json!({ "tracks": { "video": video, "audio": audio, "submix": submix }, "current": after }),
@@ -735,7 +735,7 @@ mod tests {
         with_clips(|doc, _, _| {
             doc.execute(
                 "sequence.settings",
-                json!({ "fps": 30_000.0 / 1001.0, "dropFrame": true, "mix": "5.1", "sampleRate": 44_100, "maxRenderQuality": true, "autoToneMap": false }),
+                json!({ "fps": 30_000.0 / 1001.0, "dropFrame": true, "mix": "surround51", "sampleRate": 44_100, "maxRenderQuality": true, "autoToneMap": false }),
             )
             .unwrap();
             let before = state(doc);
@@ -746,7 +746,7 @@ mod tests {
                 shown["params"],
                 json!({
                     "tab": "general", "name": name, "newSequence": false, "video": 3, "audio": 3, "fpsNum": 30_000, "fpsDen": 1001,
-                    "width": 64, "height": 36, "scaleMotion": true, "dropFrame": true, "mix": "5.1", "sampleRate": 44_100,
+                    "width": 64, "height": 36, "scaleMotion": true, "dropFrame": true, "mix": "surround51", "sampleRate": 44_100,
                     "maxRenderQuality": true, "workingSpace": "rec709", "wideGamut": false, "autoToneMap": false,
                 })
             );
@@ -755,7 +755,7 @@ mod tests {
             assert_eq!(info["current"]["name"], json!(name));
             assert_eq!(
                 (info["current"]["fpsNum"].clone(), info["current"]["dropFrame"].clone(), info["current"]["mix"].clone()),
-                (json!(30_000), json!(true), json!("5.1"))
+                (json!(30_000), json!(true), json!("surround51"))
             );
             // What the greyed rows show: the pixel aspect, the codec, the bit depth, and the audio display.
             assert_eq!(
@@ -802,14 +802,14 @@ mod tests {
                 shown["params"],
                 json!({
                     "tab": "general", "name": format!("Sequence {:02}", count + 1), "newSequence": true, "video": 3, "audio": 3, "fpsNum": 24_000, "fpsDen": 1001,
-                    "width": 1920, "height": 1080, "scaleMotion": true, "dropFrame": false, "mix": "Stereo", "sampleRate": 48_000,
+                    "width": 1920, "height": 1080, "scaleMotion": true, "dropFrame": false, "mix": "stereo", "sampleRate": 48_000,
                     "maxRenderQuality": false, "workingSpace": "rec709", "wideGamut": false, "autoToneMap": true,
                 }),
                 "the defaults, never the active sequence's"
             );
             // New Sequence compares with the defaults and a blank name (upstream's show()).
             assert_eq!(shown["info"]["current"]["name"], "");
-            assert_eq!((shown["info"]["current"]["width"].clone(), shown["info"]["current"]["mix"].clone()), (json!(1920), json!("Stereo")));
+            assert_eq!((shown["info"]["current"]["width"].clone(), shown["info"]["current"]["mix"].clone()), (json!(1920), json!("stereo")));
             assert_eq!(shown["info"]["timebases"].as_array().unwrap().len(), 15);
             // The name is the one the command gives with no name.
             let made = doc.execute("sequence.new", json!({})).unwrap()["sequence"].as_u64().unwrap();
@@ -849,7 +849,7 @@ mod tests {
             let (video, audio) = (inspected["sequence"]["video"].as_array().unwrap().len(), inspected["sequence"]["audio"].as_array().unwrap().len());
             assert_eq!(
                 shown["params"],
-                json!({ "video": 1, "videoAfter": video, "audio": 1, "audioAfter": audio, "audioType": "standard", "submix": 0, "submixAfter": 1, "submixType": "stereo" })
+                json!({ "video": 1, "videoAfter": video, "audio": 1, "audioAfter": audio, "audioType": "stereo", "submix": 0, "submixAfter": 1, "submixType": "stereo" })
             );
             assert_eq!(shown["info"]["tracks"]["video"][0], "Video 1");
             assert_eq!(shown["info"]["tracks"]["audio"].as_array().unwrap().len(), audio);

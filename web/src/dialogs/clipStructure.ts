@@ -100,7 +100,7 @@ const editSubclip: DialogSpec = {
 export const CHANNEL_FORMATS = [
   ['mono', 'Mono'],
   ['stereo', 'Stereo'],
-  ['5.1', '5.1'],
+  ['surround51', '5.1'],
   ['adaptive', 'Adaptive'],
 ] as const
 

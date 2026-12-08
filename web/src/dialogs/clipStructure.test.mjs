@@ -94,7 +94,7 @@ test("Audio Channels' matrix maps to clips: [[ch]] for project items and to chan
   assert.deepEqual(addAudioClips({ ...draft, clips: [[0, 1]] }, 3, 4).clips, [[0, 1], [1], [2]])
   assert.deepEqual(addAudioClips({ ...draft, clips: [[0], [1], [2], [3]] }, 2, 4).clips, [[0], [1]])
   assert.deepEqual(addAudioClips({ ...draft, clips: [[0]] }, 3, 2).clips, [[0], [1], [1]], 'never past the last channel')
-  assert.deepEqual(channelFormat(draft, '5.1').clips, [[0, 1, 2, 3]])
+  assert.deepEqual(channelFormat(draft, 'surround51').clips, [[0, 1, 2, 3]])
   assert.deepEqual(channelFormat({ ...draft, info: { channels: 3, items: true } }, 'stereo').clips, [[0, 1], [2]])
   // Timeline clips: the source channels the selected audio clips play.
   const clips = engine({ 'clip.audioChannels': { params: { channels: [0, 1] }, info: { channels: 2, items: false } } })

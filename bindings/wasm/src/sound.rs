@@ -428,7 +428,7 @@ mod tests {
             assert!(db(&levels, "A1").iter().all(|v| *v <= -119.0), "{levels}");
             assert!(db(&levels, "Mix").iter().all(|v| *v <= -119.0));
             doc.execute("mixer.setStrip", json!({ "strip": "A1", "muted": false })).unwrap();
-            doc.execute("sequence.settings", json!({ "mix": "5.1" })).unwrap();
+            doc.execute("sequence.settings", json!({ "mix": "surround51" })).unwrap();
             doc.audio(0.1, 4_800).unwrap();
             let levels = doc.levels_at(0.1).unwrap();
             assert_eq!(strip(&levels, "Mix")["channels"], json!(["L", "R", "C", "LFE", "Ls", "Rs"]));

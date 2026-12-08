@@ -40,7 +40,7 @@ export type SequenceInfo = {
 }
 
 /** `SequenceSettings::default()`, for a draft the engine did not answer. */
-const DEFAULT_KEYS: SequenceKeys = { name: '', fpsNum: 24_000, fpsDen: 1001, width: 1920, height: 1080, dropFrame: false, mix: 'Stereo', sampleRate: 48_000, maxRenderQuality: false, workingSpace: 'rec709', wideGamut: false, autoToneMap: true }
+const DEFAULT_KEYS: SequenceKeys = { name: '', fpsNum: 24_000, fpsDen: 1001, width: 1920, height: 1080, dropFrame: false, mix: 'stereo', sampleRate: 48_000, maxRenderQuality: false, workingSpace: 'rec709', wideGamut: false, autoToneMap: true }
 const DEFAULT_INFO: SequenceInfo = {
   current: DEFAULT_KEYS,
   par: [1, 1],
@@ -57,7 +57,12 @@ const DEFAULT_INFO: SequenceInfo = {
 
 /** Upstream's `SAMPLE_RATES` and `MIXES`. */
 export const SAMPLE_RATES = [32_000, 44_100, 48_000, 88_200, 96_000] as const
-export const MIXES = ['Stereo', 'Mono', '5.1', 'Adaptive'] as const
+export const MIXES = [
+  ['stereo', 'Stereo'],
+  ['mono', 'Mono'],
+  ['surround51', '5.1'],
+  ['adaptive', 'Adaptive'],
+] as const
 
 /** A draft's `info`, as the engine answered it. */
 export const sequenceInfo = (draft: Draft): SequenceInfo => {
@@ -204,7 +209,7 @@ const sampleRateOptions = (draft: Draft): FieldOption[] => {
 }
 
 /** Upstream's Number of Channels for a channel format. */
-const channelCount = (mix: unknown) => (mix === 'Mono' ? '1' : mix === '5.1' ? '6' : mix === 'Adaptive' ? '—' : '2')
+const channelCount = (mix: unknown) => (mix === 'mono' ? '1' : mix === 'surround51' ? '6' : mix === 'adaptive' ? '—' : '2')
 
 const off = () => false
 const fixed = (field: string, label: string, text: (draft: Draft) => string, look: 'list' | 'value' = 'list', width?: number): FieldRow => ({ kind: 'fixed', field, label, look, text, hint: NOT_YET, enabled: off, width })
@@ -263,7 +268,7 @@ const GENERAL: readonly FieldRow[] = [
       {
         kind: 'row',
         rows: [
-          { kind: 'choice', field: 'channelFormat', label: 'Channel Format:', upstream: ['sequenceSettings.channelFormat', 'sequenceSettings.channelFormat.option.{}'], width: 120, options: MIXES.map((mix) => [mix, mix] as const), value: (draft) => draft.mix, change: (draft, value) => ({ ...draft, mix: value }) },
+          { kind: 'choice', field: 'channelFormat', label: 'Channel Format:', upstream: ['sequenceSettings.channelFormat', 'sequenceSettings.channelFormat.option.{}'], width: 120, options: MIXES.map(([mix, label]) => [mix, label] as const), value: (draft) => draft.mix, change: (draft, value) => ({ ...draft, mix: value }) },
           fixed('channels', 'Number of Channels:', (draft) => channelCount(draft.mix), 'list', 60),
         ],
       },

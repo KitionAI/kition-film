@@ -414,7 +414,7 @@ pub struct TimelinePrefs {
     pub auto_scroll: String,
     /// "Timeline Mouse Scrolling": `vertical` | `horizontal`.
     pub mouse_scrolling: String,
-    /// Default Audio Tracks per media type: `useFile` | `mono` | `stereo` | `5.1` | `adaptive`.
+    /// Default Audio Tracks per media type: `useFile` | `mono` | `stereo` | `surround51` | `adaptive`.
     pub mono_media_tracks: String,
     pub stereo_media_tracks: String,
     pub surround_media_tracks: String,
@@ -742,7 +742,7 @@ const CACHE_MGMT: &[(&str, &str)] = &[
 const AUTO_SCROLL: &[(&str, &str)] = &[("noScroll", "No Scroll"), ("pageScroll", "Page Scroll"), ("smoothScroll", "Smooth Scroll")];
 const MOUSE_SCROLL: &[(&str, &str)] = &[("vertical", "Vertical"), ("horizontal", "Horizontal")];
 const HW_DECODE: &[(&str, &str)] = &[("auto", "Auto"), ("off", "Off")];
-const TRACKS: &[(&str, &str)] = &[("useFile", "Use File"), ("mono", "Mono"), ("stereo", "Stereo"), ("5.1", "5.1"), ("adaptive", "Adaptive")];
+const TRACKS: &[(&str, &str)] = &[("useFile", "Use File"), ("mono", "Mono"), ("stereo", "Stereo"), ("surround51", "5.1"), ("adaptive", "Adaptive")];
 
 /// The Settings categories in order (Plugins is a stub).
 pub fn categories() -> &'static [Category] {

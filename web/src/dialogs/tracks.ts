@@ -37,14 +37,14 @@ const placement = (value: unknown, count: number) => Math.max(0, Math.min(count,
 
 /** Upstream's Track type lists, `[id, label]`. */
 const AUDIO_TYPES = [
-  ['standard', 'Standard'],
-  ['5.1', '5.1'],
+  ['stereo', 'Standard'],
+  ['surround51', '5.1'],
   ['adaptive', 'Adaptive'],
   ['mono', 'Mono'],
 ] as const
 const SUBMIX_TYPES = [
   ['stereo', 'Stereo'],
-  ['5.1', '5.1'],
+  ['surround51', '5.1'],
   ['adaptive', 'Adaptive'],
   ['mono', 'Mono'],
 ] as const
