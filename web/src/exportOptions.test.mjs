@@ -52,3 +52,22 @@ test('Choose asks for a folder only when a numbered picture export writes more t
   // Movies, GIF, sound and timelines are one file: the file picker stays.
   for (const format of ['mp4', 'mov', 'mxf', 'gif', 'wav', 'edl']) assert.equal(folder({ format, timeSpan: 'entire' }), false, format)
 })
+
+test('bitrates are shown and typed in kbit/s and sent in bits per second', () => {
+  const options = filmExportOptions({
+    sequenceSize: () => ({ width: 1280, height: 720 }),
+    phrase: (label) => label,
+    presets: () => [],
+    active: () => ({ id: 6, inOut: false }),
+  }, [{ id: '6', label: 'Sequence', params: () => ({}) }])
+  const made = [{ name: 'codec', kind: 'choice', label: 'Codec', options: [] }, { name: 'bitrate', kind: 'number', label: 'Bitrate', default: 8_000_000 }, { name: 'maxBitrate', kind: 'number', label: 'Maximum bitrate' }]
+  const fields = options.fields({ format: 'mp4', bitrateShown: 5000 }, '6', made)
+  const bitrate = fields.find((field) => field.name === 'bitrateShown')
+  assert.equal(bitrate.unit, 'kbit/s')
+  assert.equal(bitrate.default, 8000)
+  assert.deepEqual(options.scopes[0].params(), { bitrate: 5_000_000 })
+  options.fields({ format: 'mp4' }, '6', made)
+  assert.deepEqual(options.scopes[0].params(), { bitrate: 8_000_000 })
+  options.fields({ format: 'mp4', bitrateMode: 'quality', bitrateShown: 5000 }, '6', made)
+  assert.deepEqual(options.scopes[0].params(), {})
+})

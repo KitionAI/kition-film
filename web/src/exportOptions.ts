@@ -50,6 +50,36 @@ export function sequenceSizePresets(size: { width: number; height: number } | un
 
 const option = (value: string, label: string) => ({ value, label })
 
+/**
+ * Bitrates at the display boundary. `file.export` takes `bitrate` and `maxBitrate` in whole bits
+ * per second; a person reads and types kilobits per second. The rule, in one place: what is shown
+ * is the parameter divided by 1000, and what is typed is multiplied by 1000 before it is sent.
+ * The dialog keeps the shown number under a key of its own (`<parameter>Shown`, which
+ * `file.export` does not take, so the dialog drops it), and `bitrateParams` writes the parameter.
+ */
+const BITS_PER_KILOBIT = 1000
+const SHOWN = 'Shown'
+const BITRATES = ['bitrate', 'maxBitrate'] as const
+
+/** The field of the parameter `field` (bits per second) as the dialog shows it: kbit/s. */
+export function shownBitrateField(field: ExportField, label: string): ExportField {
+  const shown = typeof field.default === 'number' ? field.default / BITS_PER_KILOBIT : undefined
+  const { default: _bits, ...rest } = field
+  return { ...rest, name: `${field.name}${SHOWN}`, kind: 'number', label, unit: 'kbit/s', min: 100, step: 100, ...(shown !== undefined ? { default: shown } : {}) } as ExportField
+}
+
+/** `file.export`'s bitrate parameters for the shown fields among `fields` and the dialog's `value`. */
+export function bitrateParams(value: ExportValue, fields: readonly ExportField[]): Record<string, number> {
+  const params: Record<string, number> = {}
+  for (const name of BITRATES) {
+    const field = fields.find((entry) => entry.name === `${name}${SHOWN}`)
+    if (!field) continue
+    const typed = value[field.name] ?? field.default
+    if (typeof typed === 'number' && Number.isFinite(typed)) params[name] = Math.round(typed * BITS_PER_KILOBIT)
+  }
+  return params
+}
+
 /** The fields for `value`'s format and the chosen sequence (`scope`), from those `file.export`'s schema made. */
 export function filmExportFields(context: FilmExportContext, value: ExportValue, scope: string | undefined, made: readonly ExportField[]): ExportField[] {
   const { phrase } = context
@@ -119,10 +149,13 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
     if (codec === 'h264' || codec === 'hevc') {
       choice('bitrateMode', 'Bitrate mode', [option('cbr', phrase('Constant bitrate')), option('vbr1Pass', phrase('Variable bitrate, 1 pass')), option('vbr2Pass', phrase('Variable bitrate, 2 passes')), option('quality', phrase('Constant quality'))])
       if (value.bitrateMode !== 'quality') {
-        // Bitrates are whole bits per second, as `file.export` takes them (the dialog's number
-        // field has no display factor to show kilobits).
-        number('bitrate', 'Bitrate', { unit: 'bit/s', min: 100_000, step: 100_000 })
-        number('maxBitrate', 'Maximum bitrate', { unit: 'bit/s', min: 100_000, step: 100_000 })
+        // Shown and typed in kbit/s; `file.export` gets bits per second (`bitrateParams`).
+        const shown = (name: 'bitrate' | 'maxBitrate', label: string) => {
+          const field = byName.get(name)
+          if (field && (!field.formats || field.formats.includes(format))) fields.push(shownBitrateField(field, phrase(label)))
+        }
+        shown('bitrate', 'Bitrate')
+        shown('maxBitrate', 'Maximum bitrate')
       }
       number('keyframeDistance', 'Keyframe distance', { unit: phrase('frames'), min: 1, step: 1 })
       choice('hardwareEncoding', 'Hardware encoding', [option('off', phrase('Off')), option('auto', phrase('When available'))])
@@ -185,10 +218,17 @@ export function exportFrameCount(context: Pick<FilmExportContext, 'active' | 'ti
 }
 
 /** Film's options of the SDK's export dialog (`EditorFrame`'s `exportOptions`). */
-export function filmExportOptions(context: FilmExportContext): ExportOptions {
+export function filmExportOptions(context: FilmExportContext, scopes: readonly ExportScopeOption[] = []): ExportOptions {
+  // The dialog asks for its fields with the values before it makes the parameters, so the last
+  // values and fields asked for are those the export sends; the scope adds their bitrates.
+  let last: { value: ExportValue; fields: readonly ExportField[] } = { value: { format: '' }, fields: [] }
   return {
-    scopes: [],
-    fields: (value, scope, made) => filmExportFields(context, value, scope, made),
+    scopes: scopes.map((scope) => ({ ...scope, params: () => ({ ...scope.params?.(), ...bitrateParams(last.value, last.fields) }) })),
+    fields: (value, scope, made) => {
+      const fields = filmExportFields(context, value, scope, made)
+      last = { value, fields }
+      return fields
+    },
     // A numbered picture export writes one file per frame, so Choose… asks for a folder unless
     // the span is a single frame; the other formats write one file.
     multipleFiles: (value, scope) => {

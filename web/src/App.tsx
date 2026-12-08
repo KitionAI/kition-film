@@ -1045,9 +1045,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const exportOptions = useMemo(
     () => {
       const scopes = sequenceScopes(exportContext)
+      const filmOptions = filmExportOptions(exportContext, scopes)
       return {
-        ...filmExportOptions(exportContext),
-        scopes,
+        ...filmOptions,
         defaultScope: () => String(exportContext.active().id ?? ''),
         preview: (value: ExportValue, scope: string | undefined) => {
           const sequence = scopes.find((entry) => entry.id === scope)
