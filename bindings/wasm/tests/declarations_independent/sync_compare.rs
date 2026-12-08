@@ -170,9 +170,10 @@ fn sync_paths_compare_all_methods_source_routes_addresses_and_camera_defaults() 
                             } else {
                                 for &id in &selected {
                                     let mut fields = vec!["kind", "name", "props.common.label"];
-                                    if ["metadata", "cameraAngle", "label"].contains(&camera) && command == "clip.addMulticam" {
+                                    // Only `metadata` reads the cameras' metadata; `cameraAngle` and `label` are not words of
+                                    // cameraNames (the handler refuses them).
+                                    if camera == "metadata" && command == "clip.addMulticam" {
                                         fields.extend([
-                                            "props.common.metadata.Camera Angle",
                                             "props.common.metadata.Camera Label",
                                             "props.common.metadata.Camera",
                                             "props.common.metadata.camera",

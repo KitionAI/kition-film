@@ -842,7 +842,7 @@ mod tests {
         let uniform = param(&fx, "motion", "uniformScale");
         assert_eq!((uniform["kind"].as_str(), uniform["value"].as_bool(), uniform["animatable"].as_bool()), (Some("bool"), Some(true), Some(false)));
         let blend = param(&fx, "opacity", "blend");
-        assert_eq!((blend["kind"].as_str(), blend["value"].as_u64()), (Some("choice"), Some(0)));
+        assert_eq!((blend["kind"].as_str(), blend["value"].as_str()), (Some("choice"), Some("normal")));
         assert_eq!(blend["choices"][0], "Normal");
         assert_eq!(param(&fx, "opacity", "opacity")["unit"], "ratio");
     }
@@ -861,10 +861,10 @@ mod tests {
         let fx = doc.clip_effects(clip).unwrap();
         let keyframes = param(&fx, "motion", "scale")["keyframes"].as_array().unwrap().clone();
         assert_eq!(keyframes.len(), 2);
-        assert_eq!(keyframes[0], json!({ "time": tick(0.5), "value": 100.0, "interpolation": "linear" }));
+        assert_eq!(keyframes[0], json!({ "time": tick(0.5), "value": 1.0, "interpolation": "linear" }));
         assert_eq!(
             keyframes[1],
-            json!({ "time": tick(2.0), "value": 50.0, "interpolation": "linear" }),
+            json!({ "time": tick(2.0), "value": 0.5, "interpolation": "linear" }),
             "times are media time, as the commands take them"
         );
         doc.execute(

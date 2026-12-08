@@ -87,9 +87,12 @@ fn graphic_creations_compare_duration_occupancy_source_reuse_caption_styles_and_
         doc.execute("timeline.select", json!({"clips":[],"linked":false})).unwrap();
         for &(command, path) in PATHS {
             assert!(compared_path(command, path));
-            for extra in
-                [json!({}), json!({"track":0,"time":0,"time":{"seconds": 3}}), json!({"track":2,"frame":12,"sides":7}), json!({"captions":[caption]})]
-            {
+            for extra in [
+                json!({}),
+                json!({"track":0,"time":0,"duration":{"seconds": 3}}),
+                json!({"track":2,"frame":12,"sides":7}),
+                json!({"captions":[caption]}),
+            ] {
                 let mut params = extra;
                 if matches!(command, "graphics.newText" | "graphics.newVerticalText") {
                     params["newClip"] = json!(true);

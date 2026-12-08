@@ -28,7 +28,7 @@ fn transition_params_read_back_as_commands_take_them() {
     let params = doc.inspect().unwrap()["sequence"]["video"][0]["transitions"][0]["params"].clone();
     assert_eq!(params["borderWidth"], json!({ "value": 6.0 }), "{params}");
     assert_eq!(params["borderColor"], json!({ "value": { "rgb": "#FFD9A0" } }), "{params}");
-    assert_eq!(params["antialias"]["value"], json!(1), "{params}");
+    assert_eq!(params["antialias"]["value"], json!("low"), "{params}");
     assert!(params["antialias"]["option"].is_string(), "a choice names its option: {params}");
     assert_eq!(params["center"], json!({ "value": [null, null] }), "an automatic centre is null, as effect.setParam takes it: {params}");
 }

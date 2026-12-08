@@ -737,7 +737,7 @@ mod tests {
             let own = loud(&doc.audio(0.25, 4_800).unwrap());
             doc.preview_begin(
                 "clip.audioGain",
-                json!({ "clips": [doc.inspect().unwrap()["sequence"]["audio"][0]["items"][0]["clip"]], "db": -20.0 }),
+                json!({ "clips": [doc.inspect().unwrap()["sequence"]["audio"][0]["items"][0]["clip"]], "delta": -20.0 }),
             )
             .unwrap();
             let heard = doc.preview_audio(0.25, 4_800).unwrap();

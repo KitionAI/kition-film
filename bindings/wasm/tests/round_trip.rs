@@ -141,7 +141,7 @@ fn tracks_and_clips_survive_save_and_reopen() {
 #[test]
 fn markers_and_in_out_survive_save_and_reopen() {
     let mut doc = project();
-    run(&mut doc, "marker.add", json!({ "time": SECOND, "name": "Beat", "comment": "drop 中文", "color": "Forest", "duration": { "frames": 12 } }));
+    run(&mut doc, "marker.add", json!({ "time": SECOND, "name": "Beat", "comment": "drop 中文", "color": "forest", "duration": { "frames": 12 } }));
     run(&mut doc, "marker.add", json!({ "time": 3 * SECOND, "name": "End" }));
     run(&mut doc, "marker.markIn", json!({ "time": 12 * FRAME }));
     run(&mut doc, "marker.markOut", json!({ "time": 3 * SECOND }));

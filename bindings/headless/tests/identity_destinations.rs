@@ -25,7 +25,7 @@ async fn model_timing_edits_settle_the_sequence_duration_in_the_receipt() {
     let f = Fixture::new(1);
     let (sequence, _) = f.inspect().await;
     let clip = v1(&sequence)[0];
-    let answer = f.ok("batch", json!({"ops":[{"op":"set","target":clip,"field":"duration","value":(2*SECOND).to_string()}]})).await;
+    let answer = f.ok("batch", json!({"ops":[{"op":"set","target":clip,"field":"duration","value":2*SECOND}]})).await;
     assert!(
         answer["changes"]["changed"]
             .as_array()

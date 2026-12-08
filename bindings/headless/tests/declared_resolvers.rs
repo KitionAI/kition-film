@@ -301,8 +301,18 @@ async fn batch_color_receipt_reports_stored_precision() {
     let edits = entry(&ran["changes"]["changed"], &clip.to_string())["edits"].as_array().unwrap();
     // The receipt tells the parameter's value at `black.value` or at a leaf inside it: the
     // colour's first channel, read at the path that is left.
+    // (A kdm.Color is an object: setting `rgbFloat` also tells the `rgb` it replaced, as null.)
     let told = format!("effects.{slot}.params.black.value");
-    let edit = edits.iter().find(|edit| edit["field"].as_str().unwrap().starts_with(&told)).unwrap_or_else(|| panic!("{ran}"));
+    let channel = format!("{told}.value.rgbFloat");
+    let edit = edits
+        .iter()
+        .find(|edit| {
+            edit["field"].as_str().is_some_and(|field| {
+                field.starts_with(&told)
+                    && (field == channel || channel.starts_with(&format!("{field}.")) || field.starts_with(&format!("{channel}.")))
+            })
+        })
+        .unwrap_or_else(|| panic!("{ran}"));
     let inside: Vec<&str> = ["value", "rgbFloat", "0"]
         .into_iter()
         .skip(edit["field"].as_str().unwrap()[told.len()..].split('.').filter(|part| !part.is_empty()).count())
@@ -310,11 +320,12 @@ async fn batch_color_receipt_reports_stored_precision() {
     let after = inside.iter().fold(&edit["after"], |at, key| key.parse::<usize>().map_or(&at[*key], |index| &at[index]));
     let disk = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
     let clip = &disk.project.sequence(kition_film_project::ItemId(sequence["id"].as_u64().unwrap())).unwrap().video_tracks[0].items[0];
-    let stored =
-        serde_json::to_value(clip.effects.iter().find(|effect| effect.effect == "tint").unwrap().params["black"].value.as_color().unwrap()[0])
-            .unwrap();
+    // A kdm.Color channel is written as the shortest decimal of its f32 (0.12345679), not the
+    // f32 widened to f64.
+    let shortest = |channel: f32| json!(channel.to_string().parse::<f64>().unwrap());
+    let stored = shortest(clip.effects.iter().find(|effect| effect.effect == "tint").unwrap().params["black"].value.as_color().unwrap()[0]);
     assert_eq!(*after, stored, "{ran}");
-    assert_eq!(*after, serde_json::to_value(0.123456789_f32).unwrap());
+    assert_eq!(*after, shortest(0.123456789_f32));
     f.shutdown().await;
 }
 

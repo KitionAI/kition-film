@@ -285,8 +285,8 @@ fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_tim
                             let q = project.sequence(kition_film_engine::project::ItemId(sequence)).unwrap();
                             super::marks_compare::program_material(
                                 q,
-                                if params.get("time").is_some() {
-                                    1
+                                if let Some(time) = params.get("time") {
+                                    time.as_i64().unwrap_or(254_016_000_000)
                                 } else if params.get("frame").is_some() || params.get("timecode").is_some() {
                                     q.settings.frame_rate.tick_of(1).0
                                 } else {

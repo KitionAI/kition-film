@@ -34,7 +34,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x164eb543d6213418
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x473b2dba4b9db7f7
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x018c2005de8b1601
         && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == 0x4e9427c9d41c82ed
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0x1f5c4b9688e99b24
@@ -121,8 +121,9 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
                         let start = if command == "marker.addRangeInOut" {
                             0
                         } else if add {
-                            if p.get("time").is_some() {
-                                0
+                            if let Some(time) = p.get("time") {
+                                // ticks as given, or `{"seconds": 1.5}` on the nearest tick
+                                time.as_i64().unwrap_or_else(|| Tick::from_seconds_f64(1.5).0)
                             } else if p.get("frame").is_some() {
                                 q.settings.frame_rate.tick_of(12).0
                             } else if p.get("seconds").is_some() {

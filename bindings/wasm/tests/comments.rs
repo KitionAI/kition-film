@@ -53,11 +53,12 @@ fn threads_on_a_clip_and_at_a_time_follow_the_edit_and_leave_it_unchanged() {
     assert_eq!(listed.len(), 2);
     let first = listed.iter().find(|thread| thread["id"] == on_clip["thread"]).unwrap();
     assert_eq!((first["clip"].as_u64(), first["sequence"].as_u64()), (Some(clips[1]), Some(sequence)));
-    assert!((first["seconds"].as_f64().unwrap() - 4.5).abs() < 1e-6, "{first}");
+    // `time` in ticks; the tolerance is 1e-6 s, 254,016 ticks.
+    assert!((first["time"].as_i64().unwrap() - 4 * 254_016_000_000 - 127_008_000_000).abs() < 254_016, "{first}");
     assert!(!first["anchor"]["ids"][0].as_str().unwrap().starts_with("clip:"), "stored by the replica's ids: {first}");
     assert_eq!(first["comments"][0]["name"], "Ann");
     let second = listed.iter().find(|thread| thread["id"] == at_time["thread"]).unwrap();
-    assert!(second.get("clip").is_none() && (second["seconds"].as_f64().unwrap() - 1.25).abs() < 1e-6, "{second}");
+    assert!(second.get("clip").is_none() && (second["time"].as_i64().unwrap() - 254_016_000_000 - 63_504_000_000).abs() < 254_016, "{second}");
     assert_eq!(edit(&doc), project_before, "comments change nothing of the edit");
     assert!(doc.inspect().unwrap()["sequence"]["markers"].as_array().is_none_or(Vec::is_empty), "and are no markers");
 

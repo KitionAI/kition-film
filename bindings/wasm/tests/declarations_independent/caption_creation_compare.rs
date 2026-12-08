@@ -49,10 +49,9 @@ fn caption_creation_compares_append_counts_automatic_destinations_formats_and_ti
                             &["sequence.settings.settings.frameRate"]
                         },
                     );
-                    let at = if timing.get("time").is_some() {
-                        1
-                    } else if timing.get("seconds").is_some() {
-                        254_016_000_000
+                    let at = if let Some(time) = timing.get("time") {
+                        // ticks as given, or `{"seconds": 1.0}`: a second of ticks
+                        time.as_i64().unwrap_or(254_016_000_000)
                     } else if timing.get("frame").is_some() || timing.get("timecode").is_some() {
                         q.settings.frame_rate.tick_of(1).0
                     } else {

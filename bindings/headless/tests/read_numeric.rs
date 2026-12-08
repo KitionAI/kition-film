@@ -75,9 +75,9 @@ async fn explicit_integral_float_dimensions_do_not_inherit_sequence_size() {
             let (_, basis) = f.inspect().await;
             f.colleague(&[("sequence.settings", if change == "width" { json!({"width":800}) } else { json!({"name":"Unrelated"}) })]);
             let params = if floating {
-                json!({"name":"Explicit","width":640.0,"height":360.0,"fps":25,"time":{"seconds": 1},"audio":false})
+                json!({"name":"Explicit","width":640.0,"height":360.0,"fps":25,"duration":{"seconds": 1},"audio":false})
             } else {
-                json!({"name":"Explicit","width":640,"height":360,"fps":25,"time":{"seconds": 1},"audio":false})
+                json!({"name":"Explicit","width":640,"height":360,"fps":25,"duration":{"seconds": 1},"audio":false})
             };
             let result = f.call("run", json!({"basis":basis,"steps":[{"command":"item.newOfflineFile","params":params}]})).await;
             if let Err(error) = result {

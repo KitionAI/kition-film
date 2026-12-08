@@ -92,7 +92,7 @@ try {
   step('a second thread at the playhead', await newThread('A beat here'))
   step('the engine holds both', await until(async () => (await threads()).length === 2))
   const atTime = (await threads()).find((each) => each.id !== thread.id)
-  step('at a time of the sequence', atTime && atTime.clip === undefined && typeof atTime.seconds === 'number' && atTime.anchor.point != null, JSON.stringify(atTime))
+  step('at a time of the sequence', atTime && atTime.clip === undefined && typeof atTime.time === 'number' && atTime.anchor.point != null, JSON.stringify(atTime))
   step('its pin is on the ruler', await until(async () => (await kit.getByTestId(`film-comment-pin-${atTime.id}`).count()) === 1))
 
   // Pressing the clip's pin selects the clip.

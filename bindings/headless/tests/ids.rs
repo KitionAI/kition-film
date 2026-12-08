@@ -115,7 +115,7 @@ async fn a_ripple_delete_names_every_clip_whose_start_moved() {
             let told = entry(&changes["changed"], &id.to_string());
             assert_eq!(told["fields"], json!(["start"]), "{told}");
             let edit = &told["edits"][0];
-            let (before, after): (i64, i64) = (edit["before"].as_str().unwrap().parse().unwrap(), edit["after"].as_str().unwrap().parse().unwrap());
+            let (before, after): (i64, i64) = (edit["before"].as_i64().unwrap(), edit["after"].as_i64().unwrap());
             assert_eq!(before - after, SECOND, "{told}");
         }
         assert!(ids(&changes["moved"]).is_empty(), "no clip changed its place among the others: {changes}");
@@ -154,7 +154,7 @@ async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
         changes["changed"],
         json!([{
             "id": sequence["id"], "type":"Item", "fields":["sequence.duration"],
-            "edits":[{"field":"sequence.duration","before":sequence["duration"].as_i64().unwrap().to_string(),"after":after["duration"].as_i64().unwrap().to_string()}]
+            "edits":[{"field":"sequence.duration","before":sequence["duration"].as_i64().unwrap(),"after":after["duration"].as_i64().unwrap()}]
         }]),
         "{changes}"
     );

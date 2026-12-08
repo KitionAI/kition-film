@@ -150,11 +150,7 @@ async fn s3c_a_cut_by_track_and_time_after_a_ripple_insert_is_refused_as_relocat
     assert_eq!(entered["place"]["track"], "V1", "{refused}");
     let left = assert_conflict(&refused, &mine.to_string(), "relocated");
     let start = v1_on_disk(&f.file())[3].1;
-    assert_eq!(
-        (left["now"]["index"].clone(), left["now"]["start"].clone()),
-        (json!(3), json!(start.to_string())),
-        "where the clip seen there went: {refused}"
-    );
+    assert_eq!((left["now"]["index"].clone(), left["now"]["start"].clone()), (json!(3), json!(start)), "where the clip seen there went: {refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
 }
@@ -201,7 +197,7 @@ async fn s3e_a_ripple_insert_before_the_target_refuses_only_a_write_by_id_that_d
     let print = &others["footprint"][0];
     assert_eq!(
         (print["field"].clone(), print["from"].clone(), print["count"].clone(), print["shift"].clone()),
-        (json!("clips"), json!(1), json!(CLIPS), json!({ "field": "start", "by": v1_on_disk(&f.file())[1].1.to_string() })),
+        (json!("clips"), json!(1), json!(CLIPS), json!({ "field": "start", "by": v1_on_disk(&f.file())[1].1 })),
         "{others}"
     );
     assert!(v1_on_disk(&f.file()).iter().any(|(id, _, enabled)| *id == mine && !enabled), "the target disabled");

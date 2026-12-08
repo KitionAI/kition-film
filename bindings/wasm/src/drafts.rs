@@ -429,7 +429,7 @@ mod tests {
         let state = doc.replicated_state().unwrap();
         let lengths: Vec<&Value> =
             state["objects"].as_object().unwrap().values().filter(|object| object["$type"] == "Sequence").map(|object| &object["duration"]).collect();
-        assert!(lengths.contains(&&json!(length.0.to_string())), "the replica holds the merged length: {lengths:?}");
+        assert!(lengths.contains(&&json!(length.0)), "the replica holds the merged length: {lengths:?}");
         assert!(starts.iter().all(|start| v1_starts(&doc).contains(start)), "the document's clips stay");
         assert_eq!(doc.session.history.undo.len(), history + 1, "one step of the person's history");
         assert_eq!(doc.session.history.undo.last().map(|entry| entry.0.as_str()), Some("Merge Draft"));

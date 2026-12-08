@@ -35,7 +35,7 @@ async fn geometry_commands_refuse_changed_edges_and_allow_distant_opacity() {
             } else if command == "clip.frameHold" {
                 json!({"clips":[middle],"time":SECOND+SECOND/2})
             } else if command.starts_with("clip.") {
-                json!({"clip":middle,"time":SECOND+SECOND/2,"time":{"seconds": 0.5}})
+                json!({"clip":middle,"time":SECOND+SECOND/2,"duration":{"seconds": 0.5}})
             } else {
                 json!({})
             };
