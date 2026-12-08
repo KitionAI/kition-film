@@ -26,8 +26,8 @@ async function timelineProject(page, kit) {
     steps.push({ command: 'timeline.place', params: { item: 8, track: 1, audioTrack: 4, time: { seconds: 2.5 + index * 2.5 } } })
     steps.push({ command: 'timeline.place', params: { item: 8, track: 2, audioTrack: 5, time: { seconds: 3.5 + index * 2.5 } } })
   }
-  steps.push({ command: 'playhead.set', params: { seconds: 3 } }, { command: 'marker.add', params: {} }, { command: 'playhead.set', params: { seconds: 9 } }, { command: 'marker.add', params: {} })
-  steps.push({ command: 'marker.markIn', params: {} }, { command: 'playhead.set', params: { seconds: 12 } }, { command: 'marker.markOut', params: {} }, { command: 'timeline.select', params: { clips: [10] } })
+  steps.push({ command: 'playhead.set', params: { time: { seconds: 3 } } }, { command: 'marker.add', params: {} }, { command: 'playhead.set', params: { time: { seconds: 9 } } }, { command: 'marker.add', params: {} })
+  steps.push({ command: 'marker.markIn', params: {} }, { command: 'playhead.set', params: { time: { seconds: 12 } } }, { command: 'marker.markOut', params: {} }, { command: 'timeline.select', params: { clips: [10] } })
   await page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
   await kit.locator('.kui-app').focus()
   await page.keyboard.press('\\')
@@ -452,11 +452,11 @@ const STATES = [
     name: 'monitor-comparison',
     show: async (page, kit) => {
       await monitorsOpen(page, kit)
-      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { seconds: 4 } }], false))
+      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { time: { seconds: 4 } } }], false))
       await kit.getByTestId('film-program-settings').click()
       await kit.getByTestId('film-program-settings-display-comparison').click()
       await kit.locator('[data-testid="film-program-reference"] canvas[data-shown="true"]').waitFor()
-      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { seconds: 7 } }], false))
+      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { time: { seconds: 7 } } }], false))
       await page.waitForTimeout(600)
     },
   },
@@ -678,7 +678,7 @@ const STATES = [
     show: async (page, kit) => {
       // Playing the Timeline's project: the meters show the Mix (the shot is taken while it plays).
       await timelineProject(page, kit)
-      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { seconds: 3 } }], false))
+      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { time: { seconds: 3 } } }], false))
       await kit.getByTestId('film-program-transport-playback.toggle').click()
       await kit.locator('[data-testid="film-meters-channel-L"]').evaluate((element) => new Promise((resolve) => {
         const check = () => (Number(element.dataset.db) > -40 ? resolve(null) : setTimeout(check, 50))
@@ -736,7 +736,7 @@ const STATES = [
     name: 'dialog-speed-duration',
     setup: async (page, kit) => {
       await timelineProject(page, kit)
-      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { seconds: 2.9 } }], false))
+      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { time: { seconds: 2.9 } } }], false))
     },
     dialog: 'clip.speedDuration',
     show: undefined,
@@ -1150,7 +1150,7 @@ const STATES = [
         return all((await window.devHost.connection().ai.inspect()).details.project.root).filter((each) => each.type !== 'Sequence').map((each) => each.item)
       })
       const tone = (await run(page, [{ command: 'item.newOfflineFile', params: { name: 'Room Tone', video: false, audio: true, duration: { seconds: 3 } } }])).completed[0].result?.item
-      await run(page, [{ command: 'project.select', params: { items: [...items.slice(0, 1), tone] } }, { command: 'playhead.set', params: { seconds: 1 } }])
+      await run(page, [{ command: 'project.select', params: { items: [...items.slice(0, 1), tone] } }, { command: 'playhead.set', params: { time: { seconds: 1 } } }])
       await kit.getByTestId('film-project-automate').click()
       await kit.getByTestId('film-dialog-automate').waitFor({ timeout: 10000 })
       await kit.locator('[data-testid^="film-clip-"][data-preview="added"]').first().waitFor({ timeout: 10000 })
@@ -1188,7 +1188,7 @@ const STATES = [
     show: async (page, kit) => {
       await timelineProject(page, kit)
       await fromMenu(page, kit, 'window.panel.Markers')
-      await run(page, [{ command: 'playhead.set', params: { seconds: 6 } }])
+      await run(page, [{ command: 'playhead.set', params: { time: { seconds: 6 } } }])
       await fromMenu(page, kit, 'marker.addFlashCue')
       await kit.getByTestId('film-dialog-flashCue').waitFor({ timeout: 10000 })
       await kit.getByTestId('film-dialog-flashCue-name').fill('Cue A')
@@ -1256,7 +1256,7 @@ const STATES = [
       await projectPlain(page, kit)
       await run(page, [
         { command: 'media.makeOffline', params: { items: [8] } },
-        { command: 'playhead.set', params: { seconds: 0.5 } },
+        { command: 'playhead.set', params: { time: { seconds: 0.5 } } },
       ])
     },
     dialog: 'media.linkMedia',
@@ -1299,7 +1299,7 @@ const STATES = [
       await projectPlain(page, kit)
       await run(page, [
         { command: 'project.select', params: { items: [8] } },
-        { command: 'playhead.set', params: { seconds: 0.5 } },
+        { command: 'playhead.set', params: { time: { seconds: 0.5 } } },
       ])
     },
     dialog: 'media.makeOffline',
@@ -1424,7 +1424,7 @@ const STATES = [
       await kit.getByTestId('film-menu-Window').click()
       await kit.getByTestId('film-control-window.panel.Markers').click()
       // The playhead away from the cue, so the cue's outline shows on its own.
-      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { seconds: 3.5 } }], false))
+      await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { time: { seconds: 3.5 } } }], false))
       await page.waitForTimeout(400)
       await openFake(page, { id: 'marker.addFlashCue', family: 'menu', title: 'Flash Cue Marker', prefix: 'flashCue', preview: ['markers'], draft: { name: 'Cue Point 1', time: { seconds: 6 } } })
       await kit.locator('[data-testid^="film-markers-row-"][data-preview="added"]').first().waitFor({ timeout: 10000 })

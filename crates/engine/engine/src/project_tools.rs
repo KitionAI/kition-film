@@ -452,7 +452,7 @@ pub fn query_p(p: &Value, cmd: &str) -> Result<FindQuery> {
             Some(o) => FindOp::from_name(o).ok_or_else(|| bad(cmd, format!("unknown operator `{o}`")))?,
             None => FindOp::Contains,
         };
-        Ok(FindRow { column: str_p(v, "column").unwrap_or("All").to_string(), op, text: str_p(v, "text").unwrap_or_default().to_string() })
+        Ok(FindRow { column: str_p(v, "column").unwrap_or("all").to_string(), op, text: str_p(v, "text").unwrap_or_default().to_string() })
     };
     let rows = match p.get("rows").and_then(Value::as_array) {
         Some(a) => a.iter().map(row).collect::<Result<Vec<_>>>()?,
@@ -630,9 +630,9 @@ fn find(s: &mut Session, p: &Value) -> Result<Value> {
         has_seq(s).map_err(EngineError::Other)?;
     }
     let mut query = query_p(p, "project.find")?;
-    // timeline Find searches names: an `All` / empty column is fine
+    // timeline Find searches names: an `all` / empty column is fine
     if scope == "timeline" {
-        query.rows.iter_mut().for_each(|r| r.column = "Name".into());
+        query.rows.iter_mut().for_each(|r| r.column = "name".into());
     }
     if query.is_empty() {
         return Err(bad("project.find", "enter text to find"));

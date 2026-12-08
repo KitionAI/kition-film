@@ -41,7 +41,7 @@ test("Find's two rows with Match Any send upstream's params; the Timeline sends 
     ['row.0.column', 'name'],
     ['row.0.operator', 'contains'],
     ['row.0.text', 'tone'],
-    ['row.1.column', 'Label'],
+    ['row.1.column', 'label'],
     ['row.1.operator', 'matches'],
     ['row.1.text', 'Iris'],
     ['match', 'any'],
@@ -53,7 +53,7 @@ test("Find's two rows with Match Any send upstream's params; the Timeline sends 
       scope: 'project',
       rows: [
         { column: 'name', operator: 'contains', text: 'tone' },
-        { column: 'Label', operator: 'matches', text: 'Iris' },
+        { column: 'label', operator: 'matches', text: 'Iris' },
       ],
       matchAll: false,
       caseSensitive: true,

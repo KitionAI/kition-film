@@ -100,7 +100,7 @@ fn file_edit_clip_menu_order_and_shortcuts() {
 #[test]
 fn search_bins_update_live() {
     let mut s = demo();
-    let r = s.execute("bin.addSearch", json!({"column": "Name", "operator": "contains", "text": "ocean"})).unwrap();
+    let r = s.execute("bin.addSearch", json!({"column": "name", "operator": "contains", "text": "ocean"})).unwrap();
     let bin = r["bin"].as_u64().unwrap();
     assert_eq!(r["name"], "ocean");
     let ocean = item_named(&s, "Ocean_Sunset.mp4");
@@ -141,7 +141,7 @@ fn search_bins_update_live() {
 fn find_and_find_next_in_the_project_and_timeline() {
     let mut s = demo();
     assert!(!s.is_enabled("project.findNext"));
-    let r = s.execute("project.find", json!({"column": "Name", "operator": "endsWith", "text": ".mp4"})).unwrap();
+    let r = s.execute("project.find", json!({"column": "name", "operator": "endsWith", "text": ".mp4"})).unwrap();
     let n = r["matches"].as_u64().unwrap();
     assert_eq!(n, 5, "{r}");
     let first = r["item"].as_u64().unwrap();
@@ -156,7 +156,7 @@ fn find_and_find_next_in_the_project_and_timeline() {
     let r = s
         .execute(
             "project.find",
-            json!({"rows": [{"column": "Name", "operator": "beginsWith", "text": "Neon"}, {"column": "Label", "operator": "matches", "text": "Caribbean"}], "matchAll": false}),
+            json!({"rows": [{"column": "name", "operator": "beginsWith", "text": "Neon"}, {"column": "label", "operator": "matches", "text": "Caribbean"}], "matchAll": false}),
         )
         .unwrap();
     assert_eq!(r["matches"], 2);
