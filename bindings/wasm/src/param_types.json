@@ -721,11 +721,11 @@
   }
  },
  "project.setMarks": {
-  "in": {
+  "markIn": {
    "description": "ticks?|null",
    "type": "number"
   },
-  "out": {
+  "markOut": {
    "description": "ticks?|null",
    "type": "number"
   }

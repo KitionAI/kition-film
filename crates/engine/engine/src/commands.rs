@@ -3103,36 +3103,36 @@ fn build() -> Vec<CommandSpec> {
             let moved = s.edit("Move to Bin", |pr, _| pr.move_to_bin(&items, bin).ok_or_else(|| bad("project.moveToBin", "no such bin")))?;
             Ok(json!({"moved": moved}))
         }),
-        cmd!("project.setMarks", "Set Source In/Out", [], None, r#"{"item":id,"in":ticks?|null,"out":ticks?|null}"#, always, |s, p| {
+        cmd!("project.setMarks", "Set Source In/Out", [], None, r#"{"item":id,"markIn":ticks?|null,"markOut":ticks?|null}"#, always, |s, p| {
             let id = item_p(p, "item").or(s.state.source_item).ok_or_else(|| bad("project.setMarks", "need `item`"))?;
             let p = p.clone();
             s.edit("Mark", |pr, _| {
                 let it = pr.item_mut(id).ok_or_else(|| bad("project.setMarks", "no such item"))?;
                 // an ordinary In/Out replaces that side's split points
-                if p.get("in").is_some() {
+                if p.get("markIn").is_some() {
                     it.split.video_in = None;
                     it.split.audio_in = None;
                 }
-                if p.get("out").is_some() {
+                if p.get("markOut").is_some() {
                     it.split.video_out = None;
                     it.split.audio_out = None;
                 }
                 if let Some(m) = it.as_media_mut() {
-                    if let Some(v) = p.get("in") {
+                    if let Some(v) = p.get("markIn") {
                         m.mark_in = v.as_i64().map(Tick);
                     }
-                    if let Some(v) = p.get("out") {
+                    if let Some(v) = p.get("markOut") {
                         m.mark_out = v.as_i64().map(Tick);
                     }
                 } else if let Some(q) = it.as_sequence_mut() {
                     // a sequence loaded in the Source Monitor is marked like a clip: these are the
                     // sequence's own In and Out
-                    if let Some(v) = p.get("in") {
+                    if let Some(v) = p.get("markIn") {
                         q.mark_in = v.as_i64().map(Tick);
                         q.split.video_in = None;
                         q.split.audio_in = None;
                     }
-                    if let Some(v) = p.get("out") {
+                    if let Some(v) = p.get("markOut") {
                         q.mark_out = v.as_i64().map(Tick);
                         q.split.video_out = None;
                         q.split.audio_out = None;
@@ -3336,7 +3336,7 @@ fn mark(s: &mut Session, p: &Value, is_in: bool) -> Result<Value> {
             return Err(bad(if is_in { "marker.markIn" } else { "marker.markOut" }, "a Source mark takes `time`, ticks or {\"seconds\": x}"));
         }
         let t = tick_p(p, "time").unwrap_or(s.state.source_playhead);
-        let key = if is_in { "in" } else { "out" };
+        let key = if is_in { "markIn" } else { "markOut" };
         return s.execute("project.setMarks", json!({"item": item.0, key: t.0}));
     }
     let t = time_p(s, p, "").unwrap_or(s.playhead());
@@ -4211,8 +4211,8 @@ pub fn inspect_sequence(s: &Session, id: ItemId, q: &kition_film_project::Sequen
         "settings": q.settings,
         "duration": q.duration().0,
         "playhead": s.state.playheads.get(&id).map(|t| t.0),
-        "in": q.mark_in.map(|t| t.0),
-        "out": q.mark_out.map(|t| t.0),
+        "markIn": q.mark_in.map(|t| t.0),
+        "markOut": q.mark_out.map(|t| t.0),
         "split": q.split,
         "markers": q.markers.iter().map(|m| json!({"id": m.id.0, "start": m.start.0, "duration": m.duration.0, "kind": m.kind, "name": m.name, "comment": m.comment, "color": m.color.word()})).collect::<Vec<_>>(),
         "video": q.video_tracks.iter().map(tr).collect::<Vec<_>>(),

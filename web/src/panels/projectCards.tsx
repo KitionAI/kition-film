@@ -142,9 +142,9 @@ export function CardArt({ row, width, hoverScrub, touchScrub, revision, thumbnai
   }
   const start = row.start ?? 0
   const fx = (ticks: number) => `${Math.min(100, Math.max(0, ((ticks - start) / Math.max(1, duration)) * 100))}%`
-  const marked = (row.in != null || row.out != null) && duration > 0
-  const markA = row.in ?? start
-  const markB = row.out != null ? row.out + (row.frame ?? 0) : start + duration
+  const marked = (row.markIn != null || row.markOut != null) && duration > 0
+  const markA = row.markIn ?? start
+  const markB = row.markOut != null ? row.markOut + (row.frame ?? 0) : start + duration
   return (
     // While touch scrubs, a sideways drag scrubs and an upward or downward one still scrolls the grid (lifting the finger leaves the card).
     <span ref={box} className="film-project-card-art" style={{ height: thumbHeight, touchAction: scrubs && touchScrub ? 'pan-y' : undefined }} onPointerMove={onMove} onPointerLeave={onLeave}>

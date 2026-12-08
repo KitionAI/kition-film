@@ -1155,7 +1155,7 @@ fn item_row(rc: &Rows, it: &ProjectItem, depth: usize) -> Value {
         "type": it.type_label(), "kind": kind, "icon": icon,
         "start": start.0, "duration": it.duration().0, "frame": media.map_or_else(|| it.frame_rate(), |m| m.frame_rate()).frame_duration().0,
         "poster": crate::keyboard::poster_frame(it).map(|t| t.0),
-        "in": marks.0.map(|t| t.0), "out": marks.1.map(|t| t.0),
+        "markIn": marks.0.map(|t| t.0), "markOut": marks.1.map(|t| t.0),
         "hasVideo": media.map_or_else(|| it.has_video(), |m| m.info.has_video()),
         "hasAudio": media.map_or_else(|| it.has_audio(), |m| m.info.has_audio()),
         "offline": offline.is_some(), "offlineText": offline, "proxy": media.is_some_and(|m| m.proxy.is_some()), "matte": matte, "file": file,

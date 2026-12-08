@@ -71,7 +71,7 @@ async fn source_mark_assignments_hold_the_source_side_but_not_source_metadata() 
                 }
             });
             let params = match command {
-                "project.setMarks" => json!({"in":SECOND/4}),
+                "project.setMarks" => json!({"markIn":SECOND/4}),
                 "marker.markIn" => json!({"target":"source","time":SECOND/4}),
                 _ => json!({"target":"source"}),
             };

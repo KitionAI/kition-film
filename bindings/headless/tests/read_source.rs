@@ -29,7 +29,7 @@ async fn source_selected_by_a_prior_step() {
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (q, basis) = f.inspect().await;
             if related {
-                f.colleague(&[("project.setMarks", json!({"item":source,"out":SECOND/2}))]);
+                f.colleague(&[("project.setMarks", json!({"item":source,"markOut":SECOND/2}))]);
             } else {
                 f.colleague(&[("metadata.set", json!({"item":source,"field":"Description","value":"Unrelated"}))]);
             }
@@ -113,7 +113,7 @@ async fn source_placement_holds_the_live_sources_marked_range() {
             let (q, basis) = f.inspect().await;
             f.colleague(&[(
                 if related { "project.setMarks" } else { "metadata.set" },
-                if related { json!({"item":source,"out":SECOND/2}) } else { json!({"item":source,"field":"Description","value":"Unrelated"}) },
+                if related { json!({"item":source,"markOut":SECOND/2}) } else { json!({"item":source,"field":"Description","value":"Unrelated"}) },
             )]);
             let answer = f
                 .call(
@@ -162,7 +162,7 @@ async fn source_sequences_hold_copied_material_and_each_destination() {
             }
             doc.execute("timeline.place", json!({"item":media,"track":"V2","time":0})).unwrap();
             if change == "outside-name" {
-                doc.execute("project.setMarks", json!({"item":source,"out":SECOND/2})).unwrap();
+                doc.execute("project.setMarks", json!({"item":source,"markOut":SECOND/2})).unwrap();
             }
             doc.execute("sequence.open", json!({"item":destination})).unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());

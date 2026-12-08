@@ -20,7 +20,7 @@ for (const mode of modes) {
       const first = await project(film)
       const second = (await film.command('item.newBarsAndTone', { duration: { seconds: 3 } })).item
       await film.command('source.open', { item: first })
-      await film.command('project.setMarks', { item: first, in: TICKS / 2, out: 3 * TICKS / 2 })
+      await film.command('project.setMarks', { item: first, markIn: TICKS / 2, markOut: 3 * TICKS / 2 })
       await film.command('prefs.set', { key: 'playback.preroll', value: TICKS / 4 })
       await film.command('prefs.set', { key: 'playback.postroll', value: TICKS / 4 })
       await film.command('source.setPlayhead', { frame: 18 })

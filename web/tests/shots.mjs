@@ -50,7 +50,7 @@ async function monitorsOpen(page, kit) {
     await window.devHost.connection().ai.run(
       [
         { command: 'source.open', params: { item } },
-        { command: 'project.setMarks', params: { item, in: 254016000000, out: 3 * 254016000000 } },
+        { command: 'project.setMarks', params: { item, markIn: 254016000000, markOut: 3 * 254016000000 } },
         { command: 'source.setPlayhead', params: { seconds: 2 } },
       ],
       false,
@@ -854,7 +854,7 @@ const STATES = [
     name: 'dialog-make-subclip',
     setup: async (page, kit) => {
       await projectPlain(page, kit)
-      await run(page, [{ command: 'source.open', params: { item: 8 } }, { command: 'project.setMarks', params: { item: 8, in: 254016000000, out: 254016000000 * 3 } }, { command: 'project.select', params: { items: [8] } }])
+      await run(page, [{ command: 'source.open', params: { item: 8 } }, { command: 'project.setMarks', params: { item: 8, markIn: 254016000000, markOut: 254016000000 * 3 } }, { command: 'project.select', params: { items: [8] } }])
     },
     dialog: 'clip.makeSubclip',
     after: async (page, kit) => {

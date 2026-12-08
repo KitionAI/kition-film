@@ -21,7 +21,7 @@ fn native_scalar_id_spellings_have_identical_premises() {
     let bin = doc.execute("bin.add", json!({"name":"Another bin"})).unwrap()["bin"].as_u64().unwrap();
     let cases = [
         ("sequence.new", "fromItem", source, json!({"name":"New"})),
-        ("project.setMarks", "item", source, json!({"in":0})),
+        ("project.setMarks", "item", source, json!({"markIn":0})),
         ("project.matteColor", "item", source, json!({"color":{"rgb": "#000000"}})),
         ("source.open", "item", source, json!({})),
         ("clip.rename", "clip", clip, json!({"name":"New"})),

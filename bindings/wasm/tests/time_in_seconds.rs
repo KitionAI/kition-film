@@ -30,8 +30,8 @@ fn marks_and_cuts_take_seconds() {
     run(&mut doc, "marker.markIn", json!({ "time": { "seconds": 1.5 } }));
     run(&mut doc, "marker.markOut", json!({ "frame": 96 }));
     let sequence = doc.inspect().unwrap()["sequence"].clone();
-    assert_eq!(sequence["in"], json!(SECOND * 3 / 2), "{}", sequence["in"]);
-    assert_eq!(sequence["out"], json!(SECOND * 4), "{}", sequence["out"]);
+    assert_eq!(sequence["markIn"], json!(SECOND * 3 / 2), "{}", sequence["markIn"]);
+    assert_eq!(sequence["markOut"], json!(SECOND * 4), "{}", sequence["markOut"]);
 
     run(&mut doc, "timeline.razor", json!({ "time": { "seconds": 2 }, "track": "V1" }));
     assert_eq!(starts(&doc), vec![0, 2 * SECOND]);

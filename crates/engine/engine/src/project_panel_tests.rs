@@ -351,8 +351,8 @@ fn items_carry_what_the_icon_view_and_preview_area_draw() {
     assert_eq!(row["matte"], json!(false));
     assert_eq!(row["duration"], json!(it.duration().0));
     assert_eq!(row["hasVideo"], json!(it.has_video()));
-    assert_eq!(row["in"], json!(0));
-    assert!(row["out"].as_i64().is_some());
+    assert_eq!(row["markIn"], json!(0));
+    assert!(row["markOut"].as_i64().is_some());
     assert!(row["poster"].is_null());
     assert!(row["frame"].as_i64().unwrap() > 0);
     assert_eq!(row["info"]["mediaDuration"], json!(project_panel::cell(&s.project, it, "Media Duration").0));

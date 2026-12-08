@@ -24,7 +24,7 @@ for (const [name, key, from] of [['play', 'Space', 7.5], ['toOut', 'Control+Spac
     await film.open()
     const item = await project(film)
     await film.command('source.open', { item })
-    await film.command('project.setMarks', { item, in: TICKS, out: 9 * TICKS })
+    await film.command('project.setMarks', { item, markIn: TICKS, markOut: 9 * TICKS })
     await film.command('prefs.set', { key: 'playback.preroll', value: TICKS / 4 })
     await film.command('prefs.set', { key: 'playback.postroll', value: TICKS / 4 })
     const { gate } = await queuedScrubs(film)

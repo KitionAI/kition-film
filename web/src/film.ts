@@ -162,8 +162,8 @@ type Inspected = {
     video?: InspectedTrack[]
     audio?: InspectedTrack[]
     selection?: number[]
-    in?: number | null
-    out?: number | null
+    markIn?: number | null
+    markOut?: number | null
     markers?: Array<{ id?: number; start?: number; duration?: number; kind?: string; name?: string; comment?: string; color?: string }>
     split?: { videoIn?: number | null; videoOut?: number | null; audioIn?: number | null; audioOut?: number | null } | null
   } | null
@@ -276,8 +276,8 @@ export function describe(info: KitEngineInfo): FilmInfo {
     // Video tracks stack upwards, as editors draw them: the top track first.
     tracks: [...video.reverse(), ...audio],
     selection,
-    in: seconds(sequence?.in),
-    out: seconds(sequence?.out),
+    in: seconds(sequence?.markIn),
+    out: seconds(sequence?.markOut),
     markers: (sequence?.markers ?? []).map((marker) => ({
       id: marker.id ?? 0,
       start: (marker.start ?? 0) / tps,

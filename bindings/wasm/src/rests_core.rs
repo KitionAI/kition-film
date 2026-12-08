@@ -576,7 +576,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     }
     if command == "project.setMarks" {
         let id = kition_film_engine::commands::item_p(params, "item").or(session.state.source_item)?;
-        return source_marks(session, id, params.get("in").is_some(), params.get("out").is_some());
+        return source_marks(session, id, params.get("markIn").is_some(), params.get("markOut").is_some());
     }
     if params.get("target").and_then(Value::as_str) == Some("source")
         && matches!(command, "marker.markIn" | "marker.markOut" | "marker.clearIn" | "marker.clearOut" | "marker.clearInOut")

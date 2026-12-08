@@ -12,7 +12,7 @@ use kition_film_color::kdm::json8;
 use kition_film_edit as edit;
 use kition_film_edit::Edge;
 use kition_film_project::{CaptionAlign, CaptionAnchor, CaptionFormat, CaptionStyle, CaptionTrack, ClipId, SequenceSettings, TrackId};
-use kition_film_time::{Tick, TimeDisplay, format_time};
+use kition_film_time::Tick;
 
 use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};
@@ -152,17 +152,12 @@ pub fn delete(s: &mut Session, ids: &[ClipId], ripple: bool) -> Result<Value> {
     Ok(json!({"deleted": n}))
 }
 
-fn caption_json(s: &Session, c: &kition_film_project::Caption) -> Value {
-    let q = s.active_sequence();
-    let (rate, df) = q.map(|q| (q.settings.frame_rate, q.settings.drop_frame)).unwrap_or_default();
-    let tc = |t: Tick| format_time(t, rate, df, TimeDisplay::Timecode, 48_000);
+fn caption_json(c: &kition_film_project::Caption) -> Value {
     json!({
         "id": c.id.0,
         "start": c.start.0,
         "end": c.end().0,
-        "in": tc(c.start),
-        "out": tc(c.end()),
-        "duration": tc(c.duration),
+        "duration": c.duration.0,
         "text": c.text,
         "speaker": c.speaker,
         "settings": c.settings,
@@ -186,7 +181,7 @@ fn track_json(s: &Session, t: &CaptionTrack, index: usize) -> Value {
             "margin": t.style.margin, "lineSpacing": t.style.line_spacing, "outline": t.style.outline, "outlineColor": json8(t.style.outline_color),
             "highlightColor": json8(t.style.highlight_color), "highlightScale": t.style.highlight_scale,
         },
-        "captions": t.captions.iter().map(|c| caption_json(s, c)).collect::<Vec<_>>(),
+        "captions": t.captions.iter().map(|c| caption_json(c)).collect::<Vec<_>>(),
     })
 }
 

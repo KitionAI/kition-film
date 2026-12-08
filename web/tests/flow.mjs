@@ -564,16 +564,16 @@ try {
   const stepped = Math.round((((await details()).playhead - beforeMany.playhead) * rate.num) / (254016000000 * rate.den))
   step('Shift+Right steps five frames (playhead.stepForward5)', stepped === 5, `${stepped} frames`)
   await page.keyboard.press('i')
-  await until(async () => (await details()).sequence.in != null)
+  await until(async () => (await details()).sequence.markIn != null)
   const marked = await details()
-  step('I marks In at the playhead', marked.sequence.in != null && marked.sequence.in === marked.playhead, JSON.stringify({ in: marked.sequence.in, playhead: marked.playhead }))
+  step('I marks In at the playhead', marked.sequence.markIn != null && marked.sequence.markIn === marked.playhead, JSON.stringify({ in: marked.sequence.markIn, playhead: marked.playhead }))
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
   await until(async () => (await details()).playhead > marked.playhead)
   await page.keyboard.press('Shift+I')
-  await until(async () => (await details()).playhead === marked.sequence.in)
+  await until(async () => (await details()).playhead === marked.sequence.markIn)
   const went = await details()
-  step('Shift+I goes to In and does not mark In', went.playhead === marked.sequence.in && went.sequence.in === marked.sequence.in, JSON.stringify({ in: went.sequence.in, playhead: went.playhead }))
+  step('Shift+I goes to In and does not mark In', went.playhead === marked.sequence.markIn && went.sequence.markIn === marked.sequence.markIn, JSON.stringify({ in: went.sequence.markIn, playhead: went.playhead }))
   // A command that fails says why in the status bar, which a click clears (upstream's status):
   // Insert (`,`) with no clip in the Source monitor.
   await page.keyboard.press(',')
@@ -711,10 +711,10 @@ try {
     // I and O with Source focused mark the clip, and leave the sequence's In and Out alone (upstream's `targets_source`).
     const sequenceMarks = async () => {
       const sequence = (await details()).sequence
-      return JSON.stringify([sequence.in ?? null, sequence.out ?? null])
+      return JSON.stringify([sequence.markIn ?? null, sequence.markOut ?? null])
     }
     const marksBefore = await sequenceMarks()
-    await personRun([{ command: 'project.setMarks', params: { in: null, out: null } }, { command: 'source.setPlayhead', params: { frame: 6 } }])
+    await personRun([{ command: 'project.setMarks', params: { markIn: null, markOut: null } }, { command: 'source.setPlayhead', params: { frame: 6 } }])
     await until(async () => (await sourceInspect()).markIn == null)
     await kit.getByTestId('film-source').click()
     await kit.locator('.kui-app').focus()
@@ -741,7 +741,7 @@ try {
     await page.mouse.up()
     const handleMoved = await until(async () => (await revision()) > handleFrom && frameOf((await sourceInspect()).markIn) > 6)
     step('dragging the Source In handle moves the In mark, the Out stays', handleMoved && frameOf((await sourceInspect()).markOut) === 30, JSON.stringify({ in: frameOf((await sourceInspect()).markIn), out: frameOf((await sourceInspect()).markOut) }))
-    await personRun([{ command: 'project.setMarks', params: { in: 6 * 10584000000, out: 30 * 10584000000 } }])
+    await personRun([{ command: 'project.setMarks', params: { markIn: 6 * 10584000000, markOut: 30 * 10584000000 } }])
     await until(async () => frameOf((await sourceInspect()).markIn) === 6)
     // , with Source focused inserts the marked range at the program playhead; undo takes it out.
     const v1Count = async () => (await clips('video')).length
@@ -779,7 +779,7 @@ try {
       await page.keyboard.press('ControlOrMeta+z')
       await until(async () => (await v1Count()) === dropFrom.count)
     }
-    await personRun([{ command: 'project.setMarks', params: { in: null, out: null } }])
+    await personRun([{ command: 'project.setMarks', params: { markIn: null, markOut: null } }])
     // Program: Paused Resolution 1/4 from the wrench: once the engine takes the scale, the canvas is painted again, and drawn.
     const programCanvas = '[data-testid="film-program"] canvas'
     const paints = async () => {
@@ -1067,12 +1067,12 @@ try {
   // Import… is KitCommon's row of the File menu (CM-S1), `command:file.import`, which Film's own import serves.
   step('File draws no row a browser hides', fileRows.includes('command:file.import') && !fileRows.some((id) => /file\.(save|open|close|newProject|revert)$/.test(id)), JSON.stringify(fileRows.slice(0, 12)))
   await personRun([{ command: 'marker.clearInOut', params: {} }, { command: 'playhead.set', params: { seconds: 1 } }])
-  await until(async () => (await details()).sequence.in == null)
+  await until(async () => (await details()).sequence.markIn == null)
   await kit.getByTestId('film-menu-Markers').click()
   await kit.getByTestId('film-cmd-marker.markIn').click()
-  await until(async () => (await details()).sequence.in != null)
+  await until(async () => (await details()).sequence.markIn != null)
   const menuMarked = await details()
-  step('Markers ▸ Mark In marks In at the playhead', menuMarked.sequence.in != null && menuMarked.sequence.in === menuMarked.playhead, JSON.stringify({ in: menuMarked.sequence.in, playhead: menuMarked.playhead }))
+  step('Markers ▸ Mark In marks In at the playhead', menuMarked.sequence.markIn != null && menuMarked.sequence.markIn === menuMarked.playhead, JSON.stringify({ in: menuMarked.sequence.markIn, playhead: menuMarked.playhead }))
   // A menu command the engine refuses says why in the status bar, as upstream's `invoke` does; no toast.
   await kit.getByTestId('film-menu-Sequence').click()
   await kit.getByTestId('film-cmd-sequence.closeGap').click()
@@ -1296,7 +1296,7 @@ try {
     // Hover Scrub, then I: the hovered item's In is set at the hovered time (project.setMarks), not the sequence's.
     const iconRowsNow = (await personRun([{ command: 'project.items', params: { order: 'icon' } }])).completed[0].result.rows
     const scrubbed = iconRowsNow.find((row) => row.kind === 'media' && row.hasVideo && row.direct && row.item !== imported)?.item ?? shownCards[0]
-    const sequenceIn = (await details()).sequence.in ?? null
+    const sequenceIn = (await details()).sequence.markIn ?? null
     const art = await settledBox(kit.locator(`[data-testid="film-project-thumb-${scrubbed}"]`))
     for (let i = 0; i <= 6; i += 1) {
       await page.mouse.move(art.x + art.width * (0.2 + i * 0.05), art.y + art.height / 2)
@@ -1307,12 +1307,12 @@ try {
     await page.keyboard.press('i')
     const itemIn = async () => {
       const rows = (await personRun([{ command: 'project.items', params: { order: 'icon' } }])).completed[0].result.rows
-      return rows.find((row) => row.item === scrubbed)?.in ?? null
+      return rows.find((row) => row.item === scrubbed)?.markIn ?? null
     }
     const marked = await until(async () => (await revision()) > marksFrom && (await itemIn()) != null && (await itemIn()) > 0, 40)
-    step('Hover Scrub across a card, then I sets that item\'s In at the hovered time, not the sequence\'s', scrubShown && marked && ((await details()).sequence.in ?? null) === sequenceIn, JSON.stringify({ scrubShown, marked, in: await itemIn(), sequenceIn, sequenceInNow: (await details()).sequence.in ?? null }))
+    step('Hover Scrub across a card, then I sets that item\'s In at the hovered time, not the sequence\'s', scrubShown && marked && ((await details()).sequence.markIn ?? null) === sequenceIn, JSON.stringify({ scrubShown, marked, in: await itemIn(), sequenceIn, sequenceInNow: (await details()).sequence.markIn ?? null }))
     await page.mouse.move(5, 5)
-    await personRun([{ command: 'project.setMarks', params: { item: scrubbed, in: null, out: null } }])
+    await personRun([{ command: 'project.setMarks', params: { item: scrubbed, markIn: null, markOut: null } }])
     // The fold state (UI state outside the panel) survives a revision and the panel being hidden
     // and shown again; a search opens every bin and keeps only matching names.
     await kit.getByTestId('film-project-view-list').click()
@@ -1420,7 +1420,7 @@ try {
   const savedVersion = await page.evaluate(() => window.devHost.files.get('films/Sample.kfilm').version)
   await kit.locator('.kui-app').focus()
   await page.keyboard.press('o')
-  await until(async () => (await details()).sequence.out != null)
+  await until(async () => (await details()).sequence.markOut != null)
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+s' : 'Control+s')
   await until(async () => (await page.evaluate(() => window.devHost.files.get('films/Sample.kfilm').version)) > savedVersion)
   step('the save key saves through the shell', (await page.evaluate(() => window.devHost.files.get('films/Sample.kfilm').version)) > savedVersion)
@@ -2538,10 +2538,10 @@ try {
     const duration = (await seq()).duration
     await person([{ command: 'playhead.set', params: { seconds: 0 } }])
     await until(async () => (await details()).playhead === 0)
-    await edited(() => pressKey('I'), async () => (await seq()).in === 0)
+    await edited(() => pressKey('I'), async () => (await seq()).markIn === 0)
     await person([{ command: 'playhead.set', params: { frame: Math.round((A.start + A.duration) / frameTicks) - 1 } }])
     await until(async () => (await details()).playhead > 0)
-    await edited(() => pressKey('O'), async () => (await seq()).out != null)
+    await edited(() => pressKey('O'), async () => (await seq()).markOut != null)
     const lifted = await edited(() => pressKey(';'), async () => !(await v1()).some((item) => item.clip === A.clip))
     const liftedDuration = (await seq()).duration
     const liftedB = await clipOf(B.clip)
@@ -2633,7 +2633,7 @@ try {
     const keysTo = await details()
     await kit.getByTestId('film-dialog-cancel').click()
     await until(async () => (await dialogShown()) === 0 && !(await previewState()).open, 50)
-    step("keys typed in a dialog's field do not reach the Timeline", keysTo.playhead === keysFrom.playhead && keysTo.sequence.in === keysFrom.sequence.in && keysTo.sequence.out === keysFrom.sequence.out, JSON.stringify({ from: [keysFrom.playhead, keysFrom.sequence.in, keysFrom.sequence.out], to: [keysTo.playhead, keysTo.sequence.in, keysTo.sequence.out] }))
+    step("keys typed in a dialog's field do not reach the Timeline", keysTo.playhead === keysFrom.playhead && keysTo.sequence.markIn === keysFrom.sequence.markIn && keysTo.sequence.markOut === keysFrom.sequence.markOut, JSON.stringify({ from: [keysFrom.playhead, keysFrom.sequence.markIn, keysFrom.sequence.markOut], to: [keysTo.playhead, keysTo.sequence.markIn, keysTo.sequence.markOut] }))
 
     // OK runs it as one history step, the document becoming what the preview showed; one undo restores it.
     await speedSetup()
@@ -3089,7 +3089,7 @@ try {
 
       // Make Subclip… from the Project item menu, with In and Out set on bars.mp4: a subclip row
       // whose icon is bars.mp4's picture (not black).
-      const marks = { in: piece, out: piece * 2 }
+      const marks = { markIn: piece, markOut: piece * 2 }
       await person([{ command: 'timeline.select', params: { clips: [] } }, { command: 'source.open', params: { item: media.item } }, { command: 'project.setMarks', params: { item: media.item, ...marks } }, { command: 'project.select', params: { items: [media.item] } }])
       const subclipOpen = async () => {
         const card = row(media.item)
@@ -3165,7 +3165,7 @@ try {
         await undoneTo()
         await undoneTo(async () => named(await documentRoot(), 'Bars middle') == null)
       }
-      await person([{ command: 'project.setMarks', params: { item: media.item, in: null, out: null } }])
+      await person([{ command: 'project.setMarks', params: { item: media.item, markIn: null, markOut: null } }])
 
       // Modify ▸ Audio Channels… on bars.mp4 (a project item): Mono maps a clip per channel.
       await person([{ command: 'timeline.select', params: { clips: [] } }, { command: 'project.select', params: { items: [media.item] } }])

@@ -324,11 +324,11 @@ try {
   assert.equal((await kit.getByTestId('film-ruler-menu-add-marker').textContent()).trim(), zh('Add Marker'))
   steps = await undoSteps()
   await kit.getByTestId('film-ruler-menu-mark-in').click()
-  assert.ok(await until(async () => (await sequence()).in != null && near((await sequence()).in / frameTicks, frameAt(0.2))), `Mark In there: ${(await sequence()).in / frameTicks} for ${frameAt(0.2)} (${await message()})`)
+  assert.ok(await until(async () => (await sequence()).markIn != null && near((await sequence()).markIn / frameTicks, frameAt(0.2))), `Mark In there: ${(await sequence()).markIn / frameTicks} for ${frameAt(0.2)} (${await message()})`)
   assert.equal(await undoSteps(), steps + 1, 'one undo step')
   await rulerMenu(0.7)
   await kit.getByTestId('film-ruler-menu-mark-out').click()
-  assert.ok(await until(async () => (await sequence()).out != null && near((await sequence()).out / frameTicks + 1, frameAt(0.7))), `Mark Out there: ${(await sequence()).out / frameTicks}`)
+  assert.ok(await until(async () => (await sequence()).markOut != null && near((await sequence()).markOut / frameTicks + 1, frameAt(0.7))), `Mark Out there: ${(await sequence()).markOut / frameTicks}`)
   // The In mark's handle dragged right: drawn moving, then one Mark In there.
   let marks = await sequence()
   let handleBox = await box('film-ruler-in')
@@ -339,24 +339,24 @@ try {
     moving = (await box('film-ruler-in')).x > handleBox.x + 30
   })
   assert.ok(moving, 'the In handle follows the drag')
-  assert.ok(await until(async () => (await sequence()).in > marks.in + 2 * frameTicks), `the In mark moves later: ${marks.in / frameTicks} → ${(await sequence()).in / frameTicks}`)
-  assert.equal((await sequence()).out, marks.out, 'the Out mark stays')
+  assert.ok(await until(async () => (await sequence()).markIn > marks.markIn + 2 * frameTicks), `the In mark moves later: ${marks.markIn / frameTicks} → ${(await sequence()).markIn / frameTicks}`)
+  assert.equal((await sequence()).markOut, marks.markOut, 'the Out mark stays')
   assert.equal(await undoSteps(), steps + 1, 'one undo step')
   // The Out mark's handle dragged left.
   marks = await sequence()
   handleBox = await box('film-ruler-out')
   steps = await undoSteps()
   await drag(center(handleBox), { x: center(handleBox).x - 50, y: center(handleBox).y })
-  assert.ok(await until(async () => (await sequence()).out < marks.out - 2 * frameTicks), `the Out mark moves earlier: ${marks.out / frameTicks} → ${(await sequence()).out / frameTicks}`)
-  assert.equal((await sequence()).in, marks.in, 'the In mark stays')
+  assert.ok(await until(async () => (await sequence()).markOut < marks.markOut - 2 * frameTicks), `the Out mark moves earlier: ${marks.markOut / frameTicks} → ${(await sequence()).markOut / frameTicks}`)
+  assert.equal((await sequence()).markIn, marks.markIn, 'the In mark stays')
   assert.equal(await undoSteps(), steps + 1, 'one undo step')
   // Dragged past the Out, the In stops at it.
   marks = await sequence()
   handleBox = await box('film-ruler-in')
   await drag(center(handleBox), { x: center(handleBox).x + 600, y: center(handleBox).y })
-  assert.ok(await until(async () => (await sequence()).in === marks.out), `the In stops at the Out: ${(await sequence()).in / frameTicks} ${marks.out / frameTicks}`)
+  assert.ok(await until(async () => (await sequence()).markIn === marks.markOut), `the In stops at the Out: ${(await sequence()).markIn / frameTicks} ${marks.markOut / frameTicks}`)
   await undo()
-  assert.ok(await until(async () => (await sequence()).in === marks.in), 'undo')
+  assert.ok(await until(async () => (await sequence()).markIn === marks.markIn), 'undo')
   await shot('timeline-6-in-out')
 
   // A marker added from the ruler menu where it was opened; a double-click on it opens its dialog.
@@ -401,7 +401,7 @@ try {
   // Clear In and Out.
   await rulerMenu(0.5)
   await kit.getByTestId('film-ruler-menu-clear-in-out').click()
-  assert.ok(await until(async () => (await sequence()).in == null && (await sequence()).out == null), 'Clear In and Out')
+  assert.ok(await until(async () => (await sequence()).markIn == null && (await sequence()).markOut == null), 'Clear In and Out')
   await shot('timeline-7-marker')
 
   // ---- B6 (tracks): empty track space's menu.

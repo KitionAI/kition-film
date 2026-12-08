@@ -22,8 +22,8 @@ expected:
   - actual: out:after
     compare: values
     value:
-      details.sequence.in: { approx: 508540032000, tol: 10594584000 }
-      details.sequence.out: { approx: 762048000000, tol: 10594584000 }
+      details.sequence.markIn: { approx: 508540032000, tol: 10594584000 }
+      details.sequence.markOut: { approx: 762048000000, tol: 10594584000 }
   - actual: out:after
     compare: values
     collateral: true

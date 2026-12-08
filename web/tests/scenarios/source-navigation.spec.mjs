@@ -6,7 +6,7 @@ async function queuedScrubs(film) {
   await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
   const item = (await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })).item
   await film.command('source.open', { item })
-  await film.command('project.setMarks', { item, in: TICKS, out: 9 * TICKS })
+  await film.command('project.setMarks', { item, markIn: TICKS, markOut: 9 * TICKS })
   await film.command('prefs.set', { key: 'playback.stepManyFrames', value: 7 })
   const bar = film.kit.getByTestId('film-source-scrub')
   await expect(bar).toBeVisible()
@@ -39,7 +39,7 @@ for (const [key, seconds] of [['Shift+i', 1], ['Shift+o', 3]]) {
   test(`F95 ${key} reanchors running Source playback`, async ({ film, page }) => {
     const { gate, sequence } = await queuedScrubs(film)
     await gate.release()
-    await film.command('project.setMarks', { item: (await film.command('source.inspect')).item, out: 3 * TICKS })
+    await film.command('project.setMarks', { item: (await film.command('source.inspect')).item, markOut: 3 * TICKS })
     const history = await film.history()
     await film.focus()
     await page.keyboard.press('Space')

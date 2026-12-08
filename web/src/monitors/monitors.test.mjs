@@ -172,9 +172,9 @@ test('a range drag sends project.setMarks with its own edge; nothing when unchan
   const fd = frameTicks(rate)
   const original = { start: 10 * fd, end: 20 * fd }
   assert.equal(setMarksParams(7, 'in', original, original, 0, rate), null)
-  assert.deepEqual(setMarksParams(7, 'in', original, { start: 12 * fd, end: 20 * fd }, 0, rate), { item: 7, in: 12 * fd })
-  assert.deepEqual(setMarksParams(7, 'out', original, { start: 10 * fd, end: 25 * fd }, 0, rate), { item: 7, out: 24 * fd })
-  assert.deepEqual(setMarksParams(7, 'move', original, { start: 12 * fd, end: 22 * fd }, 0, rate), { item: 7, in: 12 * fd, out: 21 * fd })
+  assert.deepEqual(setMarksParams(7, 'in', original, { start: 12 * fd, end: 20 * fd }, 0, rate), { item: 7, markIn: 12 * fd })
+  assert.deepEqual(setMarksParams(7, 'out', original, { start: 10 * fd, end: 25 * fd }, 0, rate), { item: 7, markOut: 24 * fd })
+  assert.deepEqual(setMarksParams(7, 'move', original, { start: 12 * fd, end: 22 * fd }, 0, rate), { item: 7, markIn: 12 * fd, markOut: 21 * fd })
 })
 
 test('source_nav: Go to In or Out (else the clip edges), and frame steps', () => {

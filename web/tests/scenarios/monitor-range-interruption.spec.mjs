@@ -8,15 +8,15 @@ for (const monitor of ['program', 'source']) {
         const source = clips(await film.sequence())[0].item
         await film.command('source.open', { item: source })
         const item = monitor === 'source' ? source : (await film.sequence()).id
-        const initial = { in: TICKS / 4, out: 30 * TICKS / 24 }
+        const initial = { markIn: TICKS / 4, markOut: 30 * TICKS / 24 }
         await film.command('project.setMarks', { item, ...initial })
         const marks = async () => {
           if (monitor === 'source') {
             const view = await film.command('source.inspect')
-            return { in: view.markIn, out: view.markOut }
+            return { markIn: view.markIn, markOut: view.markOut }
           }
           const view = await film.sequence()
-          return { in: view.in, out: view.out }
+          return { markIn: view.markIn, markOut: view.markOut }
         }
         expect(await marks()).toEqual(initial)
         const bar = film.kit.getByTestId(`film-${monitor}-scrub`)
@@ -65,9 +65,9 @@ for (const monitor of ['program', 'source']) {
         await page.mouse.up()
         await expect.poll(marks).not.toEqual(initial)
         const changed = await marks()
-        if (edge === 'in') expect(changed.out).toBe(initial.out)
-        if (edge === 'out') expect(changed.in).toBe(initial.in)
-        if (edge === 'move') expect(changed.out - changed.in).toBe(initial.out - initial.in)
+        if (edge === 'in') expect(changed.markOut).toBe(initial.markOut)
+        if (edge === 'out') expect(changed.markIn).toBe(initial.markIn)
+        if (edge === 'move') expect(changed.markOut - changed.markIn).toBe(initial.markOut - initial.markIn)
         expect((await film.history()).undo).toHaveLength(history.undo.length + 1)
         await film.undo()
         await expect.poll(marks).toEqual(initial)

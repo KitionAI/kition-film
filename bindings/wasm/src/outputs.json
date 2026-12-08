@@ -2967,7 +2967,7 @@
       "icon": {
        "type": "string"
       },
-      "in": {
+      "markIn": {
        "type": "json"
       },
       "info": {
@@ -3009,7 +3009,7 @@
       "offlineText": {
        "type": "json"
       },
-      "out": {
+      "markOut": {
        "type": "json"
       },
       "poster": {
@@ -3594,7 +3594,7 @@
    "id": {
     "type": "integer"
    },
-   "in": {
+   "markIn": {
     "type": "json"
    },
    "markers": {
@@ -3606,7 +3606,7 @@
    "name": {
     "type": "string"
    },
-   "out": {
+   "markOut": {
     "type": "json"
    },
    "playhead": {

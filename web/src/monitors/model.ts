@@ -226,8 +226,8 @@ export const rangeEditable = (view: { start: number; end: number; subclip?: unkn
 export function setMarksParams(item: number, edge: RangeEdge, original: Span, preview: Span, origin: number, rate: Rate): Record<string, number> | null {
   if (preview.start === original.start && preview.end === original.end) return null
   const params: Record<string, number> = { item }
-  if (edge !== 'out') params.in = preview.start
-  if (edge !== 'in') params.out = Math.max(preview.end - frameTicks(rate), origin)
+  if (edge !== 'out') params.markIn = preview.start
+  if (edge !== 'in') params.markOut = Math.max(preview.end - frameTicks(rate), origin)
   return params
 }
 

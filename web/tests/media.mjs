@@ -120,7 +120,7 @@ try {
   const press = async (key, check, what) => {
     await kit.locator('.kui-app').focus()
     await page.keyboard.press(key)
-    assert.ok(await until(check), `${what}: ${JSON.stringify({ frame: await frameNow(), in: (await sequence()).in, out: (await sequence()).out })}`)
+    assert.ok(await until(check), `${what}: ${JSON.stringify({ frame: await frameNow(), in: (await sequence()).markIn, out: (await sequence()).markOut })}`)
   }
   await press('Home', async () => (await frameNow()) === 0, 'Home puts the playhead at the start')
   const stepTo = async (frame) => {
@@ -130,13 +130,13 @@ try {
     }
   }
   await stepTo(12)
-  await press('i', async () => (await sequence()).in === (await sequence()).playhead, 'I marks In at the playhead (frame 12)')
+  await press('i', async () => (await sequence()).markIn === (await sequence()).playhead, 'I marks In at the playhead (frame 12)')
   await stepTo(30)
-  await press('o', async () => (await sequence()).out === (await sequence()).playhead && (await sequence()).in != null, 'O marks Out at the playhead (frame 30), In kept')
+  await press('o', async () => (await sequence()).markOut === (await sequence()).playhead && (await sequence()).markIn != null, 'O marks Out at the playhead (frame 30), In kept')
   const marked = await sequence()
   const fps = marked.settings.frameRate.num / marked.settings.frameRate.den
   // The Out mark includes its frame.
-  const inOutSeconds = (marked.out - marked.in) / 254_016_000_000 + 1 / fps
+  const inOutSeconds = (marked.markOut - marked.markIn) / 254_016_000_000 + 1 / fps
   await openExport()
   const dialog = kit.getByTestId('film-export-dialog')
   await dialog.waitFor({ timeout: 5000 })

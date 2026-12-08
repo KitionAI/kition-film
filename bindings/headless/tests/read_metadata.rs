@@ -89,7 +89,7 @@ async fn metadata_editability_holds_the_predicate_instead_of_its_unused_values()
             doc.execute("item.newOfflineFile", json!({"name":"A","duration":{"seconds": 1},"video":false})).unwrap()["item"].as_u64().unwrap();
         let other =
             doc.execute("item.newOfflineFile", json!({"name":"B","duration":{"seconds": 1},"video":false})).unwrap()["item"].as_u64().unwrap();
-        doc.execute("project.setMarks", json!({"item":parent,"in":SECOND/8})).unwrap();
+        doc.execute("project.setMarks", json!({"item":parent,"markIn":SECOND/8})).unwrap();
         let sub = doc.execute("clip.makeSubclip", json!({"item":parent,"name":"Sub","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;

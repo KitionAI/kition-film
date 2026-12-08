@@ -67,7 +67,7 @@ for (const operation of ['lift', 'extract']) {
     await expect.poll(async () => clips(await film.sequence()).length).toBe(2)
     const after = await film.sequence()
     expect(after.duration).toBe((operation === 'lift' ? 4 : 3) * TICKS)
-    expect([after.in, after.out]).toEqual(operation === 'lift' ? [before.in, before.out] : [null, null])
+    expect([after.markIn, after.markOut]).toEqual(operation === 'lift' ? [before.markIn, before.markOut] : [null, null])
     for (const kind of ['video', 'audio']) {
       expect(clips(after, kind).map(clip => [clip.start / FRAME, clip.duration / FRAME, clip.sourceIn, clip.sourceOut])).toEqual([
         [0, 24, 0, TICKS], [operation === 'lift' ? 48 : 24, 48, 2 * TICKS, 4 * TICKS],
@@ -77,7 +77,7 @@ for (const operation of ['lift', 'extract']) {
     expect((await film.history()).undo).toHaveLength(history.undo.length + 1)
     await film.undo()
     await expect.poll(async () => editState(await film.sequence())).toEqual(editState(before))
-    expect([(await film.sequence()).in, (await film.sequence()).out]).toEqual([before.in, before.out])
+    expect([(await film.sequence()).markIn, (await film.sequence()).markOut]).toEqual([before.markIn, before.markOut])
     await film.redo()
     await expect.poll(async () => editState(await film.sequence())).toEqual(editState(after))
     await film.saveReopen()

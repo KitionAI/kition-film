@@ -29,8 +29,8 @@ export type ProjectRow = {
   poster?: number | null
   /** A sequence's content stamp (`project.items`), which its poster frame is drawn from; null for other items. */
   stamp?: string | null
-  in?: number | null
-  out?: number | null
+  markIn?: number | null
+  markOut?: number | null
   hasVideo?: boolean
   hasAudio?: boolean
   offline?: boolean

@@ -475,7 +475,7 @@ fn make_and_edit_subclips() {
     let ocean = item_named(&s, "Ocean_Sunset.mp4");
     let r24 = kition_film_time::FrameRate::FPS_23_976;
     s.execute("source.open", json!({"item": ocean.0})).unwrap();
-    s.execute("project.setMarks", json!({"item": ocean.0, "in": r24.tick_of(24).0, "out": r24.tick_of(71).0})).unwrap();
+    s.execute("project.setMarks", json!({"item": ocean.0, "markIn": r24.tick_of(24).0, "markOut": r24.tick_of(71).0})).unwrap();
     let r = s.execute("clip.makeSubclip", json!({})).unwrap();
     let sub = ItemId(r["item"].as_u64().unwrap());
     let it = s.project.item(sub).unwrap();
@@ -776,7 +776,7 @@ fn replace_with_clip_from_source_match_frame_and_bin() {
     select(&mut s, &[c.id.0]);
     assert!(s.execute("clip.replaceFromSource", json!({})).is_err(), "nothing in the Source monitor");
     s.execute("source.open", json!({"item": forest.0})).unwrap();
-    s.execute("project.setMarks", json!({"item": forest.0, "in": rate.tick_of(10).0})).unwrap();
+    s.execute("project.setMarks", json!({"item": forest.0, "markIn": rate.tick_of(10).0})).unwrap();
     s.execute("clip.replaceFromSource", json!({})).unwrap();
     let got = clip(&s, c.id.0);
     assert_eq!((got.item, got.name.as_str(), got.source_in, got.duration), (forest, "Misty_Forest.mp4", rate.tick_of(10), c.duration));
@@ -921,7 +921,7 @@ fn replace_with_clip_reports_clips_that_run_past_the_new_media() {
     let frames = |t: Tick| (t.0 + rate.frame_duration().0 - 1) / rate.frame_duration().0;
     s.execute("source.open", json!({"item": forest.0})).unwrap();
     let mark = forest_len - rate.tick_of(20);
-    s.execute("project.setMarks", json!({"item": forest.0, "in": mark.0})).unwrap();
+    s.execute("project.setMarks", json!({"item": forest.0, "markIn": mark.0})).unwrap();
     let r = s.execute("clip.replaceFromSource", json!({})).unwrap();
     let got = clip(&s, c.id.0);
     assert_eq!(r["short"], json!([{"clip": c.id.0, "shortByFrames": frames(got.source_out() - forest_len)}]));
@@ -990,7 +990,7 @@ fn subclip_source_monitor_trims_and_markers() {
         }
     }
     s.project = std::sync::Arc::new(p);
-    s.execute("project.setMarks", json!({"item": ocean.0, "in": f(24).0, "out": f(71).0})).unwrap();
+    s.execute("project.setMarks", json!({"item": ocean.0, "markIn": f(24).0, "markOut": f(71).0})).unwrap();
     s.execute("project.select", json!({"items": [ocean.0]})).unwrap();
     s.state.source_item = None;
     let sub = ItemId(s.execute("clip.makeSubclip", json!({})).unwrap()["item"].as_u64().unwrap());
@@ -1137,7 +1137,7 @@ fn source_inspect_names_the_media_size_and_streams() {
     assert_eq!((v["hasVideo"].as_bool(), v["hasAudio"].as_bool()), (Some(false), Some(true)));
     // A subclip shows its parent's picture and streams (the subclip item itself reports no sound).
     let r24 = kition_film_time::FrameRate::FPS_23_976;
-    s.execute("project.setMarks", json!({"item": bars.0, "in": r24.tick_of(24).0, "out": r24.tick_of(71).0})).unwrap();
+    s.execute("project.setMarks", json!({"item": bars.0, "markIn": r24.tick_of(24).0, "markOut": r24.tick_of(71).0})).unwrap();
     s.execute("project.select", json!({"items": [bars.0]})).unwrap();
     s.state.source_item = None;
     let sub = ItemId(s.execute("clip.makeSubclip", json!({})).unwrap()["item"].as_u64().unwrap());

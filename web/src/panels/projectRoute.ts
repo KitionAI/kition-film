@@ -184,7 +184,7 @@ export function createProjectRoute(deps: ProjectRouteDeps) {
       case 'markOut': {
         const hover = ui.hover.current
         if (!hover) return run(op === 'markIn' ? 'marker.markIn' : 'marker.markOut', {})
-        const key = op === 'markIn' ? 'in' : 'out'
+        const key = op
         await run('project.setMarks', { item: hover.item, [key]: hover.time })
         return { item: hover.item, [key]: hover.time }
       }

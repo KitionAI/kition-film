@@ -32,7 +32,7 @@ for (const operation of ['insert', 'overwrite']) {
     expect(placed.item).toBe(source)
     expect([placed.sourceIn, placed.sourceOut]).toEqual([TICKS / 2, TICKS])
     expect(clips(after, 'audio').map(clip => [clip.start / FRAME, clip.duration / FRAME, clip.sourceIn, clip.sourceOut])).toEqual([[24, 12, TICKS / 2, TICKS]])
-    expect([after.in, after.out]).toEqual([before.in, before.out])
+    expect([after.markIn, after.markOut]).toEqual([before.markIn, before.markOut])
     expect(after.duration).toBe(operation === 'insert' ? TICKS * 4.5 : TICKS * 4)
     await film.undo()
     await expect.poll(async () => editState(await film.sequence())).toEqual(editState(before))

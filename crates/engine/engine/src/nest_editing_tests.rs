@@ -126,7 +126,7 @@ fn from_the_source_monitor_the_marked_part_of_a_sequence_is_edited_in() {
     // In inside the first clip, Out inside the second
     let (mark_in, mark_out) = (src_v.items[0].start + rate.tick_of(12), src_v.items[1].start + rate.tick_of(23));
     s.execute("source.open", json!({"item": source.0})).unwrap();
-    s.execute("project.setMarks", json!({"item": source.0, "in": mark_in.0, "out": mark_out.0})).unwrap();
+    s.execute("project.setMarks", json!({"item": source.0, "markIn": mark_in.0, "markOut": mark_out.0})).unwrap();
     let marked = TimeRange::from_bounds(mark_in, mark_out + rate.frame_duration());
 
     // as a nest: one clip showing that part of the sequence
@@ -223,7 +223,7 @@ fn mark_in_and_out_in_the_source_monitor_mark_a_sequence_like_a_clip() {
     let q = s.project.sequence(source).unwrap();
     assert_eq!((q.mark_in, q.mark_out), (Some(rate.tick_of(10)), Some(rate.tick_of(40))));
     // and can be cleared again
-    s.execute("project.setMarks", json!({"item": source.0, "in": null, "out": null})).unwrap();
+    s.execute("project.setMarks", json!({"item": source.0, "markIn": null, "markOut": null})).unwrap();
     let q = s.project.sequence(source).unwrap();
     assert_eq!((q.mark_in, q.mark_out), (None, None));
 }

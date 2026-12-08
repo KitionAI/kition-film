@@ -934,7 +934,7 @@ pub fn description(id: &str) -> &'static str {
         "project.select" => "Sets the Project panel selection to `items`; many project commands act on this selection.",
         "project.selectAll" => "Selects every item in the project. Answers {selected}.",
         "project.setMarks" => {
-            "Sets or clears (null) the source In and Out points of project `item` (default the Source monitor item), in ticks of the item's time."
+            "Sets or clears (null) the source In and Out points, `markIn` and `markOut`, of project `item` (default the Source monitor item), in ticks of the item's time."
         }
         "project.sort" => "Sorts the Project panel List view by `column` (`descending` reverses). View setting only.",
         "project.view.get" => {

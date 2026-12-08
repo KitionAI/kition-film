@@ -147,7 +147,7 @@ fn markers_and_in_out_survive_save_and_reopen() {
     run(&mut doc, "marker.markOut", json!({ "time": 3 * SECOND }));
     let cut = sequence(&doc);
     assert_eq!(cut["markers"].as_array().unwrap().len(), 2, "{cut}");
-    assert!(!cut["in"].is_null() && !cut["out"].is_null(), "{cut}");
+    assert!(!cut["markIn"].is_null() && !cut["markOut"].is_null(), "{cut}");
     assert_round_trip(&mut doc);
 }
 
