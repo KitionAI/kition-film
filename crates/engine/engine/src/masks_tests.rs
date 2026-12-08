@@ -94,8 +94,8 @@ fn keyframed_mask_path_interpolates() {
     s.execute("mask.moveVertex", json!({"vertex": 1, "handle": "out", "delta": [0, 40]})).unwrap();
     let e = s.execute("mask.list", json!({})).unwrap();
     let v1 = &e["masks"][0]["path"]["vertices"][1];
-    assert_eq!(v1["out"], json!([0.0, 40.0]));
-    assert_eq!(v1["in"], json!([-0.0, -40.0]));
+    assert_eq!(v1["tOut"], json!([0.0, 40.0]));
+    assert_eq!(v1["tIn"], json!([-0.0, -40.0]));
     assert_eq!(e["masks"][0]["pathKeyframes"].as_array().unwrap().len(), 2);
     // add / remove vertices keep all keyframes interpolable
     s.execute("mask.addVertex", json!({"after": 0, "at": [500, 220]})).unwrap();

@@ -90,7 +90,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
 }
 
 /// A mask path from JSON: the serialized [`MaskPath`] object, an array of vertices
-/// (`{"p":[x,y],"in":[x,y]?,"out":[x,y]?}`), or an array of `[x, y]` / `{"x","y"}` points.
+/// (`{"p":[x,y],"tIn":[x,y]?,"tOut":[x,y]?}`, the tangents relative to `p`, named as stored), or an array of `[x, y]` / `{"x","y"}` points.
 pub fn path_from_json(v: &Value) -> Option<MaskPath> {
     if let Ok(p) = serde_json::from_value::<MaskPath>(v.clone()) {
         return Some(p);
@@ -100,8 +100,8 @@ pub fn path_from_json(v: &Value) -> Option<MaskPath> {
     let mut vertices = Vec::new();
     for e in arr {
         if let Some(p) = e.get("p") {
-            let t_in = e.get("in").or_else(|| e.get("tIn")).and_then(pt).unwrap_or_default();
-            let t_out = e.get("out").or_else(|| e.get("tOut")).and_then(pt).unwrap_or_default();
+            let t_in = e.get("tIn").and_then(pt).unwrap_or_default();
+            let t_out = e.get("tOut").and_then(pt).unwrap_or_default();
             vertices.push(MaskVertex { p: pt(p)?, t_in, t_out });
         } else {
             vertices.push(MaskVertex::corner(pt(e)?));
@@ -120,7 +120,7 @@ fn pt(v: &Value) -> Option<Vec2> {
 pub fn path_to_json(p: &MaskPath) -> Value {
     json!({
         "closed": p.closed,
-        "vertices": p.vertices.iter().map(|v| json!({"p": [v.p.x, v.p.y], "in": [v.t_in.x, v.t_in.y], "out": [v.t_out.x, v.t_out.y]})).collect::<Vec<_>>(),
+        "vertices": p.vertices.iter().map(|v| json!({"p": [v.p.x, v.p.y], "tIn": [v.t_in.x, v.t_in.y], "tOut": [v.t_out.x, v.t_out.y]})).collect::<Vec<_>>(),
     })
 }
 

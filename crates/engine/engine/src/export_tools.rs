@@ -8,7 +8,7 @@
 //!   same name. Names compare case- and punctuation-insensitively.
 //! - **Settings.** Every export command takes `preset` (a name), `settings` (an
 //!   [`ExportSettings`] JSON object in camelCase, merged over the preset) and a few flat
-//!   overrides (`format`, `width`/`height`, `fps`, `bitrateKbps`, …), plus `path`, `sequence` and
+//!   overrides (`format`, `width`/`height`, `fps`, `bitrate`, …), plus `path`, `sequence` and
 //!   `timeSpan` (`entire` | `inOut` | `workArea` | `custom` with `start…` / `end…` times), with
 //!   `file.export`'s parameter names.
 //! - **Queue** (session state, not saved with the project). `export.queue.add` snapshots the
@@ -158,6 +158,21 @@ pub fn parse_rate(v: &Value) -> Option<FrameRate> {
     if (f - f.round()).abs() < 1e-6 { Some(FrameRate::new(f.round() as i64, 1)) } else { Some(FrameRate::new((f * 1000.0).round() as i64, 1000)) }
 }
 
+/// The highest bitrate a parameter takes, in bits per second: the encoders count whole kilobits
+/// per second in 32 bits.
+const MAX_BITRATE: u64 = u32::MAX as u64 * 1000;
+
+/// A bitrate parameter `key`, in bits per second: a whole number from 0 to [`MAX_BITRATE`]
+/// (integer-valued floats, as JSON from many clients, are whole numbers).
+fn bitrate_p(p: &Value, key: &str, cmd: &str) -> Result<Option<u64>> {
+    let Some(value) = p.get(key).filter(|v| !v.is_null()) else { return Ok(None) };
+    let exact = value
+        .as_u64()
+        .or_else(|| value.as_f64().filter(|f| f.is_finite() && f.fract() == 0.0 && *f >= 0.0 && *f <= MAX_BITRATE as f64).map(|f| f as u64))
+        .filter(|v| *v <= MAX_BITRATE);
+    exact.map(Some).ok_or_else(|| bad(cmd, format!("`{key}` must be a whole number of bits per second from 0 to {MAX_BITRATE}, got {value}")))
+}
+
 /// The preset named in `p` (or None), and the settings: preset ⊕ `settings` ⊕ flat overrides.
 pub fn settings_from_params(s: &Session, p: &Value, cmd: &str) -> Result<(Option<ExportPreset>, ExportSettings)> {
     let preset = match str_p(p, "preset") {
@@ -190,12 +205,12 @@ pub fn settings_from_params(s: &Session, p: &Value, cmd: &str) -> Result<(Option
     if let Some(v) = u64_p(p, "quality") {
         settings.quality = v.min(100) as u8;
     }
-    if let Some(v) = crate::commands::checked_u32_p(p, "bitrateKbps", cmd)? {
-        settings.bitrate_kbps = v;
+    if let Some(v) = bitrate_p(p, "bitrate", cmd)? {
+        settings.bitrate = v;
         settings.adaptive_bitrate = None;
     }
-    if let Some(v) = crate::commands::checked_u32_p(p, "maxBitrateKbps", cmd)? {
-        settings.max_bitrate_kbps = Some(v);
+    if let Some(v) = bitrate_p(p, "maxBitrate", cmd)? {
+        settings.max_bitrate = Some(v);
     }
     if let Some(v) = str_p(p, "bitrateMode") {
         settings.bitrate_mode = serde_json::from_value(json!(v)).map_err(|_| bad(cmd, "bitrateMode: cbr | vbr1Pass | vbr2Pass | quality"))?;
@@ -203,7 +218,7 @@ pub fn settings_from_params(s: &Session, p: &Value, cmd: &str) -> Result<(Option
     // H.264 has no quality of its own: a `quality` asked for without a bitrate or a bitrate mode
     // means constant quality (the mapping is `kition_film_export::h264_crf`); without `quality`
     // the bitrate controls apply as before
-    if p.get("quality").is_some() && p.get("bitrateKbps").is_none() && p.get("bitrateMode").is_none() && settings.video_format() == Format::H264 {
+    if p.get("quality").is_some() && p.get("bitrate").is_none() && p.get("bitrateMode").is_none() && settings.video_format() == Format::H264 {
         settings.bitrate_mode = kition_film_export::BitrateMode::Quality;
     }
     if let Some(v) = crate::commands::checked_u32_p(p, "keyframeDistance", cmd)? {
@@ -534,9 +549,9 @@ const EXPORT_PARAM_FORMATS: &[(&str, &[&str])] = &[
     ("scale", PICTURES),
     ("burnCaptions", PICTURES),
     ("quality", MOVIES),
-    ("bitrateKbps", MOVIES),
+    ("bitrate", MOVIES),
     ("bitrateMode", MOVIES),
-    ("maxBitrateKbps", MOVIES),
+    ("maxBitrate", MOVIES),
     ("keyframeDistance", MOVIES),
     ("hardwareEncoding", MOVIES),
     ("audio", MOVIES),
@@ -582,8 +597,8 @@ pub const EXPORT_PARAMS: &str = concat!(
     r#""fps":f64 (frame rate; default the sequence's)?,"scale":f32=1 (frame size as a factor of the sequence's)?,"#,
     r#""burnCaptions":bool=false (draw the captions into the picture)?,"#,
     r#""quality":0..100 (H.264 constant quality unless a bitrate is given; Motion JPEG quality)?,"#,
-    r#""bitrateKbps":u32 (H.264 or HEVC average bitrate)?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality" (H.264 or HEVC rate control)?,"#,
-    r#""maxBitrateKbps":u32 (H.264 or HEVC maximum bitrate)?,"keyframeDistance":u32 (frames between key frames)?,"#,
+    r#""bitrate":u64 (H.264 or HEVC average bitrate, bits per second)?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality" (H.264 or HEVC rate control)?,"#,
+    r#""maxBitrate":u64 (H.264 or HEVC maximum bitrate, bits per second)?,"keyframeDistance":u32 (frames between key frames)?,"#,
     r#""hardwareEncoding":"off|auto" (a platform encoder when there is one)?,"audio":bool=true (sound beside the picture)?,"#,
     r#""sdr":bool (tone-map an HDR sequence to SDR)?,"#,
     r#""proresProfile":"proxy|lt|standard|hq" (ProRes flavour)?,"dnxProfile":"lb|sq|hq|hqx" (DNxHR profile)?,"#,
@@ -1113,7 +1128,7 @@ fn resolve(s: &mut Session, p: &Value) -> Result<Value> {
         "range": {"start": range.start.0, "duration": range.duration.0},
         "frames": f1 - f0,
         "output": {"width": r.width, "height": r.height, "fps": r.rate.label(), "sampleRate": r.sample_rate, "channels": r.channels,
-                   "targetKbps": r.target_kbps, "maxKbps": r.max_kbps, "keyframeDistance": r.keyint},
+                   "bitrate": u64::from(r.target_kbps) * 1000, "maxBitrate": u64::from(r.max_kbps) * 1000, "keyframeDistance": r.keyint},
         "summary": summary,
         "source": format!("Sequence, {}x{}, {} fps, {} Hz", w, h, rate.label(), sr),
     }))
@@ -1293,7 +1308,7 @@ type Run = fn(&mut Session, &Value) -> Result<Value>;
 /// that takes them names them (engine rule E7a), instead of `…settings params`.
 macro_rules! settings_notation {
     () => {
-        r#""settings":ExportSettings?,"format":"h264|hevc|prores|dnxhr|apv|mjpeg|mxf-op1a|mxf-opatom|png|tiff|bmp|gif|wav|aiff"?,"width":u32?,"height":u32?,"fps":f64?,"bitrateKbps":u32?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality"?,"maxBitrateKbps":u32?,"keyframeDistance":u32?,"hardwareEncoding":"off|auto"?,"scale":f32?,"audio":bool?,"quality":0..100?,"burnCaptions":bool?,"alpha":bool?,"sdr":bool?,"captionSidecar":"srt|vtt"?,"loudness":f64?,"proresProfile":"proxy|lt|standard|hq"?,"dnxProfile":"lb|sq|hq|hqx"?,"apvProfile":"422-10|422-12|444-10|444-12"?,"mxfVideoCodec":"dnxhr|proRes|h264"?"#
+        r#""settings":ExportSettings?,"format":"h264|hevc|prores|dnxhr|apv|mjpeg|mxf-op1a|mxf-opatom|png|tiff|bmp|gif|wav|aiff"?,"width":u32?,"height":u32?,"fps":f64?,"bitrate":u64?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality"?,"maxBitrate":u64?,"keyframeDistance":u32?,"hardwareEncoding":"off|auto"?,"scale":f32?,"audio":bool?,"quality":0..100?,"burnCaptions":bool?,"alpha":bool?,"sdr":bool?,"captionSidecar":"srt|vtt"?,"loudness":f64?,"proresProfile":"proxy|lt|standard|hq"?,"dnxProfile":"lb|sq|hq|hqx"?,"apvProfile":"422-10|422-12|444-10|444-12"?,"mxfVideoCodec":"dnxhr|proRes|h264"?"#
     };
 }
 

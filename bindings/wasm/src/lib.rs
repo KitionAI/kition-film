@@ -1312,7 +1312,8 @@ impl WithTickParams for KitCommand {
     }
 }
 
-/// Fills a command's untyped parameter keys (`type: "json"`) from a kit's table of known types.
+/// Fills a command's untyped parameter keys (`type: "json"`) from a kit's table of known types,
+/// and declares the `unit` the table gives a typed key (a bitrate's bits per second).
 trait TypedFrom {
     fn typed_from(self, types: &serde_json::Map<String, serde_json::Value>) -> Self;
 }
@@ -1327,6 +1328,12 @@ impl TypedFrom for KitCommand {
         for (key, node) in schema.iter_mut() {
             let untyped = node.get("type").is_none_or(|kind| kind == "json")
                 && ["oneOf", "anyOf", "enum", "const"].iter().all(|word| node.get(*word).is_none());
+            if let (false, Some(unit)) = (untyped, known.get(key).and_then(|typed| typed.get("unit"))) {
+                if let Some(object) = node.as_object_mut() {
+                    object.entry("unit").or_insert_with(|| unit.clone());
+                }
+                continue;
+            }
             if let (true, Some(typed)) = (untyped, known.get(key)) {
                 let required = node.get("required").cloned();
                 let mut typed = typed.clone();

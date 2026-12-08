@@ -523,7 +523,7 @@ pub fn render(s: &mut Session, mode: RenderMode, p: &Value) -> Result<Value> {
                 scale: 1.0,
                 include_audio: false,
                 quality: 90,
-                bitrate_kbps: 0,
+                bitrate: 0,
                 // Captions stay live over previews and are not part of the preview hash.
                 burn_captions: false,
                 part_of_batch: true,

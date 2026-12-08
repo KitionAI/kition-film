@@ -51,7 +51,7 @@ pub fn make_movie(path: &Path, scene: DemoScene, w: u32, h: u32, frames: i64) {
     q.audio_tracks[0].items.push(a);
     let fmt = if path.extension().is_some_and(|e| e == "mp4") { kition_film_export::Format::H264 } else { kition_film_export::Format::ProRes };
     let settings =
-        kition_film_export::ExportSettings { format: fmt, path: path.to_string_lossy().into_owned(), bitrate_kbps: 4000, ..Default::default() };
+        kition_film_export::ExportSettings { format: fmt, path: path.to_string_lossy().into_owned(), bitrate: 4_000_000, ..Default::default() };
     let shared: kition_film_media::SharedSource = Arc::new(src);
     let provider = move |id: ItemId| (id == item).then(|| shared.clone());
     kition_film_export::export(&Arc::new(p), seq, &settings, &provider, &Default::default()).unwrap();

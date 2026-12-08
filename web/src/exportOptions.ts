@@ -119,8 +119,10 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
     if (codec === 'h264' || codec === 'hevc') {
       choice('bitrateMode', 'Bitrate mode', [option('cbr', phrase('Constant bitrate')), option('vbr1Pass', phrase('Variable bitrate, 1 pass')), option('vbr2Pass', phrase('Variable bitrate, 2 passes')), option('quality', phrase('Constant quality'))])
       if (value.bitrateMode !== 'quality') {
-        number('bitrateKbps', 'Bitrate', { unit: 'kb/s', min: 100, step: 100 })
-        number('maxBitrateKbps', 'Maximum bitrate', { unit: 'kb/s', min: 100, step: 100 })
+        // Bitrates are whole bits per second, as `file.export` takes them (the dialog's number
+        // field has no display factor to show kilobits).
+        number('bitrate', 'Bitrate', { unit: 'bit/s', min: 100_000, step: 100_000 })
+        number('maxBitrate', 'Maximum bitrate', { unit: 'bit/s', min: 100_000, step: 100_000 })
       }
       number('keyframeDistance', 'Keyframe distance', { unit: phrase('frames'), min: 1, step: 1 })
       choice('hardwareEncoding', 'Hardware encoding', [option('off', phrase('Off')), option('auto', phrase('When available'))])

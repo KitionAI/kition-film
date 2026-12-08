@@ -12,6 +12,12 @@
    ]
   }
  },
+ "bin.add": {
+  "parent": {
+   "description": "binId?",
+   "type": "integer"
+  }
+ },
  "caption.add": {
   "track": {
    "description": "id|\"C1\"?",
@@ -214,6 +220,62 @@
    "type": "string"
   }
  },
+ "export.presets.save": {
+  "bitrate": {
+   "description": "H.264 or HEVC average bitrate, bits per second",
+   "type": "integer",
+   "minimum": 0,
+   "unit": "bitPerSecond"
+  },
+  "maxBitrate": {
+   "description": "H.264 or HEVC maximum bitrate, bits per second",
+   "type": "integer",
+   "minimum": 0,
+   "unit": "bitPerSecond"
+  }
+ },
+ "export.queue.add": {
+  "bitrate": {
+   "description": "H.264 or HEVC average bitrate, bits per second",
+   "type": "integer",
+   "minimum": 0,
+   "unit": "bitPerSecond"
+  },
+  "maxBitrate": {
+   "description": "H.264 or HEVC maximum bitrate, bits per second",
+   "type": "integer",
+   "minimum": 0,
+   "unit": "bitPerSecond"
+  }
+ },
+ "export.resolve": {
+  "bitrate": {
+   "description": "H.264 or HEVC average bitrate, bits per second",
+   "type": "integer",
+   "minimum": 0,
+   "unit": "bitPerSecond"
+  },
+  "maxBitrate": {
+   "description": "H.264 or HEVC maximum bitrate, bits per second",
+   "type": "integer",
+   "minimum": 0,
+   "unit": "bitPerSecond"
+  }
+ },
+ "file.export": {
+  "bitrate": {
+   "description": "H.264 or HEVC average bitrate, bits per second",
+   "type": "integer",
+   "minimum": 0,
+   "unit": "bitPerSecond"
+  },
+  "maxBitrate": {
+   "description": "H.264 or HEVC maximum bitrate, bits per second",
+   "type": "integer",
+   "minimum": 0,
+   "unit": "bitPerSecond"
+  }
+ },
  "file.import": {
   "bin": {
    "description": "binId?",
@@ -223,18 +285,6 @@
  "file.importImageSequence": {
   "bin": {
    "description": "binId?",
-   "type": "integer"
-  }
- },
- "bin.add": {
-  "parent": {
-   "description": "binId?",
-   "type": "integer"
-  }
- },
- "sequence.new": {
-  "fromItem": {
-   "description": "a project item id",
    "type": "integer"
   }
  },
@@ -361,37 +411,145 @@
  },
  "marker.add": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
+   "description": "the marker's colour, a label's stored word?",
+   "enum": [
+    "violet",
+    "iris",
+    "caribbean",
+    "lavender",
+    "cerulean",
+    "forest",
+    "rose",
+    "mango",
+    "purple",
+    "blue",
+    "teal",
+    "magenta",
+    "tan",
+    "green",
+    "brown",
+    "yellow"
+   ],
    "type": "string"
   }
  },
  "marker.addChapter": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
+   "description": "the marker's colour, a label's stored word?",
+   "enum": [
+    "violet",
+    "iris",
+    "caribbean",
+    "lavender",
+    "cerulean",
+    "forest",
+    "rose",
+    "mango",
+    "purple",
+    "blue",
+    "teal",
+    "magenta",
+    "tan",
+    "green",
+    "brown",
+    "yellow"
+   ],
    "type": "string"
   }
  },
  "marker.addFlashCue": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
+   "description": "the marker's colour, a label's stored word?",
+   "enum": [
+    "violet",
+    "iris",
+    "caribbean",
+    "lavender",
+    "cerulean",
+    "forest",
+    "rose",
+    "mango",
+    "purple",
+    "blue",
+    "teal",
+    "magenta",
+    "tan",
+    "green",
+    "brown",
+    "yellow"
+   ],
    "type": "string"
   }
  },
  "marker.addRange": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
+   "description": "the marker's colour, a label's stored word?",
+   "enum": [
+    "violet",
+    "iris",
+    "caribbean",
+    "lavender",
+    "cerulean",
+    "forest",
+    "rose",
+    "mango",
+    "purple",
+    "blue",
+    "teal",
+    "magenta",
+    "tan",
+    "green",
+    "brown",
+    "yellow"
+   ],
    "type": "string"
   }
  },
  "marker.addRangeInOut": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
+   "description": "the marker's colour, a label's stored word?",
+   "enum": [
+    "violet",
+    "iris",
+    "caribbean",
+    "lavender",
+    "cerulean",
+    "forest",
+    "rose",
+    "mango",
+    "purple",
+    "blue",
+    "teal",
+    "magenta",
+    "tan",
+    "green",
+    "brown",
+    "yellow"
+   ],
    "type": "string"
   }
  },
  "marker.edit": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
+   "description": "the marker's colour, a label's stored word?",
+   "enum": [
+    "violet",
+    "iris",
+    "caribbean",
+    "lavender",
+    "cerulean",
+    "forest",
+    "rose",
+    "mango",
+    "purple",
+    "blue",
+    "teal",
+    "magenta",
+    "tan",
+    "green",
+    "brown",
+    "yellow"
+   ],
    "type": "string"
   }
  },
@@ -821,6 +979,12 @@
      "type": "integer"
     }
    ]
+  }
+ },
+ "sequence.new": {
+  "fromItem": {
+   "description": "a project item id",
+   "type": "integer"
   }
  },
  "sequence.transcribe": {

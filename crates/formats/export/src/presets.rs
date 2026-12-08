@@ -38,22 +38,22 @@ fn h264(size: Option<(u32, u32)>, kbps: u32, max_kbps: u32) -> ExportSettings {
     ExportSettings {
         format: Format::H264,
         frame_size: size,
-        bitrate_kbps: kbps,
-        max_bitrate_kbps: Some(max_kbps),
+        bitrate: u64::from(kbps) * 1000,
+        max_bitrate: Some(u64::from(max_kbps) * 1000),
         bitrate_mode: BitrateMode::Vbr1Pass,
-        audio: AudioSettings { codec: AudioCodec::Aac, sample_rate: Some(48_000), channels: 2, bitrate_kbps: 320, bits: 16 },
+        audio: AudioSettings { codec: AudioCodec::Aac, sample_rate: Some(48_000), channels: 2, bitrate: 320_000, bits: 16 },
         ..Default::default()
     }
 }
 
 fn adaptive(bpp: f32) -> ExportSettings {
-    ExportSettings { adaptive_bitrate: Some(bpp), max_bitrate_kbps: None, ..h264(None, 10_000, 0) }
+    ExportSettings { adaptive_bitrate: Some(bpp), max_bitrate: None, ..h264(None, 10_000, 0) }
 }
 
 fn mov(format: Format, profile: &str) -> ExportSettings {
     let mut s = ExportSettings {
         format,
-        audio: AudioSettings { codec: AudioCodec::Pcm, sample_rate: Some(48_000), channels: 2, bitrate_kbps: 320, bits: 24 },
+        audio: AudioSettings { codec: AudioCodec::Pcm, sample_rate: Some(48_000), channels: 2, bitrate: 320_000, bits: 24 },
         render_at_max_depth: true,
         ..Default::default()
     };
@@ -71,7 +71,7 @@ fn mxf(format: Format, codec: MxfVideoCodec, profile: &str) -> ExportSettings {
         MxfVideoCodec::ProRes => s.prores_profile = profile.into(),
         MxfVideoCodec::Dnxhr => s.dnx_profile = profile.into(),
         MxfVideoCodec::H264 => {
-            s.bitrate_kbps = 50_000;
+            s.bitrate = 50_000_000;
             s.adaptive_bitrate = Some(0.3);
             s.bitrate_mode = BitrateMode::Vbr1Pass;
         }
@@ -82,7 +82,7 @@ fn mxf(format: Format, codec: MxfVideoCodec, profile: &str) -> ExportSettings {
 fn audio_only(format: Format, bits: u16) -> ExportSettings {
     ExportSettings {
         format,
-        audio: AudioSettings { codec: AudioCodec::Pcm, sample_rate: Some(48_000), channels: 2, bitrate_kbps: 0, bits },
+        audio: AudioSettings { codec: AudioCodec::Pcm, sample_rate: Some(48_000), channels: 2, bitrate: 0, bits },
         ..Default::default()
     }
 }

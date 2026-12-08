@@ -183,7 +183,7 @@ fn aac_51_in_mp4_keeps_every_channel_in_place() {
     let (p, seq, m) = surround();
     let path = out_path("s51.mp4");
     let mut st = settings(Format::H264, &path);
-    st.audio.bitrate_kbps = 384;
+    st.audio.bitrate = 384_000;
     export(&p, seq, &st, &m, &Progress::default()).unwrap();
     // our own demuxer sees an AAC track with channel configuration 6
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();

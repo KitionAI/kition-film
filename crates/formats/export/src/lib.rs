@@ -231,8 +231,9 @@ pub struct ExportSettings {
     /// Quality 0–100 for lossy codecs: the JPEG quality of Motion JPEG, and of H.264 when
     /// `bitrate_mode` is [`BitrateMode::Quality`] (see [`h264_crf`]).
     pub quality: u8,
-    /// Target video bitrate (kbps) for bitrate-driven encoders.
-    pub bitrate_kbps: u32,
+    /// Target video bitrate, in bits per second, for bitrate-driven encoders (whole kilobits
+    /// reach the encoder).
+    pub bitrate: u64,
     /// Burn the visible caption tracks into the picture (Export ▸ Captions ▸ Burn Captions Into
     /// Video).
     pub burn_captions: bool,
@@ -280,10 +281,10 @@ pub struct ExportSettings {
     /// byte-reproducible like the built-in encoder's (`determinism_tests`).
     #[serde(default)]
     pub hardware_encoding: HardwareEncoding,
-    /// VBR maximum bitrate (None = 1.5 × target).
-    pub max_bitrate_kbps: Option<u32>,
+    /// VBR maximum bitrate, in bits per second (None = 1.5 × target).
+    pub max_bitrate: Option<u64>,
     /// Adaptive bitrate (the Match Source presets): bits per pixel per frame; replaces
-    /// `bitrate_kbps` with `width × height × fps × bpp / 1000`.
+    /// `bitrate` with `width × height × fps × bpp`.
     pub adaptive_bitrate: Option<f32>,
     /// Frames between keyframes (None = 2 seconds).
     pub keyframe_distance: Option<u32>,
@@ -451,7 +452,7 @@ impl Default for ExportSettings {
             scale: 1.0,
             include_audio: true,
             quality: 90,
-            bitrate_kbps: 20_000,
+            bitrate: 20_000_000,
             burn_captions: false,
             part_of_batch: false,
             prores_profile: String::new(),
@@ -469,7 +470,7 @@ impl Default for ExportSettings {
             h264_level: None,
             bitrate_mode: BitrateMode::default(),
             hardware_encoding: HardwareEncoding::default(),
-            max_bitrate_kbps: None,
+            max_bitrate: None,
             adaptive_bitrate: None,
             keyframe_distance: None,
             render_at_max_depth: false,
@@ -887,7 +888,7 @@ fn aac_factory(_format: Format, sample_rate: u32, channels: u32, s: &ExportSetti
     // AAC caps a frame at 6144 bits per channel (ISO/IEC 14496-3 §4.5.3.2): 6 bits per sample, so
     // 264.6 kbps for stereo at 22.05 kHz; a higher setting is capped instead of refused
     let max = (6 * sample_rate as u64 * channels.max(1) as u64).min(u32::MAX as u64) as u32;
-    let bps = (s.audio.bitrate_kbps.clamp(32, 512) * 1000).min(max);
+    let bps = s.audio.bitrate.clamp(32_000, 512_000).min(max);
     Some(
         kition_film_aac::Encoder::new(kition_film_aac::EncoderConfig::cbr(sample_rate, channels as usize, bps))
             .map(|enc| Box::new(AacEncoder { enc, rate: sample_rate, channels }) as Box<dyn AudioEncoder>)
@@ -1361,8 +1362,8 @@ fn h264_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSetti
     cfg.aud = s.format.is_mxf();
     cfg.keyint = s.keyframe_distance.filter(|k| *k > 0).unwrap_or_else(|| (rate.num as f64 / rate.den as f64 * 2.0).round().max(1.0) as u32);
     cfg.slices = h264_slices(h);
-    let kbps = s.bitrate_kbps.max(100);
-    let max = s.max_bitrate_kbps.filter(|m| *m >= kbps).unwrap_or_else(|| (u64::from(kbps) * 3 / 2).min(u64::from(u32::MAX)) as u32);
+    let kbps = settings::kbps(s.bitrate).max(100);
+    let max = s.max_bitrate.map(settings::kbps).filter(|m| *m >= kbps).unwrap_or_else(|| (u64::from(kbps) * 3 / 2).min(u64::from(u32::MAX)) as u32);
     cfg.rate = match s.bitrate_mode {
         BitrateMode::Cbr => kition_film_h264enc::RateControl::Cbr { kbps },
         BitrateMode::Quality => kition_film_h264enc::RateControl::Crf(h264_crf(s.quality)),

@@ -234,8 +234,8 @@ impl Exporter {
         };
         // bake the derived bitrate / keyframe values in for the encoder factories
         let r = settings.resolve(q.settings.width, q.settings.height, q.settings.frame_rate, q.settings.sample_rate);
-        settings.bitrate_kbps = r.target_kbps;
-        settings.max_bitrate_kbps = Some(r.max_kbps);
+        settings.bitrate = u64::from(r.target_kbps) * 1000;
+        settings.max_bitrate = Some(u64::from(r.max_kbps) * 1000);
         settings.keyframe_distance = Some(r.keyint);
         settings.adaptive_bitrate = None;
         let two_pass = settings.video_format() == Format::H264 && settings.bitrate_mode == BitrateMode::Vbr2Pass;

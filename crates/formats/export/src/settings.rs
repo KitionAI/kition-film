@@ -87,7 +87,7 @@ pub enum BitrateMode {
     /// Variable bitrate, two passes (the picture is rendered and analysed first).
     Vbr2Pass,
     /// Constant quality (H.264): every frame is encoded to the same visual quality, from the
-    /// export's `quality` (0–100), whatever bitrate that takes; `bitrateKbps` does not apply.
+    /// export's `quality` (0–100), whatever bitrate that takes; `bitrate` does not apply.
     /// See [`crate::h264_crf`] for the mapping.
     Quality,
 }
@@ -163,15 +163,15 @@ pub struct AudioSettings {
     pub sample_rate: Option<u32>,
     /// 1 (mono), 2 (stereo) or 6 (5.1: L, R, C, LFE, Ls, Rs).
     pub channels: u32,
-    /// AAC bitrate.
-    pub bitrate_kbps: u32,
+    /// AAC bitrate, in bits per second.
+    pub bitrate: u32,
     /// PCM sample size: 16 or 24.
     pub bits: u16,
 }
 
 impl Default for AudioSettings {
     fn default() -> Self {
-        AudioSettings { codec: AudioCodec::Auto, sample_rate: None, channels: 2, bitrate_kbps: 320, bits: 16 }
+        AudioSettings { codec: AudioCodec::Auto, sample_rate: None, channels: 2, bitrate: 320_000, bits: 16 }
     }
 }
 
@@ -233,15 +233,15 @@ pub struct ImageOverlay {
     pub placement: Placement,
     /// Offset in output pixels.
     pub offset: (f32, f32),
-    /// Width as a percentage of the output width (the image keeps its aspect ratio).
-    pub size_percent: f32,
-    /// 0–100.
+    /// Width as a ratio of the output width, 0–1 (the image keeps its aspect ratio).
+    pub relative_width: f32,
+    /// 0–1.
     pub opacity: f32,
 }
 
 impl Default for ImageOverlay {
     fn default() -> Self {
-        ImageOverlay { enabled: false, path: String::new(), placement: Placement::TopRight, offset: (0.0, 0.0), size_percent: 15.0, opacity: 100.0 }
+        ImageOverlay { enabled: false, path: String::new(), placement: Placement::TopRight, offset: (0.0, 0.0), relative_width: 0.15, opacity: 1.0 }
     }
 }
 
@@ -254,15 +254,22 @@ pub struct TextOverlay {
     pub text: String,
     pub placement: Placement,
     pub offset: (f32, f32),
-    /// Text height as a percentage of the output height.
-    pub size_percent: f32,
-    /// 0–100 (the text and its backing box).
+    /// Text height as a ratio of the output height, 0–1.
+    pub relative_height: f32,
+    /// 0–1 (the text and its backing box).
     pub opacity: f32,
 }
 
 impl Default for TextOverlay {
     fn default() -> Self {
-        TextOverlay { enabled: false, text: String::new(), placement: Placement::BottomCenter, offset: (0.0, 0.0), size_percent: 5.0, opacity: 100.0 }
+        TextOverlay {
+            enabled: false,
+            text: String::new(),
+            placement: Placement::BottomCenter,
+            offset: (0.0, 0.0),
+            relative_height: 0.05,
+            opacity: 1.0,
+        }
     }
 }
 
@@ -271,14 +278,14 @@ impl Default for TextOverlay {
 #[serde(default, rename_all = "camelCase")]
 pub struct VideoLimiter {
     pub enabled: bool,
-    /// Luma floor and ceiling in percent of the video range (0 % = black, 100 % = white).
-    pub min_percent: f32,
-    pub max_percent: f32,
+    /// Luma floor and ceiling as ratios of the video range (0 = black, 1 = white).
+    pub min_luma: f32,
+    pub max_luma: f32,
 }
 
 impl Default for VideoLimiter {
     fn default() -> Self {
-        VideoLimiter { enabled: false, min_percent: 0.0, max_percent: 100.0 }
+        VideoLimiter { enabled: false, min_luma: 0.0, max_luma: 1.0 }
     }
 }
 
@@ -341,6 +348,12 @@ impl ExportMetadata {
     }
 }
 
+/// A bitrate in bits per second as the encoders take it: whole kilobits per second (rounded),
+/// at most `u32::MAX`.
+pub(crate) fn kbps(bits_per_second: u64) -> u32 {
+    (bits_per_second.saturating_add(500) / 1000).min(u64::from(u32::MAX)) as u32
+}
+
 /// Values derived from settings + sequence at export time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Resolved {
@@ -382,12 +395,12 @@ impl ExportSettings {
         let fps = rate.num as f64 / rate.den as f64;
         let target = match self.adaptive_bitrate {
             Some(bpp) if bpp > 0.0 => ((w as f64 * h as f64 * fps * bpp as f64) / 1000.0).round() as u32,
-            _ => self.bitrate_kbps,
+            _ => kbps(self.bitrate),
         }
         .max(100);
         let max = match self.bitrate_mode {
             BitrateMode::Cbr => target,
-            _ => self.max_bitrate_kbps.filter(|m| *m >= target).unwrap_or_else(|| (u64::from(target) * 3 / 2).min(u64::from(u32::MAX)) as u32),
+            _ => self.max_bitrate.map(kbps).filter(|m| *m >= target).unwrap_or_else(|| (u64::from(target) * 3 / 2).min(u64::from(u32::MAX)) as u32),
         };
         let keyint = self.keyframe_distance.filter(|k| *k > 0).unwrap_or_else(|| (fps * 2.0).round().max(1.0) as u32);
         let channels = match self.audio.channels {
@@ -469,7 +482,7 @@ impl ExportSettings {
         };
         let audio_bps = if self.has_audio() || matches!(self.format, Format::Wav | Format::Aiff) {
             match self.audio_codec() {
-                AudioCodec::Aac => self.audio.bitrate_kbps as f64 * 1000.0,
+                AudioCodec::Aac => self.audio.bitrate as f64,
                 _ => r.sample_rate as f64 * r.channels as f64 * if self.audio.bits >= 24 { 24.0 } else { 16.0 },
             }
         } else {
@@ -550,7 +563,7 @@ impl ExportSettings {
                 _ => "Stereo",
             };
             match self.audio_codec() {
-                AudioCodec::Aac => format!("AAC, {} kbps, {} Hz, {ch}", self.audio.bitrate_kbps, r.sample_rate),
+                AudioCodec::Aac => format!("AAC, {} kbps, {} Hz, {ch}", self.audio.bitrate / 1000, r.sample_rate),
                 _ => format!("Uncompressed {}-bit PCM, {} Hz, {ch}", if self.audio.bits >= 24 { 24 } else { 16 }, r.sample_rate),
             }
         } else {

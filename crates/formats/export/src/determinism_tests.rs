@@ -146,7 +146,7 @@ fn rendering_ahead_in_a_two_pass_export() {
         format: Format::H264,
         path: tmp(name),
         bitrate_mode: BitrateMode::Vbr2Pass,
-        bitrate_kbps: 2000,
+        bitrate: 2_000_000,
         include_audio: false,
         ..Default::default()
     };

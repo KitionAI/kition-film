@@ -53,15 +53,19 @@ fn demo() -> Session {
 #[test]
 fn export_integer_parameters_cannot_wrap_or_overflow() {
     let mut s = demo();
-    for name in ["bitrateKbps", "maxBitrateKbps", "keyframeDistance"] {
-        for value in [json!(-1), json!(1.5), json!(u64::from(u32::MAX) + 1)] {
+    for (name, too_big) in [
+        ("bitrate", json!((u64::from(u32::MAX) + 1) * 1000)),
+        ("maxBitrate", json!((u64::from(u32::MAX) + 1) * 1000)),
+        ("keyframeDistance", json!(u64::from(u32::MAX) + 1)),
+    ] {
+        for value in [json!(-1), json!(1.5), too_big] {
             let mut params = json!({});
             params[name] = value;
             assert!(s.execute("export.resolve", params).is_err(), "{name}");
         }
     }
-    assert!(s.execute("export.resolve", json!({"bitrateKbps":u32::MAX})).is_ok());
-    assert!(s.execute("export.resolve", json!({"bitrateKbps":8000.0, "keyframeDistance":48.0})).is_ok(), "integer-valued floats are integers");
+    assert!(s.execute("export.resolve", json!({"bitrate":u64::from(u32::MAX) * 1000})).is_ok());
+    assert!(s.execute("export.resolve", json!({"bitrate":8_000_000.0, "keyframeDistance":48.0})).is_ok(), "integer-valued floats are integers");
 }
 
 fn probe(path: &str) -> Option<Value> {
@@ -279,13 +283,13 @@ fn user_presets_persist_with_favourites_import_and_export() {
     // a custom preset from a built-in plus overrides
     s.execute(
         "export.presets.save",
-        json!({"name": "Review 720p", "from": "YouTube 1080p Full HD", "width": 1280, "height": 720, "bitrateKbps": 5000, "description": "client review"}),
+        json!({"name": "Review 720p", "from": "YouTube 1080p Full HD", "width": 1280, "height": 720, "bitrate": 5_000_000, "description": "client review"}),
     )
     .unwrap();
     let got = s.execute("export.presets.get", json!({"name": "review 720P"})).unwrap();
     assert_eq!(got["builtin"], false);
     assert_eq!(got["settings"]["frameSize"], json!([1280, 720]));
-    assert_eq!(got["settings"]["bitrateKbps"], 5000);
+    assert_eq!(got["settings"]["bitrate"], 5_000_000);
     assert!(s.execute("export.presets.save", json!({"name": "YouTube 1080p Full HD"})).is_err(), "built-in names are reserved");
     assert!(s.execute("export.presets.delete", json!({"name": "Apple ProRes 422 HQ"})).is_err(), "built-ins cannot be deleted");
     // favourites

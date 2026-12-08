@@ -146,8 +146,9 @@ pub fn transcode(
         scale: preset.scale,
         include_audio: has_a,
         quality: 85,
-        bitrate_kbps: ((info.video.as_ref().map_or(1920 * 1080, |v| v.width * v.height) as f64 * (preset.scale * preset.scale) as f64) / 200.0)
-            .max(800.0) as u32,
+        bitrate: ((info.video.as_ref().map_or(1920 * 1080, |v| v.width * v.height) as f64 * (preset.scale * preset.scale) as f64) / 200.0).max(800.0)
+            as u64
+            * 1000,
         part_of_batch: true,
         prores_profile: preset.prores.to_string(),
         ..Default::default()

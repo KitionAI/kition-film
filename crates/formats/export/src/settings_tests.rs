@@ -314,7 +314,7 @@ fn two_pass_and_cbr_h264() {
             format: Format::H264,
             path: path.clone(),
             bitrate_mode: mode,
-            bitrate_kbps: 2000,
+            bitrate: 2_000_000,
             include_audio: false,
             ..Default::default()
         };
@@ -362,13 +362,13 @@ fn video_limiter_clamps_luma() {
     let dir = Scratch::new("limiter");
     let mut s = ExportSettings { format: Format::PngSequence, path: dir.path("w.png"), ..Default::default() };
     s.range = Some(TimeRange::new(Tick::ZERO, FrameRate::FPS_24.tick_of(1)));
-    s.effects.video_limiter = VideoLimiter { enabled: true, min_percent: 0.0, max_percent: 80.0 };
+    s.effects.video_limiter = VideoLimiter { enabled: true, min_luma: 0.0, max_luma: 0.8 };
     export(&p, seq, &s, &m, &Progress::default()).unwrap();
     let img = image::open(dir.0.join("w000.png")).unwrap().to_rgb8();
     let mx = img.pixels().flat_map(|p| p.0).max().unwrap();
     assert!((200..=204).contains(&mx), "white limited to 80 %: {mx}");
     let mut px = vec![255u8, 255, 255, 255, 0, 0, 0, 255];
-    limit_rgba8(&mut px, 10.0, 90.0);
+    limit_rgba8(&mut px, 0.1, 0.9);
     assert!(px[0] <= 230 && px[4] >= 25, "{px:?}");
 }
 
@@ -381,10 +381,10 @@ fn overlays_draw_where_placed() {
     image::RgbaImage::from_pixel(10, 10, image::Rgba([0, 255, 0, 255])).save(&logo).unwrap();
     let mut s = ExportSettings { format: Format::PngSequence, path: dir.path("o.png"), ..Default::default() };
     s.range = Some(TimeRange::new(Tick::ZERO, FrameRate::FPS_24.tick_of(1)));
-    s.effects.image_overlay = ImageOverlay { enabled: true, path: logo, placement: Placement::TopRight, size_percent: 10.0, ..Default::default() };
+    s.effects.image_overlay = ImageOverlay { enabled: true, path: logo, placement: Placement::TopRight, relative_width: 0.1, ..Default::default() };
     s.effects.name_overlay =
-        TextOverlay { enabled: true, text: "CLIENT REVIEW".into(), placement: Placement::BottomCenter, size_percent: 8.0, ..Default::default() };
-    s.effects.timecode_overlay = TextOverlay { enabled: true, placement: Placement::TopLeft, size_percent: 8.0, ..Default::default() };
+        TextOverlay { enabled: true, text: "CLIENT REVIEW".into(), placement: Placement::BottomCenter, relative_height: 0.08, ..Default::default() };
+    s.effects.timecode_overlay = TextOverlay { enabled: true, placement: Placement::TopLeft, relative_height: 0.08, ..Default::default() };
     export(&p, seq, &s, &m, &Progress::default()).unwrap();
     let img = image::open(dir.0.join("o000.png")).unwrap().to_rgb8();
     let count = |x0: u32, x1: u32, y0: u32, y1: u32, f: &dyn Fn([u8; 3]) -> bool| {
@@ -470,7 +470,7 @@ fn builtin_presets_are_valid_and_unique() {
 #[test]
 fn aac_bitrate_is_capped_for_low_sample_rates() {
     let mut s = ExportSettings::default();
-    s.audio.bitrate_kbps = 320;
+    s.audio.bitrate = 320_000;
     for (rate, ch) in [(22_050, 2), (16_000, 2), (8_000, 6), (48_000, 2)] {
         let enc = aac_factory(Format::H264, rate, ch, &s).expect("AAC is always available");
         assert!(enc.is_ok(), "{rate} Hz × {ch}: {:?}", enc.err());
@@ -550,7 +550,7 @@ fn h265_is_a_format_that_needs_a_registered_encoder() {
 
 #[test]
 fn extreme_bitrates_do_not_overflow_resolution() {
-    let s = ExportSettings { bitrate_kbps: u32::MAX, adaptive_bitrate: None, ..Default::default() };
+    let s = ExportSettings { bitrate: u64::from(u32::MAX) * 1000, adaptive_bitrate: None, ..Default::default() };
     let resolved = s.resolve(1920, 1080, FrameRate::FPS_30, 48_000);
     assert_eq!(resolved.target_kbps, u32::MAX);
     assert_eq!(resolved.max_kbps, u32::MAX);
@@ -558,8 +558,8 @@ fn extreme_bitrates_do_not_overflow_resolution() {
 
 #[test]
 fn extreme_bitrates_do_not_overflow_encoder_setup() {
-    for max_bitrate_kbps in [None, Some(u32::MAX)] {
-        let settings = ExportSettings { bitrate_kbps: u32::MAX, max_bitrate_kbps, ..Default::default() };
+    for max_bitrate in [None, Some(u64::from(u32::MAX) * 1000)] {
+        let settings = ExportSettings { bitrate: u64::from(u32::MAX) * 1000, max_bitrate, ..Default::default() };
         let result =
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| super::h264_factory(Format::H264, 64, 36, FrameRate::FPS_24, &settings)));
         assert!(result.is_ok(), "an extreme bitrate must return an encoder result without overflowing its fallback");

@@ -108,7 +108,7 @@ impl Pipeline {
         let opts = RenderOptions { scale: geom.render_scale, captions: settings.burn_captions, working_output: hdr_out, ..Default::default() };
         let effects = settings.effects.clone();
         let overlay = if effects.image_overlay.enabled && !effects.image_overlay.path.is_empty() {
-            Some(load_overlay(&effects.image_overlay.path, r.width as f32 * effects.image_overlay.size_percent.clamp(0.5, 100.0) / 100.0)?)
+            Some(load_overlay(&effects.image_overlay.path, r.width as f32 * effects.image_overlay.relative_width.clamp(0.005, 1.0))?)
         } else {
             None
         };
@@ -148,7 +148,7 @@ impl Pipeline {
                 }
             });
             if lim.enabled {
-                limit_f32(&mut out, lim.min_percent, lim.max_percent);
+                limit_f32(&mut out, lim.min_luma, lim.max_luma);
             }
             // the float image is not needed any more: its buffer serves the next frame's layers
             kition_film_frame::pool::recycle_f32(img.px);
@@ -158,7 +158,7 @@ impl Pipeline {
         // the float image is not needed any more: its buffer serves the next frame's layers
         kition_film_frame::pool::recycle_f32(img.px);
         if lim.enabled {
-            limit_rgba8(&mut rgba, lim.min_percent, lim.max_percent);
+            limit_rgba8(&mut rgba, lim.min_luma, lim.max_luma);
         }
         (rgba, Vec::new())
     }
@@ -197,7 +197,7 @@ impl Pipeline {
         if let Some(ov) = &self.overlay {
             let o = &fx.image_overlay;
             let (x, y) = anchor(o.placement, o.offset, img.w as f32, img.h as f32, ov.w as f32, ov.h as f32);
-            composite(img, ov, x.round() as i64, y.round() as i64, o.opacity / 100.0);
+            composite(img, ov, x.round() as i64, y.round() as i64, o.opacity);
         }
         if fx.name_overlay.enabled && !fx.name_overlay.text.trim().is_empty() {
             self.text(img, &fx.name_overlay, fx.name_overlay.text.trim());
@@ -212,7 +212,7 @@ impl Pipeline {
 
     /// White text on a translucent black box (the Timecode / Clip Name burn-in look).
     fn text(&self, img: &mut Image, o: &TextOverlay, text: &str) {
-        let px = (img.h as f32 * o.size_percent.clamp(1.0, 50.0) / 100.0).max(6.0);
+        let px = (img.h as f32 * o.relative_height.clamp(0.01, 0.5)).max(6.0);
         let family = kition_film_text::fonts::DEFAULT_FAMILY;
         let st = kition_film_text::TextStyle { family: family.into(), style: "Regular".into(), size: px, ..Default::default() };
         let l = kition_film_text::layout(text, &st, &kition_film_text::ParagraphStyle::default());
@@ -220,7 +220,7 @@ impl Pipeline {
         let (bw, bh) = (l.bounds[2] - l.bounds[0] + 2.0 * pad, px * 1.1 + 2.0 * pad);
         let (x, y) = anchor(o.placement, o.offset, img.w as f32, img.h as f32, bw, bh);
         let centre = Vec2::new((x + bw / 2.0) as f64, (y + bh / 2.0) as f64);
-        let op = (o.opacity / 100.0).clamp(0.0, 1.0);
+        let op = o.opacity.clamp(0.0, 1.0);
         if op >= 0.999 {
             kition_film_render::graphics::burn_text(img, text, family, centre, px, 0.6);
             return;
@@ -341,10 +341,11 @@ fn resample_axis(src: &Image, n: usize, horizontal: bool) -> Image {
     out
 }
 
-/// Keep BT.709 luma of display-encoded RGBA8 inside [min, max] percent: above the ceiling the
-/// pixel is scaled down, below the floor it is lifted (hue kept), then channels are clipped.
-pub fn limit_rgba8(rgba: &mut [u8], min_percent: f32, max_percent: f32) {
-    let (lo, hi) = (min_percent.clamp(0.0, 100.0) / 100.0, max_percent.clamp(0.0, 100.0) / 100.0);
+/// Keep BT.709 luma of display-encoded RGBA8 inside [min, max], ratios of the video range: above
+/// the ceiling the pixel is scaled down, below the floor it is lifted (hue kept), then channels are
+/// clipped.
+pub fn limit_rgba8(rgba: &mut [u8], min: f32, max: f32) {
+    let (lo, hi) = (min.clamp(0.0, 1.0), max.clamp(0.0, 1.0));
     rgba.par_chunks_mut(4 * 1024).for_each(|chunk| {
         for p in chunk.as_chunks_mut::<4>().0 {
             let mut c = [p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0];
@@ -356,8 +357,8 @@ pub fn limit_rgba8(rgba: &mut [u8], min_percent: f32, max_percent: f32) {
     });
 }
 
-fn limit_f32(rgb: &mut [f32], min_percent: f32, max_percent: f32) {
-    let (lo, hi) = (min_percent.clamp(0.0, 100.0) / 100.0, max_percent.clamp(0.0, 100.0) / 100.0);
+fn limit_f32(rgb: &mut [f32], min: f32, max: f32) {
+    let (lo, hi) = (min.clamp(0.0, 1.0), max.clamp(0.0, 1.0));
     rgb.par_chunks_mut(3 * 1024).for_each(|chunk| {
         for p in chunk.as_chunks_mut::<3>().0 {
             let mut c = [p[0], p[1], p[2]];

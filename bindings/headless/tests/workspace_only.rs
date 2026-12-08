@@ -276,7 +276,7 @@ fn act(root: &Path) -> Vec<String> {
     let mut exporter = FilmDocument::create("overlay.kfilm", 64, 36).unwrap();
     let matte = exporter.execute("item.newColorMatte", json!({ "color": {"rgb": "#000000"}, "duration": { "seconds": 1.0 } })).unwrap();
     exporter.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
-    let overlay = json!({ "enabled": true, "path": at("overlay.bmp"), "sizePercent": 100.0, "opacity": 100.0 });
+    let overlay = json!({ "enabled": true, "path": at("overlay.bmp"), "relativeWidth": 1.0, "opacity": 1.0 });
     let mut export = json!({ "path": "overlay.png", "format": "png", "settings": { "effects": { "imageOverlay": overlay } } });
     export.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());
     let exported = exporter.execute("file.export", export);

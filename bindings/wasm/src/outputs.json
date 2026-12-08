@@ -474,6 +474,10 @@
    "output": {
     "additionalProperties": true,
     "properties": {
+     "bitrate": {
+      "type": "integer",
+      "unit": "bitPerSecond"
+     },
      "channels": {
       "type": "integer"
      },
@@ -486,13 +490,11 @@
      "keyframeDistance": {
       "type": "integer"
      },
-     "maxKbps": {
-      "type": "integer"
+     "maxBitrate": {
+      "type": "integer",
+      "unit": "bitPerSecond"
      },
      "sampleRate": {
-      "type": "integer"
-     },
-     "targetKbps": {
       "type": "integer"
      },
      "width": {
@@ -531,8 +533,9 @@
      "audio": {
       "additionalProperties": true,
       "properties": {
-       "bitrateKbps": {
-        "type": "integer"
+       "bitrate": {
+        "type": "integer",
+        "unit": "bitPerSecond"
        },
        "bits": {
         "type": "integer"
@@ -549,8 +552,9 @@
       },
       "type": "object"
      },
-     "bitrateKbps": {
-      "type": "integer"
+     "bitrate": {
+      "type": "integer",
+      "unit": "bitPerSecond"
      },
      "bitrateMode": {
       "type": "string"
@@ -580,7 +584,8 @@
           "type": "array"
          },
          "opacity": {
-          "type": "number"
+          "type": "number",
+          "unit": "ratio"
          },
          "path": {
           "type": "string"
@@ -588,8 +593,9 @@
          "placement": {
           "type": "string"
          },
-         "sizePercent": {
-          "type": "number"
+         "relativeWidth": {
+          "type": "number",
+          "unit": "ratio"
          }
         },
         "type": "object"
@@ -624,13 +630,15 @@
           "type": "array"
          },
          "opacity": {
-          "type": "number"
+          "type": "number",
+          "unit": "ratio"
          },
          "placement": {
           "type": "string"
          },
-         "sizePercent": {
-          "type": "number"
+         "relativeHeight": {
+          "type": "number",
+          "unit": "ratio"
          },
          "text": {
           "type": "string"
@@ -651,13 +659,15 @@
           "type": "array"
          },
          "opacity": {
-          "type": "number"
+          "type": "number",
+          "unit": "ratio"
          },
          "placement": {
           "type": "string"
          },
-         "sizePercent": {
-          "type": "number"
+         "relativeHeight": {
+          "type": "number",
+          "unit": "ratio"
          },
          "text": {
           "type": "string"
@@ -671,11 +681,13 @@
          "enabled": {
           "type": "boolean"
          },
-         "maxPercent": {
-          "type": "number"
+         "maxLuma": {
+          "type": "number",
+          "unit": "ratio"
          },
-         "minPercent": {
-          "type": "number"
+         "minLuma": {
+          "type": "number",
+          "unit": "ratio"
          }
         },
         "type": "object"
@@ -710,8 +722,9 @@
      "keyframeDistance": {
       "type": "json"
      },
-     "maxBitrateKbps": {
-      "type": "json"
+     "maxBitrate": {
+      "type": "json",
+      "unit": "bitPerSecond"
      },
      "maxRenderQuality": {
       "type": "boolean"
