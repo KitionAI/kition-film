@@ -3,15 +3,15 @@ import assert from 'node:assert/strict'
 import { effectDefsOf, effectRows, fitsTrack, matchesQuery, presetsOf } from './effectsTree.ts'
 
 const defs = effectDefsOf([
-  { id: 'motion', name: 'Motion', kind: 'Video', category: [] },
-  { id: 'gaussian_blur', name: 'Gaussian Blur', kind: 'Video', category: ['Video Effects', 'Blur & Sharpen'] },
-  { id: 'sharpen', name: 'Sharpen', kind: 'Video', category: ['Video Effects', 'Blur & Sharpen'] },
-  { id: 'old', name: 'Old Thing', kind: 'Video', category: ['Video Effects', 'Obsolete'] },
-  { id: 'tint', name: 'Tint', kind: 'Video', category: ['Video Effects', 'Color Correction'] },
-  { id: 'cross_dissolve', name: 'Cross Dissolve', kind: 'VideoTransition', category: ['Video Transitions', 'Dissolve'] },
-  { id: 'iris', name: 'Iris Box', kind: 'VideoTransition', category: ['Obsolete', 'Video Transitions'] },
-  { id: 'volume_x', name: 'Mute', kind: 'Audio', category: ['Audio Effects'] },
-  { id: 'amplify', name: 'Amplify', kind: 'Audio', category: ['Audio Effects', 'Amplitude and Compression'] },
+  { id: 'motion', name: 'Motion', kind: 'video', category: [] },
+  { id: 'gaussian_blur', name: 'Gaussian Blur', kind: 'video', category: ['Video Effects', 'Blur & Sharpen'] },
+  { id: 'sharpen', name: 'Sharpen', kind: 'video', category: ['Video Effects', 'Blur & Sharpen'] },
+  { id: 'old', name: 'Old Thing', kind: 'video', category: ['Video Effects', 'Obsolete'] },
+  { id: 'tint', name: 'Tint', kind: 'video', category: ['Video Effects', 'Color Correction'] },
+  { id: 'cross_dissolve', name: 'Cross Dissolve', kind: 'videoTransition', category: ['Video Transitions', 'Dissolve'] },
+  { id: 'iris', name: 'Iris Box', kind: 'videoTransition', category: ['Obsolete', 'Video Transitions'] },
+  { id: 'volume_x', name: 'Mute', kind: 'audio', category: ['Audio Effects'] },
+  { id: 'amplify', name: 'Amplify', kind: 'audio', category: ['Audio Effects', 'Amplitude and Compression'] },
   { bad: true },
 ])
 const presets = presetsOf({ presets: [{ name: 'Blur In', description: 'blur' }, { nope: 1 }] })
@@ -26,7 +26,7 @@ test('the tree lists upstream top folders in order, without folder-less or obsol
   // Video Effects sorts by sub-folder (Obsolete last), then name; a loose audio effect follows the sub-folders.
   const video = rows.filter((row) => row.kind === 'folder' && row.depth === 1 && row.key.startsWith('Video Effects/')).map((row) => row.name)
   assert.deepEqual(video, ['Blur & Sharpen', 'Color Correction', 'Obsolete'])
-  const audio = rows.filter((row) => (row.kind === 'effect' && row.def.kind === 'Audio') || (row.kind === 'folder' && row.key.startsWith('Audio Effects/')))
+  const audio = rows.filter((row) => (row.kind === 'effect' && row.def.kind === 'audio') || (row.kind === 'folder' && row.key.startsWith('Audio Effects/')))
   assert.equal(audio.at(-1).kind, 'effect')
   assert.equal(audio.at(-1).def.id, 'volume_x')
 })
@@ -45,6 +45,6 @@ test('a closed folder hides what it holds; a search opens every folder with a ma
 })
 
 test('effects fit the clips of their kind of track', () => {
-  assert.ok(fitsTrack('Video', 'video') && fitsTrack('VideoTransition', 'video') && fitsTrack('Audio', 'audio') && fitsTrack('AudioTransition', 'audio'))
-  assert.ok(!fitsTrack('Video', 'audio') && !fitsTrack('AudioTransition', 'video'))
+  assert.ok(fitsTrack('video', 'video') && fitsTrack('videoTransition', 'video') && fitsTrack('audio', 'audio') && fitsTrack('audioTransition', 'audio'))
+  assert.ok(!fitsTrack('video', 'audio') && !fitsTrack('audioTransition', 'video'))
 })

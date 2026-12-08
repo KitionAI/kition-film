@@ -29,7 +29,7 @@ fn effects_list_has_every_audio_effect_in_its_folder() {
     let arr = list.as_array().unwrap();
     for id in AUDIO_EFFECT_SET {
         let e = arr.iter().find(|e| e["id"] == id).unwrap_or_else(|| panic!("{id} not listed"));
-        assert_eq!(e["kind"], "Audio", "{id}");
+        assert_eq!(e["kind"], "audio", "{id}");
         assert_eq!(e["category"][0], "Audio Effects", "{id}");
     }
     let folder = |id: &str| arr.iter().find(|e| e["id"] == id).unwrap()["category"][1].clone();

@@ -614,12 +614,12 @@ export function TimelinePanel(props: TimelinePanelProps) {
     const stopNames = media.read('transitions', async () => {
       const names: Record<string, string> = {}
       const audio = new Set<string>()
-      for (const kind of ['VideoTransition', 'AudioTransition']) {
+      for (const kind of ['videoTransition', 'audioTransition']) {
         const list = (await query('effect.list', { kind })) as Array<{ id?: string; name?: string; kind?: string }> | { effects?: Array<{ id?: string; name?: string; kind?: string }> } | null
         for (const effect of Array.isArray(list) ? list : (list?.effects ?? [])) {
           if (!effect.id) continue
           if (effect.name) names[effect.id] = effect.name
-          if (effect.kind === 'AudioTransition') audio.add(effect.id)
+          if (effect.kind === 'audioTransition') audio.add(effect.id)
         }
       }
       setTransitions({ names, audio })

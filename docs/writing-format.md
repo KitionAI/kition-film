@@ -296,7 +296,7 @@ schema says which.
 | `kind` | `text`, `color`, `slider`, `checkbox`, `font`, `position` | `file.exportGraphicsTemplate`, `graphics.template.export` |
 | `kind` | `trim`, `ripple`, `roll` | `trim.selectEditPoint` |
 | `kind` | `rippleIn`, `rippleOut`, `roll`, `trimIn`, `trimOut` | `trim.selectNearest` |
-| `kind` | `Video`, `Audio`, `VideoTransition`, `AudioTransition` | `effect.list` |
+| `kind` | `video`, `audio`, `videoTransition`, `audioTransition` | `effect.list` |
 | `layout` | `auto`, `2x2`, `3x3`, `4x4` | `multicam.gridLayout` |
 | `mixdownFormat` | `mov`, `mxf` | `file.export` |
 | `mix` | `stereo`, `mono`, `surround51`, `adaptive` | `sequence.new`, `sequence.settings` |

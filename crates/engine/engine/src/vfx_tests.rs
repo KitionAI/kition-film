@@ -35,7 +35,7 @@ fn effects_list_reports_folders_and_badges() {
     assert_eq!(find("lens_flare")["folder"], "Lights & Glows");
     let n = arr
         .iter()
-        .filter(|e| e["kind"] == "Video" && e["category"][0] == "Video Effects" && e["folder"] != "Obsolete" && e["folder"] != Value::Null)
+        .filter(|e| e["kind"] == "video" && e["category"][0] == "Video Effects" && e["folder"] != "Obsolete" && e["folder"] != Value::Null)
         .count();
     assert_eq!(n, 93, "the current Video Effects");
 }

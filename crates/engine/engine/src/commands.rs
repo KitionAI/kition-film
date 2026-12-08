@@ -3177,8 +3177,8 @@ fn build() -> Vec<CommandSpec> {
         query!(
             "effect.list",
             "List Effects",
-            r#"{"kind":"Video"|"Audio"|"VideoTransition"|"AudioTransition"?,"folder":"Video Transitions/Wipe"?,"effect":"push"|"Push"?,"detail":bool?}"#,
-            |_, p| Ok(list_effects(p))
+            r#"{"kind":"video"|"audio"|"videoTransition"|"audioTransition"?,"folder":"Video Transitions/Wipe"?,"effect":"push"|"Push"?,"detail":bool?}"#,
+            |_, p| list_effects(p)
         ),
         query!("history.list", "List History", "{}", |s, _| Ok(
             json!({"undo": s.history.undo.iter().map(|h| &h.0).collect::<Vec<_>>(), "redo": s.history.redo.iter().map(|h| &h.0).collect::<Vec<_>>()})
@@ -3733,8 +3733,17 @@ fn nest(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// `effect.list`: every effect definition with its Effects-panel folder (optionally filtered by
 /// kind or folder prefix); `detail` adds each parameter's label, type, default and choices.
-fn list_effects(p: &Value) -> Value {
-    let kind = str_p(p, "kind");
+fn list_effects(p: &Value) -> Result<Value> {
+    use kition_film_project::EffectKind;
+    let kind = match str_p(p, "kind") {
+        None => None,
+        Some(k) => Some(
+            EffectKind::ALL
+                .into_iter()
+                .find(|e| e.word() == k)
+                .ok_or_else(|| bad("effect.list", format!("`kind` is one of {}, got `{k}`", EffectKind::ALL.map(EffectKind::word).join(", "))))?,
+        ),
+    };
     let folder = str_p(p, "folder");
     let effect = str_p(p, "effect").map(str::to_ascii_lowercase);
     // naming one effect implies its parameters
@@ -3747,13 +3756,13 @@ fn list_effects(p: &Value) -> Value {
     let out = defs
         .into_iter()
         .filter(|d| effect.as_ref().is_none_or(|e| d.id == e.as_str() || d.name.eq_ignore_ascii_case(e)))
-        .filter(|d| kind.is_none_or(|k| format!("{:?}", d.kind).eq_ignore_ascii_case(k)))
+        .filter(|d| kind.is_none_or(|k| d.kind == k))
         .filter(|d| folder.is_none_or(|f| d.category.join("/").starts_with(f)))
         .map(|d| {
             let mut v = json!({
                 "id": d.id,
                 "name": d.name,
-                "kind": format!("{:?}", d.kind),
+                "kind": d.kind.word(),
                 "category": d.category,
                 "folder": d.category.get(1),
                 "path": d.category.join("/"),
@@ -3766,7 +3775,7 @@ fn list_effects(p: &Value) -> Value {
             v
         })
         .collect();
-    Value::Array(out)
+    Ok(Value::Array(out))
 }
 
 fn param_info(p: &kition_film_project::ParamDef) -> Value {

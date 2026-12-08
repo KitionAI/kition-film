@@ -382,9 +382,9 @@ fn transition_params_and_reverse_via_commands() {
 fn effects_list_reports_transition_folders() {
     let s = demo();
     let mut s = s;
-    let all = s.execute("effect.list", json!({"kind": "VideoTransition"})).unwrap();
+    let all = s.execute("effect.list", json!({"kind": "videoTransition"})).unwrap();
     let all = all.as_array().unwrap();
-    assert!(all.iter().all(|e| e["kind"] == "VideoTransition" && e["folder"].is_string()));
+    assert!(all.iter().all(|e| e["kind"] == "videoTransition" && e["folder"].is_string()));
     let wipes = s.execute("effect.list", json!({"folder": "Video Transitions/Wipe", "detail": true})).unwrap();
     let wipes = wipes.as_array().unwrap();
     assert_eq!(wipes.len(), 9);

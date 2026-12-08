@@ -25,7 +25,7 @@ export function effectDrag(data?: DataTransfer | null): EffectPayload | null {
   try {
     const value = JSON.parse(raw) as Partial<{ effect: unknown; kind: unknown; preset: unknown }>
     if (typeof value.preset === 'string') return { preset: value.preset }
-    if (typeof value.effect === 'string' && typeof value.kind === 'string' && ['Video', 'Audio', 'VideoTransition', 'AudioTransition'].includes(value.kind)) return { effect: value.effect, kind: value.kind as 'Video' }
+    if (typeof value.effect === 'string' && typeof value.kind === 'string' && ['video', 'audio', 'videoTransition', 'audioTransition'].includes(value.kind)) return { effect: value.effect, kind: value.kind as 'video' }
     return null
   } catch {
     return null

@@ -7,7 +7,7 @@
  * runs it.
  */
 
-export type EffectKind = 'Video' | 'Audio' | 'VideoTransition' | 'AudioTransition'
+export type EffectKind = 'video' | 'audio' | 'videoTransition' | 'audioTransition'
 
 /** An effect as `effect.list` gives it: `category` is its folder path (`["Video Effects", "Blur & Sharpen"]`). */
 export type EffectDef = { id: string; name: string; kind: EffectKind; category: readonly string[] }
@@ -25,7 +25,7 @@ export const EFFECT_TOP_FOLDERS = ['Presets', 'Audio Effects', 'Audio Transition
 /** What a drag from the panel carries: an effect or transition by id, or a preset by name. */
 export type EffectPayload = { effect: string; kind: EffectKind } | { preset: string }
 
-export const isTransition = (kind: EffectKind) => kind === 'VideoTransition' || kind === 'AudioTransition'
+export const isTransition = (kind: EffectKind) => kind === 'videoTransition' || kind === 'audioTransition'
 
 /** A row of the tree: a folder (its key `<top>` or `<top>/<folder>`), an effect, or a preset. */
 export type EffectRow =
@@ -102,7 +102,7 @@ const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 export function effectDefsOf(answer: unknown): EffectDef[] {
   const list = Array.isArray(answer) ? answer : ((answer as { effects?: unknown } | null)?.effects ?? [])
   if (!Array.isArray(list)) return []
-  const kinds = new Set(['Video', 'Audio', 'VideoTransition', 'AudioTransition'])
+  const kinds = new Set(['video', 'audio', 'videoTransition', 'audioTransition'])
   return list.flatMap((each) => {
     const def = each as { id?: unknown; name?: unknown; kind?: unknown; category?: unknown }
     if (typeof def.id !== 'string' || typeof def.name !== 'string' || typeof def.kind !== 'string' || !kinds.has(def.kind)) return []
@@ -150,7 +150,7 @@ export function allFolderKeys(defs: readonly EffectDef[]): string[] {
 
 /** Whether an effect of `kind` goes on a clip of a `track` kind: video effects on video clips, audio on audio. */
 export function fitsTrack(kind: EffectKind, track: 'video' | 'audio') {
-  return (kind === 'Video' || kind === 'VideoTransition') === (track === 'video')
+  return (kind === 'video' || kind === 'videoTransition') === (track === 'video')
 }
 
 /**

@@ -20,11 +20,26 @@ mod vfx;
 pub use vfx::{EASINGS, ECHO_OPERATORS, FRAME_LAYOUTS, LIGHT_IDS, SIMPLE_BLEND, TRACK_CHOICES, auto_point};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum EffectKind {
     Video,
     Audio,
     VideoTransition,
     AudioTransition,
+}
+
+impl EffectKind {
+    pub const ALL: [EffectKind; 4] = [EffectKind::Video, EffectKind::Audio, EffectKind::VideoTransition, EffectKind::AudioTransition];
+
+    /// The kind's word in commands and reads (`video`, `audio`, `videoTransition`, `audioTransition`).
+    pub fn word(self) -> &'static str {
+        match self {
+            EffectKind::Video => "video",
+            EffectKind::Audio => "audio",
+            EffectKind::VideoTransition => "videoTransition",
+            EffectKind::AudioTransition => "audioTransition",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
