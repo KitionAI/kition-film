@@ -190,14 +190,14 @@ test('every handle of every kind, table-driven: the props each of the 8 handles 
   // Each drag goes outward: a shape's corners half again along their diagonal, its edges half again across.
   const shape = layerView(rectangle(), HALF)
   const shapeRows = [
-    [0, { x: 430, y: 245 }, { x: 380, y: 220 }, { scale: 150, scaleWidth: 150, position: [910, 515] }],
-    [1, { x: 530, y: 245 }, { x: 580, y: 220 }, { scale: 150, scaleWidth: 150, position: [1010, 515] }],
-    [2, { x: 530, y: 295 }, { x: 580, y: 320 }, { scale: 150, scaleWidth: 150, position: [1010, 565] }],
-    [3, { x: 430, y: 295 }, { x: 380, y: 320 }, { scale: 150, scaleWidth: 150, position: [910, 565] }],
-    [4, { x: 480, y: 245 }, { x: 480, y: 220 }, { scale: 150, scaleWidth: 100, position: [960, 515], uniformScale: false }],
-    [5, { x: 530, y: 270 }, { x: 580, y: 270 }, { scale: 100, scaleWidth: 150, position: [1010, 540], uniformScale: false }],
-    [6, { x: 480, y: 295 }, { x: 480, y: 320 }, { scale: 150, scaleWidth: 100, position: [960, 565], uniformScale: false }],
-    [7, { x: 430, y: 270 }, { x: 380, y: 270 }, { scale: 100, scaleWidth: 150, position: [910, 540], uniformScale: false }],
+    [0, { x: 430, y: 245 }, { x: 380, y: 220 }, { scale: 1.5, scaleWidth: 1.5, position: [910, 515] }],
+    [1, { x: 530, y: 245 }, { x: 580, y: 220 }, { scale: 1.5, scaleWidth: 1.5, position: [1010, 515] }],
+    [2, { x: 530, y: 295 }, { x: 580, y: 320 }, { scale: 1.5, scaleWidth: 1.5, position: [1010, 565] }],
+    [3, { x: 430, y: 295 }, { x: 380, y: 320 }, { scale: 1.5, scaleWidth: 1.5, position: [910, 565] }],
+    [4, { x: 480, y: 245 }, { x: 480, y: 220 }, { scale: 1.5, scaleWidth: 1, position: [960, 515], uniformScale: false }],
+    [5, { x: 530, y: 270 }, { x: 580, y: 270 }, { scale: 1, scaleWidth: 1.5, position: [1010, 540], uniformScale: false }],
+    [6, { x: 480, y: 295 }, { x: 480, y: 320 }, { scale: 1.5, scaleWidth: 1, position: [960, 565], uniformScale: false }],
+    [7, { x: 430, y: 270 }, { x: 380, y: 270 }, { scale: 1, scaleWidth: 1.5, position: [910, 540], uniformScale: false }],
   ]
   // Point text on its baseline at 400, 300 (box 400,220 to 600,320): every handle scales both axes alike, never uniformScale.
   const point = layerView(layer({ kind: 'text', local: [0, -80, 200, 20], position: [400, 300] }), ONE)
@@ -210,7 +210,7 @@ test('every handle of every kind, table-driven: the props each of the 8 handles 
     [5, { x: 600, y: 270 }, { x: 700, y: 270 }],
     [6, { x: 500, y: 320 }, { x: 500, y: 360 }],
     [7, { x: 400, y: 270 }, { x: 430, y: 270 }],
-  ].map(([n, from, to]) => [n, from, to, { scale: 150, scaleWidth: 150 }])
+  ].map(([n, from, to]) => [n, from, to, { scale: 1.5, scaleWidth: 1.5 }])
   // Paragraph text in a 300 x 100 box at 100, 700: each handle moves its own sides by 20 across and 10 down.
   const paragraph = layerView(layer({ kind: 'text', local: [0, 0, 300, 100], position: [100, 700], text: { paragraph: true, box: [300, 100] } }), ONE)
   const paragraphRows = [
