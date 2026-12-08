@@ -7,14 +7,14 @@
 pub fn description(id: &str) -> &'static str {
     match id {
         "audio.detectBeats" => {
-            "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project `item` (times from its start). Answers {bpm, confidence 0–1, beats in seconds, times in ticks, frames}; speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
+            "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project `item` (times from its start). Answers {bpm, confidence 0–1, timebase, beats (times in ticks), frames (with a sequence open)}; speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
         }
         "audio.bed" => {
             "Lays music under the film as one undo step: an audio `clip`, or a project `item` placed from `time`/`frame` (0) to the end of the picture on the first free audio track. Sets clip gain `gain` (dB, −9.4, about 0.34 linear) and Constant Gain fades of `fadeIn` (1 second) and `fadeOut` (1.7 seconds); `duck` {against: dialogue (or sfx, ambience, a list), reduce, sensitivity, fade} makes it Music, sets its ducking and generates the ducking keyframes. Answers {clips, audioTrack, gain, frames [start, end], ducking regions}."
         }
         "audio.toggleScrubbing" => "Turns audio during scrubbing on or off (the audio.scrubAudio preference). Answers {scrubAudio}.",
         "audio.voiceover.settings" => {
-            "Reads or changes the Voice-Over Record Settings preferences: source device, input channel, take `name`, countdown cues, pre-roll and post-roll seconds (0–60). Answers the settings and the input devices."
+            "Reads or changes the Voice-Over Record Settings preferences: source device, input channel, take `name`, countdown cues, `preroll` and `postroll` (times: ticks or {\"seconds\": x}, up to a minute). Answers the settings and the input devices."
         }
         "audio.voiceover.start" => {
             "Arms and starts a voice-over take at the playhead or `time` (the sequence In point when In/Out are set), on `track` or the record-armed/targeted audio track; `preroll` overrides the pre-roll. Answers the record, capture and punch-out times."
@@ -64,7 +64,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "caption.setText" => "Changes the `text` and/or `speaker` (null clears it) of one caption (default: the selected one).",
         "caption.setTimes" => {
-            "Sets a caption's start and/or end, each as ticks (`startTime`), frames, seconds or timecode; default caption is the selected one."
+            "Sets a caption's start and/or end, each as `start`/`end` (ticks or {\"seconds\": x}), `startFrame`/`endFrame` or `startTimecode`/`endTimecode`; default caption is the selected one."
         }
         "caption.setTrack" => "Changes a caption track's name, format, language, enabled, locked or sync-lock settings.",
         "caption.showActiveOnly" => "Enables only `track` (default the first) and disables the other caption tracks, so one language shows.",
