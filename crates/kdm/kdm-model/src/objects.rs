@@ -455,7 +455,7 @@ fn caption_track_registers(track: &CaptionTrack) -> KdmResult<Map<String, Value>
     Ok(fields)
 }
 
-fn caption_registers(track: u64, caption: &Caption) -> Map<String, Value> {
+fn caption_registers(track: u64, caption: &Caption) -> KdmResult<Map<String, Value>> {
     let mut fields = object_of(json!({
         "id": caption.id.0,
         "track": track,
@@ -469,11 +469,11 @@ fn caption_registers(track: u64, caption: &Caption) -> Map<String, Value> {
     if let Some(cue) = &caption.cue_id {
         fields.insert("cueId".into(), json!(cue));
     }
-    fields
+    Ok(fields)
 }
 
 fn create_caption(tx: &mut Tx<'_>, track: u64, caption: &Caption) -> KdmResult<ObjectId> {
-    let object = tx.create("Caption", caption_registers(track, caption))?;
+    let object = tx.create("Caption", caption_registers(track, caption)?)?;
     if !caption.text.is_empty() {
         tx.text_insert(&object, "text", 0, &caption.text)?;
     }
@@ -563,7 +563,7 @@ fn diff_captions(tx: &mut Tx<'_>, sequence: &ObjectId, before: &[(u64, &Caption)
                 if (*old_track, *old) == (*track, *caption) {
                     continue;
                 }
-                wrote |= set_changed(tx, object, &caption_registers(*old_track, old), &caption_registers(*track, caption))?;
+                wrote |= set_changed(tx, object, &caption_registers(*old_track, old)?, &caption_registers(*track, caption)?)?;
                 wrote |= write_text(tx, object, "text", &old.text, &caption.text)?;
             }
             (Some(object), None) => {
@@ -576,7 +576,7 @@ fn diff_captions(tx: &mut Tx<'_>, sequence: &ObjectId, before: &[(u64, &Caption)
                 if !caption.text.is_empty() {
                     tx.text_insert(&object, "text", 0, &caption.text)?;
                 }
-                for (field, value) in caption_registers(*track, caption) {
+                for (field, value) in caption_registers(*track, caption)? {
                     tx.set(&object, &field, value)?;
                 }
                 wrote = true;
