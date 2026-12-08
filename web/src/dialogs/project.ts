@@ -6,12 +6,13 @@
 import { FONT_SIZES, asciiLower, type ProjectView } from '../panels/projectModel.ts'
 import { DEFAULT_FREEFORM, LAYOUT_WIDTH, freeformOptions, layoutCards, type FreeformOptions } from '../panels/freeform.ts'
 import type { DialogContext, DialogControl, DialogRebase, DialogSpec, DialogStep, Draft } from './registry.ts'
+import { NAME_COLUMN, columnLabel, columnText } from '../panels/projectColumns.ts'
 
 /** Upstream's `project_panel::PRESET_SLOTS`. */
 export const PRESET_SLOTS = 10
 
 /** The column upstream keeps first and shown (`metadata_display`: its box is greyed, its row has no moves). */
-const NAME = 'Name'
+const NAME = NAME_COLUMN
 
 /** The draft's columns, in order. */
 export const columnsOf = (draft: Draft): string[] => (Array.isArray(draft.columns) ? (draft.columns as string[]) : [])
@@ -42,7 +43,8 @@ export function addProperty(columns: readonly string[], filter: string): string[
 /** The fields the search shows (upstream: the field holds the search text, without ASCII case; not trimmed). */
 export const shownFields = (all: readonly string[], filter: string) => {
   const wanted = asciiLower(filter)
-  return wanted === '' ? [...all] : all.filter((each) => asciiLower(each).includes(wanted))
+  // A built-in column is found by its label, as the person reads it.
+  return wanted === '' ? [...all] : all.filter((each) => asciiLower(columnLabel(each)).includes(wanted))
 }
 
 /** One Project Metadata row: its field, whether it is shown, and whether its box is greyed (Name). */
@@ -168,7 +170,7 @@ export function manageLines(draft: Draft, t: T, phrase: (text: string) => string
 export function columnLines(draft: Draft, t: T, phrase: (text: string) => string, listShown: boolean): string[] {
   if (listShown) return []
   const columns = columnsOf(draft)
-  return [t('preview.columns', { count: columns.length, columns: columns.map((each) => phrase(each)).join(', ') })]
+  return [t('preview.columns', { count: columns.length, columns: columns.map((each) => columnText(each, phrase)).join(', ') })]
 }
 export const selectedOf = (draft: Draft) => (typeof draft.selected === 'number' ? draft.selected : 1)
 

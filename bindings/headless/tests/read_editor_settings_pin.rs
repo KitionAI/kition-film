@@ -18,7 +18,7 @@ async fn local_settings_accept_an_outside_change_of_program_material() {
         ("multicam.showPreviewMonitor", json!({"enabled":true})),
         ("multicam.autoAdjustQuality", json!({"enabled":true})),
         ("multicam.transmitView", json!({"enabled":true})),
-        ("project.columns.resize", json!({"column":"Name","width":125})),
+        ("project.columns.resize", json!({"column":"name","width":125})),
         ("project.freeform.options", json!({"grid":25})),
         ("project.viewPreset.saveAs", json!({"slot":2,"name":"Working"})),
     ] {

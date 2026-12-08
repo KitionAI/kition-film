@@ -90,7 +90,7 @@ fn metadata_display_chooses_and_orders_columns() {
     s.execute("metadata.set", json!({"item": ids[0].0, "field": "Mood", "value": "calm"})).unwrap();
     let l = s.execute("project.columns.list", json!({})).unwrap();
     let avail: Vec<&str> = l["available"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
-    for c in ["Name", "Label", "Media Duration", "Video Usage", "Mood"] {
+    for c in ["name", "label", "mediaDuration", "videoUsage", "Mood"] {
         assert!(avail.contains(&c), "{c} missing from {avail:?}");
     }
     // Freeform bookkeeping keys are not offered
@@ -99,19 +99,19 @@ fn metadata_display_chooses_and_orders_columns() {
     assert!(!l["available"].as_array().unwrap().iter().any(|c| c["name"] == FREEFORM_POS));
 
     // Name stays first; unknown-case names are canonicalised; widths are kept
-    s.execute("project.columns.set", json!({"columns": ["media duration", {"name": "Mood", "width": 90}, "Label"]})).unwrap();
+    s.execute("project.columns.set", json!({"columns": ["mediaduration", {"name": "Mood", "width": 90}, "label"]})).unwrap();
     let cols: Vec<String> = s.prefs.project_panel.view.columns.iter().map(|c| c.name.clone()).collect();
-    assert_eq!(cols, ["Name", "Media Duration", "Mood", "Label"]);
+    assert_eq!(cols, ["name", "mediaDuration", "Mood", "label"]);
     assert_eq!(s.prefs.project_panel.view.columns[2].width, 90.0);
-    s.execute("project.columns.resize", json!({"column": "Label", "width": 140})).unwrap();
+    s.execute("project.columns.resize", json!({"column": "label", "width": 140})).unwrap();
     assert_eq!(s.prefs.project_panel.view.columns[3].width, 140.0);
-    assert!(s.execute("project.columns.resize", json!({"column": "Frame Rate", "width": 140})).is_err(), "not shown");
+    assert!(s.execute("project.columns.resize", json!({"column": "frameRate", "width": 140})).is_err(), "not shown");
 
     // the rows carry the shown columns' text
     let rows = s.execute("project.items", json!({"bin": bin_of(&s, ids[0])})).unwrap();
     let row = rows["rows"].as_array().unwrap().iter().find(|r| r["item"] == json!(ids[0].0)).unwrap();
     assert_eq!(row["cells"]["Mood"], "calm");
-    assert!(row["cells"]["Media Duration"].as_str().unwrap().contains(':'));
+    assert!(row["cells"]["mediaDuration"].as_str().unwrap().contains(':'));
 }
 
 #[test]
@@ -129,7 +129,7 @@ fn sorting_by_a_column_and_reversing() {
     let rev = names(&s.execute("project.items", json!({"bin": bin})).unwrap());
     assert_eq!(rev, sorted.iter().rev().cloned().collect::<Vec<_>>());
     // durations sort numerically, not as text
-    s.execute("project.sort", json!({"column": "Media Duration", "descending": false})).unwrap();
+    s.execute("project.sort", json!({"column": "mediaDuration", "descending": false})).unwrap();
     let rows = s.execute("project.items", json!({"bin": bin})).unwrap();
     let durs: Vec<i64> =
         rows["rows"].as_array().unwrap().iter().filter_map(|r| r["item"].as_u64()).map(|i| s.project.item(ItemId(i)).unwrap().duration().0).collect();
@@ -143,13 +143,13 @@ fn view_presets_save_restore_and_manage() {
     assert!(s.execute("project.viewPreset.save", json!({})).is_err(), "no current preset yet");
     assert!(s.execute("project.viewPreset.restore", json!({"slot": 1})).is_err(), "none saved");
     s.execute("project.view.set", json!({"view": "list"})).unwrap();
-    s.execute("project.columns.set", json!({"columns": ["Name", "Label"]})).unwrap();
+    s.execute("project.columns.set", json!({"columns": ["name", "label"]})).unwrap();
     let r = s.execute("project.viewPreset.saveAs", json!({"name": "Logging"})).unwrap();
     assert_eq!(r["current"], 1);
     assert_eq!(r["presets"][0]["name"], "Logging");
     // change the view, then restore preset 1
     s.execute("project.view.set", json!({"view": "freeform"})).unwrap();
-    s.execute("project.columns.set", json!({"columns": ["Name", "Frame Rate", "Video Info"]})).unwrap();
+    s.execute("project.columns.set", json!({"columns": ["name", "frameRate", "videoInfo"]})).unwrap();
     s.execute("project.viewPreset.saveAs", json!({})).unwrap();
     assert_eq!(s.prefs.project_panel.presets[1].as_ref().unwrap().name, "Project View Preset 2");
     s.execute("project.viewPreset.restore", json!({"slot": 1})).unwrap();
@@ -181,11 +181,11 @@ fn view_presets_persist_in_the_preferences_file() {
     let path = dir.join("preferences.json");
     let mut s = demo();
     s.prefs_path = Some(path.clone());
-    s.execute("project.columns.set", json!({"columns": ["Name", "Scene", "Shot"]})).unwrap();
+    s.execute("project.columns.set", json!({"columns": ["name", "scene", "shot"]})).unwrap();
     s.execute("project.viewPreset.saveAs", json!({"name": "Scenes"})).unwrap();
     let loaded = crate::autosave::Preferences::load(&path);
     assert_eq!(loaded.project_panel.presets[0].as_ref().unwrap().name, "Scenes");
-    assert_eq!(loaded.project_panel.view.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Name", "Scene", "Shot"]);
+    assert_eq!(loaded.project_panel.view.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["name", "scene", "shot"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -311,7 +311,7 @@ fn usage_counts_sequence_uses() {
     let (v, a) = project_panel::usage(&s.project, used);
     assert!(v + a > 0);
     let it = s.project.item(used).unwrap();
-    let (text, _) = project_panel::cell(&s.project, it, if v > 0 { "Video Usage" } else { "Audio Usage" });
+    let (text, _) = project_panel::cell(&s.project, it, if v > 0 { "videoUsage" } else { "audioUsage" });
     assert_eq!(text, (if v > 0 { v } else { a }).to_string());
     assert!(!matches!(it.kind, ItemKind::Graphic { .. }));
 }
@@ -355,7 +355,7 @@ fn items_carry_what_the_icon_view_and_preview_area_draw() {
     assert!(row["markOut"].as_i64().is_some());
     assert!(row["poster"].is_null());
     assert!(row["frame"].as_i64().unwrap() > 0);
-    assert_eq!(row["info"]["mediaDuration"], json!(project_panel::cell(&s.project, it, "Media Duration").0));
+    assert_eq!(row["info"]["mediaDuration"], json!(project_panel::cell(&s.project, it, "mediaDuration").0));
     assert_eq!(row["usage"].as_array().unwrap().len(), 2);
     // bins say how many items they hold
     let top = s.execute("project.items", json!({})).unwrap();

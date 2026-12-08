@@ -5,6 +5,7 @@ import { upstreamCommand } from '../../parity/renames.ts'
 import type { FilmLabels } from '../session/useFilmSession'
 import { FONT_SIZES, type ProjectRow, type ProjectUi, type ProjectView } from './projectModel'
 import { LAYOUT_WIDTH, type FreeformCard } from './freeform'
+import { NAME_COLUMN, columnLabel } from './projectColumns'
 
 type Invoke = (id: string, params?: Record<string, unknown>) => Promise<unknown>
 type Query = (id: string, params?: Record<string, unknown>) => Promise<unknown>
@@ -38,7 +39,7 @@ export function NewItemRows({ invoke, phrase }: { invoke: Invoke; phrase: Phrase
 }
 
 /** Upstream's Sort Icons columns (`sort_icons_menu`), after User Order. */
-const ICON_SORT_COLUMNS = ['Name', 'Label', 'Media Type', 'Frame Rate', 'Media Start', 'Media End', 'Media Duration', 'Video Info', 'Audio Info', 'Date Created']
+const ICON_SORT_COLUMNS = ['name', 'label', 'mediaType', 'frameRate', 'mediaStart', 'mediaEnd', 'mediaDuration', 'videoInfo', 'audioInfo', 'dateCreated']
 
 /** The footer's Sort Icons menu (Icon view): User Order or a column, then Descending. */
 export function SortIconsRows({ sort, run, phrase }: { sort: ProjectView['view']['iconSort']; run: (params: Record<string, unknown>) => void; phrase: Phrases }) {
@@ -46,7 +47,7 @@ export function SortIconsRows({ sort, run, phrase }: { sort: ProjectView['view']
     <>
       <MenuItem label={phrase('User Order')} checked={sort.column === ''} uiId="control:project.sortIcons.userOrder" testId="film-project-sort-userOrder" onSelect={() => run({ iconSort: { column: '', descending: false } })} />
       {ICON_SORT_COLUMNS.map((column) => (
-        <MenuItem key={column} label={phrase(column)} checked={sort.column === column} uiId="control:project.sortIcons.column" testId={`film-project-sort-${column}`} onSelect={() => run({ iconSort: { column, descending: false } })} />
+        <MenuItem key={column} label={phrase(columnLabel(column))} checked={sort.column === column} uiId="control:project.sortIcons.column" testId={`film-project-sort-${column}`} onSelect={() => run({ iconSort: { column, descending: false } })} />
       ))}
       <MenuSeparator />
       <MenuItem label={phrase('Descending')} checked={sort.descending} uiId="control:project.sortIcons.descending" testId="film-project-sort-descending" onSelect={() => run({ iconSort: { descending: !sort.descending } })} />
@@ -362,7 +363,7 @@ export function ProjectMenu({ close, view, mode, selection, ui, parent, invoke, 
         onSelect={() => {
           // The same sort leaves the view as it was: the rows are read again all the same (a full read).
           close()
-          void invoke('project.sort', { column: view?.view.sort.column ?? 'Name', descending: view?.view.sort.descending ?? false }).then(() => ui.viewChanged())
+          void invoke('project.sort', { column: view?.view.sort.column ?? NAME_COLUMN, descending: view?.view.sort.descending ?? false }).then(() => ui.viewChanged())
         }}
       />
       <MenuSeparator />

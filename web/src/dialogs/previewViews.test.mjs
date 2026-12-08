@@ -166,11 +166,11 @@ test('while a preview is open a press on the tracks only selects clips the docum
   assert.deepEqual(previewCommands([{ id: 'timeline.razor', params: { time: 3 } }, { id: 'trim.selectEditPoint', params: { clip: 10 } }, { id: 'timeline.move', params: {} }], doc), [], 'no edit')
 })
 
-const row = (item, name, cells = {}, extra = {}) => ({ item, name, depth: 0, cells: { 'Media Duration': '00:00:04:00', ...cells }, kind: 'media', hasVideo: true, ...extra })
+const row = (item, name, cells = {}, extra = {}) => ({ item, name, depth: 0, cells: { 'mediaDuration': '00:00:04:00', ...cells }, kind: 'media', hasVideo: true, ...extra })
 
 test("the Project panel's rows: added rows outlined, removed rows kept where they were, changed cells named", () => {
   const doc = [{ bin: 2, name: 'Selects', depth: 0 }, row(8, 'bars'), row(9, 'tone'), row(10, 'matte')]
-  const shown = [{ bin: 2, name: 'Selects', depth: 0 }, row(8, 'bars'), row(10, 'matte', { 'Media Duration': '00:00:08:00' }), row(40, 'Color Matte')]
+  const shown = [{ bin: 2, name: 'Selects', depth: 0 }, row(8, 'bars'), row(10, 'matte', { 'mediaDuration': '00:00:08:00' }), row(40, 'Color Matte')]
   const diff = { items: part([{ id: 40 }], [{ id: 9 }], [{ id: 10, fields: ['duration'] }]) }
   const { rows, marks } = previewProjectRows(doc, shown, diff)
   assert.deepEqual(rows.map((each) => each.bin ?? each.item), [2, 8, 9, 10, 40])
@@ -178,7 +178,7 @@ test("the Project panel's rows: added rows outlined, removed rows kept where the
   assert.equal(rows[0], doc[0])
   assert.deepEqual(marks.get('i40'), { mark: 'added', cells: '' })
   assert.deepEqual(marks.get('i9'), { mark: 'removed', cells: '' })
-  assert.deepEqual(marks.get('i10'), { mark: 'changed', cells: 'Media Duration' })
+  assert.deepEqual(marks.get('i10'), { mark: 'changed', cells: 'mediaDuration' })
   assert.equal(marks.has('i8'), false)
   assert.equal(rows[2], doc[2], 'the removed row draws from the document')
 })
@@ -202,7 +202,7 @@ test('with 200 items, a preview that adds one item draws one row again', () => {
 
 test('a row the preview names by name only (a rename) marks the Name cell', () => {
   const { marks } = previewProjectRows([row(8, 'bars')], [row(8, 'Bars renamed')], { items: part([], [], [{ id: 8, fields: ['name'] }]) })
-  assert.deepEqual(marks.get('i8'), { mark: 'changed', cells: 'Name' })
+  assert.deepEqual(marks.get('i8'), { mark: 'changed', cells: 'name' })
 })
 
 const t = (key, values = {}) => {

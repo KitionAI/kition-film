@@ -8,7 +8,7 @@ import type { PreviewDiff } from '../dialogs/preview.ts'
 import { withRemoved, type PreviewMark } from '../dialogs/previewViews.ts'
 import type { ProjectRow } from './projectModel.ts'
 
-/** A row's mark: added (outlined), removed (faded), or changed, with the changed cells' column names joined by newlines (`Name` for the name). */
+/** A row's mark: added (outlined), removed (faded), or changed, with the changed cells' column keys joined by newlines (`name` for the name). */
 export type RowMark = { mark: PreviewMark; cells: string }
 
 /** A row's key: its bin or item (as the panel keys its rows). */
@@ -25,9 +25,9 @@ const shownBoth = (row: ProjectRow, columns: readonly string[]): ProjectRow => (
 /** The cells of `row` that `was` shows otherwise: each column both show, the name, and the label. */
 function changedCells(was: ProjectRow, row: ProjectRow): string[] {
   const cells: string[] = []
-  if (was.name !== row.name) cells.push('Name')
-  for (const column of sharedColumns(was, row)) if ((was.cells?.[column] ?? '') !== (row.cells?.[column] ?? '') && column !== 'Name') cells.push(column)
-  if (was.label !== row.label && !cells.includes('Label')) cells.push('Label')
+  if (was.name !== row.name) cells.push('name')
+  for (const column of sharedColumns(was, row)) if ((was.cells?.[column] ?? '') !== (row.cells?.[column] ?? '') && column !== 'name') cells.push(column)
+  if (was.label !== row.label && !cells.includes('label')) cells.push('label')
   return cells
 }
 

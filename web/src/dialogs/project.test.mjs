@@ -14,10 +14,10 @@ import { rowsStillShown } from '../panels/projectModel.ts'
 import { routeOf } from '../session/invoke.ts'
 import { changesProjectView, createRefreshFrame, rereadsAfter } from '../session/reads.ts'
 
-const COLUMNS = ['Name', 'Frame Rate', 'Media Start', 'Media End', 'Media Duration', 'Video Info']
-const AVAILABLE = ['Name', 'Label', 'Media Type', 'Frame Rate', 'Media Start', 'Media End', 'Media Duration', 'Video Info', 'Scene', 'Take']
+const COLUMNS = ['name', 'frameRate', 'mediaStart', 'mediaEnd', 'mediaDuration', 'videoInfo']
+const AVAILABLE = ['name', 'label', 'mediaType', 'frameRate', 'mediaStart', 'mediaEnd', 'mediaDuration', 'videoInfo', 'scene', 'Take']
 const VIEW = {
-  view: { mode: 'icon', iconSize: 110, fontSize: 'medium', columns: COLUMNS.map((name) => ({ name, width: 110 })), sort: { column: 'Name', descending: false }, iconSort: { column: '', descending: false } },
+  view: { mode: 'icon', iconSize: 110, fontSize: 'medium', columns: COLUMNS.map((name) => ({ name, width: 110 })), sort: { column: 'name', descending: false }, iconSort: { column: '', descending: false } },
   previewArea: false,
   thumbnails: false,
   thumbnailsShowEffects: true,
@@ -51,31 +51,31 @@ test("Metadata Display opens on the List view's columns and every field; its che
   assert.equal(draft.filter, '')
   assert.deepEqual(draft.info.all, AVAILABLE)
   // Hide Media Duration, show Label (at the end, as upstream pushes it), then move Label up twice.
-  draft = { ...draft, columns: toggleColumn(draft.columns, 'Media Duration', false) }
-  draft = { ...draft, columns: toggleColumn(draft.columns, 'Label', true) }
-  draft = { ...draft, columns: moveColumn(draft.columns, draft.columns.indexOf('Label'), -1) }
-  draft = { ...draft, columns: moveColumn(draft.columns, draft.columns.indexOf('Label'), -1) }
-  assert.deepEqual(dialogSteps(spec(id), draft, context()), [{ command: 'project.columns.set', params: { columns: ['Name', 'Frame Rate', 'Media Start', 'Label', 'Media End', 'Video Info'] } }])
+  draft = { ...draft, columns: toggleColumn(draft.columns, 'mediaDuration', false) }
+  draft = { ...draft, columns: toggleColumn(draft.columns, 'label', true) }
+  draft = { ...draft, columns: moveColumn(draft.columns, draft.columns.indexOf('label'), -1) }
+  draft = { ...draft, columns: moveColumn(draft.columns, draft.columns.indexOf('label'), -1) }
+  assert.deepEqual(dialogSteps(spec(id), draft, context()), [{ command: 'project.columns.set', params: { columns: ['name', 'frameRate', 'mediaStart', 'label', 'mediaEnd', 'videoInfo'] } }])
   // The preview runs the same on the scratch session, for the Project panel to draw.
   assert.deepEqual(spec(id).preview, ['project'])
   assert.deepEqual(previewSteps(spec(id), draft, context()), dialogSteps(spec(id), draft, context()))
 })
 
 test("Metadata Display keeps Name first and shown, as upstream's (its box is greyed, its row has no moves)", () => {
-  assert.deepEqual(toggleColumn(COLUMNS, 'Name', false), COLUMNS)
+  assert.deepEqual(toggleColumn(COLUMNS, 'name', false), COLUMNS)
   // ▲ is for rows past the second, ▼ for rows past the first and before the last.
   assert.deepEqual(moveColumn(COLUMNS, 1, -1), COLUMNS)
   assert.deepEqual(moveColumn(COLUMNS, 0, 1), COLUMNS)
   assert.deepEqual(moveColumn(COLUMNS, COLUMNS.length - 1, 1), COLUMNS)
-  assert.deepEqual(moveColumn(COLUMNS, 2, -1), ['Name', 'Media Start', 'Frame Rate', 'Media End', 'Media Duration', 'Video Info'])
-  assert.deepEqual(moveColumn(COLUMNS, 1, 1), ['Name', 'Media Start', 'Frame Rate', 'Media End', 'Media Duration', 'Video Info'])
+  assert.deepEqual(moveColumn(COLUMNS, 2, -1), ['name', 'mediaStart', 'frameRate', 'mediaEnd', 'mediaDuration', 'videoInfo'])
+  assert.deepEqual(moveColumn(COLUMNS, 1, 1), ['name', 'mediaStart', 'frameRate', 'mediaEnd', 'mediaDuration', 'videoInfo'])
   // Showing a shown column, or hiding a hidden one, changes nothing.
-  assert.equal(toggleColumn(COLUMNS, 'Frame Rate', true), COLUMNS)
-  assert.equal(toggleColumn(COLUMNS, 'Scene', false), COLUMNS)
+  assert.equal(toggleColumn(COLUMNS, 'frameRate', true), COLUMNS)
+  assert.equal(toggleColumn(COLUMNS, 'scene', false), COLUMNS)
 })
 
 test("Metadata Display's search filters the fields without ASCII case, and Add Property… adds the typed field once", () => {
-  assert.deepEqual(shownFields(AVAILABLE, 'media'), ['Media Type', 'Media Start', 'Media End', 'Media Duration'])
+  assert.deepEqual(shownFields(AVAILABLE, 'media'), ['mediaType', 'mediaStart', 'mediaEnd', 'mediaDuration'])
   assert.deepEqual(shownFields(AVAILABLE, ''), AVAILABLE)
   assert.deepEqual(addProperty(COLUMNS, '  Camera Roll '), [...COLUMNS, 'Camera Roll'])
   // Empty, or a column already shown (any case): nothing.
@@ -84,12 +84,12 @@ test("Metadata Display's search filters the fields without ASCII case, and Add P
 })
 
 test("Metadata Display's field rows draw again only where they change: with 200 fields, a check changes one row's view", () => {
-  const all = Array.from({ length: 200 }, (_, i) => (i === 0 ? 'Name' : `Field ${i}`))
-  const before = fieldViews([], all, ['Name', 'Field 3'], '')
+  const all = Array.from({ length: 200 }, (_, i) => (i === 0 ? 'name' : `Field ${i}`))
+  const before = fieldViews([], all, ['name', 'Field 3'], '')
   assert.equal(before.length, 200)
   assert.equal(before[0].locked, true)
   assert.equal(before[3].on, true)
-  const after = fieldViews(before, all, ['Name', 'Field 3', 'Field 150'], '')
+  const after = fieldViews(before, all, ['name', 'Field 3', 'Field 150'], '')
   assert.deepEqual(
     after.map((view, index) => (view === before[index] ? null : view.name)).filter(Boolean),
     ['Field 150'],
@@ -195,7 +195,7 @@ test("Manage refreshes the name to the selected slot's after each action, as ups
 
 test("the Project panel's dialog commands open their dialogs with no params; the commands they run run at once with them", () => {
   for (const id of ['projectPanel.metadataDisplay', 'projectPanel.saveViewPresetAs', 'projectPanel.manageViewPresets']) assert.equal(routeOf(id, {}, 'project'), 'dialog', id)
-  assert.equal(routeOf('project.columns.set', { columns: ['Name'] }, 'project'), 'session')
+  assert.equal(routeOf('project.columns.set', { columns: ['name'] }, 'project'), 'session')
   assert.equal(routeOf('project.viewPreset.saveAs', { name: 'Mine' }, 'project'), 'session')
   assert.equal(routeOf('project.viewPreset.restore', { slot: 1 }, 'project'), 'session')
   // The panel's own commands still go to the panel.
@@ -216,16 +216,16 @@ test("every id upstream's Metadata Display and view preset dialogs register has 
 
 test("a column change previews in the List view without marking every row changed: a cell of a column one side does not show is no change", () => {
   const row = (item, cells) => ({ item, name: `item ${item}`, depth: 0, cells })
-  const doc = [row(8, { 'Frame Rate': '25', 'Media Duration': '00:00:04:00' }), row(9, { 'Frame Rate': '30', 'Media Duration': '00:00:02:00' })]
-  const shown = [row(8, { 'Frame Rate': '25', Label: 'violet' }), row(9, { 'Frame Rate': '30', Label: 'iris' })]
+  const doc = [row(8, { 'frameRate': '25', 'mediaDuration': '00:00:04:00' }), row(9, { 'frameRate': '30', 'mediaDuration': '00:00:02:00' })]
+  const shown = [row(8, { 'frameRate': '25', label: 'violet' }), row(9, { 'frameRate': '30', label: 'iris' })]
   const { rows, marks } = previewProjectRows(doc, shown, { items: { added: [], removed: [], changed: [] } })
   assert.equal(marks.size, 0)
   // The preview's own rows, which carry the new column's cells.
   assert.equal(rows[0], shown[0])
-  assert.equal(rows[0].cells.Label, 'violet')
+  assert.equal(rows[0].cells.label, 'violet')
   // A cell both show that differs is still a change.
-  const renamed = previewProjectRows(doc, [row(8, { 'Frame Rate': '50' }), doc[1]], null)
-  assert.deepEqual(renamed.marks.get('i8'), { mark: 'changed', cells: 'Frame Rate' })
+  const renamed = previewProjectRows(doc, [row(8, { 'frameRate': '50' }), doc[1]], null)
+  assert.deepEqual(renamed.marks.get('i8'), { mark: 'changed', cells: 'frameRate' })
 })
 
 test("the commands that change the Project panel's view read it again (they make no revision), whoever runs them", () => {
@@ -243,7 +243,7 @@ const phraseOf = (text) => `«${text}»`
 
 test("Metadata Display's strip lists the columns it shows while no List view on screen draws them (Icon view, panel hidden), and nothing while one does", async () => {
   const s = spec('projectPanel.metadataDisplay')
-  const draft = { ...(await opened('projectPanel.metadataDisplay')), columns: ['Name', 'Label', 'Frame Rate'] }
+  const draft = { ...(await opened('projectPanel.metadataDisplay')), columns: ['name', 'label', 'frameRate'] }
   assert.deepEqual(viewLinesFor(s, draft, context(), tt, phraseOf, () => false), ['preview.columns{"count":3,"columns":"«Name», «Label», «Frame Rate»"}'])
   assert.deepEqual(viewLinesFor(s, draft, context(), tt, phraseOf, (drawer) => drawer === 'project:view'), [])
   // A dialog without view lines has none.
@@ -366,7 +366,7 @@ test('the preview follows what OK runs only: the search, the slot chosen, and th
   const metadata = spec('projectPanel.metadataDisplay')
   const draft = await opened('projectPanel.metadataDisplay')
   assert.deepEqual(metadata.previewKey({ ...draft, filter: 'med' }), metadata.previewKey(draft))
-  assert.notDeepEqual(metadata.previewKey({ ...draft, columns: ['Name'] }), metadata.previewKey(draft))
+  assert.notDeepEqual(metadata.previewKey({ ...draft, columns: ['name'] }), metadata.previewKey(draft))
   const manage = spec('projectPanel.manageViewPresets')
   const opening = await opened('projectPanel.manageViewPresets', context({ presets: named({ 1: 'A' }) }))
   assert.deepEqual(manage.previewKey({ ...opening, selected: 4, name: 'typed' }), manage.previewKey(opening))
@@ -374,8 +374,8 @@ test('the preview follows what OK runs only: the search, the slot chosen, and th
 })
 
 test('a column Add Property… added that no item has keeps a box, so it can be cleared; Metadata Display keeps no rebase baseline', async () => {
-  const views = fieldViews([], ['Name', 'Scene'], ['Name', 'Camera Roll'], '')
-  assert.deepEqual(views.map((view) => [view.name, view.on]), [['Name', true], ['Scene', false], ['Camera Roll', true]])
+  const views = fieldViews([], ['name', 'scene'], ['name', 'Camera Roll'], '')
+  assert.deepEqual(views.map((view) => [view.name, view.on]), [['name', true], ['scene', false], ['Camera Roll', true]])
   assert.equal(draftBaseline(spec('projectPanel.metadataDisplay'), await opened('projectPanel.metadataDisplay')), null)
 })
 
@@ -421,18 +421,18 @@ test("Manage's preview follows the presets it starts from too: a rebase that dro
 })
 
 test('a preset saved again with the same name and view but other columns or sort is a change', async () => {
-  const listView = (sort) => ({ mode: 'list', columns: [{ name: 'Name', width: 220 }], sort: { column: sort, descending: false } })
-  const a = presetSlots(withSettings({ 1: ['A', listView('Name')] }))
-  const b = presetSlots(withSettings({ 1: ['A', listView('Frame Rate')] }))
+  const listView = (sort) => ({ mode: 'list', columns: [{ name: 'name', width: 220 }], sort: { column: sort, descending: false } })
+  const a = presetSlots(withSettings({ 1: ['A', listView('name')] }))
+  const b = presetSlots(withSettings({ 1: ['A', listView('frameRate')] }))
   assert.equal(samePresets(a, b), false)
-  assert.equal(samePresets(a, presetSlots(withSettings({ 1: ['A', listView('Name')] }))), true)
+  assert.equal(samePresets(a, presetSlots(withSettings({ 1: ['A', listView('name')] }))), true)
   // An Overwrite that ran captured settings the page does not know: the slot is not taken for changed by another.
-  let draft = await opened('projectPanel.manageViewPresets', { ...context(), query: async (id) => (id === 'project.viewPreset.list' ? withSettings({ 1: ['A', listView('Name')], 2: ['B', listView('Name')] }) : VIEW) })
+  let draft = await opened('projectPanel.manageViewPresets', { ...context(), query: async (id) => (id === 'project.viewPreset.list' ? withSettings({ 1: ['A', listView('name')], 2: ['B', listView('name')] }) : VIEW) })
   draft = manageAction(draft, 'overwrite')
   draft = manageAction({ ...draft, name: 'A2' }, 'rename')
   draft = manageAction({ ...draft, selected: 2, name: 'B' }, 'delete')
   // The Overwrite captured the view shown as Manage opened (the Icon view), with settings of its own.
-  const after = failedAfter(draft, 1, presetSlots(withSettings({ 1: ['A', { ...listView('Media Start'), mode: 'icon' }], 2: ['B', listView('Name')] })))
+  const after = failedAfter(draft, 1, presetSlots(withSettings({ 1: ['A', { ...listView('mediaStart'), mode: 'icon' }], 2: ['B', listView('name')] })))
   assert.deepEqual(after.draft.steps.map((step) => step.command), ['project.viewPreset.rename', 'project.viewPreset.delete'])
 })
 

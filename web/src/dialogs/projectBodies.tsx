@@ -5,6 +5,7 @@ import { ListBox } from '@kition/tessera/ui'
 import type { DialogBodyProps } from './bodies'
 import { addProperty, columnsOf, fieldViews, manageAction, managedSlots, moveColumn, selectedOf, stepsOf, toggleColumn, type FieldView, type ManageAction, type PresetSlot } from './project'
 import { fieldId } from './registry'
+import { columnText } from '../panels/projectColumns'
 
 const ChevronDown = TesseraIcons.ChevronDownIcon
 const ChevronUp = TesseraIcons.ChevronUpIcon
@@ -12,7 +13,7 @@ const ChevronUp = TesseraIcons.ChevronUpIcon
 /** One Project Metadata row (lesson 5): memoized, with the body's stable `toggle`, so a check draws that row again only. */
 const FieldRow = memo(function FieldRow({ view, uiId, toggle, phrase }: { view: FieldView; uiId: string; toggle: (name: string, on: boolean) => void; phrase: Phrases }) {
   return (
-    <Checkbox className="film-dialog-check film-columns-field" label={<span>{phrase(view.name)}</span>} checked={view.on} disabled={view.locked} onChange={(on) => toggle(view.name, on)} data-kit-ui-id={uiId} testId={`film-dialog-metadata-field-${view.name}`} />
+    <Checkbox className="film-dialog-check film-columns-field" label={<span>{columnText(view.name, phrase)}</span>} checked={view.on} disabled={view.locked} onChange={(on) => toggle(view.name, on)} data-kit-ui-id={uiId} testId={`film-dialog-metadata-field-${view.name}`} />
   )
 })
 
@@ -26,7 +27,7 @@ const OrderRow = memo(function OrderRow({ name, index, canUp, canDown, ids, move
       <Button size="3xs" iconOnly disabled={!canDown} aria-label={phrase('Move down')} title={phrase('Move down')} onClick={() => move(index, 1)} data-kit-ui-id={ids.down} data-testid={`film-dialog-metadata-down-${name}`}>
         <ChevronDown size={12} aria-hidden="true" />
       </Button>
-      <span className="film-columns-name">{phrase(name)}</span>
+      <span className="film-columns-name">{columnText(name, phrase)}</span>
     </div>
   )
 })

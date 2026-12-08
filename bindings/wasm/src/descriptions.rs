@@ -886,10 +886,12 @@ pub fn description(id: &str) -> &'static str {
             "Saves `clip`'s effects (`effects` indices, default all) as preset `name`; `keyframes` scale|anchorIn|anchorOut|none decides how keyframes fit other clips."
         }
         "project.columns.list" => {
-            "Lists every Project panel column (built-ins plus metadata fields found on items) and whether each is shown, in display order with widths."
+            "Lists every Project panel column (built-ins by their camelCase key, such as `name`, `mediaDuration`, `tapeName`, then metadata fields found on items by their own names) and whether each is shown, in display order with widths."
         }
         "project.columns.resize" => "Sets the width of one Project panel `column` to `width` pixels. View setting only.",
-        "project.columns.set" => "Sets which Project panel columns show and in what order: `columns` is a list of names or {name, width}.",
+        "project.columns.set" => {
+            "Sets which Project panel columns show and in what order: `columns` is a list of column names (a built-in's key, such as `frameRate`, or a metadata field's name) or {name, width}; `name` is always first."
+        }
         "project.delete" => {
             "Deletes the listed or selected project `items` (bins with their contents); clips using them are removed from sequences. Answers what was removed."
         }

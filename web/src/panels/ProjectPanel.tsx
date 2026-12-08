@@ -17,6 +17,7 @@ import type { PreviewCovers, PreviewDiff } from '../dialogs/preview'
 import { previewPictureItems } from '../dialogs/previewViews'
 import { PreviewContext, previewCacheKey, useDrawsPreview, usePreviewState } from '../dialogs/usePreview'
 import { focusAfterBlur, tabClosePress, tabPressEndsEdit } from '../workspace/editorFocus'
+import { NAME_COLUMN, builtinColumn, columnLabel } from './projectColumns'
 
 const ArrowDownWideNarrow = TesseraIcons.ArrowDownWideNarrowIcon
 const FileInput = TesseraIcons.FileInputIcon
@@ -615,7 +616,7 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
       phrase={phrase}
     />
   ) : mode === 'list' ? (
-    <ListView rows={shownList} searchBins={shownSearchBins} allRows={rows} columns={columns} available={view?.available ?? NO_COLUMNS} addedColumns={addedColumns} previewing={merged != null} invoke={invoke} onFilesHere={filesHere} sort={view?.view.sort ?? { column: 'Name', descending: false }} font={font} thumbs={view?.thumbnails === true} {...shared} />
+    <ListView rows={shownList} searchBins={shownSearchBins} allRows={rows} columns={columns} available={view?.available ?? NO_COLUMNS} addedColumns={addedColumns} previewing={merged != null} invoke={invoke} onFilesHere={filesHere} sort={view?.view.sort ?? { column: NAME_COLUMN, descending: false }} font={font} thumbs={view?.thumbnails === true} {...shared} />
   ) : (
     <IconView rows={shownIcons} size={iconSize} font={font} hoverScrub={view?.hoverScrub ?? true} touchScrub={view?.thumbnailControlsAllDevices === true} ui={ui} {...shared} />
   )
@@ -905,11 +906,11 @@ function ListView({ rows, searchBins, allRows, columns, available, addedColumns,
   const headerColumns = useMemo<ListColumn[]>(() => {
     const column = (name: string, width: number, hidden: boolean): ListColumn => ({
       key: name,
-      label: phrase(name),
-      text: phrase(name),
+      label: builtinColumn(name) ? phrase(columnLabel(name)) : name,
+      text: builtinColumn(name) ? phrase(columnLabel(name)) : name,
       width,
       hidden,
-      required: (previewing && !hidden) || name === 'Name',
+      required: (previewing && !hidden) || name === NAME_COLUMN,
       disabled: previewing && hidden,
       className: 'film-project-column',
       uiId: 'control:project.list.header',
@@ -1152,7 +1153,7 @@ const ItemCells = memo(function ItemCells({ row, cells, renaming, nameWidth, col
   const changed = cells ? new Set(cells.split('\n')) : null
   return (
     <>
-      <span className="film-project-cell film-project-name-cell" style={{ width: nameWidth }} data-preview-cell={changed?.has('Name') || undefined}>
+      <span className="film-project-cell film-project-name-cell" style={{ width: nameWidth }} data-preview-cell={changed?.has(NAME_COLUMN) || undefined}>
         {thumbs ? <Thumb row={row} width={((rowHeight - 6) * 16) / 9} height={rowHeight - 6} ticks={posterTicks(row)} thumbnails={thumbnails} revision={revision} stamp={stamp} /> : null}
         <ItemGlyph row={row} />
         <span className="film-project-name" onClick={(event) => actions.nameClick(event, row)}>
@@ -1170,13 +1171,13 @@ const ItemCells = memo(function ItemCells({ row, cells, renaming, nameWidth, col
       </span>
       {columns.slice(1).map((column, index) => (
         <span key={column.name} className="film-project-cell" style={{ width: widths[index + 1] }} data-preview-cell={changed?.has(column.name) || undefined}>
-          {column.name === 'Label' ? (
+          {column.name === 'label' ? (
             <>
               <span className="film-project-swatch" style={{ background: color }} />
               <span className="film-project-text">{labelName}</span>
             </>
           ) : (
-            <span className="film-project-text">{column.name === 'Media Type' ? phrase(row.cells?.[column.name] ?? '') : (row.cells?.[column.name] ?? '')}</span>
+            <span className="film-project-text">{column.name === 'mediaType' ? phrase(row.cells?.[column.name] ?? '') : (row.cells?.[column.name] ?? '')}</span>
           )}
         </span>
       ))}

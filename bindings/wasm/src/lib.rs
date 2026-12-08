@@ -1930,7 +1930,7 @@ pub(crate) mod tests {
     fn a_preference_change_moves_what_inspect_answers() {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let before = doc.inspect().unwrap();
-        doc.execute("project.columns.set", json!({ "columns": ["Name", "Media Duration"] })).unwrap();
+        doc.execute("project.columns.set", json!({ "columns": ["name", "mediaDuration"] })).unwrap();
         let after = doc.inspect().unwrap();
         assert_ne!(after, before, "inspect must change when a preference does");
         let read = doc.inspect().unwrap();

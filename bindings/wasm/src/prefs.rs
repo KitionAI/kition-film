@@ -149,7 +149,7 @@ mod tests {
     fn a_load_while_a_preview_is_open_leaves_the_preview_its_own_preferences() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         // Metadata Display previews its columns in the scratch copy's preferences.
-        doc.preview_begin("project.columns.set", json!({ "columns": ["Name", "Media Duration"] })).unwrap();
+        doc.preview_begin("project.columns.set", json!({ "columns": ["name", "mediaDuration"] })).unwrap();
         let mut values = doc.prefs_value()["values"].clone();
         values["guides"]["templates"] = json!([{ "name": "Thirds", "guides": [] }]);
         let expected = doc.prefs_version();
@@ -158,10 +158,10 @@ mod tests {
         let scratch = doc.with_preview(|scratch| Ok(scratch.prefs.to_value())).expect("the preview stays open");
         assert_eq!(scratch["guides"]["templates"], json!([]), "the scratch copy keeps its own");
         let names = |columns: &Value| columns.as_array().unwrap().iter().map(|column| column["name"].clone()).collect::<Vec<_>>();
-        assert_eq!(names(&scratch["projectPanel"]["view"]["columns"]), vec![json!("Name"), json!("Media Duration")], "and its previewed columns");
+        assert_eq!(names(&scratch["projectPanel"]["view"]["columns"]), vec![json!("name"), json!("mediaDuration")], "and its previewed columns");
         assert_ne!(
             names(&doc.prefs_value()["values"]["projectPanel"]["view"]["columns"]),
-            vec![json!("Name"), json!("Media Duration")],
+            vec![json!("name"), json!("mediaDuration")],
             "which the document never takes"
         );
     }

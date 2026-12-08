@@ -667,7 +667,7 @@ mod tests {
             "media.makeOffline" => json!({ "items": [ids.tone], "deleteFiles": true }),
             "media.relink" => json!({ "item": ids.lost, "path": "tone.wav", "force": true }),
             "preset.save" => json!({ "clip": ids.red, "effects": [0], "name": "Preview Preset" }),
-            "project.columns.set" => json!({ "columns": ["Name", "Media Duration"] }),
+            "project.columns.set" => json!({ "columns": ["name", "mediaDuration"] }),
             "project.freeform.options" => json!({ "grid": 20, "snap": true }),
             "project.freeform.saveArrangement" => json!({ "name": "Arrangement" }),
             "project.matteColor" => json!({ "item": ids.matte, "color": {"rgb": "#00FF00"} }),

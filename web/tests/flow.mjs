@@ -4724,46 +4724,46 @@ try {
       const header = (name) => kit.getByTestId(`film-project-column-${name}`)
       const panelView = () => kit.getByTestId('film-project').getAttribute('data-view')
       await panelMenu('film-project-menu-view-list')
-      await until(async () => (await panelView()) === 'list' && (await header('Media Duration').count()) === 1, 60)
+      await until(async () => (await panelView()) === 'list' && (await header('mediaDuration').count()) === 1, 60)
       const columnsBefore = (await viewNow())?.view?.columns?.map((column) => column.name) ?? []
 
       // Metadata Display from the Name column's header (project_views.rs: a right-click opens it).
       const openMetadata = async () => {
-        await header('Name').click({ button: 'right' })
+        await header('name').click({ button: 'right' })
         await kit.getByTestId('film-project-header-metadataDisplay').click()
       }
       let metadata = null
       const metadataCancel = await previewThenCancel({
         open: openMetadata,
-        change: () => kit.getByTestId('film-dialog-metadata-field-Media Duration').uncheck(),
+        change: () => kit.getByTestId('film-dialog-metadata-field-mediaDuration').uncheck(),
         expectPreview: async () => {
           metadata = {
-            dropped: await until(async () => (await header('Media Duration').count()) === 0 && (await header('Media End').count()) === 1, 60),
+            dropped: await until(async () => (await header('mediaDuration').count()) === 0 && (await header('mediaEnd').count()) === 1, 60),
             badge: (await kit.getByTestId('film-project-preview-badge').count()) === 1,
             order: (await kit.getByTestId('film-dialog-metadata-order').locator('.film-columns-name').allTextContents()).length,
-            name: await kit.getByTestId('film-dialog-metadata-field-Name').isDisabled(),
-            document: (await viewNow())?.view?.columns?.some((column) => column.name === 'Media Duration'),
+            name: await kit.getByTestId('film-dialog-metadata-field-name').isDisabled(),
+            document: (await viewNow())?.view?.columns?.some((column) => column.name === 'mediaDuration'),
             // The List view on screen draws the columns: the strip lists none.
             stripLines: await kit.getByTestId('film-preview-view').count(),
           }
           return metadata.dropped && metadata.badge && metadata.order === columnsBefore.length - 1 && metadata.name && metadata.document === true && metadata.stripLines === 0
         },
       })
-      const metadataBack = await until(async () => (await header('Media Duration').count()) === 1, 50)
+      const metadataBack = await until(async () => (await header('mediaDuration').count()) === 1, 50)
       step('Metadata Display, from a List view column header\'s right-click, previews the List view without Media Duration (Name greyed first); the document keeps the column, and Cancel leaves it as it was', metadataCancel.ok && metadataBack, JSON.stringify({ ...metadataCancel, metadata, metadataBack }))
       const metadataOk = await previewThenOk({
         open: () => panelMenu('film-project-menu-metadataDisplay'),
-        change: () => kit.getByTestId('film-dialog-metadata-field-Media Duration').uncheck(),
-        expectPreview: async () => until(async () => (await header('Media Duration').count()) === 0, 60),
+        change: () => kit.getByTestId('film-dialog-metadata-field-mediaDuration').uncheck(),
+        expectPreview: async () => until(async () => (await header('mediaDuration').count()) === 0, 60),
         steps: 0,
-        landed: async () => !(await viewNow())?.view?.columns?.some((column) => column.name === 'Media Duration'),
+        landed: async () => !(await viewNow())?.view?.columns?.some((column) => column.name === 'mediaDuration'),
       }).catch((error) => ({ ok: false, error: error.message.split('\n')[0] }))
       // The panel reads its view again after OK, which makes no revision.
-      const metadataShown = await until(async () => (await header('Media Duration').count()) === 0 && (await header('Media End').count()) === 1, 60)
+      const metadataShown = await until(async () => (await header('mediaDuration').count()) === 0 && (await header('mediaEnd').count()) === 1, 60)
       step('Metadata Display\'s OK hides Media Duration as previewed (no history step: a preference), and the List view drops it at once', metadataOk.ok && metadataShown, JSON.stringify({ ...metadataOk, metadataShown }))
       // An agent's project.columns.set brings it back, and the panel draws it without a new revision.
       await agentRun([{ command: 'project.columns.set', params: { columns: columnsBefore } }])
-      const agentShown = await until(async () => (await header('Media Duration').count()) === 1, 60)
+      const agentShown = await until(async () => (await header('mediaDuration').count()) === 1, 60)
       step("an agent's project.columns.set redraws the List view at once (no revision)", agentShown, JSON.stringify({ agentShown, columnsBefore }))
 
       // In the Icon view no column is drawn: the strip lists the columns Metadata Display shows.
@@ -4772,7 +4772,7 @@ try {
       let iconStrip = null
       const metadataIcon = await previewThenCancel({
         open: () => panelMenu('film-project-menu-metadataDisplay'),
-        change: () => kit.getByTestId('film-dialog-metadata-field-Media Duration').uncheck(),
+        change: () => kit.getByTestId('film-dialog-metadata-field-mediaDuration').uncheck(),
         expectPreview: async () => {
           const strip = kit.getByTestId('film-preview-view')
           const shown = await until(async () => ((text) => text.startsWith(zt('preview.columns', { count: 11, columns: [zh('Name'), zh('Frame Rate')].join(', ') })))((await strip.textContent({ timeout: 300 }).catch(() => '')) ?? ''), 60)

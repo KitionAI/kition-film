@@ -132,7 +132,7 @@ impl Default for ViewSettings {
             icon_size: 110.0,
             font_size: FontSize::Medium,
             columns: DEFAULT_COLUMNS.iter().map(|c| Column { name: c.to_string(), width: default_width(c) }).collect(),
-            sort: SortSpec { column: "Name".into(), descending: false },
+            sort: SortSpec { column: "name".into(), descending: false },
             icon_sort: SortSpec::default(),
         }
     }
@@ -208,58 +208,73 @@ pub const PRESET_SLOTS: usize = 10;
 
 /// List view columns shown by default (the default set).
 pub const DEFAULT_COLUMNS: [&str; 12] = [
-    "Name",
-    "Frame Rate",
-    "Media Start",
-    "Media End",
-    "Media Duration",
-    "Video In Point",
-    "Video Out Point",
-    "Video Duration",
-    "Video Info",
-    "Audio Info",
-    "Tape Name",
-    "Description",
+    "name",
+    "frameRate",
+    "mediaStart",
+    "mediaEnd",
+    "mediaDuration",
+    "videoInPoint",
+    "videoOutPoint",
+    "videoDuration",
+    "videoInfo",
+    "audioInfo",
+    "tapeName",
+    "description",
 ];
 
-/// Every built-in column (Metadata Display ▸ Project Metadata), in display order.
+/// Every built-in column (Metadata Display ▸ Project Metadata) by its key, in display order. A
+/// column is named by its key in readouts, the column preference and commands; the editor shows
+/// its label. A metadata field a person adds is a column named by the field's own name.
 pub const BUILTIN_COLUMNS: [&str; 36] = [
-    "Name",
-    "Label",
-    "Media Type",
-    "Frame Rate",
-    "Media Start",
-    "Media End",
-    "Media Duration",
-    "Video In Point",
-    "Video Out Point",
-    "Video Duration",
-    "Audio In Point",
-    "Audio Out Point",
-    "Audio Duration",
-    "Subclip Start",
-    "Subclip End",
-    "Video Info",
-    "Video Codec",
-    "Audio Info",
-    "Audio Codec",
-    "Color Space",
-    "Video Usage",
-    "Audio Usage",
-    "Status",
-    "Proxy",
-    "File Path",
-    "File Size",
-    "Date Created",
-    "Good",
-    "Description",
-    "Scene",
-    "Shot",
-    "Log Note",
-    "Comment",
-    "Tape Name",
-    "Client",
-    "Camera Angle",
+    "name",
+    "label",
+    "mediaType",
+    "frameRate",
+    "mediaStart",
+    "mediaEnd",
+    "mediaDuration",
+    "videoInPoint",
+    "videoOutPoint",
+    "videoDuration",
+    "audioInPoint",
+    "audioOutPoint",
+    "audioDuration",
+    "subclipStart",
+    "subclipEnd",
+    "videoInfo",
+    "videoCodec",
+    "audioInfo",
+    "audioCodec",
+    "colorSpace",
+    "videoUsage",
+    "audioUsage",
+    "status",
+    "proxy",
+    "filePath",
+    "fileSize",
+    "dateCreated",
+    "good",
+    "description",
+    "scene",
+    "shot",
+    "logNote",
+    "comment",
+    "tapeName",
+    "client",
+    "cameraAngle",
+];
+
+/// The built-in columns that show a metadata field of the item: (column key, the field's name).
+pub const METADATA_COLUMNS: [(&str, &str); 9] = [
+    ("good", "Good"),
+    ("description", "Description"),
+    ("scene", "Scene"),
+    ("shot", "Shot"),
+    ("logNote", "Log Note"),
+    ("comment", "Comment"),
+    ("tapeName", "Tape Name"),
+    ("client", "Client"),
+    ("cameraAngle", "Camera Angle"),
 ];
 
 /// Metadata keys Kition Film uses for its own bookkeeping (not offered as columns).
@@ -276,9 +291,9 @@ pub fn is_internal_key(k: &str) -> bool {
 
 pub fn default_width(c: &str) -> f32 {
     match c {
-        "Name" => 220.0,
-        "Label" | "Frame Rate" | "Status" | "Good" | "Proxy" => 80.0,
-        "Video Info" | "Audio Info" | "File Path" | "Description" | "Log Note" | "Comment" => 170.0,
+        "name" => 220.0,
+        "label" | "frameRate" | "status" | "good" | "proxy" => 80.0,
+        "videoInfo" | "audioInfo" | "filePath" | "description" | "logNote" | "comment" => 170.0,
         _ => 110.0,
     }
 }
@@ -290,7 +305,8 @@ pub fn all_columns(p: &Project) -> Vec<String> {
     let mut extra: Vec<String> = Vec::new();
     for it in p.items.values() {
         for k in it.metadata.keys() {
-            if !is_internal_key(k) && !v.iter().any(|c| c.eq_ignore_ascii_case(k)) && !extra.contains(k) {
+            let builtin = v.iter().any(|c| c == k) || METADATA_COLUMNS.iter().any(|(_, field)| field.eq_ignore_ascii_case(k));
+            if !is_internal_key(k) && !builtin && !extra.contains(k) {
                 extra.push(k.clone());
             }
         }
@@ -361,32 +377,32 @@ pub fn cell(p: &Project, it: &ProjectItem, column: &str) -> (String, SortKey) {
         (s, k)
     };
     match column {
-        "Name" => text(it.name.clone()),
-        "Label" => text(it.label.word().to_string()),
-        "Media Type" => text(it.type_label().to_string()),
-        "Frame Rate" if has_v => (format!("{} fps", rate.label()), SortKey::Num(rate.num as f64 / rate.den.max(1) as f64)),
-        "Frame Rate" => (String::new(), SortKey::Num(0.0)),
-        "Media Start" => time(Some(first)),
-        "Media End" => time(Some(if dur > Tick::ZERO { first + dur - fd } else { first })),
-        "Media Duration" => time(Some(dur)),
-        "Video In Point" if has_v => time(Some(first + mi)),
-        "Video Out Point" if has_v => time(Some(first + mo - fd)),
-        "Video Duration" if has_v => time(Some(mo - mi)),
-        "Audio In Point" if has_a => time(Some(first + mi)),
-        "Audio Out Point" if has_a => time(Some(first + mo - fd)),
-        "Audio Duration" if has_a => time(Some(mo - mi)),
-        "Video In Point" | "Video Out Point" | "Video Duration" | "Audio In Point" | "Audio Out Point" | "Audio Duration" => time(None),
-        "Subclip Start" | "Subclip End" => match &it.kind {
-            ItemKind::Subclip { range, .. } => time(Some(start + if column == "Subclip Start" { range.start } else { range.end() - fd })),
+        "name" => text(it.name.clone()),
+        "label" => text(it.label.word().to_string()),
+        "mediaType" => text(it.type_label().to_string()),
+        "frameRate" if has_v => (format!("{} fps", rate.label()), SortKey::Num(rate.num as f64 / rate.den.max(1) as f64)),
+        "frameRate" => (String::new(), SortKey::Num(0.0)),
+        "mediaStart" => time(Some(first)),
+        "mediaEnd" => time(Some(if dur > Tick::ZERO { first + dur - fd } else { first })),
+        "mediaDuration" => time(Some(dur)),
+        "videoInPoint" if has_v => time(Some(first + mi)),
+        "videoOutPoint" if has_v => time(Some(first + mo - fd)),
+        "videoDuration" if has_v => time(Some(mo - mi)),
+        "audioInPoint" if has_a => time(Some(first + mi)),
+        "audioOutPoint" if has_a => time(Some(first + mo - fd)),
+        "audioDuration" if has_a => time(Some(mo - mi)),
+        "videoInPoint" | "videoOutPoint" | "videoDuration" | "audioInPoint" | "audioOutPoint" | "audioDuration" => time(None),
+        "subclipStart" | "subclipEnd" => match &it.kind {
+            ItemKind::Subclip { range, .. } => time(Some(start + if column == "subclipStart" { range.start } else { range.end() - fd })),
             _ => time(None),
         },
-        "Video Info" => match (media.and_then(|m| m.info.video.as_ref()), &it.kind) {
+        "videoInfo" => match (media.and_then(|m| m.info.video.as_ref()), &it.kind) {
             (Some(v), _) => text(format!("{} x {} ({:.4})", v.width, v.height, v.par.0 as f64 / v.par.1.max(1) as f64)),
             (None, ItemKind::Sequence(q)) => text(format!("{} x {} (1.0)", q.settings.width, q.settings.height)),
             _ => text(String::new()),
         },
-        "Video Codec" => text(media.and_then(|m| m.info.video.as_ref()).map(|v| v.codec.clone()).unwrap_or_default()),
-        "Audio Info" => text(
+        "videoCodec" => text(media.and_then(|m| m.info.video.as_ref()).map(|v| v.codec.clone()).unwrap_or_default()),
+        "audioInfo" => text(
             media
                 .and_then(|m| m.info.audio())
                 .map(|a| {
@@ -404,37 +420,40 @@ pub fn cell(p: &Project, it: &ProjectItem, column: &str) -> (String, SortKey) {
                 })
                 .unwrap_or_default(),
         ),
-        "Audio Codec" => text(media.and_then(|m| m.info.audio()).map(|a| a.codec.clone()).unwrap_or_default()),
-        "Color Space" => text(match (media.and_then(|m| m.info.video.as_ref().map(|v| (m, v))), &it.kind) {
+        "audioCodec" => text(media.and_then(|m| m.info.audio()).map(|a| a.codec.clone()).unwrap_or_default()),
+        "colorSpace" => text(match (media.and_then(|m| m.info.video.as_ref().map(|v| (m, v))), &it.kind) {
             (Some((m, v)), _) => m.interpret.color_space.unwrap_or_else(|| kition_film_color::ColorSpace::from_info(&v.color)).label().to_string(),
             (None, ItemKind::Sequence(q)) => q.settings.color.working.label().to_string(),
             _ => String::new(),
         }),
-        "Video Usage" | "Audio Usage" => {
+        "videoUsage" | "audioUsage" => {
             let (v, a) = usage(p, it.id);
-            let n = if column == "Video Usage" { v } else { a };
+            let n = if column == "videoUsage" { v } else { a };
             (if n == 0 { String::new() } else { n.to_string() }, SortKey::Num(n as f64))
         }
-        "Status" => text(match media {
+        "status" => text(match media {
             Some(m) if m.offline => "Offline".into(),
             Some(_) => "Online".into(),
             None => String::new(),
         }),
-        "Proxy" => text(match media {
+        "proxy" => text(match media {
             Some(m) if m.proxy.is_some() => "Attached".into(),
             Some(_) => "None".into(),
             None => String::new(),
         }),
-        "File Path" => text(match media.map(|m| &m.media) {
+        "filePath" => text(match media.map(|m| &m.media) {
             Some(MediaRef::File { path }) => path.clone(),
             _ => String::new(),
         }),
-        "File Size" => match media.and_then(|m| m.info.file_size) {
+        "fileSize" => match media.and_then(|m| m.info.file_size) {
             Some(b) => (format_bytes(b), SortKey::Num(b as f64)),
             None => (String::new(), SortKey::Num(-1.0)),
         },
-        "Date Created" => (it.created.to_string(), SortKey::Num(it.created as f64)),
-        _ => text(it.metadata.iter().find(|(k, _)| k.eq_ignore_ascii_case(column)).map(|(_, v)| v.clone()).unwrap_or_default()),
+        "dateCreated" => (it.created.to_string(), SortKey::Num(it.created as f64)),
+        _ => {
+            let field = METADATA_COLUMNS.iter().find(|(key, _)| *key == column).map_or(column, |(_, field)| field);
+            text(it.metadata.iter().find(|(k, _)| k.eq_ignore_ascii_case(field)).map(|(_, v)| v.clone()).unwrap_or_default())
+        }
     }
 }
 
@@ -492,7 +511,7 @@ pub fn bin_children(p: &Project, bin: &Bin, sort: &SortSpec) -> (Vec<BinId>, Vec
     }
     if !sort.column.is_empty() {
         bins.sort();
-        if sort.column == "Name" && sort.descending {
+        if sort.column == "name" && sort.descending {
             bins.reverse();
         }
     }
@@ -988,17 +1007,17 @@ fn columns_set(s: &mut Session, p: &Value) -> Result<Value> {
         cols.push(Column { width: width.or(keep).unwrap_or_else(|| default_width(&name)).clamp(30.0, 800.0), name });
     }
     // Name is always shown, first
-    if let Some(i) = cols.iter().position(|c| c.name == "Name") {
+    if let Some(i) = cols.iter().position(|c| c.name == "name") {
         let n = cols.remove(i);
         cols.insert(0, n);
     } else {
-        let w = s.prefs.project_panel.view.columns.iter().find(|c| c.name == "Name").map(|c| c.width).unwrap_or(default_width("Name"));
-        cols.insert(0, Column { name: "Name".into(), width: w });
+        let w = s.prefs.project_panel.view.columns.iter().find(|c| c.name == "name").map(|c| c.width).unwrap_or(default_width("name"));
+        cols.insert(0, Column { name: "name".into(), width: w });
     }
     let mut prefs = s.prefs.clone();
     let sort = &mut prefs.project_panel.view.sort;
     if !cols.iter().any(|c| c.name == sort.column) {
-        *sort = SortSpec { column: "Name".into(), descending: false };
+        *sort = SortSpec { column: "name".into(), descending: false };
     }
     prefs.project_panel.view.columns = cols;
     save_prefs(s, prefs)?;
@@ -1159,7 +1178,7 @@ fn item_row(rc: &Rows, it: &ProjectItem, depth: usize) -> Value {
         "hasVideo": media.map_or_else(|| it.has_video(), |m| m.info.has_video()),
         "hasAudio": media.map_or_else(|| it.has_audio(), |m| m.info.has_audio()),
         "offline": offline.is_some(), "offlineText": offline, "proxy": media.is_some_and(|m| m.proxy.is_some()), "matte": matte, "file": file,
-        "info": {"videoInfo": text("Video Info"), "mediaDuration": text("Media Duration"), "frameRate": text("Frame Rate"), "audioInfo": text("Audio Info")},
+        "info": {"videoInfo": text("videoInfo"), "mediaDuration": text("mediaDuration"), "frameRate": text("frameRate"), "audioInfo": text("audioInfo")},
         "usage": [video_uses, audio_uses],
         "stamp": sequence_stamp(rc.s, it.id, &rc.stamps).or_else(|| media_stamp(rc.s, it)),
     })

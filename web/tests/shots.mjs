@@ -1319,8 +1319,8 @@ const STATES = [
       await kit.getByTestId('film-workspace-menu-project').click()
       await kit.getByTestId('film-project-menu-metadataDisplay').click()
       await kit.getByTestId('film-dialog-metadata').waitFor({ timeout: 10000 })
-      await kit.getByTestId('film-dialog-metadata-field-Media Duration').uncheck()
-      await kit.getByTestId('film-dialog-metadata-field-Label').check()
+      await kit.getByTestId('film-dialog-metadata-field-mediaDuration').uncheck()
+      await kit.getByTestId('film-dialog-metadata-field-label').check()
       await kit.locator('.film-project-column[data-preview="added"]').waitFor({ timeout: 10000 })
       await page.waitForTimeout(600)
     },
