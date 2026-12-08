@@ -181,7 +181,7 @@ fn track_json(t: &CaptionTrack, index: usize) -> Value {
             "margin": t.style.margin, "lineSpacing": t.style.line_spacing, "outline": t.style.outline, "outlineColor": json8(t.style.outline_color),
             "highlightColor": json8(t.style.highlight_color), "highlightScale": t.style.highlight_scale,
         },
-        "captions": t.captions.iter().map(|c| caption_json(c)).collect::<Vec<_>>(),
+        "captions": t.captions.iter().map(caption_json).collect::<Vec<_>>(),
     })
 }
 

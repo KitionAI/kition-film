@@ -1149,13 +1149,13 @@ pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let db = f64_p(p, param).ok_or_else(|| bad(CMD, format!("mode {mode} needs `{param}` (dB)")))?;
     let clips = gain_targets(s, p);
-    let new_gain: Vec<(kition_film_project::ClipId, f64)> = match mode.as_str() {
-        "set" => clips.iter().map(|c| (*c, db)).collect(),
-        "adjust" => {
+    let new_gain: Vec<(kition_film_project::ClipId, f64)> = match param {
+        "gain" => clips.iter().map(|c| (*c, db)).collect(),
+        "delta" => {
             let seq = active_seq(s)?;
             clips.iter().filter_map(|c| seq.find_item(*c).map(|(_, i)| (*c, i.gain + db))).collect()
         }
-        "normalizeMax" | "normalizeAll" => {
+        _ => {
             let peaks = clip_peaks(s, &clips);
             if peaks.is_empty() {
                 return Err(bad("clip.audioGain", "no audio clips with audio in the selection"));
@@ -1170,7 +1170,6 @@ pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
                 peaks.iter().map(|(c, _)| (*c, gain(*c) + delta)).collect()
             }
         }
-        _ => unreachable!("the mode was checked above"),
     };
     let applied = s.edit_sequence("Audio Gain", move |q, _, _| {
         let mut applied = Vec::new();

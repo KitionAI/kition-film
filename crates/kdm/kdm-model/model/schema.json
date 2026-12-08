@@ -3,7 +3,10 @@
   "kit": "kit.film",
   "schemaVersion": 1,
   "root": "Project",
-  "units": {"dB": {"description": "Decibels: a level or gain relative to full scale (0 dB is unchanged)."}},
+  "units": {
+    "dB": {"description": "Decibels: a level or gain relative to full scale (0 dB is unchanged)."},
+    "LUFS": {"description": "Loudness units relative to full scale: integrated programme loudness (EBU R 128, ITU-R BS.1770)."}
+  },
   "types": {
     "SearchPremises": {
       "projected": true,

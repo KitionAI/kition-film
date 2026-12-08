@@ -25,7 +25,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/audio_mixing.rs")) == 0x1a73495c4c557678
-        && hash(include_str!("../../../../crates/engine/engine/src/mixer.rs")) == 0xaa1248937d308189
+        && hash(include_str!("../../../../crates/engine/engine/src/mixer.rs")) == 0x8d18b3da3c0dd069
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
