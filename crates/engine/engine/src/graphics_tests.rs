@@ -55,7 +55,7 @@ fn graphic_duration_keeps_explicit_time_frame_and_timecode_placement() {
             let mut s = Session::default();
             s.execute("sequence.new", json!({"name": "Placement", "fps": 24, "width": 128, "height": 128, "video": 1, "audio": 1})).unwrap();
             s.execute("playhead.set", json!({"frame": 72})).unwrap();
-            params["seconds"] = json!(2);
+            params["duration"] = json!({"seconds": 2});
             let r = s.execute(command, params).unwrap();
             let clip = ClipId(r["clip"].as_u64().unwrap());
             let (_, it) = s.active_sequence().unwrap().find_item(clip).unwrap();

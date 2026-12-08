@@ -16,14 +16,14 @@ pub fn compared_path(command: &str, path: &str) -> bool {
             && include_str!("../../../../crates/engine/engine/src/color.rs")
                 .bytes()
                 .fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3))
-                == 0x65e1f22274999545;
+                == 0xb83fb8e78ed8c632;
     }
     PATHS.contains(&(command, path))
         && super::patches_compare::matches_source(
             include_str!("../../../../crates/engine/engine/src/commands.rs"),
             "            \"sequence.settings\",",
             "        cmd!(\"sequence.renderEffectsInToOut\"",
-            0x54edf76dfcbd8084,
+            0xdee187b65ed94c35,
         )
 }
 
@@ -54,7 +54,7 @@ fn sequence_settings_compare_every_patch_subset_resize_branch_and_motion_inputs(
         ("height", "height", json!(360)),
         ("fps", "frameRate", json!(29.97)),
         ("sampleRate", "sampleRate", json!(44100)),
-        ("mix", "audioMaster", json!("Mono")),
+        ("mix", "audioMaster", json!("mono")),
         ("dropFrame", "dropFrame", json!(true)),
         ("maxRenderQuality", "maxRenderQuality", json!(true)),
         ("workingSpace", "color.working", json!("rec2100-pq")),

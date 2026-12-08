@@ -13,7 +13,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && include_str!("../../../../crates/engine/engine/src/clip_ops.rs")
             .bytes()
             .fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3))
-            == 0xc694e5f50447828d
+            == 0x1f5c4b9688e99b24
 }
 pub fn more(_: &str) -> Vec<&'static str> {
     vec!["whole-frame-hold-target", "coarse-selection-state", "coarse-time-state"]
@@ -108,7 +108,9 @@ fn frame_hold_options_compare_every_mode_selector_source_route_and_time_spelling
                     "in/out/playhead/sequenceTime"
                 };
                 assert!(compared_path("clip.frameHoldOptions", path));
-                for (spelling, time) in [("time", json!(0)), ("seconds", json!(0.5)), ("frame", json!(3)), ("timecode", json!("00:00:00:01"))] {
+                for (spelling, time) in
+                    [("time", json!(0)), ("time", json!({"seconds": 0.5})), ("frame", json!(3)), ("timecode", json!("00:00:00:01"))]
+                {
                     for many in [None, Some(json!([])), Some(json!(ids)), Some(json!([ids[0] as f64]))] {
                         for scalar in [None, Some(ids[0])] {
                             let mut params = json!({"enabled":enabled,"holdOn":mode,"holdFilters":true});

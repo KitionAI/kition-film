@@ -44,7 +44,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         }
         "timeline.setTrack" => {
             let source = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs"));
-            matches_source(source, "            \"timeline.setTrack\",", "        cmd!(\"timeline.setTargeting\"", 0xb27818bc69b6d283)
+            matches_source(source, "            \"timeline.setTrack\",", "        cmd!(\"timeline.setTargeting\"", 0x58e35e1135a85c38)
                 && matches_source(source, "pub(crate) fn track_p(", "/// The core project-item resolver", 0xb6fc1a90faa2814f)
         }
         _ => false,

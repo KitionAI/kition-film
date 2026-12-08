@@ -69,7 +69,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let graphics = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/graphics.rs"));
     let templates = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/graphic_templates.rs"));
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
-    hash(graphics) == 0x387455931001d988 && hash(templates) == 0x9e8708cf103bd21e
+    hash(graphics) == 0x3bfcff18683369f5 && hash(templates) == 0x9102c0f99bc80c26
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
@@ -228,11 +228,7 @@ fn new_layer_paths_compare_existing_targets_all_shapes_text_defaults_and_shared_
                 assert_eq!(spec.object_types, [("clip", &["Clip"][..])]);
                 assert_eq!(
                     spec.places,
-                    if matches!(command, "graphics.newRectangle" | "graphics.newEllipse") {
-                        vec![]
-                    } else {
-                        vec!["track", "time", "seconds", "frame", "timecode"]
-                    }
+                    if matches!(command, "graphics.newRectangle" | "graphics.newEllipse") { vec![] } else { vec!["track", "time", "timecode"] }
                 );
                 assert!(
                     spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none() && !spec.index_numbers && !spec.index_reversed

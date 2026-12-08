@@ -38,12 +38,12 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/clip_ops.rs")),
         "fn apply_label(",
         "fn select_label_group(",
-        0x1d083887b731d066,
+        0x859f716fa5e7fac5,
     ) && matches_source(
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")),
         "        cmd!(\"edit.label\",",
         "        // ================= Clip =================",
-        0xe7510acbf71bad9e,
+        0x2be9062c82ec3874,
     )
 }
 

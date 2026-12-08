@@ -28,11 +28,11 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x5c9facefd60c59fb
-        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xd34b0d01dcfdcf9c
-        && hash(include_str!("../../../../crates/engine/engine/src/project_panel.rs")) == 0xd48e9e024230d5d0
-        && hash(include_str!("../../../../crates/engine/engine/src/panels.rs")) == 0xec0ae39c4b5c4620
-        && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0xd71355d9eb8695b5
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x6e97f25322de1ead
+        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xaa858cb2cb758de4
+        && hash(include_str!("../../../../crates/engine/engine/src/project_panel.rs")) == 0x34db72b28b92d64d
+        && hash(include_str!("../../../../crates/engine/engine/src/panels.rs")) == 0x03a93ace98c0d01c
+        && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0x44cc2cd7e70d776d
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
