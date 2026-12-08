@@ -906,7 +906,7 @@ fn replace_with_clip_reports_clips_that_run_past_the_new_media() {
     let before = s.project.clone();
     let r = s.execute("clip.replaceFromBin", json!({"item": short.0})).unwrap();
     assert_eq!(state(&s), (short, rate.tick_of(10), c.start, c.duration), "the edit itself is not changed");
-    assert_eq!(r["short"], json!([{"clip": c.id.0, "shortByFrames": slot - 12}]));
+    assert_eq!(r["short"], json!([{"clip": c.id.0, "shortBy": rate.tick_of(slot - 12).0}]));
     let after = s.project.clone();
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
@@ -924,14 +924,14 @@ fn replace_with_clip_reports_clips_that_run_past_the_new_media() {
     s.execute("project.setMarks", json!({"item": forest.0, "markIn": mark.0})).unwrap();
     let r = s.execute("clip.replaceFromSource", json!({})).unwrap();
     let got = clip(&s, c.id.0);
-    assert_eq!(r["short"], json!([{"clip": c.id.0, "shortByFrames": frames(got.source_out() - forest_len)}]));
+    assert_eq!(r["short"], json!([{"clip": c.id.0, "shortBy": rate.tick_of(frames(got.source_out() - forest_len)).0}]));
     assert_eq!(frames(got.source_out() - forest_len), slot - 20);
     s.execute("edit.undo", json!({})).unwrap();
     // Match Frame: the last frame of the media on the clip's first frame
     s.execute("playhead.set", json!({"time": c.start.0})).unwrap();
     s.execute("source.setPlayhead", json!({"time": (forest_len - rate.tick_of(1)).0})).unwrap();
     let r = s.execute("clip.replaceFromSourceMatchFrame", json!({})).unwrap();
-    assert_eq!(r["short"], json!([{"clip": c.id.0, "shortByFrames": slot - 1}]));
+    assert_eq!(r["short"], json!([{"clip": c.id.0, "shortBy": rate.tick_of(slot - 1).0}]));
     s.execute("edit.undo", json!({})).unwrap();
     // with enough media after the frame, nothing is short
     s.execute("source.setPlayhead", json!({"frame": 5})).unwrap();
@@ -952,7 +952,7 @@ fn replace_with_clip_reports_clips_that_run_past_the_new_media() {
     assert!(trimmed.source_in > s.project.sequence(brief).unwrap().duration(), "the kept In is past the end of the nested sequence");
     let r = s.execute("clip.replaceFromBin", json!({"clips": [c.id.0], "item": brief.0, "keepSourceIn": true})).unwrap();
     assert_eq!(clip(&s, c.id.0).source_in, trimmed.source_in);
-    assert_eq!(r["short"], json!([{"clip": c.id.0, "shortByFrames": rate.frame_at(trimmed.duration)}]), "all of the clip, not more");
+    assert_eq!(r["short"], json!([{"clip": c.id.0, "shortBy": rate.tick_of(rate.frame_at(trimmed.duration)).0}]), "all of the clip, not more");
 }
 
 #[test]

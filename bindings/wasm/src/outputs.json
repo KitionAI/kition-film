@@ -1488,8 +1488,9 @@
         "center": {
          "type": "number"
         },
-        "lfeDb": {
-         "type": "number"
+        "lfe": {
+         "type": "number",
+         "unit": "dB"
         },
         "x": {
          "type": "number"

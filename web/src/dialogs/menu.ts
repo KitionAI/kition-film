@@ -217,7 +217,8 @@ type Properties = {
   container?: string | null
   fileSize?: number | null
   duration?: { timecode?: string } | null
-  dataRateKbps?: number | null
+  /** Average data rate, bits per second. */
+  dataRate?: number | null
   video?: { codec?: string; width?: number; height?: number; pixelAspectRatio?: string; frameRateLabel?: string; pixelFormat?: string; color?: string } | null
   audio?: { codec?: string; sampleRate?: number; channels?: number } | null
 }
@@ -235,7 +236,7 @@ export function propertyLines(raw: unknown, phrase: (text: string) => string): s
   line('Type', `${shown(v.type)} (${shown(v.container)})`)
   line('File Size', typeof v.fileSize === 'number' ? `${(v.fileSize / 1e6).toFixed(2)} MB` : '')
   line('Total Duration', shown(v.duration?.timecode))
-  line('Average Data Rate', typeof v.dataRateKbps === 'number' ? `${v.dataRateKbps} kbit/s` : '')
+  line('Average Data Rate', typeof v.dataRate === 'number' ? `${Math.round(v.dataRate / 1000)} kbit/s` : '')
   if (v.video && typeof v.video === 'object') {
     const x = v.video
     line('Video', `${shown(x.codec)} · ${shown(x.width)} x ${shown(x.height)} (${shown(x.pixelAspectRatio)}) · ${shown(x.frameRateLabel)} fps · ${shown(x.pixelFormat)}`)

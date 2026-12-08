@@ -843,7 +843,7 @@ pub fn info_json(name: &str, path: Option<&str>, info: &kition_film_media::Media
         "duration": info.duration.0,
         "durationTimecode": kition_film_time::format_timecode_frames(rate.frame_at(info.duration), rate, false),
         "startTimecode": info.start_timecode.map(|f| kition_film_time::format_timecode_frames(f, rate, false)),
-        "dataRateKbps": info.file_size.filter(|_| secs > 0.0).map(|b| (b as f64 * 8.0 / secs / 1000.0).round()),
+        "dataRate": info.file_size.filter(|_| secs > 0.0).map(|b| (b as f64 * 8.0 / secs).round()),
     });
     if let Some(vs) = &info.video {
         v["video"] = json!({

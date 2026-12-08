@@ -177,8 +177,8 @@ pub fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let summary = json!({
         "project": project_path,
         "mode": if consolidate { "consolidate" } else { "collect" },
-        "originalBytes": original_bytes,
-        "resultBytes": result_bytes,
+        "originalSize": original_bytes,
+        "resultSize": result_bytes,
         "files": files,
         "excluded": s.project.items.len() - proj.items.len(),
     });

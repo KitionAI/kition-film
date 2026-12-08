@@ -53,7 +53,7 @@ fn collect_files_copies_used_media_and_opens() {
     assert_eq!(dry["files"].as_array().unwrap().len(), 2, "the unused clip is excluded: {dry}");
     assert_eq!(dry["excluded"], json!(1));
     let size = |n: &str| std::fs::metadata(root.join("Media").join(n)).unwrap().len();
-    assert_eq!(dry["originalBytes"].as_u64().unwrap(), size("a.mov") + size("b.mov"));
+    assert_eq!(dry["originalSize"].as_u64().unwrap(), size("a.mov") + size("b.mov"));
     assert!(!dest.exists(), "a dry run writes nothing");
     let r = s.execute("file.projectManager", json!({"destination": dest.to_string_lossy(), "wait": true})).unwrap();
     let jobs = s.execute("job.list", json!({})).unwrap();
@@ -89,7 +89,7 @@ fn consolidate_trims_to_used_ranges_with_handles() {
     let rate = kition_film_time::FrameRate::FPS_24;
     assert_eq!(trim["start"], json!(rate.tick_of(16).0), "used from frame 20, 4 handle frames: {r}");
     assert_eq!(trim["end"], json!(rate.tick_of(36).0), "used through frame 31, 4 handles: {r}");
-    assert!(r["resultBytes"].as_u64().unwrap() > 0);
+    assert!(r["resultSize"].as_u64().unwrap() > 0);
     let jobs = s.execute("job.list", json!({})).unwrap();
     assert!(jobs[0]["result"].get("error").is_none(), "{jobs}");
     let mut t = opened(r["project"].as_str().unwrap());

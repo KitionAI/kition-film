@@ -325,7 +325,7 @@ destination?, preset?}` (Project Settings ▸ Ingest) acts on every `file.import
   each side, with a transcode preset (`prores_lt`, `prores_hq`, `h264`). It then re-bases the clips'
   media time, so every edit, keyframe and marker stays in place. Stills are copied.
 - **excludeUnused** drops media items and sequences that the chosen sequences don't use.
-- **dryRun** returns the plan and the disk-space estimate (`originalBytes`, `resultBytes`, `files`)
+- **dryRun** returns the plan and the disk-space estimate (`originalSize`, `resultSize`, in bytes, `files`)
   without writing anything.
 
 The copy runs as a job. The project file (`<destination>/<name>.kfilm`) is written last, with the

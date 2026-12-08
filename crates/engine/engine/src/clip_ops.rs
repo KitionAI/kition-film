@@ -1866,8 +1866,8 @@ fn replace_with(s: &mut Session, p: &Value, how: Replace) -> Result<Value> {
     Ok(result)
 }
 
-/// The clips among `clips` that play past the end of their media, with how many sequence frames
-/// of the clip have no media (at most the clip's own length). The edit is left as it is (the
+/// The clips among `clips` that play past the end of their media, with `shortBy`, the ticks of the
+/// whole sequence frames of the clip that have no media (at most the clip's own length). The edit is left as it is (the
 /// renderer holds the last frame there); this is so whoever replaced the clip knows.
 fn short_clips(s: &Session, clips: &[u64]) -> Vec<Value> {
     let Some(q) = s.active_sequence() else { return Vec::new() };
@@ -1886,7 +1886,7 @@ fn short_clips(s: &Session, clips: &[u64]) -> Vec<Value> {
             let length = it.duration.0.max(0);
             let ticks = ((over as f64 / it.speed.abs().max(1e-9)).round().min(length as f64) as i64).min(length);
             let frames = ticks.saturating_add(frame - 1) / frame;
-            (frames > 0).then(|| json!({"clip": c, "shortByFrames": frames}))
+            (frames > 0).then(|| json!({"clip": c, "shortBy": frames * frame}))
         })
         .collect()
 }

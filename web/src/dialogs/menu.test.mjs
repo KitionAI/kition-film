@@ -218,7 +218,7 @@ test("Properties shows upstream's lines for each file, with one Close; File… p
   assert.match(properties.note, /nothing to preview/)
   assert.equal(properties.hideOk && properties.onlyOk, true)
   assert.equal(properties.cancelLabel, 'Close')
-  const info = [{ name: 'bars.mp4', path: 'clips/bars.mp4', type: 'Movie', container: 'mp4', fileSize: 37979, duration: { timecode: '00:00:05:00' }, dataRateKbps: 61, video: { codec: 'h264', width: 320, height: 180, pixelAspectRatio: '1:1', frameRateLabel: '30', pixelFormat: 'yuv420p', color: 'Bt709 / Bt709 / Bt709' }, audio: { codec: 'aac', sampleRate: 48000, channels: 2 } }]
+  const info = [{ name: 'bars.mp4', path: 'clips/bars.mp4', type: 'Movie', container: 'mp4', fileSize: 37979, duration: { timecode: '00:00:05:00' }, dataRate: 61_000, video: { codec: 'h264', width: 320, height: 180, pixelAspectRatio: '1:1', frameRateLabel: '30', pixelFormat: 'yuv420p', color: 'Bt709 / Bt709 / Bt709' }, audio: { codec: 'aac', sampleRate: 48000, channels: 2 } }]
   assert.deepEqual((await opened('file.mediaProperties', context({ asks: { 'file.mediaProperties': info } }))).info, info)
   assert.deepEqual((await opened('file.mediaProperties', context({ params: { properties: info } }))).info, info)
   await assert.rejects(() => opened('file.mediaProperties', context({ asks: { 'file.mediaProperties': new Error('select a clip') } })), /select a clip/)
@@ -234,7 +234,7 @@ test("Properties shows upstream's lines for each file, with one Close; File… p
     'Audio: aac · 48000 Hz · 2 channel(s)',
   ])
   // An empty or missing value draws no line (upstream's `line`).
-  assert.deepEqual(propertyLines({ name: 'x', path: null, type: 'Still', container: 'png', fileSize: null, duration: { timecode: '00:00:05:00' }, dataRateKbps: null }, phrase), ['Type: Still (png)', 'Total Duration: 00:00:05:00'])
+  assert.deepEqual(propertyLines({ name: 'x', path: null, type: 'Still', container: 'png', fileSize: null, duration: { timecode: '00:00:05:00' }, dataRate: null }, phrase), ['Type: Still (png)', 'Total Duration: 00:00:05:00'])
   assert.equal(routeOf('file.mediaPropertiesFile', {}, 'project'), 'fileDialog')
   assert.equal(routeOf('file.mediaPropertiesFile', { path: 'clips/bars.mp4' }, 'project'), 'session')
 })

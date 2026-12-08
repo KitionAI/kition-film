@@ -280,10 +280,10 @@ impl FilmDocument {
     /// An audio effect's curves as upstream's effect editors draw them (`audio_fx_editor.rs`),
     /// from the effect's own DSP (`render::audio_fx::configured` at 48 kHz) at the playhead:
     /// `target` is `{clip, index}` or `{strip, slot}`, and `drafts` the editor's uncommitted
-    /// values by parameter id. The answer is `{effect, frequencies, responseDb, transferInputDb,
-    /// transferDb}`: the response at `points` (2 to [`MAX_RESPONSE_POINTS`]) frequencies
-    /// log-spaced from 20 Hz to 20 kHz (`responseDb` is `null` for an effect without one), and
-    /// the output level per band at inputs from −60 to 0 dB in 0.5 dB steps (`transferDb` is
+    /// values by parameter id. The answer is `{effect, frequencies, response, transferInput,
+    /// transfer}` (levels in dB): the response at `points` (2 to [`MAX_RESPONSE_POINTS`]) frequencies
+    /// log-spaced from 20 Hz to 20 kHz (`response` is `null` for an effect without one), and
+    /// the output level per band at inputs from −60 to 0 dB in 0.5 dB steps (`transfer` is
     /// empty for an effect without dynamics; the dynamics rack has one band, the multiband
     /// compressor four). An unknown target, an effect without DSP, or a draft for a parameter the
     /// effect lacks is an error.
@@ -313,9 +313,9 @@ impl FilmDocument {
         Ok(json!({
             "effect": effect.effect,
             "frequencies": frequencies.iter().map(|f| (f * 100.0).round() / 100.0).collect::<Vec<_>>(),
-            "responseDb": response,
-            "transferInputDb": inputs,
-            "transferDb": transfer,
+            "response": response,
+            "transferInput": inputs,
+            "transfer": transfer,
         }))
     }
 }
@@ -540,7 +540,7 @@ mod tests {
             assert_eq!((frequencies.len(), frequencies[0], frequencies[240]), (241, 20.0, 20_000.0));
             let at = |curve: &Value, hz: f64| {
                 let k = frequencies.iter().enumerate().min_by(|a, b| (a.1 - hz).abs().total_cmp(&(b.1 - hz).abs())).unwrap().0;
-                curve["responseDb"][k].as_f64().unwrap()
+                curve["response"][k].as_f64().unwrap()
             };
             assert!((at(&curve, 1_000.0) - 6.0).abs() < 0.3, "about +6 dB at 1 kHz: {}", at(&curve, 1_000.0));
             assert!(at(&curve, 50.0).abs() < 0.5 && at(&curve, 15_000.0).abs() < 0.5, "flat far from it");
@@ -548,8 +548,8 @@ mod tests {
             let sequence = doc.session.active_sequence().unwrap();
             let (effect, time) = target_effect(&doc.session, sequence, &target).unwrap();
             let dsp = kition_film_engine::render::audio_fx::configured(&effect, time, 48_000).unwrap();
-            assert_eq!(curve["responseDb"][120].as_f64().unwrap(), (dsp.response_db(frequencies[120]).unwrap() * 1000.0).round() / 1000.0);
-            assert_eq!(curve["transferDb"], json!([]), "an EQ has no transfer curve");
+            assert_eq!(curve["response"][120].as_f64().unwrap(), (dsp.response_db(frequencies[120]).unwrap() * 1000.0).round() / 1000.0);
+            assert_eq!(curve["transfer"], json!([]), "an EQ has no transfer curve");
             // A draft is drawn without being committed.
             let draft = doc.fx_response(&target, 241, &json!({ "mid_gain": -12.0 })).unwrap();
             assert!((at(&draft, 1_000.0) + 12.0).abs() < 0.3);
@@ -573,10 +573,10 @@ mod tests {
             let before = state(doc);
             let multiband = doc.fx_response(&json!({ "strip": "A1", "slot": 0 }), 32, &Value::Null).unwrap();
             assert_eq!(multiband["effect"], "multiband_compressor");
-            assert_eq!(multiband["transferInputDb"].as_array().unwrap().len(), 121);
-            assert_eq!(multiband["transferDb"].as_array().unwrap().len(), 4, "four bands");
+            assert_eq!(multiband["transferInput"].as_array().unwrap().len(), 121);
+            assert_eq!(multiband["transfer"].as_array().unwrap().len(), 4, "four bands");
             let rack = doc.fx_response(&json!({ "strip": "Mix", "slot": 0 }), 32, &Value::Null).unwrap();
-            let curve = rack["transferDb"][0].as_array().unwrap();
+            let curve = rack["transfer"][0].as_array().unwrap();
             assert_eq!(curve.len(), 121);
             // The DSP's own transfer curve.
             let sequence = doc.session.active_sequence().unwrap();
@@ -675,7 +675,7 @@ mod tests {
                         (frequencies[*a].as_f64().unwrap() - 1_000.0).abs().total_cmp(&(frequencies[*b].as_f64().unwrap() - 1_000.0).abs())
                     })
                     .unwrap();
-                curve["responseDb"][k].as_f64().unwrap()
+                curve["response"][k].as_f64().unwrap()
             };
             // Halfway, at timeline 1.45 s (media 0.45 s): +6 dB. Timeline time would read +12.
             doc.execute("playhead.set", json!({ "time": { "seconds": 1.45 } })).unwrap();

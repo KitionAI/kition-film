@@ -191,7 +191,7 @@
         "drafts: string"
       ],
       "returns": "string",
-      "description": "An audio effect's curves as upstream's effect editors draw them, from the effect's own DSP at 48 kHz at the playhead. target is JSON {clip, index} (a clip effect) or {strip, slot} (a mixer insert; strip is A1, S1, Mix, or a track id); drafts is a JSON object of uncommitted values by parameter id (or empty). Answers JSON {effect, frequencies, responseDb, transferInputDb, transferDb}: the response at points (2-2048) frequencies log-spaced from 20 Hz to 20 kHz (responseDb null for an effect without one), and per band the output level at inputs from -60 to 0 dB in 0.5 dB steps (transferDb empty without dynamics; the dynamics rack has one band, the multiband compressor four). An unknown target, an effect without DSP, or a draft for a parameter the effect lacks is an error. It changes nothing."
+      "description": "An audio effect's curves as its editor draws them, from the effect's own DSP at 48 kHz at the playhead. target is JSON {clip, index} (a clip effect) or {strip, slot} (a mixer insert; strip is A1, S1, Mix, or a track id); drafts is a JSON object of uncommitted values by parameter id (or empty). Answers JSON {effect, frequencies, response, transferInput, transfer} (levels in dB): the response at points (2-2048) frequencies log-spaced from 20 Hz to 20 kHz (response null for an effect without one), and per band the output level at inputs from -60 to 0 dB in 0.5 dB steps (transfer empty without dynamics; the dynamics rack has one band, the multiband compressor four). An unknown target, an effect without DSP, or a draft for a parameter the effect lacks is an error. It changes nothing."
     },
     "itemFrame": {
       "params": [
