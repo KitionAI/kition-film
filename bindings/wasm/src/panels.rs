@@ -352,7 +352,7 @@ impl FilmDocument {
                     let paragraph = text.box_width > 0.0 && !text.vertical;
                     row["kind"] = json!("text");
                     row["text"] = json!(text.text);
-                    row["size"] = json!(text.size);
+                    row["fontSize"] = json!(text.size);
                     row["vertical"] = json!(text.vertical);
                     row["paragraph"] = json!(paragraph);
                     row["box"] = json!([text.box_width, text.box_height]);
@@ -1061,7 +1061,7 @@ mod tests {
         assert!(near(&corners(&layers[0]), &[(860.0, 490.0), (1060.0, 490.0), (1060.0, 590.0), (860.0, 590.0)]), "{}", layers[0]);
         let words = &layers[1];
         assert_eq!((words["layer"].as_u64(), words["kind"].as_str(), words["text"].as_str()), (Some(0), Some("text"), Some("Hello")));
-        assert_eq!((words["vertical"].as_bool(), words["paragraph"].as_bool(), words["size"].as_f64()), (Some(false), Some(false), Some(100.0)));
+        assert_eq!((words["vertical"].as_bool(), words["paragraph"].as_bool(), words["fontSize"].as_f64()), (Some(false), Some(false), Some(100.0)));
         let quad = corners(words);
         assert!(
             quad[0].0 >= 395.0 && quad[0].0 < 420.0 && quad[0].1 < 300.0 && quad[2].0 > 500.0 && quad[2].1 > 280.0,

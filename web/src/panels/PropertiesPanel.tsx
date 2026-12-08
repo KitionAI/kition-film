@@ -20,8 +20,8 @@ const ALIGNS = [
   { label: 'Justify', Icon: TesseraIcons.TextAlignJustifyIcon },
 ] as const
 const STYLES = [
-  { param: 'faux_bold', label: 'Faux Bold', Icon: TesseraIcons.BoldIcon },
-  { param: 'faux_italic', label: 'Faux Italic', Icon: TesseraIcons.ItalicIcon },
+  { param: 'fauxBold', label: 'Faux Bold', Icon: TesseraIcons.BoldIcon },
+  { param: 'fauxItalic', label: 'Faux Italic', Icon: TesseraIcons.ItalicIcon },
 ] as const
 
 type Row = { label: string; effect: string; param: string; decimals: number; unit: string; speed: number; range: readonly [number, number]; nav: boolean }
@@ -339,9 +339,9 @@ function TextStyle({ clip, layer, families, edit, phrase }: TextStyleProps) {
   const value = (id: string) => layer.params.find((param) => param.id === id)?.value
   const target = (param: string) => ({ clip, effect: layer.index, param })
   const set = (param: string, next: unknown, final: boolean) => edit(target(param), next, final)
-  const font = typeof value('font') === 'string' ? (value('font') as string) : ''
-  const size = typeof value('size') === 'number' ? (value('size') as number) : 0
-  const fill = typeof value('fill_color') === 'string' ? (value('fill_color') as string) : '#ffffff'
+  const font = typeof value('fontFamily') === 'string' ? (value('fontFamily') as string) : ''
+  const size = typeof value('fontSize') === 'number' ? (value('fontSize') as number) : 0
+  const fill = typeof value('fillColor') === 'string' ? (value('fillColor') as string) : '#ffffff'
   const align = typeof value('align') === 'number' ? (value('align') as number) : 0
   // The layer's font is offered even when the engine does not have it (a project from elsewhere).
   const choices = [...new Set([...families, ...(font ? [font] : [])])].map((family) => [family, family] as const)
@@ -400,7 +400,7 @@ function TextStyle({ clip, layer, families, edit, phrase }: TextStyleProps) {
         <span className="film-props-label">{phrase('Font')}</span>
         <span className="film-props-value">
           <span className="film-ec-choice" data-kit-ui-id="control:effects.value">
-            <Choice quiet label={phrase('Font')} value={font} choices={choices} onChange={(next) => set('font', next, true)} testId={`${testId}-font`} />
+            <Choice quiet label={phrase('Font')} value={font} choices={choices} onChange={(next) => set('fontFamily', next, true)} testId={`${testId}-font`} />
           </span>
         </span>
         <span className="film-kf-nav" />
@@ -408,14 +408,14 @@ function TextStyle({ clip, layer, families, edit, phrase }: TextStyleProps) {
       <div className="film-props-row" data-testid={`${testId}-size-row`}>
         <span className="film-props-label">{phrase('Font Size')}</span>
         <span className="film-props-value">
-          <Hot label={phrase('Font Size')} value={size} min={1} max={2000} decimals={0} speed={0.5} unit="" onChange={(next, final) => set('size', next, final)} testId={`${testId}-size`} />
+          <Hot label={phrase('Font Size')} value={size} min={1} max={2000} decimals={0} speed={0.5} unit="" onChange={(next, final) => set('fontSize', next, final)} testId={`${testId}-size`} />
         </span>
         <span className="film-kf-nav" />
       </div>
       <div className="film-props-row" data-testid={`${testId}-fill-row`}>
         <span className="film-props-label">{phrase('Fill')}</span>
         <span className="film-props-value">
-          <ColorValue value={fill} label={phrase('Fill')} onChange={(hex, final) => set('fill_color', hex, final)} testId={`${testId}-fill`} />
+          <ColorValue value={fill} label={phrase('Fill')} onChange={(hex, final) => set('fillColor', hex, final)} testId={`${testId}-fill`} />
         </span>
         <span className="film-kf-nav" />
       </div>

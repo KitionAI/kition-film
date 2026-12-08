@@ -232,7 +232,7 @@ fn control_value(it: &TrackItem, c: &TemplateControl, mt: Tick) -> Value {
     let def = e.def().and_then(|d| d.param(&c.param));
     match prm.value_at(mt) {
         ParamValue::Text(t) if c.kind == ControlKind::Font => {
-            let style = match e.params.get("font_style").map(|p| p.value_at(mt)) {
+            let style = match e.params.get("fontStyle").map(|p| p.value_at(mt)) {
                 Some(ParamValue::Text(s)) => s,
                 _ => String::new(),
             };
@@ -284,10 +284,10 @@ fn set_controls(s: &mut Session, clip: ClipId, values: &serde_json::Map<String, 
         match (c.kind, v) {
             (ControlKind::Font, Value::Object(o)) => {
                 if let Some(f) = o.get("family") {
-                    props.insert("font".into(), f.clone());
+                    props.insert("fontFamily".into(), f.clone());
                 }
                 if let Some(st) = o.get("style") {
-                    props.insert("font_style".into(), st.clone());
+                    props.insert("fontStyle".into(), st.clone());
                 }
             }
             (ControlKind::Slider, Value::Number(x)) => {
@@ -400,19 +400,12 @@ fn export_controls(it: &TrackItem, layers: &[EffectInstance], p: &Value) -> Resu
         };
         let layer = layers.get(li).ok_or_else(|| bad("graphics.template.export", format!("no layer {li}")))?;
         let param = str_p(c, "param").unwrap_or("text").to_string();
-        let param = match param.as_str() {
-            "color" | "fillColor" => "fill_color".to_string(),
-            "fontSize" => "size".to_string(),
-            "visible" | "show" => "enabled".to_string(),
-            _ => param,
-        };
         if param != "enabled" && !layer.params.contains_key(&param) {
             return Err(bad("graphics.template.export", format!("layer {li} has no property `{param}`")));
         }
         let kind = str_p(c, "kind").and_then(ControlKind::from_name).unwrap_or_else(|| ControlKind::for_param(&param));
-        let name = str_p(c, "name")
-            .map(str::to_string)
-            .unwrap_or_else(|| format!("{} {}", layer_display_name(&it.effects[idx[li]], li), param.replace('_', " ")));
+        let name =
+            str_p(c, "name").map(str::to_string).unwrap_or_else(|| format!("{} {}", layer_display_name(&it.effects[idx[li]], li), words(&param)));
         let id = str_p(c, "id").map(str::to_string).unwrap_or_else(|| {
             let base = gtemplate::slug(&name).replace('-', "_");
             if out.iter().any(|o| o.id == base) { format!("{base}_{n}") } else { base }
@@ -468,11 +461,11 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
         let license = str_p(p, "fontLicense").unwrap_or("UNKNOWN").to_string();
         let mut seen = HashSet::new();
         for l in &layers {
-            let fam = match l.params.get("font").map(|x| &x.value) {
+            let fam = match l.params.get("fontFamily").map(|x| &x.value) {
                 Some(ParamValue::Text(f)) => f.clone(),
                 _ => continue,
             };
-            let st = match l.params.get("font_style").map(|x| &x.value) {
+            let st = match l.params.get("fontStyle").map(|x| &x.value) {
                 Some(ParamValue::Text(f)) => f.clone(),
                 _ => "Regular".into(),
             };
@@ -889,21 +882,21 @@ fn upgrade_caption(s: &mut Session, p: &Value) -> Result<Value> {
             e.params.insert(k.into(), kition_film_project::Param::new(v));
         };
         let col = |c: [u8; 4]| [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, 1.0];
-        set(&mut layer, "font", ParamValue::Text(st.font.clone()));
-        set(&mut layer, "font_style", ParamValue::Text("SemiBold".into()));
+        set(&mut layer, "fontFamily", ParamValue::Text(st.font.clone()));
+        set(&mut layer, "fontStyle", ParamValue::Text("SemiBold".into()));
         set(&mut layer, "align", ParamValue::Choice(st.align as u32));
-        set(&mut layer, "fill_color", ParamValue::Color(col(st.color)));
+        set(&mut layer, "fillColor", ParamValue::Color(col(st.color)));
         set(&mut layer, "leading", ParamValue::Float(line_h - size * 1.21));
         if st.background {
             set(&mut layer, "background", ParamValue::Bool(true));
-            set(&mut layer, "background_color", ParamValue::Color(col(st.background_color)));
-            set(&mut layer, "background_opacity", ParamValue::Float(st.background_color[3] as f64 / 2.55));
-            set(&mut layer, "background_size", ParamValue::Float(size * 0.2));
+            set(&mut layer, "backgroundColor", ParamValue::Color(col(st.background_color)));
+            set(&mut layer, "backgroundOpacity", ParamValue::Float(st.background_color[3] as f64 / 2.55));
+            set(&mut layer, "backgroundSize", ParamValue::Float(size * 0.2));
         }
         if st.outline > 0.0 {
             set(&mut layer, "stroke", ParamValue::Bool(true));
-            set(&mut layer, "stroke_color", ParamValue::Color(col(st.outline_color)));
-            set(&mut layer, "stroke_width", ParamValue::Float(st.outline as f64 * k));
+            set(&mut layer, "strokeColor", ParamValue::Color(col(st.outline_color)));
+            set(&mut layer, "strokeWidth", ParamValue::Float(st.outline as f64 * k));
         }
         if !runs.is_empty() {
             layer.layer = Some(Box::new(LayerExtra { runs, ..Default::default() }));
@@ -1042,7 +1035,7 @@ pub fn fonts_used(s: &Session) -> Vec<(String, String, usize)> {
     };
     let mut p = (*s.project).clone();
     for_each_layer(&mut p, |e| {
-        let (fam, st) = (text_of(e, "font"), text_of(e, "font_style"));
+        let (fam, st) = (text_of(e, "fontFamily"), text_of(e, "fontStyle"));
         add(if fam.is_empty() { "Inter".into() } else { fam.clone() }, if st.is_empty() { "Regular".into() } else { st.clone() });
         for r in e.layer.as_ref().map(|x| x.runs.clone()).unwrap_or_default() {
             if r.style.font_family.is_some() || r.style.font_style.is_some() {
@@ -1083,11 +1076,11 @@ fn replace_fonts(s: &mut Session, p: &Value) -> Result<Value> {
         let mut n = 0usize;
         let matches = |fam: &str, st: &str| fam.eq_ignore_ascii_case(&from) && from_style.as_ref().is_none_or(|x| x.eq_ignore_ascii_case(st));
         for_each_layer(pr, |e| {
-            let (fam, st) = (text_of(e, "font"), text_of(e, "font_style"));
+            let (fam, st) = (text_of(e, "fontFamily"), text_of(e, "fontStyle"));
             if matches(&fam, &st) {
-                e.params.insert("font".into(), kition_film_project::Param::new(ParamValue::Text(to.clone())));
+                e.params.insert("fontFamily".into(), kition_film_project::Param::new(ParamValue::Text(to.clone())));
                 if let Some(ts) = &to_style {
-                    e.params.insert("font_style".into(), kition_film_project::Param::new(ParamValue::Text(ts.clone())));
+                    e.params.insert("fontStyle".into(), kition_film_project::Param::new(ParamValue::Text(ts.clone())));
                 }
                 n += 1;
             }
@@ -1134,7 +1127,7 @@ fn list_fonts_used(s: &mut Session, _: &Value) -> Result<Value> {
 }
 
 /// `graphics.template.export` and its File › Export entry, `file.exportGraphicsTemplate`.
-const EXPORT_TEMPLATE: &str = r#"{"clip":id?,"name":str,"category":str="My Templates","description":str?,"controls":[{"layer":n|name,"param":"text|fill_color|size|font|position|enabled|…","name":str?,"kind":"text|color|slider|checkbox|font|position"?,"min":f64?,"max":f64?,"id":str?}]? (default: each text layer's text),"path":str? (default: the user templates folder),"embedFonts":bool=false,"fontLicense":str?,"author":str?,"license":str?,"tags":[str]?}"#;
+const EXPORT_TEMPLATE: &str = r#"{"clip":id?,"name":str,"category":str="My Templates","description":str?,"controls":[{"layer":n|name,"param":"text|fillColor|fontSize|fontFamily|position|enabled|…","name":str?,"kind":"text|color|slider|checkbox|font|position"?,"min":f64?,"max":f64?,"id":str?}]? (default: each text layer's text),"path":str? (default: the user templates folder),"embedFonts":bool=false,"fontLicense":str?,"author":str?,"license":str?,"tags":[str]?}"#;
 
 pub fn commands() -> Vec<CommandSpec> {
     vec![
@@ -1245,3 +1238,15 @@ pub fn commands() -> Vec<CommandSpec> {
 #[cfg(test)]
 #[path = "graphic_templates_tests.rs"]
 mod tests;
+
+/// A parameter id as words for a control's default name (`fillColor` -> `fill color`).
+fn words(id: &str) -> String {
+    let mut out = String::new();
+    for c in id.chars() {
+        if c.is_ascii_uppercase() {
+            out.push(' ');
+        }
+        out.push(c.to_ascii_lowercase());
+    }
+    out
+}

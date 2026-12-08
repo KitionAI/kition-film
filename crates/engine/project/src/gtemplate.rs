@@ -84,10 +84,10 @@ impl ControlKind {
     pub fn for_param(param: &str) -> ControlKind {
         match param {
             "text" | "name" => ControlKind::Text,
-            "font" | "font_style" => ControlKind::Font,
+            "fontFamily" | "fontStyle" => ControlKind::Font,
             "position" | "anchor" => ControlKind::Position,
             "enabled" => ControlKind::Checkbox,
-            p if p.ends_with("_color") => ControlKind::Color,
+            p if p.ends_with("Color") => ControlKind::Color,
             p => match crate::find_effect(graphic::TEXT_LAYER)
                 .and_then(|d| d.param(p))
                 .or_else(|| crate::find_effect(graphic::SHAPE_LAYER).and_then(|d| d.param(p)))
@@ -418,8 +418,8 @@ fn rgb(hex: u32) -> ParamValue {
 fn text(uid: u64, name: &str, s: &str, pos: (f64, f64), size: f64, style: &str) -> EffectInstance {
     let mut e = new_text_layer(s, Vec2::new(pos.0, pos.1), size);
     set(&mut e, "name", ParamValue::Text(name.into()));
-    set(&mut e, "font", ParamValue::Text("Inter".into()));
-    set(&mut e, "font_style", ParamValue::Text(style.into()));
+    set(&mut e, "fontFamily", ParamValue::Text("Inter".into()));
+    set(&mut e, "fontStyle", ParamValue::Text(style.into()));
     e.layer = Some(Box::new(LayerExtra { uid, ..Default::default() }));
     e
 }
@@ -427,7 +427,7 @@ fn text(uid: u64, name: &str, s: &str, pos: (f64, f64), size: f64, style: &str) 
 fn shape(uid: u64, name: &str, kind: u32, pos: (f64, f64), size: (f64, f64), color: u32) -> EffectInstance {
     let mut e = new_shape_layer(kind, Vec2::new(pos.0, pos.1), Vec2::new(size.0, size.1), vec![]);
     set(&mut e, "name", ParamValue::Text(name.into()));
-    set(&mut e, "fill_color", rgb(color));
+    set(&mut e, "fillColor", rgb(color));
     e.layer = Some(Box::new(LayerExtra { uid, ..Default::default() }));
     e
 }
@@ -489,9 +489,9 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         let mut accent = shape(4, "Accent", 0, (130.0, 900.0), (12.0, 150.0), 0xfacc15);
         pin(&mut accent, 1, [true, false, false, false], [-12.0, 0.0, 0.0, 0.0]);
         let mut name = text(2, "Name", "Alex Morgan", (160.0, 895.0), 62.0, "SemiBold");
-        set(&mut name, "fill_color", rgb(0xffffff));
+        set(&mut name, "fillColor", rgb(0xffffff));
         let mut role = text(3, "Role", "Field Producer", (162.0, 950.0), 36.0, "Regular");
-        set(&mut role, "fill_color", rgb(0xdbeafe));
+        set(&mut role, "fillColor", rgb(0xdbeafe));
         v.push(builtin(
             "lower-third-slab",
             "Lower Third – Slab",
@@ -502,11 +502,11 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![
                 ctl("name", "Name", 2, "text"),
                 ctl("role", "Role", 3, "text"),
-                ctl("slab_color", "Slab Color", 1, "fill_color"),
-                ctl("accent_color", "Accent Color", 4, "fill_color"),
-                ctl("text_color", "Name Color", 2, "fill_color"),
+                ctl("slab_color", "Slab Color", 1, "fillColor"),
+                ctl("accent_color", "Accent Color", 4, "fillColor"),
+                ctl("text_color", "Name Color", 2, "fillColor"),
                 ctl("show_role", "Show Role", 3, "enabled"),
-                ctl("font", "Font", 2, "font"),
+                ctl("font", "Font", 2, "fontFamily"),
             ],
         ));
     }
@@ -515,9 +515,9 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         let mut name = text(1, "Name", "Sam Rivera", (140.0, 900.0), 58.0, "Bold");
         let shadow = |e: &mut EffectInstance| {
             set(e, "shadow", ParamValue::Bool(true));
-            set(e, "shadow_distance", ParamValue::Float(3.0));
-            set(e, "shadow_blur", ParamValue::Float(12.0));
-            set(e, "shadow_opacity", ParamValue::Float(60.0));
+            set(e, "shadowDistance", ParamValue::Float(3.0));
+            set(e, "shadowBlur", ParamValue::Float(12.0));
+            set(e, "shadowOpacity", ParamValue::Float(60.0));
         };
         shadow(&mut name);
         let mut rule = shape(2, "Rule", 0, (300.0, 920.0), (320.0, 5.0), 0x22d3ee);
@@ -535,9 +535,9 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![
                 ctl("name", "Name", 1, "text"),
                 ctl("role", "Role", 3, "text"),
-                ctl("rule_color", "Rule Color", 2, "fill_color"),
-                ctl("font", "Font", 1, "font"),
-                slider("name_size", "Name Size", 1, "size", 24.0, 140.0),
+                ctl("rule_color", "Rule Color", 2, "fillColor"),
+                ctl("font", "Font", 1, "fontFamily"),
+                slider("name_size", "Name Size", 1, "fontSize", 24.0, 140.0),
             ],
         ));
     }
@@ -550,7 +550,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         set(&mut rule, "opacity", ParamValue::Float(90.0));
         let mut sub = text(3, "Subtitle", "a story in three parts", (960.0, 628.0), 44.0, "Italic");
         set(&mut sub, "align", ParamValue::Choice(1));
-        set(&mut sub, "fill_color", rgb(0xe5e7eb));
+        set(&mut sub, "fillColor", rgb(0xe5e7eb));
         v.push(builtin(
             "title-centered",
             "Title – Centered",
@@ -561,10 +561,10 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![
                 ctl("title", "Title", 1, "text"),
                 ctl("subtitle", "Subtitle", 3, "text"),
-                slider("title_size", "Title Size", 1, "size", 40.0, 240.0),
-                ctl("title_color", "Title Color", 1, "fill_color"),
-                ctl("accent", "Accent Color", 2, "fill_color"),
-                ctl("font", "Font", 1, "font"),
+                slider("title_size", "Title Size", 1, "fontSize", 40.0, 240.0),
+                ctl("title_color", "Title Color", 1, "fillColor"),
+                ctl("accent", "Accent Color", 2, "fillColor"),
+                ctl("font", "Font", 1, "fontFamily"),
             ],
         ));
     }
@@ -572,16 +572,16 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
     {
         let mut title = text(1, "Title", "Chapter One", (960.0, 560.0), 96.0, "SemiBold");
         set(&mut title, "align", ParamValue::Choice(1));
-        set(&mut title, "fill_color", rgb(0x111827));
+        set(&mut title, "fillColor", rgb(0x111827));
         set(&mut title, "background", ParamValue::Bool(true));
-        set(&mut title, "background_color", rgb(0xfef3c7));
-        set(&mut title, "background_opacity", ParamValue::Float(100.0));
-        set(&mut title, "background_size", ParamValue::Float(36.0));
-        set(&mut title, "background_radius", ParamValue::Float(10.0));
+        set(&mut title, "backgroundColor", rgb(0xfef3c7));
+        set(&mut title, "backgroundOpacity", ParamValue::Float(100.0));
+        set(&mut title, "backgroundSize", ParamValue::Float(36.0));
+        set(&mut title, "backgroundRadius", ParamValue::Float(10.0));
         set(&mut title, "shadow", ParamValue::Bool(true));
-        set(&mut title, "shadow_distance", ParamValue::Float(8.0));
-        set(&mut title, "shadow_blur", ParamValue::Float(30.0));
-        set(&mut title, "shadow_opacity", ParamValue::Float(45.0));
+        set(&mut title, "shadowDistance", ParamValue::Float(8.0));
+        set(&mut title, "shadowBlur", ParamValue::Float(30.0));
+        set(&mut title, "shadowOpacity", ParamValue::Float(45.0));
         v.push(builtin(
             "title-boxed",
             "Title – Boxed",
@@ -591,9 +591,9 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![title],
             vec![
                 ctl("title", "Title", 1, "text"),
-                ctl("text_color", "Text Color", 1, "fill_color"),
-                ctl("box_color", "Box Color", 1, "background_color"),
-                slider("box_opacity", "Box Opacity", 1, "background_opacity", 0.0, 100.0),
+                ctl("text_color", "Text Color", 1, "fillColor"),
+                ctl("box_color", "Box Color", 1, "backgroundColor"),
+                slider("box_opacity", "Box Opacity", 1, "backgroundOpacity", 0.0, 100.0),
                 ctl("position", "Position", 1, "position"),
             ],
         ));
@@ -618,8 +618,8 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![
                 ctl("heading", "Heading", 1, "text"),
                 ctl("credits", "Credits", 2, "text"),
-                ctl("font", "Font", 2, "font"),
-                ctl("color", "Text Color", 2, "fill_color"),
+                ctl("font", "Font", 2, "fontFamily"),
+                ctl("color", "Text Color", 2, "fillColor"),
             ],
         );
         t.graphic.roll = Roll { mode: RollMode::Roll, start_off_screen: true, end_off_screen: true, ..Default::default() };
@@ -628,16 +628,16 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
     // Callout: a label on a box with a pointer that follows it.
     {
         let mut label = text(1, "Label", "Look here", (1260.0, 380.0), 48.0, "SemiBold");
-        set(&mut label, "fill_color", rgb(0xffffff));
+        set(&mut label, "fillColor", rgb(0xffffff));
         set(&mut label, "background", ParamValue::Bool(true));
-        set(&mut label, "background_color", rgb(0xdc2626));
-        set(&mut label, "background_opacity", ParamValue::Float(100.0));
-        set(&mut label, "background_size", ParamValue::Float(18.0));
-        set(&mut label, "background_radius", ParamValue::Float(6.0));
+        set(&mut label, "backgroundColor", rgb(0xdc2626));
+        set(&mut label, "backgroundOpacity", ParamValue::Float(100.0));
+        set(&mut label, "backgroundSize", ParamValue::Float(18.0));
+        set(&mut label, "backgroundRadius", ParamValue::Float(6.0));
         let mut dot = shape(2, "Pointer", 1, (1200.0, 470.0), (34.0, 34.0), 0xdc2626);
         set(&mut dot, "stroke", ParamValue::Bool(true));
-        set(&mut dot, "stroke_color", rgb(0xffffff));
-        set(&mut dot, "stroke_width", ParamValue::Float(5.0));
+        set(&mut dot, "strokeColor", rgb(0xffffff));
+        set(&mut dot, "strokeWidth", ParamValue::Float(5.0));
         pin(&mut dot, 1, [true, true, false, false], [-60.0, 55.0, 0.0, 0.0]);
         v.push(builtin(
             "callout-pointer",
@@ -648,8 +648,8 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![dot, label],
             vec![
                 ctl("label", "Label", 1, "text"),
-                ctl("color", "Color", 1, "background_color"),
-                ctl("pointer", "Pointer Color", 2, "fill_color"),
+                ctl("color", "Color", 1, "backgroundColor"),
+                ctl("pointer", "Pointer Color", 2, "fillColor"),
                 ctl("position", "Position", 1, "position"),
             ],
         ));
@@ -657,7 +657,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
     // Callout: a pill-shaped tag around its text, with a status dot.
     {
         let mut tag = shape(1, "Tag", 0, (300.0, 140.0), (300.0, 70.0), 0x0f172a);
-        set(&mut tag, "corner_radius", ParamValue::Float(35.0));
+        set(&mut tag, "cornerRadius", ParamValue::Float(35.0));
         set(&mut tag, "opacity", ParamValue::Float(88.0));
         pin(&mut tag, 2, [true; 4], [-70.0, -18.0, 30.0, 18.0]);
         let mut dot = shape(3, "Dot", 1, (190.0, 140.0), (22.0, 22.0), 0x22c55e);
@@ -673,8 +673,8 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![tag, dot, label],
             vec![
                 ctl("text", "Text", 2, "text"),
-                ctl("tag_color", "Tag Color", 1, "fill_color"),
-                ctl("dot_color", "Dot Color", 3, "fill_color"),
+                ctl("tag_color", "Tag Color", 1, "fillColor"),
+                ctl("dot_color", "Dot Color", 3, "fillColor"),
                 ctl("show_dot", "Show Dot", 3, "enabled"),
             ],
         ));
@@ -690,9 +690,9 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             "Medium",
         );
         set(&mut line, "background", ParamValue::Bool(true));
-        set(&mut line, "background_color", rgb(0x111827));
-        set(&mut line, "background_opacity", ParamValue::Float(85.0));
-        set(&mut line, "background_size", ParamValue::Float(14.0));
+        set(&mut line, "backgroundColor", rgb(0x111827));
+        set(&mut line, "backgroundOpacity", ParamValue::Float(85.0));
+        set(&mut line, "backgroundSize", ParamValue::Float(14.0));
         let mut t = builtin(
             "ticker-crawl",
             "Ticker – Crawl",
@@ -702,8 +702,8 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             vec![line],
             vec![
                 ctl("text", "Text", 1, "text"),
-                ctl("text_color", "Text Color", 1, "fill_color"),
-                ctl("bar_color", "Bar Color", 1, "background_color"),
+                ctl("text_color", "Text Color", 1, "fillColor"),
+                ctl("bar_color", "Bar Color", 1, "backgroundColor"),
             ],
         );
         t.graphic.roll = Roll { mode: RollMode::CrawlLeft, start_off_screen: true, end_off_screen: true, ..Default::default() };
@@ -770,7 +770,7 @@ mod tests {
         let ParamValue::Vec2(p) = tall[0].params["position"].value else { panic!() };
         assert!((p.x - 540.0).abs() < 1e-9 && (p.y - (520.0 * 0.5625 + (1920.0 - 1080.0 * 0.5625) / 2.0)).abs() < 1e-9);
         assert_eq!(slug("My Lower Third!"), "my-lower-third");
-        assert_eq!(ControlKind::for_param("background_opacity"), ControlKind::Slider);
+        assert_eq!(ControlKind::for_param("backgroundOpacity"), ControlKind::Slider);
         assert_eq!(ControlKind::for_param("shadow"), ControlKind::Checkbox);
     }
 }

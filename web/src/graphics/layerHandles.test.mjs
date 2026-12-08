@@ -51,7 +51,7 @@ function layer({ clip = 1, index = 0, kind = 'shape', local, position, anchor = 
     kind,
     quad: [at(local[0], local[1]), at(local[2], local[1]), at(local[2], local[3]), at(local[0], local[3])],
     scale: Math.sqrt(Math.abs(toSequence[0] * toSequence[3] - toSequence[1] * toSequence[2])),
-    ...(kind === 'text' ? { text: 'Hello', size: 60, vertical: false, paragraph: false, ...text } : {}),
+    ...(kind === 'text' ? { text: 'Hello', fontSize: 60, vertical: false, paragraph: false, ...text } : {}),
     frame: parseLayerFrame({ local, toSequence, canvas, transform: { position, anchor, scale }, ...(kind === 'text' ? { box: text.box ?? [0, 0], overflow: text.overflow ?? false } : {}) }),
   }
 }
@@ -116,16 +116,16 @@ test('HandleDrag::props for paragraph text: Resize the box, the opposite side ke
   const tall = box({ box: [300, 100] })
   const corner = handleDrag(tall, 2, { x: 400, y: 800 }, { x: 450, y: 820 })
   assert.equal(corner.kind, 'resize')
-  close(dragProps(corner, tall, 2), { box_width: 350, box_height: 120, anchor: [0, 0] }, 'bottom-right corner')
+  close(dragProps(corner, tall, 2), { boxWidth: 350, boxHeight: 120, anchor: [0, 0] }, 'bottom-right corner')
   // The top-left corner moves the box's origin: the anchor point is renumbered to stay on its spot.
-  close(dragProps(handleDrag(tall, 0, { x: 100, y: 700 }, { x: 140, y: 710 }), tall, 0), { box_width: 260, box_height: 90, anchor: [-40, -10] }, 'top-left corner')
+  close(dragProps(handleDrag(tall, 0, { x: 100, y: 700 }, { x: 140, y: 710 }), tall, 0), { boxWidth: 260, boxHeight: 90, anchor: [-40, -10] }, 'top-left corner')
   close(dragQuad(handleDrag(tall, 0, { x: 100, y: 700 }, { x: 140, y: 710 }), tall), [{ x: 140, y: 710 }, { x: 400, y: 710 }, { x: 400, y: 800 }, { x: 140, y: 800 }], 'resized quad')
   // Never smaller than half the font size (60): the box does not flip.
-  close(dragProps(handleDrag(tall, 2, { x: 400, y: 800 }, { x: 0, y: 0 }), tall, 2), { box_width: 30, box_height: 30, anchor: [0, 0] }, 'smallest box')
+  close(dragProps(handleDrag(tall, 2, { x: 400, y: 800 }, { x: 0, y: 0 }), tall, 2), { boxWidth: 30, boxHeight: 30, anchor: [0, 0] }, 'smallest box')
   // A box with no height is as tall as its text: a side handle sets only its width.
   const free = box({ box: [300, 0] })
-  close(dragProps(handleDrag(free, 5, { x: 400, y: 750 }, { x: 420, y: 750 }), free, 5), { box_width: 320, anchor: [0, 0] }, 'right edge, no height')
-  close(dragProps(handleDrag(free, 6, { x: 250, y: 800 }, { x: 250, y: 830 }), free, 6), { box_width: 300, box_height: 130, anchor: [0, 0] }, 'bottom edge sets a height')
+  close(dragProps(handleDrag(free, 5, { x: 400, y: 750 }, { x: 420, y: 750 }), free, 5), { boxWidth: 320, anchor: [0, 0] }, 'right edge, no height')
+  close(dragProps(handleDrag(free, 6, { x: 250, y: 800 }, { x: 250, y: 830 }), free, 6), { boxWidth: 300, boxHeight: 130, anchor: [0, 0] }, 'bottom edge sets a height')
 })
 
 test('a move is the screen offset through the inverse of the canvas transform, as upstream', () => {
@@ -214,14 +214,14 @@ test('every handle of every kind, table-driven: the props each of the 8 handles 
   // Paragraph text in a 300 x 100 box at 100, 700: each handle moves its own sides by 20 across and 10 down.
   const paragraph = layerView(layer({ kind: 'text', local: [0, 0, 300, 100], position: [100, 700], text: { paragraph: true, box: [300, 100] } }), ONE)
   const paragraphRows = [
-    [0, { x: 100, y: 700 }, { x: 80, y: 690 }, { box_width: 320, box_height: 110, anchor: [20, 10] }],
-    [1, { x: 400, y: 700 }, { x: 420, y: 690 }, { box_width: 320, box_height: 110, anchor: [0, 10] }],
-    [2, { x: 400, y: 800 }, { x: 420, y: 810 }, { box_width: 320, box_height: 110, anchor: [0, 0] }],
-    [3, { x: 100, y: 800 }, { x: 80, y: 810 }, { box_width: 320, box_height: 110, anchor: [20, 0] }],
-    [4, { x: 250, y: 700 }, { x: 250, y: 690 }, { box_width: 300, box_height: 110, anchor: [0, 10] }],
-    [5, { x: 400, y: 750 }, { x: 420, y: 750 }, { box_width: 320, box_height: 100, anchor: [0, 0] }],
-    [6, { x: 250, y: 800 }, { x: 250, y: 810 }, { box_width: 300, box_height: 110, anchor: [0, 0] }],
-    [7, { x: 100, y: 750 }, { x: 80, y: 750 }, { box_width: 320, box_height: 100, anchor: [20, 0] }],
+    [0, { x: 100, y: 700 }, { x: 80, y: 690 }, { boxWidth: 320, boxHeight: 110, anchor: [20, 10] }],
+    [1, { x: 400, y: 700 }, { x: 420, y: 690 }, { boxWidth: 320, boxHeight: 110, anchor: [0, 10] }],
+    [2, { x: 400, y: 800 }, { x: 420, y: 810 }, { boxWidth: 320, boxHeight: 110, anchor: [0, 0] }],
+    [3, { x: 100, y: 800 }, { x: 80, y: 810 }, { boxWidth: 320, boxHeight: 110, anchor: [20, 0] }],
+    [4, { x: 250, y: 700 }, { x: 250, y: 690 }, { boxWidth: 300, boxHeight: 110, anchor: [0, 10] }],
+    [5, { x: 400, y: 750 }, { x: 420, y: 750 }, { boxWidth: 320, boxHeight: 100, anchor: [0, 0] }],
+    [6, { x: 250, y: 800 }, { x: 250, y: 810 }, { boxWidth: 300, boxHeight: 110, anchor: [0, 0] }],
+    [7, { x: 100, y: 750 }, { x: 80, y: 750 }, { boxWidth: 320, boxHeight: 100, anchor: [20, 0] }],
   ]
   for (const [label, view, kind, rows] of [['shape', shape, 'stretch', shapeRows], ['point text', point, 'scale', pointRows], ['paragraph text', paragraph, 'resize', paragraphRows]]) {
     assert.equal(rows.length, 8, label)

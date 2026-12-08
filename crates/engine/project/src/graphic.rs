@@ -65,27 +65,27 @@ fn appearance() -> Vec<ParamDef> {
     const A: &str = "Appearance";
     vec![
         bo("fill", "Fill", true, A),
-        co("fill_color", "Fill Color", [1.0, 1.0, 1.0, 1.0], A),
+        co("fillColor", "Fill Color", [1.0, 1.0, 1.0, 1.0], A),
         bo("stroke", "Stroke", false, A),
-        co("stroke_color", "Stroke Color", [0.0, 0.0, 0.0, 1.0], A),
-        fl("stroke_width", "Stroke Width", 4.0, (0.0, 1000.0), (0.0, 100.0), "", A),
-        chc("stroke_type", "Stroke Type", STROKE_OPTS, 0, A),
+        co("strokeColor", "Stroke Color", [0.0, 0.0, 0.0, 1.0], A),
+        fl("strokeWidth", "Stroke Width", 4.0, (0.0, 1000.0), (0.0, 100.0), "", A),
+        chc("strokeType", "Stroke Type", STROKE_OPTS, 0, A),
         bo("stroke2", "Stroke 2", false, A),
-        co("stroke2_color", "Stroke 2 Color", [1.0, 0.85, 0.2, 1.0], A),
-        fl("stroke2_width", "Stroke 2 Width", 10.0, (0.0, 1000.0), (0.0, 100.0), "", A),
-        chc("stroke2_type", "Stroke 2 Type", STROKE_OPTS, 0, A),
+        co("stroke2Color", "Stroke 2 Color", [1.0, 0.85, 0.2, 1.0], A),
+        fl("stroke2Width", "Stroke 2 Width", 10.0, (0.0, 1000.0), (0.0, 100.0), "", A),
+        chc("stroke2Type", "Stroke 2 Type", STROKE_OPTS, 0, A),
         bo("background", "Background", false, A),
-        co("background_color", "Background Color", [0.0, 0.0, 0.0, 1.0], A),
-        fl("background_opacity", "Background Opacity", 75.0, (0.0, 100.0), (0.0, 100.0), "%", A),
-        fl("background_size", "Background Size", 12.0, (0.0, 1000.0), (0.0, 100.0), "", A),
-        fl("background_radius", "Background Corner Radius", 0.0, (0.0, 1000.0), (0.0, 100.0), "", A),
+        co("backgroundColor", "Background Color", [0.0, 0.0, 0.0, 1.0], A),
+        fl("backgroundOpacity", "Background Opacity", 75.0, (0.0, 100.0), (0.0, 100.0), "%", A),
+        fl("backgroundSize", "Background Size", 12.0, (0.0, 1000.0), (0.0, 100.0), "", A),
+        fl("backgroundRadius", "Background Corner Radius", 0.0, (0.0, 1000.0), (0.0, 100.0), "", A),
         bo("shadow", "Shadow", false, A),
-        co("shadow_color", "Shadow Color", [0.0, 0.0, 0.0, 1.0], A),
-        fl("shadow_opacity", "Shadow Opacity", 75.0, (0.0, 100.0), (0.0, 100.0), "%", A),
-        p("shadow_angle", "Shadow Angle", ParamKind::Angle, ParamValue::Float(135.0), true, A),
-        fl("shadow_distance", "Shadow Distance", 10.0, (0.0, 1000.0), (0.0, 100.0), "", A),
-        fl("shadow_size", "Shadow Size", 0.0, (0.0, 1000.0), (0.0, 100.0), "", A),
-        fl("shadow_blur", "Shadow Blur", 40.0, (0.0, 1000.0), (0.0, 200.0), "", A),
+        co("shadowColor", "Shadow Color", [0.0, 0.0, 0.0, 1.0], A),
+        fl("shadowOpacity", "Shadow Opacity", 75.0, (0.0, 100.0), (0.0, 100.0), "%", A),
+        p("shadowAngle", "Shadow Angle", ParamKind::Angle, ParamValue::Float(135.0), true, A),
+        fl("shadowDistance", "Shadow Distance", 10.0, (0.0, 1000.0), (0.0, 100.0), "", A),
+        fl("shadowSize", "Shadow Size", 0.0, (0.0, 1000.0), (0.0, 100.0), "", A),
+        fl("shadowBlur", "Shadow Blur", 40.0, (0.0, 1000.0), (0.0, 200.0), "", A),
     ]
 }
 
@@ -119,21 +119,21 @@ pub(crate) fn layer_defs() -> Vec<EffectDef> {
             vec![
                 tx("name", "Layer Name", "", false, ""),
                 tx("text", "Source Text", "", true, ""),
-                tx("font", "Font", "Inter", false, X),
-                tx("font_style", "Font Style", "Regular", false, X),
-                fl("size", "Font Size", 100.0, (1.0, 2000.0), (6.0, 400.0), "", X),
+                tx("fontFamily", "Font", "Inter", false, X),
+                tx("fontStyle", "Font Style", "Regular", false, X),
+                fl("fontSize", "Font Size", 100.0, (1.0, 2000.0), (6.0, 400.0), "", X),
                 chc("align", "Alignment", ALIGN_OPTS, 0, X),
                 fl("tracking", "Tracking", 0.0, (-1000.0, 10_000.0), (-200.0, 1000.0), "", X),
                 bo("kerning", "Metrics Kerning", true, X),
                 bo("ligatures", "Ligatures", true, X),
                 fl("leading", "Leading", 0.0, (-5000.0, 5000.0), (-100.0, 400.0), "", X),
-                fl("baseline_shift", "Baseline Shift", 0.0, (-5000.0, 5000.0), (-100.0, 100.0), "", X),
-                bo("faux_bold", "Faux Bold", false, X),
-                bo("faux_italic", "Faux Italic", false, X),
+                fl("baselineShift", "Baseline Shift", 0.0, (-5000.0, 5000.0), (-100.0, 100.0), "", X),
+                bo("fauxBold", "Faux Bold", false, X),
+                bo("fauxItalic", "Faux Italic", false, X),
                 chc("caps", "Capitalisation", CAPS_OPTS, 0, X),
                 bo("underline", "Underline", false, X),
-                fl("box_width", "Text Box Width", 0.0, (0.0, 100_000.0), (0.0, 3840.0), "", X),
-                fl("box_height", "Text Box Height", 0.0, (0.0, 100_000.0), (0.0, 2160.0), "", X),
+                fl("boxWidth", "Text Box Width", 0.0, (0.0, 100_000.0), (0.0, 3840.0), "", X),
+                fl("boxHeight", "Text Box Height", 0.0, (0.0, 100_000.0), (0.0, 2160.0), "", X),
                 bo("vertical", "Vertical Text", false, X),
             ],
         ),
@@ -145,7 +145,7 @@ pub(crate) fn layer_defs() -> Vec<EffectDef> {
                 chc("shape", "Shape", SHAPE_OPTS, 0, S),
                 p("size", "Size", ParamKind::Point, ParamValue::Vec2(Vec2::new(400.0, 200.0)), true, S),
                 fl("sides", "Polygon Sides", 6.0, (3.0, 64.0), (3.0, 16.0), "", S),
-                fl("corner_radius", "Corner Radius", 0.0, (0.0, 10_000.0), (0.0, 200.0), "", S),
+                fl("cornerRadius", "Corner Radius", 0.0, (0.0, 10_000.0), (0.0, 200.0), "", S),
                 p("points", "Path Points", ParamKind::Curve { hue: false }, ParamValue::Curve(vec![]), false, S),
             ],
         ),
@@ -283,21 +283,21 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
             TextProps {
                 text,
                 runs,
-                font: ss(e, "font", t),
-                style: ss(e, "font_style", t),
-                size: ff(e, "size", t).max(0.1),
+                font: ss(e, "fontFamily", t),
+                style: ss(e, "fontStyle", t),
+                size: ff(e, "fontSize", t).max(0.1),
                 align: ch(e, "align", t),
                 tracking: ff(e, "tracking", t),
                 kerning: bb(e, "kerning", t),
                 ligatures: bb(e, "ligatures", t),
                 leading: ff(e, "leading", t),
-                baseline_shift: ff(e, "baseline_shift", t),
-                faux_bold: bb(e, "faux_bold", t),
-                faux_italic: bb(e, "faux_italic", t),
+                baseline_shift: ff(e, "baselineShift", t),
+                faux_bold: bb(e, "fauxBold", t),
+                faux_italic: bb(e, "fauxItalic", t),
                 caps: ch(e, "caps", t),
                 underline: bb(e, "underline", t),
-                box_width: ff(e, "box_width", t).max(0.0),
-                box_height: ff(e, "box_height", t).max(0.0),
+                box_width: ff(e, "boxWidth", t).max(0.0),
+                box_height: ff(e, "boxHeight", t).max(0.0),
                 vertical: bb(e, "vertical", t),
             }
         }),
@@ -307,30 +307,30 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
                 shape: ch(e, "shape", t),
                 size: (sz.x.max(0.0) as f32, sz.y.max(0.0) as f32),
                 sides: ff(e, "sides", t).round().clamp(3.0, 64.0) as u32,
-                corner_radius: ff(e, "corner_radius", t).max(0.0),
+                corner_radius: ff(e, "cornerRadius", t).max(0.0),
                 points: val(e, "points", t).as_curve().map(<[_]>::to_vec).unwrap_or_default(),
             })
         }
         _ => return None,
     };
     let mut strokes = Vec::new();
-    for (on, c, w, k) in [("stroke", "stroke_color", "stroke_width", "stroke_type"), ("stroke2", "stroke2_color", "stroke2_width", "stroke2_type")] {
+    for (on, c, w, k) in [("stroke", "strokeColor", "strokeWidth", "strokeType"), ("stroke2", "stroke2Color", "stroke2Width", "stroke2Type")] {
         if bb(e, on, t) && ff(e, w, t) > 0.0 {
             strokes.push((cc(e, c, t), ff(e, w, t), ch(e, k, t)));
         }
     }
     let background = bb(e, "background", t).then(|| {
-        let mut c = cc(e, "background_color", t);
-        c[3] *= (ff(e, "background_opacity", t) / 100.0).clamp(0.0, 1.0);
-        (c, ff(e, "background_size", t).max(0.0), ff(e, "background_radius", t).max(0.0))
+        let mut c = cc(e, "backgroundColor", t);
+        c[3] *= (ff(e, "backgroundOpacity", t) / 100.0).clamp(0.0, 1.0);
+        (c, ff(e, "backgroundSize", t).max(0.0), ff(e, "backgroundRadius", t).max(0.0))
     });
     let shadow = bb(e, "shadow", t).then(|| {
-        let mut c = cc(e, "shadow_color", t);
-        c[3] *= (ff(e, "shadow_opacity", t) / 100.0).clamp(0.0, 1.0);
+        let mut c = cc(e, "shadowColor", t);
+        c[3] *= (ff(e, "shadowOpacity", t) / 100.0).clamp(0.0, 1.0);
         // 135° casts the shadow down and to the right.
-        let a = (ff(e, "shadow_angle", t) - 90.0).to_radians();
-        let d = ff(e, "shadow_distance", t);
-        Shadow { color: c, offset: (a.cos() * d, a.sin() * d), size: ff(e, "shadow_size", t).max(0.0), blur: ff(e, "shadow_blur", t).max(0.0) }
+        let a = (ff(e, "shadowAngle", t) - 90.0).to_radians();
+        let d = ff(e, "shadowDistance", t);
+        Shadow { color: c, offset: (a.cos() * d, a.sin() * d), size: ff(e, "shadowSize", t).max(0.0), blur: ff(e, "shadowBlur", t).max(0.0) }
     });
     let pos = vv(e, "position", t);
     let position = if pos.x.is_nan() || pos.y.is_nan() { Vec2::new(frame.0 as f64 / 2.0, frame.1 as f64 / 2.0) } else { pos };
@@ -342,7 +342,7 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
         uid: e.layer.as_ref().map_or(0, |x| x.uid),
         pin: e.layer.as_ref().and_then(|x| x.pin.clone()).filter(|p| p.any()),
         content,
-        appearance: Appearance { fill: bb(e, "fill", t).then(|| cc(e, "fill_color", t)), strokes, background, shadow },
+        appearance: Appearance { fill: bb(e, "fill", t).then(|| cc(e, "fillColor", t)), strokes, background, shadow },
         transform: LayerTransform {
             position,
             anchor: vv(e, "anchor", t),
@@ -391,7 +391,7 @@ pub fn new_text_layer(text: &str, position: Vec2, size: f64) -> EffectInstance {
     let mut e = layer_instance(TEXT_LAYER);
     set(&mut e, "text", ParamValue::Text(text.into()));
     set(&mut e, "position", ParamValue::Vec2(position));
-    set(&mut e, "size", ParamValue::Float(size));
+    set(&mut e, "fontSize", ParamValue::Float(size));
     e
 }
 
@@ -405,7 +405,7 @@ pub fn new_vertical_text_layer(text: &str, position: Vec2, size: f64) -> EffectI
 /// Reset a layer's parameters to their defaults, keeping its content (name, text, shape kind,
 /// geometry and path) — Graphics ▸ Reset All Parameters.
 pub fn reset_layer_params(e: &mut EffectInstance) {
-    const KEEP: &[&str] = &["name", "text", "shape", "size", "sides", "points", "vertical", "box_width", "box_height"];
+    const KEEP: &[&str] = &["name", "text", "shape", "size", "sides", "points", "vertical", "boxWidth", "boxHeight"];
     let Some(def) = crate::effect::find_effect(&e.effect) else { return };
     let mut fresh = def.instance();
     for k in KEEP {
@@ -424,7 +424,7 @@ pub fn new_shape_layer(shape: u32, position: Vec2, size: Vec2, points: Vec<[f64;
     set(&mut e, "size", ParamValue::Vec2(size));
     set(&mut e, "points", ParamValue::Curve(points));
     // shapes default to a red fill (a new shape has a coloured fill)
-    set(&mut e, "fill_color", ParamValue::Color([0.85, 0.2, 0.25, 1.0]));
+    set(&mut e, "fillColor", ParamValue::Color([0.85, 0.2, 0.25, 1.0]));
     e
 }
 
@@ -455,7 +455,7 @@ mod tests {
     #[test]
     fn layers_round_trip_and_evaluate() {
         let mut e = new_text_layer("Hello", Vec2::new(100.0, 200.0), 72.0);
-        e.params.get_mut("fill_color").unwrap().value = ParamValue::Color([1.0, 0.0, 0.0, 1.0]);
+        e.params.get_mut("fillColor").unwrap().value = ParamValue::Color([1.0, 0.0, 0.0, 1.0]);
         let json = serde_json::to_string(&e).unwrap();
         let back: EffectInstance = serde_json::from_str(&json).unwrap();
         assert_eq!(back, e);

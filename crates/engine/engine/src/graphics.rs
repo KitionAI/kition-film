@@ -182,34 +182,13 @@ fn add_layer(s: &mut Session, clip: ClipId, mut layer: kition_film_project::Effe
     })
 }
 
-/// Map friendly property names to parameter ids.
-fn param_id(k: &str) -> &str {
-    match k {
-        "fontSize" => "size",
-        "fontStyle" | "style" => "font_style",
-        "fillColor" | "color" => "fill_color",
-        "strokeColor" => "stroke_color",
-        "strokeWidth" => "stroke_width",
-        "backgroundColor" => "background_color",
-        "shadowColor" => "shadow_color",
-        "baselineShift" => "baseline_shift",
-        "fauxBold" => "faux_bold",
-        "fauxItalic" => "faux_italic",
-        "boxWidth" => "box_width",
-        "boxHeight" => "box_height",
-        "anchorPoint" => "anchor",
-        "cornerRadius" => "corner_radius",
-        other => other,
-    }
-}
-
 /// JSON value for a property; a choice is its option's word (`center`, `smallCaps`, `ellipse`).
 pub(crate) fn to_param(template: &ParamValue, id: &str, v: &Value) -> Option<ParamValue> {
     if let (ParamValue::Choice(_), Value::String(word)) = (template, v) {
         let opts: &[&str] = match id {
             "align" => graphic::ALIGN_OPTS,
             "caps" => graphic::CAPS_OPTS,
-            "stroke_type" | "stroke2_type" => graphic::STROKE_OPTS,
+            "strokeType" | "stroke2Type" => graphic::STROKE_OPTS,
             "shape" => SHAPE_OPTS,
             _ => &[],
         };
@@ -236,7 +215,7 @@ fn apply_props(e: &mut EffectInstance, props: &serde_json::Map<String, Value>, m
             e.enabled = v.as_bool().unwrap_or(true);
             continue;
         }
-        let id = param_id(k);
+        let id = k.as_str();
         let prm = param_entry(e, id).ok_or_else(|| bad("graphics.set", format!("no property `{k}`")))?;
         let pv = to_param(&prm.value, id, v).ok_or_else(|| bad("graphics.set", format!("`{k}`: value has the wrong type")))?;
         let old = prm.value_at(mt);
@@ -307,8 +286,8 @@ fn set_text_type(s: &mut Session, p: &Value) -> Result<Value> {
         let w = (widest.ceil() + 1.0).clamp(1.0, 100_000.0);
         let boxed = text_layout(&graphic::TextProps { box_width: w, box_height: 0.0, ..tp.clone() });
         let h = (boxed.bounds[3].ceil() + 1.0).clamp(1.0, 100_000.0);
-        props.insert("box_width".into(), json!(w));
-        props.insert("box_height".into(), json!(h));
+        props.insert("boxWidth".into(), json!(w));
+        props.insert("boxHeight".into(), json!(h));
         (origin_x(w), boxed.lines.first().map_or(0.0, |l| l.baseline))
     } else {
         // every line, also those the box hides
@@ -324,8 +303,8 @@ fn set_text_type(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         props.insert("text".into(), json!(text));
-        props.insert("box_width".into(), json!(0.0));
-        props.insert("box_height".into(), json!(0.0));
+        props.insert("boxWidth".into(), json!(0.0));
+        props.insert("boxHeight".into(), json!(0.0));
         (-origin_x(tp.box_width), -all.lines.first().map_or(0.0, |l| l.baseline))
     };
     s.edit_sequence("Text Layer Type", |q, _, _| {
@@ -890,15 +869,15 @@ pub fn commands() -> Vec<CommandSpec> {
                 let vertical = p.get("vertical").and_then(Value::as_bool) == Some(true);
                 let mut layer = if vertical { graphic::new_vertical_text_layer(&text, pos, size) } else { new_text_layer(&text, pos, size) };
                 if let Some(b) = vec2_p(p, "box").filter(|_| !vertical) {
-                    for (id, v) in [("box_width", b.x), ("box_height", b.y)] {
+                    for (id, v) in [("boxWidth", b.x), ("boxHeight", b.y)] {
                         layer.params.insert(id.into(), Param::new(ParamValue::Float(v.clamp(1.0, 100_000.0))));
                     }
                 }
                 layer.params.insert("ligatures".into(), Param::new(ParamValue::Bool(gp.ligatures)));
                 if !gp.default_font.trim().is_empty() {
-                    layer.params.insert("font".into(), Param::new(ParamValue::Text(gp.default_font.trim().into())));
+                    layer.params.insert("fontFamily".into(), Param::new(ParamValue::Text(gp.default_font.trim().into())));
                 }
-                for (k, id) in [("fontFamily", "font"), ("fontStyle", "font_style")] {
+                for (k, id) in [("fontFamily", "fontFamily"), ("fontStyle", "fontStyle")] {
                     if let Some(v) = str_p(p, k) {
                         layer.params.insert(id.into(), Param::new(ParamValue::Text(v.into())));
                     }
@@ -991,7 +970,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Set Graphic Properties",
             &[],
             None,
-            r##"{"clip":id?,"layer":n|name?,"props":{"font":"Inter","font_style":"Bold","size":120,"align":"center","tracking":50,"leading":0,"fill_color":kdm.Color,"stroke":true,"stroke_width":6,"background":true,"shadow":true,"position":[x,y],"scale":100,"rotation":0,"opacity":100,…},"time":ticks?}"##,
+            r##"{"clip":id?,"layer":n|name?,"props":{"fontFamily":"Inter","fontStyle":"Bold","fontSize":120,"align":"center","tracking":50,"leading":0,"fillColor":kdm.Color,"stroke":true,"strokeWidth":6,"background":true,"shadow":true,"position":[x,y],"scale":100,"rotation":0,"opacity":100,…},"time":ticks?}"##,
             has_graphic,
             |s, p| {
                 let clip = target_clip(s, p).ok_or_else(|| bad("graphics.set", "no graphic clip"))?;

@@ -22,7 +22,7 @@ export type GraphicLayer = {
   scale: number
   text?: string
   /** The font size, in layer pixels. */
-  size?: number
+  fontSize?: number
   vertical?: boolean
   paragraph?: boolean
   /** What the handles need (`layerHandles.ts`): its box, maps, and transform; null when the engine did not give them. */
@@ -156,7 +156,7 @@ export function editBox(layer: GraphicLayer, view: CanvasView) {
   const corners = layer.quad.map(([x, y]) => toCanvas(view, { x, y }))
   const left = Math.min(...corners.map((corner) => corner.x))
   const top = Math.min(...corners.map((corner) => corner.y))
-  const fontSize = (layer.size ?? 100) * layer.scale * view.zoom
+  const fontSize = (layer.fontSize ?? 100) * layer.scale * view.zoom
   const width = Math.max(Math.max(...corners.map((corner) => corner.x)) - left, fontSize * 0.5)
   const height = Math.max(Math.max(...corners.map((corner) => corner.y)) - top, fontSize)
   return { left, top, width, height, fontSize }
@@ -181,7 +181,7 @@ export function parseGraphicLayers(text: string): GraphicLayers {
       kind: row.kind === 'text' ? 'text' : 'shape',
       quad: row.quad as Array<[number, number]>,
       scale: typeof row.scale === 'number' && row.scale > 0 ? row.scale : 1,
-      ...(row.kind === 'text' ? { text: typeof row.text === 'string' ? row.text : '', size: typeof row.size === 'number' ? row.size : 100, vertical: row.vertical === true, paragraph: row.paragraph === true } : {}),
+      ...(row.kind === 'text' ? { text: typeof row.text === 'string' ? row.text : '', fontSize: typeof row.fontSize === 'number' ? row.fontSize : 100, vertical: row.vertical === true, paragraph: row.paragraph === true } : {}),
       frame: parseLayerFrame(row),
     })
   }

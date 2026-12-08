@@ -688,7 +688,7 @@ export function useProgramGraphics(options: Options) {
   const startEdit = useCallback(
     (layer: GraphicLayer) => {
       sessions.current += 1
-      setEditing({ session: sessions.current, clip: layer.clip, layer: layer.layer, text: layer.text ?? '', at: { x: layer.quad[0][0], y: layer.quad[0][1] }, size: layer.size ?? 100, vertical: layer.vertical ?? false, since: asked.current })
+      setEditing({ session: sessions.current, clip: layer.clip, layer: layer.layer, text: layer.text ?? '', at: { x: layer.quad[0][0], y: layer.quad[0][1] }, size: layer.fontSize ?? 100, vertical: layer.vertical ?? false, since: asked.current })
       draw()
       void run('graphics.selectLayer', { clip: layer.clip, layers: [layer.layer] })
     },
@@ -732,7 +732,7 @@ export function useProgramGraphics(options: Options) {
     // The layer is selected either way; its field opens only where the picture shows it.
     if (!shown) throw new Error(latest.current.textNotShown)
     sessions.current += 1
-    setEditing({ session: sessions.current, clip, layer, text: shown.text ?? pick.text ?? '', at: { x: shown.quad[0][0], y: shown.quad[0][1] }, size: shown.size ?? 100, vertical: shown.vertical ?? false, since: asked.current, selectAll: true })
+    setEditing({ session: sessions.current, clip, layer, text: shown.text ?? pick.text ?? '', at: { x: shown.quad[0][0], y: shown.quad[0][1] }, size: shown.fontSize ?? 100, vertical: shown.vertical ?? false, since: asked.current, selectAll: true })
     draw()
     return { clip, layer }
   }, [draw, readNow, run, setEditing])
@@ -753,7 +753,7 @@ export function useProgramGraphics(options: Options) {
       const typed = typedEarly.current.get(session) ?? ''
       typedEarly.current.delete(session)
       const text = (layer.text ?? '') + typed
-      setEditing({ ...edit, clip: layer.clip, layer: layer.layer, text, at: { x: layer.quad[0][0], y: layer.quad[0][1] }, size: layer.size ?? edit.size, vertical: layer.vertical ?? false, since: asked.current })
+      setEditing({ ...edit, clip: layer.clip, layer: layer.layer, text, at: { x: layer.quad[0][0], y: layer.quad[0][1] }, size: layer.fontSize ?? edit.size, vertical: layer.vertical ?? false, since: asked.current })
       const element = field.current
       if (element) {
         element.value = text

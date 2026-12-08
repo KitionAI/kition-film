@@ -210,8 +210,8 @@ fn template_export_install_apply_round_trip() {
             json!({"clip": c.0, "name": "Show Lower Third", "category": "Lower Thirds", "controls": [
                 {"layer": 1, "param": "text", "name": "Headline"},
                 {"layer": "Subhead", "param": "text", "name": "Subhead"},
-                {"layer": 0, "param": "fill_color", "name": "Box Color"},
-                {"layer": 1, "param": "size", "name": "Headline Size", "min": 20, "max": 200},
+                {"layer": 0, "param": "fillColor", "name": "Box Color"},
+                {"layer": 1, "param": "fontSize", "name": "Headline Size", "min": 20, "max": 200},
                 {"layer": 2, "param": "enabled", "name": "Show Subhead"},
             ]}),
         )
@@ -479,8 +479,8 @@ fn source_graphics_share_edits() {
     assert_eq!(texts(&s, c2), vec!["Shared"]);
     s.execute("graphics.setText", json!({"clip": c2.0, "text": "Edited once"})).unwrap();
     assert_eq!(texts(&s, c), vec!["Edited once"], "the other instance follows");
-    s.execute("graphics.set", json!({"clip": c.0, "props": {"size": 60}})).unwrap();
-    let size = |s: &Session, cl: ClipId| item(s, cl).effects.iter().find(|e| e.effect == "graphic_text").unwrap().params["size"].value.clone();
+    s.execute("graphics.set", json!({"clip": c.0, "props": {"fontSize": 60}})).unwrap();
+    let size = |s: &Session, cl: ClipId| item(s, cl).effects.iter().find(|e| e.effect == "graphic_text").unwrap().params["fontSize"].value.clone();
     assert_eq!(size(&s, c2), ParamValue::Float(60.0));
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(size(&s, c2), size(&s, c), "undo restores both");

@@ -26,7 +26,7 @@ export type LayerFrame = {
   position: Pair
   anchor: Pair
   scale: Pair
-  /** A text layer's box (`box_width`, `box_height`), zero for point text; null for a shape. */
+  /** A text layer's box (`boxWidth`, `boxHeight`), zero for point text; null for a shape. */
   box: Pair | null
   /** Paragraph text its box hides (upstream's red plus). */
   overflow: boolean
@@ -207,7 +207,7 @@ export function handleDrag(v: LayerView, handle: number, start: Point, cur: Poin
     const dx = a && b ? b.x - a.x : 0
     const dy = a && b ? b.y - a.y : 0
     // The handle follows the pointer and the opposite side stays; the box does not flip.
-    const min = Math.max((v.layer.size ?? 100) * 0.5, 1)
+    const min = Math.max((v.layer.fontSize ?? 100) * 0.5, 1)
     let [x0, y0, x1, y1] = from
     if (n === 0 || n === 3 || n === 7) x0 = Math.min(x0 + dx, x1 - min)
     if (n === 1 || n === 2 || n === 5) x1 = Math.max(x1 + dx, x0 + min)
@@ -262,8 +262,8 @@ export function dragProps(drag: HandleDrag, v: LayerView, n: number): Record<str
       // The box's top-left corner is the layer's origin: when it moves, the anchor point is
       // renumbered so that it (and the position) stay on the same spot.
       const { rect, from, tall } = drag
-      const props: Record<string, unknown> = { box_width: rect[2] - rect[0], anchor: [anchor[0] - (rect[0] - from[0]), anchor[1] - (rect[1] - from[1])] }
-      if (tall) props.box_height = rect[3] - rect[1]
+      const props: Record<string, unknown> = { boxWidth: rect[2] - rect[0], anchor: [anchor[0] - (rect[0] - from[0]), anchor[1] - (rect[1] - from[1])] }
+      if (tall) props.boxHeight = rect[3] - rect[1]
       return props
     }
   }

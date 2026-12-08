@@ -538,7 +538,7 @@ pub fn description(id: &str) -> &'static str {
         "graphics.sendBackward" => "Moves the selected graphic layer one step down in paint order.",
         "graphics.sendToBack" => "Moves the selected graphic layer to the bottom of the paint order.",
         "graphics.set" => {
-            "Sets properties of graphic `layer` (default selected) in `clip`: `props` like font, size, align, tracking, leading, fill_color, stroke, background, shadow, position, scale, rotation, opacity; keyframed at `time` when animated."
+            "Sets properties of graphic `layer` (default selected) in `clip`: `props` by the layer's stored parameter ids, like fontFamily, fontStyle, fontSize, align, tracking, leading, fillColor, stroke, strokeWidth, background, shadow, position, scale, rotation, opacity; keyframed at `time` when animated."
         }
         "graphics.setCharStyle" => {
             "Styles characters `start`–`end` of a text layer with a `style` of the stored run members (`fontFamily`, `fontStyle`, `fontSize`, `fill`, `fauxBold`, `fauxItalic`, `underline`, `tracking`, `baselineShift`, `caps`: `normal`, `allCaps` or `smallCaps`); `clear` removes run styles from the range."

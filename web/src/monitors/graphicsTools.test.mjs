@@ -106,7 +106,7 @@ test('a layer is hit inside its box and 4 screen pixels around it, front-most fi
 })
 
 test('the in-place text field covers the layer on the canvas, at its font size', () => {
-  const layer = { clip: 1, layer: 0, kind: 'text', text: 'Hi', size: 100, quad: [[400, 220], [600, 220], [600, 330], [400, 330]], scale: 1 }
+  const layer = { clip: 1, layer: 0, kind: 'text', text: 'Hi', fontSize: 100, quad: [[400, 220], [600, 220], [600, 330], [400, 330]], scale: 1 }
   const view = { zoom: 0.5, x: 0, y: -60 }
   assert.deepEqual(editBox(layer, view), { left: 200, top: 140, width: 100, height: 55, fontSize: 50 })
   // A new, empty text still gets a field a caret fits in.
@@ -117,7 +117,7 @@ test('the in-place text field covers the layer on the canvas, at its font size',
 
 test('graphicLayers answers are read defensively', () => {
   assert.deepEqual(parseGraphicLayers('{"layers":[],"target":null}'), { layers: [], target: null, selected: null })
-  const read = parseGraphicLayers(JSON.stringify({ layers: [{ clip: 4, layer: 1, kind: 'text', text: 'A', size: 90, vertical: false, paragraph: true, quad: [[0, 0], [1, 0], [1, 1], [0, 1]], scale: 2 }, { clip: 4 }], target: { clip: 4, matrix: [1, 0, 0, 1, 0, 0] } }))
+  const read = parseGraphicLayers(JSON.stringify({ layers: [{ clip: 4, layer: 1, kind: 'text', text: 'A', fontSize: 90, vertical: false, paragraph: true, quad: [[0, 0], [1, 0], [1, 1], [0, 1]], scale: 2 }, { clip: 4 }], target: { clip: 4, matrix: [1, 0, 0, 1, 0, 0] } }))
   assert.equal(read.layers.length, 1, 'a row without a quad is left out')
   assert.equal(read.layers[0].paragraph, true)
   assert.deepEqual(read.target, { clip: 4, matrix: [1, 0, 0, 1, 0, 0] })

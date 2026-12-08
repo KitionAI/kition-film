@@ -71,8 +71,8 @@ impl Uses {
                 })
                 .unwrap_or("")
         };
-        let (font, style) = (text("font"), text("font_style"));
-        self.add(font, style, json!([location, "base"]), json!(effect.param("font")), json!(effect.param("font_style")));
+        let (font, style) = (text("fontFamily"), text("fontStyle"));
+        self.add(font, style, json!([location, "base"]), json!(effect.param("fontFamily")), json!(effect.param("fontStyle")));
         if let Some(extra) = &effect.layer {
             for (index, run) in extra.runs.iter().enumerate() {
                 // replace_fonts only assigns runs with an explicit font.

@@ -478,7 +478,7 @@ fn graphics_text_uses_the_text_settings() {
     let l = layer(&s);
     assert_eq!(l.params["text"].value, ParamValue::Text("\"Hi\"".into()));
     assert_eq!(l.params["ligatures"].value, ParamValue::Bool(false));
-    assert_eq!(l.params["font"].value, ParamValue::Text("JetBrains Mono".into()));
+    assert_eq!(l.params["fontFamily"].value, ParamValue::Text("JetBrains Mono".into()));
 }
 
 #[test]

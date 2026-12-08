@@ -623,7 +623,7 @@ mod tests {
     fn per_character_fill_and_size() {
         use kition_film_project::graphic_design::{CharStyle, LayerExtra, StyleRun};
         let mut e = new_text_layer("AAAA", Vec2::new(20.0, 100.0), 60.0);
-        set(&mut e, "fill_color", ParamValue::Color([1.0, 1.0, 1.0, 1.0]));
+        set(&mut e, "fillColor", ParamValue::Color([1.0, 1.0, 1.0, 1.0]));
         let red = CharStyle { fill: Some([1.0, 0.0, 0.0, 1.0]), ..Default::default() };
         e.layer = Some(Box::new(LayerExtra { runs: vec![StyleRun { start: 2, end: 4, style: red }], ..Default::default() }));
         let mut img = Image::new(400, 200);
@@ -723,13 +723,13 @@ mod tests {
     #[test]
     fn shape_appearance_layers() {
         let mut e = new_shape_layer(0, Vec2::new(100.0, 100.0), Vec2::new(80.0, 40.0), vec![]);
-        set(&mut e, "fill_color", ParamValue::Color([0.0, 0.0, 1.0, 1.0]));
+        set(&mut e, "fillColor", ParamValue::Color([0.0, 0.0, 1.0, 1.0]));
         set(&mut e, "stroke", ParamValue::Bool(true));
-        set(&mut e, "stroke_width", ParamValue::Float(6.0));
-        set(&mut e, "stroke_color", ParamValue::Color([1.0, 0.0, 0.0, 1.0]));
+        set(&mut e, "strokeWidth", ParamValue::Float(6.0));
+        set(&mut e, "strokeColor", ParamValue::Color([1.0, 0.0, 0.0, 1.0]));
         set(&mut e, "shadow", ParamValue::Bool(true));
-        set(&mut e, "shadow_distance", ParamValue::Float(20.0));
-        set(&mut e, "shadow_blur", ParamValue::Float(0.0));
+        set(&mut e, "shadowDistance", ParamValue::Float(20.0));
+        set(&mut e, "shadowBlur", ParamValue::Float(0.0));
         let mut img = Image::new(200, 200);
         render_graphic_layers(&[e], Tick::ZERO, (200, 200), &Affine::IDENTITY, &mut img);
         let p = img.get(100, 100);
@@ -748,9 +748,9 @@ mod tests {
             let mut e = new_shape_layer(2, Vec2::new(100.0, 100.0), Vec2::new(120.0, 120.0), vec![]);
             set(&mut e, "sides", ParamValue::Float(4.0));
             set(&mut e, "stroke", ParamValue::Bool(true));
-            set(&mut e, "stroke_width", ParamValue::Float(6.0));
-            set(&mut e, "stroke_type", ParamValue::Choice(kind));
-            set(&mut e, "stroke_color", ParamValue::Color([0.0, 1.0, 0.0, 1.0]));
+            set(&mut e, "strokeWidth", ParamValue::Float(6.0));
+            set(&mut e, "strokeType", ParamValue::Choice(kind));
+            set(&mut e, "strokeColor", ParamValue::Color([0.0, 1.0, 0.0, 1.0]));
             let mut img = Image::new(200, 200);
             render_graphic_layers(&[e], Tick::ZERO, (200, 200), &Affine::IDENTITY, &mut img);
             // diamond: top vertex at y = 40; probe straight below/above the right vertex (160, 100)
