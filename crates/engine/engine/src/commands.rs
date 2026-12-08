@@ -193,11 +193,8 @@ pub fn checked_u32_p(p: &Value, key: &str, cmd: &str) -> Result<Option<u32>> {
 }
 
 /// A timeline drag's `delta`: a time (ticks or `{"seconds": x}`) in the representable range.
-/// The `delta` of a trim, roll, slip, slide or rate stretch, on the nearest frame of the active
-/// sequence: these edits move edges and source points by whole frames, so their premises hold the
-/// sequence's frame rate.
-fn edit_delta(s: &Session, p: &Value) -> Tick {
-    tick_p(p, "delta").map(|delta| s.sequence_rate().snap_nearest(delta)).unwrap_or(Tick::ZERO)
+fn edit_delta(p: &Value) -> Tick {
+    tick_p(p, "delta").unwrap_or(Tick::ZERO)
 }
 
 fn edit_edge(p: &Value, command: &str) -> Result<Edge> {
@@ -2445,7 +2442,7 @@ fn build() -> Vec<CommandSpec> {
                     Some(Value::String(mode)) if mode == "ripple" => TrimMode::Ripple,
                     _ => return Err(bad("timeline.trim", "`mode` must be `regular` or `ripple`")),
                 };
-                let mut d = edit_delta(s, p);
+                let mut d = edit_delta(p);
                 // `snap`: the trimmed edge lands on the nearest marker or beat
                 let snap = crate::snap::Snap::from_params(s, p, "timeline.trim")?;
                 let mut snapped = Value::Null;
@@ -2600,13 +2597,13 @@ fn build() -> Vec<CommandSpec> {
                 clip_p(p, "left").ok_or_else(|| bad("timeline.roll", "need `left`"))?,
                 clip_p(p, "right").ok_or_else(|| bad("timeline.roll", "need `right`"))?,
             );
-            let d = edit_delta(s, p);
+            let d = edit_delta(p);
             let x = s.edit_sequence("Rolling Edit", |q, ctx, _| Ok(edit::roll(q, l, r, d, ctx)?))?;
             Ok(json!({"delta": x.0}))
         }),
         cmd!("timeline.slip", "Slip", [], None, r#"{"clip":id,"delta":ticks}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("timeline.slip", "need `clip`"))?;
-            let d = edit_delta(s, p);
+            let d = edit_delta(p);
             let clips = with_links(s, &[c]);
             s.edit_sequence("Slip", |q, ctx, _| {
                 for c in &clips {
@@ -2618,7 +2615,7 @@ fn build() -> Vec<CommandSpec> {
         }),
         cmd!("timeline.slide", "Slide", [], None, r#"{"clip":id,"delta":ticks}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("timeline.slide", "need `clip`"))?;
-            let d = edit_delta(s, p);
+            let d = edit_delta(p);
             let clips = with_links(s, &[c]);
             s.edit_sequence("Slide", |q, ctx, _| {
                 // clamp across all linked partners, then slide them by the common delta
@@ -2639,7 +2636,7 @@ fn build() -> Vec<CommandSpec> {
         cmd!("timeline.rateStretch", "Rate Stretch", [], None, r#"{"clip":id,"edge":"in|out","delta":ticks}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("timeline.rateStretch", "need `clip`"))?;
             let edge = edit_edge(p, "timeline.rateStretch")?;
-            let d = edit_delta(s, p);
+            let d = edit_delta(p);
             let clips = with_links(s, &[c]);
             let sp = s.edit_sequence("Rate Stretch", |q, ctx, _| {
                 let mut sp = 1.0;
