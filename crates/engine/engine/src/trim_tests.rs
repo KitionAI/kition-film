@@ -87,13 +87,13 @@ fn dynamic_roll_forward_is_one_undo_step() {
     assert_eq!(s.playhead(), mid.2, "the Program monitor follows the edit");
     assert_eq!(s.history.undo.len(), undo0, "no undo step while trimming");
     let info = s.execute("trim.monitor", json!({})).unwrap();
-    assert_eq!(info["dynamic"]["offsetFrames"], json!(frames(&s, 0.5)), "{info}");
+    assert_eq!(info["dynamic"]["offset"], json!(rate.tick_of(frames(&s, 0.5)).0), "{info}");
     assert_eq!(info["outShift"], json!(frames(&s, 0.5)));
     assert_eq!(info["inShift"], json!(frames(&s, 0.5)), "roll moves both sides");
     // K commits
     let r = s.execute("trim.shuttleStop", json!({"clock": 11.0})).unwrap();
     assert_eq!(r["committed"], json!(true), "{r}");
-    assert_eq!(r["offsetFrames"], json!(frames(&s, 1.0)));
+    assert_eq!(r["offset"], json!(rate.tick_of(frames(&s, 1.0)).0));
     let after = v1(&s).into_iter().find(|c| c.0 == left).unwrap();
     assert_eq!(after.2, cut + rate.tick_of(frames(&s, 1.0)));
     assert_eq!(s.active_sequence().unwrap().duration(), dur0, "roll keeps the duration");
@@ -133,7 +133,7 @@ fn pressing_l_again_doubles_speed_and_j_reverses() {
     let r = s.execute("trim.shuttle", json!({"direction": "forward", "slow": true, "clock": 1.25})).unwrap();
     assert_eq!(r["speed"], json!(0.25));
     let r = s.execute("trim.shuttleStop", json!({"clock": 2.25})).unwrap();
-    assert_eq!(r["offsetFrames"], json!(back + frames(&s, 0.25)));
+    assert_eq!(r["offset"], json!(s.sequence_rate().tick_of(back + frames(&s, 0.25)).0));
     assert_eq!(s.history.undo.last().unwrap().0, "Dynamic Rolling Edit");
 }
 

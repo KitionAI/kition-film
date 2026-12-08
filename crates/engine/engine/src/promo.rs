@@ -189,7 +189,6 @@ pub(crate) fn place_sound(s: &mut Session, snd: &Sound, label: &str) -> Result<V
         fades(q, ctx, &clips, fi, fo, label)
     })?;
     let track = ids.first().and_then(|c| audio_track_name(s, *c));
-    let fps = rate.as_f64();
     let mut out = json!({
         "clips": ids.iter().map(|c| c.0).collect::<Vec<_>>(),
         "item": snd.item.0,
@@ -199,23 +198,25 @@ pub(crate) fn place_sound(s: &mut Session, snd: &Sound, label: &str) -> Result<V
     });
     if snd.align_peak {
         out["peakFrame"] = json!(rate.frame_at(rate.snap_nearest(snd.at)));
-        out["peakLagFrames"] = json!((lag.seconds() * fps * 1000.0).round() / 1000.0);
+        out["peakLag"] = json!(lag.0);
     }
     Ok(out)
 }
 
-/// A time in a JSON object: `frame` or `seconds` (or `time` in ticks).
+/// A time in a JSON object: `time` (ticks or `{"seconds": x}`) or `frame`.
 fn when(s: &Session, v: &Value) -> Option<Tick> {
     crate::commands::time_p(s, v, "")
 }
 
-/// Ticks from `<key>Frames` or `<key>Seconds`.
-fn span_p(s: &Session, v: &Value, key: &str) -> Option<Tick> {
-    let rate = s.sequence_rate();
-    if let Some(f) = v.get(format!("{key}Frames")).and_then(Value::as_f64) {
-        return Some(Tick::from_seconds_f64(f.max(0.0) / rate.as_f64().max(1e-9)));
+/// A duration in a JSON object: `key`, ticks or `{"seconds": x}`, at least 0; a value that is not
+/// a time is refused naming `what`.
+fn span_p(v: &Value, key: &str, what: &str, cmd: &str) -> Result<Option<Tick>> {
+    match v.get(key).filter(|t| !t.is_null()) {
+        None => Ok(None),
+        Some(t) => Tick::from_param(t)
+            .map(|t| Some(t.max(Tick::ZERO)))
+            .map_err(|why| bad(cmd, format!("`{what}` is a time, ticks or {{\"seconds\": x}}, got {t}: {why}"))),
     }
-    v.get(format!("{key}Seconds")).and_then(Value::as_f64).map(|x| Tick::from_seconds_f64(x.max(0.0)))
 }
 
 /// `timeline.placeMany`.
@@ -226,7 +227,7 @@ fn place_many(s: &mut Session, p: &Value) -> Result<Value> {
     {
         return Err(bad(CMD, "`tracks` must be \"auto\" (each sound on the first audio track with room for it)"));
     }
-    let list = p.get("items").and_then(Value::as_array).ok_or_else(|| bad(CMD, "need `items`: [{item, frame | seconds, …}]"))?;
+    let list = p.get("items").and_then(Value::as_array).ok_or_else(|| bad(CMD, "need `items`: [{item, time | frame, …}]"))?;
     if list.is_empty() {
         return Err(bad(CMD, "`items` is empty"));
     }
@@ -236,7 +237,7 @@ fn place_many(s: &mut Session, p: &Value) -> Result<Value> {
     let mut sounds = Vec::with_capacity(list.len());
     for (k, v) in list.iter().enumerate() {
         let item = item_p(v, "item").ok_or_else(|| bad(CMD, format!("items[{k}]: need `item`")))?;
-        let at = when(s, v).ok_or_else(|| bad(CMD, format!("items[{k}]: need `frame` or `seconds`")))?;
+        let at = when(s, v).ok_or_else(|| bad(CMD, format!("items[{k}]: need `time` (ticks or {{\"seconds\": x}}) or `frame`")))?;
         let gain = match (f64_p(v, "gainDb"), f64_p(v, "volume")) {
             (Some(g), _) => g,
             (None, Some(vol)) => db(vol),
@@ -246,9 +247,9 @@ fn place_many(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad(CMD, format!("items[{k}]: `gainDb` must be a number")));
         }
         let mut snd = Sound::new(item, at, gain, v.get("alignPeak").and_then(Value::as_bool).unwrap_or(false));
-        snd.fade_in = span_p(s, v, "fadeIn").unwrap_or_default();
-        snd.fade_out = span_p(s, v, "fadeOut").unwrap_or_default();
-        snd.length = span_p(s, v, "duration");
+        snd.fade_in = span_p(v, "fadeIn", &format!("items[{k}].fadeIn"), CMD)?.unwrap_or_default();
+        snd.fade_out = span_p(v, "fadeOut", &format!("items[{k}].fadeOut"), CMD)?.unwrap_or_default();
+        snd.length = span_p(v, "duration", &format!("items[{k}].duration"), CMD)?;
         sounds.push(snd);
     }
     let placed = crate::graphic_templates::grouped_edit(s, "Place Sounds", |s| {
@@ -270,7 +271,7 @@ const MIN_HIT_SPACING: f64 = 3.0;
 fn phrase(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "sound.phrase";
     let preset = crate::commands::str_p(p, "preset").ok_or_else(|| bad(CMD, "need `preset`: closing, titleIn, sceneIn, click or hitRun"))?;
-    let at = when(s, p).ok_or_else(|| bad(CMD, "need `frame` (or `seconds`): where the phrase lands"))?;
+    let at = when(s, p).ok_or_else(|| bad(CMD, "need `time` (ticks or {\"seconds\": x}) or `frame`: where the phrase lands"))?;
     let items = p.get("items").cloned().unwrap_or(Value::Null);
     let item = |key: &str| item_p(&items, key);
     let need = |key: &str| item(key).ok_or_else(|| bad(CMD, format!("preset `{preset}` needs `items.{key}` (a sound item)")));
@@ -280,6 +281,8 @@ fn phrase(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let rate = s.sequence_rate();
     let frame = |f: f64| at + Tick::from_seconds_f64(f / rate.as_f64().max(1e-9));
+    // a duration parameter as (fractional) frames of the sequence
+    let frames_of = |key: &str, default: f64| -> Result<f64> { Ok(span_p(p, key, key, CMD)?.map_or(default, |t| t.seconds() * rate.as_f64())) };
     // (sound, at, linear volume, peak-aligned)
     let mut plan: Vec<(ItemId, Tick, f64, bool)> = Vec::new();
     let mut note = Value::Null;
@@ -287,8 +290,8 @@ fn phrase(s: &mut Session, p: &Value) -> Result<Value> {
         // riser from the shot start, the impact (the loudest sound of the film) ≈35 frames later,
         // a sparkle 25 frames after that
         "closing" => {
-            let impact_after = f64_p(p, "impactAfterFrames").unwrap_or(35.0).max(0.0);
-            let sparkle_after = f64_p(p, "sparkleAfterFrames").unwrap_or(25.0).max(0.0);
+            let impact_after = frames_of("impactAfter", 35.0)?;
+            let sparkle_after = frames_of("sparkleAfter", 25.0)?;
             plan.push((need("riser")?, at, 0.5, false));
             plan.push((need("impact")?, frame(impact_after), 0.55, true));
             if let Some(sp) = item("sparkle") {
@@ -304,10 +307,10 @@ fn phrase(s: &mut Session, p: &Value) -> Result<Value> {
             let hit = need("hit")?;
             let alt = item("hitAlt").unwrap_or(hit);
             let count = p.get("count").and_then(Value::as_u64).unwrap_or(6).clamp(1, 64) as usize;
-            let first = f64_p(p, "spacingFrames").unwrap_or(5.0);
-            let last = f64_p(p, "endSpacingFrames").unwrap_or(first);
+            let first = frames_of("spacing", 5.0)?;
+            let last = frames_of("endSpacing", first)?;
             if !(first.is_finite() && last.is_finite()) || first <= 0.0 || last <= 0.0 {
-                return Err(bad(CMD, "`spacingFrames` and `endSpacingFrames` must be positive"));
+                return Err(bad(CMD, "`spacing` and `endSpacing` must be positive times"));
             }
             let gaps = count.saturating_sub(1);
             let gap = |k: usize| if gaps <= 1 { first } else { first + (last - first) * k as f64 / (gaps - 1) as f64 };
@@ -410,9 +413,9 @@ fn beat_cut(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(k) = params.keys().find(|k| !used.contains(k)) {
         return Err(bad(CMD, format!("none of the effects has a param `{k}` (effect.list {{\"effect\": …}} lists them)")));
     }
-    let frames = p.get("frames").and_then(Value::as_i64);
+    let frames = crate::commands::tick_p(p, "duration").map(|d| rate.frame_at(rate.snap_nearest(d)));
     if frames.is_some_and(|f| !(1..=600).contains(&f)) {
-        return Err(bad(CMD, "`frames` must be 1–600"));
+        return Err(bad(CMD, "`duration` must be 1 to 600 frames of the sequence"));
     }
     let sfx: Vec<ItemId> = one_or_many(p.get("sfx"))
         .iter()
@@ -426,7 +429,7 @@ fn beat_cut(s: &mut Session, p: &Value) -> Result<Value> {
     if !sfx_gain.is_finite() {
         return Err(bad(CMD, "`sfxGainDb` must be a number"));
     }
-    let tol = p.get("toleranceFrames").and_then(Value::as_i64).unwrap_or(1).clamp(0, 30);
+    let tol = crate::commands::tick_p(p, "tolerance").map_or(1, |t| rate.frame_at(rate.snap_nearest(t))).clamp(0, 30);
     let on_beat = p.get("onBeat").and_then(Value::as_bool).unwrap_or(true);
     let at: Option<Vec<i64>> = match p.get("at") {
         Some(Value::Array(a)) => Some(a.iter().map(|v| v.as_i64().ok_or_else(|| bad(CMD, "`at` is a list of frames"))).collect::<Result<_>>()?),
@@ -510,7 +513,7 @@ fn beat_cut(s: &mut Session, p: &Value) -> Result<Value> {
                 let (track, title) = (*track, format!("Apply {}", inst.def().map_or("Transition", |d| d.name)));
                 let id = s.edit_sequence(&title, |q, ctx, _| Ok(edit::add_transition(q, track, tr, ctx)?))?;
                 row["transition"] = json!(id.0);
-                row["frames"] = json!(len);
+                row["duration"] = json!(dur.0);
             }
             // one sound per cut frame, however many tracks cut there
             if !frames_done.contains(frame) {
@@ -540,9 +543,9 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
     if !gain.is_finite() {
         return Err(bad(CMD, "`gainDb` must be a number"));
     }
-    let secs = |k: &str, d: f64| f64_p(p, k).unwrap_or(d).clamp(0.0, 600.0);
-    let fade_in = Tick::from_seconds_f64(secs("fadeInSeconds", 1.0));
-    let fade_out = Tick::from_seconds_f64(secs("fadeOutSeconds", 1.7));
+    let fade = |k: &str, d: Tick| crate::commands::tick_p(p, k).unwrap_or(d).clamp(Tick::ZERO, Tick::from_units(600, 1));
+    let fade_in = fade("fadeIn", Tick::from_units(1, 1));
+    let fade_out = fade("fadeOut", Tick::from_units(17, 10));
     // ducking: against which audio types, by how much
     let duck = match p.get("duck") {
         None | Some(Value::Null) | Some(Value::Bool(false)) => None,
@@ -644,8 +647,8 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
         "clips": clips.iter().map(|c| c.0).collect::<Vec<_>>(),
         "audioTrack": clips.first().and_then(|c| audio_track_name(s, *c)),
         "gainDb": gain,
-        "fadeInSeconds": fade_in.seconds(),
-        "fadeOutSeconds": fade_out.seconds(),
+        "fadeIn": fade_in.0,
+        "fadeOut": fade_out.0,
         "frames": first.map(|(a, b)| json!([rate.frame_at(a), rate.frame_at(b)])),
     });
     if !ducked.is_null() {
@@ -664,25 +667,25 @@ pub fn commands() -> Vec<CommandSpec> {
         spec(
             "timeline.placeMany",
             "Place Sounds",
-            r#"{"items":[{"item":id,"frame":i64|"seconds":f64,"gainDb":f64=0|"volume":f64?,"fadeInFrames":f64?|"fadeInSeconds":f64?,"fadeOutFrames":f64?|"fadeOutSeconds":f64?,"durationFrames":f64?|"durationSeconds":f64?,"alignPeak":bool=false}],"tracks":"auto"="auto"}"#,
+            r#"{"items":[{"item":id,"time":ticks|"frame":i64,"gainDb":f64=0|"volume":f64?,"fadeIn":ticks?,"fadeOut":ticks?,"duration":ticks?,"alignPeak":bool=false}],"tracks":"auto"="auto"}"#,
             place_many,
         ),
         spec(
             "sound.phrase",
             "Sound Phrase",
-            r#"{"preset":"closing"|"titleIn"|"sceneIn"|"click"|"hitRun","frame":i64|"seconds":f64,"items":{"riser":id,"impact":id,"sparkle":id?}|{"swoosh":id}|{"transition":id}|{"click":id}|{"hit":id,"hitAlt":id?,"swoosh":id?},"count":i64=6 (hitRun),"spacingFrames":f64=5 (hitRun),"endSpacingFrames":f64? (hitRun),"impactAfterFrames":f64=35 (closing),"sparkleAfterFrames":f64=25 (closing),"gainOffsetDb":f64=0}"#,
+            r#"{"preset":"closing"|"titleIn"|"sceneIn"|"click"|"hitRun","time":ticks|"frame":i64,"items":{"riser":id,"impact":id,"sparkle":id?}|{"swoosh":id}|{"transition":id}|{"click":id}|{"hit":id,"hitAlt":id?,"swoosh":id?},"count":i64=6 (hitRun),"spacing":ticks? (hitRun; 5 frames),"endSpacing":ticks? (hitRun),"impactAfter":ticks? (closing; 35 frames),"sparkleAfter":ticks? (closing; 25 frames),"gainOffsetDb":f64=0}"#,
             phrase,
         ),
         spec(
             "transition.beatCut",
             "Beat Cut Transitions",
-            r#"{"clips":[id]? (cuts into these clips)|"at":[frame]? (cuts at these frames),"effect":"whip"|"flash"|"push"|"crossZoom"|"cut"|id|[names, used in turn]="whip","frames":i64? (whip 8, flash 6, push 10, crossZoom 10),"params":{param:value}?,"sfx":id|[id, used in turn]?,"sfxGainDb":f64=-6.9|"sfxVolume":f64?,"toleranceFrames":i64=1,"onBeat":bool=true}"#,
+            r#"{"clips":[id]? (cuts into these clips)|"at":[frame]? (cuts at these frames),"effect":"whip"|"flash"|"push"|"crossZoom"|"cut"|id|[names, used in turn]="whip","duration":ticks? (whip 8 frames, flash 6, push 10, crossZoom 10),"params":{param:value}?,"sfx":id|[id, used in turn]?,"sfxGainDb":f64=-6.9|"sfxVolume":f64?,"tolerance":ticks? (1 frame),"onBeat":bool=true}"#,
             beat_cut,
         ),
         spec(
             "audio.bed",
             "Music Bed",
-            r#"{"clip":id?|"item":id? (placed from frame/seconds, default 0, to the end of the picture),"frame":i64?|"seconds":f64?,"gainDb":f64=-9.4|"volume":f64?,"fadeInSeconds":f64=1,"fadeOutSeconds":f64=1.7,"duck":{"against":"dialogue"|"sfx"|…|[types]="dialogue","reduceDb":f64=-15,"sensitivity":0..10?,"fadeSeconds":f64?}?}"#,
+            r#"{"clip":id?|"item":id? (placed from time/frame, default 0, to the end of the picture),"time":ticks?|"frame":i64?,"gainDb":f64=-9.4|"volume":f64?,"fadeIn":ticks? (1 second),"fadeOut":ticks? (1.7 seconds),"duck":{"against":"dialogue"|"sfx"|…|[types]="dialogue","reduceDb":f64=-15,"sensitivity":0..10?,"fade":ticks?}?}"#,
             bed,
         ),
     ]

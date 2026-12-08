@@ -222,7 +222,7 @@ fn show_active_caption_track_only() {
 #[test]
 fn flash_cue_markers_round_trip() {
     let mut s = demo();
-    let r = s.execute("marker.addFlashCue", json!({"seconds": 2.0, "comment": "cue"})).unwrap();
+    let r = s.execute("marker.addFlashCue", json!({"time": {"seconds": 2.0}, "comment": "cue"})).unwrap();
     let id = r["marker"].as_u64().unwrap();
     let q = s.active_sequence().unwrap();
     let m = q.markers.iter().find(|m| m.id.0 == id).unwrap();

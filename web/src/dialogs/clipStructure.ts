@@ -6,6 +6,7 @@
 // reads the session), fields (`show`), and params (`finish()`, multicam.rs's OK). Imports carry
 // `.ts` so `node --test` loads this module as it is.
 import { engineDefaults } from './clip.ts'
+import { TICKS_PER_SECOND } from '../film.ts'
 import type { DialogContext, DialogSpec, Draft, FieldRow, Params } from './registry.ts'
 
 /**
@@ -214,8 +215,9 @@ const newOfflineFile: DialogSpec = {
     { kind: 'text', field: 'timecode', label: 'Media Start:', width: 120 },
     { kind: 'number', field: 'seconds', label: 'Duration:', min: 0.05, max: 86_400, step: 0.01, unit: 's' },
   ],
-  defaults: (ctx) =>
-    opened(ctx, 'item.newOfflineFile', {
+  // The engine reads its duration in ticks; the field shows seconds.
+  defaults: async (ctx) => {
+    const { duration, ...draft } = await opened(ctx, 'item.newOfflineFile', {
       fileName: 'Offline.mov',
       name: '',
       tapeName: '',
@@ -227,11 +229,13 @@ const newOfflineFile: DialogSpec = {
       fps: ctx.film?.fps ?? 24,
       timecode: '00:00:00:00',
       seconds: 10,
-    }),
+    })
+    return typeof duration === 'number' ? { ...draft, seconds: duration / TICKS_PER_SECOND } : draft
+  },
   toParams: (draft) => {
-    const params = withoutInfo(draft)
+    const { seconds, ...params } = withoutInfo(draft)
     if (params.name === '') delete params.name
-    return params
+    return { ...params, duration: { seconds: Number(seconds) || 10 } }
   },
 }
 

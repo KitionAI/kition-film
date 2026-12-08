@@ -35,7 +35,7 @@ fn search_bins_compare_live_results_query_precedence_column_spellings_and_full_r
     for populated in [false, true] {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-        let source = doc.execute("item.newColorMatte", json!({"name":"Needle","seconds":2})).unwrap()["item"].as_u64().unwrap();
+        let source = doc.execute("item.newColorMatte", json!({"name":"Needle","duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
         let bin = doc.execute("bin.addSearch", json!({"name":"Saved","column":"Name","text":"Needle"})).unwrap()["bin"].as_u64().unwrap();
         if populated {
             doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap();

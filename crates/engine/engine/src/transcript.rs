@@ -17,9 +17,9 @@ use kition_film_edit as edit;
 use kition_film_edit::transcript::{self as tx, CaptionRules, SeqWord};
 use kition_film_project::{CaptionFormat, CaptionTrack, ItemId, ItemKind, TrackId, Transcript};
 use kition_film_speech::{Options, SpeechError, Transcriber};
-use kition_film_time::{TICKS_PER_SECOND, Tick, TimeRange};
+use kition_film_time::{Tick, TimeRange};
 
-use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, u64_p};
+use crate::commands::{CommandSpec, always, bad, bool_p, has_seq, str_p, u64_p};
 use crate::{EngineError, Result, Session};
 
 type Run = fn(&mut Session, &Value) -> Result<Value>;
@@ -242,7 +242,7 @@ fn word_json(i: usize, w: &SeqWord) -> Value {
 
 fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
     let words = sequence_words(s);
-    let gap = Tick::from_seconds_f64(f64_p(p, "paragraphGapSeconds").unwrap_or(1.5));
+    let gap = crate::commands::tick_p(p, "paragraphGap").unwrap_or(Tick::from_units(3, 2));
     let paras: Vec<Value> = tx::paragraphs(&words, gap)
         .into_iter()
         .map(|r| {
@@ -364,16 +364,16 @@ fn rename_speaker(s: &mut Session, p: &Value) -> Result<Value> {
 fn remove_ranges(s: &mut Session, label: &str, ranges: Vec<TimeRange>) -> Result<Value> {
     let n = ranges.len();
     if n == 0 {
-        return Ok(json!({"removed": 0, "ticks": 0}));
+        return Ok(json!({"removed": 0, "duration": 0}));
     }
     let total = s.edit_sequence(label, |q, ctx, _| Ok(tx::ripple_delete_ranges(q, ranges, ctx)))?;
-    Ok(json!({"removed": n, "ticks": total.0, "seconds": total.0 as f64 / TICKS_PER_SECOND as f64}))
+    Ok(json!({"removed": n, "duration": total.0}))
 }
 
 fn remove_pauses(s: &mut Session, p: &Value) -> Result<Value> {
     let words = sequence_words(s);
-    let min = Tick::from_seconds_f64(f64_p(p, "minSeconds").unwrap_or(1.0));
-    let keep = Tick::from_seconds_f64(f64_p(p, "keepSeconds").unwrap_or(0.15));
+    let min = crate::commands::tick_p(p, "minPause").unwrap_or(Tick::from_units(1, 1));
+    let keep = crate::commands::tick_p(p, "keep").unwrap_or(Tick::from_units(15, 100));
     let ranges = tx::find_pauses(&words, min, keep, s.sequence_rate());
     remove_ranges(s, "Remove Pauses", ranges)
 }
@@ -395,9 +395,11 @@ fn create_captions(s: &mut Session, p: &Value) -> Result<Value> {
     let rules = CaptionRules {
         max_chars: u64_p(p, "maxChars").map(|n| n as usize).unwrap_or(d.max_chars),
         lines: u64_p(p, "lines").map(|n| n as usize).unwrap_or(d.lines),
-        min_duration: f64_p(p, "minSeconds").map(Tick::from_seconds_f64).unwrap_or(d.min_duration),
-        max_duration: f64_p(p, "maxSeconds").map(Tick::from_seconds_f64).unwrap_or(d.max_duration),
-        gap_frames: p.get("gapFrames").and_then(Value::as_i64).unwrap_or(d.gap_frames),
+        min_duration: crate::commands::tick_p(p, "minDuration").unwrap_or(d.min_duration),
+        max_duration: crate::commands::tick_p(p, "maxDuration").unwrap_or(d.max_duration),
+        gap_frames: crate::commands::tick_p(p, "gap")
+            .map(|gap| s.sequence_rate().frame_at(s.sequence_rate().snap_nearest(gap)))
+            .unwrap_or(d.gap_frames),
         break_pause: d.break_pause,
     };
     let blocks = tx::caption_blocks(&words, &rules, s.sequence_rate());
@@ -468,7 +470,7 @@ pub fn commands() -> Vec<CommandSpec> {
             true,
         ),
         spec("transcript.delete", "Delete Transcript", &["Sequence", "Transcript"], r#"{"items":[id]?}"#, has_transcripts, delete, true),
-        spec("transcript.inspect", "Inspect Transcript", &[], r#"{"paragraphGapSeconds":f?}"#, always, inspect, false),
+        spec("transcript.inspect", "Inspect Transcript", &[], r#"{"paragraphGap":ticks?}"#, always, inspect, false),
         spec("transcript.search", "Search Transcript", &[], r#"{"query":str}"#, always, search, false),
         spec("transcript.models", "List Speech Models", &[], "{}", always, models, false),
         spec("transcript.downloadModel", "Download Speech Model", &[], r#"{"model":"whisper-base"?}"#, can_download, download_model, true),
@@ -496,7 +498,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "transcript.removePauses",
             "Remove Pauses",
             &["Sequence", "Transcript"],
-            r#"{"minSeconds":f?,"keepSeconds":f?}"#,
+            r#"{"minPause":ticks?,"keep":ticks?}"#,
             has_transcript,
             remove_pauses,
             true,
@@ -514,7 +516,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "transcript.addCaptions",
             "Create Captions from Transcript…",
             &["Sequence", "Transcript"],
-            r#"{"maxChars":n?,"lines":1|2?,"minSeconds":f?,"maxSeconds":f?,"gapFrames":n?,"format":str?,"name":str?}"#,
+            r#"{"maxChars":n?,"lines":1|2?,"minDuration":ticks?,"maxDuration":ticks?,"gap":ticks?,"format":str?,"name":str?}"#,
             has_transcript,
             create_captions,
             true,

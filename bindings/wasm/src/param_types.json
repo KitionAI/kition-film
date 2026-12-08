@@ -361,37 +361,37 @@
  },
  "marker.add": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, …)?",
+   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
    "type": "string"
   }
  },
  "marker.addChapter": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, …)?",
+   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
    "type": "string"
   }
  },
  "marker.addFlashCue": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, …)?",
+   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
    "type": "string"
   }
  },
  "marker.addRange": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, …)?",
+   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
    "type": "string"
   }
  },
  "marker.addRangeInOut": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, …)?",
+   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
    "type": "string"
   }
  },
  "marker.edit": {
   "color": {
-   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, …)?",
+   "description": "marker colour (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or label name (Violet, Iris, \u2026)?",
    "type": "string"
   }
  },
@@ -899,16 +899,6 @@
    ]
   }
  },
- "transcript.addCaptions": {
-  "maxSeconds": {
-   "description": "f?",
-   "type": "number"
-  },
-  "minSeconds": {
-   "description": "f?",
-   "type": "number"
-  }
- },
  "transcript.extract": {
   "from": {
    "description": "word",
@@ -919,12 +909,6 @@
    "type": "integer"
   }
  },
- "transcript.inspect": {
-  "paragraphGapSeconds": {
-   "description": "f?",
-   "type": "number"
-  }
- },
  "transcript.lift": {
   "from": {
    "description": "word",
@@ -933,16 +917,6 @@
   "to": {
    "description": "word?",
    "type": "integer"
-  }
- },
- "transcript.removePauses": {
-  "keepSeconds": {
-   "description": "f?",
-   "type": "number"
-  },
-  "minSeconds": {
-   "description": "f?",
-   "type": "number"
   }
  },
  "transcript.renameSpeaker": {

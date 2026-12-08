@@ -64,7 +64,7 @@ fn fixture() -> (FilmDocument, u64, Vec<u64>, Vec<Vec<u64>>) {
         let mut ids = Vec::new();
         for index in 0..3 {
             ids.push(
-                doc.execute("caption.add", json!({"track":track,"time":254_016_000_000i64 * index * 2,"durationSeconds":1,"text":"Caption"}))
+                doc.execute("caption.add", json!({"track":track,"time":254_016_000_000i64 * index * 2,"duration":{"seconds": 1},"text":"Caption"}))
                     .unwrap()["caption"]
                     .as_u64()
                     .unwrap(),

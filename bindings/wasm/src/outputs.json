@@ -510,9 +510,6 @@
      "duration": {
       "type": "integer"
      },
-     "seconds": {
-      "type": "number"
-     },
      "start": {
       "type": "integer"
      }
@@ -983,9 +980,6 @@
     },
     "roll": {
      "type": "string"
-    },
-    "seconds": {
-     "type": "number"
     },
     "source": {
      "type": "string"
@@ -2580,11 +2574,13 @@
        "name": {
         "type": "string"
        },
-       "postrollSeconds": {
-        "type": "number"
+       "postroll": {
+        "type": "integer",
+        "unit": "tick"
        },
-       "prerollSeconds": {
-        "type": "number"
+       "preroll": {
+        "type": "integer",
+        "unit": "tick"
        },
        "source": {
         "type": "string"
@@ -3748,17 +3744,16 @@
     "items": {
      "additionalProperties": true,
      "properties": {
-      "budgetMs": {
-       "type": "number"
+      "budget": {
+       "type": "integer",
+       "unit": "ms"
       },
-      "costMs": {
-       "type": "number"
+      "cost": {
+       "type": "integer",
+       "unit": "ms"
       },
       "end": {
        "type": "integer"
-      },
-      "endSeconds": {
-       "type": "number"
       },
       "frames": {
        "type": "integer"
@@ -3771,9 +3766,6 @@
       },
       "startFrame": {
        "type": "integer"
-      },
-      "startSeconds": {
-       "type": "number"
       },
       "state": {
        "type": "string"

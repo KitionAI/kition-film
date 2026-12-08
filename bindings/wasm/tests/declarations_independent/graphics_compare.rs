@@ -107,11 +107,11 @@ pub(super) fn fixture(shared: bool) -> (FilmDocument, u64, u64, u64, u64) {
     }
     if shared {
         let source = doc.execute("graphics.upgradeToSourceGraphic", json!({"clip":first})).unwrap()["item"].clone();
-        doc.execute("timeline.place", json!({"item":source,"track":"V1","seconds":10,"duration":254_016_000_000i64})).unwrap();
+        doc.execute("timeline.place", json!({"item":source,"track":"V1","time":{"seconds": 10},"duration":254_016_000_000i64})).unwrap();
     }
     let other = doc.execute("graphics.newText", json!({"newClip":true,"track":1,"time":0,"text":"Other"})).unwrap()["clip"].as_u64().unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"seconds":1})).unwrap()["item"].clone();
-    let ordinary = doc.execute("timeline.place", json!({"item":item,"track":"V3","seconds":0})).unwrap()["clips"][0].as_u64().unwrap();
+    let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
+    let ordinary = doc.execute("timeline.place", json!({"item":item,"track":"V3","time":{"seconds": 0}})).unwrap()["clips"][0].as_u64().unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     (doc, first, other, ordinary, sequence)
 }
@@ -301,7 +301,7 @@ fn existing_graphic_paths_compare_explicit_selected_and_point_targets_with_share
                 for explicit in [None, Some(first), Some(other)].into_iter().filter(|value| accepts_clip || value.is_none()) {
                     let target = explicit.unwrap_or_else(|| selected.iter().copied().find(|id| *id == first || *id == other).unwrap_or(other));
                     for layer in [Value::Null, json!(0), json!(2), json!("First")] {
-                        let mut params = json!({"layer":layer,"layers":[0,1,2],"text":"Assigned","props":{"position":[5,6]},"to":"frame","type":"paragraph","seconds":7,"style":{"font":"Example"}});
+                        let mut params = json!({"layer":layer,"layers":[0,1,2],"text":"Assigned","props":{"position":[5,6]},"to":"frame","type":"paragraph","time":{"seconds": 7},"style":{"font":"Example"}});
                         if let Some(id) = explicit {
                             params["clip"] = json!(id);
                         }

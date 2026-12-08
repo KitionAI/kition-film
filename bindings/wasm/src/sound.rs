@@ -348,7 +348,7 @@ mod tests {
         kition_kit::host::set_root(Some(dir.clone()));
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let imported = doc.execute("file.import", json!({ "paths": ["tone.wav"] })).unwrap();
-        doc.execute("timeline.place", json!({ "item": imported["items"][0], "track": "A1", "seconds": seconds })).unwrap();
+        doc.execute("timeline.place", json!({ "item": imported["items"][0], "track": "A1", "time": { "seconds": seconds } })).unwrap();
         body(&mut doc);
         kition_kit::host::set_root(None);
         let _ = std::fs::remove_dir_all(dir);
@@ -662,9 +662,9 @@ mod tests {
             let index = effects["effects"].as_array().unwrap().iter().position(|e| e["id"] == "parametric_eq").unwrap();
             let key = json!({ "clip": clip, "effect": index, "param": "mid_gain" });
             // mid_gain 0 dB at media 0 s and +12 dB at media 0.9 s.
-            doc.execute("playhead.set", json!({ "seconds": 1.0 })).unwrap();
+            doc.execute("playhead.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
             doc.execute("effect.addKeyframe", key.clone()).unwrap();
-            doc.execute("playhead.set", json!({ "seconds": 1.9 })).unwrap();
+            doc.execute("playhead.set", json!({ "time": { "seconds": 1.9 } })).unwrap();
             doc.execute("effect.addKeyframe", key.clone()).unwrap();
             doc.execute("effect.setParam", json!({ "clip": clip, "effect": index, "param": "mid_gain", "value": 12.0 })).unwrap();
             let target = json!({ "clip": clip, "index": index });
@@ -678,12 +678,12 @@ mod tests {
                 curve["responseDb"][k].as_f64().unwrap()
             };
             // Halfway, at timeline 1.45 s (media 0.45 s): +6 dB. Timeline time would read +12.
-            doc.execute("playhead.set", json!({ "seconds": 1.45 })).unwrap();
+            doc.execute("playhead.set", json!({ "time": { "seconds": 1.45 } })).unwrap();
             let halfway = at_1k(&doc.fx_response(&target, 241, &Value::Null).unwrap());
             assert!((halfway - 6.0).abs() < 0.4, "media time: {halfway}");
             // A draft replaces the animation: -3 dB wherever the playhead is.
             for seconds in [1.0, 1.45, 1.9] {
-                doc.execute("playhead.set", json!({ "seconds": seconds })).unwrap();
+                doc.execute("playhead.set", json!({ "time": { "seconds": seconds } })).unwrap();
                 let draft = at_1k(&doc.fx_response(&target, 241, &json!({ "mid_gain": -3.0 })).unwrap());
                 assert!((draft + 3.0).abs() < 0.3, "draft at {seconds}: {draft}");
             }

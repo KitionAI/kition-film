@@ -15,7 +15,7 @@ use kition_film_project::{
     AudioChannelMap, AudioChannels, BinEntry, ClipId, FieldOptions, FieldProcessing, ItemId, ItemKind, Label, MediaClip, MediaRef, ParamValue,
     Project, TimeInterpolation, TrackItem, TrackKind,
 };
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange, parse_timecode};
+use kition_film_time::{FrameRate, Tick, TimeRange, parse_timecode};
 use serde_json::{Value, json};
 
 use crate::commands::{
@@ -73,7 +73,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Offline File…",
             &["File", "New"],
             None,
-            r#"{"name":str?,"fileName":str?,"tapeName":str?,"video":bool=true,"audio":bool=true,"width":u32?,"height":u32?,"fps":f64?,"sampleRate":u32=48000,"channels":u32=2,"timecode":"HH:MM:SS:FF"?,"seconds":f64=10,"description":str?}"#,
+            r#"{"name":str?,"fileName":str?,"tapeName":str?,"video":bool=true,"audio":bool=true,"width":u32?,"height":u32?,"fps":f64?,"sampleRate":u32=48000,"channels":u32=2,"timecode":"HH:MM:SS:FF"?,"duration":ticks?,"description":str?}"#,
             always,
             offline_file,
         ),
@@ -169,7 +169,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Insert Frame Hold Segment",
             &["Clip", "Video Options"],
             None,
-            r#"{"clip":id?,"time":ticks?,"seconds":f64=2}"#,
+            r#"{"clip":id?,"time":ticks?,"duration":ticks?}"#,
             has_seq,
             insert_frame_hold_segment,
         ),
@@ -812,8 +812,7 @@ fn offline_file(s: &mut Session, p: &Value) -> Result<Value> {
     let rate = f64_p(p, "fps").map(FrameRate::from_f64).unwrap_or(st.frame_rate);
     let width = u64_p(p, "width").map(|v| v as u32).unwrap_or(st.width);
     let height = u64_p(p, "height").map(|v| v as u32).unwrap_or(st.height);
-    let secs = f64_p(p, "seconds").unwrap_or(10.0).max(rate.frame_duration().seconds());
-    let duration = rate.snap_nearest(Tick::from_seconds_f64(secs)).max(rate.frame_duration());
+    let duration = rate.snap_nearest(crate::commands::tick_p(p, "duration").unwrap_or(Tick::from_units(10, 1))).max(rate.frame_duration());
     let start_tc = match str_p(p, "timecode") {
         Some(tc) => Some(parse_timecode(tc, rate, false, 0).map_err(|e| bad("item.newOfflineFile", format!("timecode: {e:?}")))?),
         None => None,
@@ -1570,8 +1569,7 @@ fn insert_frame_hold_segment(s: &mut Session, p: &Value) -> Result<Value> {
         hit = q.video_tracks.iter().filter(|tr| tg.contains(&tr.id) && !tr.locked).find_map(|tr| tr.item_at(t).map(|i| (tr.id, i.clone())));
     }
     let (track, it) = hit.ok_or_else(|| EngineError::Other("place the playhead over a video clip".into()))?;
-    let secs = f64_p(p, "seconds").unwrap_or(2.0);
-    let dur = rate.snap_nearest(Tick((secs * TICKS_PER_SECOND as f64).round() as i64)).max(rate.frame_duration());
+    let dur = rate.snap_nearest(crate::commands::tick_p(p, "duration").unwrap_or(Tick::from_units(2, 1))).max(rate.frame_duration());
     let hold = it.moving_source_time_at(t);
     let id = s.edit_sequence("Insert Frame Hold Segment", |q, ctx, st| {
         let mut seg = it.clone();

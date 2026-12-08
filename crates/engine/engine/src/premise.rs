@@ -73,7 +73,7 @@ const CAPTION_EDITS: [&str; 7] =
     ["caption.setText", "caption.setTimes", "caption.trim", "caption.move", "caption.delete", "caption.merge", "caption.split"];
 
 /// The keys a command reads a sequence time from in place of the playhead.
-const TIME_KEYS: [&str; 4] = ["time", "seconds", "frame", "timecode"];
+const TIME_KEYS: [&str; 3] = ["time", "frame", "timecode"];
 
 fn given(params: &Value, key: &str) -> bool {
     params.get(key).is_some_and(|value| !value.is_null())
@@ -164,9 +164,8 @@ impl Session {
             let prefixes: &[&str] = if command == "caption.add" { &[""] } else { &["start", "end"] };
             let timecode = prefixes.iter().any(|prefix| {
                 let key = |suffix: &str| if prefix.is_empty() { suffix.to_ascii_lowercase() } else { format!("{prefix}{suffix}") };
-                params.get(key("Time")).and_then(Value::as_i64).is_none()
+                !given(params, &crate::commands::time_key(prefix))
                     && params.get(key("Frame")).and_then(Value::as_i64).is_none()
-                    && params.get(key("Seconds")).and_then(Value::as_f64).is_none()
                     && params.get(key("Timecode")).and_then(Value::as_str).is_some()
             });
             if timecode {
@@ -175,10 +174,9 @@ impl Session {
         }
         let effect_time = matches!(command, "effect.setParam" | "effect.toggleAnimation" | "effect.addKeyframe")
             || (command == "effect.setInterpolation" && params.get("mediaTime").and_then(Value::as_i64).is_none());
-        if effect_time && params.get("time").and_then(Value::as_i64).is_none() {
+        if effect_time && !given(params, "time") {
             let frame = params.get("frame").and_then(Value::as_i64).is_some();
-            let timecode =
-                !frame && params.get("seconds").and_then(Value::as_f64).is_none() && params.get("timecode").and_then(Value::as_str).is_some();
+            let timecode = !frame && params.get("timecode").and_then(Value::as_str).is_some();
             if (frame || timecode)
                 && let Some(item) = item
             {
@@ -562,11 +560,6 @@ impl Session {
                     {
                         out.extend(source_bounds(self, found.item));
                     }
-                }
-                if given(params, "deltaFrames")
-                    && let Some(item) = item
-                {
-                    out.push(Premise::content(item, &["sequence.settings.settings.frameRate"]));
                 }
             }
             "sequence.setTransition"
@@ -962,7 +955,7 @@ impl Session {
                         // marker: a move of the marker in time does not refuse it.
                         // A new duration or start is its time: the whole marker is held then.
                         let path = format!("sequence.markers[id={marker}]");
-                        let fields: Vec<String> = if ["durationFrames", "durationSeconds", "time"].iter().any(|key| given(params, key)) {
+                        let fields: Vec<String> = if ["duration", "time"].iter().any(|key| given(params, key)) {
                             vec![path]
                         } else {
                             ["name", "comment", "color"].iter().filter(|key| given(params, key)).map(|key| format!("{path}.{key}")).collect()

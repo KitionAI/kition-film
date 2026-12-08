@@ -655,7 +655,10 @@ fn many_angles(n: usize) -> (Session, ItemId) {
         let [r, g, b] = cam_rgb(k);
         let hex = format!("#{r:02x}{g:02x}{b:02x}");
         let r = s
-            .execute("item.newColorMatte", json!({"color": hex, "seconds": 4.0, "width": 64, "height": 36, "name": format!("Cam {}", k + 1)}))
+            .execute(
+                "item.newColorMatte",
+                json!({"color": hex, "duration": {"seconds": 4.0}, "width": 64, "height": 36, "name": format!("Cam {}", k + 1)}),
+            )
             .unwrap();
         items.push(ItemId(r["item"].as_u64().unwrap()));
     }

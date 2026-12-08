@@ -40,7 +40,7 @@ fn track_clips(s: &Session, i: usize) -> Vec<kition_film_project::TrackItem> {
 #[test]
 fn a_failed_recording_save_keeps_the_take_for_retry() {
     let (mut s, track, index) = demo();
-    s.execute("playhead.set", json!({"seconds":0})).unwrap();
+    s.execute("playhead.set", json!({"time":{"seconds": 0}})).unwrap();
     s.execute("audio.voiceover.start", json!({"track":track, "preroll":0})).unwrap();
     let dir = tmp("save-retry");
     std::fs::write(&dir, b"not a directory").unwrap();
@@ -61,9 +61,9 @@ fn a_failed_recording_save_keeps_the_take_for_retry() {
 #[test]
 fn hostile_record_points_and_preroll_are_bounded() {
     let (mut s, track, _) = demo();
-    assert!(s.execute("audio.voiceover.start", json!({"track":track,"time":-1,"preroll":1e300})).is_err());
+    assert!(s.execute("audio.voiceover.start", json!({"track":track,"time":-1,"preroll":kition_film_time::Tick::MAX.0})).is_err());
     assert!(!s.voiceover.recording());
-    let result = s.execute("audio.voiceover.start", json!({"track":track,"time":sec(120.0),"preroll":1e300})).unwrap();
+    let result = s.execute("audio.voiceover.start", json!({"track":track,"time":sec(120.0),"preroll":kition_film_time::Tick::MAX.0})).unwrap();
     assert_eq!(result["captureStart"], sec(60.0));
     assert!(result["cues"].as_array().unwrap().len() <= 61);
     s.execute("audio.voiceover.stop", json!({"discard":true})).unwrap();
@@ -89,13 +89,13 @@ fn settings_persist_in_preferences() {
     assert_eq!(v["channels"], 2);
     s.execute(
         "audio.voiceover.settings",
-        json!({"name": "Narration", "inputChannel": 1, "countdownSoundCues": false, "prerollSeconds": 3.0, "postrollSeconds": 99.0}),
+        json!({"name": "Narration", "inputChannel": 1, "countdownSoundCues": false, "preroll": {"seconds": 3.0}, "postroll": {"seconds": 99.0}}),
     )
     .unwrap();
     let vo = &s.prefs.voice_over;
     assert_eq!(
-        (vo.name.as_str(), vo.input_channel, vo.countdown_sound_cues, vo.preroll_seconds, vo.postroll_seconds),
-        ("Narration", 1, false, 3.0, 60.0)
+        (vo.name.as_str(), vo.input_channel, vo.countdown_sound_cues, vo.preroll.0, vo.postroll.0),
+        ("Narration", 1, false, sec(3.0), sec(60.0))
     );
     assert!(s.execute("audio.voiceover.settings", json!({"name": "  "})).is_err());
     // round trip through the preferences JSON
@@ -109,7 +109,7 @@ fn settings_persist_in_preferences() {
 fn recording_lands_sample_accurately_after_the_preroll() {
     let (mut s, rt, ti) = demo();
     let dir = tmp("accurate");
-    s.execute("audio.voiceover.settings", json!({"prerollSeconds": 1.0})).unwrap();
+    s.execute("audio.voiceover.settings", json!({"preroll": {"seconds": 1.0}})).unwrap();
     s.voiceover.input = Some(Box::new(SyntheticInput::clicks()));
     let r = s.execute("audio.voiceover.start", json!({"track": rt, "time": sec(2.0)})).unwrap();
     assert_eq!(r["recordStart"], sec(2.0));
@@ -158,7 +158,7 @@ fn punch_in_records_between_in_and_out_only() {
     // a ramp so every sample is identifiable: value = capture sample / 1e6
     let ramp: Vec<f32> = (0..400_000).map(|i| i as f32 * 1e-6).collect();
     s.voiceover.input = Some(Box::new(SyntheticInput::new(Synthetic::Buffer(vec![ramp]))));
-    let r = s.execute("audio.voiceover.start", json!({"track": rt, "time": sec(7.0), "preroll": 0.5})).unwrap();
+    let r = s.execute("audio.voiceover.start", json!({"track": rt, "time": sec(7.0), "preroll": {"seconds": 0.5}})).unwrap();
     assert_eq!(r["recordStart"], sec(1.0), "punch-in at the In point");
     assert_eq!(r["punchOut"], sec(2.0));
     // playback ran on past the Out point (post-roll): the clip still ends at Out
@@ -180,7 +180,7 @@ fn record_track_choice_sync_and_discard() {
     let dir = tmp("track");
     // the record-armed track wins over targeting
     s.execute("mixer.setStrip", json!({"strip": rt, "recordArm": true})).unwrap();
-    let r = s.execute("audio.voiceover.start", json!({"time": sec(1.0), "preroll": 0.0})).unwrap();
+    let r = s.execute("audio.voiceover.start", json!({"time": sec(1.0), "preroll": 0})).unwrap();
     assert_eq!(r["track"], rt.as_str());
     assert_eq!(r["cues"], json!([sec(1.0)]));
     // the host's playback started late: the capture restarts there

@@ -6,7 +6,7 @@ use crate::Session;
 
 fn matte_sequence(hex: &str) -> Session {
     let mut s = Session::default();
-    let id = s.execute("item.newColorMatte", json!({"color": hex, "seconds": 2})).unwrap()["item"].as_u64().unwrap();
+    let id = s.execute("item.newColorMatte", json!({"color": hex, "duration": {"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     s.execute("sequence.newFromClip", json!({"items": [id]})).unwrap();
     assert!(s.active_sequence().is_some());
     s
@@ -50,7 +50,7 @@ fn scopes_read_reports_exact_levels_of_a_colour_matte() {
 #[test]
 fn scopes_read_finds_the_colour_bar_targets() {
     let mut s = Session::default();
-    let id = s.execute("item.newBarsAndTone", json!({"seconds": 2})).unwrap()["item"].as_u64().unwrap();
+    let id = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     s.execute("sequence.newFromClip", json!({"items": [id]})).unwrap();
     let r = s.execute("scope.read", json!({"scopes": ["vectorscopeYuv"], "scale": 0.25})).unwrap();
     let peaks = r["vectorscopeYuv"]["peaks"].as_array().unwrap();

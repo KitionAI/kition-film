@@ -104,7 +104,7 @@ fn expected(project: &Project, seq: u64, kind: TrackKind, at: i64, p: &Value) ->
 fn transition_creation_compares_explicit_and_implicit_cuts_edges_kinds_locks_and_duration_timebases() {
     let mut doc = FilmDocument::create("Transition.kfilm", 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let item = doc.execute("item.newBarsAndTone", json!({"seconds":3})).unwrap()["item"].clone();
+    let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
     let clips =
         doc.execute("timeline.place", json!({"item":item,"track":"V1","audioTrack":"A1","time":0})).unwrap()["clips"].as_array().unwrap().clone();
     let first = clips.iter().filter_map(Value::as_u64).collect::<Vec<_>>();

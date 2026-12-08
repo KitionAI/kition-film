@@ -61,7 +61,7 @@ fn lifecycle_paths_compare_local_identity_inputs_root_replacement_and_extra_prog
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
         if populated {
-            let item = doc.execute("item.newColorMatte", json!({"seconds":2})).unwrap()["item"].clone();
+            let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
         }
         let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;

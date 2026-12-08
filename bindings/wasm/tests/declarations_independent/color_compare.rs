@@ -38,7 +38,7 @@ fn leaf(id: Value, fields: &[&str]) -> Premise {
 #[test]
 fn color_paths_compare_video_eligibility_preferred_effects_library_refs_and_all_addresses() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let item = doc.execute("item.newOfflineFile", json!({"seconds":1})).unwrap()["item"].clone();
+    let item = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
     let clips = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"].as_array().unwrap().clone();
     let first = clips[0].as_u64().unwrap();
     let audio = clips[1].as_u64().unwrap();

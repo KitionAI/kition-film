@@ -740,11 +740,9 @@ pub fn bar_json(s: &Session) -> Result<Value> {
             "end": g.end.0,
             "startFrame": g.first_frame,
             "frames": g.frames,
-            "startSeconds": g.start.seconds(),
-            "endSeconds": g.end.seconds(),
             "state": s.previews.state_of(g),
-            "costMs": (g.cost_ms * 10.0).round() / 10.0,
-            "budgetMs": (rate.frame_duration().seconds() * 1000.0 * kition_film_render::preview::REALTIME_BUDGET * 10.0).round() / 10.0,
+            "cost": g.cost_ms.round() as u64,
+            "budget": (rate.frame_duration().seconds() * 1000.0 * kition_film_render::preview::REALTIME_BUDGET).round() as u64,
             "hash": g.hash,
         })).collect::<Vec<_>>(),
     }))

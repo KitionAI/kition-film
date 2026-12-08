@@ -40,7 +40,7 @@ fn navigation_compares_caption_addresses_visibility_timebases_and_following_sele
     const SECOND: i64 = 254_016_000_000;
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let source = doc.execute("item.newColorMatte", json!({"seconds":10})).unwrap()["item"].clone();
+    let source = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 10}})).unwrap()["item"].clone();
     let clip = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
     let mut tracks = Vec::new();
     let mut captions = Vec::new();
@@ -48,7 +48,7 @@ fn navigation_compares_caption_addresses_visibility_timebases_and_following_sele
         let track = doc.execute("caption.newTrack", json!({"name":format!("Track {n}")})).unwrap()["track"].clone();
         tracks.push(track.clone());
         captions.push(
-            doc.execute("caption.add", json!({"track":track,"time":(n+1)*SECOND,"durationSeconds":1,"text":"Caption"})).unwrap()["caption"]
+            doc.execute("caption.add", json!({"track":track,"time":(n+1)*SECOND,"duration":{"seconds": 1},"text":"Caption"})).unwrap()["caption"]
                 .as_u64()
                 .unwrap(),
         );

@@ -31,7 +31,7 @@ fn saved_file_is_versioned_and_save_copy_keeps_state() {
         s.kdm().map(|kdm| kdm.replica().doc_id().to_string()).as_deref(),
         "the file names the project's document"
     );
-    s.execute("sequence.addEdit", json!({"seconds": 1.0})).unwrap();
+    s.execute("sequence.addEdit", json!({"time": {"seconds": 1.0}})).unwrap();
     assert!(s.is_dirty());
     let copy = d.join("copy.kfilm").to_string_lossy().to_string();
     s.execute("file.saveCopy", json!({"path": copy})).unwrap();

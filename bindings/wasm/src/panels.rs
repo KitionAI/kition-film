@@ -650,8 +650,8 @@ mod tests {
     fn an_item_frame_is_at_most_2048_wide_and_four_megapixels() {
         // A DCI 4K sequence asked at 4096 px comes back at 2048 x 1080, red over its whole width.
         let mut doc = FilmDocument::create("Edit.kfilm", 4096, 2160).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "seconds": 4.0 })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let sequence = doc.session.state.active_sequence.unwrap().0;
         let frame = doc.item_frame(sequence, 1.0, 4096).unwrap();
         assert_eq!(size(&frame), (2048, 1080));
@@ -740,7 +740,7 @@ mod tests {
     fn a_sequence_mixed_at_44_1_khz_plays_continuously_at_48_khz() {
         with_tone(|doc, tone| {
             doc.execute("sequence.new", json!({ "name": "44.1", "width": 64, "height": 36, "sampleRate": 44_100 })).unwrap();
-            doc.execute("timeline.place", json!({ "item": tone, "track": "A1", "seconds": 0.0 })).unwrap();
+            doc.execute("timeline.place", json!({ "item": tone, "track": "A1", "time": { "seconds": 0.0 } })).unwrap();
             let sequence = doc.session.state.active_sequence.unwrap().0;
             let whole = doc.item_audio(sequence, 0.1, 2_000).unwrap();
             let mut joined = doc.item_audio(sequence, 0.1, 1_000).unwrap();
@@ -771,7 +771,7 @@ mod tests {
     #[test]
     fn a_sequence_item_has_peaks_of_its_mix() {
         with_tone(|doc, tone| {
-            doc.execute("timeline.place", json!({ "item": tone, "track": "A1", "seconds": 0.0 })).unwrap();
+            doc.execute("timeline.place", json!({ "item": tone, "track": "A1", "time": { "seconds": 0.0 } })).unwrap();
             let sequence = doc.session.state.active_sequence.unwrap();
             let peaks = doc.item_peaks(sequence.0, 0.0, 1.0).unwrap();
             assert!(!peaks.is_empty());
@@ -873,7 +873,7 @@ mod tests {
         assert_eq!(param(&doc.clip_effects(clip).unwrap(), "motion", "scale")["keyframes"][0]["interpolation"], "autoBezier");
 
         // The value is the one at the playhead, as Effect Controls shows it.
-        doc.execute("playhead.set", json!({ "seconds": 3.0 })).unwrap();
+        doc.execute("playhead.set", json!({ "time": { "seconds": 3.0 } })).unwrap();
         let fx = doc.clip_effects(clip).unwrap();
         assert_eq!(fx["mediaTime"], doc.session.playhead().0, "the playhead on a clip at its start, at full speed");
         assert_eq!(param(&fx, "motion", "scale")["value"], 50.0);
@@ -927,7 +927,7 @@ mod tests {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
         let imported = doc.execute("file.import", json!({ "paths": [name] })).unwrap();
         let item = imported["items"][0].as_u64().unwrap();
-        doc.execute("timeline.place", json!({ "item": item, "track": "V1", "seconds": 0.0 })).unwrap();
+        doc.execute("timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let timed = |label: &str, run: &mut dyn FnMut()| {
             let started = std::time::Instant::now();
             run();
@@ -965,7 +965,7 @@ mod tests {
         );
         let sequence = doc.session.state.active_sequence.unwrap().0;
         timed("itemFrame sequence 320 px", &mut || drop(doc.item_frame(sequence, 5.0, 320).unwrap()));
-        doc.execute("playhead.set", json!({ "seconds": 15.0 })).unwrap();
+        doc.execute("playhead.set", json!({ "time": { "seconds": 15.0 } })).unwrap();
         for scale in [1.0, 0.5, 0.25] {
             doc.set_render_scale(scale).unwrap();
             drop(doc.render(0.0, 0.0, 0.5, 960, 540).unwrap());
@@ -977,8 +977,8 @@ mod tests {
     #[test]
     fn a_render_scale_renders_smaller_and_scales_up() {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "seconds": 4.0 })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let time = |doc: &FilmDocument| {
             (0..3)
                 .map(|_| {
@@ -1080,7 +1080,7 @@ mod tests {
         assert_eq!((unselected["layers"].as_array().map(Vec::len), unselected["target"].is_null()), (Some(2), true));
 
         // Past the clip's end nothing is in the picture.
-        doc.execute("playhead.set", json!({ "seconds": 10.0 })).unwrap();
+        doc.execute("playhead.set", json!({ "time": { "seconds": 10.0 } })).unwrap();
         assert_eq!(doc.graphic_layers().unwrap(), json!({ "layers": [], "target": null, "selected": null }));
     }
 
@@ -1146,17 +1146,21 @@ mod tests {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
         let tick = |seconds: f64| Tick::from_seconds_f64(seconds).0;
         // One graphic from 0 s to 2 s, another from 4 s to 6 s.
-        let early = doc.execute("graphics.newText", json!({ "text": "Early", "seconds": 2.0, "time": tick(0.0) })).unwrap()["clip"].as_u64().unwrap();
+        let early = doc.execute("graphics.newText", json!({ "text": "Early", "duration": { "seconds": 2.0 }, "time": tick(0.0) })).unwrap()["clip"]
+            .as_u64()
+            .unwrap();
         let late =
-            doc.execute("graphics.newShape", json!({ "shape": "rectangle", "seconds": 2.0, "time": tick(4.0) })).unwrap()["clip"].as_u64().unwrap();
+            doc.execute("graphics.newShape", json!({ "shape": "rectangle", "duration": { "seconds": 2.0 }, "time": tick(4.0) })).unwrap()["clip"]
+                .as_u64()
+                .unwrap();
         doc.execute("timeline.select", json!({ "clips": [early, late] })).unwrap();
-        doc.execute("playhead.set", json!({ "seconds": 5.0 })).unwrap();
+        doc.execute("playhead.set", json!({ "time": { "seconds": 5.0 } })).unwrap();
         let shown = doc.graphic_layers().unwrap();
         assert_eq!(shown["layers"].as_array().map(Vec::len), Some(1), "the late shape is in the picture: {shown}");
         // Upstream's `selected_graphic` is the first selected graphic; it is not under the playhead, so `canvas_target` has none.
         assert!(shown["target"].is_null(), "{shown}");
         assert_eq!(shown["selected"]["clip"].as_u64(), Some(early));
-        doc.execute("playhead.set", json!({ "seconds": 1.0 })).unwrap();
+        doc.execute("playhead.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
         assert_eq!(doc.graphic_layers().unwrap()["target"]["clip"].as_u64(), Some(early));
         // The selected layers come with the selected graphic.
         doc.execute("graphics.selectLayer", json!({ "clip": early, "layers": [0] })).unwrap();
@@ -1185,7 +1189,7 @@ mod tests {
         let (mut doc, matte) = with_matte();
         let _ = doc.take_events();
         // Match Frame opens the clip under the playhead in the Source monitor.
-        doc.execute("playhead.set", json!({ "seconds": 1.0 })).unwrap();
+        doc.execute("playhead.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
         doc.execute("sequence.matchFrame", json!({})).unwrap();
         assert_eq!(doc.take_events(), json!([{ "kind": "openSource", "item": matte }]));
         // A new sequence opens in the Timeline.

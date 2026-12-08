@@ -36,12 +36,18 @@ fn open(name: &str) -> (Headless<FilmDocument>, String, std::path::PathBuf) {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
     let mut clips = Vec::new();
     for (color, seconds) in [("#ff0000", 0), ("#0000ff", 2)] {
-        let matte = doc.execute("item.newColorMatte", json!({ "color": color, "seconds": 2 })).unwrap();
-        clips.push(doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": seconds })).unwrap()["clips"][0].clone());
+        let matte = doc.execute("item.newColorMatte", json!({ "color": color, "duration": { "seconds": 2 } })).unwrap();
+        clips.push(
+            doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": seconds } })).unwrap()["clips"][0]
+                .clone(),
+        );
     }
     for (value, seconds) in [(0, 0), (100, 1)] {
-        doc.execute("effect.setParam", json!({ "clip": clips[0], "effect": "opacity", "param": "opacity", "value": value, "seconds": seconds }))
-            .unwrap();
+        doc.execute(
+            "effect.setParam",
+            json!({ "clip": clips[0], "effect": "opacity", "param": "opacity", "value": value, "time": {"seconds": seconds} }),
+        )
+        .unwrap();
     }
     std::fs::write(root.join("Edit.kfilm"), doc.save(None).unwrap()).unwrap();
     let mut kit = kit();
@@ -62,7 +68,7 @@ fn what_an_agent_reads_leaves_out_exactly_the_declared_editor_state() {
     let (mut kit, id, root) = open("declared");
     let inspected = kit.describe(&id).unwrap().state;
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
-    doc.execute("playhead.set", json!({ "seconds": 0 })).unwrap();
+    doc.execute("playhead.set", json!({ "time": { "seconds": 0 } })).unwrap();
     let full = doc.inspect().unwrap();
     for pointer in kition_film_kit::EDITOR_STATE {
         assert!(full.pointer(pointer).is_some(), "{pointer} names nothing in inspect(): {full}");
@@ -82,7 +88,7 @@ fn the_editors_state_changes_nothing_an_agent_reads() {
     let before = kit.describe(&id).unwrap().state;
     let clip = before["sequence"]["video"][0]["items"][1]["clip"].clone();
     let item = before["sequence"]["video"][0]["items"][1]["item"].clone();
-    run(&mut kit, &id, "playhead.set", json!({ "seconds": 3 }), Origin::User);
+    run(&mut kit, &id, "playhead.set", json!({ "time": { "seconds": 3 } }), Origin::User);
     run(&mut kit, &id, "timeline.select", json!({ "clips": [clip] }), Origin::User);
     run(&mut kit, &id, "source.open", json!({ "item": item }), Origin::User);
     assert_eq!(kit.describe(&id).unwrap().state, before, "the editor's state changed what the agent reads of the project");
@@ -105,7 +111,7 @@ fn a_step_at_a_time_through_the_context_requests() {
     let described = kit.describe(&id).unwrap().state;
     let red = described["sequence"]["video"][0]["items"][0]["clip"].clone();
     let blue = described["sequence"]["video"][0]["items"][1]["clip"].clone();
-    run(&mut kit, &id, "playhead.set", json!({ "seconds": 1 }), Origin::User);
+    run(&mut kit, &id, "playhead.set", json!({ "time": { "seconds": 1 } }), Origin::User);
     run(&mut kit, &id, "timeline.select", json!({ "clips": [red] }), Origin::User);
     let before = editor(&mut kit, &id);
     let saved = kit.context_get(&id).unwrap();

@@ -392,9 +392,9 @@ fn frame_hold(session: &Session, params: &Value) -> Option<Under> {
         let Some(clip) = q.video_tracks.iter().find_map(|track| track.item(id)).filter(|_| enabled) else { continue };
         source_rate(session, clip.item, mode == "sourceTimecode" && params.get("timecode").and_then(Value::as_str).is_some(), &mut answer);
     }
-    if enabled && mode == "sequenceTime" && params.get("time").and_then(Value::as_i64).is_none() {
+    if enabled && mode == "sequenceTime" && params.get("time").is_none_or(Value::is_null) {
         let frame = params.get("frame").and_then(Value::as_i64).is_some();
-        let timecode = !frame && params.get("seconds").and_then(Value::as_f64).is_none() && params.get("timecode").and_then(Value::as_str).is_some();
+        let timecode = !frame && params.get("timecode").and_then(Value::as_str).is_some();
         if (frame || timecode)
             && let Some(sequence) = session.state.active_sequence
         {
@@ -639,7 +639,8 @@ mod tests {
         let mut session = Session::default();
         session.execute("sequence.new", json!({"name":"Sequence","width":64,"height":36})).unwrap();
         let sequence = session.state.active_sequence.unwrap();
-        let media = ItemId(session.execute("item.newOfflineFile", json!({"name":"Source","seconds":1})).unwrap()["item"].as_u64().unwrap());
+        let media =
+            ItemId(session.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds":1}})).unwrap()["item"].as_u64().unwrap());
         let sub = ItemId(session.execute("clip.makeSubclip", json!({"item":media.0,"name":"Sub"})).unwrap()["item"].as_u64().unwrap());
         let nested = {
             let project = std::sync::Arc::make_mut(&mut session.project);

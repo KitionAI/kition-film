@@ -98,7 +98,7 @@ async fn program_mark_assignment_holds_its_field_but_not_other_markers() {
         let (_, basis) = f.inspect().await;
         f.colleague(&[(
             if related { "marker.markIn" } else { "marker.add" },
-            if related { json!({"seconds":0.5}) } else { json!({"seconds":0.5,"name":"Other"}) },
+            if related { json!({"time":{ "seconds": 0.5 }}) } else { json!({"time":{ "seconds": 0.5 },"name":"Other"}) },
         )]);
         let result = f.call("run", json!({"basis":basis,"steps":[{"command":"marker.markIn","params":{"seconds":2.5}}]})).await;
         if related {

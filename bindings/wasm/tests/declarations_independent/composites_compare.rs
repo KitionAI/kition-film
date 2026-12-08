@@ -120,7 +120,7 @@ fn expected(p: &Project, seq: u64, command: &str, params: &Value) -> Under {
 fn compound_paths_compare_all_source_forms_options_locked_lanes_marks_and_time_spellings() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let media = doc.execute("item.newOfflineFile", json!({"seconds":4})).unwrap()["item"].clone();
+    let media = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
     let sub = doc.execute("clip.makeSubclip", json!({"item":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].clone();
     let clip = doc.execute("timeline.place", json!({"item":media,"track":"V1","audioTrack":"A1","time":0})).unwrap()["clips"][1].clone();
     for locked in [false, true] {
@@ -136,11 +136,11 @@ fn compound_paths_compare_all_source_forms_options_locked_lanes_marks_and_time_s
                 let spec = doc.commands().into_iter().find(|spec| spec.id == command).unwrap();
                 assert!(spec.mutates);
                 for params in [
-                    json!({"items":[{"item":sub,"seconds":1,"alignPeak":true,"durationFrames":12}]}),
+                    json!({"items":[{"item":sub,"time":{"seconds": 1},"alignPeak":true,"duration":127_135_008_000i64}]}),
                     json!({}),
                     json!({"item":media,"time":0,"duck":true}),
                     json!({"clip":clip,"frame":12,"onBeat":false}),
-                    json!({"items":{"riser":media,"impact":sub},"preset":"closing","seconds":2}),
+                    json!({"items":{"riser":media,"impact":sub},"preset":"closing","time":{"seconds": 2}}),
                     json!({"at":[12],"sfx":[media,sub],"params":{"mix":0.5}}),
                     json!({"path":"lent.srt","bin":0}),
                     json!({"paths":["lent.wav","lent.xml"],"imageSequence":true}),

@@ -65,7 +65,7 @@ pub(crate) fn splice(v: &mut Vec<CommandSpec>) {
     }
 }
 
-const SPLIT: &str = r#"{"time":ticks?,"frame":i64?,"seconds":f64?,"timecode":str?,"target":"program|source"}"#;
+const SPLIT: &str = r#"{"time":ticks?,"frame":i64?,"timecode":str?,"target":"program|source"}"#;
 
 fn groups() -> Vec<(&'static str, Vec<CommandSpec>)> {
     vec![
@@ -199,7 +199,7 @@ fn groups() -> Vec<(&'static str, Vec<CommandSpec>)> {
                     "Add Range Marker",
                     &["Markers"],
                     Some("Ctrl+Shift+M"),
-                    r#"{"time":ticks?,"frame":i64?,"seconds":f64?,"timecode":str?,"durationFrames":i64=1s,"durationSeconds":f64?,"duration":ticks?,"name":str?,"comment":str?,"color":label?}"#,
+                    r#"{"time":ticks?,"frame":i64?,"timecode":str?,"duration":ticks?,"name":str?,"comment":str?,"color":label?}"#,
                     has_seq,
                     add_range_marker,
                 ),
@@ -240,7 +240,7 @@ fn groups() -> Vec<(&'static str, Vec<CommandSpec>)> {
                     "Add Chapter Marker…",
                     &["Markers"],
                     None,
-                    r#"{"time":ticks?,"frame":i64?,"seconds":f64?,"timecode":str?,"name":str?,"comment":str?,"color":label?}"#,
+                    r#"{"time":ticks?,"frame":i64?,"timecode":str?,"name":str?,"comment":str?,"color":label?}"#,
                     has_seq,
                     |s, p| {
                         let t = crate::commands::marker_time_p(s, p).unwrap_or(s.playhead());
@@ -953,15 +953,12 @@ fn add_marker(s: &mut Session, label: &str, t: Tick, dur: Tick, kind: MarkerKind
     })
 }
 
-/// Markers ▸ Add Range Marker: a marker with a duration (one second unless `durationFrames` or
-/// `duration` say otherwise) at the playhead.
+/// Markers ▸ Add Range Marker: a marker with a duration (one second unless `duration` says
+/// otherwise) at the playhead.
 fn add_range_marker(s: &mut Session, p: &Value) -> Result<Value> {
     let rate = s.sequence_rate();
     let t = crate::commands::marker_time_p(s, p).unwrap_or(s.playhead());
-    let dur = match p.get("duration").and_then(Value::as_i64).map(Tick) {
-        Some(d) => d,
-        None => crate::commands::marker_duration_p(s, p, "marker.addRange")?.unwrap_or(rate.tick_of(rate.timecode_base())),
-    };
+    let dur = crate::commands::marker_duration_p(p, "marker.addRange")?.unwrap_or(rate.tick_of(rate.timecode_base()));
     if dur <= Tick::ZERO {
         return Err(bad("marker.addRange", "the duration must be positive"));
     }

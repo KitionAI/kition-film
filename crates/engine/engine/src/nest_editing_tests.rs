@@ -43,7 +43,7 @@ fn the_nest_toggle_is_on_by_default_and_can_be_set() {
 fn with_the_toggle_on_a_sequence_edits_in_as_one_nest() {
     let mut s = demo();
     let (source, _) = source_and_empty(&mut s);
-    let r = s.execute("timeline.place", json!({"item": source.0, "seconds": 0.0})).unwrap();
+    let r = s.execute("timeline.place", json!({"item": source.0, "time": {"seconds": 0.0}})).unwrap();
     assert_eq!(r["clips"].as_array().unwrap().len(), 2, "one picture and one sound clip");
     let v1 = clips(&s, TrackKind::Video, 0);
     assert_eq!(v1.len(), 1);
@@ -100,13 +100,13 @@ fn source_tracks_with_clips_go_to_consecutive_tracks_and_missing_tracks_are_adde
     s.execute("sequence.open", json!({"item": target.0})).unwrap();
     s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
     // dropped on V1: source V1 and V3 land on V1 and V2
-    s.execute("timeline.place", json!({"item": source.0, "track": "V1", "seconds": 0.0})).unwrap();
+    s.execute("timeline.place", json!({"item": source.0, "track": "V1", "time": {"seconds": 0.0}})).unwrap();
     let q = s.active_sequence().unwrap();
     assert_eq!((q.video_tracks[0].items.len(), q.video_tracks[1].items.len(), q.video_tracks[2].items.len()), (2, 1, 0));
     assert_eq!(q.video_tracks[1].items[0].item, third.item);
     // dropped on the top track, V3: the second lane needs a V4, which is added
     assert_eq!(q.video_tracks.len(), 3);
-    s.execute("timeline.place", json!({"item": source.0, "track": "V3", "seconds": 60.0})).unwrap();
+    s.execute("timeline.place", json!({"item": source.0, "track": "V3", "time": {"seconds": 60.0}})).unwrap();
     let q = s.active_sequence().unwrap();
     q.check().unwrap();
     assert_eq!(q.video_tracks.len(), 4);
@@ -153,9 +153,9 @@ fn a_sequence_can_be_edited_into_itself_as_clips_but_not_as_a_nest() {
     let mut s = demo();
     let main = s.state.active_sequence.unwrap();
     let before = clips(&s, TrackKind::Video, 0).len();
-    assert!(s.execute("timeline.place", json!({"item": main.0, "seconds": 120.0})).is_err());
+    assert!(s.execute("timeline.place", json!({"item": main.0, "time": {"seconds": 120.0}})).is_err());
     s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
-    s.execute("timeline.place", json!({"item": main.0, "seconds": 120.0})).expect("its clips are just clips");
+    s.execute("timeline.place", json!({"item": main.0, "time": {"seconds": 120.0}})).expect("its clips are just clips");
     assert_eq!(clips(&s, TrackKind::Video, 0).len(), before * 2);
     assert_eq!(s.project.nest_cycle(), None);
 }
@@ -174,7 +174,7 @@ fn match_frame_on_a_nest_loads_the_nested_sequence_at_the_frame_it_shows() {
     s.execute("sequence.matchFrame", json!({})).unwrap();
     assert_eq!((s.state.source_item, s.state.source_playhead), (Some(nested), rate.tick_of(9)));
     // trimmed in by 5 frames: the same timeline frame now shows frame 9 still, 4 frames into the clip
-    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "in", "deltaFrames": 5})).unwrap();
+    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "in", "delta": s.sequence_rate().tick_of(5).0})).unwrap();
     s.set_playhead(clip(&s).start + rate.tick_of(4));
     s.execute("sequence.matchFrame", json!({})).unwrap();
     assert_eq!(s.state.source_playhead, rate.tick_of(9));

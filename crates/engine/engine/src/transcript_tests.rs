@@ -117,7 +117,7 @@ fn remove_fillers_pauses_and_create_captions() {
     let r = s.execute("transcript.removeFillers", json!({})).unwrap();
     assert_eq!(r["removed"], 1, "{r}");
     assert!(!words(&mut s).contains(&"um".to_string()));
-    let r = s.execute("transcript.removePauses", json!({"minSeconds": 1.0, "keepSeconds": 0.1})).unwrap();
+    let r = s.execute("transcript.removePauses", json!({"minPause": {"seconds": 1.0}, "keep": {"seconds": 0.1}})).unwrap();
     assert_eq!(r["removed"], 1, "{r}");
     let after = s.active_sequence().unwrap().duration();
     assert!(after < before - Tick::from_seconds_f64(1.0), "the pause and the filler are gone");

@@ -338,7 +338,7 @@ pub fn monitor_info(s: &Session) -> Value {
         "outShift": rate.frame_at(s.state.trim_shift.out_shift),
         "inShift": rate.frame_at(s.state.trim_shift.in_shift),
         "largeTrimOffset": s.prefs.trim.large_trim_offset,
-        "dynamic": tp.dynamic.as_ref().map(|d| json!({"offsetFrames": rate.frame_at(d.offset), "offset": d.offset.0, "speed": d.speed, "atLimit": d.at_limit})),
+        "dynamic": tp.dynamic.as_ref().map(|d| json!({"offset": d.offset.0, "speed": d.speed, "atLimit": d.at_limit})),
         "playAround": tp.around.as_ref().map(|a| json!({"start": a.start.0, "end": a.end.0, "loop": a.looping})),
     })
 }
@@ -449,7 +449,6 @@ pub fn shuttle(s: &mut Session, p: &Value) -> Result<Value> {
         // bring the offset up to date before changing speed
         tick(s, clock)?;
     }
-    let rate = s.sequence_rate();
     let d = s.trim_play.dynamic.as_mut().ok_or_else(|| EngineError::Other("dynamic trimming is not active".into()))?;
     let speed = if slow {
         0.25 * dir
@@ -462,7 +461,7 @@ pub fn shuttle(s: &mut Session, p: &Value) -> Result<Value> {
     d.anchor_clock = clock;
     d.anchor_offset = d.offset;
     d.at_limit = false;
-    Ok(json!({"speed": speed, "offsetFrames": rate.frame_at(d.offset)}))
+    Ok(json!({"speed": speed, "offset": d.offset.0}))
 }
 
 /// `trim.tick {clock}`: advance dynamic trimming / loop playback to `clock` (call once per frame).
@@ -498,11 +497,10 @@ pub fn tick(s: &mut Session, clock: f64) -> Result<Value> {
 }
 
 fn status(s: &Session) -> Value {
-    let rate = s.sequence_rate();
     let tp = &s.trim_play;
     json!({
         "playing": tp.active(),
-        "dynamic": tp.dynamic.as_ref().map(|d| json!({"offsetFrames": rate.frame_at(d.offset), "speed": d.speed, "atLimit": d.at_limit})),
+        "dynamic": tp.dynamic.as_ref().map(|d| json!({"offset": d.offset.0, "speed": d.speed, "atLimit": d.at_limit})),
         "playhead": s.playhead().0,
     })
 }
@@ -610,10 +608,9 @@ pub fn commit(s: &mut Session) -> Result<Value> {
     let Some(d) = s.trim_play.dynamic.as_ref() else { return Ok(json!({"committed": false})) };
     let baseline = rebased_before(&s.project, d)?;
     let Some(d) = s.trim_play.dynamic.take() else { return Ok(json!({"committed": false})) };
-    let rate = s.sequence_rate();
     if d.offset == Tick::ZERO || Arc::ptr_eq(&d.before, &s.project) {
         s.state.trim_shift = d.shift_before;
-        return Ok(json!({"committed": false, "offsetFrames": 0}));
+        return Ok(json!({"committed": false, "offset": 0}));
     }
     let label = match s.state.edit_points.first().map(|e| e.kind) {
         Some(TrimKind::Roll) => "Dynamic Rolling Edit",
@@ -622,7 +619,7 @@ pub fn commit(s: &mut Session) -> Result<Value> {
     };
     s.history.push((label.to_string(), baseline, 0));
     s.history.redo.clear();
-    Ok(json!({"committed": true, "label": label, "offsetFrames": rate.frame_at(d.offset), "offset": d.offset.0}))
+    Ok(json!({"committed": true, "label": label, "offset": d.offset.0}))
 }
 
 /// `trim.cancelDynamic` (Esc): drop a dynamic trim in progress, restoring the edit.

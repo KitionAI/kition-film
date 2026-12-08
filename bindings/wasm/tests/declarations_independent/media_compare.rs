@@ -157,8 +157,8 @@ fn project_setting_patch_paths_match_the_blind_assigned_field_reading() {
 #[test]
 fn metadata_clip_parameter_holds_the_item_it_resolves() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"color":"#557799","seconds":1})).unwrap()["item"].clone();
-    let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","seconds":0})).unwrap()["clips"][0].clone();
+    let item = doc.execute("item.newColorMatte", json!({"color":"#557799","duration":{"seconds": 1}})).unwrap()["item"].clone();
+    let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 0}})).unwrap()["clips"][0].clone();
     let held = doc.under("metadata.set", &json!({"clip":clip,"field":"Description","value":"mine"})).unwrap().unwrap();
     let item_need = held.premises.iter().find(|need| need.id == item).expect("resolved source Item");
     assert_eq!(item_need.fields.as_deref(), Some(["props.common.metadata.Description".to_owned()].as_slice()));
@@ -170,7 +170,7 @@ fn metadata_clip_parameter_holds_the_item_it_resolves() {
 #[test]
 fn poster_projection_holds_the_physical_item_metadata_key() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"seconds":1})).unwrap()["item"].clone();
+    let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
     for command in ["clip.setPosterFrame", "clip.clearPosterFrame"] {
         let under = doc.under(command, &json!({"item":item})).unwrap().unwrap();
         let held = under.premises.iter().find(|held| held.id == item).unwrap();

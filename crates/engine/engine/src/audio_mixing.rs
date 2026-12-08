@@ -424,7 +424,7 @@ fn generate_ducking(s: &mut Session, p: &Value) -> Result<Value> {
             "clip": it.id.0,
             "triggers": triggers.iter().map(|t| t.id.0).collect::<Vec<_>>(),
             "regions": abs.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>(),
-            "keyframes": ticks.iter().map(|(t, v)| json!({"time": t.0, "seconds": t.seconds(), "levelDb": v})).collect::<Vec<_>>(),
+            "keyframes": ticks.iter().map(|(t, v)| json!({"time": t.0, "levelDb": v})).collect::<Vec<_>>(),
         }));
         plans.push((it.id, ticks, base));
     }

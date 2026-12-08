@@ -23,8 +23,8 @@ fn run(doc: &mut FilmDocument, command: &str, params: Value) -> Result<Value, St
 
 /// A colour matte of `seconds`, placed on V1 at `at` seconds: the clip's id.
 fn matte(doc: &mut FilmDocument, color: &str, seconds: f64, at: f64) -> Result<u64, String> {
-    let item = run(doc, "item.newColorMatte", json!({ "color": color, "seconds": seconds }))?;
-    let placed = run(doc, "timeline.place", json!({ "item": item["item"], "track": "V1", "seconds": at }))?;
+    let item = run(doc, "item.newColorMatte", json!({ "color": color, "duration": { "seconds": seconds } }))?;
+    let placed = run(doc, "timeline.place", json!({ "item": item["item"], "track": "V1", "time": { "seconds": at } }))?;
     clip_of(&placed).ok_or_else(|| format!("timeline.place answered no clip: {placed}"))
 }
 
@@ -106,7 +106,7 @@ fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
 
     let mut font = project()?;
     matte(&mut font, "#1f4e8c", 2.0, 0.0)?;
-    run(&mut font, "graphics.newText", json!({ "text": "Title", "font": "No Such Font Family", "seconds": 2, "time": 0 }))?;
+    run(&mut font, "graphics.newText", json!({ "text": "Title", "font": "No Such Font Family", "duration": { "seconds": 2 }, "time": 0 }))?;
     out.push(("check-font-missing.kfilm", font.save(None)?));
 
     let mut truncated = project()?;

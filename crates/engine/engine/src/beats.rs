@@ -137,8 +137,7 @@ fn detect_beats(s: &mut Session, p: &Value) -> Result<Value> {
         "bpm": found.bpm / speed,
         "confidence": found.confidence,
         "timebase": timebase,
-        "beats": times.iter().map(|t| t.seconds()).collect::<Vec<_>>(),
-        "times": times.iter().map(|t| t.0).collect::<Vec<_>>(),
+        "beats": times.iter().map(|t| t.0).collect::<Vec<_>>(),
     });
     if let Some(seq) = s.active_sequence() {
         let rate = seq.settings.frame_rate;

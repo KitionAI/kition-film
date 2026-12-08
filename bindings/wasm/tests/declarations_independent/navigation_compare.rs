@@ -141,7 +141,7 @@ fn navigation_compares_all_commands_parameters_selections_and_target_modes() {
     const SECOND: i64 = 254_016_000_000;
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let source = doc.execute("item.newBarsAndTone", json!({"seconds":2})).unwrap()["item"].clone();
+    let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
     let mut clips = Vec::new();
     for (time, track) in [(0, "V1"), (3 * SECOND, "V2")] {
         clips.extend(
@@ -202,10 +202,10 @@ fn navigation_compares_all_commands_parameters_selections_and_target_modes() {
                                 json!({}),
                                 json!({"time":SECOND}),
                                 json!({"frame":12,"frames":-3}),
-                                json!({"seconds":1.5,"frames":4}),
+                                json!({"time":{"seconds": 1.5},"frames":4}),
                                 json!({"timecode":"00:00:01:00"}),
-                                json!({"time":null,"frame":null,"seconds":null,"timecode":"00:00:01:00"}),
-                                json!({"time":0,"frame":12,"seconds":1.5,"timecode":"00:00:01:00"}),
+                                json!({"time":null,"frame":null,"timecode":"00:00:01:00"}),
+                                json!({"time":0,"frame":12,"timecode":"00:00:01:00"}),
                             ] {
                                 let mut want = expected(sequence, command, &params, &selected, &targets, !targeted);
                                 if follows && command.starts_with("playhead") {

@@ -30,7 +30,7 @@ fn fixture(populated: bool, lanes: usize) -> (FilmDocument, u64) {
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     doc.execute("sequence.addTracks", json!({"video":0,"submix":2})).unwrap();
     if populated {
-        let item = doc.execute("item.newBarsAndTone", json!({"seconds":2})).unwrap()["item"].clone();
+        let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
         doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
     }
     (doc, sequence)

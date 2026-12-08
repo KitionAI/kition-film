@@ -9,9 +9,11 @@ use serde_json::json;
 fn fixture() -> (Fixture, u64, u64, u64) {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
     let graphic =
-        doc.execute("graphics.newText", json!({"text":"Title","newClip":true,"track":0,"time":0,"seconds":1})).unwrap()["clip"].as_u64().unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"seconds":1})).unwrap()["item"].as_u64().unwrap();
-    let next = doc.execute("timeline.place", json!({"item":item,"track":"V1","seconds":10})).unwrap()["clips"][0].as_u64().unwrap();
+        doc.execute("graphics.newText", json!({"text":"Title","newClip":true,"track":0,"time":0,"duration":{"seconds": 1}})).unwrap()["clip"]
+            .as_u64()
+            .unwrap();
+    let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
+    let next = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 10}})).unwrap()["clips"][0].as_u64().unwrap();
     (Fixture::from_bytes(&doc.save(None).unwrap(), Default::default()), graphic, next, item)
 }
 
@@ -26,7 +28,7 @@ async fn graphic_duration_holds_rate_and_the_following_boundary() {
                 project.sequence_mut(sequence).unwrap().find_item_mut(ClipId(next)).unwrap().1.start.0 = 7 * SECOND;
             }),
             "nearer-successor" => {
-                f.colleague(&[("timeline.place", json!({"item":item,"track":"V1","seconds":5}))]);
+                f.colleague(&[("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 5}}))]);
             }
             "rate" => {
                 f.colleague(&[("sequence.settings", json!({"fps":25}))]);
@@ -35,13 +37,14 @@ async fn graphic_duration_holds_rate_and_the_following_boundary() {
                 f.colleague(&[("clip.rename", json!({"clip":next,"name":"Unrelated"}))]);
             }
             "later-append" => {
-                f.colleague(&[("timeline.place", json!({"item":item,"track":"V1","seconds":30}))]);
+                f.colleague(&[("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 30}}))]);
             }
             _ => unreachable!(),
         }
         let before = std::fs::read(f.file()).unwrap();
-        let answer =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"graphics.resetDuration","params":{"clip":graphic,"seconds":20}}]})).await;
+        let answer = f
+            .call("run", json!({"basis":basis,"steps":[{"command":"graphics.resetDuration","params":{"clip":graphic,"duration":{"seconds": 20}}}]}))
+            .await;
         if matches!(change, "next-start" | "nearer-successor" | "rate") {
             assert_eq!(answer.expect_err(change)["error"]["code"], "conflict", "{change}");
             assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");

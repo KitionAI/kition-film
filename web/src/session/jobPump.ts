@@ -5,7 +5,7 @@
 // drives it. Imports carry `.ts` so `node --test` loads this module as it is.
 
 /** The newest unfinished job, as `job.list` shows one (upstream's status bar job). */
-export type RunningJob = { id: number; label: string; progress: number; etaSeconds: number | null }
+export type RunningJob = { id: number; label: string; progress: number; eta: number | null }
 /** `jobsStep`'s answer. */
 export type JobAnswer = { pending?: boolean; revision?: number | null; job?: RunningJob | null }
 
@@ -61,5 +61,5 @@ export function createJobPump({ step, schedule, revision, onJob, onChanged }: { 
 
 /** What upstream's status bar says of the running job (`job_status`): its label for a render, else "Exporting", and its fraction. */
 export function jobStatus(job: RunningJob, phrase: (text: string) => string) {
-  return { verb: job.label.startsWith('Rendering') ? phrase(job.label) : phrase('Exporting'), fraction: Math.min(1, Math.max(0, job.progress)), secondsLeft: job.etaSeconds }
+  return { verb: job.label.startsWith('Rendering') ? phrase(job.label) : phrase('Exporting'), fraction: Math.min(1, Math.max(0, job.progress)), secondsLeft: job.eta == null ? null : job.eta / 1000 }
 }

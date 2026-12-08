@@ -31,7 +31,7 @@ const CLIPS: usize = 8;
 /// The colleague's ripple insert: a one-second clip of `item` at 0 s on V1, every clip after it
 /// moved later.
 fn ripple_insert_at_start(item: &Value) -> (&'static str, Value) {
-    ("timeline.place", json!({ "item": item, "track": "V1", "seconds": 0, "insert": true }))
+    ("timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": 0 }, "insert": true }))
 }
 
 // ---- 1. An unrelated clip's property ----
@@ -189,7 +189,7 @@ async fn s3e_a_ripple_insert_before_the_target_refuses_only_a_write_by_id_that_d
     let mine = v1(&sequence)[2];
     f.colleague(&[ripple_insert_at_start(&sequence["video"][0]["items"][0]["item"])]);
     let before = std::fs::read(f.file()).unwrap();
-    let cut = json!({ "command": "timeline.razor", "params": { "clip": mine, "seconds": 2.5 } });
+    let cut = json!({ "command": "timeline.razor", "params": { "clip": mine, "time": { "seconds": 2.5 } } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [cut] })).await;
     let conflict = assert_conflict(&refused, &mine.to_string(), "relocated");
     assert_eq!(conflict["now"]["index"], 3, "{refused}");
@@ -258,7 +258,7 @@ async fn s3g_a_write_at_a_time_after_a_change_after_it_or_on_another_track_appli
             let item = sequence["video"][0]["items"][0]["item"].clone();
             match elsewhere {
                 "later" => f.colleague(&[("edit.rippleDelete", json!({ "clips": [clips[5]] }))]),
-                _ => f.colleague(&[("timeline.place", json!({ "item": item, "track": "V2", "seconds": 2 }))]),
+                _ => f.colleague(&[("timeline.place", json!({ "item": item, "track": "V2", "time": { "seconds": 2 } }))]),
             };
             let saved = std::fs::read(f.file()).unwrap();
             let ran = f.call("run", json!({ "basis": basis, "steps": [at_time(kind, &item)] })).await;
@@ -357,7 +357,7 @@ async fn a_cut_at_a_time_naming_its_clip_is_refused_when_the_clip_moved_and_appl
         let mine = v1(&sequence)[2];
         let item = sequence["video"][0]["items"][0]["item"].clone();
         let at = if moved { 0 } else { CLIPS };
-        f.colleague(&[("timeline.place", json!({ "item": item, "track": "V1", "seconds": at, "insert": true }))]);
+        f.colleague(&[("timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": at }, "insert": true }))]);
         let cut = json!({ "command": "timeline.razor", "on": [mine], "at": { "time": 2.5 } });
         if moved {
             let before = std::fs::read(f.file()).unwrap();
@@ -744,8 +744,10 @@ fn caption_text(file: &std::path::Path, id: u64) -> String {
 async fn a_write_to_a_caption_a_colleague_changed_is_refused() {
     for named in ["caption", "on"] {
         let f = Fixture::new(CLIPS);
-        let made =
-            f.colleague(&[("caption.add", json!({ "text": "first", "seconds": 1 })), ("caption.add", json!({ "text": "second", "seconds": 6 }))]);
+        let made = f.colleague(&[
+            ("caption.add", json!({ "text": "first", "time": { "seconds": 1 } })),
+            ("caption.add", json!({ "text": "second", "time": { "seconds": 6 } })),
+        ]);
         let caption = made[0]["caption"].as_u64().unwrap_or_else(|| panic!("{made:?}"));
         let other = made[1]["caption"].as_u64().unwrap_or_else(|| panic!("{made:?}"));
         let (_, basis) = f.inspect().await;

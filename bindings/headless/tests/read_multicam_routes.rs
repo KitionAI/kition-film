@@ -12,7 +12,7 @@ fn cameras() -> (Fixture, u64, u64, u64) {
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let source = doc.execute("sequence.new", json!({"name":"Cameras","video":2,"audio":1})).unwrap()["sequence"].as_u64().unwrap();
     for (track, color) in [("V1", "#ff0000"), ("V2", "#0000ff")] {
-        let item = doc.execute("item.newColorMatte", json!({"color":color,"seconds":2})).unwrap()["item"].clone();
+        let item = doc.execute("item.newColorMatte", json!({"color":color,"duration":{"seconds": 2}})).unwrap()["item"].clone();
         doc.execute("timeline.place", json!({"item":item,"track":track,"time":0})).unwrap();
     }
     doc.execute("sequence.open", json!({"item":sequence})).unwrap();

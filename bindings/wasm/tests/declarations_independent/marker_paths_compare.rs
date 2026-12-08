@@ -56,7 +56,7 @@ fn marker_destinations_compare_program_source_split_and_missing_mark_fallbacks()
     for marked in [false, true] {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-        let media = doc.execute("item.newColorMatte", json!({"seconds":3})).unwrap()["item"].as_u64().unwrap();
+        let media = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 3}})).unwrap()["item"].as_u64().unwrap();
         doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
         if marked {
             doc.execute("marker.markIn", json!({"time":254_016_000_000i64})).unwrap();

@@ -9,7 +9,7 @@ use serde_json::json;
 async fn subclip_defaults_refuse_changed_timeline_names_and_allow_other_clip_names() {
     for related in [false, true] {
         let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
-        let item = doc.execute("item.newBarsAndTone", json!({"seconds":3})).unwrap()["item"].clone();
+        let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
         let first = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":5*SECOND})).unwrap()["clips"][0].clone();
         let other = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
@@ -29,7 +29,7 @@ async fn subclip_defaults_refuse_changed_timeline_names_and_allow_other_clip_nam
 async fn unnamed_bins_refuse_changed_name_candidates_and_allow_unread_media_names() {
     for related in [false, true] {
         let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
-        let item = doc.execute("item.newColorMatte", json!({"seconds":3})).unwrap()["item"].clone();
+        let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
         if related {
@@ -51,7 +51,7 @@ async fn unnamed_bins_refuse_changed_name_candidates_and_allow_unread_media_name
 async fn sequences_from_clips_hold_source_defaults_and_allow_existing_timeline_appearance() {
     for related in [true, false] {
         let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
-        let item = doc.execute("item.newBarsAndTone", json!({"seconds":3})).unwrap()["item"].clone();
+        let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
         let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;

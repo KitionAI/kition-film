@@ -19,7 +19,7 @@
 use kdm_model::kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, NewComment};
 use kdm_model::kition_kit::kdm::{ObjectId, Origin, Tx};
 use kition_film_project::{ClipId, ItemId};
-use kition_film_time::TICKS_PER_SECOND;
+use kition_film_time::{TICKS_PER_SECOND, Tick};
 use serde_json::{Value, json};
 
 use crate::kdm_bridge::{kdm_error, scope_of};
@@ -101,7 +101,7 @@ impl Session {
 
     /// `comment.list { resolved?, author?, sequence? }` → `{ threads }`: each thread with its anchor
     /// as written, its comments in order, and where it shows now: `sequence` (the engine's item
-    /// id), `clip` (the engine's clip id, for a thread on a clip), `seconds` (on the sequence), or
+    /// id), `clip` (the engine's clip id, for a thread on a clip), `time` (ticks on the sequence), or
     /// `orphaned` when its clip or its sequence is gone.
     fn comment_list(&mut self, params: &Value) -> Result<Value> {
         let command = "comment.list";
@@ -136,11 +136,13 @@ impl Session {
                 (Some((item, found)), Some(anchor)) if !anchor.ids.is_empty() => {
                     clip.and_then(|clip| found.find_item(clip)).map(|(_, track_item)| {
                         let offset = anchor.point.map_or(0.0, |point| point.x.max(0.0));
-                        let seconds = (track_item.start.0 as f64 + at(offset).min(track_item.duration.0 as f64)) / TICKS_PER_SECOND as f64;
-                        (item, Some(track_item.id), seconds)
+                        let time = Tick::from_seconds_f64(
+                            (track_item.start.0 as f64 + at(offset).min(track_item.duration.0 as f64)) / TICKS_PER_SECOND as f64,
+                        );
+                        (item, Some(track_item.id), time)
                     })
                 }
-                (Some((item, _)), Some(anchor)) => Some((item, None, anchor.point.map_or(0.0, |point| point.x.max(0.0)))),
+                (Some((item, _)), Some(anchor)) => Some((item, None, Tick::from_seconds_f64(anchor.point.map_or(0.0, |point| point.x.max(0.0))))),
                 _ => None,
             };
             if sequence.is_some_and(|wanted| place.is_none_or(|(item, _, _)| item != wanted)) {
@@ -165,9 +167,9 @@ impl Session {
             let mut out = json!({ "id": thread.id.as_str(), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
             if let Some(fields) = out.as_object_mut() {
                 match place {
-                    Some((item, clip, seconds)) => {
+                    Some((item, clip, time)) => {
                         fields.insert("sequence".into(), json!(item.0));
-                        fields.insert("seconds".into(), json!(seconds));
+                        fields.insert("time".into(), json!(time.0));
                         if let Some(clip) = clip {
                             fields.insert("clip".into(), json!(clip.0));
                         }

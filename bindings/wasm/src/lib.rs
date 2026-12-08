@@ -273,7 +273,7 @@ impl FilmDocument {
 
     /// Advances a background export (`file.export` of a media format without `path` answers its
     /// `job`) for up to `budget_ms`, and reports it as KitCommon 1.0 section 3.1 says: `{finished,
-    /// progress, phrase, etaSeconds}`, and once finished either `result` (what a short export
+    /// progress, phrase, eta (milliseconds)}`, and once finished either `result` (what a short export
     /// answers: the files as `outputs`, with the encoder's report) or `error`.
     /// The engine has no threads in WebAssembly, so the editor calls this until it is finished.
     pub fn export_step(&mut self, job: u64, budget_ms: u32) -> Result<Value, String> {
@@ -286,7 +286,7 @@ impl FilmDocument {
             .map(kition_film_engine::Job::to_json)
             .ok_or_else(|| format!("no export {job}"))?;
         let finished = report["finished"] == true;
-        let mut answer = json!({ "finished": finished, "progress": report["progress"], "etaSeconds": report["etaSeconds"] });
+        let mut answer = json!({ "finished": finished, "progress": report["progress"], "eta": report["eta"] });
         if let Some(phrase) = report["status"].as_str().filter(|phrase| !phrase.is_empty()) {
             answer["phrase"] = json!(phrase);
         }
@@ -360,7 +360,7 @@ impl FilmDocument {
     /// finished, as upstream's frame loop does (`Session::poll_persistence`: a job's result is its
     /// own history step, recorded in the replica). Answers `{pending, revision, job}`: whether work
     /// is left, the engine's revision now (the page refreshes when it moved), and the running job
-    /// (`job.list`'s shape: id, label, progress, etaSeconds, …; the newest unfinished one, as
+    /// (`job.list`'s shape: id, label, progress, eta, …; the newest unfinished one, as
     /// upstream's status bar shows it) or null.
     pub fn jobs_step(&mut self, budget_ms: u32) -> Value {
         self.session.pump_jobs(std::time::Duration::from_millis(u64::from(budget_ms.clamp(1, 1_000))));
@@ -1933,7 +1933,7 @@ pub(crate) mod tests {
     #[test]
     fn an_editor_state_change_moves_what_inspect_answers() {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "seconds": 4.0 })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
         doc.execute("project.select", json!({ "items": [] })).unwrap();
         let before = doc.inspect().unwrap();
         let revision = doc.session.revision;
@@ -1945,8 +1945,8 @@ pub(crate) mod tests {
     /// A 64 × 36 project with a red colour matte on the timeline: no media files needed.
     pub(crate) fn fixture() -> Vec<u8> {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "seconds": 4.0 })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         doc.save(None).unwrap()
     }
 
@@ -1964,8 +1964,8 @@ pub(crate) mod tests {
     #[test]
     fn keeps_the_kit_contract() {
         check_contract::<FilmDocument>(&fixture(), "Edit.kfilm", |doc| {
-            let matte = doc.execute("item.newColorMatte", json!({ "color": "#0000ff", "seconds": 2.0 }))?;
-            doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V2", "seconds": 0.0 })).map(|_| ())
+            let matte = doc.execute("item.newColorMatte", json!({ "color": "#0000ff", "duration": { "seconds": 2.0 } }))?;
+            doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V2", "time": { "seconds": 0.0 } })).map(|_| ())
         })
         .unwrap();
     }
@@ -1991,7 +1991,7 @@ pub(crate) mod tests {
         assert_eq!((doc.width(), doc.height()), (64, 36));
         let red = doc.render(0.0, 0.0, 1.0, 64, 36).unwrap();
         assert_eq!(&red[..4], &[255, 0, 0, 255]);
-        doc.execute("playhead.set", json!({ "seconds": 10.0 })).unwrap();
+        doc.execute("playhead.set", json!({ "time": { "seconds": 10.0 } })).unwrap();
         let after = doc.render(0.0, 0.0, 1.0, 64, 36).unwrap();
         assert_eq!(&after[..4], &[0, 0, 0, 255], "black past the end of the clip");
         let inspected = doc.inspect().unwrap();
@@ -2008,7 +2008,7 @@ pub(crate) mod tests {
 
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let imported = doc.execute("file.import", json!({ "paths": ["tone.wav"] })).unwrap();
-        doc.execute("timeline.place", json!({ "item": imported["items"][0], "track": "A1", "seconds": 0.0 })).unwrap();
+        doc.execute("timeline.place", json!({ "item": imported["items"][0], "track": "A1", "time": { "seconds": 0.0 } })).unwrap();
         assert_eq!(doc.audio_rate(), 48_000);
         let heard = doc.audio(0.25, 4_800).unwrap();
         assert_eq!(heard.len(), 4_800 * 2);
@@ -2024,7 +2024,10 @@ pub(crate) mod tests {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         let started = std::time::Instant::now();
         let answer = doc
-            .execute("file.export", json!({ "format": "mp4", "wait": true, "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 1.0 }))
+            .execute(
+                "file.export",
+                json!({ "format": "mp4", "wait": true, "timeSpan": "custom", "start": { "seconds": 0.0 }, "end": {"seconds": 1.0} }),
+            )
             .unwrap();
         // The file comes back as an output (engine contract E16), taken once.
         assert_eq!(answer["outputs"][0]["suggestedName"], "Edit.mp4", "{answer}");
@@ -2039,7 +2042,8 @@ pub(crate) mod tests {
 
         let dir = std::env::temp_dir().join(format!("film-mp4-{}", std::process::id()));
         let path = dir.join("Named.mp4");
-        let params = json!({ "path": path, "format": "mp4", "wait": false, "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 0.1 });
+        let params =
+            json!({ "path": path, "format": "mp4", "wait": false, "timeSpan": "custom", "start": {"seconds": 0.0}, "end": {"seconds": 0.1} });
         let named = doc.execute("file.export", params.clone()).unwrap();
         assert_eq!(named["path"], json!(path));
         assert_eq!(&std::fs::read(&path).unwrap()[4..8], b"ftyp");
@@ -2053,7 +2057,9 @@ pub(crate) mod tests {
     fn exports_step_by_step_with_progress() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         // Without a path the file is named after the document, and the export is a job.
-        let started = doc.execute("file.export", json!({ "format": "mp4", "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 1.0 })).unwrap();
+        let started = doc
+            .execute("file.export", json!({ "format": "mp4", "timeSpan": "custom", "start": { "seconds": 0.0 }, "end": {"seconds": 1.0} }))
+            .unwrap();
         let job = started.get("job").and_then(Value::as_u64).unwrap_or_else(|| panic!("no job in {started}"));
         let mut report = json!({});
         // Natively the export runs on a thread; in WebAssembly each step encodes frames.
@@ -2151,7 +2157,7 @@ pub(crate) mod tests {
         let mut doc = FilmDocument::create("Edit.kfilm", 640, 360).unwrap();
         doc.session.step_jobs = true;
         let leader = doc.execute("item.newCountingLeader", json!({})).unwrap()["item"].as_u64().unwrap();
-        doc.execute("timeline.place", json!({ "item": leader, "track": "V1", "seconds": 0.0 })).unwrap();
+        doc.execute("timeline.place", json!({ "item": leader, "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let clip = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["clip"].as_u64().unwrap();
         let version = doc.version().unwrap();
         let steps = doc.session.history.undo.len();

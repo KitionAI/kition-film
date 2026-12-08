@@ -28,7 +28,7 @@ fn four_clips(s: &mut Session) -> [(ClipId, ClipId); 4] {
 /// Move one sound edge alone, as a split edit does (Linked Selection off for the trim).
 fn trim_sound(s: &mut Session, sound: ClipId, edge: &str, frames: i64) {
     s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
-    s.execute("timeline.trim", json!({"clip": sound.0, "edge": edge, "mode": "regular", "deltaFrames": frames})).unwrap();
+    s.execute("timeline.trim", json!({"clip": sound.0, "edge": edge, "mode": "regular", "delta": s.sequence_rate().tick_of(frames).0})).unwrap();
     s.execute("sequence.linkedSelection", json!({"on": true})).unwrap();
 }
 

@@ -157,8 +157,8 @@ fn kind(id: &str) -> Kind {
 /// and the track it acts on. A command that names its clip by id (`clip`, `clips`) and reads a
 /// time inside that clip (a keyframe's, a frame hold's) has none: its clip is its premise.
 pub fn places(id: &str) -> &'static [&'static str] {
-    const TIME: &[&str] = &["time", "seconds", "frame", "timecode"];
-    const TRACK_TIME: &[&str] = &["track", "time", "seconds", "frame", "timecode"];
+    const TIME: &[&str] = &["time", "frame", "timecode"];
+    const TRACK_TIME: &[&str] = &["track", "time", "frame", "timecode"];
     match id {
         "color.applyMatch" => &["referenceTime", "referenceFrame", "referenceTimecode"],
         "timeline.move" => &["moves"],
@@ -171,7 +171,7 @@ pub fn places(id: &str) -> &'static [&'static str] {
         | "graphics.newPolygon"
         | "graphics.newFromFile"
         | "graphics.template.apply" => TRACK_TIME,
-        "timeline.place" => &["track", "audioTrack", "time", "seconds", "frame", "timecode"],
+        "timeline.place" => &["track", "audioTrack", "time", "frame", "timecode"],
         "sequence.addEdit"
         | "sequence.addEditAllTracks"
         | "marker.add"
@@ -416,12 +416,11 @@ impl Session {
                 // With `snap` the clip lands on a marker or beat up to the tolerance either side
                 // of the time asked for (`crate::snap`): the place is every time it may land on.
                 if params.get("snap").is_some_and(|snap| !snap.is_null()) {
-                    let frames = params
-                        .get("toleranceFrames")
-                        .and_then(Value::as_i64)
-                        .unwrap_or(crate::snap::DEFAULT_TOLERANCE_FRAMES)
-                        .clamp(0, crate::snap::MAX_TOLERANCE_FRAMES);
-                    let tolerance = sequence.settings.frame_rate.tick_of(frames);
+                    let tolerance = params
+                        .get("tolerance")
+                        .and_then(|t| Tick::from_param(t).ok())
+                        .unwrap_or(sequence.settings.frame_rate.tick_of(crate::snap::DEFAULT_TOLERANCE_FRAMES))
+                        .clamp(Tick::ZERO, crate::snap::MAX_TOLERANCE);
                     let from = Tick(at.0.saturating_sub(tolerance.0).max(0));
                     return (from, Tick(at.0.saturating_add(length.0).saturating_add(tolerance.0).saturating_sub(from.0)));
                 }

@@ -33,7 +33,7 @@ fn capped_scale(width: u32, height: u32, scale: f32) -> f32 {
     scale.min(most)
 }
 
-/// Seconds from the page as the `seconds` a command reads: negative and non-finite are 0.
+/// Seconds from the page as the `{"seconds": x}` time a command reads: negative and non-finite are 0.
 fn page_seconds(seconds: f64) -> f64 {
     if seconds.is_finite() { seconds.max(0.0) } else { 0.0 }
 }
@@ -157,10 +157,10 @@ impl FilmDocument {
     pub fn scopes(&self, seconds: f64, params: Value) -> Result<Value, String> {
         let sequence = active(&self.session)?;
         let mut p = object(params)?;
-        for key in ["time", "frame", "timecode", "seconds"] {
+        for key in ["time", "frame", "timecode"] {
             p.remove(key);
         }
-        p.insert("seconds".into(), json!(page_seconds(seconds)));
+        p.insert("time".into(), json!({ "seconds": page_seconds(seconds) }));
         if p.get("scopes").is_some_and(|scopes| !scopes.is_array() && !scopes.is_null()) {
             return Err(NOT_A_LIST.to_owned());
         }
@@ -374,7 +374,7 @@ mod tests {
         let ours = doc.scopes(1.0, params.clone()).unwrap();
         assert_eq!(state(&mut doc), before, "a read changes nothing");
         let mut command = params.clone();
-        command["seconds"] = json!(1.0);
+        command["time"] = json!({ "seconds": 1.0 });
         let native = doc.session.execute("scope.read", command).unwrap();
         assert_eq!(ours, native);
         // Over the red matte the parade's red levels are at the top and green and blue at the
@@ -482,8 +482,8 @@ mod tests {
         let pixels = (7680.0 * scale).round() * (4320.0 * scale).round();
         assert!(pixels <= MAX_ITEM_FRAME_PIXELS as f32 * 1.001 && pixels > MAX_ITEM_FRAME_PIXELS as f32 * 0.99, "{pixels}");
         let mut doc = FilmDocument::create("Edit.kfilm", 7680, 4320).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "seconds": 1.0 })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 1.0 } })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let read = doc.scopes(0.0, json!({ "scopes": ["histogram"], "scale": 1.0, "bins": false })).unwrap();
         assert_eq!(read["histogram"]["peakBin"]["r"], 255);
         let (header, _) = split(&doc.scope_images(0.0, json!({})).unwrap());
@@ -527,7 +527,7 @@ mod tests {
     fn scopes_default_to_upstreams_quarter_frame() {
         let (mut doc, _) = with_clip();
         let ours = doc.scopes(1.0, json!({ "scopes": ["parade"] })).unwrap();
-        let native = doc.session.execute("scope.read", json!({ "scopes": ["parade"], "seconds": 1.0, "scale": 0.25 })).unwrap();
+        let native = doc.session.execute("scope.read", json!({ "scopes": ["parade"], "time": { "seconds": 1.0 }, "scale": 0.25 })).unwrap();
         assert_eq!(ours, native);
         assert_eq!(ours["samples"], json!([16, 9]), "a quarter of 64 x 36");
     }
@@ -535,8 +535,8 @@ mod tests {
     /// A 1920 × 1080 sequence with a red matte on V1, its working space set by `settings`.
     fn graded(settings: Value) -> FilmDocument {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "seconds": 2.0 })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 2.0 } })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         doc.execute("sequence.colorSettings", settings).unwrap();
         doc
     }
@@ -602,9 +602,9 @@ mod tests {
                 let name = path.file_name().unwrap().to_string_lossy().into_owned();
                 doc.execute("file.import", json!({ "paths": [name] })).unwrap()["items"][0].clone()
             }
-            None => doc.execute("item.newColorMatte", json!({ "color": "#3080c0", "seconds": 4.0 })).unwrap()["item"].clone(),
+            None => doc.execute("item.newColorMatte", json!({ "color": "#3080c0", "duration": { "seconds": 4.0 } })).unwrap()["item"].clone(),
         };
-        doc.execute("timeline.place", json!({ "item": item, "track": "V1", "seconds": 0.0 })).unwrap();
+        doc.execute("timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let clip = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["clip"].as_u64().unwrap();
         doc.execute("effect.apply", json!({ "clips": [clip], "effect": "color" })).unwrap();
         let timed = |label: &str, run: &mut dyn FnMut()| {

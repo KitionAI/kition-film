@@ -175,7 +175,7 @@ async fn insert_moves_hold_the_captions_they_ripple() {
         let f = Fixture::new(8);
         let (sequence, _) = f.inspect().await;
         let clips = v1(&sequence);
-        let made = f.colleague(&[("caption.add", json!({"text": "Mine", "seconds": 6}))]);
+        let made = f.colleague(&[("caption.add", json!({"text": "Mine", "time": {"seconds": 6}}))]);
         let (_, basis) = f.inspect().await;
         f.colleague(&[if changed { ("caption.setText", json!({"caption": made[0]["caption"], "text": "Theirs"})) } else { opacity(clips[1], 25.0) }]);
         let answer = f
@@ -199,7 +199,7 @@ async fn insert_moves_hold_the_captions_they_ripple() {
 async fn snapped_moves_hold_the_markers_that_choose_their_destination() {
     let f = Fixture::new(8);
     let (sequence, _) = f.inspect().await;
-    f.colleague(&[("marker.add", json!({"seconds": 4.05}))]);
+    f.colleague(&[("marker.add", json!({"time": {"seconds": 4.05}}))]);
     let (_, basis) = f.inspect().await;
     f.colleague(&[("marker.clearAll", json!({"target": "program"}))]);
     let error = f
@@ -363,7 +363,10 @@ async fn batch_effect_numbers_obey_the_engines_hard_limits() {
 async fn caption_text_survives_an_unrelated_whole_list_edit() {
     for changed in [true, false] {
         let f = Fixture::new(2);
-        let made = f.colleague(&[("caption.add", json!({"text": "Mine", "seconds": 1})), ("caption.add", json!({"text": "Other", "seconds": 5}))]);
+        let made = f.colleague(&[
+            ("caption.add", json!({"text": "Mine", "time": {"seconds": 1}})),
+            ("caption.add", json!({"text": "Other", "time": {"seconds": 5}})),
+        ]);
         let caption = made[0]["caption"].as_u64().unwrap();
         let (sequence, basis) = f.inspect().await;
         rewrite(&f.file(), |project| {
@@ -386,7 +389,7 @@ async fn caption_text_survives_an_unrelated_whole_list_edit() {
 async fn caption_text_follows_its_track_after_deleting_an_earlier_track() {
     let f = Fixture::new(2);
     let made = f.colleague(&[("caption.newTrack", json!({"name": "First"})), ("caption.newTrack", json!({"name": "Second"}))]);
-    let caption = f.colleague(&[("caption.add", json!({"track": made[1]["track"], "seconds": 1, "text": "Mine"}))])[0]["caption"].clone();
+    let caption = f.colleague(&[("caption.add", json!({"track": made[1]["track"], "time": {"seconds": 1}, "text": "Mine"}))])[0]["caption"].clone();
     let (_, basis) = f.inspect().await;
     f.colleague(&[("caption.deleteTrack", json!({"track": made[0]["track"]}))]);
     f.ok("run", json!({"basis": basis, "steps": [{"command": "caption.setText", "params": {"caption": caption, "text": "New text"}}]})).await;
@@ -398,7 +401,7 @@ async fn sdk_replacement_diagnostic_reproduction() {
     let f = Fixture::new(12);
     let (sequence, basis) = f.inspect().await;
     let item = sequence["video"][0]["items"][0]["item"].clone();
-    f.colleague(&[("timeline.place", json!({"item": item, "track": "V1", "seconds": 10}))]);
+    f.colleague(&[("timeline.place", json!({"item": item, "track": "V1", "time": {"seconds": 10}}))]);
     let answer = f
         .refused(
             "run",

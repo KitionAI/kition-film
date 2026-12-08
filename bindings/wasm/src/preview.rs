@@ -607,15 +607,17 @@ mod tests {
         let imported = doc.execute("file.import", json!({ "paths": ["tone.wav", "lost.wav", "still.png"] })).unwrap();
         let (tone, lost) = (imported["items"][0].as_u64().unwrap(), imported["items"][1].as_u64().unwrap());
         assert_eq!(imported["items"].as_array().map(Vec::len), Some(3), "{imported}");
-        doc.execute("timeline.place", json!({ "item": tone, "track": "A1", "seconds": 0.0 })).unwrap();
+        doc.execute("timeline.place", json!({ "item": tone, "track": "A1", "time": { "seconds": 0.0 } })).unwrap();
         doc.execute("media.attachProxies", json!({ "item": tone, "path": "tone_Proxy.wav" })).unwrap();
         doc.execute("media.makeOffline", json!({ "items": [lost] })).unwrap();
         let half = kition_film_engine::time::TICKS_PER_SECOND / 2;
         let subclip = doc.execute("clip.makeSubclip", json!({ "item": tone, "start": 0, "end": half })).unwrap()["item"].as_u64().unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "seconds": 4.0 })).unwrap()["item"].as_u64().unwrap();
-        doc.execute("timeline.place", json!({ "item": matte, "track": "V1", "seconds": 0.0 })).unwrap();
-        let blue = doc.execute("item.newColorMatte", json!({ "color": "#0000ff", "seconds": 2.0 })).unwrap()["item"].as_u64().unwrap();
-        doc.execute("timeline.place", json!({ "item": blue, "track": "V1", "seconds": 4.0 })).unwrap();
+        let matte =
+            doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap()["item"].as_u64().unwrap();
+        doc.execute("timeline.place", json!({ "item": matte, "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
+        let blue =
+            doc.execute("item.newColorMatte", json!({ "color": "#0000ff", "duration": { "seconds": 2.0 } })).unwrap()["item"].as_u64().unwrap();
+        doc.execute("timeline.place", json!({ "item": blue, "track": "V1", "time": { "seconds": 4.0 } })).unwrap();
         doc.execute("timeline.select", json!({ "clips": [] })).unwrap();
         doc.execute("graphics.newText", json!({ "text": "Title", "newClip": true })).unwrap();
         doc.execute("marker.add", json!({ "name": "Marker" })).unwrap();
@@ -653,7 +655,7 @@ mod tests {
             "clip.speedDuration" => json!({ "speed": 50.0 }),
             "clip.synchronize" => json!({ "method": "in", "clips": [ids.red, ids.blue] }),
             "project.find" => json!({ "text": "Color" }),
-            "item.newColorMatte" => json!({ "color": "#00ff00", "seconds": 5.0 }),
+            "item.newColorMatte" => json!({ "color": "#00ff00", "duration": { "seconds": 5.0 } }),
             "bin.addSearch" => json!({ "column": "Name", "operator": "contains", "text": "tone" }),
             "sequence.new" => json!({ "name": "Sequence 02" }),
             "file.replaceFonts" => json!({ "from": "Inter", "to": "Helvetica" }),
@@ -697,8 +699,8 @@ mod tests {
     fn a_preview_frame_shows_the_change_and_ends_with_the_preview() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         let red = clip_at(&doc, 0, 0);
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#0000ff", "seconds": 2.0 })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 4.0 })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": "#0000ff", "duration": { "seconds": 2.0 } })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 4.0 } })).unwrap();
         let faded = clip_at(&doc, 0, 1);
         doc.execute("effect.setParam", json!({ "clip": faded, "effect": "opacity", "param": "opacity", "value": 25.0 })).unwrap();
         doc.execute("timeline.select", json!({ "clips": [faded] })).unwrap();
@@ -883,7 +885,7 @@ mod tests {
                 ("media.offlineAll", json!({})),
                 ("media.relink", json!({ "item": ids.lost, "path": "tone.wav", "force": true })),
                 ("clip.editSubclip", json!({ "item": ids.subclip, "start": 0, "end": 1000, "convertToMaster": true })),
-                ("item.newColorMatte", json!({ "color": "#00ff00", "seconds": 1.0 })),
+                ("item.newColorMatte", json!({ "color": "#00ff00", "duration": { "seconds": 1.0 } })),
                 ("clip.mergeClips", json!({ "items": [ids.matte, ids.tone], "method": "in" })),
             ];
             for (command, params) in steps {
@@ -1040,7 +1042,7 @@ mod tests {
             let mut doc = FilmDocument::create("Edit.kfilm", 640, 360).unwrap();
             // A Universal Counting Leader cuts every second at full sensitivity.
             let leader = doc.execute("item.newCountingLeader", json!({})).unwrap()["item"].as_u64().unwrap();
-            doc.execute("timeline.place", json!({ "item": leader, "track": "V1", "seconds": 0.0 })).unwrap();
+            doc.execute("timeline.place", json!({ "item": leader, "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
             let clip = clip_at(&doc, 0, 0);
             let params = json!({ "clips": [clip], "applyCuts": false, "generateMarkers": true, "sensitivity": 100.0 });
             let before = untouched(&mut doc, Some(dir));
@@ -1284,7 +1286,7 @@ mod tests {
 
             // a caption: its caption track and the caption, by sequence
             let active = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-            let diff = diff_after(&doc, |copy| drop(copy.execute("caption.add", json!({ "text": "Hello", "seconds": 0.5 })).unwrap()));
+            let diff = diff_after(&doc, |copy| drop(copy.execute("caption.add", json!({ "text": "Hello", "time": { "seconds": 0.5 } })).unwrap()));
             let caption = &diff["captions"]["added"][0];
             assert_eq!(caption["sequence"], active, "{diff}");
             assert!(entry(&diff, "tracks", "added", caption["track"].as_u64().unwrap(), Some(active)).is_some(), "{diff}");
@@ -1386,7 +1388,7 @@ mod tests {
         with_host("query", |dir| {
             let (mut doc, ids) = rich();
             let before = untouched(&mut doc, Some(dir));
-            let made = doc.preview_begin("item.newColorMatte", json!({ "color": "#00ff00", "seconds": 1.0 })).unwrap();
+            let made = doc.preview_begin("item.newColorMatte", json!({ "color": "#00ff00", "duration": { "seconds": 1.0 } })).unwrap();
             let matte = made["item"].as_u64().unwrap();
             let rows = |value: &Value| value["rows"].as_array().unwrap().iter().filter_map(|row| row["item"].as_u64()).collect::<Vec<_>>();
             assert!(rows(&doc.preview_query("project.items", json!({ "recursive": true })).unwrap()).contains(&matte));
@@ -1440,7 +1442,7 @@ mod tests {
     fn preview_item_frame_draws_an_item_only_the_copy_has() {
         with_host("item", |_| {
             let (doc, ids) = rich();
-            let made = doc.preview_begin("item.newColorMatte", json!({ "color": "#00ff00", "seconds": 1.0 })).unwrap();
+            let made = doc.preview_begin("item.newColorMatte", json!({ "color": "#00ff00", "duration": { "seconds": 1.0 } })).unwrap();
             let matte = made["item"].as_u64().unwrap();
             assert!(doc.item_frame(matte, 0.0, 32).is_err(), "the document has no such item");
             let frame = doc.preview_item_frame(matte, 0.0, 32).unwrap();
@@ -1498,13 +1500,19 @@ mod tests {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
         for index in 0..clips {
             let matte = doc
-                .execute("item.newColorMatte", json!({ "color": format!("#{:02x}40{:02x}", index % 256, 255 - index % 256), "seconds": 2.0 }))
+                .execute(
+                    "item.newColorMatte",
+                    json!({ "color": format!("#{:02x}40{:02x}", index % 256, 255 - index % 256), "duration": { "seconds": 2.0 } }),
+                )
                 .unwrap();
-            doc.execute("timeline.place", json!({ "item": matte["item"], "track": format!("V{}", 1 + index % 3), "seconds": index as f64 * 2.0 }))
-                .unwrap();
+            doc.execute(
+                "timeline.place",
+                json!({ "item": matte["item"], "track": format!("V{}", 1 + index % 3), "time": {"seconds": index as f64 * 2.0} }),
+            )
+            .unwrap();
         }
         let clip = clip_at(&doc, 0, 0);
-        doc.execute("playhead.set", json!({ "seconds": 1.0 })).unwrap();
+        doc.execute("playhead.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
         // The Program monitor has drawn the document before a dialog opens.
         drop(doc.render(0.0, 0.0, 0.5, 960, 540).unwrap());
         // The resident set in KiB, as `ps` reports it (native only: a rough measure).

@@ -30,7 +30,7 @@ fn last_pair(s: &Session) -> (TrackId, TrackItem, TrackId, TrackItem) {
 fn pair_in_an_empty_sequence(s: &mut Session, seconds: f64) -> (TrackId, TrackItem, TrackId, TrackItem) {
     s.execute("sequence.new", json!({"name": "Moves", "video": 2, "audio": 2})).unwrap();
     let item = s.project.items.values().find(|i| i.has_video() && i.has_audio() && i.as_media().is_some()).map(|i| i.id).unwrap();
-    s.execute("timeline.place", json!({"item": item.0, "seconds": seconds})).unwrap();
+    s.execute("timeline.place", json!({"item": item.0, "time": {"seconds": seconds}})).unwrap();
     let q = s.active_sequence().unwrap();
     let (v, a) = (q.video_tracks[0].items[0].clone(), q.audio_tracks[0].items[0].clone());
     assert!(v.link.is_some() && v.link == a.link, "a placed clip's picture and sound are linked");
@@ -229,7 +229,7 @@ fn a_move_that_lands_on_another_clip_reports_what_it_cut() {
     let (_, _, a_track, a1) = pair_in_an_empty_sequence(&mut s, 0.0);
     let later = a1.end().0 as f64 / kition_film_time::TICKS_PER_SECOND as f64 + 2.0;
     let item = a1.item.0;
-    s.execute("timeline.place", json!({"item": item, "seconds": later})).unwrap();
+    s.execute("timeline.place", json!({"item": item, "time": {"seconds": later}})).unwrap();
     let a2 = s.active_sequence().unwrap().track(a_track).unwrap().items[1].clone();
     let line = |c: ClipId, t: Tick| json!({"moves": [{"clip": c.0, "track": a_track.0, "time": t.0}], "linked": false});
     // onto empty space: nothing else changes, nothing is reported

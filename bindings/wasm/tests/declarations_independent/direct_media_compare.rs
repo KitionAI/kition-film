@@ -52,8 +52,8 @@ pub(super) fn program(project: &Project, sequence: u64, at: i64) -> Under {
 fn direct_media_paths_compare_all_target_spellings_selection_and_assignment_branches() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let source = doc.execute("item.newOfflineFile", json!({"seconds":3})).unwrap()["item"].as_u64().unwrap();
-    let generated = doc.execute("item.newBarsAndTone", json!({"seconds":2})).unwrap()["item"].as_u64().unwrap();
+    let source = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 3}})).unwrap()["item"].as_u64().unwrap();
+    let generated = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":generated,"track":"V1","time":0})).unwrap();
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for selected in [vec![], vec![source], vec![sequence, generated], vec![generated, source]] {

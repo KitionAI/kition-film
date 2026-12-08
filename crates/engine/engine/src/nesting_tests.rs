@@ -39,8 +39,8 @@ fn refused(s: &mut Session, command: &str, params: serde_json::Value) {
 fn a_sequence_cannot_be_placed_in_itself() {
     let mut s = demo();
     let a = s.state.active_sequence.unwrap();
-    refused(&mut s, "timeline.place", json!({"item": a.0, "seconds": 1.0}));
-    refused(&mut s, "timeline.place", json!({"item": a.0, "seconds": 1.0, "insert": true}));
+    refused(&mut s, "timeline.place", json!({"item": a.0, "time": {"seconds": 1.0}}));
+    refused(&mut s, "timeline.place", json!({"item": a.0, "time": {"seconds": 1.0}, "insert": true}));
     // from the Source monitor as well
     s.execute("source.open", json!({"item": a.0})).unwrap();
     refused(&mut s, "source.insert", json!({}));
@@ -53,18 +53,18 @@ fn a_sequence_cannot_be_placed_in_a_sequence_it_contains() {
     let (outer, nested) = nest_one(&mut s, "Inner");
     // outer holds Inner: Inner cannot take outer, nor itself
     s.execute("sequence.open", json!({"item": nested.0})).unwrap();
-    refused(&mut s, "timeline.place", json!({"item": outer.0, "seconds": 0.0}));
-    refused(&mut s, "timeline.place", json!({"item": nested.0, "seconds": 0.0}));
+    refused(&mut s, "timeline.place", json!({"item": outer.0, "time": {"seconds": 0.0}}));
+    refused(&mut s, "timeline.place", json!({"item": nested.0, "time": {"seconds": 0.0}}));
     // one level further: a third sequence that holds outer cannot go into Inner either
     s.execute("sequence.open", json!({"item": outer.0})).unwrap();
     let third = ItemId(s.execute("sequence.new", json!({"name": "Third"})).unwrap()["sequence"].as_u64().unwrap());
     s.execute("sequence.open", json!({"item": third.0})).unwrap();
-    s.execute("timeline.place", json!({"item": outer.0, "seconds": 0.0})).expect("a nest of a nest is fine");
+    s.execute("timeline.place", json!({"item": outer.0, "time": {"seconds": 0.0}})).expect("a nest of a nest is fine");
     s.execute("sequence.open", json!({"item": nested.0})).unwrap();
-    refused(&mut s, "timeline.place", json!({"item": third.0, "seconds": 0.0}));
+    refused(&mut s, "timeline.place", json!({"item": third.0, "time": {"seconds": 0.0}}));
     // the other direction stays allowed
     s.execute("sequence.open", json!({"item": third.0})).unwrap();
-    s.execute("timeline.place", json!({"item": nested.0, "seconds": 30.0})).expect("Inner may be used twice");
+    s.execute("timeline.place", json!({"item": nested.0, "time": {"seconds": 30.0}})).expect("Inner may be used twice");
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn a_project_opened_with_a_cycle_can_still_be_edited_and_repaired() {
     s.execute("timeline.select", json!({"clips": [bad.0]})).unwrap();
     s.execute("edit.delete", json!({})).unwrap();
     assert_eq!(s.project.nest_cycle(), None);
-    refused(&mut s, "timeline.place", json!({"item": a.0, "seconds": 1.0}));
+    refused(&mut s, "timeline.place", json!({"item": a.0, "time": {"seconds": 1.0}}));
 }
 
 /// The first V1 transition that joins two clips: (transition, outgoing clip, incoming clip).
@@ -231,7 +231,7 @@ fn a_nest_keeps_its_length_when_its_sequence_gets_shorter() {
     assert_eq!(with_mix.channels, without_mix.channels, "nothing to hear past the contents");
     s.execute("clip.enable", json!({})).unwrap();
     // it cannot be trimmed out further, and trimming the empty part off leaves a sound nest
-    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "deltaFrames": 12})).ok();
+    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": s.sequence_rate().tick_of(12).0})).ok();
     assert!(nest_clip(&s, nest).duration <= whole.duration, "no more empty time is added");
     let back = nest_clip(&s, nest).duration - first;
     s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": -back.0})).unwrap();
@@ -261,9 +261,9 @@ fn a_nest_can_be_trimmed_out_to_reveal_what_its_sequence_gained() {
     // the nest did not grow by itself
     assert_eq!(nest_clip(&s, nest).range(), whole.range());
     // trimming reveals the new material, up to the end of the contents and no further
-    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "deltaFrames": 10})).unwrap();
+    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": s.sequence_rate().tick_of(10).0})).unwrap();
     assert_eq!(nest_clip(&s, nest).duration, whole.duration + rate.tick_of(10));
-    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "deltaFrames": 500})).ok();
+    s.execute("timeline.trim", json!({"clip": nest.0, "edge": "out", "delta": s.sequence_rate().tick_of(500).0})).ok();
     let c = nest_clip(&s, nest);
     assert_eq!(c.duration, whole.duration + rate.tick_of(48));
     assert_eq!(s.project.nest_overhang(&c), None);
@@ -536,10 +536,10 @@ fn make_subsequence_loads_the_new_sequence_in_the_source_monitor() {
 fn nest_at_23_976_fps_keeps_the_length_of_what_it_nests() {
     let mut s = Session::default();
     s.execute("sequence.new", json!({"name": "Film", "fps": 23.976})).unwrap();
-    let long = s.execute("item.newColorMatte", json!({"color": "#ff0000", "seconds": 4.0})).unwrap()["item"].as_u64().unwrap();
-    let short = s.execute("item.newColorMatte", json!({"color": "#0000ff", "seconds": 2.0})).unwrap()["item"].as_u64().unwrap();
-    s.execute("timeline.place", json!({"item": long, "track": "V1", "seconds": 0.0})).unwrap();
-    s.execute("timeline.place", json!({"item": short, "track": "V1", "seconds": 4.0})).unwrap();
+    let long = s.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 4.0}})).unwrap()["item"].as_u64().unwrap();
+    let short = s.execute("item.newColorMatte", json!({"color": "#0000ff", "duration": {"seconds": 2.0}})).unwrap()["item"].as_u64().unwrap();
+    s.execute("timeline.place", json!({"item": long, "track": "V1", "time": {"seconds": 0.0}})).unwrap();
+    s.execute("timeline.place", json!({"item": short, "track": "V1", "time": {"seconds": 4.0}})).unwrap();
     let (first, second) = {
         let t = &s.active_sequence().unwrap().video_tracks[0];
         assert_eq!(t.items.len(), 2);
@@ -561,8 +561,8 @@ fn nest_at_23_976_fps_keeps_the_length_of_what_it_nests() {
 fn nest_of_less_than_a_frame_is_one_frame_long() {
     let mut s = Session::default();
     s.execute("sequence.new", json!({"name": "Film", "fps": 23.976})).unwrap();
-    let matte = s.execute("item.newColorMatte", json!({"color": "#ff0000", "seconds": 4.0})).unwrap()["item"].as_u64().unwrap();
-    s.execute("timeline.place", json!({"item": matte, "track": "V1", "seconds": 0.0})).unwrap();
+    let matte = s.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 4.0}})).unwrap()["item"].as_u64().unwrap();
+    s.execute("timeline.place", json!({"item": matte, "track": "V1", "time": {"seconds": 0.0}})).unwrap();
     let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id;
     s.edit_sequence("Sliver", |q, _, _| {
         q.find_item_mut(clip).unwrap().1.duration = Tick(10);

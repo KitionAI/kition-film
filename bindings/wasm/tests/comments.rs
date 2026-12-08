@@ -15,8 +15,8 @@ fn run(doc: &mut FilmDocument, id: &str, params: Value) -> Value {
 fn project() -> (FilmDocument, Vec<u64>, u64) {
     let mut doc = FilmDocument::create("Review.kfilm", 64, 36).unwrap();
     for (color, at) in [("#ff0000", 0.0), ("#0000ff", 4.0)] {
-        let matte = run(&mut doc, "item.newColorMatte", json!({ "color": color, "seconds": 2.0 }));
-        run(&mut doc, "timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": at }));
+        let matte = run(&mut doc, "item.newColorMatte", json!({ "color": color, "duration": { "seconds": 2.0 } }));
+        run(&mut doc, "timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": at } }));
     }
     let inspected = doc.inspect().unwrap();
     let clips = inspected["sequence"]["video"][0]["items"].as_array().unwrap().iter().map(|clip| clip["clip"].as_u64().unwrap()).collect();

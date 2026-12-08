@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut doc = FilmDocument::create("Sample.kfilm", 1280, 720)?;
     let mut run = |command: &str, params: Value| doc.execute(command, params).unwrap_or_else(|error| panic!("{command}: {error}"));
     let imported = run("file.import", json!({ "paths": ["../clips/bars.mp4"] }));
-    run("timeline.place", json!({ "item": imported["items"][0], "track": "V1", "seconds": 0 }));
+    run("timeline.place", json!({ "item": imported["items"][0], "track": "V1", "time": { "seconds": 0 } }));
     std::fs::write(&out, doc.save(None)?)?;
     println!("wrote {out}");
     Ok(())

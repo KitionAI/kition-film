@@ -132,7 +132,7 @@ fn keyframes_by_command_and_pen_edits() {
     s.execute("mixer.deleteKeyframe", json!({"strip": "A1", "time": sec(1.0)})).unwrap();
     assert_eq!(vol_at(&s, 0.0), -20.0);
     // a fader move on an automated lane (Read, stopped) adds a keyframe at the playhead
-    s.execute("playhead.set", json!({"seconds": 5.0})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 5.0}})).unwrap();
     s.execute("mixer.setValue", json!({"strip": "A1", "value": -3.0})).unwrap();
     assert_eq!(vol_at(&s, 5.0), -3.0);
     assert_eq!(a1(&s).lane_keyframes(LANE_VOLUME).len(), 2);

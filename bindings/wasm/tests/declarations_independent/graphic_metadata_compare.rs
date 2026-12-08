@@ -44,7 +44,7 @@ fn graphic_metadata_compares_partial_assignments_duration_spellings_template_con
             }
             if shared {
                 let item = doc.execute("graphics.upgradeToSourceGraphic", json!({"clip":target})).unwrap()["item"].clone();
-                doc.execute("timeline.place", json!({"item":item,"track":"V1","seconds":10,"duration":254_016_000_000i64})).unwrap();
+                doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 10},"duration":254_016_000_000i64})).unwrap();
             }
             let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             for selected in [vec![], vec![target]] {

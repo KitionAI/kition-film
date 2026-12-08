@@ -166,9 +166,9 @@ fn act(root: &Path) -> Vec<String> {
 
     // A short movie in the workspace, made by the kit (for proxies and ingest), and a project.
     let mut maker = FilmDocument::create("maker.kfilm", 64, 36).unwrap();
-    let matte = maker.execute("item.newColorMatte", json!({ "color": "#3060c0", "seconds": 1.0 })).unwrap();
-    maker.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
-    let range = json!({ "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 0.5, "wait": true });
+    let matte = maker.execute("item.newColorMatte", json!({ "color": "#3060c0", "duration": { "seconds": 1.0 } })).unwrap();
+    maker.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
+    let range = json!({ "timeSpan": "custom", "start": { "seconds": 0.0 }, "end": { "seconds": 0.5 }, "wait": true });
     let mut movie = json!({ "path": workspace.join("clip.mov"), "format": "mov", "codec": "prores" });
     movie.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());
     let made = maker.execute("file.export", movie).unwrap();
@@ -185,7 +185,7 @@ fn act(root: &Path) -> Vec<String> {
     // Media from the workspace, through the host: the picture inside is shown.
     let imported = agent.run(&id, "file.import", json!({ "paths": ["inside.bmp", "clip.mov"] })).unwrap();
     let (picture, clip) = (imported["items"][0].clone(), imported["items"][1].clone());
-    agent.run(&id, "timeline.place", json!({ "item": picture, "track": "V2", "seconds": 0.0 })).unwrap();
+    agent.run(&id, "timeline.place", json!({ "item": picture, "track": "V2", "time": { "seconds": 0.0 } })).unwrap();
     agent.kit.save(&id, None, None).unwrap();
     if !shows(&agent.picture(&id), INSIDE_RGB) {
         wrong.push("the picture in the workspace is not shown".to_owned());
@@ -274,8 +274,8 @@ fn act(root: &Path) -> Vec<String> {
 
     // An export's image overlay names a picture outside the workspace: it is not burned in.
     let mut exporter = FilmDocument::create("overlay.kfilm", 64, 36).unwrap();
-    let matte = exporter.execute("item.newColorMatte", json!({ "color": "#000000", "seconds": 1.0 })).unwrap();
-    exporter.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
+    let matte = exporter.execute("item.newColorMatte", json!({ "color": "#000000", "duration": { "seconds": 1.0 } })).unwrap();
+    exporter.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
     let overlay = json!({ "enabled": true, "path": at("overlay.bmp"), "size_percent": 100.0, "opacity": 100.0 });
     let mut export = json!({ "path": "overlay.png", "format": "png", "settings": { "effects": { "image_overlay": overlay } } });
     export.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());

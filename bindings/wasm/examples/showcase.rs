@@ -146,7 +146,7 @@ fn build(request: &Value) -> Result<Value, String> {
         let max = spec["max"].as_u64().unwrap_or(320) as u32;
         while from + f64::from(frames) / fps < to {
             let seconds = from + f64::from(frames) / fps;
-            doc.execute(seek, json!({ "seconds": seconds })).map_err(|error| format!("{seek} {seconds}: {error}"))?;
+            doc.execute(seek, json!({ "time": { "seconds": seconds } })).map_err(|error| format!("{seek} {seconds}: {error}"))?;
             render(&doc, max, None, &format!("{dir}/{frames:04}.png"))?;
             frames += 1;
         }

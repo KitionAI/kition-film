@@ -38,7 +38,8 @@ fn n35_subclip_project_rows_report_their_actual_parent_streams_and_metadata() {
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 60})).unwrap();
     let audio = s.project.items.values().find(|i| !i.has_video() && i.has_audio()).unwrap().id;
     let av = s.project.items.values().find(|i| i.has_video() && i.has_audio() && i.as_media().is_some()).unwrap().id;
-    let video = ItemId(s.execute("item.newColorMatte", json!({"width": 64, "height": 36, "seconds": 2})).unwrap()["item"].as_u64().unwrap());
+    let video =
+        ItemId(s.execute("item.newColorMatte", json!({"width": 64, "height": 36, "duration": {"seconds": 2}})).unwrap()["item"].as_u64().unwrap());
     for (parent, has_video, has_audio) in [(audio, false, true), (av, true, true), (video, true, false)] {
         let item =
             s.execute("clip.makeSubclip", json!({"item": parent.0, "start": TICKS_PER_SECOND / 2, "end": TICKS_PER_SECOND})).unwrap()["item"].clone();
@@ -495,20 +496,20 @@ fn a_sequence_row_stamp_follows_its_own_content_only() {
     s.execute("project.select", json!({"items": [m.0]})).unwrap();
     s.execute("edit.label", json!({"label": "Iris"})).unwrap();
     s.execute("bin.add", json!({"name": "Other"})).unwrap();
-    s.execute("playhead.set", json!({"seconds": 1.0})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 1.0}})).unwrap();
     assert_eq!(stamp(&mut s, seq), first);
     // A clip placed in it moves it.
-    s.execute("timeline.place", json!({"item": m.0, "track": "V1", "seconds": 0.0})).unwrap();
+    s.execute("timeline.place", json!({"item": m.0, "track": "V1", "time": {"seconds": 0.0}})).unwrap();
     let placed = stamp(&mut s, seq);
     assert_ne!(placed, first);
     // A sequence that nests it follows it too.
     s.execute("sequence.new", json!({"name": "Outer"})).unwrap();
     let outer = s.state.active_sequence.unwrap();
-    s.execute("timeline.place", json!({"item": seq.0, "track": "V1", "seconds": 0.0})).unwrap();
+    s.execute("timeline.place", json!({"item": seq.0, "track": "V1", "time": {"seconds": 0.0}})).unwrap();
     let nesting = stamp(&mut s, outer);
     s.execute("sequence.open", json!({"item": seq.0})).ok();
     s.state.active_sequence = Some(seq);
-    s.execute("timeline.place", json!({"item": m.0, "track": "V1", "seconds": 30.0})).unwrap();
+    s.execute("timeline.place", json!({"item": m.0, "track": "V1", "time": {"seconds": 30.0}})).unwrap();
     assert_ne!(stamp(&mut s, outer), nesting, "the nested sequence changed");
     // A media item's is its media's (`a_media_row_stamp_follows_its_file_offline_state_and_proxy`).
     assert!(stamp(&mut s, m).is_string());
@@ -527,7 +528,7 @@ fn a_sequence_row_stamp_follows_the_items_its_clips_use() {
     let (placed, other) = (items[0], items[1]);
     s.execute("sequence.new", json!({"name": "Uses one"})).unwrap();
     let seq = s.state.active_sequence.unwrap();
-    s.execute("timeline.place", json!({"item": placed.0, "track": "V1", "seconds": 0.0})).unwrap();
+    s.execute("timeline.place", json!({"item": placed.0, "track": "V1", "time": {"seconds": 0.0}})).unwrap();
     let before = stamp(&mut s, seq);
     s.execute("clip.interpretFootage", json!({"items": [other.0], "colorSpace": "slog3-sgamut3cine"})).unwrap();
     assert_eq!(stamp(&mut s, seq), before, "an item the sequence does not use");
@@ -565,7 +566,7 @@ fn n39_project_rows_expose_the_absolute_media_range_for_subclip_thumbnails() {
     let mut s = Session::default();
     s.execute("file.newProject", json!({})).unwrap();
     s.execute("sequence.new", json!({"fps": 24, "width": 64, "height": 36})).unwrap();
-    let parent = s.execute("item.newColorMatte", json!({"seconds": 1})).unwrap()["item"].clone();
+    let parent = s.execute("item.newColorMatte", json!({"duration": {"seconds": 1}})).unwrap()["item"].clone();
     let item = s.execute("clip.makeSubclip", json!({"item": parent, "startFrame": 13, "endFrame": 17})).unwrap()["item"].clone();
     let row = |s: &mut Session, id: &Value| {
         s.execute("project.items", json!({})).unwrap()["rows"].as_array().unwrap().iter().find(|row| row["item"] == *id).unwrap().clone()

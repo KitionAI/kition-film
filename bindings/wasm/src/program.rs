@@ -176,8 +176,8 @@ mod tests {
 
     fn matte() -> FilmDocument {
         let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "seconds": 4.0 })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         doc
     }
 
@@ -194,11 +194,11 @@ mod tests {
         assert_eq!(w, 160, "another scale renders again");
         assert!(!Arc::ptr_eq(&first, &half));
         doc.set_render_scale(1.0).unwrap();
-        doc.execute("playhead.set", json!({ "seconds": 1.0 })).unwrap();
+        doc.execute("playhead.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
         let (moved, ..) = doc.frame().unwrap();
         assert!(!Arc::ptr_eq(&first, &moved), "another playhead renders again");
         // An edit (a new revision) renders again too, even back at the same playhead.
-        doc.execute("item.newColorMatte", json!({ "color": "#00ff00", "seconds": 1.0 })).unwrap();
+        doc.execute("item.newColorMatte", json!({ "color": "#00ff00", "duration": { "seconds": 1.0 } })).unwrap();
         let (edited, ..) = doc.frame().unwrap();
         assert!(!Arc::ptr_eq(&moved, &edited));
     }
@@ -212,12 +212,12 @@ mod tests {
         }
         assert_eq!(doc.services.program.motion(), Motion::Scrub);
         // A playhead move keeps the scrub; an edit ends it.
-        doc.execute("playhead.set", json!({ "seconds": 1.0 })).unwrap();
+        doc.execute("playhead.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
         assert_eq!(doc.services.program.motion(), Motion::Scrub);
         // A still picture (a generator) is exact whatever the motion.
         doc.frame().unwrap();
         assert!(doc.program_frame_exact());
-        doc.execute("item.newColorMatte", json!({ "color": "#00ff00", "seconds": 1.0 })).unwrap();
+        doc.execute("item.newColorMatte", json!({ "color": "#00ff00", "duration": { "seconds": 1.0 } })).unwrap();
         assert_eq!(doc.services.program.motion(), Motion::Still);
     }
 }

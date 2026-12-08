@@ -24,7 +24,7 @@ function frames() {
   }
 }
 
-const job = (progress) => ({ id: 3, label: 'Scene Edit Detection (1 clip)', progress, etaSeconds: null })
+const job = (progress) => ({ id: 3, label: 'Scene Edit Detection (1 clip)', progress, eta: null })
 
 test('a kick steps the jobs each animation frame while work is left, shows the running job, refreshes once the revision moved, and stops', async () => {
   const answers = [
@@ -85,6 +85,6 @@ test('another document resets the pump: an answer for the old one is dropped', a
 test("the status bar says upstream's verb for the running job: its label for a render, else Exporting", () => {
   const phrase = (text) => text
   assert.deepEqual(jobStatus(job(0.42), phrase), { verb: 'Exporting', fraction: 0.42, secondsLeft: null })
-  assert.equal(jobStatus({ id: 1, label: 'Rendering previews', progress: 2, etaSeconds: 12 }, phrase).verb, 'Rendering previews')
-  assert.equal(jobStatus({ id: 1, label: 'Rendering previews', progress: 2, etaSeconds: 12 }, phrase).fraction, 1)
+  assert.equal(jobStatus({ id: 1, label: 'Rendering previews', progress: 2, eta: 12000 }, phrase).verb, 'Rendering previews')
+  assert.equal(jobStatus({ id: 1, label: 'Rendering previews', progress: 2, eta: 12000 }, phrase).fraction, 1)
 })

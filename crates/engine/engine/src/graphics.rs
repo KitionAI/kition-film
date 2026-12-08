@@ -98,15 +98,10 @@ pub(crate) fn graphic_source(p: &mut kition_film_project::Project, w: u32, h: u3
 /// Place a new graphic clip holding `layer` at the playhead: on the first video track above the
 /// topmost clip at the playhead that is free for the duration (a track is added if needed).
 fn new_graphic_clip(s: &mut Session, layer: kition_film_project::EffectInstance, name: &str, p: &Value) -> Result<ClipId> {
-    let seconds = f64_p(p, "seconds").unwrap_or(5.0).max(0.01);
-    // Here `seconds` is duration, not the generic time parser's placement alias.
-    let mut placement = p.clone();
-    if let Some(params) = placement.as_object_mut() {
-        params.remove("seconds");
-    }
-    place_video_clip(s, name, &placement, "New Graphic", vec![layer], move |pr, (w, h, rate)| {
+    let duration = crate::commands::tick_p(p, "duration").unwrap_or(Tick::from_units(5, 1));
+    place_video_clip(s, name, p, "New Graphic", vec![layer], move |pr, (w, h, rate)| {
         let src = graphic_source(pr, w, h, rate);
-        (src, rate.snap_nearest(Tick::from_seconds_f64(seconds)).max(rate.frame_duration()))
+        (src, rate.snap_nearest(duration).max(rate.frame_duration()))
     })
 }
 
@@ -698,7 +693,7 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Vertical Text",
             &["Graphics and Titles", "New Layer"],
             None,
-            r#"{"text":str="New Text","position":[x,y]?,"box":[w,h]?,"clip":id?,"newClip":bool?,"size":px=100,"font":str?,"fontStyle":str?,"seconds":f64=5,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"text":str="New Text","position":[x,y]?,"box":[w,h]?,"clip":id?,"newClip":bool?,"size":px=100,"font":str?,"fontStyle":str?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| {
                 let mut p = if p.is_object() { p.clone() } else { json!({}) };
@@ -711,7 +706,7 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Rectangle",
             &["Graphics and Titles", "New Layer"],
             Some("Cmd+Alt+R"),
-            r#"{"position":[x,y]?,"size":[w,h]=[400,200],"clip":id?,"seconds":f64=5,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"position":[x,y]?,"size":[w,h]=[400,200],"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| new_shape_cmd(s, p, "rectangle"),
         ),
@@ -720,7 +715,7 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Ellipse",
             &["Graphics and Titles", "New Layer"],
             Some("Cmd+Alt+E"),
-            r#"{"position":[x,y]?,"size":[w,h]=[400,200],"clip":id?,"seconds":f64=5,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"position":[x,y]?,"size":[w,h]=[400,200],"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| new_shape_cmd(s, p, "ellipse"),
         ),
@@ -729,7 +724,7 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Polygon",
             &["Graphics and Titles", "New Layer"],
             None,
-            r#"{"position":[x,y]?,"size":[w,h]=[300,300],"sides":n=6,"clip":id?,"seconds":f64=5,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"position":[x,y]?,"size":[w,h]=[300,300],"sides":n=6,"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| {
                 let mut q = if p.is_object() { p.clone() } else { json!({}) };
@@ -851,14 +846,14 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Reset Duration",
             &["Graphics and Titles"],
             None,
-            r#"{"clip":id?,"seconds":f64=5 (the default graphic duration; limited by the next clip on the track)}"#,
+            r#"{"clip":id?,"duration":ticks? (5 seconds by default; limited by the next clip on the track)}"#,
             has_graphic,
             |s, p| {
                 let clip = target_clip(s, p).ok_or_else(|| bad("graphics.resetDuration", "no graphic clip"))?;
-                let seconds = f64_p(p, "seconds").unwrap_or(5.0).max(0.01);
+                let duration = crate::commands::tick_p(p, "duration").unwrap_or(Tick::from_units(5, 1));
                 let d = s.edit_sequence("Reset Duration", |q, _, _| {
                     let rate = q.settings.frame_rate;
-                    let want = rate.snap_nearest(Tick::from_seconds_f64(seconds)).max(rate.frame_duration());
+                    let want = rate.snap_nearest(duration).max(rate.frame_duration());
                     let tr = q
                         .video_tracks
                         .iter_mut()
@@ -884,7 +879,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Text",
             &["Graphics and Titles", "New Layer"],
             Some("Cmd+T"),
-            r#"{"text":str="New Text","position":[x,y]? (point text: its alignment point on the first baseline; with `box`: the box's top-left corner),"box":[w,h]? (paragraph text wrapped in a box this size),"clip":id?,"newClip":bool?,"vertical":bool=false,"size":px=100,"font":str?,"fontStyle":str?,"seconds":f64=5,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"text":str="New Text","position":[x,y]? (point text: its alignment point on the first baseline; with `box`: the box's top-left corner),"box":[w,h]? (paragraph text wrapped in a box this size),"clip":id?,"newClip":bool?,"vertical":bool=false,"size":px=100,"font":str?,"fontStyle":str?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| {
                 let text = str_p(p, "text").unwrap_or("New Text").to_string();
@@ -927,7 +922,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Shape",
             &[],
             None,
-            r#"{"shape":"rectangle|ellipse|polygon|path","position":[x,y]?,"size":[w,h]=[400,200],"points":[[x,y],…]?,"clip":id?,"seconds":f64=5,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"shape":"rectangle|ellipse|polygon|path","position":[x,y]?,"size":[w,h]=[400,200],"points":[[x,y],…]?,"clip":id?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| {
                 let shape = str_p(p, "shape").unwrap_or("rectangle").to_ascii_lowercase();

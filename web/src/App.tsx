@@ -1975,7 +1975,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           }
           statusEnd={
             <>
-              {job ? <StatusJob progress={{ fraction: jobStatus(job, phrase).fraction, secondsLeft: job.etaSeconds }} verb={jobStatus(job, phrase).verb} onCancel={() => cancelJob(job.id)} phrase={phrase} /> : null}
+              {job ? <StatusJob progress={{ fraction: jobStatus(job, phrase).fraction, secondsLeft: job.eta == null ? null : job.eta / 1000 }} verb={jobStatus(job, phrase).verb} onCancel={() => cancelJob(job.id)} phrase={phrase} /> : null}
             </>
           }
         >

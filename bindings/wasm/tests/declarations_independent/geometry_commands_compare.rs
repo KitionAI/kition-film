@@ -233,7 +233,7 @@ fn expected(
 fn geometry_commands_compare_empty_selections_link_modes_locked_lanes_and_explicit_targets() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let item = doc.execute("item.newOfflineFile", json!({"seconds":4})).unwrap()["item"].clone();
+    let item = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
     let mut clips = Vec::new();
     for at in 0..3 {
         clips.extend(
@@ -265,7 +265,7 @@ fn geometry_commands_compare_empty_selections_link_modes_locked_lanes_and_explic
                         for mut params in [
                             json!({"clip":clips[2],"edge":"in","delta":1}),
                             json!({}),
-                            json!({"clip":clips[2],"time":381_024_000_000i64,"seconds":0.5}),
+                            json!({"clip":clips[2],"time":381_024_000_000i64}),
                             json!({"clips":[]}),
                         ] {
                             if command == "timeline.rateStretch" {

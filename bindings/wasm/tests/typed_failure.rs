@@ -13,8 +13,8 @@ use serde_json::json;
 
 fn project() -> FilmDocument {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
-    let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "seconds": 2 })).unwrap();
-    doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0 })).unwrap();
+    let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 2 } })).unwrap();
+    doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0 } })).unwrap();
     doc
 }
 

@@ -26,7 +26,7 @@ fn transition_effect_application_honors_the_clip_it_names() {
     use kition_kit::KitDocument;
     let mut doc = kition_film_kit::FilmDocument::open(FILE, &project(4)).unwrap();
     let clip = v1(&doc.inspect().unwrap()["sequence"])[0];
-    doc.execute("playhead.set", json!({"seconds":3})).unwrap();
+    doc.execute("playhead.set", json!({"time":{"seconds": 3}})).unwrap();
     doc.execute("effect.apply", json!({"clips":[clip],"effect":"cross_dissolve"})).unwrap();
     let seq = doc.inspect().unwrap()["sequence"].clone();
     let transition = &seq["video"][0]["transitions"][0];

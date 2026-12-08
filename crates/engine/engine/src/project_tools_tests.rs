@@ -173,7 +173,7 @@ fn find_and_find_next_in_the_project_and_timeline() {
     assert_eq!(hits.len(), 2, "{r}");
     assert_eq!(hits[0], r["clip"], "the first hit is the one selected: {r}");
     assert_eq!(r["markers"], json!([]), "{r}");
-    s.execute("marker.add", json!({"seconds": 3.0, "name": "Pickup line"})).unwrap();
+    s.execute("marker.add", json!({"time": {"seconds": 3.0}, "name": "Pickup line"})).unwrap();
     let r = s.execute("project.find", json!({"scope": "timeline", "text": "pickup", "in": "markers"})).unwrap();
     assert!(r.get("marker").is_some());
     assert_eq!(r["markers"], json!([r["marker"].clone()]), "{r}");
@@ -331,7 +331,7 @@ fn edit_original_update_metadata_and_clip_items() {
 #[test]
 fn edit_offline_sets_the_log_fields() {
     let mut s = demo();
-    let r = s.execute("item.newOfflineFile", json!({"name": "Missing Take", "seconds": 4.0})).unwrap();
+    let r = s.execute("item.newOfflineFile", json!({"name": "Missing Take", "duration": {"seconds": 4.0}})).unwrap();
     let id = ItemId(r["item"].as_u64().unwrap());
     let ocean = item_named(&s, "Ocean_Sunset.mp4");
     s.execute("project.select", json!({"items": [ocean.0]})).unwrap();
@@ -365,7 +365,9 @@ fn automate_to_sequence_places_clips_with_overlap_and_transitions() {
     s.execute("project.select", json!({"items": ids.iter().map(|i| i.0).collect::<Vec<_>>()})).unwrap();
     assert!(s.is_enabled("clip.automateToSequence"));
     let n_undo = s.history.undo.len();
-    let r = s.execute("clip.automateToSequence", json!({"ordering": "selection", "method": "overwrite", "overlapFrames": 12})).unwrap();
+    let r = s
+        .execute("clip.automateToSequence", json!({"ordering": "selection", "method": "overwrite", "overlap": s.sequence_rate().tick_of(12).0}))
+        .unwrap();
     assert_eq!(s.history.undo.len(), n_undo + 1, "one undo step");
     assert_eq!(r["placed"], 3);
     let q = s.active_sequence().unwrap();
@@ -384,7 +386,7 @@ fn automate_to_sequence_places_clips_with_overlap_and_transitions() {
     assert!(s.active_sequence().unwrap().video_tracks[0].items.is_empty());
     s.execute(
         "clip.automateToSequence",
-        json!({"ordering": "sort", "overlapFrames": 0, "videoTransition": false, "audioTransition": false, "ignoreAudio": true}),
+        json!({"ordering": "sort", "overlap": 0, "videoTransition": false, "audioTransition": false, "ignoreAudio": true}),
     )
     .unwrap();
     let q = s.active_sequence().unwrap();
@@ -402,8 +404,8 @@ fn automate_to_sequence_places_clips_with_overlap_and_transitions() {
     assert_eq!(q.video_tracks[0].items.last().unwrap().end(), end + rate.tick_of(72));
     // at unnumbered markers
     s.execute("sequence.new", json!({"name": "Markers", "fps": 23.976})).unwrap();
-    s.execute("marker.add", json!({"seconds": 10.0})).unwrap();
-    s.execute("marker.add", json!({"seconds": 20.0})).unwrap();
+    s.execute("marker.add", json!({"time": {"seconds": 10.0}})).unwrap();
+    s.execute("marker.add", json!({"time": {"seconds": 20.0}})).unwrap();
     s.execute("project.select", json!({"items": ids.iter().map(|i| i.0).collect::<Vec<_>>()})).unwrap();
     let r = s.execute("clip.automateToSequence", json!({"placement": "unnumberedMarkers", "method": "overwrite", "ordering": "selection"})).unwrap();
     assert_eq!(r["placed"], 2, "two markers, two clips");

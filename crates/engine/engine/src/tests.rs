@@ -39,7 +39,7 @@ fn demo_project_is_valid_and_renders() {
 fn add_edit_undo_redo() {
     let mut s = demo();
     let before = clip_ids(&s, 0).len();
-    s.execute("playhead.set", json!({"seconds": 2.0})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 2.0}})).unwrap();
     s.execute("sequence.addEditAllTracks", json!({})).unwrap();
     assert_eq!(clip_ids(&s, 0).len(), before + 1);
     s.execute("edit.undo", json!({})).unwrap();
@@ -81,7 +81,7 @@ fn source_insert_three_point() {
 fn trim_linked_and_ripple_delete() {
     let mut s = demo();
     let first = s.active_sequence().unwrap().video_tracks[0].items[0].clone();
-    s.execute("timeline.trim", json!({"clip": first.id.0, "edge": "out", "mode": "regular", "deltaFrames": -12})).unwrap();
+    s.execute("timeline.trim", json!({"clip": first.id.0, "edge": "out", "mode": "regular", "delta": s.sequence_rate().tick_of(-12).0})).unwrap();
     let q = s.active_sequence().unwrap();
     assert_eq!(q.video_tracks[0].items[0].duration, first.duration - s.sequence_rate().tick_of(12));
     let a = q.audio_tracks[0].items.iter().find(|i| i.link == first.link).unwrap();
@@ -112,7 +112,7 @@ fn select_without_linked_partners() {
 fn slide_moves_linked_audio_with_the_video() {
     let mut s = demo();
     let v = s.active_sequence().unwrap().video_tracks[0].items[1].clone();
-    s.execute("timeline.slide", json!({"clip": v.id.0, "deltaFrames": 5})).unwrap();
+    s.execute("timeline.slide", json!({"clip": v.id.0, "delta": s.sequence_rate().tick_of(5).0})).unwrap();
     let q = s.active_sequence().unwrap();
     let (_, nv) = q.find_item(v.id).unwrap();
     let a = q.audio_tracks[0].items.iter().find(|i| i.link == v.link).unwrap();
@@ -267,10 +267,10 @@ fn add_keyframe_toggles_the_keyframe_at_the_playhead() {
         (p.keyframes.len(), p.f64_at(it.source_time_at(s.playhead())))
     };
     let key = json!({"clip": c, "effect": "motion", "param": "scale"});
-    s.execute("playhead.set", json!({"seconds": 0.5})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 0.5}})).unwrap();
     s.execute("effect.addKeyframe", key.clone()).unwrap();
     assert_eq!(scale(&s), (1, 100.0), "the first keyframe turns animation on");
-    s.execute("playhead.set", json!({"seconds": 2.5})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 2.5}})).unwrap();
     s.execute("effect.addKeyframe", key.clone()).unwrap();
     s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 50.0})).unwrap();
     assert_eq!(scale(&s), (2, 50.0));
@@ -876,7 +876,7 @@ fn markers_take_colour_names_and_seconds() {
     use kition_film_project::Label;
     let mut s = demo();
     let rate = s.sequence_rate();
-    let r = s.execute("marker.add", json!({"seconds": 3.4, "color": "Red", "name": "Hit"})).unwrap();
+    let r = s.execute("marker.add", json!({"time": {"seconds": 3.4}, "color": "Red", "name": "Hit"})).unwrap();
     let id = r["marker"].as_u64().unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == id).unwrap().clone();
     assert_eq!(m.color, Label::Rose, "Red is the red marker colour");
@@ -896,16 +896,16 @@ fn markers_take_colour_names_and_seconds() {
         assert_eq!(m.color, want, "{name}");
     }
     let n = s.active_sequence().unwrap().markers.len();
-    let err = s.execute("marker.add", json!({"seconds": 1, "color": "Chartreuse"})).unwrap_err();
+    let err = s.execute("marker.add", json!({"time": {"seconds": 1}, "color": "Chartreuse"})).unwrap_err();
     assert!(err.to_string().contains("Red"), "the error lists the colours: {err}");
     assert_eq!(s.active_sequence().unwrap().markers.len(), n, "nothing was added");
     assert!(s.execute("marker.edit", json!({"marker": id, "color": "Chartreuse"})).is_err());
-    let r = s.execute("marker.addRange", json!({"seconds": 2, "durationSeconds": 1.5, "color": "Cyan"})).unwrap();
+    let r = s.execute("marker.addRange", json!({"time": {"seconds": 2}, "duration": {"seconds": 1.5}, "color": "Cyan"})).unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == r["marker"].as_u64().unwrap()).unwrap().clone();
     assert_eq!((m.start, m.duration, m.color), (rate.snap(Tick::from_seconds_f64(2.0)), rate.snap_nearest(Tick::from_seconds_f64(1.5)), Label::Teal));
-    let r = s.execute("marker.addChapter", json!({"seconds": 5, "color": "Orange"})).unwrap();
+    let r = s.execute("marker.addChapter", json!({"time": {"seconds": 5}, "color": "Orange"})).unwrap();
     assert!(r["marker"].is_u64());
-    assert!(s.execute("marker.addFlashCue", json!({"seconds": 6, "color": "nope"})).is_err());
+    assert!(s.execute("marker.addFlashCue", json!({"time": {"seconds": 6}, "color": "nope"})).is_err());
 }
 
 /// `sequence.inspect` (and the document's `inspect`) answers parameter values as JSON
@@ -925,7 +925,7 @@ fn inspect_answers_json_values_keyframes_holds_and_track_mix() {
     s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 80.0, "time": t1.0})).unwrap();
     s.execute("timeline.setTrack", json!({"track": "A1", "volumeDb": -6.0, "pan": 25.0})).unwrap();
     let r = s
-        .execute("clip.insertFrameHoldSegment", json!({"clip": c, "time": (it.start + rate.tick_of(30)).0, "seconds": 1}))
+        .execute("clip.insertFrameHoldSegment", json!({"clip": c, "time": (it.start + rate.tick_of(30)).0, "duration": {"seconds": 1}}))
         .unwrap_or(serde_json::Value::Null);
     let seq = s.execute("sequence.inspect", json!({})).unwrap();
     let clip = seq["video"][0]["items"].as_array().unwrap().iter().find(|i| i["clip"] == c).unwrap().clone();
@@ -999,8 +999,8 @@ fn settings_preset_follows_and_scale_width_needs_uniform_scale_off() {
     assert_eq!(preset(&mut s), "1280x720 24");
     s.execute("sequence.settings", json!({"width": 1920, "height": 1080})).unwrap();
     assert_eq!(preset(&mut s), "1920x1080 24");
-    let m = s.execute("item.newColorMatte", json!({"color": "#ffffff", "seconds": 2})).unwrap();
-    let r = s.execute("timeline.place", json!({"item": m["item"], "track": "V1", "seconds": 0})).unwrap();
+    let m = s.execute("item.newColorMatte", json!({"color": "#ffffff", "duration": {"seconds": 2}})).unwrap();
+    let r = s.execute("timeline.place", json!({"item": m["item"], "track": "V1", "time": {"seconds": 0}})).unwrap();
     let c = r["clips"][0].as_u64().unwrap();
     let err = s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale_width", "value": 50.0})).unwrap_err();
     assert!(err.to_string().contains("uniform_scale"), "{err}");
@@ -1256,7 +1256,7 @@ fn markers_edit_moves_a_marker_in_time() {
         json!({"marker": a, "time": -1}),
         json!({"marker": a, "time": "soon"}),
         json!({"marker": a, "time": 1.5}),
-        json!({"marker": a, "time": i64::MAX, "durationFrames": 10}),
+        json!({"marker": a, "time": i64::MAX, "duration": s.sequence_rate().tick_of(10).0}),
         json!({"marker": u64::MAX, "time": 0}),
         json!({"marker": a, "time": 0, "target": "source"}),
     ] {

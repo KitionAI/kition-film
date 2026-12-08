@@ -92,7 +92,7 @@ fn sequence_copy_paths_compare_selection_range_settings_layout_transitions_and_f
         for marked in [false, true] {
             let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
             let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-            let source = doc.execute("item.newBarsAndTone", json!({"seconds":4})).unwrap()["item"].clone();
+            let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
             let mut clips = Vec::new();
             for time in [0i64, 1_270_080_000_000] {
                 clips.extend(

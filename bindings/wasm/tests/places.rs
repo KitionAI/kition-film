@@ -17,9 +17,9 @@ fn project(clips: usize) -> (FilmDocument, Vec<u64>, u64) {
     let mut ids = Vec::new();
     let mut item = 0;
     for n in 0..clips {
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#336699", "seconds": 1 })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": "#336699", "duration": { "seconds": 1 } })).unwrap();
         item = matte["item"].as_u64().unwrap();
-        let placed = doc.execute("timeline.place", json!({ "item": item, "track": "V1", "seconds": n })).unwrap();
+        let placed = doc.execute("timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": n } })).unwrap();
         ids.push(placed["clips"][0].as_u64().unwrap());
     }
     (doc, ids, item)
@@ -70,11 +70,11 @@ fn a_razor_names_the_clip_under_its_time_on_its_track_or_every_unlocked_track() 
     let (mut doc, clips, _) = project(4);
     let (v1, v2) = track_ids(&doc);
     // Its own time, in seconds, on V1.
-    let (objects, within) = under(&doc, "timeline.razor", json!({ "track": "V1", "seconds": 2.5 }));
+    let (objects, within) = under(&doc, "timeline.razor", json!({ "track": "V1", "time": { "seconds": 2.5 } }));
     assert_eq!(objects, [json!(clips[2])]);
     assert_eq!(within, [(json!(v1), 2, 3)]);
     // The playhead, on every unlocked track: V2 holds nothing there (an empty window).
-    doc.execute("playhead.set", json!({ "seconds": 1.5 })).unwrap();
+    doc.execute("playhead.set", json!({ "time": { "seconds": 1.5 } })).unwrap();
     let (objects, within) = under(&doc, "timeline.razor", json!({}));
     assert_eq!(objects, [json!(clips[1])]);
     assert!(within.contains(&(json!(v1), 1, 2)) && within.contains(&(json!(v2), 0, 0)), "{within:?}");
@@ -84,7 +84,7 @@ fn a_razor_names_the_clip_under_its_time_on_its_track_or_every_unlocked_track() 
     // At a cut, the clip that starts there; past the end, where a clip would go.
     let (objects, _) = under(&doc, "timeline.razor", json!({ "track": "V1", "time": 2 * SECOND }));
     assert_eq!(objects, [json!(clips[2])]);
-    let (objects, within) = under(&doc, "timeline.razor", json!({ "track": "V1", "seconds": 9 }));
+    let (objects, within) = under(&doc, "timeline.razor", json!({ "track": "V1", "time": { "seconds": 9 } }));
     assert!(objects.is_empty());
     assert_eq!(within, [(json!(v1), 4, 4)]);
     assert!(doc.under("timeline.razor", &json!({ "track": "V9" })).is_err(), "a track the sequence lacks");
@@ -94,7 +94,7 @@ fn a_razor_names_the_clip_under_its_time_on_its_track_or_every_unlocked_track() 
 fn an_overwrite_names_every_clip_it_covers_and_an_insert_the_one_it_splits() {
     let (mut doc, clips, item) = project(4);
     let (v1, _) = track_ids(&doc);
-    doc.execute("playhead.set", json!({ "seconds": 1.5 })).unwrap();
+    doc.execute("playhead.set", json!({ "time": { "seconds": 1.5 } })).unwrap();
     let (objects, within) = under(&doc, "timeline.place", json!({ "item": item, "track": "V1", "insert": true }));
     assert_eq!(objects, [json!(clips[1])]);
     assert!(within.contains(&(json!(v1), 1, 2)), "{within:?}");
@@ -105,13 +105,13 @@ fn an_overwrite_names_every_clip_it_covers_and_an_insert_the_one_it_splits() {
 #[test]
 fn a_marker_names_what_is_under_its_time_and_a_playhead_move_nothing() {
     let (mut doc, clips, _) = project(3);
-    let (objects, within) = under(&doc, "marker.add", json!({ "seconds": 1.25 }));
+    let (objects, within) = under(&doc, "marker.add", json!({ "time": { "seconds": 1.25 } }));
     assert_eq!(objects, [json!(clips[1])]);
     assert!(within.len() >= 2, "every track: {within:?}");
-    let (objects, within) = under(&doc, "marker.add", json!({ "target": "source", "seconds": 1.25 }));
+    let (objects, within) = under(&doc, "marker.add", json!({ "target": "source", "time": { "seconds": 1.25 } }));
     assert!(objects.is_empty() && within.is_empty(), "a source marker has no place in the sequence");
-    doc.execute("playhead.set", json!({ "seconds": 0.5 })).unwrap();
-    let (objects, within) = under(&doc, "playhead.set", json!({ "seconds": 2.5 }));
+    doc.execute("playhead.set", json!({ "time": { "seconds": 0.5 } })).unwrap();
+    let (objects, within) = under(&doc, "playhead.set", json!({ "time": { "seconds": 2.5 } }));
     assert!(objects.is_empty() && within.is_empty());
     let (objects, _) = under(&doc, "timeline.selectClipAtPlayhead", json!({}));
     assert_eq!(objects, [json!(clips[0])]);

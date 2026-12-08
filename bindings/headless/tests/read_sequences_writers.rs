@@ -116,12 +116,13 @@ fn multicam() -> (Fixture, u64, u64, u64) {
     let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let source = doc.execute("sequence.new", json!({"name":"Camera source","video":2,"audio":1})).unwrap()["sequence"].as_u64().unwrap();
-    let media = doc.execute("item.newColorMatte", json!({"name":"Camera","seconds":2})).unwrap()["item"].as_u64().unwrap();
-    doc.execute("timeline.place", json!({"item":media,"track":"V1","seconds":0})).unwrap();
-    doc.execute("timeline.place", json!({"item":media,"track":"V2","seconds":0})).unwrap();
+    let media = doc.execute("item.newColorMatte", json!({"name":"Camera","duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
+    doc.execute("timeline.place", json!({"item":media,"track":"V1","time":{"seconds": 0}})).unwrap();
+    doc.execute("timeline.place", json!({"item":media,"track":"V2","time":{"seconds": 0}})).unwrap();
     doc.execute("sequence.open", json!({"item":sequence})).unwrap();
-    let clip =
-        doc.execute("timeline.place", json!({"item":source,"track":"V2","seconds":0,"duration":2*SECOND})).unwrap()["clips"][0].as_u64().unwrap();
+    let clip = doc.execute("timeline.place", json!({"item":source,"track":"V2","time":{"seconds": 0},"duration":2*SECOND})).unwrap()["clips"][0]
+        .as_u64()
+        .unwrap();
     doc.execute("clip.multicamEnable", json!({"clips":[clip],"enabled":true})).unwrap();
     (Fixture::from_bytes(&doc.save(None).unwrap(), Default::default()), sequence, source, clip)
 }

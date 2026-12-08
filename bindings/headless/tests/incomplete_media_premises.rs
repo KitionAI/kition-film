@@ -27,7 +27,7 @@ async fn missing_item_fixture_is_readable_and_keeps_the_missing_reference() {
 #[tokio::test(flavor = "multi_thread")]
 async fn relinking_a_missing_source_clears_and_receipts_its_missing_id() {
     let f = Fixture::from_bytes(include_bytes!("../../../conformance/check-missing-item.kfilm"), Default::default());
-    let made = f.colleague(&[("item.newColorMatte", json!({"seconds": 2}))]);
+    let made = f.colleague(&[("item.newColorMatte", json!({"duration": {"seconds": 2}}))]);
     let source = made[0]["item"].as_u64().unwrap().to_string();
     let (sequence, _) = f.inspect().await;
     let clip = v1(&sequence)[0];
@@ -161,7 +161,7 @@ async fn automation_holds_only_the_tracks_and_intervals_it_writes() {
             .collect::<Vec<_>>();
         f.colleague(&[("edit.delete", json!({"clips": clear}))]);
         if case == "between markers" {
-            f.colleague(&[("marker.add", json!({"seconds": 10})), ("marker.add", json!({"seconds": 20}))]);
+            f.colleague(&[("marker.add", json!({"time": {"seconds": 10}})), ("marker.add", json!({"time": {"seconds": 20}}))]);
         }
         let (sequence, basis) = f.inspect().await;
         let item = sequence["video"][0]["items"][1]["item"].as_u64().unwrap();
@@ -171,7 +171,7 @@ async fn automation_holds_only_the_tracks_and_intervals_it_writes() {
             "between markers" => 15.0,
             _ => 10.0,
         };
-        let placed = f.colleague(&[("timeline.place", json!({"item": item, "track": track, "seconds": seconds}))]);
+        let placed = f.colleague(&[("timeline.place", json!({"item": item, "track": track, "time": {"seconds": seconds}}))]);
         let theirs = placed[0]["clips"][0].as_u64().unwrap();
         let mut params = json!({"items": [item, item], "method": "overwrite", "videoTransition": false, "audioTransition": false});
         if case == "between markers" {
@@ -202,12 +202,12 @@ async fn automation_holds_only_the_tracks_and_intervals_it_writes() {
 async fn automation_at_markers_holds_captions_it_ripples() {
     for sync in [true, false] {
         let f = Fixture::new(2);
-        let made = f.colleague(&[("caption.newTrack", json!({"name": "Captions"})), ("marker.add", json!({"seconds": 10}))]);
+        let made = f.colleague(&[("caption.newTrack", json!({"name": "Captions"})), ("marker.add", json!({"time": {"seconds": 10}}))]);
         let track = made[0]["track"].as_u64().unwrap();
         f.colleague(&[("caption.setTrack", json!({"track": track, "syncLock": sync}))]);
         let (sequence, basis) = f.inspect().await;
         let item = sequence["video"][0]["items"][0]["item"].as_u64().unwrap();
-        f.colleague(&[("caption.add", json!({"track": track, "seconds": 15, "durationSeconds": 1, "text": "Theirs"}))]);
+        f.colleague(&[("caption.add", json!({"track": track, "time": {"seconds": 15}, "duration": {"seconds": 1}, "text": "Theirs"}))]);
         let before = std::fs::read(f.file()).unwrap();
         let mut disk = kition_film_kit::FilmDocument::open(FILE, &before).unwrap();
         let captions_before = disk.execute("caption.list", json!({})).unwrap();
@@ -230,7 +230,7 @@ async fn automation_refuses_an_occupied_interval_replaced_by_a_colleague() {
     let f = Fixture::new(12);
     let (sequence, basis) = f.inspect().await;
     let item = sequence["video"][0]["items"][0]["item"].as_u64().unwrap();
-    f.colleague(&[("timeline.place", json!({"item": item, "track": "V1", "seconds": 10}))]);
+    f.colleague(&[("timeline.place", json!({"item": item, "track": "V1", "time": {"seconds": 10}}))]);
     let before = std::fs::read(f.file()).unwrap();
     let answer = f
         .refused(

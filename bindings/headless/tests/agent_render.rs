@@ -24,8 +24,8 @@ fn workspace(name: &str) -> (std::path::PathBuf, HostFolder) {
     let root = std::fs::canonicalize(root).unwrap();
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
     for (color, seconds) in [("#ff0000", 0), ("#0000ff", 1)] {
-        let matte = doc.execute("item.newColorMatte", json!({ "color": color, "seconds": 1 })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": seconds })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": color, "duration": { "seconds": 1 } })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": seconds } })).unwrap();
     }
     std::fs::write(root.join("Edit.kfilm"), doc.save(None).unwrap()).unwrap();
     let folder = HostFolder::new(&root).unwrap();
@@ -76,7 +76,7 @@ fn the_playhead_and_the_selection_are_no_part_of_the_description() {
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file("Edit.kfilm").unwrap(), read_only: false, create: None }).unwrap().id;
     let before = kit.describe(&id).unwrap().state;
-    run(&mut kit, &id, "playhead.set", json!({ "seconds": 1.5 }), Origin::User);
+    run(&mut kit, &id, "playhead.set", json!({ "time": { "seconds": 1.5 } }), Origin::User);
     let clip = before["sequence"]["video"][0]["items"][1]["clip"].clone();
     run(&mut kit, &id, "timeline.select", json!({ "clips": [clip] }), Origin::User);
     let after = kit.describe(&id).unwrap().state;

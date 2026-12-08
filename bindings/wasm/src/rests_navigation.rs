@@ -69,9 +69,8 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     }
     let mut answer = Under { premises: vec![leaf(json!(sequence.0), ["sequence.settings.settings.frameRate"])], ..Default::default() };
     if command == "playhead.set"
-        && params.get("time").and_then(Value::as_i64).is_none()
+        && params.get("time").is_none_or(Value::is_null)
         && params.get("frame").and_then(Value::as_i64).is_none()
-        && params.get("seconds").and_then(Value::as_f64).is_none()
         && params.get("timecode").and_then(Value::as_str).is_some()
     {
         answer.premises.push(leaf(json!(sequence.0), ["sequence.settings.settings.dropFrame"]));

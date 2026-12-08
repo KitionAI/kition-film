@@ -31,7 +31,7 @@ async fn gap_navigation_holds_the_linked_selection_at_its_destination() {
         let f = Fixture::new(2);
         let (seen, _) = f.inspect().await;
         f.colleague(&[("timeline.move", json!({"moves":[{"clip":v1(&seen)[1],"time":3*SECOND,"track":"V1"}]}))]);
-        let item = f.colleague(&[("item.newBarsAndTone", json!({"seconds":3}))])[0]["item"].clone();
+        let item = f.colleague(&[("item.newBarsAndTone", json!({"duration":{"seconds": 3}}))])[0]["item"].clone();
         let placed = f.colleague(&[("timeline.place", json!({"item":item,"track":"V2","audioTrack":"A2","time":0}))])[0].clone();
         let picture = placed["clips"][0].as_u64().unwrap();
         let sound = placed["clips"][1].as_u64().unwrap();
@@ -71,7 +71,7 @@ async fn enabling_playhead_selection_holds_the_group_it_will_select() {
     for params in [json!({"on":true}), json!({})] {
         for change in ["link", "opacity"] {
             let f = Fixture::new(1);
-            let item = f.colleague(&[("item.newBarsAndTone", json!({"seconds":3}))])[0]["item"].clone();
+            let item = f.colleague(&[("item.newBarsAndTone", json!({"duration":{"seconds": 3}}))])[0]["item"].clone();
             let placed = f.colleague(&[("timeline.place", json!({"item":item,"track":"V2","audioTrack":"A2","time":0}))])[0].clone();
             let picture = placed["clips"][0].as_u64().unwrap();
             let sound = placed["clips"][1].as_u64().unwrap();

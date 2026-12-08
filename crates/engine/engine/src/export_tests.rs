@@ -13,9 +13,9 @@ use crate::Session;
 fn hostile_export_ranges_are_rejected_without_panicking() {
     let mut session = demo();
     for params in [
-        json!({"timeSpan":"custom", "startTime":i64::MIN, "endTime":i64::MAX}),
-        json!({"timeSpan":"custom", "startTime":-1, "endTime":100}),
-        json!({"timeSpan":"custom", "startTime":100, "endTime":100}),
+        json!({"timeSpan":"custom", "start":i64::MIN, "end":i64::MAX}),
+        json!({"timeSpan":"custom", "start":{"seconds":-1}, "end":100_000}),
+        json!({"timeSpan":"custom", "start":100_000, "end":100_000}),
     ] {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| session.execute("export.resolve", params)));
         assert!(result.is_ok(), "a hostile export range must not panic");
@@ -99,7 +99,7 @@ fn every_builtin_preset_exports_and_ffprobe_confirms() {
         let sub = dir.0.join(format!("p{}", kition_film_export::presets::preset_key(name)));
         std::fs::create_dir_all(&sub).unwrap();
         let path = sub.join("Demo").to_string_lossy().to_string();
-        let params = json!({"preset": name, "path": path, "timeSpan": "custom", "startSeconds": 1.0, "endSeconds": 1.25, "wait": true});
+        let params = json!({"preset": name, "path": path, "timeSpan": "custom", "start": {"seconds": 1.0}, "end": {"seconds": 1.25}, "wait": true});
         let frames = s.execute("export.resolve", params.clone()).unwrap()["frames"].as_u64().unwrap();
         let settings = s.execute("export.presets.get", json!({"name": name})).unwrap()["settings"].clone();
         // file.export names the file type: the preset's container
@@ -259,7 +259,7 @@ fn h264_presets_hit_their_bitrates() {
         let path = dir.path(&format!("{}.mp4", kition_film_export::presets::preset_key(preset)));
         s.execute(
             "file.export",
-            json!({"format": "mp4", "preset": preset, "path": path, "timeSpan": "custom", "startSeconds": 0.0, "endSeconds": 3.0, "audio": false, "wait": true}),
+            json!({"format": "mp4", "preset": preset, "path": path, "timeSpan": "custom", "start": {"seconds": 0.0}, "end": {"seconds": 3.0}, "audio": false, "wait": true}),
         )
         .unwrap();
         let Some(j) = probe(&path) else { return };
@@ -311,7 +311,7 @@ fn user_presets_persist_with_favourites_import_and_export() {
     let out = dir.path("review.mp4");
     s2.execute(
         "file.export",
-        json!({"format": "mp4", "preset": "Review 720p", "path": out, "timeSpan": "custom", "startSeconds": 0, "endSeconds": 0.25, "wait": true}),
+        json!({"format": "mp4", "preset": "Review 720p", "path": out, "timeSpan": "custom", "start": {"seconds": 0}, "end": {"seconds": 0.25}, "wait": true}),
     )
     .unwrap();
     if let Some(j) = probe(&out) {
@@ -332,7 +332,7 @@ fn queue_orders_cancels_and_retries() {
         let r = s
             .execute(
                 "export.queue.add",
-                json!({"preset": preset, "path": dir.path(name), "timeSpan": "custom", "startSeconds": 0, "endSeconds": 0.25}),
+                json!({"preset": preset, "path": dir.path(name), "timeSpan": "custom", "start": {"seconds": 0}, "end": {"seconds": 0.25}}),
             )
             .unwrap();
         r["added"][0].as_u64().unwrap()
@@ -388,7 +388,7 @@ fn queue_cancels_a_running_export_and_retries_a_failed_one() {
     let bad = s
         .execute(
             "export.queue.add",
-            json!({"preset": "Waveform Audio 48 kHz 16-bit", "path": dir.path("blocker/x.wav"), "timeSpan": "custom", "startSeconds": 0, "endSeconds": 0.1}),
+            json!({"preset": "Waveform Audio 48 kHz 16-bit", "path": dir.path("blocker/x.wav"), "timeSpan": "custom", "start": {"seconds": 0}, "end": {"seconds": 0.1}}),
         )
         .unwrap()["added"][0]
         .as_u64()
@@ -413,36 +413,36 @@ fn jobs_and_queue_items_report_the_time_they_have_left() {
     let dir = Scratch::new("eta");
     let job = crate::Job { id: 77, label: "Exporting".into(), progress: Default::default(), result: Default::default() };
     job.progress.total.store(1000, Ordering::Relaxed);
-    assert!(job.to_json()["etaSeconds"].is_null(), "no speed measured yet");
+    assert!(job.to_json()["eta"].is_null(), "no speed measured yet");
     // 50 units a second for 5 s, read from the near future (the JSON reads the real clock, which is then behind them)
     let t0 = web_time::Instant::now() + Duration::from_secs(60);
     for i in 0..=50u64 {
         job.progress.done.store(i * 5, Ordering::Relaxed);
         job.progress.eta_at(t0 + Duration::from_millis(i * 100));
     }
-    let eta = job.to_json()["etaSeconds"].as_f64().expect("a number once the job has a speed");
-    assert!((eta - 15.0).abs() < 0.5, "750 units left at 50 a second: {eta}");
+    let eta = job.to_json()["eta"].as_f64().expect("a number once the job has a speed");
+    assert!((eta - 15_000.0).abs() < 500.0, "750 units left at 50 a second: {eta} ms");
     s.jobs.push(job);
 
     // a queue item encoding that job shows it; one that waits shows nothing
     for name in ["a.wav", "b.wav"] {
         s.execute(
             "export.queue.add",
-            json!({"preset": "Waveform Audio 48 kHz 16-bit", "path": dir.path(name), "timeSpan": "custom", "startSeconds": 0, "endSeconds": 0.25}),
+            json!({"preset": "Waveform Audio 48 kHz 16-bit", "path": dir.path(name), "timeSpan": "custom", "start": {"seconds": 0}, "end": {"seconds": 0.25}}),
         )
         .unwrap();
     }
     s.export_queue.items[0].status = QueueStatus::Encoding;
     s.export_queue.items[0].job = Some(77);
     let items = queue(&mut s);
-    assert!((items[0]["etaSeconds"].as_f64().expect("encoding") - 15.0).abs() < 0.5, "{}", items[0]);
+    assert!((items[0]["eta"].as_f64().expect("encoding") - 15_000.0).abs() < 500.0, "{}", items[0]);
     assert_eq!(items[0]["status"], "encoding");
-    assert!(items[1]["etaSeconds"].is_null(), "{}", items[1]);
+    assert!(items[1]["eta"].is_null(), "{}", items[1]);
     // and `job.list` carries it too
     let jobs = s.execute("job.list", json!({})).unwrap();
     let listed =
         jobs["jobs"].as_array().or(jobs.as_array()).expect("a list of jobs").iter().find(|j| j["id"] == 77).cloned().expect("the job is listed");
-    assert!(listed["etaSeconds"].as_f64().is_some(), "{listed}");
+    assert!(listed["eta"].as_f64().is_some(), "{listed}");
 }
 
 #[test]
@@ -475,7 +475,7 @@ fn queue_exports_several_sequences_and_ranges() {
     let r = s
         .execute(
             "export.queue.add",
-            json!({"preset": "Waveform Audio 48 kHz 16-bit", "path": format!("{}/", dir.0.display()), "sequences": [first.0, second], "timeSpan": "custom", "startSeconds": 0, "endSeconds": 0.5}),
+            json!({"preset": "Waveform Audio 48 kHz 16-bit", "path": format!("{}/", dir.0.display()), "sequences": [first.0, second], "timeSpan": "custom", "start": {"seconds": 0}, "end": {"seconds": 0.5}}),
         )
         .unwrap();
     assert_eq!(r["added"].as_array().unwrap().len(), 2);
@@ -483,7 +483,7 @@ fn queue_exports_several_sequences_and_ranges() {
         .execute(
             "export.queue.add",
             json!({"preset": "Waveform Audio 48 kHz 16-bit", "sequence": first.0, "path": dir.path("parts.wav"),
-                   "timeSpans": [{"startSeconds": 0, "endSeconds": 0.5}, {"startSeconds": 1, "endSeconds": 1.25}]}),
+                   "timeSpans": [{"start": {"seconds": 0}, "end": {"seconds": 0.5}}, {"start": {"seconds": 1}, "end": {"seconds": 1.25}}]}),
         )
         .unwrap();
     assert_eq!(r["added"].as_array().unwrap().len(), 2);
@@ -523,7 +523,7 @@ fn file_export_takes_a_preset_whose_container_is_the_format() {
     let r = s
         .execute(
             "file.export",
-            json!({"format": "mp4", "preset": kition_film_export::presets::DEFAULT_PRESET, "path": dir.path("quick"), "timeSpan": "custom", "startSeconds": 0, "endSeconds": 0.25, "wait": true}),
+            json!({"format": "mp4", "preset": kition_film_export::presets::DEFAULT_PRESET, "path": dir.path("quick"), "timeSpan": "custom", "start": {"seconds": 0}, "end": {"seconds": 0.25}, "wait": true}),
         )
         .unwrap();
     assert_eq!(r["preset"], kition_film_export::presets::DEFAULT_PRESET);
@@ -532,7 +532,7 @@ fn file_export_takes_a_preset_whose_container_is_the_format() {
     let r = s
         .execute(
             "file.export",
-            json!({"format": "mov", "preset": "Apple ProRes 422 LT", "path": dir.path("q2"), "timeSpan": "custom", "startSeconds": 0, "endSeconds": 0.1, "wait": true}),
+            json!({"format": "mov", "preset": "Apple ProRes 422 LT", "path": dir.path("q2"), "timeSpan": "custom", "start": {"seconds": 0}, "end": {"seconds": 0.1}, "wait": true}),
         )
         .unwrap();
     assert_eq!(r["preset"], "Apple ProRes 422 LT");
@@ -548,22 +548,26 @@ fn ranges_resolve_and_sidecar_captions_are_written() {
     let whole = frames(&mut s, json!({"preset": "PNG Sequence", "timeSpan": "entire"}));
     let dur = s.active_sequence().unwrap().duration();
     assert_eq!(whole, (dur.seconds() * fps).ceil() as i64);
-    s.execute("marker.markIn", json!({"seconds": 1.0})).unwrap();
-    s.execute("marker.markOut", json!({"seconds": 2.0})).unwrap();
+    s.execute("marker.markIn", json!({"time": {"seconds": 1.0}})).unwrap();
+    s.execute("marker.markOut", json!({"time": {"seconds": 2.0}})).unwrap();
     let io = frames(&mut s, json!({"preset": "PNG Sequence", "timeSpan": "inOut"}));
     assert!((24..=26).contains(&io), "{io}");
     assert_eq!(frames(&mut s, json!({"preset": "PNG Sequence"})), io, "In/Out is the default");
     assert!(s.execute("export.resolve", json!({"timeSpan": "workArea"})).is_err(), "no work area");
-    assert_eq!(frames(&mut s, json!({"preset": "Animated GIF 640×360", "timeSpan": "custom", "startSeconds": 0, "endSeconds": 2})), 30, "15 fps");
-    let bare = frames(&mut s, json!({"preset": "Animated GIF 640×360", "startSeconds": 0, "endSeconds": 2}));
+    assert_eq!(
+        frames(&mut s, json!({"preset": "Animated GIF 640×360", "timeSpan": "custom", "start": {"seconds": 0}, "end": {"seconds": 2}})),
+        30,
+        "15 fps"
+    );
+    let bare = frames(&mut s, json!({"preset": "Animated GIF 640×360", "start": {"seconds": 0}, "end": {"seconds": 2}}));
     assert_eq!(bare, 30, "start/end times without `range` are a custom range, not the In/Out or whole sequence");
-    assert!(s.execute("export.resolve", json!({"startSeconds": 1})).is_err(), "a start without an end is an error");
+    assert!(s.execute("export.resolve", json!({"start": {"seconds": 1}})).is_err(), "a start without an end is an error");
     let res = s.execute("export.resolve", json!({"preset": "YouTube 2160p 4K Ultra HD"})).unwrap();
     assert_eq!(res["output"]["width"], 3840);
     assert!(res["summary"]["video"].as_str().unwrap().contains("3840x2160"));
     assert!(res["summary"]["estimated_bytes"].as_u64().unwrap() > 1_000_000);
     // caption sidecar next to the output
-    s.execute("caption.add", json!({"seconds": 1.5, "durationSeconds": 1.0, "text": "Hello sidecar"})).unwrap();
+    s.execute("caption.add", json!({"time": {"seconds": 1.5}, "duration": {"seconds": 1.0}, "text": "Hello sidecar"})).unwrap();
     let out = dir.path("cap.wav");
     s.execute("file.export", json!({"format": "wav", "preset": "Waveform Audio 48 kHz 16-bit", "path": out, "captionSidecar": "srt", "wait": true}))
         .unwrap();

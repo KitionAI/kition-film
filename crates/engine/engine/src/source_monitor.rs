@@ -147,13 +147,15 @@ pub(crate) fn route(s: &mut Session, id: &str, p: &Value) -> Result<Option<Value
             }
         }
         "marker.add" => {
-            if p.get("frame").is_some() || p.get("timecode").is_some() || p.get("durationSeconds").is_some() {
-                return Err(bad(id, "a Source marker takes `time` (ticks) or `seconds` of the source, and `durationFrames`"));
+            if p.get("frame").is_some() || p.get("timecode").is_some() {
+                return Err(bad(
+                    id,
+                    "a Source marker takes `time` and `duration` in the source (ticks or {\"seconds\": x}), not `frame` or `timecode`",
+                ));
             }
-            let time = match (p.get("time"), p.get("seconds")) {
-                (None, None) => cursor,
-                (Some(v), _) => Tick(v.as_i64().ok_or_else(|| bad(id, "time must be integer ticks"))?),
-                (None, Some(v)) => Tick::from_seconds_f64(v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| bad(id, "seconds must be a number"))?),
+            let time = match p.get("time") {
+                None => cursor,
+                Some(v) => Tick::from_param(v).map_err(|why| bad(id, format!("`time` is ticks or {{\"seconds\": x}}, got {v}: {why}")))?,
             };
             if time < view.start || time >= view.end {
                 return Err(bad(id, "marker time is outside the Source clip"));
@@ -191,7 +193,7 @@ pub(crate) fn route(s: &mut Session, id: &str, p: &Value) -> Result<Option<Value
             let name = text(p, "name", id)?.map(str::to_string);
             let comment = text(p, "comment", id)?.map(str::to_string);
             let color = color(p, id)?;
-            let duration = if p.get("durationFrames").is_some() { Some(duration(p, &view, id)?) } else { None };
+            let duration = if p.get("duration").is_some() { Some(duration(p, &view, id)?) } else { None };
             s.edit("Edit Source Marker", |pr, _| {
                 let m = marker_list(pr, view.media)?.iter_mut().find(|m| m.id == marker).ok_or_else(|| bad(id, "no such Source marker"))?;
                 if let Some(name) = name {
@@ -221,13 +223,13 @@ fn color(p: &Value, id: &str) -> Result<Option<Label>> {
     crate::commands::marker_color_p(p, id)
 }
 fn duration(p: &Value, view: &crate::clip_ops::SourceView, id: &str) -> Result<Tick> {
-    let Some(v) = p.get("durationFrames") else { return Ok(Tick::ZERO) };
-    let f = v.as_i64().ok_or_else(|| bad(id, "durationFrames must be an integer"))?;
+    let Some(v) = p.get("duration") else { return Ok(Tick::ZERO) };
+    let d = Tick::from_param(v).map_err(|why| bad(id, format!("`duration` is ticks or {{\"seconds\": x}}, got {v}: {why}")))?;
     let span = view.end.0.saturating_sub(view.start.0).max(0);
-    if f < 0 || f > view.rate.frame_at(Tick(span)) {
-        return Err(bad(id, "marker duration is outside the Source clip"));
+    if d < Tick::ZERO || d.0 > span {
+        return Err(bad(id, format!("`duration` {} ticks is outside the Source clip (0 to {span})", d.0)));
     }
-    Ok(view.rate.tick_of(f))
+    Ok(d)
 }
 
 #[cfg(test)]
@@ -313,8 +315,8 @@ mod tests {
             json!({"target":"unknown"}),
             json!({"target":"source","time":i64::MAX}),
             json!({"target":"source","time":"bad"}),
-            json!({"target":"source","durationFrames":i64::MAX}),
-            json!({"target":"source","durationFrames":-1}),
+            json!({"target":"source","duration":i64::MAX}),
+            json!({"target":"source","duration":{"seconds":-1}}),
             json!({"target":"source","name":23}),
             json!({"target":"source","color":"unknown"}),
         ] {

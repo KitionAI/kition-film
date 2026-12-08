@@ -11,7 +11,7 @@ async fn caption_routes_refuse_changed_inputs_and_allow_unrelated_sequence_names
         for related in [false, true] {
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
             let track = doc.execute("caption.newTrack", json!({"name":"Observed"})).unwrap()["track"].clone();
-            let caption = doc.execute("caption.add", json!({"text":"Observed", "time":SECOND,"durationSeconds":1})).unwrap()["caption"].clone();
+            let caption = doc.execute("caption.add", json!({"text":"Observed", "time":SECOND,"duration":{"seconds": 1}})).unwrap()["caption"].clone();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (_, basis) = f.inspect().await;
             let change = if !related {
@@ -52,7 +52,7 @@ async fn caption_navigation_holds_frame_snapping_and_following_selection_geometr
             }
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
             let clip = v1(&doc.inspect().unwrap()["sequence"])[0];
-            let caption = doc.execute("caption.add", json!({"text":"Observed", "time":SECOND,"durationSeconds":1})).unwrap()["caption"].clone();
+            let caption = doc.execute("caption.add", json!({"text":"Observed", "time":SECOND,"duration":{"seconds": 1}})).unwrap()["caption"].clone();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             if geometry {
                 let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();

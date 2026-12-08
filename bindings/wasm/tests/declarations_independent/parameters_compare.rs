@@ -166,7 +166,7 @@ fn fixture() -> (FilmDocument, u64, u64, Vec<u64>) {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
     doc.execute("sequence.linkedSelection", json!({"on":false})).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let media = doc.execute("item.newOfflineFile", json!({"seconds":2})).unwrap()["item"].as_u64().unwrap();
+    let media = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     let clips = doc.execute("timeline.place", json!({"item":media,"time":0,"track":"V1","audioTrack":"A1"})).unwrap()["clips"]
         .as_array()
         .unwrap()
@@ -293,9 +293,13 @@ fn effect_value_paths_compare_index_defaults_animation_mask_and_time_precedence(
                 contract(&doc, command);
                 assert!(compared_path(command, path));
                 for index in [None, Some(0), Some(1), Some(999)] {
-                    for address in
-                        [json!({}), json!({"time":0,"frame":10}), json!({"frame":10}), json!({"seconds":0.5}), json!({"timecode":"00:00:00:10"})]
-                    {
+                    for address in [
+                        json!({}),
+                        json!({"time":0,"frame":10}),
+                        json!({"frame":10}),
+                        json!({"time":{"seconds": 0.5}}),
+                        json!({"timecode":"00:00:00:10"}),
+                    ] {
                         for (media_time, merge) in [None, Some(0)]
                             .into_iter()
                             .flat_map(|media_time| [None, Some(json!(true)), Some(json!("drag"))].map(|merge| (media_time, merge)))

@@ -13,7 +13,9 @@ async fn new_sequence_from_media_holds_copied_fields_and_indirect_picture_size()
     for subclip in [false, true] {
         for change in ["width", "audio-stream", "sample-rate", "frame-rate", "label", "name", "metadata", "marks", "parent-name"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
-            let parent = doc.execute("item.newOfflineFile", json!({"name":"Parent","seconds":1,"audio":true})).unwrap()["item"].as_u64().unwrap();
+            let parent = doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":true})).unwrap()["item"]
+                .as_u64()
+                .unwrap();
             let source = if subclip {
                 doc.execute("clip.makeSubclip", json!({"item":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap()
             } else {
@@ -144,7 +146,8 @@ async fn new_sequence_from_nested_source_distinguishes_nesting_from_copying() {
 #[tokio::test(flavor = "multi_thread")]
 async fn new_sequence_media_ignores_an_unused_channel_format() {
     let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
-    let source = doc.execute("item.newOfflineFile", json!({"name":"Source","seconds":1,"audio":true})).unwrap()["item"].as_u64().unwrap();
+    let source =
+        doc.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds": 1},"audio":true})).unwrap()["item"].as_u64().unwrap();
     let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
     let (_, basis) = f.inspect().await;
     rewrite(&f.file(), |project| {
@@ -220,7 +223,9 @@ async fn sequence_from_clip_holds_parent_placement_and_only_the_first_inherited_
             let original = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
             let active = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
             let expected_rate = original.project.sequence(ItemId(active)).unwrap().settings.frame_rate;
-            let parent = doc.execute("item.newOfflineFile", json!({"name":"Parent","seconds":1,"audio":false})).unwrap()["item"].as_u64().unwrap();
+            let parent = doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":false})).unwrap()["item"]
+                .as_u64()
+                .unwrap();
             let source =
                 doc.execute("clip.makeSubclip", json!({"item":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());

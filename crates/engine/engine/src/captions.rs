@@ -205,11 +205,8 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"path": path, "format": format.name(), "captions": n, "bytes": bytes.len()}))
 }
 
-fn delta_p(s: &Session, p: &Value) -> Option<Tick> {
-    if let Some(d) = p.get("delta").and_then(Value::as_i64) {
-        return Some(Tick(d));
-    }
-    p.get("deltaFrames").and_then(Value::as_i64).map(|f| s.sequence_rate().tick_of(f))
+fn delta_p(p: &Value) -> Option<Tick> {
+    crate::commands::tick_p(p, "delta")
 }
 
 /// Chinese, Japanese and Korean characters: karaoke words in these scripts join without a space.
@@ -230,7 +227,7 @@ fn escape(t: &str) -> String {
 fn karaoke_words(p: &Value) -> Result<Option<(String, Tick, Tick)>> {
     const CMD: &str = "caption.add";
     let Some(list) = p.get("words") else { return Ok(None) };
-    let list = list.as_array().ok_or_else(|| bad(CMD, "`words` is a list of {text, start, end} (seconds)"))?;
+    let list = list.as_array().ok_or_else(|| bad(CMD, "`words` is a list of {text, start, end} (times: ticks or {\"seconds\": x})"))?;
     if list.is_empty() {
         return Err(bad(CMD, "`words` is empty"));
     }
@@ -240,10 +237,23 @@ fn karaoke_words(p: &Value) -> Result<Option<(String, Tick, Tick)>> {
     let mut words = Vec::with_capacity(list.len());
     for (k, w) in list.iter().enumerate() {
         let text = str_p(w, "text").ok_or_else(|| bad(CMD, format!("words[{k}]: need `text`")))?;
-        let a =
-            f64_p(w, "start").filter(|x| x.is_finite() && *x >= 0.0).ok_or_else(|| bad(CMD, format!("words[{k}]: need `start` (seconds, ≥ 0)")))?;
-        let b = f64_p(w, "end").filter(|x| x.is_finite() && *x >= a).ok_or_else(|| bad(CMD, format!("words[{k}]: need `end` (seconds, ≥ start)")))?;
-        words.push((text.replace(['\n', '\r'], " "), Tick::from_seconds_f64(a), Tick::from_seconds_f64(b)));
+        let time = |key: &str| w.get(key).and_then(|t| Tick::from_param(t).ok());
+        let a = time("start").filter(|t| *t >= Tick::ZERO).ok_or_else(|| {
+            bad(
+                CMD,
+                format!("words[{k}]: need `start`, a time at least 0 (ticks or {{\"seconds\": x}}), got {}", w.get("start").unwrap_or(&Value::Null)),
+            )
+        })?;
+        let b = time("end").filter(|t| *t >= a).ok_or_else(|| {
+            bad(
+                CMD,
+                format!(
+                    "words[{k}]: need `end`, a time at least `start` (ticks or {{\"seconds\": x}}), got {}",
+                    w.get("end").unwrap_or(&Value::Null)
+                ),
+            )
+        })?;
+        words.push((text.replace(['\n', '\r'], " "), a, b));
     }
     words.sort_by_key(|w| w.1);
     let ts = |t: Tick| format!("<{}>", kition_film_project::caption::format_timestamp(t));
@@ -421,7 +431,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Add Caption at Playhead",
             &["Sequence", "Captions"],
             Some("Cmd+Alt+C"),
-            r#"{"track":id|"C1"?,"text":str?,"words":[{"text":str,"start":seconds,"end":seconds}]? (karaoke; the caption spans them unless seconds/durationSeconds are given),"time":ticks?,"seconds":f64?,"durationSeconds":f64=3}"#,
+            r#"{"track":id|"C1"?,"text":str?,"words":[{"text":str,"start":ticks,"end":ticks}]? (karaoke; the caption spans them unless time/duration are given),"time":ticks?,"frame":i64?,"timecode":str?,"duration":ticks?}"#,
             has_seq,
             |s, p| {
                 let tid = track_param(s, p);
@@ -439,12 +449,12 @@ pub fn commands() -> Vec<CommandSpec> {
                 let (t, dur, text) = match &words {
                     Some((text, a, b)) => {
                         let t = time_p(s, p, "").unwrap_or(*a);
-                        let dur = f64_p(p, "durationSeconds").map(Tick::from_seconds_f64).unwrap_or(*b - t);
+                        let dur = crate::commands::tick_p(p, "duration").unwrap_or(*b - t);
                         (t, dur, text.clone())
                     }
                     None => (
                         time_p(s, p, "").unwrap_or(s.playhead()),
-                        Tick::from_seconds_f64(f64_p(p, "durationSeconds").unwrap_or(edit::captions::DEFAULT_SECONDS as f64)),
+                        crate::commands::tick_p(p, "duration").unwrap_or(Tick::from_units(edit::captions::DEFAULT_SECONDS, 1)),
                         str_p(p, "text").unwrap_or("New caption").to_string(),
                     ),
                 };
@@ -519,7 +529,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Set Caption In/Out",
             &[],
             None,
-            r#"{"caption":id?,"startTime":ticks?,"startFrame":i64?,"startSeconds":f64?,"startTimecode":str?,"endTime":ticks?,"endFrame":i64?,"endSeconds":f64?,"endTimecode":str?}"#,
+            r#"{"caption":id?,"start":ticks?,"startFrame":i64?,"startTimecode":str?,"end":ticks?,"endFrame":i64?,"endTimecode":str?}"#,
             has_captions,
             |s, p| {
                 let id = one_caption(s, p, "caption.setTimes")?;
@@ -535,16 +545,16 @@ pub fn commands() -> Vec<CommandSpec> {
                 Ok(json!({"start": start.0, "end": end.0}))
             },
         ),
-        spec("caption.trim", "Trim Caption", &[], None, r#"{"caption":id,"edge":"in|out","delta":ticks|"deltaFrames":i64}"#, has_captions, |s, p| {
+        spec("caption.trim", "Trim Caption", &[], None, r#"{"caption":id,"edge":"in|out","delta":ticks}"#, has_captions, |s, p| {
             let id = one_caption(s, p, "caption.trim")?;
             let edge = if str_p(p, "edge") == Some("in") { Edge::In } else { Edge::Out };
-            let d = delta_p(s, p).ok_or_else(|| bad("caption.trim", "need `delta` or `deltaFrames`"))?;
+            let d = delta_p(p).ok_or_else(|| bad("caption.trim", "need `delta`, ticks or {\"seconds\": x}"))?;
             let applied = s.edit_sequence("Trim Caption", |q, ctx, _| Ok(edit::captions::trim_caption(q, id, edge, d, ctx)?))?;
             Ok(json!({"applied": applied.0}))
         }),
-        spec("caption.move", "Move Captions", &[], None, r#"{"captions":[id]?,"delta":ticks|"deltaFrames":i64}"#, has_captions, |s, p| {
+        spec("caption.move", "Move Captions", &[], None, r#"{"captions":[id]?,"delta":ticks}"#, has_captions, |s, p| {
             let ids = caption_ids(s, p);
-            let d = delta_p(s, p).ok_or_else(|| bad("caption.move", "need `delta` or `deltaFrames`"))?;
+            let d = delta_p(p).ok_or_else(|| bad("caption.move", "need `delta`, ticks or {\"seconds\": x}"))?;
             let applied = s.edit_sequence("Move Captions", |q, _, _| Ok(edit::captions::move_captions(q, &ids, d)?))?;
             Ok(json!({"applied": applied.0}))
         }),

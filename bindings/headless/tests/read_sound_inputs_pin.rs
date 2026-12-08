@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 fn sound_document() -> (FilmDocument, Value, Value) {
     let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
-    let source = doc.execute("item.newBarsAndTone", json!({"seconds":2})).unwrap()["item"].clone();
+    let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
     let bed = doc.execute("timeline.place", json!({"item":source,"track":"V1","audioTrack":"A1","time":0})).unwrap()["clips"][1].clone();
     (doc, source, bed)
 }

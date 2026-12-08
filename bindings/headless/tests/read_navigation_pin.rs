@@ -7,7 +7,7 @@ use serde_json::json;
 async fn following_navigation_preserves_the_lane_order_used_by_implicit_recipients() {
     for reordered in [false, true] {
         let f = Fixture::new(1);
-        let item = f.colleague(&[("item.newColorMatte", json!({"seconds":1}))])[0]["item"].clone();
+        let item = f.colleague(&[("item.newColorMatte", json!({"duration":{"seconds": 1}}))])[0]["item"].clone();
         f.colleague(&[("timeline.place", json!({"item":item,"track":"V2","time":0}))]);
         let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
         f.kits
@@ -84,7 +84,7 @@ async fn navigation_retains_timebase_and_sequence_geometry() {
             }
             "start" => f.colleague(&[("timeline.move", json!({"moves":[{"clip":v1(&seen)[1],"time":4*SECOND,"track":"V1"}]}))]),
             "membership" => f.colleague(&[("edit.delete", json!({"clips":[v1(&seen)[1]]}))]),
-            _ => f.colleague(&[("item.newColorMatte", json!({"seconds":1}))]),
+            _ => f.colleague(&[("item.newColorMatte", json!({"duration":{"seconds": 1}}))]),
         };
         let before = std::fs::read(f.file()).unwrap();
         let result = f
@@ -114,7 +114,7 @@ async fn navigation_allows_unconsumed_looks_and_unselected_track_geometry() {
         f.shutdown().await;
     }
     let f = Fixture::new(2);
-    let item = f.colleague(&[("item.newColorMatte", json!({"seconds":1}))])[0]["item"].clone();
+    let item = f.colleague(&[("item.newColorMatte", json!({"duration":{"seconds": 1}}))])[0]["item"].clone();
     let distant = f.colleague(&[("timeline.place", json!({"item":item,"track":"V2","time":0}))])[0]["clips"][0].clone();
     f.colleague(&[("timeline.setTargeting", json!({"track":"V2","targeted":false}))]);
     let (_, basis) = f.inspect().await;

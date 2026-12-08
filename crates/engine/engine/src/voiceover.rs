@@ -29,7 +29,7 @@ use serde_json::{Value, json};
 use kition_film_project::{Sequence, TrackId, TrackKind};
 use kition_film_time::{Tick, TimeRange};
 
-use crate::commands::{CommandSpec, bad, bool_p, f64_p, has_seq, str_p, time_p, u64_p};
+use crate::commands::{CommandSpec, bad, bool_p, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};
 
 // ------------------------------------------------------------------------------------- input
@@ -128,6 +128,11 @@ impl AudioInput for SyntheticInput {
 
 // ------------------------------------------------------------------------------------- settings
 
+/// A pre-roll or post-roll kept within 0 to 60 seconds.
+fn roll(t: Tick) -> Tick {
+    t.clamp(Tick::ZERO, Tick::from_units(60, 1))
+}
+
 /// Voice-Over Record Settings (persisted in the preferences as `voiceOver`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -140,10 +145,10 @@ pub struct VoiceOverPrefs {
     pub name: String,
     /// Beep once a second during the pre-roll and at the record point.
     pub countdown_sound_cues: bool,
-    /// Playback starts this long before the record point (seconds).
-    pub preroll_seconds: f64,
-    /// Playback continues this long after the punch-out (Out) point (seconds).
-    pub postroll_seconds: f64,
+    /// Playback starts this long before the record point (0 to 60 seconds, stored in ticks).
+    pub preroll: Tick,
+    /// Playback continues this long after the punch-out (Out) point (0 to 60 seconds, in ticks).
+    pub postroll: Tick,
 }
 
 impl Default for VoiceOverPrefs {
@@ -153,8 +158,8 @@ impl Default for VoiceOverPrefs {
             input_channel: 0,
             name: "Voice-over".into(),
             countdown_sound_cues: true,
-            preroll_seconds: 2.0,
-            postroll_seconds: 2.0,
+            preroll: Tick::from_units(2, 1),
+            postroll: Tick::from_units(2, 1),
         }
     }
 }
@@ -325,11 +330,11 @@ fn settings(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(v) = bool_p(p, "countdownSoundCues") {
         vo.countdown_sound_cues = v;
     }
-    if let Some(v) = f64_p(p, "prerollSeconds") {
-        vo.preroll_seconds = v.clamp(0.0, 60.0);
+    if let Some(v) = crate::commands::tick_p(p, "preroll") {
+        vo.preroll = roll(v);
     }
-    if let Some(v) = f64_p(p, "postrollSeconds") {
-        vo.postroll_seconds = v.clamp(0.0, 60.0);
+    if let Some(v) = crate::commands::tick_p(p, "postroll") {
+        vo.postroll = roll(v);
     }
     if vo != s.prefs.voice_over {
         let mut prefs = s.prefs.clone();
@@ -354,7 +359,7 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
     if record_start < Tick::ZERO {
         return Err(bad("audio.voiceover.start", "the record point cannot be negative"));
     }
-    let preroll = Tick::from_seconds_f64(f64_p(p, "preroll").unwrap_or(vo.preroll_seconds).clamp(0.0, 60.0));
+    let preroll = roll(crate::commands::tick_p(p, "preroll").unwrap_or(vo.preroll));
     let capture_start = (record_start - preroll).max(Tick::ZERO);
     let punch_out = if punch { mark_out } else { None };
     let device = if vo.source.is_empty() { s.prefs.audio_hardware.default_input.clone() } else { vo.source.clone() };
@@ -371,7 +376,7 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
         "recordStart": record_start.0,
         "captureStart": capture_start.0,
         "punchOut": punch_out.map(|t| t.0),
-        "postroll": Tick::from_seconds_f64(vo.postroll_seconds).0,
+        "postroll": vo.postroll.0,
         "cues": cues,
         "sampleRate": format.sample_rate,
     }))
@@ -555,12 +560,12 @@ pub fn commands() -> Vec<CommandSpec> {
         spec(
             "audio.voiceover.settings",
             "Voice-Over Record Settings",
-            r#"{"source":str?,"inputChannel":n?,"name":str?,"countdownSoundCues":bool?,"prerollSeconds":f64?,"postrollSeconds":f64?}"#,
+            r#"{"source":str?,"inputChannel":n?,"name":str?,"countdownSoundCues":bool?,"preroll":ticks?,"postroll":ticks?}"#,
             crate::commands::always,
             settings,
             true,
         ),
-        spec("audio.voiceover.start", "Start Voice-over Recording", r#"{"track":"A1"|id?,"time":ticks?,"preroll":seconds?}"#, can_start, start, true),
+        spec("audio.voiceover.start", "Start Voice-over Recording", r#"{"track":"A1"|id?,"time":ticks?,"preroll":ticks?}"#, can_start, start, true),
         spec("audio.voiceover.sync", "Sync Voice-over Capture", r#"{"time":ticks?}"#, is_recording, sync, true),
         spec("audio.voiceover.stop", "Stop Voice-over Recording", r#"{"time":ticks?,"dir":str?,"discard":bool?}"#, is_recording, stop, true),
     ]

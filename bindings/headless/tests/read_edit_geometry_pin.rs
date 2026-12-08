@@ -12,7 +12,7 @@ async fn geometry_commands_refuse_changed_edges_and_allow_distant_opacity() {
     {
         for change in ["rate", "edge", "opacity"] {
             let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
-            let source = doc.execute("item.newColorMatte", json!({"seconds":4})).unwrap()["item"].clone();
+            let source = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
             let first = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0,"duration":3*SECOND})).unwrap()["clips"][0].clone();
             let middle = doc.execute("timeline.razor", json!({"clip":first,"time":SECOND})).unwrap()["clips"][0].clone();
             let next = doc.execute("timeline.razor", json!({"clip":middle,"time":2*SECOND})).unwrap()["clips"][0].clone();
@@ -35,7 +35,7 @@ async fn geometry_commands_refuse_changed_edges_and_allow_distant_opacity() {
             } else if command == "clip.frameHold" {
                 json!({"clips":[middle],"time":SECOND+SECOND/2})
             } else if command.starts_with("clip.") {
-                json!({"clip":middle,"time":SECOND+SECOND/2,"seconds":0.5})
+                json!({"clip":middle,"time":SECOND+SECOND/2,"time":{"seconds": 0.5}})
             } else {
                 json!({})
             };

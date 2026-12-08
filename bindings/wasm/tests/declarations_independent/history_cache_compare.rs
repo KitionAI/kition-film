@@ -28,7 +28,7 @@ fn history_and_off_disk_cache_paths_compare_empty_and_populated_sequences() {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
         if populated {
-            let source = doc.execute("item.newBarsAndTone", json!({"seconds":2})).unwrap()["item"].clone();
+            let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap();
         }
         for marks in [false, true] {

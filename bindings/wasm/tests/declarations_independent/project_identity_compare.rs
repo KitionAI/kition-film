@@ -65,7 +65,7 @@ fn project_identity_paths_compare_parent_fallbacks_selections_addresses_and_assi
     for populated in [false, true] {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-        let item = doc.execute("item.newColorMatte", json!({"seconds":2})).unwrap()["item"].as_u64().unwrap();
+        let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
         let bin = doc.execute("bin.add", json!({"name":"Parent"})).unwrap()["bin"].as_u64().unwrap();
         let child = doc.execute("bin.add", json!({"name":"Child","parent":bin})).unwrap()["bin"].as_u64().unwrap();
         if populated {

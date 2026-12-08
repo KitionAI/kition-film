@@ -147,7 +147,7 @@ fn entry_json(e: &LibraryEntry) -> Value {
     json!({
         "id": t.id, "name": t.name, "category": t.category, "description": t.description, "author": t.author,
         "license": t.license, "tags": t.tags, "source": if e.path.is_some() { "user" } else { "builtin" }, "path": e.path,
-        "canvas": t.canvas, "duration": t.duration.0, "seconds": t.duration.seconds(), "layers": t.layers.len(),
+        "canvas": t.canvas, "duration": t.duration.0, "layers": t.layers.len(),
         "roll": t.graphic.roll.mode.label(), "controls": t.controls.iter().map(control_json).collect::<Vec<_>>(),
         "fonts": t.resources.fonts.iter().map(|f| json!({"family": f.family, "style": f.style, "license": f.license})).collect::<Vec<_>>(),
     })
@@ -576,16 +576,9 @@ fn template_thumbnail(s: &mut Session, p: &Value) -> Result<Value> {
 // Responsive design
 // ------------------------------------------------------------------------------------------------
 
-/// Duration parameter: `<key>Frames` (sequence frames), `<key>Seconds`, or `<key>` in ticks.
-fn dur_p(s: &Session, p: &Value, key: &str) -> Option<Tick> {
-    let rate = s.sequence_rate();
-    if let Some(f) = f64_p(p, &format!("{key}Frames")) {
-        return Some(rate.tick_of(f.round() as i64));
-    }
-    if let Some(sec) = f64_p(p, &format!("{key}Seconds")) {
-        return Some(Tick::from_seconds_f64(sec.max(0.0)));
-    }
-    p.get(key).and_then(Value::as_i64).map(Tick)
+/// Duration parameter `key`: ticks or `{"seconds": x}`, at least 0.
+fn dur_p(_: &Session, p: &Value, key: &str) -> Option<Tick> {
+    crate::commands::tick_p(p, key).map(|t| t.max(Tick::ZERO))
 }
 
 fn edit_meta(s: &mut Session, clip: ClipId, label: &str, f: impl FnOnce(&mut GraphicMeta, &TrackItem) -> Result<()>) -> Result<GraphicMeta> {
@@ -632,7 +625,7 @@ fn set_responsive_time(s: &mut Session, p: &Value) -> Result<Value> {
     let clip = target_clip(s, p).ok_or_else(|| bad("graphics.setResponsiveTime", "no graphic clip"))?;
     let (intro, outro) = (dur_p(s, p, "intro"), dur_p(s, p, "outro"));
     if intro.is_none() && outro.is_none() {
-        return Err(bad("graphics.setResponsiveTime", "need `introFrames` / `outroFrames` (or seconds / ticks)"));
+        return Err(bad("graphics.setResponsiveTime", "need `intro` or `outro`, ticks or {\"seconds\": x}"));
     }
     let m = edit_meta(s, clip, "Responsive Design - Time", |m, it| {
         if !m.has_responsive_time() {
@@ -1198,7 +1191,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "graphics.setRoll",
             "Roll/Crawl Options",
             &[],
-            r#"{"clip":id?,"mode":"off|roll|crawlLeft|crawlRight"?,"startOffScreen":bool?,"endOffScreen":bool?,"prerollFrames":n?,"easeInFrames":n?,"easeOutFrames":n?,"postrollFrames":n?,"prerollSeconds":f64?,"easeInSeconds":f64?,"easeOutSeconds":f64?,"postrollSeconds":f64?,"preroll":ticks?,"easeIn":ticks?,"easeOut":ticks?,"postroll":ticks?}"#,
+            r#"{"clip":id?,"mode":"off|roll|crawlLeft|crawlRight"?,"startOffScreen":bool?,"endOffScreen":bool?,"preroll":ticks?,"easeIn":ticks?,"easeOut":ticks?,"postroll":ticks?}"#,
             has_graphic,
             set_roll,
         ),
@@ -1206,7 +1199,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "graphics.setResponsiveTime",
             "Responsive Design - Time",
             &[],
-            r#"{"clip":id?,"introFrames":n?,"outroFrames":n? (or introSeconds / outroSeconds, or ticks as intro / outro)}"#,
+            r#"{"clip":id?,"intro":ticks?,"outro":ticks?}"#,
             has_graphic,
             set_responsive_time,
         ),

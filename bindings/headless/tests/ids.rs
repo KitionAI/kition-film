@@ -87,7 +87,7 @@ async fn a_receipt_names_an_effect_or_keyframe_change_under_its_clip() {
     }
     println!("receipt of one opacity change: {} bytes", ran["changes"].to_string().len());
     let keyed = f
-        .ok("run", json!({ "steps": [{ "command": "effect.setParam", "params": { "clip": clip, "effect": "opacity", "param": "opacity", "value": 20, "seconds": 1.5 } }] }))
+        .ok("run", json!({ "steps": [{ "command": "effect.setParam", "params": { "clip": clip, "effect": "opacity", "param": "opacity", "value": 20, "time": {"seconds": 1.5} } }] }))
         .await;
     assert_eq!(ids(&keyed["changes"]["changed"]), [clip.to_string()], "{keyed}");
     assert_eq!(entry(&keyed["changes"]["changed"], &clip.to_string())["fields"], json!(["effects.1.params.opacity.keyframes"]), "{keyed}");
@@ -139,7 +139,7 @@ async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
     let (sequence, _) = f.inspect().await;
     let item = sequence["video"][0]["items"][2]["item"].clone();
     let ran = f
-        .ok("run", json!({ "steps": [{ "command": "timeline.place", "params": { "item": item, "track": "V1", "seconds": 0, "insert": true } }] }))
+        .ok("run", json!({ "steps": [{ "command": "timeline.place", "params": { "item": item, "track": "V1", "time": { "seconds": 0 }, "insert": true } }] }))
         .await;
     let changes = &ran["changes"];
     let created = changes["created"].as_array().unwrap();
@@ -169,7 +169,7 @@ async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
     let ran = f
         .ok(
             "run",
-            json!({ "changes": "all", "steps": [{ "command": "timeline.place", "params": { "item": item, "track": "V1", "seconds": 0, "insert": true } }] }),
+            json!({ "changes": "all", "steps": [{ "command": "timeline.place", "params": { "item": item, "track": "V1", "time": { "seconds": 0 }, "insert": true } }] }),
         )
         .await;
     let moved = clips_in(&ran["changes"]["changed"]);
@@ -268,7 +268,7 @@ async fn a_step_cuts_another_sequence_named_in_at_part() {
     let item = main["video"][0]["items"][0]["item"].clone();
     f.ok(
         "run",
-        json!({ "steps": [{ "command": "timeline.place", "at": { "part": { "sequence": other } }, "params": { "item": item, "track": "V1", "seconds": 0 } }] }),
+        json!({ "steps": [{ "command": "timeline.place", "at": { "part": { "sequence": other } }, "params": { "item": item, "track": "V1", "time": { "seconds": 0 } } }] }),
     )
     .await;
     let ran = f

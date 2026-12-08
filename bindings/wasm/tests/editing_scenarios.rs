@@ -19,8 +19,8 @@ fn fixture() -> FilmDocument {
     let mut doc = FilmDocument::create("Scenario.kfilm", 64, 36).unwrap();
     run(&mut doc, "file.newProject", json!({"name": "Original comparison fixture"}));
     run(&mut doc, "sequence.new", json!({"name": "24 fps edit", "width": 64, "height": 36, "fps": 24, "video": 2, "audio": 2}));
-    let item = run(&mut doc, "item.newBarsAndTone", json!({"seconds": 4}))["item"].clone();
-    run(&mut doc, "timeline.place", json!({"item": item, "track": "V1", "seconds": 0}));
+    let item = run(&mut doc, "item.newBarsAndTone", json!({"duration": {"seconds": 4}}))["item"].clone();
+    run(&mut doc, "timeline.place", json!({"item": item, "track": "V1", "time": {"seconds": 0}}));
     doc
 }
 
@@ -177,7 +177,7 @@ fn n07_extreme_playhead_steps_never_panic_or_wrap_backwards() {
 #[test]
 fn n08_unicode_captions_split_merge_lock_export_and_reopen() {
     let mut doc = fixture();
-    let caption = run(&mut doc, "caption.add", json!({"time": SECOND, "durationSeconds": 1, "text": "你好 🌊"}))["caption"].clone();
+    let caption = run(&mut doc, "caption.add", json!({"time": SECOND, "duration": {"seconds": 1}, "text": "你好 🌊"}))["caption"].clone();
     let split = run(&mut doc, "caption.split", json!({"caption": caption, "time": SECOND + SECOND / 2}));
     let right = split["captions"][0].clone();
     let list = run(&mut doc, "caption.list", json!({}));
@@ -279,7 +279,7 @@ fn undo_and_redo_keep_a_bin_where_the_person_put_it_among_the_items() {
     let mut doc = fixture();
     let root = |doc: &FilmDocument| doc.inspect().unwrap()["project"]["root"].clone();
     run(&mut doc, "bin.add", json!({"name": "Selects"}));
-    run(&mut doc, "item.newColorMatte", json!({"color": "#00ff00", "seconds": 2}));
+    run(&mut doc, "item.newColorMatte", json!({"color": "#00ff00", "duration": {"seconds": 2}}));
     let arranged = root(&doc);
     let names: Vec<_> = arranged["children"].as_array().unwrap().iter().map(|entry| entry["name"].clone()).collect();
     let bin = names.iter().position(|name| name == "Selects").unwrap();

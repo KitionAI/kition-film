@@ -65,7 +65,7 @@ fn session_with(tracks: &[(Vec<f32>, f64)]) -> (Session, Vec<ClipId>) {
         let inter: Vec<f32> = x.iter().flat_map(|v| [*v, *v]).collect();
         let bytes: Arc<[u8]> = crate::previews::write_wav_f32(&inter, SR).into();
         let item = crate::commands::import_bytes(&mut s, &format!("/sig{k}.wav"), bytes, None).unwrap();
-        let r = s.execute("timeline.place", json!({"item": item.0, "audioTrack": format!("A{}", k + 1), "seconds": start})).unwrap();
+        let r = s.execute("timeline.place", json!({"item": item.0, "audioTrack": format!("A{}", k + 1), "time": {"seconds": start}})).unwrap();
         clips.push(ClipId(r["clips"][0].as_u64().unwrap()));
     }
     s.execute("edit.deselectAll", json!({})).unwrap();
@@ -279,7 +279,7 @@ fn auto_match_measures_a_mono_clip_as_one_channel() {
     let stereo = c[0];
     let mono_wav: Arc<[u8]> = kition_film_media::wav::write_wav16(&sig, 1, SR).into();
     let mono_item = crate::commands::import_bytes(&mut s, "/mono.wav", mono_wav, None).unwrap();
-    let r = s.execute("timeline.place", json!({"item": mono_item.0, "audioTrack": "A2", "seconds": 0.0})).unwrap();
+    let r = s.execute("timeline.place", json!({"item": mono_item.0, "audioTrack": "A2", "time": {"seconds": 0.0}})).unwrap();
     let mono = ClipId(r["clips"][0].as_u64().unwrap());
     for c in [stereo, mono] {
         s.execute("audioMixing.setType", json!({"clips": [c.0], "type": "dialogue"})).unwrap();
@@ -318,7 +318,8 @@ fn ducking_generates_volume_keyframes_under_dialogue() {
     .unwrap();
     let r = s.execute("audioMixing.generateDucking", json!({"clips": [c[1].0]})).unwrap();
     let kf = r["clips"][0]["keyframes"].as_array().unwrap();
-    let got: Vec<(f64, f64)> = kf.iter().map(|k| (k["seconds"].as_f64().unwrap(), k["levelDb"].as_f64().unwrap())).collect();
+    let got: Vec<(f64, f64)> =
+        kf.iter().map(|k| (k["time"].as_i64().unwrap() as f64 / kition_film_time::TICKS_PER_SECOND as f64, k["levelDb"].as_f64().unwrap())).collect();
     println!("ducking keyframes: {got:?}");
     let want = [(1.2, 0.0), (2.0, -15.0), (4.0, -15.0), (4.8, 0.0), (5.2, 0.0), (6.0, -15.0), (7.5, -15.0), (8.3, 0.0)];
     assert_eq!(got.len(), want.len(), "{got:?}");

@@ -5,7 +5,7 @@
 //! | command | menu | what it does |
 //! |---|---|---|
 //! | `clip.remix.enable` | Clip ▸ Remix ▸ Enable Remix | analyses the selected audio clip and makes it a remix clip at its current duration |
-//! | `clip.remix.properties` | Clip ▸ Remix ▸ Remix Properties… | without parameters returns the settings; with `duration`/`seconds`/`frame`/`timecode`, `segments`, `variations` re-plans |
+//! | `clip.remix.properties` | Clip ▸ Remix ▸ Remix Properties… | without parameters returns the settings; with `duration` (ticks or `{"seconds": x}`), `frame` or `timecode`, `segments`, `variations` re-plans |
 //! | `clip.remix.revert` | Clip ▸ Remix ▸ Revert Remix | restores the clip as it was before the remix |
 //! | `clip.remix` | — | agents: enable (if needed) and remix `clip` (default: the selected audio clip) to a target |
 //!
@@ -83,15 +83,12 @@ fn target_clip(s: &Session, p: &Value, cmd: &str) -> Result<ClipId> {
     Ok(c)
 }
 
-/// Target duration from `duration` (ticks), `seconds`, `frame` or `timecode` (a duration).
+/// Target duration from `duration` (ticks or `{"seconds": x}`), `frame` or `timecode` (a duration).
 fn duration_p(s: &Session, p: &Value) -> Option<Tick> {
     if let Some(d) = p.get("duration").and_then(Value::as_i64) {
         return Some(Tick(d));
     }
     let rate = s.sequence_rate();
-    if let Some(sec) = f64_p(p, "seconds") {
-        return Some(Tick::from_seconds_f64(sec));
-    }
     if let Some(f) = p.get("frame").or_else(|| p.get("frames")).and_then(Value::as_i64) {
         return Some(rate.tick_of(f));
     }
@@ -186,18 +183,16 @@ fn report(s: &Session, c: ClipId, a: Option<&Analysis>) -> Value {
         "clip": c.0,
         "remixed": rm.is_some(),
         "duration": it.duration.0,
-        "seconds": it.duration.seconds(),
     });
     if let Some(r) = rm {
         let cuts: Vec<Value> = r.pieces.windows(2).map(|w| json!({"out": (w[0].src + w[0].len).0, "in": w[1].src.0})).collect();
         v["target"] = json!(r.target.0);
-        v["targetSeconds"] = json!(r.target.seconds());
-        v["originalSeconds"] = json!(r.original.seconds());
+        v["original"] = json!(r.original.0);
         v["segments"] = json!(r.segments);
         v["variations"] = json!(r.variations);
         v["pieces"] = Value::Array(r.pieces.iter().map(|p| json!({"src": p.src.0, "len": p.len.0})).collect());
         v["cuts"] = Value::Array(cuts);
-        v["errorSeconds"] = json!((it.duration - r.target).seconds());
+        v["error"] = json!((it.duration - r.target).0);
     }
     if let Some(a) = a {
         v["bpm"] = json!(a.bpm);
@@ -229,7 +224,7 @@ fn remix(s: &mut Session, p: &Value, cmd: &str, label: &str) -> Result<Value> {
     let variations = f64_p(p, "variations");
     if target.is_none() && segments.is_none() && variations.is_none() {
         if cmd == "clip.remix" {
-            return Err(bad(cmd, "need a target `duration` (ticks), `seconds`, `frame` or `timecode`"));
+            return Err(bad(cmd, "need a target `duration` (ticks or {\"seconds\": x}), `frame` or `timecode`"));
         }
         return Ok(report(s, c, None));
     }
@@ -269,7 +264,7 @@ pub fn remixed_clips(s: &Session) -> HashMap<ClipId, Remix> {
 }
 
 pub fn commands() -> Vec<CommandSpec> {
-    const PARAMS: &str = r#"{"clip":id?,"duration":ticks?,"seconds":f64?,"frame":n?,"timecode":str?,"segments":0..100?,"variations":0..100?}"#;
+    const PARAMS: &str = r#"{"clip":id?,"duration":ticks?,"frame":n?,"timecode":str?,"segments":0..100?,"variations":0..100?}"#;
     vec![
         CommandSpec {
             id: "clip.remix.enable",

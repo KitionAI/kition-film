@@ -39,9 +39,9 @@ fn captions_import_edit_export_and_burn_in() {
     assert_eq!(s.active_sequence().unwrap().caption_tracks[0].captions.len(), 3);
     s.execute("caption.merge", json!({"captions": [second.0, right.0]})).unwrap();
     assert_eq!(s.active_sequence().unwrap().caption_tracks[0].captions.len(), 2);
-    s.execute("caption.trim", json!({"caption": second.0, "edge": "out", "deltaFrames": 12})).unwrap();
-    s.execute("caption.move", json!({"captions": [second.0], "deltaFrames": 24})).unwrap();
-    s.execute("playhead.set", json!({"seconds": 8.0})).unwrap();
+    s.execute("caption.trim", json!({"caption": second.0, "edge": "out", "delta": s.sequence_rate().tick_of(12).0})).unwrap();
+    s.execute("caption.move", json!({"captions": [second.0], "delta": s.sequence_rate().tick_of(24).0})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 8.0}})).unwrap();
     let r = s.execute("caption.add", json!({"text": "Added"})).unwrap();
     let added = ClipId(r["caption"].as_u64().unwrap());
     assert_eq!(s.state.caption_selection, vec![added]);
@@ -66,7 +66,7 @@ fn captions_import_edit_export_and_burn_in() {
     }
 
     // the program renders captions; hiding the track removes them
-    s.execute("playhead.set", json!({"seconds": 1.0})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 1.0}})).unwrap();
     let with = s.render_program(0.25).unwrap();
     s.execute("caption.hideAll", json!({})).unwrap();
     let without = s.render_program(0.25).unwrap();
@@ -100,12 +100,12 @@ fn captions_import_edit_export_and_burn_in() {
 fn caption_track_follows_sync_locked_insert() {
     let mut s = demo();
     s.execute("caption.newTrack", json!({"format": "CEA-608"})).unwrap();
-    s.execute("playhead.set", json!({"seconds": 4.0})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 4.0}})).unwrap();
     s.execute("caption.add", json!({"text": "later"})).unwrap();
     let start = s.active_sequence().unwrap().caption_tracks[0].captions[0].start;
     let item = s.project.items.values().find(|i| i.as_media().is_some_and(|m| m.info.has_video())).unwrap().id;
     s.execute("source.open", json!({"item": item.0})).unwrap();
-    s.execute("playhead.set", json!({"seconds": 0.0})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 0.0}})).unwrap();
     s.execute("source.insert", json!({})).unwrap();
     let after = s.active_sequence().unwrap().caption_tracks[0].captions[0].start;
     assert!(after > start, "caption moved right with the insert");
@@ -117,10 +117,10 @@ fn caption_commands_need_tracks_and_navigate() {
     let mut s = demo();
     assert!(s.execute("caption.split", json!({})).is_err(), "disabled without captions");
     for (sec, text) in [(1.0, "one"), (3.0, "two"), (6.0, "three")] {
-        s.execute("playhead.set", json!({"seconds": sec})).unwrap();
-        s.execute("caption.add", json!({"text": text, "durationSeconds": 1.0})).unwrap();
+        s.execute("playhead.set", json!({"time": {"seconds": sec}})).unwrap();
+        s.execute("caption.add", json!({"text": text, "duration": {"seconds": 1.0}})).unwrap();
     }
-    s.execute("playhead.set", json!({"seconds": 0.0})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 0.0}})).unwrap();
     s.execute("caption.next", json!({})).unwrap();
     s.execute("caption.next", json!({})).unwrap();
     let id = s.state.caption_selection[0];
@@ -132,8 +132,8 @@ fn caption_commands_need_tracks_and_navigate() {
     let st = &s.active_sequence().unwrap().caption_tracks[0].style;
     assert_eq!(st.color, [255, 255, 0, 255]);
     assert!(s.execute("caption.setStyle", json!({"verticalAlign": "sideways"})).is_err());
-    s.execute("caption.setTimes", json!({"caption": id.0, "startSeconds": 0.5, "endSeconds": 2.5})).unwrap();
-    assert!(s.execute("caption.setTimes", json!({"caption": id.0, "endSeconds": 3.5})).is_err(), "would overlap `two`");
+    s.execute("caption.setTimes", json!({"caption": id.0, "start": {"seconds": 0.5}, "end": {"seconds": 2.5}})).unwrap();
+    assert!(s.execute("caption.setTimes", json!({"caption": id.0, "end": {"seconds": 3.5}})).is_err(), "would overlap `two`");
     s.execute("caption.deleteTrack", json!({"track": "C1"})).unwrap();
     assert!(s.active_sequence().unwrap().caption_tracks.is_empty());
 }
@@ -195,7 +195,7 @@ fn new_caption_track_keeps_labels_and_times_snap_to_frames() {
     assert_eq!(list["tracks"][1]["label"], "C2");
     // In 3.4 s (frame 81.6: frame 81 shows it) and Out 5.4 s (frame 129.6: frame 129), both
     // snapped the same way (the In used to be floored and the duration rounded)
-    let r = s.execute("caption.add", json!({"track": "C1", "seconds": 3.4, "durationSeconds": 2.0, "text": "Bonjour"})).unwrap();
+    let r = s.execute("caption.add", json!({"track": "C1", "time": {"seconds": 3.4}, "duration": {"seconds": 2.0}, "text": "Bonjour"})).unwrap();
     let id = ClipId(r["caption"].as_u64().unwrap());
     let rate = s.sequence_rate();
     let c = s.active_sequence().unwrap().find_caption(id).unwrap().1.clone();

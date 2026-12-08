@@ -67,8 +67,8 @@ fn crash_recovery_end_to_end() {
     let mut a = demo();
     start(&mut a, &d);
     a.execute("file.saveAs", json!({"path": proj})).unwrap();
-    a.execute("sequence.addEdit", json!({"seconds": 1.5})).unwrap();
-    a.execute("sequence.addEdit", json!({"seconds": 2.5})).unwrap();
+    a.execute("sequence.addEdit", json!({"time": {"seconds": 1.5}})).unwrap();
+    a.execute("sequence.addEdit", json!({"time": {"seconds": 2.5}})).unwrap();
     let rev = a.revision;
     wait_for("journal", || journaled(&mut a) == rev);
     let st = a.execute("file.autoSaveStatus", json!({})).unwrap();
@@ -118,7 +118,7 @@ fn quitting_with_unsaved_changes_keeps_them_for_next_launch() {
     let d = temp_dir("quitdirty");
     let mut a = demo();
     start(&mut a, &d);
-    a.execute("sequence.addEdit", json!({"seconds": 1.0})).unwrap();
+    a.execute("sequence.addEdit", json!({"time": {"seconds": 1.0}})).unwrap();
     a.shutdown();
     let mut b = Session::default();
     start(&mut b, &d);
@@ -147,7 +147,7 @@ fn auto_save_ring_rotates_and_can_save_the_project() {
     assert!(s.execute("file.autoSaveNow", json!({})).unwrap()["path"].is_null());
     let mut written = Vec::new();
     for i in 0..3 {
-        s.execute("sequence.addEdit", json!({"seconds": 1.0 + i as f64})).unwrap();
+        s.execute("sequence.addEdit", json!({"time": {"seconds": 1.0 + i as f64}})).unwrap();
         let r = s.execute("file.autoSaveNow", json!({})).unwrap();
         written.push(r["path"].as_str().unwrap().to_string());
         // File names have one-second resolution.
@@ -167,7 +167,7 @@ fn auto_save_ring_rotates_and_can_save_the_project() {
     );
     assert!(s.is_dirty(), "auto-save does not save the project itself by default");
     s.execute("prefs.set", json!({"key": "autoSave.saveCurrentProject", "value": true})).unwrap();
-    s.execute("sequence.addEdit", json!({"seconds": 5.0})).unwrap();
+    s.execute("sequence.addEdit", json!({"time": {"seconds": 5.0}})).unwrap();
     s.execute("file.autoSaveNow", json!({})).unwrap();
     wait_for("project saved", || {
         s.poll_persistence();
@@ -201,7 +201,7 @@ fn journal_costs_the_ui_thread_only_a_handoff() {
     start(&mut s, &d);
     let t0 = std::time::Instant::now();
     for i in 0..50 {
-        s.execute("playhead.set", json!({"seconds": i as f64 * 0.1})).unwrap();
+        s.execute("playhead.set", json!({"time": {"seconds": i as f64 * 0.1}})).unwrap();
         let _ = s.execute("sequence.addEdit", json!({}));
     }
     let per_cmd = t0.elapsed() / 100;

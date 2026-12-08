@@ -68,7 +68,7 @@ pub fn more(command: &str, path: &str) -> Vec<&'static str> {
 #[test]
 fn private_source_tick_facts_keep_exact_values_and_honor_requested_names() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let source = doc.execute("item.newColorMatte", json!({"seconds":60_000})).unwrap()["item"].as_u64().unwrap();
+    let source = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 60_000}})).unwrap()["item"].as_u64().unwrap();
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let duration = project.item(ItemId(source)).unwrap().as_media().unwrap().duration().0;
     assert!(duration > 9_007_199_254_740_992);
@@ -89,7 +89,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
     const SECOND: i64 = 254_016_000_000;
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"seconds":4})).unwrap()["item"].clone();
+    let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
     let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
     let marker = doc.execute("marker.add", json!({"time":SECOND})).unwrap()["marker"].as_u64().unwrap();
     doc.execute("marker.markIn", json!({"time":0})).unwrap();
@@ -102,12 +102,12 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
         for time in [0, SECOND, 5 * SECOND] {
             doc.execute("playhead.set", json!({"time":time})).unwrap();
             let at = doc.inspect().unwrap()["playhead"].as_i64().unwrap();
-            for params in [json!({}), json!({"time":0}), json!({"frame":12}), json!({"seconds":1.5}), json!({"timecode":"00:00:01:00"})] {
+            for params in [json!({}), json!({"time":0}), json!({"frame":12}), json!({"time":{"seconds": 1.5}}), json!({"timecode":"00:00:01:00"})] {
                 for patch in [
                     json!({}),
                     json!({"name":"Assigned","comment":"Text","color":"red"}),
                     json!({"durationFrames":12}),
-                    json!({"durationSeconds":0.5}),
+                    json!({"duration":{"seconds": 0.5}}),
                     json!({"duration":SECOND}),
                 ] {
                     let mut p = params.clone();
@@ -231,7 +231,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
 fn source_marker_writes_compare_parent_routes_filtered_destinations_and_duration_bounds() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let media = doc.execute("item.newColorMatte", json!({"seconds":4})).unwrap()["item"].as_u64().unwrap();
+    let media = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 4}})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
     let mut sources = vec![sequence, media];
     for restrict in [false, true] {

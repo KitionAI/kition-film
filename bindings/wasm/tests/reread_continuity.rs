@@ -6,9 +6,10 @@ use serde_json::{Value, json};
 
 fn fixture() -> (FilmDocument, Vec<Value>) {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"seconds":1})).unwrap()["item"].clone();
-    let clips =
-        (0..2).map(|time| doc.execute("timeline.place", json!({"item":item,"track":"V1","seconds":time})).unwrap()["clips"][0].clone()).collect();
+    let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
+    let clips = (0..2)
+        .map(|time| doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": time}})).unwrap()["clips"][0].clone())
+        .collect();
     (doc, clips)
 }
 

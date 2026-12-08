@@ -14,7 +14,7 @@ fn demo() -> Session {
 fn fresh() -> (Session, u64) {
     let mut s = Session::default();
     s.execute("sequence.new", json!({"name": "Test"})).unwrap();
-    let item = s.execute("item.newBarsAndTone", json!({"seconds": 20.0})).unwrap()["item"].as_u64().unwrap();
+    let item = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 20.0}})).unwrap()["item"].as_u64().unwrap();
     (s, item)
 }
 
@@ -65,7 +65,7 @@ fn commands_are_registered_in_menu_order() {
 #[test]
 fn go_to_gap_in_sequence_and_in_track() {
     let (mut s, bars) = fresh();
-    let matte = s.execute("item.newColorMatte", json!({"seconds": 20.0})).unwrap()["item"].as_u64().unwrap();
+    let matte = s.execute("item.newColorMatte", json!({"duration": {"seconds": 20.0}})).unwrap()["item"].as_u64().unwrap();
     place(&mut s, bars, "V1", 0, 0, 48); // V1/A1 0–48
     place(&mut s, bars, "V1", 96, 0, 48); // V1/A1 96–144
     s.execute("timeline.place", json!({"item": matte, "track": "V2", "frame": 48, "duration": f(&s, 24).0})).unwrap(); // V2 48–72
@@ -385,7 +385,7 @@ fn range_and_chapter_markers() {
     let id = s.execute("marker.addRange", json!({})).unwrap()["marker"].as_u64().unwrap();
     let m = s.active_sequence().unwrap().markers.iter().find(|m| m.id.0 == id).unwrap().clone();
     assert_eq!((m.start, m.duration), (f(&s, 24), f(&s, 24)), "one second");
-    s.execute("marker.addRange", json!({"durationFrames": 10, "color": "Rose"})).unwrap();
+    s.execute("marker.addRange", json!({"duration": s.sequence_rate().tick_of(10).0, "color": "Rose"})).unwrap();
     assert!(!s.is_enabled("marker.addRangeInOut"));
     s.execute("marker.markIn", json!({"frame": 48})).unwrap();
     s.execute("marker.markOut", json!({"frame": 71})).unwrap();
@@ -439,7 +439,7 @@ fn ripple_sequence_markers_follow_ripple_edits() {
     // ripple trim of the first clip's out point moves the later markers
     let first = s.active_sequence().unwrap().video_tracks[0].items[0].clone();
     s.execute("timeline.setTrack", json!({"track": "A2", "syncLock": false})).unwrap();
-    s.execute("timeline.trim", json!({"clip": first.id.0, "edge": "out", "mode": "ripple", "deltaFrames": -6})).unwrap();
+    s.execute("timeline.trim", json!({"clip": first.id.0, "edge": "out", "mode": "ripple", "delta": s.sequence_rate().tick_of(-6).0})).unwrap();
     let st = starts(&s);
     assert_eq!(st.last(), Some(&f(&s, 206)), "{st:?}");
 }

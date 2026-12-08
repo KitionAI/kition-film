@@ -1,6 +1,6 @@
 //! `snap` of programmatic edits: `timeline.place` and `timeline.move` land a clip's start, and
 //! `timeline.trim` the trimmed edge, on the nearest sequence marker or music beat within
-//! `toleranceFrames` (3 by default), the way a drag snaps in the Timeline.
+//! `tolerance` (a time; three frames of the sequence by default), the way a drag snaps in the Timeline.
 //!
 //! | `snap` | targets |
 //! |---|---|
@@ -17,10 +17,22 @@ use serde_json::{Value, json};
 use crate::commands::bad;
 use crate::{EngineError, Result, Session};
 
-/// The largest `toleranceFrames` (an hour at 60 fps).
-pub(crate) const MAX_TOLERANCE_FRAMES: i64 = 216_000;
-/// `toleranceFrames` when the call does not say.
+/// The largest `tolerance`: an hour.
+pub(crate) const MAX_TOLERANCE: Tick = Tick(3600 * kition_film_time::TICKS_PER_SECOND);
+/// `tolerance` when the call does not say, in frames of the sequence.
 pub(crate) const DEFAULT_TOLERANCE_FRAMES: i64 = 3;
+
+/// The `tolerance` of a snapping edit (ticks or `{"seconds": x}`; three frames of the sequence
+/// when not given), or why it is refused.
+pub(crate) fn tolerance(s: &Session, p: &Value, cmd: &str) -> Result<Tick> {
+    match p.get("tolerance") {
+        None | Some(Value::Null) => Ok(s.sequence_rate().tick_of(DEFAULT_TOLERANCE_FRAMES)),
+        Some(v) => Tick::from_param(v)
+            .ok()
+            .filter(|t| (Tick::ZERO..=MAX_TOLERANCE).contains(t))
+            .ok_or_else(|| bad(cmd, format!("`tolerance` is a time from 0 to an hour, ticks or {{\"seconds\": x}}, got {v}"))),
+    }
+}
 
 /// Snap targets of one edit, sorted, and how far a time may move to reach one.
 pub(crate) struct Snap {
@@ -29,7 +41,7 @@ pub(crate) struct Snap {
 }
 
 impl Snap {
-    /// The `snap` and `toleranceFrames` parameters of `p` (None without `snap`).
+    /// The `snap` and `tolerance` parameters of `p` (None without `snap`).
     pub(crate) fn from_params(s: &Session, p: &Value, cmd: &str) -> Result<Option<Snap>> {
         let kinds: Vec<&str> = match p.get("snap") {
             None | Some(Value::Null) => return Ok(None),
@@ -39,14 +51,7 @@ impl Snap {
             }
             Some(_) => return Err(bad(cmd, "`snap` is \"markers\", \"beats\" or a list of them")),
         };
-        let frames = match p.get("toleranceFrames") {
-            None | Some(Value::Null) => DEFAULT_TOLERANCE_FRAMES,
-            Some(v) => v
-                .as_i64()
-                .or_else(|| v.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e15).map(|f| f as i64))
-                .filter(|f| (0..=MAX_TOLERANCE_FRAMES).contains(f))
-                .ok_or_else(|| bad(cmd, format!("`toleranceFrames` is a whole number of frames, 0 to {MAX_TOLERANCE_FRAMES}")))?,
-        };
+        let tolerance = tolerance(s, p, cmd)?;
         let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
         let mut targets = Vec::new();
         for kind in &kinds {
@@ -74,8 +79,7 @@ impl Snap {
         }
         targets.sort();
         targets.dedup();
-        let rate = s.sequence_rate();
-        Ok(Some(Snap { targets, tolerance: i128::from(rate.tick_of(frames).0) }))
+        Ok(Some(Snap { targets, tolerance: i128::from(tolerance.0) }))
     }
 
     /// The target nearest `t` within the tolerance (the earlier one of two as near).

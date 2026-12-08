@@ -69,7 +69,7 @@ fn set_transition(q: &Sequence, seq: u64, transition: u64, p: &Value) -> Under {
 fn track_and_transition_paths_compare_ordinals_id_defaults_and_patch_masks() {
     let mut doc = FilmDocument::create("Track.kfilm", 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let item = doc.execute("item.newBarsAndTone", json!({"seconds":3})).unwrap()["item"].clone();
+    let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
     let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
     let transition = doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","frames":8})).unwrap()["transition"].clone();
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
@@ -114,7 +114,7 @@ fn track_and_transition_paths_compare_ordinals_id_defaults_and_patch_masks() {
 fn transition_spans_clears_and_effect_order_hold_what_they_read() {
     let mut doc = FilmDocument::create("Track.kfilm", 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let item = doc.execute("item.newBarsAndTone", json!({"seconds":3})).unwrap()["item"].clone();
+    let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
     let first = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
     let second = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":762_048_000_000i64})).unwrap()["clips"][0].clone();
     // a transition between two clips, and a fade from nothing at the first clip's In

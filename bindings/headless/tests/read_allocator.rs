@@ -16,7 +16,8 @@ fn stored_inline_ids_are_reserved_before_editing_without_changing_the_decoded_co
     let floor = loaded.project.minimum_next_id(true).unwrap();
     assert!(floor > 800_000);
     let mut doc = FilmDocument::open(FILE, bytes).unwrap();
-    let created = doc.execute("item.newColorMatte", json!({"name":"Fresh","color":"#000000","seconds":1})).unwrap()["item"].as_u64().unwrap();
+    let created =
+        doc.execute("item.newColorMatte", json!({"name":"Fresh","color":"#000000","duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
     assert!(created >= floor, "creation must reserve every existing inline identity");
     let saved = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     assert_eq!(saved.project.item(kition_film_project::ItemId(5)).unwrap().name, "Ocean_Sunset.mp4");
@@ -34,8 +35,9 @@ fn creation_after_open_never_reuses_an_id_the_file_holds() {
     let mut doc = FilmDocument::open(FILE, &bytes).unwrap();
     let mut created = Vec::new();
     for n in 0..3 {
-        let id =
-            doc.execute("item.newColorMatte", json!({"name":format!("Fresh {n}"),"color":"#000000","seconds":1})).unwrap()["item"].as_u64().unwrap();
+        let id = doc.execute("item.newColorMatte", json!({"name":format!("Fresh {n}"),"color":"#000000","duration":{"seconds": 1}})).unwrap()["item"]
+            .as_u64()
+            .unwrap();
         assert!(!held.contains(&id) && !created.contains(&id), "item {id} reuses an id");
         created.push(id);
     }

@@ -73,8 +73,8 @@ pub fn more(command: &str) -> Vec<&'static str> {
 fn local_editor_paths_compare_eligibility_all_parameters_and_empty_document_holds() {
     for prepared in [false, true] {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-        let item = doc.execute("item.newColorMatte", json!({"seconds":1})).unwrap()["item"].clone();
-        doc.execute("timeline.place", json!({"item":item,"track":"V1","seconds":0})).unwrap();
+        let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
+        doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 0}})).unwrap();
         if prepared {
             doc.execute("project.viewPreset.saveAs", json!({"slot":2,"name":"Working"})).unwrap();
             doc.execute("marker.filterColors", json!({"hidden":["red"]})).unwrap();

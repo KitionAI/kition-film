@@ -9,10 +9,10 @@ use serde_json::json;
 
 fn graphics() -> (Fixture, u64, u64, u64, u64, u64) {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
-    let a = doc.execute("graphics.newText", json!({"newClip":true,"text":"A","seconds":1})).unwrap()["clip"].as_u64().unwrap();
+    let a = doc.execute("graphics.newText", json!({"newClip":true,"text":"A","duration":{"seconds": 1}})).unwrap()["clip"].as_u64().unwrap();
     let item = doc.execute("graphics.upgradeToSourceGraphic", json!({"clip":a})).unwrap()["item"].as_u64().unwrap();
     let copy = doc.execute("timeline.place", json!({"item":item,"track":"V2","time":0,"duration":SECOND})).unwrap()["clips"][0].as_u64().unwrap();
-    let b = doc.execute("graphics.newText", json!({"newClip":true,"text":"B","seconds":1})).unwrap()["clip"].as_u64().unwrap();
+    let b = doc.execute("graphics.newText", json!({"newClip":true,"text":"B","duration":{"seconds": 1}})).unwrap()["clip"].as_u64().unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     (Fixture::from_bytes(&doc.save(None).unwrap(), Default::default()), sequence, item, a, copy, b)
 }

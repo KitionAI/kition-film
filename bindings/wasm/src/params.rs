@@ -1,9 +1,8 @@
 //! The parameters commands read that their notation does not spell out, added to the schemas the
 //! catalogue offers agents. Every command refuses a key its schema does not name (engine rule E7a),
 //! so the schema must name every key the command reads: a shared helper's other spelling (`clip`
-//! beside `clips`, through `clips_p`), the four spellings of a time (`time_p`: `…Time` in ticks,
-//! `…Frame`, `…Seconds`, `…Timecode`), and the three of a duration (`dur_p`: ticks, `…Frames`,
-//! `…Seconds`).
+//! beside `clips`, through `clips_p`), and the three spellings of a time (`time_p`: the time
+//! itself, `kdm.Tick`, as `time`, `start`, `end` or `…Time`; `…Frame`; `…Timecode`).
 
 use serde_json::{Value, json};
 
@@ -130,9 +129,9 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("item.newBarsAndTone", &[("height", Kind::Integer), ("name", Kind::String), ("width", Kind::Integer)]),
     ("item.newBlackVideo", &[("height", Kind::Integer), ("name", Kind::String), ("width", Kind::Integer)]),
     ("item.newColorMatte", &[("height", Kind::Integer), ("name", Kind::String), ("width", Kind::Integer)]),
-    ("item.newCountingLeader", &[("height", Kind::Integer), ("name", Kind::String), ("seconds", Kind::Number), ("width", Kind::Integer)]),
+    ("item.newCountingLeader", &[("height", Kind::Integer), ("name", Kind::String), ("width", Kind::Integer)]),
     ("file.newProjectFromTemplate", &[("force", Kind::Boolean)]),
-    ("item.newTransparentVideo", &[("height", Kind::Integer), ("name", Kind::String), ("seconds", Kind::Number), ("width", Kind::Integer)]),
+    ("item.newTransparentVideo", &[("height", Kind::Integer), ("name", Kind::String), ("width", Kind::Integer)]),
     ("graphics.align", &[("layer", Kind::IndexOrName)]),
     ("graphics.distribute", &[("layer", Kind::IndexOrName)]),
     ("graphics.distributeHorizontally", &[("layer", Kind::IndexOrName)]),
@@ -160,8 +159,6 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
 
 /// The prefixes `time_p` is called with: each names a time in four spellings.
 const TIMES: &[&str] = &["start", "end", "new", "reference"];
-/// The keys `dur_p` is called with: each is a duration in ticks, `…Frames` or `…Seconds`.
-const DURATIONS: &[&str] = &["easeIn", "easeOut", "intro", "outro", "postroll", "preroll"];
 
 /// Adds to `schema` (a command's `ParameterSchemaSpec`) the keys `id` reads that its notation
 /// leaves out.
@@ -207,38 +204,33 @@ pub fn complete(id: &str, schema: &mut Value) {
     for (key, kind) in EXTRA.iter().filter(|(command, _)| *command == id).flat_map(|(_, keys)| keys.iter()) {
         properties.entry(*key).or_insert_with(|| kind.node("read by the command beside its listed parameters"));
     }
-    let spellings = |prefix: &str| -> [(String, Kind, &'static str); 4] {
+    let spellings = |prefix: &str| -> [(String, Option<Kind>, &'static str); 3] {
         let name = |unit: &str| if prefix.is_empty() { unit.to_ascii_lowercase() } else { format!("{prefix}{unit}") };
         [
-            (name("Time"), Kind::Integer, "in ticks"),
-            (name("Frame"), Kind::Integer, "as a frame of the sequence"),
-            (name("Seconds"), Kind::Number, "in seconds"),
-            (name("Timecode"), Kind::String, "as a timecode"),
+            (kition_film_engine::commands::time_key(prefix), None, "ticks or {\"seconds\": x}"),
+            (name("Frame"), Some(Kind::Integer), "as a frame of the sequence"),
+            (name("Timecode"), Some(Kind::String), "as a timecode"),
         ]
     };
-    // A prefixed time is read by `time_p` in every spelling; a bare one only where the notation
-    // already offers more than one (a bare `seconds` is often a duration instead).
+    // A prefixed time is read by `time_p` in every spelling; `time`, `start` and `end` only where
+    // the notation already offers more than one (each is also a plain name of other values).
     for prefix in TIMES.iter().copied().chain(std::iter::once("")) {
         let forms = spellings(prefix);
         let given = forms.iter().filter(|(key, _, _)| properties.contains_key(key)).count();
-        if given == 0 || (prefix.is_empty() && given < 2) {
+        if given == 0 || (matches!(prefix, "" | "start" | "end") && given < 2) {
             continue;
         }
         let what = if prefix.is_empty() { "the time".to_owned() } else { format!("the {prefix} time") };
         for (key, kind, unit) in forms {
-            properties.entry(key).or_insert_with(|| kind.node(&format!("{what}, {unit} (one spelling of it)")));
-        }
-    }
-    for key in DURATIONS {
-        let forms = [
-            ((*key).to_owned(), Kind::Integer, "in ticks"),
-            (format!("{key}Frames"), Kind::Number, "in frames"),
-            (format!("{key}Seconds"), Kind::Number, "in seconds"),
-        ];
-        if forms.iter().any(|(name, _, _)| properties.contains_key(name)) {
-            for (name, kind, unit) in forms {
-                properties.entry(name).or_insert_with(|| kind.node(&format!("the {key} duration, {unit} (one spelling of it)")));
-            }
+            let description = format!("{what}, {unit} (one spelling of it)");
+            properties.entry(key).or_insert_with(|| match kind {
+                Some(kind) => kind.node(&description),
+                None => {
+                    let mut node = crate::tick_schema();
+                    node["description"] = json!(description);
+                    node
+                }
+            });
         }
     }
     if id == "file.export" {

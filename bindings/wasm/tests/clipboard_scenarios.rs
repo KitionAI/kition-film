@@ -13,8 +13,8 @@ fn copied_layers() -> (FilmDocument, Vec<Value>) {
     run(&mut doc, "sequence.new", json!({"name": "Source", "width": 64, "height": 36, "fps": 24, "video": 2, "audio": 1}));
     let mut sources = Vec::new();
     for (track, color) in [("V1", "#ff0000"), ("V2", "#0000ff")] {
-        let item = run(&mut doc, "item.newColorMatte", json!({"color": color, "seconds": 1}))["item"].clone();
-        run(&mut doc, "timeline.place", json!({"item": item, "track": track, "seconds": 0}));
+        let item = run(&mut doc, "item.newColorMatte", json!({"color": color, "duration": {"seconds": 1}}))["item"].clone();
+        run(&mut doc, "timeline.place", json!({"item": item, "track": track, "time": {"seconds": 0}}));
         sources.push(item);
     }
     let q = run(&mut doc, "sequence.inspect", json!({}));
@@ -42,8 +42,8 @@ fn n11_cross_sequence_paste_never_collapses_layers_or_discards_sound() {
         refused_without_changes(&mut doc, command, "track");
         // The same protection applies to linked sound when the destination has no audio track.
         run(&mut doc, "sequence.addTracks", json!({"video": 1}));
-        let item = run(&mut doc, "item.newBarsAndTone", json!({"seconds": 1}))["item"].clone();
-        run(&mut doc, "timeline.place", json!({"item": item, "seconds": 0}));
+        let item = run(&mut doc, "item.newBarsAndTone", json!({"duration": {"seconds": 1}}))["item"].clone();
+        run(&mut doc, "timeline.place", json!({"item": item, "time": {"seconds": 0}}));
         let q = run(&mut doc, "sequence.inspect", json!({}));
         run(&mut doc, "timeline.select", json!({"clips": [q["video"][0]["items"][0]["clip"]]}));
         run(&mut doc, "edit.copy", json!({}));

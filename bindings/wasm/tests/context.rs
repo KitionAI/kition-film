@@ -41,15 +41,17 @@ struct Fixture {
 fn fixture() -> Fixture {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
     let other = run(&mut doc, "sequence.new", json!({ "name": "Other", "width": 320, "height": 180, "fps": 24 }))["sequence"].as_u64().unwrap();
-    let green_item = run(&mut doc, "item.newColorMatte", json!({ "color": "#00ff00", "seconds": 3 }))["item"].as_u64().unwrap();
-    let green = run(&mut doc, "timeline.place", json!({ "item": green_item, "track": "V1", "seconds": 0 }))["clips"][0].as_u64().unwrap();
+    let green_item = run(&mut doc, "item.newColorMatte", json!({ "color": "#00ff00", "duration": { "seconds": 3 } }))["item"].as_u64().unwrap();
+    let green = run(&mut doc, "timeline.place", json!({ "item": green_item, "track": "V1", "time": { "seconds": 0 } }))["clips"][0].as_u64().unwrap();
     let main = run(&mut doc, "sequence.new", json!({ "name": "Main", "width": 320, "height": 180, "fps": 24 }))["sequence"].as_u64().unwrap();
     let mut clips = Vec::new();
     for (color, seconds) in [("#ff0000", 0), ("#0000ff", 2)] {
-        let matte = run(&mut doc, "item.newColorMatte", json!({ "color": color, "seconds": 2 }))["item"].clone();
-        clips.push(run(&mut doc, "timeline.place", json!({ "item": matte, "track": "V1", "seconds": seconds }))["clips"][0].as_u64().unwrap());
+        let matte = run(&mut doc, "item.newColorMatte", json!({ "color": color, "duration": { "seconds": 2 } }))["item"].clone();
+        clips.push(
+            run(&mut doc, "timeline.place", json!({ "item": matte, "track": "V1", "time": { "seconds": seconds } }))["clips"][0].as_u64().unwrap(),
+        );
     }
-    run(&mut doc, "playhead.set", json!({ "seconds": 1 }));
+    run(&mut doc, "playhead.set", json!({ "time": { "seconds": 1 } }));
     run(&mut doc, "timeline.select", json!({ "clips": [clips[0]] }));
     run(&mut doc, "project.select", json!({ "items": [] }));
     Fixture { doc, main, other, red: clips[0], blue: clips[1], green, green_item }
@@ -106,8 +108,8 @@ fn a_context_moves_the_editor_and_restoring_puts_it_back() {
 #[test]
 fn a_time_is_seconds_on_the_sequences_frames() {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
-    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": "#ff0000", "seconds": 5 }))["item"].clone();
-    run(&mut doc, "timeline.place", json!({ "item": matte, "track": "V1", "seconds": 0 }));
+    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 5 } }))["item"].clone();
+    run(&mut doc, "timeline.place", json!({ "item": matte, "track": "V1", "time": { "seconds": 0 } }));
     doc.set_context(&context(&[], None, Some(3.5))).unwrap();
     let rate = kition_film_engine::time::FrameRate::new(24_000, 1_001);
     assert_eq!(doc.inspect().unwrap()["playhead"], json!(rate.tick_of(83).0));
@@ -209,11 +211,11 @@ fn an_agent_command_given_what_it_acts_on_leaves_the_editor() {
     let mut f = fixture();
     let blue_item = f.doc.inspect().unwrap()["sequence"]["video"][0]["items"][1]["item"].clone();
     // Placing selects the clips it made, for a person.
-    agent(&mut f.doc, "timeline.place", json!({ "item": blue_item, "track": "V2", "seconds": 0 })).unwrap();
+    agent(&mut f.doc, "timeline.place", json!({ "item": blue_item, "track": "V2", "time": { "seconds": 0 } })).unwrap();
     assert_eq!(editor(&f.doc), (json!(f.main), json!(SECOND), json!([f.red])), "timeline.place moved the editor");
     // Navigation keeps its effect.
     agent(&mut f.doc, "timeline.select", json!({ "clips": [f.red] })).unwrap();
-    agent(&mut f.doc, "playhead.set", json!({ "seconds": 3 })).unwrap();
+    agent(&mut f.doc, "playhead.set", json!({ "time": { "seconds": 3 } })).unwrap();
     agent(&mut f.doc, "sequence.open", json!({ "item": f.other })).unwrap();
     assert_eq!(editor(&f.doc), (json!(f.other), json!(0), json!([])));
 }

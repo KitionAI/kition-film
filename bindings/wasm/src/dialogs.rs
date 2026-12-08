@@ -268,7 +268,7 @@ fn offline_file(s: &Session) -> Value {
     let st = s.active_sequence().map(|q| q.settings.clone()).unwrap_or_default();
     json!({
         "fileName": "Offline.mov", "name": "", "tapeName": "", "description": "", "video": true, "audio": true,
-        "width": st.width, "height": st.height, "fps": st.frame_rate.as_f64(), "timecode": "00:00:00:00", "seconds": 10.0,
+        "width": st.width, "height": st.height, "fps": st.frame_rate.as_f64(), "timecode": "00:00:00:00", "duration": kition_film_time::Tick::from_units(10, 1).0,
     })
 }
 
@@ -414,7 +414,10 @@ fn simplify(s: &Session) -> (Value, Value) {
 /// New Color Matte: black, at the active sequence's size, 5 s.
 fn new_color_matte(s: &Session) -> (Value, Value) {
     let st = s.active_sequence().map(|q| q.settings.clone()).unwrap_or_default();
-    (json!({ "color": "#000000", "name": "Color Matte", "width": st.width, "height": st.height, "seconds": 5.0 }), Value::Null)
+    (
+        json!({ "color": "#000000", "name": "Color Matte", "width": st.width, "height": st.height, "duration": kition_film_time::Tick::from_units(5, 1).0 }),
+        Value::Null,
+    )
 }
 
 /// Color Matte Color: the one Color Matte selected in the Project panel and its colour, or upstream's error.
@@ -501,10 +504,10 @@ mod tests {
         std::fs::write(dir.join("tone.wav"), tone_wav()).unwrap();
         kition_kit::host::set_root(Some(dir.clone()));
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "seconds": 4.0 })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "seconds": 0.0 })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": "#ff0000", "duration": { "seconds": 4.0 } })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
         let imported = doc.execute("file.import", json!({ "paths": ["tone.wav"] })).unwrap();
-        doc.execute("timeline.place", json!({ "item": imported["items"][0], "track": "A1", "seconds": 0.0 })).unwrap();
+        doc.execute("timeline.place", json!({ "item": imported["items"][0], "track": "A1", "time": { "seconds": 0.0 } })).unwrap();
         let inspected = doc.inspect().unwrap();
         let video = inspected["sequence"]["video"][0]["items"][0]["clip"].as_u64().unwrap();
         let audio = inspected["sequence"]["audio"][0]["items"][0]["clip"].as_u64().unwrap();
@@ -577,7 +580,7 @@ mod tests {
             let unheld = doc.dialog_defaults("clip.frameHoldOptions").unwrap();
             assert_eq!(unheld["params"]["enabled"], false, "a clip that holds nothing opens unchecked");
             assert_eq!(unheld["params"]["holdFilters"], false);
-            doc.execute("playhead.set", json!({ "seconds": 1.0 })).unwrap();
+            doc.execute("playhead.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
             doc.execute("clip.frameHoldOptions", json!({ "clips": [video], "holdOn": "playhead", "holdFilters": true })).unwrap();
             let held = doc.dialog_defaults("clip.frameHoldOptions").unwrap();
             assert_eq!(held["params"]["enabled"], true);
@@ -684,8 +687,8 @@ mod tests {
             assert_eq!(state(doc), before, "a read changes nothing");
             let params = &offline["params"];
             assert_eq!(
-                (params["fileName"].clone(), params["name"].clone(), params["timecode"].clone(), params["seconds"].clone()),
-                (json!("Offline.mov"), json!(""), json!("00:00:00:00"), json!(10.0))
+                (params["fileName"].clone(), params["name"].clone(), params["timecode"].clone(), params["duration"].clone()),
+                (json!("Offline.mov"), json!(""), json!("00:00:00:00"), json!(2_540_160_000_000i64))
             );
             assert_eq!(
                 (params["video"].clone(), params["audio"].clone(), params["width"].clone(), params["height"].clone()),
@@ -885,7 +888,10 @@ mod tests {
     fn new_color_matte_opens_black_at_the_sequence_size() {
         with_clips(|doc, _, _| {
             let shown = doc.dialog_defaults("item.newColorMatte").unwrap();
-            assert_eq!(shown["params"], json!({ "color": "#000000", "name": "Color Matte", "width": 64, "height": 36, "seconds": 5.0 }));
+            assert_eq!(
+                shown["params"],
+                json!({ "color": "#000000", "name": "Color Matte", "width": 64, "height": 36, "duration": 1_270_080_000_000i64 })
+            );
         });
     }
 

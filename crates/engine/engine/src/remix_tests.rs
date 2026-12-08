@@ -27,10 +27,10 @@ fn session(m: &[Vec<f32>], next: Option<f64>) -> (Session, ClipId) {
     let inter: Vec<f32> = (0..m[0].len()).flat_map(|i| [m[0][i], m[1][i]]).collect();
     let bytes: Arc<[u8]> = crate::previews::write_wav_f32(&inter, SR).into();
     let item = crate::commands::import_bytes(&mut s, "/music.wav", bytes, None).unwrap();
-    let r = s.execute("timeline.place", json!({"item": item.0, "audioTrack": "A1", "seconds": 0.0})).unwrap();
+    let r = s.execute("timeline.place", json!({"item": item.0, "audioTrack": "A1", "time": {"seconds": 0.0}})).unwrap();
     let c = ClipId(r["clips"][0].as_u64().unwrap());
     if let Some(at) = next {
-        s.execute("timeline.place", json!({"item": item.0, "audioTrack": "A1", "seconds": at})).unwrap();
+        s.execute("timeline.place", json!({"item": item.0, "audioTrack": "A1", "time": {"seconds": at}})).unwrap();
     }
     s.execute("timeline.select", json!({"clips": [c.0]})).unwrap();
     (s, c)
@@ -87,7 +87,7 @@ fn remix_shorter_and_longer_hits_target_at_beats_with_undo() {
     assert!((before.duration - enabled.duration).abs() < Tick::from_units(1, SR as i64), "enable keeps the duration");
     let n0 = s.history.undo.len();
     for secs in [12.0, 20.0, 26.5, 45.0, 70.0] {
-        let r = s.execute("clip.remix", json!({"seconds": secs})).unwrap();
+        let r = s.execute("clip.remix", json!({"time": {"seconds": secs}})).unwrap();
         let d = item(&s, c).duration;
         let err = (d - Tick::from_seconds_f64(secs)).abs();
         assert!(err <= beat(), "{secs} s: off by {:.3} s", err.seconds());
@@ -122,7 +122,7 @@ fn remix_shorter_and_longer_hits_target_at_beats_with_undo() {
 fn mixed_audio_is_the_source_pieces() {
     let (m, a) = music();
     let (mut s, c) = session(&m, None);
-    let r = s.execute("clip.remix", json!({"seconds": 18.0})).unwrap();
+    let r = s.execute("clip.remix", json!({"time": {"seconds": 18.0}})).unwrap();
     assert_cuts_on_beats(&r, &a);
     let it = item(&s, c);
     let rm = kition_film_render::remix::Remix::of(&it).unwrap();
@@ -150,9 +150,9 @@ fn mixed_audio_is_the_source_pieces() {
 fn overlaps_are_refused_and_noise_cannot_be_remixed() {
     let (m, _) = music();
     let (mut s, c) = session(&m, Some(40.0));
-    let err = s.execute("clip.remix", json!({"seconds": 50.0})).unwrap_err().to_string();
+    let err = s.execute("clip.remix", json!({"time": {"seconds": 50.0}})).unwrap_err().to_string();
     assert!(err.contains("room"), "{err}");
-    assert!(s.execute("clip.remix", json!({"seconds": 39.0})).is_ok());
+    assert!(s.execute("clip.remix", json!({"time": {"seconds": 39.0}})).is_ok());
     let _ = c;
     // a steady tone has no beat
     let tone: Vec<f32> = (0..SR as usize * 20).map(|i| (i as f32 * 0.05).sin() * 0.3).collect();
@@ -165,7 +165,7 @@ fn overlaps_are_refused_and_noise_cannot_be_remixed() {
 fn n23_remix_analysis_cannot_cross_documents_with_reused_media_ids() {
     let (music, _) = music();
     let (mut first, first_clip) = session(&music, None);
-    let report = first.execute("clip.remix", json!({"seconds": 18.0})).unwrap();
+    let report = first.execute("clip.remix", json!({"time": {"seconds": 18.0}})).unwrap();
     assert!(!report["cuts"].as_array().unwrap().is_empty());
     // Same path, item ID, rate and duration, but a different document's real silent WAV.
     let silence = vec![vec![0.0; music[0].len()]; 2];
@@ -173,10 +173,11 @@ fn n23_remix_analysis_cannot_cross_documents_with_reused_media_ids() {
     assert_eq!(item(&first, first_clip).item, item(&second, second_clip).item);
     let before = item(&second, second_clip);
     let history = second.history.undo.len();
-    let error = second.execute("clip.remix", json!({"seconds": 18.0})).expect_err("silence has no beats, even after another document cached music");
+    let error =
+        second.execute("clip.remix", json!({"time": {"seconds": 18.0}})).expect_err("silence has no beats, even after another document cached music");
     assert!(error.to_string().contains("beat"), "{error}");
     assert_eq!(item(&second, second_clip), before);
     assert_eq!(second.history.undo.len(), history);
     // A failed attempt in the second document must not damage the first one's valid plan.
-    assert_eq!(first.execute("clip.remix", json!({"seconds": 18.0})).unwrap()["pieces"], report["pieces"]);
+    assert_eq!(first.execute("clip.remix", json!({"time": {"seconds": 18.0}})).unwrap()["pieces"], report["pieces"]);
 }

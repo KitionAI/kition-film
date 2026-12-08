@@ -150,7 +150,7 @@ fn clipboard_paths_compare_links_locks_rates_track_ordinals_captions_and_markers
     for linked in [false, true] {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-        let source = doc.execute("item.newBarsAndTone", json!({"seconds":2})).unwrap()["item"].clone();
+        let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
         let clips: Vec<u64> = doc.execute("timeline.place", json!({"item":source,"track":"V1","audioTrack":"A1","time":0})).unwrap()["clips"]
             .as_array()
             .unwrap()
@@ -159,7 +159,7 @@ fn clipboard_paths_compare_links_locks_rates_track_ordinals_captions_and_markers
             .collect();
         doc.execute("timeline.place", json!({"item":source,"track":"V1","audioTrack":"A1","time":1_016_064_000_000i64})).unwrap();
         doc.execute("caption.newTrack", json!({})).unwrap();
-        let caption = doc.execute("caption.add", json!({"time":0,"text":"Caption","durationSeconds":1})).unwrap()["caption"].clone();
+        let caption = doc.execute("caption.add", json!({"time":0,"text":"Caption","duration":{"seconds": 1}})).unwrap()["caption"].clone();
         doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
         for locked in [false, true] {
             doc.execute("timeline.setTrack", json!({"track":"V1","locked":locked})).unwrap();

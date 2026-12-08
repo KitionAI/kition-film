@@ -10,7 +10,7 @@ async fn search_bin_writes_hold_matching_columns_and_allow_unused_labels() {
     for command in ["bin.addSearch", "project.editSearchBin"] {
         for change in ["name", "add", "label"] {
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
-            let item = doc.execute("item.newColorMatte", json!({"name":"Needle","seconds":1})).unwrap()["item"].clone();
+            let item = doc.execute("item.newColorMatte", json!({"name":"Needle","duration":{"seconds": 1}})).unwrap()["item"].clone();
             let bin = doc.execute("bin.addSearch", json!({"name":"Saved","column":"Name","text":"Needle"})).unwrap()["bin"].clone();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (_, basis) = f.inspect().await;
@@ -19,7 +19,7 @@ async fn search_bin_writes_hold_matching_columns_and_allow_unused_labels() {
                     f.colleague(&[("clip.rename", json!({"item":item,"name":"Absent"}))]);
                 }
                 "add" => {
-                    f.colleague(&[("item.newColorMatte", json!({"name":"Needle added","seconds":1}))]);
+                    f.colleague(&[("item.newColorMatte", json!({"name":"Needle added","duration":{"seconds": 1}}))]);
                 }
                 _ => {
                     f.colleague(&[("edit.label.blue", json!({"items":[item]}))]);

@@ -294,9 +294,10 @@ pub fn range_param(s: &Session, project: &Project, seq: ItemId, v: Option<&Value
         }
         "workarea" => q.work_area.ok_or_else(|| bad(cmd, "the sequence has no work area"))?,
         "custom" => {
-            let a =
-                time_p(s, p, "start").ok_or_else(|| bad(cmd, "custom range: need start (startTime / startSeconds / startFrame / startTimecode)"))?;
-            let b = time_p(s, p, "end").ok_or_else(|| bad(cmd, "custom range: need end (endTime / endSeconds / endFrame / endTimecode)"))?;
+            let a = time_p(s, p, "start")
+                .ok_or_else(|| bad(cmd, "custom range: need `start` (ticks or {\"seconds\": x}), `startFrame` or `startTimecode`"))?;
+            let b =
+                time_p(s, p, "end").ok_or_else(|| bad(cmd, "custom range: need `end` (ticks or {\"seconds\": x}), `endFrame` or `endTimecode`"))?;
             if b <= a {
                 return Err(bad(cmd, "custom range: end must be after start"));
             }
@@ -517,13 +518,11 @@ const EXPORT_PARAM_FORMATS: &[(&str, &[&str])] = &[
     ("preset", MEDIA),
     ("settings", MEDIA),
     ("timeSpan", MEDIA),
-    ("startTime", MEDIA),
+    ("start", MEDIA),
     ("startFrame", MEDIA),
-    ("startSeconds", MEDIA),
     ("startTimecode", MEDIA),
-    ("endTime", MEDIA),
+    ("end", MEDIA),
     ("endFrame", MEDIA),
-    ("endSeconds", MEDIA),
     ("endTimecode", MEDIA),
     ("wait", MEDIA),
     ("captionSidecar", MEDIA),
@@ -574,7 +573,7 @@ pub const EXPORT_PARAMS: &str = concat!(
     r#""preset":str (an export preset whose container is the format)?,"#,
     r#""settings":ExportSettings (export settings merged over the preset)?,"#,
     r#""timeSpan":"entire|inOut|workArea|custom" (the part of the sequence; default In to Out when both are set, else all)?,"#,
-    r#""startSeconds":f64 (start of a custom time span)?,"endSeconds":f64 (end of a custom time span)?,"#,
+    r#""start":ticks? (start of a custom time span),"startFrame":i64?,"startTimecode":str?,"end":ticks? (end of a custom time span),"endFrame":i64?,"endTimecode":str?,"#,
     r#""wait":bool=false (encode before answering instead of as a background job)?,"#,
     r#""captionSidecar":"srt|vtt" (a caption file beside the export)?,"#,
     r#""codec":"h264|hevc|prores|dnxhr|apv|mjpeg" (the video codec: mp4 h264 or hevc, default h264; mov prores, dnxhr, apv, mjpeg, h264 or hevc, default prores; mxf dnxhr, prores or h264, default dnxhr)?,"#,
@@ -845,7 +844,7 @@ fn item_json(s: &Session, it: &QueueItem) -> Value {
         "range": it.settings.range,
         "status": it.status,
         "progress": progress,
-        "etaSeconds": job.filter(|_| it.status == QueueStatus::Encoding).and_then(|j| j.progress.eta()).map(|d| d.as_secs_f64()),
+        "eta": job.filter(|_| it.status == QueueStatus::Encoding).and_then(|j| j.progress.eta()).map(|d| d.as_millis() as u64),
         "statusText": status_text,
         "job": it.job,
         "error": it.error,
@@ -1111,7 +1110,7 @@ fn resolve(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({
         "preset": preset.map(|x| x.name),
         "settings": settings,
-        "range": {"start": range.start.0, "duration": range.duration.0, "seconds": range.duration.seconds()},
+        "range": {"start": range.start.0, "duration": range.duration.0},
         "frames": f1 - f0,
         "output": {"width": r.width, "height": r.height, "fps": r.rate.label(), "sampleRate": r.sample_rate, "channels": r.channels,
                    "targetKbps": r.target_kbps, "maxKbps": r.max_kbps, "keyframeDistance": r.keyint},
@@ -1301,7 +1300,7 @@ macro_rules! settings_notation {
 /// The sequence and time span keys `sequence_param` and `range_param` read.
 macro_rules! range_notation {
     () => {
-        r#""sequence":id?,"timeSpan":"entire|inOut|workArea|custom"|{mode,start…,end…}?,"startSeconds":f64?,"endSeconds":f64?"#
+        r#""sequence":id?,"timeSpan":"entire|inOut|workArea|custom"|{mode,start…,end…}?,"start":ticks?,"startFrame":i64?,"startTimecode":str?,"end":ticks?,"endFrame":i64?,"endTimecode":str?"#
     };
 }
 

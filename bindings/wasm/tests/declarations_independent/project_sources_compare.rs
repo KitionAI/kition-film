@@ -90,7 +90,7 @@ fn expected(project: &Project, seq: u64, timeline: &[u64], selected: &[u64], mon
 fn project_sources_compare_bin_names_and_subclip_source_precedence_ancestry_and_overrides() {
     let mut doc = FilmDocument::create("Sources.kfilm", 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let source = doc.execute("item.newBarsAndTone", json!({"seconds":4})).unwrap()["item"].as_u64().unwrap();
+    let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 4}})).unwrap()["item"].as_u64().unwrap();
     let sub = doc.execute("clip.makeSubclip", json!({"item":source,"startFrame":3,"endFrame":40})).unwrap()["item"].as_u64().unwrap();
     let clip = doc.execute("timeline.place", json!({"item":sub,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
     doc.execute("bin.add", json!({"name":"Bin 01"})).unwrap();
@@ -131,7 +131,7 @@ fn project_sources_compare_bin_names_and_subclip_source_precedence_ancestry_and_
 #[test]
 fn sequences_from_clips_compare_copied_sources_first_parent_and_bounded_subclip_settings() {
     let mut doc = FilmDocument::create("Sequence.kfilm", 64, 36).unwrap();
-    let media = doc.execute("item.newBarsAndTone", json!({"seconds":4})).unwrap()["item"].as_u64().unwrap();
+    let media = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 4}})).unwrap()["item"].as_u64().unwrap();
     let sub = doc.execute("clip.makeSubclip", json!({"item":media,"startFrame":3,"endFrame":40})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;

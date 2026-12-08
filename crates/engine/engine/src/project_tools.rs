@@ -205,7 +205,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Automate to Sequence…",
             &["Clip"],
             None,
-            r#"{"items":[id]?,"ordering":"sort|selection","placement":"sequentially|unnumberedMarkers","method":"insert|overwrite","overlapFrames":n=30,"stillFrames":n?,"videoTransition":bool=true,"audioTransition":bool=true,"ignoreAudio":bool=false,"ignoreVideo":bool=false}"#,
+            r#"{"items":[id]?,"ordering":"sort|selection","placement":"sequentially|unnumberedMarkers","method":"insert|overwrite","overlap":ticks? (30 frames),"still":ticks?,"videoTransition":bool=true,"audioTransition":bool=true,"ignoreAudio":bool=false,"ignoreVideo":bool=false}"#,
             can_automate,
             automate_to_sequence,
         ),
@@ -840,7 +840,8 @@ pub fn info_json(name: &str, path: Option<&str>, info: &kition_film_media::Media
         "type": format!("{:?}", info.kind),
         "container": info.container,
         "fileSize": info.file_size,
-        "duration": {"ticks": info.duration.0, "seconds": secs, "timecode": kition_film_time::format_timecode_frames(rate.frame_at(info.duration), rate, false)},
+        "duration": info.duration.0,
+        "durationTimecode": kition_film_time::format_timecode_frames(rate.frame_at(info.duration), rate, false),
         "startTimecode": info.start_timecode.map(|f| kition_film_time::format_timecode_frames(f, rate, false)),
         "dataRateKbps": info.file_size.filter(|_| secs > 0.0).map(|b| (b as f64 * 8.0 / secs / 1000.0).round()),
     });
@@ -1176,14 +1177,10 @@ pub(crate) fn automation_plan(s: &Session, p: &Value) -> Result<AutomationPlan> 
     if vdest.is_none() && adest.is_none() {
         return Err(EngineError::Other("no destination track (check source patching, or don't ignore both audio and video)".into()));
     }
-    let overlap = if placement == "sequentially" {
-        rate.tick_of(i64::try_from(u64_p(p, "overlapFrames").unwrap_or(30)).map_err(|_| bad(cmd, "overlapFrames is too large"))?)
-    } else {
-        Tick::ZERO
-    };
-    let still =
-        u64_p(p, "stillFrames").map(|f| i64::try_from(f).map(|f| rate.tick_of(f))).transpose().map_err(|_| bad(cmd, "stillFrames is too large"))?;
-    // each item's range (In/Out marks; stills: `stillFrames` or the default still duration)
+    let overlap =
+        if placement == "sequentially" { crate::commands::tick_p(p, "overlap").unwrap_or(rate.tick_of(30)).max(Tick::ZERO) } else { Tick::ZERO };
+    let still = crate::commands::tick_p(p, "still").map(|t| t.max(rate.frame_duration()));
+    // each item's range (In/Out marks; stills: `still` or the default still duration)
     let mut plan: Vec<(ItemId, TimeRange)> = Vec::new();
     for id in &items {
         let Some(mut r) = crate::clip_ops::item_range(&s.project, *id, s.prefs.timeline.still_duration(s.sequence_rate())) else { continue };

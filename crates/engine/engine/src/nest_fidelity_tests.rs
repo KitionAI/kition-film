@@ -16,9 +16,9 @@ fn small_nest() -> (Session, ClipId) {
     let footage = s.active_sequence().unwrap().video_tracks[0].items[0].item;
     let small = ItemId(s.execute("sequence.new", json!({"name": "Small", "width": 1280, "height": 720})).unwrap()["sequence"].as_u64().unwrap());
     s.execute("sequence.open", json!({"item": small.0})).unwrap();
-    s.execute("timeline.place", json!({"item": footage.0, "seconds": 0.0})).unwrap();
+    s.execute("timeline.place", json!({"item": footage.0, "time": {"seconds": 0.0}})).unwrap();
     s.execute("sequence.open", json!({"item": main.0})).unwrap();
-    let r = s.execute("timeline.place", json!({"item": small.0, "track": "V3", "seconds": 120.0})).unwrap();
+    let r = s.execute("timeline.place", json!({"item": small.0, "track": "V3", "time": {"seconds": 120.0}})).unwrap();
     let nest = ClipId(r["clips"][0].as_u64().unwrap());
     assert_eq!(s.active_sequence().unwrap().find_item(nest).unwrap().1.item, small);
     (s, nest)

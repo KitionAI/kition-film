@@ -192,22 +192,9 @@ pub fn checked_u32_p(p: &Value, key: &str, cmd: &str) -> Result<Option<u32>> {
     exact.map(Some).ok_or_else(|| bad(cmd, format!("`{key}` must be an unsigned 32-bit integer")))
 }
 
-/// Timeline drag deltas must be integers in the representable time range. In particular,
-/// a huge positive frame count must never wrap into a negative trim.
-fn edit_delta(s: &Session, p: &Value, command: &str) -> Result<Tick> {
-    if let Some(value) = p.get("delta") {
-        return value.as_i64().map(Tick).ok_or_else(|| bad(command, "`delta` must be an integer tick count"));
-    }
-    if let Some(value) = p.get("deltaFrames") {
-        let frames = value.as_i64().ok_or_else(|| bad(command, "`deltaFrames` must be an integer frame count"))?;
-        let rate = s.sequence_rate();
-        let ticks = rate.tick_of(frames);
-        if rate.frame_at(ticks) != frames {
-            return Err(bad(command, "`deltaFrames` is outside the representable time range"));
-        }
-        return Ok(ticks);
-    }
-    Ok(Tick::ZERO)
+/// A timeline drag's `delta`: a time (ticks or `{"seconds": x}`) in the representable range.
+fn edit_delta(p: &Value) -> Tick {
+    tick_p(p, "delta").unwrap_or(Tick::ZERO)
 }
 
 fn edit_edge(p: &Value, command: &str) -> Result<Edge> {
@@ -266,19 +253,17 @@ pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &mut Value) -> Resu
     Ok(())
 }
 
-/// Parse a time from params: `time` (`kdm.Tick`: ticks or `{"seconds": x}`), `frame`, `seconds`
-/// or `timecode`, with `prefix`.
+/// Parse a time from params with `prefix`: the time itself (`kdm.Tick`: ticks or
+/// `{"seconds": x}`; `time` without a prefix, `start` and `end` for those prefixes, `<prefix>Time`
+/// for others), or the sequence's `frame` or `timecode` there.
 pub fn time_p(s: &Session, p: &Value, prefix: &str) -> Option<Tick> {
     let rate = s.sequence_rate();
     let k = |n: &str| if prefix.is_empty() { n.to_string() } else { format!("{prefix}{}{}", n[..1].to_uppercase(), &n[1..]) };
-    if let Some(t) = p.get(k("time")).and_then(|t| Tick::from_param(t).ok()) {
+    if let Some(t) = p.get(time_key(prefix)).and_then(|t| Tick::from_param(t).ok()) {
         return Some(t);
     }
     if let Some(f) = p.get(k("frame")).and_then(Value::as_i64) {
         return Some(rate.tick_of(f));
-    }
-    if let Some(sec) = p.get(k("seconds")).and_then(Value::as_f64) {
-        return Some(Tick::from_seconds_f64(sec));
     }
     if let Some(tc) = p.get(k("timecode")).and_then(Value::as_str) {
         let df = s.active_sequence().map(|q| q.settings.drop_frame).unwrap_or(false);
@@ -286,6 +271,20 @@ pub fn time_p(s: &Session, p: &Value, prefix: &str) -> Option<Tick> {
         return parse_timecode(tc, rate, df, cur).ok().map(|f| rate.tick_of(f));
     }
     None
+}
+
+/// The parameter [`time_p`] reads a time in ticks from: `time`, `start`, `end`, or `<prefix>Time`.
+pub fn time_key(prefix: &str) -> String {
+    match prefix {
+        "" => "time".into(),
+        "start" | "end" => prefix.into(),
+        _ => format!("{prefix}Time"),
+    }
+}
+
+/// A time or duration parameter after [`settle_tick_params`]: whole ticks.
+pub(crate) fn tick_p(p: &Value, k: &str) -> Option<Tick> {
+    p.get(k).and_then(Value::as_i64).map(Tick)
 }
 
 /// A marker colour: a marker colour name (Red, Orange, Yellow, Green, Cyan, Blue, Purple) or a
@@ -323,31 +322,17 @@ pub(crate) fn marker_color_p(p: &Value, cmd: &str) -> Result<Option<Label>> {
     }
 }
 
-/// A marker's time: `time` (ticks), `frame` or `timecode` as given, `seconds` on the frame that
-/// shows that time (as `playhead.set` puts it).
+/// A marker's time: `time` (ticks or `{"seconds": x}`), `frame` or `timecode`.
 pub(crate) fn marker_time_p(s: &Session, p: &Value) -> Option<Tick> {
-    if p.get("time").is_none()
-        && p.get("frame").is_none()
-        && let Some(sec) = f64_p(p, "seconds").filter(|x| x.is_finite())
-    {
-        return Some(s.sequence_rate().snap(Tick::from_seconds_f64(sec)));
-    }
     time_p(s, p, "")
 }
 
-/// A marker's duration: `durationFrames`, or `durationSeconds` snapped to the nearest frame.
-pub(crate) fn marker_duration_p(s: &Session, p: &Value, cmd: &str) -> Result<Option<Tick>> {
-    let rate = s.sequence_rate();
-    if let Some(f) = p.get("durationFrames") {
-        let f = f.as_i64().filter(|f| *f >= 0).ok_or_else(|| bad(cmd, "`durationFrames` is a whole number of frames, at least 0"))?;
-        return Ok(Some(rate.tick_of(f)));
+/// A marker's duration: `duration` (ticks or `{"seconds": x}`), at least 0.
+pub(crate) fn marker_duration_p(p: &Value, cmd: &str) -> Result<Option<Tick>> {
+    match tick_p(p, "duration") {
+        Some(d) if d < Tick::ZERO => Err(bad(cmd, format!("`duration` is at least 0, got {} ticks", d.0))),
+        other => Ok(other),
     }
-    if let Some(sec) = p.get("durationSeconds") {
-        let sec =
-            sec.as_f64().filter(|x| x.is_finite() && *x >= 0.0).ok_or_else(|| bad(cmd, "`durationSeconds` is a number of seconds, at least 0"))?;
-        return Ok(Some(rate.snap_nearest(Tick::from_seconds_f64(sec))));
-    }
-    Ok(None)
 }
 
 /// `marker.edit`'s new place for a sequence marker: `time` (ticks), at or after zero.
@@ -662,9 +647,9 @@ fn new_generator(s: &mut Session, g: Generator, name: &str, label: Label, p: &Va
     let st = s.active_sequence().map(|q| q.settings.clone()).unwrap_or_default();
     let w = u64_p(p, "width").map(|v| v as u32).unwrap_or(st.width);
     let h = u64_p(p, "height").map(|v| v as u32).unwrap_or(st.height);
-    let secs = f64_p(p, "seconds").unwrap_or(5.0);
+    let duration = tick_p(p, "duration").unwrap_or(Tick::from_units(5, 1));
     let name = str_p(p, "name").unwrap_or(name).to_string();
-    let src = GeneratorSource::new(g, w, h, st.frame_rate, Tick::from_seconds_f64(secs));
+    let src = GeneratorSource::new(g, w, h, st.frame_rate, duration);
     let pool = s.media.clone();
     let id = s.edit(&format!("New {name}"), |pr, st| {
         let id = crate::demo::add_generator(pr, &pool, src, &name, label, None);
@@ -1104,14 +1089,14 @@ fn build() -> Vec<CommandSpec> {
             let id = s.edit("New Bin", |pr, _| Ok(pr.add_bin(&n, parent)))?;
             Ok(json!({"bin": id.0}))
         }),
-        cmd!("item.newAdjustmentLayer", "Adjustment Layer…", ["File", "New"], None, r#"{"seconds":f64=5}"#, always, |s, p| {
+        cmd!("item.newAdjustmentLayer", "Adjustment Layer…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| {
             let st = s.active_sequence().map(|q| q.settings.clone()).unwrap_or_default();
-            let secs = f64_p(p, "seconds").unwrap_or(5.0);
+            let duration = tick_p(p, "duration").unwrap_or(Tick::from_units(5, 1));
             let id = s.edit("New Adjustment Layer", |pr, st2| {
                 let id = pr.add_item(
                     "Adjustment Layer",
                     Label::Lavender,
-                    ItemKind::AdjustmentLayer { width: st.width, height: st.height, rate: st.frame_rate, duration: Tick::from_seconds_f64(secs) },
+                    ItemKind::AdjustmentLayer { width: st.width, height: st.height, rate: st.frame_rate, duration },
                     None,
                 );
                 st2.project_selection = vec![id];
@@ -1119,33 +1104,33 @@ fn build() -> Vec<CommandSpec> {
             })?;
             Ok(json!({"item": id.0}))
         }),
-        cmd!("item.newBarsAndTone", "Bars and Tone…", ["File", "New"], None, r#"{"seconds":f64=10}"#, always, |s, p| new_generator(
+        cmd!("item.newBarsAndTone", "Bars and Tone…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
             Generator::BarsAndTone,
             "Bars and Tone",
             Label::Lavender,
             p
         )),
-        cmd!("item.newBlackVideo", "Black Video…", ["File", "New"], None, r#"{"seconds":f64}"#, always, |s, p| new_generator(
+        cmd!("item.newBlackVideo", "Black Video…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
             Generator::BlackVideo,
             "Black Video",
             Label::Lavender,
             p
         )),
-        cmd!("item.newColorMatte", "Color Matte…", ["File", "New"], None, r##"{"color":"#rrggbb","seconds":f64}"##, always, |s, p| {
+        cmd!("item.newColorMatte", "Color Matte…", ["File", "New"], None, r##"{"color":"#rrggbb","duration":ticks?}"##, always, |s, p| {
             let c = str_p(p, "color").and_then(kition_film_color::parse_hex).unwrap_or([0.1, 0.1, 0.1, 1.0]);
             new_generator(s, Generator::ColorMatte { color: c }, "Color Matte", Label::Lavender, p)
         }),
         cmd!("project.matteColor", "Color Matte Color…", [], None, r##"{"item":id?,"color":"#rrggbb"}"##, always, set_matte_color),
-        cmd!("item.newCountingLeader", "Universal Counting Leader…", ["File", "New"], None, "{}", always, |s, p| new_generator(
+        cmd!("item.newCountingLeader", "Universal Counting Leader…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
             Generator::CountingLeader,
             "Universal Counting Leader",
             Label::Lavender,
             p
         )),
-        cmd!("item.newTransparentVideo", "Transparent Video…", ["File", "New"], None, "{}", always, |s, p| new_generator(
+        cmd!("item.newTransparentVideo", "Transparent Video…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
             Generator::TransparentVideo,
             "Transparent Video",
@@ -1743,36 +1728,28 @@ fn build() -> Vec<CommandSpec> {
             s.state.open_sequences.insert(to, tab);
             Ok(json!({"index": to}))
         }),
-        cmd!(
-            "sequence.addEdit",
-            "Add Edit",
-            ["Sequence"],
-            Some("Cmd+K"),
-            r#"{"time":ticks?,"seconds":f64?,"frame":i64?,"timecode":str?}"#,
-            has_seq,
-            |s, p| {
-                let t = time_p(s, p, "").unwrap_or(s.playhead());
-                // Selected clips under the playhead are cut, and only they;
-                // with none, the targeted tracks are.
-                let sel = s.state.selection.clone();
-                let selected_here = s
-                    .active_sequence()
-                    .is_some_and(|q| sel.iter().any(|c| q.find_item(*c).is_some_and(|(_, it)| it.start < t && t < it.start + it.duration)));
-                let n = if selected_here {
-                    s.edit_sequence("Add Edit", |q, ctx, _| Ok(edit::razor_items(q, &sel, t, ctx)))?
-                } else {
-                    let tg = s.targeting().targeted;
-                    s.edit_sequence("Add Edit", |q, ctx, _| Ok(edit::razor(q, &tg, t, ctx)))?
-                };
-                Ok(json!({"cuts": n.len()}))
-            }
-        ),
+        cmd!("sequence.addEdit", "Add Edit", ["Sequence"], Some("Cmd+K"), r#"{"time":ticks?,"frame":i64?,"timecode":str?}"#, has_seq, |s, p| {
+            let t = time_p(s, p, "").unwrap_or(s.playhead());
+            // Selected clips under the playhead are cut, and only they;
+            // with none, the targeted tracks are.
+            let sel = s.state.selection.clone();
+            let selected_here = s
+                .active_sequence()
+                .is_some_and(|q| sel.iter().any(|c| q.find_item(*c).is_some_and(|(_, it)| it.start < t && t < it.start + it.duration)));
+            let n = if selected_here {
+                s.edit_sequence("Add Edit", |q, ctx, _| Ok(edit::razor_items(q, &sel, t, ctx)))?
+            } else {
+                let tg = s.targeting().targeted;
+                s.edit_sequence("Add Edit", |q, ctx, _| Ok(edit::razor(q, &tg, t, ctx)))?
+            };
+            Ok(json!({"cuts": n.len()}))
+        }),
         cmd!(
             "sequence.addEditAllTracks",
             "Add Edit to All Tracks",
             ["Sequence"],
             Some("Cmd+Shift+K"),
-            r#"{"time":ticks?,"seconds":f64?,"frame":i64?,"timecode":str?}"#,
+            r#"{"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| {
                 let t = time_p(s, p, "").unwrap_or(s.playhead());
@@ -2008,7 +1985,7 @@ fn build() -> Vec<CommandSpec> {
             "Mark In",
             ["Markers"],
             Some("I"),
-            r#"{"time":ticks?,"seconds":f64?,"frame":i64?,"timecode":str?,"target":"program|source"}"#,
+            r#"{"time":ticks?,"frame":i64?,"timecode":str?,"target":"program|source"}"#,
             always,
             |s, p| mark(s, p, true)
         ),
@@ -2017,7 +1994,7 @@ fn build() -> Vec<CommandSpec> {
             "Mark Out",
             ["Markers"],
             Some("O"),
-            r#"{"time":ticks?,"seconds":f64?,"frame":i64?,"timecode":str?,"target":"program|source"}"#,
+            r#"{"time":ticks?,"frame":i64?,"timecode":str?,"target":"program|source"}"#,
             always,
             |s, p| mark(s, p, false)
         ),
@@ -2114,7 +2091,7 @@ fn build() -> Vec<CommandSpec> {
             "Add Marker",
             ["Markers"],
             Some("M"),
-            r#"{"target":"program|source","time":ticks?,"frame":i64?,"seconds":f64?,"timecode":str?,"name":str?,"comment":str?,"color":label?,"durationFrames":i64?,"durationSeconds":f64?}"#,
+            r#"{"target":"program|source","time":ticks?,"frame":i64?,"timecode":str?,"name":str?,"comment":str?,"color":label?,"duration":ticks?}"#,
             always,
             |s, p| {
                 if let Some(v) = crate::source_monitor::route(s, "marker.add", p)? {
@@ -2125,7 +2102,7 @@ fn build() -> Vec<CommandSpec> {
                 let name = str_p(p, "name").unwrap_or("").to_string();
                 let comment = str_p(p, "comment").unwrap_or("").to_string();
                 let color = marker_color_p(p, "marker.add")?.unwrap_or(Label::Green);
-                let dur = marker_duration_p(s, p, "marker.add")?.unwrap_or_default();
+                let dur = marker_duration_p(p, "marker.add")?.unwrap_or_default();
                 let id = s.edit_sequence("Add Marker", |q, ctx, _| {
                     let id = MarkerId(ctx.alloc());
                     q.markers.push(Marker { id, start: t, duration: dur, name, comment, kind: MarkerKind::Comment, color });
@@ -2183,7 +2160,7 @@ fn build() -> Vec<CommandSpec> {
             "Edit Marker…",
             [],
             None,
-            r#"{"target":"program|source","marker":id,"time":ticks?,"name":str?,"comment":str?,"color":label?,"durationFrames":i64?,"durationSeconds":f64?}"#,
+            r#"{"target":"program|source","marker":id,"time":ticks?,"name":str?,"comment":str?,"color":label?,"duration":ticks?}"#,
             always,
             |s, p| {
                 const CMD: &str = "marker.edit";
@@ -2198,7 +2175,7 @@ fn build() -> Vec<CommandSpec> {
                 }
                 let id = u64_p(p, "marker").map(MarkerId).ok_or_else(|| bad(CMD, "need `marker`"))?;
                 let color = marker_color_p(p, CMD)?;
-                let duration = marker_duration_p(s, p, CMD)?;
+                let duration = marker_duration_p(p, CMD)?;
                 let p = p.clone();
                 s.edit_sequence("Edit Marker", |q, _, _| {
                     let m = q.markers.iter_mut().find(|m| m.id == id).ok_or_else(|| bad(CMD, "no such marker"))?;
@@ -2229,8 +2206,8 @@ fn build() -> Vec<CommandSpec> {
             }
         ),
         // ================= Playhead / navigation =================
-        cmd!("playhead.set", "Set Playhead", [], None, r#"{"time":ticks|"frame":i64|"seconds":f64|"timecode":str}"#, has_seq, |s, p| {
-            let t = time_p(s, p, "").ok_or_else(|| bad("playhead.set", "need time/frame/seconds/timecode"))?;
+        cmd!("playhead.set", "Set Playhead", [], None, r#"{"time":ticks|"frame":i64|"timecode":str}"#, has_seq, |s, p| {
+            let t = time_p(s, p, "").ok_or_else(|| bad("playhead.set", "need `time` (ticks or {\"seconds\": x}), `frame` or `timecode`"))?;
             s.set_playhead(t);
             Ok(json!({"time": s.playhead().0}))
         }),
@@ -2277,7 +2254,7 @@ fn build() -> Vec<CommandSpec> {
             s.events.push(crate::Event::OpenSource(id));
             Ok(Value::Null)
         }),
-        cmd!("source.setPlayhead", "Set Source Playhead", [], None, r#"{"time":ticks|"frame":i64|"seconds":f64}"#, always, |s, p| {
+        cmd!("source.setPlayhead", "Set Source Playhead", [], None, r#"{"time":ticks|"frame":i64}"#, always, |s, p| {
             let item = s.state.source_item.ok_or_else(|| EngineError::Other("no source clip".into()))?;
             let view = crate::clip_ops::source_view(s, item);
             let rate = view.as_ref().map(|v| v.rate).unwrap_or_default();
@@ -2286,7 +2263,6 @@ fn build() -> Vec<CommandSpec> {
                 .and_then(Value::as_i64)
                 .map(Tick)
                 .or_else(|| p.get("frame").and_then(Value::as_i64).map(|f| rate.tick_of(f)))
-                .or_else(|| f64_p(p, "seconds").map(Tick::from_seconds_f64))
                 .unwrap_or_default();
             // the Source monitor's span: a subclip that restricts trims keeps the playhead inside it
             let (lo, hi) = view.map(|v| (v.start, v.end)).unwrap_or((Tick::ZERO, Tick::MAX));
@@ -2320,7 +2296,7 @@ fn build() -> Vec<CommandSpec> {
             "Place Clip",
             [],
             None,
-            r#"{"item":id,"track":"V1"|id|"A1" (sound only)|"auto"?,"audioTrack":"A1"|id|"auto"?,"time":ticks|"frame":i64|"seconds":f64,"insert":bool,"sourceIn":ticks?,"duration":ticks?,"video":bool=true,"audio":bool=true,"snap":"markers"|"beats"|["markers","beats"]?,"toleranceFrames":i64=3}"#,
+            r#"{"item":id,"track":"V1"|id|"A1" (sound only)|"auto"?,"audioTrack":"A1"|id|"auto"?,"time":ticks|"frame":i64,"insert":bool,"sourceIn":ticks?,"duration":ticks?,"video":bool=true,"audio":bool=true,"snap":"markers"|"beats"|["markers","beats"]?,"tolerance":ticks?}"#,
             has_seq,
             |s, p| {
                 let stream_flag = |key: &str| match p.get(key) {
@@ -2457,7 +2433,7 @@ fn build() -> Vec<CommandSpec> {
             "Move Clips",
             [],
             None,
-            r#"{"moves":[{"clip":id,"track":id|"V2","time":ticks}],"insert":bool,"linked":bool?,"copy":bool?,"snap":"markers"|"beats"|["markers","beats"]?,"toleranceFrames":i64=3}"#,
+            r#"{"moves":[{"clip":id,"track":id|"V2","time":ticks}],"insert":bool,"linked":bool?,"copy":bool?,"snap":"markers"|"beats"|["markers","beats"]?,"tolerance":ticks?}"#,
             has_seq,
             move_clips
         ),
@@ -2466,7 +2442,7 @@ fn build() -> Vec<CommandSpec> {
             "Trim Edit",
             [],
             None,
-            r#"{"clip":id,"edge":"in|out","mode":"regular|ripple","delta":ticks|"deltaFrames":i64,"snap":"markers"|"beats"|["markers","beats"]?,"toleranceFrames":i64=3}"#,
+            r#"{"clip":id,"edge":"in|out","mode":"regular|ripple","delta":ticks,"snap":"markers"|"beats"|["markers","beats"]?,"tolerance":ticks?}"#,
             has_seq,
             |s, p| {
                 let c = clip_p(p, "clip").ok_or_else(|| bad("timeline.trim", "need `clip`"))?;
@@ -2477,7 +2453,7 @@ fn build() -> Vec<CommandSpec> {
                     Some(Value::String(mode)) if mode == "ripple" => TrimMode::Ripple,
                     _ => return Err(bad("timeline.trim", "`mode` must be `regular` or `ripple`")),
                 };
-                let mut d = edit_delta(s, p, "timeline.trim")?;
+                let mut d = edit_delta(p);
                 // `snap`: the trimmed edge lands on the nearest marker or beat
                 let snap = crate::snap::Snap::from_params(s, p, "timeline.trim")?;
                 let mut snapped = Value::Null;
@@ -2616,18 +2592,18 @@ fn build() -> Vec<CommandSpec> {
             s,
             &json!({"side": "next", "ripple": false})
         )),
-        cmd!("timeline.roll", "Rolling Edit", [], None, r#"{"left":id,"right":id,"delta":ticks|"deltaFrames":i64}"#, has_seq, |s, p| {
+        cmd!("timeline.roll", "Rolling Edit", [], None, r#"{"left":id,"right":id,"delta":ticks}"#, has_seq, |s, p| {
             let (l, r) = (
                 clip_p(p, "left").ok_or_else(|| bad("timeline.roll", "need `left`"))?,
                 clip_p(p, "right").ok_or_else(|| bad("timeline.roll", "need `right`"))?,
             );
-            let d = edit_delta(s, p, "timeline.roll")?;
+            let d = edit_delta(p);
             let x = s.edit_sequence("Rolling Edit", |q, ctx, _| Ok(edit::roll(q, l, r, d, ctx)?))?;
             Ok(json!({"delta": x.0}))
         }),
-        cmd!("timeline.slip", "Slip", [], None, r#"{"clip":id,"delta":ticks|"deltaFrames":i64}"#, has_seq, |s, p| {
+        cmd!("timeline.slip", "Slip", [], None, r#"{"clip":id,"delta":ticks}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("timeline.slip", "need `clip`"))?;
-            let d = edit_delta(s, p, "timeline.slip")?;
+            let d = edit_delta(p);
             let clips = with_links(s, &[c]);
             s.edit_sequence("Slip", |q, ctx, _| {
                 for c in &clips {
@@ -2637,9 +2613,9 @@ fn build() -> Vec<CommandSpec> {
             })?;
             Ok(Value::Null)
         }),
-        cmd!("timeline.slide", "Slide", [], None, r#"{"clip":id,"delta":ticks|"deltaFrames":i64}"#, has_seq, |s, p| {
+        cmd!("timeline.slide", "Slide", [], None, r#"{"clip":id,"delta":ticks}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("timeline.slide", "need `clip`"))?;
-            let d = edit_delta(s, p, "timeline.slide")?;
+            let d = edit_delta(p);
             let clips = with_links(s, &[c]);
             s.edit_sequence("Slide", |q, ctx, _| {
                 // clamp across all linked partners, then slide them by the common delta
@@ -2660,7 +2636,7 @@ fn build() -> Vec<CommandSpec> {
         cmd!("timeline.rateStretch", "Rate Stretch", [], None, r#"{"clip":id,"edge":"in|out","delta":ticks}"#, has_seq, |s, p| {
             let c = clip_p(p, "clip").ok_or_else(|| bad("timeline.rateStretch", "need `clip`"))?;
             let edge = edit_edge(p, "timeline.rateStretch")?;
-            let d = edit_delta(s, p, "timeline.rateStretch")?;
+            let d = edit_delta(p);
             let clips = with_links(s, &[c]);
             let sp = s.edit_sequence("Rate Stretch", |q, ctx, _| {
                 let mut sp = 1.0;
@@ -2671,50 +2647,42 @@ fn build() -> Vec<CommandSpec> {
             })?;
             Ok(json!({"speed": sp}))
         }),
-        cmd!(
-            "timeline.razor",
-            "Razor",
-            [],
-            None,
-            r#"{"time":ticks?,"seconds":f64?,"frame":i64?,"timecode":str?,"track":"V1"|id?,"clip":id?}"#,
-            has_seq,
-            |s, p| {
-                let t = time_p(s, p, "").unwrap_or(s.playhead());
-                let tr = track_p(s, p, "track", "timeline.razor")?;
-                let clip = clip_p(p, "clip");
-                // each new (right-hand) piece, with the clip it was cut from (which keeps the left part)
-                let pieces = |q: &kition_film_project::Sequence, new: Vec<ClipId>| -> Vec<(Option<ClipId>, ClipId)> {
-                    new.into_iter()
-                        .map(|right| {
-                            let left = q
-                                .find_item(right)
-                                .and_then(|(tid, _)| q.track(tid))
-                                .and_then(|tr| tr.items.iter().find(|i| i.end() == t && i.id != right))
-                                .map(|i| i.id);
-                            (left, right)
-                        })
-                        .collect()
-                };
-                let made = if let Some(c) = clip {
-                    let clips = with_links(s, &[c]);
-                    s.edit_sequence("Razor", |q, ctx, _| {
-                        let new = edit::razor_items(q, &clips, t, ctx);
-                        Ok(pieces(q, new))
-                    })?
-                } else {
-                    let tracks: Vec<TrackId> = tr.into_iter().collect();
-                    s.edit_sequence("Razor", |q, ctx, _| {
-                        let new = edit::razor(q, &tracks, t, ctx);
-                        Ok(pieces(q, new))
-                    })?
-                };
-                Ok(json!({
-                    "cuts": made.len(),
-                    "clips": made.iter().map(|(_, right)| right.0).collect::<Vec<_>>(),
-                    "pieces": made.iter().map(|(left, right)| json!({"left": left.map(|c| c.0), "right": right.0})).collect::<Vec<_>>(),
-                }))
-            }
-        ),
+        cmd!("timeline.razor", "Razor", [], None, r#"{"time":ticks?,"frame":i64?,"timecode":str?,"track":"V1"|id?,"clip":id?}"#, has_seq, |s, p| {
+            let t = time_p(s, p, "").unwrap_or(s.playhead());
+            let tr = track_p(s, p, "track", "timeline.razor")?;
+            let clip = clip_p(p, "clip");
+            // each new (right-hand) piece, with the clip it was cut from (which keeps the left part)
+            let pieces = |q: &kition_film_project::Sequence, new: Vec<ClipId>| -> Vec<(Option<ClipId>, ClipId)> {
+                new.into_iter()
+                    .map(|right| {
+                        let left = q
+                            .find_item(right)
+                            .and_then(|(tid, _)| q.track(tid))
+                            .and_then(|tr| tr.items.iter().find(|i| i.end() == t && i.id != right))
+                            .map(|i| i.id);
+                        (left, right)
+                    })
+                    .collect()
+            };
+            let made = if let Some(c) = clip {
+                let clips = with_links(s, &[c]);
+                s.edit_sequence("Razor", |q, ctx, _| {
+                    let new = edit::razor_items(q, &clips, t, ctx);
+                    Ok(pieces(q, new))
+                })?
+            } else {
+                let tracks: Vec<TrackId> = tr.into_iter().collect();
+                s.edit_sequence("Razor", |q, ctx, _| {
+                    let new = edit::razor(q, &tracks, t, ctx);
+                    Ok(pieces(q, new))
+                })?
+            };
+            Ok(json!({
+                "cuts": made.len(),
+                "clips": made.iter().map(|(_, right)| right.0).collect::<Vec<_>>(),
+                "pieces": made.iter().map(|(left, right)| json!({"left": left.map(|c| c.0), "right": right.0})).collect::<Vec<_>>(),
+            }))
+        }),
         cmd!(
             "timeline.setTrack",
             "Track Settings",
@@ -2876,7 +2844,7 @@ fn build() -> Vec<CommandSpec> {
             "Set Effect Parameter",
             [],
             None,
-            r##"{"clip":id,"effect":"motion"|index,"param":str,"mask":n?,"value":num|[x,y]|"#rrggbb"|bool|path,"time":ticks|"frame":i64|"seconds":f64?,"merge":bool|str?,"begin":bool?}"##,
+            r##"{"clip":id,"effect":"motion"|index,"param":str,"mask":n?,"value":num|[x,y]|"#rrggbb"|bool|path,"time":ticks|"frame":i64?,"merge":bool|str?,"begin":bool?}"##,
             has_seq,
             |s, p| {
                 let c = clip_p(p, "clip").ok_or_else(|| bad("effect.setParam", "need `clip`"))?;
@@ -2949,7 +2917,7 @@ fn build() -> Vec<CommandSpec> {
             "Toggle Animation",
             [],
             None,
-            r#"{"clip":id,"effect":str|index,"param":str,"mask":n?,"time":ticks|"frame":i64|"seconds":f64?}"#,
+            r#"{"clip":id,"effect":str|index,"param":str,"mask":n?,"time":ticks|"frame":i64?}"#,
             has_seq,
             |s, p| {
                 let c = clip_p(p, "clip").ok_or_else(|| bad("effect.toggleAnimation", "need `clip`"))?;
@@ -3355,12 +3323,11 @@ fn mark(s: &mut Session, p: &Value, is_in: bool) -> Result<Value> {
     let target_source = str_p(p, "target") == Some("source");
     if target_source {
         let item = s.state.source_item.ok_or_else(|| EngineError::Other("no source clip".into()))?;
-        // Source marks are in the clip's media time: ticks or seconds.
+        // Source marks are in the clip's media time: `time`, ticks or {"seconds": x}.
         if p.get("frame").is_some() || p.get("timecode").is_some() {
-            return Err(bad(if is_in { "marker.markIn" } else { "marker.markOut" }, "a Source mark takes `time` or `seconds`"));
+            return Err(bad(if is_in { "marker.markIn" } else { "marker.markOut" }, "a Source mark takes `time`, ticks or {\"seconds\": x}"));
         }
-        let seconds = p.get("seconds").and_then(Value::as_f64).map(Tick::from_seconds_f64);
-        let t = p.get("time").and_then(Value::as_i64).map(Tick).or(seconds).unwrap_or(s.state.source_playhead);
+        let t = tick_p(p, "time").unwrap_or(s.state.source_playhead);
         let key = if is_in { "in" } else { "out" };
         return s.execute("project.setMarks", json!({"item": item.0, key: t.0}));
     }

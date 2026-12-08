@@ -24,7 +24,8 @@ async fn source_selected_by_a_prior_step() {
     for command in ["source.insert", "source.overwrite"] {
         for related in [true, false] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
-            let source = doc.execute("item.newOfflineFile", json!({"name":"Source","seconds":1,"audio":false})).unwrap()["item"].clone();
+            let source =
+                doc.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds": 1},"audio":false})).unwrap()["item"].clone();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (q, basis) = f.inspect().await;
             if related {
@@ -57,7 +58,9 @@ async fn source_placement_holds_copied_identity_geometry_and_program_in() {
     for command in ["source.insert", "source.overwrite"] {
         for field in ["label", "source-size", "split", "program-in", "sequence-size", "lock", "metadata"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
-            let source = doc.execute("item.newOfflineFile", json!({"name":"Source","seconds":1,"audio":false})).unwrap()["item"].as_u64().unwrap();
+            let source = doc.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds": 1},"audio":false})).unwrap()["item"]
+                .as_u64()
+                .unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             open_source(&f, source).await;
             let (q, basis) = f.inspect().await;
@@ -102,7 +105,9 @@ async fn source_placement_holds_the_live_sources_marked_range() {
     for command in ["source.insert", "source.overwrite"] {
         for related in [true, false] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
-            let source = doc.execute("item.newOfflineFile", json!({"name":"Source","seconds":1,"audio":false})).unwrap()["item"].as_u64().unwrap();
+            let source = doc.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds": 1},"audio":false})).unwrap()["item"]
+                .as_u64()
+                .unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             open_source(&f, source).await;
             let (q, basis) = f.inspect().await;
@@ -257,7 +262,9 @@ async fn split_media_source_holds_secondary_destinations_and_new_track_templates
             "template-name",
         ] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
-            let source = doc.execute("item.newOfflineFile", json!({"name":"Split Source","seconds":1,"video":false,"audio":true})).unwrap()["item"]
+            let source = doc
+                .execute("item.newOfflineFile", json!({"name":"Split Source","duration":{"seconds": 1},"video":false,"audio":true}))
+                .unwrap()["item"]
                 .as_u64()
                 .unwrap();
             doc.execute("timeline.place", json!({"item":source,"track":"A2","time":0})).unwrap();

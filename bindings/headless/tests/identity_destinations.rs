@@ -117,7 +117,7 @@ async fn expanded_nests_hold_the_source_state_they_copy() {
         f.colleague(&[("sequence.open", json!({"item":inner})), opacity(inside, 25.0), ("sequence.open", json!({"item":outer}))]);
         // The file keeps no placement mode (it is the person's view state): nesting is the
         // default, and the run turns it off to expand.
-        let mut steps = vec![json!({"command":"timeline.place","params":{"item":inner,"track":"V2","seconds":6}})];
+        let mut steps = vec![json!({"command":"timeline.place","params":{"item":inner,"track":"V2","time":{"seconds": 6}}})];
         if expand {
             steps.insert(0, json!({"command":"sequence.nestSequences","params":{"on":false}}));
         }
@@ -137,8 +137,8 @@ async fn a_local_effect_does_not_hold_an_adjustment_layer() {
         let f = Fixture::new(2);
         let (sequence, _) = f.inspect().await;
         let target = v1(&sequence)[0];
-        let item = f.colleague(&[("item.newAdjustmentLayer", json!({"seconds":2}))])[0]["item"].clone();
-        f.colleague(&[("timeline.place", json!({"item":item,"track":"V2","seconds":0}))]);
+        let item = f.colleague(&[("item.newAdjustmentLayer", json!({"duration":{"seconds": 2}}))])[0]["item"].clone();
+        f.colleague(&[("timeline.place", json!({"item":item,"track":"V2","time":{"seconds": 0}}))]);
         let (sequence, basis) = f.inspect().await;
         let adjustment = sequence["video"][1]["items"][0]["clip"].as_u64().unwrap();
         f.colleague(&[opacity(if dependent { target } else { adjustment }, 25.0)]);
@@ -159,13 +159,13 @@ async fn multicam_flatten_holds_the_angle_it_copies() {
         let source =
             doc.execute("sequence.new", json!({"name":"Cameras","width":64,"height":36,"fps":24,"video":2,"audio":1})).unwrap()["sequence"].clone();
         for (track, color) in [("V1", "#ff0000"), ("V2", "#0000ff")] {
-            let item = doc.execute("item.newColorMatte", json!({"color":color,"seconds":2})).unwrap()["item"].clone();
-            doc.execute("timeline.place", json!({"item":item,"track":track,"seconds":0})).unwrap();
+            let item = doc.execute("item.newColorMatte", json!({"color":color,"duration":{"seconds": 2}})).unwrap()["item"].clone();
+            doc.execute("timeline.place", json!({"item":item,"track":track,"time":{"seconds": 0}})).unwrap();
         }
         let cameras = doc.inspect().unwrap()["sequence"].clone();
         let inside = cameras["video"][if dependent { 0 } else { 1 }]["items"][0]["clip"].as_u64().unwrap();
         let program = doc.execute("sequence.new", json!({"name":"Program","width":64,"height":36,"fps":24})).unwrap()["sequence"].clone();
-        doc.execute("timeline.place", json!({"item":source,"track":"V1","seconds":0})).unwrap();
+        doc.execute("timeline.place", json!({"item":source,"track":"V1","time":{"seconds": 0}})).unwrap();
         let target = v1(&doc.inspect().unwrap()["sequence"])[0];
         doc.execute("clip.multicamEnable", json!({"clips":[target],"enabled":true})).unwrap();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());

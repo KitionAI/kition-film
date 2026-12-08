@@ -48,8 +48,9 @@ fn mask_paths_compare_target_effect_mask_defaults_geometry_and_animation() {
             let mut clips = Vec::new();
             let mut items = Vec::new();
             for n in 0..2 {
-                let item = doc.execute("item.newColorMatte", json!({"seconds":2})).unwrap()["item"].as_u64().unwrap();
-                let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","seconds":n*2})).unwrap()["clips"][0].as_u64().unwrap();
+                let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
+                let clip =
+                    doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": n*2}})).unwrap()["clips"][0].as_u64().unwrap();
                 doc.execute("mask.add", json!({"clip":clip,"shape":"rectangle"})).unwrap();
                 if animated {
                     doc.execute("effect.addKeyframe", json!({"clip":clip,"effect":"opacity","mask":0,"param":"path","time":0})).unwrap();

@@ -33,7 +33,7 @@ fn graphic_duration_does_not_set_its_timeline_position() {
                 s.execute("sequence.new", json!({"name": "Placement", "fps": 24, "width": 128, "height": 128, "video": 1, "audio": 1})).unwrap();
                 s.execute("playhead.set", json!({"frame": playhead_frame})).unwrap();
                 let start = s.playhead();
-                let r = s.execute(command, json!({"seconds": seconds})).unwrap();
+                let r = s.execute(command, json!({"time": {"seconds": seconds}})).unwrap();
                 let clip = ClipId(r["clip"].as_u64().unwrap());
                 let q = s.active_sequence().unwrap();
                 let (_, it) = q.find_item(clip).unwrap();
@@ -199,7 +199,7 @@ fn interchange_export_reports_the_title_it_cannot_carry() {
     let d = std::env::temp_dir().join(format!("fc-title-report-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     let mut s = demo();
-    let r = s.execute("graphics.newText", json!({"text": "Opening line", "time": 0, "seconds": 2.0})).unwrap();
+    let r = s.execute("graphics.newText", json!({"text": "Opening line", "time": 0, "duration": {"seconds": 2.0}})).unwrap();
     let clip = ClipId(r["clip"].as_u64().unwrap());
     let (track, it) = s.active_sequence().unwrap().find_item(clip).map(|(t, i)| (t, i.clone())).unwrap();
     let frame = s.sequence_rate().frame_at(it.start);
@@ -386,10 +386,10 @@ fn arrange_select_and_reset() {
 #[test]
 fn select_next_graphic_and_reset_duration() {
     let mut s = demo();
-    s.execute("playhead.set", json!({"seconds": 1})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 1}})).unwrap();
     let a = s.execute("graphics.newText", json!({"text": "A"})).unwrap()["clip"].as_u64().unwrap();
-    s.execute("playhead.set", json!({"seconds": 8})).unwrap();
-    let b = s.execute("graphics.newText", json!({"text": "B", "seconds": 2})).unwrap()["clip"].as_u64().unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 8}})).unwrap();
+    let b = s.execute("graphics.newText", json!({"text": "B", "duration": {"seconds": 2}})).unwrap()["clip"].as_u64().unwrap();
     s.execute("graphics.selectPreviousGraphic", json!({})).unwrap();
     assert_eq!(s.state.selection, vec![ClipId(a)]);
     assert!(s.playhead() < Tick::from_seconds_f64(6.0), "playhead moved onto the graphic");

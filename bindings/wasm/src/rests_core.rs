@@ -205,9 +205,9 @@ fn cut_inputs(session: &Session, command: &str, params: &Value, under: Option<Un
             .premises
             .push(Premise::on(json!(seq.0)).fields(["~videoTrackOrder", "~audioTrackOrder", "~submixTrackOrder"]).positions(Vec::<String>::new()));
     }
-    if params.get("time").and_then(Value::as_i64).is_none() {
+    if params.get("time").is_none_or(Value::is_null) {
         let frames = params.get("frame").and_then(Value::as_i64).is_some();
-        let timecode = !frames && params.get("seconds").and_then(Value::as_f64).is_none() && params.get("timecode").and_then(Value::as_str).is_some();
+        let timecode = !frames && params.get("timecode").and_then(Value::as_str).is_some();
         if frames || timecode {
             let fields = if timecode {
                 vec!["sequence.settings.settings.frameRate", "sequence.settings.settings.dropFrame"]
@@ -226,39 +226,15 @@ fn marker_timebase(session: &Session, command: &str, params: &Value, under: Opti
     if !add && !mark && command != "marker.edit" {
         return under;
     }
-    let duration = matches!(command, "marker.add" | "marker.addRange" | "marker.edit")
-        && !(command == "marker.addRange" && params.get("duration").and_then(Value::as_i64).is_some())
-        && (params.get("durationFrames").is_some() || params.get("durationSeconds").is_some());
     if params.get("target").and_then(Value::as_str) == Some("source") {
-        if !matches!(command, "marker.add" | "marker.edit") || params.get("durationFrames").is_none() {
-            return under;
-        }
-        let Some(source) = session.state.source_item else { return under };
-        let Some(view) = kition_film_engine::clip_ops::source_view(session, source) else { return under };
-        let mut answer = under.unwrap_or_default();
-        let mut current = source;
-        for _ in 0..=16 {
-            answer.premises.push(Premise::on(json!(current.0)).fields(["kind", "props.parent"]).positions(Vec::<String>::new()));
-            let Some(kition_film_engine::project::ItemKind::Subclip { parent, .. }) = session.project.item(current).map(|item| &item.kind) else {
-                break;
-            };
-            current = *parent;
-        }
-        let field = match session.project.item(view.media).map(|item| &item.kind) {
-            Some(kition_film_engine::project::ItemKind::Sequence(_)) => "sequence.settings.settings.frameRate",
-            Some(kition_film_engine::project::ItemKind::Media(_)) => "props.media.info.video.frameRate",
-            _ => "props.rate",
-        };
-        answer.premises.push(Premise::on(json!(view.media.0)).fields([field]).positions(Vec::<String>::new()));
-        return Some(answer);
+        // A Source marker's time and duration are ticks or seconds: no frame rate is read.
+        return under;
     }
-    let ticks = params.get("time").and_then(Value::as_i64).is_some();
-    let frames = !ticks && params.get("frame").and_then(Value::as_i64).is_some();
-    let seconds = !ticks && !frames && params.get("seconds").and_then(Value::as_f64).is_some();
-    let timecode = !ticks && !frames && !seconds && params.get("timecode").and_then(Value::as_str).is_some();
-    let snapped_seconds = add && params.get("time").is_none() && params.get("frame").is_none() && seconds;
-    let default_range = command == "marker.addRange" && params.get("duration").and_then(Value::as_i64).is_none();
-    if !(duration || default_range || ((add || mark) && (frames || timecode || snapped_seconds))) {
+    let time = params.get("time").is_some_and(|t| !t.is_null());
+    let frames = !time && params.get("frame").and_then(Value::as_i64).is_some();
+    let timecode = !time && !frames && params.get("timecode").and_then(Value::as_str).is_some();
+    let default_range = command == "marker.addRange" && params.get("duration").is_none_or(Value::is_null);
+    if !(default_range || ((add || mark) && (frames || timecode))) {
         return under;
     }
     let Some(sequence) = session.state.active_sequence else { return under };
@@ -538,7 +514,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             | "item.newCountingLeader"
             | "item.newTransparentVideo"
     ) {
-        // `seconds` is the new source's duration, not a Program address.
+        // `duration` is the new source's length, not a Program address.
         return Some(Under {
             premises: session
                 .premises(command, params)

@@ -23,7 +23,7 @@ fn caption_creation_compares_append_counts_automatic_destinations_formats_and_ti
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
         if populated {
-            let source = doc.execute("item.newColorMatte", json!({"seconds":4})).unwrap()["item"].clone();
+            let source = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap();
         }
         let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
@@ -32,15 +32,15 @@ fn caption_creation_compares_append_counts_automatic_destinations_formats_and_ti
             for timing in [
                 json!({}),
                 json!({"time":1}),
-                json!({"seconds":1.0}),
+                json!({"time":{"seconds": 1.0}}),
                 json!({"frame":1}),
                 json!({"timecode":"00:00:00:01"}),
-                json!({"words":[{"text":"word","start":1.0,"end":2.0}]}),
+                json!({"words":[{"text":"word","start":{"seconds":1.0},"end":{"seconds":2.0}}]}),
             ] {
                 for duration in [Value::Null, json!(0.0), json!(1.0)] {
                     let mut params = timing.clone();
                     params["track"] = address.clone();
-                    params["durationSeconds"] = duration;
+                    params["duration"] = if duration.is_null() { duration } else { json!({ "seconds": duration }) };
                     let mut want = leaf(
                         sequence,
                         if timing.get("timecode").is_some() {

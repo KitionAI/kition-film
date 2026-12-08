@@ -83,7 +83,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Add Flash Cue Marker…",
             &["Markers"],
             None,
-            r#"{"time":ticks?,"frame":i64?,"seconds":f64?,"timecode":str?,"name":str?,"comment":str?,"color":label?,"durationFrames":i64?,"durationSeconds":f64?}"#,
+            r#"{"time":ticks?,"frame":i64?,"timecode":str?,"name":str?,"comment":str?,"color":label?,"duration":ticks?}"#,
             has_seq,
             add_flash_cue,
         ),
@@ -571,7 +571,7 @@ fn add_flash_cue(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| format!("Cue Point {n}"));
     let comment = str_p(p, "comment").unwrap_or("").to_string();
     let color = crate::commands::marker_color_p(p, "marker.addFlashCue")?.unwrap_or(Label::Green);
-    let dur = crate::commands::marker_duration_p(s, p, "marker.addFlashCue")?.unwrap_or(Tick::ZERO);
+    let dur = crate::commands::marker_duration_p(p, "marker.addFlashCue")?.unwrap_or(Tick::ZERO);
     let id = s.edit_sequence("Add Flash Cue Marker", |q, ctx, _| {
         let id = MarkerId(ctx.alloc());
         q.markers.push(Marker { id, start: t, duration: dur, name, comment, kind: MarkerKind::FlashCue, color });

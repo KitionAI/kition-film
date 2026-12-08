@@ -163,11 +163,9 @@ pub fn moves_the_editor(id: &str) -> bool {
 }
 
 /// Whether a call names what it acts on (`clips`, `clip`, `items`, `item`) or when (`time`,
-/// `seconds`, `frame`, `timecode`, the keys a command reads in place of the playhead).
+/// `frame`, `timecode`, the keys a command reads in place of the playhead).
 pub fn names_what_or_when(params: &Value) -> bool {
-    ["clips", "clip", "items", "item", "time", "seconds", "frame", "timecode"]
-        .iter()
-        .any(|key| params.get(*key).is_some_and(|value| !value.is_null()))
+    ["clips", "clip", "items", "item", "time", "frame", "timecode"].iter().any(|key| params.get(*key).is_some_and(|value| !value.is_null()))
 }
 
 /// The parameters of command `id` that name a place rather than an object (kition-sdk

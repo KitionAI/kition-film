@@ -18,9 +18,9 @@ fn demo() -> Session {
 fn n24_subclip_placement_uses_parent_dimensions_for_its_visible_picture() {
     let mut s = Session::default();
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
-    let parent = s.execute("item.newColorMatte", json!({"color": "#ff0000", "seconds": 2})).unwrap()["item"].clone();
+    let parent = s.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 2}})).unwrap()["item"].clone();
     let subclip = s.execute("clip.makeSubclip", json!({"item": parent, "startFrame": 12, "endFrame": 24})).unwrap()["item"].clone();
-    s.execute("timeline.place", json!({"item": subclip, "seconds": 0})).unwrap();
+    s.execute("timeline.place", json!({"item": subclip, "time": {"seconds": 0}})).unwrap();
     for frame in [0, 6, 11] {
         let (w, h, pixels) = crate::media_test_util::frame_rgba(&mut s, frame, 1.0);
         let center = (h / 2 * w + w / 2) * 4;
@@ -32,9 +32,9 @@ fn n24_subclip_placement_uses_parent_dimensions_for_its_visible_picture() {
 fn n25_subclip_placement_keeps_linked_parent_audio() {
     let mut s = Session::default();
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1})).unwrap();
-    let parent = s.execute("item.newBarsAndTone", json!({"seconds": 2})).unwrap()["item"].clone();
+    let parent = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 2}})).unwrap()["item"].clone();
     let subclip = s.execute("clip.makeSubclip", json!({"item": parent, "startFrame": 12, "endFrame": 24})).unwrap()["item"].clone();
-    s.execute("timeline.place", json!({"item": subclip, "seconds": 0})).unwrap();
+    s.execute("timeline.place", json!({"item": subclip, "time": {"seconds": 0}})).unwrap();
     let seq = s.active_sequence().unwrap();
     assert_eq!(seq.video_tracks[0].items.len(), 1);
     assert_eq!(seq.audio_tracks[0].items.len(), 1, "subclip retains the parent's audio");
@@ -68,7 +68,7 @@ fn n32_audio_only_subclip_placement_inherits_channel_mapping_and_renders_the_sel
     let item =
         s.execute("clip.makeSubclip", json!({"item": parent, "start": TICKS_PER_SECOND / 2, "end": TICKS_PER_SECOND})).unwrap()["item"].clone();
     let before = s.history.undo.len();
-    s.execute("timeline.place", json!({"item": item, "track": "A1", "seconds": 0})).unwrap();
+    s.execute("timeline.place", json!({"item": item, "track": "A1", "time": {"seconds": 0}})).unwrap();
     let seq = s.active_sequence().unwrap();
     assert!(seq.video_tracks[0].items.is_empty());
     assert_eq!(seq.audio_tracks[0].items.len(), 1);
@@ -101,8 +101,8 @@ fn n33_invalid_audio_channel_numbers_never_wrap_or_disappear_from_the_requested_
     for timeline in [false, true] {
         let mut s = Session::default();
         s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1})).unwrap();
-        let item = s.execute("item.newBarsAndTone", json!({"seconds": 1})).unwrap()["item"].clone();
-        s.execute("timeline.place", json!({"item": item, "seconds": 0})).unwrap();
+        let item = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 1}})).unwrap()["item"].clone();
+        s.execute("timeline.place", json!({"item": item, "time": {"seconds": 0}})).unwrap();
         let audio = s.active_sequence().unwrap().audio_tracks[0].items[0].id;
         s.execute("project.select", json!({"items": if timeline { json!([]) } else { json!([item]) }})).unwrap();
         s.execute("timeline.select", json!({"clips": [audio.0]})).unwrap();
@@ -135,9 +135,9 @@ fn n34_subclip_replacement_updates_both_linked_streams_and_inherits_audio_mappin
     for command in ["clip.replaceFromBin", "clip.replaceFromSource", "clip.replaceFromSourceMatchFrame"] {
         let mut s = Session::default();
         s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1})).unwrap();
-        let old = s.execute("item.newBarsAndTone", json!({"seconds": 0.5})).unwrap()["item"].clone();
-        s.execute("timeline.place", json!({"item": old, "seconds": 0})).unwrap();
-        let parent = s.execute("item.newBarsAndTone", json!({"seconds": 2})).unwrap()["item"].clone();
+        let old = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 0.5}})).unwrap()["item"].clone();
+        s.execute("timeline.place", json!({"item": old, "time": {"seconds": 0}})).unwrap();
+        let parent = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 2}})).unwrap()["item"].clone();
         s.execute("project.select", json!({"items": [parent]})).unwrap();
         s.execute("clip.audioChannels", json!({"format": "mono", "clips": [[1]]})).unwrap();
         let item = s.execute("clip.makeSubclip", json!({"item": parent, "startFrame": 12, "endFrame": 36})).unwrap()["item"].clone();
@@ -171,9 +171,9 @@ fn n36_replacing_linked_media_cannot_bypass_a_locked_picture_or_sound_track() {
         for locked in ["V1", "A1"] {
             let mut s = Session::default();
             s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1})).unwrap();
-            let old = s.execute("item.newBarsAndTone", json!({"seconds": 0.5})).unwrap()["item"].clone();
-            let placed = s.execute("timeline.place", json!({"item": old, "seconds": 0})).unwrap()["clips"].clone();
-            let item = s.execute("item.newBarsAndTone", json!({"seconds": 1})).unwrap()["item"].clone();
+            let old = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 0.5}})).unwrap()["item"].clone();
+            let placed = s.execute("timeline.place", json!({"item": old, "time": {"seconds": 0}})).unwrap()["clips"].clone();
+            let item = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 1}})).unwrap()["item"].clone();
             s.execute("source.open", json!({"item": item})).unwrap();
             s.execute("timeline.setTrack", json!({"track": locked, "locked": true})).unwrap();
             let before = kdm_model::file::encode(&s.project);
@@ -395,7 +395,7 @@ fn remove_unused_and_consolidate_duplicates() {
     let ocean = item_named(&s, "Ocean_Sunset.mp4");
     s.execute("project.select", json!({"items": [ocean.0]})).unwrap();
     let dup = ItemId(s.execute("edit.duplicate", json!({})).unwrap()["items"][0].as_u64().unwrap());
-    s.execute("timeline.place", json!({"item": dup.0, "track": "V3", "audioTrack": "A3", "seconds": 1.0})).unwrap();
+    s.execute("timeline.place", json!({"item": dup.0, "track": "V3", "audioTrack": "A3", "time": {"seconds": 1.0}})).unwrap();
     let r = s.execute("edit.consolidateDuplicates", json!({})).unwrap();
     assert_eq!(r["removed"], json!([dup.0]));
     assert!(s.project.item(dup).is_none());
@@ -438,7 +438,7 @@ fn new_sequence_from_clip_bin_from_selection_and_offline_file() {
     let r = s
         .execute(
             "item.newOfflineFile",
-            json!({"fileName": "A001C003.mov", "tapeName": "A001", "timecode": "01:00:00:00", "seconds": 4.0, "audio": false}),
+            json!({"fileName": "A001C003.mov", "tapeName": "A001", "timecode": "01:00:00:00", "duration": {"seconds": 4.0}, "audio": false}),
         )
         .unwrap();
     let it = s.project.item(ItemId(r["item"].as_u64().unwrap())).unwrap();
@@ -522,7 +522,7 @@ fn modify_audio_channels_and_breakout_to_mono() {
     assert_eq!(map.format, AudioChannels::Mono);
     // editing it in makes one mono clip per channel on A1 and A2
     s.execute("sequence.addTracks", json!({"video": 0, "audio": 1})).unwrap();
-    let r = s.execute("timeline.place", json!({"item": ocean.0, "track": "V3", "audioTrack": "A3", "seconds": 40.0})).unwrap();
+    let r = s.execute("timeline.place", json!({"item": ocean.0, "track": "V3", "audioTrack": "A3", "time": {"seconds": 40.0}})).unwrap();
     let ids: Vec<u64> = r["clips"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
     let q = s.active_sequence().unwrap();
     let a3 = q.audio_tracks[2].items.iter().find(|i| ids.contains(&i.id.0)).unwrap();
@@ -629,7 +629,7 @@ fn frame_hold_options_add_frame_hold_and_hold_segment() {
     assert_eq!(s.active_sequence().unwrap().duration(), dur0 + seg.duration);
     assert_eq!(v1(&s).len(), n + 2, "split + segment");
     s.active_sequence().unwrap().check().unwrap();
-    s.execute("playhead.set", json!({"seconds": 999.0})).unwrap();
+    s.execute("playhead.set", json!({"time": {"seconds": 999.0}})).unwrap();
     s.state.selection.clear();
     assert!(s.execute("clip.insertFrameHoldSegment", json!({})).is_err(), "no clip under the playhead");
 }
@@ -723,7 +723,7 @@ fn fit_and_fill_frame() {
     let mut s = demo();
     let r = s.execute("item.newColorMatte", json!({"width": 960, "height": 1080, "color": "#ff0000"})).unwrap();
     let matte = r["item"].as_u64().unwrap();
-    let r = s.execute("timeline.place", json!({"item": matte, "track": "V3", "seconds": 0.0})).unwrap();
+    let r = s.execute("timeline.place", json!({"item": matte, "track": "V3", "time": {"seconds": 0.0}})).unwrap();
     let c = r["clips"][0].as_u64().unwrap();
     select(&mut s, &[c]);
     s.execute("clip.fillFrame", json!({})).unwrap();
@@ -815,7 +815,7 @@ fn replace_from_bin_keeps_the_source_in_on_request() {
     s.execute("timeline.select", json!({"clips": []})).unwrap();
     assert!(matches!(s.execute("clip.replaceFromBin", json!({"keepSourceIn": true})), Err(crate::EngineError::Disabled(..))));
     // give the clip a source In that is not the start of its media
-    s.execute("timeline.trim", json!({"clip": c.id.0, "edge": "in", "mode": "regular", "deltaFrames": 7})).unwrap();
+    s.execute("timeline.trim", json!({"clip": c.id.0, "edge": "in", "mode": "regular", "delta": s.sequence_rate().tick_of(7).0})).unwrap();
     let trimmed = clip(&s, c.id.0);
     assert_eq!(trimmed.source_in, c.source_in + rate.tick_of(7));
     select(&mut s, &[c.id.0]);
@@ -939,7 +939,7 @@ fn replace_with_clip_reports_clips_that_run_past_the_new_media() {
     s.execute("edit.undo", json!({})).unwrap();
 
     // never more than the clip itself: an In that lies past the end of the new media altogether
-    s.execute("timeline.trim", json!({"clip": c.id.0, "edge": "in", "mode": "regular", "deltaFrames": 7})).unwrap();
+    s.execute("timeline.trim", json!({"clip": c.id.0, "edge": "in", "mode": "regular", "delta": s.sequence_rate().tick_of(7).0})).unwrap();
     let trimmed = clip(&s, c.id.0);
     s.execute("sequence.new", json!({"name": "Brief"})).unwrap();
     let brief = s.state.active_sequence.unwrap();
@@ -1005,13 +1005,13 @@ fn subclip_source_monitor_trims_and_markers() {
     assert_eq!(s.execute("source.setPlayhead", json!({"frame": 0})).unwrap()["time"], f(24).0);
     assert_eq!(s.execute("source.setPlayhead", json!({"frame": 500})).unwrap()["time"], f(71).0);
     // edited in on V3 at 100 s: In 24, 48 frames
-    let r = s.execute("timeline.place", json!({"item": sub.0, "track": "V3", "seconds": 100.0})).unwrap();
+    let r = s.execute("timeline.place", json!({"item": sub.0, "track": "V3", "time": {"seconds": 100.0}})).unwrap();
     let c = r["clips"][0].as_u64().unwrap();
     let start = clip(&s, c).start;
     assert_eq!((clip(&s, c).source_in, clip(&s, c).duration), (f(24), f(48)));
     // restricted trims: no handles beyond the subclip on either side
     let trim = |s: &mut Session, edge: &str, d: i64| {
-        s.execute("timeline.trim", json!({"clip": c, "edge": edge, "deltaFrames": d})).unwrap();
+        s.execute("timeline.trim", json!({"clip": c, "edge": edge, "delta": s.sequence_rate().tick_of(d).0})).unwrap();
         let it = clip(s, c);
         (r24.frame_at(it.start - start), r24.frame_at(it.source_in), r24.frame_at(it.duration))
     };
@@ -1021,15 +1021,15 @@ fn subclip_source_monitor_trims_and_markers() {
     assert_eq!(trim(&mut s, "in", -10), (0, 24, 48), "only back to the subclip's In");
     // slip stays inside the subclip too
     trim(&mut s, "out", -8);
-    s.execute("timeline.slip", json!({"clip": c, "deltaFrames": -20})).unwrap();
+    s.execute("timeline.slip", json!({"clip": c, "delta": s.sequence_rate().tick_of(-20).0})).unwrap();
     assert_eq!(r24.frame_at(clip(&s, c).source_in), 24);
-    s.execute("timeline.slip", json!({"clip": c, "deltaFrames": 20})).unwrap();
+    s.execute("timeline.slip", json!({"clip": c, "delta": s.sequence_rate().tick_of(20).0})).unwrap();
     assert_eq!(r24.frame_at(clip(&s, c).source_in), 32, "In + 40 frames used = the subclip's Out");
     // without the restriction the master clip's media is the limit (and the monitor shows it all,
     // with the subclip's range as In / Out)
     s.execute("project.select", json!({"items": [sub.0]})).unwrap();
     s.execute("clip.editSubclip", json!({"restrictTrims": false})).unwrap();
-    s.execute("timeline.slip", json!({"clip": c, "deltaFrames": -20})).unwrap();
+    s.execute("timeline.slip", json!({"clip": c, "delta": s.sequence_rate().tick_of(-20).0})).unwrap();
     assert_eq!(r24.frame_at(clip(&s, c).source_in), 12);
     let v = s.execute("source.inspect", json!({})).unwrap();
     assert_eq!((v["start"].as_i64(), v["markIn"].as_i64(), v["markOut"].as_i64()), (Some(0), Some(f(24).0), Some(f(71).0)));
@@ -1170,7 +1170,7 @@ fn n40_compound_history_retains_a_complete_step_and_the_previous_history_at_capa
         let mut s = Session::default();
         s.execute("file.newProject", json!({})).unwrap();
         s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24})).unwrap();
-        let item = s.execute("item.newColorMatte", json!({"seconds": 0.25})).unwrap()["item"].clone();
+        let item = s.execute("item.newColorMatte", json!({"duration": {"seconds": 0.25}})).unwrap()["item"].clone();
         s.history.limit = limit;
         for n in 0..limit + 5 {
             s.execute("clip.rename", json!({"item": item, "name": format!("Take {n}")})).unwrap();
@@ -1194,8 +1194,8 @@ fn n41_failed_automatic_placement_restores_project_state_and_history_at_capacity
     let mut s = Session::default();
     s.execute("file.newProject", json!({})).unwrap();
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "audio": 1})).unwrap();
-    let item = s.execute("item.newColorMatte", json!({"seconds": 0.5})).unwrap()["item"].clone();
-    s.execute("timeline.place", json!({"item": item, "seconds": 0})).unwrap();
+    let item = s.execute("item.newColorMatte", json!({"duration": {"seconds": 0.5}})).unwrap()["item"].clone();
+    s.execute("timeline.place", json!({"item": item, "time": {"seconds": 0}})).unwrap();
     s.history.limit = 2;
     for n in 0..3 {
         s.execute("clip.rename", json!({"item": item, "name": format!("Take {n}")})).unwrap();
@@ -1204,7 +1204,7 @@ fn n41_failed_automatic_placement_restores_project_state_and_history_at_capacity
     let state = serde_json::to_value(&s.state).unwrap();
     let undo = serde_json::to_value(&s.history.undo).unwrap();
     let counters = (s.history.pushed, s.history.dropped);
-    assert!(s.execute("clip.automateToSequence", json!({"items": [item], "ignoreVideo": true, "overlapFrames": 0})).is_err());
+    assert!(s.execute("clip.automateToSequence", json!({"items": [item], "ignoreVideo": true, "overlap": 0})).is_err());
     assert_eq!(serde_json::to_vec(&s.project).unwrap(), project);
     assert_eq!(serde_json::to_value(&s.state).unwrap(), state);
     assert_eq!(serde_json::to_value(&s.history.undo).unwrap(), undo);
@@ -1217,7 +1217,7 @@ fn n46_failed_sequence_from_clips_restores_content_context_and_history() {
         let mut s = Session::default();
         s.execute("sequence.new", json!({"name": "Empty source", "width": 64, "height": 36, "fps": 24})).unwrap();
         let empty = s.state.active_sequence.unwrap();
-        let item = s.execute("item.newColorMatte", json!({"seconds": 0.5})).unwrap()["item"].clone();
+        let item = s.execute("item.newColorMatte", json!({"duration": {"seconds": 0.5}})).unwrap()["item"].clone();
         s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
         for n in 0..prior_edits {
             s.execute("clip.rename", json!({"item": item, "name": format!("Take {n}")})).unwrap();
@@ -1250,13 +1250,13 @@ fn n42_consolidation_preserves_distinct_media_formats_and_subclip_picture() {
     for (width, height, fps) in [(128, 72, 24), (64, 36, 60)] {
         let mut s = Session::default();
         s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
-        let first = s.execute("item.newColorMatte", json!({"color": "#ff0000", "seconds": 1})).unwrap()["item"].clone();
+        let first = s.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 1}})).unwrap()["item"].clone();
         s.execute("sequence.new", json!({"width": width, "height": height, "fps": fps, "video": 1, "audio": 0})).unwrap();
-        let second = s.execute("item.newColorMatte", json!({"color": "#ff0000", "seconds": 1})).unwrap()["item"].clone();
+        let second = s.execute("item.newColorMatte", json!({"color": "#ff0000", "duration": {"seconds": 1}})).unwrap()["item"].clone();
         s.execute("project.select", json!({"items": [second]})).unwrap();
         let duplicate = s.execute("edit.duplicate", json!({})).unwrap()["items"][0].clone();
         let subclip = s.execute("clip.makeSubclip", json!({"item": duplicate, "startFrame": 3, "endFrame": 9})).unwrap()["item"].clone();
-        s.execute("timeline.place", json!({"item": subclip, "seconds": 0})).unwrap();
+        s.execute("timeline.place", json!({"item": subclip, "time": {"seconds": 0}})).unwrap();
         let before = crate::media_test_util::frame_rgba(&mut s, 2, 1.0);
         assert!(before.2.as_chunks::<4>().0.iter().all(|p| *p == [255, 0, 0, 255]));
         let result = s.execute("edit.consolidateDuplicates", json!({})).unwrap();
@@ -1278,9 +1278,12 @@ fn n43_repeated_cross_rate_paste_does_not_trim_the_preceding_linked_copy() {
     for command in ["edit.paste", "edit.pasteInsert"] {
         let mut s = Session::default();
         s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1})).unwrap();
-        let item = s.execute("item.newBarsAndTone", json!({"seconds": 2})).unwrap()["item"].clone();
+        let item = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 2}})).unwrap()["item"].clone();
         let ids = s
-            .execute("timeline.place", json!({"item": item, "seconds": 0, "sourceIn": TICKS_PER_SECOND / 2, "duration": TICKS_PER_SECOND / 2}))
+            .execute(
+                "timeline.place",
+                json!({"item": item, "time": {"seconds": 0}, "sourceIn": TICKS_PER_SECOND / 2, "duration": TICKS_PER_SECOND / 2}),
+            )
             .unwrap()["clips"]
             .clone();
         s.execute("timeline.select", json!({"clips": ids})).unwrap();
@@ -1313,8 +1316,9 @@ fn n44_cross_rate_paste_refuses_clips_that_cannot_occupy_a_destination_frame_ato
     let mut s = Session::default();
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 60, "video": 1, "audio": 1})).unwrap();
     let source = s.state.active_sequence.unwrap();
-    let item = s.execute("item.newBarsAndTone", json!({"seconds": 1})).unwrap()["item"].clone();
-    let ids = s.execute("timeline.place", json!({"item": item, "seconds": 0, "duration": 2 * TICKS_PER_SECOND / 60})).unwrap()["clips"].clone();
+    let item = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 1}})).unwrap()["item"].clone();
+    let ids =
+        s.execute("timeline.place", json!({"item": item, "time": {"seconds": 0}, "duration": 2 * TICKS_PER_SECOND / 60})).unwrap()["clips"].clone();
     s.execute("timeline.select", json!({"clips": ids})).unwrap();
     s.execute("sequence.addEdit", json!({"frame": 1})).unwrap();
     let clips: Vec<_> = s.active_sequence().unwrap().video_tracks[0].items.iter().map(|clip| clip.id.0).collect();
@@ -1343,7 +1347,7 @@ fn n44_cross_rate_paste_refuses_clips_that_cannot_occupy_a_destination_frame_ato
 fn n45_cross_rate_paste_quantizes_shared_boundaries_without_creating_gaps_or_overlaps() {
     let mut s = Session::default();
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1})).unwrap();
-    let item = s.execute("item.newBarsAndTone", json!({"seconds": 2})).unwrap()["item"].clone();
+    let item = s.execute("item.newBarsAndTone", json!({"duration": {"seconds": 2}})).unwrap()["item"].clone();
     for time in [0, TICKS_PER_SECOND / 2] {
         s.execute("timeline.place", json!({"item": item, "time": time, "sourceIn": time, "duration": TICKS_PER_SECOND / 2})).unwrap();
     }

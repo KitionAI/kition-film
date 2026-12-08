@@ -66,11 +66,11 @@ fn seed(row: &str) -> Vec<u8> {
         doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","frames":6})).unwrap();
     }
     for t in [1.5, 4.5, 8.5] {
-        doc.execute("marker.add", json!({"seconds":t,"name":format!("M{t}")})).unwrap();
-        doc.execute("caption.add", json!({"seconds":t-0.5,"durationSeconds":1,"text":format!("C{t}")})).unwrap();
+        doc.execute("marker.add", json!({"time":{"seconds": t},"name":format!("M{t}")})).unwrap();
+        doc.execute("caption.add", json!({"time":{"seconds": t-0.5},"duration":{"seconds": 1},"text":format!("C{t}")})).unwrap();
     }
-    doc.execute("marker.markIn", json!({"seconds":4})).unwrap();
-    doc.execute("marker.markOut", json!({"seconds":5})).unwrap();
+    doc.execute("marker.markIn", json!({"time":{"seconds": 4}})).unwrap();
+    doc.execute("marker.markOut", json!({"time":{"seconds": 5}})).unwrap();
     let mut loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     let id = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     // An empty track above the addressed track makes insertion/removal-above meaningful.
@@ -192,14 +192,14 @@ fn step(row: &str, q: &Value) -> Value {
     match row {
         "clip-id" => command("timeline.slip", json!({"clip":clip,"deltaFrames":1})),
         "clip-id-local" => command("clip.rename", json!({"clip":clip,"name":"Mine"})),
-        "clip-time" => command("timeline.razor", json!({"track":"V2","seconds":4.5})),
+        "clip-time" => command("timeline.razor", json!({"track":"V2","time":{"seconds": 4.5}})),
         "point-insert" | "point-overwrite" => {
-            command("timeline.place", json!({"item":item,"track":"V2","seconds":4.5,"duration":SECOND/4,"insert":row=="point-insert"}))
+            command("timeline.place", json!({"item":item,"track":"V2","time":{"seconds": 4.5},"duration":SECOND/4,"insert":row=="point-insert"}))
         }
         "point-automate" => {
             json!({"command":"clip.automateToSequence","at":{"time":4.5},"params":{"items":[item],"method":"overwrite","videoTransition":false,"audioTransition":false}})
         }
-        "point-marker" => command("marker.add", json!({"seconds":4.5,"name":"Mine"})),
+        "point-marker" => command("marker.add", json!({"time":{"seconds": 4.5},"name":"Mine"})),
         "range-lift" => command("sequence.lift", json!({})),
         "range-extract" => command("sequence.extract", json!({})),
         "caption-id" => command("caption.setText", json!({"caption":q["captionTracks"][0]["captions"][1]["id"],"text":"Mine"})),
@@ -1049,7 +1049,7 @@ fn merged(row: &str, kind: &str, basis: &[u8], theirs: &[u8], result: &[u8]) -> 
             let added = markers.remove(mine);
             // Where the same marker lands when added to the agent's own document (on a frame).
             let mut alone = FilmDocument::open(FILE, basis).unwrap();
-            alone.execute("marker.add", json!({"seconds":4.5,"name":"Mine"})).unwrap();
+            alone.execute("marker.add", json!({"time":{"seconds": 4.5},"name":"Mine"})).unwrap();
             let at = sequence_of(&alone.save(None).unwrap()).markers.iter().find(|m| m.name == "Mine").unwrap().start.0;
             same("marker time", &at, &added.start.0)?;
             same("markers", &theirs.markers, &markers)?;

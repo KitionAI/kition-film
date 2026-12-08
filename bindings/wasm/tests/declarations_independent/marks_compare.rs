@@ -124,7 +124,7 @@ fn source_fields(project: &Project, source: u64, mark_in: bool, mark_out: bool) 
 #[test]
 fn mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let media = doc.execute("item.newColorMatte", json!({"seconds":3})).unwrap()["item"].as_u64().unwrap();
+    let media = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 3}})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
     let subclip = doc.execute("clip.makeSubclip", json!({"item":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
@@ -188,9 +188,9 @@ fn mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides() {
                 (json!({}), 0, false, false),
                 (json!({"time":1}), 1, false, false),
                 (json!({"frame":1}), sequence.settings.frame_rate.tick_of(1).0, true, false),
-                (json!({"seconds":0.5}), 127_008_000_000, false, false),
+                (json!({"time":{"seconds": 0.5}}), 127_008_000_000, false, false),
                 (json!({"timecode":"00:00:00:01"}), sequence.settings.frame_rate.tick_of(1).0, true, true),
-                (json!({"time":1,"frame":9,"seconds":2,"timecode":"00:00:00:08"}), 1, false, false),
+                (json!({"time":1,"frame":9,"timecode":"00:00:00:08"}), 1, false, false),
             ] {
                 if (!timed && params != json!({}))
                     || (!program && params.get("frame").is_some() && !split)

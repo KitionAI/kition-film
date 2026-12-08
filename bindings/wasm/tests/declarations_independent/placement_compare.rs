@@ -244,15 +244,15 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
 fn placements_compare_named_default_auto_source_and_automation_layouts() {
     let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let item = doc.execute("item.newBarsAndTone", json!({"seconds":1})).unwrap()["item"].as_u64().unwrap();
+    let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
     let sub =
         doc.execute("clip.makeSubclip", json!({"item":item,"start":0,"end":kition_film_time::TICKS_PER_SECOND})).unwrap()["item"].as_u64().unwrap();
-    doc.execute("timeline.place", json!({"item":item,"track":"V1","audioTrack":"A1","seconds":4})).unwrap();
+    doc.execute("timeline.place", json!({"item":item,"track":"V1","audioTrack":"A1","time":{"seconds": 4}})).unwrap();
     doc.execute("marker.add", json!({"time":0})).unwrap();
-    doc.execute("marker.add", json!({"seconds":2})).unwrap();
+    doc.execute("marker.add", json!({"time":{"seconds": 2}})).unwrap();
     // A sync-locked caption track an insert shifts, and a locked one it does not.
     let shifted = doc.execute("caption.newTrack", json!({"name":"Shifted"})).unwrap()["track"].as_u64().unwrap();
-    doc.execute("caption.add", json!({"track":shifted,"seconds":6,"text":"after"})).unwrap();
+    doc.execute("caption.add", json!({"track":shifted,"time":{"seconds": 6},"text":"after"})).unwrap();
     let kept = doc.execute("caption.newTrack", json!({"name":"Kept"})).unwrap()["track"].as_u64().unwrap();
     doc.execute("caption.setTrack", json!({"track":kept,"locked":true})).unwrap();
     for marked in [false, true] {

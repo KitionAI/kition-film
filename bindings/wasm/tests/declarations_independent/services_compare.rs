@@ -59,8 +59,8 @@ pub fn more(_: &str) -> Vec<&'static str> {
 #[test]
 fn local_service_paths_compare_all_parameter_families_without_document_holds() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"seconds":1})).unwrap()["item"].clone();
-    doc.execute("timeline.place", json!({"item":item,"track":"V1","seconds":0})).unwrap();
+    let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
+    doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 0}})).unwrap();
     let specs = doc.commands();
     for &(command, path) in PATHS {
         assert!(compared_path(command, path), "review expired: {command}/{path}");
@@ -103,8 +103,11 @@ fn service_mode_captures_shortcuts_queue_and_export_favorites() {
     doc.execute("export.presets.save", json!({"name":"Working","settings":{"width":64,"height":36}})).unwrap();
     doc.execute("export.presets.favorite", json!({"name":"Working","favorite":true})).unwrap();
     assert_ne!(doc.editor_state()["mode"]["exportFavorites"], before["exportFavorites"]);
-    doc.execute("export.queue.add", json!({"path":"out.mp4","preset":"Working","timeSpans":[{"mode":"custom","startSeconds":0,"endSeconds":1}]}))
-        .unwrap();
+    doc.execute(
+        "export.queue.add",
+        json!({"path":"out.mp4","preset":"Working","timeSpans":[{"mode":"custom","start":{"seconds": 0},"end":{"seconds": 1}}]}),
+    )
+    .unwrap();
     let queued = doc.editor_state()["mode"]["exportQueue"].clone();
     assert_eq!(queued["items"].as_array().unwrap().len(), 1);
     let id = queued["items"][0]["id"].clone();
