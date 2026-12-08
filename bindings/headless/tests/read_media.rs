@@ -90,8 +90,8 @@ async fn metadata_log_patch_holds_the_resolved_source_field_for_clip_and_item() 
             let (sequence, basis) = f.inspect().await;
             let clip = sequence["video"][0]["items"][0]["clip"].as_u64().unwrap();
             let item = sequence["video"][0]["items"][0]["item"].as_u64().unwrap();
-            f.colleague(&[("metadata.set", json!({"item":item,"field":if description {"Description"} else {"Scene"},"value":"theirs"}))]);
-            let mut params = json!({"field":"Description","value":"mine"});
+            f.colleague(&[("metadata.set", json!({"item":item,"field":if description {"description"} else {"scene"},"value":"theirs"}))]);
+            let mut params = json!({"field":"description","value":"mine"});
             params[if via_clip { "clip" } else { "item" }] = json!(if via_clip { clip } else { item });
             let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":params}]})).await;
             if description {

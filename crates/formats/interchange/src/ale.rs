@@ -49,8 +49,10 @@ impl AleDoc {
     }
 }
 
-/// Metadata columns written after the standard ones (from the items' metadata fields).
-const EXTRA: [&str; 6] = ["Description", "Scene", "Take", "Shot", "Log Note", "Comment"];
+/// Metadata columns written after the standard ones: (the file's column, the item's metadata
+/// field). `Take` is no built-in field: a field a person named so.
+const EXTRA: [(&str, &str); 6] =
+    [("Description", "description"), ("Scene", "scene"), ("Take", "Take"), ("Shot", "shot"), ("Log Note", "logNote"), ("Comment", "comment")];
 
 fn clean(s: &str) -> String {
     s.replace(['\t', '\r', '\n'], " ")
@@ -95,7 +97,7 @@ pub fn export_items(p: &Project, items: &[ItemId]) -> AleDoc {
         ("FPS".to_string(), fps_text(rate)),
     ];
     let mut columns: Vec<String> = ["Name", "Tracks", "Start", "End", "Tape", "Source File"].iter().map(|s| s.to_string()).collect();
-    columns.extend(EXTRA.iter().map(|s| s.to_string()));
+    columns.extend(EXTRA.iter().map(|(column, _)| column.to_string()));
     let mut rows = Vec::new();
     for id in rows_src {
         let (Some(it), Some((m, start, dur))) = (p.item(id), media_of(id)) else { continue };
@@ -114,16 +116,16 @@ pub fn export_items(p: &Project, items: &[ItemId]) -> AleDoc {
             MediaRef::File { path } => path.clone(),
             MediaRef::Generator(_) => String::new(),
         };
-        let meta = |k: &str| it.metadata.iter().find(|(x, _)| x.eq_ignore_ascii_case(k)).map(|(_, v)| clean(v)).unwrap_or_default();
+        let meta = |k: &str| it.metadata.get(k).map(|v| clean(v)).unwrap_or_default();
         let mut row = vec![
             clean(&it.name),
             tracks,
             format_timecode_frames(a, rate, false),
             format_timecode_frames(b.max(a + 1), rate, false),
-            meta("Tape Name"),
+            meta("tapeName"),
             clean(&path),
         ];
-        row.extend(EXTRA.iter().map(|k| meta(k)));
+        row.extend(EXTRA.iter().map(|(_, k)| meta(k)));
         rows.push(row);
     }
     AleDoc { heading, columns, rows }
@@ -250,8 +252,8 @@ mod tests {
         let mut p = Project::new("ALE");
         let r = FrameRate::FPS_23_976;
         let a = media(&mut p, "Beach\tWide.mp4", r, 10, Some(86_400), 2);
-        p.item_mut(a).unwrap().metadata.insert("Scene".into(), "4".into());
-        p.item_mut(a).unwrap().metadata.insert("Tape Name".into(), "A001".into());
+        p.item_mut(a).unwrap().metadata.insert("scene".into(), "4".into());
+        p.item_mut(a).unwrap().metadata.insert("tapeName".into(), "A001".into());
         let sub = p.add_item(
             "Beach Sub",
             Label::Iris,

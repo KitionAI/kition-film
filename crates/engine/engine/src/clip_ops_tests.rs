@@ -446,7 +446,7 @@ fn new_sequence_from_clip_bin_from_selection_and_offline_file() {
     assert!(m.offline && !m.info.has_audio() && m.info.video.is_some());
     assert_eq!(m.info.duration, s.sequence_rate().snap_nearest(Tick(4 * TICKS_PER_SECOND)));
     assert_eq!(m.info.start_timecode, Some(3600 * 24));
-    assert_eq!(it.metadata["Tape Name"], "A001");
+    assert_eq!(it.metadata["tapeName"], "A001");
     assert!(s.execute("item.newOfflineFile", json!({"video": false, "audio": false})).is_err());
 }
 
@@ -570,7 +570,7 @@ fn modify_timecode_and_reset() {
     let m = s.project.item(ocean).unwrap();
     let rate = m.as_media().unwrap().frame_rate();
     assert_eq!(r["startTimecode"], 3600 * rate.timecode_base());
-    assert_eq!(m.metadata["Tape Name"], "Reel 1");
+    assert_eq!(m.metadata["tapeName"], "Reel 1");
     s.execute("clip.setTimecode", json!({"reset": true})).unwrap();
     assert_eq!(s.project.item(ocean).unwrap().as_media().unwrap().info.start_timecode, None);
     assert!(s.execute("clip.setTimecode", json!({})).is_err());

@@ -491,9 +491,7 @@ fn camera_name(p: &Project, item: ItemId, mode: &str, n: usize) -> String {
         "track" | "tracks" | "trackname" | "trackNames" | "enumerate" => format!("Camera {n}"),
         "metadata" | "cameraAngle" | "label" => it
             .and_then(|i| {
-                ["Camera Angle", "Camera Label", "Camera", "camera", "cameraAngle"]
-                    .iter()
-                    .find_map(|k| i.metadata.get(*k).filter(|v| !v.is_empty()).cloned())
+                ["cameraAngle", "Camera Label", "Camera", "camera"].iter().find_map(|k| i.metadata.get(*k).filter(|v| !v.is_empty()).cloned())
             })
             .unwrap_or_else(clip),
         _ => clip(),
@@ -626,7 +624,7 @@ fn create_multicam(s: &mut Session, p: &Value) -> Result<Value> {
     let names_mode = str_p(p, "cameraNames").unwrap_or("clip").to_string();
     if names_mode == "metadata" {
         // cameras ordered by their Camera Angle metadata when present
-        let key = |c: &SyncClip| s.project.item(c.item).and_then(|i| i.metadata.get("Camera Angle").cloned());
+        let key = |c: &SyncClip| s.project.item(c.item).and_then(|i| i.metadata.get("cameraAngle").cloned());
         let mut v: Vec<(bool, Option<String>, SyncClip)> = clips.iter().map(|c| (!has_v(s, c), key(c), c.clone())).collect();
         v.sort_by_key(|a| (a.0, a.1.is_none(), a.1.clone()));
         clips = v.into_iter().map(|x| x.2).collect();

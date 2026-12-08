@@ -15,9 +15,9 @@ import { routeOf } from '../session/invoke.ts'
 import { createWorkspaceRoute } from '../workspace/route.ts'
 import { FILM_WORKSPACES } from '../workspace/presets.ts'
 
-const blank = { column: 'Name', operator: 'contains', text: '' }
+const blank = { column: 'name', operator: 'contains', text: '' }
 const answers = {
-  'project.find': { params: { scope: 'project', rows: [{ column: 'Media Type', operator: 'beginsWith', text: 'Aud' }, blank], matchAll: true, caseSensitive: false, in: 'all' }, info: {} },
+  'project.find': { params: { scope: 'project', rows: [{ column: 'mediaType', operator: 'beginsWith', text: 'Aud' }, blank], matchAll: true, caseSensitive: false, in: 'all' }, info: {} },
   'clip.automateToSequence': {
     params: { ordering: 'sort', placement: 'sequentially', method: 'insert', overlap: { frames: 30 }, still: { frames: 150 }, videoTransition: true, audioTransition: true, ignoreAudio: false, ignoreVideo: false },
     info: { sequence: 'Sequence 01' },
@@ -38,7 +38,7 @@ const ok = async (id, changes = [], ctx = context()) => dialogSteps(spec(id), se
 
 test("Find's two rows with Match Any send upstream's params; the Timeline sends only the first row", async () => {
   const [step] = await ok('project.find', [
-    ['row.0.column', 'Name'],
+    ['row.0.column', 'name'],
     ['row.0.operator', 'contains'],
     ['row.0.text', 'tone'],
     ['row.1.column', 'Label'],
@@ -52,7 +52,7 @@ test("Find's two rows with Match Any send upstream's params; the Timeline sends 
     params: {
       scope: 'project',
       rows: [
-        { column: 'Name', operator: 'contains', text: 'tone' },
+        { column: 'name', operator: 'contains', text: 'tone' },
         { column: 'Label', operator: 'matches', text: 'Iris' },
       ],
       matchAll: false,
@@ -61,7 +61,7 @@ test("Find's two rows with Match Any send upstream's params; the Timeline sends 
     },
   })
   const [timeline] = await ok('project.find', [['scope', 'timeline'], ['row.0.text', 'city'], ['in', 'markers']])
-  assert.deepEqual(timeline.params, { scope: 'timeline', rows: [{ column: 'Media Type', operator: 'beginsWith', text: 'city' }], matchAll: true, caseSensitive: false, in: 'markers' })
+  assert.deepEqual(timeline.params, { scope: 'timeline', rows: [{ column: 'mediaType', operator: 'beginsWith', text: 'city' }], matchAll: true, caseSensitive: false, in: 'markers' })
   // The Match radios show the draft's matchAll.
   const draft = setAll('project.find', await opened('project.find'), [['match', 'any']], context())
   assert.equal(draft.matchAll, false)
@@ -165,9 +165,9 @@ test('the Timeline highlights every clip and marker Find matched, where the copy
 test('Create Search Bin opens on the Project search, sends its name as upstream (an empty one too), and previews nothing without text', async () => {
   const ctx = context({ projectSearch: 'tone' })
   const draft = await opened('bin.addSearch', ctx)
-  assert.deepEqual(draft, { name: '', column: 'All', operator: 'contains', text: 'tone' })
-  assert.deepEqual(await ok('bin.addSearch', [['column', 'Media Type'], ['text', 'Audio']], ctx), [{ command: 'bin.addSearch', params: { name: '', column: 'Media Type', operator: 'contains', text: 'Audio' } }])
-  assert.deepEqual((await ok('bin.addSearch', [['name', 'Sounds']], ctx))[0].params, { name: 'Sounds', column: 'All', operator: 'contains', text: 'tone' })
+  assert.deepEqual(draft, { name: '', column: 'all', operator: 'contains', text: 'tone' })
+  assert.deepEqual(await ok('bin.addSearch', [['column', 'mediaType'], ['text', 'Audio']], ctx), [{ command: 'bin.addSearch', params: { name: '', column: 'mediaType', operator: 'contains', text: 'Audio' } }])
+  assert.deepEqual((await ok('bin.addSearch', [['name', 'Sounds']], ctx))[0].params, { name: 'Sounds', column: 'all', operator: 'contains', text: 'tone' })
   const empty = await opened('bin.addSearch', context())
   assert.deepEqual(previewSteps(spec('bin.addSearch'), empty, context()), [])
   assert.equal(dialogSteps(spec('bin.addSearch'), empty, context()).length, 1, "OK runs it, for the engine's error")

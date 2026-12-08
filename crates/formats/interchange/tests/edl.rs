@@ -95,7 +95,7 @@ fn expected_drop_frame_dissolves() {
     assert_eq!(s.markers[0].color, kition_film_project::Label::Rose);
     // media without a source file is offline with its reel as tape name
     let gm = p.item(g.item).unwrap();
-    assert_eq!(gm.metadata.get("Tape Name").map(String::as_str), Some("GULLS"));
+    assert_eq!(gm.metadata.get("tapeName").map(String::as_str), Some("GULLS"));
     assert!(gm.as_media().unwrap().offline);
 }
 

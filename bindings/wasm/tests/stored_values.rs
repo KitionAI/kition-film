@@ -408,7 +408,7 @@ fn every_stored_value() -> (Project, ClipId) {
 
     let file = project.items.values().find(|item| item.name == "a.mov").unwrap().id;
     let item = project.item_mut(file).unwrap();
-    item.metadata.insert("Description".into(), "The first take".into());
+    item.metadata.insert("description".into(), "The first take".into());
     item.split = SplitMarks { video_in: Some(Tick::ZERO), audio_out: Some(Tick(254_016_000_000)), ..SplitMarks::default() };
     let media = item.as_media_mut().unwrap();
     media.mark_out = Some(Tick(508_032_000_000));

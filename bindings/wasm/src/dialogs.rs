@@ -256,7 +256,7 @@ fn modify_timecode(s: &Session) -> Value {
         .map(|(it, m)| {
             (
                 format_timecode_frames(m.info.start_timecode.unwrap_or(0), m.frame_rate(), false),
-                it.metadata.get("Tape Name").cloned().unwrap_or_default(),
+                it.metadata.get("tapeName").cloned().unwrap_or_default(),
             )
         })
         .unwrap_or_else(|| ("00:00:00:00".into(), String::new()));
@@ -441,7 +441,7 @@ fn matte_color(s: &Session) -> Result<(Value, Value), String> {
 
 /// Find: the last project Find's rows (blank Name / contains rows otherwise), at least two.
 fn find(s: &Session) -> Value {
-    let blank = || json!({ "column": "Name", "operator": "contains", "text": "" });
+    let blank = || json!({ "column": "name", "operator": "contains", "text": "" });
     let mut rows: Vec<Value> = match &s.state.find {
         Some(f) if f.scope == "project" => {
             f.query.rows.iter().map(|r| json!({ "column": r.column, "operator": r.op.name(), "text": r.text })).collect()
@@ -921,14 +921,14 @@ mod tests {
     #[test]
     fn find_opens_on_the_last_project_find_padded_to_two_rows() {
         with_clips(|doc, _, _| {
-            let blank = json!({ "column": "Name", "operator": "contains", "text": "" });
+            let blank = json!({ "column": "name", "operator": "contains", "text": "" });
             let before = state(doc);
             let shown = doc.dialog_defaults("project.find").unwrap();
             assert_eq!(state(doc), before, "a read changes nothing");
             assert_eq!(shown["params"], json!({ "scope": "project", "rows": [blank, blank], "matchAll": true, "caseSensitive": false, "in": "all" }));
             assert_eq!(shown["info"], json!({}));
             // The last project Find's rows come back (upstream's `s.state.find`); its match and case do not.
-            let rows = json!([{ "column": "Name", "operator": "beginsWith", "text": "tone" }]);
+            let rows = json!([{ "column": "name", "operator": "beginsWith", "text": "tone" }]);
             doc.execute("project.find", json!({ "rows": rows, "matchAll": false, "caseSensitive": true })).unwrap();
             let shown = doc.dialog_defaults("project.find").unwrap();
             assert_eq!(shown["params"]["rows"], json!([rows[0], blank]));

@@ -111,8 +111,7 @@ fn search_bins_update_live() {
     let r = s.execute("project.searchBinItems", json!({"bin": bin})).unwrap();
     assert_eq!(r["items"].as_array().unwrap().len(), 2);
     // edit the query, rename, delete; all undoable
-    s.execute("project.editSearchBin", json!({"bin": bin, "name": "Movies", "column": "Media Type", "operator": "matches", "text": "movie"}))
-        .unwrap();
+    s.execute("project.editSearchBin", json!({"bin": bin, "name": "Movies", "column": "mediaType", "operator": "matches", "text": "movie"})).unwrap();
     let r = s.execute("project.searchBinItems", json!({"bin": bin})).unwrap();
     assert_eq!(r["name"], "Movies");
     assert_eq!(r["items"].as_array().unwrap().len(), 6, "the six demo scenes: {r}");
@@ -312,8 +311,8 @@ fn edit_original_update_metadata_and_clip_items() {
     // Update Metadata writes an XMP sidecar with the log fields
     let mut p = (*s.project).clone();
     let it = p.item_mut(items[0]).unwrap();
-    it.metadata.insert("Scene".into(), "12A".into());
-    it.metadata.insert("Log Note".into(), "best <take>".into());
+    it.metadata.insert("scene".into(), "12A".into());
+    it.metadata.insert("logNote".into(), "best <take>".into());
     s.project = std::sync::Arc::new(p);
     let r = s.execute("clip.updateMetadata", json!({})).unwrap();
     let side = dir.join("take.xmp");
@@ -345,8 +344,8 @@ fn edit_offline_sets_the_log_fields() {
     .unwrap();
     let it = s.project.item(id).unwrap();
     assert_eq!(it.name, "Take 7");
-    assert_eq!(it.metadata.get("Tape Name").map(String::as_str), Some("A007"));
-    assert_eq!(it.metadata.get("Log Note").map(String::as_str), Some("reshoot"));
+    assert_eq!(it.metadata.get("tapeName").map(String::as_str), Some("A007"));
+    assert_eq!(it.metadata.get("logNote").map(String::as_str), Some("reshoot"));
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.item(id).unwrap().name, "Missing Take");
 }

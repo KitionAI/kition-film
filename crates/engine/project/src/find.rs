@@ -3,7 +3,7 @@
 //!
 //! A query is evaluated against the text of a column of a project item ([`column_text`]): the
 //! name, label, media type, frame rate, duration, video / audio info, file path, or any metadata
-//! field (Description, Scene, Shot, Log Note, Tape Name…). `All` searches every column.
+//! field (`description`, `scene`, `shot`, `logNote`, `tapeName`…). `all` searches every column.
 
 use serde::{Deserialize, Serialize};
 
@@ -62,7 +62,7 @@ impl FindOp {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct FindRow {
-    /// A column name from [`COLUMNS`] or any metadata field; `All` searches every column.
+    /// A column key from [`COLUMNS`] or any metadata field's name; `all` searches every column.
     pub column: String,
     pub op: FindOp,
     pub text: String,
@@ -89,59 +89,62 @@ pub struct SearchBin {
     pub query: FindQuery,
 }
 
-/// The columns offered by the Find dialog, in its order (metadata fields after the built-ins).
+/// The columns offered by the Find dialog, by key, in its order: `all` (every column), the
+/// built-ins, then the built-in metadata fields (stored under these same keys). A metadata field a
+/// person adds is searched by its own name.
 pub const COLUMNS: [&str; 15] = [
-    "All",
-    "Name",
-    "Label",
-    "Media Type",
-    "Frame Rate",
-    "Media Duration",
-    "Video Info",
-    "Audio Info",
-    "File Path",
-    "Tape Name",
-    "Description",
-    "Comment",
-    "Log Note",
-    "Scene",
-    "Shot",
+    "all",
+    "name",
+    "label",
+    "mediaType",
+    "frameRate",
+    "mediaDuration",
+    "videoInfo",
+    "audioInfo",
+    "filePath",
+    "tapeName",
+    "description",
+    "comment",
+    "logNote",
+    "scene",
+    "shot",
 ];
 
-/// The text of one column of an item (empty when the item has no such value).
+/// The text of one column of an item (empty when the item has no such value): a built-in column
+/// by its key, else the metadata field of that name.
 pub fn column_text(p: &Project, it: &ProjectItem, column: &str) -> String {
     let media = match &it.kind {
         ItemKind::Media(m) => Some(m),
         ItemKind::Subclip { parent, .. } => p.item(*parent).and_then(|x| x.as_media()),
         _ => None,
     };
-    match column.to_ascii_lowercase().as_str() {
+    match column {
         "name" => it.name.clone(),
         "label" => it.label.word().to_string(),
-        "media type" | "type" => it.type_label().to_string(),
-        "frame rate" => {
+        "mediaType" => it.type_label().to_string(),
+        "frameRate" => {
             if it.has_video() {
                 format!("{} fps", it.frame_rate().label())
             } else {
                 String::new()
             }
         }
-        "media duration" | "duration" => {
+        "mediaDuration" => {
             let rate = it.frame_rate();
             kition_film_time::format_timecode_frames(rate.frame_at(it.duration()), rate, false)
         }
-        "video info" => media
+        "videoInfo" => media
             .and_then(|m| m.info.video.as_ref())
             .map(|v| format!("{} x {} ({:.4}) {}", v.width, v.height, v.par.0 as f64 / v.par.1.max(1) as f64, v.codec))
             .unwrap_or_default(),
-        "audio info" => {
+        "audioInfo" => {
             media.and_then(|m| m.info.audio()).map(|a| format!("{} Hz - {} ch {}", a.sample_rate, a.channels, a.codec)).unwrap_or_default()
         }
-        "file path" | "path" => match media.map(|m| &m.media) {
+        "filePath" => match media.map(|m| &m.media) {
             Some(MediaRef::File { path }) => path.clone(),
             _ => String::new(),
         },
-        _ => it.metadata.iter().find(|(k, _)| k.eq_ignore_ascii_case(column)).map(|(_, v)| v.clone()).unwrap_or_default(),
+        _ => it.metadata.get(column).cloned().unwrap_or_default(),
     }
 }
 
@@ -165,7 +168,7 @@ impl FindQuery {
     }
 
     fn row_matches(&self, p: &Project, it: &ProjectItem, r: &FindRow) -> bool {
-        if r.column.is_empty() || r.column.eq_ignore_ascii_case("all") {
+        if r.column.is_empty() || r.column == "all" {
             let mut texts: Vec<String> = COLUMNS[1..].iter().map(|c| column_text(p, it, c)).collect();
             texts.extend(it.metadata.values().cloned());
             // "does not contain": no column contains the text; otherwise one column is enough
@@ -210,8 +213,8 @@ mod tests {
         let st = crate::SequenceSettings::default();
         let a = p.new_sequence("Interview A", st.clone(), 1, 1, None);
         let b = p.new_sequence("B-Roll Beach", st, 1, 1, None);
-        p.item_mut(a).unwrap().metadata.insert("Scene".into(), "12".into());
-        p.item_mut(b).unwrap().metadata.insert("Log Note".into(), "sunset, waves".into());
+        p.item_mut(a).unwrap().metadata.insert("scene".into(), "12".into());
+        p.item_mut(b).unwrap().metadata.insert("logNote".into(), "sunset, waves".into());
         p.item_mut(b).unwrap().label = Label::Mango;
         (p, a, b)
     }
@@ -219,25 +222,25 @@ mod tests {
     #[test]
     fn operators_columns_and_match_modes() {
         let (p, a, b) = project();
-        assert_eq!(FindQuery::simple("Name", FindOp::Contains, "beach").find(&p), vec![b]);
-        assert_eq!(FindQuery::simple("Name", FindOp::BeginsWith, "inter").find(&p), vec![a]);
-        assert_eq!(FindQuery::simple("Name", FindOp::EndsWith, " a").find(&p), vec![a]);
-        assert_eq!(FindQuery::simple("Name", FindOp::Matches, "b-roll beach").find(&p), vec![b]);
-        assert!(FindQuery::simple("Name", FindOp::Matches, "b-roll").find(&p).is_empty());
-        assert_eq!(FindQuery::simple("Name", FindOp::DoesNotContain, "beach").find(&p), vec![a]);
-        assert_eq!(FindQuery::simple("Scene", FindOp::Matches, "12").find(&p), vec![a]);
-        assert_eq!(FindQuery::simple("Label", FindOp::Matches, "mango").find(&p), vec![b]);
-        assert_eq!(FindQuery::simple("All", FindOp::Contains, "waves").find(&p), vec![b]);
-        assert_eq!(FindQuery::simple("Media Type", FindOp::Matches, "sequence").find(&p), vec![a, b]);
+        assert_eq!(FindQuery::simple("name", FindOp::Contains, "beach").find(&p), vec![b]);
+        assert_eq!(FindQuery::simple("name", FindOp::BeginsWith, "inter").find(&p), vec![a]);
+        assert_eq!(FindQuery::simple("name", FindOp::EndsWith, " a").find(&p), vec![a]);
+        assert_eq!(FindQuery::simple("name", FindOp::Matches, "b-roll beach").find(&p), vec![b]);
+        assert!(FindQuery::simple("name", FindOp::Matches, "b-roll").find(&p).is_empty());
+        assert_eq!(FindQuery::simple("name", FindOp::DoesNotContain, "beach").find(&p), vec![a]);
+        assert_eq!(FindQuery::simple("scene", FindOp::Matches, "12").find(&p), vec![a]);
+        assert_eq!(FindQuery::simple("label", FindOp::Matches, "mango").find(&p), vec![b]);
+        assert_eq!(FindQuery::simple("all", FindOp::Contains, "waves").find(&p), vec![b]);
+        assert_eq!(FindQuery::simple("mediaType", FindOp::Matches, "sequence").find(&p), vec![a, b]);
         // case sensitivity
-        let mut q = FindQuery::simple("Name", FindOp::Contains, "beach");
+        let mut q = FindQuery::simple("name", FindOp::Contains, "beach");
         q.case_sensitive = true;
         assert!(q.find(&p).is_empty());
         // all vs any
         let mut q = FindQuery {
             rows: vec![
-                FindRow { column: "Name".into(), op: FindOp::Contains, text: "a".into() },
-                FindRow { column: "Scene".into(), op: FindOp::Matches, text: "12".into() },
+                FindRow { column: "name".into(), op: FindOp::Contains, text: "a".into() },
+                FindRow { column: "scene".into(), op: FindOp::Matches, text: "12".into() },
             ],
             match_all: true,
             case_sensitive: false,

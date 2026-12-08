@@ -28,54 +28,42 @@ fn metadata_edits_are_undoable_and_saved_in_the_project() {
     let id = first_media(&s);
     let name = s.project.item(id).unwrap().name.clone();
     let g = s.execute("metadata.get", json!({"item": id.0})).unwrap();
-    assert_eq!(field(&g, "Name")["value"], json!(name));
-    assert_eq!(field(&g, "Media Start")["editable"], json!(false));
-    assert_eq!(field(&g, "Description")["value"], json!(""));
-    for f in [
-        "Frame Rate",
-        "Media End",
-        "Media Duration",
-        "Video Info",
-        "Video Codec",
-        "Color Space",
-        "File Path",
-        "Scene",
-        "Shot",
-        "Log Note",
-        "Tape Name",
-    ] {
+    assert_eq!(field(&g, "name")["value"], json!(name));
+    assert_eq!(field(&g, "mediaStart")["editable"], json!(false));
+    assert_eq!(field(&g, "description")["value"], json!(""));
+    for f in ["frameRate", "mediaEnd", "mediaDuration", "videoInfo", "videoCodec", "colorSpace", "filePath", "scene", "shot", "logNote", "tapeName"] {
         field(&g, f);
     }
 
     let undo0 = s.history.undo.len();
-    s.execute("metadata.set", json!({"item": id.0, "field": "Description", "value": "Wide establishing shot"})).unwrap();
-    assert_eq!(s.project.item(id).unwrap().metadata["Description"], "Wide establishing shot");
+    s.execute("metadata.set", json!({"item": id.0, "field": "description", "value": "Wide establishing shot"})).unwrap();
+    assert_eq!(s.project.item(id).unwrap().metadata["description"], "Wide establishing shot");
     assert_eq!(s.history.undo.len(), undo0 + 1);
     assert_eq!(s.history.undo.last().unwrap().0, "Edit Metadata");
     // several fields in one step, including the name and the label
-    s.execute("metadata.set", json!({"item": id.0, "fields": {"Scene": "12", "Shot": "4B", "Name": "Hero Shot", "Label": "mango"}})).unwrap();
+    s.execute("metadata.set", json!({"item": id.0, "fields": {"scene": "12", "shot": "4B", "name": "Hero Shot", "label": "mango"}})).unwrap();
     assert_eq!(s.history.undo.len(), undo0 + 2);
     let it = s.project.item(id).unwrap();
-    assert_eq!((it.name.as_str(), it.label, it.metadata["Scene"].as_str(), it.metadata["Shot"].as_str()), ("Hero Shot", Label::Mango, "12", "4B"));
+    assert_eq!((it.name.as_str(), it.label, it.metadata["scene"].as_str(), it.metadata["shot"].as_str()), ("Hero Shot", Label::Mango, "12", "4B"));
     // the same value again is not a new undo step
-    s.execute("metadata.set", json!({"item": id.0, "field": "Scene", "value": "12"})).unwrap();
+    s.execute("metadata.set", json!({"item": id.0, "field": "scene", "value": "12"})).unwrap();
     assert_eq!(s.history.undo.len(), undo0 + 2);
     // undo / redo
     s.execute("edit.undo", json!({})).unwrap();
     let it = s.project.item(id).unwrap();
-    assert_eq!((it.name.as_str(), it.metadata.get("Scene")), (name.as_str(), None));
-    assert_eq!(it.metadata["Description"], "Wide establishing shot");
+    assert_eq!((it.name.as_str(), it.metadata.get("scene")), (name.as_str(), None));
+    assert_eq!(it.metadata["description"], "Wide establishing shot");
     s.execute("edit.redo", json!({})).unwrap();
     assert_eq!(s.project.item(id).unwrap().name, "Hero Shot");
     // an empty value removes the field
-    s.execute("metadata.set", json!({"item": id.0, "field": "Shot", "value": ""})).unwrap();
-    assert!(!s.project.item(id).unwrap().metadata.contains_key("Shot"));
+    s.execute("metadata.set", json!({"item": id.0, "field": "shot", "value": ""})).unwrap();
+    assert!(!s.project.item(id).unwrap().metadata.contains_key("shot"));
     // errors: read-only fields, bad labels, empty names; nothing changes
     let n = s.history.undo.len();
     for bad in [
-        json!({"field": "Media Start", "value": "01:00:00:00"}),
-        json!({"field": "Label", "value": "Plaid"}),
-        json!({"field": "Name", "value": " "}),
+        json!({"field": "mediaStart", "value": "01:00:00:00"}),
+        json!({"field": "label", "value": "Plaid"}),
+        json!({"field": "name", "value": " "}),
         json!({}),
     ] {
         let mut p = bad.clone();
@@ -86,7 +74,7 @@ fn metadata_edits_are_undoable_and_saved_in_the_project() {
     // saved in the project file and read back
     let bytes = kdm_model::file::encode(&s.project);
     let back = kdm_model::file::decode(&bytes).unwrap().project;
-    assert_eq!(back.item(id).unwrap().metadata["Scene"], "12");
+    assert_eq!(back.item(id).unwrap().metadata["scene"], "12");
 }
 
 #[test]
@@ -102,8 +90,8 @@ fn metadata_targets_follow_the_selection() {
     // a timeline clip by id
     let g = s.execute("metadata.get", json!({"clip": clip.id.0})).unwrap();
     assert_eq!(g["item"], json!(clip.item.0));
-    s.execute("metadata.set", json!({"clip": clip.id.0, "field": "Log Note", "value": "soft focus"})).unwrap();
-    assert_eq!(s.project.item(clip.item).unwrap().metadata["Log Note"], "soft focus");
+    s.execute("metadata.set", json!({"clip": clip.id.0, "field": "logNote", "value": "soft focus"})).unwrap();
+    assert_eq!(s.project.item(clip.item).unwrap().metadata["logNote"], "soft focus");
     // the Project panel selection wins
     let other = first_media(&s);
     s.state.project_selection = vec![other];

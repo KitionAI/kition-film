@@ -709,7 +709,7 @@ pub fn description(id: &str) -> &'static str {
         "mediaCache.clean" => "Deletes media cache files no longer used by open projects, or `all` of them.",
         "mediaCache.info" => "Reads the media cache: folder, size, and file counts (peaks, conformed audio, previews).",
         "metadata.get" => {
-            "Reads the metadata fields of project `item` or timeline `clip`'s source (Name, Label, Description, Scene, Shot, Log Note…)."
+            "Reads the metadata fields of project `item` or timeline `clip`'s source (by key: name, label, description, scene, shot, logNote…; each with its section, clip or file)."
         }
         "metadata.set" => {
             "Sets metadata `field` to `value` (or several `fields`) on project `item` or `clip`'s source; one undo step. Name renames the item and Label sets its color label."

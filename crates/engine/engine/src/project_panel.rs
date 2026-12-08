@@ -264,18 +264,9 @@ pub const BUILTIN_COLUMNS: [&str; 36] = [
     "cameraAngle",
 ];
 
-/// The built-in columns that show a metadata field of the item: (column key, the field's name).
-pub const METADATA_COLUMNS: [(&str, &str); 9] = [
-    ("good", "Good"),
-    ("description", "Description"),
-    ("scene", "Scene"),
-    ("shot", "Shot"),
-    ("logNote", "Log Note"),
-    ("comment", "Comment"),
-    ("tapeName", "Tape Name"),
-    ("client", "Client"),
-    ("cameraAngle", "Camera Angle"),
-];
+/// The built-in columns that show a metadata field of the item; the field is stored under the
+/// column's key.
+pub const METADATA_COLUMNS: [&str; 9] = ["good", "description", "scene", "shot", "logNote", "comment", "tapeName", "client", "cameraAngle"];
 
 /// Metadata keys Kition Film uses for its own bookkeeping (not offered as columns).
 pub const INTERNAL_KEYS: [&str; 3] = [FREEFORM_POS, FREEFORM_STACK, crate::keyboard::POSTER_FRAME_KEY];
@@ -305,7 +296,7 @@ pub fn all_columns(p: &Project) -> Vec<String> {
     let mut extra: Vec<String> = Vec::new();
     for it in p.items.values() {
         for k in it.metadata.keys() {
-            let builtin = v.iter().any(|c| c == k) || METADATA_COLUMNS.iter().any(|(_, field)| field.eq_ignore_ascii_case(k));
+            let builtin = v.iter().any(|c| c == k);
             if !is_internal_key(k) && !builtin && !extra.contains(k) {
                 extra.push(k.clone());
             }
@@ -450,10 +441,7 @@ pub fn cell(p: &Project, it: &ProjectItem, column: &str) -> (String, SortKey) {
             None => (String::new(), SortKey::Num(-1.0)),
         },
         "dateCreated" => (it.created.to_string(), SortKey::Num(it.created as f64)),
-        _ => {
-            let field = METADATA_COLUMNS.iter().find(|(key, _)| *key == column).map_or(column, |(_, field)| field);
-            text(it.metadata.iter().find(|(k, _)| k.eq_ignore_ascii_case(field)).map(|(_, v)| v.clone()).unwrap_or_default())
-        }
+        _ => text(it.metadata.get(column).cloned().unwrap_or_default()),
     }
 }
 

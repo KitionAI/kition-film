@@ -53,11 +53,10 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             let mut fields = vec!["kind", "name", "props.common.label"];
             if matches!(params.get("cameraNames").and_then(Value::as_str), Some("metadata" | "cameraAngle" | "label")) {
                 fields.extend([
-                    "props.common.metadata.Camera Angle",
+                    "props.common.metadata.cameraAngle",
                     "props.common.metadata.Camera Label",
                     "props.common.metadata.Camera",
                     "props.common.metadata.camera",
-                    "props.common.metadata.cameraAngle",
                 ]);
             }
             answer.premises.push(Premise::on(json!(id.0)).fields(fields).positions(Vec::<String>::new()));

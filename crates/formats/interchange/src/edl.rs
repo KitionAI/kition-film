@@ -331,7 +331,7 @@ impl Ctx<'_> {
         let path = resolve_path(&name, self.opts.base_dir.as_deref());
         let id = self.b.file_media(&key, &name, &path, &spec, None);
         if let Some(m) = self.b.p.item_mut(id) {
-            m.metadata.insert("Tape Name".into(), reel.to_string());
+            m.metadata.insert("tapeName".into(), reel.to_string());
             if let Some(mc) = m.as_media_mut() {
                 mc.offline = true;
             }
@@ -647,7 +647,7 @@ impl Exp<'_> {
                 ReelMode::Ax => "AX".to_string(),
                 ReelMode::ClipName => sanitize_reel(&self.p.item(item).map(|i| i.name.clone()).unwrap_or_default(), max),
                 ReelMode::FileName => {
-                    let tape = self.p.item(item).and_then(|i| i.metadata.get("Tape Name")).cloned();
+                    let tape = self.p.item(item).and_then(|i| i.metadata.get("tapeName")).cloned();
                     let src = tape.unwrap_or_else(|| match item_path(self.p, base) {
                         Some(path) => file_stem(path).to_string(),
                         None => self.p.item(item).map(|i| i.name.clone()).unwrap_or_default(),

@@ -4,9 +4,10 @@
 import { engineDefaults } from './clip.ts'
 import { TICKS_PER_SECOND } from '../film.ts'
 import type { DialogContext, DialogSpec, Draft, FieldRow, Params } from './registry.ts'
+import { columnLabel } from '../panels/projectColumns.ts'
 
-/** The columns a Find row and a search bin search (engine `find::COLUMNS`, in its order). */
-export const FIND_COLUMNS = ['All', 'Name', 'Label', 'Media Type', 'Frame Rate', 'Media Duration', 'Video Info', 'Audio Info', 'File Path', 'Tape Name', 'Description', 'Comment', 'Log Note', 'Scene', 'Shot'] as const
+/** The columns a Find row and a search bin search, by key (engine `find::COLUMNS`, in its order); `all` searches every column. */
+export const FIND_COLUMNS = ['all', 'name', 'label', 'mediaType', 'frameRate', 'mediaDuration', 'videoInfo', 'audioInfo', 'filePath', 'tapeName', 'description', 'comment', 'logNote', 'scene', 'shot'] as const
 /** Upstream's `FindOp::ALL`, `[name, label]`. */
 export const FIND_OPERATORS = [
   ['contains', 'Contains'],
@@ -15,15 +16,15 @@ export const FIND_OPERATORS = [
   ['endsWith', 'Ends With'],
   ['doesNotContain', 'Does Not Contain'],
 ] as const
-const COLUMN_OPTIONS = FIND_COLUMNS.map((column) => [column, column] as const)
+const COLUMN_OPTIONS = FIND_COLUMNS.map((column) => [column, column === 'all' ? 'All' : columnLabel(column)] as const)
 
 type FindRow = { column: string; operator: string; text: string }
-const BLANK: FindRow = { column: 'Name', operator: 'contains', text: '' }
+const BLANK: FindRow = { column: 'name', operator: 'contains', text: '' }
 
 /** A Find draft's two rows (upstream pads them to two). */
 export function findRows(draft: Draft): FindRow[] {
   const listed = Array.isArray(draft.rows) ? (draft.rows as Array<Partial<FindRow> | null>) : []
-  const rows = listed.map((row) => ({ column: String(row?.column ?? 'Name'), operator: String(row?.operator ?? 'contains'), text: String(row?.text ?? '') }))
+  const rows = listed.map((row) => ({ column: String(row?.column ?? 'name'), operator: String(row?.operator ?? 'contains'), text: String(row?.text ?? '') }))
   while (rows.length < 2) rows.push({ ...BLANK })
   return rows
 }
@@ -179,9 +180,9 @@ const newSearchBin: DialogSpec = {
   ],
   // What it makes follows the draft and the document only.
   dependsOn: () => null,
-  defaults: (ctx) => ({ name: '', column: 'All', operator: 'contains', text: ctx.projectSearch ?? '' }),
+  defaults: (ctx) => ({ name: '', column: 'all', operator: 'contains', text: ctx.projectSearch ?? '' }),
   // Upstream's run() sends the draft as it is, an empty name too.
-  toParams: (draft): Params => ({ name: String(draft.name ?? ''), column: String(draft.column ?? 'All'), operator: String(draft.operator ?? 'contains'), text: String(draft.text ?? '') }),
+  toParams: (draft): Params => ({ name: String(draft.name ?? ''), column: String(draft.column ?? 'all'), operator: String(draft.operator ?? 'contains'), text: String(draft.text ?? '') }),
   // The engine refuses a search bin with no text ("enter text to search for"), which OK shows.
   previewable: (draft) => String(draft.text ?? '') !== '',
 }

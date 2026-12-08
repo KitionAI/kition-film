@@ -31,7 +31,7 @@ async fn source_selected_by_a_prior_step() {
             if related {
                 f.colleague(&[("project.setMarks", json!({"item":source,"markOut":SECOND/2}))]);
             } else {
-                f.colleague(&[("metadata.set", json!({"item":source,"field":"Description","value":"Unrelated"}))]);
+                f.colleague(&[("metadata.set", json!({"item":source,"field":"description","value":"Unrelated"}))]);
             }
             let result = f
                 .call(
@@ -113,7 +113,7 @@ async fn source_placement_holds_the_live_sources_marked_range() {
             let (q, basis) = f.inspect().await;
             f.colleague(&[(
                 if related { "project.setMarks" } else { "metadata.set" },
-                if related { json!({"item":source,"markOut":SECOND/2}) } else { json!({"item":source,"field":"Description","value":"Unrelated"}) },
+                if related { json!({"item":source,"markOut":SECOND/2}) } else { json!({"item":source,"field":"description","value":"Unrelated"}) },
             )]);
             let answer = f
                 .call(

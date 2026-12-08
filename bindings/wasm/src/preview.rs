@@ -658,7 +658,7 @@ mod tests {
             "clip.synchronize" => json!({ "method": "in", "clips": [ids.red, ids.blue] }),
             "project.find" => json!({ "text": "Color" }),
             "item.newColorMatte" => json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 5.0 } }),
-            "bin.addSearch" => json!({ "column": "Name", "operator": "contains", "text": "tone" }),
+            "bin.addSearch" => json!({ "column": "name", "operator": "contains", "text": "tone" }),
             "sequence.new" => json!({ "name": "Sequence 02" }),
             "file.replaceFonts" => json!({ "from": "Inter", "to": "Helvetica" }),
             "graphics.set" => json!({ "clip": ids.title, "layer": 0, "props": { "opacity": 50 } }),
@@ -1282,7 +1282,7 @@ mod tests {
 
             // a search bin is listed with the bins
             let made = diff_after(&doc, |copy| {
-                drop(copy.execute("bin.addSearch", json!({ "column": "Name", "operator": "contains", "text": "tone" })).unwrap())
+                drop(copy.execute("bin.addSearch", json!({ "column": "name", "operator": "contains", "text": "tone" })).unwrap())
             });
             assert_eq!(listed(&made, "bins", "added").len(), 1, "{made}");
 
@@ -1404,7 +1404,7 @@ mod tests {
             ] {
                 doc.preview_query(command, params).unwrap_or_else(|error| panic!("{command}: {error}"));
             }
-            let bin = doc.preview_begin("bin.addSearch", json!({ "column": "Name", "operator": "contains", "text": "tone" })).unwrap();
+            let bin = doc.preview_begin("bin.addSearch", json!({ "column": "name", "operator": "contains", "text": "tone" })).unwrap();
             let bin = bin["bin"].as_u64().or_else(|| bin["id"].as_u64()).unwrap_or_else(|| panic!("no bin in {bin}"));
             let found = doc.preview_query("project.searchBinItems", json!({ "bin": bin })).unwrap();
             assert!(found.to_string().contains(&ids.tone.to_string()), "{found}");

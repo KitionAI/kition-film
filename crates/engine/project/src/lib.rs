@@ -342,7 +342,8 @@ pub struct ProjectItem {
     pub name: String,
     pub label: Label,
     pub kind: ItemKind,
-    /// Free-form metadata (Description, Scene, Shot, Log Note…).
+    /// Free-form metadata: the built-in log fields by key (`description`, `scene`, `shot`, `logNote`,
+    /// `comment`, `tapeName`, `client`, `cameraAngle`, `good`), and fields a person adds by their own names.
     #[serde(default)]
     pub metadata: BTreeMap<String, String>,
     /// Import time counter (for "Date Created"/sorting), not wall clock.

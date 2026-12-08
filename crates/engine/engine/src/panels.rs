@@ -145,15 +145,18 @@ fn events_list(s: &mut Session, p: &Value) -> Result<Value> {
 
 // ------------------------------------------------------------------------------------ metadata
 
-/// The log fields the Metadata panel edits (stored in `ProjectItem::metadata`), in panel order.
-pub const LOG_FIELDS: [&str; 8] = ["Description", "Scene", "Shot", "Log Note", "Comment", "Tape Name", "Client", "Camera Angle"];
+/// The log fields the Metadata panel edits (stored in `ProjectItem::metadata` under these keys, the
+/// Project panel's column keys), in panel order.
+pub const LOG_FIELDS: [&str; 8] = ["description", "scene", "shot", "logNote", "comment", "tapeName", "client", "cameraAngle"];
 
 /// One Metadata panel row.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Field {
-    /// "Clip" or "File".
+    /// `clip` or `file`.
     pub section: &'static str,
+    /// A built-in field's key (the Project panel's column key where there is one), else the name
+    /// of a metadata field a person added. The editor shows a built-in's label.
     pub name: String,
     pub value: String,
     pub editable: bool,
@@ -192,11 +195,11 @@ pub fn metadata_fields(p: &Project, id: ItemId) -> Vec<Field> {
     };
     let mut out = Vec::new();
     let mut add = |section, name: &str, value: String, editable| out.push(Field { section, name: name.to_string(), value, editable });
-    add("Clip", "Name", it.name.clone(), true);
-    add("Clip", "Label", it.label.word().to_string(), true);
-    add("Clip", "Media Type", it.type_label().to_string(), false);
+    add("clip", "name", it.name.clone(), true);
+    add("clip", "label", it.label.word().to_string(), true);
+    add("clip", "mediaType", it.type_label().to_string(), false);
     let col = |c: &str| kition_film_project::find::column_text(p, it, c);
-    add("Clip", "Frame Rate", col("Frame Rate"), false);
+    add("clip", "frameRate", col("frameRate"), false);
     // media start / end / duration in the item's own timecode
     let start = media.and_then(|m| m.info.start_timecode).map(|f| rate.tick_of(f)).unwrap_or(Tick::ZERO);
     let (offset, dur) = match &it.kind {
@@ -204,41 +207,41 @@ pub fn metadata_fields(p: &Project, id: ItemId) -> Vec<Field> {
         _ => (Tick::ZERO, it.duration()),
     };
     let first = start + offset;
-    add("Clip", "Media Start", tc(first, rate), false);
+    add("clip", "mediaStart", tc(first, rate), false);
     let last = if dur > Tick::ZERO { first + dur - rate.frame_duration() } else { first };
-    add("Clip", "Media End", tc(last, rate), false);
-    add("Clip", "Media Duration", tc(dur, rate), false);
+    add("clip", "mediaEnd", tc(last, rate), false);
+    add("clip", "mediaDuration", tc(dur, rate), false);
     let marks = match &it.kind {
         ItemKind::Media(m) => (m.mark_in, m.mark_out),
         ItemKind::Sequence(q) => (q.mark_in, q.mark_out),
         _ => (None, None),
     };
     if let (Some(i), Some(o)) = marks {
-        add("Clip", "In Point", tc(start + i, rate), false);
-        add("Clip", "Out Point", tc(start + o - rate.frame_duration(), rate), false);
+        add("clip", "inPoint", tc(start + i, rate), false);
+        add("clip", "outPoint", tc(start + o - rate.frame_duration(), rate), false);
     }
     if let Some(v) = media.and_then(|m| m.info.video.as_ref()) {
-        add("Clip", "Video Info", format!("{} x {} ({:.4})", v.width, v.height, v.par.0 as f64 / v.par.1.max(1) as f64), false);
-        add("Clip", "Video Codec", v.codec.clone(), false);
+        add("clip", "videoInfo", format!("{} x {} ({:.4})", v.width, v.height, v.par.0 as f64 / v.par.1.max(1) as f64), false);
+        add("clip", "videoCodec", v.codec.clone(), false);
         let detected = kition_film_color::ColorSpace::from_info(&v.color);
         let cs = media.and_then(|m| m.interpret.color_space).unwrap_or(detected);
-        add("Clip", "Color Space", cs.label().to_string(), false);
+        add("clip", "colorSpace", cs.label().to_string(), false);
     }
     if let Some(a) = media.and_then(|m| m.info.audio()) {
-        add("Clip", "Audio Info", format!("{} Hz - {} ch", a.sample_rate, a.channels), false);
-        add("Clip", "Audio Codec", a.codec.clone(), false);
+        add("clip", "audioInfo", format!("{} Hz - {} ch", a.sample_rate, a.channels), false);
+        add("clip", "audioCodec", a.codec.clone(), false);
     }
     if let ItemKind::Sequence(q) = &it.kind {
-        add("Clip", "Video Info", format!("{} x {}", q.settings.width, q.settings.height), false);
-        add("Clip", "Color Space", q.settings.color.working.label().to_string(), false);
+        add("clip", "videoInfo", format!("{} x {}", q.settings.width, q.settings.height), false);
+        add("clip", "colorSpace", q.settings.color.working.label().to_string(), false);
     }
     for k in LOG_FIELDS {
-        add("Clip", k, it.metadata.get(k).cloned().unwrap_or_default(), true);
+        add("clip", k, it.metadata.get(k).cloned().unwrap_or_default(), true);
     }
     // other stored fields (from imports, Edit Offline, agents…)
     for (k, v) in &it.metadata {
         if !LOG_FIELDS.contains(&k.as_str()) && !crate::project_panel::is_freeform_key(k) {
-            add("Clip", k, v.clone(), true);
+            add("clip", k, v.clone(), true);
         }
     }
     if let Some(m) = media {
@@ -246,17 +249,17 @@ pub fn metadata_fields(p: &Project, id: ItemId) -> Vec<Field> {
             MediaRef::File { path } => path.clone(),
             other => format!("{other:?}"),
         };
-        add("File", "File Path", path, false);
-        add("File", "Format", m.info.container.clone(), false);
+        add("file", "filePath", path, false);
+        add("file", "format", m.info.container.clone(), false);
         if let Some(sz) = m.info.file_size {
-            add("File", "File Size", format_bytes(sz), false);
+            add("file", "fileSize", format_bytes(sz), false);
         }
         if let Some(v) = &m.info.video
             && let Some(b) = v.bitrate
         {
-            add("File", "Video Bitrate", format!("{:.2} Mbit/s", b as f64 / 1e6), false);
+            add("file", "videoBitrate", format!("{:.2} Mbit/s", b as f64 / 1e6), false);
         }
-        add("File", "Status", if m.offline { "Offline".into() } else { "Online".into() }, false);
+        add("file", "status", if m.offline { "Offline".into() } else { "Online".into() }, false);
     }
     out
 }
@@ -278,7 +281,7 @@ fn metadata_get(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// `metadata.set {item?, field, value}` or `{item?, fields: {name: value}}`: one undo step.
-/// Name renames the item, Label sets its label, every other name is a log field (an empty value
+/// `name` renames the item, `label` sets its label, every other key is a log field (an empty value
 /// removes it).
 fn metadata_set(s: &mut Session, p: &Value) -> Result<Value> {
     let id = metadata_target(s, p).ok_or_else(|| bad("metadata.set", "no item: pass `item` or `clip`, or select one"))?;
@@ -299,19 +302,19 @@ fn metadata_set(s: &mut Session, p: &Value) -> Result<Value> {
         if k.trim().is_empty() {
             return Err(bad("metadata.set", "empty field name"));
         }
-        if k.eq_ignore_ascii_case("label") && Label::from_word(v).is_none() {
+        if k == "label" && Label::from_word(v).is_none() {
             return Err(bad("metadata.set", format!("unknown label `{v}`: one of {}", Label::words())));
         }
-        if k.eq_ignore_ascii_case("name") && v.trim().is_empty() {
+        if k == "name" && v.trim().is_empty() {
             return Err(bad("metadata.set", "the name cannot be empty"));
         }
-        if metadata_fields(&s.project, id).iter().any(|f| f.name.eq_ignore_ascii_case(k) && !f.editable) {
+        if metadata_fields(&s.project, id).iter().any(|f| f.name == *k && !f.editable) {
             return Err(bad("metadata.set", format!("`{k}` is read-only")));
         }
     }
     let unchanged = {
         let it = s.project.item(id).ok_or_else(|| bad("metadata.set", "no such item"))?;
-        changes.iter().all(|(k, v)| match k.to_ascii_lowercase().as_str() {
+        changes.iter().all(|(k, v)| match k.as_str() {
             "name" => it.name == *v,
             "label" => Label::from_word(v) == Some(it.label),
             _ => it.metadata.get(k).map(String::as_str).unwrap_or("") == v.as_str(),
@@ -321,7 +324,7 @@ fn metadata_set(s: &mut Session, p: &Value) -> Result<Value> {
         s.edit("Edit Metadata", |pr, _| {
             let it = pr.item_mut(id).ok_or_else(|| bad("metadata.set", "no such item"))?;
             for (k, v) in &changes {
-                match k.to_ascii_lowercase().as_str() {
+                match k.as_str() {
                     "name" => it.name = v.trim().to_string(),
                     "label" => it.label = Label::from_word(v).unwrap_or(it.label),
                     _ if v.is_empty() => {
@@ -365,7 +368,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             label: "Edit Metadata",
             menu: &[],
             shortcut: None,
-            params: r#"{"item":id?,"clip":id?,"field":"Name|Label|Description|Scene|Shot|Log Note|Comment|Tape Name|Client|Camera Angle|…","value":str} | {"item":id?,"fields":{name:str}}"#,
+            params: r#"{"item":id?,"clip":id?,"field":"name|label|description|scene|shot|logNote|comment|tapeName|client|cameraAngle|a field of your own","value":str} | {"item":id?,"fields":{name:str}}"#,
             enabled: always,
             run: metadata_set,
             journal: true,

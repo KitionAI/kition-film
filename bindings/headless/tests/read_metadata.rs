@@ -70,7 +70,7 @@ async fn a_subclips_parent_decides_whether_a_metadata_field_is_editable() {
             }
         });
         let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":sub,"field":"Video Codec","value":"Mine"}}]}))
+            .call("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":sub,"field":"videoCodec","value":"Mine"}}]}))
             .await;
         if related {
             assert_eq!(answer.expect_err("a parent video stream makes Video Codec read-only")["error"]["code"], "conflict");
@@ -102,7 +102,7 @@ async fn metadata_editability_holds_the_predicate_instead_of_its_unused_values()
                 panic!("fixture is a subclip");
             }
         });
-        let (item, field) = if change == "mark-value" { (parent, "In Point") } else { (sub, "Video Codec") };
+        let (item, field) = if change == "mark-value" { (parent, "inPoint") } else { (sub, "videoCodec") };
         f.ok("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":item,"field":field,"value":"Mine"}}]})).await;
         f.shutdown().await;
     }

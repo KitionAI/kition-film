@@ -103,8 +103,7 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Option<kit
         .values()
         .filter(|item| !matches!(item.kind, ItemKind::Graphic { .. }))
         .map(|item| {
-            let columns: BTreeSet<_> =
-                COLUMNS[1..].iter().copied().chain(["type", "duration", "path"]).chain(item.metadata.keys().map(String::as_str)).collect();
+            let columns: BTreeSet<_> = COLUMNS[1..].iter().copied().chain(item.metadata.keys().map(String::as_str)).collect();
             let values: serde_json::Map<_, _> =
                 columns.into_iter().map(|column| (column_key(column), json!(column_text(project, item, column)))).collect();
             let all: Vec<_> = COLUMNS[1..].iter().map(|column| column_text(project, item, column)).chain(item.metadata.values().cloned()).collect();

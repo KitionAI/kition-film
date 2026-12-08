@@ -1025,9 +1025,9 @@ fn edit_original(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"paths": paths}))
 }
 
-/// Metadata fields of the Edit Offline dialog: (param, metadata key).
+/// Metadata fields of the Edit Offline dialog: (param, metadata key), the same names.
 pub const OFFLINE_FIELDS: [(&str, &str); 5] =
-    [("tapeName", "Tape Name"), ("description", "Description"), ("scene", "Scene"), ("shot", "Shot"), ("logNote", "Log Note")];
+    [("tapeName", "tapeName"), ("description", "description"), ("scene", "scene"), ("shot", "shot"), ("logNote", "logNote")];
 
 fn edit_offline(s: &mut Session, p: &Value) -> Result<Value> {
     let id = targets(s, p).into_iter().find(|i| is_offline(s, *i)).ok_or_else(|| EngineError::Other("select an offline clip".into()))?;
@@ -1071,12 +1071,12 @@ fn xml_escape(s: &str) -> String {
 /// An XMP packet (ISO 16684-1) with the item's name and log metadata (Dublin Core and the XMP
 /// Dynamic Media schema).
 pub fn xmp_packet(it: &kition_film_project::ProjectItem) -> String {
-    let meta = |k: &str| it.metadata.iter().find(|(x, _)| x.eq_ignore_ascii_case(k)).map(|(_, v)| xml_escape(v));
+    let meta = |k: &str| it.metadata.get(k).map(|v| xml_escape(v));
     let mut body = format!("   <dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:title>\n", xml_escape(&it.name));
-    if let Some(d) = meta("Description") {
+    if let Some(d) = meta("description") {
         body.push_str(&format!("   <dc:description><rdf:Alt><rdf:li xml:lang=\"x-default\">{d}</rdf:li></rdf:Alt></dc:description>\n"));
     }
-    for (k, tag) in [("Scene", "scene"), ("Shot", "shotName"), ("Log Note", "logComment"), ("Tape Name", "tapeName"), ("Comment", "comment")] {
+    for (k, tag) in [("scene", "scene"), ("shot", "shotName"), ("logNote", "logComment"), ("tapeName", "tapeName"), ("comment", "comment")] {
         if let Some(v) = meta(k) {
             body.push_str(&format!("   <xmpDM:{tag}>{v}</xmpDM:{tag}>\n"));
         }

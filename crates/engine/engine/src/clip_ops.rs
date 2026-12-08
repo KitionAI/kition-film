@@ -850,10 +850,10 @@ fn offline_file(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let mut meta = BTreeMap::new();
     if let Some(t) = str_p(p, "tapeName").filter(|t| !t.is_empty()) {
-        meta.insert("Tape Name".to_string(), t.to_string());
+        meta.insert("tapeName".to_string(), t.to_string());
     }
     if let Some(d) = str_p(p, "description").filter(|t| !t.is_empty()) {
-        meta.insert("Description".to_string(), d.to_string());
+        meta.insert("description".to_string(), d.to_string());
     }
     let id = s.edit("New Offline File", |pr, stt| {
         let id = pr.add_item(
@@ -1439,9 +1439,9 @@ fn modify_timecode(s: &mut Session, p: &Value) -> Result<Value> {
         }
         if let Some(t) = &tape {
             if t.is_empty() {
-                it.metadata.remove("Tape Name");
+                it.metadata.remove("tapeName");
             } else {
-                it.metadata.insert("Tape Name".into(), t.clone());
+                it.metadata.insert("tapeName".into(), t.clone());
             }
         }
         Ok(it.as_media().and_then(|m| m.info.start_timecode))

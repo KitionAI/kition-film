@@ -2992,40 +2992,40 @@
       "cells": {
        "additionalProperties": true,
        "properties": {
-        "Audio Info": {
+        "audioInfo": {
          "type": "string"
         },
-        "Description": {
+        "description": {
          "type": "string"
         },
-        "Frame Rate": {
+        "frameRate": {
          "type": "string"
         },
-        "Media Duration": {
+        "mediaDuration": {
          "type": "string"
         },
-        "Media End": {
+        "mediaEnd": {
          "type": "string"
         },
-        "Media Start": {
+        "mediaStart": {
          "type": "string"
         },
-        "Name": {
+        "name": {
          "type": "string"
         },
-        "Tape Name": {
+        "tapeName": {
          "type": "string"
         },
-        "Video Duration": {
+        "videoDuration": {
          "type": "string"
         },
-        "Video In Point": {
+        "videoInPoint": {
          "type": "string"
         },
-        "Video Info": {
+        "videoInfo": {
          "type": "string"
         },
-        "Video Out Point": {
+        "videoOutPoint": {
          "type": "string"
         }
        },
