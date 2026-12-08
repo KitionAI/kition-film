@@ -50,7 +50,7 @@ pub struct ChannelVolume {
     gains: [Smoothed; 6],
 }
 
-const CHANNEL_IDS: [&str; 6] = ["left", "right", "center", "lfe", "left_surround", "right_surround"];
+const CHANNEL_IDS: [&str; 6] = ["left", "right", "center", "lfe", "leftSurround", "rightSurround"];
 
 impl ChannelVolume {
     pub const PARAMS: &'static [ParamSpec] = &[
@@ -58,8 +58,8 @@ impl ChannelVolume {
         ParamSpec::new("right", "Right", -96.0, 24.0, 0.0, Unit::Decibels),
         ParamSpec::new("center", "Center", -96.0, 24.0, 0.0, Unit::Decibels),
         ParamSpec::new("lfe", "LFE", -96.0, 24.0, 0.0, Unit::Decibels),
-        ParamSpec::new("left_surround", "Left Surround", -96.0, 24.0, 0.0, Unit::Decibels),
-        ParamSpec::new("right_surround", "Right Surround", -96.0, 24.0, 0.0, Unit::Decibels),
+        ParamSpec::new("leftSurround", "Left Surround", -96.0, 24.0, 0.0, Unit::Decibels),
+        ParamSpec::new("rightSurround", "Right Surround", -96.0, 24.0, 0.0, Unit::Decibels),
     ];
 
     pub fn new(sample_rate: f32, _channels: usize) -> Self {
@@ -79,7 +79,7 @@ impl ChannelVolume {
 }
 
 impl AudioEffect for ChannelVolume {
-    param_plumbing!("channel_volume");
+    param_plumbing!("channelVolume");
     fn reset(&mut self) {
         self.gains.iter_mut().for_each(Smoothed::snap);
     }
@@ -239,9 +239,9 @@ impl Route {
 impl AudioEffect for Route {
     fn id(&self) -> &'static str {
         match self.kind {
-            Routing::Swap => "swap_channels",
-            Routing::FillLeft => "fill_left",
-            Routing::FillRight => "fill_right",
+            Routing::Swap => "swapChannels",
+            Routing::FillLeft => "fillLeft",
+            Routing::FillRight => "fillRight",
         }
     }
     fn params(&self) -> &'static [ParamSpec] {

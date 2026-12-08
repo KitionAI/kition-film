@@ -282,10 +282,10 @@ pub struct Limiter {
 
 impl Limiter {
     pub const PARAMS: &'static [ParamSpec] = &[
-        ParamSpec::new("input_gain", "Input Boost", 0.0, 24.0, 0.0, Unit::Decibels),
+        ParamSpec::new("inputGain", "Input Boost", 0.0, 24.0, 0.0, Unit::Decibels),
         ParamSpec::new("ceiling", "Ceiling", -24.0, 0.0, -1.0, Unit::Decibels),
         ParamSpec::log("release", "Release", 1.0, 1000.0, 60.0, Unit::Milliseconds),
-        ParamSpec::toggle("true_peak", "True Peak", true),
+        ParamSpec::toggle("truePeak", "True Peak", true),
     ];
     /// Fixed look-ahead time.
     pub const LOOKAHEAD_MS: f32 = 5.0;
@@ -322,10 +322,10 @@ impl Limiter {
     }
 
     fn apply_params(&mut self, snap: bool) {
-        self.in_gain.set(db_to_gain(self.pv.v("input_gain")));
+        self.in_gain.set(db_to_gain(self.pv.v("inputGain")));
         self.ceiling = db_to_gain(self.pv.v("ceiling"));
         self.rel = coef(self.pv.v("release"), self.sr);
-        self.true_peak = self.pv.on("true_peak");
+        self.true_peak = self.pv.on("truePeak");
         if snap {
             self.in_gain.snap();
         }
@@ -506,8 +506,8 @@ mod tests {
         for tp in [0.0, 1.0] {
             let mut lim = Limiter::new(SR, 2);
             lim.set_param("ceiling", -1.0);
-            lim.set_param("input_gain", 12.0);
-            lim.set_param("true_peak", tp);
+            lim.set_param("inputGain", 12.0);
+            lim.set_param("truePeak", tp);
             let ceiling = db_to_gain(-1.0);
             let mut all_l = Vec::new();
             let mut all_r = Vec::new();

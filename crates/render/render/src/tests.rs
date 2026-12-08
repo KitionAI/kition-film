@@ -297,7 +297,7 @@ fn mix(p: &Project, seq: ItemId, map: &SourceMap, start: i64, n: usize) -> Vec<f
 #[test]
 fn audio_fx_limiter_holds_ceiling() {
     // +30 dB boost via Amplify (tone at +10 dBFS), then a −6 dB hard limiter.
-    let (p, seq, map) = tone_with(&[("amplify", &[("gain", 30.0)]), ("hard_limiter", &[("max", -6.0)])]);
+    let (p, seq, map) = tone_with(&[("amplify", &[("gain", 30.0)]), ("hardLimiter", &[("max", -6.0)])]);
     let out = mix(&p, seq, &map, 24_000, 48_000);
     let peak = out.iter().fold(0f32, |m, s| m.max(s.abs()));
     let ceiling = 10f32.powf(-6.0 / 20.0);

@@ -111,7 +111,7 @@ fn fades(q: &mut kition_film_project::Sequence, ctx: &mut edit::EditCtx, clips: 
     if fade_in.0 <= 0 && fade_out.0 <= 0 {
         return Ok(());
     }
-    let def = kition_film_project::vtransition::find_transition("constant_gain", EffectKind::AudioTransition)
+    let def = kition_film_project::vtransition::find_transition("constantGain", EffectKind::AudioTransition)
         .ok_or_else(|| bad(label, "the Constant Gain transition is missing"))?;
     for c in clips {
         let Some((track, it)) = q.find_item(*c).map(|(t, i)| (t, (i.start, i.duration))) else { continue };

@@ -565,15 +565,15 @@ fn the_value_and_the_keyframes_of_one_param_are_both_kept() {
 fn a_master_effect_added_and_another_turned_off_are_both_kept() {
     let mut project = captioned();
     let sequence = sequence_id(&project);
-    project.sequence_mut(sequence).unwrap().master_effects.push(effect("hard_limiter"));
+    project.sequence_mut(sequence).unwrap().master_effects.push(effect("hardLimiter"));
     let mut doc = first(&project);
     let (mut agent, base) = draft(&doc, 2);
-    edit(&mut agent, "agent", |p, s| p.sequence_mut(s).unwrap().master_effects.push(effect("studio_reverb")));
+    edit(&mut agent, "agent", |p, s| p.sequence_mut(s).unwrap().master_effects.push(effect("studioReverb")));
     edit(&mut doc, "doc", |p, s| p.sequence_mut(s).unwrap().master_effects[0].enabled = false);
     merge(&mut doc, &agent, &base);
     let project = &doc.model().project;
     let master = &project.sequence(sequence_id(project)).unwrap().master_effects;
-    assert_eq!(master.iter().map(|e| (e.effect.as_str(), e.enabled)).collect::<Vec<_>>(), [("hard_limiter", false), ("studio_reverb", true)]);
+    assert_eq!(master.iter().map(|e| (e.effect.as_str(), e.enabled)).collect::<Vec<_>>(), [("hardLimiter", false), ("studioReverb", true)]);
 }
 
 #[test]

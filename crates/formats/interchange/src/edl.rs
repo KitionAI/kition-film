@@ -508,7 +508,7 @@ fn import_event(ctx: &mut Ctx, ev: &Event, report: &mut Report) {
                 let audio = kind == TrackKind::Audio;
                 let mut eff = effect.clone();
                 if audio && eff.def().is_some_and(|d| d.kind != kition_film_project::EffectKind::AudioTransition) {
-                    eff = find_effect("constant_power").map(|d| d.instance()).unwrap_or(eff);
+                    eff = find_effect("constantPower").map(|d| d.instance()).unwrap_or(eff);
                 }
                 let id = TransitionId(ctx.b.alloc());
                 let track = &mut ctx.seq.tracks_mut(kind)[idx];
@@ -999,13 +999,9 @@ fn src_tc(x: &Exp, l: &OutLine, t: Tick) -> i64 {
 fn edl_transition(e: &kition_film_project::EffectInstance, report: &mut Report) -> (String, String) {
     let name = transition_name(e).to_ascii_uppercase();
     match e.effect.as_str() {
-        "cross_dissolve"
-        | "constant_power"
-        | "constant_gain"
-        | "exponential_fade"
-        | "film_dissolve"
-        | "additive_dissolve"
-        | "non_additive_dissolve" => ("D".into(), name),
+        "cross_dissolve" | "constantPower" | "constantGain" | "exponentialFade" | "film_dissolve" | "additive_dissolve" | "non_additive_dissolve" => {
+            ("D".into(), name)
+        }
         "wipe" => {
             let dir = e.param("direction").and_then(|p| p.value.as_f64()).unwrap_or(3.0) as u32;
             match dir {

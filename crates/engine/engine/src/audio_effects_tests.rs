@@ -33,10 +33,10 @@ fn effects_list_has_every_audio_effect_in_its_folder() {
         assert_eq!(e["category"][0], "Audio Effects", "{id}");
     }
     let folder = |id: &str| arr.iter().find(|e| e["id"] == id).unwrap()["category"][1].clone();
-    assert_eq!(folder("tube_compressor"), "Amplitude and Compression");
-    assert_eq!(folder("chorus_flanger"), "Modulation");
+    assert_eq!(folder("tubeCompressor"), "Amplitude and Compression");
+    assert_eq!(folder("chorusFlanger"), "Modulation");
     assert_eq!(folder("binauralizer"), "Special");
-    assert!(folder("volume_a").is_null(), "loose item");
+    assert!(folder("volumeA").is_null(), "loose item");
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn parameters_are_set_by_id_and_change_the_sound() {
     // only it is heard).
     s.execute("mixer.setStrip", json!({"strip": "A1", "solo": true})).unwrap();
     let before = render(&s, 4800);
-    s.execute("mixer.addInsert", json!({"strip": "A1", "effect": "graphic_eq_30"})).unwrap();
+    s.execute("mixer.addInsert", json!({"strip": "A1", "effect": "graphicEq30"})).unwrap();
     s.execute("mixer.setInsert", json!({"strip": "A1", "slot": 0, "params": {"gain": -12.0}})).unwrap();
     let quieter = render(&s, 4800);
     let rms = |b: &kition_film_frame::AudioBuffer| {
@@ -100,7 +100,7 @@ fn parameters_are_set_by_id_and_change_the_sound() {
 fn shared_names_resolve_by_track_kind() {
     let mut s = demo();
     let clip = a1_clip(&s);
-    for (name, id) in [("Invert", "invert_a"), ("Volume", "volume_a"), ("Channel Volume", "channel_volume_a"), ("Balance", "balance_a")] {
+    for (name, id) in [("Invert", "invertA"), ("Volume", "volumeA"), ("Channel Volume", "channelVolumeA"), ("Balance", "balanceA")] {
         s.execute("effect.apply", json!({"clips": [clip], "effect": name})).unwrap();
         let it = s.active_sequence().unwrap().find_item(ClipId(clip)).unwrap().1.clone();
         assert_eq!(it.effects.last().unwrap().effect, id, "{name}");

@@ -205,7 +205,7 @@ impl ClickRemover {
 }
 
 impl AudioEffect for ClickRemover {
-    param_plumbing!("click_remover");
+    param_plumbing!("clickRemover");
     fn latency(&self) -> usize {
         BLOCK + LOOKAHEAD
     }

@@ -175,10 +175,10 @@ fn type_settings_effects_undo_redo_and_clear() {
         json!({"values": {"repair.noise.on": true, "repair.noise.amount": 7.0, "clarity.eq.on": true, "clarity.eqPreset": "Telephone"}}),
     )
     .unwrap();
-    assert_eq!(es_ids(&s, c), ["denoise", "parametric_eq"]);
+    assert_eq!(es_ids(&s, c), ["denoise", "parametricEq"]);
     let it = item(&s, c);
     assert_eq!(it.effect("denoise").unwrap().f64_at("amount", Tick::ZERO), 70.0);
-    assert_eq!(it.effect("parametric_eq").unwrap().f64_at("low_gain", Tick::ZERO), -9.0, "Telephone at amount 5 of 10");
+    assert_eq!(it.effect("parametricEq").unwrap().f64_at("lowGain", Tick::ZERO), -9.0, "Telephone at amount 5 of 10");
     // a drag (same key, no begin) is one undo step
     for v in [6.0, 5.0, 4.0] {
         s.execute("audioMixing.set", json!({"key": "repair.noise.amount", "value": v})).unwrap();
@@ -201,7 +201,7 @@ fn type_settings_effects_undo_redo_and_clear() {
     assert!(item(&s, c).audio_mixing.is_none());
     s.execute("edit.undo", json!({})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
-    assert_eq!(es_ids(&s, c), ["denoise", "parametric_eq"]);
+    assert_eq!(es_ids(&s, c), ["denoise", "parametricEq"]);
     // bad input
     assert!(s.execute("audioMixing.set", json!({"key": "repair.nope", "value": 1})).is_err());
     assert!(s.execute("audioMixing.setType", json!({"type": "podcast"})).is_err());
@@ -212,7 +212,7 @@ fn presets_apply_save_and_delete() {
     let (mut s, c) = session_with(&[(speech(2.0, 0.3, |_| true), 0.0)]);
     let c = c[0];
     s.execute("audioMixing.applyPreset", json!({"clips": [c.0], "type": "dialogue", "preset": "Podcast Voice"})).unwrap();
-    assert_eq!(es_ids(&s, c), ["highpass", "deesser", "dynamics", "parametric_eq", "speech_enhance"]);
+    assert_eq!(es_ids(&s, c), ["highpass", "deesser", "dynamics", "parametricEq", "speechEnhance"]);
     assert_eq!(item(&s, c).audio_mixing.unwrap().preset, "Podcast Voice");
     s.execute("audioMixing.set", json!({"clips": [c.0], "key": "creative.reverb.on", "value": true})).unwrap();
     assert!(item(&s, c).audio_mixing.unwrap().preset.is_empty());
@@ -222,7 +222,7 @@ fn presets_apply_save_and_delete() {
     s.execute("audioMixing.applyPreset", json!({"clips": [c.0], "preset": "(Default)"})).unwrap();
     assert!(es_ids(&s, c).is_empty());
     s.execute("audioMixing.applyPreset", json!({"clips": [c.0], "preset": "My Voice"})).unwrap();
-    assert!(es_ids(&s, c).contains(&"studio_reverb".to_string()));
+    assert!(es_ids(&s, c).contains(&"studioReverb".to_string()));
     let v = s.execute("audioMixing.inspect", json!({"clips": [c.0]})).unwrap();
     assert!(v["presets"]["dialogue"].as_array().unwrap().iter().any(|p| p["name"] == "My Voice" && p["builtin"] == false));
     s.execute("audioMixing.deletePreset", json!({"name": "My Voice"})).unwrap();

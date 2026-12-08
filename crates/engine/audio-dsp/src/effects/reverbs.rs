@@ -106,9 +106,9 @@ impl ConvolutionReverb {
     pub const PARAMS: &'static [ParamSpec] = &[
         ParamSpec::choice("impulse", "Impulse", IMPULSES, 1),
         ParamSpec::new("mix", "Mix", 0.0, 100.0, 30.0, Unit::Percent),
-        ParamSpec::new("room_size", "Room Size", 10.0, 100.0, 100.0, Unit::Percent),
-        ParamSpec::log("damping_lf", "Damping LF", 10.0, 1000.0, 10.0, Unit::Hertz),
-        ParamSpec::log("damping_hf", "Damping HF", 1000.0, 20000.0, 20000.0, Unit::Hertz),
+        ParamSpec::new("roomSize", "Room Size", 10.0, 100.0, 100.0, Unit::Percent),
+        ParamSpec::log("dampingLf", "Damping LF", 10.0, 1000.0, 10.0, Unit::Hertz),
+        ParamSpec::log("dampingHf", "Damping HF", 1000.0, 20000.0, 20000.0, Unit::Hertz),
         ParamSpec::new("predelay", "Pre-Delay", 0.0, 500.0, 0.0, Unit::Milliseconds),
         ParamSpec::new("width", "Width", 0.0, 100.0, 100.0, Unit::Percent),
         ParamSpec::new("gain", "Gain", -24.0, 12.0, 0.0, Unit::Decibels),
@@ -149,7 +149,7 @@ impl ConvolutionReverb {
 
     /// Rebuild the partition spectra (only when the impulse, size or damping changed).
     fn rebuild(&mut self) {
-        let key = (self.pv.idx("impulse"), self.pv.v("room_size"), self.pv.v("damping_lf"), self.pv.v("damping_hf"));
+        let key = (self.pv.idx("impulse"), self.pv.v("roomSize"), self.pv.v("dampingLf"), self.pv.v("dampingHf"));
         if key == self.key {
             return;
         }
@@ -272,7 +272,7 @@ impl ConvolutionReverb {
 }
 
 impl AudioEffect for ConvolutionReverb {
-    param_plumbing!("convolution_reverb");
+    param_plumbing!("convolutionReverb");
     fn latency(&self) -> usize {
         PART
     }
@@ -354,14 +354,14 @@ pub struct SurroundReverb {
 
 impl SurroundReverb {
     pub const PARAMS: &'static [ParamSpec] = &[
-        ParamSpec::new("center_input", "Center Input", 0.0, 100.0, 100.0, Unit::Percent),
-        ParamSpec::new("room_size", "Room Size", 0.0, 100.0, 50.0, Unit::Percent),
+        ParamSpec::new("centerInput", "Center Input", 0.0, 100.0, 100.0, Unit::Percent),
+        ParamSpec::new("roomSize", "Room Size", 0.0, 100.0, 50.0, Unit::Percent),
         ParamSpec::log("decay", "Decay", 0.1, 20.0, 1.5, Unit::Seconds),
         ParamSpec::new("predelay", "Pre-Delay", 0.0, 200.0, 20.0, Unit::Milliseconds),
         ParamSpec::new("damping", "Damping", 0.0, 100.0, 40.0, Unit::Percent),
         ParamSpec::new("early", "Early Reflections", 0.0, 100.0, 40.0, Unit::Percent),
-        ParamSpec::log("low_cut", "Low Frequency Cut", 20.0, 1000.0, 20.0, Unit::Hertz),
-        ParamSpec::log("high_cut", "High Frequency Cut", 1000.0, 20000.0, 12000.0, Unit::Hertz),
+        ParamSpec::log("lowCut", "Low Frequency Cut", 20.0, 1000.0, 20.0, Unit::Hertz),
+        ParamSpec::log("highCut", "High Frequency Cut", 1000.0, 20000.0, 12000.0, Unit::Hertz),
         ParamSpec::new("width", "Width", 0.0, 100.0, 100.0, Unit::Percent),
         ParamSpec::new("dry", "Dry", 0.0, 100.0, 80.0, Unit::Percent),
         ParamSpec::new("wet", "Wet", 0.0, 100.0, 30.0, Unit::Percent),
@@ -391,7 +391,7 @@ impl SurroundReverb {
     }
 
     fn apply_params(&mut self, snap: bool) {
-        self.late.set_param("size", self.pv.v("room_size"));
+        self.late.set_param("size", self.pv.v("roomSize"));
         self.late.set_param("decay", self.pv.v("decay"));
         self.late.set_param("predelay", self.pv.v("predelay"));
         self.late.set_param("damping", self.pv.v("damping"));
@@ -399,8 +399,8 @@ impl SurroundReverb {
         self.wet.set(self.pv.v("wet") / 100.0);
         self.early.set(self.pv.v("early") / 100.0);
         self.width.set(self.pv.v("width") / 100.0);
-        self.centre.set(self.pv.v("center_input") / 100.0);
-        self.size.set(0.5 + self.pv.v("room_size") / 100.0);
+        self.centre.set(self.pv.v("centerInput") / 100.0);
+        self.size.set(0.5 + self.pv.v("roomSize") / 100.0);
         if snap {
             self.late.reset();
             for s in [&mut self.dry, &mut self.wet, &mut self.early, &mut self.width, &mut self.centre, &mut self.size] {
@@ -411,7 +411,7 @@ impl SurroundReverb {
 }
 
 impl AudioEffect for SurroundReverb {
-    param_plumbing!("surround_reverb");
+    param_plumbing!("surroundReverb");
     fn reset(&mut self) {
         self.late.reset();
         self.er.reset();
@@ -427,7 +427,7 @@ impl AudioEffect for SurroundReverb {
         if nch == 0 {
             return;
         }
-        let (alc, ahc) = (OnePole::alpha(self.pv.v("low_cut"), self.sr), OnePole::alpha(self.pv.v("high_cut"), self.sr));
+        let (alc, ahc) = (OnePole::alpha(self.pv.v("lowCut"), self.sr), OnePole::alpha(self.pv.v("highCut"), self.sr));
         let ms = self.sr * 0.001;
         let mut start = 0;
         while start < n {

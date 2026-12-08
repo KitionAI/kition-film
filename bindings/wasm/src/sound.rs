@@ -528,10 +528,10 @@ mod tests {
     fn a_parametric_eqs_response_is_its_dsps() {
         with_tone(|doc| {
             let clip = doc.inspect().unwrap()["sequence"]["audio"][0]["items"][0]["clip"].as_u64().unwrap();
-            doc.execute("effect.apply", json!({ "clips": [clip], "effect": "parametric_eq" })).unwrap();
+            doc.execute("effect.apply", json!({ "clips": [clip], "effect": "parametricEq" })).unwrap();
             let effects = doc.clip_effects(clip).unwrap();
-            let index = effects["effects"].as_array().unwrap().iter().position(|e| e["id"] == "parametric_eq").unwrap();
-            doc.execute("effect.setParam", json!({ "clip": clip, "effect": index, "param": "mid_gain", "value": 6.0 })).unwrap();
+            let index = effects["effects"].as_array().unwrap().iter().position(|e| e["id"] == "parametricEq").unwrap();
+            doc.execute("effect.setParam", json!({ "clip": clip, "effect": index, "param": "midGain", "value": 6.0 })).unwrap();
             let before = state(doc);
             let target = json!({ "clip": clip, "index": index });
             let curve = doc.fx_response(&target, 241, &Value::Null).unwrap();
@@ -551,7 +551,7 @@ mod tests {
             assert_eq!(curve["response"][120].as_f64().unwrap(), (dsp.response_db(frequencies[120]).unwrap() * 1000.0).round() / 1000.0);
             assert_eq!(curve["transfer"], json!([]), "an EQ has no transfer curve");
             // A draft is drawn without being committed.
-            let draft = doc.fx_response(&target, 241, &json!({ "mid_gain": -12.0 })).unwrap();
+            let draft = doc.fx_response(&target, 241, &json!({ "midGain": -12.0 })).unwrap();
             assert!((at(&draft, 1_000.0) + 12.0).abs() < 0.3);
             assert_eq!(state(doc), before);
             assert!(doc.fx_response(&target, 241, &json!({ "nope": 1 })).unwrap_err().contains("nope"));
@@ -568,11 +568,11 @@ mod tests {
     #[test]
     fn dynamics_inserts_have_transfer_curves_per_band() {
         with_tone(|doc| {
-            doc.execute("mixer.addInsert", json!({ "strip": "A1", "effect": "multiband_compressor" })).unwrap();
-            doc.execute("mixer.addInsert", json!({ "strip": "Mix", "effect": "dynamics_rack" })).unwrap();
+            doc.execute("mixer.addInsert", json!({ "strip": "A1", "effect": "multibandCompressor" })).unwrap();
+            doc.execute("mixer.addInsert", json!({ "strip": "Mix", "effect": "dynamicsRack" })).unwrap();
             let before = state(doc);
             let multiband = doc.fx_response(&json!({ "strip": "A1", "slot": 0 }), 32, &Value::Null).unwrap();
-            assert_eq!(multiband["effect"], "multiband_compressor");
+            assert_eq!(multiband["effect"], "multibandCompressor");
             assert_eq!(multiband["transferInput"].as_array().unwrap().len(), 121);
             assert_eq!(multiband["transfer"].as_array().unwrap().len(), 4, "four bands");
             let rack = doc.fx_response(&json!({ "strip": "Mix", "slot": 0 }), 32, &Value::Null).unwrap();
@@ -657,16 +657,16 @@ mod tests {
         // The tone at 1 s: its media time is the timeline's less one second.
         with_tone_at(1.0, |doc| {
             let clip = doc.inspect().unwrap()["sequence"]["audio"][0]["items"][0]["clip"].as_u64().unwrap();
-            doc.execute("effect.apply", json!({ "clips": [clip], "effect": "parametric_eq" })).unwrap();
+            doc.execute("effect.apply", json!({ "clips": [clip], "effect": "parametricEq" })).unwrap();
             let effects = doc.clip_effects(clip).unwrap();
-            let index = effects["effects"].as_array().unwrap().iter().position(|e| e["id"] == "parametric_eq").unwrap();
-            let key = json!({ "clip": clip, "effect": index, "param": "mid_gain" });
-            // mid_gain 0 dB at media 0 s and +12 dB at media 0.9 s.
+            let index = effects["effects"].as_array().unwrap().iter().position(|e| e["id"] == "parametricEq").unwrap();
+            let key = json!({ "clip": clip, "effect": index, "param": "midGain" });
+            // midGain 0 dB at media 0 s and +12 dB at media 0.9 s.
             doc.execute("playhead.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
             doc.execute("effect.addKeyframe", key.clone()).unwrap();
             doc.execute("playhead.set", json!({ "time": { "seconds": 1.9 } })).unwrap();
             doc.execute("effect.addKeyframe", key.clone()).unwrap();
-            doc.execute("effect.setParam", json!({ "clip": clip, "effect": index, "param": "mid_gain", "value": 12.0 })).unwrap();
+            doc.execute("effect.setParam", json!({ "clip": clip, "effect": index, "param": "midGain", "value": 12.0 })).unwrap();
             let target = json!({ "clip": clip, "index": index });
             let at_1k = |curve: &Value| {
                 let frequencies = curve["frequencies"].as_array().unwrap();
@@ -684,7 +684,7 @@ mod tests {
             // A draft replaces the animation: -3 dB wherever the playhead is.
             for seconds in [1.0, 1.45, 1.9] {
                 doc.execute("playhead.set", json!({ "time": { "seconds": seconds } })).unwrap();
-                let draft = at_1k(&doc.fx_response(&target, 241, &json!({ "mid_gain": -3.0 })).unwrap());
+                let draft = at_1k(&doc.fx_response(&target, 241, &json!({ "midGain": -3.0 })).unwrap());
                 assert!((draft + 3.0).abs() < 0.3, "draft at {seconds}: {draft}");
             }
         });
@@ -695,7 +695,7 @@ mod tests {
     fn reverb_tail(between: impl FnOnce(&mut FilmDocument, u64)) -> Vec<f32> {
         let mut out = Vec::new();
         with_tone(|doc| {
-            doc.execute("mixer.addInsert", json!({ "strip": "A1", "effect": "studio_reverb" })).unwrap();
+            doc.execute("mixer.addInsert", json!({ "strip": "A1", "effect": "studioReverb" })).unwrap();
             let clip = doc.inspect().unwrap()["sequence"]["audio"][0]["items"][0]["clip"].as_u64().unwrap();
             between(doc, clip);
             out = doc.audio(0.5, 24_000).unwrap();
@@ -723,7 +723,7 @@ mod tests {
             let mut out = Vec::new();
             with_tone(|doc| {
                 let clip = doc.inspect().unwrap()["sequence"]["audio"][0]["items"][0]["clip"].as_u64().unwrap();
-                doc.execute("effect.apply", json!({ "clips": [clip], "effect": "studio_reverb" })).unwrap();
+                doc.execute("effect.apply", json!({ "clips": [clip], "effect": "studioReverb" })).unwrap();
                 if preview_first {
                     // Clip gain applies after clip effects, so the preview changes what the
                     // reverb hears with the speed instead.
@@ -744,7 +744,7 @@ mod tests {
         let preview_tail = |document_first: bool| {
             let mut out = Vec::new();
             with_tone(|doc| {
-                doc.execute("mixer.addInsert", json!({ "strip": "A1", "effect": "studio_reverb" })).unwrap();
+                doc.execute("mixer.addInsert", json!({ "strip": "A1", "effect": "studioReverb" })).unwrap();
                 let clip = doc.inspect().unwrap()["sequence"]["audio"][0]["items"][0]["clip"].as_u64().unwrap();
                 doc.preview_begin("clip.audioGain", json!({ "clips": [clip], "mode": "set", "db": -30.0 })).unwrap();
                 if document_first {
@@ -767,8 +767,8 @@ mod tests {
     fn measures_the_sound_reads() {
         with_tone(|doc| {
             doc.execute("sequence.addTracks", json!({ "video": 0, "audio": 7 })).unwrap();
-            doc.execute("mixer.addInsert", json!({ "strip": "A1", "effect": "parametric_eq" })).unwrap();
-            doc.execute("mixer.addInsert", json!({ "strip": "Mix", "effect": "multiband_compressor" })).unwrap();
+            doc.execute("mixer.addInsert", json!({ "strip": "A1", "effect": "parametricEq" })).unwrap();
+            doc.execute("mixer.addInsert", json!({ "strip": "Mix", "effect": "multibandCompressor" })).unwrap();
             let timed = |label: &str, run: &mut dyn FnMut()| {
                 run();
                 let started = std::time::Instant::now();

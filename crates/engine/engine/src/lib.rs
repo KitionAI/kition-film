@@ -545,7 +545,7 @@ pub fn default_state() -> EditorState {
         snapping: true,
         linked_selection: true,
         default_video_transition: "cross_dissolve".into(),
-        default_audio_transition: "constant_power".into(),
+        default_audio_transition: "constantPower".into(),
         ..Default::default()
     }
 }

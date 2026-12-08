@@ -285,7 +285,7 @@ schema says which.
 | `direction` | `forward`, `reverse` | `trim.shuttle` |
 | `direction` | `forward`, `backward` | `mask.track` |
 | `effect` | `volume`, `panner` | `clipMixer.set` |
-| `effect` | `constant_power`, `constant_gain`, `exponential_fade`, `<video transition>` | `effect.setDefaultTransition` |
+| `effect` | `constantPower`, `constantGain`, `exponentialFade`, `<video transition>` | `effect.setDefaultTransition` |
 | `fileTypes` | `all`, `video`, `audio`, `image`, `project`, `caption`, `<ext>` | `mediaBrowser.settings` |
 | `fontSize` | `small`, `medium`, `large`, `extraLarge` | `project.view.set` |
 | `format` | `mp4`, `mov`, `mxf`, `png`, `tif`, `bmp`, `gif`, `wav`, `aif`, `edl`, `xml`, `fcpxml`, `otio`, `aaf`, `omf`, `ale` | `file.export` |

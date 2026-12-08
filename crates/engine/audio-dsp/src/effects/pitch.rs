@@ -161,7 +161,7 @@ fn shift_frame(spec: &mut Spectral, st: &mut PvState, sc: &mut Scratch, ratio: f
 }
 
 impl AudioEffect for PitchShifter {
-    param_plumbing!("pitch_shifter");
+    param_plumbing!("pitchShifter");
     fn latency(&self) -> usize {
         self.n
     }

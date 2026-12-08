@@ -555,14 +555,14 @@ mod tests {
     #[test]
     fn remove_attributes_reads_the_selected_clips_without_scale_times() {
         with_clips(|doc, video, audio| {
-            doc.execute("effect.apply", json!({ "clips": [audio], "effect": "parametric_eq" })).unwrap();
+            doc.execute("effect.apply", json!({ "clips": [audio], "effect": "parametricEq" })).unwrap();
             doc.execute("timeline.select", json!({ "clips": [audio], "linked": false })).unwrap();
             let shown = doc.dialog_defaults("edit.removeAttributes").unwrap();
             assert_eq!(shown["params"]["volume"], true);
             assert_eq!(shown["params"]["motion"], false);
             assert!(shown["params"].get("scaleTimes").is_none(), "{shown}");
             assert_eq!(shown["info"]["effects"].as_array().map(Vec::len), Some(1), "{shown}");
-            assert_eq!(shown["info"]["effects"][0][0], "parametric_eq");
+            assert_eq!(shown["info"]["effects"][0][0], "parametricEq");
             doc.execute("timeline.select", json!({ "clips": [video, audio], "linked": false })).unwrap();
             let both = doc.dialog_defaults("edit.removeAttributes").unwrap();
             assert_eq!((both["info"]["video"].clone(), both["info"]["audio"].clone()), (json!(true), json!(true)));

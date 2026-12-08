@@ -409,7 +409,7 @@ impl SpeechEnhance {
 }
 
 impl AudioEffect for SpeechEnhance {
-    param_plumbing!("speech_enhance");
+    param_plumbing!("speechEnhance");
     fn reset(&mut self) {
         self.filters.iter_mut().for_each(|f| f.iter_mut().for_each(Biquad::reset));
         self.mix.snap();
@@ -481,7 +481,7 @@ impl StereoWidth {
 }
 
 impl AudioEffect for StereoWidth {
-    param_plumbing!("stereo_width");
+    param_plumbing!("stereoWidth");
     fn reset(&mut self) {
         self.width.snap();
     }
@@ -747,7 +747,7 @@ mod tests {
         let mut l: Vec<f32> = (0..n).map(|i| voice[i] + rng.uniform() * 0.01).collect();
         let mut r: Vec<f32> = l.iter().map(|v| v * 0.9 + rng.uniform() * 0.01).collect();
         let mut chain: Vec<Box<dyn AudioEffect>> =
-            ["denoise", "parametric_eq", "dehum", "deesser", "dereverb", "compressor", "simple_eq", "speech_enhance", "reverb"]
+            ["denoise", "parametricEq", "dehum", "deesser", "dereverb", "compressor", "simpleEq", "speechEnhance", "reverb"]
                 .iter()
                 .map(|id| crate::create_effect(id, SR, 2).unwrap())
                 .collect();

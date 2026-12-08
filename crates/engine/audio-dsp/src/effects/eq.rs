@@ -230,7 +230,7 @@ impl ParametricEq {
 }
 
 impl AudioEffect for ParametricEq {
-    param_plumbing!("parametric_eq");
+    param_plumbing!("parametricEq");
     fn response_db(&self, freq: f64) -> Option<f64> {
         Some(ParametricEq::response_db(self, freq))
     }
@@ -253,12 +253,12 @@ pub struct SimpleEq {
 impl SimpleEq {
     pub const PARAMS: &'static [ParamSpec] = &[
         ParamSpec::new("low", "Low", -24.0, 24.0, 0.0, Unit::Decibels),
-        ParamSpec::log("low_freq", "Low Frequency", 20.0, 1000.0, 200.0, Unit::Hertz),
+        ParamSpec::log("lowFreq", "Low Frequency", 20.0, 1000.0, 200.0, Unit::Hertz),
         ParamSpec::new("mid", "Mid", -24.0, 24.0, 0.0, Unit::Decibels),
-        ParamSpec::log("mid_freq", "Mid Frequency", 100.0, 10000.0, 1000.0, Unit::Hertz),
-        ParamSpec::log("mid_q", "Mid Q", 0.1, 10.0, 0.7, Unit::Q),
+        ParamSpec::log("midFreq", "Mid Frequency", 100.0, 10000.0, 1000.0, Unit::Hertz),
+        ParamSpec::log("midQ", "Mid Q", 0.1, 10.0, 0.7, Unit::Q),
         ParamSpec::new("high", "High", -24.0, 24.0, 0.0, Unit::Decibels),
-        ParamSpec::log("high_freq", "High Frequency", 1000.0, 20000.0, 5000.0, Unit::Hertz),
+        ParamSpec::log("highFreq", "High Frequency", 1000.0, 20000.0, 5000.0, Unit::Hertz),
         ParamSpec::new("output", "Output Gain", -24.0, 24.0, 0.0, Unit::Decibels),
     ];
 
@@ -275,7 +275,7 @@ impl SimpleEq {
     fn apply_params(&mut self, snap: bool) {
         let sq = std::f32::consts::FRAC_1_SQRT_2;
         let p = &self.pv;
-        let (lg, lf, mg, mf, mq, hg, hf) = (p.v("low"), p.v("low_freq"), p.v("mid"), p.v("mid_freq"), p.v("mid_q"), p.v("high"), p.v("high_freq"));
+        let (lg, lf, mg, mf, mq, hg, hf) = (p.v("low"), p.v("lowFreq"), p.v("mid"), p.v("midFreq"), p.v("midQ"), p.v("high"), p.v("highFreq"));
         self.bank.set_band(0, true, FilterType::LowShelf, lf, lg, sq, snap);
         self.bank.set_band(1, true, FilterType::Peaking, mf, mg, mq, snap);
         self.bank.set_band(2, true, FilterType::HighShelf, hf, hg, sq, snap);
@@ -292,7 +292,7 @@ impl SimpleEq {
 }
 
 impl AudioEffect for SimpleEq {
-    param_plumbing!("simple_eq");
+    param_plumbing!("simpleEq");
     fn response_db(&self, freq: f64) -> Option<f64> {
         Some(SimpleEq::response_db(self, freq))
     }

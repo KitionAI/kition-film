@@ -146,9 +146,9 @@ impl<const N: usize> GraphicEq<N> {
         _ => GEQ30_PARAMS,
     };
     const ID: &'static str = match N {
-        10 => "graphic_eq_10",
-        20 => "graphic_eq_20",
-        _ => "graphic_eq_30",
+        10 => "graphicEq10",
+        20 => "graphicEq20",
+        _ => "graphicEq30",
     };
 
     /// Band centre frequencies.
@@ -237,25 +237,25 @@ pub const PEQ_BANDS: [(&str, FilterType); 7] = [
 ];
 
 const PEQ_BAND_IDS: [[&str; 4]; 7] = [
-    ["low_on", "low_freq", "low_gain", "low_q"],
-    ["b1_on", "b1_freq", "b1_gain", "b1_q"],
-    ["b2_on", "b2_freq", "b2_gain", "b2_q"],
-    ["mid_on", "mid_freq", "mid_gain", "mid_q"],
-    ["b4_on", "b4_freq", "b4_gain", "b4_q"],
-    ["b5_on", "b5_freq", "b5_gain", "b5_q"],
-    ["high_on", "high_freq", "high_gain", "high_q"],
+    ["lowOn", "lowFreq", "lowGain", "lowQ"],
+    ["b1On", "b1Freq", "b1Gain", "b1Q"],
+    ["b2On", "b2Freq", "b2Gain", "b2Q"],
+    ["midOn", "midFreq", "midGain", "midQ"],
+    ["b4On", "b4Freq", "b4Gain", "b4Q"],
+    ["b5On", "b5Freq", "b5Gain", "b5Q"],
+    ["highOn", "highFreq", "highGain", "highQ"],
 ];
 
 const PEQ_HEAD: [ParamSpec; 4] = [
-    ParamSpec::new("master_gain", "Master Gain", -30.0, 30.0, 0.0, Unit::Decibels),
-    ParamSpec::toggle("hp_on", "High Pass On", false),
-    ParamSpec::log("hp_freq", "High Pass Frequency", 10.0, 20000.0, 30.0, Unit::Hertz),
-    ParamSpec::choice("hp_slope", "High Pass Slope", SLOPES, 0),
+    ParamSpec::new("masterGain", "Master Gain", -30.0, 30.0, 0.0, Unit::Decibels),
+    ParamSpec::toggle("hpOn", "High Pass On", false),
+    ParamSpec::log("hpFreq", "High Pass Frequency", 10.0, 20000.0, 30.0, Unit::Hertz),
+    ParamSpec::choice("hpSlope", "High Pass Slope", SLOPES, 0),
 ];
 const PEQ_TAIL: [ParamSpec; 3] = [
-    ParamSpec::toggle("lp_on", "Low Pass On", false),
-    ParamSpec::log("lp_freq", "Low Pass Frequency", 20.0, 22000.0, 18000.0, Unit::Hertz),
-    ParamSpec::choice("lp_slope", "Low Pass Slope", SLOPES, 0),
+    ParamSpec::toggle("lpOn", "Low Pass On", false),
+    ParamSpec::log("lpFreq", "Low Pass Frequency", 20.0, 22000.0, 18000.0, Unit::Hertz),
+    ParamSpec::choice("lpSlope", "Low Pass Slope", SLOPES, 0),
 ];
 const PEQ_MID: [ParamSpec; 28] = flatten([
     peq_band!("low", "Low Shelf", 100.0, 0.707),
@@ -304,8 +304,8 @@ impl FullParametricEq {
             let m = slope + 1;
             if on && slot < m { (true, butterworth_q(m, slot)) } else { (false, std::f32::consts::FRAC_1_SQRT_2) }
         };
-        let (hp_on, hp_f, hp_s) = (p.on("hp_on"), p.v("hp_freq"), p.idx("hp_slope"));
-        let (lp_on, lp_f, lp_s) = (p.on("lp_on"), p.v("lp_freq"), p.idx("lp_slope"));
+        let (hp_on, hp_f, hp_s) = (p.on("hpOn"), p.v("hpFreq"), p.idx("hpSlope"));
+        let (lp_on, lp_f, lp_s) = (p.on("lpOn"), p.v("lpFreq"), p.idx("lpSlope"));
         let mut bands = [(false, FilterType::Peaking, 1000.0, 0.0, 1.0); 7];
         for (i, ids) in PEQ_BAND_IDS.iter().enumerate() {
             bands[i] = (p.on(ids[0]), PEQ_BANDS[i].1, p.v(ids[1]), p.v(ids[2]), p.v(ids[3]));
@@ -319,7 +319,7 @@ impl FullParametricEq {
         for (i, (on, kind, f, g, q)) in bands.into_iter().enumerate() {
             self.bank.set_band(4 + i, on, kind, f, g, q, snap);
         }
-        self.out.set(db_to_gain(self.pv.v("master_gain")));
+        self.out.set(db_to_gain(self.pv.v("masterGain")));
         if snap {
             self.out.snap();
             self.bank.update_coeffs(true);
@@ -328,9 +328,9 @@ impl FullParametricEq {
 }
 
 impl AudioEffect for FullParametricEq {
-    param_plumbing!("parametric_eq_full");
+    param_plumbing!("parametricEqFull");
     fn response_db(&self, freq: f64) -> Option<f64> {
-        Some(self.bank.response_db(freq) + self.pv.v("master_gain") as f64)
+        Some(self.bank.response_db(freq) + self.pv.v("masterGain") as f64)
     }
     fn reset(&mut self) {
         self.out.snap();
@@ -362,12 +362,12 @@ const NOTCH_BANDS: [ParamSpec; 18] =
 const NOTCH_PARAMS: [ParamSpec; 19] = join(NOTCH_BANDS, [ParamSpec::choice("width", "Notch Width", NOTCH_WIDTHS, 0)]);
 
 const NOTCH_IDS: [[&str; 3]; 6] = [
-    ["n1_on", "n1_freq", "n1_gain"],
-    ["n2_on", "n2_freq", "n2_gain"],
-    ["n3_on", "n3_freq", "n3_gain"],
-    ["n4_on", "n4_freq", "n4_gain"],
-    ["n5_on", "n5_freq", "n5_gain"],
-    ["n6_on", "n6_freq", "n6_gain"],
+    ["n1On", "n1Freq", "n1Gain"],
+    ["n2On", "n2Freq", "n2Gain"],
+    ["n3On", "n3Freq", "n3Gain"],
+    ["n4On", "n4Freq", "n4Gain"],
+    ["n5On", "n5Freq", "n5Gain"],
+    ["n6On", "n6Freq", "n6Gain"],
 ];
 
 /// Up to six narrow cuts (constant-bandwidth [`FilterType::Cut`] biquads) of selectable width.
@@ -398,7 +398,7 @@ impl NotchFilter {
 }
 
 impl AudioEffect for NotchFilter {
-    param_plumbing!("notch_filter");
+    param_plumbing!("notchFilter");
     fn response_db(&self, freq: f64) -> Option<f64> {
         Some(self.bank.response_db(freq))
     }
@@ -439,9 +439,9 @@ impl ScientificFilter {
         ParamSpec::choice("mode", "Mode", SCI_MODES, 0),
         ParamSpec::new("order", "Order", 1.0, design::MAX_ORDER as f32, 6.0, Unit::None),
         ParamSpec::log("cutoff", "Cutoff", 20.0, 20000.0, 1000.0, Unit::Hertz),
-        ParamSpec::log("high_cutoff", "High Cutoff", 20.0, 20000.0, 4000.0, Unit::Hertz),
+        ParamSpec::log("highCutoff", "High Cutoff", 20.0, 20000.0, 4000.0, Unit::Hertz),
         ParamSpec::new("ripple", "Passband Ripple", 0.01, 6.0, 1.0, Unit::Decibels),
-        ParamSpec::new("stop_atten", "Stopband Attenuation", 20.0, 120.0, 60.0, Unit::Decibels),
+        ParamSpec::new("stopAtten", "Stopband Attenuation", 20.0, 120.0, 60.0, Unit::Decibels),
         ParamSpec::new("gain", "Master Gain", -30.0, 30.0, 0.0, Unit::Decibels),
     ];
 
@@ -470,14 +470,14 @@ impl ScientificFilter {
     }
 
     fn apply_params(&mut self, snap: bool) {
-        let key = (self.pv.idx("type"), self.pv.v("order").round() as usize, self.pv.v("ripple"), self.pv.v("stop_atten"));
+        let key = (self.pv.idx("type"), self.pv.v("order").round() as usize, self.pv.v("ripple"), self.pv.v("stopAtten"));
         if key != self.proto_key {
             self.proto_key = key;
             self.proto = design::prototype(self.family(), key.1, key.2 as f64, key.3 as f64);
         }
         self.band = [Band::LowPass, Band::HighPass, Band::BandPass, Band::BandStop][self.pv.idx("mode").min(3)];
         self.f1.set(self.pv.v("cutoff").log2());
-        self.f2.set(self.pv.v("high_cutoff").log2());
+        self.f2.set(self.pv.v("highCutoff").log2());
         self.gain.set(db_to_gain(self.pv.v("gain")));
         self.dirty = true;
         if snap {
@@ -496,12 +496,12 @@ impl ScientificFilter {
 
     /// The designed cascade at the target settings.
     pub fn target_sections(&self) -> Sections {
-        design::realize(&self.proto, self.band, self.pv.v("cutoff") as f64, self.pv.v("high_cutoff") as f64, self.sr as f64)
+        design::realize(&self.proto, self.band, self.pv.v("cutoff") as f64, self.pv.v("highCutoff") as f64, self.sr as f64)
     }
 }
 
 impl AudioEffect for ScientificFilter {
-    param_plumbing!("scientific_filter");
+    param_plumbing!("scientificFilter");
     fn response_db(&self, freq: f64) -> Option<f64> {
         Some(self.target_sections().magnitude_db(freq, self.sr as f64) + self.pv.v("gain") as f64)
     }
@@ -544,14 +544,14 @@ impl AudioEffect for ScientificFilter {
 /// Number of FFT Filter curve points.
 pub const FFT_POINTS: usize = 8;
 const FFT_POINT_IDS: [[&str; 2]; FFT_POINTS] = [
-    ["p1_freq", "p1_gain"],
-    ["p2_freq", "p2_gain"],
-    ["p3_freq", "p3_gain"],
-    ["p4_freq", "p4_gain"],
-    ["p5_freq", "p5_gain"],
-    ["p6_freq", "p6_gain"],
-    ["p7_freq", "p7_gain"],
-    ["p8_freq", "p8_gain"],
+    ["p1Freq", "p1Gain"],
+    ["p2Freq", "p2Gain"],
+    ["p3Freq", "p3Gain"],
+    ["p4Freq", "p4Gain"],
+    ["p5Freq", "p5Gain"],
+    ["p6Freq", "p6Gain"],
+    ["p7Freq", "p7Gain"],
+    ["p8Freq", "p8Gain"],
 ];
 
 macro_rules! fft_point {
@@ -660,7 +660,7 @@ impl FftFilter {
 }
 
 impl AudioEffect for FftFilter {
-    param_plumbing!("fft_filter");
+    param_plumbing!("fftFilter");
     fn latency(&self) -> usize {
         self.n
     }

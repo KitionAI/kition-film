@@ -279,7 +279,7 @@ fn rich_project() -> (Project, kition_film_project::ItemId) {
     transition(&mut p, s, TrackKind::Video, 0, "cross_dissolve", Some(v2), None, 90, 15, TransitionAlign::EndAtCut);
     let n = clip(&mut p, s, TrackKind::Video, 1, nest, 20, 40, 0);
     let mm = clip(&mut p, s, TrackKind::Audio, 1, m, 0, 105, 0);
-    transition(&mut p, s, TrackKind::Audio, 1, "constant_power", None, Some(mm), 0, 10, TransitionAlign::StartAtCut);
+    transition(&mut p, s, TrackKind::Audio, 1, "constantPower", None, Some(mm), 0, 10, TransitionAlign::StartAtCut);
     {
         let q = p.sequence_mut(s).unwrap();
         let (_, it) = q.find_item_mut(v2).unwrap();

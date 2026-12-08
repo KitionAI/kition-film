@@ -1075,7 +1075,7 @@ fn attr_sel(p: &Value) -> AttrSel {
         ("opacity", "opacity"),
         ("timeRemapping", "timeRemap"),
         ("volume", "volume"),
-        ("channelVolume", "channel_volume"),
+        ("channelVolume", "channelVolume"),
         ("panner", "panner"),
     ] {
         if on(k) {

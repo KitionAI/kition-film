@@ -286,7 +286,7 @@ impl R<'_> {
                     .unwrap_or_else(|| {
                         let op = og.and_then(|o| o.weak_key(pid::OPERATION)).and_then(|k| <Auid>::try_from(k).ok());
                         match (kind, op) {
-                            (CKind::Sound, _) => "constant_power".into(),
+                            (CKind::Sound, _) => "constantPower".into(),
                             (_, Some(o)) if o == def::VIDEO_FADE_TO_BLACK => "dip_to_black".into(),
                             (_, Some(o)) if o == def::SMPTE_VIDEO_WIPE => "wipe".into(),
                             _ => "cross_dissolve".into(),

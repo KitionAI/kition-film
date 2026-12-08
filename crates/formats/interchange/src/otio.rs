@@ -210,7 +210,7 @@ impl Exp<'_, '_> {
     }
 
     fn transition_json(&mut self, x: &Transition, cut: Tick, rate: FrameRate) -> Value {
-        let dissolve = matches!(x.effect.effect.as_str(), "cross_dissolve" | "constant_power" | "constant_gain" | "film_dissolve");
+        let dissolve = matches!(x.effect.effect.as_str(), "cross_dissolve" | "constantPower" | "constantGain" | "film_dissolve");
         json!({
             "OTIO_SCHEMA": "Transition.1",
             "name": transition_name(&x.effect),

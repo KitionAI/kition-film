@@ -493,32 +493,32 @@ impl AudioMixing {
                 let p = eq_preset(&c.eq_preset).unwrap_or(&EQ_PRESETS[0]);
                 let s = c.eq.amount / 10.0;
                 push(
-                    "parametric_eq",
+                    "parametricEq",
                     c.enabled,
                     &[
-                        ("low_freq", f(p.low.0)),
-                        ("low_gain", f(p.low.1 * s)),
-                        ("mid_freq", f(p.mid.0)),
-                        ("mid_gain", f(p.mid.1 * s)),
-                        ("mid_q", f(p.mid_q)),
-                        ("high_freq", f(p.high.0)),
-                        ("high_gain", f(p.high.1 * s)),
+                        ("lowFreq", f(p.low.0)),
+                        ("lowGain", f(p.low.1 * s)),
+                        ("midFreq", f(p.mid.0)),
+                        ("midGain", f(p.mid.1 * s)),
+                        ("midQ", f(p.mid_q)),
+                        ("highFreq", f(p.high.0)),
+                        ("highGain", f(p.high.1 * s)),
                     ],
                 );
             }
             if c.enhance.on {
-                push("speech_enhance", c.enabled, &[("mix", f(c.enhance.amount * 10.0)), ("tone", ParamValue::Choice(c.enhance_tone))]);
+                push("speechEnhance", c.enabled, &[("mix", f(c.enhance.amount * 10.0)), ("tone", ParamValue::Choice(c.enhance_tone))]);
             }
         }
         if k.has(Section::Creative) {
             let c = &self.creative;
             if c.width.on && k == AudioType::Ambience {
-                push("stereo_width", c.enabled, &[("width", f(100.0 + c.width.amount * 10.0))]);
+                push("stereoWidth", c.enabled, &[("width", f(100.0 + c.width.amount * 10.0))]);
             }
             if c.reverb.on {
                 let p = reverb_preset(&c.reverb_preset).unwrap_or(&REVERB_PRESETS[0]);
                 push(
-                    "studio_reverb",
+                    "studioReverb",
                     c.enabled,
                     &[("room", f(p.room)), ("decay", f(p.decay)), ("damping", f(p.damping)), ("dry", f(100.0)), ("wet", f(c.reverb.amount * 8.0))],
                 );
@@ -545,7 +545,7 @@ pub fn rumble_cutoff(amount: f64) -> f64 {
 
 /// Canonical processing order of the effects the Audio Mixing panel manages.
 pub const EFFECT_ORDER: &[&str] =
-    &["highpass", "denoise", "dehummer", "deesser", "dereverb", "dynamics", "parametric_eq", "speech_enhance", "stereo_width", "studio_reverb"];
+    &["highpass", "denoise", "dehummer", "deesser", "dereverb", "dynamics", "parametricEq", "speechEnhance", "stereoWidth", "studioReverb"];
 
 fn rank(id: &str) -> usize {
     EFFECT_ORDER.iter().position(|e| *e == id).unwrap_or(EFFECT_ORDER.len())
@@ -860,7 +860,7 @@ mod tests {
         s.repair.rumble = Slot::at(5.0);
         it.audio_mixing = Some(s.clone());
         apply(&mut it, None, Tick::ZERO);
-        assert_eq!(ids(&it), ["volume", "channel_volume", "panner", "highpass", "deesser", "studio_reverb", "delay"]);
+        assert_eq!(ids(&it), ["volume", "channelVolume", "panner", "highpass", "deesser", "studioReverb", "delay"]);
         // keyframe a parameter by hand, then change an unrelated slider: keyframes survive
         let k = it.effects.iter_mut().find(|e| e.effect == "deesser").unwrap();
         k.params.get_mut("reduction").unwrap().put_keyframe(Tick(10), ParamValue::Float(3.0));
@@ -869,7 +869,7 @@ mod tests {
         s.repair.noise = Slot::at(2.0);
         it.audio_mixing = Some(s.clone());
         apply(&mut it, Some(&old), Tick::ZERO);
-        assert_eq!(ids(&it), ["volume", "channel_volume", "panner", "highpass", "denoise", "deesser", "studio_reverb", "delay"]);
+        assert_eq!(ids(&it), ["volume", "channelVolume", "panner", "highpass", "denoise", "deesser", "studioReverb", "delay"]);
         assert_eq!(it.effect("highpass").unwrap().f64_at("cutoff", Tick::ZERO), 150.0);
         assert!(it.effect("deesser").unwrap().param("reduction").unwrap().is_animated());
         // section off bypasses, slot off removes
@@ -879,12 +879,12 @@ mod tests {
         it.audio_mixing = Some(s.clone());
         apply(&mut it, Some(&old), Tick::ZERO);
         assert!(!it.effect("highpass").unwrap().enabled);
-        assert!(it.effect("studio_reverb").is_none());
+        assert!(it.effect("studioReverb").is_none());
         // clearing removes every audio mixing effect but keeps the user's
         let old = s.clone();
         it.audio_mixing = None;
         apply(&mut it, Some(&old), Tick::ZERO);
-        assert_eq!(ids(&it), ["volume", "channel_volume", "panner", "delay"]);
+        assert_eq!(ids(&it), ["volume", "channelVolume", "panner", "delay"]);
     }
 
     #[test]

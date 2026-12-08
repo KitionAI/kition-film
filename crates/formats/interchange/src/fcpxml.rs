@@ -1075,7 +1075,7 @@ impl Exp<'_, '_> {
                     "0dB",
                 ));
             }
-            if param_modified(a, "panner", "balance") || param_modified(a, "channel_volume", "left") || param_modified(a, "channel_volume", "right") {
+            if param_modified(a, "panner", "balance") || param_modified(a, "channelVolume", "left") || param_modified(a, "channelVolume", "right") {
                 self.report.warn("pan and channel volume are not exported to FCPXML");
             }
         }

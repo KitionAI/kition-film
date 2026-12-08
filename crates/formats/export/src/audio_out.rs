@@ -56,7 +56,7 @@ impl AudioOut {
         let limiter = ln.enabled.then(|| {
             let mut l = Limiter::new(sr as f32, r.channels as usize);
             l.set_param("ceiling", ln.true_peak.clamp(-24.0, 0.0) as f32);
-            l.set_param("true_peak", 1.0);
+            l.set_param("truePeak", 1.0);
             l.set_param("release", 80.0);
             l.reset();
             l

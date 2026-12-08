@@ -57,25 +57,25 @@ pub struct DynamicsRack {
 
 impl DynamicsRack {
     pub const PARAMS: &'static [ParamSpec] = &[
-        ParamSpec::toggle("gate_on", "Auto Gate", false),
-        ParamSpec::new("gate_threshold", "Gate Threshold", -80.0, 0.0, -50.0, Unit::Decibels),
-        ParamSpec::log("gate_attack", "Gate Attack", 0.1, 100.0, 2.0, Unit::Milliseconds),
-        ParamSpec::log("gate_release", "Gate Release", 1.0, 3000.0, 100.0, Unit::Milliseconds),
-        ParamSpec::new("gate_hold", "Gate Hold", 0.0, 1000.0, 50.0, Unit::Milliseconds),
-        ParamSpec::toggle("comp_on", "Compressor", true),
-        ParamSpec::new("comp_threshold", "Compressor Threshold", -60.0, 0.0, -20.0, Unit::Decibels),
-        ParamSpec::new("comp_ratio", "Compressor Ratio", 1.0, 30.0, 2.0, Unit::Ratio),
-        ParamSpec::log("comp_attack", "Compressor Attack", 0.1, 300.0, 10.0, Unit::Milliseconds),
-        ParamSpec::log("comp_release", "Compressor Release", 1.0, 3000.0, 100.0, Unit::Milliseconds),
-        ParamSpec::toggle("comp_auto", "Auto Makeup", false),
-        ParamSpec::new("comp_makeup", "Compressor Makeup", 0.0, 30.0, 0.0, Unit::Decibels),
-        ParamSpec::toggle("exp_on", "Expander", false),
-        ParamSpec::new("exp_threshold", "Expander Threshold", -80.0, 0.0, -60.0, Unit::Decibels),
-        ParamSpec::new("exp_ratio", "Expander Ratio", 1.0, 30.0, 2.0, Unit::Ratio),
-        ParamSpec::toggle("lim_on", "Limiter", false),
-        ParamSpec::new("lim_threshold", "Limiter Threshold", -30.0, 0.0, -1.0, Unit::Decibels),
-        ParamSpec::log("lim_release", "Limiter Release", 1.0, 1000.0, 50.0, Unit::Milliseconds),
-        ParamSpec::toggle("soft_clip", "Soft Clip", false),
+        ParamSpec::toggle("gateOn", "Auto Gate", false),
+        ParamSpec::new("gateThreshold", "Gate Threshold", -80.0, 0.0, -50.0, Unit::Decibels),
+        ParamSpec::log("gateAttack", "Gate Attack", 0.1, 100.0, 2.0, Unit::Milliseconds),
+        ParamSpec::log("gateRelease", "Gate Release", 1.0, 3000.0, 100.0, Unit::Milliseconds),
+        ParamSpec::new("gateHold", "Gate Hold", 0.0, 1000.0, 50.0, Unit::Milliseconds),
+        ParamSpec::toggle("compOn", "Compressor", true),
+        ParamSpec::new("compThreshold", "Compressor Threshold", -60.0, 0.0, -20.0, Unit::Decibels),
+        ParamSpec::new("compRatio", "Compressor Ratio", 1.0, 30.0, 2.0, Unit::Ratio),
+        ParamSpec::log("compAttack", "Compressor Attack", 0.1, 300.0, 10.0, Unit::Milliseconds),
+        ParamSpec::log("compRelease", "Compressor Release", 1.0, 3000.0, 100.0, Unit::Milliseconds),
+        ParamSpec::toggle("compAuto", "Auto Makeup", false),
+        ParamSpec::new("compMakeup", "Compressor Makeup", 0.0, 30.0, 0.0, Unit::Decibels),
+        ParamSpec::toggle("expOn", "Expander", false),
+        ParamSpec::new("expThreshold", "Expander Threshold", -80.0, 0.0, -60.0, Unit::Decibels),
+        ParamSpec::new("expRatio", "Expander Ratio", 1.0, 30.0, 2.0, Unit::Ratio),
+        ParamSpec::toggle("limOn", "Limiter", false),
+        ParamSpec::new("limThreshold", "Limiter Threshold", -30.0, 0.0, -1.0, Unit::Decibels),
+        ParamSpec::log("limRelease", "Limiter Release", 1.0, 1000.0, 50.0, Unit::Milliseconds),
+        ParamSpec::toggle("softClip", "Soft Clip", false),
         ParamSpec::new("output", "Output Gain", -30.0, 30.0, 0.0, Unit::Decibels),
     ];
 
@@ -100,16 +100,16 @@ impl DynamicsRack {
         let p = &self.pv;
         let sr = self.sr;
         self.c = [
-            coef(p.v("gate_attack"), sr),
-            coef(p.v("gate_release"), sr),
+            coef(p.v("gateAttack"), sr),
+            coef(p.v("gateRelease"), sr),
             coef(1.0, sr),
             coef(80.0, sr),
-            coef(p.v("comp_attack"), sr),
-            coef(p.v("comp_release"), sr),
+            coef(p.v("compAttack"), sr),
+            coef(p.v("compRelease"), sr),
             0.0,
-            coef(p.v("lim_release"), sr),
+            coef(p.v("limRelease"), sr),
         ];
-        self.hold = (p.v("gate_hold") * 0.001 * sr) as u32;
+        self.hold = (p.v("gateHold") * 0.001 * sr) as u32;
         self.out.set(db_to_gain(p.v("output") + self.makeup_db()));
         if snap {
             self.out.snap();
@@ -118,40 +118,40 @@ impl DynamicsRack {
 
     fn makeup_db(&self) -> f32 {
         let p = &self.pv;
-        if !p.on("comp_on") {
+        if !p.on("compOn") {
             return 0.0;
         }
-        let auto = if p.on("comp_auto") {
-            let (t, r) = (p.v("comp_threshold"), p.v("comp_ratio"));
+        let auto = if p.on("compAuto") {
+            let (t, r) = (p.v("compThreshold"), p.v("compRatio"));
             -0.5 * t * (1.0 - 1.0 / r)
         } else {
             0.0
         };
-        p.v("comp_makeup") + auto
+        p.v("compMakeup") + auto
     }
 
     /// Static gain (dB) of the enabled sections for a detector level, before make-up/output.
     fn static_gain(&self, level: f32) -> f32 {
         let p = &self.pv;
         let mut l = level;
-        if p.on("gate_on") && l < p.v("gate_threshold") {
+        if p.on("gateOn") && l < p.v("gateThreshold") {
             l -= GATE_RANGE;
         }
-        if p.on("exp_on") {
-            l = expander_curve(l, p.v("exp_threshold"), p.v("exp_ratio"), EXP_RANGE);
+        if p.on("expOn") {
+            l = expander_curve(l, p.v("expThreshold"), p.v("expRatio"), EXP_RANGE);
         }
-        if p.on("comp_on") {
-            l = compressor_curve(l, p.v("comp_threshold"), p.v("comp_ratio"), 0.0);
+        if p.on("compOn") {
+            l = compressor_curve(l, p.v("compThreshold"), p.v("compRatio"), 0.0);
         }
-        if p.on("lim_on") {
-            l = l.min(p.v("lim_threshold"));
+        if p.on("limOn") {
+            l = l.min(p.v("limThreshold"));
         }
         l - level
     }
 }
 
 impl AudioEffect for DynamicsRack {
-    param_plumbing!("dynamics_rack");
+    param_plumbing!("dynamicsRack");
     fn transfer_db(&self, band: usize, input_db: f32) -> Option<f32> {
         (band == 0).then(|| input_db + self.static_gain(input_db) + self.pv.v("output") + self.makeup_db())
     }
@@ -166,11 +166,11 @@ impl AudioEffect for DynamicsRack {
     fn process(&mut self, channels: &mut [&mut [f32]]) {
         let n = block_len(channels);
         let p = &self.pv;
-        let (gate_on, gt) = (p.on("gate_on"), p.v("gate_threshold"));
-        let (exp_on, et, er) = (p.on("exp_on"), p.v("exp_threshold"), p.v("exp_ratio"));
-        let (comp_on, ct, cr) = (p.on("comp_on"), p.v("comp_threshold"), p.v("comp_ratio"));
-        let (lim_on, lt) = (p.on("lim_on"), p.v("lim_threshold"));
-        let clip = p.on("soft_clip");
+        let (gate_on, gt) = (p.on("gateOn"), p.v("gateThreshold"));
+        let (exp_on, et, er) = (p.on("expOn"), p.v("expThreshold"), p.v("expRatio"));
+        let (comp_on, ct, cr) = (p.on("compOn"), p.v("compThreshold"), p.v("compRatio"));
+        let (lim_on, lt) = (p.on("limOn"), p.v("limThreshold"));
+        let clip = p.on("softClip");
         let ceiling = db_to_gain(lt);
         let c = self.c;
         for i in 0..n {
@@ -252,9 +252,9 @@ const fn mb_params() -> [ParamSpec; 3 + 4 * 7 + 5] {
     let bands = [mb_band!("1"), mb_band!("2"), mb_band!("3"), mb_band!("4")];
     let tail = [
         ParamSpec::new("output", "Output Gain", -18.0, 18.0, 0.0, Unit::Decibels),
-        ParamSpec::toggle("lim_on", "Limiter", false),
-        ParamSpec::new("lim_threshold", "Limiter Threshold", -30.0, 0.0, -0.1, Unit::Decibels),
-        ParamSpec::log("lim_release", "Limiter Release", 1.0, 1000.0, 50.0, Unit::Milliseconds),
+        ParamSpec::toggle("limOn", "Limiter", false),
+        ParamSpec::new("limThreshold", "Limiter Threshold", -30.0, 0.0, -0.1, Unit::Decibels),
+        ParamSpec::log("limRelease", "Limiter Release", 1.0, 1000.0, 50.0, Unit::Milliseconds),
         ParamSpec::toggle("link", "Link Channels", true),
     ];
     let mut out = [ParamSpec::new("", "", 0.0, 0.0, 0.0, Unit::None); 3 + 4 * 7 + 5];
@@ -284,10 +284,10 @@ const MB_PARAMS: [ParamSpec; 36] = mb_params();
 
 /// Parameter ids of band `b` (0-based): threshold, ratio, attack, release, gain, solo, bypass.
 pub const MB_IDS: [[&str; 7]; MB_BANDS] = [
-    ["b1_threshold", "b1_ratio", "b1_attack", "b1_release", "b1_gain", "b1_solo", "b1_bypass"],
-    ["b2_threshold", "b2_ratio", "b2_attack", "b2_release", "b2_gain", "b2_solo", "b2_bypass"],
-    ["b3_threshold", "b3_ratio", "b3_attack", "b3_release", "b3_gain", "b3_solo", "b3_bypass"],
-    ["b4_threshold", "b4_ratio", "b4_attack", "b4_release", "b4_gain", "b4_solo", "b4_bypass"],
+    ["b1Threshold", "b1Ratio", "b1Attack", "b1Release", "b1Gain", "b1Solo", "b1Bypass"],
+    ["b2Threshold", "b2Ratio", "b2Attack", "b2Release", "b2Gain", "b2Solo", "b2Bypass"],
+    ["b3Threshold", "b3Ratio", "b3Attack", "b3Release", "b3Gain", "b3Solo", "b3Bypass"],
+    ["b4Threshold", "b4Ratio", "b4Attack", "b4Release", "b4Gain", "b4Solo", "b4Bypass"],
 ];
 
 /// Per-channel crossover filter state.
@@ -385,7 +385,7 @@ impl MultibandCompressor {
             self.rel[b] = coef(self.pv.v(ids[3]), self.sr);
             self.band_gain[b].set(self.band_level(b));
         }
-        self.lim_rel = coef(self.pv.v("lim_release"), self.sr);
+        self.lim_rel = coef(self.pv.v("limRelease"), self.sr);
         self.out.set(db_to_gain(self.pv.v("output")));
         if snap {
             self.xo.iter_mut().for_each(Smoothed::snap);
@@ -424,7 +424,7 @@ impl MultibandCompressor {
 }
 
 impl AudioEffect for MultibandCompressor {
-    param_plumbing!("multiband_compressor");
+    param_plumbing!("multibandCompressor");
     fn transfer_db(&self, band: usize, input_db: f32) -> Option<f32> {
         let ids = MB_IDS.get(band)?;
         if self.pv.on(ids[6]) {
@@ -446,8 +446,8 @@ impl AudioEffect for MultibandCompressor {
         let n = block_len(channels);
         let nch = channels.len().min(self.state.len());
         let link = self.pv.on("link");
-        let lim_on = self.pv.on("lim_on");
-        let lt = self.pv.v("lim_threshold");
+        let lim_on = self.pv.on("limOn");
+        let lt = self.pv.v("limThreshold");
         let ceiling = db_to_gain(lt);
         let mut thr = [0.0f32; MB_BANDS];
         let mut ratio = [1.0f32; MB_BANDS];
@@ -581,7 +581,7 @@ impl TubeCompressor {
 }
 
 impl AudioEffect for TubeCompressor {
-    param_plumbing!("tube_compressor");
+    param_plumbing!("tubeCompressor");
     fn transfer_db(&self, band: usize, input_db: f32) -> Option<f32> {
         (band == 0).then(|| compressor_curve(input_db, self.pv.v("threshold"), self.pv.v("ratio"), TUBE_KNEE) + self.pv.v("output"))
     }

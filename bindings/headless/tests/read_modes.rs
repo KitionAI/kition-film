@@ -176,7 +176,7 @@ async fn agent_runs_restore_marker_and_multicamera_switches() {
 async fn agent_runs_restore_default_transition_choices() {
     let mut failures = Vec::new();
     for (effect, probe, field, expected) in
-        [("mosaic_transition", "exponential_fade", "video", "cross_dissolve"), ("exponential_fade", "mosaic_transition", "audio", "constant_power")]
+        [("mosaic_transition", "exponentialFade", "video", "cross_dissolve"), ("exponentialFade", "mosaic_transition", "audio", "constantPower")]
     {
         let f = Fixture::new(3);
         f.ok("run", json!({"steps":[{"command":"effect.setDefaultTransition","params":{"effect":effect}}]})).await;

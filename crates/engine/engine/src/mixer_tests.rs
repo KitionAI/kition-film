@@ -95,7 +95,7 @@ fn submixes_sends_and_inserts() {
     assert_eq!(r["ref"], "S1");
     s.execute("mixer.addSubmix", json!({})).unwrap();
     s.execute("mixer.addSend", json!({"strip": "A1", "target": "S1", "level": -6.0, "preFader": true})).unwrap();
-    s.execute("mixer.addInsert", json!({"strip": "S1", "effect": "studio_reverb"})).unwrap();
+    s.execute("mixer.addInsert", json!({"strip": "S1", "effect": "studioReverb"})).unwrap();
     s.execute("mixer.addInsert", json!({"strip": "A1", "effect": "dynamics", "postFader": true})).unwrap();
     s.execute("mixer.setInsert", json!({"strip": "A1", "slot": 0, "params": {"threshold": -30.0}})).unwrap();
     s.execute("mixer.setStrip", json!({"strip": "S1", "output": "S2"})).unwrap();
@@ -355,13 +355,13 @@ fn audio_gain_reports_the_clamped_stored_gain() {
 fn default_audio_transition_is_used_by_apply() {
     let mut s = demo();
     s.execute("effect.setDefaultTransition", json!({"effect": "Exponential Fade"})).unwrap();
-    assert_eq!(s.state.default_audio_transition, "exponential_fade");
+    assert_eq!(s.state.default_audio_transition, "exponentialFade");
     assert!(s.execute("effect.setDefaultTransition", json!({"effect": "amplify"})).is_err());
     let clip = a1(&s).items[1].id.0;
     s.execute("sequence.applyAudioTransition", json!({"clip": clip})).unwrap();
     let tr = &a1(&s).transitions;
     assert_eq!(tr.len(), 1);
-    assert_eq!(tr[0].effect.effect, "exponential_fade");
+    assert_eq!(tr[0].effect.effect, "exponentialFade");
 }
 
 // ------------------------------------------------------------------------------------- Audio Clip Mixer automation

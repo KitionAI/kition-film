@@ -162,7 +162,7 @@ Ran 3 commands on `recap.kfilm` (saved): 1280 × 720 Changes: objects 2 created,
 
 > film_inspect {"path":"recap.kfilm","preview":false}
   V1  transitions: 70 cross_dissolve, 12 frames
-  A1  52 Ambient_Score.wav, gain -6 dB; transitions: 71 constant_power, 24 frames
+  A1  52 Ambient_Score.wav, gain -6 dB; transitions: 71 constantPower, 24 frames
 
 > film_check {"path":"recap.kfilm"}
 Checked `recap.kfilm`: the kit found nothing wrong.

@@ -43,7 +43,7 @@ fn sample(rate: FrameRate, df: bool) -> (Project, ItemId) {
     let a1 = clip(&mut p, s, TrackKind::Audio, 0, a, 0, 100, 20);
     let a2 = clip(&mut p, s, TrackKind::Audio, 0, b, 100, 80, 50);
     let a3 = clip(&mut p, s, TrackKind::Audio, 0, a, 220, 60, 300);
-    transition(&mut p, s, TrackKind::Audio, 0, "constant_gain", Some(a1), Some(a2), 95, 10, TransitionAlign::CenterAtCut);
+    transition(&mut p, s, TrackKind::Audio, 0, "constantGain", Some(a1), Some(a2), 95, 10, TransitionAlign::CenterAtCut);
     let mu = clip(&mut p, s, TrackKind::Audio, 1, m, 10, 200, 0);
     link(&mut p, s, &[v1, a1]);
     link(&mut p, s, &[v2, a2]);

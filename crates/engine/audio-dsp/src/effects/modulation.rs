@@ -68,7 +68,7 @@ impl ChorusFlanger {
 }
 
 impl AudioEffect for ChorusFlanger {
-    param_plumbing!("chorus_flanger");
+    param_plumbing!("chorusFlanger");
     fn reset(&mut self) {
         self.lines.iter_mut().for_each(DelayLine::reset);
         self.lfo.reset();
@@ -144,9 +144,9 @@ pub struct Flanger {
 
 impl Flanger {
     pub const PARAMS: &'static [ParamSpec] = &[
-        ParamSpec::log("initial_delay", "Initial Delay", 0.1, 20.0, 1.0, Unit::Milliseconds),
-        ParamSpec::log("final_delay", "Final Delay", 0.1, 20.0, 5.0, Unit::Milliseconds),
-        ParamSpec::new("stereo_phasing", "Stereo Phasing", 0.0, 180.0, 90.0, Unit::None),
+        ParamSpec::log("initialDelay", "Initial Delay", 0.1, 20.0, 1.0, Unit::Milliseconds),
+        ParamSpec::log("finalDelay", "Final Delay", 0.1, 20.0, 5.0, Unit::Milliseconds),
+        ParamSpec::new("stereoPhasing", "Stereo Phasing", 0.0, 180.0, 90.0, Unit::None),
         ParamSpec::new("feedback", "Feedback", -100.0, 100.0, 50.0, Unit::Percent),
         ParamSpec::log("rate", "Modulation Rate", 0.01, 10.0, 0.5, Unit::Hertz),
         ParamSpec::toggle("inverted", "Inverted", false),
@@ -174,8 +174,8 @@ impl Flanger {
 
     fn apply_params(&mut self, snap: bool) {
         let ms = self.sr * 0.001;
-        self.d0.set(self.pv.v("initial_delay") * ms);
-        self.d1.set(self.pv.v("final_delay") * ms);
+        self.d0.set(self.pv.v("initialDelay") * ms);
+        self.d1.set(self.pv.v("finalDelay") * ms);
         self.fb.set(0.95 * self.pv.v("feedback") / 100.0);
         self.mix.set(self.pv.v("mix") / 100.0);
         if snap {
@@ -201,7 +201,7 @@ impl AudioEffect for Flanger {
         let sine = self.pv.on("sinusoidal");
         let inv = if self.pv.on("inverted") { -1.0 } else { 1.0 };
         let special = self.pv.on("special");
-        let phasing = self.pv.v("stereo_phasing") as f64 / 360.0;
+        let phasing = self.pv.v("stereoPhasing") as f64 / 360.0;
         let rate = self.pv.v("rate");
         let shape = |p: f64| if sine { uni_sine(p) } else { uni_tri(p) };
         for i in 0..n {
@@ -250,8 +250,8 @@ impl Phaser {
         ParamSpec::new("intensity", "Intensity", 0.0, 100.0, 100.0, Unit::Percent),
         ParamSpec::new("depth", "Depth", 0.0, 100.0, 70.0, Unit::Percent),
         ParamSpec::log("rate", "Modulation Rate", 0.01, 10.0, 0.5, Unit::Hertz),
-        ParamSpec::new("phase_diff", "Phase Difference", 0.0, 180.0, 90.0, Unit::None),
-        ParamSpec::log("upper_freq", "Upper Frequency", 100.0, 20000.0, 2500.0, Unit::Hertz),
+        ParamSpec::new("phaseDiff", "Phase Difference", 0.0, 180.0, 90.0, Unit::None),
+        ParamSpec::log("upperFreq", "Upper Frequency", 100.0, 20000.0, 2500.0, Unit::Hertz),
         ParamSpec::new("feedback", "Feedback", -100.0, 100.0, 0.0, Unit::Percent),
         ParamSpec::new("mix", "Mix", 0.0, 100.0, 50.0, Unit::Percent),
         ParamSpec::new("output", "Output Gain", -24.0, 24.0, 0.0, Unit::Decibels),
@@ -306,8 +306,8 @@ impl AudioEffect for Phaser {
         let nch = channels.len().min(self.ap.len());
         let stages = ((self.pv.v("stages").round() as usize / 2) * 2).clamp(2, MAX_STAGES);
         let depth = self.pv.v("depth") / 100.0;
-        let upper = self.pv.v("upper_freq");
-        let diff = self.pv.v("phase_diff") as f64 / 360.0;
+        let upper = self.pv.v("upperFreq");
+        let diff = self.pv.v("phaseDiff") as f64 / 360.0;
         let rate = self.pv.v("rate");
         for i in 0..n {
             if self.counter == 0 {
@@ -403,7 +403,7 @@ impl AnalogDelay {
 }
 
 impl AudioEffect for AnalogDelay {
-    param_plumbing!("analog_delay");
+    param_plumbing!("analogDelay");
     fn reset(&mut self) {
         self.lines.iter_mut().for_each(DelayLine::reset);
         self.lp.iter_mut().for_each(OnePole::reset);
@@ -521,7 +521,7 @@ impl MultitapDelay {
 }
 
 impl AudioEffect for MultitapDelay {
-    param_plumbing!("multitap_delay");
+    param_plumbing!("multitapDelay");
     fn reset(&mut self) {
         self.lines.iter_mut().for_each(DelayLine::reset);
         self.snap();

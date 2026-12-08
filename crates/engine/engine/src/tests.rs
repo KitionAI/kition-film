@@ -959,7 +959,7 @@ fn inspect_answers_json_values_keyframes_holds_and_track_mix() {
 }
 
 /// `effect.list {effect}` answers the exact id first (`dynamics` before Dynamics,
-/// whose id is `dynamics_rack`); the keyframe commands document `mask`; and an unknown
+/// whose id is `dynamicsRack`); the keyframe commands document `mask`; and an unknown
 /// interpolation is refused instead of becoming linear.
 #[test]
 fn effects_list_ranks_the_exact_id_and_keyframe_commands_take_mask() {

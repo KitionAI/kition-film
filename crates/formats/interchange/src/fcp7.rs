@@ -1151,7 +1151,7 @@ impl Exp<'_, '_> {
                 self.float_param(c, "panner", "balance", "Pan", -1.0, 1.0, rate, |v| v / 100.0, "pan");
                 self.close_effect();
             }
-            if param_modified(c, "channel_volume", "left") || param_modified(c, "channel_volume", "right") {
+            if param_modified(c, "channelVolume", "left") || param_modified(c, "channelVolume", "right") {
                 self.report.warn("Channel Volume is not supported by FCP7 XML and was not exported");
             }
         }

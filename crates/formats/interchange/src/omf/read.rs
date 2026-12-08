@@ -225,7 +225,7 @@ impl R<'_, '_> {
                 let effect = self
                     .r#ref(seg, "OMFI:TRAN:Effect")
                     .and_then(|e| self.string(e, "Kition Film:EFFE:EffectID"))
-                    .unwrap_or_else(|| "constant_power".into());
+                    .unwrap_or_else(|| "constantPower".into());
                 vec![CItem::Transition(CTransition { len, cut: cut.clamp(Tick::ZERO, len), effect })]
             }
             b"EFFE" => {

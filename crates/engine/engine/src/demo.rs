@@ -190,7 +190,7 @@ fn build_demo(pool: &MediaPool) -> Option<(Project, ItemId)> {
     s.video_tracks[0].transitions = trs;
     s.audio_tracks[0].transitions.push(Transition {
         id: TransitionId(tr_ids[4]),
-        effect: crate::presets::effect_instance("constant_power"),
+        effect: crate::presets::effect_instance("constantPower"),
         start: cut(1) - tr_len.mul_ratio(1, 2),
         duration: tr_len,
         from: Some(placed[0].1),

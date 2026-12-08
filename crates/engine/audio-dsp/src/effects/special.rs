@@ -26,12 +26,12 @@ pub struct ChannelMixer {
 
 impl ChannelMixer {
     pub const PARAMS: &'static [ParamSpec] = &[
-        ParamSpec::new("l_from_l", "Left - Left", -100.0, 100.0, 100.0, Unit::Percent),
-        ParamSpec::new("l_from_r", "Left - Right", -100.0, 100.0, 0.0, Unit::Percent),
-        ParamSpec::new("r_from_l", "Right - Left", -100.0, 100.0, 0.0, Unit::Percent),
-        ParamSpec::new("r_from_r", "Right - Right", -100.0, 100.0, 100.0, Unit::Percent),
-        ParamSpec::toggle("invert_l", "Invert Left", false),
-        ParamSpec::toggle("invert_r", "Invert Right", false),
+        ParamSpec::new("lFromL", "Left - Left", -100.0, 100.0, 100.0, Unit::Percent),
+        ParamSpec::new("lFromR", "Left - Right", -100.0, 100.0, 0.0, Unit::Percent),
+        ParamSpec::new("rFromL", "Right - Left", -100.0, 100.0, 0.0, Unit::Percent),
+        ParamSpec::new("rFromR", "Right - Right", -100.0, 100.0, 100.0, Unit::Percent),
+        ParamSpec::toggle("invertL", "Invert Left", false),
+        ParamSpec::toggle("invertR", "Invert Right", false),
     ];
 
     pub fn new(sample_rate: f32, _channels: usize) -> Self {
@@ -44,14 +44,10 @@ impl ChannelMixer {
     }
 
     fn apply_params(&mut self, snap: bool) {
-        let il = if self.pv.on("invert_l") { -1.0 } else { 1.0 };
-        let ir = if self.pv.on("invert_r") { -1.0 } else { 1.0 };
-        let v = [
-            il * self.pv.v("l_from_l") / 100.0,
-            il * self.pv.v("l_from_r") / 100.0,
-            ir * self.pv.v("r_from_l") / 100.0,
-            ir * self.pv.v("r_from_r") / 100.0,
-        ];
+        let il = if self.pv.on("invertL") { -1.0 } else { 1.0 };
+        let ir = if self.pv.on("invertR") { -1.0 } else { 1.0 };
+        let v =
+            [il * self.pv.v("lFromL") / 100.0, il * self.pv.v("lFromR") / 100.0, ir * self.pv.v("rFromL") / 100.0, ir * self.pv.v("rFromR") / 100.0];
         for (s, v) in self.g.iter_mut().zip(v) {
             s.set(v);
             if snap {
@@ -62,7 +58,7 @@ impl ChannelMixer {
 }
 
 impl AudioEffect for ChannelMixer {
-    param_plumbing!("channel_mixer");
+    param_plumbing!("channelMixer");
     fn reset(&mut self) {
         self.g.iter_mut().for_each(Smoothed::snap);
     }
@@ -224,11 +220,11 @@ impl GuitarSuite {
     pub const PARAMS: &'static [ParamSpec] = &[
         ParamSpec::new("compressor", "Compressor", 0.0, 100.0, 30.0, Unit::Percent),
         ParamSpec::new("distortion", "Distortion", 0.0, 100.0, 40.0, Unit::Percent),
-        ParamSpec::choice("dist_type", "Distortion Type", GS_DIST, 0),
+        ParamSpec::choice("distType", "Distortion Type", GS_DIST, 0),
         ParamSpec::choice("amp", "Amplifier", GS_AMPS, 1),
         ParamSpec::choice("filter", "Filter", GS_FILTERS, 0),
-        ParamSpec::log("filter_freq", "Filter Frequency", 100.0, 10000.0, 2000.0, Unit::Hertz),
-        ParamSpec::new("filter_res", "Filter Resonance", 0.0, 100.0, 20.0, Unit::Percent),
+        ParamSpec::log("filterFreq", "Filter Frequency", 100.0, 10000.0, 2000.0, Unit::Hertz),
+        ParamSpec::new("filterRes", "Filter Resonance", 0.0, 100.0, 20.0, Unit::Percent),
         ParamSpec::new("mix", "Mix", 0.0, 100.0, 100.0, Unit::Percent),
         ParamSpec::new("output", "Output Gain", -24.0, 12.0, 0.0, Unit::Decibels),
     ];
@@ -262,8 +258,8 @@ impl GuitarSuite {
             3 => [d(HighPass, 60.0, 0.7, 0.0), d(LowShelf, 200.0, 0.7, 3.0), d(Peaking, 1200.0, 0.8, 2.0), d(LowPass, 4000.0, 0.7, 0.0)],
             _ => [d(HighPass, 100.0, 0.8, 0.0), d(Peaking, 500.0, 1.0, -5.0), d(Peaking, 2000.0, 0.8, 5.0), d(LowPass, 5000.0, 1.0, 0.0)],
         };
-        let q = 0.5 + 7.5 * self.pv.v("filter_res") / 100.0;
-        let f = self.pv.v("filter_freq") as f64;
+        let q = 0.5 + 7.5 * self.pv.v("filterRes") / 100.0;
+        let f = self.pv.v("filterFreq") as f64;
         self.filt = match self.pv.idx("filter") {
             1 => d(LowPass, f, q as f64, 0.0),
             2 => d(HighPass, f, q as f64, 0.0),
@@ -282,7 +278,7 @@ impl GuitarSuite {
 }
 
 impl AudioEffect for GuitarSuite {
-    param_plumbing!("guitar_suite");
+    param_plumbing!("guitarSuite");
     fn reset(&mut self) {
         self.env = 0.0;
         self.st.iter_mut().for_each(|s| s.iter_mut().for_each(Biquad::reset));
@@ -297,7 +293,7 @@ impl AudioEffect for GuitarSuite {
         let comp = self.pv.v("compressor") / 100.0;
         let (thr, ratio) = (-6.0 - 30.0 * comp, 1.0 + 7.0 * comp);
         let (att, rel) = (coef(5.0, self.sr), coef(120.0, self.sr));
-        let kind = match self.pv.idx("dist_type") {
+        let kind = match self.pv.idx("distType") {
             0 => 0,
             1 => 1,
             _ => 2,
@@ -361,13 +357,13 @@ pub struct Mastering {
 
 impl Mastering {
     pub const PARAMS: &'static [ParamSpec] = &[
-        ParamSpec::new("eq_low", "Low Shelf Gain", -12.0, 12.0, 0.0, Unit::Decibels),
-        ParamSpec::log("eq_mid_freq", "Peak Frequency", 100.0, 10000.0, 1000.0, Unit::Hertz),
-        ParamSpec::new("eq_mid", "Peak Gain", -12.0, 12.0, 0.0, Unit::Decibels),
-        ParamSpec::new("eq_high", "High Shelf Gain", -12.0, 12.0, 0.0, Unit::Decibels),
+        ParamSpec::new("eqLow", "Low Shelf Gain", -12.0, 12.0, 0.0, Unit::Decibels),
+        ParamSpec::log("eqMidFreq", "Peak Frequency", 100.0, 10000.0, 1000.0, Unit::Hertz),
+        ParamSpec::new("eqMid", "Peak Gain", -12.0, 12.0, 0.0, Unit::Decibels),
+        ParamSpec::new("eqHigh", "High Shelf Gain", -12.0, 12.0, 0.0, Unit::Decibels),
         ParamSpec::new("reverb", "Reverb Amount", 0.0, 100.0, 0.0, Unit::Percent),
         ParamSpec::new("exciter", "Exciter Amount", 0.0, 100.0, 0.0, Unit::Percent),
-        ParamSpec::choice("exciter_mode", "Exciter Mode", EXCITER_MODES, 1),
+        ParamSpec::choice("exciterMode", "Exciter Mode", EXCITER_MODES, 1),
         ParamSpec::new("widener", "Widener", 0.0, 200.0, 100.0, Unit::Percent),
         ParamSpec::new("loudness", "Loudness Maximizer", 0.0, 100.0, 0.0, Unit::Percent),
         ParamSpec::new("output", "Output Gain", -24.0, 12.0, 0.0, Unit::Decibels),
@@ -403,9 +399,9 @@ impl Mastering {
         let sr = self.sr as f64;
         let q = std::f64::consts::FRAC_1_SQRT_2;
         self.eq = [
-            Coeffs::design(FilterType::LowShelf, sr, 100.0, q, self.pv.v("eq_low") as f64),
-            Coeffs::design(FilterType::Peaking, sr, self.pv.v("eq_mid_freq") as f64, 1.0, self.pv.v("eq_mid") as f64),
-            Coeffs::design(FilterType::HighShelf, sr, 8000.0, q, self.pv.v("eq_high") as f64),
+            Coeffs::design(FilterType::LowShelf, sr, 100.0, q, self.pv.v("eqLow") as f64),
+            Coeffs::design(FilterType::Peaking, sr, self.pv.v("eqMidFreq") as f64, 1.0, self.pv.v("eqMid") as f64),
+            Coeffs::design(FilterType::HighShelf, sr, 8000.0, q, self.pv.v("eqHigh") as f64),
         ];
         self.rev_amt.set(0.4 * self.pv.v("reverb") / 100.0);
         self.exc.set(0.6 * self.pv.v("exciter") / 100.0);
@@ -442,7 +438,7 @@ impl AudioEffect for Mastering {
         }
         let loud = self.pv.v("loudness") > 0.0;
         let use_rev = self.pv.v("reverb") > 0.0;
-        let mode = self.pv.idx("exciter_mode");
+        let mode = self.pv.idx("exciterMode");
         let ahp = OnePole::alpha(3000.0, self.sr);
         let ceiling = db_to_gain(-0.3);
         let rel = coef(60.0, self.sr);
@@ -557,7 +553,7 @@ impl VocalEnhancer {
 }
 
 impl AudioEffect for VocalEnhancer {
-    param_plumbing!("vocal_enhancer");
+    param_plumbing!("vocalEnhancer");
     fn response_db(&self, freq: f64) -> Option<f64> {
         Some(self.eq.iter().map(|c| c.magnitude_db(freq, self.sr as f64)).sum())
     }
@@ -608,7 +604,7 @@ pub struct StereoExpander {
 
 impl StereoExpander {
     pub const PARAMS: &'static [ParamSpec] = &[
-        ParamSpec::new("center_pan", "Center Channel Pan", -100.0, 100.0, 0.0, Unit::Pan),
+        ParamSpec::new("centerPan", "Center Channel Pan", -100.0, 100.0, 0.0, Unit::Pan),
         ParamSpec::new("expand", "Stereo Expand", 0.0, 300.0, 100.0, Unit::Percent),
     ];
 
@@ -620,7 +616,7 @@ impl StereoExpander {
     }
 
     fn apply_params(&mut self, snap: bool) {
-        let p = self.pv.v("center_pan") / 100.0;
+        let p = self.pv.v("centerPan") / 100.0;
         self.gl.set((1.0 - p).min(1.0));
         self.gr.set((1.0 + p).min(1.0));
         self.side.set(self.pv.v("expand") / 100.0);
@@ -633,7 +629,7 @@ impl StereoExpander {
 }
 
 impl AudioEffect for StereoExpander {
-    param_plumbing!("stereo_expander");
+    param_plumbing!("stereoExpander");
     fn reset(&mut self) {
         for s in [&mut self.gl, &mut self.gr, &mut self.side] {
             s.snap();
@@ -708,7 +704,7 @@ pub struct Binauralizer {
 impl Binauralizer {
     pub const PARAMS: &'static [ParamSpec] = &[
         ParamSpec::new("angle", "Speaker Angle", 0.0, 90.0, 30.0, Unit::None),
-        ParamSpec::new("head_size", "Head Size", 12.0, 24.0, 17.5, Unit::None),
+        ParamSpec::new("headSize", "Head Size", 12.0, 24.0, 17.5, Unit::None),
         ParamSpec::new("mix", "Mix", 0.0, 100.0, 100.0, Unit::Percent),
     ];
 
@@ -728,7 +724,7 @@ impl Binauralizer {
 
     fn apply_params(&mut self, snap: bool) {
         let theta = self.pv.v("angle");
-        let a = self.pv.v("head_size") * 0.01 / 2.0;
+        let a = self.pv.v("headSize") * 0.01 / 2.0;
         // Ears at ±90°: near ear sees the source at 90° − θ off its axis, the far ear 90° + θ.
         let near = Shadow::design(90.0 - theta, a, self.sr);
         let far = Shadow::design(90.0 + theta, a, self.sr);
@@ -856,7 +852,7 @@ impl AmbisonicsPanner {
 }
 
 impl AudioEffect for AmbisonicsPanner {
-    param_plumbing!("ambisonics_panner");
+    param_plumbing!("ambisonicsPanner");
     fn reset(&mut self) {
         self.m.iter_mut().for_each(Smoothed::snap);
     }
@@ -900,7 +896,7 @@ impl LoudnessMeterFx {
 }
 
 impl AudioEffect for LoudnessMeterFx {
-    param_plumbing!("loudness_meter");
+    param_plumbing!("loudnessMeter");
     fn reset(&mut self) {
         self.meter.reset();
     }

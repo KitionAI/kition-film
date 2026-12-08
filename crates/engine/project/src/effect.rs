@@ -502,7 +502,7 @@ fn build_effects() -> Vec<EffectDef> {
             yuv: false,
         },
         EffectDef {
-            id: "channel_volume",
+            id: "channelVolume",
             name: "Channel Volume",
             kind: EffectKind::Audio,
             category: &[],
@@ -1001,7 +1001,7 @@ fn build_effects() -> Vec<EffectDef> {
         // ---- audio effects ----
         // (defined in effect/audio.rs; appended below)
         EffectDef {
-            id: "constant_power",
+            id: "constantPower",
             name: "Constant Power",
             kind: EffectKind::AudioTransition,
             category: A_TRANS,
@@ -1012,7 +1012,7 @@ fn build_effects() -> Vec<EffectDef> {
             yuv: false,
         },
         EffectDef {
-            id: "constant_gain",
+            id: "constantGain",
             name: "Constant Gain",
             kind: EffectKind::AudioTransition,
             category: A_TRANS,
@@ -1023,7 +1023,7 @@ fn build_effects() -> Vec<EffectDef> {
             yuv: false,
         },
         EffectDef {
-            id: "exponential_fade",
+            id: "exponentialFade",
             name: "Exponential Fade",
             kind: EffectKind::AudioTransition,
             category: A_TRANS,
@@ -1071,7 +1071,7 @@ pub fn intrinsic_video() -> Vec<EffectInstance> {
 }
 
 pub fn intrinsic_audio() -> Vec<EffectInstance> {
-    ["volume", "channel_volume", "panner"].iter().filter_map(|id| find_effect(id)).map(EffectDef::instance).collect()
+    ["volume", "channelVolume", "panner"].iter().filter_map(|id| find_effect(id)).map(EffectDef::instance).collect()
 }
 
 #[cfg(test)]
