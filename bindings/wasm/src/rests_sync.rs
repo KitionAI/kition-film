@@ -51,7 +51,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         }
         for id in items {
             let mut fields = vec!["kind", "name", "props.common.label"];
-            if matches!(params.get("cameraNames").and_then(Value::as_str), Some("metadata" | "cameraAngle" | "label")) {
+            if matches!(params.get("cameraNames").and_then(Value::as_str), Some("metadata")) {
                 fields.extend([
                     "props.common.metadata.cameraAngle",
                     "props.common.metadata.Camera Label",

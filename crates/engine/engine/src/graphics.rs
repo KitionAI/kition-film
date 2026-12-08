@@ -264,10 +264,15 @@ fn set_text_type(s: &mut Session, p: &Value) -> Result<Value> {
     const ID: &str = "graphics.setTextType";
     let clip = target_clip(s, p).ok_or_else(|| bad(ID, "no graphic clip"))?;
     let (layer, ei) = layer_effect_index(s, clip, p)?;
-    let to_paragraph = match str_p(p, "type").map(str::to_ascii_lowercase).as_deref() {
-        Some("paragraph" | "paragraph text") => true,
-        Some("point" | "point text") => false,
-        _ => return Err(bad(ID, "need `type`: point or paragraph")),
+    let to_paragraph = match str_p(p, "type") {
+        Some("paragraph") => true,
+        Some("point") => false,
+        other => {
+            return Err(bad(
+                ID,
+                format!("`type` got {}; write point or paragraph", other.map_or_else(|| "nothing".to_string(), |t| format!("`{t}`"))),
+            ));
+        }
     };
     let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
     let (_, it) = seq.find_item(clip).ok_or_else(|| bad(ID, "no such clip"))?;

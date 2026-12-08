@@ -154,11 +154,13 @@ fn lane_underlying(tr: &Track, lane: &str, t: Tick) -> f64 {
     if is_clip_lane(lane) { clip_underlying(tr, lane, t) } else { underlying(tr, lane, t) }
 }
 
-/// Parse a Clip Mixer lane from `lane` / `param` (`volume`/`level`, `pan`/`balance`).
-fn clip_lane_p(p: &Value) -> String {
-    match str_p(p, "lane").or_else(|| str_p(p, "param")).unwrap_or("volume") {
-        "pan" | "balance" | "clip.pan" => CLIP_LANE_PAN.to_string(),
-        _ => CLIP_LANE_VOLUME.to_string(),
+/// A Clip Mixer lane from `lane`: `clip.volume` (the default) or `clip.pan`, the names the lanes
+/// are recorded under.
+fn clip_lane_p(p: &Value, cmd: &str) -> Result<String> {
+    match p.get("lane") {
+        None => Ok(CLIP_LANE_VOLUME.to_string()),
+        Some(Value::String(lane)) if lane == CLIP_LANE_VOLUME || lane == CLIP_LANE_PAN => Ok(lane.clone()),
+        Some(other) => Err(bad(cmd, format!("`lane` got {other}; write \"{CLIP_LANE_VOLUME}\" or \"{CLIP_LANE_PAN}\""))),
     }
 }
 
@@ -1333,11 +1335,11 @@ pub fn commands() -> Vec<CommandSpec> {
             "Touch Clip Mixer Control",
             &[],
             None,
-            r#"{"track":"A1"|id,"lane":"volume|pan","value":f64 (dB; a pan is a ratio -1 … 1),"time":ticks?}"#,
+            r#"{"track":"A1"|id,"lane":"clip.volume|clip.pan"="clip.volume","value":f64 (dB; a pan is a ratio -1 … 1),"time":ticks?}"#,
             has_seq,
             |s, p| {
                 let id = clip_track_p(s, p, "clipMixer.touch")?;
-                let lane = clip_lane_p(p);
+                let lane = clip_lane_p(p, "clipMixer.touch")?;
                 let v = f64_p(p, "value").ok_or_else(|| bad("clipMixer.touch", "need `value`"))?;
                 let t = time_p(s, p, "").unwrap_or(s.playhead());
                 touch(s, id, &lane, v, t)
@@ -1349,11 +1351,11 @@ pub fn commands() -> Vec<CommandSpec> {
             "Release Clip Mixer Control",
             &[],
             None,
-            r#"{"track":"A1"|id,"lane":"volume|pan","time":ticks?}"#,
+            r#"{"track":"A1"|id,"lane":"clip.volume|clip.pan"="clip.volume","time":ticks?}"#,
             has_seq,
             |s, p| {
                 let id = clip_track_p(s, p, "clipMixer.release")?;
-                let lane = clip_lane_p(p);
+                let lane = clip_lane_p(p, "clipMixer.release")?;
                 let t = time_p(s, p, "").unwrap_or(s.playhead());
                 release(s, id, &lane, t)
             },

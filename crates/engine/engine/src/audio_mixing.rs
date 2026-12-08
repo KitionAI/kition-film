@@ -251,7 +251,7 @@ fn save_preset(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn delete_preset(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "audioMixing.deletePreset";
-    let name = str_p(p, "name").or_else(|| str_p(p, "preset")).ok_or_else(|| bad(cmd, "need `name`"))?.to_string();
+    let name = str_p(p, "name").ok_or_else(|| bad(cmd, "need `name`: the preset's name"))?.to_string();
     let kind = type_p(p, cmd)?;
     let mut prefs = s.prefs.clone();
     let before = prefs.audio_mixing.user_presets.len();

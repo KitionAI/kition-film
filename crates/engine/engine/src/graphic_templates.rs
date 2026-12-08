@@ -320,10 +320,7 @@ pub(crate) fn grouped_edit<T>(s: &mut Session, label: &str, edit: impl FnOnce(&m
 }
 
 fn apply_template(s: &mut Session, p: &Value) -> Result<Value> {
-    let key = str_p(p, "template")
-        .or_else(|| str_p(p, "id"))
-        .or_else(|| str_p(p, "name"))
-        .ok_or_else(|| bad("graphics.template.apply", "need `template`"))?;
+    let key = str_p(p, "template").ok_or_else(|| bad("graphics.template.apply", "need `template`: a template's id, name or path"))?;
     let entry = find_template(s, key)?;
     let t = entry.template;
     register_fonts(&t);

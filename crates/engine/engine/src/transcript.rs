@@ -96,10 +96,10 @@ fn ids_p(p: &Value, k: &str) -> Option<Vec<ItemId>> {
     p.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).map(ItemId).collect())
 }
 
-/// Items to transcribe: `items` / `item`, else the Project panel selection, else the media of the
+/// Items to transcribe: `items`, else the Project panel selection, else the media of the
 /// active sequence's enabled audio clips. Subclips resolve to their media; duplicates are removed.
 fn targets(s: &Session, p: &Value) -> Vec<ItemId> {
-    let mut raw = ids_p(p, "items").or_else(|| u64_p(p, "item").map(|i| vec![ItemId(i)])).unwrap_or_default();
+    let mut raw = ids_p(p, "items").unwrap_or_default();
     if raw.is_empty() {
         raw = s.state.project_selection.clone();
     }
@@ -219,7 +219,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn delete(s: &mut Session, p: &Value) -> Result<Value> {
-    let items: Vec<ItemId> = match ids_p(p, "items").or_else(|| u64_p(p, "item").map(|i| vec![ItemId(i)])) {
+    let items: Vec<ItemId> = match ids_p(p, "items") {
         Some(v) => v.into_iter().filter_map(|i| media_item(s, i)).collect(),
         None => s.project.transcripts.keys().copied().collect(),
     };

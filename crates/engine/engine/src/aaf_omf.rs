@@ -62,15 +62,15 @@ pub struct AudioPlan {
 fn plan_from(s: &Session, p: &Value, seq: ItemId, cmd: &str, omf: bool) -> Result<AudioPlan> {
     let q = s.project.sequence(seq).ok_or(EngineError::NoSequence)?;
     let mode = match str_p(p, "audioMedia").unwrap_or("embedded") {
-        "embedded" | "embed" | "encapsulate" => AudioMode::Embedded,
-        "separate" | "separateAudio" => AudioMode::Separate,
-        "linked" | "link" if !omf => AudioMode::Linked,
+        "embedded" => AudioMode::Embedded,
+        "separate" => AudioMode::Separate,
+        "linked" if !omf => AudioMode::Linked,
         other => return Err(bad(cmd, format!("unknown audio mode {other:?} (embedded, separate{})", if omf { "" } else { " or linked" }))),
     };
     let (aiff, mxf) = match str_p(p, "audioFormat").unwrap_or("wav") {
-        "wav" | "bwf" | "broadcastWave" => (false, false),
-        "aiff" | "aif" => (true, false),
-        "mxf" | "opatom" if !omf => (false, true),
+        "wav" => (false, false),
+        "aiff" => (true, false),
+        "mxf" if !omf => (false, true),
         other => return Err(bad(cmd, format!("unknown audio format {other:?} (wav, aiff{})", if omf { "" } else { " or mxf" }))),
     };
     let sample_rate = u64_p(p, "sampleRate").map(|r| r as u32).unwrap_or(q.settings.sample_rate.max(1));

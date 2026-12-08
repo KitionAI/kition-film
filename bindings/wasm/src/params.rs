@@ -76,7 +76,6 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("clip.timeInterpolation.frameBlending", &[("clip", Kind::Integer)]),
     ("clip.timeInterpolation.frameSampling", &[("clip", Kind::Integer)]),
     ("clip.timeInterpolation.opticalFlow", &[("clip", Kind::Integer)]),
-    ("clipMixer.release", &[("param", Kind::String)]),
     ("edit.delete", &[("clip", Kind::Integer)]),
     ("edit.rippleDelete", &[("clip", Kind::Integer)]),
     (
@@ -150,11 +149,9 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("media.search", &[("alignTimecode", Kind::Boolean), ("match", Kind::MatchOptions), ("relinkOthers", Kind::Boolean)]),
     ("mediaBrowser.import", &[("path", Kind::String)]),
     ("mediaBrowser.openInSource", &[("paths", Kind::Array)]),
-    ("preset.apply", &[("name", Kind::String)]),
     ("project.freeform.stack", &[("item", Kind::Integer)]),
     ("project.freeform.unstack", &[("item", Kind::Integer)]),
     ("sequence.applyAudioTransition", &[("edge", Kind::String), ("params", Kind::TransitionParams), ("reverse", Kind::Boolean)]),
-    ("transcript.generate", &[("item", Kind::Integer)]),
 ];
 
 /// The prefixes `time_p` is called with: each names a time in four spellings.

@@ -352,12 +352,12 @@ fn phrase(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// A beat-cut effect: the transition id (None = a straight cut) and its default length in frames.
 fn cut_effect(name: &str, cmd: &str) -> Result<(Option<&'static kition_film_project::EffectDef>, i64)> {
-    let (id, frames) = match name.trim().to_ascii_lowercase().replace(['-', ' '], "_").as_str() {
-        "cut" | "none" => return Ok((None, 0)),
+    let (id, frames) = match name {
+        "cut" => return Ok((None, 0)),
         "whip" => ("whip", 8),
         "flash" => ("flash", 6),
         "push" => ("push", 10),
-        "crosszoom" | "crossZoom" => ("crossZoom", 10),
+        "crossZoom" => ("crossZoom", 10),
         _ => (name, 8),
     };
     let def = kition_film_project::vtransition::find_transition(id, EffectKind::VideoTransition).ok_or_else(|| {

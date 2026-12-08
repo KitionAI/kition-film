@@ -547,7 +547,7 @@ fn text_type_converts_both_ways_and_keeps_the_text_in_place() {
         );
         same_places(&before, &line_starts(&s, clip, 0));
         // again: nothing to do
-        assert_eq!(s.execute("graphics.setTextType", json!({"clip": clip.0, "type": "Point Text"})).unwrap()["changed"], false);
+        assert_eq!(s.execute("graphics.setTextType", json!({"clip": clip.0, "type": "point"})).unwrap()["changed"], false);
 
         // point → paragraph: a box fitted to the text, which still does not move
         s.execute("graphics.setTextType", json!({"clip": clip.0, "type": "paragraph"})).unwrap();

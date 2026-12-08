@@ -42,10 +42,10 @@ pub enum KeyframeMode {
 
 impl KeyframeMode {
     pub fn from_name(s: &str) -> Option<Self> {
-        match s.to_ascii_lowercase().replace([' ', '_', '-'], "").as_str() {
+        match s {
             "scale" => Some(KeyframeMode::Scale),
-            "anchorin" | "anchortoin" | "anchortoinpoint" | "in" => Some(KeyframeMode::AnchorToIn),
-            "anchorout" | "anchortoout" | "anchortooutpoint" | "out" => Some(KeyframeMode::AnchorToOut),
+            "anchorIn" => Some(KeyframeMode::AnchorToIn),
+            "anchorOut" => Some(KeyframeMode::AnchorToOut),
             _ => None,
         }
     }
@@ -464,8 +464,11 @@ fn save(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let mode = match str_p(p, "keyframes") {
         None => Some(KeyframeMode::Scale),
-        Some(k) if k.eq_ignore_ascii_case("none") => None,
-        Some(k) => Some(KeyframeMode::from_name(k).ok_or_else(|| bad("preset.save", format!("unknown keyframe mode `{k}`")))?),
+        Some("none") => None,
+        Some(k) => Some(
+            KeyframeMode::from_name(k)
+                .ok_or_else(|| bad("preset.save", format!("`keyframes` got `{k}`; write scale, anchorIn, anchorOut or none")))?,
+        ),
     };
     let mt = it.source_time_at(s.playhead().clamp(it.start, it.end() - Tick(1)));
     let size = clip_size(s, it);
@@ -478,7 +481,7 @@ fn save(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn apply(s: &mut Session, p: &Value) -> Result<Value> {
-    let name = str_p(p, "preset").or_else(|| str_p(p, "name")).ok_or_else(|| bad("preset.apply", "need `preset`"))?;
+    let name = str_p(p, "preset").ok_or_else(|| bad("preset.apply", "need `preset`: a preset's name"))?;
     let preset = s.presets.find(name).ok_or_else(|| bad("preset.apply", format!("no preset `{name}`")))?;
     let clips: Vec<ClipId> = match p.get("clips").and_then(Value::as_array) {
         Some(a) => a.iter().filter_map(|v| v.as_u64().map(ClipId)).collect(),

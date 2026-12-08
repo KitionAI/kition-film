@@ -214,7 +214,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets the Audio Clip Mixer automation mode of an audio `track`: Off, Read, Latch, Touch or Write. Not undoable; mixer state only."
         }
         "clipMixer.touch" => {
-            "Moves an Audio Clip Mixer control (`lane` volume or pan) on `track` to `value` at `time`, recording keyframes on the clip under it per the track's automation mode."
+            "Moves an Audio Clip Mixer control (`lane` clip.volume or clip.pan) on `track` to `value` at `time`, recording keyframes on the clip under it per the track's automation mode."
         }
         "color.spaces" => "Lists the color space ids that clip.interpretFootage and sequence color settings accept.",
         "command.list" => "Lists every command with id, title, menu path, shortcut, parameters and whether it is enabled now.",

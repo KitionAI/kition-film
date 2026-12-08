@@ -488,8 +488,8 @@ fn camera_name(p: &Project, item: ItemId, mode: &str, n: usize) -> String {
     let it = p.item(item);
     let clip = || it.map(|i| i.name.clone()).unwrap_or_else(|| format!("Camera {n}"));
     match mode {
-        "track" | "tracks" | "trackname" | "trackNames" | "enumerate" => format!("Camera {n}"),
-        "metadata" | "cameraAngle" | "label" => it
+        "track" => format!("Camera {n}"),
+        "metadata" => it
             .and_then(|i| {
                 ["cameraAngle", "Camera Label", "Camera", "camera"].iter().find_map(|k| i.metadata.get(*k).filter(|v| !v.is_empty()).cloned())
             })
@@ -622,6 +622,9 @@ fn create_multicam(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "select at least one clip with video"));
     }
     let names_mode = str_p(p, "cameraNames").unwrap_or("clip").to_string();
+    if !matches!(names_mode.as_str(), "clip" | "track" | "metadata") {
+        return Err(bad(cmd, format!("`cameraNames` got `{names_mode}`; write clip, track or metadata")));
+    }
     if names_mode == "metadata" {
         // cameras ordered by their Camera Angle metadata when present
         let key = |c: &SyncClip| s.project.item(c.item).and_then(|i| i.metadata.get("cameraAngle").cloned());
@@ -1198,11 +1201,11 @@ pub fn inspect_at(s: &Session, t: Tick) -> Value {
 fn grid_layout(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "multicam.gridLayout";
     let l = str_p(p, "layout").ok_or_else(|| bad(cmd, "need `layout` (auto, 2x2, 3x3, 4x4)"))?;
-    s.state.multicam_view.layout = match l.to_ascii_lowercase().replace(['×', ' '], "x").as_str() {
-        "auto" | "automatic" => None,
-        "2x2" | "2" => Some(2),
-        "3x3" | "3" => Some(3),
-        "4x4" | "4" => Some(4),
+    s.state.multicam_view.layout = match l {
+        "auto" => None,
+        "2x2" => Some(2),
+        "3x3" => Some(3),
+        "4x4" => Some(4),
         _ => return Err(bad(cmd, format!("unknown layout `{l}` (auto, 2x2, 3x3, 4x4)"))),
     };
     s.state.multicam_view.page = 0;

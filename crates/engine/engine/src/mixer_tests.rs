@@ -400,14 +400,15 @@ fn clip_mixer_touch_writes_clip_keyframes_and_ramps_back() {
     let steps = 200;
     for i in 0..=steps {
         let t = Tick(t0.0 + (mid.0 - t0.0) * i / steps);
-        let r =
-            s.execute("clipMixer.touch", json!({"track": "A1", "lane": "volume", "value": -12.0 * i as f64 / steps as f64, "time": t.0})).unwrap();
+        let r = s
+            .execute("clipMixer.touch", json!({"track": "A1", "lane": "clip.volume", "value": -12.0 * i as f64 / steps as f64, "time": t.0}))
+            .unwrap();
         assert_eq!(r["recording"], true);
     }
     // the held value is heard live on the track
     let tid = a1(&s).id;
     assert_eq!(s.previews.live.get(tid, kition_film_render::audio::CLIP_LANE_VOLUME).map(|o| o.value), Some(-12.0));
-    s.execute("clipMixer.release", json!({"track": "A1", "lane": "volume", "time": mid.0})).unwrap();
+    s.execute("clipMixer.release", json!({"track": "A1", "lane": "clip.volume", "time": mid.0})).unwrap();
     let r = s.execute("mixer.recordStop", json!({"time": t1.0})).unwrap();
     assert_eq!(r["lanes"], 1);
     assert_eq!(s.history.undo.len(), undo0 + 1, "one undo step");
@@ -436,8 +437,8 @@ fn clip_mixer_latch_and_write_hold_until_stop() {
     // Latch: from the first touch, the last value holds until playback stops
     s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "latch"})).unwrap();
     s.execute("mixer.recordStart", json!({"time": t0.0})).unwrap();
-    s.execute("clipMixer.touch", json!({"track": "A1", "lane": "volume", "value": -6.0, "time": mid.0})).unwrap();
-    s.execute("clipMixer.release", json!({"track": "A1", "lane": "volume", "time": mid.0 + sec(0.1)})).unwrap();
+    s.execute("clipMixer.touch", json!({"track": "A1", "lane": "clip.volume", "value": -6.0, "time": mid.0})).unwrap();
+    s.execute("clipMixer.release", json!({"track": "A1", "lane": "clip.volume", "time": mid.0 + sec(0.1)})).unwrap();
     s.execute("mixer.recordStop", json!({"time": t1.0})).unwrap();
     assert!((clip_level(&s, clip, Tick(t0.0 + sec(0.01))) - base).abs() < 1e-9, "untouched before the first touch");
     assert!((clip_level(&s, clip, Tick(t1.0 - sec(0.01))) + 6.0).abs() < 1e-6, "latched");
@@ -447,7 +448,7 @@ fn clip_mixer_latch_and_write_hold_until_stop() {
     s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "write"})).unwrap();
     let r = s.execute("mixer.recordStart", json!({"time": t0.0})).unwrap();
     assert_eq!(r["writing"], 2, "volume and pan");
-    s.execute("clipMixer.touch", json!({"track": "A1", "lane": "pan", "value": -0.4, "time": t0.0 + sec(0.2)})).unwrap();
+    s.execute("clipMixer.touch", json!({"track": "A1", "lane": "clip.pan", "value": -0.4, "time": t0.0 + sec(0.2)})).unwrap();
     s.execute("mixer.recordStop", json!({"time": t1.0})).unwrap();
     let (_, c) = s.active_sequence().unwrap().find_item(clip).unwrap();
     let bal = c.effect("panner").unwrap().f64_at("balance", c.source_time_at(Tick(t1.0 - sec(0.01))));
@@ -456,9 +457,9 @@ fn clip_mixer_latch_and_write_hold_until_stop() {
     let mut s = demo();
     let (clip, t0, _) = a1_clip(&s);
     let kf0 = clip_level_kfs(&s, clip);
-    let r = s.execute("clipMixer.touch", json!({"track": "A1", "lane": "volume", "value": -3.0, "time": t0.0})).unwrap();
+    let r = s.execute("clipMixer.touch", json!({"track": "A1", "lane": "clip.volume", "value": -3.0, "time": t0.0})).unwrap();
     assert_eq!(r["recording"], false);
-    s.execute("clipMixer.release", json!({"track": "A1", "lane": "volume", "time": t0.0})).unwrap();
+    s.execute("clipMixer.release", json!({"track": "A1", "lane": "clip.volume", "time": t0.0})).unwrap();
     assert!((clip_level(&s, clip, t0) + 3.0).abs() < 1e-9);
     assert_eq!(clip_level_kfs(&s, clip), kf0, "static value, no keyframe");
 }
@@ -475,7 +476,7 @@ fn clip_automation_spanning_two_clips_writes_both() {
     let base1 = clip_level(&s, c1.id, Tick(c1.start.0 + sec(1.0)));
     s.execute("clipMixer.setMode", json!({"track": "A1", "mode": "latch"})).unwrap();
     s.execute("mixer.recordStart", json!({"time": ta.0})).unwrap();
-    s.execute("clipMixer.touch", json!({"track": "A1", "lane": "volume", "value": -9.0, "time": ta.0})).unwrap();
+    s.execute("clipMixer.touch", json!({"track": "A1", "lane": "clip.volume", "value": -9.0, "time": ta.0})).unwrap();
     s.execute("mixer.recordStop", json!({"time": tb.0})).unwrap();
     assert!((clip_level(&s, c0.id, Tick(c0.end().0 - sec(0.1))) + 9.0).abs() < 1e-6);
     assert!((clip_level(&s, c1.id, Tick(c1.start.0 + sec(0.1))) + 9.0).abs() < 1e-6);
