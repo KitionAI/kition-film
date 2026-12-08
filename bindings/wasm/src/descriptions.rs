@@ -299,7 +299,7 @@ pub fn description(id: &str) -> &'static str {
             "Deletes the keyframe of an effect parameter at `mediaTime` (ticks of the clip's media time, as sequence.inspect lists each keyframe's `mediaTime`). `mask` targets a mask's parameter."
         }
         "effect.list" => {
-            "Lists available effects and transitions (filter by `kind` Video, Audio, VideoTransition, AudioTransition, `folder`, or one `effect` by id or name, the exact id first) with ids; `detail` (implied by `effect`) adds `paramInfo`: each parameter's id, type, default, min / max / unit, choice `options` ({value: the option's word, label}), and `accepts` (the values it takes, e.g. booleans for an amount, the option words of a choice). Read to find effect ids and transition `params`."
+            "Lists available effects and transitions (filter by `kind` Video, Audio, VideoTransition, AudioTransition, `folder`, or one `effect` by id or name, the exact id first) with ids; `detail` (implied by `effect`) adds `paramInfo`: each parameter's id, `kind`, default, min / max / unit, choice `options` ({value: the option's word, label}), and `accepts` (the values it takes, e.g. booleans for an amount, the option words of a choice). Read to find effect ids and transition `params`."
         }
         "effect.moveKeyframe" => {
             "Moves the keyframe of an effect parameter at `mediaTime` to media time `to` (both clip media ticks), with a new `value` when given. `mask` targets a mask's parameter. `merge: true` makes a drag of the keyframe (each call naming where the last one left it) one undo step; `begin` starts a new one."

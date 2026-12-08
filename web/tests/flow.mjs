@@ -2011,10 +2011,10 @@ try {
     await page.keyboard.type('Box')
     const boxed = await until(async () => ((await graphicList(text.clip))?.layers ?? []).some((layer) => layer.text === 'Box' && layer.textType === 'paragraph'))
     const paragraph = ((await graphicList(text.clip))?.layers ?? []).find((layer) => layer.text === 'Box')
-    const boxFits = paragraph?.box != null && Math.abs(paragraph.box[0] - W * 0.3) <= 4 && Math.abs(paragraph.box[1] - H * 0.25) <= 4
+    const boxFits = paragraph?.frame != null && Math.abs(paragraph.frame.width - W * 0.3) <= 4 && Math.abs(paragraph.frame.height - H * 0.25) <= 4
     await page.keyboard.press('Escape')
     await until(async () => (await field.count()) === 0)
-    step('a Type drag on the Program picture makes paragraph text in the dragged box', boxField && boxed && boxFits, JSON.stringify({ boxField, boxed, box: paragraph?.box }))
+    step('a Type drag on the Program picture makes paragraph text in the dragged box', boxField && boxed && boxFits, JSON.stringify({ boxField, boxed, frame: paragraph?.frame }))
     // A Type box drag has no cancel (upstream's, and before the layer handles): Escape pressed
     // during it changes nothing, and the release still makes the box.
     {

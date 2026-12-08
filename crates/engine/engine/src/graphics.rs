@@ -372,33 +372,53 @@ fn list_layers(s: &Session, clip: ClipId) -> Result<Value> {
                 LayerContent::Text(_) => (Some("point"), None, None),
                 LayerContent::Shape(_) => (None, None, None),
             };
-            Some(json!({
+            let area = layer_bounds_answer(&sp);
+            let mut row = json!({
                 "layer": i,
                 "effectIndex": ei,
                 "name": layer_display_name(e, i),
                 "kind": kind,
                 "text": text,
                 "enabled": e.enabled,
-                "textType": text_type,
-                "box": text_box,
-                "overflow": overflow,
                 "position": [sp.transform.position.x, sp.transform.position.y],
                 "origin": [sp.transform.anchor.x, sp.transform.anchor.y],
                 "scale": sp.transform.scale.y,
                 "scaleWidth": sp.transform.scale.x,
                 "uid": extra.map_or(0, |x| x.uid),
-                "pin": extra.and_then(|x| x.pin.as_ref()).map(|p| serde_json::to_value(p).unwrap_or_default()),
                 "styles": extra.map(|x| serde_json::to_value(&x.runs).unwrap_or_default()).unwrap_or(json!([])),
-                "localBounds": layer_bounds_answer(&sp),
+                "localArea": {"x": area[0], "y": area[1], "width": area[2] - area[0], "height": area[3] - area[1]},
                 "quad": q.iter().map(|p| [p.x, p.y]).collect::<Vec<_>>(),
-            }))
+            });
+            // Absent members are left out: a shape has no text type, point text no frame.
+            if let Some(t) = text_type {
+                row["textType"] = json!(t);
+            }
+            // Paragraph text's frame as graphics.newText takes it: the top-left corner (Position
+            // less the Anchor Point) and the box's size; scale and rotation apply on top.
+            if let Some([width, height]) = text_box {
+                let (x, y) = (sp.transform.position.x - sp.transform.anchor.x, sp.transform.position.y - sp.transform.anchor.y);
+                row["frame"] = json!({"x": x, "y": y, "width": width, "height": height});
+            }
+            if let Some(o) = overflow {
+                row["overflow"] = json!(o);
+            }
+            if let Some(pin) = extra.and_then(|x| x.pin.as_ref()) {
+                row["pin"] = serde_json::to_value(pin).unwrap_or_default();
+            }
+            Some(row)
         })
         .collect();
     let meta = it.graphic.as_deref().map(|m| serde_json::to_value(m).unwrap_or_default());
     let source = s.project.source_graphics.contains_key(&it.item).then_some(it.item.0);
-    Ok(
-        json!({"clip": clip.0, "name": it.name, "start": it.start.0, "duration": it.duration.0, "canvas": [size.0, size.1], "layers": layers, "graphic": meta, "sourceGraphic": source}),
-    )
+    let mut out =
+        json!({"clip": clip.0, "name": it.name, "start": it.start.0, "duration": it.duration.0, "canvas": [size.0, size.1], "layers": layers});
+    if let Some(meta) = meta {
+        out["graphic"] = meta;
+    }
+    if let Some(source) = source {
+        out["sourceGraphic"] = json!(source);
+    }
+    Ok(out)
 }
 
 fn quad_bounds(q: &[Vec2; 4]) -> [f64; 4] {

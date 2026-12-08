@@ -3802,7 +3802,7 @@ fn param_info(p: &kition_film_project::ParamDef) -> Value {
         K::Wheel => "wheel",
         K::Path => "path",
     };
-    j["type"] = json!(ty);
+    j["kind"] = json!(ty);
     j["accepts"] = json!(param_accepts(p));
     j
 }
@@ -4208,25 +4208,33 @@ fn param_inspect(it: &kition_film_project::TrackItem, e: &kition_film_project::E
     out
 }
 
+/// `v` with its null members left out: a read omits what is absent rather than answering null.
+fn without_nulls(mut v: Value) -> Value {
+    if let Value::Object(members) = &mut v {
+        members.retain(|_, member| !member.is_null());
+    }
+    v
+}
+
 pub fn inspect_sequence(s: &Session, id: ItemId, q: &kition_film_project::Sequence) -> Value {
     let rate = q.settings.frame_rate;
     let tr = |t: &kition_film_project::Track| {
-        json!({
+        without_nulls(json!({
             "id": t.id.0, "name": t.name, "locked": t.locked, "syncLock": t.sync_lock, "enabled": t.enabled, "muted": t.muted, "solo": t.solo,
-            "items": t.items.iter().map(|i| json!({
+            "items": t.items.iter().map(|i| without_nulls(json!({
                 "clip": i.id.0, "item": i.item.0, "name": i.name, "start": i.start.0, "duration": i.duration.0,
                 "sourceIn": i.source_in.0, "speed": i.speed, "reverse": i.reverse,
                 "end": i.end().0, "sourceOut": i.source_out().0, "gain": i.gain,
                 "enabled": i.enabled, "link": i.link, "label": i.label.word(), "timeInterpolation": i.time_interpolation.name(),
                 "frameHold": i.frame_hold.map(|t| json!({"mediaTime": t.0, "holdFilters": i.hold_filters})),
                 "effects": i.effects.iter().map(|e| json!({"effect": e.effect, "enabled": e.enabled, "masks": e.masks.len(), "params": e.params.iter().map(|(k, p)| (k.clone(), param_inspect(i, e, k, p))).collect::<serde_json::Map<_, _>>()})).collect::<Vec<_>>(),
-            })).collect::<Vec<_>>(),
+            }))).collect::<Vec<_>>(),
             "volume": (t.kind == TrackKind::Audio).then_some(t.volume),
             "pan": (t.kind == TrackKind::Audio).then_some(t.pan),
-            "transitions": t.transitions.iter().map(|x| json!({"id": x.id.0, "effect": x.effect.effect, "start": x.start.0, "duration": x.duration.0, "from": x.from.map(|c| c.0), "to": x.to.map(|c| c.0), "reverse": x.reverse, "align": edit::transitions::bounds(t, x).map(|b| edit::transitions::alignment(x, b.1, rate.frame_duration()).id()), "params": x.effect.params.iter().map(|(k, v)| (k.clone(), param_value_inspect(&x.effect, k, &v.value))).collect::<serde_json::Map<_, _>>()})).collect::<Vec<_>>(),
-        })
+            "transitions": t.transitions.iter().map(|x| without_nulls(json!({"id": x.id.0, "effect": x.effect.effect, "start": x.start.0, "duration": x.duration.0, "from": x.from.map(|c| c.0), "to": x.to.map(|c| c.0), "reverse": x.reverse, "align": edit::transitions::bounds(t, x).map(|b| edit::transitions::alignment(x, b.1, rate.frame_duration()).id()), "params": x.effect.params.iter().map(|(k, v)| (k.clone(), param_value_inspect(&x.effect, k, &v.value))).collect::<serde_json::Map<_, _>>()}))).collect::<Vec<_>>(),
+        }))
     };
-    json!({
+    without_nulls(json!({
         "id": id.0,
         "name": s.project.item(id).map(|i| i.name.clone()),
         "settings": q.settings,
@@ -4239,7 +4247,7 @@ pub fn inspect_sequence(s: &Session, id: ItemId, q: &kition_film_project::Sequen
         "video": q.video_tracks.iter().map(tr).collect::<Vec<_>>(),
         "audio": q.audio_tracks.iter().map(tr).collect::<Vec<_>>(),
         "selection": s.state.selection.iter().map(|c| c.0).collect::<Vec<_>>(),
-    })
+    }))
 }
 
 /// Seconds → ticks helper for callers.

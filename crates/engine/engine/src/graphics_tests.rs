@@ -482,9 +482,9 @@ fn paragraph_text_wraps_in_its_box_and_hides_what_does_not_fit() {
     let list = s.execute("graphics.list", json!({"clip": clip.0})).unwrap();
     let l = &list["layers"][0];
     assert_eq!(l["textType"], "paragraph");
-    assert_eq!(l["box"], json!([500.0, 150.0]));
+    assert_eq!(l["frame"], json!({"x": 270.0, "y": 583.0, "width": 500.0, "height": 150.0}), "the frame graphics.newText took");
     assert_eq!(l["overflow"], true, "three lines of 60 px text do not fit 150 px");
-    assert_eq!(l["localBounds"], json!([0.0, 0.0, 500.0, 150.0]), "the box is the layer's bounds");
+    assert_eq!(l["localArea"], json!({"x": 0.0, "y": 0.0, "width": 500.0, "height": 150.0}), "the box is the layer's bounds");
     assert_eq!(l["quad"][0], json!([270.0, 583.0]), "the position is the box's top-left corner");
     assert_eq!(l["quad"][2], json!([770.0, 733.0]));
     let shown = line_starts(&s, clip, 0);
@@ -504,7 +504,7 @@ fn paragraph_text_wraps_in_its_box_and_hides_what_does_not_fit() {
     let r = s.execute("graphics.newText", json!({"text": "Title", "newClip": true, "track": 3})).unwrap();
     let point = s.execute("graphics.list", json!({"clip": r["clip"]})).unwrap();
     assert_eq!(point["layers"][0]["textType"], "point");
-    assert_eq!(point["layers"][0]["box"], json!(null));
+    assert!(point["layers"][0].get("frame").is_none(), "point text has no frame: {point}");
     let r = s
         .execute(
             "graphics.newText",
@@ -556,7 +556,7 @@ fn text_type_converts_both_ways_and_keeps_the_text_in_place() {
         assert_eq!(l["textType"], "paragraph");
         assert_eq!(l["overflow"], false, "the fitted box shows every line");
         let widest = 500.0;
-        assert!(l["box"][0].as_f64().unwrap() <= widest + 2.0 && l["box"][0].as_f64().unwrap() > 200.0, "{}", l["box"]);
+        assert!(l["frame"]["width"].as_f64().unwrap() <= widest + 2.0 && l["frame"]["width"].as_f64().unwrap() > 200.0, "{}", l["frame"]);
         let spec = layers(&s, clip).remove(0);
         assert_eq!(spec.transform.position, position);
         // the anchor is level with the box's top again; the fitted box is narrower than the old
@@ -613,10 +613,10 @@ fn a_layer_saved_before_the_box_height_existed_can_still_get_one() {
     })
     .unwrap();
     let list = s.execute("graphics.list", json!({"clip": clip.0})).unwrap();
-    assert_eq!(list["layers"][0]["box"], json!([500.0, 0.0]), "as tall as its text");
+    assert_eq!([&list["layers"][0]["frame"]["width"], &list["layers"][0]["frame"]["height"]], [&json!(500.0), &json!(0.0)], "as tall as its text");
     assert_eq!(list["layers"][0]["overflow"], false);
     s.execute("graphics.set", json!({"clip": clip.0, "props": {"boxHeight": 100}})).unwrap();
-    assert_eq!(s.execute("graphics.list", json!({"clip": clip.0})).unwrap()["layers"][0]["box"], json!([500.0, 100.0]));
+    assert_eq!(s.execute("graphics.list", json!({"clip": clip.0})).unwrap()["layers"][0]["frame"]["height"], json!(100.0));
 }
 
 #[test]

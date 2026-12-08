@@ -392,7 +392,7 @@ fn effects_list_reports_transition_folders() {
     assert_eq!(lw["folder"], "Wipe");
     assert_eq!(lw["path"], "Video Transitions/Wipe");
     let aa = lw["paramInfo"].as_array().unwrap().iter().find(|p| p["id"] == "antialias").unwrap();
-    assert_eq!(aa["type"], "choice");
+    assert_eq!(aa["kind"], "choice");
     assert_eq!(aa["options"].as_array().unwrap().len(), 4);
     let legacy = s.execute("effect.list", json!({"folder": "Legacy/Video Transitions"})).unwrap();
     assert_eq!(legacy.as_array().unwrap().len(), 21);
