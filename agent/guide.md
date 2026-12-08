@@ -59,23 +59,19 @@ The object model's types are the project's `Project`, `Bin`, `Item`, `Sequence`,
 
   | Spelling | Unit | Where |
   |---|---|---|
-  | `time`, `duration`, `sourceIn`, `delta`, `mediaTime`, `start`/`end` in a command | ticks | most timeline commands; `mediaTime` is the clip's media time |
-  | `seconds`, `startSeconds`, `endSeconds` | seconds | where the schema offers them ([`timeline.place`](/kits/film/commands/timeline.place/) `{ "seconds": 2 }`) |
-  | `frame`, `startFrame`, `durationFrames`, `deltaFrames`, `fadeInFrames`, … | frames of the sequence, from **0** | where the schema offers them |
+  | `time`, `duration`, `sourceIn`, `delta`, `mediaTime`, `start`/`end`, `fadeIn`, `tolerance`, … in a command | ticks, or `{ "seconds": 2 }` | every time and duration a command takes ([`timeline.place`](/kits/film/commands/timeline.place/) `{ "time": { "seconds": 2 } }`); `mediaTime` is the clip's media time; answers are always ticks |
+  | `frame`, `startFrame`, `endFrame` | a frame of the sequence, from **0** | where the schema offers them (a place, not a duration) |
   | `timecode` | `HH:MM:SS:FF` of the sequence | where the schema offers it |
   | a step's `at.time` | seconds | any step (see [Steps](#steps-on-and-at)) |
   | a preview's `target.time`, `target.range`; caption word times | seconds | `film_inspect`, `caption.add` |
   | diagnostics and their fixes | ticks | pass them on unchanged |
 
-  Use seconds where the schema offers them. A command whose optional `time` defaults to the
-  playhead ([`timeline.razor`](/kits/film/commands/timeline.razor/),
+  Write a time in seconds as `{ "seconds": 3.5 }` (the nearest tick); a bare number is ticks, and
+  a whole number below 100,000 is refused as almost certainly seconds. A command whose optional
+  `time` defaults to the playhead ([`timeline.razor`](/kits/film/commands/timeline.razor/),
   [`marker.add`](/kits/film/commands/marker.add/),
   [`effect.addKeyframe`](/kits/film/commands/effect.addKeyframe/), the mixer and multicam
-  commands, …) takes seconds as the step's `at.time`. Some take ticks only: `sequence.closeGap`'s
-  `time`, `timeline.move`'s `moves[].time`, `timeline.place`'s `sourceIn` and `duration`,
-  `timeline.rateStretch`'s `delta`, the keyframe commands' `mediaTime` and `to`,
-  `mixer.deleteKeyframe` and `mixer.moveKeyframe`'s `time` and `newTime`, and
-  `project.setMarks`'s `in` and `out`.
+  commands, …) also takes the step's `at.time` (seconds).
 - A sequence renders what its tracks hold at each moment. A preview shows the sequence and the
   time you name (see [Previews](#previews)); it never depends on the playhead or on which sequence
   is open.
@@ -397,8 +393,8 @@ effects to the frames that matter. Each command below is one undo step.
   sound on the first audio track with room for it (never over another sound). `alignPeak` lands the
   sound's loudest moment on `frame` instead of its start: a whoosh or impact has a silent or rising
   head, and placing its start on the cut makes it late. Volume is `gainDb` (or `volume`, linear:
-  0.55 → −5.2 dB); `fadeInFrames` / `fadeOutFrames` fade the edges; `durationFrames` cuts a long
-  sample short.
+  0.55 → −5.2 dB); `fadeIn` / `fadeOut` fade the edges; `duration` cuts a long sample short (times:
+  ticks or `{ "seconds": 0.5 }`).
 - **Stock phrases:** [`sound.phrase`](/kits/film/commands/sound.phrase/) `{ "preset": "closing",
   "frame": 300, "items": { "riser": 21, "impact": 22, "sparkle": 23 } }` builds the closing phrase:
   the riser from the shot start, the impact 35 frames later at 0.55 (the loudest sound of the film;
@@ -436,13 +432,13 @@ effects to the frames that matter. Each command below is one undo step.
 On a new project, `film_check` answers `film.empty-sequence` for `Sequence 01` (`sequence:7`).
 
 ```json
-film_run { "path": "edit.kfilm", "steps": [{ "command": "item.newColorMatte", "params": { "color": "#1f4e8c", "seconds": 2 } }] }
+film_run { "path": "edit.kfilm", "steps": [{ "command": "item.newColorMatte", "params": { "color": "#1f4e8c", "duration": { "seconds": 2 } } }] }
 ```
 
 It answers `{ "item": 8 }`. Place that item:
 
 ```json
-film_run { "path": "edit.kfilm", "steps": [{ "command": "timeline.place", "params": { "item": 8, "track": "V1", "seconds": 0 } }] }
+film_run { "path": "edit.kfilm", "steps": [{ "command": "timeline.place", "params": { "item": 8, "track": "V1", "time": 0 } }] }
 ```
 
 It answers `{ "clips": [9] }`, and `film_check` then answers `the kit found nothing wrong`.
@@ -470,7 +466,7 @@ film_run { "path": "edit.kfilm", "steps": [{ "command": "timeline.razor", "at": 
 ```
 
 It answers `{ "cuts": 1, "clips": [28], … }`: V1 is cut at 3.5 s (frame 84 at 24 fps), and the
-playhead is where the person left it. `"params": { "seconds": 3.5, "track": "V1" }` does the same.
+playhead is where the person left it. `"params": { "time": { "seconds": 3.5 }, "track": "V1" }` does the same.
 
 ## Example 4: edit two sequences in one run
 
@@ -495,9 +491,9 @@ editor back afterwards, so Main is still the open sequence. To see Other's clips
 - **A failed step** stops the run and the kit undoes the steps before it, so the project is as it
   was before the call and nothing is saved (an item made in step 0 is gone). Read `error.index`
   for the failing step, fix it, and send the whole run again.
-- **Ticks or seconds:** a `time`, `duration` or `sourceIn` in a command is in ticks, not seconds.
-  Use `seconds` where the schema offers it, or the step's `at.time`. A preview's `target.time`
-  and `target.range` are seconds.
+- **Ticks or seconds:** a `time`, `duration` or `sourceIn` in a command is in ticks; write seconds
+  as `{ "seconds": 1.5 }`, or use the step's `at.time`. A preview's `target.time` and
+  `target.range` are seconds.
 - **The open sequence after a run:** the run puts it back; name another sequence in each step's
   `at.part` (or the run's `target`).
 - **Shot lengths:** sounds and the music bed are pinned to frames, so finish the picture before you

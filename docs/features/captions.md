@@ -36,15 +36,15 @@ Details of each format and the SCC encoder are in [`crates/engine/captions/READM
 | Command | Menu / shortcut | Params |
 |---|---|---|
 | `caption.newTrack` | Sequence ▸ Captions ▸ Add New Caption Track… (⌥⌘A) | `format`, `name`, `language` |
-| `caption.add` | Sequence ▸ Captions ▸ Add Caption at Playhead (⌥⌘C) | `track`, `text`, `time`, `durationSeconds` (3) |
+| `caption.add` | Sequence ▸ Captions ▸ Add Caption at Playhead (⌥⌘C) | `track`, `text`, `time`, `duration` (3 seconds) |
 | `caption.next` / `caption.previous` | Sequence ▸ Captions ▸ Go to Next/Previous Caption Segment (⌥⌘↓/↑) | |
 | `caption.showAll` / `caption.hideAll` | Sequence ▸ Captions | |
 | `caption.split` | Text panel ✂ | `caption`, `time` (default: every caption under the playhead) |
 | `caption.merge` | Text panel | `captions` (consecutive, one track) |
 | `caption.setText` | Text panel text field | `caption`, `text`, `speaker` |
-| `caption.setTimes` | Text panel in/out fields | `caption`, `start…`/`end…` (`Time` ticks, `Frame`, `Seconds`, `Timecode`) |
-| `caption.trim` | drag a caption edge in the timeline | `caption`, `edge` (`in`/`out`), `delta` or `deltaFrames` |
-| `caption.move` | drag a caption in the timeline | `captions`, `delta` or `deltaFrames` |
+| `caption.setTimes` | Text panel in/out fields | `caption`, `start`/`end` (ticks or `{"seconds": x}`), or `startFrame`/`endFrame`, `startTimecode`/`endTimecode` |
+| `caption.trim` | drag a caption edge in the timeline | `caption`, `edge` (`in`/`out`), `delta` |
+| `caption.move` | drag a caption in the timeline | `captions`, `delta` |
 | `caption.delete` | Edit ▸ Clear / Ripple Delete with captions selected | `captions`, `ripple` |
 | `caption.select`, `caption.goTo` | click / number button | `captions`, `add` / `caption` |
 | `caption.setTrack` | caption track header (eye, lock) | `track`, `name`, `format`, `language`, `enabled`, `locked`, `syncLock` |
