@@ -20,16 +20,13 @@
 //! data) — last-writer-wins as a whole, but nothing is lost. See [`props`] for exactly what lives
 //! where.
 //!
-//! **Tick range.** `Clip.start`/`duration`/`sourceIn` and `Transition.start`/`duration` are the
-//! fields the repair pass (`validate`) and a draft's trims/ripples merged beside the document's reason about byte-exactly, so
-//! they are written as decimal-string registers (`"start": "12345"`), not KDM `integer` registers:
-//! a KDM `integer` (and in fact *any* JSON number anywhere in a replica, including inside a `json`
-//! register — `kition_kdm::schema::unportable`) is rejected once its magnitude passes ±2^53, which
-//! at `kition_film_time::TICKS_PER_SECOND` (254 016 000 000) is about 9.85 hours. A decimal string
-//! has no such limit; a marker's and a caption's `start`/`duration` are written the same way.
-//! Every *other* integer this crate writes from an engine struct (keyframe times, mark in/out,
-//! frame holds, transcript word times, an item's duration…) is a JSON number while it is inside
-//! ±2^53 and its decimal string beyond, read back exactly ([`big`], owner 2026-12-04).
+//! **Ticks.** Every stored time and duration (`Clip.start`/`duration`/`sourceIn`,
+//! `Transition.start`/`duration`, a marker's and a caption's `start`/`duration`, a sequence's
+//! `duration`, and the times inside the `json` registers: keyframe times, mark in/out, frame holds,
+//! transcript word times, an item's duration…) is kition-sdk's `kdm.Tick`: a JSON integer within
+//! ±2^53 ticks (about 9.85 hours at `kition_film_time::TICKS_PER_SECOND`). A project with a time
+//! beyond that is not written. Other integers beyond ±2^53 inside a `json` register are stored as
+//! their decimal strings and read back exactly ([`big`]).
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 

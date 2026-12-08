@@ -225,13 +225,20 @@ pub struct Ducking {
     pub sensitivity: f64,
     /// Reduction in dB (negative).
     pub reduce_db: f64,
-    /// Fade length (s).
-    pub fade_s: f64,
+    /// Fade length, 0 to 5 seconds.
+    pub fade: Tick,
 }
 
 impl Default for Ducking {
     fn default() -> Self {
-        Ducking { enabled: false, against: vec![AudioType::Dialogue], against_untyped: false, sensitivity: 6.0, reduce_db: -15.0, fade_s: 0.8 }
+        Ducking {
+            enabled: false,
+            against: vec![AudioType::Dialogue],
+            against_untyped: false,
+            sensitivity: 6.0,
+            reduce_db: -15.0,
+            fade: Tick::from_units(4, 5),
+        }
     }
 }
 
@@ -341,6 +348,14 @@ impl AudioMixing {
             for part in &parts {
                 cur = cur.get_mut(part.as_str()).ok_or_else(|| format!("unknown audio mixing setting `{key}`"))?;
             }
+            // A time setting (the ducking fade) takes ticks or `{"seconds": x}` and stores ticks.
+            let ticks;
+            let value = if parts.iter().map(String::as_str).eq(["ducking", "fade"]) {
+                ticks = Value::from(Tick::from_param(value).map_err(|e| format!("`{key}`: {e}"))?.0);
+                &ticks
+            } else {
+                value
+            };
             let ok = match (&*cur, value) {
                 (Value::Bool(_), Value::Bool(_)) | (Value::String(_), Value::String(_)) | (Value::Array(_), Value::Array(_)) => true,
                 (Value::Number(_), Value::Number(_)) | (Value::Null, Value::Number(_)) => true,
@@ -395,7 +410,7 @@ impl AudioMixing {
         self.clarity.enhance_tone = self.clarity.enhance_tone.min(1);
         c(&mut self.ducking.sensitivity, 0.0, 10.0, 6.0);
         c(&mut self.ducking.reduce_db, -40.0, 0.0, -15.0);
-        c(&mut self.ducking.fade_s, 0.0, 5.0, 0.8);
+        self.ducking.fade = self.ducking.fade.clamp(Tick::ZERO, Tick::from_units(5, 1));
         self.ducking.against.dedup();
         c(&mut self.pan.value, -100.0, 100.0, 0.0);
         c(&mut self.volume.level_db, -96.0, 15.0, 0.0);
@@ -730,7 +745,7 @@ pub fn builtin_presets() -> Vec<Preset> {
         mk(Music, "Duck Deep Under Dialogue", &|s| {
             s.ducking.enabled = true;
             s.ducking.reduce_db = -24.0;
-            s.ducking.fade_s = 1.2;
+            s.ducking.fade = Tick::from_units(6, 5);
         }),
         mk(Music, "Duck Under Voice and Effects", &|s| {
             s.ducking.enabled = true;

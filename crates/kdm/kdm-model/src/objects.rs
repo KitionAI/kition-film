@@ -344,8 +344,8 @@ pub(crate) fn read_effects(replica: &Replica, owner: &ObjectId, field: &str) -> 
 fn marker_registers(marker: &Marker) -> KdmResult<Map<String, Value>> {
     Ok(object_of(json!({
         "id": marker.id.0,
-        "start": tick::to_string(marker.start),
-        "duration": tick::to_string(marker.duration),
+        "start": tick::to_value(marker.start)?,
+        "duration": tick::to_value(marker.duration)?,
         "name": marker.name,
         "kind": to_value(&marker.kind)?,
         "color": to_value(&marker.color)?,
@@ -459,8 +459,8 @@ fn caption_registers(track: u64, caption: &Caption) -> Map<String, Value> {
     let mut fields = object_of(json!({
         "id": caption.id.0,
         "track": track,
-        "start": tick::to_string(caption.start),
-        "duration": tick::to_string(caption.duration),
+        "start": tick::to_value(caption.start)?,
+        "duration": tick::to_value(caption.duration)?,
         "settings": caption.settings,
     }));
     if let Some(speaker) = &caption.speaker {

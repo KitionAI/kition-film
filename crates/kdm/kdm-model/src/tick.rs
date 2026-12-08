@@ -1,25 +1,22 @@
-//! Decimal-string encoding of the five timing fields the repair pass and concurrent trims reason
-//! about exactly (`Clip.start`/`duration`/`sourceIn`, `Transition.start`/`duration`); see the
-//! crate docs for why a plain KDM `integer` (or any JSON number) is not safe at every `Tick`.
+//! The tick registers the repair pass and concurrent trims reason about exactly
+//! (`Clip.start`/`duration`/`sourceIn`, `Transition.start`/`duration`, a marker's and a caption's
+//! `start`/`duration`, a sequence's `duration`): each is a KDM `integer`, the shared `kdm.Tick`
+//! form (a JSON integer within ±2^53). A tick outside that range is not written.
 
 use kition_film_time::Tick;
 use kition_kit::kdm::KdmError;
+use serde_json::Value;
 
 use crate::kdm_err;
 
 type KdmResult<T> = Result<T, KdmError>;
 
-pub(crate) fn to_string(t: Tick) -> String {
-    t.0.to_string()
+pub(crate) fn to_value(t: Tick) -> KdmResult<Value> {
+    serde_json::to_value(t).map_err(kdm_err)
 }
 
-pub(crate) fn from_str(s: &str) -> KdmResult<Tick> {
-    s.parse::<i64>().map(Tick).map_err(kdm_err)
-}
-
-/// Reads a `string`-kind tick register, treating a missing/non-string value as corrupt input
-/// (never a panic): callers see a plain [`KdmError`] they can report.
-pub(crate) fn from_value(value: &serde_json::Value) -> KdmResult<Tick> {
-    let text = value.as_str().ok_or_else(|| kdm_err("expected a decimal-string tick value"))?;
-    from_str(text)
+/// Reads a tick register, treating a missing or malformed value as corrupt input (an error the
+/// caller reports, never a panic).
+pub(crate) fn from_value(value: &Value) -> KdmResult<Tick> {
+    Tick::from_value(value).map_err(kdm_err)
 }

@@ -7,6 +7,10 @@
 //!
 //! Timecode (SMPTE drop/non-drop, frames, feet+frames, samples) is only a *display* of ticks.
 //!
+//! A [`Tick`] is stored, read and written as kition-sdk's shared `kdm.Tick` (`KitModel` M29): a JSON
+//! integer within ±2^53 ticks (about 9.85 hours), nothing else; a command's time parameter also
+//! takes `{"seconds": x}` ([`Tick::from_param`]).
+//!
 //! Every conversion is total: a zero or negative rate (from a damaged file or project) gives
 //! zero instead of a division-by-zero panic, and an invalid [`FrameRate`] counts as the default.
 
@@ -33,17 +37,54 @@ fn floor_ratio(numerator: i128, denominator: i128) -> i64 {
 }
 
 /// A point or duration in time, in ticks.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+/// Serialized as `kdm.Tick`: a JSON integer within ±2^53; a tick outside that range is refused,
+/// on writing as on reading.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Tick(pub i64);
+
+impl Serialize for Tick {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        kition_kdm::tick::Tick::new(self.0).map_err(serde::ser::Error::custom)?.serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Tick {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Tick, D::Error> {
+        kition_kdm::tick::Tick::deserialize(d).map(|t| Tick(t.ticks()))
+    }
+}
 
 impl Tick {
     pub const ZERO: Tick = Tick(0);
-    pub const MAX: Tick = Tick(i64::MAX / 4);
-    pub const MIN: Tick = Tick(i64::MIN / 4);
+    /// The latest time a project holds: 2^53 ticks (about 9.85 hours), the most `kdm.Tick` stores.
+    pub const MAX: Tick = Tick(kition_kdm::tick::MAX_TICKS);
+    /// The earliest time a project holds: -2^53 ticks.
+    pub const MIN: Tick = Tick(-kition_kdm::tick::MAX_TICKS);
 
+    /// A time as a command parameter gives it (`kdm.Tick`): a whole number of ticks within
+    /// ±2^53, or `{"seconds": x}`, the nearest tick to `x` seconds. Anything else, a plain number
+    /// of seconds included, is refused with the reason; so is a non-zero whole number below
+    /// 100,000 ticks (about 0.4 microseconds), which is almost always seconds written without
+    /// `{"seconds": x}`.
+    pub fn from_param(value: &serde_json::Value) -> Result<Tick, String> {
+        let tick = kition_kdm::tick::Tick::from_param(value).map(|t| Tick(t.ticks()))?;
+        if value.is_number() && tick.0 != 0 && tick.0.abs() < 100_000 {
+            return Err(format!("{value} ticks is about {:.2e} seconds; a time in seconds is written {{\"seconds\": {value}}}", tick.seconds()));
+        }
+        Ok(tick)
+    }
+
+    /// A time as a stored value gives it: a whole number of ticks within ±2^53.
+    pub fn from_value(value: &serde_json::Value) -> Result<Tick, String> {
+        kition_kdm::tick::Tick::from_value(value).map(|t| Tick(t.ticks()))
+    }
+
+    /// Seconds to ticks, clamped to [`Tick::MIN`]..=[`Tick::MAX`] (NaN is zero), so times from
+    /// files, users and agents can't overflow later arithmetic.
     pub fn from_seconds_f64(s: f64) -> Tick {
-        Tick((s * TICKS_PER_SECOND as f64).round() as i64)
+        let t = (s * TICKS_PER_SECOND as f64).round();
+        // `as` saturates (NaN becomes 0); then keep within the documented range.
+        Tick((t as i64).clamp(Tick::MIN.0, Tick::MAX.0))
     }
     pub fn seconds(self) -> f64 {
         self.0 as f64 / TICKS_PER_SECOND as f64

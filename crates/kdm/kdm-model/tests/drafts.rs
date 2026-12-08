@@ -167,7 +167,7 @@ fn clips_added_at_the_end_on_both_sides_merge_and_the_length_follows() {
     assert_eq!(project.sequence(sequence_id(project)).unwrap().duration(), rate.tick_of(40));
     let replica = doc.replica();
     let lengths: Vec<serde_json::Value> = replica.objects_of_type("Sequence").iter().map(|object| replica.get(object, "duration").unwrap()).collect();
-    assert_eq!(lengths, [serde_json::json!(rate.tick_of(40).0.to_string())], "the replica holds the merged length");
+    assert_eq!(lengths, [serde_json::json!(rate.tick_of(40).0)], "the replica holds the merged length");
     assert_eq!(preview, replica.state_json().unwrap(), "the draft's preview is the state accepting it gave, the merged length included");
 }
 

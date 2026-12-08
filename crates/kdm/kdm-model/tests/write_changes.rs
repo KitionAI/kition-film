@@ -45,9 +45,9 @@ fn trim_writes_only_that_clips_timing() {
     let changed = replica.take_changed();
     assert_eq!(changed, std::collections::BTreeSet::from([first_clip_object.clone()]), "only the trimmed clip's object changed");
 
-    assert_eq!(replica.get(&first_clip_object, "duration").unwrap(), serde_json::json!(rate.tick_of(12).0.to_string()));
-    assert_eq!(replica.get(&second_clip_object, "start").unwrap(), serde_json::json!(rate.tick_of(24).0.to_string()), "the second clip did not move");
-    assert_eq!(replica.get(&second_clip_object, "duration").unwrap(), serde_json::json!(rate.tick_of(24).0.to_string()));
+    assert_eq!(replica.get(&first_clip_object, "duration").unwrap(), serde_json::json!(rate.tick_of(12).0));
+    assert_eq!(replica.get(&second_clip_object, "start").unwrap(), serde_json::json!(rate.tick_of(24).0), "the second clip did not move");
+    assert_eq!(replica.get(&second_clip_object, "duration").unwrap(), serde_json::json!(rate.tick_of(24).0));
 }
 
 #[test]
@@ -91,13 +91,9 @@ fn ripple_delete_writes_the_shifted_starts() {
     assert!(changed.contains(&c_object), "the shifted clip was written");
     assert!(!replica.exists(&b_object), "the deleted clip is gone");
 
-    assert_eq!(replica.get(&a_object, "start").unwrap(), serde_json::json!("0"));
-    assert_eq!(replica.get(&a_object, "duration").unwrap(), serde_json::json!(ten.0.to_string()));
-    assert_eq!(
-        replica.get(&c_object, "start").unwrap(),
-        serde_json::json!(ten.0.to_string()),
-        "the clip after the deletion shifted left exactly one duration"
-    );
+    assert_eq!(replica.get(&a_object, "start").unwrap(), serde_json::json!(0));
+    assert_eq!(replica.get(&a_object, "duration").unwrap(), serde_json::json!(ten.0));
+    assert_eq!(replica.get(&c_object, "start").unwrap(), serde_json::json!(ten.0), "the clip after the deletion shifted left exactly one duration");
     let _ = frame;
 }
 

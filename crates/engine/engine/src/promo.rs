@@ -560,10 +560,14 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
                 types.push(serde_json::to_value(t).map_err(|e| bad(CMD, e.to_string()))?);
             }
             let mut values = json!({"ducking.enabled": true, "ducking.against": types});
-            for (k, key) in [("reduceDb", "ducking.reduceDb"), ("sensitivity", "ducking.sensitivity"), ("fadeSeconds", "ducking.fadeS")] {
+            for (k, key) in [("reduceDb", "ducking.reduceDb"), ("sensitivity", "ducking.sensitivity")] {
                 if let Some(v) = f64_p(d, k) {
                     values[key] = json!(v);
                 }
+            }
+            if let Some(fade) = d.get("fade").filter(|v| !v.is_null()) {
+                let fade = Tick::from_param(fade).map_err(|e| bad(CMD, format!("`duck.fade`: {e}")))?;
+                values["ducking.fade"] = json!(fade.0);
             }
             Some(values)
         }

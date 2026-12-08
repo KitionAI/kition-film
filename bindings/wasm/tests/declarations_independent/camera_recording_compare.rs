@@ -64,7 +64,7 @@ fn recording_paths_compare_new_and_provisional_passes_lookup_audio_and_replay_ma
                         }
                         assert_eq!(
                             doc.editor_state()["mode"]["multicamRecording"],
-                            json!({"sequence":sequence,"start":"0","tracks":fixed,"source":primed.then_some(source),"cuts":if primed {json!([[QUARTER.to_string(),1]])} else {json!([])}})
+                            json!({"sequence":sequence,"start":0,"tracks":fixed,"source":primed.then_some(source),"cuts":if primed {json!([[QUARTER,1]])} else {json!([])}})
                         );
                         let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                         let q = project.sequence(ItemId(sequence)).unwrap();

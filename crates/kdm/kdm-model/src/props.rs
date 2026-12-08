@@ -5,7 +5,7 @@
 //! and back through [`Ids`] at read time.
 //!
 //! Every `Tick` embedded in one of these blobs (a keyframe time, a mark in/out, a frame hold…) is
-//! the engine's own JSON number while it is inside ±2^53 and its decimal string beyond ([`crate::big`]).
+//! `kdm.Tick`, a JSON integer within ±2^53 ([`crate::tick`]).
 
 use std::collections::BTreeMap;
 

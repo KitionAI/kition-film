@@ -81,7 +81,7 @@ fn a_clip_created_without_an_id_is_numbered_past_every_other() {
     for field in ["item", "duration", "sourceIn", "speed", "reverse", "props"] {
         values.insert(field.to_owned(), a.replica().get(&clip, field).unwrap_or(Value::Null));
     }
-    values.insert("start".to_owned(), json!(rate.tick_of(20).0.to_string()));
+    values.insert("start".to_owned(), json!(rate.tick_of(20).0));
     b.record(&person("b"), |tx| {
         let made = tx.create("Clip", values.clone())?;
         tx.list_insert(&track, "clips", 1, &made)?;
@@ -139,7 +139,7 @@ fn two_clips_given_one_id_are_told_apart_after_an_exchange() {
     for field in ["item", "duration", "sourceIn", "speed", "reverse", "props"] {
         values.insert(field.to_owned(), b.replica().get(&first_9000, field).unwrap_or(Value::Null));
     }
-    values.insert("start".to_owned(), json!(rate.tick_of(40).0.to_string()));
+    values.insert("start".to_owned(), json!(rate.tick_of(40).0));
     values.insert("clipId".to_owned(), json!(9_000));
     let at = b.replica().list(&track, "clips").map(|clips| clips.len()).unwrap_or_else(|error| panic!("clips: {error}"));
     b.record(&person("b"), |tx| {

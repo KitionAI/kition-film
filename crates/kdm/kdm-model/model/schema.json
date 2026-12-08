@@ -212,8 +212,8 @@
       "batchOps": {"*":{"direct":true}},
       "fields": {
         "id": {"kind":"integer","optional":true,"readOnly":true},
-        "start": {"kind":"string","display":{"kind":"time","perSecond":254016000000}},
-        "duration": {"kind":"string","display":{"kind":"time","perSecond":254016000000}},
+        "start": {"kind":"integer","unit":"tick","minimum":-9007199254740992,"maximum":9007199254740992,"display":{"kind":"time","perSecond":254016000000}},
+        "duration": {"kind":"integer","unit":"tick","minimum":-9007199254740992,"maximum":9007199254740992,"display":{"kind":"time","perSecond":254016000000}},
         "name": {"kind":"string"},
         "comment": {"kind":"text"},
         "kind": {"kind":"enum","values":["comment","chapter","segmentation","webLink","flashCue"]},
@@ -228,7 +228,7 @@
       "batchOps": {"*":{"direct":true}},
       "fields": {
         "settings": {"kind":"json","type":"SeqSettings"},
-        "duration": {"kind":"string","optional":true,"readOnly":true,"position":true},
+        "duration": {"kind":"integer","unit":"tick","minimum":-9007199254740992,"maximum":9007199254740992,"optional":true,"readOnly":true,"position":true},
         "videoTracks": {"kind":"list","of":"Track"},
         "audioTracks": {"kind":"list","of":"Track"},
         "submixTracks": {"kind":"list","of":"Track"},
@@ -268,8 +268,8 @@
       "fields": {
         "id": {"kind":"integer","optional":true,"readOnly":true},
         "track": {"kind":"integer"},
-        "start": {"kind":"string","display":{"kind":"time","perSecond":254016000000}},
-        "duration": {"kind":"string","display":{"kind":"time","perSecond":254016000000}},
+        "start": {"kind":"integer","unit":"tick","minimum":-9007199254740992,"maximum":9007199254740992,"display":{"kind":"time","perSecond":254016000000}},
+        "duration": {"kind":"integer","unit":"tick","minimum":-9007199254740992,"maximum":9007199254740992,"display":{"kind":"time","perSecond":254016000000}},
         "text": {"kind":"text"},
         "speaker": {"kind":"string","optional":true},
         "cueId": {"kind":"string","optional":true},
@@ -319,9 +319,9 @@
       "fields": {
         "item": {"kind":"ref","of":"Item","optional":true},
         "missingItem": {"kind":"integer","optional":true,"readOnly":true},
-        "start": {"kind":"string","position":true,"display":{"kind":"time","perSecond":254016000000}},
-        "duration": {"kind":"string","position":true,"display":{"kind":"time","perSecond":254016000000}},
-        "sourceIn": {"kind":"string","display":{"kind":"time","perSecond":254016000000}},
+        "start": {"kind":"integer","unit":"tick","minimum":-9007199254740992,"maximum":9007199254740992,"position":true,"display":{"kind":"time","perSecond":254016000000}},
+        "duration": {"kind":"integer","unit":"tick","minimum":-9007199254740992,"maximum":9007199254740992,"position":true,"display":{"kind":"time","perSecond":254016000000}},
+        "sourceIn": {"kind":"integer","unit":"tick","minimum":-9007199254740992,"maximum":9007199254740992,"display":{"kind":"time","perSecond":254016000000}},
         "speed": {"kind":"number","minimum":0},
         "reverse": {"kind":"boolean"},
         "link": {"kind":"string","optional":true},
@@ -369,8 +369,8 @@
       "derived": {"assignedStart":{"description":"Start assigned by a command, held as content for same-field protection.","premiseOnly":true}},
       "fields": {
         "effect": {"kind":"ref","of":"Effect","owns":true},
-        "start": {"kind":"string","position":true},
-        "duration": {"kind":"string","position":true},
+        "start": {"kind":"integer","unit":"tick","minimum":-9007199254740992,"maximum":9007199254740992,"position":true},
+        "duration": {"kind":"integer","unit":"tick","minimum":-9007199254740992,"maximum":9007199254740992,"position":true},
         "from": {"kind":"ref","of":"Clip","optional":true},
         "to": {"kind":"ref","of":"Clip","optional":true},
         "align": {"kind":"string"},
@@ -431,7 +431,7 @@
             "againstUntyped": {"kind":"boolean"},
             "sensitivity": {"kind":"number","description":"0 to 10.","minimum":0,"maximum":10},
             "reduceDb": {"kind":"number","description":"Decibels."},
-            "fadeS": {"kind":"number","description":"The fade’s length in seconds (0 to 5).","minimum":0,"maximum":5}
+            "fade": {"type":"kdm.Tick","description":"The fade’s length, 0 to 5 seconds."}
           }
         },
         "pan": {"members":{"enabled":{"kind":"boolean"},"value":{"kind":"number","description":"−100 (left) to 100 (right)."}}},
@@ -541,7 +541,7 @@
           "description": "The label colour."
         },
         "enabled": {"kind":"boolean"},
-        "frameHold": {"type":"Tick","description":"The held frame, in source time.","optional":true},
+        "frameHold": {"type":"kdm.Tick","description":"The held frame, in source time.","optional":true},
         "scaleToFrame": {"kind":"boolean"},
         "audioMixing": {"type":"AudioMixing","optional":true},
         "multicam": {
@@ -628,10 +628,10 @@
       "description": "A graphic’s timing and the template it came from.",
       "members": {
         "roll": {"type":"Roll","description":"Left out when the graphic neither rolls nor crawls.","optional":true},
-        "intro": {"type":"Tick","description":"The length of the protected intro."},
-        "outro": {"type":"Tick","description":"The length of the protected outro."},
-        "designIn": {"type":"Tick"},
-        "designDuration": {"type":"Tick"},
+        "intro": {"type":"kdm.Tick","description":"The length of the protected intro."},
+        "outro": {"type":"kdm.Tick","description":"The length of the protected outro."},
+        "designIn": {"type":"kdm.Tick"},
+        "designDuration": {"type":"kdm.Tick"},
         "template": {
           "description": "The motion graphics template the graphic was made from.",
           "members": {"id":{"kind":"string"},"name":{"kind":"string"},"controls":{"items":{"type":"TemplateControl"}}},
@@ -709,7 +709,7 @@
             "width": {"kind":"integer","unit":"px","minimum":0},
             "height": {"kind":"integer","unit":"px","minimum":0},
             "rate": {"type":"FrameRate"},
-            "duration": {"type":"Tick"}
+            "duration": {"type":"kdm.Tick"}
           }
         },
         "*": {
@@ -725,7 +725,7 @@
     "Keyframe": {
       "description": "One keyframe of a parameter.",
       "members": {
-        "time": {"type":"Tick","description":"Clip time."},
+        "time": {"type":"kdm.Tick","description":"Clip time."},
         "value": {"type":"ParamValue"},
         "interp": {
           "values": ["linear","hold","bezier","autoBezier","continuousBezier","easeIn","easeOut"],
@@ -807,8 +807,8 @@
         "media": {"type":"MediaRef"},
         "info": {"type":"MediaInfo"},
         "interpret": {"type":"Interpretation"},
-        "markIn": {"type":"Tick","description":"The source In mark, in media time.","optional":true},
-        "markOut": {"type":"Tick","description":"The source Out mark, in media time.","optional":true},
+        "markIn": {"type":"kdm.Tick","description":"The source In mark, in media time.","optional":true},
+        "markOut": {"type":"kdm.Tick","description":"The source Out mark, in media time.","optional":true},
         "markers": {"const":[],"description":"Always empty: a media item’s markers are its `Item.markers` objects."},
         "offline": {"kind":"boolean","description":"Made offline on purpose: the offline slate shows even when the file exists."},
         "proxy": {"type":"MediaRef","description":"The proxy media.","optional":true},
@@ -827,7 +827,7 @@
       "members": {
         "name": {"kind":"string","description":"The file’s name."},
         "kind": {"values":["movie","audioOnly","still","imageSequence","synthetic"]},
-        "duration": {"type":"Tick","description":"The media’s duration; a still’s is the still-image default."},
+        "duration": {"type":"kdm.Tick","description":"The media’s duration; a still’s is the still-image default."},
         "video": {"type":"VideoStream","optional":true},
         "audioStreams": {"items":{"type":"AudioStream"},"description":"Every audio stream, in file order."},
         "container": {"kind":"string","description":"The container format’s name."},
@@ -915,9 +915,9 @@
         "renderer": {"values":["gpu","software"],"description":"The renderer: GPU acceleration or software only."},
         "videoDisplay": {"values":["timecode","frames","feet16","feet35","audioSamples","seconds"],"description":"How video time is shown."},
         "audioDisplaySamples": {"kind":"boolean","description":"Audio time is shown in samples (else in milliseconds)."},
-        "defaultStillDuration": {"type":"Tick"},
+        "defaultStillDuration": {"type":"kdm.Tick"},
         "defaultTransitionDurationFrames": {"kind":"integer","description":"Frames.","minimum":0},
-        "defaultAudioTransitionDuration": {"type":"Tick"},
+        "defaultAudioTransitionDuration": {"type":"kdm.Tick"},
         "ingest": {
           "description": "Ingest settings.",
           "members": {
@@ -953,18 +953,18 @@
         "mode": {"values":["off","roll","crawlLeft","crawlRight"]},
         "startOffScreen": {"kind":"boolean"},
         "endOffScreen": {"kind":"boolean"},
-        "preroll": {"type":"Tick"},
-        "easeIn": {"type":"Tick"},
-        "easeOut": {"type":"Tick"},
-        "postroll": {"type":"Tick"}
+        "preroll": {"type":"kdm.Tick"},
+        "easeIn": {"type":"kdm.Tick"},
+        "easeOut": {"type":"kdm.Tick"},
+        "postroll": {"type":"kdm.Tick"}
       }
     },
     "SeqSettings": {
       "description": "A sequence’s settings and every other sequence value without a field of its own. Object ids name tracks and items.",
       "members": {
         "settings": {"type":"SequenceSettings"},
-        "markIn": {"type":"Tick","optional":true},
-        "markOut": {"type":"Tick","optional":true},
+        "markIn": {"type":"kdm.Tick","optional":true},
+        "markOut": {"type":"kdm.Tick","optional":true},
         "workArea": {"type":"TimeRange","optional":true},
         "startTimecode": {"kind":"integer","description":"The timecode of the sequence’s first frame, in frames."},
         "split": {"type":"SplitMarks"},
@@ -1013,10 +1013,10 @@
     "SplitMarks": {
       "description": "Split In and Out points (a J- or L-cut): each overrides the In or Out of one channel.",
       "members": {
-        "videoIn": {"type":"Tick","optional":true},
-        "videoOut": {"type":"Tick","optional":true},
-        "audioIn": {"type":"Tick","optional":true},
-        "audioOut": {"type":"Tick","optional":true}
+        "videoIn": {"type":"kdm.Tick","optional":true},
+        "videoOut": {"type":"kdm.Tick","optional":true},
+        "audioIn": {"type":"kdm.Tick","optional":true},
+        "audioOut": {"type":"kdm.Tick","optional":true}
       }
     },
     "TemplateControl": {
@@ -1031,11 +1031,7 @@
         "max": {"kind":"number","description":"A slider’s highest value, in the parameter’s unit.","optional":true}
       }
     },
-    "Tick": {
-      "description": "A time or a duration in ticks, 254,016,000,000 per second: a whole number within ±2^53 (about 9.85 hours), its decimal string beyond.",
-      "oneOf": [{"kind":"integer","description":"Ticks."},{"kind":"string","description":"Ticks beyond ±2^53, as a decimal string (`\"9007199254740993\"`)."}]
-    },
-    "TimeRange": {"description":"A range of time: where it starts and how long it lasts.","members":{"start":{"type":"Tick"},"duration":{"type":"Tick"}}},
+    "TimeRange": {"description":"A range of time: where it starts and how long it lasts.","members":{"start":{"type":"kdm.Tick"},"duration":{"type":"kdm.Tick"}}},
     "TrackProps": {
       "description": "A track’s values without a field of their own.",
       "members": {
@@ -1089,8 +1085,8 @@
       "description": "One transcribed word.",
       "members": {
         "text": {"kind":"string"},
-        "start": {"type":"Tick","description":"Media time."},
-        "end": {"type":"Tick","description":"Media time."},
+        "start": {"type":"kdm.Tick","description":"Media time."},
+        "end": {"type":"kdm.Tick","description":"Media time."},
         "speaker": {"kind":"integer","description":"The index of the speaker in `speakers`.","minimum":0,"optional":true},
         "confidence": {"kind":"number","description":"A fraction, 1 being certain.","unit":"ratio","minimum":0,"maximum":1,"default":1}
       }

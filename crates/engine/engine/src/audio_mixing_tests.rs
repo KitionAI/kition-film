@@ -311,8 +311,11 @@ fn ducking_generates_volume_keyframes_under_dialogue() {
     let (mut s, c) = session_with(&[(dlg, 0.0), (music, 0.0)]);
     s.execute("audioMixing.setType", json!({"clips": [c[0].0], "type": "dialogue"})).unwrap();
     s.execute("audioMixing.setType", json!({"clips": [c[1].0], "type": "music"})).unwrap();
-    s.execute("audioMixing.set", json!({"clips": [c[1].0], "values": {"ducking.enabled": true, "ducking.reduceDb": -15.0, "ducking.fadeS": 0.8}}))
-        .unwrap();
+    s.execute(
+        "audioMixing.set",
+        json!({"clips": [c[1].0], "values": {"ducking.enabled": true, "ducking.reduceDb": -15.0, "ducking.fade": {"seconds": 0.8}}}),
+    )
+    .unwrap();
     let r = s.execute("audioMixing.generateDucking", json!({"clips": [c[1].0]})).unwrap();
     let kf = r["clips"][0]["keyframes"].as_array().unwrap();
     let got: Vec<(f64, f64)> = kf.iter().map(|k| (k["seconds"].as_f64().unwrap(), k["levelDb"].as_f64().unwrap())).collect();

@@ -1,8 +1,8 @@
 //! Integers beyond the exact range of the KDM content (±2^53), inside the `json` registers and the
-//! other fields this crate writes from an engine struct (`Item.props`, `Sequence.settings`, a
-//! keyframe's time, a transcript word's time…), are stored as decimal strings and read back
-//! exactly (owner, 2026-12-04). At `kition_film_time::TICKS_PER_SECOND` a time or a duration
-//! passes 2^53 after about 9.85 hours; values inside the range stay numbers.
+//! other fields this crate writes from an engine struct (`Item.props`, `Sequence.settings`…), are
+//! stored as decimal strings and read back exactly. Times are not among them: a tick is
+//! `kdm.Tick`, which refuses a value beyond the range (`kition_film_time::Tick`'s serialization),
+//! so a time is never written as a string.
 //!
 //! Writing turns every integer beyond the range, at any depth, into its decimal string. Reading
 //! first takes the value as it is; only when that fails does it turn back every string that is the

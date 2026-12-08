@@ -277,9 +277,9 @@ fn clip_fields(clip: &TrackItem, ids: &Ids) -> KdmResult<Map<String, Value>> {
         "clipId": clip.id.0,
         "item": item_obj.map(ObjectId::as_str),
         "missingItem": if item_obj.is_none() { Some(clip.item.0) } else { None },
-        "start": tick::to_string(clip.start),
-        "duration": tick::to_string(clip.duration),
-        "sourceIn": tick::to_string(clip.source_in),
+        "start": tick::to_value(clip.start)?,
+        "duration": tick::to_value(clip.duration)?,
+        "sourceIn": tick::to_value(clip.source_in)?,
         "speed": clip.speed,
         "reverse": clip.reverse,
         "link": clip.link.map(|v| v.to_string()),
@@ -310,8 +310,8 @@ fn transition_fields(tx: &mut Tx<'_>, t: &Transition, ids: &Ids) -> KdmResult<Ma
     Ok(fields(json!({
         "transitionId": t.id.0,
         "effect": effect_obj.as_str(),
-        "start": tick::to_string(t.start),
-        "duration": tick::to_string(t.duration),
+        "start": tick::to_value(t.start)?,
+        "duration": tick::to_value(t.duration)?,
         "from": t.from.and_then(|c| ids.clips.object(c)).map(ObjectId::as_str),
         "to": t.to.and_then(|c| ids.clips.object(c)).map(ObjectId::as_str),
         "align": align_str(t.align),
@@ -340,7 +340,7 @@ fn write_sequence_transitions(tx: &mut Tx<'_>, seq_obj: &ObjectId, seq: &Sequenc
 }
 
 fn finalize_sequence_extras(tx: &mut Tx<'_>, seq_obj: &ObjectId, seq: &Sequence, ids: &Ids) -> KdmResult<()> {
-    tx.set(seq_obj, "duration", json!(tick::to_string(seq.duration())))?;
+    tx.set(seq_obj, "duration", tick::to_value(seq.duration())?)?;
     tx.set(seq_obj, "settings", crate::big::to_value(props::build_sequence_settings(seq, ids))?)?;
     tx.set(seq_obj, "masterVolumeDb", json!(seq.master_volume_db))?;
     write_effects(tx, seq_obj, "masterEffects", &seq.master_effects)?;
@@ -630,7 +630,7 @@ fn rewrite_bin_entries(tx: &mut Tx<'_>, bin_object: &ObjectId, bin: &Bin, ids: &
 fn diff_sequence(tx: &mut Tx<'_>, seq_obj: &ObjectId, before: Option<&Sequence>, after: &Sequence, ids: &mut Ids) -> KdmResult<bool> {
     let mut wrote = false;
     if before.map(Sequence::duration) != Some(after.duration()) {
-        tx.set(seq_obj, "duration", json!(tick::to_string(after.duration())))?;
+        tx.set(seq_obj, "duration", tick::to_value(after.duration())?)?;
         wrote = true;
     }
     let empty = Vec::new();
@@ -867,15 +867,15 @@ fn diff_clip_fields(tx: &mut Tx<'_>, object: &ObjectId, before: &TrackItem, afte
         wrote = true;
     }
     if before.start != after.start {
-        tx.set(object, "start", json!(tick::to_string(after.start)))?;
+        tx.set(object, "start", tick::to_value(after.start)?)?;
         wrote = true;
     }
     if before.duration != after.duration {
-        tx.set(object, "duration", json!(tick::to_string(after.duration)))?;
+        tx.set(object, "duration", tick::to_value(after.duration)?)?;
         wrote = true;
     }
     if before.source_in != after.source_in {
-        tx.set(object, "sourceIn", json!(tick::to_string(after.source_in)))?;
+        tx.set(object, "sourceIn", tick::to_value(after.source_in)?)?;
         wrote = true;
     }
     if before.speed != after.speed {
@@ -1010,11 +1010,11 @@ fn diff_transition_fields(tx: &mut Tx<'_>, object: &ObjectId, before: &Transitio
         wrote |= objects::update_effect(tx, &ObjectId::from_string(effect_obj), &before.effect, &after.effect)?;
     }
     if before.start != after.start {
-        tx.set(object, "start", json!(tick::to_string(after.start)))?;
+        tx.set(object, "start", tick::to_value(after.start)?)?;
         wrote = true;
     }
     if before.duration != after.duration {
-        tx.set(object, "duration", json!(tick::to_string(after.duration)))?;
+        tx.set(object, "duration", tick::to_value(after.duration)?)?;
         wrote = true;
     }
     if before.from != after.from {

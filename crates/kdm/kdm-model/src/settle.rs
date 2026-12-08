@@ -84,7 +84,7 @@ pub fn settle_batch(tx: &mut Tx<'_>) -> Result<(), KdmError> {
             let duration = tick::from_value(&tx.get(&caption, "duration")?)?.0;
             end = end.max(start.saturating_add(duration));
         }
-        let duration = Value::String(end.to_string());
+        let duration = tick::to_value(kition_film_time::Tick(end))?;
         if tx.get(&object, "duration")? != duration {
             tx.set(&object, "duration", duration)?;
         }

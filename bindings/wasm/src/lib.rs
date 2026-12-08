@@ -593,6 +593,7 @@ impl KitDocument for FilmDocument {
                     }
                     .with_kit_schema()
                     .typed_from(param_types())
+                    .with_tick_params()
                 })
                 .map(|mut command| {
                     if let Some(schema) = command.schema.as_mut() {
@@ -668,9 +669,9 @@ impl KitDocument for FilmDocument {
                     "markers":self.session.state.clipboard_markers
                 },
                 "multicamRecording":{
-                    "sequence":self.session.mcrec.seq,"start":self.session.mcrec.start.0.to_string(),
+                    "sequence":self.session.mcrec.seq,"start":self.session.mcrec.start.0,
                     "tracks":self.session.mcrec.tracks,"source":self.session.mcrec.source,
-                    "cuts":self.session.mcrec.cuts.iter().map(|cut| json!([cut.time.0.to_string(),cut.angle])).collect::<Vec<_>>()
+                    "cuts":self.session.mcrec.cuts.iter().map(|cut| json!([cut.time.0,cut.angle])).collect::<Vec<_>>()
                 },
                 "defaultVideoTransition":state["defaultVideoTransition"],"defaultAudioTransition":state["defaultAudioTransition"]
             },
@@ -1271,6 +1272,42 @@ fn state_digest(state: &kition_film_engine::EditorState) -> String {
 fn param_types() -> &'static serde_json::Map<String, serde_json::Value> {
     static TYPES: std::sync::OnceLock<serde_json::Map<String, serde_json::Value>> = std::sync::OnceLock::new();
     TYPES.get_or_init(|| serde_json::from_str(include_str!("param_types.json")).unwrap_or_default())
+}
+
+/// A time or duration parameter's schema: the shared `kdm.Tick`, ticks (254,016,000,000 a second)
+/// or `{"seconds": x}`, the nearest tick. Reads answer ticks.
+pub(crate) fn tick_schema() -> Value {
+    json!({
+        "oneOf": [
+            { "type": "integer", "unit": "tick", "description": "ticks, 254016000000 a second" },
+            { "type": "object", "additionalProperties": false, "properties": { "seconds": { "type": "number", "unit": "seconds", "required": true } } }
+        ]
+    })
+}
+
+/// Types each time parameter the notation spells `ticks` (or `[ticks]`) as [`tick_schema`],
+/// keeping whether it is required and its description.
+trait WithTickParams {
+    fn with_tick_params(self) -> Self;
+}
+
+impl WithTickParams for KitCommand {
+    fn with_tick_params(mut self) -> Self {
+        let keys = self.params.as_deref().map(kition_film_engine::commands::tick_keys).unwrap_or_default();
+        let Some(schema) = self.schema.as_mut().and_then(serde_json::Value::as_object_mut) else { return self };
+        for key in keys {
+            let Some(node) = schema.get_mut(&key) else { continue };
+            let list = node.get("type").and_then(Value::as_str) == Some("array");
+            let mut typed = if list { json!({ "type": "array", "items": tick_schema() }) } else { tick_schema() };
+            for member in ["required", "description"] {
+                if let (Some(value), Some(object)) = (node.get(member).cloned(), typed.as_object_mut()) {
+                    object.insert(member.into(), value);
+                }
+            }
+            *node = typed;
+        }
+        self
+    }
 }
 
 /// Fills a command's untyped parameter keys (`type: "json"`) from a kit's table of known types.

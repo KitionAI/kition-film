@@ -219,12 +219,60 @@ fn edit_edge(p: &Value, command: &str) -> Result<Edge> {
     }
 }
 
-/// Parse a time from params: `time` (ticks), `frame`, `seconds` or `timecode`, with `prefix`.
+/// The top-level parameters `notation` (a command's `{…}` parameters) types `ticks` or `[ticks]`:
+/// times and durations, the shared `kdm.Tick` (ticks, 254,016,000,000 a second, or
+/// `{"seconds": x}`).
+pub fn tick_keys(notation: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for (at, _) in notation.match_indices("\":") {
+        let rest = notation[at + 2..].trim_start_matches('[');
+        if !rest.starts_with("ticks") || rest[5..].starts_with(|ch: char| ch.is_ascii_alphanumeric()) {
+            continue;
+        }
+        let Some(open) = notation[..at].rfind('"') else { continue };
+        let key = &notation[open + 1..at];
+        let depth = notation[..open].chars().fold(0i32, |depth, ch| match ch {
+            '{' | '[' | '(' => depth + 1,
+            '}' | ']' | ')' => depth - 1,
+            _ => depth,
+        });
+        if depth == 1 && !key.is_empty() && key.chars().all(|ch| ch.is_ascii_alphanumeric()) && !found.iter().any(|known| known == key) {
+            found.push(key.to_owned());
+        }
+    }
+    found
+}
+
+/// Reads every time parameter of `spec` ([`tick_keys`]) as `kdm.Tick` and writes it back as
+/// ticks, so a handler reads ticks whichever form the caller used; a value that is not a time
+/// is refused, naming the parameter, what it got and how to write it.
+pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &mut Value) -> Result<()> {
+    let Some(object) = params.as_object_mut() else { return Ok(()) };
+    for key in tick_keys(spec.params) {
+        let Some(value) = object.get_mut(&key).filter(|value| !value.is_null()) else { continue };
+        let read = |value: &Value| {
+            Tick::from_param(value).map_err(|why| {
+                bad(spec.id, format!("`{key}` is a time, ticks ({TICKS_PER_SECOND} a second) or {{\"seconds\": x}}, not {value}: {why}"))
+            })
+        };
+        if let Value::Array(items) = value {
+            for item in items.iter_mut().filter(|item| !item.is_null() && !item.is_array()) {
+                *item = Value::from(read(item)?.0);
+            }
+        } else {
+            *value = Value::from(read(value)?.0);
+        }
+    }
+    Ok(())
+}
+
+/// Parse a time from params: `time` (`kdm.Tick`: ticks or `{"seconds": x}`), `frame`, `seconds`
+/// or `timecode`, with `prefix`.
 pub fn time_p(s: &Session, p: &Value, prefix: &str) -> Option<Tick> {
     let rate = s.sequence_rate();
     let k = |n: &str| if prefix.is_empty() { n.to_string() } else { format!("{prefix}{}{}", n[..1].to_uppercase(), &n[1..]) };
-    if let Some(t) = p.get(k("time")).and_then(Value::as_i64) {
-        return Some(Tick(t));
+    if let Some(t) = p.get(k("time")).and_then(|t| Tick::from_param(t).ok()) {
+        return Some(t);
     }
     if let Some(f) = p.get(k("frame")).and_then(Value::as_i64) {
         return Some(rate.tick_of(f));

@@ -208,7 +208,7 @@ fn repair_overlaps(tx: &mut Tx<'_>, track: &ObjectId) -> KdmResult<bool> {
             _ => start,
         };
         if new_start != start {
-            tx.set(&object, "start", json!(new_start.to_string()))?;
+            tx.set(&object, "start", tick::to_value(kition_film_time::Tick(new_start))?)?;
             wrote = true;
         }
         cursor = Some(new_start.saturating_add(duration.max(0)));
@@ -353,7 +353,7 @@ fn sequence_lengths(tx: &mut Tx<'_>) -> KdmResult<bool> {
             let duration = tick::from_value(&tx.get(&caption, "duration")?)?.0;
             end = end.max(start.saturating_add(duration));
         }
-        let length = json!(tick::to_string(kition_film_time::Tick(end)));
+        let length = tick::to_value(kition_film_time::Tick(end))?;
         if tx.get(&sequence, "duration")? != length {
             tx.set(&sequence, "duration", length)?;
             wrote = true;

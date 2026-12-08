@@ -311,9 +311,9 @@ fn a_clip_a_transition_a_parameter_a_marker_and_a_lut_are_written_as_the_file_ho
         json!({
             "$type": "Clip",
             "clipId": held["clipId"],
-            "start": "0",
-            "duration": "508032000000",
-            "sourceIn": "0",
+            "start": 0,
+            "duration": 508_032_000_000u64,
+            "sourceIn": 0,
             "speed": 1,
             "reverse": false,
             "gain": { "gainDb": 0 },
@@ -331,15 +331,15 @@ fn a_clip_a_transition_a_parameter_a_marker_and_a_lut_are_written_as_the_file_ho
         })
     );
 
-    let cut: i64 = objects(&content, "Clip").iter().filter_map(|(_, clip)| clip["start"].as_str()?.parse().ok()).max().unwrap();
+    let cut: i64 = objects(&content, "Clip").iter().filter_map(|(_, clip)| clip["start"].as_i64()).max().unwrap();
     let transition = objects(&content, "Transition")[0].1;
     assert_eq!(
         without(transition, &["effect", "from", "to"]),
         json!({
             "$type": "Transition",
             "transitionId": transition["transitionId"],
-            "start": (cut - 127_008_000_000).to_string(),
-            "duration": "254016000000",
+            "start": cut - 127_008_000_000,
+            "duration": 254_016_000_000u64,
             "align": "centerAtCut",
             "reverse": false
         })
@@ -355,7 +355,7 @@ fn a_clip_a_transition_a_parameter_a_marker_and_a_lut_are_written_as_the_file_ho
     let marker = objects(&content, "Marker").into_iter().find(|(_, marker)| marker["name"] == "Open here").unwrap().1;
     assert_eq!(
         Value::Object(marker.clone()),
-        json!({ "$type": "Marker", "id": marker["id"], "start": "127008000000", "duration": "0", "name": "Open here", "comment": "the first cut", "kind": "chapter", "color": "forest" })
+        json!({ "$type": "Marker", "id": marker["id"], "start": 127_008_000_000u64, "duration": 0, "name": "Open here", "comment": "the first cut", "kind": "chapter", "color": "forest" })
     );
 
     let lut = objects(&content, "Lut")[0].1;

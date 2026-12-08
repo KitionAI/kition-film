@@ -883,6 +883,8 @@ impl Session {
     /// Run a command by id.
     pub fn execute(&mut self, id: &str, params: Value) -> Result<Value> {
         let spec = commands::find(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
+        let mut params = params;
+        commands::settle_tick_params(spec, &mut params)?;
         // Captured only for the outermost call: a command that runs other commands (fold_undo's
         // `edit.undo`, `sync_source_graphics`'s own edits…) must be replicated as its own single
         // transaction, not one per nested call. Captured before a dynamic trim is settled, so the
