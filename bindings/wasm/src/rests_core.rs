@@ -226,15 +226,40 @@ fn marker_timebase(session: &Session, command: &str, params: &Value, under: Opti
     if !add && !mark && command != "marker.edit" {
         return under;
     }
+    // marker.add and marker.edit put a given `duration` on the nearest frame of the marker's
+    // timebase (`commands::marker_duration_p`, `source_monitor::duration`), so they read the
+    // frame rate; marker.addRange keeps a given duration as it is.
+    let duration = matches!(command, "marker.add" | "marker.edit") && params.get("duration").is_some_and(|d| !d.is_null());
     if params.get("target").and_then(Value::as_str) == Some("source") {
-        // A Source marker's time and duration are ticks or seconds: no frame rate is read.
-        return under;
+        // A Source marker's time is ticks as given; only a duration is snapped, to the frames
+        // of the media (or sequence) the marker lives on.
+        if !duration {
+            return under;
+        }
+        let Some(source) = session.state.source_item else { return under };
+        let Some(view) = kition_film_engine::clip_ops::source_view(session, source) else { return under };
+        let mut answer = under.unwrap_or_default();
+        let mut current = source;
+        for _ in 0..=16 {
+            answer.premises.push(Premise::on(json!(current.0)).fields(["kind", "props.parent"]).positions(Vec::<String>::new()));
+            let Some(kition_film_engine::project::ItemKind::Subclip { parent, .. }) = session.project.item(current).map(|item| &item.kind) else {
+                break;
+            };
+            current = *parent;
+        }
+        let field = match session.project.item(view.media).map(|item| &item.kind) {
+            Some(kition_film_engine::project::ItemKind::Sequence(_)) => "sequence.settings.settings.frameRate",
+            Some(kition_film_engine::project::ItemKind::Media(_)) => "props.media.info.video.frameRate",
+            _ => "props.rate",
+        };
+        answer.premises.push(Premise::on(json!(view.media.0)).fields([field]).positions(Vec::<String>::new()));
+        return Some(answer);
     }
     let time = params.get("time").is_some_and(|t| !t.is_null());
     let frames = !time && params.get("frame").and_then(Value::as_i64).is_some();
     let timecode = !time && !frames && params.get("timecode").and_then(Value::as_str).is_some();
     let default_range = command == "marker.addRange" && params.get("duration").is_none_or(Value::is_null);
-    if !(default_range || ((add || mark) && (frames || timecode))) {
+    if !(duration || default_range || ((add || mark) && (frames || timecode))) {
         return under;
     }
     let Some(sequence) = session.state.active_sequence else { return under };
