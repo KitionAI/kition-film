@@ -683,7 +683,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             let prefix = format!("{markers}[id={marker}]");
             let mut fields = vec![format!("{prefix}.id")];
             fields.extend(["name", "comment", "color"].into_iter().filter(|key| params.get(*key).is_some()).map(|key| format!("{prefix}.{key}")));
-            if params.get("durationFrames").is_some() {
+            if params.get("duration").is_some() {
                 fields.extend([format!("{prefix}.start"), format!("{prefix}.duration")]);
             }
             fields

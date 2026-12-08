@@ -324,9 +324,9 @@ pub(super) fn source_marker_inputs(session: &Session, command: &str, params: &Va
     if navigation {
         fields.push("~sourceMarkerStarts");
     }
-    if destination || command == "marker.add" || command == "marker.edit" && params.get("durationFrames").is_some() {
+    if destination || command == "marker.add" || command == "marker.edit" && params.get("duration").is_some() {
         fields.extend(["~sourceStart", "~sourceEnd"]);
-        if destination || params.get("durationFrames").is_some() {
+        if destination || params.get("duration").is_some() {
             fields.push("~sourceRate");
         }
     }
