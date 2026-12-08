@@ -52,7 +52,7 @@ function layer({ clip = 1, index = 0, kind = 'shape', local, position, anchor = 
     quad: [at(local[0], local[1]), at(local[2], local[1]), at(local[2], local[3]), at(local[0], local[3])],
     scale: Math.sqrt(Math.abs(toSequence[0] * toSequence[3] - toSequence[1] * toSequence[2])),
     ...(kind === 'text' ? { text: 'Hello', fontSize: 60, vertical: false, paragraph: false, ...text } : {}),
-    frame: parseLayerFrame({ local, toSequence, canvas, transform: { position, anchor, scale }, ...(kind === 'text' ? { box: text.box ?? [0, 0], overflow: text.overflow ?? false } : {}) }),
+    frame: parseLayerFrame({ local, toSequence, canvas, transform: { position, origin: anchor, scale }, ...(kind === 'text' ? { box: text.box ?? [0, 0], overflow: text.overflow ?? false } : {}) }),
   }
 }
 

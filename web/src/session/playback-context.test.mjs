@@ -113,7 +113,7 @@ for (const [command, start, last] of [
       now: () => wall,
       frame: callback => { tick = callback; return () => { tick = null } },
       program: () => ({ playhead: 0, duration: 3, in: null, out: null, frame: 1 / 24, sourceItem: 5 }),
-      query: async id => id === 'source.inspect' ? { ...source } : 0.25,
+      query: async id => id === 'source.inspect' ? { ...source } : 0.25 * T,
       run: async (id, params) => {
         assert.equal(id, 'source.setPlayhead')
         source.playhead = params.time

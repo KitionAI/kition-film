@@ -18,7 +18,7 @@ function setup() {
     program: () => ({ playhead: 0, duration: 10, in: null, out: null, frame: 1 / 24, sourceItem: item }),
     query: async id => id === 'source.inspect'
       ? { item, playhead: position, start: 0, end: 10 * T, fps: 24, markIn: T, markOut: 9 * T }
-      : 0.25,
+      : 0.25 * T,
     run: async (id, params) => {
       assert.equal(id, 'source.setPlayhead')
       seeks.push({ item, time: params.time })

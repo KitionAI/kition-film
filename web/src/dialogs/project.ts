@@ -33,10 +33,10 @@ export function moveColumn(columns: readonly string[], index: number, delta: -1 
   return next
 }
 
-/** Add Property…: the typed field as a column (a custom metadata field), unless it is empty or shown already (any ASCII case). */
+/** Add Property…: the typed field as a column (a custom metadata field), unless it is empty or shown already, by its key or its label (any ASCII case). */
 export function addProperty(columns: readonly string[], filter: string): string[] {
   const name = filter.trim()
-  if (!name || columns.some((each) => asciiLower(each) === asciiLower(name))) return columns as string[]
+  if (!name || columns.some((each) => asciiLower(each) === asciiLower(name) || asciiLower(columnLabel(each)) === asciiLower(name))) return columns as string[]
   return [...columns, name]
 }
 
@@ -366,7 +366,7 @@ const saveViewPresetAs: DialogSpec = {
     const view = info.view?.view
     if (!view) return [t('viewPreset.saves', { slot: info.slot, name })]
     const font = FONT_SIZES.find(([size]) => size === view.fontSize)?.[1] ?? view.fontSize
-    return [t('viewPreset.saves', { slot: info.slot, name }), t('viewPreset.captures', { view: viewLabel(view.mode, phrase), columns: view.columns.length, sort: phrase(view.sort.column), font: phrase(font) })]
+    return [t('viewPreset.saves', { slot: info.slot, name }), t('viewPreset.captures', { view: viewLabel(view.mode, phrase), columns: view.columns.length, sort: columnText(view.sort.column, phrase), font: phrase(font) })]
   },
 }
 
