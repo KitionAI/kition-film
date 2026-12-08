@@ -31,7 +31,7 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], l
     let mut fields = if simplify {
         vec![
             "sequence.settings",
-            "sequence.masterVolumeDb",
+            "sequence.masterVolume",
             "sequence.masterEffects",
             "sequence.mixer",
             "sequence.captionTracks",

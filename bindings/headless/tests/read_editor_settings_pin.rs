@@ -10,7 +10,7 @@ async fn local_settings_accept_an_outside_change_of_program_material() {
         ("sequence.linkedSelection", json!({"on":false})),
         ("sequence.nestSequences", json!({"on":false})),
         ("sequence.showThroughEdits", json!({"on":true})),
-        ("marker.filterColors", json!({"hidden":["red"]})),
+        ("marker.filterColors", json!({"hidden":["rose"]})),
         ("marker.rippleSequenceMarkers", json!({"on":true})),
         ("marker.copyPasteIncludesSequenceMarkers", json!({"on":true})),
         ("multicam.audioFollowsVideo", json!({"enabled":true})),

@@ -76,7 +76,7 @@ pub fn description(id: &str) -> &'static str {
             "Moves the in or out `edge` of one caption by `delta` (ticks or {\"seconds\": x}), without moving neighbours. Use caption.setTimes to set an absolute time."
         }
         "clip.audioChannels" => {
-            "Sets how project `items`' audio channels map to clips: `format` mono|stereo|5.1|adaptive and which source `channels` each clip carries. Applies to clips made after; existing timeline clips keep theirs."
+            "Sets how project `items`' audio channels map to clips: `format` mono|stereo|surround51|adaptive and which source `channels` each clip carries. Applies to clips made after; existing timeline clips keep theirs."
         }
         "clip.audioGain" => {
             "Changes clip gain of the selected or listed audio `clips`: `mode` set (to `gain`), adjust (by `delta`), normalizeMax (loudest peak to `peak`) or normalizeAll (each clip's peak to `peak`), all in dB."

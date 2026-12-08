@@ -104,7 +104,7 @@ fn picture(project: &Project, clip: &TrackItem, want: &mut Under) {
         "props.multicam",
         "props.graphic",
     ];
-    if clip.effects.iter().any(|effect| effect.enabled && effect.effect == "clip_name") {
+    if clip.effects.iter().any(|effect| effect.enabled && effect.effect == "clipName") {
         fields.push("props.name");
     }
     want.premises.push(leaf(json!(clip.id.0), fields).positions(["start", "duration"]));
@@ -141,7 +141,7 @@ fn render_consumers_compare_mix_graph_and_reference_frame_membership() {
                 [
                     "~audioTrackOrder",
                     "~submixTrackOrder",
-                    "sequence.masterVolumeDb",
+                    "sequence.masterVolume",
                     "sequence.masterEffects",
                     "sequence.mixer",
                     "sequence.settings.settings.sampleRate",
@@ -153,7 +153,7 @@ fn render_consumers_compare_mix_graph_and_reference_frame_membership() {
         for track in q.audio_tracks.iter().chain(&q.submix_tracks) {
             mix.premises.push(leaf(
                 json!(track.id.0),
-                ["volumeDb", "pan", "effects", "props.channels", "props.muted", "props.solo", "props.mixer", "~clipOrder"],
+                ["volume", "pan", "effects", "props.channels", "props.muted", "props.solo", "props.mixer", "~clipOrder"],
             ));
             mix.premises.extend(track.transitions.iter().map(|tr| Premise::on(json!(tr.id.0))));
             for clip in &track.items {
@@ -181,7 +181,7 @@ fn render_consumers_compare_mix_graph_and_reference_frame_membership() {
             }
         }
         for db in [-12, 0] {
-            assert_eq!(normalized(doc.under("sequence.normalizeMixTrack", &json!({"db":db})).unwrap().unwrap()), normalized(mix.clone()));
+            assert_eq!(normalized(doc.under("sequence.normalizeMixTrack", &json!({"peak":db})).unwrap().unwrap()), normalized(mix.clone()));
         }
         for at in [0, 254_016_000_000i64, 1_016_064_000_000i64] {
             let mut want = Under::default();

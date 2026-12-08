@@ -57,7 +57,7 @@ fn strip_field(sequence: u64, strip: Option<u64>, name: &str) -> Option<Premise>
         return Some(leaf(strip, [name]));
     }
     let physical = match name {
-        "volumeDb" => "sequence.masterVolumeDb".into(),
+        "volume" => "sequence.masterVolume".into(),
         "props.channels" => "sequence.settings.settings.audioMaster".into(),
         "effects" => "sequence.masterEffects".into(),
         s if s.starts_with("effects.") => s.replacen("effects.", "sequence.masterEffects.", 1),
@@ -86,7 +86,7 @@ fn fixture() -> (FilmDocument, u64, u64, u64) {
     let bus = doc.execute("mixer.addSubmix", json!({"name":"Bus"})).unwrap()["id"].as_u64().unwrap();
     for strip in [json!(audio), json!(bus), json!("Mix")] {
         for _ in 0..2 {
-            doc.execute("mixer.addInsert", json!({"strip":strip,"effect":"studio_reverb"})).unwrap();
+            doc.execute("mixer.addInsert", json!({"strip":strip,"effect":"studioReverb"})).unwrap();
         }
         if strip == json!(audio) {
             doc.execute("mixer.addSend", json!({"strip":strip,"target":bus})).unwrap();
@@ -126,15 +126,15 @@ fn mixer_patches_compare_all_assignments_aliases_master_storage_and_routing() {
     let (doc, sequence, audio, bus) = fixture();
     let patches = [
         ("name", "props.name", json!("Assigned")),
-        ("volumeDb", "volumeDb", json!(-12)),
-        ("pan", "pan", json!(25)),
+        ("volume", "volume", json!(-12)),
+        ("pan", "pan", json!(0.25)),
         ("muted", "props.muted", json!(true)),
         ("solo", "props.solo", json!(true)),
         ("recordArm", "props.mixer.recordArm", json!(true)),
         ("soloSafe", "props.mixer.soloSafe", json!(true)),
-        ("mode", "props.mixer.mode", json!("Off")),
-        ("inputMap", "props.mixer.inputMap", json!("Swap")),
-        ("channels", "props.channels", json!("Mono")),
+        ("mode", "props.mixer.mode", json!("off")),
+        ("inputMap", "props.mixer.inputMap", json!("swap")),
+        ("channels", "props.channels", json!("mono")),
         ("output", "props.mixer.output", Value::Null),
     ];
     spec(&doc, "mixer.setStrip");
@@ -201,7 +201,7 @@ fn inserts_sends_and_lanes_compare_index_fields_parameter_types_and_keyframe_rou
                 for index in [0, 1, 2, 99] {
                     for lane in ["volume", "pan", "mute", "pan51.x", "send.0.level", "send.1.level", "fx.0.wet", "fx.1.room"] {
                         for mask in 0..8 {
-                            let mut p = json!({"strip":address,"slot":index,"send":index,"lane":lane,"time":254_016_000,"newTime":508_032_000,"value":-9,"effect":"studio_reverb","points":[[1,-9],[2,-6]]});
+                            let mut p = json!({"strip":address,"slot":index,"send":index,"lane":lane,"time":254_016_000,"newTime":508_032_000,"value":-9,"effect":"studioReverb","points":[[1,-9],[2,-6]]});
                             let mut want = addressed(sequence, strip, &address);
                             let mut fields = Vec::new();
                             match command {
@@ -230,7 +230,7 @@ fn inserts_sends_and_lanes_compare_index_fields_parameter_types_and_keyframe_rou
                                 "mixer.setSend" => {
                                     fields.push(format!("props.mixer.sends.{index}.target"));
                                     for (bit, param, physical, value) in
-                                        [(1, "levelDb", "levelDb", json!(-9)), (2, "pan", "pan", json!(25)), (4, "preFader", "preFader", json!(true))]
+                                        [(1, "level", "level", json!(-9)), (2, "pan", "pan", json!(0.25)), (4, "preFader", "preFader", json!(true))]
                                     {
                                         if mask & bit != 0 {
                                             p[param] = value;
@@ -252,7 +252,7 @@ fn inserts_sends_and_lanes_compare_index_fields_parameter_types_and_keyframe_rou
                                             format!("props.mixer.lanes.{lane}")
                                         });
                                         fields.push(match lane {
-                                            "volume" => "volumeDb".into(),
+                                            "volume" => "volume".into(),
                                             "pan" => "pan".into(),
                                             "mute" => "props.muted".into(),
                                             s if s.starts_with("send.") => format!("props.mixer.sends.{}", s.split('.').nth(1).unwrap()),

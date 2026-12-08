@@ -181,7 +181,7 @@ pub(super) fn expected(project: &Project, command: &str, target: u64, sequence: 
             clip.effects
                 .iter()
                 .enumerate()
-                .filter(|(_, effect)| matches!(effect.effect.as_str(), "graphic_text" | "graphic_shape"))
+                .filter(|(_, effect)| matches!(effect.effect.as_str(), "graphicText" | "graphicShape"))
                 .map(|(index, _)| format!("effects.{index}")),
         );
         add(&mut expected, Premise::on(json!(clip.id.0)).fields(fields).positions(Vec::<String>::new()));
@@ -242,10 +242,12 @@ fn new_layer_paths_compare_existing_targets_all_shapes_text_defaults_and_shared_
                         for explicit_geometry in [false, true] {
                             let mut params = json!({"clip":clip,"shape":shape,"text":"Assigned text","newClip":false});
                             if explicit_geometry {
-                                params["position"] = json!([10, 20]);
-                                params["size"] = if text { json!(32) } else { json!([80, 40]) };
-                                params["box"] = json!([100, 50]);
-                                params["font"] = json!("Assigned font");
+                                params["frame"] =
+                                    if text { json!({"x":10,"y":20,"width":100,"height":50}) } else { json!({"x":10,"y":20,"width":80,"height":40}) };
+                                if text {
+                                    params["fontSize"] = json!(32);
+                                }
+                                params["fontFamily"] = json!("Assigned font");
                                 params["fontStyle"] = json!("Bold");
                                 params["points"] = json!([[0, 0], [20, 0], [20, 20]]);
                                 params["sides"] = json!(5);
@@ -301,7 +303,7 @@ fn existing_graphic_paths_compare_explicit_selected_and_point_targets_with_share
                 for explicit in [None, Some(first), Some(other)].into_iter().filter(|value| accepts_clip || value.is_none()) {
                     let target = explicit.unwrap_or_else(|| selected.iter().copied().find(|id| *id == first || *id == other).unwrap_or(other));
                     for layer in [Value::Null, json!(0), json!(2), json!("First")] {
-                        let mut params = json!({"layer":layer,"layers":[0,1,2],"text":"Assigned","props":{"position":[5,6]},"to":"frame","type":"paragraph","time":{"seconds": 7},"style":{"font":"Example"}});
+                        let mut params = json!({"layer":layer,"layers":[0,1,2],"text":"Assigned","props":{"position":[5,6]},"to":"frame","textKind":"paragraph","time":{"seconds": 7},"style":{"fontFamily":"Example"}});
                         if let Some(id) = explicit {
                             params["clip"] = json!(id);
                         }

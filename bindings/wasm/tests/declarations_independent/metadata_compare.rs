@@ -33,9 +33,9 @@ fn leaf(id: Value, fields: impl IntoIterator<Item = String>) -> Premise {
 }
 
 fn metadata(key: &str) -> String {
-    if key.eq_ignore_ascii_case("name") {
+    if key == "name" {
         "name".into()
-    } else if key.eq_ignore_ascii_case("label") {
+    } else if key == "label" {
         "props.common.label".into()
     } else if key.contains(['.', '[', ']', '/', '~']) {
         format!("/props/common/metadata/{}", key.replace('~', "~0").replace('/', "~1"))
@@ -56,7 +56,7 @@ fn column_paths_compare_canonical_lookups_and_branches_without_metadata_reads() 
         assert_eq!(spec.reads, [EditorState::Mode]);
         assert!(spec.targets.is_none() && spec.objects.is_empty() && spec.object_types.is_empty() && spec.places.is_empty());
         assert!(spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none() && !spec.index_numbers && !spec.index_reversed);
-        for names in [vec![], vec!["Name"], vec![" Scene ", "SCENE"], vec!["Review.v1", "Review[1]", "Review/mix~1"]] {
+        for names in [vec![], vec!["name"], vec!["scene", "SCENE"], vec!["Review.v1", "Review[1]", "Review/mix~1"]] {
             for objects in [false, true] {
                 let params = match command {
                     "project.columns.set" => {
@@ -73,7 +73,7 @@ fn column_paths_compare_canonical_lookups_and_branches_without_metadata_reads() 
                 if !looked_up.is_empty() {
                     expected.premises.push(leaf(json!("project"), Vec::<String>::new()));
                     for name in looked_up {
-                        let hex = name.trim().to_ascii_lowercase().bytes().map(|byte| format!("{byte:02x}")).collect::<String>();
+                        let hex = name.bytes().map(|byte| format!("{byte:02x}")).collect::<String>();
                         expected.premises.push(leaf(json!(format!("fact:project:~metadataColumns.c{hex}")), ["value".into()]));
                     }
                 }
@@ -106,20 +106,20 @@ fn metadata_paths_compare_every_target_precedence_literal_key_and_read_only_fami
                 // panels.rs (metadata_target) accepts numeric clip ids; strings take the selection fallback.
                 let target = if address == 0 || (address >= 2 && project_selected) { item } else { media };
                 for key in [
-                    "Name",
-                    "LABEL",
-                    "Description",
-                    "Scene",
+                    "name",
+                    "label",
+                    "description",
+                    "scene",
                     "Review.v1",
                     "Review[1]",
                     "Review/mix~1",
-                    "Video Info",
-                    "Color Space",
-                    "Video Codec",
-                    "Audio Info",
-                    "Audio Codec",
-                    "In Point",
-                    "Out Point",
+                    "videoInfo",
+                    "colorSpace",
+                    "videoCodec",
+                    "audioInfo",
+                    "audioCodec",
+                    "inPoint",
+                    "outPoint",
                 ] {
                     for map in [false, true] {
                         let mut params = if map { json!({"fields":{}}) } else { json!({"field":key,"value":"Assigned"}) };
@@ -138,10 +138,10 @@ fn metadata_paths_compare_every_target_precedence_literal_key_and_read_only_fami
                         }
                         let mut fields = vec![metadata(key)];
                         let rule = match key {
-                            "Video Info" | "Color Space" => Some("~metadataVideoReadOnly"),
-                            "Video Codec" => Some("~metadataVideoCodecReadOnly"),
-                            "Audio Info" | "Audio Codec" => Some("~metadataAudioReadOnly"),
-                            "In Point" | "Out Point" => Some("~metadataMarksReadOnly"),
+                            "videoInfo" | "colorSpace" => Some("~metadataVideoReadOnly"),
+                            "videoCodec" => Some("~metadataVideoCodecReadOnly"),
+                            "audioInfo" | "audioCodec" => Some("~metadataAudioReadOnly"),
+                            "inPoint" | "outPoint" => Some("~metadataMarksReadOnly"),
                             _ => None,
                         };
                         if let Some(rule) = rule {

@@ -78,7 +78,7 @@ fn local_service_paths_compare_all_parameter_families_without_document_holds() {
             json!({"id":1,"to":0,"by":-1,"all":true,"wait":false,"start":false}),
             json!({"key":"audio.scrubAudio","value":false,"values":{"audio.scrubAudio":true}}),
             json!({"category":"graphics"}),
-            json!({"name":"Working","type":"dialogue","effect":"cross_dissolve","layout":"2x2","favorite":false}),
+            json!({"name":"Working","kind":"dialogue","effect":"crossDissolve","layout":"2x2","favorite":false}),
             json!({"command":"timeline.razor","keys":"Cmd+K","panel":"Timeline","add":true,"keepConflicts":true,"activate":false,"overwrite":false}),
             json!({"source":"synthetic","inputChannel":1,"name":"Take","countdownSoundCues":false,"preroll":{"seconds":2},"postroll":{"seconds":1}}),
             json!({"from":"Match Source","settings":{"width":1920,"height":1080},"format":"h264","width":64,"height":36,"fps":24,"scale":0.5,"quality":80}),

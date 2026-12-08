@@ -149,7 +149,7 @@ fn direct_edits_compare_implicit_operands_links_source_bounds_neighbours_and_rip
                                 continue;
                             }
                             let mut p = match command {
-                                "clip.speedDuration" => json!({"speed":1.2,"ripple":ripple}),
+                                "clip.speedDuration" => json!({"speed":0.012,"ripple":ripple}),
                                 "timeline.trim" => json!({"edge":"in","delta":254_016_000,"mode":if ripple{"ripple"}else{"regular"}}),
                                 "timeline.roll" => json!({"left":first,"right":second,"delta":254_016_000}),
                                 _ => json!({"delta":254_016_000}),

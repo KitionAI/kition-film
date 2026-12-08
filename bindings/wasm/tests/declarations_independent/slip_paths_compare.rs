@@ -109,7 +109,7 @@ fn slips_compare_all_keys_link_closures_restricted_routes_frame_holds_and_delta_
                 for clip in &clips {
                     for ticks in [false, true] {
                         let params = if direct {
-                            if ticks { json!({"clip":clip,"delta":2_540_160_000i64}) } else { json!({"clip":clip,"delta":21_189_168_000i64}) }
+                            if ticks { json!({"clip":clip,"delta":2_540_160_000i64}) } else { json!({"clip":clip,"delta":{"frames":2}}) }
                         } else {
                             json!({})
                         };

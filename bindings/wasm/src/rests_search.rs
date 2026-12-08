@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 pub(super) fn column_key(column: &str) -> String {
     use std::fmt::Write;
     let mut key = String::from("c");
-    for byte in column.to_ascii_lowercase().bytes() {
+    for byte in column.bytes() {
         let _ = write!(key, "{byte:02x}");
     }
     key
@@ -25,7 +25,7 @@ fn columns(params: &Value) -> Vec<String> {
         row.get("text")
             .and_then(Value::as_str)
             .filter(|text| !text.is_empty())
-            .map(|_| row.get("column").and_then(Value::as_str).unwrap_or("All").to_owned())
+            .map(|_| row.get("column").and_then(Value::as_str).unwrap_or("all").to_owned())
     };
     match params.get("rows").and_then(Value::as_array) {
         Some(rows) => rows.iter().filter_map(row).collect(),
@@ -53,11 +53,7 @@ pub fn complete(session: &Session, command: &str, params: &Value, under: Option<
         fields.push("order".to_owned());
         for item in session.project.items.values().filter(|item| !matches!(item.kind, ItemKind::Graphic { .. })) {
             for column in &columns {
-                let suffix = if column.is_empty() || column.eq_ignore_ascii_case("all") {
-                    "all".to_owned()
-                } else {
-                    format!("columns.{}", column_key(column))
-                };
+                let suffix = if column.is_empty() || column == "all" { "all".to_owned() } else { format!("columns.{}", column_key(column)) };
                 fields.push(format!("items.i{}.{suffix}", item.id.0));
             }
         }

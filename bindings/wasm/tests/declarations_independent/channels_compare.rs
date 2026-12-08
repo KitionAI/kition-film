@@ -115,7 +115,7 @@ fn audio_channels_compare_project_candidates_channel_values_timeline_owners_and_
             ] {
                 for channels in [None, Some(json!([])), Some(json!([0, 1]))] {
                     for maps in [None, Some(json!([[0], [1]])), Some(json!([clips[1]])), Some(json!([]))] {
-                        for format in ["mono", "stereo", "5.1", "adaptive"] {
+                        for format in ["mono", "stereo", "surround51", "adaptive"] {
                             let mut params = named.clone();
                             params["format"] = json!(format);
                             if let Some(channels) = &channels {

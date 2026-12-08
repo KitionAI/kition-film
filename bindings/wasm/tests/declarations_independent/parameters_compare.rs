@@ -311,7 +311,7 @@ fn effect_value_paths_compare_index_defaults_animation_mask_and_time_precedence(
                                 continue;
                             }
                             let mask = path == "mask-path";
-                            let mut params = json!({"clip":clip,"effect":"opacity","param":if mask { "path" } else { "opacity" },"value":50});
+                            let mut params = json!({"clip":clip,"effect":"opacity","param":if mask { "path" } else { "opacity" },"value":0.5});
                             if mask {
                                 params["mask"] = json!(0);
                             }

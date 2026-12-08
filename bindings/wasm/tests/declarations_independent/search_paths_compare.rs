@@ -27,7 +27,7 @@ pub fn more(command: &str) -> Vec<&'static str> {
     out
 }
 fn key(column: &str) -> String {
-    format!("c{}", column.to_ascii_lowercase().bytes().map(|byte| format!("{byte:02x}")).collect::<String>())
+    format!("c{}", column.bytes().map(|byte| format!("{byte:02x}")).collect::<String>())
 }
 
 #[test]
@@ -36,7 +36,7 @@ fn search_bins_compare_live_results_query_precedence_column_spellings_and_full_r
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
         let source = doc.execute("item.newColorMatte", json!({"name":"Needle","duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
-        let bin = doc.execute("bin.addSearch", json!({"name":"Saved","column":"Name","text":"Needle"})).unwrap()["bin"].as_u64().unwrap();
+        let bin = doc.execute("bin.addSearch", json!({"name":"Saved","column":"name","text":"Needle"})).unwrap()["bin"].as_u64().unwrap();
         if populated {
             doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap();
         }
@@ -65,19 +65,17 @@ fn search_bins_compare_live_results_query_precedence_column_spellings_and_full_r
                         && !spec.index_reversed
                 );
                 for column in [
-                    "Name",
+                    "name",
                     "NAME",
-                    "Label",
-                    "All",
+                    "label",
+                    "all",
                     "",
-                    "Video Info",
-                    "Audio Info",
-                    "Frame Rate",
-                    "Media Duration",
-                    "File Path",
-                    "type",
-                    "duration",
-                    "path",
+                    "videoInfo",
+                    "audioInfo",
+                    "frameRate",
+                    "mediaDuration",
+                    "filePath",
+                    "mediaType",
                     "custom.[/]",
                 ] {
                     for rows in [false, true] {
@@ -88,7 +86,7 @@ fn search_bins_compare_live_results_query_precedence_column_spellings_and_full_r
                                 json!({"bin":bin,"name":"Agent"})
                             };
                             if rows && replacement {
-                                p["rows"] = json!([{"column":column,"text":"Needle"},{"column":"Scene","text":""},{"column":"Name","text":"other"}]);
+                                p["rows"] = json!([{"column":column,"text":"Needle"},{"column":"scene","text":""},{"column":"name","text":"other"}]);
                             }
                             let mut want = Under::default();
                             if command == "bin.addSearch" {
@@ -119,17 +117,17 @@ fn search_bins_compare_live_results_query_precedence_column_spellings_and_full_r
                                 let columns: Vec<_> = if let Some(rows) = p["rows"].as_array() {
                                     rows.iter()
                                         .filter(|row| row["text"].as_str().is_some_and(|text| !text.is_empty()))
-                                        .map(|row| row["column"].as_str().unwrap_or("All"))
+                                        .map(|row| row["column"].as_str().unwrap_or("all"))
                                         .collect()
                                 } else if p.get("text").is_some() {
                                     vec![column]
                                 } else {
-                                    vec!["Name"]
+                                    vec!["name"]
                                 };
                                 let mut fields = vec!["order".to_owned()];
                                 for item in project.items.values().filter(|item| !matches!(item.kind, ItemKind::Graphic { .. })) {
                                     for column in &columns {
-                                        fields.push(if column.is_empty() || column.eq_ignore_ascii_case("all") {
+                                        fields.push(if column.is_empty() || *column == "all" {
                                             format!("items.i{}.all", item.id.0)
                                         } else {
                                             format!("items.i{}.columns.{}", item.id.0, key(column))
@@ -152,7 +150,7 @@ fn search_bins_compare_live_results_query_precedence_column_spellings_and_full_r
         }
         let facts = doc.derived(&[json!("film:search-premises")], &["project".into()]).unwrap();
         let search = facts.iter().find(|fact| fact.id == "film:search-premises").unwrap();
-        assert_eq!(search.values["project"]["items"][format!("i{source}")]["columns"][key("Name")], "Needle");
+        assert_eq!(search.values["project"]["items"][format!("i{source}")]["columns"][key("name")], "Needle");
         assert_eq!(search.values["project"]["items"][format!("i{source}")]["columns"][key("custom.[/]")], Value::Null);
     }
 }

@@ -143,7 +143,7 @@ fn transition_creation_compares_explicit_and_implicit_cuts_edges_kinds_locks_and
                             [None, Some("in"), Some("out")].into_iter().flat_map(|edge| [None, Some("start"), Some("end")].map(|align| (edge, align)))
                         {
                             let mut p =
-                                json!({"duration":63_567_504_000i64,"effect":if kind==TrackKind::Video{"cross_dissolve"}else{"constant_power"}});
+                                json!({"duration":63_567_504_000i64,"effect":if kind==TrackKind::Video{"crossDissolve"}else{"constantPower"}});
                             if explicit {
                                 p[if command == "effect.apply" { "clips" } else { "clip" }] =
                                     if command == "effect.apply" { json!([id]) } else { json!(id) };

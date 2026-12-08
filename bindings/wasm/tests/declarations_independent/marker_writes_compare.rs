@@ -105,7 +105,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
             for params in [json!({}), json!({"time":0}), json!({"frame":12}), json!({"time":{"seconds": 1.5}}), json!({"timecode":"00:00:01:00"})] {
                 for patch in [
                     json!({}),
-                    json!({"name":"Assigned","comment":"Text","color":"red"}),
+                    json!({"name":"Assigned","comment":"Text","color":"rose"}),
                     json!({"duration":127_135_008_000i64}),
                     json!({"duration":{"seconds": 0.5}}),
                     json!({"duration":SECOND}),
@@ -257,7 +257,7 @@ fn source_marker_writes_compare_parent_routes_filtered_destinations_and_duration
                     json!({}),
                     json!({"name":"Assigned"}),
                     json!({"duration":127_135_008_000i64}),
-                    json!({"name":"Assigned","comment":"Text","color":"red","duration":127_135_008_000i64}),
+                    json!({"name":"Assigned","comment":"Text","color":"rose","duration":127_135_008_000i64}),
                 ] {
                     let mut p = patch;
                     p["target"] = json!("source");

@@ -106,7 +106,7 @@ fn sequence_settings_compare_every_patch_subset_resize_branch_and_motion_inputs(
         let mut values = json!({"refits":clip.scale_to_frame,"position":effect.param("position")});
         if !clip.scale_to_frame {
             values["scale"] = json!(effect.param("scale"));
-            values["scale_width"] = json!(effect.param("scale_width"));
+            values["scaleWidth"] = json!(effect.param("scaleWidth"));
         }
         expected.insert(format!("c{}", clip.id.0), values);
     }

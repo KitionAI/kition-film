@@ -178,7 +178,16 @@ fn sound_paths_compare_target_precedence_link_closure_gain_modes_reconciliation_
                     } else {
                         vec![None]
                     } {
-                        let mut p = json!({"type":"dialogue","preset":"Saved","name":"Preset","target":-23,"key":"mute","value":true,"db":-6});
+                        let mut p = json!({"kind":"dialogue","preset":"Saved","name":"Preset","target":-23,"key":"mute","value":true});
+                        if command == "clip.audioGain" {
+                            // each mode's own value, -6 dB
+                            let value = match mode {
+                                Some("set") => "gain",
+                                Some("normalizeMax" | "normalizeAll") => "peak",
+                                _ => "delta",
+                            };
+                            p[value] = json!(-6);
+                        }
                         if let Some(clips) = &explicit {
                             p["clips"] = clips.clone();
                         }

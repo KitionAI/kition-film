@@ -67,8 +67,8 @@ fn every_track_patch_combination_compares_fields_address_and_editor_inputs() {
         ("muted", "props.muted", json!(true)),
         ("solo", "props.solo", json!(true)),
         ("name", "props.name", json!("Assigned")),
-        ("volumeDb", "volumeDb", json!(-12)),
-        ("pan", "pan", json!(25)),
+        ("volume", "volume", json!(-12)),
+        ("pan", "pan", json!(0.25)),
     ];
     for (kind, spelling, position) in [("video", "V1", "sequence.videoTracks"), ("audio", "A1", "sequence.audioTracks")] {
         let id = q[kind][0]["id"].clone();

@@ -77,7 +77,7 @@ fn local_editor_paths_compare_eligibility_all_parameters_and_empty_document_hold
         doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 0}})).unwrap();
         if prepared {
             doc.execute("project.viewPreset.saveAs", json!({"slot":2,"name":"Working"})).unwrap();
-            doc.execute("marker.filterColors", json!({"hidden":["red"]})).unwrap();
+            doc.execute("marker.filterColors", json!({"hidden":["rose"]})).unwrap();
         }
         let specs = doc.commands();
         for &(command, path) in PATHS {
@@ -102,9 +102,9 @@ fn local_editor_paths_compare_eligibility_all_parameters_and_empty_document_hold
             for params in [
                 json!({}),
                 json!({"on":null,"enabled":null,"slot":null,"path":null,"paths":null}),
-                json!({"on":true,"enabled":true,"slot":1,"name":"Working","to":"Assigned","hidden":[],"color":"red","visible":true}),
+                json!({"on":true,"enabled":true,"slot":1,"name":"Working","to":"Assigned","hidden":[],"color":"rose","visible":true}),
                 json!({"on":false,"enabled":false,"slot":10,"name":"Missing","path":"folder","paths":["clip.mov"],"back":true,"remove":true}),
-                json!({"slot":2.0,"forward":true,"column":"Name","width":100,"view":"icon","fileTypes":"wav","columns":["Name"]}),
+                json!({"slot":2.0,"forward":true,"column":"name","width":100,"view":"icon","fileTypes":"wav","columns":["Name"]}),
                 json!({"up":true,"grid":20,"snap":true,"showNames":false,"showDurations":true,"cardSize":100,"thumbnailSize":100,"hoverScrub":true,"importAsImageSequence":true}),
             ] {
                 assert_eq!(doc.under(command, &params).unwrap(), None, "{command}/{params}");

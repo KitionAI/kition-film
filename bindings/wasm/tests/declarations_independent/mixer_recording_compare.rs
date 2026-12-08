@@ -41,7 +41,7 @@ fn stored(sequence: u64, strip: Option<u64>, field: &str) -> Premise {
         field.to_owned()
     } else {
         match field {
-            "volumeDb" => "sequence.masterVolumeDb".into(),
+            "volume" => "sequence.masterVolume".into(),
             "pan" => return leaf(sequence, Vec::<String>::new()),
             "props.muted" => return leaf(sequence, Vec::<String>::new()),
             field => field.replacen("props.mixer", "sequence.mixer", 1),
@@ -57,7 +57,7 @@ fn lane(sequence: u64, strip: Option<u64>, name: &str, want: &mut Under) {
         match name {
             "pan" => "pan",
             "mute" => "props.muted",
-            _ => "volumeDb",
+            _ => "volume",
         },
     ));
 }
@@ -83,7 +83,7 @@ fn mixer_controls_compare_named_master_and_numeric_addresses_with_and_without_pa
     for active in [false, true] {
         let (mut doc, sequence, audio, bus, clip) = fixture();
         for id in [audio, bus] {
-            doc.execute("mixer.setStrip", json!({"strip":id,"mode":"Touch"})).unwrap();
+            doc.execute("mixer.setStrip", json!({"strip":id,"mode":"touch"})).unwrap();
         }
         if active {
             doc.execute("mixer.recordStart", json!({"time":0})).unwrap();
@@ -138,10 +138,10 @@ fn mixer_controls_compare_named_master_and_numeric_addresses_with_and_without_pa
 fn recorded_lanes_compare_modes_sampling_and_clip_source_mappings() {
     for clip_lane in [false, true] {
         let (mut doc, sequence, audio, _, _) = fixture();
-        doc.execute("mixer.setStrip", json!({"strip":audio,"mode":"Touch"})).unwrap();
-        doc.execute("clipMixer.setMode", json!({"track":audio,"mode":"Touch"})).unwrap();
+        doc.execute("mixer.setStrip", json!({"strip":audio,"mode":"touch"})).unwrap();
+        doc.execute("clipMixer.setMode", json!({"track":audio,"mode":"touch"})).unwrap();
         doc.execute("mixer.recordStart", json!({"time":0})).unwrap();
-        let mut touch = json!({"lane":"volume","value":-6,"time":254_016_000});
+        let mut touch = json!({"lane":if clip_lane { "clip.volume" } else { "volume" },"value":-6,"time":254_016_000});
         touch[if clip_lane { "track" } else { "strip" }] = json!(audio);
         doc.execute(if clip_lane { "clipMixer.touch" } else { "mixer.touch" }, touch).unwrap();
         let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;

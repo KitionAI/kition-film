@@ -57,8 +57,8 @@ fn track_insertions_compare_every_kind_amount_gap_spelling_and_channel_layout() 
         );
         for mask in 0..27 {
             for gap_mode in 0..10 {
-                for channels in ["stereo", "5.1", "adaptive", "mono"] {
-                    let mut params = json!({"audioType":if channels == "stereo" {"standard"} else {channels},"submixType":channels});
+                for channels in ["stereo", "surround51", "adaptive", "mono"] {
+                    let mut params = json!({"audioType":channels,"submixType":channels});
                     let mut want = Under::default();
                     for (index, (key, letter, tracks, field)) in [
                         ("video", "V", &q.video_tracks, "sequence.videoTracks"),

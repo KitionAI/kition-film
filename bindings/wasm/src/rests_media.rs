@@ -17,10 +17,10 @@ fn item_need(id: ItemId, fields: &[&str]) -> Premise {
 // Each predicate is a separate derived fact: the SDK pin treats a derived
 // object as atomic, so a single map would hold unrelated metadata predicates.
 const METADATA_RULES: [(&str, &[&str]); 4] = [
-    ("metadataVideoReadOnly", &["Video Info", "Color Space"]),
-    ("metadataVideoCodecReadOnly", &["Video Codec"]),
-    ("metadataAudioReadOnly", &["Audio Info", "Audio Codec"]),
-    ("metadataMarksReadOnly", &["In Point", "Out Point"]),
+    ("metadataVideoReadOnly", &["videoInfo", "colorSpace"]),
+    ("metadataVideoCodecReadOnly", &["videoCodec"]),
+    ("metadataAudioReadOnly", &["audioInfo", "audioCodec"]),
+    ("metadataMarksReadOnly", &["inPoint", "outPoint"]),
 ];
 
 /// The exact editability predicates from panels::metadata_fields. Subclips use
@@ -43,19 +43,16 @@ fn metadata_read_only(session: &Session, id: ItemId) -> [bool; 4] {
 }
 
 fn metadata_eligibility(item: ItemId, keys: &[&str]) -> Vec<Premise> {
-    let fields: Vec<_> = METADATA_RULES
-        .iter()
-        .filter(|(_, labels)| keys.iter().any(|key| labels.iter().any(|label| key.eq_ignore_ascii_case(label))))
-        .map(|(name, _)| format!("~{name}"))
-        .collect();
+    let fields: Vec<_> =
+        METADATA_RULES.iter().filter(|(_, fields)| keys.iter().any(|key| fields.contains(key))).map(|(name, _)| format!("~{name}")).collect();
     if fields.is_empty() { Vec::new() } else { vec![need(json!(item.0), fields)] }
 }
 
 fn column_key(name: &str) -> String {
-    // Metadata names may contain dots and selector punctuation. Hex preserves
-    // the engine's ASCII-insensitive matching as one unambiguous path segment.
+    // Metadata names may contain dots and selector punctuation. Hex keeps the
+    // exact name (the engine names a column by its key only) as one path segment.
     let mut key = String::from("c");
-    for byte in name.trim().to_ascii_lowercase().bytes() {
+    for byte in name.bytes() {
         use std::fmt::Write;
         let _ = write!(key, "{byte:02x}");
     }
@@ -554,9 +551,9 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         let fields = keys
             .iter()
             .map(|key| {
-                if key.eq_ignore_ascii_case("name") {
+                if *key == "name" {
                     "name".to_owned()
-                } else if key.eq_ignore_ascii_case("label") {
+                } else if *key == "label" {
                     "props.common.label".to_owned()
                 } else if key.contains(['.', '[', ']', '/', '~']) {
                     format!("/props/common/metadata/{}", key.replace('~', "~0").replace('/', "~1"))
@@ -666,7 +663,7 @@ mod tests {
                 let rows = kition_film_engine::panels::metadata_fields(&session.project, id);
                 for ((name, labels), value) in METADATA_RULES.iter().zip(metadata_read_only(&session, id)) {
                     for label in *labels {
-                        let actual = rows.iter().any(|row| row.name.eq_ignore_ascii_case(label) && !row.editable);
+                        let actual = rows.iter().any(|row| row.name == *label && !row.editable);
                         assert_eq!(value, actual, "{name}/{label}, item={id:?}, bits={bits}");
                     }
                 }

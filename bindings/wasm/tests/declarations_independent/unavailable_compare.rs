@@ -40,7 +40,7 @@ fn unavailable_handlers_refuse_before_reading_or_writing_document_content() {
             // private host session exposes no transcriber installation API.
             let params = match command {
                 "file.recover" | "file.discardRecovery" => vec![json!({}), json!({"id":"missing"})],
-                "transcript.generate" => vec![json!({}), json!({"items":[]}), json!({"item":999}), json!({"items":[999],"model":"missing"})],
+                "transcript.generate" => vec![json!({}), json!({"items":[]}), json!({"items":[999]}), json!({"items":[999],"model":"missing"})],
                 "sequence.transcribe" => vec![json!({}), json!({"track":"mix"}), json!({"track":"A1"}), json!({"track":999})],
                 _ => vec![json!({})],
             };

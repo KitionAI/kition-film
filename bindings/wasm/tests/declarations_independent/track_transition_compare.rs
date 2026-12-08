@@ -123,7 +123,7 @@ fn transition_spans_clears_and_effect_order_hold_what_they_read() {
         doc.execute("sequence.applyVideoTransition", json!({"clip":second,"edge":"in","duration":84_756_672_000i64})).unwrap()["transition"].clone();
     let fade =
         doc.execute("sequence.applyVideoTransition", json!({"clip":first,"edge":"in","duration":42_378_336_000i64})).unwrap()["transition"].clone();
-    doc.execute("effect.apply", json!({"clips":[first],"effect":"gaussian_blur"})).unwrap();
+    doc.execute("effect.apply", json!({"clips":[first],"effect":"gaussianBlur"})).unwrap();
     doc.execute("effect.apply", json!({"clips":[first],"effect":"invert"})).unwrap();
     for locked in [false, true] {
         doc.execute("timeline.setTrack", json!({"track":"V1","locked":locked})).unwrap();
