@@ -448,8 +448,9 @@ fn can_automate(s: &Session) -> std::result::Result<(), String> {
 /// Read a query from params: `rows`, or one `column` / `operator` / `text` row.
 pub fn query_p(p: &Value, cmd: &str) -> Result<FindQuery> {
     let row = |v: &Value| -> Result<FindRow> {
-        let op = match str_p(v, "operator").or(str_p(v, "op")) {
-            Some(o) => FindOp::from_name(o).ok_or_else(|| bad(cmd, format!("unknown operator `{o}`")))?,
+        let op = match str_p(v, "operator") {
+            Some(o) => FindOp::from_name(o)
+                .ok_or_else(|| bad(cmd, format!("`operator` got `{o}`; one of contains, matches, beginsWith, endsWith, doesNotContain")))?,
             None => FindOp::Contains,
         };
         Ok(FindRow { column: str_p(v, "column").unwrap_or("all").to_string(), op, text: str_p(v, "text").unwrap_or_default().to_string() })

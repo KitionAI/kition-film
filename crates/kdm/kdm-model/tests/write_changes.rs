@@ -304,7 +304,7 @@ fn removing_the_middle_effect_deletes_only_that_object() {
     let clip_id = before.sequence(sequence).unwrap().video_tracks[0].items[0].id;
     let clip_object = ids.clips.object(clip_id).unwrap().clone();
     let effects_before = replica.list(&clip_object, "effects").unwrap();
-    assert_eq!(effects_before.len(), 3, "motion, opacity, time_remap");
+    assert_eq!(effects_before.len(), 3, "motion, opacity, timeRemap");
 
     let mut after = before.clone();
     after.sequence_mut(sequence).unwrap().video_tracks[0].items[0].effects.remove(1); // drop "opacity"
@@ -317,7 +317,7 @@ fn removing_the_middle_effect_deletes_only_that_object() {
     let effects_after = replica.list(&clip_object, "effects").unwrap();
     assert_eq!(effects_after.len(), 2);
     assert_eq!(effects_after[0], effects_before[0], "motion kept its object");
-    assert_eq!(effects_after[1], effects_before[2], "time_remap kept its object");
+    assert_eq!(effects_after[1], effects_before[2], "timeRemap kept its object");
     assert!(!replica.exists(&effects_before[1]), "the removed opacity effect's object is gone");
 }
 

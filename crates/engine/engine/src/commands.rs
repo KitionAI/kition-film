@@ -2766,7 +2766,7 @@ fn build() -> Vec<CommandSpec> {
             "Apply Effect",
             [],
             None,
-            r#"{"clips":[id]?,"effect":"gaussian_blur|Gaussian Blur|…","duration":ticks? (a transition's, on the sequence's frames)}"#,
+            r#"{"clips":[id]?,"effect":"gaussianBlur|Gaussian Blur|…","duration":ticks? (a transition's, on the sequence's frames)}"#,
             has_seq,
             |s, p| {
                 let name = str_p(p, "effect").ok_or_else(|| bad("effect.apply", "need `effect`"))?;

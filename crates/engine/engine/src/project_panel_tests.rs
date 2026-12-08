@@ -98,8 +98,8 @@ fn metadata_display_chooses_and_orders_columns() {
     let l = s.execute("project.columns.list", json!({})).unwrap();
     assert!(!l["available"].as_array().unwrap().iter().any(|c| c["name"] == FREEFORM_POS));
 
-    // Name stays first; unknown-case names are canonicalised; widths are kept
-    s.execute("project.columns.set", json!({"columns": ["mediaduration", {"name": "Mood", "width": 90}, "label"]})).unwrap();
+    // Name stays first; columns are named by their keys; widths are kept
+    s.execute("project.columns.set", json!({"columns": ["mediaDuration", {"name": "Mood", "width": 90}, "label"]})).unwrap();
     let cols: Vec<String> = s.prefs.project_panel.view.columns.iter().map(|c| c.name.clone()).collect();
     assert_eq!(cols, ["name", "mediaDuration", "Mood", "label"]);
     assert_eq!(s.prefs.project_panel.view.columns[2].width, 90.0);
@@ -362,7 +362,7 @@ fn items_carry_what_the_icon_view_and_preview_area_draw() {
     let bin_row = top["rows"].as_array().unwrap().iter().find(|r| r["bin"] == json!(bin)).unwrap().clone();
     assert_eq!(bin_row["items"].as_u64().unwrap() as usize, ids.len());
     // the Icon view's order: sub-bins, then every item under the bin in the icon sort, `direct` for the bin's own
-    s.execute("project.view.set", json!({"iconSort": {"column": "Name", "descending": true}})).unwrap();
+    s.execute("project.view.set", json!({"iconSort": {"column": "name", "descending": true}})).unwrap();
     let icon = s.execute("project.items", json!({"order": "icon"})).unwrap();
     let icon_rows = icon["rows"].as_array().unwrap();
     let first_item = icon_rows.iter().position(|r| r.get("item").is_some()).unwrap();

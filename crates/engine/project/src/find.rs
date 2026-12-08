@@ -43,9 +43,9 @@ impl FindOp {
             FindOp::DoesNotContain => "doesNotContain",
         }
     }
+    /// The operator its word names (`contains`, `matches`, `beginsWith`, `endsWith`, `doesNotContain`).
     pub fn from_name(s: &str) -> Option<FindOp> {
-        let k = s.to_ascii_lowercase().replace([' ', '_', '-'], "");
-        FindOp::ALL.into_iter().find(|o| o.name().to_ascii_lowercase() == k || o.label().to_ascii_lowercase().replace(' ', "") == k)
+        FindOp::ALL.into_iter().find(|o| o.name() == s)
     }
     fn test(self, hay: &str, needle: &str) -> bool {
         match self {
@@ -252,7 +252,7 @@ mod tests {
         q.rows[1].text.clear();
         assert_eq!(q.find(&p), vec![a, b]);
         assert!(FindQuery::default().find(&p).is_empty());
-        assert_eq!(FindOp::from_name("Begins With"), Some(FindOp::BeginsWith));
+        assert_eq!(FindOp::from_name("beginsWith"), Some(FindOp::BeginsWith));
         assert_eq!(FindOp::from_name("doesNotContain"), Some(FindOp::DoesNotContain));
     }
 }

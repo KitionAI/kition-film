@@ -46,7 +46,7 @@ pub enum ViewMode {
 
 impl ViewMode {
     pub fn from_name(s: &str) -> Option<ViewMode> {
-        match s.to_ascii_lowercase().as_str() {
+        match s {
             "list" => Some(ViewMode::List),
             "icon" => Some(ViewMode::Icon),
             "freeform" => Some(ViewMode::Freeform),
@@ -85,11 +85,17 @@ impl FontSize {
             FontSize::ExtraLarge => 16.0,
         }
     }
+    /// The stored word (`small`, `medium`, `large`, `extraLarge`).
+    pub fn word(self) -> &'static str {
+        match self {
+            FontSize::Small => "small",
+            FontSize::Medium => "medium",
+            FontSize::Large => "large",
+            FontSize::ExtraLarge => "extraLarge",
+        }
+    }
     pub fn from_name(s: &str) -> Option<FontSize> {
-        let n = s.to_ascii_lowercase().replace([' ', '_', '-'], "");
-        FontSize::ALL
-            .into_iter()
-            .find(|f| format!("{f:?}").to_ascii_lowercase() == n || f.label().to_ascii_lowercase().replace(' ', "").starts_with(&n))
+        FontSize::ALL.into_iter().find(|f| f.word() == s)
     }
 }
 
@@ -932,13 +938,14 @@ fn view_set(s: &mut Session, p: &Value) -> Result<Value> {
     let mut prefs = s.prefs.clone();
     let pp = &mut prefs.project_panel;
     if let Some(v) = str_p(p, "view") {
-        pp.view.mode = ViewMode::from_name(v).ok_or_else(|| bad("project.view.set", format!("unknown view `{v}` (list, icon, freeform)")))?;
+        pp.view.mode = ViewMode::from_name(v).ok_or_else(|| bad("project.view.set", format!("`view` got `{v}`; one of list, icon, freeform")))?;
     }
     if let Some(v) = f64_p(p, "iconSize") {
         pp.view.icon_size = (v as f32).clamp(48.0, 400.0);
     }
     if let Some(v) = str_p(p, "fontSize") {
-        pp.view.font_size = FontSize::from_name(v).ok_or_else(|| bad("project.view.set", format!("unknown font size `{v}`")))?;
+        pp.view.font_size = FontSize::from_name(v)
+            .ok_or_else(|| bad("project.view.set", format!("`fontSize` got `{v}`; one of small, medium, large, extraLarge")))?;
     }
     for (k, f) in [
         ("previewArea", &mut pp.preview_area as &mut bool),
@@ -953,10 +960,10 @@ fn view_set(s: &mut Session, p: &Value) -> Result<Value> {
     }
     if let Some(v) = p.get("iconSort") {
         match v {
-            Value::String(c) => pp.view.icon_sort.column = canonical_column(&s.project, c).unwrap_or_default(),
+            Value::String(c) => pp.view.icon_sort.column = icon_sort_column(&s.project, c)?,
             Value::Object(_) => {
                 if let Some(c) = str_p(v, "column") {
-                    pp.view.icon_sort.column = canonical_column(&s.project, c).unwrap_or_default();
+                    pp.view.icon_sort.column = icon_sort_column(&s.project, c)?;
                 }
                 if let Some(d) = bool_p(v, "descending") {
                     pp.view.icon_sort.descending = d;
@@ -969,9 +976,19 @@ fn view_set(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(view_json(s))
 }
 
-/// The column's canonical spelling, or None for an unknown column ("" / "User Order" = None).
-fn canonical_column(p: &Project, c: &str) -> Option<String> {
-    all_columns(p).into_iter().find(|x| x.eq_ignore_ascii_case(c.trim()))
+/// A column named by its key (`name`, `mediaDuration`, a metadata field's name), exactly as
+/// [`all_columns`] lists it; anything else is refused, naming the parameter and the columns.
+fn known_column(p: &Project, c: &str, cmd: &str, param: &str) -> Result<String> {
+    let all = all_columns(p);
+    if all.iter().any(|x| x == c) {
+        return Ok(c.to_string());
+    }
+    Err(bad(cmd, format!("`{param}` got `{c}`; one of {}", all.join(", "))))
+}
+
+/// The Icon view's sort column: a column's key, or "" for the user order.
+fn icon_sort_column(p: &Project, c: &str) -> Result<String> {
+    if c.is_empty() { Ok(String::new()) } else { known_column(p, c, "project.view.set", "iconSort.column") }
 }
 
 fn columns_set(s: &mut Session, p: &Value) -> Result<Value> {
@@ -983,8 +1000,7 @@ fn columns_set(s: &mut Session, p: &Value) -> Result<Value> {
             Value::Object(_) => (str_p(v, "name").unwrap_or_default().to_string(), f64_p(v, "width").map(|w| w as f32)),
             _ => return Err(bad("project.columns.set", "columns are names or {name, width}")),
         };
-        // custom fields may be added before any item has them
-        let name = canonical_column(&s.project, &name).unwrap_or_else(|| name.trim().to_string());
+        // a column by its key; custom fields may be added before any item has them
         if name.is_empty() {
             return Err(bad("project.columns.set", "empty column name"));
         }
@@ -1021,8 +1037,8 @@ fn columns_resize(s: &mut Session, p: &Value) -> Result<Value> {
         .view
         .columns
         .iter_mut()
-        .find(|x| x.name.eq_ignore_ascii_case(c))
-        .ok_or_else(|| bad("project.columns.resize", format!("`{c}` is not shown")))?;
+        .find(|x| x.name == c)
+        .ok_or_else(|| bad("project.columns.resize", format!("`column` got `{c}`, which is not shown")))?;
     col.width = w.clamp(30.0, 800.0);
     save_prefs(s, prefs)?;
     Ok(json!({"columns": s.prefs.project_panel.view.columns}))
@@ -1030,7 +1046,7 @@ fn columns_resize(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn sort(s: &mut Session, p: &Value) -> Result<Value> {
     let c = str_p(p, "column").ok_or_else(|| bad("project.sort", "need `column`"))?;
-    let c = canonical_column(&s.project, c).ok_or_else(|| bad("project.sort", format!("unknown column `{c}`")))?;
+    let c = known_column(&s.project, c, "project.sort", "column")?;
     let mut prefs = s.prefs.clone();
     let cur = &mut prefs.project_panel.view.sort;
     let desc = bool_p(p, "descending").unwrap_or(cur.column == c && !cur.descending);
