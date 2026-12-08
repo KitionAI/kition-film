@@ -1472,4 +1472,76 @@ mod write_back {
         assert_eq!(s.execute("prefs.get", json!({"key": "labels.colors.rose.color"})).unwrap(), read);
         assert_eq!(s.prefs, before);
     }
+
+    /// One clip's effect parameters as sequence.inspect answers them, on video or audio tracks.
+    fn clip_params(s: &mut Session, clip: u64, effect: &str) -> Value {
+        let seq = inspect(s);
+        let items = ["video", "audio"]
+            .iter()
+            .flat_map(|kind| seq[*kind].as_array().unwrap().iter().flat_map(|t| t["items"].as_array().unwrap().clone()).collect::<Vec<_>>())
+            .collect::<Vec<_>>();
+        let item = items.into_iter().find(|i| i["clip"] == clip).unwrap_or_else(|| panic!("no clip {clip}"));
+        item["effects"].as_array().unwrap().iter().find(|e| e["effect"] == effect).unwrap_or_else(|| panic!("no {effect}"))["params"].clone()
+    }
+
+    /// Set `param` of `effect` to `value`, read it, write the read value back, and read again.
+    fn set_read_write_back(s: &mut Session, clip: u64, effect: &str, param: &str, value: Value) {
+        s.execute("effect.setParam", json!({"clip": clip, "effect": effect, "param": param, "value": value})).unwrap();
+        let read = clip_params(s, clip, effect)[param]["value"].clone();
+        assert_eq!(read, value, "{effect}.{param} reads as written");
+        let before = project(s);
+        s.execute("effect.setParam", json!({"clip": clip, "effect": effect, "param": param, "value": read})).unwrap();
+        assert_eq!(clip_params(s, clip, effect)[param]["value"], read, "{effect}.{param}");
+        assert_eq!(project(s), before, "{effect}.{param} written back changes nothing");
+    }
+
+    #[test]
+    fn motion_scale_and_opacity_written_back_change_nothing() {
+        let mut s = demo();
+        let clip = clip_ids(&s, 0)[0];
+        set_read_write_back(&mut s, clip, "motion", "scale", json!(0.5));
+        s.execute("effect.setParam", json!({"clip": clip, "effect": "motion", "param": "uniformScale", "value": false})).unwrap();
+        set_read_write_back(&mut s, clip, "motion", "scaleWidth", json!(1.25));
+        set_read_write_back(&mut s, clip, "opacity", "opacity", json!(0.4));
+    }
+
+    #[test]
+    fn effect_parameters_by_their_ids_written_back_change_nothing() {
+        let mut s = demo();
+        let clip = clip_ids(&s, 0)[0];
+        // a video effect, the Transform effect's ratios
+        s.execute("effect.apply", json!({"clips": [clip], "effect": "gaussianBlur"})).unwrap();
+        set_read_write_back(&mut s, clip, "gaussianBlur", "blurriness", json!(12.5));
+        s.execute("effect.apply", json!({"clips": [clip], "effect": "transform"})).unwrap();
+        set_read_write_back(&mut s, clip, "transform", "scaleHeight", json!(0.75));
+        set_read_write_back(&mut s, clip, "transform", "opacity", json!(0.6));
+        // an audio clip: the Panner's balance and the Balance effect's balance (-1 … 1)
+        let audio = s.active_sequence().unwrap().audio_tracks.iter().flat_map(|t| &t.items).map(|i| i.id.0).next().expect("an audio clip");
+        set_read_write_back(&mut s, audio, "panner", "balance", json!(-0.3));
+        s.execute("effect.apply", json!({"clips": [audio], "effect": "balanceA"})).unwrap();
+        set_read_write_back(&mut s, audio, "balanceA", "balance", json!(0.25));
+    }
+
+    #[test]
+    fn a_clip_pan_lane_takes_its_recorded_name() {
+        let mut s = demo();
+        assert!(s.execute("clipMixer.touch", json!({"track": "A1", "lane": "pan", "value": 0.2})).is_err(), "the lane is clip.pan");
+        s.execute("clipMixer.touch", json!({"track": "A1", "lane": "clip.pan", "value": 0.2})).unwrap();
+        s.execute("clipMixer.release", json!({"track": "A1", "lane": "clip.pan"})).unwrap();
+    }
+
+    #[test]
+    fn a_graphic_frame_read_makes_the_same_frame() {
+        let mut s = demo();
+        let frame = json!({"x": 300.0, "y": 200.0, "width": 640.0, "height": 180.0});
+        let made = s.execute("graphics.newText", json!({"text": "Frame", "frame": frame, "newClip": true})).unwrap();
+        let read = s.execute("graphics.list", json!({"clip": made["clip"]})).unwrap()["layers"][0]["frame"].clone();
+        assert_eq!(read, frame, "graphics.list reads the frame graphics.newText took");
+        let again = s.execute("graphics.newText", json!({"text": "Frame", "frame": read, "newClip": true})).unwrap();
+        assert_eq!(s.execute("graphics.list", json!({"clip": again["clip"]})).unwrap()["layers"][0]["frame"], frame);
+        // a layer's scale and opacity read back as written
+        s.execute("graphics.set", json!({"clip": made["clip"], "layer": 0, "props": {"scale": 0.8, "opacity": 0.5}})).unwrap();
+        let layer = &s.execute("graphics.list", json!({"clip": made["clip"]})).unwrap()["layers"][0];
+        assert!((layer["scale"].as_f64().unwrap() - 0.8).abs() < 1e-6, "{layer}");
+    }
 }
