@@ -165,7 +165,7 @@ pub fn long_shadow(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         return;
     }
     let col = lin(cv(e, "color", cx));
-    let op = fv(e, "opacity", cx) / 100.0;
+    let op = fv(e, "opacity", cx);
     let fade = bv(e, "fade");
     let only = bv(e, "only");
     let (dx, dy) = (ang.sin() as f32, -ang.cos() as f32);
@@ -266,7 +266,7 @@ pub fn stroke(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         return;
     }
     let col = lin(cv(e, "color", cx));
-    let op = fv(e, "opacity", cx) / 100.0;
+    let op = fv(e, "opacity", cx);
     let pos = chv(e, "position");
     let only = bv(e, "only");
     // pad by one pixel so the frame border counts as an edge
@@ -632,7 +632,7 @@ pub fn checkerboard(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let ch = if bv(e, "square") { cw } else { (fv(e, "height", cx) * cx.px_scale).max(1.0) };
     let fe = fv(e, "feather", cx) * cx.px_scale;
     let col = lin(cv(e, "color", cx));
-    let op = fv(e, "opacity", cx) / 100.0;
+    let op = fv(e, "opacity", cx);
     let mode = chv(e, "mode");
     generate(img, |x, y, p| {
         let (u, v) = ((x - a.x as f32) / cw, (y - a.y as f32) / ch);
@@ -699,7 +699,7 @@ pub fn paint_bucket(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let sel = chv(e, "selector");
     let tol = fv(e, "tolerance", cx) / 255.0;
     let col = lin(cv(e, "color", cx));
-    let op = fv(e, "opacity", cx) / 100.0;
+    let op = fv(e, "opacity", cx);
     let mode = chv(e, "mode");
     let px = |i: usize| -> [f32; 4] {
         let p = &img.px[i * 4..i * 4 + 4];
@@ -778,7 +778,7 @@ pub fn write_on(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let col = lin(cv(e, "color", cx));
     let r = (fv(e, "size", cx) * cx.px_scale / 2.0).max(0.5);
     let hard = fv(e, "hardness", cx) / 100.0;
-    let op = fv(e, "opacity", cx) / 100.0;
+    let op = fv(e, "opacity", cx);
     let stroke_len = fv(e, "strokeLength", cx) as f64;
     let spacing = (fv(e, "spacing", cx) as f64).max(0.001);
     let style = chv(e, "style");

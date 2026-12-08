@@ -49,7 +49,7 @@ pub fn simple_text(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let size = (fv(e, "size", cx) * cx.px_scale).max(2.0);
     let family = ["Inter", "JetBrains Mono"][chv(e, "font").min(1) as usize];
     let color = cv(e, "color", cx);
-    let bg = fv(e, "bgOpacity", cx) / 100.0;
+    let bg = fv(e, "backgroundOpacity", cx);
     draw_text(img, &text, family, pos, size, chv(e, "alignment"), color, bg);
 }
 
@@ -86,5 +86,5 @@ pub fn metadata_burnin(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         _ => (pv(e, "position", cx, img), 1),
     };
     let family = if matches!(chv(e, "source"), 0 | 1 | 4) { "JetBrains Mono" } else { "Inter" };
-    draw_text(img, &text, family, pos, size, align, cv(e, "color", cx), fv(e, "opacity", cx) / 100.0);
+    draw_text(img, &text, family, pos, size, align, cv(e, "color", cx), fv(e, "opacity", cx));
 }

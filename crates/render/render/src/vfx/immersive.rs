@@ -276,7 +276,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 })
                 .collect();
             let expo = 1.0 + fv(e, "blend", cx) as f64 / 25.0;
-            let op = fv(e, "opacity", cx) / 100.0;
+            let op = fv(e, "opacity", cx);
             let mode = chv(e, "mode");
             per_view(img, layout, |v| {
                 let (w, h) = (v.w, v.h);
@@ -350,7 +350,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
             let scale = (fv(e, "scale", cx) / 100.0).max(0.01);
             let cplx = fv(e, "complexity", cx);
             let evo = fv(e, "evolution", cx) / 360.0;
-            let op = fv(e, "opacity", cx) / 100.0;
+            let op = fv(e, "opacity", cx);
             let mode = chv(e, "mode");
             let f = 4.0 / scale;
             per_view(img, layout, |v| {

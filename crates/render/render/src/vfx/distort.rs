@@ -74,7 +74,7 @@ pub fn magnify(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let m = (fv(e, "magnification", cx) / 100.0).max(0.01) as f64;
     let r = fv(e, "size", cx) * cx.px_scale;
     let fe = fv(e, "feather", cx) * cx.px_scale;
-    let op = fv(e, "opacity", cx) / 100.0;
+    let op = fv(e, "opacity", cx);
     let square = chv(e, "shape") == 1;
     let mode = chv(e, "mode");
     let src = img.clone();

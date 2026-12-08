@@ -40,6 +40,14 @@ const LIGHT_GROUPS: [&str; 5] = ["Light 1", "Light 2", "Light 3", "Light 4", "Li
 fn pct(id: &'static str, label: &'static str, def: f64) -> ParamDef {
     f(id, label, def, 0.0, 100.0, "%")
 }
+/// An opacity: a ratio from 0 to 1 (1 = opaque), shown as a percentage in the editor.
+fn opacity(label: &'static str, def: f64) -> ParamDef {
+    ratio("opacity", label, def)
+}
+/// A ratio from 0 to 1 (1 = 100%), shown as a percentage in the editor.
+fn ratio(id: &'static str, label: &'static str, def: f64) -> ParamDef {
+    fs(id, label, def, (0.0, 1.0), (0.0, 1.0), "ratio", 3)
+}
 fn px(id: &'static str, label: &'static str, def: f64, max: f64, soft: f64) -> ParamDef {
     fs(id, label, def, (0.0, max), (0.0, soft), "", 1)
 }
@@ -129,7 +137,7 @@ fn immersive() -> Vec<EffectDef> {
                 fs("p3Lon", "Point 3 Longitude", 120.0, (-180.0, 180.0), (-180.0, 180.0), "°", 1),
                 fs("p3Lat", "Point 3 Latitude", 20.0, (-90.0, 90.0), (-90.0, 90.0), "°", 1),
                 f("blend", "Blend", 50.0, 1.0, 100.0, ""),
-                pct("opacity", "Opacity", 100.0),
+                opacity("Opacity", 1.0),
                 ch("mode", "Blending Mode", SIMPLE_BLEND, 0),
             ],
         ),
@@ -161,7 +169,7 @@ fn immersive() -> Vec<EffectDef> {
                 fs("scale", "Scale", 100.0, (10.0, 10000.0), (20.0, 600.0), "", 1),
                 fs("complexity", "Complexity", 6.0, (1.0, 10.0), (1.0, 10.0), "", 1),
                 ang("evolution", "Evolution", 0.0),
-                pct("opacity", "Opacity", 100.0),
+                opacity("Opacity", 1.0),
                 ch("mode", "Blending Mode", SIMPLE_BLEND, 0),
             ],
         ),
@@ -333,7 +341,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 fs("magnification", "Magnification", 200.0, (100.0, 600.0), (100.0, 600.0), "", 1),
                 px("size", "Size", 100.0, 4000.0, 600.0),
                 px("feather", "Feather", 0.0, 1000.0, 200.0),
-                pct("opacity", "Opacity", 100.0),
+                opacity("Opacity", 1.0),
                 ch("mode", "Blending Mode", SIMPLE_BLEND, 0),
             ],
         ),
@@ -464,12 +472,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
             "alphaAdjust",
             "Alpha Adjust",
             KEYING,
-            vec![
-                pct("opacity", "Opacity", 100.0),
-                b("ignore", "Ignore Alpha", false),
-                b("invert", "Invert Alpha", false),
-                b("maskOnly", "Mask Only", false),
-            ],
+            vec![opacity("Opacity", 1.0), b("ignore", "Ignore Alpha", false), b("invert", "Invert Alpha", false), b("maskOnly", "Mask Only", false)],
         ),
         video(
             "logoCutout",
@@ -589,7 +592,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 ang("angle", "Angle", 135.0),
                 px("length", "Length", 100.0, 4000.0, 600.0),
                 col("color", "Shadow Color", [0.0, 0.0, 0.0, 1.0]),
-                pct("opacity", "Opacity", 50.0),
+                opacity("Opacity", 0.5),
                 b("fade", "Fade", true),
                 b("only", "Shadow Only", false),
             ],
@@ -796,7 +799,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 col("color", "Color", [1.0, 1.0, 1.0, 1.0]),
                 px("width", "Width", 4.0, 500.0, 100.0),
                 ch("position", "Position", &["Outside", "Center", "Inside"], 0),
-                pct("opacity", "Opacity", 100.0),
+                opacity("Opacity", 1.0),
                 b("only", "Stroke Only", false),
             ],
         ),
@@ -811,7 +814,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 ch("alignment", "Alignment", &["Bottom Center", "Bottom Left", "Bottom Right", "Top Center", "Top Left", "Top Right", "Custom"], 0),
                 fs("size", "Size", 6.0, (1.0, 100.0), (1.0, 30.0), "%", 1),
                 col("color", "Text Color", [1.0, 1.0, 1.0, 1.0]),
-                pct("opacity", "Background Opacity", 60.0),
+                opacity("Background Opacity", 0.6),
                 txt("prefix", "Prefix"),
             ],
         ),
@@ -881,7 +884,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 b("square", "Square (Width Only)", true),
                 px("feather", "Feather", 0.0, 100.0, 20.0),
                 col("color", "Color", [1.0, 1.0, 1.0, 1.0]),
-                pct("opacity", "Opacity", 100.0),
+                opacity("Opacity", 1.0),
                 ch("mode", "Blending Mode", &["None", "Normal", "Add", "Multiply", "Screen", "Overlay"], 0),
             ],
         ),
@@ -910,7 +913,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 fs("tolerance", "Tolerance", 10.0, (0.0, 255.0), (0.0, 100.0), "", 1),
                 b("invert", "Invert Fill", false),
                 col("color", "Color", [1.0, 0.0, 0.0, 1.0]),
-                pct("opacity", "Opacity", 100.0),
+                opacity("Opacity", 1.0),
                 ch("mode", "Blending Mode", &["Normal", "Behind", "Add", "Multiply", "Screen"], 0),
             ],
         ),
@@ -923,7 +926,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 col("color", "Color", [1.0, 1.0, 1.0, 1.0]),
                 px("size", "Brush Size", 8.0, 500.0, 100.0),
                 pct("hardness", "Brush Hardness", 75.0),
-                pct("opacity", "Brush Opacity", 100.0),
+                opacity("Brush Opacity", 1.0),
                 fs("strokeLength", "Stroke Length (secs)", 0.0, (0.0, 3600.0), (0.0, 30.0), "", 2),
                 fs("spacing", "Brush Spacing (secs)", 0.01, (0.001, 1.0), (0.001, 0.2), "", 3),
                 ch("style", "Paint Style", &["On Original Image", "On Transparent", "Reveal Original Image"], 0),
@@ -998,7 +1001,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 fs("magnification", "Magnification", 200.0, (100.0, 600.0), (100.0, 600.0), "", 1),
                 px("size", "Size", 100.0, 4000.0, 600.0),
                 px("feather", "Feather", 0.0, 1000.0, 200.0),
-                pct("opacity", "Opacity", 100.0),
+                opacity("Opacity", 1.0),
                 ch("mode", "Blending Mode", SIMPLE_BLEND, 0),
             ],
         ),
@@ -1068,7 +1071,7 @@ pub(super) fn extend_core(v: &mut [EffectDef]) {
                 ch("font", "Font", &["Inter", "JetBrains Mono"], 0),
                 ch("alignment", "Alignment", &["Left", "Center", "Right"], 1),
                 col("color", "Color", [1.0, 1.0, 1.0, 1.0]),
-                pct("bgOpacity", "Background Opacity", 0.0),
+                ratio("backgroundOpacity", "Background Opacity", 0.0),
             ]),
             _ => {}
         }

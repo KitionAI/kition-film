@@ -865,7 +865,7 @@ fn build_effects() -> Vec<EffectDef> {
             PERSPECTIVE,
             vec![
                 col("color", "Shadow Color", [0.0, 0.0, 0.0, 1.0]),
-                f("opacity", "Opacity", 50.0, 0.0, 100.0, "%"),
+                fs("opacity", "Opacity", 0.5, (0.0, 1.0), (0.0, 1.0), "ratio", 3),
                 ang("direction", "Direction", 135.0),
                 fs("distance", "Distance", 5.0, (0.0, 4000.0), (0.0, 120.0), "", 1),
                 fs("softness", "Softness", 0.0, (0.0, 1000.0), (0.0, 250.0), "", 1),
@@ -933,7 +933,7 @@ fn build_effects() -> Vec<EffectDef> {
                 col("c3", "Color 3", [1.0, 0.0, 1.0, 1.0]),
                 col("c4", "Color 4", [0.0, 0.0, 1.0, 1.0]),
                 f("blend", "Blend", 100.0, 1.0, 1000.0, ""),
-                f("opacity", "Opacity", 100.0, 0.0, 100.0, "%"),
+                fs("opacity", "Opacity", 1.0, (0.0, 1.0), (0.0, 1.0), "ratio", 3),
             ],
         ),
         video(
@@ -957,7 +957,7 @@ fn build_effects() -> Vec<EffectDef> {
                 pt("center", "Center", f64::NAN, f64::NAN),
                 fs("radius", "Radius", 75.0, (0.0, 4000.0), (0.0, 400.0), "", 1),
                 col("color", "Color", [1.0, 1.0, 1.0, 1.0]),
-                f("opacity", "Opacity", 100.0, 0.0, 100.0, "%"),
+                fs("opacity", "Opacity", 1.0, (0.0, 1.0), (0.0, 1.0), "ratio", 3),
             ],
         ),
         video(
@@ -968,7 +968,7 @@ fn build_effects() -> Vec<EffectDef> {
                 fs("size", "Width", 60.0, (1.0, 4000.0), (1.0, 400.0), "", 0),
                 fs("border", "Border", 2.0, (0.0, 100.0), (0.0, 20.0), "", 1),
                 col("color", "Color", [1.0, 1.0, 1.0, 1.0]),
-                f("opacity", "Opacity", 100.0, 0.0, 100.0, "%"),
+                fs("opacity", "Opacity", 1.0, (0.0, 1.0), (0.0, 1.0), "ratio", 3),
             ],
         ),
         video(
@@ -988,7 +988,7 @@ fn build_effects() -> Vec<EffectDef> {
             vec![
                 pt("position", "Position", f64::NAN, f64::NAN),
                 fs("size", "Size", 15.0, (1.0, 100.0), (1.0, 50.0), "%", 1),
-                f("opacity", "Opacity", 100.0, 0.0, 100.0, "%"),
+                fs("opacity", "Opacity", 1.0, (0.0, 1.0), (0.0, 1.0), "ratio", 3),
             ],
         ),
         video(

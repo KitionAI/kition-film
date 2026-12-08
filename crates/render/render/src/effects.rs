@@ -304,7 +304,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         }
         "dropShadow" => {
             let c = color(e, "color", cx);
-            let op = f(e, "opacity", cx) / 100.0;
+            let op = f(e, "opacity", cx);
             let dir = (f(e, "direction", cx) as f64).to_radians();
             let dist = f(e, "distance", cx) as f64 * cx.px_scale as f64;
             let soft = f(e, "softness", cx) * cx.px_scale * 0.5;
@@ -370,7 +370,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         }
         "fourColorGradient" => {
             let cs = [color(e, "c1", cx), color(e, "c2", cx), color(e, "c3", cx), color(e, "c4", cx)];
-            let op = f(e, "opacity", cx) / 100.0;
+            let op = f(e, "opacity", cx);
             let (w, h) = (img.w as f32, img.h as f32);
             let pts = [(0.25 * w, 0.25 * h), (0.75 * w, 0.25 * h), (0.25 * w, 0.75 * h), (0.75 * w, 0.75 * h)];
             let blend_exp = 1.0 + f(e, "blend", cx) / 100.0;
@@ -411,7 +411,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
             let c = point(e, "center", cx, img);
             let r = f(e, "radius", cx) * cx.px_scale;
             let col = color(e, "color", cx);
-            let op = f(e, "opacity", cx) / 100.0;
+            let op = f(e, "opacity", cx);
             let lc = dec([col[0], col[1], col[2]]);
             let w = img.w;
             img.px.par_chunks_mut(w * 4).enumerate().for_each(|(y, row)| {
@@ -432,7 +432,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
             let size = (f(e, "size", cx) * cx.px_scale).max(1.0);
             let border = f(e, "border", cx) * cx.px_scale;
             let col = color(e, "color", cx);
-            let op = f(e, "opacity", cx) / 100.0;
+            let op = f(e, "opacity", cx);
             let lc = dec([col[0], col[1], col[2]]);
             let w = img.w;
             let (ox, oy) = (img.w as f32 / 2.0, img.h as f32 / 2.0);
@@ -488,7 +488,7 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
                 if e.effect == "timecode" { (cx.timecode.to_string(), "JetBrains Mono") } else { (cx.clip_name.to_string(), "Inter") };
             let pos = point(e, "position", cx, img);
             let px = (f(e, "size", cx) / 100.0 * img.h as f32 * 0.5).max(6.0);
-            let box_alpha = if e.effect == "timecode" { (f(e, "opacity", cx) / 100.0).clamp(0.0, 1.0) * 0.8 } else { 0.8 };
+            let box_alpha = if e.effect == "timecode" { f(e, "opacity", cx).clamp(0.0, 1.0) * 0.8 } else { 0.8 };
             crate::graphics::burn_text(img, &text, family, pos, px, box_alpha);
         }
         _ => {}

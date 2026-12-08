@@ -418,12 +418,7 @@ impl FxOp {
             }
             "alphaAdjust" => {
                 use crate::vfx::{bv, fv};
-                FxOp::AlphaAdjust {
-                    opacity: fv(e, "opacity", cx) / 100.0,
-                    ignore: bv(e, "ignore"),
-                    invert: bv(e, "invert"),
-                    mask_only: bv(e, "maskOnly"),
-                }
+                FxOp::AlphaAdjust { opacity: fv(e, "opacity", cx), ignore: bv(e, "ignore"), invert: bv(e, "invert"), mask_only: bv(e, "maskOnly") }
             }
             _ => return None,
         })

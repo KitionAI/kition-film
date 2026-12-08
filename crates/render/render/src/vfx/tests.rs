@@ -508,7 +508,7 @@ fn keyers_known_values() {
     let mut a = Image::filled(2, 2, [0.1, 0.1, 0.1, 0.25]);
     let mut e = inst("alphaAdjust");
     set(&mut e, "invert", ParamValue::Bool(true));
-    setf(&mut e, "opacity", 50.0);
+    setf(&mut e, "opacity", 0.5);
     crate::effects::apply(&mut a, &e, &cx());
     assert!(close(a.get(0, 0)[3], 0.375, 1e-5), "{:?}", a.get(0, 0));
     // Logo Cutout: the white background goes, a black logo stays black and opaque
@@ -584,7 +584,7 @@ fn long_shadow_and_stroke_geometry() {
     setf(&mut e, "angle", 90.0); // to the right
     setf(&mut e, "length", 10.0);
     set(&mut e, "fade", ParamValue::Bool(false));
-    setf(&mut e, "opacity", 100.0);
+    setf(&mut e, "opacity", 1.0);
     let o = run("longShadow", &e, &img, &cx());
     assert!(o.get(14, 5)[3] > 0.8, "shadow to the right {:?}", o.get(14, 5));
     assert!(o.get(20, 5)[3] < 0.2, "ends after Length {:?}", o.get(20, 5));
