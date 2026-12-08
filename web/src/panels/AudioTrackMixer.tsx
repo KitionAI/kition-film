@@ -4,6 +4,7 @@ import { LevelMeter, Slider, type LevelMeterChannel, type LevelMeterHandle } fro
 import { faderDb, faderY, levelText, panText, stripsOf, type MixerStrip } from './mixerModel'
 import { dbToLinear, metersAtRest, silentMeters, stepMeters, type MeterFeed, type MeterLevels } from './meters'
 import { FADER_MIN_DB } from '../timeline/volumeBand'
+import { ratioOf } from '../displayUnits'
 
 type Invoke = (id: string, params?: Record<string, unknown>) => Promise<unknown>
 
@@ -88,7 +89,9 @@ function Strip({ strip, invoke, feed, playing, phrase }: { strip: MixerStrip; in
       while (next) {
         const now: { lane: string; value: number } = next
         state.next = null
-        await invoke('mixer.touch', { strip: strip.ref, lane: now.lane, value: now.value }).catch(() => undefined)
+        // The pan is shown -100 to 100; the engine takes -1 to 1.
+        const value = now.lane === 'pan' ? ratioOf(now.value) : now.value
+        await invoke('mixer.touch', { strip: strip.ref, lane: now.lane, value }).catch(() => undefined)
         next = state.next
       }
       state.busy = false

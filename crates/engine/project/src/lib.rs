@@ -809,7 +809,7 @@ pub struct Track {
     pub solo: bool,
     /// Audio track channel format.
     pub channels: AudioChannels,
-    /// Audio track volume (dB) and pan (-100..100) for the Track Mixer.
+    /// Audio track volume (dB) and pan (a ratio, -1 full left … 1 full right) for the Track Mixer.
     pub volume: f64,
     pub pan: f64,
     /// Track-level audio effects (mixer inserts, slots 1–5; `EffectInstance::post_fader` picks the side).

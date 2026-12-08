@@ -6,10 +6,10 @@ test('mixer.inspect reads into the audio tracks\' strips, then the Mix; submixes
   const strips = stripsOf({
     strips: [
       { id: 0, ref: 'Mix', name: 'Mix', kind: 'mix', volume: -3, pan: 0, muted: false, solo: false, at: { volume: -3, pan: 0 } },
-      { id: 5, ref: 'A1', name: 'Audio 1', kind: 'audio', volume: 0, pan: 0, muted: true, solo: false, at: { volume: -6, pan: -20 } },
+      { id: 5, ref: 'A1', name: 'Audio 1', kind: 'audio', volume: 0, pan: 0, muted: true, solo: false, at: { volume: -6, pan: -0.2 } },
       { id: 9, ref: 'S1', name: 'Submix 1', kind: 'submix' },
       null,
-      { id: 6, ref: 'A2', name: 'Audio 2', kind: 'audio', volume: 2, pan: 500, solo: true },
+      { id: 6, ref: 'A2', name: 'Audio 2', kind: 'audio', volume: 2, pan: 5, solo: true },
     ],
   })
   assert.deepEqual(strips, [

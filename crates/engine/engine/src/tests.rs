@@ -923,7 +923,7 @@ fn inspect_answers_json_values_keyframes_holds_and_track_mix() {
     let (t0, t1) = (it.start, it.start + rate.tick_of(12));
     s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 50.0, "time": t0.0})).unwrap();
     s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 80.0, "time": t1.0})).unwrap();
-    s.execute("timeline.setTrack", json!({"track": "A1", "volume": -6.0, "pan": 25.0})).unwrap();
+    s.execute("timeline.setTrack", json!({"track": "A1", "volume": -6.0, "pan": 0.25})).unwrap();
     let r = s
         .execute("clip.insertFrameHoldSegment", json!({"clip": c, "time": (it.start + rate.tick_of(30)).0, "duration": {"seconds": 1}}))
         .unwrap_or(serde_json::Value::Null);
@@ -947,7 +947,7 @@ fn inspect_answers_json_values_keyframes_holds_and_track_mix() {
     assert!(opacity["params"]["opacity"]["value"].is_number());
     let a1 = &seq["audio"][0];
     assert_eq!(a1["volume"], json!(-6.0), "{a1}");
-    assert_eq!(a1["pan"], json!(25.0));
+    assert_eq!(a1["pan"], json!(0.25));
     // the frame-hold segment says it is one
     if !r.is_null() {
         let holds: Vec<&serde_json::Value> = seq["video"][0]["items"].as_array().unwrap().iter().filter(|i| i["frameHold"].is_object()).collect();

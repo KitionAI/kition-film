@@ -17,7 +17,7 @@ async fn writing_automation_holds_the_mode_used_to_sample_preserved_boundaries()
         let fixture = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = fixture.inspect().await;
         fixture
-            .colleague(&[("mixer.setStrip", if change == "mode" { json!({"strip":strip,"mode":"off"}) } else { json!({"strip":strip,"pan":25}) })]);
+            .colleague(&[("mixer.setStrip", if change == "mode" { json!({"strip":strip,"mode":"off"}) } else { json!({"strip":strip,"pan":0.25}) })]);
         let result = fixture
             .call(
                 "run",
@@ -31,7 +31,7 @@ async fn writing_automation_holds_the_mode_used_to_sample_preserved_boundaries()
         } else {
             assert!(result.is_ok(), "unrelated pan must survive: {result:?}");
             let saved = FilmDocument::open(FILE, &std::fs::read(fixture.file()).unwrap()).unwrap().execute("mixer.inspect", json!({})).unwrap();
-            assert_eq!(saved["strips"][0]["pan"], 25.0);
+            assert_eq!(saved["strips"][0]["pan"], 0.25);
         }
         fixture.shutdown().await;
     }

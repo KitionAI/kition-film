@@ -742,7 +742,7 @@ fn apply_gain(buf: &mut Bus, g: Option<f32>, per: &[f32]) {
 fn apply_pan(buf: &mut Bus, lane: &Lane, c0: i64, sr: u32, law: fn(f32) -> (f32, f32), scratch: &mut [f32]) {
     match lane.fill(c0, sr, scratch, |v| v as f32) {
         Some(p) => {
-            let (gl, gr) = law(p / 100.0);
+            let (gl, gr) = law(p);
             if gl != 1.0 || gr != 1.0 {
                 buf[0].iter_mut().for_each(|s| *s *= gl);
                 buf[1].iter_mut().for_each(|s| *s *= gr);
@@ -750,7 +750,7 @@ fn apply_pan(buf: &mut Bus, lane: &Lane, c0: i64, sr: u32, law: fn(f32) -> (f32,
         }
         None => {
             for (i, p) in scratch.iter().enumerate() {
-                let (gl, gr) = law(p / 100.0);
+                let (gl, gr) = law(*p);
                 buf[0][i] *= gl;
                 buf[1][i] *= gr;
             }
@@ -887,7 +887,7 @@ fn run_strip(
                     let g = lane.fill(c0, sr, scratch, db_gain);
                     apply_gain(&mut sig, g, scratch);
                     sig = convert_width(&sig, layout, tw);
-                    let (gl, gr) = balance((snd.pan / 100.0) as f32);
+                    let (gl, gr) = balance(snd.pan as f32);
                     if tw == 2 && (gl != 1.0 || gr != 1.0) {
                         sig[0].iter_mut().for_each(|x| *x *= gl);
                         sig[1].iter_mut().for_each(|x| *x *= gr);

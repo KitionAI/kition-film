@@ -224,11 +224,11 @@ fn pan_laws() {
     assert!(close(20.0 * l.log10(), -3.0103, 1e-3) && close(l, r, 1e-7));
     let mut rig = Rig::new(&[dc]);
     rig.track(0).channels = AudioChannels::Mono;
-    rig.track(0).pan = 50.0;
+    rig.track(0).pan = 0.5;
     let [l, r] = rig.mix(0, 128);
     let a = 1.5 * std::f32::consts::FRAC_PI_4;
     assert!(close(l[64], 0.5 * a.cos(), 1e-6) && close(r[64], 0.5 * a.sin(), 1e-6), "{} {}", l[64], r[64]);
-    rig.track(0).pan = -100.0;
+    rig.track(0).pan = -1.0;
     let [l, r] = rig.mix(0, 128);
     assert!(close(l[1], 0.5, 1e-6) && r[1].abs() < 1e-6);
     // stereo track: balance (centre unity, far side attenuated)
@@ -236,7 +236,7 @@ fn pan_laws() {
     rig.track(0).pan = 0.0;
     let [l, r] = rig.mix(0, 64);
     assert!(close(l[5], 0.5, 1e-7) && close(r[5], 0.5, 1e-7));
-    rig.track(0).pan = 50.0;
+    rig.track(0).pan = 0.5;
     let (bl, br) = balance(0.5);
     let [l, r] = rig.mix(0, 64);
     assert!(close(l[5], 0.5 * bl, 1e-6) && close(r[5], 0.5 * br, 1e-6) && br == 1.0 && bl < 0.6);
@@ -283,7 +283,7 @@ fn effect_and_pan_automation_on_the_block_grid() {
         let g = amp.param_mut("gain").unwrap();
         g.keyframes = vec![kf(0, 0.0), kf(4800, 6.0)];
         t.effects.push(amp);
-        t.lane_mut(LANE_PAN).unwrap().keyframes = vec![kf(0, -100.0), kf(4800, 100.0)];
+        t.lane_mut(LANE_PAN).unwrap().keyframes = vec![kf(0, -1.0), kf(4800, 1.0)];
     }
     let whole = r.mix(0, 4800);
     for sizes in [&[100usize, 17][..], &[64], &[4800]] {
@@ -445,7 +445,7 @@ fn busy_rig(tracks: usize) -> Rig {
             e.post_fader = post;
             t.effects.push(e);
         }
-        t.pan = (k as f64 * 37.0) % 200.0 - 100.0;
+        t.pan = ((k as f64 * 37.0) % 200.0 - 100.0) / 100.0;
         t.lane_mut(LANE_VOLUME).unwrap().keyframes = vec![kf(0, -6.0), kf(96_000, 0.0)];
         if k % 3 == 0 {
             t.mixer.sends.push(TrackSend::new(bus));

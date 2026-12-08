@@ -8,7 +8,7 @@
 //! | lane key | value | stored in |
 //! |---|---|---|
 //! | `volume` | fader level, dB | `MixerStrip::lanes` |
-//! | `pan` | pan / balance, −100 … 100 | `MixerStrip::lanes` |
+//! | `pan` | pan / balance, a ratio −1 … 1 | `MixerStrip::lanes` |
 //! | `mute` | 0 / 1 (hold) | `MixerStrip::lanes` |
 //! | `send.<i>.level` | send `i` level, dB | `MixerStrip::lanes` |
 //! | `pan51.x`, `pan51.y` | 5.1 panner puck, −100 (left / rear) … 100 (right / front) | `MixerStrip::lanes` (static value = the lane's value) |
@@ -176,7 +176,7 @@ pub struct TrackSend {
     pub target: TrackId,
     /// Send level (dB); automatable as lane `send.<i>.level`.
     pub level: f64,
-    /// Send pan / balance (−100 … 100).
+    /// Send pan / balance, a ratio (−1 full left … 1 full right).
     #[serde(default)]
     pub pan: f64,
     /// Tap before the fader (after the pre-fader inserts) instead of after the post-fader inserts.
@@ -227,7 +227,7 @@ pub struct LaneInfo {
 pub fn lane_info(key: &str) -> Option<LaneInfo> {
     match key {
         LANE_VOLUME => Some(LaneInfo { min: FADER_MIN_DB, max: FADER_MAX_DB, hold: false, unit: "dB" }),
-        LANE_PAN => Some(LaneInfo { min: -100.0, max: 100.0, hold: false, unit: "" }),
+        LANE_PAN => Some(LaneInfo { min: -1.0, max: 1.0, hold: false, unit: "ratio" }),
         LANE_MUTE => Some(LaneInfo { min: 0.0, max: 1.0, hold: true, unit: "" }),
         LANE_PAN51_X | LANE_PAN51_Y => Some(LaneInfo { min: -100.0, max: 100.0, hold: false, unit: "" }),
         LANE_PAN51_CENTER => Some(LaneInfo { min: 0.0, max: 100.0, hold: false, unit: "%" }),
@@ -317,7 +317,7 @@ impl Track {
     pub fn set_lane_static(&mut self, key: &str, v: f64) -> bool {
         match key {
             LANE_VOLUME => self.volume = v.clamp(FADER_MIN_DB, FADER_MAX_DB),
-            LANE_PAN => self.pan = v.clamp(-100.0, 100.0),
+            LANE_PAN => self.pan = v.clamp(-1.0, 1.0),
             LANE_MUTE => self.muted = v >= 0.5,
             k if PAN51_LANES.contains(&k) => {
                 let Some(i) = lane_info(k) else { return false };

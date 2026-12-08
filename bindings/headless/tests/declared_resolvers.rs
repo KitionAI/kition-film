@@ -229,9 +229,9 @@ async fn mixer_references_hold_names_ordinals_outputs_and_send_targets() {
             let (_, basis) = f.inspect().await;
             f.colleague(&[if changed { ("mixer.setStrip", json!({"strip": submix, "volume": -7})) } else { opacity(v1(&sequence)[0], 25.0) }]);
             let step = match reference {
-                "name" => json!({"command": "mixer.setStrip", "params": {"strip": "Dialogue", "pan": 10}}),
-                "folded name" => json!({"command": "mixer.setStrip", "params": {"strip": " dialogue ", "pan": 10}}),
-                "ordinal" => json!({"command": "mixer.setStrip", "params": {"strip": "S1", "pan": 10}}),
+                "name" => json!({"command": "mixer.setStrip", "params": {"strip": "Dialogue", "pan": 0.1}}),
+                "folded name" => json!({"command": "mixer.setStrip", "params": {"strip": " dialogue ", "pan": 0.1}}),
+                "ordinal" => json!({"command": "mixer.setStrip", "params": {"strip": "S1", "pan": 0.1}}),
                 "output" => json!({"command": "mixer.setStrip", "params": {"strip": audio, "output": submix}}),
                 _ => json!({"command": "mixer.setSend", "params": {"strip": audio, "send": 0, "target": submix}}),
             };
@@ -244,7 +244,7 @@ async fn mixer_references_hold_names_ordinals_outputs_and_send_targets() {
             assert_eq!(sub["objects"][0]["fields"]["volume"], if changed { json!(-7) } else { json!(0) }, "{reference}: {sub}");
             if matches!(reference, "name" | "folded name" | "ordinal") {
                 assert_eq!(written["completed"][0]["result"]["id"], submix, "{reference}: {written}");
-                assert_eq!(sub["objects"][0]["fields"]["pan"], 10, "{reference}: {sub}");
+                assert_eq!(sub["objects"][0]["fields"]["pan"], 0.1, "{reference}: {sub}");
             } else {
                 let track = f.ok("query", json!({"objects":[audio]})).await;
                 let route = &track["objects"][0]["fields"]["props"]["mixer"];
@@ -265,11 +265,11 @@ async fn numeric_model_limits_are_declared_and_enforced() {
     let (sequence, _) = f.inspect().await;
     let audio = sequence["audio"][0]["id"].clone();
     let described = f.ok("query", json!({"describe": "*"})).await;
-    for (ty, field, min, max) in [("Track", "volume", -96, 15), ("Track", "pan", -100, 100), ("Sequence", "masterVolume", -96, 15)] {
+    for (ty, field, min, max) in [("Track", "volume", -96, 15), ("Track", "pan", -1, 1), ("Sequence", "masterVolume", -96, 15)] {
         let schema = &described["describe"]["types"][ty]["fields"][field];
         assert_eq!((schema["minimum"].clone(), schema["maximum"].clone()), (json!(min), json!(max)), "{ty}.{field}: {schema}");
     }
-    for (field, bad, good) in [("volume", 16, -12), ("pan", -101, 40)] {
+    for (field, bad, good) in [("volume", json!(16), json!(-12)), ("pan", json!(-1.01), json!(0.4))] {
         let before = std::fs::read(f.file()).unwrap();
         f.refused("batch", json!({"ops": [{"op": "set", "target": audio, "field": field, "value": bad}]})).await;
         assert_eq!(std::fs::read(f.file()).unwrap(), before);
@@ -324,7 +324,7 @@ async fn mixer_ordinals_cannot_retarget_after_deleting_a_strip() {
     let made = f.colleague(&[("mixer.addSubmix", json!({"name": "First"})), ("mixer.addSubmix", json!({"name": "Second"}))]);
     let (_, basis) = f.inspect().await;
     f.colleague(&[("mixer.deleteSubmix", json!({"strip": made[0]["id"]}))]);
-    let answer = f.refused("run", json!({"basis": basis, "steps": [{"command": "mixer.setStrip", "params": {"strip": "S1", "pan": 10}}]})).await;
+    let answer = f.refused("run", json!({"basis": basis, "steps": [{"command": "mixer.setStrip", "params": {"strip": "S1", "pan": 0.1}}]})).await;
     assert_conflict(&answer, &made[1]["id"].as_u64().unwrap().to_string(), "relocated");
     f.shutdown().await;
 }

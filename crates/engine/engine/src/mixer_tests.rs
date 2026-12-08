@@ -68,9 +68,9 @@ impl Session {
 #[test]
 fn strip_settings_undo_redo_and_inspect() {
     let mut s = demo();
-    s.execute("mixer.setStrip", json!({"strip": "A1", "volume": -6.0, "pan": -30.0, "mode": "touch", "recordArm": true, "solo": true})).unwrap();
+    s.execute("mixer.setStrip", json!({"strip": "A1", "volume": -6.0, "pan": -0.3, "mode": "touch", "recordArm": true, "solo": true})).unwrap();
     let t = a1(&s);
-    assert_eq!((t.volume, t.pan, t.mixer.mode, t.mixer.record_arm, t.solo), (-6.0, -30.0, AutomationMode::Touch, true, true));
+    assert_eq!((t.volume, t.pan, t.mixer.mode, t.mixer.record_arm, t.solo), (-6.0, -0.3, AutomationMode::Touch, true, true));
     s.execute("mixer.setStrip", json!({"strip": "Mix", "volume": -3.0})).unwrap();
     assert_eq!(s.active_sequence().unwrap().master_volume, -3.0);
     s.execute("edit.undo", json!({})).unwrap();

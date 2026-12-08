@@ -693,7 +693,7 @@ fn set_strip(s: &mut Session, p: &Value) -> Result<Value> {
                 t.volume = v.clamp(FADER_MIN_DB, FADER_MAX_DB);
             }
             if let Some(v) = f64_p(&p, "pan") {
-                t.pan = v.clamp(-100.0, 100.0);
+                t.pan = v.clamp(-1.0, 1.0);
             }
             if let Some(v) = bool_p(&p, "muted") {
                 t.muted = v;
@@ -871,7 +871,7 @@ fn add_send(s: &mut Session, p: &Value) -> Result<Value> {
     let mut snd = TrackSend::new(target);
     snd.level = f64_p(p, "level").unwrap_or(0.0).clamp(FADER_MIN_DB, FADER_MAX_DB);
     snd.pre_fader = bool_p(p, "preFader").unwrap_or(false);
-    snd.pan = f64_p(p, "pan").unwrap_or(0.0).clamp(-100.0, 100.0);
+    snd.pan = f64_p(p, "pan").unwrap_or(0.0).clamp(-1.0, 1.0);
     if active_seq(s)?.strip(id).is_some_and(|t| t.mixer.sends.len() >= pm::MAX_SENDS) {
         return Err(bad("mixer.addSend", format!("all {} send slots are in use", pm::MAX_SENDS)));
     }
@@ -897,7 +897,7 @@ fn set_send(s: &mut Session, p: &Value) -> Result<Value> {
                 sd.level = v.clamp(FADER_MIN_DB, FADER_MAX_DB);
             }
             if let Some(v) = f64_p(&p, "pan") {
-                sd.pan = v.clamp(-100.0, 100.0);
+                sd.pan = v.clamp(-1.0, 1.0);
             }
             if let Some(v) = bool_p(&p, "preFader") {
                 sd.pre_fader = v;
@@ -1219,7 +1219,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Track Mixer Settings",
             &[],
             None,
-            r#"{"strip":"A1"|"S1"|"Mix"|id,"name":str?,"volume":db?,"pan":f64?,"muted":bool?,"solo":bool?,"recordArm":bool?,"soloSafe":bool?,"mode":"off|read|latch|touch|write"?,"output":"Mix"|"S1"?,"inputMap":"stereo|left|right|swap|mono"?,"channels":"mono|stereo|surround51"?}"#,
+            r#"{"strip":"A1"|"S1"|"Mix"|id,"name":str?,"volume":db?,"pan":ratio? (-1 full left … 1 full right),"muted":bool?,"solo":bool?,"recordArm":bool?,"soloSafe":bool?,"mode":"off|read|latch|touch|write"?,"output":"Mix"|"S1"?,"inputMap":"stereo|left|right|swap|mono"?,"channels":"mono|stereo|surround51"?}"#,
             has_seq,
             set_strip,
             true,
@@ -1406,7 +1406,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Add Send",
             &[],
             None,
-            r#"{"strip":"A1"|"S1"|id,"target":"S1"|id,"level":db?,"preFader":bool?,"pan":f64?}"#,
+            r#"{"strip":"A1"|"S1"|id,"target":"S1"|id,"level":db?,"preFader":bool?,"pan":ratio? (-1 … 1)}"#,
             has_seq,
             add_send,
             true,
@@ -1416,7 +1416,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Send Settings",
             &[],
             None,
-            r#"{"strip":"A1"|"S1"|id,"send":n,"level":db?,"pan":f64?,"preFader":bool?,"muted":bool?,"target":"S1"?}"#,
+            r#"{"strip":"A1"|"S1"|id,"send":n,"level":db?,"pan":ratio? (-1 … 1),"preFader":bool?,"muted":bool?,"target":"S1"?}"#,
             has_seq,
             set_send,
             true,

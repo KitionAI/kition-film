@@ -1,5 +1,6 @@
 // Imports carry `.ts` so `node --test` loads this module as it is.
 import { FADER_MAX_DB, FADER_MIN_DB, dbToPos, posToDb } from '../timeline/volumeBand.ts'
+import { percentOf } from '../displayUnits.ts'
 
 /**
  * The Audio Track Mixer's strips (upstream `panels/mixer.rs`), pure so `node --test` runs them:
@@ -7,7 +8,7 @@ import { FADER_MAX_DB, FADER_MIN_DB, dbToPos, posToDb } from '../timeline/volume
  * and the pan's pointer arithmetic on upstream's taper (`volumeBand.ts` `dbToPos`, `posToDb`).
  */
 
-/** One strip: an audio track (`A1` …) or the Mix. `volume` and `pan` are what plays at the playhead. */
+/** One strip: an audio track (`A1` …) or the Mix. `volume` and `pan` are what plays at the playhead; `pan` as shown, -100 to 100 (the engine's -1 to 1). */
 export type MixerStrip = { ref: string; track: number; name: string; kind: 'audio' | 'mix'; volume: number; pan: number; muted: boolean; solo: boolean }
 
 type Inspected = { strips?: Array<{ id?: number; ref?: string; name?: string; kind?: string; volume?: number; pan?: number; muted?: boolean; solo?: boolean; at?: { volume?: number; pan?: number } } | null> }
@@ -19,7 +20,7 @@ export function stripsOf(inspected: unknown): MixerStrip[] {
   for (const strip of strips) {
     if (!strip || (strip.kind !== 'audio' && strip.kind !== 'mix') || typeof strip.ref !== 'string') continue
     const volume = Number(strip.at?.volume ?? strip.volume ?? 0)
-    const pan = Number(strip.at?.pan ?? strip.pan ?? 0)
+    const pan = percentOf(Number(strip.at?.pan ?? strip.pan ?? 0))
     out.push({
       ref: strip.ref,
       track: Number(strip.id ?? -1),

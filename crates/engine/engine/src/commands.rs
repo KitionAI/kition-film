@@ -2700,7 +2700,7 @@ fn build() -> Vec<CommandSpec> {
             "Track Settings",
             [],
             None,
-            r#"{"track":"V1"|id,"locked":bool?,"syncLock":bool?,"enabled":bool?,"muted":bool?,"solo":bool?,"name":str?,"volume":db?,"pan":f64?}"#,
+            r#"{"track":"V1"|id,"locked":bool?,"syncLock":bool?,"enabled":bool?,"muted":bool?,"solo":bool?,"name":str?,"volume":db?,"pan":ratio? (-1 full left … 1 full right)}"#,
             has_seq,
             |s, p| {
                 let tr = track_p(s, p, "track", "timeline.setTrack")?.ok_or_else(|| bad("timeline.setTrack", "need `track`"))?;
@@ -2729,7 +2729,7 @@ fn build() -> Vec<CommandSpec> {
                         t.volume = v;
                     }
                     if let Some(v) = f64_p(&p, "pan") {
-                        t.pan = v.clamp(-100.0, 100.0);
+                        t.pan = v.clamp(-1.0, 1.0);
                     }
                     Ok(())
                 })?;

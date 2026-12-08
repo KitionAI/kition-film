@@ -1430,7 +1430,10 @@
          "type": "boolean"
         },
         "pan": {
-         "type": "number"
+         "type": "number",
+         "unit": "ratio",
+         "minimum": -1,
+         "maximum": 1
         },
         "time": {
          "type": "integer"
@@ -1480,7 +1483,10 @@
        "type": "string"
       },
       "pan": {
-       "type": "number"
+       "type": "number",
+       "unit": "ratio",
+       "minimum": -1,
+       "maximum": 1
       },
       "pan51": {
        "additionalProperties": true,
