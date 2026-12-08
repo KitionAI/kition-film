@@ -748,7 +748,7 @@ static CATEGORIES: &[Category] = &[
                 &[
                     b("audio.linearKeyframeThinning", "Linear keyframe thinning", true),
                     b("audio.minimumTimeIntervalThinning", "Minimum time interval thinning", true),
-                    sub("audio.minimumTimeMs", "Minimum time", int(1.0, 10_000.0, "milliseconds"), "audio.minimumTimeIntervalThinning", true),
+                    sub("audio.minimumTime", "Minimum time", int(1.0, 10_000.0, "ms"), "audio.minimumTimeIntervalThinning", true),
                 ],
             ),
             Row::Group("Render Edit in Audition files to:", &[f("audio.editInAuditionLocation", "Location", Kind::Choice(AUDITION), false)]),
@@ -782,7 +782,7 @@ static CATEGORIES: &[Category] = &[
                 "Local Projects",
                 &[
                     b("autoSave.enabled", "Automatically save projects", true),
-                    sub("autoSave.intervalMinutes", "Automatically Save Every", int(1.0, 1440.0, "minute(s)"), "autoSave.enabled", true),
+                    sub("autoSave.interval", "Automatically Save Every", int(1.0, 1440.0, "min"), "autoSave.enabled", true),
                     sub("autoSave.maxVersions", "Maximum Project Versions", int(1.0, 1000.0, ""), "autoSave.enabled", true),
                     sub("autoSave.saveCurrentProject", "Auto Save also saves the current project(s)", Kind::Bool, "autoSave.enabled", true),
                 ],
@@ -791,13 +791,7 @@ static CATEGORIES: &[Category] = &[
                 "Crash Recovery",
                 &[
                     b("autoSave.recoveryJournal", "Keep a recovery copy of unsaved changes", true),
-                    sub(
-                        "autoSave.recoveryIntervalSeconds",
-                        "Update it at least every",
-                        int(1.0, 600.0, "second(s)"),
-                        "autoSave.recoveryJournal",
-                        true,
-                    ),
+                    sub("autoSave.recoveryInterval", "Update it at least every", int(1_000.0, 600_000.0, "ms"), "autoSave.recoveryJournal", true),
                     Row::Note(
                         "Changes are copied in the background a moment after each edit. If Kition Film quits unexpectedly, they are offered the next time it starts.",
                     ),
@@ -902,13 +896,7 @@ static CATEGORIES: &[Category] = &[
                 &[
                     b("media.refreshGrowingFiles", "Automatically refresh growing files", false),
                     b("media.resumeGrowingPlayback", "Automatically resume playback for growing files in Source Monitor", false),
-                    sub(
-                        "media.growingRefreshSeconds",
-                        "Refresh growing Files Every",
-                        int(1.0, 3600.0, "seconds"),
-                        "media.refreshGrowingFiles",
-                        false,
-                    ),
+                    sub("media.growingRefresh", "Refresh growing Files Every", int(1_000.0, 3_600_000.0, "ms"), "media.refreshGrowingFiles", false),
                 ],
             ),
             b("media.hardwareDecoding", "Enable hardware accelerated decoding (requires restart)", false),
@@ -986,8 +974,8 @@ static CATEGORIES: &[Category] = &[
         id: "playback",
         title: "Playback",
         rows: &[
-            f("playback.prerollSeconds", "Preroll", float(0.0, 60.0, 0, "seconds"), true),
-            f("playback.postrollSeconds", "Postroll", float(0.0, 60.0, 0, "seconds"), true),
+            f("playback.preroll", "Preroll", int(0.0, 60_000.0, "ms"), true),
+            f("playback.postroll", "Postroll", int(0.0, 60_000.0, "ms"), true),
             f("playback.stepManyFrames", "Step forward/back many", int(1.0, 1000.0, "frames"), true),
             b("playback.pauseEncoderQueue", "Pause Media Encoder queue during playback", false),
             b("playback.enableTransmit", "Enable Mercury Transmit", false),

@@ -352,7 +352,7 @@ pub fn record_stop(s: &mut Session, t_stop: Tick) -> Result<Value> {
     let prefs = s.prefs.audio.clone();
     let rate = seq_of(s, seq_id)?.settings.sample_rate.max(1) as i64;
     let eps = Tick::from_units(1, rate).max(Tick(1));
-    let min_interval = if prefs.minimum_time_interval_thinning { Tick(prefs.minimum_time_ms as i64 * TICKS_PER_SECOND / 1000) } else { Tick::ZERO };
+    let min_interval = if prefs.minimum_time_interval_thinning { Tick(prefs.minimum_time as i64 * TICKS_PER_SECOND / 1000) } else { Tick::ZERO };
     let mut written = Vec::new();
     let mut keyframes = 0usize;
     let result = s.edit("Write Automation", |p, _| {

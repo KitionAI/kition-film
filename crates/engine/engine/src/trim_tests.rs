@@ -198,7 +198,7 @@ fn play_around_loops_preroll_to_postroll() {
     let mut s = demo();
     let (_, cut) = select_first_cut(&mut s, "roll");
     let rate = s.sequence_rate();
-    s.execute("prefs.set", json!({"values": {"playback.prerollSeconds": 1.0, "playback.postrollSeconds": 0.5}})).unwrap();
+    s.execute("prefs.set", json!({"values": {"playback.preroll": 1000, "playback.postroll": 500}})).unwrap();
     let r = s.execute("trim.playAround", json!({"clock": 100.0})).unwrap();
     let start = rate.snap(cut - Tick::from_seconds_f64(1.0));
     let end = rate.snap(cut + Tick::from_seconds_f64(0.5));

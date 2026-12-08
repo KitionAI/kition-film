@@ -158,8 +158,8 @@ fn v1_preferences_migrate_and_bad_values_are_repaired() {
     let path = dir.join("preferences.json");
     // a v1 file: only the old groups, no version
     let v1 = json!({
-        "autoSave": {"enabled": false, "intervalMinutes": 9, "maxVersions": 3},
-        "playback": {"prerollSeconds": 4, "postrollSeconds": 1},
+        "autoSave": {"enabled": false, "interval": 9, "maxVersions": 3},
+        "playback": {"preroll": 4000, "postroll": 1000},
         "trim": {"largeTrimOffset": 12, "playheadDeterminesLoop": true},
         "media": {"enableProxies": true},
         "guides": {"templates": [{"name": "T", "guides": [{"vertical": true, "position": 10.0}]}]}
@@ -168,8 +168,8 @@ fn v1_preferences_migrate_and_bad_values_are_repaired() {
     let p = Preferences::load(&path);
     assert_eq!(p.version, settings::PREFS_VERSION);
     assert!(!p.auto_save.enabled);
-    assert_eq!((p.auto_save.interval_minutes, p.auto_save.max_versions), (9, 3));
-    assert_eq!((p.playback.preroll_seconds, p.playback.postroll_seconds), (4.0, 1.0));
+    assert_eq!((p.auto_save.interval, p.auto_save.max_versions), (9, 3));
+    assert_eq!((p.playback.preroll, p.playback.postroll), (4000, 1000));
     assert_eq!(p.playback.step_many_frames, 5, "new key gets its default");
     assert_eq!((p.trim.large_trim_offset, p.trim.playhead_determines_loop), (12, true));
     assert!(p.media.enable_proxies);

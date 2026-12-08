@@ -657,8 +657,8 @@ pub fn play_around(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let rate = seq.settings.frame_rate;
     let dur = seq.duration();
-    let start = rate.snap((center - Tick::from_seconds_f64(s.prefs.playback.preroll_seconds)).max(Tick::ZERO));
-    let end = rate.snap((center + Tick::from_seconds_f64(s.prefs.playback.postroll_seconds)).min(dur.max(center + rate.frame_duration())));
+    let start = rate.snap((center - Tick::from_units(i64::from(s.prefs.playback.preroll), 1000)).max(Tick::ZERO));
+    let end = rate.snap((center + Tick::from_units(i64::from(s.prefs.playback.postroll), 1000)).min(dur.max(center + rate.frame_duration())));
     let end = end.max(start + rate.frame_duration());
     let looping = p.get("loop").and_then(Value::as_bool).unwrap_or(true);
     s.trim_play.around = Some(PlayAround { start, end, looping, clock0: clock_p(p) });

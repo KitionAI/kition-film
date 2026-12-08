@@ -40,36 +40,29 @@ use crate::settings;
 pub struct AutoSavePrefs {
     /// "Automatically save projects".
     pub enabled: bool,
-    /// "Automatically Save Every: N minute(s)".
-    pub interval_minutes: u32,
+    /// "Automatically Save Every: N minute(s)" (unit `min`).
+    pub interval: u32,
     /// "Maximum Project Versions".
     pub max_versions: u32,
     /// "Auto Save also saves the current project(s)".
     pub save_current_project: bool,
     /// Keep a crash-recovery journal of unsaved changes.
     pub recovery_journal: bool,
-    /// Longest time (s) unsaved changes may stay out of the journal while edits keep coming.
-    pub recovery_interval_seconds: u32,
+    /// Longest time (ms) unsaved changes may stay out of the journal while edits keep coming.
+    pub recovery_interval: u32,
 }
 
 impl Default for AutoSavePrefs {
     fn default() -> Self {
-        Self {
-            enabled: true,
-            interval_minutes: 5,
-            max_versions: 20,
-            save_current_project: false,
-            recovery_journal: true,
-            recovery_interval_seconds: 5,
-        }
+        Self { enabled: true, interval: 5, max_versions: 20, save_current_project: false, recovery_journal: true, recovery_interval: 5_000 }
     }
 }
 
 impl AutoSavePrefs {
     fn clamp(&mut self) {
-        self.interval_minutes = self.interval_minutes.clamp(1, 1440);
+        self.interval = self.interval.clamp(1, 1440);
         self.max_versions = self.max_versions.clamp(1, 1000);
-        self.recovery_interval_seconds = self.recovery_interval_seconds.clamp(1, 600);
+        self.recovery_interval = self.recovery_interval.clamp(1_000, 600_000);
     }
 }
 
@@ -77,10 +70,10 @@ impl AutoSavePrefs {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PlaybackPrefs {
-    /// "Preroll: N seconds" (Play Around, trim-mode loop playback).
-    pub preroll_seconds: f64,
-    /// "Postroll: N seconds".
-    pub postroll_seconds: f64,
+    /// "Preroll" (Play Around, trim-mode loop playback), in milliseconds.
+    pub preroll: u32,
+    /// "Postroll", in milliseconds.
+    pub postroll: u32,
     /// "Step forward/back many: N frames" (Shift+Right / Shift+Left).
     pub step_many_frames: u32,
     pub pause_encoder_queue: bool,
@@ -100,8 +93,8 @@ pub struct PlaybackPrefs {
 impl Default for PlaybackPrefs {
     fn default() -> Self {
         Self {
-            preroll_seconds: 3.0,
-            postroll_seconds: 2.0,
+            preroll: 3_000,
+            postroll: 2_000,
             step_many_frames: 5,
             pause_encoder_queue: true,
             enable_transmit: false,
@@ -146,7 +139,7 @@ impl Default for TrimPrefs {
 }
 
 /// User preferences (persisted as JSON in the per-user data directory). Keys are dotted camelCase
-/// paths: `autoSave.enabled`, `autoSave.intervalMinutes`, `playback.prerollSeconds`, …
+/// paths: `autoSave.enabled`, `autoSave.interval`, `playback.preroll`, …
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Preferences {
@@ -256,7 +249,8 @@ pub struct MediaPrefs {
     pub import_image_sequences: bool,
     pub refresh_growing_files: bool,
     pub resume_growing_playback: bool,
-    pub growing_refresh_seconds: u32,
+    /// "Refresh growing files every", in milliseconds.
+    pub growing_refresh: u32,
     pub hardware_decoding: bool,
     pub prores_hardware_encoding: bool,
 }
@@ -280,7 +274,7 @@ impl Default for MediaPrefs {
             import_image_sequences: false,
             refresh_growing_files: true,
             resume_growing_playback: false,
-            growing_refresh_seconds: 60,
+            growing_refresh: 60_000,
             hardware_decoding: true,
             prores_hardware_encoding: true,
         }
@@ -313,8 +307,8 @@ pub struct AudioPrefs {
     pub linear_keyframe_thinning: bool,
     /// "Minimum time interval thinning".
     pub minimum_time_interval_thinning: bool,
-    /// "Minimum time" (ms).
-    pub minimum_time_ms: u32,
+    /// "Minimum time", in milliseconds.
+    pub minimum_time: u32,
     /// Track Mixer ▸ "Switch to Touch after Write".
     pub switch_to_touch_after_write: bool,
     /// "5.1 Mixdown Type": `front` | `frontRear` | `frontLfe` | `frontRearLfe`.
@@ -344,7 +338,7 @@ impl Default for AudioPrefs {
             large_volume_adjustment: 6.0,
             linear_keyframe_thinning: true,
             minimum_time_interval_thinning: false,
-            minimum_time_ms: 20,
+            minimum_time: 20,
             switch_to_touch_after_write: true,
             mixdown_type: "frontRear".into(),
             sum_to_mono_in_source: true,
@@ -378,7 +372,7 @@ impl AudioPrefs {
     fn clamp(&mut self) {
         self.automatch_time = if self.automatch_time.is_finite() { self.automatch_time.clamp(0.0, 30.0) } else { 1.0 };
         self.large_volume_adjustment = if self.large_volume_adjustment.is_finite() { self.large_volume_adjustment.clamp(0.0, 96.0) } else { 6.0 };
-        self.minimum_time_ms = self.minimum_time_ms.clamp(1, 10_000);
+        self.minimum_time = self.minimum_time.clamp(1, 10_000);
         for (v, d) in [
             (&mut self.dialogue_target_lufs, -23.0),
             (&mut self.music_target_lufs, -25.0),
@@ -394,9 +388,8 @@ impl Preferences {
     fn clamp(&mut self) {
         self.auto_save.clamp();
         self.audio.clamp();
-        let secs = |v: f64| if v.is_finite() { v.clamp(0.0, 60.0) } else { 0.0 };
-        self.playback.preroll_seconds = secs(self.playback.preroll_seconds);
-        self.playback.postroll_seconds = secs(self.playback.postroll_seconds);
+        self.playback.preroll = self.playback.preroll.min(60_000);
+        self.playback.postroll = self.playback.postroll.min(60_000);
         self.trim.large_trim_offset = self.trim.large_trim_offset.clamp(1, 1000);
         self.labels.sanitize_labels();
         self.version = settings::PREFS_VERSION;
@@ -684,9 +677,10 @@ pub struct Status {
     pub last_journal_unix: Option<i64>,
     pub journaled_revision: u64,
     pub journals_written: u64,
-    /// Worker-side cost of the last write (serialize = JSON encode of the snapshot).
-    pub last_serialize_ms: f64,
-    pub last_write_ms: f64,
+    /// Worker-side cost of the last write in whole milliseconds (serialize = JSON encode of the
+    /// snapshot).
+    pub last_serialize: u64,
+    pub last_write: u64,
     pub last_bytes: usize,
     pub last_error: Option<String>,
 }
@@ -795,13 +789,15 @@ impl Persistence {
                     self.status.last_journal_unix = Some(*unix);
                     self.status.journaled_revision = *revision;
                     self.status.journals_written += 1;
-                    (self.status.last_serialize_ms, self.status.last_write_ms, self.status.last_bytes) = (*serialize_ms, *write_ms, *bytes);
+                    (self.status.last_serialize, self.status.last_write, self.status.last_bytes) =
+                        (serialize_ms.round() as u64, write_ms.round() as u64, *bytes);
                 }
                 WorkerEvent::AutoSaved { path, unix, serialize_ms, write_ms, bytes, .. } => {
                     self.status.last_auto_save = Some(path.to_string_lossy().into_owned());
                     self.status.last_auto_save_unix = Some(*unix);
                     self.status.auto_saves_written += 1;
-                    (self.status.last_serialize_ms, self.status.last_write_ms, self.status.last_bytes) = (*serialize_ms, *write_ms, *bytes);
+                    (self.status.last_serialize, self.status.last_write, self.status.last_bytes) =
+                        (serialize_ms.round() as u64, write_ms.round() as u64, *bytes);
                 }
                 WorkerEvent::SavedProject { .. } => {}
                 WorkerEvent::Error(m) => self.status.last_error = Some(m.clone()),
@@ -888,7 +884,7 @@ struct Worker {
 
 impl Worker {
     fn autosave_interval(&self) -> Duration {
-        Duration::from_secs(self.prefs.interval_minutes as u64 * 60)
+        Duration::from_secs(self.prefs.interval as u64 * 60)
     }
 
     fn journal_due(&self) -> Option<Instant> {
@@ -896,7 +892,7 @@ impl Worker {
         if !self.prefs.recovery_journal || s.revision == self.journaled {
             return None;
         }
-        let max = self.first_pending.unwrap_or(self.last_change) + Duration::from_secs(self.prefs.recovery_interval_seconds as u64);
+        let max = self.first_pending.unwrap_or(self.last_change) + Duration::from_millis(self.prefs.recovery_interval as u64);
         Some((self.last_change + self.debounce).min(max))
     }
 

@@ -810,14 +810,16 @@
      "enabled": {
       "type": "boolean"
      },
-     "intervalMinutes": {
-      "type": "integer"
+     "interval": {
+      "type": "integer",
+      "unit": "min"
      },
      "maxVersions": {
       "type": "integer"
      },
-     "recoveryIntervalSeconds": {
-      "type": "integer"
+     "recoveryInterval": {
+      "type": "integer",
+      "unit": "ms"
      },
      "recoveryJournal": {
       "type": "boolean"
@@ -1629,11 +1631,13 @@
      "cacheMisses": {
       "type": "integer"
      },
-     "decodeMs": {
-      "type": "number"
+     "decode": {
+      "type": "integer",
+      "unit": "ms"
      },
-     "decodeMsPerSample": {
-      "type": "number"
+     "decodePerSample": {
+      "type": "number",
+      "unit": "ms"
      },
      "draftFrames": {
       "type": "integer"
@@ -1719,32 +1723,41 @@
      "stages": {
       "additionalProperties": true,
       "properties": {
-       "audioMs": {
-        "type": "number"
+       "audio": {
+        "type": "integer",
+        "unit": "ms"
        },
-       "convertMs": {
-        "type": "number"
+       "convert": {
+        "type": "integer",
+        "unit": "ms"
        },
-       "encodeMs": {
-        "type": "number"
+       "encode": {
+        "type": "integer",
+        "unit": "ms"
        },
-       "finishMs": {
-        "type": "number"
+       "finish": {
+        "type": "integer",
+        "unit": "ms"
        },
-       "loudnessMs": {
-        "type": "number"
+       "loudness": {
+        "type": "integer",
+        "unit": "ms"
        },
-       "muxMs": {
-        "type": "number"
+       "mux": {
+        "type": "integer",
+        "unit": "ms"
        },
-       "renderMs": {
-        "type": "number"
+       "render": {
+        "type": "integer",
+        "unit": "ms"
        },
-       "setupMs": {
-        "type": "number"
+       "setup": {
+        "type": "integer",
+        "unit": "ms"
        },
-       "waitMs": {
-        "type": "number"
+       "wait": {
+        "type": "integer",
+        "unit": "ms"
        }
       },
       "type": "object"
@@ -1839,8 +1852,9 @@
        "minimumTimeIntervalThinning": {
         "type": "boolean"
        },
-       "minimumTimeMs": {
-        "type": "integer"
+       "minimumTime": {
+        "type": "integer",
+        "unit": "ms"
        },
        "mixdownType": {
         "type": "string"
@@ -1908,14 +1922,16 @@
        "enabled": {
         "type": "boolean"
        },
-       "intervalMinutes": {
-        "type": "integer"
+       "interval": {
+        "type": "integer",
+        "unit": "min"
        },
        "maxVersions": {
         "type": "integer"
        },
-       "recoveryIntervalSeconds": {
-        "type": "integer"
+       "recoveryInterval": {
+        "type": "integer",
+        "unit": "ms"
        },
        "recoveryJournal": {
         "type": "boolean"
@@ -2196,8 +2212,9 @@
        "frameCount": {
         "type": "string"
        },
-       "growingRefreshSeconds": {
-        "type": "integer"
+       "growingRefresh": {
+        "type": "integer",
+        "unit": "ms"
        },
        "hardwareDecoding": {
         "type": "boolean"
@@ -2361,11 +2378,13 @@
        "pauseEncoderQueue": {
         "type": "boolean"
        },
-       "postrollSeconds": {
-        "type": "number"
+       "postroll": {
+        "type": "integer",
+        "unit": "ms"
        },
-       "prerollSeconds": {
-        "type": "number"
+       "preroll": {
+        "type": "integer",
+        "unit": "ms"
        },
        "stepManyFrames": {
         "type": "integer"

@@ -7,8 +7,8 @@ const cases = [
   ['play inspect', 'source.playback.play', 'inspect'],
   ['range inspect', 'playback.inToOut', 'inspect'],
   ['to-Out inspect', 'playback.toOut', 'inspect'],
-  ['preroll', 'playback.inToOutPreroll', 'playback.prerollSeconds'],
-  ['postroll', 'playback.inToOutPreroll', 'playback.postrollSeconds'],
+  ['preroll', 'playback.inToOutPreroll', 'playback.preroll'],
+  ['postroll', 'playback.inToOutPreroll', 'playback.postroll'],
   ['initial seek acknowledgement', 'source.playback.play', 'seek'],
 ]
 

@@ -16,7 +16,7 @@ function harness({ program = {}, source = null, prefs = {}, audio = false } = {}
   const ran = []
   const view = { playhead: 0, duration: 10, in: null, out: null, frame: 1 / 25, sourceItem: source?.item ?? null, ...program }
   const sourceView = source ? { start: 0, end: 4 * TPS, fps: 25, playhead: 0, markIn: null, markOut: null, ...source } : { item: null }
-  const preferences = { 'timeline.returnToBeginning': true, 'playback.prerollSeconds': 2, 'playback.postrollSeconds': 2, ...prefs }
+  const preferences = { 'timeline.returnToBeginning': true, 'playback.preroll': 2000, 'playback.postroll': 2000, ...prefs }
   const streams = []
   const output = {
     resumed: 0,

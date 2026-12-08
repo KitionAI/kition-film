@@ -341,8 +341,9 @@ export function createPlayback(deps: PlaybackDeps) {
     let start = view.playhead
     let stop = end
     if (preroll) {
-      const before = Number((await pref('playback.prerollSeconds')) ?? 0)
-      const after = Number((await pref('playback.postrollSeconds')) ?? 0)
+      // The preferences are milliseconds; the program's times here are seconds.
+      const before = Number((await pref('playback.preroll')) ?? 0) / 1000
+      const after = Number((await pref('playback.postroll')) ?? 0) / 1000
       start = Math.max(0, (view.in ?? 0) - before)
       stop = end + after
     }
@@ -492,12 +493,12 @@ export function createPlayback(deps: PlaybackDeps) {
       const range = selectedRange(clip, frame)
       if (range.end <= range.start) throw new Error('Source marked range is empty')
       const roll = async (key: string) => {
-        const seconds = Number((await pref(key)) ?? 0)
+        const seconds = Number((await pref(key)) ?? 0) / 1000
         return Math.round((Number.isFinite(seconds) ? Math.min(3600, Math.max(0, seconds)) : 0) * TICKS_PER_SECOND)
       }
-      const start = fromPlayhead ? (view.playhead ?? clip.start) : preroll ? Math.max(clip.start, range.start - (await roll('playback.prerollSeconds'))) : range.start
+      const start = fromPlayhead ? (view.playhead ?? clip.start) : preroll ? Math.max(clip.start, range.start - (await roll('playback.preroll'))) : range.start
       if (!sourceCurrent(intent)) return null
-      const stop = preroll ? Math.min(clip.end, range.end + (await roll('playback.postrollSeconds'))) : range.end
+      const stop = preroll ? Math.min(clip.end, range.end + (await roll('playback.postroll'))) : range.end
       if (!sourceCurrent(intent)) return null
       if (start >= stop) throw new Error('Source playhead is at or beyond the Out point')
       return playSource(start, stop, intent)

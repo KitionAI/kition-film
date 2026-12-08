@@ -382,7 +382,7 @@ test('a column Add Property… added that no item has keeps a box, so it can be 
 test("preferences set or reset on the Project panel's keys read its view again; others do not", () => {
   assert.equal(changesProjectView('prefs.set', { key: 'projectPanel.view.mode', value: 'list' }), true)
   assert.equal(changesProjectView('prefs.set', { values: { 'autoSave.maxVersions': 2, 'projectPanel.thumbnails': true } }), true)
-  assert.equal(changesProjectView('prefs.set', { key: 'autoSave.intervalMinutes', value: 5 }), false)
+  assert.equal(changesProjectView('prefs.set', { key: 'autoSave.interval', value: 5 }), false)
   assert.equal(changesProjectView('prefs.reset', {}), true)
   assert.equal(changesProjectView('prefs.reset', { category: 'general' }), false)
   assert.equal(rereadsAfter('prefs.set', 4, 4, { key: 'projectPanel.hoverScrub', value: false }).projectView, true)

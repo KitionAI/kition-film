@@ -91,11 +91,11 @@ Preferences ▸ Auto Save:
 | Setting | Key | Default |
 |---|---|---|
 | Automatically save projects | `autoSave.enabled` | on |
-| Automatically Save Every N minute(s) | `autoSave.intervalMinutes` | 5 (1–1440) |
+| Automatically Save Every N minute(s) | `autoSave.interval` (minutes) | 5 (1–1440) |
 | Maximum Project Versions | `autoSave.maxVersions` | 20 (1–1000) |
 | Auto Save also saves the current project(s) | `autoSave.saveCurrentProject` | off |
 | Keep a recovery copy of unsaved changes | `autoSave.recoveryJournal` | on |
-| Update it at least every N second(s) | `autoSave.recoveryIntervalSeconds` | 5 (1–600) |
+| Update it at least every N second(s) | `autoSave.recoveryInterval` (milliseconds) | 5000 (1000–600000) |
 
 At each interval, if the project changed since the last auto-save, a copy is written to the
 `Auto-Save` folder next to the project as `<name>-YYYY-MM-DD_HH-MM-SS.kfilm` (local time). An
@@ -113,7 +113,7 @@ Auto-save can lose up to one interval of work. The engine's **recovery journal**
 - Whenever the project has unsaved changes, a snapshot is written to
   `<data dir>/Recovery/<started>-<pid>[-<n>]/snapshot.kfilm`, plus `session.json` (time, revision, project
   name and path). It is written about 1 s after the last edit, or after at most
-  `recoveryIntervalSeconds` while edits keep coming. Saving the project deletes the snapshot.
+  `recoveryInterval` while edits keep coming. Saving the project deletes the snapshot.
 - Each running journal holds an OS file lock on `<session>/lock`. When the process dies (crash,
   `kill -9`, power loss) the OS releases the lock.
 - When the journal starts, every other session directory whose lock can be taken and that has a
