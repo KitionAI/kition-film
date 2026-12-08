@@ -212,7 +212,9 @@ fn edit_edge(p: &Value, command: &str) -> Result<Edge> {
 pub fn tick_keys(notation: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for (at, _) in notation.match_indices("\":") {
-        let rest = notation[at + 2..].trim_start_matches('[');
+        let value = &notation[at + 2..];
+        // `ticks` or a list `[ticks]`; a list of pairs (`[[ticks,value]]`) is not a time.
+        let rest = value.strip_prefix('[').unwrap_or(value);
         if !rest.starts_with("ticks") || rest[5..].starts_with(|ch: char| ch.is_ascii_alphanumeric()) {
             continue;
         }

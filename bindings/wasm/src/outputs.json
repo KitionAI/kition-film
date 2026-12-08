@@ -729,8 +729,15 @@
       "type": "json"
      },
      "maxBitrate": {
-      "type": "json",
-      "unit": "bitPerSecond"
+      "oneOf": [
+       {
+        "type": "integer",
+        "unit": "bitPerSecond"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "maxRenderQuality": {
       "type": "boolean"
@@ -2539,6 +2546,7 @@
           "unit": "tick"
          },
          {
+          "additionalProperties": false,
           "properties": {
            "seconds": {
             "type": "number",
@@ -2548,6 +2556,7 @@
           "type": "object"
          },
          {
+          "additionalProperties": false,
           "properties": {
            "frames": {
             "type": "integer",
@@ -2605,6 +2614,7 @@
           "unit": "tick"
          },
          {
+          "additionalProperties": false,
           "properties": {
            "seconds": {
             "type": "number",
@@ -2614,6 +2624,7 @@
           "type": "object"
          },
          {
+          "additionalProperties": false,
           "properties": {
            "frames": {
             "type": "integer",
@@ -2635,6 +2646,7 @@
           "unit": "tick"
          },
          {
+          "additionalProperties": false,
           "properties": {
            "seconds": {
             "type": "number",
@@ -2644,6 +2656,7 @@
           "type": "object"
          },
          {
+          "additionalProperties": false,
           "properties": {
            "frames": {
             "type": "integer",

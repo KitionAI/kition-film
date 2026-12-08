@@ -1308,7 +1308,35 @@ impl WithTickParams for KitCommand {
             }
             *node = typed;
         }
+        // A time inside a list or an object (`items[].time`) is read the same way by its handler.
+        for node in schema.values_mut() {
+            nested_ticks(node, false);
+        }
         self
+    }
+}
+
+/// Types every `ticks` node below the top level of a command's parameters as [`tick_schema`].
+fn nested_ticks(node: &mut Value, inner: bool) {
+    let ticks = node.get("type").and_then(Value::as_str) == Some("integer")
+        && node.get("description").and_then(Value::as_str).is_some_and(|text| text.starts_with("ticks (254016000000 per second)"));
+    if inner && ticks {
+        let mut typed = tick_schema();
+        for member in ["required", "description"] {
+            if let (Some(value), Some(object)) = (node.get(member).cloned(), typed.as_object_mut()) {
+                object.insert(member.into(), value);
+            }
+        }
+        *node = typed;
+        return;
+    }
+    if let Some(items) = node.get_mut("items") {
+        nested_ticks(items, true);
+    }
+    if let Some(properties) = node.get_mut("properties").and_then(Value::as_object_mut) {
+        for child in properties.values_mut() {
+            nested_ticks(child, true);
+        }
     }
 }
 

@@ -368,7 +368,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             label: "Edit Metadata",
             menu: &[],
             shortcut: None,
-            params: r#"{"item":id?,"clip":id?,"field":"name|label|description|scene|shot|logNote|comment|tapeName|client|cameraAngle|a field of your own","value":str} | {"item":id?,"fields":{name:str}}"#,
+            params: r#"{"item":id?,"clip":id?,"field":"name|label|description|scene|shot|logNote|comment|tapeName|client|cameraAngle|…","value":str} | {"item":id?,"fields":{name:str}}"#,
             enabled: always,
             run: metadata_set,
             journal: true,
