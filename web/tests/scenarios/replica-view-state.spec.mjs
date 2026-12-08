@@ -148,7 +148,7 @@ test('UI-R1 a .kfilm changed outside merges into the stored replica as one impor
 test('7n the open sequence is the person\'s view state, kept by the host and put back on reopening, never in the file', async ({ film, page }) => {
   test.setTimeout(120_000)
   await film.open('&replica=1')
-  const first = (await film.command('state.inspect')).active_sequence
+  const first = (await film.command('state.inspect')).activeSequence
   const { sequence } = await film.command('sequence.new', { name: 'Second' })
   expect(sequence).not.toBe(first)
   // The editor keeps the view with the host as it changes, and again with each save.
@@ -165,6 +165,6 @@ test('7n the open sequence is the person\'s view state, kept by the host and put
   // Reopened as its last save left it: the second sequence is open again, from the view state.
   await page.evaluate(() => window.devHost.reload())
   await expect.poll(() => film.frame()?.evaluate(() => typeof window.filmPreview?.run === 'function').catch(() => false), { timeout: 45_000 }).toBe(true)
-  await expect.poll(async () => (await film.command('state.inspect').catch(() => null))?.active_sequence ?? null, { timeout: 45_000 }).toBe(sequence)
-  expect((await film.command('state.inspect')).open_sequences).toEqual([first, sequence])
+  await expect.poll(async () => (await film.command('state.inspect').catch(() => null))?.activeSequence ?? null, { timeout: 45_000 }).toBe(sequence)
+  expect((await film.command('state.inspect')).openSequences).toEqual([first, sequence])
 })

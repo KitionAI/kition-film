@@ -4042,30 +4042,30 @@
  "state.inspect": {
   "additionalProperties": true,
   "properties": {
-   "active_sequence": {
+   "activeSequence": {
     "type": "integer"
    },
-   "caption_selection": {
+   "captionSelection": {
     "items": {
      "type": "json"
     },
     "type": "array"
    },
-   "clip_mixer_modes": {
+   "clipMixerModes": {
     "additionalProperties": true,
     "properties": {},
     "type": "object"
    },
-   "copy_paste_sequence_markers": {
+   "copyPasteSequenceMarkers": {
     "type": "boolean"
    },
-   "default_audio_transition": {
+   "defaultAudioTransition": {
     "type": "string"
    },
-   "default_video_transition": {
+   "defaultVideoTransition": {
     "type": "string"
    },
-   "edit_points": {
+   "editPoints": {
     "items": {
      "type": "json"
     },
@@ -4074,25 +4074,25 @@
    "find": {
     "type": "json"
    },
-   "graphic_layers": {
+   "graphicLayers": {
     "items": {
      "type": "json"
     },
     "type": "array"
    },
-   "hidden_marker_colors": {
+   "hiddenMarkerColors": {
     "items": {
      "type": "json"
     },
     "type": "array"
    },
-   "linked_selection": {
+   "linkedSelection": {
     "type": "boolean"
    },
-   "multicam_audio_follows_video": {
+   "multicamAudioFollowsVideo": {
     "type": "boolean"
    },
-   "multicam_view": {
+   "multicamView": {
     "additionalProperties": true,
     "properties": {
      "autoQuality": {
@@ -4116,7 +4116,7 @@
     },
     "type": "object"
    },
-   "open_sequences": {
+   "openSequences": {
     "items": {
      "type": "integer"
     },
@@ -4127,16 +4127,16 @@
     "properties": {},
     "type": "object"
    },
-   "project_selection": {
+   "projectSelection": {
     "items": {
      "type": "json"
     },
     "type": "array"
    },
-   "ripple_sequence_markers": {
+   "rippleSequenceMarkers": {
     "type": "boolean"
    },
-   "selected_mask": {
+   "selectedMask": {
     "type": "json"
    },
    "selection": {
@@ -4145,22 +4145,22 @@
     },
     "type": "array"
    },
-   "selection_follows_playhead": {
+   "selectionFollowsPlayhead": {
     "type": "boolean"
    },
-   "sequences_as_clips": {
+   "sequencesAsClips": {
     "type": "boolean"
    },
-   "show_through_edits": {
+   "showThroughEdits": {
     "type": "boolean"
    },
    "snapping": {
     "type": "boolean"
    },
-   "source_item": {
+   "sourceItem": {
     "type": "json"
    },
-   "source_playhead": {
+   "sourcePlayhead": {
     "type": "integer"
    },
    "targeting": {
@@ -4168,12 +4168,12 @@
     "properties": {},
     "type": "object"
    },
-   "timeline_views": {
+   "timelineViews": {
     "additionalProperties": true,
     "properties": {},
     "type": "object"
    },
-   "trim_shift": {
+   "trimShift": {
     "additionalProperties": true,
     "properties": {
      "inShift": {

@@ -47,7 +47,7 @@ type Props = {
   onShowTransport: (show: boolean) => void
   /** The tool (upstream's `app.ui.tool`): the picture's presses go by it (the graphics tools, the Hand on a magnified picture). */
   tool: string
-  /** The selected graphic's selected layers (the session state's `graphic_layers`): their boxes follow it. */
+  /** The selected graphic's selected layers (the session state's `graphicLayers`): their boxes follow it. */
   graphicLayers: readonly number[]
   /** Why an edit would be refused now (a dialog's preview), or null: a layer drag is refused at its start, said in the status bar. */
   editRefusal: (id: string) => string | null

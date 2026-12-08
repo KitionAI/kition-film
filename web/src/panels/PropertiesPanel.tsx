@@ -54,7 +54,7 @@ export type PropertiesPanelProps = {
   labels: FilmLabels | null
   invoke: Invoke
   phrase: Phrases
-  /** The selected graphic's selected layers (the session state's `graphic_layers`): the Text section styles the first of them that is text. */
+  /** The selected graphic's selected layers (the session state's `graphicLayers`): the Text section styles the first of them that is text. */
   graphicLayers?: readonly number[]
 }
 

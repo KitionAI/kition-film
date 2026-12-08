@@ -57,6 +57,7 @@ pub struct TrimShift {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EditPoint {
     pub clip: ClipId,
     /// The clip's Out edge (else its In edge).

@@ -22,7 +22,7 @@ function routeOf({ ui = createProjectUi(), root = tree, view = { view: { mode: '
   const runs = []
   const query = async (id, params) => {
     if (id === 'project.view.get') return view
-    if (id === 'state.inspect') return { project_selection: [] }
+    if (id === 'state.inspect') return { projectSelection: [] }
     if (id === 'project.items') {
       const bin = params?.bin ?? 1
       const rows = bin === 7 ? [{ item: 10, name: 'Take 1.mov', depth: 0, direct: true }, { item: 11, name: 'Take 2.mov', depth: 0, direct: true }] : [{ item: 5, name: 'Beach.MOV', depth: 0, direct: true }]

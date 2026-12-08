@@ -31,7 +31,7 @@ export type GraphicLayer = {
 
 /** Where new layers go: the selected graphic clip under the playhead, its canvas mapped to sequence pixels by `matrix` (`[a, b, c, d, e, f]`). */
 export type GraphicTarget = { clip: number; matrix: readonly number[] }
-/** The first selected graphic clip (upstream's `selected_graphic`) and its selected layers (`graphic_layers`). */
+/** The first selected graphic clip (upstream's `selected_graphic`) and its selected layers (`graphicLayers`). */
 export type GraphicSelection = { clip: number; layers: number[] }
 export type GraphicLayers = { layers: GraphicLayer[]; target: GraphicTarget | null; selected: GraphicSelection | null }
 

@@ -25,7 +25,7 @@ export type MarkersPanelProps = {
   fps: number
   dropFrame: boolean
   ticksPerSecond: number
-  /** The label names the filter hides (`state.inspect` `hidden_marker_colors`). */
+  /** The label names the filter hides (`state.inspect` `hiddenMarkerColors`). */
   hidden: readonly string[]
   invoke: Invoke
   phrase: Phrases

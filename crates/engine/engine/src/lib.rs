@@ -269,6 +269,7 @@ impl History {
 
 /// Source patching / track targeting (the track header "V1/A1" source buttons + target toggles).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Targeting {
     /// Timeline tracks targeted for navigation / paste / match frame.
     pub targeted: Vec<TrackId>,
@@ -279,6 +280,7 @@ pub struct Targeting {
 
 /// Editing state that commands depend on (not project data, but headless-relevant).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EditorState {
     pub active_sequence: Option<ItemId>,
     /// Playhead per sequence.

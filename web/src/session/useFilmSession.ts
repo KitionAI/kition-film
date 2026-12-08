@@ -34,11 +34,11 @@ export type FilmSessionState = {
   sourcePlayhead: number
   /** The selected edit points (trim mode): a clip's In or Out edge and its trim kind (`trim`, `ripple`, `roll`). */
   editPoints: Array<{ clip: number; out: boolean; kind: string }>
-  /** The selected graphic's selected layers (`graphic_layers`), whose boxes the Program monitor draws. */
+  /** The selected graphic's selected layers (`graphicLayers`), whose boxes the Program monitor draws. */
   graphicLayers: number[]
-  /** The items selected in the Project panel (`project_selection`). */
+  /** The items selected in the Project panel (`projectSelection`). */
   projectSelection: number[]
-  /** The marker colours the Markers panel's filter hides (`hidden_marker_colors`), as label names (`Rose`). */
+  /** The marker colours the Markers panel's filter hides (`hiddenMarkerColors`), as label names (`Rose`). */
   hiddenMarkerColors: string[]
 }
 
@@ -50,33 +50,33 @@ export type FilmLabels = {
 
 type RawState = {
   snapping?: boolean
-  linked_selection?: boolean
-  selection_follows_playhead?: boolean
-  sequences_as_clips?: boolean
-  show_through_edits?: boolean
+  linkedSelection?: boolean
+  selectionFollowsPlayhead?: boolean
+  sequencesAsClips?: boolean
+  showThroughEdits?: boolean
   targeting?: Record<string, unknown>
-  open_sequences?: number[]
-  source_playhead?: number
-  edit_points?: Array<{ clip?: number; out?: boolean; kind?: string }>
-  graphic_layers?: number[]
-  project_selection?: number[]
-  hidden_marker_colors?: string[]
+  openSequences?: number[]
+  sourcePlayhead?: number
+  editPoints?: Array<{ clip?: number; out?: boolean; kind?: string }>
+  graphicLayers?: number[]
+  projectSelection?: number[]
+  hiddenMarkerColors?: string[]
 }
 
 function sessionState(raw: RawState): FilmSessionState {
   return {
     snapping: raw.snapping ?? true,
-    linkedSelection: raw.linked_selection ?? true,
-    selectionFollowsPlayhead: raw.selection_follows_playhead ?? false,
-    sequencesAsClips: raw.sequences_as_clips ?? false,
-    showThroughEdits: raw.show_through_edits ?? false,
+    linkedSelection: raw.linkedSelection ?? true,
+    selectionFollowsPlayhead: raw.selectionFollowsPlayhead ?? false,
+    sequencesAsClips: raw.sequencesAsClips ?? false,
+    showThroughEdits: raw.showThroughEdits ?? false,
     targeting: raw.targeting ?? {},
-    openSequences: raw.open_sequences ?? [],
-    sourcePlayhead: raw.source_playhead ?? 0,
-    editPoints: (raw.edit_points ?? []).map((point) => ({ clip: point.clip ?? 0, out: point.out ?? false, kind: point.kind ?? 'trim' })),
-    graphicLayers: raw.graphic_layers ?? [],
-    projectSelection: raw.project_selection ?? [],
-    hiddenMarkerColors: raw.hidden_marker_colors ?? [],
+    openSequences: raw.openSequences ?? [],
+    sourcePlayhead: raw.sourcePlayhead ?? 0,
+    editPoints: (raw.editPoints ?? []).map((point) => ({ clip: point.clip ?? 0, out: point.out ?? false, kind: point.kind ?? 'trim' })),
+    graphicLayers: raw.graphicLayers ?? [],
+    projectSelection: raw.projectSelection ?? [],
+    hiddenMarkerColors: raw.hiddenMarkerColors ?? [],
   }
 }
 

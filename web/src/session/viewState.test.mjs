@@ -13,7 +13,7 @@ function host() {
   }
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
-const raw = (active, zoom = 1) => ({ active_sequence: active, open_sequences: [active], sequences_as_clips: false, timeline_views: { [active]: { zoom } } })
+const raw = (active, zoom = 1) => ({ activeSequence: active, openSequences: [active], sequencesAsClips: false, timelineViews: { [active]: { zoom } } })
 
 test('the sequence shown is the page, written at once; zoom and scroll wait for the view to rest', async () => {
   const h = host()

@@ -521,7 +521,7 @@ export function sceneOf(film: SceneSource, session: { snapping: boolean; linkedS
   }
 }
 
-/** A selected edit point (the engine's `edit_points`): a clip's In or Out edge and its trim kind. */
+/** A selected edit point (the engine's `editPoints`): a clip's In or Out edge and its trim kind. */
 export type EditPoint = { clip: number; out: boolean; kind: string }
 
 /**

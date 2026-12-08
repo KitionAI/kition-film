@@ -25,6 +25,7 @@ type Run = fn(&mut Session, &Value) -> Result<Value>;
 
 /// The mask selected for on-monitor editing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MaskSel {
     pub clip: ClipId,
     pub effect: usize,

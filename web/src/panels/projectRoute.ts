@@ -82,7 +82,7 @@ export type ProjectRouteDeps = {
   target?: () => string | null
 }
 
-const selectionOf = async (query: ProjectRouteDeps['query']) => (((await query('state.inspect')) as { project_selection?: number[] } | null)?.project_selection ?? [])
+const selectionOf = async (query: ProjectRouteDeps['query']) => (((await query('state.inspect')) as { projectSelection?: number[] } | null)?.projectSelection ?? [])
 
 /**
  * Opens bin `bin` as `how` says, or as Settings ▸ General ▸ Bins says for a double-click with

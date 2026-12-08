@@ -324,7 +324,7 @@ try {
   await kit.getByTestId('film-effects-menu-default').click()
   const defaultOf = async () => {
     const state = await frame.evaluate(() => window.filmPreview.run('state.inspect', {}))
-    return (typeof state === 'string' ? JSON.parse(state) : state)?.default_video_transition
+    return (typeof state === 'string' ? JSON.parse(state) : state)?.defaultVideoTransition
   }
   assert.ok(await until(async () => (await defaultOf()) === 'dip_to_black'), `Set Selected as Default Transition: ${await defaultOf()}`)
 

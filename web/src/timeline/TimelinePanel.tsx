@@ -108,11 +108,11 @@ export type TimelinePanelProps = {
 
 /** The source patching and targeting of the active sequence (`Session::targeting`: V1 and A1 patched and every track targeted until changed). */
 function targetingOf(film: FilmInfo, session: FilmSessionState | null) {
-  const raw = film.activeSequence != null ? (session?.targeting[String(film.activeSequence)] as { targeted?: number[]; video_dest?: number | null; audio_dest?: number | null } | undefined) : undefined
+  const raw = film.activeSequence != null ? (session?.targeting[String(film.activeSequence)] as { targeted?: number[]; videoDest?: number | null; audioDest?: number | null } | undefined) : undefined
   const video = film.tracks.filter((track) => track.kind === 'video')
   const audio = film.tracks.filter((track) => track.kind === 'audio')
   if (!raw) return { targeted: new Set(film.tracks.map((track) => track.id)), videoDest: video.at(-1)?.id ?? null, audioDest: audio[0]?.id ?? null }
-  return { targeted: new Set(raw.targeted ?? []), videoDest: raw.video_dest ?? null, audioDest: raw.audio_dest ?? null }
+  return { targeted: new Set(raw.targeted ?? []), videoDest: raw.videoDest ?? null, audioDest: raw.audioDest ?? null }
 }
 
 /** A toolbar button the host may hide or disable (upstream's 28 px toggles, "on" filled). */

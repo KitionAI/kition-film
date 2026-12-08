@@ -1280,19 +1280,19 @@ try {
     const cards = () => kit.locator('[data-testid^="film-project-item-"]').evaluateAll((items) => items.map((item) => Number(item.getAttribute('data-testid').slice('film-project-item-'.length))))
     const shownCards = await cards()
     await kit.locator(`[data-testid="film-project-item-${shownCards[0]}"]`).click()
-    await until(async () => JSON.stringify((await sessionNow()).project_selection) === JSON.stringify([shownCards[0]]), 30)
+    await until(async () => JSON.stringify((await sessionNow()).projectSelection) === JSON.stringify([shownCards[0]]), 30)
     await page.keyboard.press('End')
-    const ended = await until(async () => JSON.stringify((await sessionNow()).project_selection) === JSON.stringify([shownCards.at(-1)]), 30)
+    const ended = await until(async () => JSON.stringify((await sessionNow()).projectSelection) === JSON.stringify([shownCards.at(-1)]), 30)
     // In the Icon view Up is a row of cards up (upstream's `icon_columns`), Left one card.
     await page.keyboard.press('Shift+ArrowLeft')
-    const extendedLeft = await until(async () => JSON.stringify((await sessionNow()).project_selection) === JSON.stringify([shownCards.at(-1), shownCards.at(-2)]), 30)
+    const extendedLeft = await until(async () => JSON.stringify((await sessionNow()).projectSelection) === JSON.stringify([shownCards.at(-1), shownCards.at(-2)]), 30)
     await page.keyboard.press('End')
-    await until(async () => JSON.stringify((await sessionNow()).project_selection) === JSON.stringify([shownCards.at(-1)]), 30)
+    await until(async () => JSON.stringify((await sessionNow()).projectSelection) === JSON.stringify([shownCards.at(-1)]), 30)
     await page.keyboard.press('Shift+ArrowUp')
     // From the last card back to the card a row above it (the first, when they fit one row), the anchor first.
     const spanUp = (selection) => selection.length >= 2 && selection[0] === shownCards.at(-1) && selection.every((id, k) => id === shownCards[shownCards.length - 1 - k])
-    const extended = await until(async () => spanUp((await sessionNow()).project_selection), 30)
-    step('with the Project panel focused, End selects the last item, Shift+Left and Shift+Up extend the selection', shownCards.length >= 2 && ended && extendedLeft && extended, JSON.stringify({ shownCards, ended, extendedLeft, extended, selection: (await sessionNow()).project_selection }))
+    const extended = await until(async () => spanUp((await sessionNow()).projectSelection), 30)
+    step('with the Project panel focused, End selects the last item, Shift+Left and Shift+Up extend the selection', shownCards.length >= 2 && ended && extendedLeft && extended, JSON.stringify({ shownCards, ended, extendedLeft, extended, selection: (await sessionNow()).projectSelection }))
     // Hover Scrub, then I: the hovered item's In is set at the hovered time (project.setMarks), not the sequence's.
     const iconRowsNow = (await personRun([{ command: 'project.items', params: { order: 'icon' } }])).completed[0].result.rows
     const scrubbed = iconRowsNow.find((row) => row.kind === 'media' && row.hasVideo && row.direct && row.item !== imported)?.item ?? shownCards[0]
@@ -1455,7 +1455,7 @@ try {
   step('Tab reaches the V1 lock and Space locks the track, without playing', tabbedTo === 'film-track-V1-lock' && keyLocked && keyUnlocked && stayed && lockLabel === `${zh('Toggle Track Lock')}, V1`, JSON.stringify({ tabbedTo, keyLocked, keyUnlocked, stayed, lockLabel }))
   // Upstream checks neither menu row; the toolbar follows the session state whichever changed it.
   const toggleProblems = []
-  for (const [button, key, command] of [['film-timeline-snap', 'snapping', 'sequence.snap'], ['film-timeline-linked', 'linked_selection', 'sequence.linkedSelection']]) {
+  for (const [button, key, command] of [['film-timeline-snap', 'snapping', 'sequence.snap'], ['film-timeline-linked', 'linkedSelection', 'sequence.linkedSelection']]) {
     const before = (await sessionState())[key]
     await kit.getByTestId(button).click()
     if (!(await until(async () => (await sessionState())[key] === !before))) toggleProblems.push(`${key}: the toolbar did not change it`)
@@ -2048,7 +2048,7 @@ try {
     step('a Vertical Type click makes vertical point text, typed into in place', verticalField && verticalMade, JSON.stringify({ verticalField, verticalMade }))
     // Selection: a click selects a layer (its box drawn), a click on empty picture drops the
     // selected layers (the clip stays selected), and a double-click on text edits it.
-    const graphicLayersNow = async () => (await person([{ command: 'state.inspect', params: {} }])).completed[0].result?.graphic_layers ?? null
+    const graphicLayersNow = async () => (await person([{ command: 'state.inspect', params: {} }])).completed[0].result?.graphicLayers ?? null
     const layersList = (await graphicList(text.clip)).layers
     const rectangleIndex = layersList.findIndex((layer) => layer.kind === 'Rectangle')
     await slot('Selection').click()
@@ -2496,7 +2496,7 @@ try {
     await pressKey('V')
     const trimBox = await box(A.clip)
     const out = { x: trimBox.x + trimBox.width - 3, y: trimBox.y + trimBox.height / 2 }
-    const editPoints = async () => (await person([{ command: 'state.inspect', params: {} }])).completed[0].result.edit_points ?? []
+    const editPoints = async () => (await person([{ command: 'state.inspect', params: {} }])).completed[0].result.editPoints ?? []
     // Held still 0.9 s, past the 0.8 s click time, the press is a drag that goes nowhere: nothing is sent, no edit point.
     const heldPointsBefore = JSON.stringify(await editPoints())
     const heldFrom = await revision()
@@ -3934,7 +3934,7 @@ try {
       }
       const itemsOf = (node) => [...(node?.item != null ? [node] : []), ...(node?.children ?? []).flatMap(itemsOf)]
       const sessionState = async () => (await person([{ command: 'state.inspect', params: {} }])).completed[0].result
-      const projectSelection = async () => JSON.stringify((await sessionState())?.project_selection ?? [])
+      const projectSelection = async () => JSON.stringify((await sessionState())?.projectSelection ?? [])
       const previewInspect = () => kitFrame().evaluate(() => window.filmPreview.inspect())
       const previewDiff = () => kitFrame().evaluate(() => window.filmPreview.diff())
       const closeDialog = async () => {
@@ -4980,8 +4980,8 @@ try {
       const [A, B, C] = cards.filter((card) => card.stack == null)
       const canvasBox = await settledBox(canvas)
       await page.mouse.click(canvasBox.x + B.x + B.size / 2, canvasBox.y + B.y + (B.size * 9) / 32)
-      const hit = await until(async () => JSON.stringify((await sessionNow()).project_selection) === JSON.stringify([B.item]), 50)
-      step("the Freeform View button shows the bin's cards where the engine's layout puts them, and a click at a card's place selects it", shown && (await viewNow())?.view?.mode === 'freeform' && cards.length >= 3 && placesWrong.length === 0 && hit, JSON.stringify({ shown, cards: cards.length, placesWrong: placesWrong.slice(0, 2), hit, selection: (await sessionNow()).project_selection }))
+      const hit = await until(async () => JSON.stringify((await sessionNow()).projectSelection) === JSON.stringify([B.item]), 50)
+      step("the Freeform View button shows the bin's cards where the engine's layout puts them, and a click at a card's place selects it", shown && (await viewNow())?.view?.mode === 'freeform' && cards.length >= 3 && placesWrong.length === 0 && hit, JSON.stringify({ shown, cards: cards.length, placesWrong: placesWrong.slice(0, 2), hit, selection: (await sessionNow()).projectSelection }))
 
       // A card dragged in the panel: one move, one history step, drawn where it was dropped.
       const stepsBefore = await history()
@@ -5056,7 +5056,7 @@ try {
       // Two cards stacked from the card menu: the stack's first card shows ×2.
       await kit.getByTestId(`film-project-item-${A.item}`).click({ position: { x: 20, y: 20 } })
       await kit.getByTestId(`film-project-item-${B.item}`).click({ position: { x: 20, y: 20 }, modifiers: ['Shift'] })
-      await until(async () => ((await sessionNow()).project_selection ?? []).length === 2, 50)
+      await until(async () => ((await sessionNow()).projectSelection ?? []).length === 2, 50)
       await kit.getByTestId(`film-project-item-${B.item}`).click({ position: { x: 20, y: 20 }, button: 'right' })
       await kit.getByTestId('film-project-card-menu').waitFor({ timeout: 5000 })
       await checkIds()
@@ -5274,11 +5274,11 @@ try {
       {
         const own = await iconItems({ bin })
         await windowOf(id).getByTestId(`film-project-item-${own[0]}`).click({ position: { x: 10, y: 10 } })
-        await until(async () => JSON.stringify((await sessionNow()).project_selection) === JSON.stringify([own[0]]), 30)
+        await until(async () => JSON.stringify((await sessionNow()).projectSelection) === JSON.stringify([own[0]]), 30)
         const focused = (await windowOf(id).getAttribute('data-focused')) === 'true'
         await page.keyboard.press('End')
-        const ended = await until(async () => JSON.stringify((await sessionNow()).project_selection) === JSON.stringify([own.at(-1)]), 30)
-        step("a click in a floating bin window focuses it, and its keys act on it: End selects its bin's last item", own.length === 2 && focused && ended, JSON.stringify({ own, focused, selection: (await sessionNow()).project_selection }))
+        const ended = await until(async () => JSON.stringify((await sessionNow()).projectSelection) === JSON.stringify([own.at(-1)]), 30)
+        step("a click in a floating bin window focuses it, and its keys act on it: End selects its bin's last item", own.length === 2 && focused && ended, JSON.stringify({ own, focused, selection: (await sessionNow()).projectSelection }))
       }
 
       // Window ▸ New Project Panel: the project's root in a window of its own, titled "Project: Sample".
@@ -5348,8 +5348,8 @@ try {
         const keysBack = await until(async () => kitFrame().evaluate(() => document.hasFocus() && document.activeElement?.closest('.kui-app') != null), 30)
         const mainItems = await iconItems({})
         await page.keyboard.press('Home')
-        const homed = await until(async () => JSON.stringify((await sessionNow()).project_selection) === JSON.stringify([mainItems[0]]), 30)
-        step('closing the focused window focuses the Project panel, whose keys act again (Home selects its first item)', focusedRoot && closed && panelFocused && keysBack && homed && (await windows.count()) === 1, JSON.stringify({ focusedRoot, closed, panelFocused, keysBack, homed, mainFirst: mainItems[0], selection: (await sessionNow()).project_selection }))
+        const homed = await until(async () => JSON.stringify((await sessionNow()).projectSelection) === JSON.stringify([mainItems[0]]), 30)
+        step('closing the focused window focuses the Project panel, whose keys act again (Home selects its first item)', focusedRoot && closed && panelFocused && keysBack && homed && (await windows.count()) === 1, JSON.stringify({ focusedRoot, closed, panelFocused, keysBack, homed, mainFirst: mainItems[0], selection: (await sessionNow()).projectSelection }))
       }
 
       // Escape in a window's search field: the window keeps focus (and so the keys).
@@ -5562,7 +5562,7 @@ try {
       const first = kit.locator('[data-testid="film-project"] [data-testid^="film-project-item-"]').first()
       await first.waitFor({ timeout: 10000 })
       const findText = ((await first.locator('.film-project-text').first().textContent()) ?? '').trim()
-      const stateBefore = JSON.stringify((await person([{ command: 'state.inspect', params: {} }])).completed[0].result?.project_selection ?? [])
+      const stateBefore = JSON.stringify((await person([{ command: 'state.inspect', params: {} }])).completed[0].result?.projectSelection ?? [])
       let shown = null
       const result = await previewThenCancel({
         open: openFake({ id: 'project.find', family: 'find', title: 'Find', prefix: 'find', preview: ['selection'], draft: { scope: 'project', text: findText } }),
@@ -5575,7 +5575,7 @@ try {
             result: (await previewState()).result,
             highlighted: await kit.locator('[data-testid="film-project"] [data-preview-selected]').evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid'))),
             selected: await kit.locator('[data-testid="film-project"] [aria-selected="true"][data-testid^="film-project-item-"]').count(),
-            real: JSON.stringify((await person([{ command: 'state.inspect', params: {} }])).completed[0].result?.project_selection ?? []),
+            real: JSON.stringify((await person([{ command: 'state.inspect', params: {} }])).completed[0].result?.projectSelection ?? []),
           }
           return drawn && shown.selected === 0 && shown.real === stateBefore
         },
@@ -5877,7 +5877,7 @@ try {
     const shownItem = kit.locator('[data-testid^="film-project-item-"]').first()
     const infoItem = Number((await shownItem.getAttribute('data-testid', { timeout: 10000 })).slice('film-project-item-'.length))
     await shownItem.click()
-    await until(async () => JSON.stringify((await person([{ command: 'state.inspect', params: {} }])).completed[0].result.project_selection) === JSON.stringify([infoItem]))
+    await until(async () => JSON.stringify((await person([{ command: 'state.inspect', params: {} }])).completed[0].result.projectSelection) === JSON.stringify([infoItem]))
     await kit.getByTestId('film-menu-Window').click()
     await kit.getByTestId('film-control-window.panel.Info').click()
     const listedDuration = (await person([{ command: 'project.items', params: { recursive: true } }])).completed[0].result.rows.find((row) => row.item === infoItem)?.info?.mediaDuration

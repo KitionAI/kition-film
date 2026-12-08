@@ -530,6 +530,7 @@ fn delete_search_bin(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The last Find: Find Next walks its results.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FindState {
     /// `project` or `timeline`.
     pub scope: String,
