@@ -9,7 +9,7 @@
 //!             { "command": "timeline.place", "params": { "item": "$matte.item", "track": "V1" } }],
 //!   "save": "/abs/out/x.kfilm",
 //!   "renders": [{ "file": "/abs/out/thumb.png", "max": 640, "area": null,
-//!                 "steps": [{ "command": "playhead.set", "params": { "seconds": 1 } }] }],
+//!                 "steps": [{ "command": "playhead.set", "params": { "time": { "seconds": 1 } } }] }],
 //!   "frames": { "dir": "/abs/frames", "seek": "playhead.set", "from": 0, "to": 3, "fps": 10, "max": 320 },
 //!   "inspect": "/abs/out/inspect.json" }
 //! ```

@@ -32,7 +32,7 @@ async fn font_profile_subpaths_ignore_other_families() {
         );
     }
     let (_, basis) = f.inspect().await;
-    f.colleague(&[("graphics.set", json!({"clip":clips[1],"layer":0,"props":{"font":"Elsewhere"}}))]);
+    f.colleague(&[("graphics.set", json!({"clip":clips[1],"layer":0,"props":{"fontFamily":"Elsewhere"}}))]);
     f.ok("run", json!({"basis":basis,"steps":[{"command":"file.replaceFonts","params":{"from":"Inter","to":"Serif"}}]})).await;
     f.shutdown().await;
 }

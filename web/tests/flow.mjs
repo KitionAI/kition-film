@@ -922,7 +922,7 @@ try {
         return 0
       }
       // Program ▸ Red: the bars' red channel in grey, from a reduced copy drawn over the canvas.
-      await personRun([{ command: 'playhead.set', params: { seconds: 0.5 } }])
+      await personRun([{ command: 'playhead.set', params: { time: { seconds: 0.5 } } }])
       await until(async () => (await tones(programCanvas)).coloured > 20)
       const composite = await tones(programCanvas)
       await chooseWrench('program', 'display-red', true)
@@ -957,7 +957,7 @@ try {
       const back = await until(async () => (await kit.getByTestId('film-program-channel').count()) === 0 && (await kit.getByTestId('film-program-mode').count()) === 0)
       step('Composite Video takes the channel picture away', back)
       // Comparison View: the reference on the left, the current picture on the right; ◀ and ▶ step the reference one frame, Set takes the playhead.
-      await personRun([{ command: 'playhead.set', params: { seconds: 1 } }])
+      await personRun([{ command: 'playhead.set', params: { time: { seconds: 1 } } }])
       await until(async () => Math.abs((await seconds()) - 1) < 0.05)
       const enteredAt = (await details()).playhead
       // Magnified to 200% first: the Comparison View fits both pictures, and leaving it magnifies again.
@@ -982,7 +982,7 @@ try {
       await kit.getByTestId('film-program-compare-next').click()
       await kit.getByTestId('film-program-compare-next').click()
       const stepOn = await until(async () => (await reference()) === entered + frame && (await drawnAt()) === snap(entered + frame))
-      await personRun([{ command: 'playhead.set', params: { seconds: 2 } }])
+      await personRun([{ command: 'playhead.set', params: { time: { seconds: 2 } } }])
       await until(async () => Math.abs((await seconds()) - 2) < 0.05)
       const playheadNow = (await details()).playhead
       await kit.getByTestId('film-program-compare-set').click()
@@ -1066,7 +1066,7 @@ try {
   await page.keyboard.press('Escape')
   // Import… is KitCommon's row of the File menu (CM-S1), `command:file.import`, which Film's own import serves.
   step('File draws no row a browser hides', fileRows.includes('command:file.import') && !fileRows.some((id) => /file\.(save|open|close|newProject|revert)$/.test(id)), JSON.stringify(fileRows.slice(0, 12)))
-  await personRun([{ command: 'marker.clearInOut', params: {} }, { command: 'playhead.set', params: { seconds: 1 } }])
+  await personRun([{ command: 'marker.clearInOut', params: {} }, { command: 'playhead.set', params: { time: { seconds: 1 } } }])
   await until(async () => (await details()).sequence.markIn == null)
   await kit.getByTestId('film-menu-Markers').click()
   await kit.getByTestId('film-cmd-marker.markIn').click()
@@ -1410,7 +1410,7 @@ try {
     return name ? { name, size: window.devHost.files.get(name).bytes.byteLength } : null
   })
   step('exports an MP4 next to the project', movie && movie.size > 1000, JSON.stringify(movie))
-  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { seconds: 0 } }, { command: 'sequence.addEdit', params: { time: 127008000000 } }], false))
+  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { time: { seconds: 0 } } }, { command: 'sequence.addEdit', params: { time: 127008000000 } }], false))
   await until(async () => (await page.evaluate(() => window.devHost.changes.at(-1)?.by)) === 'agent')
   step('the agent edits the live project', run.completed.some((item) => item.changed) && (await page.evaluate(() => window.devHost.changes.at(-1).by)) === 'agent')
   await kit.getByTestId('film-save').click()
@@ -1646,7 +1646,7 @@ try {
     await kit.getByTestId('film-program-zoom-fit').click()
     await until(async () => (await kit.getByTestId('film-program-zoom').textContent()) === zh('Fit'))
     await person([
-      { command: 'playhead.set', params: { seconds: 0.5 } },
+      { command: 'playhead.set', params: { time: { seconds: 0.5 } } },
       { command: 'timeline.select', params: { clips: [] } },
     ])
     const tracksBefore = await videoTracks()
@@ -2223,7 +2223,7 @@ try {
       // An unselected paragraph box that hides text moves with one Selection drag, as upstream: the
       // press reads it unselected (its overflow not laid out), the drag selects it, and the release
       // still finds it where it was.
-      const madeHiding = (await person([{ command: 'graphics.newText', params: { text: 'Words that a small box cannot hold at all', clip: text.clip, position: [Math.round(W * 0.06), Math.round(H * 0.78)], box: [Math.round(W * 0.12), Math.round(H * 0.06)], fontSize: Math.round(H * 0.05) } }])).completed[0].result
+      const madeHiding = (await person([{ command: 'graphics.newText', params: { text: 'Words that a small box cannot hold at all', clip: text.clip, frame: { x: Math.round(W * 0.06), y: Math.round(H * 0.78), width: Math.round(W * 0.12), height: Math.round(H * 0.06) }, fontSize: Math.round(H * 0.05) } }])).completed[0].result
       await person([{ command: 'graphics.selectLayer', params: { clip: text.clip, layers: [rectangleIndex] } }])
       await until(async () => JSON.stringify(await graphicLayersNow()) === JSON.stringify([rectangleIndex]))
       const hiding = await layerOf((layer) => layer.layer === madeHiding.layer)
@@ -2403,7 +2403,7 @@ try {
       { command: 'timeline.select', params: { clips: all } },
       { command: 'edit.delete', params: {} },
       { command: 'marker.clearInOut', params: {} },
-      { command: 'playhead.set', params: { seconds: 0 } },
+      { command: 'playhead.set', params: { time: { seconds: 0 } } },
       { command: 'timeline.place', params: { item: media.item, track: 'V1', audioTrack: 'A1', time: 0, sourceIn: piece, duration: piece } },
       { command: 'timeline.place', params: { item: media.item, track: 'V1', audioTrack: 'A1', time: piece, sourceIn: piece * 2, duration: piece } },
       { command: 'timeline.select', params: { clips: [] } },
@@ -2536,7 +2536,7 @@ try {
     // I and O around A, then ; lifts (B keeps its place: the sequence keeps its length) and ' extracts (it shrinks).
     await pressKey('V')
     const duration = (await seq()).duration
-    await person([{ command: 'playhead.set', params: { seconds: 0 } }])
+    await person([{ command: 'playhead.set', params: { time: { seconds: 0 } } }])
     await until(async () => (await details()).playhead === 0)
     await edited(() => pressKey('I'), async () => (await seq()).markIn === 0)
     await person([{ command: 'playhead.set', params: { frame: Math.round((A.start + A.duration) / frameTicks) - 1 } }])
@@ -4066,7 +4066,7 @@ try {
       // Automate to Sequence… from the Project panel's footer with two items selected: both are
       // placed on the Timeline as added clips (dashed), at the playhead.
       if (bars != null && tone != null) {
-        await person([{ command: 'project.select', params: { items: [bars, tone] } }, { command: 'playhead.set', params: { seconds: 0 } }])
+        await person([{ command: 'project.select', params: { items: [bars, tone] } }, { command: 'playhead.set', params: { time: { seconds: 0 } } }])
         // The whole sequence in view (\\, Zoom to Sequence), so the placed clips are drawn.
         await kit.locator('.kui-app').focus()
         await page.keyboard.press('\\')
@@ -6179,7 +6179,7 @@ try {
       await kit.locator('.kui-app').focus()
     }
     await focusTimeline()
-    await person([{ command: 'playhead.set', params: { seconds: 0.5 } }, { command: 'timeline.select', params: { clips: [] } }])
+    await person([{ command: 'playhead.set', params: { time: { seconds: 0.5 } } }, { command: 'timeline.select', params: { clips: [] } }])
     const keyed = {}
     await page.keyboard.press('End')
     keyed.end = await until(async () => (await details()).playhead > 0 && (await details()).playhead >= ((await details()).sequence.duration ?? 0) - 254016000000, 40)
@@ -6243,7 +6243,7 @@ try {
     const thumbsBack = await until(async () => (await thumbs()) > 0, 40)
     step("the Timeline panel menu's Video Thumbnails hides and shows the thumbnails", thumbsOn && thumbsOff && thumbsBack, JSON.stringify({ thumbsOn, thumbsOff, thumbsBack }))
     // Begin Text Editing (Cmd+Alt+'): the graphic's text layer opens in the Program monitor with its whole text selected.
-    const made = await person([{ command: 'graphics.newText', params: { text: 'Title', duration: { seconds: 2 }, time: 0 } }, { command: 'playhead.set', params: { seconds: 0.5 } }])
+    const made = await person([{ command: 'graphics.newText', params: { text: 'Title', duration: { seconds: 2 }, time: 0 } }, { command: 'playhead.set', params: { time: { seconds: 0.5 } } }])
     const textClip = made.completed[0].result?.clip
     await person([{ command: 'timeline.select', params: { clips: [textClip] } }])
     await kit.locator('.kui-app').focus()
@@ -6254,7 +6254,7 @@ try {
     await page.keyboard.press('Escape')
     await kit.locator('.kui-app').focus()
     // Past the graphic's end the layer is selected, and the status bar says the picture does not show it.
-    await person([{ command: 'playhead.set', params: { seconds: 5 } }, { command: 'timeline.select', params: { clips: [textClip] } }])
+    await person([{ command: 'playhead.set', params: { time: { seconds: 5 } } }, { command: 'timeline.select', params: { clips: [textClip] } }])
     await kit.locator('.kui-app').focus()
     await page.keyboard.press("ControlOrMeta+Alt+'")
     const notShown = await until(async () => ((text) => text.includes(zt('textNotShown')))((await kit.getByTestId('film-message').textContent({ timeout: 200 }).catch(() => '')) ?? ''), 40)

@@ -357,7 +357,7 @@ fn source_split_points_make_l_and_j_cuts() {
     let (mut s, bars) = fresh();
     s.execute("source.open", json!({"item": bars})).unwrap();
     let r = s.sequence_rate();
-    s.execute("project.setMarks", json!({"item": bars, "in": r.tick_of(48).0, "out": r.tick_of(95).0})).unwrap();
+    s.execute("project.setMarks", json!({"item": bars, "markIn": r.tick_of(48).0, "markOut": r.tick_of(95).0})).unwrap();
     // J-cut: audio starts 12 frames before the picture
     s.execute("marker.markSplitAudioIn", json!({"target": "source", "time": r.tick_of(36).0})).unwrap();
     assert_eq!(s.project.item(ItemId(bars)).unwrap().split.audio_in, Some(r.tick_of(36)));
@@ -431,7 +431,7 @@ fn ripple_sequence_markers_follow_ripple_edits() {
     let item = s.active_sequence().unwrap().video_tracks[0].items[0].item;
     s.execute("source.open", json!({"item": item.0})).unwrap();
     let r = s.sequence_rate();
-    s.execute("project.setMarks", json!({"item": item.0, "in": r.tick_of(0).0, "out": r.tick_of(11).0})).unwrap();
+    s.execute("project.setMarks", json!({"item": item.0, "markIn": r.tick_of(0).0, "markOut": r.tick_of(11).0})).unwrap();
     s.execute("marker.clearInOut", json!({})).unwrap();
     s.execute("playhead.set", json!({"frame": 100})).unwrap();
     s.execute("source.insert", json!({})).unwrap();

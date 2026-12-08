@@ -67,7 +67,7 @@ fn source_insert_three_point() {
         .unwrap();
     s.execute("source.open", json!({"item": item.0})).unwrap();
     let r = s.sequence_rate();
-    s.execute("project.setMarks", json!({"item": item.0, "in": r.tick_of(24).0, "out": r.tick_of(47).0})).unwrap();
+    s.execute("project.setMarks", json!({"item": item.0, "markIn": r.tick_of(24).0, "markOut": r.tick_of(47).0})).unwrap();
     s.execute("playhead.set", json!({"frame": 0})).unwrap();
     let dur0 = s.active_sequence().unwrap().duration();
     s.execute("source.insert", json!({})).unwrap();

@@ -100,7 +100,7 @@ async fn program_mark_assignment_holds_its_field_but_not_other_markers() {
             if related { "marker.markIn" } else { "marker.add" },
             if related { json!({"time":{ "seconds": 0.5 }}) } else { json!({"time":{ "seconds": 0.5 },"name":"Other"}) },
         )]);
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"marker.markIn","params":{"seconds":2.5}}]})).await;
+        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"marker.markIn","params":{"time":{"seconds":2.5}}}]})).await;
         if related {
             assert_eq!(result.expect_err("same-field mark assignment")["error"]["code"], "conflict");
         } else {

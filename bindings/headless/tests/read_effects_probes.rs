@@ -139,7 +139,7 @@ async fn font_replacement_holds_matching_fonts_but_not_graphic_text() {
             .unwrap();
         let (_, basis) = f.inspect().await;
         f.colleague(&[if related {
-            ("graphics.set", json!({"clip":clip,"layer":0,"props":{"font":"Other"}}))
+            ("graphics.set", json!({"clip":clip,"layer":0,"props":{"fontFamily":"Other"}}))
         } else {
             ("graphics.setText", json!({"clip":clip,"layer":0,"text":"Unrelated"}))
         }]);

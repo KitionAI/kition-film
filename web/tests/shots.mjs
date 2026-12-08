@@ -51,7 +51,7 @@ async function monitorsOpen(page, kit) {
       [
         { command: 'source.open', params: { item } },
         { command: 'project.setMarks', params: { item, markIn: 254016000000, markOut: 3 * 254016000000 } },
-        { command: 'source.setPlayhead', params: { seconds: 2 } },
+        { command: 'source.setPlayhead', params: { time: { seconds: 2 } } },
       ],
       false,
     )

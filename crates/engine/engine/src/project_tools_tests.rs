@@ -359,7 +359,7 @@ fn automate_to_sequence_places_clips_with_overlap_and_transitions() {
     let ids: Vec<ItemId> = names.iter().map(|n| item_named(&s, n)).collect();
     // short In/Out ranges: 3 s each
     for id in &ids {
-        s.execute("project.setMarks", json!({"item": id.0, "in": 0, "out": rate.tick_of(71).0})).unwrap();
+        s.execute("project.setMarks", json!({"item": id.0, "markIn": 0, "markOut": rate.tick_of(71).0})).unwrap();
     }
     s.execute("project.select", json!({"items": ids.iter().map(|i| i.0).collect::<Vec<_>>()})).unwrap();
     assert!(s.is_enabled("clip.automateToSequence"));

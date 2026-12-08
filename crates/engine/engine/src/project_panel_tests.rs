@@ -341,7 +341,7 @@ fn items_carry_what_the_icon_view_and_preview_area_draw() {
     let ids = media(&s);
     let bin = bin_of(&s, ids[0]);
     // every row says what the card draws: kind, duration, streams, marks, poster frame, the Preview Area's lines
-    s.execute("project.setMarks", json!({"item": ids[0].0, "in": 0, "out": TICKS_PER_SECOND})).unwrap();
+    s.execute("project.setMarks", json!({"item": ids[0].0, "markIn": 0, "markOut": TICKS_PER_SECOND})).unwrap();
     let rows = s.execute("project.items", json!({"bin": bin})).unwrap();
     let row = rows["rows"].as_array().unwrap().iter().find(|r| r["item"] == json!(ids[0].0)).unwrap().clone();
     let it = s.project.item(ids[0]).unwrap();
@@ -405,7 +405,7 @@ fn the_offline_badge_names_missing_media_as_upstream() {
     // a subclip shows its parent's state
     s.execute("source.open", json!({"item": ids[0].0})).unwrap();
     let frame = s.project.item(ids[0]).unwrap().frame_rate().frame_duration().0;
-    s.execute("project.setMarks", json!({"item": ids[0].0, "in": 0, "out": frame * 4})).unwrap();
+    s.execute("project.setMarks", json!({"item": ids[0].0, "markIn": 0, "markOut": frame * 4})).unwrap();
     let sub = ItemId(s.execute("clip.makeSubclip", json!({})).unwrap()["item"].as_u64().unwrap());
     let rows = s.execute("project.items", json!({"order": "icon"})).unwrap();
     let sub_row = rows["rows"].as_array().unwrap().iter().find(|r| r["item"] == json!(sub.0)).unwrap().clone();
@@ -470,7 +470,7 @@ fn a_media_row_stamp_follows_its_file_offline_state_and_proxy() {
     // a subclip follows its parent; a sequence keeps its own stamp
     s.execute("source.open", json!({"item": ids[0].0})).unwrap();
     let frame = s.project.item(ids[0]).unwrap().frame_rate().frame_duration().0;
-    s.execute("project.setMarks", json!({"item": ids[0].0, "in": 0, "out": frame * 4})).unwrap();
+    s.execute("project.setMarks", json!({"item": ids[0].0, "markIn": 0, "markOut": frame * 4})).unwrap();
     let sub = ItemId(s.execute("clip.makeSubclip", json!({})).unwrap()["item"].as_u64().unwrap());
     let parent = (row(&mut s, ids[0]), inspected(&s, ids[0]));
     assert_eq!((row(&mut s, sub), inspected(&s, sub)), parent);
