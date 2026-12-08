@@ -337,13 +337,12 @@ impl AudioMixing {
         v
     }
 
-    /// A setting by dotted key (`repair.noise.amount`, `clarity.eqPreset`…; snake_case is
-    /// accepted too).
+    /// A setting by dotted key of its stored members (`repair.noise.amount`, `clarity.eqPreset`…).
     pub fn get(&self, key: &str) -> Option<Value> {
         let v = self.settings_value();
         let mut cur = &v;
         for part in key.split('.') {
-            cur = cur.get(camel(part).as_str())?;
+            cur = cur.get(part)?;
         }
         Some(cur.clone())
     }
@@ -351,7 +350,7 @@ impl AudioMixing {
     /// Set one setting by dotted key. Values are validated and clamped; the type cannot be changed
     /// here (use a type assignment, which resets the settings).
     pub fn set(&mut self, key: &str, value: &Value) -> Result<(), String> {
-        let parts: Vec<String> = key.split('.').map(camel).collect();
+        let parts: Vec<String> = key.split('.').map(str::to_owned).collect();
         if parts.first().map(String::as_str) == Some("kind") {
             return Err("the audio type is changed with audioMixing.setType".into());
         }
@@ -527,23 +526,6 @@ impl AudioMixing {
         }
         out
     }
-}
-
-/// A key part in lower camelCase (`eq_preset` and `eqPreset` are both `eqPreset`).
-fn camel(s: &str) -> String {
-    let mut o = String::with_capacity(s.len());
-    let mut upper = false;
-    for c in s.chars() {
-        if c == '_' {
-            upper = true;
-        } else if upper {
-            o.push(c.to_ascii_uppercase());
-            upper = false;
-        } else {
-            o.push(c);
-        }
-    }
-    o
 }
 
 fn type_name(v: &Value) -> &'static str {

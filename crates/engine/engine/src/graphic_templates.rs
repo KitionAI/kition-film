@@ -1045,7 +1045,7 @@ pub fn fonts_used(s: &Session) -> Vec<(String, String, usize)> {
         let (fam, st) = (text_of(e, "font"), text_of(e, "font_style"));
         add(if fam.is_empty() { "Inter".into() } else { fam.clone() }, if st.is_empty() { "Regular".into() } else { st.clone() });
         for r in e.layer.as_ref().map(|x| x.runs.clone()).unwrap_or_default() {
-            if r.style.font.is_some() || r.style.font_style.is_some() {
+            if r.style.font_family.is_some() || r.style.font_style.is_some() {
                 add(r.style.font_family.clone().unwrap_or_else(|| fam.clone()), r.style.font_style.clone().unwrap_or_else(|| st.clone()));
             }
         }
@@ -1095,8 +1095,8 @@ fn replace_fonts(s: &mut Session, p: &Value) -> Result<Value> {
                 for r in &mut x.runs {
                     let rf = r.style.font_family.clone().unwrap_or_else(|| fam.clone());
                     let rs = r.style.font_style.clone().unwrap_or_else(|| st.clone());
-                    if r.style.font.is_some() && matches(&rf, &rs) {
-                        r.style.font = Some(to.clone());
+                    if r.style.font_family.is_some() && matches(&rf, &rs) {
+                        r.style.font_family = Some(to.clone());
                         if let Some(ts) = &to_style {
                             r.style.font_style = Some(ts.clone());
                         }

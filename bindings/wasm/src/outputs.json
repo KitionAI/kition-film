@@ -1616,8 +1616,9 @@
      "approximateFrames": {
       "type": "integer"
      },
-     "cacheBudgetMB": {
-      "type": "number"
+     "cacheBudget": {
+      "type": "integer",
+      "unit": "byte"
      },
      "cacheHitRate": {
       "type": "number"
@@ -1625,8 +1626,9 @@
      "cacheHits": {
       "type": "integer"
      },
-     "cacheMB": {
-      "type": "number"
+     "cacheSize": {
+      "type": "integer",
+      "unit": "byte"
      },
      "cacheMisses": {
       "type": "integer"
@@ -1681,8 +1683,9 @@
      "liveDecoders": {
       "type": "integer"
      },
-     "planePoolMB": {
-      "type": "number"
+     "planePoolSize": {
+      "type": "integer",
+      "unit": "byte"
      },
      "planesReused": {
       "type": "integer"

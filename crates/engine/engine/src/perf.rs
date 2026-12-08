@@ -24,12 +24,12 @@ pub fn decode_json() -> Value {
         "evicted": g.evicted,
         // sources that hold a decoder right now (idle ones give theirs up beyond a cap)
         "liveDecoders": kition_film_codecs::live_decoders(),
-        // decoded frames all sources hold, and the budget idle sources are trimmed to
-        "cacheMB": kition_film_codecs::cached_bytes() as f64 / 1e6,
-        "cacheBudgetMB": kition_film_codecs::FRAME_BUDGET as f64 / 1e6,
+        // decoded frames all sources hold, and the budget idle sources are trimmed to (bytes)
+        "cacheSize": kition_film_codecs::cached_bytes() as u64,
+        "cacheBudget": kition_film_codecs::FRAME_BUDGET as u64,
         // plane buffers of evicted frames waiting for the next decoded pictures, and how many
-        // planes were decoded into a recycled buffer
-        "planePoolMB": kition_film_frame::pool::stats().idle_bytes as f64 / 1e6,
+        // planes were decoded into a recycled buffer (bytes)
+        "planePoolSize": kition_film_frame::pool::stats().idle_bytes as u64,
         "planesReused": kition_film_frame::pool::stats().reused,
         // milliseconds: the decoding time in all, and per sample
         "decode": (g.decode_ns as f64 / 1e6).round() as u64,
@@ -98,9 +98,9 @@ mod tests {
             "decodePerSample",
             "framesDecoded",
             "liveDecoders",
-            "cacheMB",
-            "cacheBudgetMB",
-            "planePoolMB",
+            "cacheSize",
+            "cacheBudget",
+            "planePoolSize",
             "planesReused",
         ] {
             assert!(v["decode"][k].is_number(), "decode.{k} in {v}");
