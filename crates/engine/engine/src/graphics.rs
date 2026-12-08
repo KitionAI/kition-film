@@ -691,7 +691,7 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Vertical Text",
             &["Graphics and Titles", "New Layer"],
             None,
-            r#"{"text":str="New Text","position":[x,y]?,"box":[w,h]?,"clip":id?,"newClip":bool?,"size":px=100,"font":str?,"fontStyle":str?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"text":str="New Text","position":[x,y]?,"box":[w,h]?,"clip":id?,"newClip":bool?,"fontSize":px=100,"fontFamily":str?,"fontStyle":str?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| {
                 let mut p = if p.is_object() { p.clone() } else { json!({}) };
@@ -877,7 +877,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Text",
             &["Graphics and Titles", "New Layer"],
             Some("Cmd+T"),
-            r#"{"text":str="New Text","position":[x,y]? (point text: its alignment point on the first baseline; with `box`: the box's top-left corner),"box":[w,h]? (paragraph text wrapped in a box this size),"clip":id?,"newClip":bool?,"vertical":bool=false,"size":px=100,"font":str?,"fontStyle":str?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
+            r#"{"text":str="New Text","position":[x,y]? (point text: its alignment point on the first baseline; with `box`: the box's top-left corner),"box":[w,h]? (paragraph text wrapped in a box this size),"clip":id?,"newClip":bool?,"vertical":bool=false,"fontSize":px=100,"fontFamily":str?,"fontStyle":str?,"duration":ticks?,"track":index?,"time":ticks?,"frame":i64?,"timecode":str?}"#,
             has_seq,
             |s, p| {
                 let text = str_p(p, "text").unwrap_or("New Text").to_string();
@@ -886,7 +886,7 @@ pub fn commands() -> Vec<CommandSpec> {
                 let text = if gp.smart_quotes { crate::settings::smart_quotes(&text) } else { text };
                 let (w, h) = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).unwrap_or((1920, 1080));
                 let pos = vec2_p(p, "position").unwrap_or(Vec2::new(w as f64 / 2.0, h as f64 / 2.0));
-                let size = f64_p(p, "size").unwrap_or(100.0);
+                let size = f64_p(p, "fontSize").unwrap_or(100.0);
                 let vertical = p.get("vertical").and_then(Value::as_bool) == Some(true);
                 let mut layer = if vertical { graphic::new_vertical_text_layer(&text, pos, size) } else { new_text_layer(&text, pos, size) };
                 if let Some(b) = vec2_p(p, "box").filter(|_| !vertical) {
@@ -898,7 +898,7 @@ pub fn commands() -> Vec<CommandSpec> {
                 if !gp.default_font.trim().is_empty() {
                     layer.params.insert("font".into(), Param::new(ParamValue::Text(gp.default_font.trim().into())));
                 }
-                for (k, id) in [("font", "font"), ("fontStyle", "font_style")] {
+                for (k, id) in [("fontFamily", "font"), ("fontStyle", "font_style")] {
                     if let Some(v) = str_p(p, k) {
                         layer.params.insert(id.into(), Param::new(ParamValue::Text(v.into())));
                     }

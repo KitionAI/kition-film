@@ -1050,7 +1050,7 @@ mod tests {
     fn graphic_layers_are_the_visible_layers_in_sequence_pixels() {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
         assert_eq!(doc.graphic_layers().unwrap(), json!({ "layers": [], "target": null, "selected": null }), "nothing in the picture");
-        let text = doc.execute("graphics.newText", json!({ "text": "Hello", "position": [400, 300], "size": 100 })).unwrap();
+        let text = doc.execute("graphics.newText", json!({ "text": "Hello", "position": [400, 300], "fontSize": 100 })).unwrap();
         let clip = text["clip"].as_u64().unwrap();
         doc.execute("graphics.newShape", json!({ "shape": "rectangle", "clip": clip, "position": [960, 540], "size": [200, 100] })).unwrap();
         let shown = doc.graphic_layers().unwrap();
@@ -1092,7 +1092,7 @@ mod tests {
     #[test]
     fn graphic_layers_carry_what_the_handles_need() {
         let mut doc = FilmDocument::create("Edit.kfilm", 1920, 1080).unwrap();
-        let text = doc.execute("graphics.newText", json!({ "text": "Hello", "position": [400, 300], "size": 100 })).unwrap();
+        let text = doc.execute("graphics.newText", json!({ "text": "Hello", "position": [400, 300], "fontSize": 100 })).unwrap();
         let clip = text["clip"].as_u64().unwrap();
         doc.execute("graphics.newShape", json!({ "shape": "rectangle", "clip": clip, "position": [960, 540], "size": [200, 100] })).unwrap();
         // Paragraph text whose box is too small for its words: the box hides some of them.

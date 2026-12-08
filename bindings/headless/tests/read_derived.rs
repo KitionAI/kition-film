@@ -26,7 +26,7 @@ async fn font_profile_subpaths_ignore_other_families() {
     let mut clips = Vec::new();
     for (index, font) in ["Inter", "Other"].into_iter().enumerate() {
         clips.push(
-            f.colleague(&[("graphics.newText", json!({"newClip":true,"text":"Text","font":font,"time":(index as i64+2)*SECOND}))])[0]["clip"]
+            f.colleague(&[("graphics.newText", json!({"newClip":true,"text":"Text","fontFamily":font,"time":(index as i64+2)*SECOND}))])[0]["clip"]
                 .as_u64()
                 .unwrap(),
         );

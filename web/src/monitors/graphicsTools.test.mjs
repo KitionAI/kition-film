@@ -68,12 +68,12 @@ test("a finished Pen path is graphics.newShape's path about its centroid", () =>
 })
 
 test('the Type tool: a click is point text at 100 px per 1080 lines, a drag a paragraph box', () => {
-  assert.deepEqual(newTextParams(1080, null, { x: 400, y: 300 }), { text: '', position: [400, 300], size: 100 })
-  assert.equal(newTextParams(720, null, { x: 0, y: 0 }).size, 67, 'size is rounded')
-  assert.deepEqual(newTextParams(1080, null, { x: 500, y: 400 }, { x: 300, y: 300 }), { text: '', position: [300, 300], size: 100, box: [200, 100] })
-  assert.deepEqual(newTextParams(1080, null, { x: 500, y: 400 }, { x: 497, y: 300 }), { text: '', position: [500, 400], size: 100 }, 'a box under 4 px wide was meant as a click')
+  assert.deepEqual(newTextParams(1080, null, { x: 400, y: 300 }), { text: '', position: [400, 300], fontSize: 100 })
+  assert.equal(newTextParams(720, null, { x: 0, y: 0 }).fontSize, 67, 'fontSize is rounded')
+  assert.deepEqual(newTextParams(1080, null, { x: 500, y: 400 }, { x: 300, y: 300 }), { text: '', position: [300, 300], fontSize: 100, box: [200, 100] })
+  assert.deepEqual(newTextParams(1080, null, { x: 500, y: 400 }, { x: 497, y: 300 }), { text: '', position: [500, 400], fontSize: 100 }, 'a box under 4 px wide was meant as a click')
   const target = { clip: 3, matrix: [0.5, 0, 0, 0.5, 480, 270] }
-  assert.deepEqual(newTextParams(1080, target, { x: 480, y: 270 }), { text: '', position: [0, 0], size: 100, clip: 3 })
+  assert.deepEqual(newTextParams(1080, target, { x: 480, y: 270 }), { text: '', position: [0, 0], fontSize: 100, clip: 3 })
 })
 
 test('Rectangle and Ellipse drags are graphics.newShape about the centre, on the target canvas', () => {

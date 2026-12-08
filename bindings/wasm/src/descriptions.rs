@@ -541,7 +541,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets properties of graphic `layer` (default selected) in `clip`: `props` like font, size, align, tracking, leading, fill_color, stroke, background, shadow, position, scale, rotation, opacity; keyframed at `time` when animated."
         }
         "graphics.setCharStyle" => {
-            "Styles characters `start`–`end` of a text layer: font, size, color, bold, italic, underline, tracking, baseline shift, caps; `clear` removes run styles from the range."
+            "Styles characters `start`–`end` of a text layer with a `style` of the stored run members (`fontFamily`, `fontStyle`, `fontSize`, `fill`, `fauxBold`, `fauxItalic`, `underline`, `tracking`, `baselineShift`, `caps`: `normal`, `allCaps` or `smallCaps`); `clear` removes run styles from the range."
         }
         "graphics.setResponsiveTime" => {
             "Sets a graphic clip's protected intro and outro (`intro`/`outro`, ticks or {\"seconds\": x}) that keep their timing when the clip is trimmed."

@@ -43,7 +43,7 @@ fn a_keyframe_at_the_clip_end_stays_there() {
 #[test]
 fn text_keyframes_hold_and_path_points_read_back_as_given() {
     let mut doc = fixture();
-    let made = run(&mut doc, "graphics.newText", json!({ "text": "3", "position": [640, 360], "size": 200 }));
+    let made = run(&mut doc, "graphics.newText", json!({ "text": "3", "position": [640, 360], "fontSize": 200 }));
     let clip = made["clip"].clone();
     let text_effect = effects(&doc, 0).as_array().unwrap().len() - 1;
     for (at, text) in ["3", "2", "1"].iter().enumerate() {

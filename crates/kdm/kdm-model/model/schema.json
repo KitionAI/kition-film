@@ -479,16 +479,16 @@
     "CharStyle": {
       "description": "Character formatting a style run sets over the layer’s own.",
       "members": {
-        "font": {"kind":"string","description":"The font family.","optional":true},
+        "fontFamily": {"kind":"string","description":"The font family.","optional":true},
         "fontStyle": {"kind":"string","description":"The font style (`Bold`, `Italic`), as the font names it.","optional":true},
-        "size": {"kind":"number","description":"The font size.","unit":"px","optional":true},
+        "fontSize": {"kind":"number","description":"The font size.","unit":"px","optional":true},
         "fill": {"type":"kdm.Color","description":"The fill colour.","optional":true},
         "fauxBold": {"kind":"boolean","optional":true},
         "fauxItalic": {"kind":"boolean","optional":true},
         "underline": {"kind":"boolean","optional":true},
         "tracking": {"kind":"number","description":"Thousandths of an em.","optional":true},
         "baselineShift": {"kind":"number","description":"Pixels; positive is up.","unit":"px","optional":true},
-        "caps": {"kind":"integer","description":"0 normal, 1 all caps, 2 small caps.","minimum":0,"maximum":2,"optional":true}
+        "caps": {"values":["normal","allCaps","smallCaps"],"description":"Capitalisation.","optional":true}
       }
     },
     "ClipProps": {

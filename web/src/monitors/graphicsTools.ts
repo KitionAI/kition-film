@@ -85,7 +85,7 @@ const withClip = <T extends Record<string, unknown>>(params: T, target: GraphicT
  */
 export function newTextParams(frameHeight: number, target: GraphicTarget | null, at: Point, corner?: Point) {
   const a = canvasPoint(target, at)
-  const params: Record<string, unknown> = { text: '', position: [a.x, a.y], size: Math.round((100 * frameHeight) / 1080) }
+  const params: Record<string, unknown> = { text: '', position: [a.x, a.y], fontSize: Math.round((100 * frameHeight) / 1080) }
   if (corner) {
     const b = canvasPoint(target, corner)
     const width = Math.abs(b.x - a.x)

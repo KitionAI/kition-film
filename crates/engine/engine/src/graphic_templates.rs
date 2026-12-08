@@ -723,36 +723,42 @@ fn pin_layer(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(r)
 }
 
-/// Character style from command JSON (friendly names accepted).
+/// Character style from command JSON: the stored members of a style run (`CharStyle`).
 fn char_style_p(v: &Value) -> Result<CharStyle> {
     let o = v.as_object().ok_or_else(|| bad("graphics.setCharStyle", "`style` must be an object"))?;
     let mut c = CharStyle::default();
     for (k, x) in o {
         match k.as_str() {
-            "font" | "family" => c.font = x.as_str().map(str::to_string),
-            "fontStyle" | "font_style" | "style" => c.font_style = x.as_str().map(str::to_string),
-            "size" | "fontSize" => c.size = x.as_f64().map(|v| v as f32),
-            "fill" | "color" | "fillColor" | "fill_color" => {
+            "fontFamily" => c.font_family = x.as_str().map(str::to_string),
+            "fontStyle" => c.font_style = x.as_str().map(str::to_string),
+            "fontSize" => c.font_size = x.as_f64().map(|v| v as f32),
+            "fill" => {
                 c.fill = Some(match crate::commands::json_to_param(&ParamValue::Color([0.0; 4]), x) {
                     Some(ParamValue::Color(col)) => col,
                     _ => return Err(bad("graphics.setCharStyle", format!("`style.{k}` is a kdm.Color such as {{\"rgb\": \"#336699\"}}, got {x}"))),
                 })
             }
-            "bold" | "fauxBold" | "faux_bold" => c.faux_bold = x.as_bool(),
-            "italic" | "fauxItalic" | "faux_italic" => c.faux_italic = x.as_bool(),
+            "fauxBold" => c.faux_bold = x.as_bool(),
+            "fauxItalic" => c.faux_italic = x.as_bool(),
             "underline" => c.underline = x.as_bool(),
             "tracking" => c.tracking = x.as_f64().map(|v| v as f32),
-            "baselineShift" | "baseline_shift" => c.baseline_shift = x.as_f64().map(|v| v as f32),
+            "baselineShift" => c.baseline_shift = x.as_f64().map(|v| v as f32),
             "caps" => {
-                c.caps = match x {
-                    Value::Number(n) => n.as_u64().map(|v| v.min(2) as u32),
-                    Value::String(s) => {
-                        graphic::CAPS_OPTS.iter().position(|o| o.eq_ignore_ascii_case(s.replace('_', " ").as_str())).map(|i| i as u32)
-                    }
-                    _ => None,
-                }
+                let caps = kition_film_project::graphic_design::Caps::ALL;
+                c.caps = Some(
+                    x.as_str()
+                        .and_then(|s| caps.into_iter().find(|c| c.word() == s))
+                        .ok_or_else(|| bad("graphics.setCharStyle", format!("`style.caps` got {x}: one of {}", caps.map(|c| c.word()).join(", "))))?,
+                )
             }
-            other => return Err(bad("graphics.setCharStyle", format!("unknown style property `{other}`"))),
+            other => {
+                return Err(bad(
+                    "graphics.setCharStyle",
+                    format!(
+                        "unknown style property `{other}`: fontFamily, fontStyle, fontSize, fill, fauxBold, fauxItalic, underline, tracking, baselineShift, caps"
+                    ),
+                ));
+            }
         }
     }
     Ok(c)
@@ -1040,7 +1046,7 @@ pub fn fonts_used(s: &Session) -> Vec<(String, String, usize)> {
         add(if fam.is_empty() { "Inter".into() } else { fam.clone() }, if st.is_empty() { "Regular".into() } else { st.clone() });
         for r in e.layer.as_ref().map(|x| x.runs.clone()).unwrap_or_default() {
             if r.style.font.is_some() || r.style.font_style.is_some() {
-                add(r.style.font.clone().unwrap_or_else(|| fam.clone()), r.style.font_style.clone().unwrap_or_else(|| st.clone()));
+                add(r.style.font_family.clone().unwrap_or_else(|| fam.clone()), r.style.font_style.clone().unwrap_or_else(|| st.clone()));
             }
         }
     });
@@ -1087,7 +1093,7 @@ fn replace_fonts(s: &mut Session, p: &Value) -> Result<Value> {
             }
             if let Some(x) = e.layer.as_mut() {
                 for r in &mut x.runs {
-                    let rf = r.style.font.clone().unwrap_or_else(|| fam.clone());
+                    let rf = r.style.font_family.clone().unwrap_or_else(|| fam.clone());
                     let rs = r.style.font_style.clone().unwrap_or_else(|| st.clone());
                     if r.style.font.is_some() && matches(&rf, &rs) {
                         r.style.font = Some(to.clone());
@@ -1211,7 +1217,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "graphics.setCharStyle",
             "Character Style",
             &[],
-            r##"{"clip":id?,"layer":n|name?,"start":char=0,"end":char=len,"style":{"font":str,"fontStyle":str,"size":px,"color":kdm.Color,"bold":bool,"italic":bool,"underline":bool,"tracking":n,"baselineShift":px,"caps":"normal|all caps|small caps"},"clear":bool? (remove styles from the range)}"##,
+            r##"{"clip":id?,"layer":n|name?,"start":char=0,"end":char=len,"style":{"fontFamily":str,"fontStyle":str,"fontSize":px,"fill":kdm.Color,"fauxBold":bool,"fauxItalic":bool,"underline":bool,"tracking":n,"baselineShift":px,"caps":"normal|allCaps|smallCaps"},"clear":bool? (remove styles from the range)}"##,
             has_graphic,
             set_char_style,
         ),

@@ -54,12 +54,12 @@ impl LayerExtra {
 #[serde(default, rename_all = "camelCase")]
 pub struct CharStyle {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub font: Option<String>,
+    pub font_family: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font_style: Option<String>,
     /// Font size in px.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub size: Option<f32>,
+    pub font_size: Option<f32>,
     /// Fill colour (sRGB, straight alpha).
     #[serde(skip_serializing_if = "Option::is_none", with = "kition_film_color::kdm::opt_rgba32")]
     pub fill: Option<[f32; 4]>,
@@ -75,9 +75,38 @@ pub struct CharStyle {
     /// Baseline shift in px (positive = up).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub baseline_shift: Option<f32>,
-    /// 0 normal, 1 all caps, 2 small caps.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub caps: Option<u32>,
+    pub caps: Option<Caps>,
+}
+
+/// Capitalisation of a style run: the words of the text layer's `caps` choice.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Caps {
+    #[default]
+    Normal,
+    AllCaps,
+    SmallCaps,
+}
+
+impl Caps {
+    pub const ALL: [Caps; 3] = [Caps::Normal, Caps::AllCaps, Caps::SmallCaps];
+    /// The stored word (`normal`, `allCaps`, `smallCaps`).
+    pub fn word(self) -> &'static str {
+        match self {
+            Caps::Normal => "normal",
+            Caps::AllCaps => "allCaps",
+            Caps::SmallCaps => "smallCaps",
+        }
+    }
+    /// The position of this choice among the text layer's `caps` options (0 normal, 1 all caps, 2 small caps).
+    pub fn index(self) -> u32 {
+        match self {
+            Caps::Normal => 0,
+            Caps::AllCaps => 1,
+            Caps::SmallCaps => 2,
+        }
+    }
 }
 
 impl CharStyle {
@@ -87,9 +116,9 @@ impl CharStyle {
     /// `self` with every field `over` sets replaced.
     pub fn merged(&self, over: &CharStyle) -> CharStyle {
         CharStyle {
-            font: over.font.clone().or_else(|| self.font.clone()),
+            font_family: over.font_family.clone().or_else(|| self.font_family.clone()),
             font_style: over.font_style.clone().or_else(|| self.font_style.clone()),
-            size: over.size.or(self.size),
+            font_size: over.font_size.or(self.font_size),
             fill: over.fill.or(self.fill),
             faux_bold: over.faux_bold.or(self.faux_bold),
             faux_italic: over.faux_italic.or(self.faux_italic),

@@ -82,14 +82,14 @@ pub fn text_runs(t: &TextProps, base: &TextStyle) -> Vec<StyleRun> {
         .map(|(r, c)| StyleRun {
             range: r.clone(),
             style: TextStyle {
-                family: c.font.clone().filter(|f| !f.is_empty()).unwrap_or_else(|| base.family.clone()),
+                family: c.font_family.clone().filter(|f| !f.is_empty()).unwrap_or_else(|| base.family.clone()),
                 style: c.font_style.clone().filter(|f| !f.is_empty()).unwrap_or_else(|| base.style.clone()),
-                size: c.size.map_or(base.size, |s| s.max(0.1)),
+                size: c.font_size.map_or(base.size, |s| s.max(0.1)),
                 tracking: c.tracking.unwrap_or(base.tracking),
                 baseline_shift: c.baseline_shift.unwrap_or(base.baseline_shift),
                 faux_bold: c.faux_bold.unwrap_or(base.faux_bold),
                 faux_italic: c.faux_italic.unwrap_or(base.faux_italic),
-                caps: c.caps.map_or(base.caps, caps_of),
+                caps: c.caps.map_or(base.caps, |c| caps_of(c.index())),
                 underline: c.underline.unwrap_or(base.underline),
                 ..base.clone()
             },
@@ -650,7 +650,7 @@ mod tests {
         }
         assert!(white > 200 && red_px > 200, "{white} {red_px}");
         // a bigger run is taller and sits on the same baseline
-        let big = CharStyle { size: Some(120.0), ..Default::default() };
+        let big = CharStyle { font_size: Some(120.0), ..Default::default() };
         e.layer = Some(Box::new(LayerExtra { runs: vec![StyleRun { start: 3, end: 4, style: big }], ..Default::default() }));
         let mut img2 = Image::new(400, 200);
         render_graphic_layers(&[e], Tick::ZERO, (400, 200), &Affine::IDENTITY, &mut img2);

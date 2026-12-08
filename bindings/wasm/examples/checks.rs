@@ -106,7 +106,7 @@ fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
 
     let mut font = project()?;
     matte(&mut font, "#1f4e8c", 2.0, 0.0)?;
-    run(&mut font, "graphics.newText", json!({ "text": "Title", "font": "No Such Font Family", "duration": { "seconds": 2 }, "time": 0 }))?;
+    run(&mut font, "graphics.newText", json!({ "text": "Title", "fontFamily": "No Such Font Family", "duration": { "seconds": 2 }, "time": 0 }))?;
     out.push(("check-font-missing.kfilm", font.save(None)?));
 
     let mut truncated = project()?;

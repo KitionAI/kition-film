@@ -2223,7 +2223,7 @@ try {
       // An unselected paragraph box that hides text moves with one Selection drag, as upstream: the
       // press reads it unselected (its overflow not laid out), the drag selects it, and the release
       // still finds it where it was.
-      const madeHiding = (await person([{ command: 'graphics.newText', params: { text: 'Words that a small box cannot hold at all', clip: text.clip, position: [Math.round(W * 0.06), Math.round(H * 0.78)], box: [Math.round(W * 0.12), Math.round(H * 0.06)], size: Math.round(H * 0.05) } }])).completed[0].result
+      const madeHiding = (await person([{ command: 'graphics.newText', params: { text: 'Words that a small box cannot hold at all', clip: text.clip, position: [Math.round(W * 0.06), Math.round(H * 0.78)], box: [Math.round(W * 0.12), Math.round(H * 0.06)], fontSize: Math.round(H * 0.05) } }])).completed[0].result
       await person([{ command: 'graphics.selectLayer', params: { clip: text.clip, layers: [rectangleIndex] } }])
       await until(async () => JSON.stringify(await graphicLayersNow()) === JSON.stringify([rectangleIndex]))
       const hiding = await layerOf((layer) => layer.layer === madeHiding.layer)

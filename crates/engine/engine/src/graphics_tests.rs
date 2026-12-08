@@ -174,7 +174,7 @@ fn align_and_distribute_layers() {
 #[test]
 fn graphic_renders_in_the_program_and_survives_save() {
     let mut s = demo();
-    let r = s.execute("graphics.newText", json!({"text": "BIG", "size": 300, "position": [100, 500]})).unwrap();
+    let r = s.execute("graphics.newText", json!({"text": "BIG", "fontSize": 300, "position": [100, 500]})).unwrap();
     let clip = r["clip"].as_u64().unwrap();
     s.execute("graphics.set", json!({"clip": clip, "props": {"fill_color": {"rgb": "#FF0000"}}})).unwrap();
     let img = s.render_program(0.25).unwrap();
@@ -477,7 +477,7 @@ const FOX: &str = "The quick brown fox jumps over the lazy dog";
 #[test]
 fn paragraph_text_wraps_in_its_box_and_hides_what_does_not_fit() {
     let mut s = demo();
-    let r = s.execute("graphics.newText", json!({"text": FOX, "position": [270, 583], "box": [500, 150], "size": 60})).unwrap();
+    let r = s.execute("graphics.newText", json!({"text": FOX, "position": [270, 583], "box": [500, 150], "fontSize": 60})).unwrap();
     let clip = ClipId(r["clip"].as_u64().unwrap());
     let list = s.execute("graphics.list", json!({"clip": clip.0})).unwrap();
     let l = &list["layers"][0];
@@ -513,7 +513,7 @@ fn paragraph_text_wraps_in_its_box_and_hides_what_does_not_fit() {
 fn text_type_converts_both_ways_and_keeps_the_text_in_place() {
     for align in ["left", "center", "right"] {
         let mut s = demo();
-        let r = s.execute("graphics.newText", json!({"text": FOX, "position": [270, 400], "box": [500, 150], "size": 60})).unwrap();
+        let r = s.execute("graphics.newText", json!({"text": FOX, "position": [270, 400], "box": [500, 150], "fontSize": 60})).unwrap();
         let clip = ClipId(r["clip"].as_u64().unwrap());
         // scaled and turned, so that the anchor arithmetic matters
         s.execute("graphics.set", json!({"clip": clip.0, "props": {"align": align, "scale": 150, "scale_width": 150, "rotation": 20}})).unwrap();
@@ -597,7 +597,7 @@ fn text_type_refuses_what_it_cannot_convert() {
 #[test]
 fn a_layer_saved_before_the_box_height_existed_can_still_get_one() {
     let mut s = demo();
-    let r = s.execute("graphics.newText", json!({"text": FOX, "box": [500, 150], "size": 60})).unwrap();
+    let r = s.execute("graphics.newText", json!({"text": FOX, "box": [500, 150], "fontSize": 60})).unwrap();
     let clip = ClipId(r["clip"].as_u64().unwrap());
     s.edit_sequence("old file", |q, _, _| {
         let (_, it) = q.find_item_mut(clip).unwrap();

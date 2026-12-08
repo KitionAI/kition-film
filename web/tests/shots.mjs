@@ -594,9 +594,9 @@ const STATES = [
         const run = (list) => window.devHost.connection().ai.run(list, false)
         const { width, height } = (await window.devHost.connection().ai.inspect()).details.sequence.settings
         const k = height / 1080
-        const made = (await run([{ command: 'graphics.newText', params: { text: 'Title', position: [width * 0.15, height * 0.35], size: Math.round(140 * k) } }])).completed[0].result
+        const made = (await run([{ command: 'graphics.newText', params: { text: 'Title', position: [width * 0.15, height * 0.35], fontSize: Math.round(140 * k) } }])).completed[0].result
         await run([
-          { command: 'graphics.newText', params: { text: 'A paragraph whose box is too small for all of its words', clip: made.clip, position: [width * 0.55, height * 0.55], box: [Math.round(420 * k), Math.round(120 * k)], size: Math.round(60 * k) } },
+          { command: 'graphics.newText', params: { text: 'A paragraph whose box is too small for all of its words', clip: made.clip, position: [width * 0.55, height * 0.55], box: [Math.round(420 * k), Math.round(120 * k)], fontSize: Math.round(60 * k) } },
           { command: 'graphics.selectLayer', params: { clip: made.clip, layers: [0, 1] } },
         ])
       })

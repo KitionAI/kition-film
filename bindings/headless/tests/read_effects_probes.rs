@@ -134,7 +134,7 @@ async fn colour_match_holds_the_rendered_reference_but_not_its_name() {
 async fn font_replacement_holds_matching_fonts_but_not_graphic_text() {
     for related in [true, false] {
         let f = Fixture::new(1);
-        let clip = f.colleague(&[("graphics.newText", json!({"newClip":true,"text":"Original","font":"Inter","time":2*SECOND}))])[0]["clip"]
+        let clip = f.colleague(&[("graphics.newText", json!({"newClip":true,"text":"Original","fontFamily":"Inter","time":2*SECOND}))])[0]["clip"]
             .as_u64()
             .unwrap();
         let (_, basis) = f.inspect().await;

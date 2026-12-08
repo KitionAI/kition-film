@@ -200,7 +200,7 @@ fn n51_export_template_preserves_project_and_history_with_or_without_redo() {
 fn template_export_install_apply_round_trip() {
     let mut s = demo("gt-export");
     let c = clip_of(&s.execute("graphics.newText", json!({"text": "Headline", "position": [200, 900]})).unwrap());
-    s.execute("graphics.newText", json!({"text": "Subhead", "clip": c.0, "position": [200, 960], "size": 40})).unwrap();
+    s.execute("graphics.newText", json!({"text": "Subhead", "clip": c.0, "position": [200, 960], "fontSize": 40})).unwrap();
     s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": c.0, "position": [400, 920], "size": [500, 150]})).unwrap();
     s.execute("graphics.arrangeLayer", json!({"clip": c.0, "layer": 2, "to": "back"})).unwrap();
     s.execute("graphics.setRoll", json!({"clip": c.0, "mode": "crawlLeft", "startOffScreen": true})).unwrap();
@@ -384,7 +384,7 @@ fn rolls_at_exact_times() {
 #[test]
 fn pins_follow_text_growth() {
     let mut s = demo("gt-pins");
-    let c = clip_of(&s.execute("graphics.newText", json!({"text": "Hi", "position": [300, 500], "size": 80})).unwrap());
+    let c = clip_of(&s.execute("graphics.newText", json!({"text": "Hi", "position": [300, 500], "fontSize": 80})).unwrap());
     s.execute("graphics.newShape", json!({"shape": "rectangle", "clip": c.0, "position": [330, 470], "size": [200, 120]})).unwrap();
     s.execute("graphics.arrangeLayer", json!({"clip": c.0, "layer": 1, "to": "back"})).unwrap();
     // box (layer 0) pinned to the text (layer 1) on all edges
@@ -422,11 +422,11 @@ fn character_styles_follow_edits() {
     let c = clip_of(&s.execute("graphics.newText", json!({"text": "Hello World"})).unwrap());
     s.execute(
         "graphics.setCharStyle",
-        json!({"clip": c.0, "start": 6, "end": 11, "style": {"bold": true, "color": {"rgb": "#FF0000"}, "size": 140}}),
+        json!({"clip": c.0, "start": 6, "end": 11, "style": {"fauxBold": true, "fill": {"rgb": "#FF0000"}, "fontSize": 140}}),
     )
     .unwrap();
     let st = s.execute("graphics.list", json!({"clip": c.0})).unwrap()["layers"][0]["styles"].clone();
-    assert_eq!(st, json!([{"start": 6, "end": 11, "fauxBold": true, "fill": [1.0, 0.0, 0.0, 1.0], "size": 140.0}]));
+    assert_eq!(st, json!([{"start": 6, "end": 11, "fauxBold": true, "fill": {"rgb": "#FF0000"}, "fontSize": 140.0}]));
     s.execute("graphics.setText", json!({"clip": c.0, "text": "Oh, Hello World"})).unwrap();
     let st = s.execute("graphics.list", json!({"clip": c.0})).unwrap()["layers"][0]["styles"].clone();
     assert_eq!((st[0]["start"].as_u64(), st[0]["end"].as_u64()), (Some(10), Some(15)));
@@ -438,7 +438,7 @@ fn character_styles_follow_edits() {
     assert!(l.glyphs.iter().filter(|g| g.run == 1).all(|g| g.size == 140.0 && g.synth_bold));
     s.execute("graphics.setCharStyle", json!({"clip": c.0, "clear": true})).unwrap();
     assert_eq!(s.execute("graphics.list", json!({"clip": c.0})).unwrap()["layers"][0]["styles"], json!([]));
-    assert!(s.execute("graphics.setCharStyle", json!({"clip": c.0, "start": 3, "end": 3, "style": {"bold": true}})).is_err());
+    assert!(s.execute("graphics.setCharStyle", json!({"clip": c.0, "start": 3, "end": 3, "style": {"fauxBold": true}})).is_err());
     assert!(s.execute("graphics.setCharStyle", json!({"clip": c.0, "style": {"sparkle": true}})).is_err());
 }
 
@@ -495,8 +495,8 @@ fn source_graphics_share_edits() {
 #[test]
 fn replace_fonts_in_project() {
     let mut s = demo("gt-fonts");
-    let c = clip_of(&s.execute("graphics.newText", json!({"text": "Serif", "font": "Noto Serif"})).unwrap());
-    s.execute("graphics.setCharStyle", json!({"clip": c.0, "start": 0, "end": 2, "style": {"font": "Noto Serif"}})).unwrap();
+    let c = clip_of(&s.execute("graphics.newText", json!({"text": "Serif", "fontFamily": "Noto Serif"})).unwrap());
+    s.execute("graphics.setCharStyle", json!({"clip": c.0, "start": 0, "end": 2, "style": {"fontFamily": "Noto Serif"}})).unwrap();
     let used = s.execute("graphics.fonts.used", json!({})).unwrap();
     assert!(used.as_array().unwrap().iter().any(|f| f["family"] == "Noto Serif" && f["missing"] == false), "{used}");
     let r = s.execute("file.replaceFonts", json!({"from": "Noto Serif", "to": "JetBrains Mono"})).unwrap();
