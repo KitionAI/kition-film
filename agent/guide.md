@@ -408,7 +408,7 @@ effects to the frames that matter. Each command below is one undo step.
   the riser from the shot start, the impact 35 frames later at 0.55 (the loudest sound of the film;
   use at most three such hits), a sparkle 25 frames after it. `titleIn` (`swoosh`, 0.4), `sceneIn`
   (`transition`, 0.4), `click` (0.6) and `hitRun` (`hit` / `hitAlt` in turn, 0.40 → 0.25 over
-  `count` hits, `spacingFrames` tightening to `endSpacingFrames`; give a `swoosh` for hits closer
+  `count` hits, `spacing` tightening to `endSpacing` (times); give a `swoosh` for hits closer
   than 3 frames, which blur into one sound) are the others. You import the sound files; the command
   only places them.
 - **Cut on the beat:** [`audio.detectBeats`](/kits/film/commands/audio.detectBeats/)

@@ -160,14 +160,14 @@ a box pinned on all four edges to a text layer grows with the text; a shape pinn
 edges is resized, a text layer only moves. Pins resolve in dependency order (cycles are ignored).
 Moving a pinned layer keeps the pin at its new distance. Layers get a stable `uid` for this.
 
-**Time (intro / outro).** `graphics.setResponsiveTime {introFrames, outroFrames}` protects the
-first and last part of a graphic: when the clip is trimmed or extended, keyframes inside the intro
+**Time (intro / outro).** `graphics.setResponsiveTime {intro, outro}` (times: ticks, `{"seconds": x}` or `{"frames": n}`)
+protects the first and last part of a graphic: when the clip is trimmed or extended, keyframes inside the intro
 keep their timing from the clip start, those inside the outro from the clip end, and the middle is
 stretched or squeezed (`graphic_design::remap_time`). Trimming the head keeps the intro playing
 from the new start.
 
 **Rolls and crawls.** `graphics.setRoll {mode: off | roll | crawlLeft | crawlRight,
-startOffScreen, endOffScreen, prerollFrames, easeInFrames, easeOutFrames, postrollFrames}` (the
+startOffScreen, endOffScreen, preroll, easeIn, easeOut, postroll}` (times, as above; the
 Roll options of Responsive Design – Time) moves the whole graphic: up for a roll, sideways for a
 crawl. *Start Off Screen* starts with the content just outside the frame (below it / right of it /
 left of it), otherwise where it was laid out; *End Off Screen* lets it leave completely, otherwise

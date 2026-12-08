@@ -18,6 +18,6 @@ const engine = await import(pathToFileURL(`${web}public/engine/kition_film_kit.j
 await engine.default({ module_or_path: await fs.readFile(`${web}public/engine/kition_film_kit_bg.wasm`) })
 const doc = engine.FilmDocument.create('Sample.kfilm', 1280, 720)
 const imported = JSON.parse(doc.execute('file.import', JSON.stringify({ paths: ['../clips/bars.mp4'] })))
-doc.execute('timeline.place', JSON.stringify({ item: imported.items[0], track: 'V1', seconds: 0 }))
+doc.execute('timeline.place', JSON.stringify({ item: imported.items[0], track: 'V1', time: 0 }))
 await fs.writeFile(path.join(films, 'Sample.kfilm'), doc.save())
 console.log('wrote public/sample/films/Sample.kfilm')

@@ -55,8 +55,9 @@ try {
   }
   await number('fps', '2')
   await kit.getByTestId('film-export-dialog-field-timeSpan').selectOption('custom')
-  await number('startSeconds', '0')
-  await number('endSeconds', '1')
+  // frames 0 to 23 of the sample's 23.976 fps sequence: just under a second, two images at 2 fps
+  await number('startFrame', '0')
+  await number('endFrame', '23')
   await kit.getByTestId('film-export-dialog-file-name').fill('Review')
   await kit.getByTestId('film-export-dialog-export').click()
   await exportDialog.waitFor({ state: 'hidden', timeout: 30000 })
