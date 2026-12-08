@@ -431,12 +431,12 @@
             "against": {"items":{"values":["dialogue","music","sfx","ambience"]},"description":"The audio types that duck this clip."},
             "againstUntyped": {"kind":"boolean"},
             "sensitivity": {"kind":"number","description":"0 to 10.","minimum":0,"maximum":10},
-            "reduceDb": {"kind":"number","description":"Decibels."},
+            "reduce": {"kind":"number","unit":"dB","description":"How far the clip is turned down under the sounds it ducks against."},
             "fade": {"type":"kdm.Tick","description":"The fade’s length, 0 to 5 seconds."}
           }
         },
         "pan": {"members":{"enabled":{"kind":"boolean"},"value":{"kind":"number","description":"−100 (left) to 100 (right)."}}},
-        "volume": {"members":{"on":{"kind":"boolean"},"levelDb":{"kind":"number","description":"Decibels."}}},
+        "volume": {"members":{"on":{"kind":"boolean"},"level":{"kind":"number","unit":"dB"}}},
         "mute": {"kind":"boolean"}
       }
     },
@@ -990,7 +990,7 @@
       "description": "A send from a strip to a submix track.",
       "members": {
         "target": {"kind":"integer","description":"The engine id of the submix track.","minimum":0},
-        "levelDb": {"kind":"number","description":"Decibels."},
+        "level": {"kind":"number","unit":"dB"},
         "pan": {"kind":"number","description":"−100 (left) to 100 (right).","minimum":-100,"maximum":100},
         "preFader": {"kind":"boolean"},
         "muted": {"kind":"boolean"}

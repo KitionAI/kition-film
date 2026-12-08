@@ -94,7 +94,7 @@ fn submixes_sends_and_inserts() {
     let r = s.execute("mixer.addSubmix", json!({"name": "Reverb"})).unwrap();
     assert_eq!(r["ref"], "S1");
     s.execute("mixer.addSubmix", json!({})).unwrap();
-    s.execute("mixer.addSend", json!({"strip": "A1", "target": "S1", "levelDb": -6.0, "preFader": true})).unwrap();
+    s.execute("mixer.addSend", json!({"strip": "A1", "target": "S1", "level": -6.0, "preFader": true})).unwrap();
     s.execute("mixer.addInsert", json!({"strip": "S1", "effect": "studio_reverb"})).unwrap();
     s.execute("mixer.addInsert", json!({"strip": "A1", "effect": "dynamics", "postFader": true})).unwrap();
     s.execute("mixer.setInsert", json!({"strip": "A1", "slot": 0, "params": {"threshold": -30.0}})).unwrap();
@@ -103,7 +103,7 @@ fn submixes_sends_and_inserts() {
     assert!(s.execute("mixer.addSend", json!({"strip": "S2", "target": "S1"})).is_err(), "no feedback");
     assert!(s.execute("mixer.addInsert", json!({"strip": "A1", "effect": "gaussian_blur"})).is_err());
     let q = s.active_sequence().unwrap();
-    assert_eq!(q.audio_tracks[0].mixer.sends[0].level_db, -6.0);
+    assert_eq!(q.audio_tracks[0].mixer.sends[0].level, -6.0);
     assert!(q.audio_tracks[0].effects[0].post_fader);
     assert_eq!(q.audio_tracks[0].effects[0].param("threshold").unwrap().value, ParamValue::Float(-30.0));
     // the mix renders through the graph (the demo has audio on A1)

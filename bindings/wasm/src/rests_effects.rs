@@ -444,7 +444,7 @@ fn mixer(session: &Session, command: &str, params: &Value) -> Option<Under> {
         "mixer.setSend" => {
             let send = params.get("send").and_then(Value::as_u64)?;
             add_strip(session, &mut under, strip, &format!("props.mixer.sends.{send}.target"));
-            for (param, field) in [("target", "target"), ("levelDb", "levelDb"), ("pan", "pan"), ("preFader", "preFader"), ("muted", "muted")] {
+            for (param, field) in [("target", "target"), ("level", "level"), ("pan", "pan"), ("preFader", "preFader"), ("muted", "muted")] {
                 if params.get(param).is_some() {
                     add_strip(session, &mut under, strip, &format!("props.mixer.sends.{send}.{field}"));
                 }

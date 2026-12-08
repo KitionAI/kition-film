@@ -361,7 +361,7 @@ fn sends_route_to_submixes() {
     {
         let t = r.track(0);
         let mut s = TrackSend::new(fx);
-        s.level_db = -6.0;
+        s.level = -6.0;
         t.mixer.sends.push(s);
     }
     let g6 = 10f32.powf(-6.0 / 20.0);

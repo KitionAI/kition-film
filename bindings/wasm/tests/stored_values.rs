@@ -520,7 +520,7 @@ fn every_stored_value() -> (Project, ClipId) {
     q.master_mixer = MixerStrip {
         mode: AutomationMode::Touch,
         lanes: [("volume".to_owned(), lane)].into_iter().collect(),
-        sends: submix.map(|target| TrackSend { target, level_db: -3.0, pan: 20.0, pre_fader: true, muted: false }).into_iter().collect(),
+        sends: submix.map(|target| TrackSend { target, level: -3.0, pan: 20.0, pre_fader: true, muted: false }).into_iter().collect(),
         output: None,
         record_arm: true,
         solo_safe: true,

@@ -313,13 +313,13 @@ fn ducking_generates_volume_keyframes_under_dialogue() {
     s.execute("audioMixing.setType", json!({"clips": [c[1].0], "type": "music"})).unwrap();
     s.execute(
         "audioMixing.set",
-        json!({"clips": [c[1].0], "values": {"ducking.enabled": true, "ducking.reduceDb": -15.0, "ducking.fade": {"seconds": 0.8}}}),
+        json!({"clips": [c[1].0], "values": {"ducking.enabled": true, "ducking.reduce": -15.0, "ducking.fade": {"seconds": 0.8}}}),
     )
     .unwrap();
     let r = s.execute("audioMixing.generateDucking", json!({"clips": [c[1].0]})).unwrap();
     let kf = r["clips"][0]["keyframes"].as_array().unwrap();
     let got: Vec<(f64, f64)> =
-        kf.iter().map(|k| (k["time"].as_i64().unwrap() as f64 / kition_film_time::TICKS_PER_SECOND as f64, k["levelDb"].as_f64().unwrap())).collect();
+        kf.iter().map(|k| (k["time"].as_i64().unwrap() as f64 / kition_film_time::TICKS_PER_SECOND as f64, k["level"].as_f64().unwrap())).collect();
     println!("ducking keyframes: {got:?}");
     let want = [(1.2, 0.0), (2.0, -15.0), (4.0, -15.0), (4.8, 0.0), (5.2, 0.0), (6.0, -15.0), (7.5, -15.0), (8.3, 0.0)];
     assert_eq!(got.len(), want.len(), "{got:?}");
@@ -343,7 +343,7 @@ fn ducking_generates_volume_keyframes_under_dialogue() {
     assert!((db(during / between) + 15.0).abs() < 0.3);
     // regenerate after changing the depth: replaces the keyframes, no stacking
     s.execute("clip.enable", json!({"clips": [c[0].0]})).unwrap();
-    s.execute("audioMixing.set", json!({"clips": [c[1].0], "key": "ducking.reduceDb", "value": -6.0})).unwrap();
+    s.execute("audioMixing.set", json!({"clips": [c[1].0], "key": "ducking.reduce", "value": -6.0})).unwrap();
     s.execute("audioMixing.generateDucking", json!({"clips": [c[1].0]})).unwrap();
     let lvl = item(&s, c[1]).effects.iter().find(|e| e.effect == "volume").unwrap().params["level"].clone();
     assert_eq!(lvl.keyframes.len(), 8);

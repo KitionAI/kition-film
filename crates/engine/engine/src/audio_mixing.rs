@@ -418,13 +418,13 @@ fn generate_ducking(s: &mut Session, p: &Value) -> Result<Value> {
             Some(p) => p.value.as_f64().unwrap_or(0.0),
             None => 0.0,
         };
-        let kfs = kition_film_audio_dsp::ducking::duck_keyframes(&abs, start_s, end_s, base, d.reduce_db, d.fade.seconds());
+        let kfs = kition_film_audio_dsp::ducking::duck_keyframes(&abs, start_s, end_s, base, d.reduce, d.fade.seconds());
         let ticks: Vec<(Tick, f64)> = kfs.iter().map(|(t, v)| (Tick::from_seconds_f64(*t).clamp(it.start, it.end()), *v)).collect();
         report.push(json!({
             "clip": it.id.0,
             "triggers": triggers.iter().map(|t| t.id.0).collect::<Vec<_>>(),
             "regions": abs.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>(),
-            "keyframes": ticks.iter().map(|(t, v)| json!({"time": t.0, "levelDb": v})).collect::<Vec<_>>(),
+            "keyframes": ticks.iter().map(|(t, v)| json!({"time": t.0, "level": v})).collect::<Vec<_>>(),
         }));
         plans.push((it.id, ticks, base));
     }
@@ -464,7 +464,7 @@ pub fn commands() -> Vec<CommandSpec> {
         spec(
             "audioMixing.set",
             "Audio Mixing Setting",
-            r#"{"clips":[id]?,"key":"repair.noise.on|repair.noise.amount|repair.humHz|clarity.eqPreset|creative.reverbPreset|ducking.reduceDb|volume.levelDb|mute|…","value":any,"values":{key:value}?,"begin":bool?}"#,
+            r#"{"clips":[id]?,"key":"repair.noise.on|repair.noise.amount|repair.humHz|clarity.eqPreset|creative.reverbPreset|ducking.reduce|volume.level|mute|…","value":any,"values":{key:value}?,"begin":bool?}"#,
             has_seq,
             set,
             true,

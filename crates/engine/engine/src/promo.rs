@@ -552,7 +552,7 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
                 types.push(serde_json::to_value(t).map_err(|e| bad(CMD, e.to_string()))?);
             }
             let mut values = json!({"ducking.enabled": true, "ducking.against": types});
-            for (k, key) in [("reduceDb", "ducking.reduceDb"), ("sensitivity", "ducking.sensitivity")] {
+            for (k, key) in [("reduce", "ducking.reduce"), ("sensitivity", "ducking.sensitivity")] {
                 if let Some(v) = f64_p(d, k) {
                     values[key] = json!(v);
                 }
@@ -675,7 +675,7 @@ pub fn commands() -> Vec<CommandSpec> {
         spec(
             "audio.bed",
             "Music Bed",
-            r#"{"clip":id?|"item":id? (placed from time/frame, default 0, to the end of the picture),"time":ticks?|"frame":i64?,"gain":db=-9.4,"fadeIn":ticks? (1 second),"fadeOut":ticks? (1.7 seconds),"duck":{"against":"dialogue"|"sfx"|…|[types]="dialogue","reduceDb":f64=-15,"sensitivity":0..10?,"fade":ticks?}?}"#,
+            r#"{"clip":id?|"item":id? (placed from time/frame, default 0, to the end of the picture),"time":ticks?|"frame":i64?,"gain":db=-9.4,"fadeIn":ticks? (1 second),"fadeOut":ticks? (1.7 seconds),"duck":{"against":"dialogue"|"sfx"|…|[types]="dialogue","reduce":db=-15,"sensitivity":0..10?,"fade":ticks?}?}"#,
             bed,
         ),
     ]

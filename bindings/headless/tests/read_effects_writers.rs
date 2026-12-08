@@ -75,10 +75,10 @@ async fn deleting_submix_holds_dependent_send_and_allows_unrelated_fader() {
     for related in [true, false] {
         let f = Fixture::new(2);
         let sub = f.colleague(&[("mixer.addSubmix", json!({"name":"bus"}))])[0]["id"].as_u64().unwrap();
-        f.colleague(&[("mixer.addSend", json!({"strip":"A1","target":sub,"levelDb":-10}))]);
+        f.colleague(&[("mixer.addSend", json!({"strip":"A1","target":sub,"level":-10}))]);
         let (_, basis) = f.inspect().await;
         f.colleague(&[if related {
-            ("mixer.setSend", json!({"strip":"A1","send":0,"levelDb":-6}))
+            ("mixer.setSend", json!({"strip":"A1","send":0,"level":-6}))
         } else {
             ("mixer.setStrip", json!({"strip":"A1","volume":-6}))
         }]);

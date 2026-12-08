@@ -2080,7 +2080,7 @@ pub const ROWS: &[Row] = &[
         "mixer.setSend",
         "send index",
         "strip or track: numeric id; A/S 1-based ordinal strings; Mix/Master; case-insensitive audio/submix name; send ordinal; optional target submix",
-        "send identity/order; assigned levelDb/pan/preFader/muted/target; new target order/subtype eligibility if supplied",
+        "send identity/order; assigned level/pan/preFader/muted/target; new target order/subtype eligibility if supplied",
         "part",
         "send supplied fields",
         "engine/src/mixer.rs (add_send)",

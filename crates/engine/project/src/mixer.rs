@@ -2,7 +2,7 @@
 //!
 //! Every audio track, every submix track ([`crate::Sequence::submix_tracks`]) and the Mix (master)
 //! track has a [`MixerStrip`]. Static values stay where they always were (`Track::volume`,
-//! `Track::pan`, `Track::muted`, `TrackSend::level_db`, effect parameter values); automation is
+//! `Track::pan`, `Track::muted`, `TrackSend::level`, effect parameter values); automation is
 //! keyframes in **sequence time** on top of them:
 //!
 //! | lane key | value | stored in |
@@ -175,7 +175,7 @@ pub struct TrackSend {
     /// Destination submix track.
     pub target: TrackId,
     /// Send level (dB); automatable as lane `send.<i>.level`.
-    pub level_db: f64,
+    pub level: f64,
     /// Send pan / balance (−100 … 100).
     #[serde(default)]
     pub pan: f64,
@@ -188,7 +188,7 @@ pub struct TrackSend {
 
 impl TrackSend {
     pub fn new(target: TrackId) -> Self {
-        TrackSend { target, level_db: 0.0, pan: 0.0, pre_fader: false, muted: false }
+        TrackSend { target, level: 0.0, pan: 0.0, pre_fader: false, muted: false }
     }
 }
 
@@ -257,7 +257,7 @@ impl Track {
             k if PAN51_LANES.contains(&k) => self.mixer.lanes.get(k).and_then(|p| p.value.as_f64()).or_else(|| pan51_default(k, self.channels)),
             k => {
                 if let Some(i) = parse_send_lane(k) {
-                    return self.mixer.sends.get(i).map(|s| s.level_db);
+                    return self.mixer.sends.get(i).map(|s| s.level);
                 }
                 let (slot, p) = parse_fx_lane(k)?;
                 self.effects.get(slot)?.param(p)?.value.as_f64()
@@ -327,7 +327,7 @@ impl Track {
             k => {
                 if let Some(i) = parse_send_lane(k) {
                     match self.mixer.sends.get_mut(i) {
-                        Some(s) => s.level_db = v.clamp(FADER_MIN_DB, FADER_MAX_DB),
+                        Some(s) => s.level = v.clamp(FADER_MIN_DB, FADER_MAX_DB),
                         None => return false,
                     }
                 } else if let Some((slot, p)) = parse_fx_lane(k) {
@@ -603,7 +603,7 @@ mod tests {
         let mut t = tr();
         for k in 0..3 {
             t.mixer.sends.push(TrackSend::new(TrackId(10 + k)));
-            t.mixer.sends[k as usize].level_db = -(k as f64);
+            t.mixer.sends[k as usize].level = -(k as f64);
             t.lane_mut(&send_lane(k as usize)).unwrap().keyframes.push(Keyframe::new(Tick(0), ParamValue::Float(-(k as f64))));
         }
         assert!(t.remove_send(1));

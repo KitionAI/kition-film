@@ -425,7 +425,7 @@ effects to the frames that matter. Each command below is one undo step.
   `font` first.
 - **Music bed:** [`audio.bed`](/kits/film/commands/audio.bed/) `{ "item": <music> }` lays the music
   from frame 0 to the end of the picture at −9.4 dB (≈0.34, room for the effects) with a 1 s fade in
-  and a 1.7 s fade out; `duck: { "against": "dialogue", "reduceDb": -12 }` dips it under speech. Do
+  and a 1.7 s fade out; `duck: { "against": "dialogue", "reduce": -12 }` dips it under speech. Do
   the picture first: the bed and every sound are pinned to frames, so a change in shot lengths means
   pinning them again.
 

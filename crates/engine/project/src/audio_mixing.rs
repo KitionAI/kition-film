@@ -237,7 +237,7 @@ pub struct Ducking {
     /// 0…10: how quiet a trigger may be and still count.
     pub sensitivity: f64,
     /// Reduction in dB (negative).
-    pub reduce_db: f64,
+    pub reduce: f64,
     /// Fade length, 0 to 5 seconds.
     pub fade: Tick,
 }
@@ -249,7 +249,7 @@ impl Default for Ducking {
             against: vec![AudioType::Dialogue],
             against_untyped: false,
             sensitivity: 6.0,
-            reduce_db: -15.0,
+            reduce: -15.0,
             fade: Tick::from_units(4, 5),
         }
     }
@@ -268,7 +268,7 @@ pub struct Pan {
 #[serde(rename_all = "camelCase", default)]
 pub struct ClipVolume {
     pub on: bool,
-    pub level_db: f64,
+    pub level: f64,
 }
 
 /// A clip's audio mixing settings.
@@ -304,7 +304,7 @@ impl AudioMixing {
     pub fn new(kind: AudioType) -> Self {
         let mut ducking = Ducking::default();
         if kind == AudioType::Ambience {
-            ducking.reduce_db = -10.0;
+            ducking.reduce = -10.0;
         }
         AudioMixing {
             kind,
@@ -421,11 +421,11 @@ impl AudioMixing {
         self.repair.hum_hz = if self.repair.hum_hz < 55 { 50 } else { 60 };
         self.clarity.enhance_tone = self.clarity.enhance_tone.min(1);
         c(&mut self.ducking.sensitivity, 0.0, 10.0, 6.0);
-        c(&mut self.ducking.reduce_db, -40.0, 0.0, -15.0);
+        c(&mut self.ducking.reduce, -40.0, 0.0, -15.0);
         self.ducking.fade = self.ducking.fade.clamp(Tick::ZERO, Tick::from_units(5, 1));
         self.ducking.against.dedup();
         c(&mut self.pan.value, -100.0, 100.0, 0.0);
-        c(&mut self.volume.level_db, -96.0, 15.0, 0.0);
+        c(&mut self.volume.level, -96.0, 15.0, 0.0);
         c(&mut self.loudness.gain, -96.0, 96.0, 0.0);
     }
 
@@ -435,7 +435,7 @@ impl AudioMixing {
     }
     /// Offset this state adds to the Volume level.
     pub fn volume_offset_db(&self) -> f64 {
-        if self.volume.on { self.volume.level_db } else { 0.0 }
+        if self.volume.on { self.volume.level } else { 0.0 }
     }
     /// Panner balance this state sets (`None` when Pan is not in use).
     pub fn pan_value(&self) -> Option<f64> {
@@ -739,13 +739,13 @@ pub fn builtin_presets() -> Vec<Preset> {
         }),
         mk(Music, "Duck Deep Under Dialogue", &|s| {
             s.ducking.enabled = true;
-            s.ducking.reduce_db = -24.0;
+            s.ducking.reduce = -24.0;
             s.ducking.fade = Tick::from_units(6, 5);
         }),
         mk(Music, "Duck Under Voice and Effects", &|s| {
             s.ducking.enabled = true;
             s.ducking.against = vec![Dialogue, Sfx];
-            s.ducking.reduce_db = -12.0;
+            s.ducking.reduce = -12.0;
         }),
         mk(Sfx, DEFAULT_PRESET, &|_| {}),
         mk(Sfx, "From the Left", &|s| {
@@ -893,7 +893,7 @@ mod tests {
         it.gain = 2.0;
         let mut s = AudioMixing::new(AudioType::Sfx);
         s.loudness.gain = -5.0;
-        s.volume = ClipVolume { on: true, level_db: -3.0 };
+        s.volume = ClipVolume { on: true, level: -3.0 };
         s.pan = Pan { enabled: true, value: 40.0 };
         it.audio_mixing = Some(s.clone());
         apply(&mut it, None, Tick::ZERO);

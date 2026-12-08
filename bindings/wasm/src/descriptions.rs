@@ -10,7 +10,7 @@ pub fn description(id: &str) -> &'static str {
             "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project `item` (times from its start). Answers {bpm, confidence 0–1, beats in seconds, times in ticks, frames}; speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
         }
         "audio.bed" => {
-            "Lays music under the film as one undo step: an audio `clip`, or a project `item` placed from `time`/`frame` (0) to the end of the picture on the first free audio track. Sets clip gain `gain` (dB, −9.4, about 0.34 linear) and Constant Gain fades of `fadeIn` (1 second) and `fadeOut` (1.7 seconds); `duck` {against: dialogue (or sfx, ambience, a list), reduceDb, sensitivity, fade} makes it Music, sets its ducking and generates the ducking keyframes. Answers {clips, audioTrack, gain, frames [start, end], ducking regions}."
+            "Lays music under the film as one undo step: an audio `clip`, or a project `item` placed from `time`/`frame` (0) to the end of the picture on the first free audio track. Sets clip gain `gain` (dB, −9.4, about 0.34 linear) and Constant Gain fades of `fadeIn` (1 second) and `fadeOut` (1.7 seconds); `duck` {against: dialogue (or sfx, ambience, a list), reduce, sensitivity, fade} makes it Music, sets its ducking and generates the ducking keyframes. Answers {clips, audioTrack, gain, frames [start, end], ducking regions}."
         }
         "audio.toggleScrubbing" => "Turns audio during scrubbing on or off (the audio.scrubAudio preference). Answers {scrubAudio}.",
         "audio.voiceover.settings" => {
@@ -339,7 +339,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "audioMixing.savePreset" => "Saves the audio mixing settings of the first selected or listed clip as preset `name`.",
         "audioMixing.set" => {
-            "Sets an audio mixing control (`key` like repair.noise.amount, clarity.eqPreset, ducking.reduceDb, volume.levelDb) to `value`, or several `values`, on the selected or listed `clips`."
+            "Sets an audio mixing control (`key` like repair.noise.amount, clarity.eqPreset, ducking.reduce, volume.level) to `value`, or several `values`, on the selected or listed `clips`."
         }
         "audioMixing.setType" => {
             "Sets the audio type of the selected or listed `clips`: dialogue, music, sfx or ambience, which decides the audio mixing controls."
@@ -718,7 +718,7 @@ pub fn description(id: &str) -> &'static str {
             "Adds a track effect `effect` to a mixer `strip` (A1…, S1…, Mix) at `slot` (default last), pre-fader unless `postFader`."
         }
         "mixer.addSend" => {
-            "Adds a send from an audio track or submix `strip` to submix `target` at `levelDb`, post-fader unless `preFader`, with `pan`. The Mix has no sends."
+            "Adds a send from an audio track or submix `strip` to submix `target` at `level` (dB), post-fader unless `preFader`, with `pan`. The Mix has no sends."
         }
         "mixer.addSubmix" => {
             "Adds an audio submix track with `name` and `channels` Mono|Stereo|5.1 (default Stereo). Route tracks to it with mixer.setStrip `output` or mixer.addSend."

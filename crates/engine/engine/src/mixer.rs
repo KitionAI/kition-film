@@ -634,7 +634,7 @@ pub fn strip_json(s: &Session, seq: &Sequence, id: TrackId, t: Tick) -> Value {
         "inputMap": tr.mixer.input_map.word(),
         "output": tr.mixer.output.map(|o| strip_label(seq, o)).unwrap_or_else(|| if id == MASTER_STRIP { String::new() } else { "Mix".into() }),
         "inserts": tr.effects.iter().enumerate().map(|(i, e)| json!({"slot": i, "effect": e.effect, "name": e.def().map(|d| d.name).unwrap_or(""), "enabled": e.enabled, "postFader": e.post_fader, "params": insert_params(e)})).collect::<Vec<_>>(),
-        "sends": tr.mixer.sends.iter().enumerate().map(|(i, sd)| json!({"send": i, "target": strip_label(seq, sd.target), "levelDb": sd.level_db, "pan": sd.pan, "preFader": sd.pre_fader, "muted": sd.muted})).collect::<Vec<_>>(),
+        "sends": tr.mixer.sends.iter().enumerate().map(|(i, sd)| json!({"send": i, "target": strip_label(seq, sd.target), "level": sd.level, "pan": sd.pan, "preFader": sd.pre_fader, "muted": sd.muted})).collect::<Vec<_>>(),
         "at": {"time": t.0, "volume": shown(LANE_VOLUME), "pan": shown(LANE_PAN), "mute": shown(LANE_MUTE) >= 0.5},
         "outputChannels": channels_name(seq.output_channels(id)),
         "pans51": seq.pans_51(id),
@@ -864,7 +864,7 @@ fn add_send(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let target = send_target(s, p, id, "mixer.addSend")?;
     let mut snd = TrackSend::new(target);
-    snd.level_db = f64_p(p, "levelDb").unwrap_or(0.0).clamp(FADER_MIN_DB, FADER_MAX_DB);
+    snd.level = f64_p(p, "level").unwrap_or(0.0).clamp(FADER_MIN_DB, FADER_MAX_DB);
     snd.pre_fader = bool_p(p, "preFader").unwrap_or(false);
     snd.pan = f64_p(p, "pan").unwrap_or(0.0).clamp(-100.0, 100.0);
     if active_seq(s)?.strip(id).is_some_and(|t| t.mixer.sends.len() >= pm::MAX_SENDS) {
@@ -888,8 +888,8 @@ fn set_send(s: &mut Session, p: &Value) -> Result<Value> {
     s.edit_sequence("Send Settings", move |q, _, _| {
         q.with_strip_mut(id, |t| -> Result<()> {
             let sd = t.mixer.sends.get_mut(i).ok_or_else(|| bad("mixer.setSend", "no such send"))?;
-            if let Some(v) = f64_p(&p, "levelDb") {
-                sd.level_db = v.clamp(FADER_MIN_DB, FADER_MAX_DB);
+            if let Some(v) = f64_p(&p, "level") {
+                sd.level = v.clamp(FADER_MIN_DB, FADER_MAX_DB);
             }
             if let Some(v) = f64_p(&p, "pan") {
                 sd.pan = v.clamp(-100.0, 100.0);
@@ -1401,7 +1401,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Add Send",
             &[],
             None,
-            r#"{"strip":"A1"|"S1"|id,"target":"S1"|id,"levelDb":f64?,"preFader":bool?,"pan":f64?}"#,
+            r#"{"strip":"A1"|"S1"|id,"target":"S1"|id,"level":db?,"preFader":bool?,"pan":f64?}"#,
             has_seq,
             add_send,
             true,
@@ -1411,7 +1411,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Send Settings",
             &[],
             None,
-            r#"{"strip":"A1"|"S1"|id,"send":n,"levelDb":f64?,"pan":f64?,"preFader":bool?,"muted":bool?,"target":"S1"?}"#,
+            r#"{"strip":"A1"|"S1"|id,"send":n,"level":db?,"pan":f64?,"preFader":bool?,"muted":bool?,"target":"S1"?}"#,
             has_seq,
             set_send,
             true,
