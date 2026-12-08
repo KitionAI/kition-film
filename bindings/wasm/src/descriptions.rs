@@ -1101,13 +1101,13 @@ pub fn description(id: &str) -> &'static str {
             "Places several sounds as one undo step: each of `items` ({item, time | frame, gainDb or volume, fadeIn, fadeOut, duration (times: ticks or {\"seconds\": x})}) goes on the first audio track with no clip in its span (a new track below the others when none has room), so sounds never overwrite each other. `alignPeak: true` starts the clip at frame − the sound's peak lag (its loudest sample, from the decoded audio), so a whoosh's or impact's hit lands on the frame; a head before 0 is dropped. Fades are Constant Gain audio transitions on the clip's edges. Answers `placed`: [{clips, audioTrack (\"A3\"), frame (clip start), peakFrame, peakLagFrames, gainDb}]."
         }
         "timeline.rateStretch" => {
-            "Drags `clip`'s in or out `edge` by `delta` ticks and changes its speed so the same media fills the new length (Rate Stretch tool). Answers the new speed."
+            "Drags `clip`'s in or out `edge` by `delta` (ticks or {\"seconds\": x}, on the nearest frame) and changes its speed so the same media fills the new length (Rate Stretch tool). Answers the new speed."
         }
         "timeline.razor" => {
             "Cuts clips at `time` (ticks or {\"seconds\": x}), `frame` or `timecode` (default playhead): only `clip` (and linked partners) when given, else every clip on `track`, else all unlocked tracks. Answers `cuts`, the new clip ids (`clips`: the right-hand piece of each cut; the cut clip keeps its id for the left piece), and `pieces` ({left, right} for each cut)."
         }
         "timeline.roll" => {
-            "Rolling edit between adjacent clips `left` and `right`: moves the cut by `delta` (ticks or {\"seconds\": x}), lengthening one and shortening the other; total duration is unchanged."
+            "Rolling edit between adjacent clips `left` and `right`: moves the cut by `delta` (ticks or {\"seconds\": x}, on the nearest frame), lengthening one and shortening the other; total duration is unchanged."
         }
         "timeline.select" => {
             "Sets the timeline clip selection to `clips`; `add` adds to it, `toggle` flips each clip; linked partners are included unless `linked: false`."
@@ -1124,14 +1124,14 @@ pub fn description(id: &str) -> &'static str {
         }
         "timeline.setTrack" => "Changes a track's settings: locked, sync lock, enabled (output), muted, solo, name, and for audio volume dB and pan.",
         "timeline.slide" => {
-            "Slide edit: moves `clip` by `delta` (ticks or {\"seconds\": x}) while trimming its neighbours to keep the gap closed; the clip's content and the sequence length don't change."
+            "Slide edit: moves `clip` by `delta` (ticks or {\"seconds\": x}, on the nearest frame) while trimming its neighbours to keep the gap closed; the clip's content and the sequence length don't change."
         }
         "timeline.slideLeft" => "Slides the selected clips one frame earlier, trimming their neighbours (Slide tool).",
         "timeline.slideLeft5" => "Slides the selected clips five frames earlier, trimming their neighbours.",
         "timeline.slideRight" => "Slides the selected clips one frame later, trimming their neighbours.",
         "timeline.slideRight5" => "Slides the selected clips five frames later, trimming their neighbours.",
         "timeline.slip" => {
-            "Slip edit: shifts which part of the source `clip` shows by `delta` (ticks or {\"seconds\": x}), keeping its position and length on the timeline."
+            "Slip edit: shifts which part of the source `clip` shows by `delta` (ticks or {\"seconds\": x}, on the nearest frame of the sequence), keeping its position and length on the timeline."
         }
         "timeline.slipLeft" => "Slips the selected clips' content one frame (shows later source frames) without moving them.",
         "timeline.slipLeft5" => "Slips the selected clips' content five frames (later source frames) without moving them.",
@@ -1161,7 +1161,7 @@ pub fn description(id: &str) -> &'static str {
         "timeline.toggleTargetV7" => "Toggles track targeting of video track V7.",
         "timeline.toggleTargetV8" => "Toggles track targeting of video track V8.",
         "timeline.trim" => {
-            "Trims `clip`'s in or out `edge` by `delta` (ticks or {\"seconds\": x}): `mode` regular leaves a gap or overlaps; ripple moves later clips to keep the edit closed. `snap` (\"markers\", \"beats\" or both) lands the trimmed edge on the nearest sequence marker or music beat within `tolerance` (three frames by default)."
+            "Trims `clip`'s in or out `edge` by `delta` (ticks or {\"seconds\": x}, on the nearest frame): `mode` regular leaves a gap or overlaps; ripple moves later clips to keep the edit closed. `snap` (\"markers\", \"beats\" or both) lands the trimmed edge on the nearest sequence marker or music beat within `tolerance` (three frames by default)."
         }
         "transcript.addCaptions" => {
             "Creates a caption track from the sequence transcript: `maxChars` per line, 1 or 2 `lines`, caption length between `minDuration` and `maxDuration`, `gap` between captions (times: ticks or {\"seconds\": x})."

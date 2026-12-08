@@ -546,8 +546,10 @@ impl Session {
             }
             "timeline.slip" => {
                 // `edit::slip` moves the source In of the clip and of its linked clips by the delta,
-                // clamped to the media: it reads their source In, speed, item, frame hold, link
-                // and duration (the media they use), not where they are in the sequence.
+                // on the nearest frame of the sequence, clamped to the media: it reads the frame
+                // rate, their source In, speed, item, frame hold, link and duration (the media they
+                // use), not where they are in the sequence.
+                out.extend(item.map(|item| Premise::content(item, &["sequence.settings.settings.frameRate"])));
                 let ids: Vec<_> = named(params, "clips", "clip").into_iter().map(ClipId).collect();
                 for clip in with_links(self, &ids) {
                     out.push(Premise {
