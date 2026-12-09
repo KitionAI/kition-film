@@ -12,7 +12,7 @@ import { localSelection, useLocalSelection } from '../session/localSelection'
 import { carriesEffect, effectDrag, endEffectDrag } from '../timeline/effectDrag'
 import { fitsTrack, isTransition } from './effectsTree'
 import { dropIndex, effectOrderKey, neighbourIndex, type OrderRow } from './effectOrder'
-import { isRatio, keyframeMoveTarget, laneRuler, numberSpec, paramText, selectedClip, stepOf, timelineTimeOf, useClipEffectsAt, useParamEdit, type ClipEffect, type ClipTimes, type EffectParam, type ParamTarget } from './effects'
+import { colorHex, isRatio, keyframeMoveTarget, kdmColorOf, laneRuler, numberSpec, paramText, selectedClip, stepOf, timelineTimeOf, useClipEffectsAt, useParamEdit, type ClipEffect, type ClipTimes, type EffectParam, type ParamTarget } from './effects'
 
 const RotateCcw = TesseraIcons.RotateCcwIcon
 const Timer = TesseraIcons.TimerIcon
@@ -211,8 +211,10 @@ function ParamValue({ param, target, edit, invoke, phrase, testId }: { param: Ef
       </span>
     )
   }
-  if (param.kind === 'color' && typeof value === 'string') {
-    return <ColorValue value={value} label={label} onChange={(hex, final) => edit(target, hex, final)} testId={testId} />
+  // A colour is a kdm.Color: the swatch shows and edits its `#rrggbb`.
+  const hex = param.kind === 'color' ? colorHex(value) : null
+  if (hex != null) {
+    return <ColorValue value={hex} label={label} onChange={(next, final) => edit(target, kdmColorOf(next), final)} testId={testId} />
   }
   if (param.kind === 'text' && typeof value === 'string' && !param.id.endsWith('Lut')) {
     return <TextValue value={value} label={label} onCommit={(text) => void invoke('effect.setParam', { ...target, value: text })} testId={testId} />

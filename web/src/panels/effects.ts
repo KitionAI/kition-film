@@ -145,9 +145,31 @@ export function paramText(param: Pick<EffectParam, 'id' | 'kind' | 'value' | 'lu
   if ((kind === 'float' || kind === 'angle') && typeof value === 'number') return `Float(${rustFloat(value)})`
   if (kind === 'bool') return `Bool(${String(value)})`
   if (kind === 'choice') return `Choice(${String(value)})`
-  if (kind === 'color') return `Color(${String(value)})`
+  if (kind === 'color') return `Color(${colorHex(value) ?? String(value)})`
   if (kind === 'path') return 'Path(MaskPath { .. })'
   return String(value ?? '')
+}
+
+/**
+ * A colour parameter's kdm.Color (`{ rgb: '#RRGGBB', alpha? }` on the 8-bit grid, `{ rgbFloat: [r, g, b], alpha? }`
+ * otherwise) as the swatch's `#rrggbb`, with `aa` when it is not opaque; null when it is no such colour.
+ */
+export function colorHex(color: unknown): string | null {
+  if (!color || typeof color !== 'object') return null
+  const { rgb, rgbFloat, alpha } = color as { rgb?: unknown; rgbFloat?: unknown; alpha?: unknown }
+  const byte = (unit: number) => Math.round(Math.min(1, Math.max(0, unit)) * 255).toString(16).padStart(2, '0')
+  let hex: string | null = null
+  if (typeof rgb === 'string' && /^#[0-9a-f]{6}$/i.test(rgb)) hex = rgb.toLowerCase()
+  else if (Array.isArray(rgbFloat) && rgbFloat.length === 3 && rgbFloat.every((n) => typeof n === 'number')) hex = `#${rgbFloat.map((n) => byte(n as number)).join('')}`
+  if (hex == null) return null
+  return typeof alpha === 'number' && alpha < 1 ? `${hex}${byte(alpha)}` : hex
+}
+
+/** The swatch's `#rrggbb` (or `#rrggbbaa`) as the kdm.Color effect.setParam takes: `{ rgb }`, with `alpha` (0 to 1) below opaque. */
+export function kdmColorOf(hex: string): { rgb: string; alpha?: number } {
+  const rgb = hex.slice(0, 7)
+  const alpha = hex.length === 9 ? parseInt(hex.slice(7), 16) / 255 : 1
+  return Number.isFinite(alpha) && alpha < 1 ? { rgb, alpha } : { rgb }
 }
 
 /** The step a hot number of `decimals` places rounds to (kit-editor's `NumberField` reads its precision from it). */

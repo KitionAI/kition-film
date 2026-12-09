@@ -10,7 +10,7 @@ import { percentOf, ratioOf } from '../displayUnits'
 import { Choice, IconButton, useReadOnly } from '@kition/sdk/editor'
 import { Disclosure } from '@kition/tessera/ui'
 import { ColorValue, Hot, KeyframeNav, collapsedOf, type Invoke } from './EffectControls'
-import { isRatio, readClipEffects, selectedClip, useClipEffects, useParamEdit, type ClipEffect, type ClipEffects, type ClipTimes, type EffectParam } from './effects'
+import { colorHex, isRatio, kdmColorOf, readClipEffects, selectedClip, useClipEffects, useParamEdit, type ClipEffect, type ClipEffects, type ClipTimes, type EffectParam } from './effects'
 
 const RotateCcw = TesseraIcons.RotateCcwIcon
 /** The Text section's alignment buttons (upstream `properties.rs`: Left, Center, Right Align Text, Justify; `align` 0–3) and style toggles (Faux Bold, Faux Italic). */
@@ -345,8 +345,10 @@ function TextStyle({ clip, layer, families, edit, phrase }: TextStyleProps) {
   const set = (param: string, next: unknown, final: boolean) => edit(target(param), next, final)
   const font = typeof value('fontFamily') === 'string' ? (value('fontFamily') as string) : ''
   const size = typeof value('fontSize') === 'number' ? (value('fontSize') as number) : 0
-  const fill = typeof value('fillColor') === 'string' ? (value('fillColor') as string) : '#ffffff'
-  const align = typeof value('align') === 'number' ? (value('align') as number) : 0
+  const fill = colorHex(value('fillColor')) ?? '#ffffff'
+  // Alignment is a choice: its value is an option word (`left`, `center`, `right`, `justify`), the button's index in `words`.
+  const alignWords = layer.params.find((param) => param.id === 'align')?.words ?? []
+  const align = Math.max(0, alignWords.indexOf(String(value('align'))))
   // The layer's font is offered even when the engine does not have it (a project from elsewhere).
   const choices = [...new Set([...families, ...(font ? [font] : [])])].map((family) => [family, family] as const)
   const testId = 'film-props-text'
@@ -419,7 +421,7 @@ function TextStyle({ clip, layer, families, edit, phrase }: TextStyleProps) {
       <div className="film-props-row" data-testid={`${testId}-fill-row`}>
         <span className="film-props-label">{phrase('Fill')}</span>
         <span className="film-props-value">
-          <ColorValue value={fill} label={phrase('Fill')} onChange={(hex, final) => set('fillColor', hex, final)} testId={`${testId}-fill`} />
+          <ColorValue value={fill} label={phrase('Fill')} onChange={(hex, final) => set('fillColor', kdmColorOf(hex), final)} testId={`${testId}-fill`} />
         </span>
         <span className="film-kf-nav" />
       </div>
@@ -427,7 +429,7 @@ function TextStyle({ clip, layer, families, edit, phrase }: TextStyleProps) {
         <span className="film-props-label">{phrase('Alignment')}</span>
         <span className="film-props-value film-props-buttons">
           {ALIGNS.map(({ label, Icon }, index) => (
-            <IconButton key={label} className="film-props-toggle" icon={Icon} iconSize={13} label={phrase(label)} pressed={align === index} data-kit-ui-id="control:properties.text.align" data-testid={`${testId}-align-${index}`} onClick={() => set('align', index, true)} />
+            <IconButton key={label} className="film-props-toggle" icon={Icon} iconSize={13} label={phrase(label)} pressed={align === index} data-kit-ui-id="control:properties.text.align" data-testid={`${testId}-align-${index}`} onClick={() => (alignWords[index] != null ? set('align', alignWords[index], true) : undefined)} />
           ))}
         </span>
         <span className="film-kf-nav" />
