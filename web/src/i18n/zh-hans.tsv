@@ -2917,7 +2917,6 @@
 	Mxf	MXF
 	Audio media	声音媒体
 	Separate	单独
-	Bitrate kbps	码率 (kb/s)
 	Cbr	CBR
 	Vbr1 pass	VBR 一次
 	Vbr2 pass	VBR 两次
@@ -2943,8 +2942,7 @@
 	End timecode	结束时间码
 	Fps	帧率
 	Auto	自动
-	Loudness lufs	响度 (LUFS)
-	Max bitrate kbps	最大码率 (kb/s)
+	Max bitrate	最大码率
 	Mixdown format	混合输出格式
 	Mov	MOV
 	Mixdown video	视频混合输出
