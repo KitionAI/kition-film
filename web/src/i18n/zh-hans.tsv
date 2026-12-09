@@ -631,6 +631,7 @@
 	Ignore Hours	忽略小时
 	Ignore Options	忽略选项
 	Ignore Video	忽略视频
+	Image Sequence	图像序列
 	Import	导入
 	Import AAF	导入 AAF
 	Import Captions	导入字幕
@@ -1441,6 +1442,7 @@
 	Synchronize Clips	同步剪辑
 	Synchronize Point	同步点
 	Synchronize…	同步…
+	Synthetic	合成媒体
 	System Compatibility Report	系统兼容性报告
 	System Compatibility Report…	系统兼容性报告…
 	Tan	棕褐色
