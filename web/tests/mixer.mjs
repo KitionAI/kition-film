@@ -103,7 +103,7 @@ try {
   const panSteps = await undoSteps()
   await page.mouse.click(pan.x + pan.width * 0.75, pan.y + pan.height / 2)
   // Where the click lands on the slider (its thumb's travel is a little shorter than the slider).
-  assert.ok(await until(async () => (await strip('A1')).pan > 30 && (await strip('A1')).pan === Number(await kit.getByTestId('film-mixer-pan-A1').inputValue())), `the pan follows the click: ${(await strip('A1')).pan}`)
+  assert.ok(await until(async () => (await strip('A1')).pan > 0.3 && (await strip('A1')).pan === Number(await kit.getByTestId('film-mixer-pan-A1').inputValue()) / 100), `the pan follows the click: ${(await strip('A1')).pan}`)
   assert.ok(await until(async () => (await undoSteps()) === panSteps + 1), `one undo step: ${(await undoSteps()) - panSteps}`)
   assert.match(await kit.getByTestId('film-mixer-pan-value-A1').textContent(), /^R \d+$/, 'and reads right of centre')
 

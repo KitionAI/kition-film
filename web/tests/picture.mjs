@@ -183,10 +183,10 @@ try {
   steps2 = await undoSteps()
   const larger = (await motion(10)).scale
   await drag(scaled.handles[5], { x: scaled.handles[5].x - 40, y: scaled.handles[5].y })
-  assert.ok(await until(async () => (await undoSteps()) === steps2 + 1 && (await motion(10)).scale < larger - 20), `the right side handle scales it down, one step (${larger} → ${(await motion(10)).scale})`)
+  assert.ok(await until(async () => (await undoSteps()) === steps2 + 1 && (await motion(10)).scale < larger - 0.2), `the right side handle scales it down, one step (${larger} → ${(await motion(10)).scale})`)
   await undo()
   await undo()
-  assert.ok(await until(async () => (await motion(10)).scale === 300), `two undos put the scale back: ${(await motion(10)).scale}`)
+  assert.ok(await until(async () => (await motion(10)).scale === 3), `two undos put the scale back: ${(await motion(10)).scale}`)
 
   // Just outside a corner rotates about the anchor point, one undo step.
   box = await settledBox()
@@ -431,7 +431,7 @@ try {
   assert.ok(await until(async () => (await undoSteps()) === sizeSteps + 1), `the scrub is one undo step: ${await undoSteps()} after ${sizeSteps}`)
   // Alignment and Faux Bold, Faux Italic.
   await kit.getByTestId('film-props-text-align-1').click()
-  assert.ok(await until(async () => (await textParams()).align === 1), 'Center Align Text')
+  assert.ok(await until(async () => (await textParams()).align === 'center'), 'Center Align Text')
   assert.ok(await until(async () => (await kit.getByTestId('film-props-text-align-1').getAttribute('aria-pressed')) === 'true'), 'the Center button shows pressed')
   await kit.getByTestId('film-props-text-fauxBold').click()
   await kit.getByTestId('film-props-text-fauxItalic').click()

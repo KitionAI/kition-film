@@ -67,7 +67,9 @@ for (const operation of ['lift', 'extract']) {
     await expect.poll(async () => clips(await film.sequence()).length).toBe(2)
     const after = await film.sequence()
     expect(after.duration).toBe((operation === 'lift' ? 4 : 3) * TICKS)
-    expect([after.markIn, after.markOut]).toEqual(operation === 'lift' ? [before.markIn, before.markOut] : [null, null])
+    // Extract takes the marks away; the read leaves an absent mark out (not null), so the members are absent.
+    if (operation === 'lift') expect([after.markIn, after.markOut]).toEqual([before.markIn, before.markOut])
+    else expect(['markIn', 'markOut'].filter(key => key in after)).toEqual([])
     for (const kind of ['video', 'audio']) {
       expect(clips(after, kind).map(clip => [clip.start / FRAME, clip.duration / FRAME, clip.sourceIn, clip.sourceOut])).toEqual([
         [0, 24, 0, TICKS], [operation === 'lift' ? 48 : 24, 48, 2 * TICKS, 4 * TICKS],

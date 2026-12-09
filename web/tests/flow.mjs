@@ -581,7 +581,7 @@ try {
   await kit.getByTestId('film-message').click().catch(() => undefined)
   step('a failed command shows in the status bar until clicked', said && (await kit.getByTestId('film-message').count()) === 0)
   // Playback, the shuttle, and source playback (upstream's `menus.rs` playback arms).
-  const seekTo = (seconds) => personRun([{ command: 'playhead.set', params: { seconds } }])
+  const seekTo = (seconds) => personRun([{ command: 'playhead.set', params: { time: { seconds } } }])
   const seconds = async () => (await details()).playhead / 254016000000
   const kitWindow = kitFrame()
   const requests = () => kitWindow.evaluate(() => ({ ...window.workerRequests }))
