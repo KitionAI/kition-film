@@ -442,7 +442,7 @@ try {
   await picker.waitFor({ timeout: 5000 })
   const pickerBox = await picker.boundingBox()
   await page.mouse.click(pickerBox.x + pickerBox.width * 0.8, pickerBox.y + pickerBox.height * 0.2)
-  assert.ok(await until(async () => (await textParams()).fillColor !== style0.fillColor), `the fill colour changes: ${style0.fillColor} → ${(await textParams()).fillColor}`)
+  assert.ok(await until(async () => JSON.stringify((await textParams()).fillColor) !== JSON.stringify(style0.fillColor)), `the fill colour changes: ${JSON.stringify(style0.fillColor)} → ${JSON.stringify((await textParams()).fillColor)}`)
   await page.keyboard.press('Escape')
   await shot('picture-title-styled')
 

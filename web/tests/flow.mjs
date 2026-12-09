@@ -3564,7 +3564,7 @@ try {
         const dfMade = named(df.project?.root, 'Cut DF')
         await edited(undoKey)
         await edited(undoKey, async () => named((await details()).project?.root, 'Cut DF') == null)
-        step('New Sequence… at 29.97 drop-frame makes "Cut DF" in two history steps (New Sequence, then its drop-frame setting), as previewed', twoOk.ok && dfMade != null && df.sequence?.settings?.drop_frame === true, JSON.stringify({ ...twoOk, made: dfMade?.item, dropFrame: df.sequence?.settings?.drop_frame }))
+        step('New Sequence… at 29.97 drop-frame makes "Cut DF" in two history steps (New Sequence, then its drop-frame setting), as previewed', twoOk.ok && dfMade != null && df.sequence?.settings?.dropFrame === true, JSON.stringify({ ...twoOk, made: dfMade?.item, dropFrame: df.sequence?.settings?.dropFrame }))
       }
       // Back on the sample's sequence (undo restores it; opening it again is not an edit).
       if (!(await until(async () => (await details()).sequence?.id === sequenceId, 20))) await person([{ command: 'sequence.open', params: { item: sequenceId } }])
@@ -3591,8 +3591,8 @@ try {
         })
         step('Color Management… opens on the sequence\'s Rec. 709, and Auto Tone Map off previews the log clip\'s picture untone-mapped (the centre pixel changes); Cancel leaves the document as it was', colorCancel.ok, JSON.stringify({ ...colorCancel, toned }))
         const colorOk = await previewThenOk({ open: colorOpen, change: toneOff })
-        const tone = (await seq()).settings.color?.auto_tone_map
-        await edited(undoKey, async () => (await seq()).settings.color?.auto_tone_map === true)
+        const tone = (await seq()).settings.color?.autoToneMap
+        await edited(undoKey, async () => (await seq()).settings.color?.autoToneMap === true)
         step('Color Management… OK turns Auto Tone Map off in one history step, as previewed', colorOk.ok && tone === false, JSON.stringify({ ...colorOk, tone }))
         await edited(undoKey)
       }
@@ -4014,7 +4014,7 @@ try {
       const audioItems = itemsOf((await details()).project?.root).filter((each) => each.kind === 'audioOnly').map((each) => each.item).sort((a, b) => a - b)
       const fillBin = async () => {
         await kit.getByTestId('film-dialog-searchBin-name').fill('Audio')
-        await kit.getByTestId('film-dialog-searchBin-column').selectOption('Media Type')
+        await kit.getByTestId('film-dialog-searchBin-column').selectOption('mediaType')
         await kit.getByTestId('film-dialog-searchBin-text').fill('Audio')
       }
       let ghost = null
@@ -4363,7 +4363,7 @@ try {
       }
       // The dialog lists the marker colours (the Markers filter's seven) by their labels: Red is the
       // stored word `rose`.
-      const toRed = async () => kit.getByTestId('film-dialog-marker-color').selectOption('Red')
+      const toRed = async () => kit.getByTestId('film-dialog-marker-color').selectOption('rose')
       let shownMarker = null
       const markerCancel = row
         ? await previewThenCancel({
@@ -5840,7 +5840,7 @@ try {
     step('two markers are listed in the Markers panel, and a click on the second goes to it', listedBoth && wentToSecond, JSON.stringify({ rows: await kit.locator('[data-testid^="film-markers-row-"]').allTextContents(), playhead: (await details()).playhead, second: second.start }))
     // The colour filter hides a colour's markers and shows them again (`marker.filterColors`).
     await kit.getByTestId('film-markers-filter-Green').click()
-    const filtered = await until(async () => (await kit.locator('[data-testid^="film-markers-row-"]').count()) === markerList.filter((marker) => marker.color !== 'Green').length)
+    const filtered = await until(async () => (await kit.locator('[data-testid^="film-markers-row-"]').count()) === markerList.filter((marker) => marker.color !== 'green').length)
     await kit.getByTestId('film-markers-filter-Green').click()
     const unfiltered = await until(async () => (await kit.locator('[data-testid^="film-markers-row-"]').count()) === markerList.length)
     step('the Markers colour filter hides the green markers and shows them again', filtered && unfiltered, JSON.stringify({ shown: await kit.locator('[data-testid^="film-markers-row-"]').count() }))

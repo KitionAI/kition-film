@@ -1135,7 +1135,7 @@ const STATES = [
       await fromMenu(page, kit, 'bin.addSearch')
       await kit.getByTestId('film-dialog-searchBin').waitFor({ timeout: 10000 })
       await kit.getByTestId('film-dialog-searchBin-name').fill('Movies')
-      await kit.getByTestId('film-dialog-searchBin-column').selectOption('Media Type')
+      await kit.getByTestId('film-dialog-searchBin-column').selectOption('mediaType')
       await kit.getByTestId('film-dialog-searchBin-text').fill('Movie')
       await kit.locator('[data-testid^="film-project-search-bin-"][data-preview="added"]').first().waitFor({ timeout: 10000 })
       await page.waitForTimeout(800)
@@ -1208,7 +1208,7 @@ const STATES = [
       await kit.getByTestId('film-dialog-marker').waitFor({ timeout: 10000 })
       await kit.getByTestId('film-dialog-marker-name').fill('Pick up here')
       await kit.getByTestId('film-dialog-marker-comment').fill('The second take is better.')
-      await kit.getByTestId('film-dialog-marker-color').selectOption('Red')
+      await kit.getByTestId('film-dialog-marker-color').selectOption('rose')
       await kit.locator('[data-testid^="film-markers-row-"][data-preview="changed"]').first().waitFor({ timeout: 10000 })
       await page.waitForTimeout(600)
     },
