@@ -1915,7 +1915,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // Upstream's status bar shows the tool's hint while there is no message (`lib.rs` `hint_text`).
   const hint = toolHint(tool, isMac())
   const runWorkspace = (command: string, params: Record<string, unknown>) => invoke(command, params)
-  const onMenuInvoke = useCallback((command: string) => void invoke(command, {}), [invoke])
+  const onMenuInvoke = useCallback((command: string, params: Record<string, unknown> = {}) => void invoke(command, params), [invoke])
   const menuTabs = useFilmMenuTabs({ labels, shortcuts, workspaces: workspaces.names, state: { workspace: workspaces.current, views, focused }, timelineView, reserved: isReserved, onInvoke: onMenuInvoke, phrase })
   // The File menu (KitCommon CM-S1): Import…; Save a Copy…, Export…; Film's own rows (New, Export's
   // Captions and templates, media and project settings) in their submenus; Properties…. Its shared

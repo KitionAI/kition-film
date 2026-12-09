@@ -1,7 +1,8 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { catalogTabs, type FrameTab, type Phrases } from '@kition/sdk/editor'
 import { FILM_MENUS, menuChecked, withLabelNames, withLiveShortcuts, withWorkspaces, workspaceSlug, type MenuState } from './catalog'
 import { isHiddenOnWeb } from './hidden'
+import { magnificationCommand } from '../monitors/monitorView'
 import { registerWorkspaceIcons } from '../commandIcons'
 import type { FilmLabels } from '../session/useFilmSession'
 import type { ShortcutRow } from '../session/keys'
@@ -18,7 +19,7 @@ const VIEW_MENUS = ['View', 'Window', 'Help']
  * in `workspaces` (the built-in ones and the person's own, `workspaces::menu`), and the workspace
  * in use and the focused monitor's view options are checked. Keep `onInvoke` stable.
  */
-export function useFilmMenuTabs({ labels, shortcuts, workspaces, state, timelineView, reserved, onInvoke, phrase }: { labels: FilmLabels | null; shortcuts: readonly ShortcutRow[] | null; workspaces: readonly string[]; state: MenuState; timelineView: TimelineViewStore; reserved: (keys: string) => boolean; onInvoke: (command: string) => void; phrase: Phrases }): FrameTab[] {
+export function useFilmMenuTabs({ labels, shortcuts, workspaces, state, timelineView, reserved, onInvoke, phrase }: { labels: FilmLabels | null; shortcuts: readonly ShortcutRow[] | null; workspaces: readonly string[]; state: MenuState; timelineView: TimelineViewStore; reserved: (keys: string) => boolean; onInvoke: (command: string, params?: Record<string, unknown>) => void; phrase: Phrases }): FrameTab[] {
   const catalog = useMemo(() => {
     // A workspace the person saved shows the workspace mark in Window ▸ Workspaces.
     registerWorkspaceIcons(workspaces.map(workspaceSlug))
@@ -28,5 +29,11 @@ export function useFilmMenuTabs({ labels, shortcuts, workspaces, state, timeline
   // Only Dynamic Audio Waveforms of the Timeline's view: its zoom frames do not build the menus again.
   const dynamicWaveforms = useSyncExternalStore(timelineView.subscribe, () => timelineView.get().dynamicWaveforms)
   const checked = useMemo(() => menuChecked({ workspace, views, focused, dynamicWaveforms }), [workspace, views, focused, dynamicWaveforms])
-  return useMemo(() => catalogTabs(catalog, { phrase, hidden: isHiddenOnWeb, onKitCommand: (command) => onInvoke(command.slice('kit:'.length)), onCommand: onInvoke, checked, view: VIEW_MENUS }), [catalog, checked, onInvoke, phrase])
+  // A View ▸ Magnification row runs `view.zoom {zoom}` or `view.zoomToFit`; every other kit row runs its id.
+  const runKitRow = useCallback((id: string) => {
+    const zoom = magnificationCommand(id)
+    if (zoom) onInvoke(zoom.command, zoom.params)
+    else onInvoke(id)
+  }, [onInvoke])
+  return useMemo(() => catalogTabs(catalog, { phrase, hidden: isHiddenOnWeb, onKitCommand: (command) => runKitRow(command.slice('kit:'.length)), onCommand: onInvoke, checked, view: VIEW_MENUS }), [catalog, checked, onInvoke, runKitRow, phrase])
 }

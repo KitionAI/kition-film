@@ -2,7 +2,7 @@
 // `MonitorView::effective_res`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_VIEWS, effectiveRes, monitorViewChecked, monitorViewCommand, servesMonitorView } from './monitorView.ts'
+import { DEFAULT_VIEWS, ZOOMS, effectiveRes, magnificationCommand, magnificationRowId, monitorViewChecked, monitorViewCommand, servesMonitorView } from './monitorView.ts'
 
 test("starts at upstream's defaults: Playback 1/2, Paused Full, Fit, no safe margins, Composite with no reference, no rulers, guides shown and snapping on", () => {
   for (const view of [DEFAULT_VIEWS.program, DEFAULT_VIEWS.source]) assert.deepEqual(view, { res: 'half', pausedRes: 'full', highQuality: false, zoom: null, safeMargins: false, showTransport: true, zoomPick: 0, display: 'composite', compareRef: null, showRulers: false, showGuides: true, lockGuides: false, snap: true, guides: [] })
@@ -52,4 +52,12 @@ test("effectiveRes: Paused when stopped, Playback while playing, the higher with
   assert.equal(effectiveRes(view, true), 'quarter')
   assert.equal(effectiveRes({ ...view, highQuality: true }, true), 'half')
   assert.equal(effectiveRes({ ...view, highQuality: true, pausedRes: 'eighth' }, true), 'quarter')
+})
+
+test("View ▸ Magnification's rows (the manifest's ids) run view.zoomToFit and view.zoom with the level's ratio", () => {
+  assert.deepEqual(magnificationCommand(magnificationRowId('fit')), { command: 'view.zoomToFit', params: {} })
+  assert.deepEqual(magnificationCommand('view.magnification.25'), { command: 'view.zoom', params: { zoom: 0.25 } })
+  assert.deepEqual(magnificationCommand('view.magnification.200'), { command: 'view.zoom', params: { zoom: 2 } })
+  for (const [level, ratio] of ZOOMS) assert.deepEqual(magnificationCommand(`view.magnification.${level}`), { command: 'view.zoom', params: { zoom: ratio } })
+  for (const id of ['view.zoom', 'view.zoomToFit', 'view.magnification.30', 'view.playbackRes.full']) assert.equal(magnificationCommand(id), null, id)
 })

@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
 import { Button, IconButton, MenuButton, MenuItem, MenuSeparator, SubMenu, TimecodeField, TransportBar, formatTimecode, useReadOnly, useUi, type Phrases, type TransportButton } from '@kition/sdk/editor'
 import { TICKS_PER_SECOND } from '../film'
-import { RESOLUTIONS, ZOOMS, type MonitorView, type Resolution } from './monitorView'
+import { RESOLUTIONS, ZOOMS, magnificationRowId, type MonitorView, type Resolution } from './monitorView'
 import type { DisplayMode } from './displayModes'
 import { EDITING_TRANSPORT, PROGRAM_TRANSPORT, SOURCE_TRANSPORT, monitorSpan, shownDuration, transportAction, zoomLabel, type Rate, type Span, type TransportEntry, type Which } from './model'
 import { transportIcon } from './icons'
@@ -155,10 +155,10 @@ export function Monitor(props: MonitorProps) {
       <div className="film-monitor-row">
         <PlayheadTimecode clock={clock} fps={fps} dropFrame={dropFrame} label={phrase('Timecode')} testId={which === 'program' ? 'film-timecode' : 'film-source-time'} onSeek={props.onSeek} />
         <MenuButton trigger={({ open, toggle }) => <Dropdown text={phrase(zoomLabel(zoom))} label={phrase('Select Zoom Level')} uiId="control:monitor.zoom" testId={`${testId}-zoom`} open={open} toggle={toggle} />}>
-          <Row uiId="control:view.zoomToFit" label={phrase('Fit')} checked={zoom == null} testId={`${testId}-zoom-fit`} onSelect={() => void invoke('view.zoomToFit', params)} />
+          <Row uiId={`control:${magnificationRowId('fit')}`} label={phrase('Fit')} checked={zoom == null} testId={`${testId}-zoom-fit`} onSelect={() => void invoke('view.zoomToFit', params)} />
           <MenuSeparator />
           {ZOOMS.map(([level, factor]) => (
-            <Row key={level} uiId={`control:view.zoom.${level}`} label={`${level}%`} checked={zoom === factor} testId={`${testId}-zoom-${level}`} onSelect={() => void invoke('view.zoom', { ...params, zoom: factor })} />
+            <Row key={level} uiId={`control:${magnificationRowId(level)}`} label={`${level}%`} checked={zoom === factor} testId={`${testId}-zoom-${level}`} onSelect={() => void invoke('view.zoom', { ...params, zoom: factor })} />
           ))}
         </MenuButton>
         <span className="film-monitor-middle">{middle}</span>

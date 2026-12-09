@@ -148,6 +148,10 @@ test("check marks: the workspace in use and the focused monitor's view, as upstr
   assert.equal(checked('kit:view.playbackRes.quarter'), false)
   assert.equal(checked('kit:view.pausedRes.full'), true)
   assert.equal(checked('kit:view.zoomToFit'), true)
+  // View ▸ Magnification's rows keep the manifest's ids and are checked by the command they run.
+  assert.equal(checked('kit:view.magnification.fit'), true)
+  assert.equal(checked('kit:view.magnification.200'), false)
+  assert.equal(menuChecked({ workspace: 'Editing', views: { ...DEFAULT_VIEWS, program: { ...DEFAULT_VIEWS.program, zoom: 2 } }, focused: 'timeline' })('kit:view.magnification.200'), true)
   assert.equal(checked('kit:view.highQualityPlayback'), false)
   assert.equal(checked('kit:view.safeMargins'), false)
   // Upstream checks only `view.*` and workspace rows: the engine's toggles draw plain.

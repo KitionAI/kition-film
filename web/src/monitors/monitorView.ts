@@ -38,6 +38,21 @@ export const ZOOMS: ReadonlyArray<readonly [string, number]> = [
   ['1600', 16],
 ]
 
+/** The element id of View ▸ Magnification's row `level` (`fit` or a `ZOOMS` level), which the monitors' zoom dropdown shares. */
+export const magnificationRowId = (level: string) => `view.magnification.${level}`
+
+/**
+ * View ▸ Magnification's rows by their element ids (`view.magnification.fit`,
+ * `view.magnification.<level>`, the manifest's ids: element ids stay as the manifest has them,
+ * `parity/renames.ts`) as the command each runs: `view.zoomToFit`, or `view.zoom` with the level's
+ * ratio. Null for any other id.
+ */
+export function magnificationCommand(id: string): { command: string; params: Record<string, unknown> } | null {
+  if (id === magnificationRowId('fit')) return { command: 'view.zoomToFit', params: {} }
+  const level = ZOOMS.find(([name]) => id === magnificationRowId(name))
+  return level ? { command: 'view.zoom', params: { zoom: level[1] } } : null
+}
+
 export type MonitorView = {
   /** Playback Resolution, used while playing. */
   res: Resolution

@@ -2,7 +2,7 @@
 import type { FileMenuRow, MenuRow } from '@kition/sdk/editor'
 import upstream from '../../parity/film-upstream.json' with { type: 'json' }
 import { kitCommand } from '../../parity/renames.ts'
-import { monitorViewChecked, type MonitorViews } from '../monitors/monitorView.ts'
+import { magnificationCommand, monitorViewChecked, type MonitorViews } from '../monitors/monitorView.ts'
 import { HELP_ROWS, KIT_TAKEOVERS } from './kitMenus.ts'
 import { isHiddenOnWeb } from './hidden.ts'
 
@@ -133,6 +133,9 @@ export function menuChecked({ workspace, views, focused, dynamicWaveforms = true
       if (workspace == null || WORKSPACE_ACTIONS.includes(slug)) return undefined
       return slug === workspaceSlug(workspace)
     }
+    // View ▸ Magnification's rows are checked by the command they run (`view.zoom {zoom}`, `view.zoomToFit`).
+    const zoom = magnificationCommand(id)
+    if (zoom) return monitorViewChecked(views, zoom.command, focused, zoom.params)
     return id.startsWith('view.') ? monitorViewChecked(views, id, focused) : undefined
   }
 }
