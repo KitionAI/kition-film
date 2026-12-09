@@ -129,10 +129,10 @@ pub(crate) fn route(s: &mut Session, id: &str, p: &Value) -> Result<Option<Value
         "marker.clearIn" | "marker.clearOut" | "marker.clearInOut" => {
             let mut marks = json!({"item":item.0});
             if id != "marker.clearOut" {
-                marks["in"] = Value::Null;
+                marks["markIn"] = Value::Null;
             }
             if id != "marker.clearIn" {
-                marks["out"] = Value::Null;
+                marks["markOut"] = Value::Null;
             }
             s.execute("project.setMarks", marks)?;
         }
@@ -305,6 +305,20 @@ mod tests {
         assert_eq!(source_view(&s, ItemId(5)).unwrap().markers[0].name, "Changed");
         s.execute("marker.clearCurrent", json!({"target":"source"})).unwrap();
         assert!(source_view(&s, ItemId(5)).unwrap().markers.is_empty());
+    }
+    #[test]
+    fn source_clears_take_away_the_source_marks_they_name() {
+        for (clear, cleared_in, cleared_out) in [("marker.clearIn", true, false), ("marker.clearOut", false, true), ("marker.clearInOut", true, true)]
+        {
+            let mut s = fixture();
+            let rate = source_view(&s, ItemId(5)).unwrap().rate;
+            let (mark_in, mark_out) = (rate.tick_of(24), rate.tick_of(72));
+            s.execute("project.setMarks", json!({"item": 5, "markIn": mark_in.0, "markOut": mark_out.0})).unwrap();
+            s.execute(clear, json!({"target":"source"})).unwrap();
+            let v = source_view(&s, ItemId(5)).unwrap();
+            assert_eq!(v.mark_in, (!cleared_in).then_some(mark_in), "{clear}");
+            assert_eq!(v.mark_out, (!cleared_out).then_some(mark_out), "{clear}");
+        }
     }
     #[test]
     fn invalid_marker_parameters_do_not_edit_the_project() {

@@ -31,7 +31,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == SOURCE_HASH
 }
 
-const SOURCE_HASH: u64 = 0x4e9427c9d41c82ed;
+const SOURCE_HASH: u64 = 0x41a35454e2f8ae29;
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-active-state"];
