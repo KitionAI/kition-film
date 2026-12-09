@@ -4275,7 +4275,8 @@ pub fn inspect_sequence(s: &Session, id: ItemId, q: &kition_film_project::Sequen
         "name": s.project.item(id).map(|i| i.name.clone()),
         "settings": q.settings,
         "duration": q.duration().0,
-        "playhead": s.state.playheads.get(&id).map(|t| t.0),
+        // A sequence always has a playhead: one never moved is at 0 (a value, so it is given).
+        "playhead": s.state.playheads.get(&id).map_or(0, |t| t.0),
         "markIn": q.mark_in.map(|t| t.0),
         "markOut": q.mark_out.map(|t| t.0),
         "split": q.split,
