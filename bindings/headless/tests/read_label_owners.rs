@@ -92,7 +92,7 @@ async fn field_pairs(commands: &[&str], explicit: bool) {
                     "{name}: {refused}"
                 );
                 assert_eq!(std::fs::read(f.file()).unwrap(), before, "{name}");
-            } else if matches!(change, "sequence" | "track-sequence" | "label") {
+            } else if change == "label" {
                 if !result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") {
                     failures.push(format!(
                         "{name}: required conflict, got {}",
@@ -108,8 +108,11 @@ async fn field_pairs(commands: &[&str], explicit: bool) {
             } else if let Err(error) = result {
                 failures.push(format!("{name}: a track change is unrelated: {}", error["error"]));
             } else {
+                // An agent names the clip by its id, unique in the whole file (R1): a clip another
+                // program moved to another sequence is still the clip the write names.
                 let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let (_, target) = saved.project.sequence(sequence).unwrap().find_item(clip).unwrap();
+                let owner = if matches!(change, "sequence" | "track-sequence") { other } else { sequence };
+                let (_, target) = saved.project.sequence(owner).unwrap().find_item(clip).unwrap();
                 let correct = if command == "clip.rename" {
                     target.name == "Agent"
                 } else if command == "clip.enable" {
@@ -128,7 +131,7 @@ async fn field_pairs(commands: &[&str], explicit: bool) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn explicit_field_patches_keep_sequence_scope_and_allow_track_moves() {
+async fn explicit_field_patches_follow_the_clip_across_sequences_and_track_moves() {
     field_pairs(&["edit.label", "edit.label.violet", "edit.label.blue", "clip.rename", "clip.enable"], true).await;
 }
 
