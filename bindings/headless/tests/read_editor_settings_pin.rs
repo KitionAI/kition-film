@@ -8,7 +8,11 @@ use serde_json::{Value, json};
 /// does what `command`, the editor's, does.
 fn kept_way(command: &str) -> String {
     let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
-    let kept = manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's"));
+    let kept = manifest["agent"]["editorOnly"]
+        .get(command)
+        .or_else(|| manifest["agent"]["editorOnly"].get(format!("{}.*", command.split('.').next().unwrap_or_default())))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is not the editor's"));
     kept.chars().take(40).collect()
 }
 

@@ -9,7 +9,12 @@ use serde_json::{Value, json};
 /// What an agent uses instead of the editor's `command` (`agent.editorOnly` in `kit.json`).
 fn kept_way(command: &str) -> String {
     let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
-    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+    manifest["agent"]["editorOnly"]
+        .get(command)
+        .or_else(|| manifest["agent"]["editorOnly"].get(format!("{}.*", command.split('.').next().unwrap_or_default())))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is not the editor's"))
+        .to_owned()
 }
 
 /// An agent's `film_run` of `input`, naming the editor's `command`, is refused as the editor's

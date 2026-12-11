@@ -46,12 +46,12 @@ async fn a_colleagues_change_of_another_clip_applies_and_others_names_that_clip_
     let (mine, theirs) = (clips[2], clips[5]);
     f.colleague(&[opacity(theirs, 0.3)]);
     let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_eq!(ids(&ran["changes"]["changed"]), [mine.to_string()], "{ran}");
+    assert_eq!(ids(&ran["changes"]["changed"]), [clip_id(mine)], "{ran}");
     let others = &ran["others"];
     assert_eq!(others["by"], json!(["outside"]), "{ran}");
-    assert_eq!(ids(&others["changed"]), [theirs.to_string()], "others names the colleague's clip alone: {others}");
+    assert_eq!(ids(&others["changed"]), [clip_id(theirs)], "others names the colleague's clip alone: {others}");
     // kition-sdk tells a json value at its leaves.
-    assert_eq!(entry(&others["changed"], &theirs.to_string())["fields"], json!(["effects.1.params.opacity.value.value"]), "{others}");
+    assert_eq!(entry(&others["changed"], &clip_id(theirs))["fields"], json!(["effects.1.params.opacity.value.value"]), "{others}");
     for list in ["created", "moved", "deleted"] {
         assert!(ids(&others[list]).is_empty(), "{others}");
     }
@@ -73,8 +73,8 @@ async fn a_colleagues_change_of_the_target_is_refused_as_changed_and_the_retry_a
     f.colleague(&[opacity(mine, 0.3)]);
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_conflict(&refused, &mine.to_string(), "changed");
-    assert_eq!(ids(&refused["others"]["changed"]), [mine.to_string()], "{refused}");
+    assert_conflict(&refused, &clip_id(mine), "changed");
+    assert_eq!(ids(&refused["others"]["changed"]), [clip_id(mine)], "{refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     println!("s2: refusal's others {} bytes", refused["others"].to_string().len());
     let (_, basis) = f.inspect().await;
@@ -149,12 +149,11 @@ async fn s3c_a_cut_by_track_and_time_after_a_ripple_insert_is_refused_as_relocat
     let earlier = v1(&sequence)[1];
     let refused =
         f.refused("run", json!({ "basis": basis, "steps": [{ "command": "timeline.razor", "params": { "id": track, "time": 2.5 } }] })).await;
-    let entered = assert_conflict(&refused, &earlier.to_string(), "relocated");
-    assert_eq!(entered["place"]["under"], json!([earlier]), "the clip under V1 at 2.5 s now: {refused}");
+    let entered = assert_conflict(&refused, &clip_id(earlier), "relocated");
+    assert_eq!(entered["place"]["under"], json!([clip_id(earlier)]), "the clip under V1 at 2.5 s now: {refused}");
     // The place names V1 by its id as the read gives it (`track:<n>`): the clips list it is within.
-    let v1_number: u64 = track.strip_prefix("track:").and_then(|n| n.parse().ok()).unwrap();
-    assert_eq!(entered["place"]["within"][0]["parent"], json!(v1_number), "{refused}");
-    let left = assert_conflict(&refused, &mine.to_string(), "relocated");
+    assert_eq!(entered["place"]["within"][0]["parent"], json!(track), "{refused}");
+    let left = assert_conflict(&refused, &clip_id(mine), "relocated");
     let start = v1_on_disk(&f.file())[3].1;
     assert_eq!((left["now"]["index"].clone(), left["now"]["start"].clone()), (json!(3), json!(start)), "where the clip seen there went: {refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
@@ -192,12 +191,12 @@ async fn s3e_a_ripple_insert_before_the_target_refuses_only_a_write_by_id_that_d
     let before = std::fs::read(f.file()).unwrap();
     let cut = json!({ "command": "timeline.razor", "params": { "id": clip_id(mine), "time": 2.5 } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [cut] })).await;
-    let conflict = assert_conflict(&refused, &mine.to_string(), "relocated");
+    let conflict = assert_conflict(&refused, &clip_id(mine), "relocated");
     assert_eq!(conflict["now"]["index"], 3, "{refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     let ran =
         f.ok("run", json!({ "basis": basis, "steps": [{ "command": "clip.set", "params": { "ids": [clip_id(mine)], "enabled": false } }] })).await;
-    assert_eq!(ids(&ran["changes"]["changed"]), [mine.to_string()], "{ran}");
+    assert_eq!(ids(&ran["changes"]["changed"]), [clip_id(mine)], "{ran}");
     let others = &ran["others"];
     assert_eq!(others["created"].as_array().map(Vec::len), Some(1), "{others}");
     let print = &others["footprint"][0];
@@ -245,9 +244,9 @@ async fn s3f_a_write_at_a_time_after_a_ripple_insert_before_it_is_refused() {
         f.colleague(&[ripple_insert_at_start(&item)]);
         let before = std::fs::read(f.file()).unwrap();
         let refused = f.refused("run", json!({ "basis": basis, "steps": [at_time(kind, &item, &track, &seq)] })).await;
-        let entered = assert_conflict(&refused, &clips[1].to_string(), "relocated");
-        assert_eq!(entered["place"]["under"][0], json!(clips[1]), "{kind}: {refused}");
-        assert_conflict(&refused, &clips[2].to_string(), "relocated");
+        let entered = assert_conflict(&refused, &clip_id(clips[1]), "relocated");
+        assert_eq!(entered["place"]["under"][0], json!(clip_id(clips[1])), "{kind}: {refused}");
+        assert_conflict(&refused, &clip_id(clips[2]), "relocated");
         assert_eq!(std::fs::read(f.file()).unwrap(), before, "{kind}: nothing written");
         f.shutdown().await;
     }
@@ -325,7 +324,7 @@ async fn a_slip_of_the_clip_under_the_time_is_refused_and_a_trim_clear_of_it_app
         match change {
             "slip" => {
                 let refused = answer.expect_err("slip: refused");
-                assert_conflict(&refused, &mine.to_string(), "changed");
+                assert_conflict(&refused, &clip_id(mine), "changed");
                 println!("s9: slip of the clip under the place: refused, conflicts {}", refused["conflicts"]);
             }
             _ => {
@@ -349,7 +348,7 @@ async fn a_colleague_deleting_the_target_is_refused_as_deleted() {
     f.colleague(&[("edit.rippleDelete", json!({ "clips": [mine] }))]);
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_conflict(&refused, &mine.to_string(), "deleted");
+    assert_conflict(&refused, &clip_id(mine), "deleted");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
 }
@@ -373,12 +372,12 @@ async fn a_cut_at_a_time_naming_its_clip_is_refused_when_the_clip_moved_and_appl
         if moved {
             let before = std::fs::read(f.file()).unwrap();
             let refused = f.refused("run", json!({ "basis": basis, "steps": [cut] })).await;
-            assert_conflict(&refused, &mine.to_string(), "relocated");
+            assert_conflict(&refused, &clip_id(mine), "relocated");
             assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
         } else {
             let pieces = v1_on_disk(&f.file()).len();
             let ran = f.ok("run", json!({ "basis": basis, "steps": [cut] })).await;
-            assert!(ids(&ran["changes"]["changed"]).contains(&mine.to_string()), "{ran}");
+            assert!(ids(&ran["changes"]["changed"]).contains(&clip_id(mine)), "{ran}");
             assert_eq!(left_of_cut(&f.file(), &ran), json!(mine), "{ran}");
             assert_eq!(v1_on_disk(&f.file()).len(), pieces + 1, "one cut: {ran}");
         }
@@ -406,7 +405,7 @@ async fn epoch_refuses_an_unrelated_change_and_off_overwrites_the_targets() {
     let mine = v1(&sequence)[2];
     f.colleague(&[opacity(mine, 0.3)]);
     let ran = f.ok("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_eq!(ids(&ran["others"]["changed"]), [mine.to_string()], "{ran}");
+    assert_eq!(ids(&ran["others"]["changed"]), [clip_id(mine)], "{ran}");
     assert_eq!(opacity_on_disk(&f.file(), mine), 0.5, "the colleague's 30 overwritten");
     f.shutdown().await;
 }
@@ -474,7 +473,7 @@ async fn fifty_unrelated_file_changes_refuse_no_write_under_premise_and_every_wr
                 .await
             {
                 Ok(ran) => {
-                    assert_eq!(ids(&ran["others"]["changed"]), [theirs.to_string()], "{ran}");
+                    assert_eq!(ids(&ran["others"]["changed"]), [clip_id(theirs)], "{ran}");
                     basis = revision(&ran);
                 }
                 Err(error) => {
@@ -516,7 +515,8 @@ async fn s8c_a_write_naming_its_target_in_on_is_refused_for_an_agent_under_eithe
                 &basis,
                 steps,
                 "invalid-params",
-                "has no parameter for ids and does not read the selection, so `on` has nothing to set. Leave `on` out.",
+                // Refused by Kition before the kit (`agent.on: "none"`), naming the command's own parameters.
+                "`on` is not taken: the kit takes no run context, and `effect.setParam` names what it acts on in its own `params`",
             )
             .await;
         }

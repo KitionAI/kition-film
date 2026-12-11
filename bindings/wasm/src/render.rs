@@ -85,6 +85,12 @@ fn wrong(path: &str, message: String, expected: &str) -> String {
 }
 
 /// Seconds as a short label: at most three decimals, no trailing zeros.
+/// A time of the preview's `target`, in seconds: the inspect passes the agent's target as it is,
+/// so it is read here with the SDK's conversion (exact from the decimal, the nearest tick).
+fn seconds_in(value: &Value, member: &str) -> Result<Tick, String> {
+    kition_kit::kdm::tick::Tick::from_seconds_value(value).map(|tick| Tick(tick.ticks())).map_err(|why| format!("`{member}`: {why}"))
+}
+
 fn seconds(t: Tick) -> String {
     let text = format!("{:.3}", t.seconds());
     let text = text.trim_end_matches('0').trim_end_matches('.');
@@ -292,7 +298,7 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         return Err(wrong("/target/frames", "`frames` counts the frames of a `range`: give `range` {start, duration} too".to_owned(), "range"));
     }
     if let Some(time) = time {
-        let given = crate::agent::time::ticks_of(time, "time").map_err(|why| wrong("/target/time", why, "seconds on the sequence"))?;
+        let given = seconds_in(time, "time").map_err(|why| wrong("/target/time", why, "seconds on the sequence"))?;
         let t = time_on(seq, sequence, name, given, "/target/time")?;
         return Ok(View { sequence, times: vec![t], sheet: false });
     }
@@ -300,9 +306,12 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         let members = range.as_object().filter(|m| m.len() == 2 && m.contains_key("start") && m.contains_key("duration")).ok_or_else(|| {
             wrong("/target/range", format!("`target.range` is {range}: {{start, duration}} in seconds on the sequence"), "{start, duration}")
         })?;
-        let a = crate::agent::time::ticks_of(&members["start"], "range.start").map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
-        let span =
-            crate::agent::time::ticks_of(&members["duration"], "range.duration").map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
+        let a = seconds_in(&members["start"], "range.start").map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
+        let span = seconds_in(&members["duration"], "range.duration").map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
+        // The one form of a range (`kdm.TimeRange`), in ticks.
+        let checked = kition_kit::kdm::time::TimeRange::from_value(&json!({ "start": a.0, "duration": span.0 }))
+            .map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
+        let (a, span) = (Tick(checked.start.ticks()), Tick(checked.duration.ticks()));
         let b = a + span;
         if !(a >= Tick::ZERO && a < b && b <= duration) {
             return Err(wrong(
@@ -399,7 +408,7 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
         .iter()
         .map(|t| {
             let at = rate.snap(*t);
-            json!({ "time": crate::agent::time::seconds(at), "label": format!("{} s", seconds(at)) })
+            json!({ "time": crate::agent::time::read_seconds(at), "label": format!("{} s", seconds(at)) })
         })
         .collect();
     let (rgba, width, height) = if view.sheet {

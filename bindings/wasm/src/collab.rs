@@ -438,8 +438,9 @@ mod tests {
         let person = Origin::person("user:person");
         let agent = Origin::agent("agent:flow");
         let before = root_ids(&doc);
-        // The agent's item, in the agent's own form (an offline file is the editor's).
-        let tone = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": 3 }), &agent).unwrap();
+        // The agent's item, in the agent's own form (an offline file is the editor's; the kit takes
+        // the time in ticks, which Kition reads from the agent's seconds).
+        let tone = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": 3 * 254_016_000_000_i64 }), &agent).unwrap();
         let tone_item: u64 = tone["id"].as_str().and_then(|id| id.strip_prefix("item:")).and_then(|n| n.parse().ok()).unwrap();
         doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 2.0 } }), &person).unwrap();
         doc.execute_as("edit.undo", json!({}), &person).unwrap();
@@ -544,10 +545,10 @@ mod tests {
         assert!(FilmDocument::open_with_replica("Edit.kfilm", b"not a project", b"not a snapshot", &[]).is_err());
     }
 
-    /// The editor's `agent.editorOnly` entries in `kit.json`, without parameter keys (`#`).
-    fn editor_only() -> Vec<String> {
-        let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
-        manifest["agent"]["editorOnly"].as_object().unwrap().keys().filter(|key| !key.contains('#')).cloned().collect()
+    /// Whether `kit.json` keeps `id` for the editor (`agent.editorOnly`: its own key, else a family
+    /// key `<namespace>.*`; an exact `false` keeps it open).
+    fn editor_only(id: &str) -> bool {
+        crate::agent::closed(id).is_some()
     }
 
     /// Every command the editor has is in exactly one of: the agent's set, the shared commands, the
@@ -556,15 +557,14 @@ mod tests {
     #[test]
     fn every_editor_command_is_the_agents_shared_or_the_editors() {
         let doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
-        let editor_only = editor_only();
         let agents: Vec<&str> = crate::agent::run::SPECS.iter().map(|spec| spec.id).collect();
         for shared in crate::agent::AGENT_SHARED {
-            assert!(!editor_only.iter().any(|id| id == shared), "{shared} is shared with agents and also the editor's");
+            assert!(!editor_only(shared), "{shared} is shared with agents and also the editor's");
         }
         let mut unclassified = Vec::new();
         for command in doc.engine_commands() {
             let id = command.id.as_str();
-            let places = [agents.contains(&id), crate::agent::AGENT_SHARED.contains(&id), editor_only.iter().any(|e| e == id)];
+            let places = [agents.contains(&id), crate::agent::AGENT_SHARED.contains(&id), editor_only(id)];
             if places.iter().filter(|is| **is).count() != 1 {
                 unclassified.push(format!("{id} {places:?}"));
             }

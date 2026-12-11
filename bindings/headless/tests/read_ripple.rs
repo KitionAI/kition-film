@@ -44,7 +44,7 @@ async fn ripple_insert_holds_assigned_suffix_starts_but_not_suffix_names() {
             let error = result.expect_err("insertion assigns the suffix start changed since observation");
             assert_eq!(error["error"]["code"], "conflict", "{error}");
             assert!(
-                error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["id"] == suffix.0 && conflict["reason"] == "changed"),
+                error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["id"] == clip_id(suffix.0) && conflict["reason"] == "changed"),
                 "same-field protection: {error}"
             );
         } else {

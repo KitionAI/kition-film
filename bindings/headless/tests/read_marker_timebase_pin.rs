@@ -46,7 +46,9 @@ async fn a_marker_length_in_frames_is_refused_for_an_agent() {
         .refused("run", json!({"basis":basis,"steps":[{"command":"marker.add","params":{"time":0,"duration":{"frames":12},"name":"Assigned"}}]}))
         .await;
     assert_eq!(refused["error"]["code"], "invalid-params", "{refused}");
-    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("`start`"), "{refused}");
+    // Kition reads an agent's times before the kit: a length in frames is refused naming the one
+    // form, seconds (the editor's `time` the kit refuses naming `start`).
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("a time is a JSON number of seconds"), "{refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before);
     f.shutdown().await;
 }

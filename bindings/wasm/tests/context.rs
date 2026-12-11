@@ -1,5 +1,6 @@
 //! An agent's call says which sequence, time and clips it acts on, and leaves the editor as it was
-//!. The kit's editor-state hooks (`editor_state`, `set_context`,
+//! (the kit takes an agent's times in ticks, `kdm.Tick`; Kition reads them from the agent's
+//! seconds). The kit's editor-state hooks (`editor_state`, `set_context`,
 //! `restore_editor_state`) are driven here as `kition-kits` drives them for a `film_run`: save the
 //! state, set each step's `at.part` (`{sequence}`), `at.time` (seconds) and `on` (ids) before it,
 //! run it as the agent, and put the state back after the run.
@@ -132,7 +133,7 @@ fn razor_at_a_time_leaves_the_playhead() {
     let mut f = fixture();
     let saved = f.doc.editor_state();
     let v1_track = track_id(&f.doc, f.main, "V1");
-    let cut = agent(&mut f.doc, "timeline.razor", json!({ "id": v1_track, "time": 3.5 })).unwrap();
+    let cut = agent(&mut f.doc, "timeline.razor", json!({ "id": v1_track, "time": SECOND * 7 / 2 })).unwrap();
     f.doc.restore_editor_state(&saved).unwrap();
     assert_eq!(cut["ids"].as_array().map(Vec::len), Some(1), "one cut: {cut}");
     let clips = v1(&f.doc);
@@ -145,7 +146,7 @@ fn razor_at_a_time_leaves_the_playhead() {
 fn two_steps_at_two_times() {
     let mut f = fixture();
     let saved = f.doc.editor_state();
-    for time in [0.5, 3.0] {
+    for time in [SECOND / 2, 3 * SECOND] {
         agent(&mut f.doc, "marker.add", json!({ "sequence": format!("sequence:{}", f.main), "start": time })).unwrap();
     }
     f.doc.restore_editor_state(&saved).unwrap();
@@ -163,7 +164,7 @@ fn a_step_in_another_sequence_leaves_the_open_one() {
     let saved = f.doc.editor_state();
     let main_before = v1(&f.doc);
     let other_v1 = track_id(&f.doc, f.other, "V1");
-    agent(&mut f.doc, "timeline.razor", json!({ "id": other_v1, "time": 1.0 })).unwrap();
+    agent(&mut f.doc, "timeline.razor", json!({ "id": other_v1, "time": SECOND })).unwrap();
     f.doc.restore_editor_state(&saved).unwrap();
     assert_eq!(editor(&f.doc), (json!(f.main), json!(SECOND), json!([f.red])));
     assert_eq!(v1(&f.doc), main_before, "Main is untouched");
@@ -179,7 +180,7 @@ fn a_selection_command_acts_on_the_ids_given() {
     let mut f = fixture();
     // Room after the blue clip, so it can move.
     let saved = f.doc.editor_state();
-    agent(&mut f.doc, "timeline.move", json!({ "moves": [{ "id": format!("clip:{}", f.blue), "start": 2.0 + 1.0 / 24.0 }] })).unwrap();
+    agent(&mut f.doc, "timeline.move", json!({ "moves": [{ "id": format!("clip:{}", f.blue), "start": 2 * SECOND + SECOND / 24 }] })).unwrap();
     f.doc.restore_editor_state(&saved).unwrap();
     let clips = v1(&f.doc);
     let frame = SECOND / 24;

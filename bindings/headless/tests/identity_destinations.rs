@@ -36,13 +36,13 @@ async fn model_timing_edits_settle_the_sequence_duration_in_the_receipt() {
     let f = Fixture::new(1);
     let (sequence, _) = f.inspect().await;
     let clip = v1(&sequence)[0];
-    let answer = batch(&f, json!({"ops":[{"op":"set","target":clip,"field":"duration","value":2*SECOND}]})).await;
+    let answer = batch(&f, json!({"ops":[{"op":"set","target":clip_id(clip),"field":"duration","value":2*SECOND}]})).await;
     assert!(
         answer["changes"]["changed"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|change| change["id"] == sequence["id"] && change["fields"] == json!(["sequence.duration"])),
+            .any(|change| change["id"] == json!(item_id(&sequence["id"])) && change["fields"] == json!(["sequence.duration"])),
         "{answer}"
     );
     f.shutdown().await;

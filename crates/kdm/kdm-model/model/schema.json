@@ -194,7 +194,7 @@
         "sourceGraphic": {"kind":"ref","of":"SourceGraphic","optional":true,"owns":true},
         "itemId": {"kind":"integer","optional":true,"readOnly":true}
       },
-      "toolId": {"field":"itemId"}
+      "toolId": {"field":"itemId","prefix":"item:"}
     },
     "Transcript": {
       "batchIndependent": true,
@@ -307,7 +307,7 @@
         "transitions": {"kind":"list","of":"Transition"},
         "trackId": {"kind":"integer","optional":true,"readOnly":true}
       },
-      "toolId": {"field":"trackId"},
+      "toolId": {"field":"trackId","prefix":"track:"},
       "label": "props.name"
     },
     "Clip": {
@@ -336,7 +336,7 @@
         "effects": {"kind":"list","of":"Effect"},
         "clipId": {"kind":"integer","optional":true,"readOnly":true,"position":true}
       },
-      "toolId": {"field":"clipId"},
+      "toolId": {"field":"clipId","prefix":"clip:"},
       "label": "props.name"
     },
     "Effect": {
@@ -381,7 +381,7 @@
         "reverse": {"kind":"boolean"},
         "transitionId": {"kind":"integer","optional":true,"readOnly":true}
       },
-      "toolId": {"field":"transitionId"}
+      "toolId": {"field":"transitionId","prefix":"transition:"}
     }
   },
   "definitions": {

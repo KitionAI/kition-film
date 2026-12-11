@@ -1,7 +1,8 @@
 //! Effects and their values as an agent reads and writes them: an effect is one flat object
 //! `{kind, enabled?, <parameter>: value, …}` (the parameter ids of the effect's definition, a choice
 //! by its option word), and an animated parameter's value is its whole list of keys,
-//! `{"keys": [{time, value, easing?}]}`, times in seconds on the sequence's time.
+//! `{"keys": [{time, value, easing?}]}` (`kdm.Keys`), times on the sequence's time: the kit takes
+//! ticks (Kition reads them from the agent's seconds) and the read gives seconds.
 //!
 //! `easing` is the segment from a key to the next: absent is linear, `"hold"` holds the value, and
 //! a cubic Bézier `[x1, y1, x2, y2]` eases it. The project stores an ease as two influences with
@@ -13,6 +14,8 @@ use kition_film_engine::project::{EffectInstance, Interpolation, Keyframe, Param
 use kition_film_engine::time::FrameRate;
 use kition_film_engine::{EngineError, commands};
 use serde_json::{Map, Value, json};
+
+use kition_kit::kdm::time::{Easing, Key};
 
 use super::{bad, time};
 
@@ -50,7 +53,7 @@ pub(crate) fn param_json(it: &TrackItem, e: &EffectInstance, id: &str, param: &P
         .enumerate()
         .map(|(i, k)| {
             let mut key = json!({
-                "time": time::seconds(commands::timeline_time_of(it, k.time)),
+                "time": time::read_seconds(commands::timeline_time_of(it, k.time)),
                 "value": word_out(commands::param_json(def, &k.value)),
             });
             if let Some(next) = keys.get(i + 1)
@@ -76,34 +79,87 @@ fn word_out(value: Value) -> Value {
     }
 }
 
+/// The blend modes the kit draws (the Opacity effect's `blend`), in the shared words
+/// (`kdm.BlendMode`); `kit.json` declares the same subset in `agent.values`.
+pub(crate) const BLENDS: &[&str] = &[
+    "normal",
+    "dissolve",
+    "darken",
+    "multiply",
+    "colorBurn",
+    "linearBurn",
+    "darkerColor",
+    "lighten",
+    "screen",
+    "colorDodge",
+    "linearDodge",
+    "lighterColor",
+    "overlay",
+    "softLight",
+    "hardLight",
+    "vividLight",
+    "linearLight",
+    "pinLight",
+    "hardMix",
+    "difference",
+    "exclusion",
+    "subtract",
+    "divide",
+    "hue",
+    "saturation",
+    "color",
+    "luminosity",
+];
+
 /// A value the agent wrote, with its choice word in the editor's stored word; the stored word
-/// itself is refused, naming the agent's.
-fn word_in(command: &str, id: &str, value: &Value) -> Result<Value, EngineError> {
+/// itself is refused, naming the agent's. A blend mode is one word of the shared list the kit
+/// draws (`kdm.BlendMode`, refused in the SDK's words otherwise).
+fn word_in(command: &str, effect: &str, id: &str, value: &Value) -> Result<Value, EngineError> {
     let Some(text) = value.as_str() else { return Ok(value.clone()) };
+    if effect == "opacity" && id == "blend" {
+        use kition_kit::kdm::words;
+        words::word(value, words::BLEND_MODE_TYPE, words::BLEND_MODES, Some(BLENDS)).map_err(|why| bad(command, format!("`{id}`: {why}")))?;
+    }
     if let Some((agent, _)) = WORDS.iter().find(|(_, stored)| *stored == text) {
         return Err(bad(command, format!("`{id}` is \"{agent}\", not \"{text}\"")));
     }
     Ok(WORDS.iter().find(|(agent, _)| *agent == text).map_or_else(|| value.clone(), |(_, stored)| json!(stored)))
 }
 
-/// The easing of the segment from `a` to `b`, as the renderer draws it (`None`: linear).
+/// The easing of the segment from `a` to `b`, as the renderer draws it (`None`: linear), each
+/// whole number of a bezier written as an integer, as an agent writes it (`[0.4, 0, 0.6, 1]`).
 fn easing_json(a: &Keyframe, b: &Keyframe) -> Option<Value> {
+    easing_of(a, b).map(|value| match value {
+        Value::Array(points) => Value::Array(
+            points
+                .into_iter()
+                .map(|point| match point.as_f64() {
+                    Some(n) if n.fract() == 0.0 && n.abs() < 1e15 => json!(n as i64),
+                    _ => point,
+                })
+                .collect(),
+        ),
+        other => other,
+    })
+}
+
+fn easing_of(a: &Keyframe, b: &Keyframe) -> Option<Value> {
     // A text, a choice or a switch holds whatever its interpolation says: it has no easing.
     if !a.value.interpolates() {
         return None;
     }
     if a.interp == Interpolation::Hold {
-        return Some(json!("hold"));
+        return Easing::Hold.to_value();
     }
     let out_ease = out_eased(a.interp);
     let in_ease = in_eased(b.interp) || forces_in(a.interp);
     let x1 = a.out_influence.clamp(0.01, 1.0);
     let x2 = 1.0 - b.in_influence.clamp(0.01, 1.0);
     match (out_ease, in_ease) {
-        (false, false) => None,
-        (true, true) => Some(json!([x1, 0, x2, 1])),
-        (true, false) => Some(json!([x1, 0, TWO_THIRDS, TWO_THIRDS])),
-        (false, true) => Some(json!([THIRD, THIRD, x2, 1])),
+        (false, false) => Easing::Linear.to_value(),
+        (true, true) => Easing::Bezier([x1, 0.0, x2, 1.0]).to_value(),
+        (true, false) => Easing::Bezier([x1, 0.0, TWO_THIRDS, TWO_THIRDS]).to_value(),
+        (false, true) => Easing::Bezier([THIRD, THIRD, x2, 1.0]).to_value(),
     }
 }
 
@@ -136,14 +192,14 @@ const EASING_FORMS: &str = "`easing` is left out (linear), \"hold\", or a cubic 
      (eased at both ends, x1 from 0.01 to 1, x2 from 0 to 0.99), [x1, 0, 0.6666666666666666, 0.6666666666666666] (eased leaving \
      the key) or [0.3333333333333333, 0.3333333333333333, x2, 1] (eased arriving at the next); the project stores no other curve";
 
-fn segment(command: &str, value: Option<&Value>) -> Result<Segment, EngineError> {
-    let Some(value) = value.filter(|value| !value.is_null()) else { return Ok(Segment::Linear) };
-    if value == "hold" {
-        return Ok(Segment::Hold);
-    }
-    let refuse = || bad(command, format!("{EASING_FORMS} (not {value})"));
-    let points: Vec<f64> =
-        value.as_array().filter(|a| a.len() == 4).ok_or_else(refuse)?.iter().map(Value::as_f64).collect::<Option<_>>().ok_or_else(refuse)?;
+/// The segment an easing (`kdm.Easing`) draws, as the project can store it.
+fn segment(command: &str, easing: Easing) -> Result<Segment, EngineError> {
+    let points = match easing {
+        Easing::Linear => return Ok(Segment::Linear),
+        Easing::Hold => return Ok(Segment::Hold),
+        Easing::Bezier(points) => points,
+    };
+    let refuse = || bad(command, format!("{EASING_FORMS} (not {})", json!(points)));
     let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
     let (x1, y1, x2, y2) = (points[0], points[1], points[2], points[3]);
     let out_influence = |x1: f64| (0.01..=1.0).contains(&x1).then_some(x1);
@@ -173,36 +229,29 @@ pub(crate) fn keyframes(
     keys: &Value,
     parse: &dyn Fn(&Value) -> Result<ParamValue, EngineError>,
 ) -> Result<Vec<Keyframe>, EngineError> {
-    let list = keys.as_array().filter(|list| !list.is_empty()).ok_or_else(|| {
-        bad(command, format!("`keys` is a list of at least one key [{{time, value, easing?}}], times in seconds on the sequence (not {keys})"))
-    })?;
+    // The one form of a property's keys (`kdm.Keys`): its refusals are the SDK's.
+    let list = Key::list_from_value(keys).map_err(|why| bad(command, format!("`keys`: {why}")))?;
+    if list.is_empty() {
+        return Err(bad(command, "`keys` is a list of at least one key [{time, value, easing?}]"));
+    }
     let mut times = Vec::new();
     let mut values = Vec::new();
     let mut segments = Vec::new();
     for (index, key) in list.iter().enumerate() {
-        let members = key.as_object().ok_or_else(|| bad(command, format!("key {index} is an object {{time, value, easing?}}, not {key}")))?;
-        if let Some(other) = members.keys().find(|name| !matches!(name.as_str(), "time" | "value" | "easing")) {
-            return Err(bad(command, format!("key {index} has `{other}`: a key is {{time, value, easing?}}")));
-        }
-        let t = time::time_of(members.get("time").unwrap_or(&Value::Null), "time").map_err(|why| bad(command, format!("key {index}: {why}")))?;
+        let t = time::time_of(&json!(key.time.ticks()), "time").map_err(|why| bad(command, format!("key {index}: {why}")))?;
         let t = time::on_frame(rate, t);
         if t < it.start || t > it.end() {
             return Err(bad(
                 command,
-                format!(
-                    "key {index} is at {} s: a key lies within its clip, from {} to {} s",
-                    time::seconds(t),
-                    time::seconds(it.start),
-                    time::seconds(it.end())
-                ),
+                format!("key {index} is at {}: a key lies within its clip, from {} to {}", time::text(t), time::text(it.start), time::text(it.end())),
             ));
         }
         if times.last().is_some_and(|last| *last >= t) {
-            return Err(bad(command, format!("key {index} is at {} s: keys are listed in time order, each on its own frame", time::seconds(t))));
+            return Err(bad(command, format!("key {index} is at {}: keys are listed in time order, each on its own frame", time::text(t))));
         }
         times.push(t);
-        values.push(parse(members.get("value").ok_or_else(|| bad(command, format!("key {index} has no `value`")))?)?);
-        segments.push(segment(command, members.get("easing"))?);
+        values.push(parse(&key.value)?);
+        segments.push(segment(command, key.easing)?);
     }
     // Each key's interpolation, chosen so that each segment is drawn as written: a key's
     // interpolation is both how its outgoing segment leaves it and whether its incoming segment
@@ -276,7 +325,7 @@ pub(crate) fn keyframes(
 /// Reads `value` for parameter `id` of effect `e` (its definition's kind), refusing a number out
 /// of the parameter's range.
 pub(crate) fn param_value(command: &str, e: &EffectInstance, id: &str, value: &Value) -> Result<ParamValue, EngineError> {
-    let value = &word_in(command, id, value)?;
+    let value = &word_in(command, &e.effect, id, value)?;
     let def = e.def().and_then(|d| d.param(id));
     let template = e.params.get(id).map(|p| p.value.clone()).or_else(|| def.map(|d| d.default.clone())).ok_or_else(|| no_param(command, e, id))?;
     let parsed = if kition_film_engine::project::graphic::is_layer(e) {

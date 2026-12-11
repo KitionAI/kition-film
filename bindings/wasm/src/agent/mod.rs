@@ -14,6 +14,7 @@ pub(crate) mod premises;
 pub(crate) mod read;
 pub(crate) mod run;
 pub(crate) mod time;
+pub(crate) mod tool_ids;
 
 use kition_film_engine::project::{ClipId, ItemId, MarkerId, TrackId, TrackKind, TransitionId};
 use kition_film_engine::{EngineError, Origin, Session};
@@ -250,9 +251,11 @@ pub(crate) fn refuse_outside(command: &str, params: &Value) -> Result<(), String
 }
 
 /// What an agent uses instead of `command`, when the command is the editor's
-/// (`agent.editorOnly` in `kit.json`); `None` for a command an agent may run.
+/// (`agent.editorOnly` in `kit.json`); `None` for a command an agent may run. An exact key wins
+/// (an exact `false` keeps a command open), else the longest family key `<namespace>.*` whose
+/// namespace the id starts with.
 pub(crate) fn closed(command: &str) -> Option<&'static str> {
-    static CLOSED: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    static CLOSED: std::sync::OnceLock<Vec<(String, Option<String>)>> = std::sync::OnceLock::new();
     let closed = CLOSED.get_or_init(|| {
         let manifest: Value = serde_json::from_str(include_str!("../../../../kit.json")).unwrap_or_default();
         manifest["agent"]["editorOnly"]
@@ -260,8 +263,16 @@ pub(crate) fn closed(command: &str) -> Option<&'static str> {
             .into_iter()
             .flatten()
             .filter(|(key, _)| !key.contains('#'))
-            .filter_map(|(key, instead)| Some((key.clone(), instead.as_str()?.to_owned())))
+            .map(|(key, instead)| (key.clone(), instead.as_str().map(str::to_owned)))
             .collect()
     });
-    closed.iter().find(|(id, _)| id == command).map(|(_, instead)| instead.as_str())
+    if let Some((_, instead)) = closed.iter().find(|(id, _)| id == command) {
+        return instead.as_deref();
+    }
+    closed
+        .iter()
+        .filter_map(|(id, instead)| Some((id.strip_suffix('*')?, instead)))
+        .filter(|(family, _)| family.ends_with('.') && command.starts_with(family))
+        .max_by_key(|(family, _)| family.len())
+        .and_then(|(_, instead)| instead.as_deref())
 }

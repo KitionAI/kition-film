@@ -72,16 +72,25 @@ fn kit() -> &'static KitDefinition {
     KitDefinition::from_manifest_text(MANIFEST).unwrap()
 }
 
-/// `agent.editorOnly`: each command with what an agent uses instead.
+/// `agent.editorOnly`: each command with what an agent uses instead. A family key
+/// (`multicam.*`) stands for each of the editor's commands in its namespace that has no key of its
+/// own (an exact `false` keeps one open).
 fn closed() -> Vec<(String, String)> {
     let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
-    manifest["agent"]["editorOnly"]
-        .as_object()
-        .unwrap()
-        .iter()
-        .filter(|(key, _)| !key.contains('#'))
-        .map(|(key, instead)| (key.clone(), instead.as_str().unwrap().to_owned()))
-        .collect()
+    let entries = manifest["agent"]["editorOnly"].as_object().unwrap().clone();
+    let page = <kition_film_kit::FilmDocument as kition_kit::KitDocument>::create("p.kfilm", 64, 36).unwrap();
+    let editor: Vec<String> = kition_kit::KitDocument::commands(&page).into_iter().map(|command| command.id).collect();
+    let mut out = Vec::new();
+    for (key, instead) in entries.iter().filter(|(key, _)| !key.contains('#')) {
+        let Some(instead) = instead.as_str() else { continue };
+        match key.strip_suffix('*') {
+            Some(family) => out.extend(
+                editor.iter().filter(|id| id.starts_with(family) && !entries.contains_key(id.as_str())).map(|id| (id.clone(), instead.to_owned())),
+            ),
+            None => out.push((key.clone(), instead.to_owned())),
+        }
+    }
+    out
 }
 
 /// A 64 x 36 still, the picture the guide's example places.

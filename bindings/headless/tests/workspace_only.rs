@@ -191,7 +191,7 @@ fn act(root: &Path) -> Vec<String> {
     let (picture, clip) = (number(&picture_id), number(&clip_id));
     let read = Value::Object(agent.kit.describe(&id).unwrap().state);
     let v2 = read["sequences"][0]["tracks"].as_array().unwrap().iter().find(|track| track["label"] == "V2").unwrap()["id"].clone();
-    agent.run(&id, "timeline.place", json!({ "item": picture_id, "track": v2, "start": 0.0 })).unwrap();
+    agent.run(&id, "timeline.place", json!({ "item": picture_id, "track": v2, "start": 0 })).unwrap();
     agent.kit.save(&id, None, None).unwrap();
     if !shows(&agent.picture(&id), INSIDE_RGB) {
         wrong.push("the picture in the workspace is not shown".to_owned());

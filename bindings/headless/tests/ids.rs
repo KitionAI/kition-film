@@ -1,7 +1,7 @@
 //! One id space: the object model, receipts and `others` name a project's
-//! bins, items, tracks, clips and transitions by the numbers `film_inspect` lists and commands
-//! take (KitObjectModel OM9 tool ids, no prefix: the project hands every one of them out from
-//! one counter), stored in the `.kfilm` file, so they survive saving, reopening, and another
+//! items, tracks, clips and transitions by the typed ids `film_inspect` lists and the agent's
+//! commands take (KitObjectModel OM9 tool ids with their prefix, `clip:9`; the project hands every
+//! number out from one counter), stored in the `.kfilm` file, so they survive saving, reopening, and another
 //! program rewriting the file. A change inside a clip (an effect's parameter, a keyframe) is told
 //! as a change of the clip at a path; a ripple edit names every clip whose start moved.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 /// the id `film_inspect` lists) to its sequence, its first video track and that track's clips.
 async fn model_clip_ids(f: &Fixture) -> Vec<String> {
     let (sequence, _) = f.inspect().await;
-    let item = load(f, &sequence["id"].as_u64().unwrap().to_string()).await;
+    let item = load(f, &item_id(sequence["id"].as_u64().unwrap())).await;
     let seq = load(f, &id_text(&item["fields"]["sequence"]).unwrap()).await;
     let track = load(f, &id_text(&seq["fields"]["videoTracks"][0]).unwrap()).await;
     track["fields"]["clips"].as_array().unwrap().iter().map(|id| id_text(id).unwrap()).collect()
@@ -37,17 +37,17 @@ fn clips_in(list: &Value) -> Vec<String> {
 }
 
 /// The ids `film_inspect` lists are the ids `film_query` answers for the same objects: a clip
-/// `9` is the object `9`, of type `Clip`; its track and the sequence's item likewise.
+/// `clip:9` is the object `clip:9`, of type `Clip`; its track and the sequence's item likewise.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_object_model_names_objects_by_the_ids_inspect_lists() {
     let f = Fixture::new(3);
     let (sequence, _) = f.inspect().await;
-    let clips: Vec<String> = v1(&sequence).iter().map(u64::to_string).collect();
+    let clips: Vec<String> = v1(&sequence).iter().map(|id| clip_id(*id)).collect();
     assert_eq!(model_clip_ids(&f).await, clips);
-    let track = sequence["video"][0]["id"].as_u64().unwrap().to_string();
+    let track = format!("track:{}", sequence["video"][0]["id"].as_u64().unwrap());
     let loaded = load(&f, &track).await;
     assert_eq!((id_text(&loaded["id"]), loaded["type"].as_str()), (Some(track.clone()), Some("Track")), "{loaded}");
-    let item = sequence["video"][0]["items"][0]["item"].as_u64().unwrap().to_string();
+    let item = item_id(sequence["video"][0]["items"][0]["item"].as_u64().unwrap());
     let loaded = load(&f, &item).await;
     assert_eq!((id_text(&loaded["id"]), loaded["type"].as_str()), (Some(item.clone()), Some("Item")), "{loaded}");
     f.shutdown().await;
@@ -78,8 +78,8 @@ async fn a_receipt_names_an_effect_or_keyframe_change_under_its_clip() {
     let clip = v1(&sequence)[1];
     let ran = f.ok("run", json!({ "steps": [set_opacity(clip, 0.5)] })).await;
     let changed = &ran["changes"]["changed"];
-    assert_eq!(ids(changed), [clip.to_string()], "{ran}");
-    let told = entry(changed, &clip.to_string());
+    assert_eq!(ids(changed), [clip_id(clip)], "{ran}");
+    let told = entry(changed, &clip_id(clip));
     assert_eq!(told["type"], "Clip", "{ran}");
     assert_eq!(told["fields"], json!(["effects.1.params.opacity.value.value"]), "{ran}");
     for list in ["created", "moved", "deleted"] {
@@ -89,8 +89,8 @@ async fn a_receipt_names_an_effect_or_keyframe_change_under_its_clip() {
     let keyed = f
         .ok("run", json!({ "steps": [{ "command": "effect.setParam", "params": { "id": clip_id(clip), "effect": 1, "param": "opacity", "keys": [{ "time": 1.5, "value": 0.2 }] } }] }))
         .await;
-    assert_eq!(ids(&keyed["changes"]["changed"]), [clip.to_string()], "{keyed}");
-    assert_eq!(entry(&keyed["changes"]["changed"], &clip.to_string())["fields"], json!(["effects.1.params.opacity.keyframes"]), "{keyed}");
+    assert_eq!(ids(&keyed["changes"]["changed"]), [clip_id(clip)], "{keyed}");
+    assert_eq!(entry(&keyed["changes"]["changed"], &clip_id(clip))["fields"], json!(["effects.1.params.opacity.keyframes"]), "{keyed}");
     f.shutdown().await;
 }
 
@@ -108,13 +108,13 @@ async fn a_ripple_delete_names_every_clip_whose_start_moved() {
             .ok("run", json!({ "changes": "all", "steps": [{ "command": "edit.delete", "params": { "ids": [clip_id(first)], "ripple": true } }] }))
             .await;
         let changes = &ran["changes"];
-        assert_eq!(ids(&changes["deleted"]), [first.to_string()], "{changes}");
+        assert_eq!(ids(&changes["deleted"]), [clip_id(first)], "{changes}");
         let moved = clips_in(&changes["changed"]);
-        let mut later: Vec<String> = ids_before[1..].iter().map(u64::to_string).collect();
+        let mut later: Vec<String> = ids_before[1..].iter().map(|id| clip_id(*id)).collect();
         later.sort();
         assert_eq!(moved, later, "every later clip, and only them");
         for id in &ids_before[1..] {
-            let told = entry(&changes["changed"], &id.to_string());
+            let told = entry(&changes["changed"], &clip_id(*id));
             assert_eq!(told["fields"], json!(["start"]), "{told}");
             let edit = &told["edits"][0];
             let (before, after): (i64, i64) = (edit["before"].as_i64().unwrap(), edit["after"].as_i64().unwrap());
@@ -151,13 +151,13 @@ async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
     assert_eq!(clip["at"]["field"], "clips", "{changes}");
     assert_eq!(clip["at"]["index"], 0, "{changes}");
     let (after, _) = f.inspect().await;
-    assert_eq!(clip["id"], json!(v1(&after)[0]), "named by the id inspect lists, a number as commands take it");
+    assert_eq!(clip["id"], json!(clip_id(v1(&after)[0])), "named by the id inspect lists, the typed id an agent writes");
     // The four clips after it moved later by its duration: one footprint,
     // and each by name with `changes: "all"`.
     assert_eq!(
         changes["changed"],
         json!([{
-            "id": sequence["id"], "type":"Item", "fields":["sequence.duration"],
+            "id": item_id(&sequence["id"]), "type":"Item", "fields":["sequence.duration"],
             "edits":[{"field":"sequence.duration","before":sequence["duration"].as_i64().unwrap(),"after":after["duration"].as_i64().unwrap()}]
         }]),
         "{changes}"
@@ -177,7 +177,7 @@ async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
         )
         .await;
     let moved = clips_in(&ran["changes"]["changed"]);
-    let mut later: Vec<String> = v1(&sequence).iter().map(u64::to_string).collect();
+    let mut later: Vec<String> = v1(&sequence).iter().map(|id| clip_id(*id)).collect();
     later.sort();
     assert_eq!(moved, later, "{}", ran["changes"]);
     f.shutdown().await;
@@ -200,14 +200,20 @@ async fn a_run_target_naming_a_part_is_refused_for_an_agent() {
             json!({ "target": { "sequence": id }, "steps": [{ "command": "clip.set", "params": { "ids": [clip_id(clip)], "enabled": false } }] }),
         )
         .await;
-    assert_eq!(refused["error"]["code"], "command-failed", "{refused}");
-    assert!(refused["error"]["message"].as_str().unwrap().contains("a film step takes no"), "{refused}");
+    // Refused by Kition before the kit (`agent.on: "none"`), naming the command's own parameters.
+    assert_eq!(refused["error"]["code"], "invalid-params", "{refused}");
+    assert!(
+        refused["error"]["message"].as_str().unwrap().contains(
+            "`target` is not taken: the kit has no parts and takes no run context, and `clip.set` names what it acts on in its own `params`"
+        ),
+        "{refused}"
+    );
     assert_eq!(std::fs::read(f.file()).unwrap(), saved, "a refused run leaves the file as it was");
     f.shutdown().await;
 }
 
 /// What the object model answers for a type that names no tool id field is never an engine id:
-/// an effect is told under its clip, never by an object id of its own.
+/// an effect is told under its clip, never by an object id of its own; every id is a typed tool id.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_receipt_names_an_object_id_minted_on_a_read() {
     let f = Fixture::new(2);
@@ -215,14 +221,16 @@ async fn no_receipt_names_an_object_id_minted_on_a_read() {
     let ran = f.ok("run", json!({ "steps": [set_opacity(v1(&sequence)[0], 0.1), { "command": "clip.set", "params": { "ids": [clip_id(v1(&sequence)[1])], "enabled": false } }] })).await;
     for list in ["created", "changed", "moved", "deleted"] {
         for id in ids(&ran["changes"][list]) {
-            assert!(id.parse::<u64>().is_ok(), "{list} names {id}: {ran}");
+            let typed =
+                id.split_once(':').is_some_and(|(kind, n)| ["clip", "track", "item", "transition"].contains(&kind) && n.parse::<u64>().is_ok());
+            assert!(typed, "{list} names {id}: {ran}");
         }
     }
     let _: Value = ran;
     f.shutdown().await;
 }
 
-/// A tool id is a number in receipts and `others`, as `film_inspect` lists it and every command
+/// A tool id is the typed id in receipts and `others`, as `film_inspect` lists it and every command
 /// takes it; `on` takes it as a number or as a numeric string, which names
 /// the same clip, and so does a command's own id parameter (`clip: "9"`
 /// reaches the engine as 9).
@@ -233,10 +241,10 @@ async fn a_tool_id_written_as_a_string_is_taken_in_on_and_in_a_clip_parameter() 
     let clip = clip_id(v1(&sequence)[1]);
     let step = json!({ "command": "effect.setParam", "params": { "id": clip, "effect": 1, "param": "opacity", "value": 0.25 } });
     let ran = f.ok("run", json!({ "steps": [step] })).await;
-    assert_eq!(ran["changes"]["changed"][0]["id"], json!(v1(&sequence)[1]), "{ran}");
+    assert_eq!(ran["changes"]["changed"][0]["id"], json!(clip_id(v1(&sequence)[1])), "{ran}");
     assert_eq!(opacity_on_disk(&f.file(), v1(&sequence)[1]), 0.25, "{ran}");
     let ran = f.ok("run", json!({ "steps": [{ "command": "clip.set", "params": { "ids": [clip], "enabled": false } }] })).await;
-    assert_eq!(ran["changes"]["changed"][0]["id"], json!(v1(&sequence)[1]), "{ran}");
+    assert_eq!(ran["changes"]["changed"][0]["id"], json!(clip_id(v1(&sequence)[1])), "{ran}");
     f.shutdown().await;
 }
 
@@ -247,9 +255,10 @@ async fn a_tool_id_written_as_a_string_is_taken_in_on_and_in_a_clip_parameter() 
 async fn a_marker_is_told_under_its_sequences_item() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
-    let item = sequence["id"].as_u64().unwrap().to_string();
+    let number = sequence["id"].as_u64().unwrap();
+    let item = item_id(number);
     let ran =
-        f.ok("run", json!({ "steps": [{ "command": "marker.add", "params": { "sequence": format!("sequence:{item}"), "start": 1.5 } }] })).await;
+        f.ok("run", json!({ "steps": [{ "command": "marker.add", "params": { "sequence": format!("sequence:{number}"), "start": 1.5 } }] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), std::slice::from_ref(&item), "{ran}");
     let told = entry(&ran["changes"]["changed"], &item);
     assert_eq!((told["type"].as_str(), told["fields"].clone()), (Some("Item"), json!(["sequence.markers", "sequence.markers.0"])), "{ran}");
@@ -271,7 +280,7 @@ async fn a_step_cuts_another_sequence_named_in_at_part() {
         .unwrap()
         .iter()
         .find(|object| object["type"] == "Item")
-        .and_then(|object| object["id"].as_u64())
+        .and_then(|object| object["id"].as_str()?.strip_prefix("item:")?.parse::<u64>().ok())
         .unwrap_or_else(|| panic!("{made}"));
     let item = item_id(&main["video"][0]["items"][0]["item"]);
     // The other sequence's V1, by the id the agent reads (a step names its track, no `at.part`).

@@ -9,7 +9,11 @@ use serde_json::{Value, json};
 /// does what `command`, the editor's, does.
 fn kept_way(command: &str) -> String {
     let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
-    let kept = manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's"));
+    let kept = manifest["agent"]["editorOnly"]
+        .get(command)
+        .or_else(|| manifest["agent"]["editorOnly"].get(format!("{}.*", command.split('.').next().unwrap_or_default())))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is not the editor's"));
     kept.chars().take(40).collect()
 }
 
@@ -73,7 +77,7 @@ async fn a_nested_move_holds_the_linked_partner_it_moves() {
             )
             .await;
         if changed {
-            assert_conflict(&answer.expect_err("linked partner changed"), &clips[1].to_string(), "changed");
+            assert_conflict(&answer.expect_err("linked partner changed"), &clip_id(clips[1]), "changed");
         } else {
             answer.unwrap();
         }
@@ -116,7 +120,7 @@ async fn nested_move_holds_the_clip_it_names() {
             )
             .await;
         if changed {
-            assert_conflict(&answer.expect_err("nested clip changed"), &clips[0].to_string(), "changed");
+            assert_conflict(&answer.expect_err("nested clip changed"), &clip_id(clips[0]), "changed");
         } else {
             answer.unwrap();
         }
@@ -151,7 +155,7 @@ async fn a_move_holds_its_destination_instead_of_the_playhead() {
             let error = answer.expect_err("overwritten destination changed");
             assert_eq!(error["error"]["code"], "conflict", "{error}");
             if change == "inside" {
-                assert_conflict(&error, &clips[4].to_string(), "changed");
+                assert_conflict(&error, &clip_id(clips[4]), "changed");
             }
             assert_eq!(std::fs::read(f.file()).unwrap(), before);
         } else {
@@ -185,7 +189,7 @@ async fn moves_hold_the_transitions_they_remove() {
             )
             .await;
         if changed {
-            assert_conflict(&answer.expect_err("removed transition changed"), &transition.to_string(), "changed");
+            assert_conflict(&answer.expect_err("removed transition changed"), &format!("transition:{transition}"), "changed");
         } else {
             answer.unwrap();
         }
@@ -212,7 +216,7 @@ async fn insert_moves_hold_the_captions_they_ripple() {
             )
             .await;
         if changed {
-            assert_conflict(&answer.expect_err("rippled caption changed"), &sequence["id"].to_string(), "changed");
+            assert_conflict(&answer.expect_err("rippled caption changed"), &item_id(&sequence["id"]), "changed");
         } else {
             answer.unwrap();
         }
@@ -281,7 +285,7 @@ async fn mixer_strip_and_send_references_are_refused_for_an_agent() {
 async fn numeric_model_limits_are_declared_and_enforced() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
-    let audio = sequence["audio"][0]["id"].clone();
+    let audio = format!("track:{}", sequence["audio"][0]["id"]);
     let described = f.ok("query", json!({"describe": "*"})).await;
     for (ty, field, min, max) in [("Track", "volume", -96, 15), ("Track", "pan", -1, 1), ("Sequence", "masterVolume", -96, 15)] {
         let schema = &described["describe"]["types"][ty]["fields"][field];
@@ -317,7 +321,7 @@ async fn batch_color_receipt_reports_stored_precision() {
         "param": "black", "value": {"rgbFloat": [0.123456789, 0.2, 0.3]}}}]}),
         )
         .await;
-    let edits = entry(&ran["changes"]["changed"], &clip.to_string())["edits"].as_array().unwrap();
+    let edits = entry(&ran["changes"]["changed"], &clip_id(clip))["edits"].as_array().unwrap();
     // The receipt tells the parameter's value at `black.value` or at a leaf inside it: the
     // colour's first channel, read at the path that is left.
     // (A kdm.Color is an object: setting `rgbFloat` also tells the `rgb` it replaced, as null.)
@@ -413,7 +417,7 @@ async fn caption_text_survives_an_unrelated_whole_list_edit() {
             )
             .await;
         if changed {
-            assert_conflict(&answer.expect_err("target caption changed"), &sequence["id"].as_u64().unwrap().to_string(), "changed");
+            assert_conflict(&answer.expect_err("target caption changed"), &item_id(sequence["id"].as_u64().unwrap()), "changed");
         } else {
             answer.unwrap();
         }
@@ -449,7 +453,7 @@ async fn sdk_replacement_diagnostic_reproduction() {
         .await;
     // A replacement has its own identity. It is never an in-place clipId edit.
     let removed = v1(&sequence)[10];
-    assert!(ids(&answer["others"]["deleted"]).contains(&removed.to_string()), "{answer}");
+    assert!(ids(&answer["others"]["deleted"]).contains(&clip_id(removed)), "{answer}");
     assert!(!ids(&answer["others"]["created"]).is_empty(), "{answer}");
     assert!(
         !answer["others"]["changed"].as_array().unwrap().iter().any(|change| change["edits"]

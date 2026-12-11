@@ -76,7 +76,7 @@ async fn an_effect_parameter_by_id_on_an_animated_clip_after_a_ripple_insert_is_
     f.colleague(&[ripple_insert(&sequence)]);
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_conflict(&refused, &mine.to_string(), "relocated");
+    assert_conflict(&refused, &clip_id(mine), "relocated");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
     f.shutdown().await;
 }
@@ -90,7 +90,7 @@ async fn an_effect_parameter_by_id_after_a_change_of_its_effects_is_refused() {
     let mine = v1(&sequence)[2];
     f.colleague(&[opacity(mine, 0.3)]);
     let refused = f.refused("run", json!({ "basis": basis, "steps": [set_opacity(mine, 0.5)] })).await;
-    assert_conflict(&refused, &mine.to_string(), "changed");
+    assert_conflict(&refused, &clip_id(mine), "changed");
     assert_eq!(opacity_on_disk(&f.file(), mine), 0.3, "the colleague's value kept");
     f.shutdown().await;
 }
@@ -143,7 +143,7 @@ async fn enabling_a_clip_needs_its_switch_and_its_links_alone() {
         match change {
             "link" => {
                 let refused = answer.expect_err(change);
-                assert_conflict(&refused, &mine.to_string(), "changed");
+                assert_conflict(&refused, &clip_id(mine), "changed");
             }
             _ => {
                 answer.unwrap_or_else(|error| panic!("{change}: {error}"));
@@ -171,7 +171,7 @@ async fn renaming_a_clip_needs_its_name_alone() {
         let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
         match change {
             "rename" => {
-                assert_conflict(&answer.expect_err(change), &mine.to_string(), "changed");
+                assert_conflict(&answer.expect_err(change), &clip_id(mine), "changed");
             }
             _ => {
                 answer.unwrap_or_else(|error| panic!("{change}: {error}"));
@@ -244,7 +244,7 @@ async fn editing_a_marker_needs_that_marker() {
         let names = |file: &std::path::Path| markers_on_disk(file).into_iter().find(|(id, _)| *id == mine).map(|(_, name)| name);
         match change {
             "that marker" => {
-                assert_conflict(&answer.expect_err(change), &item.to_string(), "changed");
+                assert_conflict(&answer.expect_err(change), &item_id(item), "changed");
                 assert_eq!(names(&f.file()).as_deref(), Some("Theirs"));
             }
             _ => {
@@ -329,7 +329,7 @@ async fn place_clip_after_a_change_of_its_project_item_is_refused() {
     f.colleague(&[("clip.rename", json!({ "item": item, "name": "Theirs" }))]);
     let step = json!({ "command": "timeline.place", "params": { "item": item_id(item), "track": track, "start": 10 } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
-    assert_conflict(&refused, &item.to_string(), "changed");
+    assert_conflict(&refused, &item_id(item), "changed");
     f.shutdown().await;
 }
 
@@ -392,7 +392,7 @@ async fn a_caption_or_marker_is_held_by_its_id_across_others_saves() {
             };
             if change.starts_with("it changed") {
                 let refused = answer.unwrap_err();
-                assert_conflict(&refused, &item.to_string(), "changed");
+                assert_conflict(&refused, &item_id(item), "changed");
                 let now = doc(&f.file());
                 assert!(now.contains("Theirs") && !now.contains("Mine"), "{write}, {change}: the colleague's kept");
             } else {

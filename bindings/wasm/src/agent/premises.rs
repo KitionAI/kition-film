@@ -6,9 +6,9 @@
 //! premises are the editor's own premises of each engine command it runs
 //! ([`crate::FilmDocument::editor_under`], the declarations `declarations_independent` asserts),
 //! asked on a scratch copy of the session just before that command runs there: the linked sound a
-//! move carries, the transitions a delete removes, the captions an insert ripples, each by the
-//! tool id the guard reads others' changes by (`clipId`, `trackId`, `itemId`, `transitionId`:
-//! bare numbers). A call that runs no engine command (it edits the project directly: a title's
+//! move carries, the transitions a delete removes, the captions an insert ripples. The kit's code
+//! names them by their stored numbers; [`crate::FilmDocument`]'s `under` types every answer with
+//! the model's tool-id prefix (`clip:9`, [`super::tool_ids`]) for the guard. A call that runs no engine command (it edits the project directly: a title's
 //! layers, an effect's values) rests on the objects it names, each with every field and
 //! position; a marker or a caption, which has no tool id, on its sequence's markers or captions.
 
@@ -200,6 +200,14 @@ fn every_sequence(s: &Session, fields: &[&str], premises: &mut Vec<Premise>) {
     }
 }
 
+/// The typed ids `params` names (`clip:9` as `("clip", 9)`), in order: the kinds
+/// [`super::tool_ids::typed_under`] gives an object the call names that is gone since.
+pub(crate) fn named_ids(params: &Value) -> Vec<(String, u64)> {
+    let mut ids = Vec::new();
+    typed_ids(params, &mut ids);
+    ids
+}
+
 /// The kinds a typed id may name.
 const KINDS: &[&str] = &["clip", "track", "item", "sequence", "transition", "marker", "caption"];
 
@@ -225,9 +233,10 @@ fn typed_ids(value: &Value, out: &mut Vec<(String, u64)>) {
 mod tests {
     use super::*;
 
-    /// The premises name objects by the bare tool id the guard reads, not the typed id.
+    /// The typed ids a call names, read as kind and number (typed again for the guard by
+    /// `tool_ids::typed_under`).
     #[test]
-    fn premises_name_the_tool_id_the_guard_reads() {
+    fn the_typed_ids_a_call_names_are_read_as_kind_and_number() {
         let mut ids = Vec::new();
         typed_ids(&json!({"clip": "clip:9", "to": {"track": "track:4"}, "label": "clip:x", "n": 3}), &mut ids);
         assert_eq!(ids, vec![("clip".to_owned(), 9), ("track".to_owned(), 4)]);

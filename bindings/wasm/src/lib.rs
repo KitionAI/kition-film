@@ -482,6 +482,126 @@ impl FilmDocument {
     }
 }
 
+/// What the premise guard asks the kit, by the bare numbers its own code reads ([`KitDocument::derived`],
+/// [`KitDocument::covered`]; served to agents, the ids are typed on the way in and out).
+impl FilmDocument {
+    /// The derived values of the objects `ids` ([`KitDocument::derived`]), by the bare numbers the
+    /// kit's own code reads.
+    fn derived_values(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
+        let mut values: std::collections::BTreeMap<String, kition_kit::DerivedValues> = Default::default();
+        for more in rests_media::derived(&self.session, ids, names)
+            .into_iter()
+            .chain(rests_sequences::derived(&self.session, ids, names))
+            .chain(rests_navigation::derived(&self.session, ids, names))
+            .chain(rests_fonts::derived(&self.session, ids, names))
+            .chain(rests_effects::derived(&self.session, ids, names))
+            .chain(rests_search::derived(&self.session, ids, names))
+            .chain(facts::derived(&self.session, ids, names))
+            .chain(rests_composites::derived(&self.session, ids, names))
+            .chain(rests_geometry::derived(&self.session, ids, names))
+            .chain(rests_project_sources::derived(&self.session, ids, names))
+            .chain(rests_project_management::derived(&self.session, ids, names))
+            .chain(rests_placement::derived(&self.session, ids, names))
+        {
+            // The protocol indexes responses by id. Merge every provider before
+            // returning, including the media/sequence pair, so no facts are lost.
+            match values.entry(more.id.to_string()) {
+                std::collections::btree_map::Entry::Occupied(mut entry) => entry.get_mut().values.extend(more.values),
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    entry.insert(more);
+                }
+            }
+        }
+        Ok(values.into_values().collect())
+    }
+
+    /// What Extract's place named at `basis` (kition-sdk `KitDocument::covered`):
+    /// the clips under the marked range then, on the tracks it acts on, from each asked clip's
+    /// `start` and `duration` at `basis` and every other clip's now, and every clip others moved
+    /// from one side of the range to the other (Extract shifts what is after it, not what is
+    /// before it: such a clip is no longer where Extract's address put it). The range and the tracks are
+    /// held by premises (`premise.rs`), so they are those of now. Which track a clip others
+    /// moved was on is not told: when Extract acts on every track it does not matter; otherwise
+    /// a clip whose time then overlaps the range cannot be told (`None`, which refuses).
+    fn covered_places(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
+        if command == "sequence.joinThroughEdits" {
+            return Ok(rests_join::covered(&self.session, params, objects));
+        }
+        if !matches!(command, "sequence.extract" | "sequence.lift") {
+            return Ok(None);
+        }
+        let Some(sequence) = self.session.active_sequence() else { return Ok(None) };
+        let Some((at, end, tracks)) = self.session.marked_range(command == "sequence.extract") else { return Ok(None) };
+        let every = sequence.all_tracks().all(|track| tracks.contains(&track.id));
+        let tick =
+            |value: Option<&Value>| value.and_then(|value| value.as_i64().or_else(|| value.as_str().and_then(|text| text.trim().parse().ok())));
+        let overlaps = |start: i64, duration: i64| start < end.0 && start.saturating_add(duration) > at.0;
+        let id_of = |value: &Value| value.as_u64().or_else(|| value.as_str().and_then(|text| text.parse().ok()));
+        let asked: Vec<Option<u64>> = objects.iter().map(|object| id_of(&object.id)).collect();
+        let mut under: Vec<Value> = Vec::new();
+        for track in sequence.all_tracks().filter(|track| tracks.contains(&track.id)) {
+            for clip in &track.items {
+                if !asked.contains(&Some(clip.id.0)) && overlaps(clip.start.0, clip.duration.0) {
+                    under.push(json!(clip.id.0));
+                }
+            }
+        }
+        let mut covered = Vec::with_capacity(objects.len());
+        for object in objects {
+            let now = id_of(&object.id).and_then(|id| sequence.find_item(kition_film_engine::project::ClipId(id)));
+            let answer = if object.created {
+                Some(false)
+            } else if id_of(&object.id).is_none() {
+                // No tool id: not a clip (a caption, a marker, an effect is held as a path of the
+                // object that holds it), so no range covers it; the captions Extract consumes are
+                // held by `~markedCaptionMaterial`.
+                Some(false)
+            } else if object.deleted && object.before.is_empty() && object.unknown.iter().all(|field| field == "$was") {
+                // The journal keeps `$was` for every deleted object whose type has a time
+                // (kition-kdm `to_recorded_json`: a clip's `start` and `duration`): none is kept
+                // for a track or an item, which no range covers.
+                Some(false)
+            } else if object.unknown.iter().any(|field| matches!(field.as_str(), "start" | "duration" | "$was")) {
+                None
+            } else {
+                let start = tick(object.before.get("start")).or(now.map(|(_, clip)| clip.start.0));
+                let duration = tick(object.before.get("duration")).or(now.map(|(_, clip)| clip.duration.0));
+                // Which side of the range a clip is on decides whether Extract shifts it: a clip
+                // others moved from after the range to before it (or back) is part of the place.
+                let side = |start: i64, duration: i64| {
+                    if start >= end.0 {
+                        Some(true)
+                    } else if start.saturating_add(duration) <= at.0 {
+                        Some(false)
+                    } else {
+                        None
+                    }
+                };
+                let crossed = command == "sequence.extract"
+                    && match (start, duration, now) {
+                        (Some(start), Some(duration), Some((_, clip))) => {
+                            matches!((side(start, duration), side(clip.start.0, clip.duration.0)), (Some(was), Some(is)) if was != is)
+                        }
+                        _ => false,
+                    };
+                match (start, duration) {
+                    _ if crossed => Some(true),
+                    // Not a clip, or a deleted object the journal kept no time of.
+                    (None, _) | (_, None) => Some(false),
+                    (Some(start), Some(duration)) if !overlaps(start, duration) => Some(false),
+                    _ if every => Some(true),
+                    _ => None,
+                }
+            };
+            if answer == Some(true) {
+                under.push(object.id.clone());
+            }
+            covered.push(kition_kit::Covered { id: object.id.clone(), covered: answer, ..Default::default() });
+        }
+        Ok(Some(kition_kit::CoveredAt { under, covered }))
+    }
+}
+
 impl KitDocument for FilmDocument {
     fn hosted(&mut self, hosting: &kition_kit::host::Hosting) {
         self.services.files_only.store(hosting.files_only, Ordering::Relaxed);
@@ -759,131 +879,52 @@ impl KitDocument for FilmDocument {
     /// its content, not its length. A track the sequence lacks is refused in the command's words.
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
         // An agent's call in the agent's form: the editor's premises of the engine commands it
-        // runs, which name objects by the tool ids the guard reads (`agent::premises`).
-        if let Some(under) = agent::premises::under(self, command, params) {
-            return under.map(Some);
+        // runs (`agent::premises`).
+        let under = match agent::premises::under(self, command, params) {
+            Some(under) => under.map(Some),
+            None => self.editor_under(command, params),
+        }?;
+        // Served to agents, every object is named by its tool id as the guard reads others'
+        // changes (`clip:9`, the model's `toolId` prefix), the ids the call named giving the
+        // kind of one gone since (`agent::tool_ids`).
+        if !serving_agents() {
+            return Ok(under);
         }
-        self.editor_under(command, params)
+        let hints = agent::premises::named_ids(params);
+        Ok(under.map(|under| agent::tool_ids::typed_under(&self.session, &hints, under)))
     }
 
     fn content_at(&self, ask: &kition_kit::ContentAsk, _history: &dyn kition_kit::HistoricalBlobs) -> Result<Option<bool>, String> {
+        // The premise's id and the model states it compares are both in the guard's tool ids
+        // (`item:7` served to agents), so they are read as given.
         Ok(facts::content(ask)
             .or_else(|| rests_edit_inputs::scan_order_changed(&self.session, &ask.premise.region))
             .or_else(|| rests_search::content(&self.session, ask)))
     }
 
     fn derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        let mut values: std::collections::BTreeMap<String, kition_kit::DerivedValues> = Default::default();
-        for more in rests_media::derived(&self.session, ids, names)
-            .into_iter()
-            .chain(rests_sequences::derived(&self.session, ids, names))
-            .chain(rests_navigation::derived(&self.session, ids, names))
-            .chain(rests_fonts::derived(&self.session, ids, names))
-            .chain(rests_effects::derived(&self.session, ids, names))
-            .chain(rests_search::derived(&self.session, ids, names))
-            .chain(facts::derived(&self.session, ids, names))
-            .chain(rests_composites::derived(&self.session, ids, names))
-            .chain(rests_geometry::derived(&self.session, ids, names))
-            .chain(rests_project_sources::derived(&self.session, ids, names))
-            .chain(rests_project_management::derived(&self.session, ids, names))
-            .chain(rests_placement::derived(&self.session, ids, names))
-        {
-            // The protocol indexes responses by id. Merge every provider before
-            // returning, including the media/sequence pair, so no facts are lost.
-            match values.entry(more.id.to_string()) {
-                std::collections::btree_map::Entry::Occupied(mut entry) => entry.get_mut().values.extend(more.values),
-                std::collections::btree_map::Entry::Vacant(entry) => {
-                    entry.insert(more);
-                }
-            }
+        if serving_agents() {
+            // Asked and answered by the tool ids change sets name objects by (`clip:9`).
+            let ids: Vec<Value> = ids.iter().map(agent::tool_ids::untyped).collect();
+            return self.derived_values(&ids, names).map(|values| agent::tool_ids::typed_derived(&self.session, values));
         }
-        Ok(values.into_values().collect())
+        self.derived_values(ids, names)
     }
 
-    /// What Extract's place named at `basis` (kition-sdk `KitDocument::covered`):
-    /// the clips under the marked range then, on the tracks it acts on, from each asked clip's
-    /// `start` and `duration` at `basis` and every other clip's now, and every clip others moved
-    /// from one side of the range to the other (Extract shifts what is after it, not what is
-    /// before it: such a clip is no longer where Extract's address put it). The range and the tracks are
-    /// held by premises (`premise.rs`), so they are those of now. Which track a clip others
-    /// moved was on is not told: when Extract acts on every track it does not matter; otherwise
-    /// a clip whose time then overlaps the range cannot be told (`None`, which refuses).
     fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
-        if command == "sequence.joinThroughEdits" {
-            return Ok(rests_join::covered(&self.session, params, objects));
+        if serving_agents() {
+            // Asked and answered by tool ids (`clip:9`), as in `derived`.
+            let objects: Vec<kition_kit::CoveredAsk> = objects
+                .iter()
+                .map(|object| {
+                    let mut own = object.clone();
+                    own.id = agent::tool_ids::untyped(&object.id);
+                    own
+                })
+                .collect();
+            return self.covered_places(command, params, &objects).map(|at| at.map(|at| agent::tool_ids::typed_covered(&self.session, at)));
         }
-        if !matches!(command, "sequence.extract" | "sequence.lift") {
-            return Ok(None);
-        }
-        let Some(sequence) = self.session.active_sequence() else { return Ok(None) };
-        let Some((at, end, tracks)) = self.session.marked_range(command == "sequence.extract") else { return Ok(None) };
-        let every = sequence.all_tracks().all(|track| tracks.contains(&track.id));
-        let tick =
-            |value: Option<&Value>| value.and_then(|value| value.as_i64().or_else(|| value.as_str().and_then(|text| text.trim().parse().ok())));
-        let overlaps = |start: i64, duration: i64| start < end.0 && start.saturating_add(duration) > at.0;
-        let id_of = |value: &Value| value.as_u64().or_else(|| value.as_str().and_then(|text| text.parse().ok()));
-        let asked: Vec<Option<u64>> = objects.iter().map(|object| id_of(&object.id)).collect();
-        let mut under: Vec<Value> = Vec::new();
-        for track in sequence.all_tracks().filter(|track| tracks.contains(&track.id)) {
-            for clip in &track.items {
-                if !asked.contains(&Some(clip.id.0)) && overlaps(clip.start.0, clip.duration.0) {
-                    under.push(json!(clip.id.0));
-                }
-            }
-        }
-        let mut covered = Vec::with_capacity(objects.len());
-        for object in objects {
-            let now = id_of(&object.id).and_then(|id| sequence.find_item(kition_film_engine::project::ClipId(id)));
-            let answer = if object.created {
-                Some(false)
-            } else if id_of(&object.id).is_none() {
-                // No tool id: not a clip (a caption, a marker, an effect is held as a path of the
-                // object that holds it), so no range covers it; the captions Extract consumes are
-                // held by `~markedCaptionMaterial`.
-                Some(false)
-            } else if object.deleted && object.before.is_empty() && object.unknown.iter().all(|field| field == "$was") {
-                // The journal keeps `$was` for every deleted object whose type has a time
-                // (kition-kdm `to_recorded_json`: a clip's `start` and `duration`): none is kept
-                // for a track or an item, which no range covers.
-                Some(false)
-            } else if object.unknown.iter().any(|field| matches!(field.as_str(), "start" | "duration" | "$was")) {
-                None
-            } else {
-                let start = tick(object.before.get("start")).or(now.map(|(_, clip)| clip.start.0));
-                let duration = tick(object.before.get("duration")).or(now.map(|(_, clip)| clip.duration.0));
-                // Which side of the range a clip is on decides whether Extract shifts it: a clip
-                // others moved from after the range to before it (or back) is part of the place.
-                let side = |start: i64, duration: i64| {
-                    if start >= end.0 {
-                        Some(true)
-                    } else if start.saturating_add(duration) <= at.0 {
-                        Some(false)
-                    } else {
-                        None
-                    }
-                };
-                let crossed = command == "sequence.extract"
-                    && match (start, duration, now) {
-                        (Some(start), Some(duration), Some((_, clip))) => {
-                            matches!((side(start, duration), side(clip.start.0, clip.duration.0)), (Some(was), Some(is)) if was != is)
-                        }
-                        _ => false,
-                    };
-                match (start, duration) {
-                    _ if crossed => Some(true),
-                    // Not a clip, or a deleted object the journal kept no time of.
-                    (None, _) | (_, None) => Some(false),
-                    (Some(start), Some(duration)) if !overlaps(start, duration) => Some(false),
-                    _ if every => Some(true),
-                    _ => None,
-                }
-            };
-            if answer == Some(true) {
-                under.push(object.id.clone());
-            }
-            covered.push(kition_kit::Covered { id: object.id.clone(), covered: answer, ..Default::default() });
-        }
-        Ok(Some(kition_kit::CoveredAt { under, covered }))
+        self.covered_places(command, params, objects)
     }
 
     /// What is wrong with the project (KHP A21): see [`check`]. Whether each media file is there is
@@ -1149,6 +1190,8 @@ fn agent_commands(commands: &mut Vec<KitCommand>) {
             params: Some(notation),
             description: spec.description.to_owned(),
             schema: Some(schema),
+            // Its answer's times are declared (`unit: tick`), so Kition gives the agent seconds.
+            output_schema: agent::run::output(spec.id),
             mutates: !matches!(spec.id, "audio.detectBeats"),
             enabled: true,
             ..Default::default()
@@ -1172,7 +1215,7 @@ fn agent_title(id: &str) -> &'static str {
     }
 }
 
-/// A one-line notation of an agent command's parameters: `{item: item:<n>, start?: seconds}`.
+/// A one-line notation of an agent command's parameters, as an agent writes them: `{item: item:<n>, start?: seconds}`.
 fn agent_notation(schema: &Value) -> String {
     let members: Vec<String> = schema
         .as_object()
@@ -1186,6 +1229,8 @@ fn agent_notation(schema: &Value) -> String {
                 node.get("type").and_then(Value::as_str),
             ) {
                 (Some(pattern), _, _) => pattern.trim_start_matches('^').trim_end_matches('$').replace("[0-9]+", "<n>").replace("[0-9]", "<n>"),
+                // A time: ticks to the kit, seconds to an agent (Kition converts).
+                (_, Some("tick"), _) => "seconds".to_owned(),
                 (_, Some(unit), _) => unit.to_owned(),
                 (_, _, Some(kind)) => kind.to_owned(),
                 _ => "value".to_owned(),

@@ -96,7 +96,12 @@ fn equal_channel_split_marks_still_replace_the_ordinary_source_range() {
 /// What `kit.json` names as an agent's way instead of the editor's `command` (`agent.editorOnly`).
 fn kept_way(command: &str) -> String {
     let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
-    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+    manifest["agent"]["editorOnly"]
+        .get(command)
+        .or_else(|| manifest["agent"]["editorOnly"].get(format!("{}.*", command.split('.').next().unwrap_or_default())))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is not the editor's"))
+        .to_owned()
 }
 
 /// The agent's `film_run` of `input` is refused because `command` is the editor's: code

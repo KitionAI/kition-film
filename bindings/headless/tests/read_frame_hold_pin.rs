@@ -6,7 +6,12 @@ use serde_json::{Value, json};
 /// What `kit.json` keeps for an agent instead of the editor's `command` (`agent.editorOnly`).
 fn kept_way(command: &str) -> String {
     let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
-    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+    manifest["agent"]["editorOnly"]
+        .get(command)
+        .or_else(|| manifest["agent"]["editorOnly"].get(format!("{}.*", command.split('.').next().unwrap_or_default())))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is not the editor's"))
+        .to_owned()
 }
 
 /// The agent's `step` (one of the editor's commands) is refused with `unknown-command` naming the

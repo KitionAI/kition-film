@@ -6,7 +6,12 @@ use serde_json::{Value, json};
 /// What an agent uses instead of the editor's `command` (`agent.editorOnly` in `kit.json`).
 fn kept_way(command: &str) -> String {
     let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
-    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+    manifest["agent"]["editorOnly"]
+        .get(command)
+        .or_else(|| manifest["agent"]["editorOnly"].get(format!("{}.*", command.split('.').next().unwrap_or_default())))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is not the editor's"))
+        .to_owned()
 }
 
 /// An agent's `film_run` of `input` is refused with `code`, the refusal names `instead` (its first
@@ -195,7 +200,9 @@ async fn source_marker_routes_are_refused_for_an_agent() {
             });
         }
         let params = match command {
-            "marker.edit" => json!({"target":"source","marker":marker,"duration":{"frames":12}}),
+            // 12 frames at 30 fps, in seconds as an agent writes a time (Kition reads every time of
+            // a run before its first step runs).
+            "marker.edit" => json!({"target":"source","marker":marker,"duration":0.4}),
             "marker.add" => json!({"target":"source","time":0}),
             _ => json!({"target":"source"}),
         };

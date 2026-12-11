@@ -54,6 +54,10 @@ id), `film_commands` (find commands and their parameters), `film_run` (command s
 `film_check` (diagnostics), `film_create`, `film_draft_ready`, `film_draft_reopen`. Every tool takes
 `path`; with `draft: true` your edits go to your draft and the file stays as it is.
 
+A refused write's `conflicts` and a run's `changes` name objects by the same typed ids
+(`clip:9`, `track:4`, `item:8`, `transition:30`); a change of a sequence itself (its markers,
+captions or duration) is named by its project item, `item:<n>` with the sequence's number.
+
 ## What film_inspect reads
 
 - `project`: `{name, safeAreas: {title, action}}` (the safe areas as horizontal and vertical
@@ -66,7 +70,8 @@ id), `film_commands` (find commands and their parameters), `film_run` (command s
 - A clip: `{id, item, name, start, duration, sourceIn, speed, reverse, enabled, label, effects}`; a
   title has `layers` instead of `item`. `sourceIn` is the item's own time shown at `start`.
 - An effect: `{kind, enabled?, <parameter>: value}`, its parameters at their default left out. An
-  animated parameter reads `{"keys": [{time, value, easing?}]}`.
+  animated parameter reads `{"keys": [{time, value, easing?}]}`; `effect.apply` takes values, and
+  `effect.setParam {keys}` animates (a title's layers take keys in `graphics.add` and `graphics.set`).
 - A transition: `{id, kind, from?, to?, start, duration, align, reverse, <parameter>: value}`.
 - A marker: `{id, start, duration, name, comment, color, kind}`; a caption track
   `{id, label, kind: "caption", name, captions: [{id, start, duration, text, speaker?}]}`.

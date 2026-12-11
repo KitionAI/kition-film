@@ -263,7 +263,7 @@ mod tests {
         assert!(refused["changes"].is_null() && refused["unavailable"].is_string(), "{refused}");
     }
 
-    /// An agent's reply names objects by their tool ids (an item by its item id); text that
+    /// An agent's reply names objects by their tool ids (an item by its item id, `item:<n>`); text that
     /// merely holds an object id stays.
     #[test]
     fn a_reply_names_objects_by_their_tool_ids() {
@@ -279,10 +279,10 @@ mod tests {
             .unwrap_or_else(|| panic!("an item object: {state}"));
         let shown: Value =
             serde_json::from_str(&doc.model_reply(&json!({ "target": object, "note": format!("about {object}") }).to_string()).unwrap()).unwrap();
-        assert_eq!(shown["target"], json!(item.to_string()), "{shown}");
+        assert_eq!(shown["target"], json!(format!("item:{item}")), "{shown}");
         assert_eq!(shown["note"], json!(format!("about {object}")), "text that holds an id stays");
         let keys: Value = serde_json::from_str(&doc.model_reply(&json!({ "project": { "root": object } }).to_string()).unwrap()).unwrap();
-        assert_eq!(keys["project"]["root"], json!(item.to_string()), "the words a reply uses as keys stay: {keys}");
+        assert_eq!(keys["project"]["root"], json!(format!("item:{item}")), "the words a reply uses as keys stay: {keys}");
         assert_eq!(
             doc.model_reply(r#"{"project":{"name":"Edit"}}"#).unwrap(),
             r#"{"project":{"name":"Edit"}}"#,
@@ -389,10 +389,13 @@ mod tests {
     /// A colour matte placed on V1 at `seconds`, run as `origin`.
     fn place_matte(doc: &mut FilmDocument, seconds: f64, origin: &Origin) {
         if crate::agent::is_agent(origin) {
-            // The agent's forms: typed ids, seconds.
+            // The agent's forms: typed ids, times in ticks as the kit takes them (Kition reads
+            // them from the agent's seconds).
+            let second = kition_film_time::TICKS_PER_SECOND;
             let v1 = doc.session.active_sequence().unwrap().video_tracks[0].id.0;
-            let matte = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": 1.0 }), origin).unwrap();
-            doc.execute_as("timeline.place", json!({ "item": matte["id"], "track": format!("track:{v1}"), "start": seconds }), origin).unwrap();
+            let matte = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": second }), origin).unwrap();
+            let start = kition_film_time::Tick::from_seconds_f64(seconds).0;
+            doc.execute_as("timeline.place", json!({ "item": matte["id"], "track": format!("track:{v1}"), "start": start }), origin).unwrap();
             return;
         }
         let matte = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 1.0 } }), origin).unwrap();

@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use super::keys::{set_param, write_members};
 use super::read::layers_json;
-use super::time::{duration_of, on_frame, rate_of, seconds, ticks_of, time_of};
+use super::time::{duration_of, on_frame, rate_of, text as time_text, tick_json, tick_member, ticks_of, time_of};
 use super::{Res, Spec, TrackOf, bad, caption, clip, focus, item, marker, need, number_of, sequence, track, transition, typed};
 
 // ---------- schema pieces ----------
@@ -21,8 +21,9 @@ fn ids_of(kinds: &[&str], description: &str) -> Value {
     json!({ "type": "array", "required": true, "items": { "type": "string", "pattern": format!("^({}):[0-9]+$", kinds.join("|")) }, "description": description })
 }
 
-fn seconds_of(required: bool, description: &str) -> Value {
-    json!({ "type": "number", "unit": "seconds", "required": required, "description": description })
+/// A time member: ticks to the kit, seconds to an agent (Kition converts, `agent::time`).
+fn time_member(required: bool, description: &str) -> Value {
+    tick_member(required, description)
 }
 
 fn flag(description: &str) -> Value {
@@ -38,6 +39,23 @@ const LABELS: &str = "violet, iris, caribbean, lavender, cerulean, forest, rose,
 
 fn frame_rate(required: bool) -> Value {
     json!({ "type": "object", "required": required, "description": format!("The frame rate, {FRAME_RATE}."), "properties": { "num": { "type": "integer", "required": true }, "den": { "type": "integer", "required": true } } })
+}
+
+/// A title's layers as written and read, back to front: each `{kind, enabled?, <parameter>: value
+/// | {keys}}`, every parameter of a text or shape layer named, so that Kition reads the times of
+/// its keys (`kdm.Keys`) from the agent's seconds.
+fn layers_schema(description: &str) -> Value {
+    let mut properties = Map::new();
+    properties.insert("kind".into(), words(true, &["text", "shape"], "The layer's kind."));
+    properties.insert("enabled".into(), flag("Shown (true by default)."));
+    for effect in [graphic::TEXT_LAYER, graphic::SHAPE_LAYER] {
+        for param in kition_film_engine::project::find_effect(effect).map(|def| def.params.as_slice()).unwrap_or_default() {
+            properties.entry(param.id.to_owned()).or_insert_with(|| {
+                json!({ "type": "json", "description": "A value, or {keys: [{time, value, easing?}]} to animate it.", "properties": { "keys": { "type": "array", "x-khp-type": "kdm.Keys" } } })
+            });
+        }
+    }
+    json!({ "type": "array", "required": true, "description": description, "items": { "type": "object", "additionalProperties": true, "properties": properties } })
 }
 
 fn words(required: bool, list: &[&str], description: &str) -> Value {
@@ -320,8 +338,8 @@ fn place(s: &mut Session, p: &Value) -> Res {
     let placed = ids.first().and_then(|n| clip_in(s, seq, ClipId(*n)));
     let mut out = json!({ "ids": typed_clips(&ids) });
     if let Some(placed) = placed {
-        out["start"] = seconds(placed.start);
-        out["duration"] = seconds(placed.duration);
+        out["start"] = tick_json(placed.start);
+        out["duration"] = tick_json(placed.duration);
     }
     Ok(out)
 }
@@ -359,7 +377,7 @@ fn move_clips(s: &mut Session, p: &Value) -> Res {
     let seq = seq.ok_or(EngineError::NoSequence)?;
     focus(s, seq);
     super::premises::inner(s, C, json!({ "moves": engine_moves, "insert": bool_of(C, p, "insert")?.unwrap_or(false), "linked": true }))?;
-    let starts: Vec<Value> = ids.iter().map(|id| clip_in(s, seq, *id).map_or(Value::Null, |it| seconds(it.start))).collect();
+    let starts: Vec<Value> = ids.iter().map(|id| clip_in(s, seq, *id).map_or(Value::Null, |it| tick_json(it.start))).collect();
     Ok(json!({ "starts": starts }))
 }
 
@@ -367,12 +385,12 @@ fn trim(s: &mut Session, p: &Value) -> Res {
     const C: &str = "timeline.trim";
     let (seq, tid, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
     let rate = rate_of_sequence(s, seq);
-    let delta = ticks_of(need(C, p, "delta")?, "delta").map_err(|why| bad(C, why))?;
-    let delta = on_frame(rate, delta);
+    let written = ticks_of(need(C, p, "delta")?, "delta").map_err(|why| bad(C, why))?;
+    let delta = on_frame(rate, written);
     if delta == Tick::ZERO {
         return Err(bad(
             C,
-            format!("`delta` {} is less than half a frame here ({} s a frame): nothing to trim", p["delta"], seconds(rate.frame_duration())),
+            format!("`delta` {} is less than half a frame here ({} a frame): nothing to trim", time_text(written), time_text(rate.frame_duration())),
         ));
     }
     let mode = str_of(C, p, "mode")?.unwrap_or("regular");
@@ -408,7 +426,7 @@ fn trim(s: &mut Session, p: &Value) -> Res {
         other => return Err(bad(C, format!("`mode` is regular, ripple, roll, slip, slide or rate, not {other:?}"))),
     }
     let it = clip_in(s, seq, id).ok_or_else(|| bad(C, "the clip is gone"))?;
-    Ok(json!({ "start": seconds(it.start), "duration": seconds(it.duration), "sourceIn": seconds(it.source_in), "speed": it.speed }))
+    Ok(json!({ "start": tick_json(it.start), "duration": tick_json(it.duration), "sourceIn": tick_json(it.source_in), "speed": it.speed }))
 }
 
 fn razor(s: &mut Session, p: &Value) -> Res {
@@ -431,7 +449,7 @@ fn razor(s: &mut Session, p: &Value) -> Res {
     engine["time"] = json!(at.0);
     focus(s, seq);
     let answer = super::premises::inner(s, C, engine)?;
-    Ok(json!({ "ids": typed_clips(&numbers(&answer["clips"])), "time": seconds(at) }))
+    Ok(json!({ "ids": typed_clips(&numbers(&answer["clips"])), "time": tick_json(at) }))
 }
 
 fn clip_set(s: &mut Session, p: &Value) -> Res {
@@ -617,7 +635,7 @@ fn transition_add(s: &mut Session, p: &Value) -> Res {
     super::premises::inner(s, if video { "sequence.applyVideoTransition" } else { "sequence.applyAudioTransition" }, engine)?;
     let made = track_in(s, seq, tid).and_then(|t| t.transitions.iter().find(|x| !before.contains(&x.id.0)));
     let made = made.ok_or_else(|| EngineError::Other("no transition was added".into()))?;
-    Ok(json!({ "id": typed("transition", made.id.0), "start": seconds(made.start), "duration": seconds(made.duration) }))
+    Ok(json!({ "id": typed("transition", made.id.0), "start": tick_json(made.start), "duration": tick_json(made.duration) }))
 }
 
 fn transition_set(s: &mut Session, p: &Value) -> Res {
@@ -652,7 +670,7 @@ fn transition_set(s: &mut Session, p: &Value) -> Res {
     focus(s, seq);
     super::premises::inner(s, "sequence.setTransition", engine)?;
     let x = track_in(s, seq, tid).and_then(|t| t.transitions.iter().find(|x| x.id == id)).ok_or_else(|| bad(C, "the transition is gone"))?;
-    Ok(json!({ "start": seconds(x.start), "duration": seconds(x.duration), "align": super::read::align_word(x.align) }))
+    Ok(json!({ "start": tick_json(x.start), "duration": tick_json(x.duration), "align": super::read::align_word(x.align) }))
 }
 
 // ---------- effects ----------
@@ -697,6 +715,14 @@ fn effect_apply(s: &mut Session, p: &Value) -> Res {
         .ok_or_else(|| bad(C, format!("`effect.kind` {kind_word:?} is no effect: effect.list names them")))?;
     if def.intrinsic {
         return Err(bad(C, format!("{kind_word} is on every clip already: change it with effect.setParam")));
+    }
+    // An effect is applied with values; keys are written with effect.setParam, where Kition reads
+    // their times (`kdm.Keys`).
+    if let Some(name) = effect.iter().find(|(_, value)| value.get("keys").is_some()).map(|(name, _)| name) {
+        return Err(bad(
+            C,
+            format!("`{name}` takes a value here: apply the effect, then animate it with effect.setParam {{id, effect, param, keys}}"),
+        ));
     }
     let wanted =
         if kind == TrackKind::Video { kition_film_engine::project::EffectKind::Video } else { kition_film_engine::project::EffectKind::Audio };
@@ -842,7 +868,7 @@ fn title_add(s: &mut Session, p: &Value) -> Res {
         q.check().map_err(EngineError::Other)?;
         Ok(id)
     })?;
-    Ok(json!({ "id": typed("clip", id.0), "start": seconds(start), "duration": seconds(duration) }))
+    Ok(json!({ "id": typed("clip", id.0), "start": tick_json(start), "duration": tick_json(duration) }))
 }
 
 fn title_set(s: &mut Session, p: &Value) -> Res {
@@ -892,7 +918,7 @@ fn caption_add(s: &mut Session, p: &Value) -> Res {
     let words = str_of(C, p, "text")?.ok_or_else(|| bad(C, "`text` is missing"))?;
     focus(s, seq);
     let answer = super::premises::inner(s, C, json!({ "track": tid.0, "text": words, "time": start.0, "duration": duration.0 }))?;
-    Ok(json!({ "id": typed("caption", answer["caption"].as_u64().unwrap_or_default()), "start": seconds(start), "duration": seconds(duration) }))
+    Ok(json!({ "id": typed("caption", answer["caption"].as_u64().unwrap_or_default()), "start": tick_json(start), "duration": tick_json(duration) }))
 }
 
 fn caption_set(s: &mut Session, p: &Value) -> Res {
@@ -923,7 +949,7 @@ fn caption_set(s: &mut Session, p: &Value) -> Res {
     }
     let (start, duration) =
         s.project.sequence(seq).and_then(|q| q.find_caption(id)).map(|(_, c)| (c.start, c.duration)).ok_or_else(|| bad(C, "the caption is gone"))?;
-    Ok(json!({ "start": seconds(start), "duration": seconds(duration) }))
+    Ok(json!({ "start": tick_json(start), "duration": tick_json(duration) }))
 }
 
 // ---------- markers ----------
@@ -977,7 +1003,7 @@ fn marker_add(s: &mut Session, p: &Value) -> Res {
             Ok(())
         })?;
     }
-    Ok(json!({ "id": typed("marker", id), "start": seconds(start), "duration": seconds(duration) }))
+    Ok(json!({ "id": typed("marker", id), "start": tick_json(start), "duration": tick_json(duration) }))
 }
 
 fn marker_edit(s: &mut Session, p: &Value) -> Res {
@@ -1036,7 +1062,7 @@ fn marker_edit(s: &mut Session, p: &Value) -> Res {
         q.markers.sort_by_key(|m| m.start);
         Ok(out)
     })?;
-    Ok(json!({ "start": seconds(start), "duration": seconds(duration) }))
+    Ok(json!({ "start": tick_json(start), "duration": tick_json(duration) }))
 }
 
 // ---------- recipes ----------
@@ -1099,7 +1125,7 @@ fn detect_beats(s: &mut Session, p: &Value) -> Res {
     focus(s, seq);
     let answer = super::premises::inner(s, C, json!({ "clip": id.0, "markers": markers }))?;
     let rate = rate_of_sequence(s, seq);
-    let times: Vec<Value> = answer["frames"].as_array().into_iter().flatten().filter_map(Value::as_i64).map(|f| seconds(rate.tick_of(f))).collect();
+    let times: Vec<Value> = answer["frames"].as_array().into_iter().flatten().filter_map(Value::as_i64).map(|f| tick_json(rate.tick_of(f))).collect();
     let mut out = json!({ "times": times });
     if let Some(bpm) = answer.get("bpm") {
         out["bpm"] = bpm.clone();
@@ -1253,7 +1279,7 @@ pub(crate) const SPECS: &[Spec] = &[
         schema: || {
             json!({
                 "color": { "type": "object", "x-khp-type": "kdm.Color", "required": true, "description": "The colour, a kdm.Color such as {\"rgb\": \"#1F4E8C\"}." },
-                "duration": seconds_of(false, "Its length in seconds."),
+                "duration": time_member(false, "Its length in seconds."),
             })
         },
         run: color_matte,
@@ -1323,9 +1349,9 @@ pub(crate) const SPECS: &[Spec] = &[
             json!({
                 "item": id_of("item", true, "The item placed."),
                 "track": id_of("track", true, "The video or audio track."),
-                "start": seconds_of(true, "Where the clip starts on the sequence."),
-                "sourceIn": seconds_of(false, "The item's own time the clip starts showing (0 by default)."),
-                "duration": seconds_of(false, "The clip's length."),
+                "start": time_member(true, "Where the clip starts on the sequence."),
+                "sourceIn": time_member(false, "The item's own time the clip starts showing (0 by default)."),
+                "duration": time_member(false, "The clip's length."),
                 "insert": flag("Insert (push later clips along) instead of overwrite."),
             })
         },
@@ -1336,7 +1362,7 @@ pub(crate) const SPECS: &[Spec] = &[
         description: "Moves clips to new starts, and to another track of their kind with `track`; their linked sound or picture moves with them. Each `start` lands on the nearest frame; the answer gives the starts taken, in the order of `moves`. `insert` pushes the clips there along; else the move overwrites. All the clips are of one sequence.",
         schema: || {
             json!({
-                "moves": json!({ "type": "array", "required": true, "description": "[{id, track?, start}]: a clip, the track it moves to (its own by default) and its new start.", "items": { "type": "object", "properties": { "id": { "type": "string", "required": true }, "track": { "type": "string" }, "start": { "type": "number", "unit": "seconds", "required": true } } } }),
+                "moves": json!({ "type": "array", "required": true, "description": "[{id, track?, start}]: a clip, the track it moves to (its own by default) and its new start.", "items": { "type": "object", "additionalProperties": false, "properties": { "id": { "type": "string", "required": true }, "track": { "type": "string" }, "start": time_member(true, "Its new start on the sequence.") } } }),
                 "insert": flag("Insert instead of overwrite."),
             })
         },
@@ -1350,7 +1376,7 @@ pub(crate) const SPECS: &[Spec] = &[
                 "id": id_of("clip", true, "The clip."),
                 "mode": words(false, &["regular", "ripple", "roll", "slip", "slide", "rate"], "How it trims (regular by default)."),
                 "edge": words(false, &["in", "out"], "The clip's start (in) or end (out)."),
-                "delta": seconds_of(true, "How far, in seconds: later is positive."),
+                "delta": time_member(true, "How far, in seconds: later is positive."),
             })
         },
         run: trim,
@@ -1361,7 +1387,7 @@ pub(crate) const SPECS: &[Spec] = &[
         schema: || {
             json!({
                 "id": json!({ "type": "string", "pattern": "^(clip|track):[0-9]+$", "required": true, "description": "A clip, or a video or audio track." }),
-                "time": seconds_of(true, "Where it cuts, on the sequence."),
+                "time": time_member(true, "Where it cuts, on the sequence."),
             })
         },
         run: razor,
@@ -1400,7 +1426,7 @@ pub(crate) const SPECS: &[Spec] = &[
                 "from": id_of("clip", false, "The clip it fades out of."),
                 "to": id_of("clip", false, "The clip it fades into."),
                 "kind": text(true, "The transition's kind."),
-                "duration": seconds_of(false, "Its length."),
+                "duration": time_member(false, "Its length."),
                 "align": words(false, &ALIGNS, "Where it sits on the cut."),
                 "reverse": flag("Reversed."),
             })
@@ -1413,7 +1439,7 @@ pub(crate) const SPECS: &[Spec] = &[
         schema: || {
             json!({
                 "id": id_of("transition", true, "The transition."),
-                "duration": seconds_of(false, "Its length."),
+                "duration": time_member(false, "Its length."),
                 "align": words(false, &ALIGNS, "Where it sits on the cut."),
                 "reverse": flag("Reversed."),
             })
@@ -1422,11 +1448,11 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "effect.apply",
-        description: "Adds an effect to a clip, last in its `effects`, written as film_inspect reads one: {kind, enabled?, <parameter>: value | {keys}}; effect.list {effect: \"<kind>\", detail: true} lists a kind's parameters. Answers its place in the clip's `effects`, from 0. Motion, opacity and volume are on every clip already: effect.setParam changes them.",
+        description: "Adds an effect to a clip, last in its `effects`, written as film_inspect reads one, with values: {kind, enabled?, <parameter>: value}; effect.setParam animates a parameter with keys; effect.list {effect: \"<kind>\", detail: true} lists a kind's parameters. Answers its place in the clip's `effects`, from 0. Motion, opacity and volume are on every clip already: effect.setParam changes them.",
         schema: || {
             json!({
                 "id": id_of("clip", true, "The clip."),
-                "effect": json!({ "type": "object", "required": true, "description": "{kind, enabled?, <parameter>: value | {keys: [{time, value, easing?}]}}" }),
+                "effect": json!({ "type": "object", "required": true, "description": "{kind, enabled?, <parameter>: value}" }),
             })
         },
         run: effect_apply,
@@ -1440,7 +1466,7 @@ pub(crate) const SPECS: &[Spec] = &[
                 "effect": json!({ "type": "integer", "required": true, "description": "The effect's place in the clip's `effects`, from 0." }),
                 "param": text(true, "The parameter's id, as the effect reads it (`level`, `opacity`, `scale`)."),
                 "value": json!({ "type": "json", "required": false, "description": "One value: a number, [x, y], a kdm.Color, true or false, or an option word." }),
-                "keys": json!({ "type": "array", "required": false, "description": "[{time, value, easing?}]: the whole list of keys." }),
+                "keys": json!({ "type": "array", "x-khp-type": "kdm.Keys", "required": false, "description": "[{time, value, easing?}]: the whole list of keys." }),
             })
         },
         run: effect_set,
@@ -1462,9 +1488,9 @@ pub(crate) const SPECS: &[Spec] = &[
         schema: || {
             json!({
                 "track": id_of("track", true, "A video track."),
-                "start": seconds_of(true, "Where it starts."),
-                "duration": seconds_of(true, "Its length."),
-                "layers": json!({ "type": "array", "required": true, "description": "The title's layers, back to front." }),
+                "start": time_member(true, "Where it starts."),
+                "duration": time_member(true, "Its length."),
+                "layers": layers_schema("The title's layers, back to front."),
                 "name": text(false, "The clip's name."),
             })
         },
@@ -1476,7 +1502,7 @@ pub(crate) const SPECS: &[Spec] = &[
         schema: || {
             json!({
                 "id": id_of("clip", true, "The title's clip."),
-                "layers": json!({ "type": "array", "required": true, "description": "The title's layers, back to front." }),
+                "layers": layers_schema("The title's layers, back to front."),
             })
         },
         run: title_set,
@@ -1500,8 +1526,8 @@ pub(crate) const SPECS: &[Spec] = &[
             json!({
                 "track": id_of("track", true, "A caption track."),
                 "text": text(true, "Its text; lines separated by \\n."),
-                "start": seconds_of(true, "Where it starts."),
-                "duration": seconds_of(true, "Its length."),
+                "start": time_member(true, "Where it starts."),
+                "duration": time_member(true, "Its length."),
             })
         },
         run: caption_add,
@@ -1514,8 +1540,8 @@ pub(crate) const SPECS: &[Spec] = &[
                 "id": id_of("caption", true, "The caption."),
                 "text": text(false, "Its text."),
                 "speaker": text(false, "Its speaker."),
-                "start": seconds_of(false, "Where it starts."),
-                "duration": seconds_of(false, "Its length."),
+                "start": time_member(false, "Where it starts."),
+                "duration": time_member(false, "Its length."),
             })
         },
         run: caption_set,
@@ -1526,8 +1552,8 @@ pub(crate) const SPECS: &[Spec] = &[
         schema: || {
             json!({
                 "sequence": id_of("sequence", true, "The sequence."),
-                "start": seconds_of(true, "Where it is."),
-                "duration": seconds_of(false, "How long it spans (0 by default)."),
+                "start": time_member(true, "Where it is."),
+                "duration": time_member(false, "How long it spans (0 by default)."),
                 "name": text(false, "Its name."),
                 "comment": text(false, "Its comment."),
                 "color": words(false, &["violet", "iris", "caribbean", "lavender", "cerulean", "forest", "rose", "mango", "purple", "blue", "teal", "magenta", "tan", "green", "brown", "yellow"], "Its colour."),
@@ -1542,8 +1568,8 @@ pub(crate) const SPECS: &[Spec] = &[
         schema: || {
             json!({
                 "id": id_of("marker", true, "The marker."),
-                "start": seconds_of(false, "Where it is."),
-                "duration": seconds_of(false, "How long it spans."),
+                "start": time_member(false, "Where it is."),
+                "duration": time_member(false, "How long it spans."),
                 "name": text(false, "Its name."),
                 "comment": text(false, "Its comment."),
                 "color": words(false, &["violet", "iris", "caribbean", "lavender", "cerulean", "forest", "rose", "mango", "purple", "blue", "teal", "magenta", "tan", "green", "brown", "yellow"], "Its colour."),
@@ -1559,11 +1585,11 @@ pub(crate) const SPECS: &[Spec] = &[
             json!({
                 "sequence": id_of("sequence", true, "The sequence."),
                 "item": id_of("item", true, "The music."),
-                "start": seconds_of(false, "Where it starts."),
+                "start": time_member(false, "Where it starts."),
                 "level": json!({ "type": "number", "unit": "dB", "required": false, "description": "Its level in dB." }),
-                "fadeIn": seconds_of(false, "Fade in length."),
-                "fadeOut": seconds_of(false, "Fade out length."),
-                "duck": json!({ "type": "object", "required": false, "description": "{against?, reduce? dB, sensitivity? 0-10, fade? seconds}" }),
+                "fadeIn": time_member(false, "Fade in length."),
+                "fadeOut": time_member(false, "Fade out length."),
+                "duck": json!({ "type": "object", "required": false, "additionalProperties": false, "description": "{against?, reduce? dB, sensitivity? 0-10, fade? seconds}", "properties": { "against": { "type": "string" }, "reduce": { "type": "number", "unit": "dB" }, "sensitivity": { "type": "number" }, "fade": time_member(false, "How long the dip takes.") } }),
             })
         },
         run: music_bed,
@@ -1586,13 +1612,13 @@ pub(crate) const SPECS: &[Spec] = &[
             json!({
                 "sequence": id_of("sequence", true, "The sequence."),
                 "preset": words(true, &["closing", "titleIn", "sceneIn", "click", "hitRun"], "The phrase."),
-                "start": seconds_of(true, "Where it starts."),
+                "start": time_member(true, "Where it starts."),
                 "items": json!({ "type": "object", "required": true, "description": "The sounds by role: {riser, impact, sparkle} | {swoosh} | {transition} | {click} | {hit, hitAlt?, swoosh?}, each an item id." }),
                 "count": json!({ "type": "integer", "required": false, "description": "hitRun: how many hits (6)." }),
-                "spacing": seconds_of(false, "hitRun: the first gap between hits."),
-                "endSpacing": seconds_of(false, "hitRun: the last gap."),
-                "impactAfter": seconds_of(false, "closing: the impact after the start."),
-                "sparkleAfter": seconds_of(false, "closing: the sparkle after the impact."),
+                "spacing": time_member(false, "hitRun: the first gap between hits."),
+                "endSpacing": time_member(false, "hitRun: the last gap."),
+                "impactAfter": time_member(false, "closing: the impact after the start."),
+                "sparkleAfter": time_member(false, "closing: the sparkle after the impact."),
                 "level": json!({ "type": "number", "unit": "dB", "required": false, "description": "Added to every sound's level, in dB." }),
             })
         },
@@ -1605,13 +1631,13 @@ pub(crate) const SPECS: &[Spec] = &[
             json!({
                 "sequence": id_of("sequence", true, "The sequence."),
                 "ids": json!({ "type": "array", "required": false, "description": "The clips whose cuts in it uses." }),
-                "times": json!({ "type": "array", "required": false, "description": "The cuts it uses, seconds on the sequence." }),
+                "times": json!({ "type": "array", "required": false, "description": "The cuts it uses, seconds on the sequence.", "items": time_member(false, "A cut.") }),
                 "kind": json!({ "type": "json", "required": false, "description": "A kind, or a list used in turn (whip by default)." }),
-                "duration": seconds_of(false, "Each transition's length."),
+                "duration": time_member(false, "Each transition's length."),
                 "params": json!({ "type": "object", "required": false, "description": "The transitions' parameters." }),
                 "sfx": json!({ "type": "array", "required": false, "description": "Sound items, used in turn." }),
                 "sfxLevel": json!({ "type": "number", "unit": "dB", "required": false, "description": "The sounds' level (-6.9 dB)." }),
-                "tolerance": seconds_of(false, "How far off a beat a cut may be (1 frame)."),
+                "tolerance": time_member(false, "How far off a beat a cut may be (1 frame)."),
                 "onBeat": flag("Only cuts on a beat (true)."),
             })
         },
@@ -1623,9 +1649,48 @@ pub(crate) const SPECS: &[Spec] = &[
         schema: || {
             json!({
                 "sequence": id_of("sequence", true, "The sequence."),
-                "items": json!({ "type": "array", "required": true, "description": "[{item, start, level?, fadeIn?, fadeOut?, duration?, alignPeak?}]" }),
+                "items": json!({ "type": "array", "required": true, "description": "[{item, start, level?, fadeIn?, fadeOut?, duration?, alignPeak?}]", "items": { "type": "object", "additionalProperties": false, "properties": {
+                    "item": { "type": "string", "required": true },
+                    "start": time_member(true, "Where it starts."),
+                    "level": { "type": "number", "unit": "dB" },
+                    "fadeIn": time_member(false, "Fade in length."),
+                    "fadeOut": time_member(false, "Fade out length."),
+                    "duration": time_member(false, "Its length."),
+                    "alignPeak": { "type": "boolean" },
+                } } }),
             })
         },
         run: place_many,
     },
 ];
+
+/// What a command of the agent's set answers, where its answer holds times (KHP A1
+/// `output.schema`): each time `"unit": "tick"`, which Kition gives the agent in seconds.
+pub(crate) fn output(id: &str) -> Option<Value> {
+    let tick = || json!({ "type": "integer", "unit": "tick" });
+    let ids = || json!({ "type": "array", "items": { "type": "string" } });
+    let id_member = || json!({ "type": "string" });
+    let span = |extra: Map<String, Value>| {
+        let mut properties = Map::new();
+        properties.insert("start".into(), tick());
+        properties.insert("duration".into(), tick());
+        properties.extend(extra);
+        json!({ "type": "object", "additionalProperties": true, "properties": properties })
+    };
+    let with = |pairs: &[(&str, Value)]| pairs.iter().map(|(key, value)| ((*key).to_owned(), value.clone())).collect::<Map<String, Value>>();
+    Some(match id {
+        "timeline.place" => span(with(&[("ids", ids())])),
+        "timeline.trim" => span(with(&[("sourceIn", tick()), ("speed", json!({ "type": "number" }))])),
+        "transition.add" | "graphics.add" | "caption.add" | "marker.add" => span(with(&[("id", id_member())])),
+        "transition.set" => span(with(&[("align", json!({ "type": "string" }))])),
+        "caption.set" | "marker.edit" => span(Map::new()),
+        "timeline.move" => {
+            json!({ "type": "object", "additionalProperties": true, "properties": { "starts": { "type": "array", "items": tick() } } })
+        }
+        "timeline.razor" => json!({ "type": "object", "additionalProperties": true, "properties": { "ids": ids(), "time": tick() } }),
+        "audio.detectBeats" => {
+            json!({ "type": "object", "additionalProperties": true, "properties": { "times": { "type": "array", "items": tick() }, "bpm": { "type": "number" } } })
+        }
+        _ => return None,
+    })
+}

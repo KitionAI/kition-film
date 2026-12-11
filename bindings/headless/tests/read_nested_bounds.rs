@@ -36,7 +36,7 @@ async fn nested_source_bounds_hold_duration_without_holding_source_clip_names() 
         if related {
             let error = result.expect_err("nested source duration changes the slip clamp");
             assert_eq!(error["error"]["code"], "conflict", "{error}");
-            assert_conflict(&error, &source.to_string(), "changed");
+            assert_conflict(&error, &item_id(source), "changed");
         } else {
             result.unwrap_or_else(|e| panic!("a source clip's name does not bound the slip: {e}"));
             let saved = FilmDocument::open(FILE, &std::fs::read(f.file()).unwrap()).unwrap().inspect().unwrap();
@@ -72,7 +72,8 @@ async fn nested_placement_after_a_source_change_is_refused_for_an_agent() {
             });
             let mut params = json!({"item":source,"track":"V2","time":0});
             if explicit {
-                params["duration"] = source_duration;
+                // In seconds, as an agent writes a time (Kition reads it as ticks for the kit).
+                params["duration"] = json!(source_duration.as_i64().unwrap() as f64 / SECOND as f64);
             }
             let before = std::fs::read(f.file()).unwrap();
             let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"timeline.place","params":params}]})).await;

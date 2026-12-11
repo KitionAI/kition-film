@@ -9,7 +9,11 @@ use serde_json::{Value, json};
 /// does what `command`, the editor's, does.
 fn kept_way(command: &str) -> String {
     let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
-    let kept = manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's"));
+    let kept = manifest["agent"]["editorOnly"]
+        .get(command)
+        .or_else(|| manifest["agent"]["editorOnly"].get(format!("{}.*", command.split('.').next().unwrap_or_default())))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("{command} is not the editor's"));
     kept.chars().take(40).collect()
 }
 
@@ -41,14 +45,14 @@ async fn missing_item_fixture_is_readable_and_keeps_the_missing_reference() {
     let clip = &sequence["video"][0]["items"][0];
     let id = clip["clip"].as_u64().unwrap();
     let item = clip["item"].clone();
-    f.ok("query", json!({"objects": [id], "describe": "*"})).await;
+    f.ok("query", json!({"objects": [clip_id(id)], "describe": "*"})).await;
     f.ok("run", json!({"steps": [{"command": "clip.set", "params": {"ids": [clip_id(id)], "name": "Still missing"}}]})).await;
     let saved = std::fs::read(f.file()).unwrap();
     f.shutdown().await;
     let g = Fixture::from_bytes(&saved, Default::default());
     let (after, _) = g.inspect().await;
     assert_eq!(after["video"][0]["items"][0]["item"], item);
-    g.ok("query", json!({"objects": [id]})).await;
+    g.ok("query", json!({"objects": [clip_id(id)]})).await;
     g.shutdown().await;
 }
 
@@ -56,14 +60,14 @@ async fn missing_item_fixture_is_readable_and_keeps_the_missing_reference() {
 async fn relinking_a_missing_source_clears_and_receipts_its_missing_id() {
     let f = Fixture::from_bytes(include_bytes!("../../../conformance/check-missing-item.kfilm"), Default::default());
     let made = f.colleague(&[("item.newColorMatte", json!({"duration": {"seconds": 2}}))]);
-    let source = made[0]["item"].as_u64().unwrap().to_string();
+    let source = item_id(made[0]["item"].as_u64().unwrap());
     let (sequence, _) = f.inspect().await;
-    let clip = v1(&sequence)[0];
+    let clip = clip_id(v1(&sequence)[0]);
     let ran = environment_batch(&f, json!({"changes": "all", "ops": [{"op": "set", "target": clip, "field": "item", "value": source}]})).await;
     let loaded = f.ok("query", json!({"objects": [clip], "fields": ["item", "missingItem"]})).await;
     assert!(loaded["objects"][0]["fields"]["missingItem"].is_null(), "{loaded}");
     assert!(
-        entry(&ran["changes"]["changed"], &clip.to_string())["edits"]
+        entry(&ran["changes"]["changed"], &clip)["edits"]
             .as_array()
             .unwrap()
             .iter()
@@ -82,7 +86,7 @@ async fn relinking_a_missing_source_clears_and_receipts_its_missing_id() {
 async fn reordering_clips_cannot_receipt_an_unstored_order() {
     let f = Fixture::new(3);
     let (sequence, _) = f.inspect().await;
-    let track = sequence["video"][0]["id"].as_u64().unwrap();
+    let track = format!("track:{}", sequence["video"][0]["id"].as_u64().unwrap());
     let before = v1_on_disk(&f.file());
     let ran = environment_batch(&f, json!({"ops": [{"op": "list.move", "target": track, "field": "clips", "from": 0, "to": 2}]})).await;
     assert!(ran["changes"]["moved"].as_array().unwrap().is_empty(), "chronological order is derived from start times: {ran}");
@@ -94,13 +98,13 @@ async fn reordering_clips_cannot_receipt_an_unstored_order() {
 async fn deleting_a_sequence_receipts_every_owned_track_and_clip() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
-    let mut expected = vec![sequence["id"].as_u64().unwrap().to_string()];
-    expected.extend(v1(&sequence).iter().map(u64::to_string));
+    let mut expected = vec![item_id(sequence["id"].as_u64().unwrap())];
+    expected.extend(v1(&sequence).iter().map(|id| clip_id(*id)));
     for kind in ["video", "audio"] {
-        expected.extend(sequence[kind].as_array().unwrap().iter().map(|track| track["id"].as_u64().unwrap().to_string()));
+        expected.extend(sequence[kind].as_array().unwrap().iter().map(|track| format!("track:{}", track["id"].as_u64().unwrap())));
     }
     expected.sort();
-    let ran = environment_batch(&f, json!({"changes": "all", "ops": [{"op": "delete", "target": sequence["id"]}]})).await;
+    let ran = environment_batch(&f, json!({"changes": "all", "ops": [{"op": "delete", "target": item_id(&sequence["id"])}]})).await;
     let mut deleted = ids(&ran["changes"]["deleted"]);
     deleted.sort();
     assert_eq!(deleted, expected, "{ran}");

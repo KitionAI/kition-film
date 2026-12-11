@@ -1,12 +1,14 @@
 //! The project as an agent reads it (`film_inspect`'s `details`): every member in the form the
-//! agent's commands take it back, objects by typed id, times in seconds on their sequence.
+//! agent's commands take it back, objects by typed id, times in seconds on their sequence (Kition
+//! does not convert what the inspect reads, so the read gives the SDK's seconds,
+//! [`super::time::read_seconds`]).
 
 use kition_film_engine::Session;
 use kition_film_engine::project::{ItemKind, ProjectItem, Sequence, Track, TrackItem, TrackKind, TransitionAlign, graphic};
 use serde_json::{Map, Value, json};
 
 use super::keys::{effect_json, layer_word};
-use super::time::{rate_json, seconds};
+use super::time::{rate_json, read_seconds as seconds};
 use super::typed;
 
 /// The project's media and sequences.

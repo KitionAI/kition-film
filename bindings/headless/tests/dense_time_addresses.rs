@@ -595,8 +595,9 @@ async fn model_clip_positions_matrix() {
         for (kind, want) in CHANGES.iter().zip(expected) {
             let f = Fixture::from_bytes(&seed("clip-id"), Default::default());
             let (q, basis) = f.inspect().await;
-            let clip = q["video"][1]["items"][4]["clip"].clone();
-            let track = q["video"][1]["id"].clone();
+            // The object model's ids: the typed tool ids (`clip:<n>`, `track:<n>`).
+            let clip = json!(clip_id(q["video"][1]["items"][4]["clip"].as_u64().unwrap()));
+            let track = json!(format!("track:{}", q["video"][1]["id"]));
             println!("EXPECT film/model/{row}/{kind} {want}");
             change(&f, q["id"].as_u64().unwrap(), kind);
             let saved = std::fs::read(f.file()).unwrap();
@@ -646,9 +647,11 @@ async fn model_clip_positions_matrix() {
 }
 
 async fn model_clip_ops(f: &Fixture, q: &Value, form: &str) -> Value {
-    let track = &q["video"][1]["id"];
+    // The object model's ids: the typed tool ids (`clip:<n>`, `track:<n>`).
+    let track = &json!(format!("track:{}", q["video"][1]["id"]));
+    let target = json!(clip_id(q["video"][1]["items"][4]["clip"].as_u64().unwrap()));
     if form == "set-id" {
-        return json!([{"op":"set","target":q["video"][1]["items"][4]["clip"],"field":"props.name","value":"Mine"}]);
+        return json!([{"op":"set","target":target,"field":"props.name","value":"Mine"}]);
     }
     if form == "remove-index" {
         return json!([{"op":"list.remove","target":track,"field":"clips","index":4}]);
@@ -656,7 +659,7 @@ async fn model_clip_ops(f: &Fixture, q: &Value, form: &str) -> Value {
     if form == "move" {
         return json!([{"op":"list.move","target":track,"field":"clips","from":4,"to":6}]);
     }
-    let clip = f.ok("query", json!({"objects":[q["video"][1]["items"][4]["clip"]]})).await;
+    let clip = f.ok("query", json!({"objects":[target]})).await;
     let item = &clip["objects"][0]["fields"]["item"];
     let item = item.as_u64().map(|id| json!(id.to_string())).unwrap_or_else(|| item.clone());
     let mut fields = clip["objects"][0]["fields"].clone();
@@ -668,7 +671,7 @@ async fn model_clip_ops(f: &Fixture, q: &Value, form: &str) -> Value {
     fields["duration"] = json!(SECOND / 4);
     fields["props"]["name"] = json!("Mine");
     if form == "create" {
-        json!([{"op":"create","type":"Clip","in":format!("{}.clips",track.as_u64().unwrap()),"at":4,"fields":fields}])
+        json!([{"op":"create","type":"Clip","in":format!("{}.clips",track.as_str().unwrap()),"at":4,"fields":fields}])
     } else {
         json!([{"op":"create","type":"Clip","ref":"$new","fields":fields},{"op":"list.insert","target":track,"field":"clips","index":4,"item":"$new"}])
     }

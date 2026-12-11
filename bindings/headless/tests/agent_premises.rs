@@ -54,13 +54,13 @@ fn clip_name_on_disk(f: &Fixture, clip: u64) -> String {
         .unwrap()
 }
 
-/// The refusal of `steps` with `basis` names `id` (the tool id the guard reads) as a conflict, and
-/// the file did not change.
-async fn refused_naming(f: &Fixture, basis: &str, steps: Value, id: u64) {
+/// The refusal of `steps` with `basis` names `id` by its typed tool id (`clip:9`, the id the guard
+/// reads and the agent writes) as a conflict, and the file did not change.
+async fn refused_naming(f: &Fixture, basis: &str, steps: Value, id: String) {
     let before = std::fs::read(f.file()).unwrap();
     let refused = f.refused("run", json!({ "basis": basis, "steps": steps })).await;
     assert_eq!(refused["error"]["code"], "conflict", "{refused}");
-    let named = refused["conflicts"].as_array().unwrap().iter().any(|conflict| id_text(&conflict["id"]).as_deref() == Some(&id.to_string()));
+    let named = refused["conflicts"].as_array().unwrap().iter().any(|conflict| id_text(&conflict["id"]).as_deref() == Some(id.as_str()));
     assert!(named, "the conflict names {id}: {refused}");
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "a refused write leaves the file as it was");
 }
@@ -77,7 +77,7 @@ async fn a_clip_write_rests_on_the_clip_it_names() {
     let step = json!([{ "command": "clip.set", "params": { "ids": [format!("clip:{mine}")], "name": "Mine" } }]);
 
     rename_clip(&f, sequence, mine, "Theirs");
-    refused_naming(&f, &basis, step.clone(), mine).await;
+    refused_naming(&f, &basis, step.clone(), format!("clip:{mine}")).await;
 
     let (_, basis) = read(&f).await;
     rename_clip(&f, sequence, theirs, "Theirs too");
@@ -100,7 +100,7 @@ async fn an_effect_write_rests_on_the_clip_it_names() {
         json!([{ "command": "effect.setParam", "params": { "id": format!("clip:{mine}"), "effect": effect, "param": "opacity", "value": 0.5 } }]);
 
     f.colleague(&[opacity(mine, 0.3)]);
-    refused_naming(&f, &basis, step.clone(), mine).await;
+    refused_naming(&f, &basis, step.clone(), format!("clip:{mine}")).await;
     assert_eq!(opacity_on_disk(&f.file(), mine), 0.3);
 
     let (_, basis) = read(&f).await;
@@ -122,7 +122,7 @@ async fn a_trim_rests_on_the_clip_it_names() {
     let step = json!([{ "command": "timeline.trim", "params": { "id": format!("clip:{mine}"), "edge": "out", "delta": -0.5 } }]);
 
     rename_clip(&f, sequence, mine, "Theirs");
-    refused_naming(&f, &basis, step.clone(), mine).await;
+    refused_naming(&f, &basis, step.clone(), format!("clip:{mine}")).await;
 
     let (_, basis) = read(&f).await;
     rename_clip(&f, sequence, theirs, "Theirs too");
@@ -153,7 +153,7 @@ async fn a_track_write_rests_on_the_track_it_names() {
         let q = p.sequence_mut(sequence).unwrap();
         q.video_tracks.iter_mut().chain(q.audio_tracks.iter_mut()).find(|t| t.id == TrackId(mine)).unwrap().locked = true;
     });
-    refused_naming(&f, &basis, step.clone(), mine).await;
+    refused_naming(&f, &basis, step.clone(), format!("track:{mine}")).await;
     rewrite(&f.file(), |p| {
         let q = p.sequence_mut(sequence).unwrap();
         q.video_tracks.iter_mut().chain(q.audio_tracks.iter_mut()).find(|t| t.id == TrackId(mine)).unwrap().locked = false;
@@ -190,7 +190,8 @@ async fn a_marker_write_rests_on_its_sequences_markers() {
     let step = json!([{ "command": "marker.edit", "params": { "id": format!("marker:{marker}"), "name": "Mine" } }]);
 
     rename("Theirs");
-    refused_naming(&f, &basis, step.clone(), sequence.0).await;
+    // A marker has no tool id of its own: its sequence's project item holds it (`item:<n>`).
+    refused_naming(&f, &basis, step.clone(), format!("item:{}", sequence.0)).await;
 
     let (_, basis) = read(&f).await;
     rename_clip(&f, sequence, clip, "Theirs too");

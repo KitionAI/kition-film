@@ -101,7 +101,11 @@ async fn field_pairs(commands: &[&str], explicit: bool) {
                 } else if change == "label" {
                     let error = result.as_ref().unwrap_err();
                     assert!(
-                        error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["id"] == clip.0 && conflict["reason"] == "changed"),
+                        error["conflicts"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .any(|conflict| conflict["id"] == clip_id(clip.0) && conflict["reason"] == "changed"),
                         "{name}: {error}"
                     );
                 }
