@@ -175,6 +175,28 @@ impl Session {
         r
     }
 
+    /// Runs `run` as one command of `origin` named `label`: the commands it executes are one undo
+    /// step and one transaction of the replica, and when it fails the project, the history and the
+    /// editor's state are as they were before it (nothing of it is published). For a front end
+    /// whose one call is several of the engine's commands (an agent's call, which names its objects
+    /// by id and writes whole values).
+    pub fn execute_grouped_as<T>(&mut self, label: &str, origin: &Origin, run: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
+        let previous = self.set_origin(Some(origin.clone()));
+        let outermost = self.exec_depth == 0;
+        let history_before = (outermost && !self.scratch).then(|| self.history.mark());
+        self.exec_depth += 1;
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::graphic_templates::grouped_edit(self, label, run)))
+            .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{label}`; the command did not complete"))));
+        self.exec_depth -= 1;
+        if outermost && let Some(history_before) = history_before {
+            self.sync_kdm_after_command(history_before);
+        }
+        self.sync_persistence();
+        self.previews.live.publish_project(self.project.clone());
+        self.set_origin(previous);
+        result
+    }
+
     /// The replica, made now from the current project if there is none yet (for a host that asks
     /// for [`Session::version`]/[`Session::snapshot`]/etc. before any edit).
     pub fn ensure_kdm(&mut self) -> Option<&mut FilmSession> {

@@ -3409,7 +3409,7 @@ fn mark(s: &mut Session, p: &Value, is_in: bool) -> Result<Value> {
 
 /// The effect a command names on a clip: its index, its id (`gaussianBlur`), or its display name
 /// (`Gaussian Blur`, any case).
-pub(crate) fn effect_position(effects: &[kition_film_project::EffectInstance], v: &Value) -> Option<usize> {
+pub fn effect_position(effects: &[kition_film_project::EffectInstance], v: &Value) -> Option<usize> {
     match v {
         Value::Number(n) => n.as_u64().and_then(|i| usize::try_from(i).ok()).filter(|i| *i < effects.len()),
         Value::String(name) => effects.iter().position(|e| &e.effect == name).or_else(|| {
@@ -3445,7 +3445,7 @@ pub(crate) fn check_scale_width(e: &kition_film_project::EffectInstance, pid: &s
 
 /// [`json_to_param`] for a parameter with definition `def`: a choice is given by its option's word
 /// (`"screen"`, as reads give it); anything else is an error naming the words.
-pub(crate) fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_project::ParamDef>, v: &Value, cmd: &str) -> Result<ParamValue> {
+pub fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_project::ParamDef>, v: &Value, cmd: &str) -> Result<ParamValue> {
     if let (ParamValue::Choice(_), Some(def)) = (template, def) {
         let words = def.kind.option_words().unwrap_or_default();
         return v

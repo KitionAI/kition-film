@@ -101,7 +101,7 @@ fn sequence_check(project: &Project, id: u64, name: &str, sequence: &Sequence, f
         }
     }
     // Gaps on the first video track show as black between the clips around them.
-    if let Some((index, track)) = sequence.video_tracks.iter().enumerate().find(|(_, track)| track.kind == TrackKind::Video) {
+    if let Some(track) = sequence.video_tracks.iter().find(|track| track.kind == TrackKind::Video) {
         let mut items: Vec<&TrackItem> = track.items.iter().collect();
         items.sort_by_key(|item| item.start);
         for pair in items.windows(2) {
@@ -122,7 +122,15 @@ fn sequence_check(project: &Project, id: u64, name: &str, sequence: &Sequence, f
                         ),
                     )
                     .on(on(id, Some(after.id.0)))
-                    .fix("sequence.closeGap", Some(json!({ "track": format!("V{}", index + 1), "time": end }))),
+                    // The fix moves every clip from the gap on up by its length (their linked
+                    // sound with them), in the agent's words.
+                    .fix(
+                        "timeline.move",
+                        Some(json!({ "moves": items.iter().filter(|item| item.start.0 >= next).map(|item| json!({
+                            "id": format!("clip:{}", item.id.0),
+                            "start": crate::agent::time::seconds(kition_film_time::Tick(item.start.0 - (next - end))),
+                        })).collect::<Vec<_>>() })),
+                    ),
                 );
             }
         }
@@ -175,7 +183,7 @@ fn clip_check(project: &Project, sequence: u64, track: &str, clip: &TrackItem, f
                 format!("Clip \"{}\" on {track} is disabled: it neither shows nor plays.", clip.name),
             )
             .on(target.clone())
-            .fix("clip.enable", Some(json!({ "clips": [clip.id.0] }))),
+            .fix("clip.set", Some(json!({ "ids": [format!("clip:{}", clip.id.0)], "enabled": true }))),
         );
     }
     let Some(item) = project.items.get(&clip.item) else {

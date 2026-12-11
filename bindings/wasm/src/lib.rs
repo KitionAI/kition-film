@@ -9,6 +9,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod acts;
+pub(crate) mod agent;
 pub mod check;
 mod collab;
 mod comments;
@@ -229,6 +230,9 @@ pub struct FilmDocument {
     session: Session,
     name: String,
     services: Arc<KitServices>,
+    /// What the last call context named (`on`, `part`, `time`): an agent's step names its objects
+    /// and times in the command, so one that named them here is refused.
+    context_named: Vec<&'static str>,
 }
 
 impl FilmDocument {
@@ -240,8 +244,57 @@ impl FilmDocument {
             return Err(params_failure("file.export quality must be an integer from 1 to 100"));
         }
         static SCHEMAS: std::sync::OnceLock<HashMap<String, Value>> = std::sync::OnceLock::new();
-        let schemas = SCHEMAS.get_or_init(|| self.commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect());
+        let schemas = SCHEMAS.get_or_init(|| self.engine_commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect());
         schemas.get(command).map_or(Ok(()), |schema| kition_kit::schema::refuse_unknown(command, schema, params).map_err(params_failure))
+    }
+
+    /// The editor's commands with the editor's parameters (what a person's call is checked against).
+    pub(crate) fn engine_commands(&self) -> Vec<KitCommand> {
+        let mut commands: Vec<kition_kit::KitCommand> = {
+            command_specs()
+                .iter()
+                .map(|spec| {
+                    KitCommand {
+                        id: spec.id.to_owned(),
+                        title: spec.label.trim_end_matches('…').to_owned(),
+                        menu: (!spec.menu.is_empty()).then(|| spec.menu.iter().map(|part| (*part).to_owned()).collect()),
+                        shortcut: spec.shortcut.map(str::to_owned),
+                        // The internal encoder also accepts zero. The public command uses the KitCommon range.
+                        params: Some(if spec.id == "file.export" {
+                            spec.params.replace(r#""quality":0..100"#, r#""quality":1..100"#)
+                        } else {
+                            spec.params.to_owned()
+                        }),
+                        mutates: spec.journal,
+                        enabled: self.session.is_enabled(spec.id),
+                        description: descriptions::description(spec.id).to_owned(),
+                        output_schema: output_schema(spec.id, spec.journal),
+                        reads: acts::reads(spec.id),
+                        // `file.export`'s `format` is required (P8); other commands' notation marks none
+                        notation_required: spec.id == "file.export",
+                        ..Default::default()
+                    }
+                    .with_kit_schema()
+                    .typed_from(param_types())
+                    .with_tick_params()
+                })
+                .map(|mut command| {
+                    if let Some(schema) = command.schema.as_mut() {
+                        params::complete(&command.id, schema);
+                    }
+                    command.targets = acts::targets(&command.id, command.schema.as_ref());
+                    command.places = acts::places(&command.id);
+                    command.objects = acts::objects(&command.id, command.schema.as_ref(), command.targets, command.places);
+                    command.object_types = acts::object_types(&command.id, command.targets, command.objects);
+                    command.name_params = acts::name_params(&command.id, command.objects);
+                    command
+                })
+                .collect()
+        };
+        kition_kit::files::declare(&mut commands, files::FILES);
+        commands.push(render::command());
+        commands.extend(comments::commands());
+        commands
     }
 
     fn settings(&self) -> Option<(u32, u32)> {
@@ -459,7 +512,7 @@ impl KitDocument for FilmDocument {
         session.trim_play = self.session.trim_play.clone();
         session.previews.live.copy_controls_from(&self.session.previews.live);
         session.services = services.clone();
-        Ok(Self { session, name: self.name.clone(), services })
+        Ok(Self { session, name: self.name.clone(), services, context_named: Vec::new() })
     }
 
     fn carry_replica_objects(&mut self, previous: &Self) -> Result<(), String> {
@@ -490,7 +543,7 @@ impl KitDocument for FilmDocument {
         services.write_file(name, bytes).map_err(|error| error.to_string())?;
         let mut session = Session::for_host(services.clone());
         session.execute("file.open", json!({ "path": name })).map_err(|error| error.to_string())?;
-        let mut doc = Self { session, name: name.to_owned(), services };
+        let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
         doc.settle();
         Ok(doc)
     }
@@ -503,7 +556,7 @@ impl KitDocument for FilmDocument {
         session.execute("file.newProject", json!({ "name": title })).map_err(|error| error.to_string())?;
         session.execute("sequence.new", json!({ "name": "Sequence 01", "width": width, "height": height })).map_err(|error| error.to_string())?;
         session.saved_revision = session.revision;
-        let mut doc = Self { session, name: name.to_owned(), services };
+        let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
         doc.threadless();
         Ok(doc)
     }
@@ -541,6 +594,7 @@ impl KitDocument for FilmDocument {
     }
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
+        self.context_named.clear();
         self.refuse_unknown(command, &params)?;
         if files::AGENT_EXCLUDED.contains(&command) {
             files::refuse_for_agent(command)?;
@@ -566,51 +620,12 @@ impl KitDocument for FilmDocument {
         Ok(inspect_session(&self.session))
     }
 
+    /// The editor's commands, and the agent's set over them: a command of the agent's set
+    /// ([`agent::run::SPECS`]) is listed with its agent description and parameters, reading no
+    /// editor state; the editor runs it with its own parameters ([`FilmDocument::engine_commands`]).
     fn commands(&self) -> Vec<KitCommand> {
-        let mut commands: Vec<kition_kit::KitCommand> = {
-            command_specs()
-                .iter()
-                .map(|spec| {
-                    KitCommand {
-                        id: spec.id.to_owned(),
-                        title: spec.label.trim_end_matches('…').to_owned(),
-                        menu: (!spec.menu.is_empty()).then(|| spec.menu.iter().map(|part| (*part).to_owned()).collect()),
-                        shortcut: spec.shortcut.map(str::to_owned),
-                        // The internal encoder also accepts zero. The public command uses the KitCommon range.
-                        params: Some(if spec.id == "file.export" {
-                            spec.params.replace(r#""quality":0..100"#, r#""quality":1..100"#)
-                        } else {
-                            spec.params.to_owned()
-                        }),
-                        mutates: spec.journal,
-                        enabled: self.session.is_enabled(spec.id),
-                        description: descriptions::description(spec.id).to_owned(),
-                        output_schema: output_schema(spec.id, spec.journal),
-                        reads: acts::reads(spec.id),
-                        // `file.export`'s `format` is required (P8); other commands' notation marks none
-                        notation_required: spec.id == "file.export",
-                        ..Default::default()
-                    }
-                    .with_kit_schema()
-                    .typed_from(param_types())
-                    .with_tick_params()
-                })
-                .map(|mut command| {
-                    if let Some(schema) = command.schema.as_mut() {
-                        params::complete(&command.id, schema);
-                    }
-                    command.targets = acts::targets(&command.id, command.schema.as_ref());
-                    command.places = acts::places(&command.id);
-                    command.objects = acts::objects(&command.id, command.schema.as_ref(), command.targets, command.places);
-                    command.object_types = acts::object_types(&command.id, command.targets, command.objects);
-                    command.name_params = acts::name_params(&command.id, command.objects);
-                    command
-                })
-                .collect()
-        };
-        kition_kit::files::declare(&mut commands, files::FILES);
-        commands.push(render::command());
-        commands.extend(comments::commands());
+        let mut commands = self.engine_commands();
+        agent_commands(&mut commands);
         commands
     }
 
@@ -701,6 +716,7 @@ impl KitDocument for FilmDocument {
     /// project-wide counter, so each names one thing. A sequence, id or time the project lacks is
     /// refused, saying what is valid, and nothing changes. No edit.
     fn set_context(&mut self, context: &CallContext) -> Result<(), String> {
+        self.context_named = context.given();
         let sequence = context.part.as_ref().map(call_sequence).transpose().map_err(params_failure)?;
         let on = context
             .on
@@ -745,6 +761,10 @@ impl KitDocument for FilmDocument {
         };
         if acts::local_settings(command) {
             return Ok(None);
+        }
+        // An agent's call in the agent's form: its typed ids, as the tool ids the guard reads.
+        if let Some(under) = agent::premises::under(&self.session, command, params) {
+            return Ok(Some(under));
         }
         let result = (|| -> Result<Option<kition_kit::Under>, String> {
             // Terminal close consumes no document content; force discards it. The engine
@@ -1209,28 +1229,15 @@ pub(crate) fn session_audio(session: &Session, levels: &sound::LevelRing, start_
     Ok(out)
 }
 
-/// The places in [`KitDocument::inspect`] that are the editing session's, not the document's, as
-/// JSON Pointers: the playhead (at the top and in the open sequence), the timeline selection,
-/// which sequence and which Source monitor item are open, how many projects the session has
-/// opened, the session's own path, dirty state and revision, the preferences' revision, and a
-/// digest of the editor's state (which moves with the playhead and the selection). They are no
-/// part of what `view.describe` answers an agent (`film_inspect`'s details), so moving the
-/// playhead, selecting clips or opening a sequence changes nothing the agent reads of the
-/// document, while document fields of the same names elsewhere (a keyframe's `time`, the title
-/// safe area's `title`) stay. `kition-film` passes them to kition-headless as its volatile keys.
-pub const EDITOR_STATE: &[&str] = &[
-    "/playhead",
-    "/sequence/playhead",
-    "/sequence/selection",
-    "/project/activeSequence",
-    "/project/sourceItem",
-    "/project/epoch",
-    "/project/path",
-    "/project/dirty",
-    "/project/revision",
-    "/prefsRevision",
-    "/stateDigest",
-];
+/// The places in [`KitDocument::inspect`] that are the editor's, not the agent's, as JSON
+/// Pointers: the editor's own reading of the project and the open sequence (ids as numbers, times
+/// in ticks, the playhead and the selection), the frame sizes, the playhead, the tick rate, the
+/// preferences' revision and a digest of the editor's state. They are no part of what
+/// `view.describe` answers an agent (`film_inspect`'s details), which is `items` and `sequences`
+/// in the agent's words (`agent::read`): moving the playhead, selecting clips or opening a
+/// sequence changes nothing the agent reads. `kition-film` passes them to kition-headless as its
+/// volatile keys.
+pub const EDITOR_STATE: &[&str] = &["/project", "/sequence", "/sequenceSizes", "/playhead", "/ticksPerSecond", "/prefsRevision", "/stateDigest"];
 
 /// What [`KitDocument::inspect`] answers about `session`: the project, the active sequence
 /// (tracks, clips, playhead, duration), history state, and the preferences' revision and a digest
@@ -1242,7 +1249,12 @@ pub(crate) fn inspect_session(session: &Session) -> Value {
         .state
         .active_sequence
         .and_then(|id| session.project.sequence(id).map(|seq| kition_film_engine::commands::inspect_sequence(session, id, seq)));
+    // The agent reads the project as `items` and `sequences` (`agent::read`); what the editor reads
+    // beside them is its own (`EDITOR_STATE`, kept from the agent's read).
+    let agent = agent::read::project(session);
     json!({
+        "items": agent["items"],
+        "sequences": agent["sequences"],
         "project": project,
         "sequence": sequence,
         "sequenceSizes": session.project.sequences().filter_map(|item| {
@@ -1338,6 +1350,80 @@ fn nested_ticks(node: &mut Value, inner: bool) {
             nested_ticks(child, true);
         }
     }
+}
+
+/// Lists the agent's set ([`agent::run::SPECS`]) over the editor's commands: each with its
+/// description and parameters for an agent, no editor state read and no `on` target, the
+/// editor's title, menu and shortcut kept (a command only the agent has keeps out of the menus).
+fn agent_commands(commands: &mut Vec<KitCommand>) {
+    for spec in agent::run::SPECS {
+        let mut schema = (spec.schema)();
+        let at = commands.iter().position(|command| command.id == spec.id);
+        // The workspace file `file.import` reads stays typed as one (the host lends it).
+        if let (Some(at), Some(path)) = (at, schema.get_mut("path"))
+            && let Some(typed) = commands[at].schema.as_ref().and_then(|engine| engine.get("path")).cloned()
+        {
+            let description = path.get("description").cloned();
+            *path = typed;
+            if let (Some(description), Some(node)) = (description, path.as_object_mut()) {
+                node.insert("description".into(), description);
+                node.insert("required".into(), json!(true));
+            }
+        }
+        let notation = agent_notation(&schema);
+        let command = KitCommand {
+            id: spec.id.to_owned(),
+            title: at.map_or_else(|| agent_title(spec.id).to_owned(), |at| commands[at].title.clone()),
+            menu: at.and_then(|at| commands[at].menu.clone()),
+            shortcut: at.and_then(|at| commands[at].shortcut.clone()),
+            params: Some(notation),
+            description: spec.description.to_owned(),
+            schema: Some(schema),
+            mutates: !matches!(spec.id, "audio.detectBeats"),
+            enabled: true,
+            ..Default::default()
+        };
+        match at {
+            Some(at) => commands[at] = command,
+            None => commands.push(command),
+        }
+    }
+}
+
+/// The titles of the commands only the agent's set has.
+fn agent_title(id: &str) -> &'static str {
+    match id {
+        "clip.set" => "Set Clip",
+        "transition.add" => "Add Transition",
+        "transition.set" => "Set Transition",
+        "graphics.add" => "Add Title",
+        "caption.set" => "Set Caption",
+        _ => "Agent Command",
+    }
+}
+
+/// A one-line notation of an agent command's parameters: `{item: item:<n>, start?: seconds}`.
+fn agent_notation(schema: &Value) -> String {
+    let members: Vec<String> = schema
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(name, node)| {
+            let optional = if node.get("required") == Some(&json!(true)) { "" } else { "?" };
+            let kind = match (
+                node.get("pattern").and_then(Value::as_str),
+                node.get("unit").and_then(Value::as_str),
+                node.get("type").and_then(Value::as_str),
+            ) {
+                (Some(pattern), _, _) => pattern.trim_start_matches('^').trim_end_matches('$').replace("[0-9]+", "<n>").replace("[0-9]", "<n>"),
+                (_, Some(unit), _) => unit.to_owned(),
+                (_, _, Some(kind)) => kind.to_owned(),
+                _ => "value".to_owned(),
+            };
+            format!("{name}{optional}: {kind}")
+        })
+        .collect();
+    format!("{{{}}}", members.join(", "))
 }
 
 /// Fills a command's untyped parameter keys (`type: "json"`) from a kit's table of known types,

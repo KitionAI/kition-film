@@ -77,7 +77,9 @@ fn the_playhead_and_the_selection_are_no_part_of_the_description() {
     let id = kit.open(OpenRequest { file: &folder.file("Edit.kfilm").unwrap(), read_only: false, create: None }).unwrap().id;
     let before = kit.describe(&id).unwrap().state;
     run(&mut kit, &id, "playhead.set", json!({ "time": { "seconds": 1.5 } }), Origin::User);
-    let clip = before["sequence"]["video"][0]["items"][1]["clip"].clone();
+    // The second clip of V1, as the agent reads it (`clip:<n>`), for the person's selection (`<n>`).
+    let v1 = before["sequences"][0]["tracks"].as_array().unwrap().iter().find(|track| track["label"] == "V1").unwrap();
+    let clip: u64 = v1["clips"][1]["id"].as_str().and_then(|id| id.strip_prefix("clip:")).unwrap().parse().unwrap();
     run(&mut kit, &id, "timeline.select", json!({ "clips": [clip] }), Origin::User);
     let after = kit.describe(&id).unwrap().state;
     assert_eq!(after, before, "the editor's playhead and selection changed what the agent reads of the document");

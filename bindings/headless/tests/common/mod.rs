@@ -153,10 +153,28 @@ impl Fixture {
         }
     }
 
-    /// The open sequence as the agent inspects it (`details.sequence`) and the answer's `revision`.
+    /// The open sequence in the editor's words, as the person's editor reads the file the agent's
+    /// tools saved (an agent reads `items` and `sequences` instead), and the `revision` of the
+    /// agent's inspect.
     pub async fn inspect(&self) -> (Value, String) {
         let seen = self.ok("inspect", json!({})).await;
-        (seen["details"]["sequence"].clone(), revision(&seen))
+        let doc = FilmDocument::open(FILE, &std::fs::read(self.file()).unwrap()).unwrap();
+        (doc.inspect().unwrap()["sequence"].clone(), revision(&seen))
+    }
+
+    /// The project as the agent reads it (`details`: `items` and `sequences`, typed ids, seconds)
+    /// and the answer's `revision`.
+    pub async fn read(&self) -> (Value, String) {
+        let seen = self.ok("inspect", json!({})).await;
+        (seen["details"].clone(), revision(&seen))
+    }
+
+    /// The id of the open sequence's track `label` (`V1`, `A1`) as the agent writes it (`track:<n>`).
+    pub async fn track(&self, label: &str) -> String {
+        let (details, _) = self.read().await;
+        let tracks = details["sequences"][0]["tracks"].as_array().unwrap();
+        let track = tracks.iter().find(|track| track["label"] == label).unwrap_or_else(|| panic!("no {label}: {details}"));
+        track["id"].as_str().unwrap().to_owned()
     }
 
     pub async fn shutdown(self) {
@@ -191,9 +209,20 @@ pub fn entry<'a>(list: &'a Value, id: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("no {id} in {list}"))
 }
 
-/// A step setting clip `clip`'s opacity to `value`.
+/// An agent's step setting clip `clip`'s opacity to `value` (the opacity is the second of a
+/// clip's effects, after Motion).
 pub fn set_opacity(clip: u64, value: f64) -> Value {
-    json!({ "command": "effect.setParam", "params": { "clip": clip, "effect": "opacity", "param": "opacity", "value": value } })
+    json!({ "command": "effect.setParam", "params": { "id": format!("clip:{clip}"), "effect": 1, "param": "opacity", "value": value } })
+}
+
+/// A clip id as the agent writes it.
+pub fn clip_id(clip: u64) -> String {
+    format!("clip:{clip}")
+}
+
+/// A project item id (a number, or a number as JSON) as the agent writes it.
+pub fn item_id(item: impl std::fmt::Display) -> String {
+    format!("item:{item}")
 }
 
 /// The colleague's command setting clip `clip`'s opacity to `value`.

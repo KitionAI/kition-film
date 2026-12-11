@@ -32,17 +32,15 @@ const MAX_FRAMES: u64 = 12;
 const WHOLE_FRAMES: u64 = 6;
 /// Black pixels between a contact sheet's frames.
 const GAP: u32 = 2;
-/// Seconds an agent may name (well beyond any sequence, well within a tick count).
-const MAX_SECONDS: f64 = 1.0e7;
 
 /// The command as the catalog lists it.
 pub fn command() -> KitCommand {
     KitCommand {
         id: RENDER.to_owned(),
         title: "Render Preview".to_owned(),
-        description: "Renders what the Program monitor shows of a sequence at a time, as a PNG, without moving the playhead or opening the sequence: `target.time` (seconds from the sequence's start) for one frame, or `target.range` [from, to] with `target.frames` (2 to 12) for a contact sheet of frames laid out in a grid, each labelled with its time. `target.sequence` names the sequence by its item id; without it, the project's main sequence (the only one no other sequence holds). Without a target it answers a contact sheet of the whole sequence. Changes nothing.".to_owned(),
+        description: "Renders what the Program monitor shows of a sequence at a time, as a PNG, without moving the playhead or opening the sequence: `target.id` names the sequence (`sequence:<n>`) or a clip (`clip:<n>`, its middle unless a time is given); `target.time` (seconds on the sequence) one frame, or `target.range` {start, duration} with `target.frames` (2 to 12) a contact sheet of frames laid out in a grid, each labelled with its time. Without `id`, the project's main sequence (the only one no other sequence holds); without a time, a contact sheet of the whole sequence. Changes nothing.".to_owned(),
         params: Some(
-            "{target?: {time?: seconds, sequence?: item id, range?: [from, to] seconds, frames?: 2-12, path?: \"sequence:<id>[/clip:<id>]\"}, scale?: >0-2 (default 1), maxSize?: 16-4096 (default 1024)} → {png (base64), mimeType, width, height, scale, sequence, frames: [{time, frame, label}], columns, rows}".to_owned(),
+            "{target?: {id?: \"sequence:<n>\" | \"clip:<n>\", time?: seconds, range?: {start, duration} seconds, frames?: 2-12, path?: a diagnostic's target}, scale?: >0-2 (default 1), maxSize?: 16-4096 (default 1024)} → {png (base64), mimeType, width, height, scale, sequence, frames: [{time, label}], columns, rows}".to_owned(),
         ),
         schema: Some(json!({
             "target": {
@@ -50,9 +48,9 @@ pub fn command() -> KitCommand {
                 "additionalProperties": false,
                 "description": "What to show. `time` alone shows one frame; `range` with `frames` a contact sheet; neither, the whole sequence as a contact sheet.",
                 "properties": {
-                    "time": { "type": "number", "description": "Seconds from the start of the sequence, from 0 to before its end. The frame showing at that time is drawn." },
-                    "sequence": { "type": "integer", "description": "The sequence's item id (`item` in the project's items). Needed when the project has several sequences that no other sequence holds." },
-                    "range": { "type": "array", "items": { "type": "number" }, "description": "[from, to]: seconds from the start of the sequence, from < to, within it. The frames are spread evenly from `from` to `to`, both included; `to` at the sequence's end shows its last frame." },
+                    "id": { "type": "string", "pattern": "^(sequence|clip):[0-9]+$", "description": "The sequence (`sequence:<n>`), or a clip (`clip:<n>`: its sequence, at the clip's middle unless `time` or `range` is given). Needed when the project has several sequences that no other sequence holds." },
+                    "time": { "type": "number", "unit": "seconds", "description": "Seconds on the sequence, from 0 to before its end. The frame showing at that time is drawn." },
+                    "range": { "type": "object", "description": "{start, duration}: seconds on the sequence, within it. The frames are spread evenly from `start` to `start + duration`, both included; an end at the sequence's end shows its last frame.", "properties": { "start": { "type": "number", "required": true }, "duration": { "type": "number", "required": true } } },
                     "frames": { "type": "integer", "description": "How many frames the contact sheet of `range` shows, 2 to 12 (default 6)." },
                     "path": { "type": "string", "description": "A diagnostic's target: `sequence:<id>` names the sequence, `sequence:<id>/clip:<id>` shows the middle of that clip unless `time` or `range` is given." },
                 },
@@ -69,8 +67,8 @@ pub fn command() -> KitCommand {
                 "width": { "type": "integer", "required": true },
                 "height": { "type": "integer", "required": true },
                 "scale": { "type": "number", "required": true, "description": "The scale each frame was drawn at, after `maxSize`." },
-                "sequence": { "type": "integer", "required": true, "description": "The sequence drawn." },
-                "frames": { "type": "array", "required": true, "items": { "type": "json" }, "description": "Each frame drawn, in reading order: {time (seconds at the frame's start), frame (counted from 0), label}." },
+                "sequence": { "type": "string", "required": true, "description": "The sequence drawn, `sequence:<n>`." },
+                "frames": { "type": "array", "required": true, "items": { "type": "json" }, "description": "Each frame drawn, in reading order: {time (seconds at the frame's start), label}." },
                 "columns": { "type": "integer", "required": true },
                 "rows": { "type": "integer", "required": true },
             },
@@ -144,13 +142,6 @@ fn main_sequence(project: &Project) -> Result<ItemId, String> {
     }
 }
 
-fn number(value: &Value, path: &str, what: &str) -> Result<f64, String> {
-    value
-        .as_f64()
-        .filter(|n| n.is_finite() && n.abs() <= MAX_SECONDS)
-        .ok_or_else(|| wrong(path, format!("`{}` is {value}: {what}", path.trim_start_matches('/').replace('/', ".")), what))
-}
-
 fn whole(value: &Value, path: &str, what: &str) -> Result<u64, String> {
     value
         .as_u64()
@@ -164,7 +155,7 @@ fn parse_path(path: &str) -> Result<(ItemId, Option<ClipId>), String> {
         wrong(
             "/target/path",
             format!(
-                "`target.path` is {path:?}: this kit draws a sequence's frames, named `sequence:<id>` or `sequence:<id>/clip:<id>` (a diagnostic's target); for another target pass `target.sequence` and `target.time`"
+                "`target.path` is {path:?}: this kit draws a sequence's frames, named `sequence:<id>` or `sequence:<id>/clip:<id>` (a diagnostic's target); for another target pass `target.id` and `target.time`"
             ),
             "sequence:<id>[/clip:<id>]",
         )
@@ -189,9 +180,9 @@ struct View {
 }
 
 /// `seconds` as a time on `seq`, from 0 to before its end (0 on an empty sequence).
-fn time_on(seq: &Sequence, id: ItemId, name: &str, seconds_given: f64, path: &str) -> Result<Tick, String> {
+fn time_on(seq: &Sequence, id: ItemId, name: &str, t: Tick, path: &str) -> Result<Tick, String> {
     let duration = seq.duration();
-    let t = Tick::from_seconds_f64(seconds_given);
+    let seconds_given = seconds(t);
     if t >= Tick::ZERO && (t < duration || (t == Tick::ZERO && duration == Tick::ZERO)) {
         return Ok(t);
     }
@@ -230,17 +221,32 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         Some(Value::Object(target)) => target.clone(),
         Some(other) => return Err(wrong("/target", format!("`target` is {other}: an object such as {{\"time\": 1.5}}"), "an object")),
     };
-    const KEYS: [&str; 5] = ["time", "sequence", "range", "frames", "path"];
+    const KEYS: [&str; 5] = ["id", "time", "range", "frames", "path"];
     if let Some(key) = target.keys().find(|key| !KEYS.contains(&key.as_str())) {
         return Err(wrong(
             &format!("/target/{key}"),
-            format!("this kit draws a sequence's frames and takes no `target.{key}`: it takes `time`, `sequence`, `range`, `frames` and `path`"),
-            "time, sequence, range, frames or path",
+            format!("this kit draws a sequence's frames and takes no `target.{key}`: it takes `id`, `time`, `range` and `frames`"),
+            "id, time, range or frames",
         ));
     }
-    let named =
-        target.get("sequence").filter(|v| !v.is_null()).map(|v| whole(v, "/target/sequence", "a sequence's item id")).transpose()?.map(ItemId);
-    let (from_path, clip) = match target.get("path").filter(|v| !v.is_null()) {
+    let (named, named_clip) = match target.get("id").filter(|v| !v.is_null()) {
+        None => (None, None),
+        Some(Value::String(id)) => match id.split_once(':').map(|(kind, n)| (kind, n.parse::<u64>())) {
+            Some(("sequence", Ok(n))) => (Some(ItemId(n)), None),
+            Some(("clip", Ok(n))) => {
+                let owner = all_sequences(project)
+                    .into_iter()
+                    .find(|seq| project.sequence(*seq).is_some_and(|q| q.all_tracks().any(|t| t.items.iter().any(|i| i.id == ClipId(n)))));
+                let owner = owner.ok_or_else(|| wrong("/target/id", format!("no sequence has clip {n}"), "a clip film_inspect lists"))?;
+                (Some(owner), Some(ClipId(n)))
+            }
+            _ => return Err(wrong("/target/id", format!("`target.id` is {id:?}: \"sequence:<n>\" or \"clip:<n>\""), "sequence:<n> or clip:<n>")),
+        },
+        Some(other) => {
+            return Err(wrong("/target/id", format!("`target.id` is {other}: \"sequence:<n>\" or \"clip:<n>\""), "sequence:<n> or clip:<n>"));
+        }
+    };
+    let (from_path, path_clip) = match target.get("path").filter(|v| !v.is_null()) {
         Some(Value::String(path)) => {
             let (sequence, clip) = parse_path(path)?;
             (Some(sequence), clip)
@@ -250,22 +256,17 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         }
         None => (None, None),
     };
-    if let (Some(a), Some(b)) = (named, from_path)
-        && a != b
-    {
-        return Err(wrong(
-            "/target/sequence",
-            format!("`target.sequence` {} and `target.path` name different sequences ({})", a.0, b.0),
-            "one sequence",
-        ));
+    if named.is_some() && from_path.is_some() {
+        return Err(wrong("/target/path", "give `id` or a diagnostic's `path`, not both".to_owned(), "id or path"));
     }
+    let clip = named_clip.or(path_clip);
     let sequence = match named.or(from_path) {
         Some(id) => {
             if project.sequence(id).is_none() {
                 return Err(wrong(
-                    "/target/sequence",
-                    format!("there is no sequence {}: the project's sequences are {}", id.0, listing(project, &all_sequences(project))),
-                    "a sequence's item id",
+                    "/target/id",
+                    format!("there is no sequence:{}: the project's sequences are {}", id.0, listing(project, &all_sequences(project))),
+                    "a sequence's id",
                 ));
             }
             id
@@ -273,7 +274,7 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         None => main_sequence(project)?,
     };
     let Some(seq) = project.sequence(sequence) else {
-        return Err(wrong("/target/sequence", format!("there is no sequence {}", sequence.0), "a sequence's item id"));
+        return Err(wrong("/target/id", format!("there is no sequence:{}", sequence.0), "a sequence's id"));
     };
     let name = project.item(sequence).map_or("", |item| item.name.as_str());
     let duration = seq.duration();
@@ -288,29 +289,31 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         ));
     }
     if frames.is_some() && range.is_none() {
-        return Err(wrong("/target/frames", "`frames` counts the frames of a `range`: give `range` [from, to] too".to_owned(), "range"));
+        return Err(wrong("/target/frames", "`frames` counts the frames of a `range`: give `range` {start, duration} too".to_owned(), "range"));
     }
     if let Some(time) = time {
-        let t = time_on(seq, sequence, name, number(time, "/target/time", "seconds from the start of the sequence")?, "/target/time")?;
+        let given = crate::agent::time::ticks_of(time, "time").map_err(|why| wrong("/target/time", why, "seconds on the sequence"))?;
+        let t = time_on(seq, sequence, name, given, "/target/time")?;
         return Ok(View { sequence, times: vec![t], sheet: false });
     }
     if let Some(range) = range {
-        let ends = range.as_array().filter(|ends| ends.len() == 2).ok_or_else(|| {
-            wrong("/target/range", format!("`target.range` is {range}: [from, to] in seconds from the start of the sequence"), "[from, to]")
+        let members = range.as_object().filter(|m| m.len() == 2 && m.contains_key("start") && m.contains_key("duration")).ok_or_else(|| {
+            wrong("/target/range", format!("`target.range` is {range}: {{start, duration}} in seconds on the sequence"), "{start, duration}")
         })?;
-        let from = number(&ends[0], "/target/range", "[from, to] in seconds")?;
-        let to = number(&ends[1], "/target/range", "[from, to] in seconds")?;
-        let (a, b) = (Tick::from_seconds_f64(from), Tick::from_seconds_f64(to));
+        let a = crate::agent::time::ticks_of(&members["start"], "range.start").map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
+        let span =
+            crate::agent::time::ticks_of(&members["duration"], "range.duration").map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
+        let b = a + span;
         if !(a >= Tick::ZERO && a < b && b <= duration) {
             return Err(wrong(
                 "/target/range",
                 format!(
-                    "`target.range` [{from}, {to}] is not a span of sequence {} \"{name}\", which runs from 0 to {} s: pass 0 <= from < to <= {}",
+                    "`target.range` {range} is not a span of sequence:{} \"{name}\", which runs from 0 to {} s: pass start >= 0, duration > 0 and start + duration <= {}",
                     sequence.0,
                     seconds(duration),
                     seconds(duration)
                 ),
-                "[from, to] within the sequence",
+                "{start, duration} within the sequence",
             ));
         }
         let n = match frames {
@@ -328,7 +331,7 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
     }
     if let Some(clip) = clip {
         let Some(item) = seq.all_tracks().flat_map(|track| track.items.iter()).find(|item| item.id == clip) else {
-            return Err(wrong("/target/path", format!("sequence {} \"{name}\" has no clip {}", sequence.0, clip.0), "a clip of the sequence"));
+            return Err(wrong("/target/id", format!("sequence:{} \"{name}\" has no clip:{}", sequence.0, clip.0), "a clip of the sequence"));
         };
         let middle = Tick(item.start.0.saturating_add(item.duration.0 / 2));
         let t = if middle >= duration { Tick((duration.0 - 1).max(0)) } else { middle.max(Tick::ZERO) };
@@ -396,7 +399,7 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
         .iter()
         .map(|t| {
             let at = rate.snap(*t);
-            json!({ "time": at.seconds(), "frame": rate.frame_at(at), "label": format!("{} s", seconds(at)) })
+            json!({ "time": crate::agent::time::seconds(at), "label": format!("{} s", seconds(at)) })
         })
         .collect();
     let (rgba, width, height) = if view.sheet {
@@ -431,7 +434,7 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
         "width": width,
         "height": height,
         "scale": fitted,
-        "sequence": view.sequence.0,
+        "sequence": format!("sequence:{}", view.sequence.0),
         "frames": frames,
         "columns": columns,
         "rows": rows,

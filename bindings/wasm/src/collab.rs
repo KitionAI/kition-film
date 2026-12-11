@@ -54,7 +54,7 @@ impl FilmDocument {
         })();
         match restored {
             Ok(session) => {
-                let mut doc = Self { session, name: name.to_owned(), services };
+                let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
                 doc.settle();
                 Ok(doc)
             }
@@ -133,11 +133,17 @@ impl FilmDocument {
     /// undoes as that replica's own step. Contract 1's [`FilmDocument::execute`](kition_kit::KitDocument::execute)
     /// is this with the local person.
     ///
-    /// Anyone but a person (an agent, a script's `model.batch`) runs only the commands an agent
-    /// may run ([`crate::files::refuse_for_agent`]): `model.batch` runs commands the agent is not
-    /// offered, so the check is here, where every call arrives. (A batch may claim a person's
-    /// origin: the engine's [`Session::host_files_only`] keeps those calls off the file system.)
+    /// An agent's origin goes only to [`FilmDocument::execute_for_agent`]: the agent's set and the
+    /// shared commands, nothing else. Any other origin but a person (a host's system write, a
+    /// script's `model.batch`) runs the editor's commands without the file commands an agent may
+    /// not run ([`crate::files::refuse_for_agent`]): the check is here, where every call arrives.
+    /// (A batch may claim a person's origin: the engine's [`Session::host_files_only`] keeps those
+    /// calls off the file system.)
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
+        let named = std::mem::take(&mut self.context_named);
+        if crate::agent::is_agent(origin) {
+            return self.execute_for_agent(command, params, origin, &named);
+        }
         if origin.kind != kition_kit::kdm::OriginKind::Person || crate::files::AGENT_EXCLUDED.contains(&command) {
             crate::files::refuse_for_agent(command)?;
         }
@@ -148,7 +154,7 @@ impl FilmDocument {
         if crate::comments::is_comment(command) {
             return self.comment(command, &params, origin);
         }
-        // An agent's command given what it acts on or when leaves the open sequence, the
+        // A host's or a script's command given what it acts on or when leaves the open sequence, the
         // playheads, the Source monitor, the track targets and the selections as they were,
         // whatever it moved on the way, also when it fails; only a command whose work is moving
         // them keeps its effect. A person's commands keep the editor's own behaviour (placing a
@@ -161,6 +167,41 @@ impl FilmDocument {
         if let Some(kept) = kept {
             self.session.restore_call_state(&kept);
         }
+        let result = result?;
+        self.settle();
+        Ok(result)
+    }
+
+    /// An agent's call: one of the agent's set ([`crate::agent`]), or one of the few editor
+    /// commands an agent shares ([`crate::agent::AGENT_SHARED`]: the comments, undo and redo in the
+    /// agent's own history, the file's properties, the effect and font catalogues, the picture of
+    /// a time). The file check runs first; any other command is refused before its parameters are
+    /// read, with what to use instead when it is the editor's (`agent.editorOnly`). A step that named objects or a time in its context (`on`, `at`, the
+    /// run's `target`) is refused: the command names them.
+    fn execute_for_agent(&mut self, command: &str, params: Value, origin: &Origin, named: &[&str]) -> Result<Value, String> {
+        if !named.is_empty() {
+            return Err(crate::params_failure(format!(
+                "a film step takes no `{}`: name the clips, tracks and sequence by id and the times in seconds in the command's own parameters",
+                named.iter().map(|name| if *name == "part" || *name == "time" { "at" } else { *name }).collect::<Vec<_>>().join("`, `")
+            )));
+        }
+        if let Some(spec) = crate::agent::find(command) {
+            let result = crate::agent::execute(&mut self.session, spec, &params, origin);
+            self.settle();
+            return result;
+        }
+        crate::files::refuse_for_agent(command)?;
+        crate::agent::refuse_outside(command, &params)?;
+        self.refuse_unknown(command, &params)?;
+        if command == crate::render::RENDER {
+            return crate::render::render(&self.session, &params);
+        }
+        if crate::comments::is_comment(command) {
+            return self.comment(command, &params, origin);
+        }
+        let kept = self.session.call_state();
+        let result = self.session.execute_as(command, params, origin).map_err(crate::command_failure);
+        self.session.restore_call_state(&kept);
         let result = result?;
         self.settle();
         Ok(result)
@@ -303,7 +344,7 @@ impl kition_kit::session::model::ReplicaPort for FilmDocument {
         session.state.active_sequence = first;
         session.state.open_sequences = first.into_iter().collect();
         session.path = Some(name.to_owned());
-        let mut doc = Self { session, name: name.to_owned(), services };
+        let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
         doc.settle();
         Ok(doc)
     }
@@ -395,9 +436,9 @@ mod tests {
         let person = Origin::person("user:person");
         let agent = Origin::agent("agent:flow");
         let before = root_ids(&doc);
-        let tone = doc
-            .execute_as("item.newOfflineFile", json!({ "name": "Tone", "video": false, "audio": true, "duration": { "seconds": 3 } }), &agent)
-            .unwrap();
+        // The agent's item, in the agent's own form (an offline file is the editor's).
+        let tone = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": 3 }), &agent).unwrap();
+        let tone_item: u64 = tone["id"].as_str().and_then(|id| id.strip_prefix("item:")).and_then(|n| n.parse().ok()).unwrap();
         doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 2.0 } }), &person).unwrap();
         doc.execute_as("edit.undo", json!({}), &person).unwrap();
         doc.execute_as("edit.undo", json!({}), &agent).unwrap();
@@ -406,7 +447,7 @@ mod tests {
         unique.sort_unstable();
         unique.dedup();
         assert_eq!(unique.len(), after.len(), "an item listed twice: {after:?}");
-        assert!(!after.contains(&tone["item"].as_u64().unwrap()), "the agent's item is gone: {after:?}");
+        assert!(!after.contains(&tone_item), "the agent's item is gone: {after:?}");
         assert_eq!(after, before, "the project is as it was");
     }
 
@@ -499,6 +540,74 @@ mod tests {
             assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file opened with its own replica");
         }
         assert!(FilmDocument::open_with_replica("Edit.kfilm", b"not a project", b"not a snapshot", &[]).is_err());
+    }
+
+    /// The editor's `agent.editorOnly` entries in `kit.json`, without parameter keys (`#`).
+    fn editor_only() -> Vec<String> {
+        let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+        manifest["agent"]["editorOnly"].as_object().unwrap().keys().filter(|key| !key.contains('#')).cloned().collect()
+    }
+
+    /// Every command the editor has is in exactly one of: the agent's set, the shared commands, the
+    /// editor's own (`agent.editorOnly`); and nothing shared is the editor's. A command the editor
+    /// gains later fails here until it is classified (the agent's check is an allow-list).
+    #[test]
+    fn every_editor_command_is_the_agents_shared_or_the_editors() {
+        let doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let editor_only = editor_only();
+        let agents: Vec<&str> = crate::agent::run::SPECS.iter().map(|spec| spec.id).collect();
+        for shared in crate::agent::AGENT_SHARED {
+            assert!(!editor_only.iter().any(|id| id == shared), "{shared} is shared with agents and also the editor's");
+        }
+        let mut unclassified = Vec::new();
+        for command in doc.engine_commands() {
+            let id = command.id.as_str();
+            let places = [agents.contains(&id), crate::agent::AGENT_SHARED.contains(&id), editor_only.iter().any(|e| e == id)];
+            if places.iter().filter(|is| **is).count() != 1 {
+                unclassified.push(format!("{id} {places:?}"));
+            }
+        }
+        assert!(unclassified.is_empty(), "each command is in exactly one of [agent's set, shared, editorOnly]: {unclassified:#?}");
+    }
+
+    /// An agent's call of a command that is neither of its set nor shared is refused, whether the
+    /// editor keeps it (naming what to use) or no command has the id, and nothing changes.
+    #[test]
+    fn an_agent_runs_only_its_set_and_the_shared_commands() {
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let agent = Origin::agent("agent:gate");
+        let before = doc.session.state_hash().unwrap();
+        let error = doc.execute_as("item.newOfflineFile", json!({}), &agent).unwrap_err();
+        assert!(error.contains("agent.editorOnly"), "{error}");
+        let error = doc.execute_as("timeline.noSuchCommand", json!({}), &agent).unwrap_err();
+        assert!(error.contains("unknown command"), "{error}");
+        assert_eq!(doc.session.state_hash().unwrap(), before, "a refused call changes nothing");
+        // A person runs the same editor command.
+        doc.execute("item.newOfflineFile", json!({ "name": "Tone", "video": false, "audio": true, "duration": { "seconds": 3 } })).unwrap();
+        // A shared command runs for the agent in the editor's form.
+        doc.execute_as("effect.list", json!({}), &agent).unwrap();
+    }
+
+    /// An agent's undo and redo take back the agent's own steps only: a `scope` other than absent,
+    /// `null` or `"agent"` is refused, and the person's step stays.
+    #[test]
+    fn an_agents_undo_reaches_no_further_than_its_own_steps() {
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let agent = Origin::agent("agent:undo");
+        doc.execute("sequence.addTracks", json!({})).unwrap();
+        let after_person = doc.session.state_hash().unwrap();
+        for command in ["edit.undo", "edit.redo"] {
+            for scope in [json!("person"), json!(1), json!("")] {
+                let error = doc.execute_as(command, json!({"scope": scope}), &agent).unwrap_err();
+                assert!(error.contains("`scope` is \"agent\" or absent"), "{command} {scope}: {error}");
+            }
+        }
+        assert_eq!(doc.session.state_hash().unwrap(), after_person, "the person's step stays");
+        for scope in [Value::Null, json!("agent")] {
+            doc.execute_as("edit.undo", json!({"scope": scope}), &agent).unwrap();
+        }
+        doc.execute_as("edit.undo", json!({}), &agent).unwrap();
+        assert_eq!(doc.session.state_hash().unwrap(), after_person, "the agent had no step to take back");
     }
 
     /// `a` saves with its replica; `b` opens with it, so both start from the same replica

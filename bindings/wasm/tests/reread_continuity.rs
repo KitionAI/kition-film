@@ -17,7 +17,7 @@ fn fixture() -> (FilmDocument, Vec<Value>) {
 fn file_difference_retains_agent_undo_and_the_colleagues_other_clip() {
     let (mut live, clips) = fixture();
     let original = live.inspect().unwrap()["sequence"]["video"][0]["items"][0]["name"].clone();
-    live.execute_as("clip.rename", json!({"clip":clips[0],"name":"Agent"}), &Origin::agent("agent:test")).unwrap();
+    live.execute_as("clip.set", json!({"ids":[format!("clip:{}", clips[0])],"name":"Agent"}), &Origin::agent("agent:test")).unwrap();
     live.mark_saved();
     let editor = live.editor_state();
     let mut fresh = FilmDocument::open("Edit.kfilm", &live.save(None).unwrap()).unwrap();

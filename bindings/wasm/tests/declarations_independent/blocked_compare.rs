@@ -1,5 +1,5 @@
 //! The blind readings describe engine handlers. These paths have no agent
-//! dispatch: files.rs (AGENT_FILE_COMMANDS to tests), collab.rs (execute_as) and headless/src/main.rs (SANDBOXED to main)
+//! dispatch: files.rs (AGENT_FILE_COMMANDS to tests), collab.rs (execute_for_agent) and headless/src/main.rs (SANDBOXED to main)
 //! reject by command before reading parameters, including raw model.batch.
 //! Keep the original readings; do not infer that their engine premises are exact.
 use kition_film_kit::files;
@@ -61,9 +61,9 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../src/files.rs")) == 0xde652c9d4c7ce4b4
+        && hash(include_str!("../../src/files.rs")) == 0xfe66ef636c0c2edb
         && hash(include_str!("../../../headless/src/main.rs")) == 0xdb751cef94fdb1d9
-        && hash(include_str!("../../src/collab.rs")) == 0xade50c959e21d9f5
+        && hash(include_str!("../../src/collab.rs")) == 0x26f8194b30c09e89
 }
 
 #[test]

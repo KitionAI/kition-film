@@ -87,7 +87,7 @@ async fn a_receipt_names_an_effect_or_keyframe_change_under_its_clip() {
     }
     println!("receipt of one opacity change: {} bytes", ran["changes"].to_string().len());
     let keyed = f
-        .ok("run", json!({ "steps": [{ "command": "effect.setParam", "params": { "clip": clip, "effect": "opacity", "param": "opacity", "value": 0.2, "time": {"seconds": 1.5} } }] }))
+        .ok("run", json!({ "steps": [{ "command": "effect.setParam", "params": { "id": clip_id(clip), "effect": 1, "param": "opacity", "keys": [{ "time": 1.5, "value": 0.2 }] } }] }))
         .await;
     assert_eq!(ids(&keyed["changes"]["changed"]), [clip.to_string()], "{keyed}");
     assert_eq!(entry(&keyed["changes"]["changed"], &clip.to_string())["fields"], json!(["effects.1.params.opacity.keyframes"]), "{keyed}");
@@ -104,7 +104,9 @@ async fn a_ripple_delete_names_every_clip_whose_start_moved() {
         let (sequence, _) = f.inspect().await;
         let ids_before = v1(&sequence);
         let first = ids_before[0];
-        let ran = f.ok("run", json!({ "changes": "all", "steps": [{ "command": "edit.rippleDelete", "params": { "clips": [first] } }] })).await;
+        let ran = f
+            .ok("run", json!({ "changes": "all", "steps": [{ "command": "edit.delete", "params": { "ids": [clip_id(first)], "ripple": true } }] }))
+            .await;
         let changes = &ran["changes"];
         assert_eq!(ids(&changes["deleted"]), [first.to_string()], "{changes}");
         let moved = clips_in(&changes["changed"]);
@@ -120,7 +122,8 @@ async fn a_ripple_delete_names_every_clip_whose_start_moved() {
         }
         assert!(ids(&changes["moved"]).is_empty(), "no clip changed its place among the others: {changes}");
         let all = changes.to_string().len();
-        let capped = f.ok("run", json!({ "steps": [{ "command": "edit.rippleDelete", "params": { "clips": [ids_before[1]] } }] })).await;
+        let capped =
+            f.ok("run", json!({ "steps": [{ "command": "edit.delete", "params": { "ids": [clip_id(ids_before[1])], "ripple": true } }] })).await;
         println!(
             "ripple delete of the first of {clips} clips: receipt {all} bytes with changes: \"all\" ({} changed); default cap {} bytes (truncated {})",
             changes["changed"].as_array().unwrap().len(),
@@ -137,9 +140,10 @@ async fn a_ripple_delete_names_every_clip_whose_start_moved() {
 async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
     let f = Fixture::new(4);
     let (sequence, _) = f.inspect().await;
-    let item = sequence["video"][0]["items"][2]["item"].clone();
+    let item = item_id(&sequence["video"][0]["items"][2]["item"]);
+    let v1_track = f.track("V1").await;
     let ran = f
-        .ok("run", json!({ "steps": [{ "command": "timeline.place", "params": { "item": item, "track": "V1", "time": { "seconds": 0 }, "insert": true } }] }))
+        .ok("run", json!({ "steps": [{ "command": "timeline.place", "params": { "item": item, "track": v1_track, "start": 0, "insert": true } }] }))
         .await;
     let changes = &ran["changes"];
     let created = changes["created"].as_array().unwrap();
@@ -169,7 +173,7 @@ async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
     let ran = f
         .ok(
             "run",
-            json!({ "changes": "all", "steps": [{ "command": "timeline.place", "params": { "item": item, "track": "V1", "time": { "seconds": 0 }, "insert": true } }] }),
+            json!({ "changes": "all", "steps": [{ "command": "timeline.place", "params": { "item": item, "track": v1_track, "start": 0, "insert": true } }] }),
         )
         .await;
     let moved = clips_in(&ran["changes"]["changed"]);
@@ -205,7 +209,7 @@ async fn a_part_is_a_sequence_named_by_its_item_id() {
 async fn no_receipt_names_an_object_id_minted_on_a_read() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
-    let ran = f.ok("run", json!({ "steps": [set_opacity(v1(&sequence)[0], 0.1), { "command": "clip.enable", "on": [v1(&sequence)[1]] }] })).await;
+    let ran = f.ok("run", json!({ "steps": [set_opacity(v1(&sequence)[0], 0.1), { "command": "clip.set", "params": { "ids": [clip_id(v1(&sequence)[1])], "enabled": false } }] })).await;
     for list in ["created", "changed", "moved", "deleted"] {
         for id in ids(&ran["changes"][list]) {
             assert!(id.parse::<u64>().is_ok(), "{list} names {id}: {ran}");
@@ -241,7 +245,8 @@ async fn a_marker_is_told_under_its_sequences_item() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
     let item = sequence["id"].as_u64().unwrap().to_string();
-    let ran = f.ok("run", json!({ "steps": [{ "command": "marker.add", "at": { "time": 1.5 } }] })).await;
+    let ran =
+        f.ok("run", json!({ "steps": [{ "command": "marker.add", "params": { "sequence": format!("sequence:{item}"), "start": 1.5 } }] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), std::slice::from_ref(&item), "{ran}");
     let told = entry(&ran["changes"]["changed"], &item);
     assert_eq!((told["type"].as_str(), told["fields"].clone()), (Some("Item"), json!(["sequence.markers", "sequence.markers.0"])), "{ran}");
@@ -291,12 +296,17 @@ async fn a_step_cuts_another_sequence_named_in_at_part() {
 async fn a_ripple_delete_receipt_states_the_shift_once() {
     for clips in [5usize, 200] {
         let mut sizes = Vec::new();
-        for changes in [json!(true), json!("all")] {
+        for changes in [json!("summary"), json!("all")] {
             let f = Fixture::new(clips);
             let (sequence, _) = f.inspect().await;
             let first = v1(&sequence)[0];
-            let ran = f.ok("run", json!({ "changes": changes, "steps": [{ "command": "edit.rippleDelete", "params": { "clips": [first] } }] })).await;
-            if changes == true {
+            let ran = f
+                .ok(
+                    "run",
+                    json!({ "changes": changes, "steps": [{ "command": "edit.delete", "params": { "ids": [clip_id(first)], "ripple": true } }] }),
+                )
+                .await;
+            if changes == "summary" {
                 let print = &ran["changes"]["footprint"][0];
                 assert_eq!(
                     (print["from"].clone(), print["count"].clone(), print["shift"]["field"].clone()),

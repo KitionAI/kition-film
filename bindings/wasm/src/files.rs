@@ -86,7 +86,7 @@ pub const FILES: &[FileParam] = &[
 pub const AGENT_FILE_COMMANDS: &[&str] = &["file.import"];
 
 /// Commands an agent may not run although they name no file: in a kit, whose host owns every file
-/// (`Session::host_files_only`), they can only refuse. The manifest's `agent.exclude` lists them
+/// (`Session::host_files_only`), they can only refuse. The manifest's `agent.editorOnly` lists them
 /// too, for the hosts that read it.
 pub const AGENT_EXCLUDED: &[&str] = &[
     "sequence.renderEffectsInToOut",
@@ -124,12 +124,14 @@ mod tests {
     const NOT_FILES: &[(&str, &str)] =
         &[("effect.list", "folder"), ("color.presets", "folder"), ("color.presetThumbnails", "folder"), ("mask.add", "path"), ("mask.set", "path")];
 
-    /// The manifest keeps from agents (`agent.exclude`) what the kit refuses them.
+    /// The manifest keeps from agents (`agent.editorOnly`) what the kit refuses them.
     #[test]
     fn the_manifest_excludes_what_the_kit_refuses_agents() {
         let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap_or_default();
-        let excluded: Vec<&str> = manifest["agent"]["exclude"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_str).collect();
-        assert_eq!(excluded, AGENT_EXCLUDED);
+        let closed = manifest["agent"]["editorOnly"].as_object().cloned().unwrap_or_default();
+        for command in AGENT_EXCLUDED {
+            assert!(closed.contains_key(*command), "{command} is not in agent.editorOnly");
+        }
         for command in AGENT_EXCLUDED {
             assert!(refuse_for_agent(command).is_err(), "{command}");
         }
