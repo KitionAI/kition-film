@@ -46,6 +46,7 @@ const VOLATILE: &[&str] = kition_film_kit::EDITOR_STATE;
 
 fn main() -> std::process::ExitCode {
     kition_film_kit::no_system_fonts();
+    kition_film_kit::serve_agents();
     let kit = match KitInfo::from_manifest(include_str!("../../../kit.json"), SANDBOXED, VOLATILE) {
         Ok(kit) => kit,
         Err(error) => {

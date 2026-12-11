@@ -795,7 +795,7 @@ fn title_add(s: &mut Session, p: &Value) -> Res {
     let name = str_of(C, p, "name")?.unwrap_or("Title").to_owned();
     let id = s.edit("New Title", move |project, _| {
         let (w, h) = project.sequence(seq).map(|q| (q.settings.width, q.settings.height)).ok_or(EngineError::NoSequence)?;
-        let source = kition_film_engine::graphics::graphic_source(project, w, h, rate);
+        let source = kition_film_engine::kdm_bridge::front::title_canvas(project, w, h, rate);
         let mut it = project
             .make_track_item(source, TrackKind::Video, start, TimeRange::new(Tick::ZERO, duration), rate)
             .ok_or_else(|| EngineError::Other("the title could not be made".into()))?;

@@ -280,10 +280,10 @@ pub(crate) fn param_value(command: &str, e: &EffectInstance, id: &str, value: &V
     let def = e.def().and_then(|d| d.param(id));
     let template = e.params.get(id).map(|p| p.value.clone()).or_else(|| def.map(|d| d.default.clone())).ok_or_else(|| no_param(command, e, id))?;
     let parsed = if kition_film_engine::project::graphic::is_layer(e) {
-        kition_film_engine::graphics::to_param(&template, id, value)
+        kition_film_engine::kdm_bridge::front::layer_param_of(&template, id, value)
             .ok_or_else(|| bad(command, format!("`{id}` of a {} layer takes the form it reads as, not {value}", layer_word(&e.effect))))?
     } else {
-        commands::json_to_param_of(&template, def, value, command).map_err(|error| match error {
+        kition_film_engine::kdm_bridge::front::param_of(&template, def, value, command).map_err(|error| match error {
             EngineError::BadParams { msg, .. } => bad(command, msg.replacen("`value`", &format!("`{id}`"), 1)),
             other => other,
         })?

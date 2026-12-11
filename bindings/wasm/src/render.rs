@@ -4,7 +4,7 @@
 //! it never reads or moves the playhead, never opens a sequence, never selects, and never makes
 //! the document dirty, so the same call answers the same picture whatever the editor is doing.
 //!
-//! Which sequence: `target.sequence` (its item id), or `sequence:<id>` in a diagnostic's
+//! Which sequence: `target.id` (`sequence:<n>`, or `clip:<n>` for that clip's sequence), or `sequence:<id>` in a diagnostic's
 //! `target.path`; without one, the project's main sequence, the only sequence no other sequence
 //! holds (a nested sequence is part of the one it is in). A project with several such sequences
 //! has no main one, and the call must name it; the refusal lists them.
@@ -48,9 +48,9 @@ pub fn command() -> KitCommand {
                 "additionalProperties": false,
                 "description": "What to show. `time` alone shows one frame; `range` with `frames` a contact sheet; neither, the whole sequence as a contact sheet.",
                 "properties": {
-                    "id": { "type": "string", "pattern": "^(sequence|clip):[0-9]+$", "description": "The sequence (`sequence:<n>`), or a clip (`clip:<n>`: its sequence, at the clip's middle unless `time` or `range` is given). Needed when the project has several sequences that no other sequence holds." },
+                    "id": { "type": "string", "description": "The sequence (`sequence:<n>`), or a clip (`clip:<n>`: its sequence, at the clip's middle unless `time` or `range` is given). Needed when the project has several sequences that no other sequence holds." },
                     "time": { "type": "number", "unit": "seconds", "description": "Seconds on the sequence, from 0 to before its end. The frame showing at that time is drawn." },
-                    "range": { "type": "object", "description": "{start, duration}: seconds on the sequence, within it. The frames are spread evenly from `start` to `start + duration`, both included; an end at the sequence's end shows its last frame.", "properties": { "start": { "type": "number", "required": true }, "duration": { "type": "number", "required": true } } },
+                    "range": { "type": "object", "additionalProperties": false, "description": "{start, duration}: seconds on the sequence, within it. The frames are spread evenly from `start` to `start + duration`, both included; an end at the sequence's end shows its last frame.", "properties": { "start": { "type": "number", "required": true }, "duration": { "type": "number", "required": true } } },
                     "frames": { "type": "integer", "description": "How many frames the contact sheet of `range` shows, 2 to 12 (default 6)." },
                     "path": { "type": "string", "description": "A diagnostic's target: `sequence:<id>` names the sequence, `sequence:<id>/clip:<id>` shows the middle of that clip unless `time` or `range` is given." },
                 },
@@ -97,7 +97,7 @@ fn listing(project: &Project, ids: &[ItemId]) -> String {
         .map(|id| {
             let name = project.item(*id).map_or("", |item| item.name.as_str());
             let length = project.sequence(*id).map_or(Tick::ZERO, Sequence::duration);
-            format!("{} \"{name}\" ({} s)", id.0, seconds(length))
+            format!("sequence:{} \"{name}\" ({} s)", id.0, seconds(length))
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -125,18 +125,18 @@ fn main_sequence(project: &Project) -> Result<ItemId, String> {
     match top[..] {
         [one] => Ok(one),
         [] if all_sequences(project).is_empty() => {
-            Err(wrong("/target/sequence", "the project has no sequence to render: make one with sequence.new".to_owned(), "a sequence's item id"))
+            Err(wrong("/target/id", "the project has no sequence to render: make one with sequence.new".to_owned(), "a sequence's id"))
         }
         _ => {
             let candidates = if top.is_empty() { all_sequences(project) } else { top };
             Err(wrong(
-                "/target/sequence",
+                "/target/id",
                 format!(
-                    "the project has {} sequences that no other sequence holds, so none is its main one: pass `target.sequence`, one of {}",
+                    "the project has {} sequences that no other sequence holds, so none is its main one: pass `target.id`, one of {}",
                     candidates.len(),
                     listing(project, &candidates)
                 ),
-                "a sequence's item id",
+                "a sequence's id",
             ))
         }
     }

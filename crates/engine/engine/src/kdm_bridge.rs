@@ -752,3 +752,33 @@ fn take_steps_below(stack: &mut Vec<(String, Arc<Project>, u32)>, mut beyond: us
 pub(crate) fn scope_of(origin: &Origin) -> UndoScope {
     UndoScope::of(origin.kind).unwrap_or(UndoScope::Person)
 }
+
+/// The engine's own value readers and the title canvas, for a front end that writes a whole value
+/// into the project itself inside [`Session::execute_grouped_as`] (the kit's agent commands): the
+/// same code the editor's commands run, so a value an agent writes is read as the editor reads it.
+pub mod front {
+    use kition_film_project::{ParamDef, ParamValue, Project};
+    use kition_film_time::FrameRate;
+    use serde_json::Value;
+
+    use kition_film_project::ItemId;
+
+    use crate::Result;
+
+    /// A parameter value as the editor's `effect.setParam` reads it: a choice by its option's
+    /// word, anything else as its template's kind; an error names the words.
+    pub fn param_of(template: &ParamValue, def: Option<&ParamDef>, value: &Value, command: &str) -> Result<ParamValue> {
+        crate::commands::json_to_param_of(template, def, value, command)
+    }
+
+    /// A title layer's property as the editor's `graphics.set` reads it.
+    pub fn layer_param_of(template: &ParamValue, id: &str, value: &Value) -> Option<ParamValue> {
+        crate::graphics::to_param(template, id, value)
+    }
+
+    /// The canvas item a new title of a `width` × `height` sequence at `rate` draws on, found or
+    /// made as the editor's new-title commands do.
+    pub fn title_canvas(project: &mut Project, width: u32, height: u32, rate: FrameRate) -> ItemId {
+        crate::graphics::graphic_source(project, width, height, rate)
+    }
+}

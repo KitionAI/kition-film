@@ -388,6 +388,13 @@ mod tests {
 
     /// A colour matte placed on V1 at `seconds`, run as `origin`.
     fn place_matte(doc: &mut FilmDocument, seconds: f64, origin: &Origin) {
+        if crate::agent::is_agent(origin) {
+            // The agent's forms: typed ids, seconds.
+            let v1 = doc.session.active_sequence().unwrap().video_tracks[0].id.0;
+            let matte = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": 1.0 }), origin).unwrap();
+            doc.execute_as("timeline.place", json!({ "item": matte["id"], "track": format!("track:{v1}"), "start": seconds }), origin).unwrap();
+            return;
+        }
         let matte = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 1.0 } }), origin).unwrap();
         doc.execute_as("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": seconds } }), origin).unwrap();
     }
@@ -424,7 +431,10 @@ mod tests {
             .max_by_key(|clip| clip.start)
             .map(|clip| (clip.start.0, clip.end()))
             .unwrap();
-        assert_eq!(last.0, 8 * 254_016_000_000, "the draft's clip, placed at 8 s, is the last");
+        // The agent's 8 s lands on the sequence's nearest frame (an agent's times sit on frames).
+        let rate = doc.session.active_sequence().unwrap().settings.frame_rate;
+        let eight = rate.tick_of((8 * rate.num + rate.den / 2) / rate.den).0;
+        assert_eq!(last.0, eight, "the draft's clip, placed at 8 s, is the last");
         assert_eq!(length, last.1, "the length is where the draft's clip ends");
         let state = doc.replicated_state().unwrap();
         let lengths: Vec<&Value> =
@@ -481,7 +491,15 @@ mod tests {
         let (kept, other) = (added[0].1.clone(), added[1].1.clone());
         let clip = doc.session.active_sequence().unwrap().video_tracks[0].items[0].id.0;
         let mut draft = FilmDocument::open_with_replica("Edit.kfilm", &[], &doc.snapshot().unwrap(), &doc.blobs().unwrap()).unwrap();
-        draft.execute_as("timeline.move", json!({ "moves": [{ "clip": clip, "track": other, "time": 0 }], "linked": false }), &agent).unwrap();
+        // The agent's form: typed ids, seconds (the track named `other` is the one of that label).
+        let other_track = doc.session.active_sequence().unwrap().video_tracks[other[1..].parse::<usize>().unwrap() - 1].id.0;
+        draft
+            .execute_as(
+                "timeline.move",
+                json!({ "moves": [{ "id": format!("clip:{clip}"), "track": format!("track:{other_track}"), "start": 0 }] }),
+                &agent,
+            )
+            .unwrap();
         let changes = draft.export_changes(&base).unwrap();
 
         let before_move = whole(&mut doc);

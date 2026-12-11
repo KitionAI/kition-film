@@ -101,37 +101,41 @@ fn sequence_check(project: &Project, id: u64, name: &str, sequence: &Sequence, f
         }
     }
     // Gaps on the first video track show as black between the clips around them.
-    if let Some(track) = sequence.video_tracks.iter().find(|track| track.kind == TrackKind::Video) {
+    if let Some((index, track)) = sequence.video_tracks.iter().enumerate().find(|(_, track)| track.kind == TrackKind::Video) {
         let mut items: Vec<&TrackItem> = track.items.iter().collect();
         items.sort_by_key(|item| item.start);
         for pair in items.windows(2) {
             let [before, after] = pair else { continue };
             let (end, next) = (before.end().0, after.start.0);
             if next > end {
-                found.push(
-                    Diagnostic::new(
-                        "film.gap",
-                        Severity::Info,
-                        format!(
-                            "{} has {} s of black between \"{}\" and \"{}\" at {} s.",
-                            track.name,
-                            seconds(next - end),
-                            before.name,
-                            after.name,
-                            seconds(end)
-                        ),
-                    )
-                    .on(on(id, Some(after.id.0)))
-                    // The fix moves every clip from the gap on up by its length (their linked
-                    // sound with them), in the agent's words.
-                    .fix(
+                let gap = Diagnostic::new(
+                    "film.gap",
+                    Severity::Info,
+                    format!(
+                        "{} has {} s of black between \"{}\" and \"{}\" at {} s.",
+                        track.name,
+                        seconds(next - end),
+                        before.name,
+                        after.name,
+                        seconds(end)
+                    ),
+                )
+                .on(on(id, Some(after.id.0)));
+                // For an agent (a process serving agents, `serve_agents`), the fix is in the
+                // agent's words: it moves every clip from the gap on up by its length (their linked
+                // sound with them). For the person's editor, the editor's Close Gap.
+                let gap = if crate::serving_agents() {
+                    gap.fix(
                         "timeline.move",
                         Some(json!({ "moves": items.iter().filter(|item| item.start.0 >= next).map(|item| json!({
                             "id": format!("clip:{}", item.id.0),
                             "start": crate::agent::time::seconds(kition_film_time::Tick(item.start.0 - (next - end))),
                         })).collect::<Vec<_>>() })),
-                    ),
-                );
+                    )
+                } else {
+                    gap.fix("sequence.closeGap", Some(json!({ "track": format!("V{}", index + 1), "time": end })))
+                };
+                found.push(gap);
             }
         }
     }
@@ -183,7 +187,16 @@ fn clip_check(project: &Project, sequence: u64, track: &str, clip: &TrackItem, f
                 format!("Clip \"{}\" on {track} is disabled: it neither shows nor plays.", clip.name),
             )
             .on(target.clone())
-            .fix("clip.set", Some(json!({ "ids": [format!("clip:{}", clip.id.0)], "enabled": true }))),
+            .fix(
+                // In the agent's words for a process serving agents (`serve_agents`), else the
+                // editor's.
+                if crate::serving_agents() { "clip.set" } else { "clip.enable" },
+                Some(if crate::serving_agents() {
+                    json!({ "ids": [format!("clip:{}", clip.id.0)], "enabled": true })
+                } else {
+                    json!({ "clips": [clip.id.0] })
+                }),
+            ),
         );
     }
     let Some(item) = project.items.get(&clip.item) else {

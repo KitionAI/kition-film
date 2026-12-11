@@ -58,6 +58,14 @@ fn fixture() -> Fixture {
     Fixture { doc, main, other, red: clips[0], blue: clips[1], green, green_item }
 }
 
+/// The id an agent writes (`track:<n>`) of track `label` (`V1`, `V2`) of sequence `sequence`, as
+/// the agent's read gives it.
+fn track_id(doc: &FilmDocument, sequence: u64, label: &str) -> String {
+    let read = doc.inspect().unwrap();
+    let sequence = read["sequences"].as_array().unwrap().iter().find(|q| q["id"] == format!("sequence:{sequence}")).unwrap();
+    sequence["tracks"].as_array().unwrap().iter().find(|t| t["label"] == label).unwrap()["id"].as_str().unwrap().to_owned()
+}
+
 /// The open sequence, its playhead, and the timeline selection, as `inspect` answers them.
 fn editor(doc: &FilmDocument) -> (Value, Value, Value) {
     let inspected = doc.inspect().unwrap();
@@ -117,16 +125,16 @@ fn a_time_is_seconds_on_the_sequences_frames() {
     assert_eq!(kition_film_engine::context::playhead_at(3.5, rate), rate.tick_of(83));
 }
 
-/// A playhead-default command (Razor) given `at.time` cuts at that time, and the playhead is where
-/// it was after the run.
+/// Razor given its track and time in its parameters (the agent's form) cuts at that time, and the
+/// playhead is where it was after the run.
 #[test]
 fn razor_at_a_time_leaves_the_playhead() {
     let mut f = fixture();
     let saved = f.doc.editor_state();
-    f.doc.set_context(&context(&[], None, Some(3.5))).unwrap();
-    let cut = agent(&mut f.doc, "timeline.razor", json!({ "track": "V1" })).unwrap();
+    let v1_track = track_id(&f.doc, f.main, "V1");
+    let cut = agent(&mut f.doc, "timeline.razor", json!({ "id": v1_track, "time": 3.5 })).unwrap();
     f.doc.restore_editor_state(&saved).unwrap();
-    assert_eq!(cut["cuts"], json!(1), "{cut}");
+    assert_eq!(cut["ids"].as_array().map(Vec::len), Some(1), "one cut: {cut}");
     let clips = v1(&f.doc);
     assert_eq!(clips.iter().map(|(_, start, _)| *start).collect::<Vec<_>>(), [0, 2 * SECOND, SECOND * 7 / 2], "{clips:?}");
     assert_eq!(editor(&f.doc), (json!(f.main), json!(SECOND), json!([f.red])));
@@ -138,8 +146,7 @@ fn two_steps_at_two_times() {
     let mut f = fixture();
     let saved = f.doc.editor_state();
     for time in [0.5, 3.0] {
-        f.doc.set_context(&context(&[], None, Some(time))).unwrap();
-        agent(&mut f.doc, "marker.add", json!({})).unwrap();
+        agent(&mut f.doc, "marker.add", json!({ "sequence": format!("sequence:{}", f.main), "start": time })).unwrap();
     }
     f.doc.restore_editor_state(&saved).unwrap();
     let markers: Vec<i64> =
@@ -148,15 +155,15 @@ fn two_steps_at_two_times() {
     assert_eq!(editor(&f.doc), (json!(f.main), json!(SECOND), json!([f.red])));
 }
 
-/// A step whose `at.part` names another sequence acts there; the open sequence is still Main after
+/// A step naming a track of another sequence acts there; the open sequence is still Main after
 /// the run, and Main is untouched.
 #[test]
 fn a_step_in_another_sequence_leaves_the_open_one() {
     let mut f = fixture();
     let saved = f.doc.editor_state();
     let main_before = v1(&f.doc);
-    f.doc.set_context(&context(&[], Some(f.other), Some(1.0))).unwrap();
-    agent(&mut f.doc, "timeline.razor", json!({ "track": "V1" })).unwrap();
+    let other_v1 = track_id(&f.doc, f.other, "V1");
+    agent(&mut f.doc, "timeline.razor", json!({ "id": other_v1, "time": 1.0 })).unwrap();
     f.doc.restore_editor_state(&saved).unwrap();
     assert_eq!(editor(&f.doc), (json!(f.main), json!(SECOND), json!([f.red])));
     assert_eq!(v1(&f.doc), main_before, "Main is untouched");
@@ -165,14 +172,14 @@ fn a_step_in_another_sequence_leaves_the_open_one() {
     assert_eq!(other, [0, SECOND], "Other's green matte is cut at 1 s");
 }
 
-/// A command that acts only on the selection (Nudge Clip Selection Right) driven by `on`.
+/// An agent's move of a clip by one frame (the agent's form of Nudge Clip Selection Right, which
+/// acts on the person's selection) acts on the id it names, not on the selection.
 #[test]
 fn a_selection_command_acts_on_the_ids_given() {
     let mut f = fixture();
     // Room after the blue clip, so it can move.
     let saved = f.doc.editor_state();
-    f.doc.set_context(&context(&[f.blue], None, None)).unwrap();
-    agent(&mut f.doc, "timeline.nudgeRight", json!({})).unwrap();
+    agent(&mut f.doc, "timeline.move", json!({ "moves": [{ "id": format!("clip:{}", f.blue), "start": 2.0 + 1.0 / 24.0 }] })).unwrap();
     f.doc.restore_editor_state(&saved).unwrap();
     let clips = v1(&f.doc);
     let frame = SECOND / 24;
@@ -206,19 +213,28 @@ fn unknown_ids_and_times_out_of_range_are_refused() {
 }
 
 /// An agent's command given its clips, item or time leaves the open sequence, the playhead and the
-/// selection as they were; a command whose work is moving them keeps its effect.
+/// selection as they were; moving them (the selection, the playhead, the open sequence) is the
+/// editor's, and an agent's call of those commands is refused, naming what to do instead, with the
+/// editor and the project as they were.
 #[test]
-fn an_agent_command_given_what_it_acts_on_leaves_the_editor() {
+fn an_agent_command_leaves_the_editor_and_moving_the_editor_is_refused_for_an_agent() {
     let mut f = fixture();
-    let blue_item = f.doc.inspect().unwrap()["sequence"]["video"][0]["items"][1]["item"].clone();
+    let blue_item = f.doc.inspect().unwrap()["sequence"]["video"][0]["items"][1]["item"].as_u64().unwrap();
+    let v2 = track_id(&f.doc, f.main, "V2");
     // Placing selects the clips it made, for a person.
-    agent(&mut f.doc, "timeline.place", json!({ "item": blue_item, "track": "V2", "time": { "seconds": 0 } })).unwrap();
+    agent(&mut f.doc, "timeline.place", json!({ "item": format!("item:{blue_item}"), "track": v2, "start": 0 })).unwrap();
     assert_eq!(editor(&f.doc), (json!(f.main), json!(SECOND), json!([f.red])), "timeline.place moved the editor");
-    // Navigation keeps its effect.
-    agent(&mut f.doc, "timeline.select", json!({ "clips": [f.red] })).unwrap();
-    agent(&mut f.doc, "playhead.set", json!({ "time": { "seconds": 3 } })).unwrap();
-    agent(&mut f.doc, "sequence.open", json!({ "item": f.other })).unwrap();
-    assert_eq!(editor(&f.doc), (json!(f.other), json!(0), json!([])));
+    // Navigation is the editor's (kit.json agent.editorOnly).
+    let before = (editor(&f.doc), f.doc.revision(), f.doc.dirty(), v1(&f.doc));
+    for (command, params) in [
+        ("timeline.select", json!({ "clips": [f.red] })),
+        ("playhead.set", json!({ "time": { "seconds": 3 } })),
+        ("sequence.open", json!({ "item": f.other })),
+    ] {
+        let refused = agent(&mut f.doc, command, params).unwrap_err();
+        assert!(refused.contains("is the editor's, not an agent's command") && refused.contains("use nothing"), "{command}: {refused}");
+    }
+    assert_eq!((editor(&f.doc), f.doc.revision(), f.doc.dirty(), v1(&f.doc)), before, "a refused call changes nothing");
 }
 
 /// What each command declares: `targets` where kition-sdk's `check_targets` takes the parameter,

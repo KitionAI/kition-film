@@ -620,19 +620,29 @@ impl KitDocument for FilmDocument {
         Ok(inspect_session(&self.session))
     }
 
-    /// The editor's commands, and the agent's set over them: a command of the agent's set
-    /// ([`agent::run::SPECS`]) is listed with its agent description and parameters, reading no
-    /// editor state; the editor runs it with its own parameters ([`FilmDocument::engine_commands`]).
+    /// The editor's commands ([`FilmDocument::engine_commands`]). In a process that serves agents
+    /// ([`serve_agents`], the headless `kition-film`), the agent's set over them: a command of the
+    /// agent's set ([`agent::run::SPECS`]) is listed with its agent description and parameters,
+    /// reading no editor state. The person's editor (the page) lists only its own commands.
     fn commands(&self) -> Vec<KitCommand> {
         let mut commands = self.engine_commands();
-        agent_commands(&mut commands);
+        if serving_agents() {
+            agent_commands(&mut commands);
+        }
         commands
     }
 
     /// The commands that cannot run now, without building the full list and its schemas: what
-    /// Kition asks after every change for menu and shortcut states.
+    /// Kition asks after every change for menu and shortcut states. A command of the agent's set
+    /// can always be called where it is listed ([`serve_agents`]); its own checks refuse it.
     fn disabled_commands(&self) -> Vec<String> {
-        command_specs().iter().filter(|spec| !(self.session.is_enabled(spec.id))).map(|spec| spec.id.to_owned()).collect()
+        let agents = serving_agents();
+        command_specs()
+            .iter()
+            .filter(|spec| !(self.session.is_enabled(spec.id)))
+            .filter(|spec| !(agents && agent::find(spec.id).is_some()))
+            .map(|spec| spec.id.to_owned())
+            .collect()
     }
 
     /// The open sequence (and the open timeline tabs), each sequence's playhead, the Source
@@ -709,8 +719,9 @@ impl KitDocument for FilmDocument {
         Ok(())
     }
 
-    /// Sets what a call acts in and on: `part` `{"sequence": id}` (the sequence's item id, as
-    /// `file.render`'s `target.sequence` names it) becomes the open sequence; `time`, seconds from
+    /// Sets what a call acts in and on (the editor's and a script's calls; an agent's step that
+    /// names any of them is refused, `execute_for_agent`): `part` `{"sequence": id}` (the
+    /// sequence's item id) becomes the open sequence; `time`, seconds from
     /// its start, its playhead (on the start of the frame showing it); `on`, clip ids (timeline
     /// clips and captions of that sequence) and project item ids, the selections. Ids come from one
     /// project-wide counter, so each names one thing. A sequence, id or time the project lacks is
@@ -1472,6 +1483,21 @@ fn output_schema(id: &str, mutates: bool) -> Option<serde_json::Value> {
 }
 
 kition_kit::export_kit_document!(FilmDocument as "FilmDocument");
+
+static SERVE_AGENTS: AtomicBool = AtomicBool::new(false);
+
+/// Says this process serves its documents to agents through the kits' tools (the headless
+/// `kition-film`): a document's command list then gives the agent's set in its one form
+/// ([`agent::run::SPECS`]) over the editor's commands. The person's editor (the page) never turns
+/// it on. An agent's call goes to the agent's set either way (`execute_as`).
+pub fn serve_agents() {
+    SERVE_AGENTS.store(true, Ordering::SeqCst);
+}
+
+/// Whether this process serves agents ([`serve_agents`]).
+pub(crate) fn serving_agents() -> bool {
+    SERVE_AGENTS.load(Ordering::SeqCst)
+}
 
 /// From now on, this process reads no font folder of the machine: only the bundled faces, the
 /// kition-fonts faces built in, and those [`add_font`] adds (what the page has). A kit served

@@ -118,7 +118,7 @@ fn frame_of(p: &Value, cmd: &str, automatic_height: bool) -> Result<Option<(Vec2
 
 /// Find or create the graphic source item for the active sequence's frame size (source graphics
 /// have their own items and are never reused here).
-pub fn graphic_source(p: &mut kition_film_project::Project, w: u32, h: u32, rate: kition_film_time::FrameRate) -> ItemId {
+pub(crate) fn graphic_source(p: &mut kition_film_project::Project, w: u32, h: u32, rate: kition_film_time::FrameRate) -> ItemId {
     if let Some((id, _)) = p.items.iter().find(|(id, i)| {
         !p.source_graphics.contains_key(id)
             && matches!(i.kind, ItemKind::Graphic { width, height, rate: r } if width == w && height == h && r == rate)
@@ -216,7 +216,7 @@ fn add_layer(s: &mut Session, clip: ClipId, mut layer: kition_film_project::Effe
 }
 
 /// JSON value for a property; a choice is its option's word (`center`, `smallCaps`, `ellipse`).
-pub fn to_param(template: &ParamValue, id: &str, v: &Value) -> Option<ParamValue> {
+pub(crate) fn to_param(template: &ParamValue, id: &str, v: &Value) -> Option<ParamValue> {
     if let (ParamValue::Choice(_), Value::String(word)) = (template, v) {
         let opts: &[&str] = match id {
             "align" => graphic::ALIGN_OPTS,
