@@ -7,8 +7,7 @@ use kition_film_project::{ClipId, ItemId, ParamValue};
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn preset_library_survives_unrelated_file_refresh() {
-    let mut failures = Vec::new();
+async fn preset_apply_after_a_file_refresh_is_refused_for_an_agent() {
     for change in ["none", "metadata", "duration"] {
         let f = Fixture::new(1);
         let (q, _) = f.inspect().await;
@@ -53,22 +52,15 @@ async fn preset_library_survives_unrelated_file_refresh() {
                 }
             });
         }
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip.0],"preset":"Fade In"}}]})).await;
-        if change == "duration" {
-            assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-        } else {
-            result.unwrap_or_else(|error| panic!("{change}: {error}"));
-            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-            let it = saved.project.sequence(sequence).unwrap().find_item(clip).unwrap().1;
-            let effects: Vec<_> = it.effects.iter().map(|e| e.effect.as_str()).collect();
-            if effects.iter().filter(|e| **e == "gaussianBlur").count() != 2 {
-                failures.push(format!("{change}: the named user preset changed to a built-in: {effects:?}"));
-            }
-            if change == "metadata" {
-                assert_eq!(saved.project.item(source).unwrap().metadata["description"], "Colleague");
-            }
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let error =
+            f.refused("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip.0],"preset":"Fade In"}}]})).await;
+        assert_eq!(error["error"]["code"], "unknown-command", "{change}: {error}");
+        assert!(
+            error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing in the agent's set: effect.apply")),
+            "{error}"
+        );
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-read-placement-channels
 feature: film.agent.premises
-intent: New Sequence placement ignores unused channel format and preserves the effective default channel map.
+intent: An agent's New Sequence from an item (sequence.new with `fromItem`) is refused naming the agent's form and leaves the file unchanged; that it ignores an unused channel format stays asserted on the editor's path by closed_commands_editor_path_sequences.rs new_sequence_from_media_with_an_unused_channel_format_places_a1_without_a_channel_map.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_new_sequence, filter: new_sequence_media_ignores_an_unused_channel_format }
+  - cargo-test: { package: kition-film, test: read_new_sequence, filter: new_sequence_from_media_with_an_unused_channel_format_is_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

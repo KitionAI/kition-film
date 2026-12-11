@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-pin-geometry-marks
 feature: film.agent.premises
-intent: Mark Clip and Mark Selection refuse another writer's changes to the In and Out marks they assign.
+intent: An agent's Mark Clip and Mark Selection (marker.markClip, marker.markSelection) are refused naming the kept way and leave the file unchanged; the In and Out marks they assign stay asserted on the editor's path by marker_writes_compare.rs program_marker_writes_compare_times_ranges_presence_and_assignment_inputs.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_navigation_pin, filter: marking_clip_and_selection_preserves_same_field_protection }
+  - cargo-test: { package: kition-film, test: read_navigation_pin, filter: marking_clip_and_selection_are_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

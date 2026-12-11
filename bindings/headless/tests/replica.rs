@@ -193,7 +193,7 @@ fn an_agents_edit_undoes_in_the_agents_scope_only() {
     kit.set_host(folder.host());
     let id = kit.open(OpenRequest { file: &folder.file(NAME).unwrap(), read_only: false, create: None }).unwrap().id;
 
-    let matte = params(json!({ "color": { "rgb": "#FF0000" }, "duration": { "seconds": 2 } }));
+    let matte = params(json!({ "color": { "rgb": "#FF0000" }, "duration": 2 }));
     assert!(kit.execute(&id, "item.newColorMatte", matte, Origin::Agent).unwrap().changed);
     // The person's Undo does not take back the agent's edit.
     let person = kit.execute(&id, "edit.undo", params(json!({ "scope": "person" })), Origin::User).unwrap();

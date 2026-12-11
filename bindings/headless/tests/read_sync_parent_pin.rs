@@ -1,12 +1,31 @@
-//! Merge Clips inherits the reference source's containing bin.
+//! Merge Clips is the editor's: an agent's call of it is refused, naming the kept way. Its premises
+//! (the reference source's containing bin) are compared on the editor's path in
+//! `bindings/wasm/tests/declarations_independent/sync_compare.rs`.
 mod common;
 use common::*;
 use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` names as an agent's way instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `film_run` of `input` is refused because `command` is the editor's: code
+/// `unknown-command`, the message naming the kept way, and the file as it was.
+async fn assert_refused_to_an_agent(f: &Fixture, input: Value, command: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let kept: String = kept_way(command).chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: a refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn merge_holds_the_reference_parent_but_not_its_sibling_index() {
+async fn merging_clips_is_refused_for_an_agent() {
     for move_source in [true, false] {
         let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
         let video = doc.execute("item.newOfflineFile", json!({"name":"Video","duration":{"seconds": 2},"audio":false})).unwrap()["item"].clone();
@@ -19,17 +38,12 @@ async fn merge_holds_the_reference_parent_but_not_its_sibling_index() {
         } else {
             f.colleague(&[("item.newColorMatte", json!({"name":"Sibling","duration":{"seconds": 1}}))]);
         }
-        let before = std::fs::read(f.file()).unwrap();
-        let result =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"clip.mergeClips","params":{"items":[video,audio],"method":"in"}}]})).await;
-        if move_source {
-            let error = result.expect_err("a move changes the merged item's destination");
-            assert_eq!(error["error"]["code"], "conflict", "{error}");
-            assert_eq!(std::fs::read(f.file()).unwrap(), before);
-        } else {
-            let answer = result.expect("a sibling append preserves the destination bin");
-            assert!(!answer.to_string().contains("parentBin"), "private premises stay out of public receipts: {answer}");
-        }
+        assert_refused_to_an_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"clip.mergeClips","params":{"items":[video,audio],"method":"in"}}]}),
+            "clip.mergeClips",
+        )
+        .await;
         f.shutdown().await;
     }
 }

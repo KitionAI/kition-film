@@ -6,8 +6,7 @@ use kition_film_project::{ClipId, ItemId, ParamValue};
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn preset_geometry_uses_source_dimensions_but_a_scalar_fade_does_not() {
-    let mut failures = Vec::new();
+async fn presets_after_a_source_or_effect_change_are_refused_for_an_agent() {
     for preset in ["Fade In", "PiP 35% Upper Right"] {
         for change in ["source-size", "assigned-effect", "source-name"] {
             let f = Fixture::new(1);
@@ -25,27 +24,19 @@ async fn preset_geometry_uses_source_dimensions_but_a_scalar_fade_does_not() {
                     it.effect_mut(id).unwrap().param_mut(param).unwrap().value = ParamValue::Float(0.5);
                 }
             });
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip.0],"preset":preset}}]})).await;
-            let required = change == "assigned-effect" || (change == "source-size" && preset != "Fade In");
+            let before = std::fs::read(f.file()).unwrap();
+            let error =
+                f.refused("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip.0],"preset":preset}}]})).await;
             let label = format!("{preset}/{change}");
-            if required {
-                if !result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") {
-                    failures.push(format!("{label}: a result dependency changed"));
-                }
-            } else if let Err(error) = result {
-                failures.push(format!("{label}: unrelated source change refused: {}", error["error"]));
-            } else {
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let item = saved.project.item(source).unwrap();
-                if change == "source-size" {
-                    assert_eq!(item.as_media().unwrap().info.video.as_ref().unwrap().width, 640, "{label}");
-                } else {
-                    assert_eq!(item.name, "Colleague", "{label}");
-                }
-                assert_eq!(result.unwrap()["completed"][0]["result"]["applied"], 1, "{label}");
-            }
+            assert_eq!(error["error"]["code"], "unknown-command", "{label}: {error}");
+            assert!(
+                error["error"]["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("use nothing in the agent's set: effect.apply {id, effect")),
+                "{label}: {error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{label}");
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

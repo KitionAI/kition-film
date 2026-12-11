@@ -21,8 +21,9 @@ async fn regular_head_trim_holds_the_previous_clip_across_an_empty_gap() {
         } else {
             f.colleague(&[("clip.rename", json!({"clip":first,"name":"Unrelated previous name"}))]);
         }
+        let second = clip_id(second.as_u64().unwrap());
         let result =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.trim","params":{"clip":second,"edge":"in","delta":-SECOND}}]})).await;
+            f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.trim","params":{"id":second,"edge":"in","delta":-1.0}}]})).await;
         if change == "boundary" {
             let error = result.expect_err("the colleague changed the boundary used to clamp this trim");
             assert_eq!(error["error"]["code"], "conflict", "{error}");
@@ -47,7 +48,10 @@ async fn rolling_a_cut_retains_the_transition_start_it_assigns() {
         project.sequence_mut(kition_film_project::ItemId(sequence)).unwrap().video_tracks[0].transitions[0].start.0 += SECOND / 8;
     });
     let error = f
-        .call("run", json!({"basis":basis,"steps":[{"command":"timeline.roll","params":{"left":left,"right":right,"delta":SECOND/4}}]}))
+        .call(
+            "run",
+            json!({"basis":basis,"steps":[{"command":"timeline.trim","params":{"id":clip_id(right.as_u64().unwrap()),"mode":"roll","edge":"in","delta":0.25}}]}),
+        )
         .await
         .expect_err("rolling assigns the transition start changed by the colleague");
     assert_eq!(error["error"]["code"], "conflict", "{error}");
@@ -68,7 +72,10 @@ async fn a_trim_retains_the_kind_that_made_its_source_unbounded() {
         project.item_mut(kition_film_project::ItemId(item)).unwrap().kind = kind;
     });
     let error = f
-        .call("run", json!({"basis":basis,"steps":[{"command":"timeline.trim","params":{"clip":clip,"edge":"out","delta":SECOND}}]}))
+        .call(
+            "run",
+            json!({"basis":basis,"steps":[{"command":"timeline.trim","params":{"id":clip_id(clip.as_u64().unwrap()),"edge":"out","delta":1.0}}]}),
+        )
         .await
         .expect_err("a changed source kind changes this trim's media bound");
     assert_eq!(error["error"]["code"], "conflict", "{error}");

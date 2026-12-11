@@ -93,6 +93,23 @@ fn equal_channel_split_marks_still_replace_the_ordinary_source_range() {
     }
 }
 
+/// What `kit.json` names as an agent's way instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `film_run` of `input` is refused because `command` is the editor's: code
+/// `unknown-command`, the message naming the kept way, and the file as it was.
+async fn assert_refused_to_an_agent(f: &Fixture, input: serde_json::Value, command: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let kept: String = kept_way(command).chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: a refused call leaves the file as it was");
+}
+
 async fn choose(f: &Fixture, source: u64) {
     let _ = f.inspect().await;
     let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
@@ -102,8 +119,7 @@ async fn choose(f: &Fixture, source: u64) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn sequence_copy_holds_audio_inside_its_split_range_and_allows_audio_outside() {
-    let mut failures = Vec::new();
+async fn sequence_copy_from_the_source_monitor_is_refused_for_an_agent() {
     for command in ["source.insert", "source.overwrite"] {
         for change in ["copied-audio", "outside-audio", "metadata"] {
             let (bytes, destination, source, outside, copied) = split_source();
@@ -119,28 +135,13 @@ async fn sequence_copy_holds_audio_inside_its_split_range_and_allows_audio_outsi
                 }
             });
             choose(&f, source).await;
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"at":{"part":{"sequence":destination}},"params":{}}]})).await;
-            let label = format!("{command}/{change}");
-            if change == "copied-audio" {
-                if !result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") {
-                    failures.push(format!(
-                        "{label}: copied audio changed, got {}",
-                        result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|error| error["error"].to_string())
-                    ));
-                }
-            } else if let Err(error) = result {
-                failures.push(format!("{label}: unrelated change refused: {error}"));
-            } else {
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let source_item = saved.project.item(ItemId(source)).unwrap();
-                if change == "metadata" {
-                    assert_eq!(source_item.metadata["note"], "Colleague", "{label}");
-                } else {
-                    assert_eq!(source_item.as_sequence().unwrap().find_item(outside).unwrap().1.name, "Colleague", "{label}");
-                }
-            }
+            assert_refused_to_an_agent(
+                &f,
+                json!({"basis":basis,"steps":[{"command":command,"at":{"part":{"sequence":destination}},"params":{}}]}),
+                command,
+            )
+            .await;
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

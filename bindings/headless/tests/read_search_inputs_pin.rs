@@ -6,7 +6,7 @@ use kition_kit::KitDocument;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn search_bin_writes_hold_matching_columns_and_allow_unused_labels() {
+async fn search_bin_writes_are_refused_for_an_agent() {
     for command in ["bin.addSearch", "project.editSearchBin"] {
         for change in ["name", "add", "label"] {
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
@@ -27,22 +27,14 @@ async fn search_bin_writes_hold_matching_columns_and_allow_unused_labels() {
             }
             let p =
                 if command == "bin.addSearch" { json!({"name":"Agent","column":"name","text":"Needle"}) } else { json!({"bin":bin,"name":"Agent"}) };
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":p}]})).await;
-            if change == "label" {
-                assert!(result.is_ok(), "unused label: {command}: {result:?}");
-                let answer = result.unwrap();
-                for bucket in ["changes", "others"] {
-                    for list in ["created", "changed", "deleted", "moved"] {
-                        assert!(
-                            answer[bucket][list].as_array().into_iter().flatten().all(|object| object["type"] != "SearchPremises"),
-                            "private search facts leaked: {answer}"
-                        );
-                    }
-                }
-            } else {
-                let error = result.expect_err("search result dependencies must refuse a stale write");
-                assert_eq!(error["error"]["code"], "conflict", "{command}/{change}: {error}");
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":p}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "{command}/{change}: {error}");
+            assert!(
+                error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing: the Project panel's bins, views and items")),
+                "{error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }

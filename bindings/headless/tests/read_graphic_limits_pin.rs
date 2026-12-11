@@ -17,8 +17,13 @@ fn fixture() -> (Fixture, u64, u64, u64) {
     (Fixture::from_bytes(&doc.save(None).unwrap(), Default::default()), graphic, next, item)
 }
 
+// `graphics.resetDuration` is the editor's; its premises are asserted on the editor's path
+// (wasm tests `declarations_independent/effects.rs` row "graphics.resetDuration",
+// `graphics_compare.rs` `existing_graphic_paths_compare_explicit_selected_and_point_targets_with_shared_peers`),
+// and that it stops at the next clip in `closed_commands_editor_path.rs`
+// `a_graphics_reset_duration_stops_at_the_next_clip_on_its_track`.
 #[tokio::test(flavor = "multi_thread")]
-async fn graphic_duration_holds_rate_and_the_following_boundary() {
+async fn resetting_a_graphics_duration_is_refused_for_an_agent() {
     for change in ["next-start", "nearer-successor", "rate", "next-name", "later-append"] {
         let (f, graphic, next, item) = fixture();
         let (sequence, basis) = f.inspect().await;
@@ -42,23 +47,24 @@ async fn graphic_duration_holds_rate_and_the_following_boundary() {
             _ => unreachable!(),
         }
         let before = std::fs::read(f.file()).unwrap();
-        let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"graphics.resetDuration","params":{"clip":graphic,"duration":{"seconds": 20}}}]}))
+        let refused = f
+            .refused(
+                "run",
+                json!({"basis":basis,"steps":[{"command":"graphics.resetDuration","params":{"clip":graphic,"duration":{"seconds": 20}}}]}),
+            )
             .await;
-        if matches!(change, "next-start" | "nearer-successor" | "rate") {
-            assert_eq!(answer.expect_err(change)["error"]["code"], "conflict", "{change}");
-            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");
-        } else {
-            answer.unwrap_or_else(|error| panic!("{change} is unrelated: {error}"));
-            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-            assert_eq!(saved.project.sequence(sequence).unwrap().find_item(ClipId(graphic)).unwrap().1.duration.0, 10 * SECOND);
-        }
+        assert_eq!(refused["error"]["code"], "unknown-command", "{change}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("graphics.set {id, layers}"), "{change}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");
         f.shutdown().await;
     }
 }
 
+// `graphics.resetAllParameters` is the editor's; its premises are asserted on the editor's path
+// (wasm tests `declarations_independent/effects.rs` row "graphics.resetAllParameters",
+// `graphics_compare.rs` `existing_graphic_paths_compare_explicit_selected_and_point_targets_with_shared_peers`).
 #[tokio::test(flavor = "multi_thread")]
-async fn resetting_graphic_parameters_holds_frame_dimensions() {
+async fn resetting_graphic_parameters_is_refused_for_an_agent() {
     for change in ["width", "height", "unrelated-sample-rate"] {
         let (f, graphic, _, _) = fixture();
         let (_, basis) = f.inspect().await;
@@ -69,13 +75,10 @@ async fn resetting_graphic_parameters_holds_frame_dimensions() {
         };
         f.colleague(&[("sequence.settings", params)]);
         let before = std::fs::read(f.file()).unwrap();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"graphics.resetAllParameters","params":{"clip":graphic}}]})).await;
-        if change == "unrelated-sample-rate" {
-            answer.unwrap_or_else(|error| panic!("sample rate is unrelated: {error}"));
-        } else {
-            assert_eq!(answer.expect_err(change)["error"]["code"], "conflict", "{change}");
-            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");
-        }
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"graphics.resetAllParameters","params":{"clip":graphic}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "{change}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("graphics.set {id, layers}"), "{change}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");
         f.shutdown().await;
     }
 }

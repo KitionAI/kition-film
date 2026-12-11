@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-pin-volume-partners
 feature: film.agent.premises
-intent: Keyboard volume shortcuts retain the levels they assign on linked audio clips while permitting independent name changes.
+intent: An agent's keyboard volume shortcuts are refused naming the kept way and leave the file unchanged; the linked audio levels they assign stay asserted on the editor's path by volume_compare.rs keyboard_volume_compares_all_shortcuts_link_modes_recipient_kinds_and_animation.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_keyboard_pin, filter: volume_shortcuts_retain_linked_audio_levels_but_not_names }
+  - cargo-test: { package: kition-film, test: read_keyboard_pin, filter: volume_shortcuts_are_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

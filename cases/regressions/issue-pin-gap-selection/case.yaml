@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-pin-gap-selection
 feature: film.agent.premises
-intent: Gap navigation retains the linked selection at its destination when selection follows the playhead and allows an unrelated picture change.
+intent: An agent's gap navigation (sequence.goToNextGapInTrack) is refused naming the kept way and leaves the file unchanged; the linked selection at its destination stays asserted on the editor's path by gap_paths_compare.rs gaps_and_selection_follow_compare_target_sets_gap_directions_links_and_empty_destinations.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_gap_timebase_pin, filter: gap_navigation_holds_the_linked_selection_at_its_destination }
+  - cargo-test: { package: kition-film, test: read_gap_timebase_pin, filter: gap_navigation_after_a_linked_selection_change_is_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

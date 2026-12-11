@@ -12,6 +12,7 @@ async fn ripple_insert_holds_assigned_suffix_starts_but_not_suffix_names() {
     for related in [false, true] {
         let f = Fixture::new(4);
         let (q, basis) = f.inspect().await;
+        let v1_track = f.track("V1").await;
         let sequence = ItemId(q["id"].as_u64().unwrap());
         let suffix = ClipId(v1(&q)[3]);
         let source = q["video"][0]["items"][0]["item"].clone();
@@ -35,7 +36,7 @@ async fn ripple_insert_holds_assigned_suffix_starts_but_not_suffix_names() {
             .call(
                 "run",
                 json!({"basis":basis,"steps":[{"command":"timeline.place","params":{
-                    "item":source,"track":"V1","time":SECOND/2,"duration":SECOND/4,"insert":true,"audio":false
+                    "item":item_id(&source),"track":v1_track,"start":0.5,"duration":0.25,"insert":true
                 }}]}),
             )
             .await;
@@ -48,7 +49,8 @@ async fn ripple_insert_holds_assigned_suffix_starts_but_not_suffix_names() {
             );
         } else {
             let answer = result.unwrap_or_else(|error| panic!("a suffix name is preserved: {error}"));
-            let inserted = answer["completed"][0]["result"]["clips"][0].as_u64().unwrap();
+            let inserted =
+                answer["completed"][0]["result"]["ids"][0].as_str().and_then(|id| id.strip_prefix("clip:")).unwrap().parse::<u64>().unwrap();
             let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
             let q = saved.project.sequence(sequence).unwrap();
             let clip = q.find_item(suffix).unwrap().1;

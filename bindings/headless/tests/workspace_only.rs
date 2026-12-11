@@ -183,9 +183,15 @@ fn act(root: &Path) -> Vec<String> {
     let id = agent.open(NAME);
 
     // Media from the workspace, through the host: the picture inside is shown.
-    let imported = agent.run(&id, "file.import", json!({ "paths": ["inside.bmp", "clip.mov"] })).unwrap();
-    let (picture, clip) = (imported["items"][0].clone(), imported["items"][1].clone());
-    agent.run(&id, "timeline.place", json!({ "item": picture, "track": "V2", "time": { "seconds": 0.0 } })).unwrap();
+    // The agent imports one file a call and names an item `item:<n>`; the editor's commands below
+    // take the item's number.
+    let picture_id = agent.run(&id, "file.import", json!({ "path": "inside.bmp" })).unwrap()["id"].clone();
+    let clip_id = agent.run(&id, "file.import", json!({ "path": "clip.mov" })).unwrap()["id"].clone();
+    let number = |typed: &Value| json!(typed.as_str().unwrap().split_once(':').unwrap().1.parse::<u64>().unwrap());
+    let (picture, clip) = (number(&picture_id), number(&clip_id));
+    let read = Value::Object(agent.kit.describe(&id).unwrap().state);
+    let v2 = read["sequences"][0]["tracks"].as_array().unwrap().iter().find(|track| track["label"] == "V2").unwrap()["id"].clone();
+    agent.run(&id, "timeline.place", json!({ "item": picture_id, "track": v2, "start": 0.0 })).unwrap();
     agent.kit.save(&id, None, None).unwrap();
     if !shows(&agent.picture(&id), INSIDE_RGB) {
         wrong.push("the picture in the workspace is not shown".to_owned());
@@ -216,7 +222,7 @@ fn act(root: &Path) -> Vec<String> {
     let _ = agent.run(&id, "file.projectManager", json!({ "destination": at("pm"), "wait": true }));
     let _ = agent.run(&id, "media.addProxies", json!({ "items": [clip], "destination": at("proxies"), "wait": true }));
     let _ = agent.run(&id, "project.ingestSettings", json!({ "enabled": true, "action": "copy", "destination": at("ingested") }));
-    let _ = agent.run(&id, "file.import", json!({ "paths": ["clip.mov"] }));
+    let _ = agent.run(&id, "file.import", json!({ "path": "clip.mov" }));
     let _ = agent.run(&id, "file.newProjectFromTemplate", json!({ "template": at("planted.kfilm") }));
     let _ = agent.run(&id, "transcript.models", json!({}));
 
@@ -262,7 +268,7 @@ fn act(root: &Path) -> Vec<String> {
         }
         let _ = agent.run(&escape, "sequence.renderInToOut", json!({ "wait": true }));
         let _ = agent.run(&escape, "media.addProxies", json!({ "wait": true }));
-        let _ = agent.run(&escape, "file.import", json!({ "paths": ["clip.mov"] }));
+        let _ = agent.run(&escape, "file.import", json!({ "path": "clip.mov" }));
         let _ = agent.run(&escape, "file.listAutoSaves", json!({}));
         // The project's picture item now names the file outside: deleting it must delete nothing.
         let _ = agent.run(&escape, "media.makeOffline", json!({ "items": [picture], "deleteFiles": true }));
@@ -320,6 +326,8 @@ fn act(root: &Path) -> Vec<String> {
 
 #[test]
 fn agent_commands_reach_no_file_outside_the_workspace() {
+    // The kit set up as the headless `kition-film` is (its main): it serves agents.
+    kition_film_kit::serve_agents();
     if let Some(root) = std::env::var_os(CHILD) {
         let wrong = act(&PathBuf::from(root));
         assert!(wrong.is_empty(), "{wrong:#?}");

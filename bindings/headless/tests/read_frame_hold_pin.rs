@@ -1,10 +1,28 @@
 //! Frame Hold Options consumes the source's snap timebase.
 mod common;
 use common::*;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` keeps for an agent instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `step` (one of the editor's commands) is refused with `unknown-command` naming the
+/// kept way, and the file stays as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value) {
+    let command = step["command"].as_str().unwrap().to_owned();
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+    let kept: String = kept_way(&command).chars().take(40).collect();
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: the refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn frame_hold_options_protects_source_rate_and_timecode_without_holding_names() {
+async fn frame_hold_options_after_a_source_change_is_refused_for_an_agent() {
     for mode in ["in", "out", "playhead", "sequenceTime", "sourceTimecode"] {
         for change in ["rate", "origin", "name", "disabled"] {
             let f = Fixture::new(2);
@@ -27,13 +45,7 @@ async fn frame_hold_options_protects_source_rate_and_timecode_without_holding_na
                 }
             });
             let params = json!({"clips":[clip],"holdOn":mode,"timecode":"00:00:00:01","time":SECOND/2,"enabled":change!="disabled"});
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.frameHoldOptions","params":params}]})).await;
-            if change == "rate" || (change == "origin" && mode == "sourceTimecode") {
-                let error = result.expect_err("the source timebase changed");
-                assert_conflict(&error, &item.to_string(), "changed");
-            } else {
-                result.unwrap_or_else(|error| panic!("unused source field refused for {mode}/{change}: {error}"));
-            }
+            assert_refused_for_an_agent(&f, &basis, json!({"command":"clip.frameHoldOptions","params":params})).await;
             f.shutdown().await;
         }
     }

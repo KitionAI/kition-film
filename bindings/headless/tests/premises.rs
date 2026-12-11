@@ -32,12 +32,6 @@ fn clip_on_disk(file: &std::path::Path, id: u64) -> Value {
         .unwrap_or_else(|| panic!("no clip {id}"))
 }
 
-/// The opacity parameter of clip `id` on disk, keyframes and all.
-fn opacity_param(file: &std::path::Path, id: u64) -> Value {
-    let clip = clip_on_disk(file, id);
-    clip["effects"].as_array().unwrap().iter().find(|effect| effect["effect"] == "opacity").unwrap()["params"]["opacity"].clone()
-}
-
 /// The source time of the first keyframe of clip `id`'s opacity, as the file stores it (the
 /// `mediaTime` the keyframe commands take).
 fn first_key(file: &std::path::Path, id: u64) -> i64 {
@@ -101,11 +95,14 @@ async fn an_effect_parameter_by_id_after_a_change_of_its_effects_is_refused() {
     f.shutdown().await;
 }
 
-/// A keyframe edit by `mediaTime` needs the clip's effects and no position: after a ripple insert
-/// before the clip it applies (the key is found by its source time); after the colleague changed
-/// the clip's opacity keys it is refused as `changed`.
+/// A keyframe edit by `mediaTime` (`effect.setKeyframe`) is the editor's: its premise is
+/// `parameters_compare.rs`'s (row `effect.setKeyframe`/`media-key`) and that after a move it finds
+/// the key by its source time and sets it is asserted on the editor's path (wasm
+/// `closed_commands_editor_path.rs` `a_keyframe_edit_by_media_time_after_a_move_sets_the_key_it_names`).
+/// After a ripple insert before the clip, or a change of its keys, the agent's step is refused as
+/// the editor's, naming the kept way, and nothing is written.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_keyframe_edit_by_media_time_applies_after_a_move_and_is_refused_after_a_change_of_the_keys() {
+async fn a_keyframe_edit_by_media_time_is_refused_for_an_agent() {
     for change in ["ripple insert", "their key"] {
         let f = Fixture::new(CLIPS);
         let (sequence, _) = f.inspect().await;
@@ -119,17 +116,7 @@ async fn a_keyframe_edit_by_media_time_applies_after_a_move_and_is_refused_after
         };
         f.colleague(&[theirs]);
         let step = json!({ "command": "effect.setKeyframe", "params": { "clip": mine, "effect": "opacity", "param": "opacity", "mediaTime": key, "value": 0.4 } });
-        let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
-        match change {
-            "ripple insert" => {
-                answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-                assert_eq!(opacity_param(&f.file(), mine)["keyframes"][0]["value"], json!(0.4), "{change}");
-            }
-            _ => {
-                let refused = answer.expect_err(change);
-                assert_conflict(&refused, &mine.to_string(), "changed");
-            }
-        }
+        refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", "effect.setParam {id, effect, param, value | keys}").await;
         f.shutdown().await;
     }
 }
@@ -151,7 +138,8 @@ async fn enabling_a_clip_needs_its_switch_and_its_links_alone() {
             _ => ("clip.link", json!({ "clips": [mine, clips[5]] })),
         };
         f.colleague(&[theirs]);
-        let answer = f.call("run", json!({ "basis": basis, "steps": [{ "command": "clip.enable", "on": [mine] }] })).await;
+        let step = json!({ "command": "clip.set", "params": { "ids": [clip_id(mine)], "enabled": false } });
+        let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
         match change {
             "link" => {
                 let refused = answer.expect_err(change);
@@ -179,7 +167,7 @@ async fn renaming_a_clip_needs_its_name_alone() {
             _ => ("clip.rename", json!({ "clip": mine, "name": "Theirs" })),
         };
         f.colleague(&[theirs]);
-        let step = json!({ "command": "clip.rename", "params": { "clip": mine, "name": "Mine" } });
+        let step = json!({ "command": "clip.set", "params": { "ids": [clip_id(mine)], "name": "Mine" } });
         let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
         match change {
             "rename" => {
@@ -219,7 +207,9 @@ async fn moving_a_caption_needs_the_caption_tracks() {
         let mut expected_mine = before_sequence.find_caption(kition_film_project::ClipId(mine)).unwrap().1.clone();
         expected_mine.start += before_sequence.settings.frame_rate.tick_of(2);
         let expected_other = before_sequence.find_caption(kition_film_project::ClipId(other)).unwrap().1.clone();
-        let step = json!({ "command": "caption.move", "params": { "captions": [mine], "delta": {"frames":2} } });
+        // Two frames later: the caption's new start in seconds (it lands on that frame).
+        let start = expected_mine.start.0 as f64 / SECOND as f64;
+        let step = json!({ "command": "caption.set", "params": { "id": format!("caption:{mine}"), "start": start } });
         let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
         answer.unwrap_or_else(|error| panic!("{change}: {error}"));
         let after = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
@@ -249,7 +239,7 @@ async fn editing_a_marker_needs_that_marker() {
         let item = sequence["id"].as_u64().unwrap();
         let named = if change == "that marker" { mine } else { other };
         f.colleague(&[("marker.edit", json!({ "marker": named, "name": "Theirs" }))]);
-        let step = json!({ "command": "marker.edit", "params": { "marker": mine, "name": "Mine" } });
+        let step = json!({ "command": "marker.edit", "params": { "id": format!("marker:{mine}"), "name": "Mine" } });
         let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
         let names = |file: &std::path::Path| markers_on_disk(file).into_iter().find(|(id, _)| *id == mine).map(|(_, name)| name);
         match change {
@@ -266,64 +256,64 @@ async fn editing_a_marker_needs_that_marker() {
     }
 }
 
-/// Add Edit to All Tracks also splits the captions under its time: after the colleague added a
-/// caption there it is refused as `changed` on the sequence's item; after the colleague renamed
-/// another project item it applies.
+/// The agent's run of `steps` with `basis` is refused with `code`, its message naming the kept way
+/// (`kept`), and the file is as it was.
+async fn refused_for_an_agent(f: &Fixture, basis: &str, steps: Value, code: &str, kept: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", json!({ "basis": basis, "steps": steps })).await;
+    assert_eq!(refused["error"]["code"], code, "{refused}");
+    assert!(refused["error"]["message"].as_str().is_some_and(|message| message.contains(kept)), "names {kept:?}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
+}
+
+/// Add Edit to All Tracks (its premise, the captions under its time, is
+/// `cuts_compare.rs`'s on the editor's path) is the editor's: after the colleague added a caption
+/// at its time, or renamed another project item, the agent's step is refused as the editor's,
+/// naming the kept way, and nothing is written.
 #[tokio::test(flavor = "multi_thread")]
-async fn add_edit_to_all_tracks_needs_the_captions() {
+async fn add_edit_to_all_tracks_is_refused_for_an_agent() {
     for change in ["caption there", "another project item"] {
         let f = Fixture::new(CLIPS);
         let (sequence, basis) = f.inspect().await;
-        let item = sequence["id"].as_u64().unwrap();
         let theirs = match change {
             "caption there" => ("caption.add", json!({ "text": "theirs", "time": { "seconds": 2 } })),
             _ => rename_another_item(&sequence),
         };
         f.colleague(&[theirs]);
         let step = json!({ "command": "sequence.addEditAllTracks", "at": { "time": 2.5 } });
-        let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
-        match change {
-            "caption there" => {
-                assert_conflict(&answer.expect_err(change), &item.to_string(), "changed");
-            }
-            _ => {
-                answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-            }
-        }
+        refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", "timeline.razor {id, time} cuts").await;
         f.shutdown().await;
     }
 }
 
-/// Place Clip with `snap: "markers"` lands on the nearest marker within the tolerance (3 frames):
-/// its place is every time it may land on, and the markers are a premise. After the colleague
-/// added a marker a frame from the time asked for, it is refused as `changed`; after one far from
-/// it too (an added marker is a change of the whole `sequence.markers` list, so the premise cannot
-/// be narrowed to the markers near the time); after the colleague renamed another project item,
-/// or changed another part of the same sequence (a caption far from the time), it applies.
+/// Place Clip with `snap: "markers"` (its premise, the sequence's markers, is
+/// `placement_compare.rs`'s on the editor's path) is the editor's form: an agent places at the
+/// `start` it gives. After each of the colleague's changes (a marker near the time, one far from
+/// it, another project item renamed, a caption elsewhere), the agent's `timeline.place` with
+/// `snap` is refused as invalid, naming the parameters it takes, and nothing is written.
 #[tokio::test(flavor = "multi_thread")]
-async fn place_clip_with_snap_needs_the_markers_near_its_time() {
+async fn place_clip_with_snap_is_refused_for_an_agent() {
     for change in ["marker near", "marker far", "another project item", "caption elsewhere"] {
         let f = Fixture::new(CLIPS);
         let (sequence, _) = f.inspect().await;
         f.colleague(&[("marker.add", json!({ "time": { "seconds": 15 } }))]);
         let (_, basis) = f.inspect().await;
-        let item = sequence["id"].as_u64().unwrap();
+        let track = f.track("V1").await;
         f.colleague(&[match change {
             "marker near" => ("marker.add", json!({ "time": { "seconds": 10.0 + 1.0 / 30.0 } })),
             "marker far" => ("marker.add", json!({ "time": { "seconds": 15.5 } })),
             "caption elsewhere" => ("caption.add", json!({ "text": "theirs", "time": { "seconds": 2 } })),
             _ => rename_another_item(&sequence),
         }]);
-        let step = json!({ "command": "timeline.place", "params": { "item": sequence["video"][0]["items"][1]["item"], "track": "V1", "time": {"seconds": 10}, "snap": "markers" } });
-        let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
-        match change {
-            "marker near" | "marker far" => {
-                assert_conflict(&answer.expect_err(change), &item.to_string(), "changed");
-            }
-            _ => {
-                answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-            }
-        }
+        let step = json!({ "command": "timeline.place", "params": { "item": item_id(&sequence["video"][0]["items"][1]["item"]), "track": track, "start": 10, "snap": "markers" } });
+        refused_for_an_agent(
+            &f,
+            &basis,
+            json!([step]),
+            "invalid-params",
+            "has no parameter `snap` (it takes `duration`, `insert`, `item`, `sourceIn`, `start`, `track`); write it as timeline.place {",
+        )
+        .await;
         f.shutdown().await;
     }
 }
@@ -335,29 +325,30 @@ async fn place_clip_after_a_change_of_its_project_item_is_refused() {
     let f = Fixture::new(CLIPS);
     let (sequence, basis) = f.inspect().await;
     let item = sequence["video"][0]["items"][1]["item"].as_u64().unwrap();
+    let track = f.track("V1").await;
     f.colleague(&[("clip.rename", json!({ "item": item, "name": "Theirs" }))]);
-    let step = json!({ "command": "timeline.place", "params": { "item": item, "track": "V1", "time": { "seconds": 10 } } });
+    let step = json!({ "command": "timeline.place", "params": { "item": item_id(item), "track": track, "start": 10 } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
     assert_conflict(&refused, &item.to_string(), "changed");
     f.shutdown().await;
 }
 
-/// Automate to Sequence names its project items (`items`, its target parameter) and writes at the
-/// playhead (`at.time`): a step's time is a place also when it gives its
-/// targets. The colleague places a clip at the playhead on V1; the agent's overwrite there with
-/// `basis` is refused as `relocated` on that clip, and nothing is written. (Before: applied over it.)
+/// The start of `agent.editorOnly`'s kept way for `clip.automateToSequence`.
+const AUTOMATE_KEPT_WAY: &str = "nothing in the agent's set";
+
+/// Automate to Sequence (its premise, the time its overwrite covers, is `placement_compare.rs`'s
+/// on the editor's path) is the editor's. The colleague places a clip at 10 s on V1; the agent's
+/// overwrite there by items with `basis` is refused as the editor's, naming the kept way, nothing
+/// is written and the colleague's clip is kept.
 #[tokio::test(flavor = "multi_thread")]
-async fn automate_to_sequence_by_items_is_refused_after_a_clip_was_put_at_its_time() {
+async fn automate_to_sequence_by_items_is_refused_for_an_agent() {
     let f = Fixture::new(CLIPS);
     let (sequence, basis) = f.inspect().await;
     let item = sequence["video"][0]["items"][1]["item"].as_u64().unwrap();
     f.colleague(&[("timeline.place", json!({ "item": sequence["video"][0]["items"][2]["item"], "track": "V1", "time": {"seconds": 10} }))]);
     let theirs = v1_on_disk(&f.file()).into_iter().find(|(_, start, _)| *start == 10 * SECOND).unwrap().0;
     let step = json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite" }, "at": { "time": 10 } });
-    let before = std::fs::read(f.file()).unwrap();
-    let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
-    assert_conflict(&refused, &theirs.to_string(), "relocated");
-    assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
+    refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", AUTOMATE_KEPT_WAY).await;
     assert!(v1_on_disk(&f.file()).iter().any(|(id, _, _)| *id == theirs), "the colleague's clip kept");
     f.shutdown().await;
 }
@@ -389,8 +380,8 @@ async fn a_caption_or_marker_is_held_by_its_id_across_others_saves() {
             }
             f.colleague(&[add(1)]);
             let step = match write {
-                "caption" => json!({ "command": "caption.setText", "params": { "caption": mine, "text": "Mine" } }),
-                _ => json!({ "command": "marker.edit", "params": { "marker": mine, "name": "Mine" } }),
+                "caption" => json!({ "command": "caption.set", "params": { "id": format!("caption:{mine}"), "text": "Mine" } }),
+                _ => json!({ "command": "marker.edit", "params": { "id": format!("marker:{mine}"), "name": "Mine" } }),
             };
             let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
             // The sequence (its markers) and its captions as a new engine lists them.
@@ -413,13 +404,15 @@ async fn a_caption_or_marker_is_held_by_its_id_across_others_saves() {
     }
 }
 
-/// Automate to Sequence's overwrite holds the time it covers, not more nor less: its items one
-/// after another from the playhead, or one at each unnumbered marker. A clip the colleague put
-/// after what a sequential overwrite at 10 s covers (at 30 s) refuses nothing; a clip put at an
-/// unnumbered marker (12 s) refuses an overwrite at the markers as `relocated`, though the
-/// playhead is elsewhere.
+/// Automate to Sequence's overwrite (sequential from the playhead, or at unnumbered markers) is
+/// the editor's: its premises are `placement_compare.rs`'s
+/// (`placements_compare_named_default_auto_source_and_automation_layouts`) and that a sequential
+/// overwrite at 10 s leaves a clip at 30 s is asserted on the editor's path (wasm
+/// `closed_commands_editor_path.rs` `a_sequential_overwrite_at_ten_seconds_leaves_the_clip_at_thirty_seconds`).
+/// After the colleague put a clip at 30 s or at a marker, the agent's step is refused as the
+/// editor's, naming the kept way, and nothing is written.
 #[tokio::test(flavor = "multi_thread")]
-async fn automate_to_sequence_holds_the_time_its_overwrite_covers() {
+async fn automate_to_sequence_overwrite_is_refused_for_an_agent() {
     for case in ["sequentially, a clip after", "at markers, a clip at one"] {
         let f = Fixture::new(CLIPS);
         if case.starts_with("at markers") {
@@ -430,26 +423,24 @@ async fn automate_to_sequence_holds_the_time_its_overwrite_covers() {
         let seconds = if case.starts_with("at markers") { 12 } else { 30 };
         f.colleague(&[("timeline.place", json!({ "item": sequence["video"][0]["items"][2]["item"], "track": "V1", "time": {"seconds": seconds} }))]);
         let theirs = v1_on_disk(&f.file()).into_iter().find(|(_, start, _)| *start == seconds * SECOND).unwrap().0;
-        if case.starts_with("sequentially") {
-            let step = json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite" }, "at": { "time": 10 } });
-            f.ok("run", json!({ "basis": basis, "steps": [step] })).await;
+        let step = if case.starts_with("sequentially") {
+            json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite" }, "at": { "time": 10 } })
         } else {
-            let step = json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite", "placement": "unnumberedMarkers" }, "at": { "time": 0 } });
-            let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
-            assert_conflict(&refused, &theirs.to_string(), "relocated");
-        }
+            json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite", "placement": "unnumberedMarkers" }, "at": { "time": 0 } })
+        };
+        refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", AUTOMATE_KEPT_WAY).await;
         assert!(v1_on_disk(&f.file()).iter().any(|(id, _, _)| *id == theirs), "{case}: the colleague's clip kept");
         f.shutdown().await;
     }
 }
 
-/// Automate to Sequence's default `sort` ordering places its items in the bins' order
-/// (project_tools.rs:1134-1138): that order is its premise, not the bins' items. After the
-/// colleague moved the first of its items into a new bin (after the second), refused as `changed`
-/// on that item; after the colleague moved an item it does not place, which lists after both, it
-/// applies.
+/// Automate to Sequence's default `sort` ordering places its items in the bins' order (that order,
+/// its premise, is `placement_compare.rs`'s on the editor's path). The command is the editor's:
+/// after the colleague moved the first of its items into a new bin, or moved an item it does not
+/// place, the agent's step is refused as the editor's, naming the kept way, and nothing is
+/// written.
 #[tokio::test(flavor = "multi_thread")]
-async fn automate_by_sort_holds_the_order_of_its_items_alone() {
+async fn automate_by_sort_is_refused_for_an_agent() {
     for change in ["its item moved", "another item moved"] {
         let f = Fixture::new(CLIPS);
         let made = f.colleague(&[("bin.add", json!({ "name": "Later" }))]);
@@ -460,32 +451,25 @@ async fn automate_by_sort_holds_the_order_of_its_items_alone() {
         let moved = if change == "its item moved" { first } else { last };
         f.colleague(&[("project.moveToBin", json!({ "items": [moved], "bin": bin }))]);
         let step = json!({ "command": "clip.automateToSequence", "params": { "items": [second, first], "method": "overwrite", "videoTransition": false, "audioTransition": false } });
-        let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
-        if change == "its item moved" {
-            assert_conflict(&answer.expect_err(change), &first.to_string(), "changed");
-        } else {
-            answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-        }
+        refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", AUTOMATE_KEPT_WAY).await;
         f.shutdown().await;
     }
 }
 
 /// Apply Video Transition at a time finds its cut on the first targeted lane with a clip edge
-/// near the time (commands.rs `transition_point`): of the lane order it reads only that no lane
-/// with a cut there now comes first. After the colleague added an empty lane above, it applies;
-/// after a lane above with a clip starting at that time, it is refused: that clip is now at its
-/// place (`relocated`).
+/// near the time (its premise, the lanes before its cut, is `transition_creation_compare.rs`'s on
+/// the editor's path). The command is the editor's: after the colleague added an empty lane above,
+/// or a lane above with a clip starting at that time, the agent's step is refused as the editor's,
+/// naming the kept way, and nothing is written.
 #[tokio::test(flavor = "multi_thread")]
-async fn transition_at_a_time_holds_the_lanes_before_its_cut_not_the_lane_order() {
+async fn transition_at_a_time_is_refused_for_an_agent() {
     for change in ["empty lane above", "lane above with a cut there"] {
         let f = Fixture::new(CLIPS);
         let (sequence, basis) = f.inspect().await;
         let id = kition_film_project::ItemId(sequence["id"].as_u64().unwrap());
-        let mut theirs = 0;
         rewrite(&f.file(), |p| {
             let fresh = kition_film_project::TrackId(p.alloc_id());
             let clip_id = kition_film_project::ClipId(p.alloc_id());
-            theirs = clip_id.0;
             let q = p.sequence_mut(id).unwrap();
             let mut lane = q.video_tracks[0].clone();
             lane.id = fresh;
@@ -500,12 +484,7 @@ async fn transition_at_a_time_holds_the_lanes_before_its_cut_not_the_lane_order(
             q.video_tracks.insert(0, lane);
         });
         let step = json!({ "command": "sequence.applyVideoTransition", "at": { "time": 4 }, "params": { "duration": {"frames":6} } });
-        let answer = f.call("run", json!({ "basis": basis, "steps": [step] })).await;
-        if change == "empty lane above" {
-            answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-        } else {
-            assert_conflict(&answer.expect_err(change), &theirs.to_string(), "relocated");
-        }
+        refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", "transition.add {from?, to?, kind").await;
         f.shutdown().await;
     }
 }
@@ -525,8 +504,8 @@ async fn a_caption_or_marker_write_applies_after_a_change_of_a_clip() {
         let (sequence, basis) = f.inspect().await;
         f.colleague(&[opacity(v1(&sequence)[6], 0.3)]);
         let step = match write {
-            "caption" => json!({ "command": "caption.setText", "params": { "caption": caption, "text": "mine" } }),
-            _ => json!({ "command": "marker.edit", "params": { "marker": marker, "name": "Mine" } }),
+            "caption" => json!({ "command": "caption.set", "params": { "id": format!("caption:{caption}"), "text": "mine" } }),
+            _ => json!({ "command": "marker.edit", "params": { "id": format!("marker:{marker}"), "name": "Mine" } }),
         };
         let ran = f.ok("run", json!({ "basis": basis, "steps": [step] })).await;
         println!("{write} after a clip change: applied, {}", ran["changes"]);

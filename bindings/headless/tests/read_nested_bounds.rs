@@ -31,7 +31,8 @@ async fn nested_source_bounds_hold_duration_without_holding_source_clip_names() 
                 clip.name = "Unrelated source name".into();
             }
         });
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.slip","params":{"clip":outer,"delta":SECOND}}]})).await;
+        let result =
+            f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.trim","params":{"id":clip_id(outer),"mode":"slip","delta":1}}]})).await;
         if related {
             let error = result.expect_err("nested source duration changes the slip clamp");
             assert_eq!(error["error"]["code"], "conflict", "{error}");
@@ -46,8 +47,7 @@ async fn nested_source_bounds_hold_duration_without_holding_source_clip_names() 
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn nested_placement_holds_implicit_length_and_copied_name_but_not_metadata() {
-    let mut failures = Vec::new();
+async fn nested_placement_after_a_source_change_is_refused_for_an_agent() {
     for explicit in [false, true] {
         for change in ["duration", "name", "metadata", "clip-name"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
@@ -74,22 +74,12 @@ async fn nested_placement_holds_implicit_length_and_copied_name_but_not_metadata
             if explicit {
                 params["duration"] = source_duration;
             }
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.place","params":params}]})).await;
-            let required = change == "name" || (!explicit && change == "duration");
-            if required {
-                if !matches!(result, Err(ref e) if e["error"]["code"] == "conflict") {
-                    failures.push(format!(
-                        "explicit={explicit}/{change}: must refuse: {}",
-                        result.as_ref().map(|_| "applied".into()).unwrap_or_else(|e| e["error"].to_string())
-                    ));
-                } else {
-                    assert_conflict(result.as_ref().unwrap_err(), &source.to_string(), "changed");
-                }
-            } else if let Err(e) = result {
-                failures.push(format!("explicit={explicit}/{change}: must apply: {e}"));
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"timeline.place","params":params}]})).await;
+            assert_eq!(error["error"]["code"], "invalid-params", "explicit={explicit}/{change}: {error}");
+            assert!(error["error"]["message"].as_str().is_some_and(|message| message.contains("write it as timeline.place {")), "{error}");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

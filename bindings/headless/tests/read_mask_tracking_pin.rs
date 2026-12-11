@@ -6,8 +6,12 @@ use kition_film_project::ItemId;
 use kition_kit::KitDocument;
 use serde_json::json;
 
+// Masks are the editor's; their premises are asserted on the editor's path (wasm tests
+// `declarations_independent/effects.rs` rows "mask.add" and "mask.track", `masks_compare.rs`
+// `mask_paths_compare_target_effect_mask_defaults_geometry_and_animation`, `effects_compare.rs`
+// `mask_projection_matches_the_committed_source_and_mapping_reading`).
 #[tokio::test(flavor = "multi_thread")]
-async fn implicit_mask_targets_are_independent_of_other_program_clips() {
+async fn adding_a_mask_to_the_selection_is_refused_for_an_agent() {
     for selected_mask in [false, true] {
         let mut doc = FilmDocument::open(FILE, &project(2)).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"].clone();
@@ -27,16 +31,17 @@ async fn implicit_mask_targets_are_independent_of_other_program_clips() {
         }
         let (_, basis) = f.inspect().await;
         f.colleague(&[("clip.rename", json!({"clip":clips[0],"name":"Independent"}))]);
-        f.call("run", json!({"basis":basis,"steps":[{"command":"mask.add","params":{"shape":"polygon"}}]}))
-            .await
-            .unwrap_or_else(|error| panic!("the selected mask/clip is elsewhere: {error}"));
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"mask.add","params":{"shape":"polygon"}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "selected_mask={selected_mask}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("effect.apply {id, effect: {kind"), "{refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "selected_mask={selected_mask}");
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn mask_tracking_holds_source_pixels_and_rate_and_allows_unrelated_names() {
-    let mut failures = Vec::new();
+async fn mask_tracking_is_refused_for_an_agent() {
     for change in ["unchanged", "size", "rate", "name"] {
         let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
         let clip = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["clip"].clone();
@@ -58,22 +63,17 @@ async fn mask_tracking_holds_source_pixels_and_rate_and_allows_unrelated_names()
             });
         }
         let before = std::fs::read(f.file()).unwrap();
-        let answer = f
-            .call(
+        let refused = f
+            .refused(
                 "run",
                 json!({"basis":basis,"steps":[{"command":"mask.track","params":{
                     "clip":clip,"effect":effect,"mask":0,"frames":1,"wait":true
                 }}]}),
             )
             .await;
-        if matches!(change, "size" | "rate") {
-            if !matches!(&answer, Err(error) if error["error"]["code"] == "conflict") || std::fs::read(f.file()).unwrap() != before {
-                failures.push(format!("{change}: consumed source must refuse without writes: {answer:?}"));
-            }
-        } else if let Err(error) = answer {
-            failures.push(format!("{change}: valid control must apply: {error}"));
-        }
+        assert_eq!(refused["error"]["code"], "unknown-command", "{change}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("effect.apply {id, effect: {kind"), "{change}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");
         f.shutdown().await;
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

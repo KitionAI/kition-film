@@ -4,8 +4,12 @@ mod common;
 use common::*;
 use serde_json::json;
 
+/// The targeting toggles are the editor's; their premises are `targeting_compare.rs`'s
+/// (`targeting_paths_compare_defaults_explicit_state_and_missing_lanes`) and that they leave the
+/// saved project unchanged is asserted on the editor's path (wasm `closed_commands_editor_path.rs`
+/// `targeting_toggles_leave_the_saved_file_unchanged`).
 #[tokio::test(flavor = "multi_thread")]
-async fn targeting_commands_guard_the_track_lists_they_consume() {
+async fn targeting_toggles_are_refused_for_an_agent() {
     for command in [
         "timeline.toggleAllVideoTargets",
         "timeline.toggleAllAudioTargets",
@@ -28,14 +32,13 @@ async fn targeting_commands_guard_the_track_lists_they_consume() {
                 f.colleague(&[("timeline.setTrack", json!({"track":track,"muted":true}))]);
             }
             let before = std::fs::read(f.file()).unwrap();
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command}]})).await;
-            if relevant {
-                let error = answer.expect_err("the ordered target identities changed after observation");
-                assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
-            } else {
-                answer.unwrap_or_else(|error| panic!("{command}: unused track content: {error}"));
-            }
-            assert_eq!(std::fs::read(f.file()).unwrap(), before, "editor targeting never changes project content");
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+            assert!(
+                error["error"]["message"].as_str().unwrap_or_default().contains("nothing: the selection and track targets are the editor's"),
+                "{command}: {error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: a refused call leaves the file as it was");
             f.shutdown().await;
         }
     }

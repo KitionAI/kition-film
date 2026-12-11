@@ -1,31 +1,46 @@
 //! Gap navigation snaps the destination to the sequence's current timebase.
 mod common;
 use common::*;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` keeps for an agent instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `step` (one of the editor's commands, as the old test made it, `on` and `at`
+/// included) is refused with `unknown-command` naming the kept way, and the file stays as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value) {
+    let command = step["command"].as_str().unwrap().to_owned();
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+    let kept: String = kept_way(&command).chars().take(40).collect();
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: the refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn gap_navigation_holds_the_frame_rate_that_snaps_its_destination() {
+async fn gap_navigation_after_a_frame_rate_change_is_refused_for_an_agent() {
     for command in ["sequence.goToNextGap", "sequence.goToNextGapInTrack", "sequence.goToPrevGap", "sequence.goToPrevGapInTrack"] {
         let f = Fixture::new(3);
         f.colleague(&[("timeline.move", json!({"moves":[{"clip":v1(&f.inspect().await.0)[1],"time":3*SECOND,"track":"V1"}]}))]);
         let (_, basis) = f.inspect().await;
         f.colleague(&[("sequence.settings", json!({"fps":60}))]);
-        let before = std::fs::read(f.file()).unwrap();
         let params = if command.ends_with("InTrack") { json!({"track":"V1"}) } else { json!({}) };
-        let error = f
-            .refused(
-                "run",
-                json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"time":if command.contains("Prev") {3.5} else {0.0}}}]}),
-            )
-            .await;
-        assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
-        assert_eq!(std::fs::read(f.file()).unwrap(), before);
+        assert_refused_for_an_agent(
+            &f,
+            &basis,
+            json!({"command":command,"params":params,"at":{"time":if command.contains("Prev") {3.5} else {0.0}}}),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn gap_navigation_holds_the_linked_selection_at_its_destination() {
+async fn gap_navigation_after_a_linked_selection_change_is_refused_for_an_agent() {
     use kition_film_project::ClipId;
     for change in ["link", "opacity"] {
         let f = Fixture::new(2);
@@ -53,20 +68,13 @@ async fn gap_navigation_holds_the_linked_selection_at_its_destination() {
         } else {
             f.colleague(&[("effect.setParam", json!({"clip":picture,"effect":"opacity","param":"opacity","value":0.25}))]);
         }
-        let result =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.goToNextGapInTrack","params":{"track":"V1"},"at":{"time":0}}]})).await;
-        if change == "link" {
-            assert!(result.is_err(), "changed destination linked group was accepted: {result:?}");
-            assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-        } else {
-            assert!(result.is_ok(), "unconsumed picture must survive gap navigation: {result:?}");
-        }
+        assert_refused_for_an_agent(&f, &basis, json!({"command":"sequence.goToNextGapInTrack","params":{"track":"V1"},"at":{"time":0}})).await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn enabling_playhead_selection_holds_the_group_it_will_select() {
+async fn enabling_playhead_selection_after_a_group_change_is_refused_for_an_agent() {
     use kition_film_project::ClipId;
     for params in [json!({"on":true}), json!({})] {
         for change in ["link", "opacity"] {
@@ -94,15 +102,7 @@ async fn enabling_playhead_selection_holds_the_group_it_will_select() {
             } else {
                 f.colleague(&[("effect.setParam", json!({"clip":picture,"effect":"opacity","param":"opacity","value":0.25}))]);
             }
-            let result =
-                f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.selectionFollowsPlayhead","params":params,"at":{"time":0}}]})).await;
-            if change == "link" {
-                let error = result.expect_err("enabling selection follow must hold its linked group");
-                assert_eq!(error["error"]["code"], "conflict");
-                assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{error}");
-            } else {
-                assert!(result.is_ok(), "unconsumed picture must survive enabling selection follow: {result:?}");
-            }
+            assert_refused_for_an_agent(&f, &basis, json!({"command":"sequence.selectionFollowsPlayhead","params":params,"at":{"time":0}})).await;
             f.shutdown().await;
         }
     }

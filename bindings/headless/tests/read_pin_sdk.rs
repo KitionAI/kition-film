@@ -5,7 +5,7 @@ use common::*;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_forced_close_omits_document_and_never_saves_over_the_colleague() {
+async fn a_forced_close_is_refused_for_an_agent_and_never_saves_over_the_colleague() {
     for command in ["file.closeProject", "file.closeAllProjects"] {
         for tail in [false, true] {
             let f = Fixture::new(2);
@@ -24,12 +24,12 @@ async fn a_forced_close_omits_document_and_never_saves_over_the_colleague() {
             if !tail {
                 input["basis"] = json!(basis);
             }
-            let answer = f.ok("run", input).await;
-            assert_eq!(answer["closed"], true, "{answer}");
-            assert_eq!(answer["saved"], false, "{answer}");
-            assert!(answer.get("document").is_none(), "{answer}");
-            assert_eq!(answer["notRun"].as_u64().unwrap_or(0), u64::from(tail), "{answer}");
-            assert_eq!(answer["completed"].as_array().unwrap().len(), 1);
+            let error = f.refused("run", input).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "{command}/{tail}: {error}");
+            assert!(
+                error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing: the host opens, saves and closes projects")),
+                "{error}"
+            );
             assert_eq!(std::fs::read(f.file()).unwrap(), bytes);
             f.shutdown().await;
         }
@@ -37,7 +37,7 @@ async fn a_forced_close_omits_document_and_never_saves_over_the_colleague() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn literal_metadata_punctuation_keeps_same_field_protection() {
+async fn literal_metadata_writes_are_refused_for_an_agent() {
     for key in ["flag[id=7]", "a.b", "a/b", "a~b"] {
         for related in [false, true] {
             let f = Fixture::new(1);
@@ -47,16 +47,17 @@ async fn literal_metadata_punctuation_keeps_same_field_protection() {
             let (_, basis) = f.inspect().await;
             f.colleague(&[("metadata.set", json!({"item":item,"field":if related {key} else {"Other"},"value":"Colleague"}))]);
             let bytes = std::fs::read(f.file()).unwrap();
-            let result =
-                f.call("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":item,"field":key,"value":"Agent"}}]})).await;
-            if related {
-                let error = result.expect_err("an exact literal key changed");
-                assert_eq!(error["error"]["code"], "conflict", "{key}: {error}");
-                assert!(error["conflicts"].as_array().unwrap().iter().any(|item| item["reason"] == "changed"));
-                assert_eq!(std::fs::read(f.file()).unwrap(), bytes);
-            } else {
-                result.unwrap_or_else(|error| panic!("{key}: {error}"));
-            }
+            let error = f
+                .refused("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":item,"field":key,"value":"Agent"}}]}))
+                .await;
+            assert_eq!(error["error"]["code"], "unknown-command", "{key}/{related}: {error}");
+            assert!(
+                error["error"]["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("use nothing: media files, proxies and links are the person's")),
+                "{error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), bytes);
             f.shutdown().await;
         }
     }
@@ -67,12 +68,15 @@ async fn track_renumbering_guards_observed_names_and_rebases_a_distant_append() 
     for rename in [true, false] {
         let f = Fixture::new(2);
         let (_, basis) = f.inspect().await;
+        let (sequence, v1) = (f.read().await.0["sequences"][0]["id"].clone(), f.track("V1").await);
         if rename {
             f.colleague(&[("timeline.setTrack", json!({"track":"V2","name":"Colleague"}))]);
         } else {
             f.colleague(&[("sequence.addTracks", json!({"video":1,"videoAfter":3}))]);
         }
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.addTracks","params":{"video":1,"videoAfter":1}}]})).await;
+        let answer = f
+            .call("run", json!({"basis":basis,"steps":[{"command":"sequence.addTracks","params":{"sequence":sequence,"kind":"video","before":v1}}]}))
+            .await;
         if rename {
             let error = answer.expect_err("renumbering reads the previously observed name");
             assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{error}");
@@ -91,14 +95,17 @@ async fn track_names_keep_intermediate_colleague_assignments_separate_from_our_o
         let f = Fixture::new(2);
         let (q, basis) = f.inspect().await;
         let original = q["video"][1]["name"].clone();
+        let (sequence, v1, v2) = (f.read().await.0["sequences"][0]["id"].clone(), f.track("V1").await, f.track("V2").await);
         if colleague {
             f.colleague(&[("timeline.setTrack", json!({"track":"V2","name":"Temporary"}))]);
             let _ = f.inspect().await;
             f.colleague(&[("timeline.setTrack", json!({"track":"V2","name":original}))]);
         } else {
-            f.ok("run", json!({"steps":[{"command":"timeline.setTrack","params":{"track":"V2","name":"Our assignment"}}]})).await;
+            f.ok("run", json!({"steps":[{"command":"timeline.setTrack","params":{"ids":[v2],"name":"Our assignment"}}]})).await;
         }
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.addTracks","params":{"video":1,"videoAfter":1}}]})).await;
+        let answer = f
+            .call("run", json!({"basis":basis,"steps":[{"command":"sequence.addTracks","params":{"sequence":sequence,"kind":"video","before":v1}}]}))
+            .await;
         if colleague {
             let error = answer.expect_err("restoring a name does not erase the colleague's assignment");
             assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{error}");

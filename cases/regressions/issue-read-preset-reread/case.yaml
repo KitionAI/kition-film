@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-read-preset-reread
 feature: film.agent.premises
-intent: An unrelated file refresh preserves the named user preset instead of silently using a shadowed built-in, while a changed retiming input refuses.
+intent: An agent's preset.apply after a file refresh is refused naming the kept way and leaves the file unchanged; that a file reread keeps the named user preset instead of the built-in of its name stays asserted on the editor's path by closed_commands_editor_path_sequences.rs a_session_user_preset_survives_a_file_reread_and_wins_over_the_built_in_of_its_name.
 layer: gate
 dimension: ai
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_presets, filter: preset_library_survives_unrelated_file_refresh }
+  - cargo-test: { package: kition-film, test: read_presets, filter: preset_apply_after_a_file_refresh_is_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

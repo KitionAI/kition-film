@@ -6,7 +6,7 @@ use kition_kit::KitDocument;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn caption_routes_refuse_changed_inputs_and_allow_unrelated_sequence_names() {
+async fn caption_routes_are_refused_for_an_agent() {
     for command in ["caption.next", "caption.goTo", "caption.showActiveOnly"] {
         for related in [false, true] {
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
@@ -29,22 +29,21 @@ async fn caption_routes_refuse_changed_inputs_and_allow_unrelated_sequence_names
                 _ => json!({}),
             };
             let before = std::fs::read(f.file()).unwrap();
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-            if related {
-                let error = answer.expect_err("the observed caption input changed");
-                assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
-                assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}");
-                assert!(!f.workspace.path().join("Output.srt").exists());
-            } else {
-                answer.unwrap_or_else(|error| panic!("{command}: a sequence name is independent: {error}"));
-            }
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "{command}/related={related}: {error}");
+            assert!(
+                error["error"]["message"].as_str().unwrap_or_default().contains("nothing: the editor's caption view"),
+                "{command}/related={related}: {error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}/related={related}");
+            assert!(!f.workspace.path().join("Output.srt").exists());
             f.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn caption_navigation_holds_frame_snapping_and_following_selection_geometry() {
+async fn caption_navigation_is_refused_for_an_agent() {
     for command in ["caption.next", "caption.previous", "caption.goTo"] {
         for geometry in [false, true] {
             if geometry && command == "caption.goTo" {
@@ -81,7 +80,11 @@ async fn caption_navigation_holds_frame_snapping_and_following_selection_geometr
                     json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"time":if command=="caption.previous" {1.5} else {0.0}}}]}),
                 )
                 .await;
-            assert_eq!(error["error"]["code"], "conflict", "{command}/geometry={geometry}: {error}");
+            assert_eq!(error["error"]["code"], "unknown-command", "{command}/geometry={geometry}: {error}");
+            assert!(
+                error["error"]["message"].as_str().unwrap_or_default().contains("nothing: the editor's caption view"),
+                "{command}/geometry={geometry}: {error}"
+            );
             assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }

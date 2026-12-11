@@ -1,10 +1,28 @@
 //! Navigation results depend on the observed timebase and geometry.
 mod common;
 use common::*;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What an agent uses instead of the editor's `command` (`agent.editorOnly` in `kit.json`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// An agent's `film_run` of `input` is refused with `code`, the refusal names `instead` (its first
+/// 40 characters are enough), and the file is as it was. The refusal, as the agent receives it.
+async fn assert_refused_to_the_agent(f: &Fixture, input: Value, code: &str, instead: &str) -> Value {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], code, "{refused}");
+    let instead: String = instead.chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&instead), "{instead}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "the refused call changed the file");
+    refused
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn following_navigation_preserves_the_lane_order_used_by_implicit_recipients() {
+async fn following_navigation_is_refused_for_an_agent() {
     for reordered in [false, true] {
         let f = Fixture::new(1);
         let item = f.colleague(&[("item.newColorMatte", json!({"duration":{"seconds": 1}}))])[0]["item"].clone();
@@ -21,45 +39,30 @@ async fn following_navigation_preserves_the_lane_order_used_by_implicit_recipien
             .await
             .unwrap();
         f.kits.save(kition_kits::Caller::User, view.kit_id, &view.document_id).await.unwrap();
-        let (seen, basis) = f.inspect().await;
+        let (_, basis) = f.inspect().await;
         if reordered {
             rewrite(&f.file(), |project| {
                 let sequence = project.sequences().next().unwrap().id;
                 project.sequence_mut(sequence).unwrap().video_tracks.swap(0, 1);
             });
         }
-        let before = std::fs::read(f.file()).unwrap();
-        let result = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[
-                    {"command":"playhead.set","params":{"time":0}},
-                    {"command":"clip.rename","params":{"name":"First observed recipient"}}
-                ]}),
-            )
-            .await;
-        if reordered {
-            assert!(result.is_err(), "changed selection order accepted: {result:?}");
-            assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-            assert_eq!(std::fs::read(f.file()).unwrap(), before);
-        } else {
-            result.unwrap();
-            let project = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
-            assert_eq!(
-                project.sequences().find_map(|item| project
-                    .sequence(item.id)?
-                    .find_item(kition_film_project::ClipId(v1(&seen)[0]))
-                    .map(|(_, clip)| clip.name.as_str())),
-                Some("First observed recipient")
-            );
-        }
+        // The run's first step moves the editor's playhead.
+        assert_refused_to_the_agent(
+            &f,
+            json!({"basis":basis,"steps":[
+                {"command":"playhead.set","params":{"time":0}},
+                {"command":"clip.rename","params":{"name":"First observed recipient"}}
+            ]}),
+            "unknown-command",
+            &kept_way("playhead.set"),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn navigation_retains_timebase_and_sequence_geometry() {
-    let mut missing = Vec::new();
+async fn navigation_after_timebase_and_geometry_changes_is_refused_for_an_agent() {
     for (command, params, changed) in [
         ("playhead.step", json!({"frames":1}), "rate"),
         ("playhead.end", json!({}), "duration"),
@@ -86,22 +89,19 @@ async fn navigation_retains_timebase_and_sequence_geometry() {
             "membership" => f.colleague(&[("edit.delete", json!({"clips":[v1(&seen)[1]]}))]),
             _ => f.colleague(&[("item.newColorMatte", json!({"duration":{"seconds": 1}}))]),
         };
-        let before = std::fs::read(f.file()).unwrap();
-        let result = f
-            .call("run", json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"time":if changed == "start" {2.5} else {0.0}}}]}))
-            .await;
-        match result {
-            Err(error) => assert_eq!(error["error"]["code"], "conflict", "{command}: {error}"),
-            Ok(_) => missing.push(command),
-        }
-        assert_eq!(std::fs::read(f.file()).unwrap(), before);
+        assert_refused_to_the_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"time":if changed == "start" {2.5} else {0.0}}}]}),
+            "unknown-command",
+            &kept_way(command),
+        )
+        .await;
         f.shutdown().await;
     }
-    assert!(missing.is_empty(), "changed navigation inputs were accepted: {missing:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn navigation_allows_unconsumed_looks_and_unselected_track_geometry() {
+async fn navigation_after_unconsumed_changes_is_refused_for_an_agent() {
     for command in ["playhead.step", "playhead.end", "playhead.nextEdit", "edit.selectAll", "project.selectAll"] {
         let f = Fixture::new(2);
         let (seen, _) = f.inspect().await;
@@ -110,7 +110,8 @@ async fn navigation_allows_unconsumed_looks_and_unselected_track_geometry() {
         let (_, basis) = f.inspect().await;
         f.colleague(&[("effect.setParam", json!({"clip":clip,"effect":"opacity","param":"opacity","value":0.25}))]);
         let params = if command == "playhead.step" { json!({"frames":1}) } else { json!({}) };
-        f.ok("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
+        assert_refused_to_the_agent(&f, json!({"basis":basis,"steps":[{"command":command,"params":params}]}), "unknown-command", &kept_way(command))
+            .await;
         f.shutdown().await;
     }
     let f = Fixture::new(2);
@@ -119,23 +120,23 @@ async fn navigation_allows_unconsumed_looks_and_unselected_track_geometry() {
     f.colleague(&[("timeline.setTargeting", json!({"track":"V2","targeted":false}))]);
     let (_, basis) = f.inspect().await;
     f.colleague(&[("timeline.move", json!({"moves":[{"clip":distant,"time":3*SECOND,"track":"V2"}]}))]);
-    let answer = f
-        .ok(
-            "run",
-            json!({"basis":basis,"steps":[
-                {"command":"timeline.setTargeting","params":{"track":"V2","targeted":false}},
-                {"command":"playhead.nextEdit"}
-            ]}),
-        )
-        .await;
+    let answer = assert_refused_to_the_agent(
+        &f,
+        json!({"basis":basis,"steps":[
+            {"command":"timeline.setTargeting","params":{"track":"V2","targeted":false}},
+            {"command":"playhead.nextEdit"}
+        ]}),
+        "unknown-command",
+        &kept_way("timeline.setTargeting"),
+    )
+    .await;
     assert!(!answer.to_string().contains("PremiseFact"), "private facts leaked: {answer}");
     assert!(!answer.to_string().contains("fact:"), "private fact ids leaked: {answer}");
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn marker_and_source_navigation_retain_their_destination_inputs() {
-    let mut missing = Vec::new();
+async fn marker_and_source_navigation_are_refused_for_an_agent() {
     for (command, source) in
         [("marker.goToIn", false), ("marker.goToOut", false), ("marker.goNext", false), ("source.setPlayhead", true), ("marker.goToOut", true)]
     {
@@ -158,7 +159,6 @@ async fn marker_and_source_navigation_retain_their_destination_inputs() {
                 f.colleague(&[("sequence.settings", json!({"fps":30}))]);
             }
         }
-        let before = std::fs::read(f.file()).unwrap();
         let params = if source && command != "source.setPlayhead" {
             json!({"target":"source"})
         } else if source {
@@ -171,19 +171,15 @@ async fn marker_and_source_navigation_retain_their_destination_inputs() {
             steps.push(json!({"command":"source.open","params":{"item":item}}));
         }
         steps.push(json!({"command":command,"params":params}));
-        match f.call("run", json!({"basis":basis,"steps":steps})).await {
-            Err(error) => assert_eq!(error["error"]["code"], "conflict", "{command}/source={source}: {error}"),
-            Ok(_) => missing.push((command, source)),
-        }
-        assert_eq!(std::fs::read(f.file()).unwrap(), before);
+        // The run's first step is refused: the Source monitor's, or the navigation itself.
+        let first = if source { "source.open" } else { command };
+        assert_refused_to_the_agent(&f, json!({"basis":basis,"steps":steps}), "unknown-command", &kept_way(first)).await;
         f.shutdown().await;
     }
-    assert!(missing.is_empty(), "changed navigation destinations were accepted: {missing:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn source_marker_routes_retain_bounds_and_destination_timebases() {
-    let mut missing = Vec::new();
+async fn source_marker_routes_are_refused_for_an_agent() {
     for command in ["marker.goNext", "marker.goPrev", "marker.add", "marker.edit"] {
         let f = Fixture::new(2);
         let (seen, _) = f.inspect().await;
@@ -208,28 +204,20 @@ async fn source_marker_routes_retain_bounds_and_destination_timebases() {
             steps.push(json!({"command":"source.setPlayhead","params":{"time":SECOND*3/2}}));
         }
         steps.push(json!({"command":command,"params":params}));
-        match f.call("run", json!({"basis":basis,"steps":steps})).await {
-            Err(error) => assert_eq!(error["error"]["code"], "conflict", "{command}: {error}"),
-            Ok(_) => missing.push(command),
-        }
+        // The run's first step, opening the Source monitor, is refused.
+        assert_refused_to_the_agent(&f, json!({"basis":basis,"steps":steps}), "unknown-command", &kept_way("source.open")).await;
         f.shutdown().await;
     }
-    assert!(missing.is_empty(), "changed Source marker inputs were accepted: {missing:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn marking_clip_and_selection_preserves_same_field_protection() {
-    let mut missing = Vec::new();
+async fn marking_clip_and_selection_are_refused_for_an_agent() {
     for command in ["marker.markClip", "marker.markSelection"] {
         let f = Fixture::new(2);
         let (seen, basis) = f.inspect().await;
         f.colleague(&[("marker.markIn", json!({"time":SECOND/2}))]);
         let step = if command == "marker.markSelection" { json!({"command":command,"on":[v1(&seen)[0]]}) } else { json!({"command":command}) };
-        match f.call("run", json!({"basis":basis,"steps":[step]})).await {
-            Err(error) => assert_eq!(error["error"]["code"], "conflict", "{command}: {error}"),
-            Ok(_) => missing.push(command),
-        }
+        assert_refused_to_the_agent(&f, json!({"basis":basis,"steps":[step]}), "unknown-command", &kept_way(command)).await;
         f.shutdown().await;
     }
-    assert!(missing.is_empty(), "changed assigned marks were accepted: {missing:?}");
 }

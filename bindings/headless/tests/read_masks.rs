@@ -5,9 +5,12 @@ use common::*;
 use kition_film_project::ItemId;
 use serde_json::json;
 
+// Masks are the editor's; their premises are asserted on the editor's path (wasm tests
+// `declarations_independent/effects.rs` rows "mask.add" and "mask.moveVertex", `masks_compare.rs`
+// `mask_paths_compare_target_effect_mask_defaults_geometry_and_animation`, `effects_compare.rs`
+// `mask_projection_matches_the_committed_source_and_mapping_reading`).
 #[tokio::test(flavor = "multi_thread")]
-async fn mask_geometry_holds_dimensions_and_allows_unrelated_names_and_metadata() {
-    let mut failures = Vec::new();
+async fn adding_a_mask_after_a_size_or_name_change_is_refused_for_an_agent() {
     for change in ["source-size", "sequence-size", "source-metadata", "clip-name"] {
         let f = Fixture::new(4);
         // This branch uses the fitting ratio: render/src/lib.rs::motion_matrix.
@@ -33,21 +36,17 @@ async fn mask_geometry_holds_dimensions_and_allows_unrelated_names_and_metadata(
                 }
             });
         }
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"mask.add","params":{"clip":clip,"shape":"ellipse"}}]})).await;
-        if change.ends_with("size") {
-            if !matches!(answer, Err(ref error) if error["error"]["code"] == "conflict") {
-                failures.push(format!("{change}: must refuse: {answer:?}"));
-            }
-        } else if let Err(error) = answer {
-            failures.push(format!("{change}: must apply: {error}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"mask.add","params":{"clip":clip,"shape":"ellipse"}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "{change}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("effect.apply {id, effect: {kind"), "{change}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");
         f.shutdown().await;
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn resolved_mask_mapping_ignores_sequence_size_until_fitting_is_enabled() {
+async fn mask_writes_after_a_sequence_resize_are_refused_for_an_agent() {
     // masks.rs::add and edit_mask -> frame_to_clip -> motion_matrix: sequence
     // width/height enter the matrix only via default position or fitting. Placement
     // resolved position/anchor, so fitting is the only live dependency here.
@@ -67,13 +66,11 @@ async fn resolved_mask_mapping_ignores_sequence_size_until_fitting_is_enabled() 
             f.colleague(&[("sequence.settings", json!({"width":640,"height":360}))]);
             let params =
                 if command == "mask.add" { json!({"clip":clip,"shape":"ellipse"}) } else { json!({"clip":clip,"mask":0,"vertex":0,"to":[80,45]}) };
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-            if fitting {
-                let error = result.expect_err("the fitting ratio changed");
-                assert_eq!(error["error"]["code"], "conflict", "{error}");
-            } else {
-                result.unwrap_or_else(|e| panic!("resolved mapping does not consume sequence size ({command}): {e}"));
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
+            assert_eq!(refused["error"]["code"], "unknown-command", "{command}/fitting={fitting}: {refused}");
+            assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("effect.apply {id, effect: {kind"), "{command}: {refused}");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}/fitting={fitting}");
             f.shutdown().await;
         }
     }

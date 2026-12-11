@@ -7,8 +7,12 @@ use kition_film_project::{ClipId, ItemId, Track, TrackId, TrackKind};
 use kition_kit::KitDocument;
 use serde_json::json;
 
+/// `clip.link`, `clip.group`, `clip.ungroup` and `clip.scaleToFrameSize` are the editor's; their
+/// premises are `clip_fields_compare.rs`'s (`core_field_paths_compare_selection_and_explicit_link_operands`),
+/// and what group/ungroup write is asserted on the editor's path (wasm
+/// `closed_commands_editor_path.rs` `grouping_a_clip_sets_its_group_and_ungrouping_clears_it`).
 #[tokio::test(flavor = "multi_thread")]
-async fn core_field_patches_keep_sequence_scope_and_allow_lane_moves() {
+async fn core_field_patches_are_refused_for_an_agent() {
     for command in ["clip.link", "clip.group", "clip.ungroup", "clip.scaleToFrameSize"] {
         for change in ["none", "video", "audio", "sequence"] {
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
@@ -32,29 +36,21 @@ async fn core_field_patches_keep_sequence_scope_and_allow_lane_moves() {
                     }
                 });
             }
-            let reply = f.call("run", json!({"basis":basis,"steps":[{"command":command,"on":[clip.0],"params":{}}]})).await;
-            if change == "sequence" {
-                let error = reply.expect_err(&format!("{command}: a departed recipient must be refused"));
-                assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
-                assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["id"] == clip.0), "{command}: {error}");
-            } else {
-                assert!(reply.is_ok(), "{command}/{change}: {reply:?}");
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let (_, target) = saved.project.sequence(sequence).unwrap().find_item(clip).unwrap();
-                match command {
-                    "clip.link" => assert!(target.link.is_some()),
-                    "clip.group" => assert!(target.group.is_some()),
-                    "clip.ungroup" => assert!(target.group.is_none()),
-                    _ => assert!(target.scale_to_frame),
-                }
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"on":[clip.0],"params":{}}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "{command}/{change}: {error}");
+            assert!(
+                error["error"]["message"].as_str().unwrap_or_default().contains("nothing in the agent's set: clip.set {ids"),
+                "{command}/{change}: {error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}/{change}: a refused call leaves the file as it was");
             f.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn explicit_unlinked_selection_does_not_require_sequence_ownership() {
+async fn explicit_unlinked_selection_is_refused_for_an_agent() {
     let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
     let sequence = ItemId(doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap());
     let other = ItemId(doc.execute("sequence.new", json!({"name":"Other"})).unwrap()["sequence"].as_u64().unwrap());
@@ -66,7 +62,10 @@ async fn explicit_unlinked_selection_does_not_require_sequence_ownership() {
         let item = p.sequence_mut(sequence).unwrap().video_tracks[0].items.remove(0);
         p.sequence_mut(other).unwrap().video_tracks[0].items.push(item);
     });
-    let reply = f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.select","params":{"clips":[clip],"linked":false}}]})).await;
-    assert!(reply.is_ok(), "an unlinked selection does not consume ownership: {reply:?}");
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"timeline.select","params":{"clips":[clip],"linked":false}}]})).await;
+    assert_eq!(error["error"]["code"], "unknown-command", "{error}");
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains("nothing: the selection and track targets are the editor's"), "{error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before);
     f.shutdown().await;
 }

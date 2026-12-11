@@ -3,10 +3,11 @@ mod common;
 use common::*;
 use serde_json::json;
 
+// The keyboard moves are the editor's; their premises are asserted on the editor's path (wasm
+// tests `declarations_independent/media.rs` rows "timeline.nudge*", `moves_compare.rs`
+// `keyboard_moves_compare_every_direction_links_boundaries_and_destination_overwrites`).
 #[tokio::test(flavor = "multi_thread")]
-async fn keyboard_moves_retain_geometry_timebase_and_destination_material() {
-    let mut missing = Vec::new();
-    let mut false_refusals = Vec::new();
+async fn keyboard_moves_are_refused_for_an_agent() {
     for command in
         ["timeline.nudgeLeft", "timeline.nudgeRight", "timeline.nudgeLeft5", "timeline.nudgeRight5", "timeline.nudgeUp", "timeline.nudgeDown"]
     {
@@ -45,27 +46,15 @@ async fn keyboard_moves_retain_geometry_timebase_and_destination_material() {
                     f.colleague(&[opacity(selected, 0.42)]);
                 }
             }
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"on":[selected],"at":{"time":0.0}}]})).await;
-            if change == "appearance" {
-                if result.is_err() {
-                    false_refusals.push(command);
-                }
-            } else {
-                match result {
-                    Err(error) => {
-                        assert_eq!(error["error"]["code"], "conflict", "{command}/{change}: {error}");
-                        if change == "position" && !vertical {
-                            assert_conflict(&error, &selected.to_string(), "changed");
-                        }
-                    }
-                    Ok(_) => missing.push((command, change)),
-                }
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"on":[selected],"at":{"time":0.0}}]})).await;
+            assert_eq!(refused["error"]["code"], "unknown-command", "{command}/{change}: {refused}");
+            assert!(
+                refused["error"]["message"].as_str().unwrap_or_default().contains("timeline.move {moves: [{id, track?, start}]}"),
+                "{command}/{change}: {refused}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}/{change}");
             f.shutdown().await;
         }
     }
-    assert!(
-        missing.is_empty() && false_refusals.is_empty(),
-        "changed keyboard-move inputs accepted: {missing:?}; unused appearances refused: {false_refusals:?}"
-    );
 }

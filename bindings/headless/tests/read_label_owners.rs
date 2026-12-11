@@ -66,20 +66,33 @@ async fn field_pairs(commands: &[&str], explicit: bool) {
                     }
                 });
             }
-            let step = if command == "clip.rename" {
-                json!({"command":command,"params":{"clip":clip.0,"name":"Agent"}})
-            } else if command == "clip.enable" {
-                json!({"command":command,"params":{"clips":[clip.0]}})
-            } else if !explicit {
+            // The agent writes each field with `clip.set` on the clip's id; the selection-based
+            // spellings are the editor's.
+            let step = if !explicit {
                 json!({"command":command,"params":if command == "edit.label" {json!({"label":"violet"})} else {json!({})}})
-            } else if command == "edit.label" {
-                json!({"command":command,"on":[clip.0],"params":{"label":"violet"}})
+            } else if command == "clip.rename" {
+                json!({"command":"clip.set","params":{"ids":[clip_id(clip.0)],"name":"Agent"}})
+            } else if command == "clip.enable" {
+                json!({"command":"clip.set","params":{"ids":[clip_id(clip.0)],"enabled":false}})
             } else {
-                json!({"command":command,"params":{"clips":[clip.0]}})
+                json!({"command":"clip.set","params":{"ids":[clip_id(clip.0)],"label":if command.ends_with(".blue") {"blue"} else {"violet"}}})
             };
+            let before = std::fs::read(f.file()).unwrap();
             let result = f.call("run", json!({"basis":basis,"steps":[step]})).await;
             let name = format!("{command}/explicit={explicit}/{change}");
-            if matches!(change, "sequence" | "track-sequence" | "label") {
+            if !explicit {
+                // `edit.label` and its colour commands are the editor's; their premises are
+                // asserted on the editor's path (wasm tests `declarations_independent/core.rs` row
+                // "edit.label", `labels_compare.rs`
+                // `label_paths_compare_all_target_presence_and_selection_combinations`).
+                let refused = result.as_ref().expect_err(&name);
+                assert_eq!(refused["error"]["code"], "unknown-command", "{name}: {refused}");
+                assert!(
+                    refused["error"]["message"].as_str().unwrap_or_default().contains("clip.set {ids, name?, enabled?, label?"),
+                    "{name}: {refused}"
+                );
+                assert_eq!(std::fs::read(f.file()).unwrap(), before, "{name}");
+            } else if matches!(change, "sequence" | "track-sequence" | "label") {
                 if !result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") {
                     failures.push(format!(
                         "{name}: required conflict, got {}",
@@ -119,8 +132,7 @@ async fn explicit_field_patches_keep_sequence_scope_and_allow_track_moves() {
     field_pairs(&["edit.label", "edit.label.violet", "edit.label.blue", "clip.rename", "clip.enable"], true).await;
 }
 
-// The observed implicit selection remains attached to the live session on reread.
 #[tokio::test(flavor = "multi_thread")]
-async fn implicit_label_selection_survives_file_refresh() {
+async fn labelling_the_selection_is_refused_for_an_agent() {
     field_pairs(&["edit.label", "edit.label.violet", "edit.label.blue"], false).await;
 }

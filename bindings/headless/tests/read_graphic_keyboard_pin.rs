@@ -3,10 +3,28 @@ mod common;
 use common::*;
 use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` keeps for an agent instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `step` (one of the editor's commands, as the old test made it, `on` and `at`
+/// included) is refused with `unknown-command` naming the kept way, and the file stays as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value) {
+    let command = step["command"].as_str().unwrap().to_owned();
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+    let kept: String = kept_way(&command).chars().take(40).collect();
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: the refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn mixed_selection_nudges_hold_each_motion_position_and_allow_unrelated_opacity() {
+async fn mixed_selection_nudges_after_a_motion_or_opacity_change_are_refused_for_an_agent() {
     for command in ["graphics.nudgeRight", "graphics.nudgeDown5"] {
         for changed_position in [false, true] {
             let mut doc = FilmDocument::open(FILE, &project(2)).unwrap();
@@ -22,22 +40,14 @@ async fn mixed_selection_nudges_hold_each_motion_position_and_allow_unrelated_op
                     json!({"clip":clip,"effect":"opacity","param":"opacity","value":0.25})
                 },
             )]);
-            let before = std::fs::read(f.file()).unwrap();
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"on":[graphic,clip]}]})).await;
-            if changed_position {
-                let error = result.expect_err("the nudge reads and assigns each selected Motion position");
-                assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
-                assert_eq!(std::fs::read(f.file()).unwrap(), before);
-            } else {
-                result.unwrap_or_else(|error| panic!("{command}: Opacity is independent: {error}"));
-            }
+            assert_refused_for_an_agent(&f, &basis, json!({"command":command,"on":[graphic,clip]})).await;
             f.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn text_layer_creation_holds_graphics_defaults() {
+async fn text_layer_creation_after_a_graphics_default_change_is_refused_for_an_agent() {
     for command in ["graphics.newText", "graphics.newVerticalText"] {
         let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
         let graphic = doc.execute("graphics.newText", json!({"newClip":true,"text":"Graphic","track":1,"time":0})).unwrap()["clip"].clone();
@@ -54,16 +64,13 @@ async fn text_layer_creation_holds_graphics_defaults() {
             )
             .await
             .unwrap();
-        let before = std::fs::read(f.file()).unwrap();
-        let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":{"clip":graphic,"text":"Assigned text"}}]})).await;
-        assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
-        assert_eq!(std::fs::read(f.file()).unwrap(), before);
+        assert_refused_for_an_agent(&f, &basis, json!({"command":command,"params":{"clip":graphic,"text":"Assigned text"}})).await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn motion_nudge_holds_the_lane_kind_of_skipped_audio_clips() {
+async fn motion_nudge_after_an_audio_clip_moved_to_video_is_refused_for_an_agent() {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
     let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
     doc.execute("timeline.place", json!({"item":source,"track":"V1","audioTrack":"A1","time":0})).unwrap();
@@ -79,15 +86,12 @@ async fn motion_nudge_holds_the_lane_kind_of_skipped_audio_clips() {
         let clip = q.audio_tracks[0].items.remove(0);
         q.video_tracks[1].items.push(clip);
     });
-    let before = std::fs::read(f.file()).unwrap();
-    let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"graphics.nudgeRight","on":[video.0,audio.0]}]})).await;
-    assert_eq!(error["error"]["code"], "conflict", "{error}");
-    assert_eq!(std::fs::read(f.file()).unwrap(), before);
+    assert_refused_for_an_agent(&f, &basis, json!({"command":"graphics.nudgeRight","on":[video.0,audio.0]})).await;
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn motion_nudge_retains_video_recipients_that_moved_to_audio() {
+async fn motion_nudge_after_a_video_clip_moved_to_audio_is_refused_for_an_agent() {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
     let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
     let first = doc.execute("timeline.place", json!({"item":source,"track":"V1","audioTrack":"A1","time":0})).unwrap()["clips"][0].clone();
@@ -101,9 +105,6 @@ async fn motion_nudge_retains_video_recipients_that_moved_to_audio() {
         clip.start.0 = 3 * SECOND;
         q.audio_tracks[0].items.push(clip);
     });
-    let before = std::fs::read(f.file()).unwrap();
-    let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"graphics.nudgeRight","on":[first,second]}]})).await;
-    assert_eq!(error["error"]["code"], "conflict", "{error}");
-    assert_eq!(std::fs::read(f.file()).unwrap(), before);
+    assert_refused_for_an_agent(&f, &basis, json!({"command":"graphics.nudgeRight","on":[first,second]})).await;
     f.shutdown().await;
 }

@@ -18,8 +18,11 @@ fn change_split(marks: &mut SplitMarks, channel: &str, side: &str, value: i64) {
     }
 }
 
+// The split marks are the editor's; their premises are asserted on the editor's path (wasm tests
+// `declarations_independent/sequences.rs` rows "marker.markSplit*", `marks_compare.rs`
+// `mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides`).
 #[tokio::test(flavor = "multi_thread")]
-async fn split_points_hold_the_assigned_side_and_opposite_eligibility_but_not_the_other_channel() {
+async fn split_points_are_refused_for_an_agent() {
     for command in SPLIT_COMMANDS {
         for change in ["assigned", "opposite", "other-channel"] {
             let f = Fixture::new(6);
@@ -47,19 +50,21 @@ async fn split_points_hold_the_assigned_side_and_opposite_eligibility_but_not_th
                     _ => panic!("test change"),
                 }
             });
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"time":2*SECOND}}]})).await;
-            if change == "other-channel" {
-                answer.unwrap_or_else(|error| panic!("{command}/{change}: {error}"));
-            } else {
-                assert_eq!(answer.expect_err(&format!("{command}/{change}"))["error"]["code"], "conflict");
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":{"time":2*SECOND}}]})).await;
+            assert_eq!(refused["error"]["code"], "unknown-command", "{command}/{change}: {refused}");
+            assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("timeline.razor {id, time} cuts"), "{command}: {refused}");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}/{change}");
             f.shutdown().await;
         }
     }
 }
 
+// A marker over the In/Out range is the editor's; its premises are asserted on the editor's path
+// (wasm tests `declarations_independent/sequences.rs` row "marker.addRangeInOut",
+// `marker_writes_compare.rs` `program_marker_writes_compare_times_ranges_presence_and_assignment_inputs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_range_marker_holds_its_in_out_and_rate_but_not_existing_marker_text() {
+async fn a_range_marker_from_in_out_is_refused_for_an_agent() {
     for change in ["in", "out", "rate", "marker-text"] {
         let f = Fixture::new(6);
         let marker = f.colleague(&[
@@ -77,30 +82,29 @@ async fn a_range_marker_holds_its_in_out_and_rate_but_not_existing_marker_text()
             "marker-text" => ("marker.edit", json!({"marker":marker,"comment":"unrelated"})),
             _ => panic!("test change"),
         }]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"marker.addRangeInOut","params":{"name":"mine"}}]})).await;
-        if change == "marker-text" {
-            answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-        } else {
-            assert_eq!(answer.expect_err(change)["error"]["code"], "conflict");
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"marker.addRangeInOut","params":{"name":"mine"}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "{change}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("marker.add {sequence, start, duration?"), "{change}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");
         f.shutdown().await;
     }
 }
 
+// See `a_range_marker_from_in_out_is_refused_for_an_agent` for the editor-path tests.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_range_marker_holds_the_marked_material_and_allows_material_at_the_playhead_outside_it() {
+async fn a_range_marker_after_marked_material_changed_is_refused_for_an_agent() {
     for in_range in [true, false] {
         let f = Fixture::new(6);
         f.colleague(&[("marker.markIn", json!({"time":SECOND})), ("marker.markOut", json!({"time":3*SECOND}))]);
         let (sequence, basis) = f.inspect().await;
         let clips = v1(&sequence);
         f.colleague(&[("clip.enable", json!({"clips":[clips[if in_range {2} else {0}]]}))]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"marker.addRangeInOut","params":{"name":"mine"}}]})).await;
-        if in_range {
-            assert_eq!(answer.expect_err("changed material under marked range")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("material outside the marked range: {error}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"marker.addRangeInOut","params":{"name":"mine"}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "in_range={in_range}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("marker.add {sequence, start, duration?"), "{refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "in_range={in_range}");
         f.shutdown().await;
     }
 }
@@ -123,8 +127,9 @@ fn source_split_points_hold_the_source_item_not_the_program_sequence() {
     }
 }
 
+// See `a_range_marker_from_in_out_is_refused_for_an_agent` for the editor-path tests.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_stored_marked_range_replays_its_membership() {
+async fn a_range_marker_after_a_member_moved_is_refused_for_an_agent() {
     use kition_film_project::ClipId;
     for in_range in [true, false] {
         let f = Fixture::new(6);
@@ -138,12 +143,11 @@ async fn a_stored_marked_range_replays_its_membership() {
                 track.items.sort_by_key(|clip| clip.start);
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"marker.addRangeInOut","params":{"name":"mine"}}]})).await;
-        if in_range {
-            assert_eq!(answer.expect_err("range member moved away")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("move outside marked range: {error}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"marker.addRangeInOut","params":{"name":"mine"}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "in_range={in_range}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("marker.add {sequence, start, duration?"), "{refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "in_range={in_range}");
         f.shutdown().await;
     }
 }

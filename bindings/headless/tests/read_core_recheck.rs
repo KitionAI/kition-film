@@ -6,7 +6,7 @@ use kition_film_project::{ClipId, ItemId};
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn replacing_the_project_holds_its_contents_and_allows_a_format_only_rewrite() {
+async fn replacing_the_project_is_refused_for_an_agent() {
     for command in ["file.newProject", "file.openDemoProject"] {
         for related in [true, false] {
             let f = Fixture::new(2);
@@ -18,38 +18,42 @@ async fn replacing_the_project_holds_its_contents_and_allows_a_format_only_rewri
                 bytes.push(b'\n');
                 std::fs::write(f.file(), bytes).unwrap();
             }
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{}}]})).await;
-            if related {
-                assert_eq!(answer.expect_err("replacement assigns all project contents")["error"]["code"], "conflict", "{command}");
-            } else {
-                answer.unwrap_or_else(|e| panic!("a format-only save preserves every assigned fact ({command}): {e}"));
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":{}}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "{command}/related={related}: {error}");
+            assert!(
+                error["error"]["message"].as_str().unwrap_or_default().contains("nothing: the host opens, saves and closes projects"),
+                "{command}/related={related}: {error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}/related={related}");
             f.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn offline_file_defaults_hold_inherited_size_and_explicit_size_does_not() {
+async fn offline_files_are_refused_for_an_agent() {
     for explicit in [false, true] {
         for related in [true, false] {
             let f = Fixture::new(2);
             let (_, basis) = f.inspect().await;
             f.colleague(&[("sequence.settings", if related { json!({"width":640}) } else { json!({"name":"Unrelated"}) })]);
             let params = if explicit { json!({"width":64,"height":36,"fps":24}) } else { json!({}) };
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"item.newOfflineFile","params":params}]})).await;
-            if related && !explicit {
-                assert_eq!(answer.expect_err("the offline file inherits the active frame size")["error"]["code"], "conflict");
-            } else {
-                answer.unwrap_or_else(|e| panic!("unused sequence fields are unrelated (explicit={explicit}, size={related}): {e}"));
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"item.newOfflineFile","params":params}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "explicit={explicit}, size={related}: {error}");
+            assert!(
+                error["error"]["message"].as_str().unwrap_or_default().contains("item.newColorMatte {color, duration?}"),
+                "explicit={explicit}, size={related}: {error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn source_mark_assignments_hold_the_source_side_but_not_source_metadata() {
+async fn source_mark_assignments_are_refused_for_an_agent() {
     for command in ["project.setMarks", "marker.markIn", "marker.clearIn"] {
         for related in [true, false] {
             let f = Fixture::new(2);
@@ -75,19 +79,21 @@ async fn source_mark_assignments_hold_the_source_side_but_not_source_metadata() 
                 "marker.markIn" => json!({"target":"source","time":SECOND/4}),
                 _ => json!({"target":"source"}),
             };
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-            if related {
-                assert_eq!(answer.expect_err("same Source mark was independently assigned")["error"]["code"], "conflict", "{command}");
-            } else {
-                answer.unwrap_or_else(|e| panic!("Source metadata is preserved by a mark assignment ({command}): {e}"));
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "{command}/related={related}: {error}");
+            assert!(
+                error["error"]["message"].as_str().unwrap_or_default().contains("timeline.razor {id, time} cuts"),
+                "{command}/related={related}: {error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}/related={related}");
             f.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn program_in_marks_preserve_the_unassigned_out_split_and_clear_in_preserves_out() {
+async fn program_in_marks_are_refused_for_an_agent() {
     for command in ["marker.markIn", "marker.clearIn"] {
         let f = Fixture::new(2);
         let (seq, basis) = f.inspect().await;
@@ -99,17 +105,22 @@ async fn program_in_marks_preserve_the_unassigned_out_split_and_clear_in_preserv
                 q.mark_out = Some(serde_json::from_value(json!(SECOND)).unwrap());
             }
         });
-        f.ok(
-            "run",
-            json!({"basis":basis,"steps":[{"command":command,"params":if command == "marker.markIn" { json!({"time":SECOND/4}) } else { json!({}) }}]}),
-        )
-        .await;
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f
+            .refused(
+                "run",
+                json!({"basis":basis,"steps":[{"command":command,"params":if command == "marker.markIn" { json!({"time":SECOND/4}) } else { json!({}) }}]}),
+            )
+            .await;
+        assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+        assert!(error["error"]["message"].as_str().unwrap_or_default().contains("timeline.razor {id, time} cuts"), "{command}: {error}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}");
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn nesting_retains_a_departed_link_partner_and_allows_uncopied_names() {
+async fn nesting_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(3);
         let (seq, _) = f.inspect().await;
@@ -129,12 +140,11 @@ async fn nesting_retains_a_departed_link_partner_and_allows_uncopied_names() {
                 q.find_item_mut(ClipId(clips[2])).unwrap().1.name = "Unrelated".into();
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.nest","on":[clips[0]],"params":{"name":"Mine"}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("the linked copied recipient departed")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("the name outside the copied selection is preserved: {e}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"clip.nest","on":[clips[0]],"params":{"name":"Mine"}}]})).await;
+        assert_eq!(error["error"]["code"], "unknown-command", "related={related}: {error}");
+        assert!(error["error"]["message"].as_str().unwrap_or_default().contains("sequence.new then timeline.place"), "related={related}: {error}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }

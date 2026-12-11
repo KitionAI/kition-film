@@ -16,8 +16,11 @@ fn through() -> (Fixture, u64, u64, u64, u64) {
     (Fixture::from_bytes(&doc.save(None).unwrap(), Default::default()), left, right, track, v1(&sequence)[5])
 }
 
+// `sequence.joinThroughEdits` is the editor's; its premises are asserted on the editor's path
+// (wasm tests `declarations_independent/sequences.rs` rows "sequence.joinThroughEdits",
+// `joins_compare.rs` `joins_compare_predicate_short_circuits_selection_links_chains_locks_and_fallbacks`).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_through_join_holds_neighbour_shape_deleted_content_and_owner_lock_and_allows_a_distant_rename() {
+async fn a_through_join_after_a_neighbour_change_is_refused_for_an_agent() {
     for change in ["duration", "source-in", "deleted-name", "lock", "unrelated-name"] {
         let (f, left, right, track, distant) = through();
         let (sequence, basis) = f.inspect().await;
@@ -42,34 +45,40 @@ async fn a_through_join_holds_neighbour_shape_deleted_content_and_owner_lock_and
             }
             _ => panic!("test change"),
         }
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.joinThroughEdits","params":{"clips":[left]}}]})).await;
-        if change == "unrelated-name" {
-            answer.unwrap_or_else(|error| panic!("{change}: {error}"));
-        } else {
-            assert_eq!(answer.expect_err(change)["error"]["code"], "conflict");
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"sequence.joinThroughEdits","params":{"clips":[left]}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "{change}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("sequence.settings {id"), "{change}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_named_through_join_replays_the_adjacent_member_that_was_deleted() {
+async fn a_named_through_join_after_the_adjacent_member_was_deleted_is_refused_for_an_agent() {
     let (f, left, right, _, _) = through();
     let (_, basis) = f.inspect().await;
     f.colleague(&[("edit.delete", json!({"clips":[right]}))]);
-    let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.joinThroughEdits","params":{"clips":[left]}}]})).await;
-    assert_eq!(answer.expect_err("observed adjacent member was deleted")["error"]["code"], "conflict");
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"sequence.joinThroughEdits","params":{"clips":[left]}}]})).await;
+    assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("sequence.settings {id"), "{refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before);
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn deleting_a_non_through_neighbour_does_not_refuse_the_join() {
+async fn a_join_after_a_non_through_neighbour_was_deleted_is_refused_for_an_agent() {
     for index in [0, 3] {
         let (f, left, _, _, _) = through();
         let (sequence, basis) = f.inspect().await;
         let clips = v1(&sequence);
         f.colleague(&[("edit.delete", json!({"clips":[clips[index]]}))]);
-        f.ok("run", json!({"basis":basis,"steps":[{"command":"sequence.joinThroughEdits","params":{"clips":[left]}}]})).await;
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"sequence.joinThroughEdits","params":{"clips":[left]}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "{index}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("sequence.settings {id"), "{index}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{index}");
         f.shutdown().await;
     }
 }

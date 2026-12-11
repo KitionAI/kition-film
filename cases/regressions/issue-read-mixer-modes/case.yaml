@@ -1,14 +1,14 @@
 format: 1
 id: regressions/issue-read-mixer-modes
 feature: film.agent.premises
-intent: Agent runs restore the person's default video and audio transitions and per-track clip mixer automation modes.
+intent: An agent's runs setting default transitions (effect.setDefaultTransition) or clip mixer modes (clipMixer.setMode) are refused naming the kept way and leave the file and the person's own choices unchanged; these stay asserted on the editor's path by services_compare.rs local_service_paths_compare_all_parameter_families_without_document_holds and mixer_recording_compare.rs recorded_lanes_compare_modes_sampling_and_clip_source_mappings.
 layer: gate
 dimension: ai
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_modes, filter: agent_runs_restore_default_transition_choices }
-  - cargo-test: { package: kition-film, test: read_modes, filter: agent_runs_restore_the_persons_clip_mixer_modes }
+  - cargo-test: { package: kition-film, test: read_modes, filter: agent_runs_setting_default_transitions_are_refused }
+  - cargo-test: { package: kition-film, test: read_modes, filter: agent_runs_setting_clip_mixer_modes_are_refused }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

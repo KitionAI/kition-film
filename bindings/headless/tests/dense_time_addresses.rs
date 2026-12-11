@@ -7,6 +7,51 @@ use kition_film_project::{ClipId, ItemId};
 use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
+/// `film_batch`, the object model's batch, which the kit does not offer an agent: on the
+/// environment's route (`call_as_environment`), as the environment calls it.
+async fn batch(f: &Fixture, mut input: Value) -> Result<Value, Value> {
+    input["path"] = json!(FILE);
+    match kition_kits::tools::call_as_environment(&f.kits, "film_batch", &input, f.options, ME).await {
+        Some(Ok(output)) => Ok(output.output),
+        Some(Err(error)) => Err(error.structured()),
+        None => panic!("film_batch is no tool"),
+    }
+}
+
+/// A row whose write is a command or form closed to agents: the refusal's code and the words of
+/// its message naming the kept way. Each one's premises are compared on the editor's path (wasm
+/// `declarations_independent`): point-automate `placement_compare.rs`, range-lift/extract
+/// `range_gap_compare.rs`, caption-time `captions_compare.rs`, marker-time
+/// `marker_writes_compare.rs`, track-index `core.rs` Row `timeline.setTrack` "partial" (Vn index),
+/// transition-cut `transition_creation_compare.rs`, playhead `cuts_compare.rs`; what Lift and
+/// Extract leave is asserted in wasm `closed_commands_editor_path_times.rs`.
+fn closed(row: &str) -> Option<(&'static str, &'static str)> {
+    match row {
+        "point-automate" => Some(("unknown-command", "nothing in the agent's set: clip.set")),
+        "range-lift" | "range-extract" => Some(("unknown-command", "timeline.razor {id, time} cuts")),
+        "caption-time" => Some(("unknown-command", "caption.set {id, text?")),
+        "marker-time" => Some(("unknown-command", "edit.delete {ids} with the marker ids")),
+        "transition-cut" => Some(("unknown-command", "transition.add {from?, to?, kind")),
+        "track-index" => Some(("invalid-params", "timeline.setTrack {")),
+        "playhead" => Some(("invalid-params", "write it as timeline.razor {id, time}")),
+        _ => None,
+    }
+}
+
+/// The agent's call of a closed row was refused as `closed` says, and the file is as it was.
+fn assert_closed(answer: &Result<Value, Value>, row: &str, kind: &str, file: &std::path::Path, saved: &[u8]) {
+    let (code, says) = closed(row).unwrap();
+    let refused = answer.as_ref().expect_err(&format!("{row}/{kind}: a closed write was applied"));
+    assert_eq!(refused["error"]["code"], code, "{row}/{kind}: {refused}");
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(says), "{row}/{kind}: {refused}");
+    assert_eq!(std::fs::read(file).unwrap(), saved, "{row}/{kind}: a refused call leaves the file as it was");
+}
+
+/// `film_run`, or `film_batch` on the environment's route.
+async fn call(f: &Fixture, route: &str, input: Value) -> Result<Value, Value> {
+    if route == "batch" { batch(f, input).await } else { f.call(route, input).await }
+}
+
 // Same-field rule: point-insert holds assigned suffix starts
 // (commands.rs timeline.place -> edit::insert -> shift_track_from:153-165).
 // Later ripple, overwrite, move and speed changes of those starts must refuse changed.
@@ -41,9 +86,11 @@ const CHANGES: [&str; 24] = [
 const ROWS: [(&str, &str); 18] = [
     ("clip-id", "AADAAARRRC AAAA AAAAAAA AAA"),
     ("clip-id-local", "AADAAAAAAA AAAAAAAAAAAAAA"),
-    ("clip-time", "RRRRRRRRAC RRAR AAAAAAA AAC"),
-    ("point-insert", "RRRRRRRRAC RRAR CCRCAAC AAC"),
-    ("point-overwrite", "RRRRRRRRAC RRAR AAAAAAA AAC"),
+    // Decision F12 (batch-2 D1): the track is named by its typed id, so a track added or removed
+    // above it (columns track-insert-above, track-remove-above) no longer moves what the call names.
+    ("clip-time", "RRRRRRRRAC AAAR AAAAAAA AAC"),
+    ("point-insert", "RRRRRRRRAC AAAR CCRCAAC AAC"),
+    ("point-overwrite", "RRRRRRRRAC AAAR AAAAAAA AAC"),
     ("point-automate", "RRRRRRRRAC RAAR AAAAAAA AAC"),
     ("point-marker", "RRRRRRRRAC AAAR AAAAAAA AAC"),
     ("range-lift", "RRRRRAAAAA AAAR AAAAAAA AAA"),
@@ -189,26 +236,31 @@ fn step(row: &str, q: &Value) -> Value {
     let clip = &q["video"][lane]["items"][4]["clip"];
     let item = &q["video"][lane]["items"][0]["item"];
     let command = |id: &str, params: Value| json!({"command":id,"params":params});
+    // The agent's forms: typed ids from the editor's read (`V2` is the track holding the clips,
+    // video[lane]), times and lengths in seconds; one frame at 24000/1001 fps.
+    let typed = |kind: &str, id: &Value| json!(format!("{kind}:{}", id.as_u64().unwrap_or_else(|| panic!("an id: {id}"))));
+    let v2 = typed("track", &q["video"][lane]["id"]);
+    let frame = 1001.0 / 24000.0;
     match row {
-        "clip-id" => command("timeline.slip", json!({"clip":clip,"delta":{"frames":1}})),
-        "clip-id-local" => command("clip.rename", json!({"clip":clip,"name":"Mine"})),
-        "clip-time" => command("timeline.razor", json!({"track":"V2","time":{"seconds": 4.5}})),
+        "clip-id" => command("timeline.trim", json!({"id":typed("clip", clip),"mode":"slip","delta":frame})),
+        "clip-id-local" => command("clip.set", json!({"ids":[typed("clip", clip)],"name":"Mine"})),
+        "clip-time" => command("timeline.razor", json!({"id":v2,"time":4.5})),
         "point-insert" | "point-overwrite" => {
-            command("timeline.place", json!({"item":item,"track":"V2","time":{"seconds": 4.5},"duration":SECOND/4,"insert":row=="point-insert"}))
+            command("timeline.place", json!({"item":typed("item", item),"track":v2,"start":4.5,"duration":0.25,"insert":row=="point-insert"}))
         }
         "point-automate" => {
             json!({"command":"clip.automateToSequence","at":{"time":4.5},"params":{"items":[item],"method":"overwrite","videoTransition":false,"audioTransition":false}})
         }
-        "point-marker" => command("marker.add", json!({"time":{"seconds": 4.5},"name":"Mine"})),
+        "point-marker" => command("marker.add", json!({"sequence":typed("sequence", &q["id"]),"start":4.5,"name":"Mine"})),
         "range-lift" => command("sequence.lift", json!({})),
         "range-extract" => command("sequence.extract", json!({})),
-        "caption-id" => command("caption.setText", json!({"caption":q["captionTracks"][0]["captions"][1]["id"],"text":"Mine"})),
+        "caption-id" => command("caption.set", json!({"id":typed("caption", &q["captionTracks"][0]["captions"][1]["id"]),"text":"Mine"})),
         "caption-time" => json!({"command":"caption.setText","at":{"time":4.5},"params":{"text":"Mine"}}),
-        "marker-id" => command("marker.edit", json!({"marker":q["markers"][1]["id"],"comment":"Mine"})),
+        "marker-id" => command("marker.edit", json!({"id":typed("marker", &q["markers"][1]["id"]),"comment":"Mine"})),
         "marker-time" => json!({"command":"marker.clearCurrent","at":{"time":4.5}}),
-        "track-id" => command("timeline.setTrack", json!({"track":q["video"][1]["id"],"name":"Mine"})),
+        "track-id" => command("timeline.setTrack", json!({"ids":[typed("track", &q["video"][1]["id"])],"name":"Mine"})),
         "track-index" => command("timeline.setTrack", json!({"track":"V2","name":"Mine"})),
-        "transition-id" => command("sequence.setTransition", json!({"transition":q["video"][lane]["transitions"][0]["id"],"reverse":true})),
+        "transition-id" => command("transition.set", json!({"id":typed("transition", &q["video"][lane]["transitions"][0]["id"]),"reverse":true})),
         "transition-cut" => json!({"command":"sequence.applyVideoTransition","at":{"time":4},"params":{"duration":{"frames":6}}}),
         "playhead" => json!({"command":"timeline.razor","at":{"time":4.5},"params":{"track":"V2"}}),
         _ => panic!("unknown row {row}"),
@@ -234,6 +286,13 @@ async fn dense_time_matrix() {
             change(&f, q["id"].as_u64().unwrap(), kind);
             let saved = std::fs::read(f.file()).unwrap();
             let result = f.call("run", json!({"basis":basis,"steps":[write]})).await;
+            if closed(row).is_some() {
+                // A command or form closed to agents: refused whatever the other program did.
+                assert_closed(&result, row, kind, &f.file(), &saved);
+                println!("MATRIX film/{row}/{kind} refused PASS");
+                f.shutdown().await;
+                continue;
+            }
             counts[0] += 1;
             let mismatch = match (&result, want) {
                 (Ok(_), 'A') => None,
@@ -262,17 +321,6 @@ async fn dense_time_matrix() {
                 }
             };
             println!("MATRIX film/{row}/{kind} {want} {}", mismatch.unwrap_or("PASS"));
-            if mismatch == Some("false-refusal") && row == "range-lift" && *kind == "trim-head-away" {
-                // Kit limit: Lift reads no time, so its
-                // step is no place the guard replays; the start of a clip in the range is the only
-                // premise that refuses a clip swapped into the range, and the head trim moves it.
-                let error = result.expect_err("over-held range clip");
-                assert_eq!(error["error"]["code"], "conflict");
-                assert_eq!(std::fs::read(f.file()).unwrap(), saved);
-                println!("KIT-DEFECT film/{row}/{kind}: Lift is no place; range clip start held");
-                f.shutdown().await;
-                continue;
-            }
             if mismatch.is_none() && want == 'A' && merge_checked(row, kind) {
                 // Applied is not enough; the saved result must be both edits.
                 if let Err(why) = merged(row, kind, &bytes, &saved, &std::fs::read(f.file()).unwrap()) {
@@ -375,7 +423,14 @@ async fn caption_and_marker_before_at_after_matrix() {
                 } else {
                     json!({"basis":basis,"ops":[{"op":"command","id":write["command"],"params":write.get("params").cloned().unwrap_or(json!({})),"at":write.get("at").cloned().unwrap_or(Value::Null)}]})
                 };
-                let answer = f.call(route, input).await;
+                let answer = call(&f, route, input).await;
+                if closed(form).is_some() {
+                    // A command or form closed to agents: refused whatever the other program did.
+                    assert_closed(&answer, form, edit, &f.file(), &saved);
+                    println!("MATRIX film/{route}/{form}/{edit} refused PASS");
+                    f.shutdown().await;
+                    continue;
+                }
                 let valid = if want == 'A' {
                     answer.is_ok()
                 } else {
@@ -383,7 +438,7 @@ async fn caption_and_marker_before_at_after_matrix() {
                         e["error"]["code"] == "conflict" && e["conflicts"].as_array().is_some_and(|cs| cs.iter().any(|c| c["reason"] == "changed"))
                     }) && std::fs::read(f.file()).unwrap() == saved
                 };
-                println!("MATRIX film/{route}/{form}/{edit} {want} {}", if valid { "PASS" } else { "FAIL" });
+                println!("MATRIX film/{route}/{form}/{edit} {want} {}", if valid { "PASS".to_owned() } else { format!("FAIL {answer:?}") });
                 if route == "batch" {
                     batch_mismatches += usize::from(!valid);
                     batch_counts[0] += 1;
@@ -431,10 +486,16 @@ async fn caption_and_marker_before_at_after_matrix() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// Lift and Extract of the marked range are the editor's (`agent.editorOnly`): after each of these
+/// changes another program makes to the captions, the marks or the caption track, an agent's call
+/// of either is refused, naming the kept way, and the file stays as that program left it. Their
+/// premises are compared on the editor's path (wasm `declarations_independent/range_gap_compare.rs`);
+/// what Extract leaves of the captions after another program deleted one is asserted in wasm
+/// `closed_commands_editor_path_times.rs`.
 #[tokio::test(flavor = "multi_thread")]
-async fn caption_range_and_stored_marks_matrix() {
-    // Extract consumes overlapping captions and retimes the suffix. Lift only edits clips.
-    // A suffix caption's text and duration do not determine the extraction result.
+async fn caption_range_lift_and_extract_are_refused_for_an_agent() {
+    // The other program's edits of the captions and marks (the expected letters were the
+    // outcomes of an agent's Lift and Extract before they were closed to agents).
     const EDITS: [&str; 17] = [
         "insert-before",
         "delete-before",
@@ -455,12 +516,11 @@ async fn caption_range_and_stored_marks_matrix() {
         "mark-out",
     ];
     const FORMS: [(&str, &str); 2] = [("range-extract", "AACCCCCAACCACCCCC"), ("range-lift", "AAAAAAAAAAAAAAACC")];
-    let mut counts = [0_usize; 4];
-    let mut failures = Vec::new();
+    let mut cells = 0;
     for (form, expected) in FORMS {
         assert_eq!(expected.len(), EDITS.len());
-        for (edit, want) in EDITS.iter().zip(expected.chars()) {
-            println!("EXPECT film/caption-range/{form}/{edit} {want}");
+        for edit in EDITS.iter() {
+            println!("EXPECT film/caption-range/{form}/{edit} refused");
             let mut bytes = seed(form);
             if *edit == "extend-before" {
                 let mut loaded = kdm_model::file::decode(&bytes).unwrap();
@@ -514,53 +574,13 @@ async fn caption_range_and_stored_marks_matrix() {
             });
             let saved = std::fs::read(f.file()).unwrap();
             let answer = f.call("run", json!({"basis":basis,"steps":[step(form,&q)]})).await;
-            counts[0] += 1;
-            let mismatch = match (&answer, want) {
-                (Ok(_), 'A') => None,
-                (Ok(_), _) => {
-                    counts[1] += 1;
-                    Some("wrong-write")
-                }
-                (Err(_), 'A') => {
-                    counts[2] += 1;
-                    Some("false-refusal")
-                }
-                (Err(e), _)
-                    if e["error"]["code"] == "conflict"
-                        && e["conflicts"].as_array().is_some_and(|cs| cs.iter().any(|c| c["reason"] == "changed")) =>
-                {
-                    None
-                }
-                (Err(_), _) => {
-                    counts[3] += 1;
-                    Some("wrong-reason")
-                }
-            };
-            if answer.is_err() {
-                assert_eq!(std::fs::read(f.file()).unwrap(), saved);
-            }
-            if form == "range-extract" && *edit == "delete-after" && mismatch.is_none() {
-                // The agent's extraction of its own document, less the
-                // 8.5 s caption the colleague deleted, is what is saved.
-                let mut alone = FilmDocument::open(FILE, &bytes).unwrap();
-                alone.execute("sequence.extract", json!({})).unwrap();
-                let mut want = sequence_of(&alone.save(None).unwrap()).caption_tracks;
-                want[0].captions.retain(|c| c.text != "C8.5");
-                let now = sequence_of(&std::fs::read(f.file()).unwrap()).caption_tracks;
-                if want != now {
-                    failures.push(format!("{form}/{edit}: applied, but not the merge: expected {want:?}, saved {now:?}"));
-                }
-            }
-            println!("MATRIX film/caption-range/{form}/{edit} {want} {}", mismatch.unwrap_or("PASS"));
-            if let Some(why) = mismatch {
-                failures.push(format!("{form}/{edit}: {why} {answer:?}"));
-            }
+            cells += 1;
+            assert_closed(&answer, form, edit, &f.file(), &saved);
+            println!("MATRIX film/caption-range/{form}/{edit} refused PASS");
             f.shutdown().await;
         }
     }
-    println!("COUNTS film/caption-range cells/wrong-writes/false-refusals/wrong-reasons {counts:?}");
-    assert_eq!(counts, [34, 0, 0, 0]);
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(cells, 34);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -585,7 +605,7 @@ async fn model_clip_positions_matrix() {
             } else {
                 json!({"op":"list.remove","target":track,"field":"clips","index":4})
             };
-            let answer = f.call("batch", json!({"basis":basis,"ops":[op]})).await;
+            let answer = batch(&f, json!({"basis":basis,"ops":[op]})).await;
             counts[0] += 1;
             let reason = match want {
                 'R' => "relocated",
@@ -672,7 +692,7 @@ async fn model_clip_insertion_and_move_matrix() {
                 change(&f, q["id"].as_u64().unwrap(), kind);
             }
             let saved = std::fs::read(f.file()).unwrap();
-            let answer = f.call("batch", json!({"basis":basis,"ops":ops})).await;
+            let answer = batch(&f, json!({"basis":basis,"ops":ops})).await;
             if kind == "none" {
                 assert!(answer.is_ok(), "invalid model control {form}: {answer:?}");
             }
@@ -725,15 +745,16 @@ async fn model_clip_insertion_and_move_matrix() {
     assert!(counts[2] <= 4 && counts[3] == 0, "raw insertion refusals/reasons regressed: {counts:?}");
 }
 
+/// A mixer strip named by its name (`mixer.setStrip {strip: "Voice"}`) is the editor's: after every
+/// change another program makes, an agent's call of it is refused, naming the kept way
+/// (`effect.setParam` for a clip's loudness, `timeline.setTrack` for a track's), and the file
+/// stays as that program left it. The strip-name premise is compared on the editor's path (wasm
+/// `declarations_independent/mixer_paths_compare.rs`, `named-strip-position`).
 #[tokio::test(flavor = "multi_thread")]
-async fn mixer_name_time_matrix() {
-    // The guide promises name and stack premises even though this local mixer setting
-    // does not consume clips. These expectations are independent of the returned errors.
-    let mut counts = [0_usize; 4];
-    let mut failures = Vec::new();
+async fn mixer_strip_by_name_is_refused_for_an_agent() {
+    let mut cells = 0;
     for kind in CHANGES.into_iter().chain(AFTER) {
-        let want = if matches!(kind, "track-insert-above" | "track-remove-above" | "track-rename") { 'R' } else { 'A' };
-        println!("EXPECT film/mixer-name/{kind} {want}");
+        println!("EXPECT film/mixer-name/{kind} refused");
         let bytes = if AFTER.contains(&kind) { after_seed("clip-id") } else { seed("clip-id") };
         let mut loaded = kdm_model::file::decode(&bytes).unwrap();
         let doc = FilmDocument::open(FILE, &bytes).unwrap();
@@ -772,34 +793,18 @@ async fn mixer_name_time_matrix() {
             });
         }
         let saved = std::fs::read(f.file()).unwrap();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"mixer.setStrip","params":{"strip":"Voice","volume":-6}}]})).await;
-        counts[0] += 1;
-        let valid = if want == 'A' {
-            answer.is_ok()
-        } else {
-            answer.as_ref().err().is_some_and(|e| {
-                e["error"]["code"] == "conflict" && e["conflicts"].as_array().is_some_and(|cs| cs.iter().any(|c| c["reason"] == "relocated"))
-            })
-        };
-        if !valid {
-            counts[if answer.is_ok() {
-                1
-            } else if want == 'A' {
-                2
-            } else {
-                3
-            }] += 1;
-            failures.push(format!("{kind}: {answer:?}"));
-        }
-        if answer.is_err() {
-            assert_eq!(std::fs::read(f.file()).unwrap(), saved);
-        }
-        println!("MATRIX film/mixer-name/{kind} {want} {}", if valid { "PASS" } else { "FAIL" });
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"mixer.setStrip","params":{"strip":"Voice","volume":-6}}]})).await;
+        cells += 1;
+        assert_eq!(refused["error"]["code"], "unknown-command", "{kind}: {refused}");
+        assert!(
+            refused["error"]["message"].as_str().unwrap().contains("effect.setParam {id, effect: <the volume effect's place>"),
+            "{kind}: {refused}"
+        );
+        assert_eq!(std::fs::read(f.file()).unwrap(), saved, "{kind}: a refused call leaves the file as it was");
+        println!("MATRIX film/mixer-name/{kind} refused PASS");
         f.shutdown().await;
     }
-    println!("COUNTS film/mixer-name cells/wrong-writes/false-refusals/wrong-reasons {counts:?}");
-    assert_eq!(counts, [33, 0, 0, 0]);
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(cells, 33);
 }
 
 const AFTER: [&str; 9] = [
@@ -890,8 +895,15 @@ async fn strictly_after_time_matrix() {
                 if raw { json!({"basis":basis,"ops":model_clip_ops(&f,&q,row).await}) } else { json!({"basis":basis,"steps":[step(row,&q)]}) };
             change_after(&f, q["id"].as_u64().unwrap(), kind);
             let saved = std::fs::read(f.file()).unwrap();
-            let answer = f.call(if raw { "batch" } else { "run" }, input).await;
+            let answer = call(&f, if raw { "batch" } else { "run" }, input).await;
             counts[0] += 1;
+            if closed(row).is_some() {
+                // A command or form closed to agents: refused whatever the other program did.
+                assert_closed(&answer, row, kind, &f.file(), &saved);
+                println!("MATRIX film/after/{row}/{kind} refused PASS");
+                f.shutdown().await;
+                continue;
+            }
             let mismatch = match (&answer, want) {
                 (Ok(_), 'A') => None,
                 (Ok(_), _) => {
@@ -980,6 +992,13 @@ fn sequence_of(bytes: &[u8]) -> kition_film_project::Sequence {
     kdm_model::file::decode(bytes).unwrap().project.sequence(ItemId(id)).unwrap().clone()
 }
 
+/// Where an agent's written time `tick` lands: on the sequence's nearest frame (`frame` ticks
+/// long), a time halfway between two frames going away from zero (decision F3).
+fn agent_landing(tick: i64, frame: i64) -> i64 {
+    let frames = (2 * tick.abs() + frame) / (2 * frame);
+    tick.signum() * frames * frame
+}
+
 /// Each track's clips as (start, duration, source In, item), the fields a timeline result is.
 type Pieces = Vec<(i64, i64, i64, u64)>;
 
@@ -1047,10 +1066,8 @@ fn merged(row: &str, kind: &str, basis: &[u8], theirs: &[u8], result: &[u8]) -> 
             let mut markers = now.markers.clone();
             let mine = markers.iter().position(|m| m.name == "Mine").ok_or("no marker Mine")?;
             let added = markers.remove(mine);
-            // Where the same marker lands when added to the agent's own document (on a frame).
-            let mut alone = FilmDocument::open(FILE, basis).unwrap();
-            alone.execute("marker.add", json!({"time":{"seconds": 4.5},"name":"Mine"})).unwrap();
-            let at = sequence_of(&alone.save(None).unwrap()).markers.iter().find(|m| m.name == "Mine").unwrap().start.0;
+            // Where the agent's marker lands: its 4.5 s on the nearest frame (decision F3).
+            let at = agent_landing(SECOND * 9 / 2, frame);
             same("marker time", &at, &added.start.0)?;
             same("markers", &theirs.markers, &markers)?;
             same("clips", &all_pieces(&theirs), &all_pieces(&now))
@@ -1058,8 +1075,9 @@ fn merged(row: &str, kind: &str, basis: &[u8], theirs: &[u8], result: &[u8]) -> 
         "point-insert" | "point-overwrite" => {
             // 0.25 s of the first item at 4.5 s on V2: an insert splits what is there and pushes
             // the rest later; an overwrite replaces that span.
-            // The placed clip lasts whole frames: 0.25 s rounded up to the frame.
-            let (at, span) = (SECOND * 9 / 2, (SECOND / 4 + frame - 1) / frame * frame);
+            // The placed clip lasts whole frames: 0.25 s rounded up to the frame. It starts at the
+            // agent's 4.5 s on the nearest frame (decision F3).
+            let (at, span) = (agent_landing(SECOND * 9 / 2, frame), (SECOND / 4 + frame - 1) / frame * frame);
             let track = &theirs.video_tracks[lane(&theirs)];
             let item = was.video_tracks[lane(&was)].items[0].item.0;
             let mut want = Pieces::new();
@@ -1123,15 +1141,15 @@ fn merged(row: &str, kind: &str, basis: &[u8], theirs: &[u8], result: &[u8]) -> 
     }
 }
 
-/// A clip that stays wholly inside the marked range on a targeted
-/// track leaves Lift's and Extract's result as the agent saw it (A, with the merged result
-/// checked); a clip that crosses a range edge, or a later clip that moves into the range or
-/// across its edge, refuses (R). A clip moved from after the range to before it, or back, is no
-/// longer on the side Extract's address put it (shifted or not): Extract refuses, Lift (which
-/// shifts nothing) applies.
+/// Lift and Extract of the marked range are the editor's (`agent.editorOnly`): after another
+/// program moved a clip in, out of or across the range, an agent's call of either is refused,
+/// naming the kept way, and the file stays as that program left it. Their premises are compared on
+/// the editor's path (wasm `declarations_independent/range_gap_compare.rs`); what Lift and Extract
+/// leave after such a move is asserted in wasm `closed_commands_editor_path_times.rs`.
 #[tokio::test(flavor = "multi_thread")]
-async fn range_edge_matrix() {
-    // (change, lift, extract): clip `index` of V1 moves to V3 at `seconds` (V3 is targeted).
+async fn range_edge_lift_and_extract_are_refused_for_an_agent() {
+    // (change, lift, extract): clip `index` of V1 moves to V3 at `seconds` (V3 is targeted). The
+    // letters were the outcomes of an agent's Lift and Extract before they were closed to agents.
     const CELLS: [(&str, usize, i64, char, char); 8] = [
         ("inside-to-V3", 4, 4000, 'A', 'A'),
         ("inside-shrink", 4, 0, 'A', 'A'),
@@ -1142,7 +1160,6 @@ async fn range_edge_matrix() {
         ("later-to-before", 8, 1000, 'A', 'R'),
         ("before-to-after", 1, 8000, 'A', 'R'),
     ];
-    let mut failures = Vec::new();
     for (change, index, millis, lift, extract) in CELLS {
         for (row, want) in [("range-lift", lift), ("range-extract", extract)] {
             println!("EXPECT film/range-edge/{row}/{change} {want}");
@@ -1167,34 +1184,9 @@ async fn range_edge_matrix() {
             });
             let saved = std::fs::read(f.file()).unwrap();
             let answer = f.call("run", json!({"basis":basis,"steps":[step(row,&q)]})).await;
-            let verdict = match (&answer, want) {
-                (Ok(_), 'A') => merged(row, change, &bytes, &saved, &std::fs::read(f.file()).unwrap()).err(),
-                (Err(e), 'R')
-                    if e["error"]["code"] == "conflict"
-                        && e["conflicts"].as_array().is_some_and(|cs| cs.iter().any(|c| c["reason"] == "relocated")) =>
-                {
-                    (std::fs::read(f.file()).unwrap() != saved).then(|| "a refusal wrote".to_owned())
-                }
-                (Ok(_), _) => Some("wrong write".to_owned()),
-                (Err(e), _) => Some(format!("refused: {e}")),
-            };
-            println!("MATRIX film/range-edge/{row}/{change} {want} {}", verdict.as_deref().unwrap_or("PASS"));
-            if let Err(error) = &answer {
-                println!("CONFLICTS film/range-edge/{row}/{change} {}", error["conflicts"]);
-            }
-            if row == "range-lift" && change == "inside-shrink" {
-                // Kit limit: Lift reads no time, so its step is no place the guard
-                // replays; a clip in the range is held by its start, and a head trim moves it.
-                assert!(verdict.as_deref().is_some_and(|why| why.starts_with("refused")), "Lift's place changed: {verdict:?}");
-                println!("KIT-DEFECT film/range-edge/{row}/{change}: Lift is no place");
-                f.shutdown().await;
-                continue;
-            }
-            if let Some(why) = verdict {
-                failures.push(format!("{row}/{change}: {why}"));
-            }
+            assert_closed(&answer, row, change, &f.file(), &saved);
+            println!("MATRIX film/range-edge/{row}/{change} refused PASS");
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

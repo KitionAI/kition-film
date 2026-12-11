@@ -382,7 +382,7 @@ fn mixer(session: &Session, command: &str, params: &Value) -> Option<Under> {
     if strip != MASTER_STRIP && params.get("strip").or_else(|| params.get("track")).is_some_and(Value::is_string) {
         under.objects.push(json!(strip.0));
         // Existing name/ordinal address matrices require the observed stack
-        // place as well as the resolved identity (time5::mixer_name_time_matrix).
+        // place as well as the resolved identity (the editor's mixer rows of declarations_independent).
         under.premises.push(Premise::on(json!(strip.0)).fields(Vec::<String>::new()));
     }
     match command {

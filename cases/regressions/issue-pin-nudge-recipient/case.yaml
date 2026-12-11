@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-pin-nudge-recipient
 feature: film.agent.premises
-intent: A Motion nudge retains video recipients after an outside move to audio, rather than silently editing only the remaining videos.
+intent: An agent's Motion nudge (graphics.nudgeRight) after a video recipient moved to an audio lane is refused naming the kept way and leaves the file unchanged; the recipients it rests on stay asserted on the editor's path by nudges_compare.rs nudges_compare_all_graphic_mixed_and_ordinary_selections.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_graphic_keyboard_pin, filter: motion_nudge_retains_video_recipients_that_moved_to_audio }
+  - cargo-test: { package: kition-film, test: read_graphic_keyboard_pin, filter: motion_nudge_after_a_video_clip_moved_to_audio_is_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

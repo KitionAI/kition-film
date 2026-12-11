@@ -1,11 +1,20 @@
-//! Channel numbers are not project-object identities.
+//! Channel numbers are not project-object identities; an agent's channel maps are refused (an
+//! item's and a clip's channels are the editor's).
 mod common;
 use common::*;
-use kition_film_project::{ClipId, ItemId};
-use serde_json::json;
+use kition_film_project::ItemId;
+use serde_json::{Value, json};
+
+/// The first 40 characters of what `kit.json` (`agent.editorOnly`) names as the way an agent
+/// does what `command`, the editor's, does.
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let kept = manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's"));
+    kept.chars().take(40).collect()
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn project_channel_maps_accept_channel_numbers_and_preserve_same_field_conflicts() {
+async fn a_project_channel_map_is_refused_for_an_agent() {
     for changed in [false, true] {
         let f = Fixture::new(0);
         let source = f.colleague(&[("item.newBarsAndTone", json!({"duration":{"seconds": 2}}))])[0]["item"].as_u64().unwrap();
@@ -13,34 +22,28 @@ async fn project_channel_maps_accept_channel_numbers_and_preserve_same_field_con
         if changed {
             f.colleague(&[("clip.audioChannels", json!({"items":[source],"format":"stereo","clips":[[1,0]]}))]);
         }
-        let result = f
-            .call(
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f
+            .refused(
                 "run",
                 json!({"basis":basis,"steps":[{"command":"clip.audioChannels","params":{"items":[source],"format":"mono","clips":[[0],[1]]}}]}),
             )
             .await;
-        if changed {
-            let error = result.expect_err("a channel map assigned after observation must refuse");
-            assert_eq!(error["error"]["code"], "conflict", "{error}");
-        } else {
-            assert!(result.is_ok(), "channel indices must not be resolved as Clip ids: {result:?}");
-            let project = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
-            let map = project.item(ItemId(source)).unwrap().as_media().unwrap().interpret.audio_channels.as_ref().unwrap();
-            assert_eq!(map.clips, vec![vec![0], vec![1]]);
-        }
+        assert_eq!(error["error"]["code"], "unknown-command", "{error}");
+        assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept_way("clip.audioChannels")), "{error}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn timeline_channels_refuse_changed_source_streams_but_allow_source_names() {
+async fn timeline_channels_on_a_clip_are_refused_for_an_agent() {
     for related in [false, true] {
         let f = Fixture::new(0);
         let source = f.colleague(&[("item.newBarsAndTone", json!({"duration":{"seconds": 2}}))])[0]["item"].as_u64().unwrap();
         let placed = f.colleague(&[("timeline.place", json!({"item":source,"track":"V1","time":0}))]);
         let audio = placed[0]["clips"][1].as_u64().unwrap();
-        let (seen, basis) = f.inspect().await;
-        let sequence = ItemId(seen["id"].as_u64().unwrap());
+        let (_, basis) = f.inspect().await;
         rewrite(&f.file(), |project| {
             let item = project.item_mut(ItemId(source)).unwrap();
             if related {
@@ -49,17 +52,16 @@ async fn timeline_channels_refuse_changed_source_streams_but_allow_source_names(
                 item.name = "Unused name".into();
             }
         });
-        let result = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"clip.audioChannels","on":[audio],"params":{"channels":[1],"format":"stereo"}}]}))
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f
+            .refused(
+                "run",
+                json!({"basis":basis,"steps":[{"command":"clip.audioChannels","on":[audio],"params":{"channels":[1],"format":"stereo"}}]}),
+            )
             .await;
-        if related {
-            let error = result.expect_err("the source stream is a channel validation input");
-            assert_eq!(error["error"]["code"], "conflict", "{error}");
-        } else {
-            assert!(result.is_ok(), "the source name is not consumed: {result:?}");
-            let project = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
-            assert_eq!(project.sequence(sequence).unwrap().find_item(ClipId(audio)).unwrap().1.source_channels, [1]);
-        }
+        assert_eq!(error["error"]["code"], "unknown-command", "{error}");
+        assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept_way("clip.audioChannels")), "{error}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }

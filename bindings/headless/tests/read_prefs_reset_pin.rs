@@ -5,7 +5,7 @@ use kition_kits::Caller;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn preference_reset_holds_fields_assigned_since_observation() {
+async fn preference_reset_is_refused_for_an_agent() {
     for category in [None, Some("graphics")] {
         let f = Fixture::new(1);
         let (_, basis) = f.inspect().await;
@@ -23,7 +23,11 @@ async fn preference_reset_holds_fields_assigned_since_observation() {
         let before = std::fs::read(f.file()).unwrap();
         let params = category.map_or_else(|| json!({}), |category| json!({"category":category}));
         let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"prefs.reset","params":params}]})).await;
-        assert_eq!(error["error"]["code"], "conflict", "{error}");
+        assert_eq!(error["error"]["code"], "unknown-command", "{error}");
+        assert!(
+            error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing: the person's editor (preferences")),
+            "{error}"
+        );
         assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }

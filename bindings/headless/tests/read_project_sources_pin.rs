@@ -3,10 +3,20 @@ mod common;
 use common::*;
 use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// An agent's run of `step` (as the editor writes it): refused with `code`, the refusal naming
+/// `kept` (the way an agent writes it instead), and the file as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value, code: &str, kept: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], code, "{error}");
+    assert!(error["error"]["message"].as_str().is_some_and(|message| message.contains(kept)), "{error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before);
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn subclip_defaults_refuse_changed_timeline_names_and_allow_other_clip_names() {
+async fn subclips_from_a_context_target_are_refused_for_an_agent() {
     for related in [false, true] {
         let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
         let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
@@ -15,18 +25,14 @@ async fn subclip_defaults_refuse_changed_timeline_names_and_allow_other_clip_nam
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
         f.colleague(&[("clip.rename", json!({"clip":if related {&first}else{&other},"name":"Changed default"}))]);
-        let result = f.call("run", json!({"basis":basis,"steps":[{"on":[first],"command":"clip.makeSubclip","params":{}}]})).await;
-        if related {
-            assert_eq!(result.expect_err("changed copied name must refuse")["error"]["code"], "conflict");
-        } else {
-            assert!(result.is_ok(), "{result:?}");
-        }
+        let step = json!({"on":[first],"command":"clip.makeSubclip","params":{}});
+        assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use nothing in the agent's set: clip.set {ids").await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn unnamed_bins_refuse_changed_name_candidates_and_allow_unread_media_names() {
+async fn unnamed_bins_from_a_selection_are_refused_for_an_agent() {
     for related in [false, true] {
         let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
         let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
@@ -37,18 +43,14 @@ async fn unnamed_bins_refuse_changed_name_candidates_and_allow_unread_media_name
         } else {
             f.colleague(&[("clip.rename", json!({"item":item,"name":"Unread name"}))]);
         }
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"bin.addFromSelection","params":{"items":[item]}}]})).await;
-        if related {
-            assert_eq!(result.expect_err("changed free-name candidates must refuse")["error"]["code"], "conflict");
-        } else {
-            assert!(result.is_ok(), "{result:?}");
-        }
+        let step = json!({"command":"bin.addFromSelection","params":{"items":[item]}});
+        assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use nothing: the Project panel's bins, views and items").await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn sequences_from_clips_hold_source_defaults_and_allow_existing_timeline_appearance() {
+async fn sequences_from_clips_are_refused_for_an_agent() {
     for related in [true, false] {
         let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
         let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
@@ -60,12 +62,8 @@ async fn sequences_from_clips_hold_source_defaults_and_allow_existing_timeline_a
         } else {
             f.colleague(&[("effect.setParam", json!({"clip":clip,"effect":"opacity","param":"opacity","value":0.45}))]);
         }
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.newFromClip","params":{"items":[item]}}]})).await;
-        if related {
-            assert_eq!(result.expect_err("changed copied source must refuse")["error"]["code"], "conflict");
-        } else {
-            assert!(result.is_ok(), "{result:?}");
-        }
+        let step = json!({"command":"sequence.newFromClip","params":{"items":[item]}});
+        assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use sequence.new then timeline.place {item, track, start}").await;
         f.shutdown().await;
     }
 }

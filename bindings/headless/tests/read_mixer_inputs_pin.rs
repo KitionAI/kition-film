@@ -3,10 +3,16 @@ mod common;
 use common::*;
 use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What an agent uses instead of the editor's `command` (`agent.editorOnly` in `kit.json`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn writing_automation_holds_the_mode_used_to_sample_preserved_boundaries() {
+async fn writing_automation_is_refused_for_an_agent() {
     for change in ["mode", "pan"] {
         let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
         let strip = doc.inspect().unwrap()["sequence"]["audio"][0]["id"].clone();
@@ -18,21 +24,17 @@ async fn writing_automation_holds_the_mode_used_to_sample_preserved_boundaries()
         let (_, basis) = fixture.inspect().await;
         fixture
             .colleague(&[("mixer.setStrip", if change == "mode" { json!({"strip":strip,"mode":"off"}) } else { json!({"strip":strip,"pan":0.25}) })]);
-        let result = fixture
-            .call(
+        let before = std::fs::read(fixture.file()).unwrap();
+        let error = fixture
+            .refused(
                 "run",
                 json!({"basis":basis,"steps":[{"command":"mixer.writeAutomation","params":{"strip":strip,"points":[[SECOND,-9],[2*SECOND,-18]]}}]}),
             )
             .await;
-        if change == "mode" {
-            let error = result.expect_err("a changed evaluation mode must refuse the stale boundary samples");
-            assert_eq!(error["error"]["code"], "conflict", "{error}");
-            assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{error}");
-        } else {
-            assert!(result.is_ok(), "unrelated pan must survive: {result:?}");
-            let saved = FilmDocument::open(FILE, &std::fs::read(fixture.file()).unwrap()).unwrap().execute("mixer.inspect", json!({})).unwrap();
-            assert_eq!(saved["strips"][0]["pan"], 0.25);
-        }
+        assert_eq!(error["error"]["code"], "unknown-command", "{change}: {error}");
+        let instead: String = kept_way("mixer.writeAutomation").chars().take(40).collect();
+        assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&instead), "{change}: {error}");
+        assert_eq!(std::fs::read(fixture.file()).unwrap(), before, "{change}: the refused call changed the file");
         fixture.shutdown().await;
     }
 }

@@ -29,7 +29,8 @@ async fn slip_holds_the_source_bounds_and_allows_unrelated_source_metadata() {
                 item.metadata.insert("description".into(), "unrelated".into());
             }
         });
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.slip","params":{"clip":mine,"delta":SECOND/10}}]})).await;
+        let result =
+            f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.trim","params":{"id":clip_id(mine),"mode":"slip","delta":0.1}}]})).await;
         if related {
             assert_eq!(result.expect_err("changed source bounds must refuse")["error"]["code"], "conflict");
         } else {
@@ -45,13 +46,17 @@ async fn a_track_setting_holds_only_assigned_fields_for_id_and_ordinal() {
         for related in [true, false] {
             let f = Fixture::new(4);
             let (sequence, basis) = f.inspect().await;
-            let track = sequence["video"][0]["id"].as_u64().unwrap();
-            let named = if ordinal { json!("V1") } else { json!(track) };
+            // Mute is an audio track's setting for an agent (a video track is shown or hidden with
+            // `enabled`), so the track is A1.
+            let track = sequence["audio"][0]["id"].as_u64().unwrap();
+            // A track by its place (`A1`) or by a bare number is a form an agent no longer writes:
+            // both are the track's typed id.
+            let named = if ordinal { json!(f.track("A1").await) } else { json!(format!("track:{track}")) };
             f.colleague(&[(
                 "timeline.setTrack",
                 if related { json!({"track":track,"muted":true}) } else { json!({"track":track,"name":"colleague"}) },
             )]);
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.setTrack","params":{"track":named,"muted":false}}]})).await;
+            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.setTrack","params":{"ids":[named],"muted":false}}]})).await;
             if related {
                 assert_eq!(result.expect_err("same-field setting")["error"]["code"], "conflict");
             } else {
@@ -72,12 +77,8 @@ async fn generator_defaults_hold_sequence_size_but_not_sequence_markers() {
         } else {
             f.colleague(&[("marker.add", json!({"time":{"seconds": 3},"name":"unrelated"}))]);
         }
-        let result = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[{"command":"item.newColorMatte","params":{"color":{"rgb": "#557799"},"duration":{"seconds": 1}}}]}),
-            )
-            .await;
+        let result =
+            f.call("run", json!({"basis":basis,"steps":[{"command":"item.newColorMatte","params":{"color":{"rgb": "#557799"},"duration":1}}]})).await;
         if related {
             assert_eq!(result.expect_err("inherited width changed")["error"]["code"], "conflict");
         } else {

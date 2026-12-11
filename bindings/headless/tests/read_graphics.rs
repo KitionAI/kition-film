@@ -33,7 +33,8 @@ async fn an_unrelated_graphic_write_preserves_divergent_source_instances() {
     let (f, sequence, source, a, copy, b) = graphics();
     let (_, basis) = f.inspect().await;
     rewrite(&f.file(), |p| change_text(p, sequence, copy, "Colleague"));
-    f.ok("run", json!({"basis":basis,"steps":[{"command":"graphics.setText","params":{"clip":b,"text":"Mine"}}]})).await;
+    f.ok("run", json!({"basis":basis,"steps":[{"command":"graphics.set","params":{"id":clip_id(b),"layers":[{"kind":"text","text":"Mine"}]}}]}))
+        .await;
     let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
     assert_eq!(text(&saved.project, sequence, a), "A", "an unrelated command must not rewrite this source instance");
     assert_eq!(text(&saved.project, sequence, copy), "Colleague");
@@ -85,7 +86,7 @@ async fn setting_text_ignores_source_geometry_and_rate_but_protects_the_assigned
                 }
             });
             let result =
-                f.call("run", json!({"basis":basis,"steps":[{"command":"graphics.setText","params":{"clip":clip,"layer":0,"text":"Mine"}}]})).await;
+                f.call("run", json!({"basis":basis,"steps":[{"command":"graphics.set","params":{"id":clip_id(clip),"layers":[{"kind":"text","text":"Mine"}]}}]})).await;
             let label = format!("shared={shared}/{change}");
             if change == "text" {
                 if !result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") {

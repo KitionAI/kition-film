@@ -37,9 +37,11 @@ fn transition_effect_application_honors_the_clip_it_names() {
 async fn sequence_setting_assignment_holds_the_same_field_but_not_its_name() {
     for related in [true, false] {
         let f = Fixture::new(2);
-        let (_, basis) = f.inspect().await;
+        let (details, basis) = f.read().await;
         f.colleague(&[("sequence.settings", if related { json!({"width":800}) } else { json!({"name":"Unrelated"}) })]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.settings","params":{"width":640}}]})).await;
+        let answer = f
+            .call("run", json!({"basis":basis,"steps":[{"command":"sequence.settings","params":{"id":details["sequences"][0]["id"],"width":640}}]}))
+            .await;
         if related {
             assert_eq!(answer.expect_err("same-field width replacement")["error"]["code"], "conflict");
         } else {
@@ -50,7 +52,7 @@ async fn sequence_setting_assignment_holds_the_same_field_but_not_its_name() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn proportional_motion_scaling_holds_distant_motion_but_not_names() {
+async fn proportional_motion_scaling_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(4);
         let (seq, basis) = f.inspect().await;
@@ -60,14 +62,17 @@ async fn proportional_motion_scaling_holds_distant_motion_but_not_names() {
         } else {
             ("clip.rename", json!({"clip":clip,"name":"Unrelated"}))
         }]);
-        let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"sequence.settings","params":{"width":640,"height":360,"scaleMotion":true}}]}))
+        let before = std::fs::read(f.file()).unwrap();
+        // `scaleMotion` is a member an agent's sequence.settings does not take.
+        let error = f
+            .refused("run", json!({"basis":basis,"steps":[{"command":"sequence.settings","params":{"width":640,"height":360,"scaleMotion":true}}]}))
             .await;
-        if related {
-            assert_eq!(answer.expect_err("proportional scaling consumes this distant Motion")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("scaling preserves clip names: {e}"));
-        }
+        assert_eq!(error["error"]["code"], "invalid-params", "related={related}: {error}");
+        assert!(
+            error["error"]["message"].as_str().unwrap_or_default().contains("`sequence.settings` has no parameter `scaleMotion` (it takes"),
+            "related={related}: {error}"
+        );
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }
@@ -78,8 +83,12 @@ async fn effect_default_points_hold_sequence_size_but_not_sequence_name() {
         let f = Fixture::new(2);
         let (seq, basis) = f.inspect().await;
         f.colleague(&[("sequence.settings", if related { json!({"width":640}) } else { json!({"name":"Unrelated"}) })]);
-        let answer =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"effect.apply","params":{"clips":[v1(&seq)[1]],"effect":"lensFlare"}}]})).await;
+        let answer = f
+            .call(
+                "run",
+                json!({"basis":basis,"steps":[{"command":"effect.apply","params":{"id":clip_id(v1(&seq)[1]),"effect":{"kind":"lensFlare"}}}]}),
+            )
+            .await;
         if related {
             assert_eq!(answer.expect_err("the default flare center moved")["error"]["code"], "conflict");
         } else {
@@ -90,7 +99,7 @@ async fn effect_default_points_hold_sequence_size_but_not_sequence_name() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn implicit_group_assignment_holds_selected_group_but_not_name() {
+async fn implicit_group_assignment_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(3);
         let (seq, _) = f.inspect().await;
@@ -116,18 +125,20 @@ async fn implicit_group_assignment_holds_selected_group_but_not_name() {
                 clip.name = "Unrelated".into();
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.group","params":{}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("selected group same-field assignment")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("grouping preserves names: {e}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"clip.group","params":{}}]})).await;
+        assert_eq!(error["error"]["code"], "unknown-command", "related={related}: {error}");
+        assert!(
+            error["error"]["message"].as_str().unwrap_or_default().contains("nothing in the agent's set: clip.set {ids"),
+            "related={related}: {error}"
+        );
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn implicit_duplicate_holds_copied_content_but_not_uncopied_item_metadata() {
+async fn implicit_duplicate_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(4);
         let (seq, _) = f.inspect().await;
@@ -152,12 +163,14 @@ async fn implicit_duplicate_holds_copied_content_but_not_uncopied_item_metadata(
                 p.item_mut(sequence).unwrap().metadata.insert("note".into(), "Unrelated".into());
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.duplicate","params":{}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("the duplicate would copy changed source content")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("item metadata is not copied by duplicate: {e}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"edit.duplicate","params":{}}]})).await;
+        assert_eq!(error["error"]["code"], "unknown-command", "related={related}: {error}");
+        assert!(
+            error["error"]["message"].as_str().unwrap_or_default().contains("nothing: timeline.place {item, track, start} places an item again"),
+            "related={related}: {error}"
+        );
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }

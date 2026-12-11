@@ -5,8 +5,11 @@ use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
 use serde_json::json;
 
+// The targeted-track toggles are the editor's; their premises are asserted on the editor's path
+// (wasm tests `declarations_independent/media.rs` rows "timeline.toggle*Targeted*",
+// `track_flags_compare.rs` `targeted_flags_compare_empty_and_populated_lanes_default_and_explicit_target_sets`).
 #[tokio::test(flavor = "multi_thread")]
-async fn targeted_track_toggles_retain_assigned_flags_but_not_names() {
+async fn targeted_track_toggles_are_refused_for_an_agent() {
     for (command, track, flag) in [
         ("timeline.toggleMuteTargetedAudio", "A2", "muted"),
         ("timeline.toggleSoloTargetedAudio", "A2", "solo"),
@@ -23,21 +26,23 @@ async fn targeted_track_toggles_retain_assigned_flags_but_not_names() {
             }
             f.colleague(&[("timeline.setTrack", params)]);
             let before = std::fs::read(f.file()).unwrap();
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{}}]})).await;
-            if related {
-                assert!(result.is_err(), "changed assigned track flag accepted: {command}: {result:?}");
-                assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-                assert_eq!(std::fs::read(f.file()).unwrap(), before);
-            } else {
-                result.unwrap();
-            }
+            let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":{}}]})).await;
+            assert_eq!(refused["error"]["code"], "unknown-command", "{command}/related={related}: {refused}");
+            assert!(
+                refused["error"]["message"].as_str().unwrap_or_default().contains("nothing: the selection and track targets are the editor's"),
+                "{command}: {refused}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}/related={related}");
             f.shutdown().await;
         }
     }
 }
 
+// The volume shortcuts are the editor's; their premises are asserted on the editor's path (wasm
+// tests `declarations_independent/media.rs` rows "clip.volume*" and "clip.nudgeVolume*",
+// `volume_compare.rs` `keyboard_volume_compares_all_shortcuts_link_modes_recipient_kinds_and_animation`).
 #[tokio::test(flavor = "multi_thread")]
-async fn volume_shortcuts_retain_linked_audio_levels_but_not_names() {
+async fn volume_shortcuts_are_refused_for_an_agent() {
     for command in [
         "clip.volumeUp",
         "clip.volumeDown",
@@ -62,14 +67,13 @@ async fn volume_shortcuts_retain_linked_audio_levels_but_not_names() {
                 ("clip.rename", json!({"clip":audio,"name":"Colleague's name"}))
             }]);
             let before = std::fs::read(f.file()).unwrap();
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"on":[video],"params":{}}]})).await;
-            if related {
-                assert!(result.is_err(), "changed linked audio level accepted: {command}: {result:?}");
-                assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-                assert_eq!(std::fs::read(f.file()).unwrap(), before);
-            } else {
-                result.unwrap();
-            }
+            let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"on":[video],"params":{}}]})).await;
+            assert_eq!(refused["error"]["code"], "unknown-command", "{command}/related={related}: {refused}");
+            assert!(
+                refused["error"]["message"].as_str().unwrap_or_default().contains("effect.setParam {id, effect: <the volume effect's place>"),
+                "{command}: {refused}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}/related={related}");
             f.shutdown().await;
         }
     }

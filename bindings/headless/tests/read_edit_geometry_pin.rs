@@ -3,10 +3,28 @@ mod common;
 use common::*;
 use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` keeps for an agent instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `step` (one of the editor's commands, as the old test made it, `on` and `at`
+/// included) is refused with `unknown-command` naming the kept way, and the file stays as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value) {
+    let command = step["command"].as_str().unwrap().to_owned();
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+    let kept: String = kept_way(&command).chars().take(40).collect();
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: the refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn geometry_commands_refuse_changed_edges_and_allow_distant_opacity() {
+async fn geometry_commands_after_changed_edges_or_distant_opacity_are_refused_for_an_agent() {
     for command in
         ["timeline.rateStretch", "timeline.slideLeft", "trim.extendPreviousEdit", "trim.previous", "clip.frameHold", "clip.insertFrameHoldSegment"]
     {
@@ -43,13 +61,7 @@ async fn geometry_commands_refuse_changed_edges_and_allow_distant_opacity() {
             if matches!(command, "timeline.slideLeft" | "trim.previous") {
                 step["on"] = json!([middle]);
             }
-            let result = f.call("run", json!({"basis":basis,"steps":[step]})).await;
-            if change == "opacity" {
-                assert!(result.is_ok(), "{command}/{change}: {result:?}");
-            } else {
-                let error = result.expect_err("a changed edge/timebase must refuse");
-                assert_eq!(error["error"]["code"], "conflict", "{command}/{change}: {error}");
-            }
+            assert_refused_for_an_agent(&f, &basis, step).await;
             f.shutdown().await;
         }
     }

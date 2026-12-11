@@ -4,7 +4,7 @@ use common::*;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn selection_steps_retain_the_neighbour_chosen_from_track_order() {
+async fn selection_steps_with_a_context_target_are_refused_for_an_agent() {
     for command in ["timeline.selectNextClip", "timeline.selectPrevClip"] {
         for deleted in [false, true] {
             let f = Fixture::new(3);
@@ -16,13 +16,16 @@ async fn selection_steps_retain_the_neighbour_chosen_from_track_order() {
             } else {
                 f.colleague(&[("clip.rename", json!({"clip":clips[1],"name":"Unused neighbour name"}))]);
             }
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"on":[anchor],"at":{"time":0.0}}]})).await;
-            if deleted {
-                let error = result.expect_err("the selected neighbour was deleted after observation");
-                assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
-            } else {
-                assert!(result.is_ok(), "the neighbour name is not consumed: {command}: {result:?}");
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"on":[anchor],"at":{"time":0.0}}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+            assert!(
+                error["error"]["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("use nothing: the selection and track targets are the editor's")),
+                "{error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }

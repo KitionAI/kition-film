@@ -4,9 +4,20 @@ use common::*;
 use kition_film_kit::FilmDocument;
 use kition_film_project::ItemId;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// An agent's run of `step` (as the editor writes it): refused with `code`, the refusal naming
+/// `kept` (the way an agent writes it instead), and the file as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value, code: &str, kept: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], code, "{error}");
+    assert!(error["error"]["message"].as_str().is_some_and(|message| message.contains(kept)), "{error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before);
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn nest_and_flatten_refuse_changed_destination_locks_and_allow_uncopied_names() {
+async fn nest_and_flatten_with_changed_or_unrelated_destinations_are_refused_for_an_agent() {
     for command in ["clip.nest", "clip.multicamFlatten"] {
         for related in [true, false] {
             let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
@@ -25,23 +36,19 @@ async fn nest_and_flatten_refuse_changed_destination_locks_and_allow_uncopied_na
             } else {
                 f.colleague(&[("clip.rename", json!({"clip":distant,"name":"Uncopied"}))]);
             }
-            let step = if command == "clip.nest" {
-                json!({"command":command,"on":[clips[0]],"params":{"name":"Given"}})
+            if command == "clip.nest" {
+                let step = json!({"command":command,"on":[clips[0]],"params":{"name":"Given"}});
+                assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use sequence.new then timeline.place {item, track, start}").await;
             } else {
-                json!({"command":command,"params":{"clips":[clips[0]]}})
-            };
-            let result = f.call("run", json!({"basis":basis,"steps":[step]})).await;
-            if related {
-                assert_eq!(result.expect_err("changed destination eligibility must refuse")["error"]["code"], "conflict");
-            } else {
-                assert!(result.is_ok(), "{command}: {result:?}");
+                let step = json!({"command":command,"params":{"clips":[clips[0]]}});
+                assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use nothing: multi-camera switching").await;
             }
             f.shutdown().await;
         }
     }
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn flatten_retains_the_default_camera_track_order() {
+async fn flatten_after_a_camera_track_reorder_is_refused_for_an_agent() {
     let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].clone();
     let source = doc.execute("sequence.new", json!({"name":"Camera","video":2,"audio":1})).unwrap()["sequence"].as_u64().unwrap();
@@ -55,7 +62,7 @@ async fn flatten_retains_the_default_camera_track_order() {
     let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
     let (_, basis) = f.inspect().await;
     rewrite(&f.file(), |project| project.sequence_mut(ItemId(source)).unwrap().video_tracks.swap(0, 1));
-    let result = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.multicamFlatten","params":{"clips":[clips[0]]}}]})).await;
-    assert_eq!(result.expect_err("the copied default angle changed")["error"]["code"], "conflict");
+    let step = json!({"command":"clip.multicamFlatten","params":{"clips":[clips[0]]}});
+    assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use nothing: multi-camera switching").await;
     f.shutdown().await;
 }

@@ -183,23 +183,26 @@ async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
     f.shutdown().await;
 }
 
-/// `agent.parts` declares the sequence: a run's `target` and a step's `at.part` name a sequence by
-/// its item id, as `film_inspect` lists it.
+/// A run's `target` naming a part (a sequence by its item id) puts the step in that part's context
+/// (`at.part`), a form closed to an agent: every command names its objects by id. The run is
+/// refused, saying so, and the file stays as it was. The step context is tested on the editor's
+/// path (wasm `tests/context.rs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_part_is_a_sequence_named_by_its_item_id() {
+async fn a_run_target_naming_a_part_is_refused_for_an_agent() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
     let id = sequence["id"].as_u64().unwrap();
     let clip = v1(&sequence)[1];
-    let ran = f
-        .ok(
+    let saved = std::fs::read(f.file()).unwrap();
+    let refused = f
+        .refused(
             "run",
-            json!({ "target": { "sequence": id }, "steps": [{ "command": "clip.enable", "on": [clip], "at": { "part": { "sequence": id } } }] }),
+            json!({ "target": { "sequence": id }, "steps": [{ "command": "clip.set", "params": { "ids": [clip_id(clip)], "enabled": false } }] }),
         )
         .await;
-    assert_eq!(ids(&ran["changes"]["changed"]), [clip.to_string()], "{ran}");
-    let seen = f.ok("inspect", json!({ "target": { "sequence": id } })).await;
-    assert_eq!(seen["details"]["sequence"]["id"], json!(id), "{seen}");
+    assert_eq!(refused["error"]["code"], "command-failed", "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap().contains("a film step takes no"), "{refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), saved, "a refused run leaves the file as it was");
     f.shutdown().await;
 }
 
@@ -227,12 +230,12 @@ async fn no_receipt_names_an_object_id_minted_on_a_read() {
 async fn a_tool_id_written_as_a_string_is_taken_in_on_and_in_a_clip_parameter() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
-    let clip = v1(&sequence)[1].to_string();
-    let step = json!({ "command": "effect.setParam", "params": { "clip": clip, "effect": "opacity", "param": "opacity", "value": 0.25 } });
+    let clip = clip_id(v1(&sequence)[1]);
+    let step = json!({ "command": "effect.setParam", "params": { "id": clip, "effect": 1, "param": "opacity", "value": 0.25 } });
     let ran = f.ok("run", json!({ "steps": [step] })).await;
     assert_eq!(ran["changes"]["changed"][0]["id"], json!(v1(&sequence)[1]), "{ran}");
     assert_eq!(opacity_on_disk(&f.file(), v1(&sequence)[1]), 0.25, "{ran}");
-    let ran = f.ok("run", json!({ "steps": [{ "command": "clip.enable", "on": [clip] }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "clip.set", "params": { "ids": [clip], "enabled": false } }] })).await;
     assert_eq!(ran["changes"]["changed"][0]["id"], json!(v1(&sequence)[1]), "{ran}");
     f.shutdown().await;
 }
@@ -270,19 +273,16 @@ async fn a_step_cuts_another_sequence_named_in_at_part() {
         .find(|object| object["type"] == "Item")
         .and_then(|object| object["id"].as_u64())
         .unwrap_or_else(|| panic!("{made}"));
-    let item = main["video"][0]["items"][0]["item"].clone();
-    f.ok(
-        "run",
-        json!({ "steps": [{ "command": "timeline.place", "at": { "part": { "sequence": other } }, "params": { "item": item, "track": "V1", "time": { "seconds": 0 } } }] }),
-    )
-    .await;
-    let ran = f
-        .ok(
-            "run",
-            json!({ "steps": [{ "command": "timeline.razor", "at": { "part": { "sequence": other }, "time": 0.5 }, "params": { "track": "V1" } }] }),
-        )
-        .await;
-    assert_eq!(ran["completed"][0]["result"]["cuts"], 1, "{ran}");
+    let item = item_id(&main["video"][0]["items"][0]["item"]);
+    // The other sequence's V1, by the id the agent reads (a step names its track, no `at.part`).
+    let (details, _) = f.read().await;
+    let sequences = details["sequences"].as_array().unwrap();
+    let theirs = sequences.iter().find(|s| s["id"] == json!(format!("sequence:{other}"))).unwrap_or_else(|| panic!("{details}"));
+    let track = theirs["tracks"].as_array().unwrap().iter().find(|t| t["label"] == "V1").unwrap()["id"].clone();
+    f.ok("run", json!({ "steps": [{ "command": "timeline.place", "params": { "item": item, "track": track, "start": 0 } }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "timeline.razor", "params": { "id": track, "time": 0.5 } }] })).await;
+    // The agent's razor answers the clips that start at the cut (`{ids, time}`), one per cut.
+    assert_eq!(ran["completed"][0]["result"]["ids"].as_array().map(Vec::len), Some(1), "{ran}");
     let (open, _) = f.inspect().await;
     assert_eq!(open["id"], main["id"], "the open sequence is put back");
     assert_eq!(v1(&open).len(), 2, "the open sequence is not cut");

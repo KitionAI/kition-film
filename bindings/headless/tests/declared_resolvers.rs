@@ -3,7 +3,25 @@
 mod common;
 use common::*;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// The first 40 characters of what `kit.json` (`agent.editorOnly`) names as the way an agent
+/// does what `command`, the editor's, does.
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let kept = manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's"));
+    kept.chars().take(40).collect()
+}
+
+/// An agent's `film_run` of `input` is refused as the editor's command `command`
+/// (`unknown-command`), naming the kept way, and the file is unchanged.
+async fn refused_for_an_agent(f: &Fixture, input: Value, command: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&kept_way(command)), "{command}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "a refused call leaves the file as it was");
+}
 
 #[test]
 fn nested_references_and_mixer_names_are_declared() {
@@ -41,14 +59,16 @@ async fn a_nested_move_holds_the_linked_partner_it_moves() {
         let f = Fixture::new(3);
         let (sequence, _) = f.inspect().await;
         let clips = v1(&sequence);
+        let track = f.track("V1").await;
         f.colleague(&[("clip.link", json!({"clips": [clips[0], clips[1]]}))]);
         let (_, basis) = f.inspect().await;
         f.colleague(&[opacity(clips[if changed { 1 } else { 2 }], 0.25)]);
+        // An agent's move always moves the linked partners with the clip.
         let answer = f
             .call(
                 "run",
                 json!({"basis": basis, "steps": [{"command": "timeline.move", "params": {
-                    "moves": [{"clip": clips[0], "track": "V1", "time": 5 * SECOND}], "linked": true
+                    "moves": [{"id": clip_id(clips[0]), "track": track, "start": 5}]
                 }}]}),
             )
             .await;
@@ -82,14 +102,16 @@ fn move_premises_share_the_commands_explicit_link_and_lock_rules() {
 async fn nested_move_holds_the_clip_it_names() {
     for changed in [true, false] {
         let f = Fixture::new(3);
+        let track = f.track("V1").await;
         let (sequence, basis) = f.inspect().await;
         let clips = v1(&sequence);
         f.colleague(&[opacity(clips[usize::from(!changed)], 0.25)]);
+        // The colour mattes have no linked partners: an agent's (linked) move moves the clip alone.
         let answer = f
             .call(
                 "run",
                 json!({"basis": basis, "steps": [{"command": "timeline.move", "params": {
-                    "moves": [{"clip": clips[0], "track": "V1", "time": 4 * SECOND}], "linked": false
+                    "moves": [{"id": clip_id(clips[0]), "track": track, "start": 4}]
                 }}]}),
             )
             .await;
@@ -106,6 +128,7 @@ async fn nested_move_holds_the_clip_it_names() {
 async fn a_move_holds_its_destination_instead_of_the_playhead() {
     for change in ["inside", "outside", "playhead", "deleted", "unrelated lock"] {
         let f = Fixture::new(8);
+        let track = f.track("V1").await;
         let (sequence, basis) = f.inspect().await;
         let clips = v1(&sequence);
         f.colleague(&[match change {
@@ -120,7 +143,7 @@ async fn a_move_holds_its_destination_instead_of_the_playhead() {
             .call(
                 "run",
                 json!({"basis": basis, "steps": [{"command": "timeline.move", "params": {
-                    "moves": [{"clip": clips[2], "track": "V1", "time": 4 * SECOND}], "linked": false
+                    "moves": [{"id": clip_id(clips[2]), "track": track, "start": 4}]
                 }}]}),
             )
             .await;
@@ -144,6 +167,7 @@ async fn moves_hold_the_transitions_they_remove() {
         let f = Fixture::new(8);
         let (sequence, _) = f.inspect().await;
         let clips = v1(&sequence);
+        let track = f.track("V1").await;
         let made = f.colleague(&[("sequence.applyVideoTransition", json!({"clip": clips[2], "edge": "out", "duration": {"frames":4}}))]);
         let transition = made[0]["transition"].clone();
         let (_, basis) = f.inspect().await;
@@ -156,7 +180,7 @@ async fn moves_hold_the_transitions_they_remove() {
             .call(
                 "run",
                 json!({"basis": basis, "steps": [{"command": "timeline.move", "params": {
-                    "moves": [{"clip": clips[2], "track": "V1", "time": 4 * SECOND}], "linked": false
+                    "moves": [{"id": clip_id(clips[2]), "track": track, "start": 4}]
                 }}]}),
             )
             .await;
@@ -175,6 +199,7 @@ async fn insert_moves_hold_the_captions_they_ripple() {
         let f = Fixture::new(8);
         let (sequence, _) = f.inspect().await;
         let clips = v1(&sequence);
+        let track = f.track("V1").await;
         let made = f.colleague(&[("caption.add", json!({"text": "Mine", "time": {"seconds": 6}}))]);
         let (_, basis) = f.inspect().await;
         f.colleague(&[if changed { ("caption.setText", json!({"caption": made[0]["caption"], "text": "Theirs"})) } else { opacity(clips[1], 0.25) }]);
@@ -182,7 +207,7 @@ async fn insert_moves_hold_the_captions_they_ripple() {
             .call(
                 "run",
                 json!({"basis": basis, "steps": [{"command": "timeline.move", "params": {
-                    "moves": [{"clip": clips[2], "track": "V1", "time": 4 * SECOND}], "linked": false, "insert": true
+                    "moves": [{"id": clip_id(clips[2]), "track": track, "start": 4}], "insert": true
                 }}]}),
             )
             .await;
@@ -195,13 +220,17 @@ async fn insert_moves_hold_the_captions_they_ripple() {
     }
 }
 
+/// A snapped move (`snap`, `linked`) is the editor's form of `timeline.move`; its premise, the
+/// sequence's markers, is asserted on the editor's path (wasm `closed_commands_editor_path.rs`
+/// `a_snapped_move_rests_on_the_sequence_markers`).
 #[tokio::test(flavor = "multi_thread")]
-async fn snapped_moves_hold_the_markers_that_choose_their_destination() {
+async fn a_snapped_move_is_refused_for_an_agent() {
     let f = Fixture::new(8);
     let (sequence, _) = f.inspect().await;
     f.colleague(&[("marker.add", json!({"time": {"seconds": 4.05}}))]);
     let (_, basis) = f.inspect().await;
     f.colleague(&[("marker.clearAll", json!({"target": "program"}))]);
+    let before = std::fs::read(f.file()).unwrap();
     let error = f
         .refused(
             "run",
@@ -210,12 +239,18 @@ async fn snapped_moves_hold_the_markers_that_choose_their_destination() {
             }}]}),
         )
         .await;
-    assert_conflict(&error, &sequence["id"].to_string(), "changed");
+    assert_eq!(error["error"]["code"], "invalid-params", "{error}");
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains("write it as timeline.move {"), "{error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "a refused call leaves the file as it was");
     f.shutdown().await;
 }
 
+/// `mixer.setStrip` and `mixer.setSend` are the editor's; what they write by name, folded name,
+/// ordinal, output and send target is asserted on the editor's path (wasm
+/// `closed_commands_editor_path.rs` `mixer_strips_named_by_name_folded_name_or_ordinal_take_the_pan_and_keep_the_volume`,
+/// `a_strips_output_and_a_sends_target_are_the_submix_named_by_id`).
 #[tokio::test(flavor = "multi_thread")]
-async fn mixer_references_hold_names_ordinals_outputs_and_send_targets() {
+async fn mixer_strip_and_send_references_are_refused_for_an_agent() {
     for reference in ["name", "folded name", "ordinal", "output", "send target"] {
         for changed in [true, false] {
             let f = Fixture::new(2);
@@ -235,25 +270,8 @@ async fn mixer_references_hold_names_ordinals_outputs_and_send_targets() {
                 "output" => json!({"command": "mixer.setStrip", "params": {"strip": audio, "output": submix}}),
                 _ => json!({"command": "mixer.setSend", "params": {"strip": audio, "send": 0, "target": submix}}),
             };
-            let answer = f.call("run", json!({"basis": basis, "steps": [step]})).await;
-            // mixer.rs::set_strip / set_send consume route identity and channel
-            // eligibility, not the destination fader. Preserve that fader while
-            // checking the exact named/ordinal destination and assigned patch.
-            let written = answer.unwrap_or_else(|error| panic!("{reference}: {error}"));
-            let sub = f.ok("query", json!({"objects":[submix]})).await;
-            assert_eq!(sub["objects"][0]["fields"]["volume"], if changed { json!(-7) } else { json!(0) }, "{reference}: {sub}");
-            if matches!(reference, "name" | "folded name" | "ordinal") {
-                assert_eq!(written["completed"][0]["result"]["id"], submix, "{reference}: {written}");
-                assert_eq!(sub["objects"][0]["fields"]["pan"], 0.1, "{reference}: {sub}");
-            } else {
-                let track = f.ok("query", json!({"objects":[audio]})).await;
-                let route = &track["objects"][0]["fields"]["props"]["mixer"];
-                assert_eq!(
-                    if reference == "output" { &route["output"] } else { &route["sends"][0]["target"] },
-                    &json!(submix),
-                    "{reference}: {track}"
-                );
-            }
+            let command = step["command"].as_str().unwrap().to_owned();
+            refused_for_an_agent(&f, json!({"basis": basis, "steps": [step]}), &command).await;
             f.shutdown().await;
         }
     }
@@ -269,15 +287,16 @@ async fn numeric_model_limits_are_declared_and_enforced() {
         let schema = &described["describe"]["types"][ty]["fields"][field];
         assert_eq!((schema["minimum"].clone(), schema["maximum"].clone()), (json!(min), json!(max)), "{ty}.{field}: {schema}");
     }
+    let track = f.track("A1").await;
     for (field, bad, good) in [("volume", json!(16), json!(-12)), ("pan", json!(-1.01), json!(0.4))] {
         let before = std::fs::read(f.file()).unwrap();
-        f.refused("batch", json!({"ops": [{"op": "set", "target": audio, "field": field, "value": bad}]})).await;
+        f.refused("run", json!({"steps": [{"command": "timeline.setTrack", "params": {"ids": [track], field: bad}}]})).await;
         assert_eq!(std::fs::read(f.file()).unwrap(), before);
-        f.ok("batch", json!({"ops": [{"op": "set", "target": audio, "field": field, "value": good}]})).await;
+        f.ok("run", json!({"steps": [{"command": "timeline.setTrack", "params": {"ids": [track], field: good}}]})).await;
         let read = f.ok("query", json!({"objects": [audio]})).await;
         assert_eq!(read["objects"][0]["fields"][field], good);
     }
-    f.refused("batch", json!({"ops": [{"op": "set", "target": v1(&sequence)[0], "field": "speed", "value": -1}]})).await;
+    f.refused("run", json!({"steps": [{"command": "clip.set", "params": {"ids": [clip_id(v1(&sequence)[0])], "speed": -1}}]})).await;
     f.shutdown().await;
 }
 
@@ -287,15 +306,15 @@ async fn batch_color_receipt_reports_stored_precision() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
     let clip = v1(&sequence)[0];
-    f.ok("run", json!({"steps": [{"command": "effect.apply", "params": {"clips": [clip], "effect": "tint"}}]})).await;
+    let applied = f.ok("run", json!({"steps": [{"command": "effect.apply", "params": {"id": clip_id(clip), "effect": {"kind": "tint"}}}]})).await;
+    let place = applied["completed"][0]["result"]["effect"].clone();
     let (sequence, _) = f.inspect().await;
     let slot = sequence["video"][0]["items"][0]["effects"].as_array().unwrap().iter().position(|effect| effect["effect"] == "tint").unwrap();
-    let path = format!("effects.{slot}.params.black.value.value");
     let ran = f
         .ok(
-            "batch",
-            json!({"changes": "all", "ops": [{"op": "set", "target": clip,
-        "field": path, "value": {"rgbFloat": [0.123456789, 0.2, 0.3]}}]}),
+            "run",
+            json!({"changes": "all", "steps": [{"command": "effect.setParam", "params": {"id": clip_id(clip), "effect": place,
+        "param": "black", "value": {"rgbFloat": [0.123456789, 0.2, 0.3]}}}]}),
         )
         .await;
     let edits = entry(&ran["changes"]["changed"], &clip.to_string())["edits"].as_array().unwrap();
@@ -330,31 +349,34 @@ async fn batch_color_receipt_reports_stored_precision() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn mixer_ordinals_cannot_retarget_after_deleting_a_strip() {
+async fn a_mixer_strip_by_ordinal_is_refused_for_an_agent() {
     let f = Fixture::new(2);
     let made = f.colleague(&[("mixer.addSubmix", json!({"name": "First"})), ("mixer.addSubmix", json!({"name": "Second"}))]);
     let (_, basis) = f.inspect().await;
     f.colleague(&[("mixer.deleteSubmix", json!({"strip": made[0]["id"]}))]);
-    let answer = f.refused("run", json!({"basis": basis, "steps": [{"command": "mixer.setStrip", "params": {"strip": "S1", "pan": 0.1}}]})).await;
-    assert_conflict(&answer, &made[1]["id"].as_u64().unwrap().to_string(), "relocated");
+    refused_for_an_agent(
+        &f,
+        json!({"basis": basis, "steps": [{"command": "mixer.setStrip", "params": {"strip": "S1", "pan": 0.1}}]}),
+        "mixer.setStrip",
+    )
+    .await;
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn search_bins_hold_the_json_entry_the_command_resolves() {
+async fn editing_a_search_bin_is_refused_for_an_agent() {
     for changed in [true, false] {
         let f = Fixture::new(2);
         let made = f.colleague(&[("bin.addSearch", json!({"text": "Color", "name": "Mine"})), ("bin.addSearch", json!({"text": "Other"}))]);
         let bin = made[0]["bin"].as_u64().unwrap();
         let (_, basis) = f.inspect().await;
         f.colleague(&[("project.editSearchBin", json!({"bin": made[usize::from(!changed)]["bin"], "name": "Theirs"}))]);
-        let answer =
-            f.call("run", json!({"basis": basis, "steps": [{"command": "project.editSearchBin", "params": {"bin": bin, "name": "New name"}}]})).await;
-        if changed {
-            assert_conflict(&answer.expect_err("search bin changed"), "project", "changed");
-        } else {
-            answer.unwrap();
-        }
+        refused_for_an_agent(
+            &f,
+            json!({"basis": basis, "steps": [{"command": "project.editSearchBin", "params": {"bin": bin, "name": "New name"}}]}),
+            "project.editSearchBin",
+        )
+        .await;
         f.shutdown().await;
     }
 }
@@ -385,7 +407,10 @@ async fn caption_text_survives_an_unrelated_whole_list_edit() {
             seq.caption_tracks[0].captions[usize::from(!changed)].text = "Theirs".to_owned();
         });
         let answer = f
-            .call("run", json!({"basis": basis, "steps": [{"command": "caption.setText", "params": {"caption": caption, "text": "New text"}}]}))
+            .call(
+                "run",
+                json!({"basis": basis, "steps": [{"command": "caption.set", "params": {"id": format!("caption:{caption}"), "text": "New text"}}]}),
+            )
             .await;
         if changed {
             assert_conflict(&answer.expect_err("target caption changed"), &sequence["id"].as_u64().unwrap().to_string(), "changed");
@@ -403,20 +428,23 @@ async fn caption_text_follows_its_track_after_deleting_an_earlier_track() {
     let caption = f.colleague(&[("caption.add", json!({"track": made[1]["track"], "time": {"seconds": 1}, "text": "Mine"}))])[0]["caption"].clone();
     let (_, basis) = f.inspect().await;
     f.colleague(&[("caption.deleteTrack", json!({"track": made[0]["track"]}))]);
-    f.ok("run", json!({"basis": basis, "steps": [{"command": "caption.setText", "params": {"caption": caption, "text": "New text"}}]})).await;
+    f.ok("run", json!({"basis": basis, "steps": [{"command": "caption.set", "params": {"id": format!("caption:{caption}"), "text": "New text"}}]}))
+        .await;
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sdk_replacement_diagnostic_reproduction() {
     let f = Fixture::new(12);
+    let track = f.track("V1").await;
     let (sequence, basis) = f.inspect().await;
     let item = sequence["video"][0]["items"][0]["item"].clone();
     f.colleague(&[("timeline.place", json!({"item": item, "track": "V1", "time": {"seconds": 10}}))]);
+    // The agent's placement of the item over 10 s, overwriting what is there.
     let answer = f
         .refused(
             "run",
-            json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": {"items": [item], "method": "overwrite"}, "at": {"time": 10}}]}),
+            json!({"basis": basis, "steps": [{"command": "timeline.place", "params": {"item": item_id(&item), "track": track, "start": 10}}]}),
         )
         .await;
     // A replacement has its own identity. It is never an in-place clipId edit.

@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-pin-nudge-lane
 feature: film.agent.premises
-intent: A Motion nudge retains the owning lane of a selected audio clip it skips, because an outside move to a video lane makes that clip a recipient.
+intent: An agent's Motion nudge (graphics.nudgeRight) after a skipped audio clip moved to a video lane is refused naming the kept way and leaves the file unchanged; the lane kinds it rests on stay asserted on the editor's path by nudges_compare.rs nudges_compare_all_graphic_mixed_and_ordinary_selections.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_graphic_keyboard_pin, filter: motion_nudge_holds_the_lane_kind_of_skipped_audio_clips }
+  - cargo-test: { package: kition-film, test: read_graphic_keyboard_pin, filter: motion_nudge_after_an_audio_clip_moved_to_video_is_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

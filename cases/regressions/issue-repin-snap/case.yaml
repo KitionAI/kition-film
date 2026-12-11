@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-repin-snap
 feature: film.agent.premises
-intent: Place Clip with snap holds the sequence markers (and, for beats, the audio clips) it lands on, so a colleague's marker near the time refuses it as changed while another change of the same sequence applies.
+intent: An agent's Place Clip with `snap` (a member the agent's timeline.place does not take) is refused naming the agent's form and leaves the file unchanged, while on the editor's path Place Clip with snap holds the sequence markers (and, for beats, the audio clips) it lands on.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: premises, filter: place_clip_with_snap_needs_the_markers_near_its_time }
+  - cargo-test: { package: kition-film, test: premises, filter: place_clip_with_snap_is_refused_for_an_agent }
   - cargo-test: { package: kition-film-kit, test: declarations_independent, filter: placement_compare }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }

@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-pin-camera-map
 feature: film.agent.premises
-intent: Camera switching retains the effective camera identities when a source changes between inferred and explicit maps, while permitting display-name changes.
+intent: An agent's camera switch (multicam.switchAngle) after a source's camera map changed is refused naming the kept way and leaves the file unchanged; the effective camera map it rests on stays asserted on the editor's path by camera_compare.rs camera_switch_and_enable_compare_addresses_link_modes_sources_and_all_fixed_keys.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_multicam_pin, filter: camera_switch_preserves_effective_map_across_explicit_source_conversion }
+  - cargo-test: { package: kition-film, test: read_multicam_pin, filter: camera_switch_after_a_source_map_change_is_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

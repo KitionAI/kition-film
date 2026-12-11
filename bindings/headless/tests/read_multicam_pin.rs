@@ -4,7 +4,24 @@ use common::*;
 use kition_film_kit::FilmDocument;
 use kition_film_project::{ItemId, MulticamSource};
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What an agent uses instead of the editor's `command` (`agent.editorOnly` in `kit.json`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// An agent's `film_run` of `input` is refused with `code`, the refusal names `instead` (its first
+/// 40 characters are enough), and the file is as it was.
+async fn assert_refused_to_the_agent(f: &Fixture, input: Value, code: &str, instead: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], code, "{refused}");
+    let instead: String = instead.chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&instead), "{instead}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "the refused call changed the file");
+}
 
 fn cameras() -> (Fixture, u64, u64, u64) {
     let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
@@ -21,7 +38,7 @@ fn cameras() -> (Fixture, u64, u64, u64) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn camera_switch_preserves_effective_map_across_explicit_source_conversion() {
+async fn camera_switch_after_a_source_map_change_is_refused_for_an_agent() {
     for related in [false, true] {
         let (f, sequence, source, clip) = cameras();
         let (_, basis) = f.inspect().await;
@@ -35,59 +52,40 @@ async fn camera_switch_preserves_effective_map_across_explicit_source_conversion
             }
             source.multicam = Some(map);
         });
-        let before = std::fs::read(f.file()).unwrap();
-        let result = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[{"command":"multicam.switchAngle","params":{"clips":[clip],"camera":2},"at":{"part":{"sequence":sequence}}}]}),
-            )
-            .await;
-        if related {
-            assert!(result.is_err(), "changed effective camera map accepted: {result:?}");
-            assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-            assert_eq!(std::fs::read(f.file()).unwrap(), before);
-        } else {
-            result.unwrap();
-        }
+        assert_refused_to_the_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"multicam.switchAngle","params":{"clips":[clip],"camera":2},"at":{"part":{"sequence":sequence}}}]}),
+            "unknown-command",
+            &kept_way("multicam.switchAngle"),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn implicit_camera_switch_preserves_the_observed_lookup_winner() {
+async fn implicit_camera_switch_is_refused_for_an_agent() {
     for reordered in [false, true] {
-        let (f, sequence, source, first) = cameras();
+        let (f, sequence, source, _) = cameras();
         let second = f.colleague(&[("timeline.place", json!({"item":source,"track":"V3","time":0,"duration":2*SECOND}))])[0]["clips"][0].clone();
         f.colleague(&[("clip.multicamEnable", json!({"clips":[second],"enabled":true}))]);
         let (_, basis) = f.inspect().await;
         if reordered {
             rewrite(&f.file(), |project| project.sequence_mut(ItemId(sequence)).unwrap().video_tracks.swap(1, 2));
         }
-        let before = std::fs::read(f.file()).unwrap();
-        let result = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[{"command":"multicam.switchAngle","params":{"camera":2},"at":{"part":{"sequence":sequence},"time":0.5}}]}),
-            )
-            .await;
-        if reordered {
-            assert!(result.is_err(), "changed camera lookup winner accepted: {result:?}");
-            assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-            assert_eq!(std::fs::read(f.file()).unwrap(), before);
-        } else {
-            result.unwrap();
-            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-            assert_eq!(
-                saved.project.sequence(ItemId(sequence)).unwrap().find_item(kition_film_project::ClipId(first)).unwrap().1.multicam.unwrap().angle,
-                1
-            );
-        }
+        assert_refused_to_the_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"multicam.switchAngle","params":{"camera":2},"at":{"part":{"sequence":sequence},"time":0.5}}]}),
+            "unknown-command",
+            &kept_way("multicam.switchAngle"),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn camera_page_navigation_retains_the_shown_camera_count() {
+async fn camera_page_navigation_is_refused_for_an_agent() {
     for command in ["multicam.page", "multicam.nextPage", "multicam.prevPage"] {
         let (f, sequence, source, _) = cameras();
         f.colleague(&[
@@ -116,17 +114,19 @@ async fn camera_page_navigation_retains_the_shown_camera_count() {
             q.multicam = Some(map);
         });
         let params = if command == "multicam.page" { json!({"page":1}) } else { json!({}) };
-        let result =
-            f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"part":{"sequence":sequence},"time":0.5}}]})).await;
-        assert!(result.is_err(), "changed camera page count accepted: {command}: {result:?}");
-        let error = result.unwrap_err();
-        assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
+        assert_refused_to_the_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"part":{"sequence":sequence},"time":0.5}}]}),
+            "unknown-command",
+            &kept_way(command),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn live_camera_switch_retains_its_source_map() {
+async fn live_camera_switch_is_refused_for_an_agent() {
     for command in ["multicam.cut", "multicam.selectCamera2", "multicam.cutToCamera", "multicam.cutToCamera2"] {
         for related in [false, true] {
             let (f, _, source, _) = cameras();
@@ -141,23 +141,21 @@ async fn live_camera_switch_retains_its_source_map() {
                     q.video_tracks[0].name = "Display name".into();
                 }
             });
-            let before = std::fs::read(f.file()).unwrap();
             let params = if matches!(command, "multicam.cut" | "multicam.cutToCamera") { json!({"camera":2}) } else { json!({}) };
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"time":0.5}}]})).await;
-            if related {
-                assert!(result.is_err(), "changed live camera map accepted: {command}: {result:?}");
-                assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-                assert_eq!(std::fs::read(f.file()).unwrap(), before);
-            } else {
-                result.unwrap();
-            }
+            assert_refused_to_the_agent(
+                &f,
+                json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"time":0.5}}]}),
+                "unknown-command",
+                &kept_way(command),
+            )
+            .await;
             f.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn live_camera_switch_retains_later_pass_recipients() {
+async fn live_camera_cut_with_later_pass_recipients_is_refused_for_an_agent() {
     let (f, sequence, source, _) = cameras();
     let later = f.colleague(&[("timeline.place", json!({"item":source,"track":"V2","time":2*SECOND,"duration":2*SECOND,"audio":false}))])[0]["clips"]
         [0]
@@ -179,16 +177,18 @@ async fn live_camera_switch_retains_later_pass_recipients() {
             .unwrap()
             .angle = 1;
     });
-    let before = std::fs::read(f.file()).unwrap();
-    let result = f.call("run", json!({"basis":basis,"steps":[{"command":"multicam.cut","params":{"camera":2},"at":{"time":0.5}}]})).await;
-    assert!(result.is_err(), "changed later camera assignment accepted: {result:?}");
-    assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-    assert_eq!(std::fs::read(f.file()).unwrap(), before);
+    assert_refused_to_the_agent(
+        &f,
+        json!({"basis":basis,"steps":[{"command":"multicam.cut","params":{"camera":2},"at":{"time":0.5}}]}),
+        "unknown-command",
+        &kept_way("multicam.cut"),
+    )
+    .await;
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn camera_stop_retains_the_observed_recording_pass() {
+async fn camera_stop_is_refused_for_an_agent() {
     let (f, _, _, _) = cameras();
     let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
     for (command, params) in [("multicam.recordStart", json!({})), ("multicam.cut", json!({"camera":2,"time":SECOND/2}))] {
@@ -197,10 +197,12 @@ async fn camera_stop_retains_the_observed_recording_pass() {
     f.kits.save(kition_kits::Caller::User, view.kit_id, &view.document_id).await.unwrap();
     let (_, basis) = f.inspect().await;
     f.kits.execute(kition_kits::Caller::User, view.kit_id, &view.document_id, "multicam.recordStart", Default::default()).await.unwrap();
-    let before = std::fs::read(f.file()).unwrap();
-    let result = f.call("run", json!({"basis":basis,"steps":[{"command":"multicam.recordStop","params":{"time":SECOND}}]})).await;
-    assert!(result.is_err(), "replaced recording pass accepted: {result:?}");
-    assert_eq!(result.unwrap_err()["error"]["code"], "conflict");
-    assert_eq!(std::fs::read(f.file()).unwrap(), before);
+    assert_refused_to_the_agent(
+        &f,
+        json!({"basis":basis,"steps":[{"command":"multicam.recordStop","params":{"time":SECOND}}]}),
+        "unknown-command",
+        &kept_way("multicam.recordStop"),
+    )
+    .await;
     f.shutdown().await;
 }

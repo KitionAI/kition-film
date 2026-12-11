@@ -49,30 +49,18 @@ async fn routing_pairs(changes: &[&str]) {
                 "mixer.addSend" => json!({"strip":source,"target":target}),
                 _ => json!({"strip":source,"send":0,"target":target}),
             };
+            // The three are the editor's (`kit.json` `agent.editorOnly`): an agent's call is refused
+            // naming the kept way, and the file stays as it was.
+            let before = std::fs::read(f.file()).unwrap();
             let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-            if change == "across" {
-                if !result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") {
-                    failures.push(format!(
-                        "{command}: source order eligibility changed, got {}",
-                        result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|error| error["error"].to_string())
-                    ));
-                }
-            } else if let Err(error) = result {
-                failures.push(format!(
-                    "{command}/{change}: selected predicate true -> true; unrelated change refused: {} conflicts={}",
-                    error["error"], error["conflicts"]
-                ));
-            } else {
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let strip = saved.project.sequence(sequence).unwrap().submix_tracks.iter().find(|strip| strip.id.0 == source).unwrap();
-                if change == "name" {
-                    assert_eq!(strip.name, "Colleague", "{command}");
-                }
-                if command == "mixer.setStrip" {
-                    assert_eq!(strip.mixer.output.map(|id| id.0), Some(target));
-                } else {
-                    assert_eq!(strip.mixer.sends.last().unwrap().target.0, target, "{command}");
-                }
+            match result {
+                Err(error)
+                    if error["error"]["code"] == "unknown-command"
+                        && error["error"]["message"].as_str().unwrap_or_default().contains("effect.setParam {id, effect: <the volume") => {}
+                other => failures.push(format!("{command}/{change}: not refused as the editor's command: {other:?}")),
+            }
+            if std::fs::read(f.file()).unwrap() != before {
+                failures.push(format!("{command}/{change}: a refused call changed the file"));
             }
             f.shutdown().await;
         }
@@ -80,13 +68,17 @@ async fn routing_pairs(changes: &[&str]) {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+// `mixer.setStrip {output}`, `mixer.addSend` and `mixer.setSend {target}` are the editor's; their
+// premise is `effects_compare.rs`'s `submix_routing_projection_holds_relative_eligibility_instead_of_absolute_indices`,
+// and what they store is asserted on the editor's path (wasm `closed_commands_editor_path.rs`
+// `submix_routing_stores_the_output_and_send_target_and_keeps_the_strips_name`).
 #[tokio::test(flavor = "multi_thread")]
-async fn submix_routing_holds_changed_source_eligibility_and_allows_names() {
+async fn submix_routing_after_a_crossing_or_a_rename_is_refused_for_an_agent() {
     routing_pairs(&["across", "name"]).await;
 }
 
 // Each source/target predicate has its own computed fact identity.
 #[tokio::test(flavor = "multi_thread")]
-async fn mixer_routing_predicate_subpaths_ignore_other_pairs() {
+async fn submix_routing_after_other_pairs_reorder_is_refused_for_an_agent() {
     routing_pairs(&["before", "target-before"]).await;
 }

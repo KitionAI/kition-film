@@ -4,7 +4,18 @@ mod common;
 use common::*;
 use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// `film_batch`, the object model's batch, which the kit does not offer an agent: on the
+/// environment's route (`call_as_environment`), as the environment calls it.
+async fn batch(f: &Fixture, mut input: Value) -> Value {
+    input["path"] = json!(FILE);
+    match kition_kits::tools::call_as_environment(&f.kits, "film_batch", &input, f.options, ME).await {
+        Some(Ok(output)) => output.output,
+        Some(Err(error)) => panic!("film_batch: {}", error.structured()),
+        None => panic!("film_batch is no tool"),
+    }
+}
 
 /// The nest placement mode is the person's view state (Kit UI protocol 7n), not the file's: a
 /// reopened file has the default mode, and the view state the host kept puts the person's back.
@@ -25,7 +36,7 @@ async fn model_timing_edits_settle_the_sequence_duration_in_the_receipt() {
     let f = Fixture::new(1);
     let (sequence, _) = f.inspect().await;
     let clip = v1(&sequence)[0];
-    let answer = f.ok("batch", json!({"ops":[{"op":"set","target":clip,"field":"duration","value":2*SECOND}]})).await;
+    let answer = batch(&f, json!({"ops":[{"op":"set","target":clip,"field":"duration","value":2*SECOND}]})).await;
     assert!(
         answer["changes"]["changed"]
             .as_array()
@@ -37,8 +48,12 @@ async fn model_timing_edits_settle_the_sequence_duration_in_the_receipt() {
     f.shutdown().await;
 }
 
+/// A ripple speed change (`clip.speedDuration` with `ripple`) is the editor's: an agent's call of it
+/// is refused, naming `clip.set` (which keeps later clips where they are), and the file stays as
+/// another program left it. Its premises (the later positions a ripple moves) are compared on the
+/// editor's path (wasm `declarations_independent/direct_edits_compare.rs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn ripple_speed_holds_later_positions_and_accepts_earlier_appearance_edits() {
+async fn ripple_speed_is_refused_for_an_agent() {
     for dependent in [true, false] {
         let f = Fixture::new(6);
         let (sequence, basis) = f.inspect().await;
@@ -48,14 +63,13 @@ async fn ripple_speed_holds_later_positions_and_accepts_earlier_appearance_edits
         } else {
             opacity(clips[0], 0.25)
         }]);
-        let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"clip.speedDuration","params":{"clips":[clips[2]],"speed":0.5,"ripple":true}}]}))
+        let saved = std::fs::read(f.file()).unwrap();
+        let refused = f
+            .refused("run", json!({"basis":basis,"steps":[{"command":"clip.speedDuration","params":{"clips":[clips[2]],"speed":0.5,"ripple":true}}]}))
             .await;
-        if dependent {
-            assert!(answer.is_err(), "ripple speed accepted a changed later placement: {answer:?}");
-        } else {
-            answer.unwrap();
-        }
+        assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");
+        assert!(refused["error"]["message"].as_str().unwrap().contains("clip.set {ids"), "the refusal names the kept way: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), saved, "a refused call leaves the file as it was");
         f.shutdown().await;
     }
 }
@@ -66,7 +80,7 @@ async fn non_ripple_speed_does_not_hold_distant_later_placements() {
     let (sequence, basis) = f.inspect().await;
     let clips = v1(&sequence);
     f.colleague(&[("timeline.move", json!({"moves":[{"clip":clips[4],"track":"V2","time":4*SECOND}],"linked":false}))]);
-    f.ok("run", json!({"basis":basis,"steps":[{"command":"clip.speedDuration","params":{"clips":[clips[1]],"speed":2,"ripple":false}}]})).await;
+    f.ok("run", json!({"basis":basis,"steps":[{"command":"clip.set","params":{"ids":[clip_id(clips[1])],"speed":2}}]})).await;
     f.shutdown().await;
 }
 
@@ -82,12 +96,15 @@ async fn ripple_trim_and_roll_hold_the_neighbours_they_change() {
             } else {
                 opacity(clips[0], 0.25)
             }]);
+            // Three frames earlier at 24000/1001 fps, in seconds; a roll is timeline.trim's mode
+            // `roll` at the clip's out edge (the cut with the clip after it).
+            let delta = -3.0 * 1001.0 / 24000.0;
             let params = if command == "timeline.trim" {
-                json!({"clip":clips[2],"edge":"out","mode":"ripple","delta":{"frames":-3}})
+                json!({"id":clip_id(clips[2]),"edge":"out","mode":"ripple","delta":delta})
             } else {
-                json!({"left":clips[2],"right":clips[3],"delta":{"frames":-3}})
+                json!({"id":clip_id(clips[2]),"edge":"out","mode":"roll","delta":delta})
             };
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
+            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"timeline.trim","params":params}]})).await;
             if dependent {
                 let error = answer.expect_err("the neighbouring placement changed");
                 assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
@@ -99,8 +116,14 @@ async fn ripple_trim_and_roll_hold_the_neighbours_they_change() {
     }
 }
 
+/// Placing a sequence expanded (`sequence.nestSequences` off) or nested, in the editor's form
+/// (`time`, a bare item id), is the editor's: that an expanded placement rests on the nested
+/// sequence's content and a nested one does not is asserted on the editor's path (wasm
+/// `closed_commands_editor_path.rs` `an_expanded_nest_placement_rests_on_the_clips_it_copies`).
+/// After the colleague changed a clip inside, the agent's run is refused, naming the kept way,
+/// and nothing is written.
 #[tokio::test(flavor = "multi_thread")]
-async fn expanded_nests_hold_the_source_state_they_copy() {
+async fn placing_a_sequence_expanded_or_nested_is_refused_for_an_agent() {
     for expand in [true, false] {
         let mut doc = FilmDocument::open(FILE, &project(3)).unwrap();
         let outer = doc.inspect().unwrap()["sequence"]["id"].clone();
@@ -121,12 +144,18 @@ async fn expanded_nests_hold_the_source_state_they_copy() {
         if expand {
             steps.insert(0, json!({"command":"sequence.nestSequences","params":{"on":false}}));
         }
-        let answer = f.call("run", json!({"basis":basis,"steps":steps})).await;
-        if expand {
-            assert!(answer.is_err(), "expanded source content changed: {answer:?}");
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":steps})).await;
+        // Expanding: `sequence.nestSequences` is the editor's command. Nesting: `timeline.place`
+        // in the editor's form (`time`) is a member an agent does not send.
+        let (code, kept) = if expand {
+            ("unknown-command", "sequence.new then timeline.place {item, track, start}")
         } else {
-            answer.unwrap();
-        }
+            ("invalid-params", "write it as timeline.place {")
+        };
+        assert_eq!(refused["error"]["code"], code, "expand={expand}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(kept), "expand={expand}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "expand={expand}: a refused call leaves the file as it was");
         f.shutdown().await;
     }
 }
@@ -152,8 +181,12 @@ async fn a_local_effect_does_not_hold_an_adjustment_layer() {
     }
 }
 
+/// Flattening a multi-camera clip (`clip.multicamFlatten`, after `sequence.open`) is the editor's:
+/// an agent's run of it is refused, naming what to do instead, and the file stays as another
+/// program left it. Its premises (the angle it copies) are compared on the editor's path (wasm
+/// `declarations_independent/nest_flatten_compare.rs`).
 #[tokio::test(flavor = "multi_thread")]
-async fn multicam_flatten_holds_the_angle_it_copies() {
+async fn multicam_flatten_is_refused_for_an_agent() {
     for dependent in [true, false] {
         let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
         let source =
@@ -173,12 +206,11 @@ async fn multicam_flatten_holds_the_angle_it_copies() {
         f.colleague(&[("sequence.open", json!({"item":source})), opacity(inside, 0.25), ("sequence.open", json!({"item":program}))]);
         // The file keeps no open sequence (the person's view state): the run opens the program.
         let steps = json!([{"command":"sequence.open","params":{"item":program}},{"command":"clip.multicamFlatten","params":{"clips":[target]}}]);
-        let answer = f.call("run", json!({"basis":basis,"steps":steps})).await;
-        if dependent {
-            assert!(answer.is_err(), "the copied camera changed: {answer:?}");
-        } else {
-            answer.unwrap();
-        }
+        let saved = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":steps})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");
+        assert!(refused["error"]["message"].as_str().unwrap().contains("nothing: which sequence is open is the editor's"), "{refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), saved, "a refused run leaves the file as it was");
         f.shutdown().await;
     }
 }

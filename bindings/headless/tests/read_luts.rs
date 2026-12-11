@@ -26,18 +26,19 @@ async fn named_lut_pair() {
             lut.name = "Theirs".into();
         });
         let params = json!({"id":"lib:mine"});
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-        if related {
-            let error = answer.expect_err("the named LUT's consumed or removed value changed");
-            assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
-        } else {
-            answer.unwrap_or_else(|e| panic!("another LUT is independent of {command}: {e}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "{command}/related={related}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("effect.apply {id, effect: {kind"), "{command}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}/related={related}");
         f.shutdown().await;
     }
 }
 
+// `lut.remove` is the editor's; its premises are asserted on the editor's path (wasm tests
+// `declarations_independent/effects.rs` row "lut.remove", `color_compare.rs`
+// `color_paths_compare_video_eligibility_preferred_effects_library_refs_and_all_addresses`).
 #[tokio::test(flavor = "multi_thread")]
-async fn named_lut_removal_holds_the_referenced_entry_only() {
+async fn named_lut_removal_is_refused_for_an_agent() {
     named_lut_pair().await;
 }

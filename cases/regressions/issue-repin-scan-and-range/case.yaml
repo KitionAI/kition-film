@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-repin-scan-and-range
 feature: film.agent.premises
-intent: Apply Transition at a time holds the lanes before its cut rather than the whole lane order, Lift and Extract hold the transitions of lanes with material, and Extract holds its captions by identity, so empty lanes apply and caption changes refuse as changed.
+intent: An agent's Apply Transition at a time (sequence.applyVideoTransition) is refused naming the kept way and leaves the file unchanged, while on the editor's path Apply Transition at a time holds the lanes before its cut rather than the whole lane order, Lift and Extract hold the transitions of lanes with material, and Extract holds its captions by identity.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: premises, filter: transition_at_a_time_holds_the_lanes_before_its_cut_not_the_lane_order }
+  - cargo-test: { package: kition-film, test: premises, filter: transition_at_a_time_is_refused_for_an_agent }
   - cargo-test: { package: kition-film, test: dense_time_addresses }
   - cargo-test: { package: kition-film-kit, test: declarations_independent, filter: range_gap_compare }
   - cargo-test: { package: kition-film-kit, test: declarations_independent, filter: transition_creation_compare }

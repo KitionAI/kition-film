@@ -3,7 +3,25 @@
 mod common;
 use common::*;
 use kition_film_project::{ClipId, ItemId};
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` keeps for an agent instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `step` (one of the editor's commands) is refused with `unknown-command` naming the
+/// kept way, and the file stays as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value) {
+    let command = step["command"].as_str().unwrap().to_owned();
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+    let kept: String = kept_way(&command).chars().take(40).collect();
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: the refused call leaves the file as it was");
+}
 
 async fn linked_audio() -> (Fixture, u64, u64) {
     let f = Fixture::new(4);
@@ -21,7 +39,7 @@ async fn linked_audio() -> (Fixture, u64, u64) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn gain_holds_linked_audio_assigned_gain_and_allows_its_name() {
+async fn audio_gain_after_a_linked_audio_change_is_refused_for_an_agent() {
     for related in [true, false] {
         let (f, video, audio) = linked_audio().await;
         let (_, basis) = f.inspect().await;
@@ -34,19 +52,13 @@ async fn gain_holds_linked_audio_assigned_gain_and_allows_its_name() {
                 clip.name = "colleague".into();
             }
         });
-        let result =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"clip.audioGain","params":{"clips":[video],"mode":"set","gain":-3}}]})).await;
-        if related {
-            assert_conflict(&result.expect_err("same-field linked audio gain must refuse"), &audio.to_string(), "changed");
-        } else {
-            result.unwrap_or_else(|e| panic!("linked audio name does not affect gain: {e}"));
-        }
+        assert_refused_for_an_agent(&f, &basis, json!({"command":"clip.audioGain","params":{"clips":[video],"mode":"set","gain":-3}})).await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn sound_type_holds_linked_audio_reconciliation_and_allows_its_name() {
+async fn sound_type_after_a_linked_audio_change_is_refused_for_an_agent() {
     for related in [true, false] {
         let (f, video, audio) = linked_audio().await;
         let (_, basis) = f.inspect().await;
@@ -59,19 +71,13 @@ async fn sound_type_holds_linked_audio_reconciliation_and_allows_its_name() {
                 clip.name = "colleague".into();
             }
         });
-        let result =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"audioMixing.setType","params":{"clips":[video],"kind":"music"}}]})).await;
-        if related {
-            assert_conflict(&result.expect_err("linked reconciliation replaces sound type"), &audio.to_string(), "changed");
-        } else {
-            result.unwrap_or_else(|e| panic!("linked audio name is unrelated: {e}"));
-        }
+        assert_refused_for_an_agent(&f, &basis, json!({"command":"audioMixing.setType","params":{"clips":[video],"kind":"music"}})).await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn deleting_submix_holds_dependent_send_and_allows_unrelated_fader() {
+async fn deleting_submix_after_a_send_or_fader_change_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(2);
         let sub = f.colleague(&[("mixer.addSubmix", json!({"name":"bus"}))])[0]["id"].as_u64().unwrap();
@@ -91,18 +97,13 @@ async fn deleting_submix_holds_dependent_send_and_allows_unrelated_fader() {
                 "dependent send declaration: {held:?}"
             );
         }
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"mixer.deleteSubmix","params":{"strip":sub}}]})).await;
-        if related {
-            assert_eq!(result.expect_err("dependent send deleted by this write")["error"]["code"], "conflict");
-        } else {
-            result.unwrap_or_else(|e| panic!("a fader survives bus deletion: {e}"));
-        }
+        assert_refused_for_an_agent(&f, &basis, json!({"command":"mixer.deleteSubmix","params":{"strip":sub}})).await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn automation_holds_sample_rate_and_allows_unrelated_track_name() {
+async fn automation_after_a_sample_rate_or_track_name_change_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(2);
         let (seq, basis) = f.inspect().await;
@@ -113,23 +114,18 @@ async fn automation_holds_sample_rate_and_allows_unrelated_track_name() {
         } else {
             f.colleague(&[("mixer.setStrip", json!({"strip":"A1","name":"renamed"}))]);
         }
-        let result = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[{"command":"mixer.writeAutomation","params":{"strip":"A1","points":[[SECOND,-5],[2*SECOND,-8]]}}]}),
-            )
-            .await;
-        if related {
-            assert_eq!(result.expect_err("automation epsilon uses sample rate")["error"]["code"], "conflict");
-        } else {
-            result.unwrap_or_else(|e| panic!("track name does not affect automation: {e}"));
-        }
+        assert_refused_for_an_agent(
+            &f,
+            &basis,
+            json!({"command":"mixer.writeAutomation","params":{"strip":"A1","points":[[SECOND,-5],[2*SECOND,-8]]}}),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn source_graphic_peer_same_field_is_protected_and_enabled_is_unrelated() {
+async fn set_text_after_a_source_graphic_peers_change_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(1);
         let clip = f.colleague(&[("graphics.newText", json!({"newClip":true,"text":"initial","time":2*SECOND}))])[0]["clip"].as_u64().unwrap();
@@ -155,13 +151,7 @@ async fn source_graphic_peer_same_field_is_protected_and_enabled_is_unrelated() 
                 copy.enabled = false;
             }
         });
-        let result =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"graphics.setText","params":{"clip":clip,"layer":0,"text":"mine"}}]})).await;
-        if related {
-            assert_conflict(&result.expect_err("source-graphic peer text is replaced"), &peer.to_string(), "changed");
-        } else {
-            result.unwrap_or_else(|e| panic!("source peer enabled survives layer reconciliation: {e}"));
-        }
+        assert_refused_for_an_agent(&f, &basis, json!({"command":"graphics.setText","params":{"clip":clip,"layer":0,"text":"mine"}})).await;
         f.shutdown().await;
     }
 }

@@ -19,7 +19,7 @@ async fn select(f: &Fixture, clips: &[u64]) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn every_explicit_target_form_ignores_the_unconsumed_selection() {
+async fn every_explicit_target_form_of_the_editors_clip_writes_is_refused_for_an_agent() {
     for form in ["rename-clip", "rename-item", "interpolation-clip", "interpolation-clips", "interpolation-on"] {
         let f = Fixture::new(2);
         let (q, basis) = f.inspect().await;
@@ -34,24 +34,17 @@ async fn every_explicit_target_form_ignores_the_unconsumed_selection() {
             "interpolation-clips" => json!({"command":"clip.setTimeInterpolation","params":{"clips":[clips[0]],"mode":"opticalFlow"}}),
             _ => json!({"command":"clip.setTimeInterpolation","on":[clips[0],clips[1]],"params":{"mode":"opticalFlow"}}),
         };
-        f.call("run", json!({"basis":basis,"steps":[step]})).await.unwrap_or_else(|error| panic!("{form}: {error}"));
-        let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-        let sequence = saved.project.sequences().find_map(|item| item.as_sequence()).unwrap();
-        assert_eq!(sequence.find_item(kition_film_project::ClipId(clips[1])).unwrap().1.name, "Colleague");
-        if form.starts_with("interpolation-") {
-            for id in if form.ends_with("-on") { clips.clone() } else { vec![clips[0]] } {
-                assert_eq!(
-                    sequence.find_item(kition_film_project::ClipId(id)).unwrap().1.time_interpolation,
-                    kition_film_project::TimeInterpolation::OpticalFlow
-                );
-            }
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+        assert_eq!(error["error"]["code"], "unknown-command", "{form}: {error}");
+        assert!(error["error"]["message"].as_str().is_some_and(|message| message.contains("use clip.set {ids")), "{form}: {error}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn implicit_targets_hold_selection_even_when_it_is_restored() {
+async fn implicit_targets_of_the_editors_clip_writes_are_refused_for_an_agent() {
     for command in ["clip.rename", "clip.setTimeInterpolation"] {
         for restored in [false, true] {
             let f = Fixture::new(2);
@@ -66,10 +59,9 @@ async fn implicit_targets_hold_selection_even_when_it_is_restored() {
             }
             let before = std::fs::read(f.file()).unwrap();
             let params = if command == "clip.rename" { json!({"name":"Agent"}) } else { json!({"mode":"opticalFlow"}) };
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-            let error = answer.expect_err("the implicit target selection was assigned by a colleague");
-            assert_eq!(error["error"]["code"], "conflict", "{command}/{restored}: {error}");
-            assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{error}");
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "{command}/{restored}: {error}");
+            assert!(error["error"]["message"].as_str().is_some_and(|message| message.contains("use clip.set {ids")), "{error}");
             assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
@@ -81,11 +73,12 @@ async fn appended_names_do_not_hide_observed_assignments_or_hold_unobserved_name
     for change in ["new-name", "observed-name", "restored-name", "own-name", "own-new-name"] {
         let f = Fixture::new(2);
         let (q, basis) = f.inspect().await;
+        let (sequence, v1, v2) = (f.read().await.0["sequences"][0]["id"].clone(), f.track("V1").await, f.track("V2").await);
         if change == "own-name" {
-            f.ok("run", json!({"steps":[{"command":"timeline.setTrack","params":{"track":"V2","name":"Our name"}}]})).await;
+            f.ok("run", json!({"steps":[{"command":"timeline.setTrack","params":{"ids":[v2],"name":"Our name"}}]})).await;
         }
         if change == "own-new-name" {
-            f.ok("run", json!({"steps":[{"command":"sequence.addTracks","params":{"video":1,"videoAfter":3}}]})).await;
+            f.ok("run", json!({"steps":[{"command":"sequence.addTracks","params":{"sequence":sequence,"kind":"video"}}]})).await;
             f.colleague(&[("timeline.setTrack", json!({"track":"V4","name":"Colleague"}))]);
             let _ = f.inspect().await;
         }
@@ -101,7 +94,9 @@ async fn appended_names_do_not_hide_observed_assignments_or_hold_unobserved_name
         }
         f.colleague(&steps);
         let before = std::fs::read(f.file()).unwrap();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.addTracks","params":{"video":1,"videoAfter":1}}]})).await;
+        let answer = f
+            .call("run", json!({"basis":basis,"steps":[{"command":"sequence.addTracks","params":{"sequence":sequence,"kind":"video","before":v1}}]}))
+            .await;
         if matches!(change, "observed-name" | "restored-name" | "own-new-name") {
             let error = answer.expect_err("an observed name was assigned after the checkpoint");
             assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{change}: {error}");

@@ -5,8 +5,7 @@ use common::*;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn integral_float_interpolation_ids_hold_only_the_explicit_assignment() {
-    let mut failures = Vec::new();
+async fn integral_float_interpolation_ids_are_refused_for_an_agent() {
     for floating in [false, true] {
         for change in ["assigned", "selected", "name"] {
             let f = Fixture::new(2);
@@ -35,40 +34,23 @@ async fn integral_float_interpolation_ids_hold_only_the_explicit_assignment() {
                 .await
                 .unwrap();
             let number = if floating { json!(target as f64) } else { json!(target) };
-            let result = f
-                .call("run", json!({"basis":basis,"steps":[{"command":"clip.setTimeInterpolation","params":{"clip":number,"mode":"opticalFlow"}}]}))
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f
+                .refused(
+                    "run",
+                    json!({"basis":basis,"steps":[{"command":"clip.setTimeInterpolation","params":{"clip":number,"mode":"opticalFlow"}}]}),
+                )
                 .await;
-            let correct =
-                if change == "assigned" { result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") } else { result.is_ok() };
-            if correct && change == "assigned" {
-                let error = result.as_ref().unwrap_err();
-                assert!(
-                    error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["id"] == target && conflict["reason"] == "changed"),
-                    "{error}"
-                );
-            }
-            if !correct {
-                failures.push(format!(
-                    "floating={floating}/{change}: {}",
-                    result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|error| error["error"].to_string())
-                ));
-            } else if result.is_ok() {
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let sequence = saved.project.sequences().find_map(|item| item.as_sequence()).unwrap();
-                assert_eq!(
-                    sequence.find_item(kition_film_project::ClipId(target)).unwrap().1.time_interpolation,
-                    kition_film_project::TimeInterpolation::OpticalFlow
-                );
-            }
+            assert_eq!(error["error"]["code"], "unknown-command", "floating={floating}/{change}: {error}");
+            assert!(error["error"]["message"].as_str().is_some_and(|message| message.contains("use clip.set {ids")), "{error}");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn explicit_integral_float_dimensions_do_not_inherit_sequence_size() {
-    let mut failures = Vec::new();
+async fn explicit_integral_float_dimensions_of_an_offline_file_are_refused_for_an_agent() {
     for floating in [false, true] {
         for change in ["width", "name"] {
             let f = Fixture::new(1);
@@ -79,24 +61,21 @@ async fn explicit_integral_float_dimensions_do_not_inherit_sequence_size() {
             } else {
                 json!({"name":"Explicit","width":640,"height":360,"fps":25,"duration":{"seconds": 1},"audio":false})
             };
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"item.newOfflineFile","params":params}]})).await;
-            if let Err(error) = result {
-                failures.push(format!("floating={floating}/{change}: explicit size does not inherit sequence dimensions: {}", error["error"]));
-            } else {
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let video =
-                    saved.project.items.values().find(|item| item.name == "Explicit").unwrap().as_media().unwrap().info.video.as_ref().unwrap();
-                assert_eq!((video.width, video.height), (640, 360));
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"item.newOfflineFile","params":params}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "floating={floating}/{change}: {error}");
+            assert!(
+                error["error"]["message"].as_str().is_some_and(|message| message.contains("use item.newColorMatte {color, duration?}")),
+                "{error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn integral_float_dimensions_hold_motion_scaling_inputs() {
-    let mut failures = Vec::new();
+async fn integral_float_dimensions_with_motion_scaling_are_refused_for_an_agent() {
     for floating in [false, true] {
         for related in [true, false] {
             let f = Fixture::new(4);
@@ -112,23 +91,21 @@ async fn integral_float_dimensions_hold_motion_scaling_inputs() {
             } else {
                 json!({"width":640,"height":360,"scaleMotion":true})
             };
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.settings","params":dimensions}]})).await;
-            let correct = if related { result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") } else { result.is_ok() };
-            if !correct {
-                failures.push(format!(
-                    "floating={floating}/related={related}: {}",
-                    result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|error| error["error"].to_string())
-                ));
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"sequence.settings","params":dimensions}]})).await;
+            assert_eq!(error["error"]["code"], "invalid-params", "floating={floating}/related={related}: {error}");
+            assert!(
+                error["error"]["message"].as_str().is_some_and(|message| message.contains("write it as sequence.settings {frameRate?, height?, id,")),
+                "{error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn integral_float_clip_ids_hold_the_explicit_target_not_the_selection() {
-    let mut failures = Vec::new();
+async fn integral_float_clip_ids_of_a_rename_are_refused_for_an_agent() {
     for floating in [false, true] {
         for related in [true, false] {
             let f = Fixture::new(2);
@@ -152,21 +129,12 @@ async fn integral_float_clip_ids_hold_the_explicit_target_not_the_selection() {
                 .await
                 .unwrap();
             let number = if floating { json!(target as f64) } else { json!(target) };
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.rename","params":{"clip":number,"name":"Agent"}}]})).await;
-            let correct = if related { result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") } else { result.is_ok() };
-            if !correct {
-                failures.push(format!(
-                    "floating={floating}/related={related}: {}",
-                    result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|error| error["error"].to_string())
-                ));
-            } else if result.is_ok() {
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let sequence = saved.project.sequences().find_map(|item| item.as_sequence()).unwrap();
-                assert_eq!(sequence.find_item(kition_film_project::ClipId(target)).unwrap().1.name, "Agent");
-                assert_eq!(sequence.find_item(kition_film_project::ClipId(selected)).unwrap().1.name, "Colleague");
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"clip.rename","params":{"clip":number,"name":"Agent"}}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "floating={floating}/related={related}: {error}");
+            assert!(error["error"]["message"].as_str().is_some_and(|message| message.contains("use clip.set {ids")), "{error}");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

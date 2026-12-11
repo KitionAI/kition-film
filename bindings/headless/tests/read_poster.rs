@@ -3,7 +3,20 @@
 mod common;
 use common::*;
 use kition_film_project::{ClipId, ItemId};
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// An agent's run of the editor's poster `step`: refused, naming what an agent changes of a clip
+/// instead, and the file as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value, label: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], "unknown-command", "{label}: {error}");
+    assert!(
+        error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing in the agent's set: clip.set {ids")),
+        "{label}: {error}"
+    );
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{label}");
+}
 
 async fn choose(f: &Fixture, route: &str, source: u64) {
     let _ = f.inspect().await;
@@ -13,8 +26,7 @@ async fn choose(f: &Fixture, route: &str, source: u64) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn poster_writes_hold_the_resolved_assignment_but_not_other_metadata_or_program_clips() {
-    let mut failures = Vec::new();
+async fn poster_writes_by_every_route_are_refused_for_an_agent() {
     for command in ["clip.setPosterFrame", "clip.clearPosterFrame"] {
         for route in ["explicit", "selection", "source"] {
             for change in ["assigned", "metadata", "program"] {
@@ -39,44 +51,17 @@ async fn poster_writes_hold_the_resolved_assignment_but_not_other_metadata_or_pr
                 });
                 choose(&f, route, source).await;
                 let params = if route == "explicit" { json!({"item":source}) } else { json!({}) };
-                let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-                let label = format!("{command}/{route}/{change}");
-                if change == "assigned" {
-                    if !result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") {
-                        failures.push(format!(
-                            "{label}: assigned poster metadata changed: {}",
-                            result.as_ref().map(|_| "applied").unwrap_or("wrong error")
-                        ));
-                    }
-                } else if let Err(error) = result {
-                    failures.push(format!("{label}: unrelated change refused: {}", error["error"]));
-                } else {
-                    let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                    let item = saved.project.item(ItemId(source)).unwrap();
-                    if command == "clip.setPosterFrame" {
-                        assert_eq!(item.metadata.get("Poster Frame").map(String::as_str), Some("0"), "{label}");
-                    } else {
-                        assert!(!item.metadata.contains_key("Poster Frame"), "{label}");
-                    }
-                    if change == "metadata" {
-                        assert_eq!(item.metadata["description"], "Colleague", "{label}");
-                    }
-                    if change == "program" {
-                        assert!(!saved.project.sequence(sequence).unwrap().find_item(clip).unwrap().1.enabled, "{label}");
-                    }
-                }
+                assert_refused_for_an_agent(&f, &basis, json!({"command":command,"params":params}), &format!("{command}/{route}/{change}")).await;
                 f.shutdown().await;
             }
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn poster_set_holds_the_parent_timebase_while_clear_ignores_it() {
+async fn poster_writes_on_a_subclip_are_refused_for_an_agent() {
     use kition_film_kit::FilmDocument;
     use kition_kit::KitDocument;
-    let mut failures = Vec::new();
     for command in ["clip.setPosterFrame", "clip.clearPosterFrame"] {
         for change in ["parent-rate", "parent-metadata", "subclip-range", "parent-deleted"] {
             let mut doc = FilmDocument::open(FILE, &project(2)).unwrap();
@@ -115,31 +100,8 @@ async fn poster_set_holds_the_parent_timebase_while_clear_ignores_it() {
             if command == "clip.setPosterFrame" {
                 params["time"] = json!(SECOND / 3);
             }
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-            let label = format!("{command}/{change}");
-            if command == "clip.setPosterFrame" && matches!(change, "parent-rate" | "parent-deleted") {
-                if !result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") {
-                    failures.push(format!("{label}: inherited timebase changed"));
-                }
-            } else if let Err(error) = result {
-                failures.push(format!("{label}: unrelated change refused: {}", error["error"]));
-            } else {
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let item = saved.project.item(source).unwrap();
-                if command == "clip.clearPosterFrame" {
-                    assert!(!item.metadata.contains_key("Poster Frame"), "{label}");
-                    if change == "parent-deleted" {
-                        assert!(saved.project.item(parent).is_none(), "{label}");
-                    }
-                } else {
-                    let mut time = item.duration();
-                    time.0 = SECOND / 3;
-                    let expected = saved.project.item(parent).unwrap().frame_rate().snap(time).0.to_string();
-                    assert_eq!(item.metadata["Poster Frame"], expected, "{label}");
-                }
-            }
+            assert_refused_for_an_agent(&f, &basis, json!({"command":command,"params":params}), &format!("{command}/{change}")).await;
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

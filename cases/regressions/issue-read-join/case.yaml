@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-read-join
 feature: film.agent.premises
-intent: A through join holds its adjacent piece's shape, removed content, and owner lock while allowing a distant clip rename.
+intent: An agent's through join (sequence.joinThroughEdits) after a neighbour change is refused naming the kept way and leaves the file unchanged; the neighbour shape, removed content and owner lock it rests on stay asserted on the editor's path by joins_compare.rs joins_compare_predicate_short_circuits_selection_links_chains_locks_and_fallbacks.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_join, filter: a_through_join_holds_neighbour_shape_deleted_content_and_owner_lock_and_allows_a_distant_rename }
+  - cargo-test: { package: kition-film, test: read_join, filter: a_through_join_after_a_neighbour_change_is_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

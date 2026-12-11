@@ -13,7 +13,7 @@ async fn deleting_a_clip_holds_owner_lock_but_not_owner_name() {
         let clip = v1(&seq)[1];
         let track = seq["video"][0]["id"].as_u64().unwrap();
         f.colleague(&[("timeline.setTrack", if related { json!({"track":track,"locked":true}) } else { json!({"track":track,"name":"Other"}) })]);
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.delete","params":{"clips":[clip]}}]})).await;
+        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.delete","params":{"ids":[clip_id(clip)]}}]})).await;
         if related {
             assert_eq!(result.expect_err("owner lock changes deletion eligibility")["error"]["code"], "conflict");
         } else {
@@ -49,7 +49,10 @@ async fn a_roll_holds_source_limits_but_not_source_metadata() {
             }
         });
         let result = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"timeline.roll","params":{"left":clips[1],"right":clips[2],"delta":SECOND/2}}]}))
+            .call(
+                "run",
+                json!({"basis":basis,"steps":[{"command":"timeline.trim","params":{"id":clip_id(clips[1]),"mode":"roll","edge":"out","delta":0.5}}]}),
+            )
             .await;
         if related {
             assert_eq!(result.expect_err("source bound changes roll clamp")["error"]["code"], "conflict");
@@ -61,7 +64,7 @@ async fn a_roll_holds_source_limits_but_not_source_metadata() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn selection_enable_holds_linked_partner_but_not_partner_label() {
+async fn selection_enable_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(4);
         let (seq, _) = f.inspect().await;
@@ -81,18 +84,17 @@ async fn selection_enable_holds_linked_partner_but_not_partner_label() {
         } else {
             f.colleague(&[("edit.label.blue", json!({"clips":[clips[2]]}))]);
         }
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.enable","on":[clips[1]],"params":{}}]})).await;
-        if related {
-            assert_eq!(result.expect_err("linked selected partner was changed")["error"]["code"], "conflict");
-        } else {
-            result.unwrap_or_else(|e| panic!("partner label is unrelated: {e}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"clip.enable","on":[clips[1]],"params":{}}]})).await;
+        assert_eq!(error["error"]["code"], "unknown-command", "related={related}: {error}");
+        assert!(error["error"]["message"].as_str().unwrap_or_default().contains("clip.set {ids"), "related={related}: {error}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn program_mark_assignment_holds_its_field_but_not_other_markers() {
+async fn program_mark_assignment_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(4);
         let (_, basis) = f.inspect().await;
@@ -100,12 +102,11 @@ async fn program_mark_assignment_holds_its_field_but_not_other_markers() {
             if related { "marker.markIn" } else { "marker.add" },
             if related { json!({"time":{ "seconds": 0.5 }}) } else { json!({"time":{ "seconds": 0.5 },"name":"Other"}) },
         )]);
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"marker.markIn","params":{"time":{"seconds":2.5}}}]})).await;
-        if related {
-            assert_eq!(result.expect_err("same-field mark assignment")["error"]["code"], "conflict");
-        } else {
-            result.unwrap_or_else(|e| panic!("another marker is unrelated: {e}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"marker.markIn","params":{"time":{"seconds":2.5}}}]})).await;
+        assert_eq!(error["error"]["code"], "unknown-command", "related={related}: {error}");
+        assert!(error["error"]["message"].as_str().unwrap_or_default().contains("timeline.razor {id, time} cuts"), "related={related}: {error}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }

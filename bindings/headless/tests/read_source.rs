@@ -5,7 +5,24 @@ use common::*;
 use kition_film_kit::FilmDocument;
 use kition_film_project::{ItemId, Label};
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` names as an agent's way instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `film_run` of `input` is refused because `command` is the editor's: code
+/// `unknown-command`, the message naming the kept way, and the file as it was.
+async fn assert_refused_to_an_agent(f: &Fixture, input: Value, command: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let kept: String = kept_way(command).chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: a refused call leaves the file as it was");
+}
 
 async fn open_source(f: &Fixture, source: u64) {
     // Select Source before observation. The public SDK compares canonical active
@@ -19,8 +36,9 @@ async fn open_source(f: &Fixture, source: u64) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn source_selected_by_a_prior_step() {
-    // The isolated plan opens Source before reading the following placement's premises.
+async fn source_selected_by_a_prior_step_is_refused_for_an_agent() {
+    // The Source monitor is the editor's: a run that opens it, then places from it, is refused at
+    // its first step.
     for command in ["source.insert", "source.overwrite"] {
         for related in [true, false] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
@@ -33,28 +51,22 @@ async fn source_selected_by_a_prior_step() {
             } else {
                 f.colleague(&[("metadata.set", json!({"item":source,"field":"description","value":"Unrelated"}))]);
             }
-            let result = f
-                .call(
-                    "run",
-                    json!({"basis":basis,"steps":[
-                        {"command":"source.open","params":{"item":source}},
-                        {"command":command,"at":{"part":{"sequence":q["id"]},"time":1.0},"params":{}}
-                    ]}),
-                )
-                .await;
-            if related {
-                assert_eq!(result.expect_err("the copied Source range changed")["error"]["code"], "conflict", "{command}");
-            } else {
-                result.unwrap_or_else(|e| panic!("uncopied Source metadata is unrelated ({command}): {e}"));
-            }
+            assert_refused_to_an_agent(
+                &f,
+                json!({"basis":basis,"steps":[
+                    {"command":"source.open","params":{"item":source}},
+                    {"command":command,"at":{"part":{"sequence":q["id"]},"time":1.0},"params":{}}
+                ]}),
+                "source.open",
+            )
+            .await;
             f.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn source_placement_holds_copied_identity_geometry_and_program_in() {
-    let mut failures = Vec::new();
+async fn source_placement_after_a_change_of_its_inputs_is_refused_for_an_agent() {
     for command in ["source.insert", "source.overwrite"] {
         for field in ["label", "source-size", "split", "program-in", "sequence-size", "lock", "metadata"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
@@ -79,29 +91,21 @@ async fn source_placement_holds_copied_identity_geometry_and_program_in() {
                     }
                 }
             });
-            let answer = f
-                .call(
-                    "run",
-                    json!({"basis":basis,"steps":[
-                        {"command":command,"at":{"part":{"sequence":q["id"]},"time":1.0},"params":{}}
-                    ]}),
-                )
-                .await;
-            let correct = if field == "metadata" { answer.is_ok() } else { matches!(answer, Err(ref e) if e["error"]["code"] == "conflict") };
-            if !correct {
-                failures.push(format!(
-                    "{command}/{field}: {}",
-                    answer.as_ref().map(|_| "accepted".to_owned()).unwrap_or_else(|e| e["error"].to_string())
-                ));
-            }
+            assert_refused_to_an_agent(
+                &f,
+                json!({"basis":basis,"steps":[
+                    {"command":command,"at":{"part":{"sequence":q["id"]},"time":1.0},"params":{}}
+                ]}),
+                command,
+            )
+            .await;
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn source_placement_holds_the_live_sources_marked_range() {
+async fn source_placement_of_a_marked_range_is_refused_for_an_agent() {
     for command in ["source.insert", "source.overwrite"] {
         for related in [true, false] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
@@ -115,28 +119,22 @@ async fn source_placement_holds_the_live_sources_marked_range() {
                 if related { "project.setMarks" } else { "metadata.set" },
                 if related { json!({"item":source,"markOut":SECOND/2}) } else { json!({"item":source,"field":"description","value":"Unrelated"}) },
             )]);
-            let answer = f
-                .call(
-                    "run",
-                    json!({"basis":basis,"steps":[
-                        {"command":command,"at":{"part":{"sequence":q["id"]},"time":1.0},"params":{}}
-                    ]}),
-                )
-                .await;
-            if related {
-                assert_eq!(answer.expect_err("the copied Source range changed")["error"]["code"], "conflict", "{command}");
-            } else {
-                answer.unwrap_or_else(|e| panic!("uncopied metadata is unrelated ({command}): {e}"));
-            }
+            assert_refused_to_an_agent(
+                &f,
+                json!({"basis":basis,"steps":[
+                    {"command":command,"at":{"part":{"sequence":q["id"]},"time":1.0},"params":{}}
+                ]}),
+                command,
+            )
+            .await;
             f.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn source_sequences_hold_copied_material_and_each_destination() {
+async fn source_sequence_overwrite_is_refused_for_an_agent() {
     use kition_film_project::ClipId;
-    let mut failures = Vec::new();
     for flatten in [false, true] {
         for change in [
             "duration",
@@ -206,49 +204,20 @@ async fn source_sequences_hold_copied_material_and_each_destination() {
             if change == "second-appearance" {
                 f.colleague(&[("timeline.place", json!({"item":media,"track":"V2","time":SECOND}))]);
             }
-            let result = f
-                .call(
-                    "run",
-                    json!({"basis":basis,"steps":[{"command":"source.overwrite","at":{"part":{"sequence":destination},"time":1.0},"params":{}}]}),
-                )
-                .await;
-            let required = change == "duration"
-                || (!flatten && change == "empty-audio")
-                || (flatten && !matches!(change, "track-name" | "empty-track" | "empty-audio" | "outside-name"));
-            if required {
-                if !matches!(result, Err(ref e) if e["error"]["code"] == "conflict") {
-                    failures.push(format!(
-                        "flatten={flatten}/{change}: must refuse: {}",
-                        result.as_ref().map(|_| "applied".into()).unwrap_or_else(|e| e["error"].to_string())
-                    ));
-                }
-            } else if let Err(e) = result {
-                failures.push(format!("flatten={flatten}/{change}: must apply: {e}"));
-            } else if let Ok(answer) = result {
-                let placed = answer["completed"][0]["result"]["clips"].as_array().unwrap();
-                assert_eq!(placed.len(), if flatten { if change == "outside-name" { 2 } else { 3 } } else { 1 }, "{answer}");
-                let saved = FilmDocument::open(FILE, &std::fs::read(f.file()).unwrap()).unwrap().inspect().unwrap();
-                for id in placed {
-                    let clip = saved["sequence"]["video"]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .flat_map(|track| track["items"].as_array().unwrap())
-                        .find(|clip| clip["clip"] == *id)
-                        .unwrap();
-                    assert_eq!(clip["item"], if flatten { media.clone() } else { json!(source) }, "{clip}");
-                }
-            }
+            assert_refused_to_an_agent(
+                &f,
+                json!({"basis":basis,"steps":[{"command":"source.overwrite","at":{"part":{"sequence":destination},"time":1.0},"params":{}}]}),
+                "source.overwrite",
+            )
+            .await;
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn split_media_source_holds_secondary_destinations_and_new_track_templates() {
+async fn split_media_source_placement_is_refused_for_an_agent() {
     use kition_film_project::{Track, TrackId, TrackKind};
-    let mut failures = Vec::new();
     for command in ["source.insert", "source.overwrite"] {
         for change in [
             "secondary-lock",
@@ -307,32 +276,13 @@ async fn split_media_source_holds_secondary_destinations_and_new_track_templates
                     _ => q.audio_tracks[0].name = "Uncopied template name".into(),
                 }
             });
-            // A source patch names a track by identity. An insertion before it
-            // does not alter the following destination tracks or the result.
-            let result =
-                f.call("run", json!({"basis":basis,"steps":[{"command":command,"at":{"part":{"sequence":q["id"]},"time":0.0},"params":{}}]})).await;
-            let required = matches!(change, "secondary-lock" | "secondary-content" | "secondary-replaced" | "secondary-deleted" | "template-volume");
-            if required {
-                if !matches!(result, Err(ref e) if e["error"]["code"] == "conflict") {
-                    failures.push(format!(
-                        "{command}/{change}: must refuse, got {}",
-                        result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|e| e["error"].to_string())
-                    ));
-                }
-            } else if let Ok(ref applied) = result {
-                let copied = applied["completed"][0]["result"]["clips"].as_array().unwrap();
-                assert_eq!(copied.len(), 2);
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let q = saved.project.sequence(qid).unwrap();
-                let placed: Vec<_> = copied.iter().map(|id| q.find_item(kition_film_project::ClipId(id.as_u64().unwrap())).unwrap()).collect();
-                assert!(placed.iter().all(|(_, clip)| clip.item.0 == source));
-                assert_eq!(placed[0].0.0, primary);
-                assert_eq!(placed.iter().map(|(_, clip)| clip.audio_stream).collect::<Vec<_>>(), [0, 1]);
-            } else if let Err(e) = result {
-                failures.push(format!("{command}/{change}: must apply: {}", e["error"]));
-            }
+            assert_refused_to_an_agent(
+                &f,
+                json!({"basis":basis,"steps":[{"command":command,"at":{"part":{"sequence":q["id"]},"time":0.0},"params":{}}]}),
+                command,
+            )
+            .await;
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

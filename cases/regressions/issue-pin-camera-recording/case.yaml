@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-pin-camera-recording
 feature: film.agent.premises
-intent: Live camera switching retains the effective source map used to resolve an angle while permitting display-name changes.
+intent: An agent's live camera switch (multicam.cut, selectCamera2, cutToCamera, cutToCamera2) is refused naming the kept way and leaves the file unchanged; the effective source map it rests on stays asserted on the editor's path by camera_recording_compare.rs recording_paths_compare_new_and_provisional_passes_lookup_audio_and_replay_material and camera_compare.rs camera_switch_and_enable_compare_addresses_link_modes_sources_and_all_fixed_keys.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_multicam_pin, filter: live_camera_switch_retains_its_source_map }
+  - cargo-test: { package: kition-film, test: read_multicam_pin, filter: live_camera_switch_is_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

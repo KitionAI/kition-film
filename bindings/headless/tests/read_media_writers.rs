@@ -5,8 +5,14 @@ use common::*;
 use kition_film_project::{ItemId, ItemKind};
 use serde_json::json;
 
+/// What an agent is told to use instead of a Project panel command.
+const PANEL: &str = "nothing: the Project panel's bins, views and items are the person's";
+
+// The freeform layout is the editor's; its premises are asserted on the editor's path (wasm tests
+// `declarations_independent/media.rs` row "project.freeform.resize", `layout_compare.rs`
+// `layout_paths_compare_target_precedence_bin_defaults_visibility_and_literal_names`).
 #[tokio::test(flavor = "multi_thread")]
-async fn implicit_card_resize_holds_sibling_geometry_but_not_sibling_names() {
+async fn resizing_a_card_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(3);
         let (seq, _) = f.inspect().await;
@@ -18,18 +24,21 @@ async fn implicit_card_resize_holds_sibling_geometry_but_not_sibling_names() {
         } else {
             ("clip.rename", json!({"item":first,"name":"unrelated"}))
         }]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"project.freeform.resize","params":{"items":[mine],"size":200}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("the auto-placed card's computed y changed")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("sibling name is unrelated: {error}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused =
+            f.refused("run", json!({"basis":basis,"steps":[{"command":"project.freeform.resize","params":{"items":[mine],"size":200}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "related={related}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(PANEL), "{refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "related={related}");
         f.shutdown().await;
     }
 }
 
+// Arrangements are the editor's; their premises are asserted on the editor's path (wasm tests
+// `declarations_independent/media.rs` row "project.freeform.restoreArrangement", `layout_compare.rs`
+// `layout_paths_compare_target_precedence_bin_defaults_visibility_and_literal_names`).
 #[tokio::test(flavor = "multi_thread")]
-async fn arrangements_hold_their_named_values_but_not_other_arrangements() {
+async fn restoring_an_arrangement_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(2);
         f.colleague(&[("project.freeform.saveArrangement", json!({"name":"mine"}))]);
@@ -41,18 +50,21 @@ async fn arrangements_hold_their_named_values_but_not_other_arrangements() {
                 .metadata
                 .insert(format!("Freeform Arrangement: {}", if related { "mine" } else { "other" }), "100,200,128".into());
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"project.freeform.restoreArrangement","params":{"name":"mine"}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("the restored arrangement changed")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("another arrangement is unrelated: {error}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused =
+            f.refused("run", json!({"basis":basis,"steps":[{"command":"project.freeform.restoreArrangement","params":{"name":"mine"}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "related={related}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(PANEL), "{refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "related={related}");
         f.shutdown().await;
     }
 }
 
+// Presets are the editor's; their premises are asserted on the editor's path (wasm tests
+// `declarations_independent/media.rs` row "preset.apply", `media_compare.rs` rows "preset.apply"
+// ("source dimensions for geometric preset", "whole Clip holds unrelated name")).
 #[tokio::test(flavor = "multi_thread")]
-async fn geometric_preset_holds_source_size_and_allows_source_names() {
+async fn a_geometric_preset_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(2);
         let (seq, basis) = f.inspect().await;
@@ -70,36 +82,40 @@ async fn geometric_preset_holds_source_size_and_allows_source_names() {
                 it.name = "unrelated".into();
             }
         });
-        let answer =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip],"preset":"PiP 35% Upper Right"}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("the point scales with source width")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("source name is unrelated: {error}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f
+            .refused("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip],"preset":"PiP 35% Upper Right"}}]}))
+            .await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "related={related}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("effect.apply {id, effect: {kind"), "{refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "related={related}");
         f.shutdown().await;
     }
 }
 
+// See `a_geometric_preset_is_refused_for_an_agent` for the editor-path tests.
 #[tokio::test(flavor = "multi_thread")]
-async fn preset_effect_assignment_allows_a_clip_rename_but_protects_existing_effects() {
+async fn an_effect_preset_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(2);
         let (seq, basis) = f.inspect().await;
         let clip = v1(&seq)[0];
         f.colleague(&[if related { opacity(clip, 0.5) } else { ("clip.rename", json!({"clip":clip,"name":"unrelated"})) }]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip],"preset":"Fade In"}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("intrinsic opacity replacement protects the assigned effect")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("a clip rename is unrelated to applying a preset: {error}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused =
+            f.refused("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip],"preset":"Fade In"}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "related={related}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("effect.apply {id, effect: {kind"), "{refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "related={related}");
         f.shutdown().await;
     }
 }
 
+// Sorting the Project panel is the editor's; its premises are asserted on the editor's path (wasm
+// tests `declarations_independent/media.rs` row "project.sort", `metadata_compare.rs`
+// `column_paths_compare_canonical_lookups_and_branches_without_metadata_reads`).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_sort_column_holds_metadata_column_names_but_not_their_values() {
+async fn sorting_by_a_column_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(2);
         let (seq, _) = f.inspect().await;
@@ -107,13 +123,11 @@ async fn a_sort_column_holds_metadata_column_names_but_not_their_values() {
         f.colleague(&[("metadata.set", json!({"item":item,"field":"Rating","value":"A"}))]);
         let (_, basis) = f.inspect().await;
         f.colleague(&[("metadata.set", json!({"item":item,"field":"Rating","value":if related {""} else {"B"}}))]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"project.sort","params":{"column":"Rating"}}]})).await;
-        if related {
-            let error = answer.expect_err("the named column no longer exists");
-            assert_eq!(error["error"]["code"], "conflict", "{error}");
-        } else {
-            answer.unwrap_or_else(|error| panic!("sort preference assignment reads column eligibility, not cells: {error}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"project.sort","params":{"column":"Rating"}}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "related={related}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(PANEL), "{refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "related={related}");
         f.shutdown().await;
     }
 }

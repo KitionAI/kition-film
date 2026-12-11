@@ -5,7 +5,24 @@ use common::*;
 use kition_film_kit::FilmDocument;
 use kition_film_project::{ClipId, ItemId};
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What an agent uses instead of the editor's `command` (`agent.editorOnly` in `kit.json`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// An agent's `film_run` of `input` is refused with `code`, the refusal names `instead` (its first
+/// 40 characters are enough), and the file is as it was.
+async fn assert_refused_to_the_agent(f: &Fixture, input: Value, code: &str, instead: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], code, "{refused}");
+    let instead: String = instead.chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&instead), "{instead}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "the refused call changed the file");
+}
 
 fn cameras() -> (Fixture, u64, u64, u64) {
     let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
@@ -22,16 +39,11 @@ fn cameras() -> (Fixture, u64, u64, u64) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn keyboard_camera_writes_hold_the_nested_camera_map() {
-    let mut failures = Vec::new();
-    for (command, params, angle, cut) in [
-        ("multicam.selectCamera1", json!({}), 0, false),
-        ("multicam.cutToCamera2", json!({}), 1, true),
-        ("multicam.cut", json!({"camera":2}), 1, false),
-        ("multicam.cutToCamera", json!({"camera":2}), 1, true),
-    ] {
+async fn keyboard_camera_writes_are_refused_for_an_agent() {
+    for command in ["multicam.selectCamera1", "multicam.cutToCamera2", "multicam.cut", "multicam.cutToCamera"] {
+        let params = if matches!(command, "multicam.cut" | "multicam.cutToCamera") { json!({"camera":2}) } else { json!({}) };
         for related in [true, false] {
-            let (f, sequence, source, clip) = cameras();
+            let (f, sequence, source, _) = cameras();
             let (_, basis) = f.inspect().await;
             rewrite(&f.file(), |p| {
                 if related {
@@ -40,39 +52,22 @@ async fn keyboard_camera_writes_hold_the_nested_camera_map() {
                     p.item_mut(ItemId(source)).unwrap().metadata.insert("description".into(), "Colleague".into());
                 }
             });
-            let result = f
-                .call("run", json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"part":{"sequence":sequence},"time":1.0}}]}))
-                .await;
-            if related {
-                if !result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") {
-                    failures.push(format!("{command}: the observed camera map changed: {result:?}"));
-                }
-            } else {
-                match result {
-                    Err(error) => failures.push(format!("{command}: source metadata is unrelated: {error}")),
-                    Ok(_) => {
-                        let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                        let q = saved.project.sequence(ItemId(sequence)).unwrap();
-                        let (track, original) = q.find_item(ClipId(clip)).unwrap();
-                        let parts = &q.track(track).unwrap().items;
-                        assert_eq!(parts.len(), if cut { 2 } else { 1 }, "{command}");
-                        assert_eq!(parts.last().unwrap().multicam.unwrap().angle, angle, "{command}");
-                        assert_eq!(original.item.0, source);
-                        assert_eq!(saved.project.item(ItemId(source)).unwrap().metadata["description"], "Colleague");
-                    }
-                }
-            }
+            assert_refused_to_the_agent(
+                &f,
+                json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"part":{"sequence":sequence},"time":1.0}}]}),
+                "unknown-command",
+                &kept_way(command),
+            )
+            .await;
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 // Replaying from the provisional base used to extend the chosen angle past Stop
 // when the caller changed undo scope. Clean rereads must retain the original pass too.
 #[tokio::test(flavor = "multi_thread")]
-async fn live_camera_stop_preserves_its_pass_across_unrelated_file_refreshes() {
-    let mut failures = Vec::new();
+async fn live_camera_stop_after_file_refreshes_is_refused_for_an_agent() {
     for change in ["none", "metadata", "assigned-clip"] {
         let (f, sequence, source, clip) = cameras();
         let _ = f.inspect().await;
@@ -93,29 +88,13 @@ async fn live_camera_stop_preserves_its_pass_across_unrelated_file_refreshes() {
                 }
             });
         }
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"multicam.recordStop","params":{"time":SECOND}}]})).await;
-        if change == "assigned-clip" {
-            if !result.as_ref().is_err_and(|error| error["error"]["code"] == "conflict") {
-                failures.push(format!("{change}: the pass restores changed clip content but did not refuse"));
-            }
-        } else if let Err(error) = result {
-            failures.push(format!("{change}: stopping the pass refused: {}", error["error"]));
-        } else {
-            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-            let q = saved.project.sequence(ItemId(sequence)).unwrap();
-            let (owner, _) = q.find_item(ClipId(clip)).unwrap();
-            let track = q.track(owner).unwrap();
-            let mut sample = track.items[0].start;
-            sample.0 = SECOND * 3 / 2;
-            let after_stop = track.item_at(sample).unwrap().multicam.unwrap().angle;
-            if after_stop != 0 {
-                failures.push(format!("{change}: the provisional angle survives after stop (angle {after_stop})"));
-            }
-            if change == "metadata" {
-                assert_eq!(saved.project.item(ItemId(source)).unwrap().metadata["description"], "Colleague");
-            }
-        }
+        assert_refused_to_the_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"multicam.recordStop","params":{"time":SECOND}}]}),
+            "unknown-command",
+            &kept_way("multicam.recordStop"),
+        )
+        .await;
         f.shutdown().await;
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

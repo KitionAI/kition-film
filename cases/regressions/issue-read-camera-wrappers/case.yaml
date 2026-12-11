@@ -1,13 +1,13 @@
 format: 1
 id: regressions/issue-read-camera-wrappers
 feature: film.agent.premises
-intent: Camera keyboard wrappers and generic cuts refuse changed nested camera order while allowing unrelated source metadata and preserving exact resulting angles and split counts.
+intent: An agent's camera keyboard wrappers and generic cuts (multicam.selectCamera1, cutToCamera2, cut, cutToCamera) are refused naming the kept way and leave the file unchanged; the nested camera map they rest on stays asserted on the editor's path by camera_compare.rs camera_switch_and_enable_compare_addresses_link_modes_sources_and_all_fixed_keys.
 layer: gate
 dimension: ai
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: read_multicam_routes, filter: keyboard_camera_writes_hold_the_nested_camera_map }
+  - cargo-test: { package: kition-film, test: read_multicam_routes, filter: keyboard_camera_writes_are_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

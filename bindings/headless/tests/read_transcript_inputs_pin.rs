@@ -1,4 +1,6 @@
-//! Transcript edits consume words, routes and audio geometry.
+//! Transcript edits are the person's: an agent's call of them is refused, naming the kept way.
+//! Their inputs (words, routes and audio geometry) are compared on the editor's path in
+//! `bindings/wasm/tests/declarations_independent/transcript_paths_compare.rs`.
 mod common;
 use common::*;
 use kition_film_kit::FilmDocument;
@@ -9,8 +11,25 @@ fn words(text: &str) -> Value {
     json!({"words":[{"text":text,"start":SECOND/4,"end":SECOND/2,"speaker":0}]})
 }
 
+/// What `kit.json` names as an agent's way instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `film_run` of `input` is refused because `command` is the editor's: code
+/// `unknown-command`, the message naming the kept way, and the file as it was.
+async fn assert_refused_to_an_agent(f: &Fixture, input: Value, command: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let kept: String = kept_way(command).chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: a refused call leaves the file as it was");
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn transcript_edits_retain_word_inputs_and_accept_unrelated_source_names() {
+async fn transcript_edits_are_refused_for_an_agent() {
     for command in [
         "transcript.set",
         "transcript.delete",
@@ -41,14 +60,7 @@ async fn transcript_edits_retain_word_inputs_and_accept_unrelated_source_names()
                 "transcript.select" | "transcript.lift" | "transcript.extract" => json!({"from":0}),
                 _ => json!({}),
             };
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-            if change == "words" {
-                let error = result.expect_err(command);
-                assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
-                assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{command}: {error}");
-            } else {
-                assert!(result.is_ok(), "{command} must accept unused source name: {result:?}");
-            }
+            assert_refused_to_an_agent(&f, json!({"basis":basis,"steps":[{"command":command,"params":params}]}), command).await;
             f.shutdown().await;
         }
     }

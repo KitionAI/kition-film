@@ -3,10 +3,28 @@
 mod common;
 use common::*;
 use kition_film_project::{ClipId, ItemId, ItemKind, ParamValue};
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` keeps for an agent instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `step` (one of the editor's commands) is refused with `unknown-command` naming the
+/// kept way, and the file stays as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value) {
+    let command = step["command"].as_str().unwrap().to_owned();
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+    let kept: String = kept_way(&command).chars().take(40).collect();
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: the refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_departed_link_partner_changes_the_recipient_set_but_its_name_does_not() {
+async fn clip_enable_after_a_link_partner_change_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(3);
         let (seq, _) = f.inspect().await;
@@ -27,18 +45,13 @@ async fn a_departed_link_partner_changes_the_recipient_set_but_its_name_does_not
                 clip.name = "Unrelated".into();
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.enable","params":{"clips":[clips[0]]}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("the observed linked recipient left")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("partner name is unrelated: {e}"));
-        }
+        assert_refused_for_an_agent(&f, &basis, json!({"command":"clip.enable","params":{"clips":[clips[0]]}})).await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn changing_a_different_link_group_does_not_refuse_an_enable() {
+async fn clip_enable_after_a_different_link_groups_change_is_refused_for_an_agent() {
     let f = Fixture::new(4);
     let (seq, _) = f.inspect().await;
     let clips = v1(&seq);
@@ -53,12 +66,12 @@ async fn changing_a_different_link_group_does_not_refuse_an_enable() {
     rewrite(&f.file(), |p| {
         p.sequence_mut(sequence).unwrap().find_item_mut(ClipId(clips[3])).unwrap().1.link = None;
     });
-    f.ok("run", json!({"basis":basis,"steps":[{"command":"clip.enable","params":{"clips":[clips[0]]}}]})).await;
+    assert_refused_for_an_agent(&f, &basis, json!({"command":"clip.enable","params":{"clips":[clips[0]]}})).await;
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn another_source_graphics_text_is_unrelated_to_this_source_graphic() {
+async fn set_text_after_another_source_graphics_text_change_is_refused_for_an_agent() {
     let f = Fixture::new(1);
     let mut clips = Vec::new();
     for (index, text) in ["First", "Second"].into_iter().enumerate() {
@@ -69,12 +82,12 @@ async fn another_source_graphics_text_is_unrelated_to_this_source_graphic() {
     }
     let (_, basis) = f.inspect().await;
     f.colleague(&[("graphics.setText", json!({"clip":clips[1],"layer":0,"text":"Other source changed"}))]);
-    f.ok("run", json!({"basis":basis,"steps":[{"command":"graphics.setText","params":{"clip":clips[0],"layer":0,"text":"Mine"}}]})).await;
+    assert_refused_for_an_agent(&f, &basis, json!({"command":"graphics.setText","params":{"clip":clips[0],"layer":0,"text":"Mine"}})).await;
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn removing_attributes_holds_linked_effects_and_source_size_but_not_names() {
+async fn removing_attributes_after_a_linked_effect_size_or_name_change_is_refused_for_an_agent() {
     for change in ["effects", "size", "name"] {
         let f = Fixture::new(3);
         let (seq, _) = f.inspect().await;
@@ -101,37 +114,26 @@ async fn removing_attributes_holds_linked_effects_and_source_size_but_not_names(
                 }
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.removeAttributes","params":{"clips":[clips[0]]}}]})).await;
-        if change != "name" {
-            assert_eq!(answer.expect_err("linked reset input or assigned effect changed")["error"]["code"], "conflict", "{change}");
-        } else {
-            answer.unwrap_or_else(|e| panic!("linked clip name is preserved: {e}"));
-        }
+        assert_refused_for_an_agent(&f, &basis, json!({"command":"edit.removeAttributes","params":{"clips":[clips[0]]}})).await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn colour_match_holds_the_rendered_reference_but_not_its_name() {
+async fn colour_match_after_a_reference_change_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(4);
         let (seq, basis) = f.inspect().await;
         let clips = v1(&seq);
         f.colleague(&[if related { opacity(clips[3], 0.5) } else { ("clip.rename", json!({"clip":clips[3],"name":"Unrelated"})) }]);
-        let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"color.applyMatch","params":{"clip":clips[0],"referenceTime":3*SECOND+SECOND/2}}]}))
+        assert_refused_for_an_agent(&f, &basis, json!({"command":"color.applyMatch","params":{"clip":clips[0],"referenceTime":3*SECOND+SECOND/2}}))
             .await;
-        if related {
-            assert_eq!(answer.expect_err("the reference picture changed")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("reference name does not enter the picture: {e}"));
-        }
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn font_replacement_holds_matching_fonts_but_not_graphic_text() {
+async fn font_replacement_after_a_font_or_text_change_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(1);
         let clip = f.colleague(&[("graphics.newText", json!({"newClip":true,"text":"Original","fontFamily":"Inter","time":2*SECOND}))])[0]["clip"]
@@ -143,18 +145,13 @@ async fn font_replacement_holds_matching_fonts_but_not_graphic_text() {
         } else {
             ("graphics.setText", json!({"clip":clip,"layer":0,"text":"Unrelated"}))
         }]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"file.replaceFonts","params":{"from":"Inter","to":"Serif"}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("font matching eligibility changed")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("font replacement preserves text: {e}"));
-        }
+        assert_refused_for_an_agent(&f, &basis, json!({"command":"file.replaceFonts","params":{"from":"Inter","to":"Serif"}})).await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_departed_source_graphic_peer_changes_the_recipient_set_but_its_name_does_not() {
+async fn set_text_after_a_source_graphic_peer_change_is_refused_for_an_agent() {
     for implicit in [false, true] {
         for related in [true, false] {
             let f = Fixture::new(1);
@@ -197,12 +194,7 @@ async fn a_departed_source_graphic_peer_changes_the_recipient_set_but_its_name_d
                 }
             });
             let params = if implicit { json!({"layer":0,"text":"Mine"}) } else { json!({"clip":clip,"layer":0,"text":"Mine"}) };
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"graphics.setText","params":params}]})).await;
-            if related {
-                assert_eq!(answer.expect_err("the source graphic's observed recipient left")["error"]["code"], "conflict", "implicit={implicit}");
-            } else {
-                answer.unwrap_or_else(|e| panic!("a peer name does not affect layer reconciliation: {e}"));
-            }
+            assert_refused_for_an_agent(&f, &basis, json!({"command":"graphics.setText","params":params})).await;
             f.shutdown().await;
         }
     }

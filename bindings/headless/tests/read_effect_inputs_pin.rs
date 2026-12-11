@@ -4,10 +4,39 @@ use common::*;
 use kition_film_kit::FilmDocument;
 use kition_film_project::ItemId;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` keeps for an agent instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `step` (one of the editor's commands) is refused with `unknown-command` naming the
+/// kept way, and the file stays as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value) {
+    let command = step["command"].as_str().unwrap().to_owned();
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+    let kept: String = kept_way(&command).chars().take(40).collect();
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: the refused call leaves the file as it was");
+}
+
+/// The agent's `step` (one of the agent's commands in a form it no longer takes) is refused with
+/// `invalid-params` whose message contains `kept` (the agent's form), and the file stays as it was.
+async fn assert_form_refused_for_an_agent(f: &Fixture, basis: &str, step: Value, kept: &str) {
+    let command = step["command"].as_str().unwrap().to_owned();
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], "invalid-params", "{command}: {error}");
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(kept), "{command}: {error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: the refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn ordinary_effect_selection_is_independent_of_unselected_program_material() {
+async fn effect_apply_on_the_selection_is_refused_for_an_agent() {
     let f = Fixture::new(3);
     let (sequence, _) = f.inspect().await;
     let clips = v1(&sequence);
@@ -24,15 +53,18 @@ async fn ordinary_effect_selection_is_independent_of_unselected_program_material
         .unwrap();
     let (_, basis) = f.inspect().await;
     f.colleague(&[("clip.rename", json!({"clip":clips[0],"name":"Independent"}))]);
-    f.call("run", json!({"basis":basis,"steps":[{"command":"effect.apply","params":{"effect":"gaussianBlur"}}]}))
-        .await
-        .unwrap_or_else(|error| panic!("the effect acts on the selection: {error}"));
+    assert_form_refused_for_an_agent(
+        &f,
+        &basis,
+        json!({"command":"effect.apply","params":{"effect":"gaussianBlur"}}),
+        "`effect` is \"gaussianBlur\": expected an object",
+    )
+    .await;
     f.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn effect_frame_addresses_hold_the_timebase_but_tick_addresses_do_not() {
-    let mut failures = Vec::new();
+async fn effect_frame_and_tick_addresses_are_refused_for_an_agent() {
     for command in ["effect.setParam", "effect.toggleAnimation", "effect.addKeyframe"] {
         for frames in [true, false] {
             let f = Fixture::new(2);
@@ -43,24 +75,19 @@ async fn effect_frame_addresses_hold_the_timebase_but_tick_addresses_do_not() {
                 params["value"] = json!(50);
             }
             params[if frames { "frame" } else { "time" }] = json!(if frames { 10 } else { SECOND / 2 });
-            let before = std::fs::read(f.file()).unwrap();
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-            if frames {
-                if !matches!(&answer, Err(error) if error["error"]["code"] == "conflict") || std::fs::read(f.file()).unwrap() != before {
-                    failures.push(format!("{command}: frame timebase must refuse: {answer:?}"));
-                }
-            } else if let Err(error) = answer {
-                failures.push(format!("{command}: explicit ticks must apply: {error}"));
+            let step = json!({"command":command,"params":params});
+            if command == "effect.setParam" {
+                assert_form_refused_for_an_agent(&f, &basis, step, "has no parameter `clip` (it takes `effect`, `id`").await;
+            } else {
+                assert_refused_for_an_agent(&f, &basis, step).await;
             }
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn effect_mask_paths_hold_source_dimensions_and_conditional_frame_size() {
-    let mut failures = Vec::new();
+async fn effect_mask_paths_after_a_size_or_name_change_are_refused_for_an_agent() {
     for change in ["source-size", "sequence-size", "source-name", "sequence-name"] {
         let mut doc = FilmDocument::open(FILE, &project(2)).unwrap();
         let clip = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["clip"].clone();
@@ -85,24 +112,16 @@ async fn effect_mask_paths_hold_source_dimensions_and_conditional_frame_size() {
                 if change == "sequence-size" { json!({"width":640,"height":360}) } else { json!({"name":"Independent"}) },
             )]);
         }
-        let before = std::fs::read(f.file()).unwrap();
-        let answer = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[{"command":"effect.setParam","params":{
-                    "clip":clip,"effect":"opacity","param":"path","mask":0,
-                    "value":{"closed":true,"vertices":[{"p":[20,20]},{"p":[100,20]},{"p":[100,100]}]}
-                }}]}),
-            )
-            .await;
-        if change.ends_with("size") {
-            if !matches!(&answer, Err(error) if error["error"]["code"] == "conflict") || std::fs::read(f.file()).unwrap() != before {
-                failures.push(format!("{change}: consumed dimensions must refuse: {answer:?}"));
-            }
-        } else if let Err(error) = answer {
-            failures.push(format!("{change}: independent names must apply: {error}"));
-        }
+        assert_form_refused_for_an_agent(
+            &f,
+            &basis,
+            json!({"command":"effect.setParam","params":{
+                "clip":clip,"effect":"opacity","param":"path","mask":0,
+                "value":{"closed":true,"vertices":[{"p":[20,20]},{"p":[100,20]},{"p":[100,100]}]}
+            }}),
+            "has no parameter `clip` (it takes `effect`, `id`",
+        )
+        .await;
         f.shutdown().await;
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

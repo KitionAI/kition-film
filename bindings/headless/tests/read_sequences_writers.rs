@@ -5,10 +5,27 @@ use common::*;
 use kition_film_kit::FilmDocument;
 use kition_film_project::{ClipId, ItemId};
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` names as an agent's way instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `film_run` of `input` is refused because `command` is the editor's: code
+/// `unknown-command`, the message naming the kept way, and the file as it was.
+async fn assert_refused_to_an_agent(f: &Fixture, input: Value, command: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let kept: String = kept_way(command).chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: a refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn subsequence_copies_layout_but_not_source_track_mute() {
+async fn making_a_subsequence_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(4);
         f.colleague(&[("marker.markIn", json!({"time":SECOND})), ("marker.markOut", json!({"time":2*SECOND}))]);
@@ -18,18 +35,18 @@ async fn subsequence_copies_layout_but_not_source_track_mute() {
             "timeline.setTrack",
             if related { json!({"track":track,"name":"Copied name"}) } else { json!({"track":track,"muted":true}) },
         )]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.makeSubsequence","params":{"name":"Mine"}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("copied track name changed")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("source mute is not copied: {error}"));
-        }
+        assert_refused_to_an_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"sequence.makeSubsequence","params":{"name":"Mine"}}]}),
+            "sequence.makeSubsequence",
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn simplify_copies_all_clip_content_but_not_source_metadata() {
+async fn simplifying_a_sequence_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(4);
         let (sequence, basis) = f.inspect().await;
@@ -40,18 +57,18 @@ async fn simplify_copies_all_clip_content_but_not_source_metadata() {
                 p.item_mut(ItemId(sequence["id"].as_u64().unwrap())).unwrap().metadata.insert("unrelated".into(), "theirs".into());
             });
         }
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.simplify","params":{"name":"Mine"}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("copied clip changed")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("source metadata is not copied: {error}"));
-        }
+        assert_refused_to_an_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"sequence.simplify","params":{"name":"Mine"}}]}),
+            "sequence.simplify",
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn gap_navigation_holds_distant_geometry_but_not_clip_names() {
+async fn gap_navigation_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(4);
         let (sequence, basis) = f.inspect().await;
@@ -64,12 +81,7 @@ async fn gap_navigation_holds_distant_geometry_but_not_clip_names() {
         } else {
             f.colleague(&[("clip.rename", json!({"clip":clip,"name":"Unrelated name"}))]);
         }
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.goToNextGap","params":{}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("next gap changed")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("a name cannot alter gaps: {error}"));
-        }
+        assert_refused_to_an_agent(&f, json!({"basis":basis,"steps":[{"command":"sequence.goToNextGap","params":{}}]}), "sequence.goToNextGap").await;
         f.shutdown().await;
     }
 }
@@ -80,8 +92,14 @@ async fn track_insertion_holds_renumbered_names_but_not_mute() {
         let f = Fixture::new(4);
         let (sequence, basis) = f.inspect().await;
         let track = sequence["video"][1]["id"].as_u64().unwrap();
+        let v1 = f.track("V1").await;
         f.colleague(&[("timeline.setTrack", if related { json!({"track":track,"name":"Theirs"}) } else { json!({"track":track,"muted":true}) })]);
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.addTracks","params":{"video":1,"videoAfter":"first"}}]})).await;
+        let answer = f
+            .call(
+                "run",
+                json!({"basis":basis,"steps":[{"command":"sequence.addTracks","params":{"sequence":format!("sequence:{}", sequence["id"]),"kind":"video","before":v1}}]}),
+            )
+            .await;
         if related {
             assert_eq!(answer.expect_err("renumbering reads old name")["error"]["code"], "conflict");
         } else {
@@ -92,7 +110,7 @@ async fn track_insertion_holds_renumbered_names_but_not_mute() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn empty_track_deletion_holds_emptiness_but_not_kept_track_names() {
+async fn empty_track_deletion_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(4);
         let (sequence, basis) = f.inspect().await;
@@ -102,12 +120,12 @@ async fn empty_track_deletion_holds_emptiness_but_not_kept_track_names() {
         } else {
             f.colleague(&[("timeline.setTrack", json!({"track":sequence["video"][0]["id"],"name":"Kept"}))]);
         }
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.deleteTracks","params":{"video":"empty"}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("track no longer empty")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("kept track name is irrelevant: {error}"));
-        }
+        assert_refused_to_an_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"sequence.deleteTracks","params":{"video":"empty"}}]}),
+            "sequence.deleteTracks",
+        )
+        .await;
         f.shutdown().await;
     }
 }
@@ -128,7 +146,7 @@ fn multicam() -> (Fixture, u64, u64, u64) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn multicamera_switch_holds_camera_map_but_not_clip_name() {
+async fn multicamera_switch_is_refused_for_an_agent() {
     for related in [true, false] {
         let (f, _, source, clip) = multicam();
         let (_, basis) = f.inspect().await;
@@ -146,12 +164,12 @@ async fn multicamera_switch_holds_camera_map_but_not_clip_name() {
                 }
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"multicam.switchAngle","params":{"clips":[clip],"camera":1}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("camera one now names another track")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|error| panic!("clip name does not affect its angle: {error}"));
-        }
+        assert_refused_to_an_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"multicam.switchAngle","params":{"clips":[clip],"camera":1}}]}),
+            "multicam.switchAngle",
+        )
+        .await;
         f.shutdown().await;
     }
 }
@@ -172,7 +190,7 @@ fn simplified_sequence_has_independent_object_identities() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn source_marker_edit_holds_the_assigned_field_but_not_source_metadata() {
+async fn source_marker_edit_by_target_is_refused_for_an_agent() {
     for related in [true, false] {
         let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
         let source = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].as_u64().unwrap();
@@ -193,15 +211,16 @@ async fn source_marker_edit_holds_the_assigned_field_but_not_source_metadata() {
                 item.metadata.insert("description".into(), "Unrelated".into());
             }
         });
-        let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"marker.edit","params":{"target":"source","marker":marker,"name":"Mine"}}]}))
+        // `target` and a bare `marker` number are not members of the agent's marker.edit: it names
+        // a sequence's marker by `id` (`marker:<n>`).
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f
+            .refused("run", json!({"basis":basis,"steps":[{"command":"marker.edit","params":{"target":"source","marker":marker,"name":"Mine"}}]}))
             .await;
-        if related {
-            let error = answer.expect_err("source marker same-field overwrite");
-            assert_eq!(error["error"]["code"], "conflict", "{error}");
-        } else {
-            answer.unwrap_or_else(|error| panic!("source metadata is not assigned: {error}"));
-        }
+        assert_eq!(refused["error"]["code"], "invalid-params", "{refused}");
+        let message = refused["error"]["message"].as_str().unwrap_or_default();
+        assert!(message.contains("target") || message.contains("`id`"), "the refusal names the member: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "a refused call leaves the file as it was");
         f.shutdown().await;
     }
 }

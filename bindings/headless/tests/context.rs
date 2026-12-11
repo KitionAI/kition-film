@@ -13,14 +13,15 @@ use kition_kit_server::protocol::Origin;
 use kition_kit_server::{KitBackend, OpenRequest};
 use serde_json::{Map, Value, json};
 
-const SECOND: i64 = 254_016_000_000;
-
 fn params(value: Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
 /// The headless kit as the `kition-film` executable makes it.
 fn kit() -> Headless<FilmDocument> {
+    // As the executable's main sets it up: the process serves agents (a process-wide flag, set
+    // here by every test of this file alike).
+    kition_film_kit::serve_agents();
     let info = KitInfo::from_manifest(include_str!("../../../kit.json"), kition_film_kit::files::AGENT_FILE_COMMANDS, kition_film_kit::EDITOR_STATE)
         .unwrap();
     Headless::<FilmDocument>::with_replica_port(info)
@@ -57,6 +58,19 @@ fn open(name: &str) -> (Headless<FilmDocument>, String, std::path::PathBuf) {
     (kit, id, root)
 }
 
+/// V1's clips in the agent's read (`items` and `sequences`, typed ids, seconds) that `describe` gives.
+fn v1_clips(read: &Value) -> Vec<Value> {
+    let tracks = read["sequences"][0]["tracks"].as_array().unwrap_or_else(|| panic!("no sequence: {read}"));
+    let v1 = tracks.iter().find(|track| track["label"] == "V1").unwrap_or_else(|| panic!("no V1: {read}"));
+    v1["clips"].as_array().unwrap().clone()
+}
+
+/// The number of a typed id (`clip:9` is 9), as the editor's commands take it.
+fn number(typed: &Value) -> Value {
+    let text = typed.as_str().unwrap_or_else(|| panic!("a typed id: {typed}"));
+    json!(text.split_once(':').unwrap().1.parse::<u64>().unwrap())
+}
+
 fn run(kit: &mut Headless<FilmDocument>, id: &str, command: &str, value: Value, origin: Origin) -> Value {
     kit.execute(id, command, params(value), origin).unwrap_or_else(|error| panic!("{command}: {error:?}")).result.unwrap_or(Value::Null)
 }
@@ -74,9 +88,11 @@ fn what_an_agent_reads_leaves_out_exactly_the_declared_editor_state() {
         assert!(full.pointer(pointer).is_some(), "{pointer} names nothing in inspect(): {full}");
         assert!(Value::Object(inspected.clone()).pointer(pointer).is_none(), "{pointer} is the editor's, not the document's");
     }
-    let keyframes = &inspected["sequence"]["video"][0]["items"][0]["effects"][1]["params"]["opacity"]["keyframes"];
-    assert_eq!(keyframes[1]["time"], json!(SECOND), "a keyframe's time is the document's: {keyframes}");
-    assert!(inspected["project"]["safeAreas"]["title"].is_array(), "the title safe area is the document's: {}", inspected["project"]);
+    // The agent's read: V1's first clip, its effects (Motion 0, Opacity 1), times in seconds.
+    let read = Value::Object(inspected.clone());
+    let keyframes = &v1_clips(&read)[0]["effects"][1]["opacity"]["keys"];
+    assert_eq!(keyframes[1]["time"], json!(1), "a keyframe's time is the document's: {keyframes}");
+    assert!(read["project"]["safeAreas"]["title"].is_array(), "the title safe area is the document's: {}", read["project"]);
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -86,8 +102,8 @@ fn what_an_agent_reads_leaves_out_exactly_the_declared_editor_state() {
 fn the_editors_state_changes_nothing_an_agent_reads() {
     let (mut kit, id, root) = open("unchanged");
     let before = kit.describe(&id).unwrap().state;
-    let clip = before["sequence"]["video"][0]["items"][1]["clip"].clone();
-    let item = before["sequence"]["video"][0]["items"][1]["item"].clone();
+    let blue = v1_clips(&Value::Object(before.clone()))[1].clone();
+    let (clip, item) = (number(&blue["id"]), number(&blue["item"]));
     run(&mut kit, &id, "playhead.set", json!({ "time": { "seconds": 3 } }), Origin::User);
     run(&mut kit, &id, "timeline.select", json!({ "clips": [clip] }), Origin::User);
     run(&mut kit, &id, "source.open", json!({ "item": item }), Origin::User);
@@ -101,16 +117,17 @@ fn editor(kit: &mut Headless<FilmDocument>, id: &str) -> (Value, Value) {
     (inspected["playheads"].clone(), inspected["selection"].clone())
 }
 
-/// Through the Kit Process Protocol's `context.set` and `context.restore`, an agent's step cuts at
-/// `at.time` (seconds) the clip it names, and afterwards the playhead and the
-/// selection are what the person left; neither request is an edit, nor changes what the agent
-/// reads.
+/// Through the Kit Process Protocol's `context.set` and `context.restore`: neither request is an
+/// edit, nor changes what the agent reads, and afterwards the playhead and the selection are what
+/// the person left. An agent's step in such a context (`on`, `at.time`) is a form closed to agents:
+/// the step that names its clip only through the context is refused, naming the agent's form
+/// (`timeline.razor {id, time}`), and the project and the file stay as they were. The step context is tested on the editor's path (wasm `tests/context.rs`).
 #[test]
-fn a_step_at_a_time_through_the_context_requests() {
+fn an_agents_step_in_a_context_is_refused() {
     let (mut kit, id, root) = open("requests");
     let described = kit.describe(&id).unwrap().state;
-    let red = described["sequence"]["video"][0]["items"][0]["clip"].clone();
-    let blue = described["sequence"]["video"][0]["items"][1]["clip"].clone();
+    let clips = v1_clips(&Value::Object(described.clone()));
+    let (red, blue) = (number(&clips[0]["id"]), number(&clips[1]["id"]));
     run(&mut kit, &id, "playhead.set", json!({ "time": { "seconds": 1 } }), Origin::User);
     run(&mut kit, &id, "timeline.select", json!({ "clips": [red] }), Origin::User);
     let before = editor(&mut kit, &id);
@@ -118,18 +135,14 @@ fn a_step_at_a_time_through_the_context_requests() {
     kit.context_set(&id, &params(json!({ "time": 3.5, "on": [blue] }))).unwrap();
     assert!(!kit.document(&id).unwrap().dirty, "setting the context is no edit");
     assert_eq!(kit.describe(&id).unwrap().state, described, "setting the context changed what the agent reads");
-    let cut = run(&mut kit, &id, "timeline.razor", json!({ "clip": blue }), Origin::Agent);
-    assert_eq!(cut["cuts"], json!(1), "{cut}");
+    let file = std::fs::read(root.join("Edit.kfilm")).unwrap();
+    let error = format!("{:?}", kit.execute(&id, "timeline.razor", params(json!({ "clip": blue })), Origin::Agent).unwrap_err());
+    assert!(error.contains("invalid_params") && error.contains("write it as timeline.razor {id, time}"), "{error}");
+    assert!(!kit.document(&id).unwrap().dirty, "a refused step is no edit");
+    assert_eq!(kit.describe(&id).unwrap().state, described, "a refused step changed the project");
+    assert_eq!(std::fs::read(root.join("Edit.kfilm")).unwrap(), file, "a refused step leaves the file as it was");
     kit.context_restore(&id, &saved).unwrap();
     assert_eq!(editor(&mut kit, &id), before);
-    let starts: Vec<i64> = kit.describe(&id).unwrap().state["sequence"]["video"][0]["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|clip| clip["start"].as_i64().unwrap())
-        .collect();
-    // The sequence runs at 23.976 fps: 3.5 s is in frame 83, which starts at 3.4618 s.
-    assert_eq!(starts, [0, 2 * SECOND, 83 * 1_001 * SECOND / 24_000]);
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -152,14 +165,22 @@ fn what_the_project_lacks_is_invalid_params() {
 }
 
 /// The agent's command list says what each command acts on and reads (`x-khp-role`,
-/// `x-khp-reads`, Kit Process Protocol section 6).
+/// `x-khp-reads`, Kit Process Protocol section 6): the agent's `timeline.razor` names its clip or
+/// track and its time and reads no editor state; `clip.enable` and `timeline.nudgeRight`, which act
+/// on the selection and the playhead, are the editor's: not listed to an agent, and refused. What
+/// the editor's commands act on and read is asserted on the editor's path (wasm `tests/context.rs`
+/// `commands_declare_what_they_act_on_and_read`).
 #[test]
-fn the_agent_sees_what_commands_act_on_and_read() {
+fn the_agent_sees_its_commands_read_no_editor_state() {
     let (mut kit, id, root) = open("schemas");
     let commands = kit.agent_commands(Some(&id)).unwrap();
-    let params = |wanted: &str| commands.iter().find(|command| command.id == wanted).map(|command| command.params.clone()).unwrap();
-    assert_eq!(params("timeline.razor")["x-khp-reads"], json!(["part", "time", "mode"]));
-    assert_eq!(params("clip.enable")["properties"]["clips"]["x-khp-role"], json!("targets"));
-    assert!(params("timeline.nudgeRight")["x-khp-reads"].as_array().unwrap().contains(&json!("selection")));
+    let listed = |wanted: &str| commands.iter().find(|command| command.id == wanted).map(|command| command.params.clone());
+    let razor = listed("timeline.razor").expect("the agent's razor is listed");
+    assert!(razor["x-khp-reads"].as_array().is_none_or(Vec::is_empty), "the agent's razor reads no editor state: {razor}");
+    for closed in ["clip.enable", "timeline.nudgeRight"] {
+        assert!(listed(closed).is_none(), "{closed} is listed to an agent");
+        let refused = format!("{:?}", kit.execute(&id, closed, params(json!({})), Origin::Agent).unwrap_err());
+        assert!(refused.contains("is the editor's, not an agent's command"), "{closed}: {refused}");
+    }
     let _ = std::fs::remove_dir_all(root);
 }

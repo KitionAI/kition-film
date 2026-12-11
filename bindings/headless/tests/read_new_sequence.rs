@@ -8,8 +8,7 @@ use kition_kit::KitDocument;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn new_sequence_from_media_holds_copied_fields_and_indirect_picture_size() {
-    let mut failures = Vec::new();
+async fn new_sequence_from_media_is_refused_for_an_agent() {
     for subclip in [false, true] {
         for change in ["width", "audio-stream", "sample-rate", "frame-rate", "label", "name", "metadata", "marks", "parent-name"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
@@ -50,34 +49,18 @@ async fn new_sequence_from_media_holds_copied_fields_and_indirect_picture_size()
                     }
                 }
             });
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.new","params":{"name":"New","fromItem":source}}]})).await;
-            let required = matches!(change, "width" | "audio-stream" | "label" | "name")
-                || (matches!(change, "parent-name" | "sample-rate" | "frame-rate") && !subclip);
-            if required {
-                if !matches!(result, Err(ref e) if e["error"]["code"] == "conflict") {
-                    failures.push(format!(
-                        "subclip={subclip}/{change}: must refuse, got {}",
-                        result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|e| e["error"].to_string())
-                    ));
-                }
-            } else if let Ok(ref applied) = result {
-                let id = applied["completed"][0]["result"]["sequence"].as_u64().unwrap();
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let q = saved.project.sequence(ItemId(id)).unwrap();
-                assert_eq!(q.video_tracks[0].items[0].item.0, source);
-                assert_eq!(q.audio_tracks[0].items[0].item.0, source);
-            } else if let Err(error) = result {
-                failures.push(format!("subclip={subclip}/{change}: must apply: {}", error["error"]));
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"sequence.new","params":{"name":"New","fromItem":source}}]})).await;
+            assert_eq!(error["error"]["code"], "invalid-params", "subclip={subclip}/{change}: {error}");
+            assert!(error["error"]["message"].as_str().is_some_and(|message| message.contains("write it as sequence.new {")), "{error}");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn new_sequence_from_nested_source_distinguishes_nesting_from_copying() {
-    let mut failures = Vec::new();
+async fn new_sequence_from_a_nested_source_is_refused_for_an_agent() {
     for flatten in [false, true] {
         for change in ["duration", "name", "clip-name", "metadata", "track-name", "marks", "departed"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
@@ -118,33 +101,18 @@ async fn new_sequence_from_nested_source_distinguishes_nesting_from_copying() {
                     }
                 }
             });
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.new","params":{"name":"New","fromItem":source}}]})).await;
-            let required = matches!(change, "duration" | "departed") || (change == "name" && !flatten) || (change == "clip-name" && flatten);
-            if required {
-                if !matches!(result, Err(ref e) if e["error"]["code"] == "conflict") {
-                    failures.push(format!(
-                        "flatten={flatten}/{change}: must refuse, got {}",
-                        result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|e| e["error"].to_string())
-                    ));
-                }
-            } else if let Ok(ref applied) = result {
-                let id = applied["completed"][0]["result"]["sequence"].as_u64().unwrap();
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let q = saved.project.sequence(ItemId(id)).unwrap();
-                assert_eq!(q.video_tracks[0].items.len(), 1);
-                assert_eq!(q.video_tracks[0].items[0].item.0, if flatten { media.as_u64().unwrap() } else { source });
-                assert_eq!(q.audio_tracks.iter().map(|track| track.items.len()).sum::<usize>(), 0);
-            } else if let Err(error) = result {
-                failures.push(format!("flatten={flatten}/{change}: must apply: {}", error["error"]));
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"sequence.new","params":{"name":"New","fromItem":source}}]})).await;
+            assert_eq!(error["error"]["code"], "invalid-params", "flatten={flatten}/{change}: {error}");
+            assert!(error["error"]["message"].as_str().is_some_and(|message| message.contains("write it as sequence.new {")), "{error}");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn new_sequence_media_ignores_an_unused_channel_format() {
+async fn new_sequence_from_media_with_an_unused_channel_format_is_refused_for_an_agent() {
     let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
     let source =
         doc.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds": 1},"audio":true})).unwrap()["item"].as_u64().unwrap();
@@ -154,13 +122,11 @@ async fn new_sequence_media_ignores_an_unused_channel_format() {
         project.item_mut(ItemId(source)).unwrap().as_media_mut().unwrap().interpret.audio_channels =
             Some(kition_film_project::AudioChannelMap { format: kition_film_project::AudioChannels::Mono, clips: Vec::new() });
     });
-    let result = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.new","params":{"name":"New","fromItem":source}}]})).await;
-    let applied = result.unwrap_or_else(|error| panic!("an unused format with no channel map changes no placement: {}", error["error"]));
-    let id = applied["completed"][0]["result"]["sequence"].as_u64().unwrap();
-    let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-    let q = saved.project.sequence(ItemId(id)).unwrap();
-    assert_eq!(q.audio_tracks[0].items.len(), 1);
-    assert!(q.audio_tracks[0].items[0].source_channels.is_empty());
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"sequence.new","params":{"name":"New","fromItem":source}}]})).await;
+    assert_eq!(error["error"]["code"], "invalid-params", "{error}");
+    assert!(error["error"]["message"].as_str().is_some_and(|message| message.contains("write it as sequence.new {")), "{error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before);
     f.shutdown().await;
 }
 
@@ -214,15 +180,11 @@ fn new_sequence_from_item_success_is_one_undo_step() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn sequence_from_clip_holds_parent_placement_and_only_the_first_inherited_rate() {
-    let mut failures = Vec::new();
+async fn sequence_from_clip_after_a_parent_change_is_refused_for_an_agent() {
     for first in [true, false] {
         for change in ["width", "rate", "metadata", "deleted-parent"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
             let leading = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].clone();
-            let original = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
-            let active = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-            let expected_rate = original.project.sequence(ItemId(active)).unwrap().settings.frame_rate;
             let parent = doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":false})).unwrap()["item"]
                 .as_u64()
                 .unwrap();
@@ -249,27 +211,17 @@ async fn sequence_from_clip_holds_parent_placement_and_only_the_first_inherited_
                 }
             });
             let items = if first { json!([source]) } else { json!([leading, source]) };
-            let result = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.newFromClip","params":{"items":items}}]})).await;
-            let required = matches!(change, "width" | "deleted-parent") || (first && change == "rate");
-            if required {
-                if !matches!(result,Err(ref e) if e["error"]["code"] == "conflict") {
-                    failures.push(format!(
-                        "first={first}/{change}: must refuse, got {}",
-                        result.as_ref().map(|_| "applied".to_owned()).unwrap_or_else(|e| e["error"].to_string())
-                    ));
-                }
-            } else {
-                let applied = result.unwrap_or_else(|e| panic!("first={first}/{change}: unrelated parent change refused: {}", e["error"]));
-                let id = applied["completed"][0]["result"]["sequence"].as_u64().unwrap();
-                let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap();
-                let q = saved.project.sequence(ItemId(id)).unwrap();
-                assert_eq!(q.settings.width, 320);
-                assert_eq!(q.settings.frame_rate, expected_rate);
-                assert_eq!(q.video_tracks[0].items.len(), if first { 1 } else { 2 });
-                assert_eq!(q.video_tracks[0].items.last().unwrap().item.0, source);
-            }
+            let before = std::fs::read(f.file()).unwrap();
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"sequence.newFromClip","params":{"items":items}}]})).await;
+            assert_eq!(error["error"]["code"], "unknown-command", "first={first}/{change}: {error}");
+            assert!(
+                error["error"]["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("use sequence.new then timeline.place {item, track, start}")),
+                "{error}"
+            );
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

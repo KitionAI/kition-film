@@ -1,24 +1,31 @@
-//! Paste Attributes resolves the clipboard stream through the target owner.
+//! Paste Attributes resolves the clipboard stream through the target owner; an agent's copy and
+//! Paste Attributes are refused (the clipboard is the editor's).
 mod common;
 use common::*;
 use kition_film_project::{ClipId, ItemId};
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// The first 40 characters of what `kit.json` (`agent.editorOnly`) names as the way an agent
+/// does what `command`, the editor's, does.
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let kept = manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's"));
+    kept.chars().take(40).collect()
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn paste_attributes_refuses_a_changed_target_stream_and_allows_unused_names() {
+async fn paste_attributes_is_refused_for_an_agent() {
     for change in ["stream", "name", "none"] {
         let f = Fixture::new(2);
         let (seen, _) = f.inspect().await;
         let sequence = ItemId(seen["id"].as_u64().unwrap());
         let clips = v1(&seen);
-        f.ok(
-            "run",
-            json!({"steps":[
-                {"command":"effect.setParam","params":{"clip":clips[0],"effect":"opacity","param":"opacity","value":0.27}},
-                {"command":"edit.copy","on":[clips[0]]}
-            ]}),
-        )
-        .await;
+        f.ok("run", json!({"steps":[set_opacity(clips[0], 0.27)]})).await;
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f.refused("run", json!({"steps":[{"command":"edit.copy","on":[clips[0]]}]})).await;
+        assert_eq!(error["error"]["code"], "unknown-command", "{error}");
+        assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept_way("edit.copy")), "{error}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         let (_, basis) = f.inspect().await;
         if change == "stream" {
             rewrite(&f.file(), |project| {
@@ -30,14 +37,11 @@ async fn paste_attributes_refuses_a_changed_target_stream_and_allows_unused_name
         } else if change == "name" {
             f.colleague(&[("clip.rename", json!({"clip":clips[1],"name":"Outside name"}))]);
         }
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.pasteAttributes","params":{"clips":[clips[1]]}}]})).await;
-        if change == "stream" {
-            let error = result.expect_err("the changed clipboard-stream recipient must refuse");
-            assert_eq!(error["error"]["code"], "conflict", "{error}");
-        } else {
-            assert!(result.is_ok(), "{change}: {result:?}");
-            assert_eq!(opacity_on_disk(&f.file(), clips[1]), 0.27);
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"edit.pasteAttributes","params":{"clips":[clips[1]]}}]})).await;
+        assert_eq!(error["error"]["code"], "unknown-command", "{change}: {error}");
+        assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept_way("edit.pasteAttributes")), "{change}: {error}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }

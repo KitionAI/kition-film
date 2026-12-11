@@ -1,14 +1,14 @@
 format: 1
 id: regressions/issue-pin-navigation-order
 feature: film.agent.premises
-intent: Selection-following navigation retains the lane order that determines the first implicit recipient in a later step.
+intent: Selection-following navigation declares on the editor's path the lane order that determines the first implicit recipient of a later step, and an agent's run of that navigation and implicit write is refused naming the kept way and leaves the file unchanged.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
   - cargo-test: { package: kition-film-kit, test: declarations_independent, filter: following_navigation_declares_the_lane_order_used_to_build_selection }
-  - cargo-test: { package: kition-film, test: read_navigation_pin, filter: following_navigation_preserves_the_lane_order_used_by_implicit_recipients }
+  - cargo-test: { package: kition-film, test: read_navigation_pin, filter: following_navigation_is_refused_for_an_agent }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

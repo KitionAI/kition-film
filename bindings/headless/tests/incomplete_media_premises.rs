@@ -3,7 +3,35 @@
 mod common;
 use common::*;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// The first 40 characters of what `kit.json` (`agent.editorOnly`) names as the way an agent
+/// does what `command`, the editor's, does.
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    let kept = manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's"));
+    kept.chars().take(40).collect()
+}
+
+/// `film_batch`, which the kit does not offer an agent, on the environment's route
+/// (`call_as_environment`): its answer, or the error's structured form.
+async fn environment_batch(f: &Fixture, mut input: Value) -> Value {
+    input["path"] = json!(FILE);
+    match kition_kits::tools::call_as_environment(&f.kits, "film_batch", &input, f.options, ME).await.expect("film_batch is a tool") {
+        Ok(answer) => answer.output,
+        Err(error) => panic!("film_batch: {}", error.structured()),
+    }
+}
+
+/// An agent's `film_run` of `input` is refused with `code`, its message holding `kept` (the way
+/// an agent does it), and the file is unchanged.
+async fn refused_for_an_agent(f: &Fixture, input: Value, code: &str, kept: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], code, "{refused}");
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(kept), "{kept}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "a refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn missing_item_fixture_is_readable_and_keeps_the_missing_reference() {
@@ -14,7 +42,7 @@ async fn missing_item_fixture_is_readable_and_keeps_the_missing_reference() {
     let id = clip["clip"].as_u64().unwrap();
     let item = clip["item"].clone();
     f.ok("query", json!({"objects": [id], "describe": "*"})).await;
-    f.ok("batch", json!({"ops": [{"op": "set", "target": id, "field": "props.name", "value": "Still missing"}]})).await;
+    f.ok("run", json!({"steps": [{"command": "clip.set", "params": {"ids": [clip_id(id)], "name": "Still missing"}}]})).await;
     let saved = std::fs::read(f.file()).unwrap();
     f.shutdown().await;
     let g = Fixture::from_bytes(&saved, Default::default());
@@ -31,7 +59,7 @@ async fn relinking_a_missing_source_clears_and_receipts_its_missing_id() {
     let source = made[0]["item"].as_u64().unwrap().to_string();
     let (sequence, _) = f.inspect().await;
     let clip = v1(&sequence)[0];
-    let ran = f.ok("batch", json!({"changes": "all", "ops": [{"op": "set", "target": clip, "field": "item", "value": source}]})).await;
+    let ran = environment_batch(&f, json!({"changes": "all", "ops": [{"op": "set", "target": clip, "field": "item", "value": source}]})).await;
     let loaded = f.ok("query", json!({"objects": [clip], "fields": ["item", "missingItem"]})).await;
     assert!(loaded["objects"][0]["fields"]["missingItem"].is_null(), "{loaded}");
     assert!(
@@ -56,7 +84,7 @@ async fn reordering_clips_cannot_receipt_an_unstored_order() {
     let (sequence, _) = f.inspect().await;
     let track = sequence["video"][0]["id"].as_u64().unwrap();
     let before = v1_on_disk(&f.file());
-    let ran = f.ok("batch", json!({"ops": [{"op": "list.move", "target": track, "field": "clips", "from": 0, "to": 2}]})).await;
+    let ran = environment_batch(&f, json!({"ops": [{"op": "list.move", "target": track, "field": "clips", "from": 0, "to": 2}]})).await;
     assert!(ran["changes"]["moved"].as_array().unwrap().is_empty(), "chronological order is derived from start times: {ran}");
     assert_eq!(v1_on_disk(&f.file()), before);
     f.shutdown().await;
@@ -72,7 +100,7 @@ async fn deleting_a_sequence_receipts_every_owned_track_and_clip() {
         expected.extend(sequence[kind].as_array().unwrap().iter().map(|track| track["id"].as_u64().unwrap().to_string()));
     }
     expected.sort();
-    let ran = f.ok("batch", json!({"changes": "all", "ops": [{"op": "delete", "target": sequence["id"]}]})).await;
+    let ran = environment_batch(&f, json!({"changes": "all", "ops": [{"op": "delete", "target": sequence["id"]}]})).await;
     let mut deleted = ids(&ran["changes"]["deleted"]);
     deleted.sort();
     assert_eq!(deleted, expected, "{ran}");
@@ -81,14 +109,17 @@ async fn deleting_a_sequence_receipts_every_owned_track_and_clip() {
     f.shutdown().await;
 }
 
+/// `caption.setTrack`, `caption.deleteTrack` and `caption.setStyle` are the editor's; that each
+/// writes only the named track is asserted on the editor's path (wasm
+/// `closed_commands_editor_path.rs` `caption_track_commands_write_only_the_named_track`).
 #[tokio::test(flavor = "multi_thread")]
-async fn caption_track_commands_hold_only_the_named_track() {
+async fn caption_track_commands_are_refused_for_an_agent() {
     for command in ["caption.setTrack", "caption.deleteTrack", "caption.setStyle"] {
         for change in ["clip", "other track", "same track"] {
             let f = Fixture::new(3);
-            f.colleague(&[("caption.newTrack", json!({"name": "Mine"})), ("caption.newTrack", json!({"name": "Other"}))]);
-            let tracks = f.ok("run", json!({"steps": [{"command": "caption.list"}]})).await;
-            let track = tracks["completed"][0]["result"]["tracks"][0]["id"].as_u64().unwrap();
+            let made = f.colleague(&[("caption.newTrack", json!({"name": "Mine"})), ("caption.newTrack", json!({"name": "Other"}))]);
+            // `caption.list` is the editor's too: the track's id is the one its creation answered.
+            let track = made[0]["track"].as_u64().unwrap();
             let (sequence, basis) = f.inspect().await;
             f.colleague(&[match change {
                 "clip" => opacity(v1(&sequence)[0], 0.3),
@@ -100,52 +131,42 @@ async fn caption_track_commands_hold_only_the_named_track() {
                 "caption.setStyle" => json!({"track": track, "fontSize": 40}),
                 _ => json!({"track": track}),
             };
-            let answer = f.call("run", json!({"basis": basis, "steps": [{"command": command, "params": params}]})).await;
-            // A size patch does not read
-            // name. captions.rs:361-418 writes only supplied style leaves.
-            // Same-track rename + setStyle: conflict -> apply, preserving name.
-            if change == "same track" && command != "caption.setStyle" {
-                assert_conflict(&answer.expect_err(command), &sequence["id"].as_u64().unwrap().to_string(), "changed");
-            } else {
-                answer.unwrap_or_else(|e| panic!("{command} after {change}: {e}"));
-                let mut disk = kition_film_kit::FilmDocument::open(FILE, &std::fs::read(f.file()).unwrap()).unwrap();
-                let saved = kition_kit::KitDocument::execute(&mut disk, "caption.list", json!({})).unwrap();
-                let mine = saved["tracks"].as_array().unwrap().iter().find(|found| found["id"] == track);
-                match command {
-                    "caption.setTrack" => assert_eq!(mine.unwrap()["name"], "Mine again"),
-                    "caption.setStyle" => assert_eq!(mine.unwrap()["style"]["fontSize"], 40.0),
-                    _ => assert!(mine.is_none()),
-                }
-                if change == "clip" {
-                    assert_eq!(opacity_on_disk(&f.file(), v1(&sequence)[0]), 0.3);
-                } else {
-                    assert!(saved["tracks"].as_array().unwrap().iter().any(|found| found["name"] == "Theirs"));
-                }
-            }
+            refused_for_an_agent(
+                &f,
+                json!({"basis": basis, "steps": [{"command": command, "params": params}]}),
+                "unknown-command",
+                &kept_way(command),
+            )
+            .await;
             f.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn caption_track_ordinals_cannot_retarget_after_a_delete() {
+async fn a_caption_track_setting_by_ordinal_is_refused_for_an_agent() {
     for target in [json!("C1"), serde_json::Value::Null] {
         let f = Fixture::new(2);
         f.colleague(&[("caption.newTrack", json!({"name": "First"})), ("caption.newTrack", json!({"name": "Second"}))]);
-        let (sequence, basis) = f.inspect().await;
+        let (_, basis) = f.inspect().await;
         f.colleague(&[("caption.deleteTrack", json!({"track": "C1"}))]);
-        let before = std::fs::read(f.file()).unwrap();
-        let answer = f
-            .refused("run", json!({"basis": basis, "steps": [{"command": "caption.setTrack", "params": {"track": target, "name": "Wrong track"}}]}))
-            .await;
-        assert_conflict(&answer, &sequence["id"].as_u64().unwrap().to_string(), "changed");
-        assert_eq!(std::fs::read(f.file()).unwrap(), before);
+        refused_for_an_agent(
+            &f,
+            json!({"basis": basis, "steps": [{"command": "caption.setTrack", "params": {"track": target, "name": "Wrong track"}}]}),
+            "unknown-command",
+            &kept_way("caption.setTrack"),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
+/// `clip.automateToSequence` is the editor's; its premises are `placement_compare.rs`'s
+/// (`placements_compare_named_default_auto_source_and_automation_layouts`) and that it keeps the
+/// clips outside the track and interval it writes is asserted on the editor's path (wasm
+/// `closed_commands_editor_path.rs` `automation_keeps_clips_outside_the_track_and_interval_it_writes`).
 #[tokio::test(flavor = "multi_thread")]
-async fn automation_holds_only_the_tracks_and_intervals_it_writes() {
+async fn automation_on_tracks_and_intervals_is_refused_for_an_agent() {
     for case in ["other track", "written track", "after overlap", "between markers"] {
         let f = Fixture::new(24);
         let (initial, _) = f.inspect().await;
@@ -171,35 +192,28 @@ async fn automation_holds_only_the_tracks_and_intervals_it_writes() {
             "between markers" => 15.0,
             _ => 10.0,
         };
-        let placed = f.colleague(&[("timeline.place", json!({"item": item, "track": track, "time": {"seconds": seconds}}))]);
-        let theirs = placed[0]["clips"][0].as_u64().unwrap();
+        f.colleague(&[("timeline.place", json!({"item": item, "track": track, "time": {"seconds": seconds}}))]);
         let mut params = json!({"items": [item, item], "method": "overwrite", "videoTransition": false, "audioTransition": false});
         if case == "between markers" {
             params["placement"] = json!("unnumberedMarkers");
         }
-        let answer =
-            f.call("run", json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": params, "at": {"time": 10}}]})).await;
-        if case == "written track" {
-            assert_conflict(&answer.expect_err(case), &theirs.to_string(), "relocated");
-        } else {
-            answer.unwrap_or_else(|e| panic!("{case}: {e}"));
-            let disk = kition_film_kit::FilmDocument::open(FILE, &std::fs::read(f.file()).unwrap()).unwrap();
-            let saved = kition_kit::KitDocument::inspect(&disk).unwrap();
-            assert!(
-                saved["sequence"]["video"].as_array().unwrap().iter().any(|track| track["items"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|clip| clip["clip"] == theirs)),
-                "colleague clip {theirs} lost: {saved}"
-            );
-        }
+        refused_for_an_agent(
+            &f,
+            json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": params, "at": {"time": 10}}]}),
+            "unknown-command",
+            &kept_way("clip.automateToSequence"),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
+/// An insert at markers by `clip.automateToSequence` is the editor's; its premise on sync-locked
+/// captions is `placement_compare.rs`'s row ("unnumberedMarkers insert/overwrite") and that it
+/// leaves a caption track without sync lock unchanged is asserted on the editor's path (wasm
+/// `closed_commands_editor_path.rs` `an_insert_at_markers_leaves_a_caption_track_without_sync_lock_unchanged`).
 #[tokio::test(flavor = "multi_thread")]
-async fn automation_at_markers_holds_captions_it_ripples() {
+async fn automation_at_markers_beside_captions_is_refused_for_an_agent() {
     for sync in [true, false] {
         let f = Fixture::new(2);
         let made = f.colleague(&[("caption.newTrack", json!({"name": "Captions"})), ("marker.add", json!({"time": {"seconds": 10}}))]);
@@ -208,38 +222,30 @@ async fn automation_at_markers_holds_captions_it_ripples() {
         let (sequence, basis) = f.inspect().await;
         let item = sequence["video"][0]["items"][0]["item"].as_u64().unwrap();
         f.colleague(&[("caption.add", json!({"track": track, "time": {"seconds": 15}, "duration": {"seconds": 1}, "text": "Theirs"}))]);
-        let before = std::fs::read(f.file()).unwrap();
-        let mut disk = kition_film_kit::FilmDocument::open(FILE, &before).unwrap();
-        let captions_before = disk.execute("caption.list", json!({})).unwrap();
-        let answer = f.call("run", json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": {"items": [item], "method": "insert", "placement": "unnumberedMarkers"}}]})).await;
-        if sync {
-            assert_conflict(&answer.expect_err("the newly added caption would ripple"), &sequence["id"].as_u64().unwrap().to_string(), "changed");
-            assert_eq!(std::fs::read(f.file()).unwrap(), before);
-        } else {
-            answer.unwrap();
-            let mut disk = kition_film_kit::FilmDocument::open(FILE, &std::fs::read(f.file()).unwrap()).unwrap();
-            let saved = disk.execute("caption.list", json!({})).unwrap();
-            assert_eq!(saved["tracks"][0]["captions"], captions_before["tracks"][0]["captions"]);
-        }
+        refused_for_an_agent(
+            &f,
+            json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": {"items": [item], "method": "insert", "placement": "unnumberedMarkers"}}]}),
+            "unknown-command",
+            &kept_way("clip.automateToSequence"),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn automation_refuses_an_occupied_interval_replaced_by_a_colleague() {
+async fn automation_at_a_time_is_refused_for_an_agent() {
     let f = Fixture::new(12);
     let (sequence, basis) = f.inspect().await;
     let item = sequence["video"][0]["items"][0]["item"].as_u64().unwrap();
     f.colleague(&[("timeline.place", json!({"item": item, "track": "V1", "time": {"seconds": 10}}))]);
-    let before = std::fs::read(f.file()).unwrap();
-    let answer = f
-        .refused(
-            "run",
-            json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": {"items": [item], "method": "overwrite"}, "at": {"time": 10}}]}),
-        )
-        .await;
-    assert_eq!(answer["error"]["code"], "conflict", "{answer}");
-    assert_eq!(std::fs::read(f.file()).unwrap(), before);
+    refused_for_an_agent(
+        &f,
+        json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": {"items": [item], "method": "overwrite"}, "at": {"time": 10}}]}),
+        "unknown-command",
+        &kept_way("clip.automateToSequence"),
+    )
+    .await;
     f.shutdown().await;
 }
 

@@ -6,7 +6,7 @@ use kition_kit::KitDocument;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn caption_split_holds_minimum_frame_duration_and_allows_sequence_names() {
+async fn caption_split_is_refused_for_an_agent() {
     for change_rate in [true, false] {
         let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
         let added = doc.execute("caption.add", json!({"text":"Split this caption", "time":0,"duration":{"seconds": 1}})).unwrap();
@@ -14,27 +14,23 @@ async fn caption_split_holds_minimum_frame_duration_and_allows_sequence_names() 
         let (_, basis) = f.inspect().await;
         f.colleague(&[("sequence.settings", if change_rate { json!({"fps":30}) } else { json!({"name":"Independent"}) })]);
         let before = std::fs::read(f.file()).unwrap();
-        let answer = f
-            .call(
+        let error = f
+            .refused(
                 "run",
                 json!({"basis":basis,"steps":[{"command":"caption.split","params":{
                     "caption":added["caption"],"time":SECOND/2
                 }}]}),
             )
             .await;
-        if change_rate {
-            let error = answer.expect_err("a split consumes its minimum frame duration");
-            assert_eq!(error["error"]["code"], "conflict", "{error}");
-            assert_eq!(std::fs::read(f.file()).unwrap(), before);
-        } else {
-            answer.unwrap_or_else(|error| panic!("a sequence name is independent: {error}"));
-        }
+        assert_eq!(error["error"]["code"], "unknown-command", "change_rate={change_rate}: {error}");
+        assert!(error["error"]["message"].as_str().unwrap_or_default().contains("caption.set {id"), "change_rate={change_rate}: {error}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before);
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn caption_timecodes_hold_drop_frame_but_tick_addresses_do_not() {
+async fn caption_timecode_and_tick_addresses_are_refused_for_an_agent() {
     for command in ["caption.add", "caption.setTimes"] {
         for timecode in [true, false] {
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
@@ -51,14 +47,13 @@ async fn caption_timecodes_hold_drop_frame_but_tick_addresses_do_not() {
                 json!({"caption":caption,"start":61*SECOND,"end":62*SECOND})
             };
             let before = std::fs::read(f.file()).unwrap();
-            let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
-            if timecode {
-                let error = answer.expect_err("caption timecodes consume the sequence's drop-frame setting");
-                assert_eq!(error["error"]["code"], "conflict", "{error}");
-                assert_eq!(std::fs::read(f.file()).unwrap(), before);
-            } else {
-                answer.unwrap_or_else(|error| panic!("tick addresses are independent of drop-frame: {error}"));
-            }
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
+            // `caption.add` in the editor's form (a timecode, or ticks in `time`) is a closed
+            // form; `caption.setTimes` is the editor's command.
+            let (code, kept) = if command == "caption.add" { ("invalid-params", "start") } else { ("unknown-command", "caption.set {id") };
+            assert_eq!(error["error"]["code"], code, "{command}/timecode={timecode}: {error}");
+            assert!(error["error"]["message"].as_str().unwrap_or_default().contains(kept), "{command}/timecode={timecode}: {error}");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
             f.shutdown().await;
         }
     }

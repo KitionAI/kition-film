@@ -34,7 +34,7 @@ const VIDEO_FIELDS: [&str; 5] = [
 ];
 
 #[tokio::test(flavor = "multi_thread")]
-async fn explicit_and_selected_clip_patches_hold_the_assigned_field() {
+async fn explicit_and_selected_clip_patches_are_refused_for_an_agent() {
     let mut failures = Vec::new();
     for command in LABELS.into_iter().chain(["edit.label"]).chain(VIDEO_FIELDS) {
         for same_field in [false, true] {
@@ -65,13 +65,16 @@ async fn explicit_and_selected_clip_patches_hold_the_assigned_field() {
             if command == "edit.label" {
                 step["on"] = json!([clip]);
             }
+            let before = std::fs::read(f.file()).unwrap();
             let answer = f.call("run", json!({"basis":basis,"steps":[step]})).await;
-            if same_field {
-                if !matches!(answer, Err(ref error) if error["error"]["code"] == "conflict") {
-                    failures.push(format!("{command}: assigned field must refuse: {answer:?}"));
-                }
-            } else if let Err(error) = answer {
-                failures.push(format!("{command}: rename is unrelated: {error}"));
+            match answer {
+                Err(ref error)
+                    if error["error"]["code"] == "unknown-command"
+                        && error["error"]["message"].as_str().unwrap_or_default().contains("clip.set {ids") => {}
+                _ => failures.push(format!("{command}/same_field={same_field}: an agent's call must be refused naming clip.set: {answer:?}")),
+            }
+            if std::fs::read(f.file()).unwrap() != before {
+                failures.push(format!("{command}/same_field={same_field}: the refused call changed the file"));
             }
             f.shutdown().await;
         }
@@ -80,7 +83,7 @@ async fn explicit_and_selected_clip_patches_hold_the_assigned_field() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn item_labels_hold_labels_and_allow_unrelated_metadata() {
+async fn item_labels_are_refused_for_an_agent() {
     let mut failures = Vec::new();
     for command in LABELS.into_iter().chain(["edit.label"]) {
         for same_field in [false, true] {
@@ -100,13 +103,16 @@ async fn item_labels_hold_labels_and_allow_unrelated_metadata() {
             } else {
                 json!({"command":command,"params":{"items":[item]}})
             };
+            let before = std::fs::read(f.file()).unwrap();
             let answer = f.call("run", json!({"basis":basis,"steps":[step]})).await;
-            if same_field {
-                if !matches!(answer, Err(ref error) if error["error"]["code"] == "conflict") {
-                    failures.push(format!("{command}: assigned item label must refuse: {answer:?}"));
-                }
-            } else if let Err(error) = answer {
-                failures.push(format!("{command}: item metadata is unrelated: {error}"));
+            match answer {
+                Err(ref error)
+                    if error["error"]["code"] == "unknown-command"
+                        && error["error"]["message"].as_str().unwrap_or_default().contains("clip.set {ids") => {}
+                _ => failures.push(format!("{command}/same_field={same_field}: an agent's call must be refused naming clip.set: {answer:?}")),
+            }
+            if std::fs::read(f.file()).unwrap() != before {
+                failures.push(format!("{command}/same_field={same_field}: the refused call changed the file"));
             }
             f.shutdown().await;
         }

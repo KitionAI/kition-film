@@ -5,11 +5,27 @@ use common::*;
 use kition_film_kit::FilmDocument;
 use kition_film_project::ItemId;
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What an agent uses instead of the editor's `command` (`agent.editorOnly` in `kit.json`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// An agent's `film_run` of `input` is refused with `code`, the refusal names `instead` (its first
+/// 40 characters are enough), and the file is as it was.
+async fn assert_refused_to_the_agent(f: &Fixture, input: Value, code: &str, instead: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], code, "{refused}");
+    let instead: String = instead.chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&instead), "{instead}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "the refused call changed the file");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn custom_metadata_holds_its_field_through_every_target_route() {
-    let mut failures = Vec::new();
+async fn custom_metadata_through_every_target_route_is_refused_for_an_agent() {
     for route in ["item", "clip", "on-item", "on-clip"] {
         for related in [true, false] {
             let f = Fixture::new(2);
@@ -30,28 +46,14 @@ async fn custom_metadata_holds_its_field_through_every_target_route() {
                 "on-item" => step["on"] = json!([item]),
                 _ => step["on"] = json!([clip]),
             }
-            let answer = f.call("run", json!({"basis":basis,"steps":[step]})).await;
-            let correct = if related { matches!(answer, Err(ref e) if e["error"]["code"] == "conflict") } else { answer.is_ok() };
-            if !correct {
-                failures.push(format!(
-                    "{route}/same={related}: {}",
-                    answer.as_ref().map(|_| "accepted".to_owned()).unwrap_or_else(|e| e["error"].to_string())
-                ));
-            }
-            if !related && answer.is_ok() {
-                let mut doc = FilmDocument::open(FILE, &std::fs::read(f.file()).unwrap()).unwrap();
-                let fields = doc.execute("metadata.get", json!({"item":item})).unwrap();
-                assert_eq!(fields["metadata"]["CustomCount"], "2");
-                assert_eq!(fields["metadata"]["Unrelated"], "3");
-            }
+            assert_refused_to_the_agent(&f, json!({"basis":basis,"steps":[step]}), "unknown-command", &kept_way("metadata.set")).await;
             f.shutdown().await;
         }
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_subclips_parent_decides_whether_a_metadata_field_is_editable() {
+async fn a_subclips_metadata_field_write_is_refused_for_an_agent() {
     for related in [true, false] {
         let mut doc = FilmDocument::open(FILE, &project(2)).unwrap();
         let parent =
@@ -69,20 +71,19 @@ async fn a_subclips_parent_decides_whether_a_metadata_field_is_editable() {
                 p.item_mut(ItemId(parent)).unwrap().metadata.insert("note".into(), "Unrelated".into());
             }
         });
-        let answer = f
-            .call("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":sub,"field":"videoCodec","value":"Mine"}}]}))
-            .await;
-        if related {
-            assert_eq!(answer.expect_err("a parent video stream makes Video Codec read-only")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("the parent's metadata does not decide editability: {e}"));
-        }
+        assert_refused_to_the_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":sub,"field":"videoCodec","value":"Mine"}}]}),
+            "unknown-command",
+            &kept_way("metadata.set"),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn metadata_editability_holds_the_predicate_instead_of_its_unused_values() {
+async fn metadata_writes_after_unused_value_changes_are_refused_for_an_agent() {
     for change in ["mark-value", "equivalent-parent"] {
         let mut doc = FilmDocument::open(FILE, &project(2)).unwrap();
         let parent =
@@ -103,13 +104,19 @@ async fn metadata_editability_holds_the_predicate_instead_of_its_unused_values()
             }
         });
         let (item, field) = if change == "mark-value" { (parent, "inPoint") } else { (sub, "videoCodec") };
-        f.ok("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":item,"field":field,"value":"Mine"}}]})).await;
+        assert_refused_to_the_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":item,"field":field,"value":"Mine"}}]}),
+            "unknown-command",
+            &kept_way("metadata.set"),
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn literal_metadata_keys_ignore_other_keys() {
+async fn literal_metadata_key_writes_are_refused_for_an_agent() {
     // Brackets in a literal JSON Pointer segment name this map key, not a selector.
     let f = Fixture::new(2);
     let (q, _) = f.inspect().await;
@@ -121,6 +128,12 @@ async fn literal_metadata_keys_ignore_other_keys() {
     rewrite(&f.file(), |p| {
         p.item_mut(ItemId(item)).unwrap().metadata.insert("Unrelated".into(), "3".into());
     });
-    f.ok("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":item,"field":"flag[id=7]","value":"2"}}]})).await;
+    assert_refused_to_the_agent(
+        &f,
+        json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":item,"field":"flag[id=7]","value":"2"}}]}),
+        "unknown-command",
+        &kept_way("metadata.set"),
+    )
+    .await;
     f.shutdown().await;
 }

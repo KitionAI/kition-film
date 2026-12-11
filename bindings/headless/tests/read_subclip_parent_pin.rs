@@ -1,10 +1,29 @@
-//! A subclip conversion copies the direct parent's media.
+//! Editing a subclip is the editor's: an agent's call of it is refused, naming the kept way. Its
+//! parent inputs are compared on the editor's path in
+//! `bindings/wasm/tests/declarations_independent/subclip_edit_compare.rs`.
 mod common;
 use common::*;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` names as an agent's way instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `film_run` of `input` is refused because `command` is the editor's: code
+/// `unknown-command`, the message naming the kept way, and the file as it was.
+async fn assert_refused_to_an_agent(f: &Fixture, input: Value, command: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let kept: String = kept_way(command).chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: a refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn subclip_edits_retain_only_consumed_parent_inputs() {
+async fn subclip_edits_are_refused_for_an_agent() {
     for convert in [false, true] {
         for frames in [false, true] {
             for change in ["rate", "media", "name"] {
@@ -36,12 +55,8 @@ async fn subclip_edits_retain_only_consumed_parent_inputs() {
                     params["start"] = json!(0);
                     params["end"] = json!(SECOND / 2);
                 }
-                let result = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.editSubclip","params":params}]})).await;
-                if (convert && change != "name") || (frames && change == "rate") {
-                    assert_conflict(&result.expect_err("the copied parent input changed"), &parent.to_string(), "changed");
-                } else {
-                    result.unwrap_or_else(|error| panic!("unused parent input refused ({convert}/{frames}/{change}): {error}"));
-                }
+                assert_refused_to_an_agent(&f, json!({"basis":basis,"steps":[{"command":"clip.editSubclip","params":params}]}), "clip.editSubclip")
+                    .await;
                 f.shutdown().await;
             }
         }

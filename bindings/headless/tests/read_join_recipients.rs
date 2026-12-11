@@ -6,8 +6,10 @@ use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
 use serde_json::json;
 
-async fn departed_members(all: bool) {
-    let mut failures = Vec::new();
+// `sequence.joinThroughEdits` is the editor's; its premises are asserted on the editor's path
+// (wasm tests `declarations_independent/sequences.rs` rows "sequence.joinThroughEdits",
+// `joins_compare.rs` `joins_compare_predicate_short_circuits_selection_links_chains_locks_and_fallbacks`).
+async fn join_is_refused(all: bool) {
     for related in [true, false] {
         let mut doc = FilmDocument::open(FILE, &project(6)).unwrap();
         let clips = v1(&doc.inspect().unwrap()["sequence"]);
@@ -21,27 +23,21 @@ async fn departed_members(all: bool) {
             f.colleague(&[("clip.rename", json!({"clip":clips[5],"name":"Unrelated"}))]);
         }
         let params = if all { json!({"all":true}) } else { json!({"clips":[clips[1],clips[3]]}) };
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.joinThroughEdits","params":params}]})).await;
-        if related {
-            if !matches!(result, Err(ref e) if e["error"]["code"] == "conflict") {
-                failures.push(format!("all={all}: deleted observed recipient must refuse: {result:?}"));
-            }
-        } else if let Err(e) = result {
-            failures.push(format!("all={all}: distant name must apply: {e}"));
-        }
+        let before = std::fs::read(f.file()).unwrap();
+        let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"sequence.joinThroughEdits","params":params}]})).await;
+        assert_eq!(refused["error"]["code"], "unknown-command", "all={all}/related={related}: {refused}");
+        assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("sequence.settings {id"), "all={all}: {refused}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "all={all}/related={related}");
         f.shutdown().await;
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn all_track_joins_retain_departed_members() {
-    departed_members(true).await;
+async fn all_track_joins_are_refused_for_an_agent() {
+    join_is_refused(true).await;
 }
 
-// Coverage reconstructs all candidates together, including the deleted recipient.
-// Independent single-target plans cannot compose for arbitrary subsets.
 #[tokio::test(flavor = "multi_thread")]
-async fn multi_target_join_replays_departed_members() {
-    departed_members(false).await;
+async fn multi_target_joins_are_refused_for_an_agent() {
+    join_is_refused(false).await;
 }

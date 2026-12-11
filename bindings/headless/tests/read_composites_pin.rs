@@ -12,7 +12,9 @@ async fn compound_sound_placement_refuses_changed_lanes_and_sources() {
             let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
             let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
-            let (_, basis) = f.inspect().await;
+            let (details, basis) = f.read().await;
+            let sequence = details["sequences"][0]["id"].clone();
+            let agent_item = item_id(&item);
             match change {
                 "lane" => {
                     f.colleague(&[("timeline.setTrack", json!({"track":"A1","locked":true}))]);
@@ -23,9 +25,9 @@ async fn compound_sound_placement_refuses_changed_lanes_and_sources() {
                 _ => rewrite(&f.file(), |project| project.name = "Unrelated".into()),
             }
             let params = match command {
-                "timeline.placeMany" => json!({"items":[{"item":item,"time":{"seconds": 0}}]}),
-                "sound.phrase" => json!({"preset":"click","time":{"seconds": 0},"items":{"click":item}}),
-                _ => json!({"item":item,"time":{"seconds": 0}}),
+                "timeline.placeMany" => json!({"sequence":sequence,"items":[{"item":agent_item,"start":0}]}),
+                "sound.phrase" => json!({"sequence":sequence,"preset":"click","start":0,"items":{"click":agent_item}}),
+                _ => json!({"sequence":sequence,"item":agent_item,"start":0}),
             };
             let result = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
             if change == "unrelated" {

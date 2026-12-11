@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-pin-selection-follow
 feature: film.agent.premises
-intent: Enabling playhead-following selection holds the linked group it selects and allows unrelated appearance changes.
+intent: An agent's enabling of playhead-following selection (sequence.selectionFollowsPlayhead) is refused naming the kept way and leaves the file unchanged; the linked group it selects stays asserted on the editor's path by gap_paths_compare.rs gaps_and_selection_follow_compare_target_sets_gap_directions_links_and_empty_destinations.
 layer: gate
 dimension: collab
 source:
@@ -13,7 +13,7 @@ steps:
   - cargo-test:
       package: kition-film
       test: read_gap_timebase_pin
-      filter: enabling_playhead_selection_holds_the_group_it_will_select
+      filter: enabling_playhead_selection_after_a_group_change_is_refused_for_an_agent
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

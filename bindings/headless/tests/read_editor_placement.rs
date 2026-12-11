@@ -2,12 +2,28 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use kition_film_kit::FilmDocument;
-use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` keeps for an agent instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `step` (one of the editor's commands, as the old test made it, `on` and `at`
+/// included) is refused with `unknown-command` naming the kept way, and the file stays as it was.
+async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value) {
+    let command = step["command"].as_str().unwrap().to_owned();
+    let before = std::fs::read(f.file()).unwrap();
+    let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+    assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+    let kept: String = kept_way(&command).chars().take(40).collect();
+    assert!(error["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {error}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: the refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn delegated_shapes_use_the_steps_time_after_an_independent_save() {
+async fn delegated_shapes_at_the_steps_time_are_refused_for_an_agent() {
     for command in ["graphics.newRectangle", "graphics.newEllipse"] {
         for related in [true, false] {
             let f = Fixture::new(4);
@@ -17,24 +33,8 @@ async fn delegated_shapes_use_the_steps_time_after_an_independent_save() {
             } else {
                 f.colleague(&[("clip.rename", json!({"clip":v1(&q)[0],"name":"Unrelated"}))]);
             }
-            let result = f
-                .call(
-                    "run",
-                    json!({"basis":basis,"steps":[{
-                    "command":command,"at":{"part":{"sequence":q["id"]},"time":3.0},"params":{"track":1}
-                    }]}),
-                )
+            assert_refused_for_an_agent(&f, &basis, json!({"command":command,"at":{"part":{"sequence":q["id"]},"time":3.0},"params":{"track":1}}))
                 .await;
-            if related {
-                let error = result.expect_err("the inherited frame size changed");
-                assert_eq!(error["error"]["code"], "conflict", "{error}");
-            } else {
-                result.unwrap_or_else(|e| panic!("the other clip's name is unrelated ({command}): {e}"));
-                let doc = FilmDocument::open(FILE, &std::fs::read(f.file()).unwrap()).unwrap();
-                let seen = doc.inspect().unwrap();
-                let graphic = &seen["sequence"]["video"][1]["items"][0];
-                assert!(graphic["start"].as_i64().unwrap() > 2 * SECOND, "the delegated command must consume at.time: {graphic}");
-            }
             f.shutdown().await;
         }
     }

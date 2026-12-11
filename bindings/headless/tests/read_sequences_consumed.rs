@@ -3,10 +3,27 @@
 mod common;
 use common::*;
 use kition_film_project::{ClipId, ItemId, ItemKind};
-use serde_json::json;
+use serde_json::{Value, json};
+
+/// What `kit.json` names as an agent's way instead of the editor's `command` (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not the editor's")).to_owned()
+}
+
+/// The agent's `film_run` of `input` is refused because `command` is the editor's: code
+/// `unknown-command`, the message naming the kept way, and the file as it was.
+async fn assert_refused_to_an_agent(f: &Fixture, input: Value, command: &str) {
+    let before = std::fs::read(f.file()).unwrap();
+    let refused = f.refused("run", input).await;
+    assert_eq!(refused["error"]["code"], "unknown-command", "{command}: {refused}");
+    let kept: String = kept_way(command).chars().take(40).collect();
+    assert!(refused["error"]["message"].as_str().unwrap_or_default().contains(&kept), "{command}: {refused}");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}: a refused call leaves the file as it was");
+}
 
 #[tokio::test(flavor = "multi_thread")]
-async fn processed_bin_reuses_the_observed_named_bin_and_ignores_other_bin_names() {
+async fn multicamera_creation_into_a_processed_bin_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(2);
         let made = f.colleague(&[("bin.add", json!({"name":"Processed Clips"})), ("bin.add", json!({"name":"Other"}))]);
@@ -21,17 +38,12 @@ async fn processed_bin_reuses_the_observed_named_bin_and_ignores_other_bin_names
                 p.root.find_bin_mut(kition_film_project::BinId(other)).unwrap().name = "Unrelated".into();
             }
         });
-        let answer = f
-            .call(
-                "run",
-                json!({"basis":basis,"steps":[{"command":"clip.addMulticam","params":{"items":items,"method":"in","name":"Mine","processedBin":true}}]}),
-            )
-            .await;
-        if related {
-            assert_eq!(answer.expect_err("the named destination no longer exists")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("another bin name does not affect the selected named destination: {e}"));
-        }
+        assert_refused_to_an_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"clip.addMulticam","params":{"items":items,"method":"in","name":"Mine","processedBin":true}}]}),
+            "clip.addMulticam",
+        )
+        .await;
         f.shutdown().await;
     }
 }
@@ -63,7 +75,7 @@ fn duplicated_sequences_have_independent_timeline_identities() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn mix_normalization_holds_audio_gain_but_not_audio_names() {
+async fn mix_normalization_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(2);
         let tone = f.colleague(&[("item.newBarsAndTone", json!({"duration":{"seconds": 2}}))])[0]["item"].as_u64().unwrap();
@@ -77,18 +89,18 @@ async fn mix_normalization_holds_audio_gain_but_not_audio_names() {
                 clip.name = "Unrelated".into();
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"sequence.normalizeMixTrack","params":{"peak":-3}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("normalization measures this gain")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("audio name does not affect the mix: {e}"));
-        }
+        assert_refused_to_an_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"sequence.normalizeMixTrack","params":{"peak":-3}}]}),
+            "sequence.normalizeMixTrack",
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn multicamera_creation_holds_parent_timecode_but_not_parent_metadata() {
+async fn multicamera_creation_by_timecode_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(2);
         let (seq, _) = f.inspect().await;
@@ -107,18 +119,18 @@ async fn multicamera_creation_holds_parent_timecode_but_not_parent_metadata() {
                 source.metadata.insert("note".into(), "Unrelated".into());
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.addMulticam","params":{"items":[subs[0]["item"],subs[1]["item"]],"method":"timecode","name":"Mine"}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("timecode is resolved through the subclip parent")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("parent metadata is not copied or used for camera names: {e}"));
-        }
+        assert_refused_to_an_agent(
+            &f,
+            json!({"basis":basis,"steps":[{"command":"clip.addMulticam","params":{"items":[subs[0]["item"],subs[1]["item"]],"method":"timecode","name":"Mine"}}]}),
+            "clip.addMulticam",
+        )
+        .await;
         f.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn trim_wrapper_holds_the_delegated_source_clamp_but_not_clip_name() {
+async fn trim_forward_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(3);
         let (seq, _) = f.inspect().await;
@@ -154,12 +166,7 @@ async fn trim_wrapper_holds_the_delegated_source_clamp_but_not_clip_name() {
                 p.sequence_mut(sequence).unwrap().find_item_mut(ClipId(clip)).unwrap().1.name = "Unrelated".into();
             }
         });
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"trim.forward","params":{}}]})).await;
-        if related {
-            assert_eq!(answer.expect_err("the delegated trim now clamps at another source bound")["error"]["code"], "conflict");
-        } else {
-            answer.unwrap_or_else(|e| panic!("trim does not consume clip names: {e}"));
-        }
+        assert_refused_to_an_agent(&f, json!({"basis":basis,"steps":[{"command":"trim.forward","params":{}}]}), "trim.forward").await;
         f.shutdown().await;
     }
 }

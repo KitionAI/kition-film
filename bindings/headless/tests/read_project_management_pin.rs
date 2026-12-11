@@ -28,7 +28,7 @@ async fn deletion_retains_references_outside_the_program_playhead_and_allows_nam
         } else {
             f.colleague(&[("clip.rename", json!({"clip":clip,"name":"Unrelated"}))]);
         }
-        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"project.delete","params":{"items":[removed]}}]})).await;
+        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.delete","params":{"ids":[item_id(removed)]}}]})).await;
         if related {
             assert_eq!(result.expect_err("a new reference must not be silently deleted")["error"]["code"], "conflict");
         } else {
