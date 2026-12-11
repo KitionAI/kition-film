@@ -89,7 +89,7 @@ fn number_member(command: &str, params: &Value, member: &str) -> Result<Option<f
     }
 }
 
-fn clip_in<'a>(s: &'a Session, sequence: ItemId, id: ClipId) -> Option<&'a TrackItem> {
+fn clip_in(s: &Session, sequence: ItemId, id: ClipId) -> Option<&TrackItem> {
     s.project.sequence(sequence)?.find_item(id).map(|(_, it)| it)
 }
 
@@ -177,10 +177,8 @@ fn color_matte(s: &mut Session, p: &Value) -> Res {
 // ---------- sequences and tracks ----------
 
 fn sequence_settings_params(command: &str, p: &Value, engine: &mut Value) -> Result<Option<FrameRate>, EngineError> {
-    for member in ["name"] {
-        if let Some(v) = str_of(command, p, member)? {
-            engine[member] = json!(v);
-        }
+    if let Some(v) = str_of(command, p, "name")? {
+        engine["name"] = json!(v);
     }
     for member in ["width", "height", "sampleRate"] {
         if let Some(v) = p.get(member).filter(|v| !v.is_null()) {
