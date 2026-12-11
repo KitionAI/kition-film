@@ -758,268 +758,12 @@ impl KitDocument for FilmDocument {
     /// ([`kition_film_engine::premise`]); a cut at a place needs where the clip under it starts and
     /// its content, not its length. A track the sequence lacks is refused in the command's words.
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
-        let mut explicit;
-        let params = if command == "clip.speedDuration"
-            && params.is_object()
-            && params.get("clips").and_then(Value::as_array).is_none()
-            && params.get("clip").and_then(Value::as_u64).is_none()
-        {
-            explicit = params.clone();
-            explicit["clips"] = json!(self.session.state.selection.iter().map(|clip| clip.0).collect::<Vec<_>>());
-            &explicit
-        } else {
-            params
-        };
-        if acts::local_settings(command) {
-            return Ok(None);
+        // An agent's call in the agent's form: the editor's premises of the engine commands it
+        // runs, which name objects by the tool ids the guard reads (`agent::premises`).
+        if let Some(under) = agent::premises::under(self, command, params) {
+            return under.map(Some);
         }
-        // An agent's call in the agent's form: its typed ids, as the tool ids the guard reads.
-        if let Some(under) = agent::premises::under(&self.session, command, params) {
-            return Ok(Some(under));
-        }
-        let result = (|| -> Result<Option<kition_kit::Under>, String> {
-            // Terminal close consumes no document content; force discards it. The engine
-            // checks unsaved state itself, and the SDK ends the run on {closed:true}.
-            if matches!(command, "file.closeProject" | "file.closeAllProjects") {
-                return Ok(Some(kition_kit::Under::default()));
-            }
-            if command == "bin.add" && params.get("name").and_then(Value::as_str).is_some() {
-                let parent = params.get("parent").and_then(Value::as_u64).unwrap_or(self.session.project.root.id.0);
-                return Ok(Some(kition_kit::Under {
-                    premises: vec![kition_kit::Premise::on(json!(parent)).fields(Vec::<String>::new()).positions(Vec::<String>::new())],
-                    ..Default::default()
-                }));
-            }
-            if let Some(under) = rests_clip_fields::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_clipboard::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_composites::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_placement::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_geometry::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_project_sources::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_project_management::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_nest_flatten::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_core::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_moves::under(&self.session, command) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_navigation::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_audio::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_transcript::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_sync::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_trim::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_luts::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_settings::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_effects::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_media::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if let Some(under) = rests_sequences::under(&self.session, command, params) {
-                return Ok(Some(under));
-            }
-            if matches!(command, "project.searchBinItems" | "project.editSearchBin" | "project.deleteSearchBin")
-                && let Some(id) = params.get("bin").and_then(Value::as_u64)
-            {
-                return Ok(Some(kition_kit::Under {
-                    objects: vec![json!("project")],
-                    premises: vec![kition_kit::Premise::on(json!("project")).fields([format!("searchBins[id={id}]")])],
-                    ..Default::default()
-                }));
-            }
-            if command.starts_with("mixer.")
-                && let Some(sequence) = self.session.active_sequence()
-            {
-                let mut under = kition_kit::Under::default();
-                for key in ["strip", "track", "output", "target"] {
-                    let Some(value) = params.get(key) else { continue };
-                    let Some(track) = kition_film_engine::mixer::strip_ref(sequence, value) else { continue };
-                    if track == kition_film_engine::project::mixer::MASTER_STRIP {
-                        if let Some(item) = self.session.state.active_sequence {
-                            under.objects.push(json!(item.0));
-                            under.premises.push(kition_kit::Premise::on(json!(item.0)).fields([
-                                "sequence.masterVolume",
-                                "sequence.masterEffects",
-                                "sequence.mixer",
-                            ]));
-                        }
-                    } else {
-                        under.objects.push(json!(track.0));
-                    }
-                }
-                if !under.objects.is_empty() {
-                    return Ok(Some(under));
-                }
-            }
-            let mut premises: Vec<kition_kit::Premise> = self
-                .session
-                .premises(command, params)
-                .into_iter()
-                .map(|premise| kition_kit::Premise {
-                    id: json!(premise.id),
-                    fields: premise.fields,
-                    positions: premise.positions,
-                    ..Default::default()
-                })
-                .collect();
-            let mut track_windows = Vec::new();
-            if let Some(sequence) = self.session.active_sequence() {
-                // An ordinal track is a position in the sequence, even when its time is empty.
-                for key in ["track", "audioTrack"] {
-                    let Some(spelling) = params.get(key).and_then(Value::as_str) else { continue };
-                    let (tracks, field) = match spelling.as_bytes().first() {
-                        Some(b'V' | b'v') => (&sequence.video_tracks, "sequence.videoTracks"),
-                        Some(b'A' | b'a') => (&sequence.audio_tracks, "sequence.audioTracks"),
-                        _ => continue,
-                    };
-                    let Some(index) = spelling.get(1..).and_then(|n| n.parse::<usize>().ok()).and_then(|n| n.checked_sub(1)) else { continue };
-                    if let Some(track) = tracks.get(index) {
-                        // The engine supplies the field premise; the ordinal adds only
-                        // the address. Repeating a broad field here defeats a narrow patch.
-                        if let Some(held) = premises.iter_mut().find(|held| held.id == json!(track.id.0)) {
-                            held.positions.get_or_insert_with(Vec::new).push(field.to_owned());
-                        } else {
-                            premises.push(kition_kit::Premise::on(json!(track.id.0)).fields(Vec::<String>::new()).positions([field]));
-                        }
-                    }
-                }
-                if command == "clip.automateToSequence"
-                    && !self.session.state.targeting.contains_key(&self.session.state.active_sequence.unwrap_or_default())
-                    && let Some(item) = self.session.state.active_sequence
-                {
-                    for field in ["sequence.videoTracks", "sequence.audioTracks"] {
-                        track_windows.push(kition_kit::Within {
-                            parent: json!(item.0),
-                            field: field.to_owned(),
-                            from: 0,
-                            to: 1,
-                            ..Default::default()
-                        });
-                    }
-                }
-            }
-            if matches!(command, "timeline.placeMany" | "sound.phrase") {
-                return Ok(None);
-            }
-            // A clip named by id, with no place parameter, is no place: only what the call needs of it.
-            let by_id = ["clip", "clips"].iter().any(|key| params.get(*key).is_some_and(|clip| !clip.is_null()));
-            let found = if by_id
-                && !matches!(command, "clip.speedDuration" | "timeline.trim")
-                && kition_film_engine::place::places(command).iter().all(|name| params.get(*name).is_none_or(Value::is_null))
-            {
-                None
-            } else {
-                self.session.under(command, params).map_err(|error| error.to_string())?
-            };
-            let Some(found) = found else {
-                // By id, a step's time is asked too: it names no clip; only what
-                // the call needs of the clips it names.
-                if by_id {
-                    return Ok(Some(kition_kit::Under { premises, ..Default::default() }));
-                }
-                return Ok((!premises.is_empty()).then(|| kition_kit::Under { premises, ..Default::default() }));
-            };
-            if matches!(
-                command,
-                "timeline.razor"
-                    | "sequence.addEdit"
-                    | "sequence.addEditAllTracks"
-                    | "clip.automateToSequence"
-                    | "timeline.place"
-                    | "marker.add"
-                    | "marker.addRange"
-                    | "marker.addChapter"
-                    | "marker.addFlashCue"
-            ) {
-                // Independently reopened lists can pair a replacement with its former occupant.
-                // Its immutable id changing means the place now contains another clip.
-                premises.extend(found.clips.iter().map(|clip| kition_kit::Premise::on(json!(clip.0)).positions(["start", "clipId"])));
-            }
-            if matches!(command, "sequence.extract" | "sequence.lift") {
-                // Whether a clip is still under the marked range, on any track Extract acts on, is
-                // told by being asked (`covered`): a move to another such track inside the range is
-                // no change of what it removes; one window per track would see the clip leave one.
-                let mut under = kition_kit::Under {
-                    objects: found.clips.iter().map(|clip| json!(clip.0)).collect(),
-                    premises,
-                    covers: Some(kition_kit::Covers::default()),
-                    ..Default::default()
-                };
-                rests_sequences::caption_windows(&self.session, command, &mut under);
-                return Ok(Some(under));
-            }
-            Ok(Some(kition_kit::Under {
-                objects: found.clips.iter().map(|clip| json!(clip.0)).collect(),
-                within: found
-                    .windows
-                    .iter()
-                    .map(|window| kition_kit::Within {
-                        parent: json!(window.track.0),
-                        field: "clips".to_owned(),
-                        from: window.from,
-                        to: window.to,
-                        time: Some(kition_kit::TimeSpan {
-                            from: json!(window.at.0.to_string()),
-                            to: json!(window.at.0.saturating_add(window.span.0).to_string()),
-                            start: "start".to_owned(),
-                            end: None,
-                            duration: Some("duration".to_owned()),
-                            identity: None,
-                        }),
-                    })
-                    .chain(found.gaps.iter().map(|gap| kition_kit::Within {
-                        parent: json!(gap.parent),
-                        field: gap.field.to_owned(),
-                        from: gap.index,
-                        to: gap.index,
-                        ..Default::default()
-                    }))
-                    .chain(track_windows)
-                    .collect(),
-                premises,
-                ..Default::default()
-            }))
-        })()?;
-        let result = rests_core::complete(&self.session, command, params, result);
-        Ok(rests_search::complete(&self.session, command, params, result).map(|mut under| {
-            facts::scope(&mut under);
-            facts::selection(&self.session, command, params, &mut under);
-            let mut under = rests_core::coalesce(under);
-            facts::assignments(&mut under, command, params);
-            under
-        }))
+        self.editor_under(command, params)
     }
 
     fn content_at(&self, ask: &kition_kit::ContentAsk, _history: &dyn kition_kit::HistoricalBlobs) -> Result<Option<bool>, String> {
@@ -1241,14 +985,29 @@ pub(crate) fn session_audio(session: &Session, levels: &sound::LevelRing, start_
 }
 
 /// The places in [`KitDocument::inspect`] that are the editor's, not the agent's, as JSON
-/// Pointers: the editor's own reading of the project and the open sequence (ids as numbers, times
-/// in ticks, the playhead and the selection), the frame sizes, the playhead, the tick rate, the
+/// Pointers: the editor's own reading of the project's bins and items and of the open sequence
+/// (ids as numbers, times in ticks, the playhead and the selection), which sequence and Source
+/// item are open, the session's path, dirty state and revision, the frame sizes, the playhead, the tick rate, the
 /// preferences' revision and a digest of the editor's state. They are no part of what
 /// `view.describe` answers an agent (`film_inspect`'s details), which is `items` and `sequences`
 /// in the agent's words (`agent::read`): moving the playhead, selecting clips or opening a
 /// sequence changes nothing the agent reads. `kition-film` passes them to kition-headless as its
 /// volatile keys.
-pub const EDITOR_STATE: &[&str] = &["/project", "/sequence", "/sequenceSizes", "/playhead", "/ticksPerSecond", "/prefsRevision", "/stateDigest"];
+pub const EDITOR_STATE: &[&str] = &[
+    "/project/root",
+    "/project/activeSequence",
+    "/project/sourceItem",
+    "/project/epoch",
+    "/project/path",
+    "/project/dirty",
+    "/project/revision",
+    "/sequence",
+    "/sequenceSizes",
+    "/playhead",
+    "/ticksPerSecond",
+    "/prefsRevision",
+    "/stateDigest",
+];
 
 /// What [`KitDocument::inspect`] answers about `session`: the project, the active sequence
 /// (tracks, clips, playhead, duration), history state, and the preferences' revision and a digest
@@ -2350,5 +2109,277 @@ pub(crate) mod tests {
         let mut native = FilmDocument::create("Native.kfilm", 64, 36).unwrap();
         assert!(!native.session.step_jobs || cfg!(target_arch = "wasm32"));
         assert_eq!(native.jobs_step(1), json!({ "pending": false, "revision": native.session.revision, "job": null }));
+    }
+}
+
+impl FilmDocument {
+    /// A document over a scratch copy of `session` (no replica, no history, services of its own,
+    /// files kept off the disk) for asking what an engine command would rest on in it.
+    pub(crate) fn scratch_for_premises(session: &Session) -> FilmDocument {
+        let services = Arc::new(KitServices { files_only: AtomicBool::new(true), ..Default::default() });
+        FilmDocument { session: session.scratch(), name: String::new(), services, context_named: Vec::new() }
+    }
+
+    /// What an editor's call depends on: [`KitDocument::under`] for the editor's and a script's
+    /// forms of the commands (the agent's calls ask it for each engine command they run).
+    pub(crate) fn editor_under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        let mut explicit;
+        let params = if command == "clip.speedDuration"
+            && params.is_object()
+            && params.get("clips").and_then(Value::as_array).is_none()
+            && params.get("clip").and_then(Value::as_u64).is_none()
+        {
+            explicit = params.clone();
+            explicit["clips"] = json!(self.session.state.selection.iter().map(|clip| clip.0).collect::<Vec<_>>());
+            &explicit
+        } else {
+            params
+        };
+        if acts::local_settings(command) {
+            return Ok(None);
+        }
+        let result = (|| -> Result<Option<kition_kit::Under>, String> {
+            // Terminal close consumes no document content; force discards it. The engine
+            // checks unsaved state itself, and the SDK ends the run on {closed:true}.
+            if matches!(command, "file.closeProject" | "file.closeAllProjects") {
+                return Ok(Some(kition_kit::Under::default()));
+            }
+            if command == "bin.add" && params.get("name").and_then(Value::as_str).is_some() {
+                let parent = params.get("parent").and_then(Value::as_u64).unwrap_or(self.session.project.root.id.0);
+                return Ok(Some(kition_kit::Under {
+                    premises: vec![kition_kit::Premise::on(json!(parent)).fields(Vec::<String>::new()).positions(Vec::<String>::new())],
+                    ..Default::default()
+                }));
+            }
+            if let Some(under) = rests_clip_fields::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_clipboard::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_composites::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_placement::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_geometry::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_project_sources::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_project_management::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_nest_flatten::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_core::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_moves::under(&self.session, command) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_navigation::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_audio::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_transcript::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_sync::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_trim::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_luts::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_settings::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_effects::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_media::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if let Some(under) = rests_sequences::under(&self.session, command, params) {
+                return Ok(Some(under));
+            }
+            if matches!(command, "project.searchBinItems" | "project.editSearchBin" | "project.deleteSearchBin")
+                && let Some(id) = params.get("bin").and_then(Value::as_u64)
+            {
+                return Ok(Some(kition_kit::Under {
+                    objects: vec![json!("project")],
+                    premises: vec![kition_kit::Premise::on(json!("project")).fields([format!("searchBins[id={id}]")])],
+                    ..Default::default()
+                }));
+            }
+            if command.starts_with("mixer.")
+                && let Some(sequence) = self.session.active_sequence()
+            {
+                let mut under = kition_kit::Under::default();
+                for key in ["strip", "track", "output", "target"] {
+                    let Some(value) = params.get(key) else { continue };
+                    let Some(track) = kition_film_engine::mixer::strip_ref(sequence, value) else { continue };
+                    if track == kition_film_engine::project::mixer::MASTER_STRIP {
+                        if let Some(item) = self.session.state.active_sequence {
+                            under.objects.push(json!(item.0));
+                            under.premises.push(kition_kit::Premise::on(json!(item.0)).fields([
+                                "sequence.masterVolume",
+                                "sequence.masterEffects",
+                                "sequence.mixer",
+                            ]));
+                        }
+                    } else {
+                        under.objects.push(json!(track.0));
+                    }
+                }
+                if !under.objects.is_empty() {
+                    return Ok(Some(under));
+                }
+            }
+            let mut premises: Vec<kition_kit::Premise> = self
+                .session
+                .premises(command, params)
+                .into_iter()
+                .map(|premise| kition_kit::Premise {
+                    id: json!(premise.id),
+                    fields: premise.fields,
+                    positions: premise.positions,
+                    ..Default::default()
+                })
+                .collect();
+            let mut track_windows = Vec::new();
+            if let Some(sequence) = self.session.active_sequence() {
+                // An ordinal track is a position in the sequence, even when its time is empty.
+                for key in ["track", "audioTrack"] {
+                    let Some(spelling) = params.get(key).and_then(Value::as_str) else { continue };
+                    let (tracks, field) = match spelling.as_bytes().first() {
+                        Some(b'V' | b'v') => (&sequence.video_tracks, "sequence.videoTracks"),
+                        Some(b'A' | b'a') => (&sequence.audio_tracks, "sequence.audioTracks"),
+                        _ => continue,
+                    };
+                    let Some(index) = spelling.get(1..).and_then(|n| n.parse::<usize>().ok()).and_then(|n| n.checked_sub(1)) else { continue };
+                    if let Some(track) = tracks.get(index) {
+                        // The engine supplies the field premise; the ordinal adds only
+                        // the address. Repeating a broad field here defeats a narrow patch.
+                        if let Some(held) = premises.iter_mut().find(|held| held.id == json!(track.id.0)) {
+                            held.positions.get_or_insert_with(Vec::new).push(field.to_owned());
+                        } else {
+                            premises.push(kition_kit::Premise::on(json!(track.id.0)).fields(Vec::<String>::new()).positions([field]));
+                        }
+                    }
+                }
+                if command == "clip.automateToSequence"
+                    && !self.session.state.targeting.contains_key(&self.session.state.active_sequence.unwrap_or_default())
+                    && let Some(item) = self.session.state.active_sequence
+                {
+                    for field in ["sequence.videoTracks", "sequence.audioTracks"] {
+                        track_windows.push(kition_kit::Within {
+                            parent: json!(item.0),
+                            field: field.to_owned(),
+                            from: 0,
+                            to: 1,
+                            ..Default::default()
+                        });
+                    }
+                }
+            }
+            if matches!(command, "timeline.placeMany" | "sound.phrase") {
+                return Ok(None);
+            }
+            // A clip named by id, with no place parameter, is no place: only what the call needs of it.
+            let by_id = ["clip", "clips"].iter().any(|key| params.get(*key).is_some_and(|clip| !clip.is_null()));
+            let found = if by_id
+                && !matches!(command, "clip.speedDuration" | "timeline.trim")
+                && kition_film_engine::place::places(command).iter().all(|name| params.get(*name).is_none_or(Value::is_null))
+            {
+                None
+            } else {
+                self.session.under(command, params).map_err(|error| error.to_string())?
+            };
+            let Some(found) = found else {
+                // By id, a step's time is asked too: it names no clip; only what
+                // the call needs of the clips it names.
+                if by_id {
+                    return Ok(Some(kition_kit::Under { premises, ..Default::default() }));
+                }
+                return Ok((!premises.is_empty()).then(|| kition_kit::Under { premises, ..Default::default() }));
+            };
+            if matches!(
+                command,
+                "timeline.razor"
+                    | "sequence.addEdit"
+                    | "sequence.addEditAllTracks"
+                    | "clip.automateToSequence"
+                    | "timeline.place"
+                    | "marker.add"
+                    | "marker.addRange"
+                    | "marker.addChapter"
+                    | "marker.addFlashCue"
+            ) {
+                // Independently reopened lists can pair a replacement with its former occupant.
+                // Its immutable id changing means the place now contains another clip.
+                premises.extend(found.clips.iter().map(|clip| kition_kit::Premise::on(json!(clip.0)).positions(["start", "clipId"])));
+            }
+            if matches!(command, "sequence.extract" | "sequence.lift") {
+                // Whether a clip is still under the marked range, on any track Extract acts on, is
+                // told by being asked (`covered`): a move to another such track inside the range is
+                // no change of what it removes; one window per track would see the clip leave one.
+                let mut under = kition_kit::Under {
+                    objects: found.clips.iter().map(|clip| json!(clip.0)).collect(),
+                    premises,
+                    covers: Some(kition_kit::Covers::default()),
+                    ..Default::default()
+                };
+                rests_sequences::caption_windows(&self.session, command, &mut under);
+                return Ok(Some(under));
+            }
+            Ok(Some(kition_kit::Under {
+                objects: found.clips.iter().map(|clip| json!(clip.0)).collect(),
+                within: found
+                    .windows
+                    .iter()
+                    .map(|window| kition_kit::Within {
+                        parent: json!(window.track.0),
+                        field: "clips".to_owned(),
+                        from: window.from,
+                        to: window.to,
+                        time: Some(kition_kit::TimeSpan {
+                            from: json!(window.at.0.to_string()),
+                            to: json!(window.at.0.saturating_add(window.span.0).to_string()),
+                            start: "start".to_owned(),
+                            end: None,
+                            duration: Some("duration".to_owned()),
+                            identity: None,
+                        }),
+                    })
+                    .chain(found.gaps.iter().map(|gap| kition_kit::Within {
+                        parent: json!(gap.parent),
+                        field: gap.field.to_owned(),
+                        from: gap.index,
+                        to: gap.index,
+                        ..Default::default()
+                    }))
+                    .chain(track_windows)
+                    .collect(),
+                premises,
+                ..Default::default()
+            }))
+        })()?;
+        let result = rests_core::complete(&self.session, command, params, result);
+        Ok(rests_search::complete(&self.session, command, params, result).map(|mut under| {
+            facts::scope(&mut under);
+            facts::selection(&self.session, command, params, &mut under);
+            let mut under = rests_core::coalesce(under);
+            facts::assignments(&mut under, command, params);
+            under
+        }))
     }
 }

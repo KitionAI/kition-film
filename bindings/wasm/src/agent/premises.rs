@@ -2,47 +2,202 @@
 //! typed id (`clip:9`, `track:4`, `sequence:7`, `item:5`, `transition:30`, `marker:12`,
 //! `caption:3`).
 //!
-//! The guard reads others' changes by the tool ids the object model gives (`clipId`, `trackId`,
-//! `itemId`, `transitionId`: bare numbers), so each premise names the object by that number,
-//! never by the typed id the agent wrote: a premise in another form than the changes would hold
-//! nothing. A clip, track, item, sequence or transition the call names keeps every field and
-//! position (what a step by id rests on when the kit states no narrower premise); a marker or a
-//! caption, which has no tool id, rests on its sequence's markers or captions.
+//! An agent's command is a small function over the editor's engine commands ([`super::run`]). Its
+//! premises are the editor's own premises of each engine command it runs
+//! ([`crate::FilmDocument::editor_under`], the declarations `declarations_independent` asserts),
+//! asked on a scratch copy of the session just before that command runs there: the linked sound a
+//! move carries, the transitions a delete removes, the captions an insert ripples, each by the
+//! tool id the guard reads others' changes by (`clipId`, `trackId`, `itemId`, `transitionId`:
+//! bare numbers). A call that runs no engine command (it edits the project directly: a title's
+//! layers, an effect's values) rests on the objects it names, each with every field and
+//! position; a marker or a caption, which has no tool id, on its sequence's markers or captions.
 
-use kition_film_engine::Session;
+use std::cell::RefCell;
+
+use kition_film_engine::{EngineError, Session};
 use kition_kit::{Premise, Under};
 use serde_json::{Value, json};
 
+use crate::FilmDocument;
+
+thread_local! {
+    /// While an agent's call's premises are being found: the editor's answers for each engine
+    /// command it ran, and the first refusal among them.
+    static RECORDING: RefCell<Option<Recorded>> = const { RefCell::new(None) };
+}
+
+#[derive(Default)]
+struct Recorded {
+    unders: Vec<Under>,
+    ran: usize,
+    refused: Option<String>,
+}
+
+/// Runs the engine command `command` on `s` for an agent's command ([`super::run`]); while the
+/// call's premises are being found ([`under`]), first records what the editor's form of that
+/// command rests on in the session as it is now.
+pub(crate) fn inner(s: &mut Session, command: &str, params: Value) -> Result<Value, EngineError> {
+    if RECORDING.with(|recording| recording.borrow().is_some()) {
+        let copy = FilmDocument::scratch_for_premises(s);
+        record(copy.editor_under(command, &params));
+    }
+    s.execute(command, params)
+}
+
+/// For an agent's command that edits the project directly with the effect of an editor's command
+/// (`clip.rename`, `clip.enable`, `edit.label`, `effect.setParam`): while the call's premises are
+/// being found, records what that editor command rests on, with `selection` as the selected clips
+/// for an editor command that acts on the selection. Runs nothing.
+pub(crate) fn as_editor(s: &Session, command: &str, params: Value, selection: &[kition_film_engine::project::ClipId]) {
+    if !RECORDING.with(|recording| recording.borrow().is_some()) {
+        return;
+    }
+    let mut copy = FilmDocument::scratch_for_premises(s);
+    if !selection.is_empty() {
+        copy.session.state.selection = selection.to_vec();
+    }
+    let answer = copy.editor_under(command, &params);
+    record(answer);
+}
+
+/// While the call's premises are being found, records that it rests on the objects `params`
+/// names, each with every field and position ([`named`]).
+pub(crate) fn hold_named(s: &Session, command: &str, params: &Value) {
+    if RECORDING.with(|recording| recording.borrow().is_some()) {
+        record(Ok(Some(named(s, command, params))));
+    }
+}
+
+fn record(answer: Result<Option<Under>, String>) {
+    RECORDING.with(|recording| {
+        if let Some(recorded) = recording.borrow_mut().as_mut() {
+            recorded.ran += 1;
+            match answer {
+                Ok(Some(under)) => recorded.unders.push(under),
+                Ok(None) => {}
+                Err(refused) => {
+                    recorded.refused.get_or_insert(refused);
+                }
+            }
+        }
+    });
+}
+
 /// The premises of `command` with `params` when it is a call of the agent's set in the agent's
-/// form (its parameters are the agent's and name at least one object by typed id); `None` for
-/// the editor's form of a command (the editor's own premises answer it).
-pub(crate) fn under(s: &Session, command: &str, params: &Value) -> Option<Under> {
+/// form (its parameters are the agent's); `None` for the editor's form of a command (the editor's
+/// own premises answer it). `Some(Err)` when the editor refuses what the call would run.
+pub(crate) fn under(doc: &FilmDocument, command: &str, params: &Value) -> Option<Result<Under, String>> {
     let spec = super::find(command)?;
-    super::unknown_members(spec, params).ok()?;
-    let mut named = Vec::new();
-    typed_ids(params, &mut named);
-    if named.is_empty() {
+    if super::unknown_members(spec, params).is_err() {
+        // Not the agent's form. In a process serving agents, a call the editor's form does not
+        // take either is refused when it runs: it rests on nothing, so the refusal is what the
+        // agent reads (not a conflict over what the editor's form would have read).
+        if crate::serving_agents() && doc.refuse_unknown(command, params).is_err() {
+            return Some(Ok(Under::default()));
+        }
         return None;
     }
+    // The agent's form names its objects by typed id; the editor's form of a command with the same
+    // members (`timeline.move {moves, insert}`) names none, and the editor's premises answer it.
+    let mut named_ids = Vec::new();
+    typed_ids(params, &mut named_ids);
+    if named_ids.is_empty() {
+        return None;
+    }
+    let mut scratch = doc.session.scratch();
+    RECORDING.with(|recording| *recording.borrow_mut() = Some(Recorded::default()));
+    let ran = (spec.run)(&mut scratch, params);
+    let recorded = RECORDING.with(|recording| recording.borrow_mut().take()).unwrap_or_default();
+    if let Some(refused) = recorded.refused {
+        return Some(Err(refused));
+    }
+    if ran.is_ok() && recorded.ran > 0 {
+        return Some(Ok(merged(recorded.unders)));
+    }
+    // A call that runs no engine command (it edits the project directly): the objects it names.
+    // One that fails on the copy (an object it names is gone, or what it needs around it moved
+    // away): those objects and the tracks their clips are on, so another's change there is a
+    // conflict rather than a refusal of the agent's call.
+    let mut under = named(&doc.session, command, params);
+    if ran.is_err() {
+        let mut ids = Vec::new();
+        typed_ids(params, &mut ids);
+        for (kind, n) in ids {
+            if kind == "clip"
+                && let Some((_, track, _, _)) = super::clip_by_id(&doc.session, kition_film_engine::project::ClipId(n))
+            {
+                let premise = Premise::on(json!(track.0));
+                if !under.premises.contains(&premise) {
+                    under.premises.push(premise);
+                }
+            }
+        }
+    }
+    Some(Ok(under))
+}
+
+/// One answer holding what each of `unders` holds.
+fn merged(unders: Vec<Under>) -> Under {
+    let mut out = Under::default();
+    for under in unders {
+        out.objects.extend(under.objects);
+        out.within.extend(under.within);
+        out.orders.extend(under.orders);
+        for premise in under.premises {
+            if !out.premises.contains(&premise) {
+                out.premises.push(premise);
+            }
+        }
+        // A world point (`covers`) is asked back with the call's own parameters, which are the
+        // agent's here: an engine command an agent's call runs names its objects by id or time.
+        out.content.extend(under.content);
+        out.inputs.extend(under.inputs);
+    }
+    out
+}
+
+/// The objects `params` names by typed id, each with every field and position; a marker or a
+/// caption by its sequence's markers or captions.
+fn named(s: &Session, command: &str, params: &Value) -> Under {
+    let mut ids = Vec::new();
+    typed_ids(params, &mut ids);
     let mut premises: Vec<Premise> = Vec::new();
-    for (kind, n) in named {
+    for (kind, n) in ids {
         let premise = match kind.as_str() {
             "clip" | "track" | "item" | "sequence" | "transition" => Premise::on(json!(n)),
-            "marker" => {
-                let (sequence, _) = super::marker(s, command, &json!(format!("marker:{n}")), "marker").ok()?;
-                Premise::on(json!(sequence.0)).fields(["sequence.markers"])
-            }
-            "caption" => {
-                let (sequence, _) = super::caption(s, command, &json!(format!("caption:{n}")), "caption").ok()?;
-                Premise::on(json!(sequence.0)).fields(["sequence.captionTracks", "sequence.captions"])
-            }
+            // A marker or a caption has no tool id: its sequence's list holds it. One that is gone
+            // now is held by every sequence's list (it was in one of them).
+            "marker" => match super::marker(s, command, &json!(format!("marker:{n}")), "marker") {
+                Ok((sequence, _)) => Premise::on(json!(sequence.0)).fields(["sequence.markers"]),
+                Err(_) => {
+                    every_sequence(s, &["sequence.markers"], &mut premises);
+                    continue;
+                }
+            },
+            "caption" => match super::caption(s, command, &json!(format!("caption:{n}")), "caption") {
+                Ok((sequence, _)) => Premise::on(json!(sequence.0)).fields(["sequence.captionTracks", "sequence.captions"]),
+                Err(_) => {
+                    every_sequence(s, &["sequence.captionTracks", "sequence.captions"], &mut premises);
+                    continue;
+                }
+            },
             _ => continue,
         };
         if !premises.contains(&premise) {
             premises.push(premise);
         }
     }
-    Some(Under { premises, ..Default::default() })
+    Under { premises, ..Default::default() }
+}
+
+/// A premise on `fields` of every sequence of the project.
+fn every_sequence(s: &Session, fields: &[&str], premises: &mut Vec<Premise>) {
+    for item in s.project.sequences() {
+        let premise = Premise::on(json!(item.id.0)).fields(fields.iter().map(|field| (*field).to_owned()).collect::<Vec<_>>());
+        if !premises.contains(&premise) {
+            premises.push(premise);
+        }
+    }
 }
 
 /// The kinds a typed id may name.
@@ -70,7 +225,7 @@ fn typed_ids(value: &Value, out: &mut Vec<(String, u64)>) {
 mod tests {
     use super::*;
 
-    /// The premises name objects by the bare tool id the guard reads changes by, not the typed id.
+    /// The premises name objects by the bare tool id the guard reads, not the typed id.
     #[test]
     fn premises_name_the_tool_id_the_guard_reads() {
         let mut ids = Vec::new();

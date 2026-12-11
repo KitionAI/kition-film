@@ -154,7 +154,7 @@ fn gain_to_level(s: &mut Session, sequence: ItemId, before: &[ClipId], label: &s
 fn import(s: &mut Session, p: &Value) -> Res {
     const C: &str = "file.import";
     let path = str_of(C, p, "path")?.ok_or_else(|| bad(C, "`path` is missing"))?;
-    let answer = s.execute(C, json!({ "paths": [path] }))?;
+    let answer = super::premises::inner(s, C, json!({ "paths": [path] }))?;
     let made = numbers(&answer["items"]);
     let Some(first) = made.first() else {
         let why =
@@ -170,7 +170,7 @@ fn color_matte(s: &mut Session, p: &Value) -> Res {
     if let Some(d) = p.get("duration").filter(|v| !v.is_null()) {
         engine["duration"] = json!(duration_of(d, "duration").map_err(|why| bad(C, why))?.0);
     }
-    let answer = s.execute(C, engine)?;
+    let answer = super::premises::inner(s, C, engine)?;
     Ok(json!({ "id": typed("item", answer["item"].as_u64().unwrap_or_default()) }))
 }
 
@@ -202,7 +202,7 @@ fn sequence_new(s: &mut Session, p: &Value) -> Res {
     const C: &str = "sequence.new";
     let mut engine = json!({});
     sequence_settings_params(C, p, &mut engine)?;
-    let answer = s.execute(C, engine)?;
+    let answer = super::premises::inner(s, C, engine)?;
     let id = answer["sequence"].as_u64().unwrap_or_default();
     Ok(json!({ "id": typed("sequence", id) }))
 }
@@ -213,7 +213,7 @@ fn sequence_settings(s: &mut Session, p: &Value) -> Res {
     let mut engine = json!({});
     sequence_settings_params(C, p, &mut engine)?;
     focus(s, seq);
-    s.execute(C, engine)?;
+    super::premises::inner(s, C, engine)?;
     Ok(json!({}))
 }
 
@@ -248,7 +248,7 @@ fn add_track(s: &mut Session, p: &Value) -> Res {
     } else {
         json!({ "video": 0, "audio": 1, "audioAfter": after })
     };
-    let answer = s.execute(C, engine)?;
+    let answer = super::premises::inner(s, C, engine)?;
     let made = numbers(&answer[if kind == TrackKind::Video { "video" } else { "audio" }]);
     Ok(json!({ "id": typed("track", made.first().copied().unwrap_or_default()) }))
 }
@@ -286,7 +286,7 @@ fn set_track(s: &mut Session, p: &Value) -> Res {
             }
         }
         focus(s, seq);
-        s.execute(C, engine)?;
+        super::premises::inner(s, C, engine)?;
     }
     Ok(json!({}))
 }
@@ -317,7 +317,7 @@ fn place(s: &mut Session, p: &Value) -> Res {
         engine["audioTrack"] = json!("auto");
     }
     focus(s, seq);
-    let answer = s.execute(C, engine)?;
+    let answer = super::premises::inner(s, C, engine)?;
     let ids = numbers(&answer["clips"]);
     let placed = ids.first().and_then(|n| clip_in(s, seq, ClipId(*n)));
     let mut out = json!({ "ids": typed_clips(&ids) });
@@ -360,7 +360,7 @@ fn move_clips(s: &mut Session, p: &Value) -> Res {
     }
     let seq = seq.ok_or(EngineError::NoSequence)?;
     focus(s, seq);
-    s.execute(C, json!({ "moves": engine_moves, "insert": bool_of(C, p, "insert")?.unwrap_or(false), "linked": true }))?;
+    super::premises::inner(s, C, json!({ "moves": engine_moves, "insert": bool_of(C, p, "insert")?.unwrap_or(false), "linked": true }))?;
     let starts: Vec<Value> = ids.iter().map(|id| clip_in(s, seq, *id).map_or(Value::Null, |it| seconds(it.start))).collect();
     Ok(json!({ "starts": starts }))
 }
@@ -383,7 +383,7 @@ fn trim(s: &mut Session, p: &Value) -> Res {
     focus(s, seq);
     match mode {
         "regular" | "ripple" => {
-            s.execute(C, json!({ "clip": id.0, "edge": need_edge()?, "mode": mode, "delta": delta.0 }))?;
+            super::premises::inner(s, C, json!({ "clip": id.0, "edge": need_edge()?, "mode": mode, "delta": delta.0 }))?;
         }
         "roll" => {
             let edge = need_edge()?;
@@ -396,16 +396,16 @@ fn trim(s: &mut Session, p: &Value) -> Res {
             };
             let (left, right) = neighbour
                 .ok_or_else(|| bad(C, format!("mode roll moves a cut between two clips: {} has no clip against its {edge} edge", p["id"])))?;
-            s.execute("timeline.roll", json!({ "left": left.0, "right": right.0, "delta": delta.0 }))?;
+            super::premises::inner(s, "timeline.roll", json!({ "left": left.0, "right": right.0, "delta": delta.0 }))?;
         }
         "slip" | "slide" => {
             if edge.is_some() {
                 return Err(bad(C, format!("mode {mode} moves the whole clip and takes no `edge`")));
             }
-            s.execute(if mode == "slip" { "timeline.slip" } else { "timeline.slide" }, json!({ "clip": id.0, "delta": delta.0 }))?;
+            super::premises::inner(s, if mode == "slip" { "timeline.slip" } else { "timeline.slide" }, json!({ "clip": id.0, "delta": delta.0 }))?;
         }
         "rate" => {
-            s.execute("timeline.rateStretch", json!({ "clip": id.0, "edge": need_edge()?, "delta": delta.0 }))?;
+            super::premises::inner(s, "timeline.rateStretch", json!({ "clip": id.0, "edge": need_edge()?, "delta": delta.0 }))?;
         }
         other => return Err(bad(C, format!("`mode` is regular, ripple, roll, slip, slide or rate, not {other:?}"))),
     }
@@ -432,7 +432,7 @@ fn razor(s: &mut Session, p: &Value) -> Res {
     let mut engine = engine;
     engine["time"] = json!(at.0);
     focus(s, seq);
-    let answer = s.execute(C, engine)?;
+    let answer = super::premises::inner(s, C, engine)?;
     Ok(json!({ "ids": typed_clips(&numbers(&answer["clips"])), "time": seconds(at) }))
 }
 
@@ -461,6 +461,19 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
     for (seq, clips) in by_sequence {
         let simple = name.is_some() || enabled.is_some() || label.is_some();
         if simple {
+            // What the editor's Rename, Enable and Label rest on, for each clip (written below in one edit).
+            focus(s, seq);
+            for id in &clips {
+                if let Some(name) = &name {
+                    super::premises::as_editor(s, "clip.rename", json!({ "clip": id.0, "name": name }), &[]);
+                }
+                if let Some(enabled) = enabled {
+                    super::premises::as_editor(s, "clip.enable", json!({ "clips": [id.0], "enabled": enabled }), &[]);
+                }
+                if let Some(label) = label {
+                    super::premises::as_editor(s, &format!("edit.label.{}", label.word()), json!({ "clips": [id.0] }), &[]);
+                }
+            }
             let (name, clips_for_edit) = (name.clone(), clips.clone());
             s.edit("Set Clip", move |project, _| {
                 let q = project.sequence_mut(seq).ok_or(EngineError::NoSequence)?;
@@ -485,7 +498,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
                 let it = clip_in(s, seq, *id).ok_or_else(|| bad(C, "no such clip"))?;
                 let engine =
                     json!({ "clips": [id.0], "speed": speed.unwrap_or(it.speed), "reverse": reverse.unwrap_or(it.reverse), "ripple": false });
-                s.execute("clip.speedDuration", engine)?;
+                super::premises::inner(s, "clip.speedDuration", engine)?;
             }
         }
     }
@@ -502,21 +515,21 @@ fn delete(s: &mut Session, p: &Value) -> Res {
             "clip" => {
                 let Ok((seq, _, id, _)) = clip(s, C, v, "ids") else { continue };
                 focus(s, seq);
-                s.execute(if ripple { "edit.rippleDelete" } else { "edit.delete" }, json!({ "clips": [id.0] }))?;
+                super::premises::inner(s, if ripple { "edit.rippleDelete" } else { "edit.delete" }, json!({ "clips": [id.0] }))?;
             }
             "track" => {
                 let (seq, id, of) = track(s, C, v, "ids")?;
                 focus(s, seq);
                 if of == TrackOf::Captions {
-                    s.execute("caption.deleteTrack", json!({ "track": id.0 }))?;
+                    super::premises::inner(s, "caption.deleteTrack", json!({ "track": id.0 }))?;
                 } else {
-                    s.execute("sequence.deleteTrack", json!({ "track": id.0 }))?;
+                    super::premises::inner(s, "sequence.deleteTrack", json!({ "track": id.0 }))?;
                 }
             }
             "transition" => {
                 let (seq, _, id) = transition(s, C, v, "ids")?;
                 focus(s, seq);
-                s.execute("sequence.removeTransition", json!({ "transitions": [id.0] }))?;
+                super::premises::inner(s, "sequence.removeTransition", json!({ "transitions": [id.0] }))?;
             }
             "marker" => {
                 let (seq, id) = marker(s, C, v, "ids")?;
@@ -529,11 +542,11 @@ fn delete(s: &mut Session, p: &Value) -> Res {
             "caption" => {
                 let (seq, id) = caption(s, C, v, "ids")?;
                 focus(s, seq);
-                s.execute("caption.delete", json!({ "captions": [id.0], "ripple": ripple }))?;
+                super::premises::inner(s, "caption.delete", json!({ "captions": [id.0], "ripple": ripple }))?;
             }
             _ => {
                 let it = item(s, C, v, "ids")?;
-                s.execute("project.delete", json!({ "items": [it.0] }))?;
+                super::premises::inner(s, "project.delete", json!({ "items": [it.0] }))?;
             }
         }
     }
@@ -603,7 +616,7 @@ fn transition_add(s: &mut Session, p: &Value) -> Res {
     let before: Vec<u64> = track_in(s, seq, tid).map(|t| t.transitions.iter().map(|x| x.id.0).collect()).unwrap_or_default();
     focus(s, seq);
     let engine = json!({ "clip": clip_id.0, "edge": edge, "effect": kind_word, "duration": duration.0, "align": align, "params": params, "reverse": bool_of(C, p, "reverse")?.unwrap_or(false) });
-    s.execute(if video { "sequence.applyVideoTransition" } else { "sequence.applyAudioTransition" }, engine)?;
+    super::premises::inner(s, if video { "sequence.applyVideoTransition" } else { "sequence.applyAudioTransition" }, engine)?;
     let made = track_in(s, seq, tid).and_then(|t| t.transitions.iter().find(|x| !before.contains(&x.id.0)));
     let made = made.ok_or_else(|| EngineError::Other("no transition was added".into()))?;
     Ok(json!({ "id": typed("transition", made.id.0), "start": seconds(made.start), "duration": seconds(made.duration) }))
@@ -639,7 +652,7 @@ fn transition_set(s: &mut Session, p: &Value) -> Res {
         engine["reverse"] = json!(reverse);
     }
     focus(s, seq);
-    s.execute("sequence.setTransition", engine)?;
+    super::premises::inner(s, "sequence.setTransition", engine)?;
     let x = track_in(s, seq, tid).and_then(|t| t.transitions.iter().find(|x| x.id == id)).ok_or_else(|| bad(C, "the transition is gone"))?;
     Ok(json!({ "start": seconds(x.start), "duration": seconds(x.duration), "align": super::read::align_word(x.align) }))
 }
@@ -693,7 +706,7 @@ fn effect_apply(s: &mut Session, p: &Value) -> Res {
         return Err(bad(C, format!("{kind_word} is not an effect for a {} clip", if kind == TrackKind::Video { "video" } else { "audio" })));
     }
     focus(s, seq);
-    s.execute(C, json!({ "clips": [id.0], "effect": kind_word }))?;
+    super::premises::inner(s, C, json!({ "clips": [id.0], "effect": kind_word }))?;
     let index = edit_clip(s, "Apply Effect", seq, id, |it, rate| {
         let at = it.effects.iter().rposition(|e| e.effect == kind_word).ok_or_else(|| EngineError::Other("the effect was not applied".into()))?;
         let snapshot = it.clone();
@@ -715,6 +728,20 @@ fn effect_set(s: &mut Session, p: &Value) -> Res {
         _ => return Err(bad(C, "give `value` (one value) or `keys` (the whole list of keys), one of the two")),
     };
     let effect = need(C, p, "effect")?.clone();
+    // What the editor's effect.setParam on that parameter rests on.
+    if let Some((at, animated)) = clip_in(s, seq, id).and_then(|it| {
+        let at = effect_index(C, it, &effect).ok()?;
+        Some((at, it.effects[at].params.get(&param).is_some_and(|q| !q.keyframes.is_empty())))
+    }) {
+        focus(s, seq);
+        let sample = value.cloned().or_else(|| keys.and_then(|k| k.get(0)).and_then(|k| k.get("value")).cloned()).unwrap_or(Value::Null);
+        super::premises::as_editor(s, "effect.setParam", json!({ "clip": id.0, "effect": at, "param": param, "value": sample }), &[]);
+        // Keys (written, or already there) sit on the clip's own time, which follows where the
+        // clip is: such a write rests on the clip itself.
+        if keys.is_some() || animated {
+            super::premises::hold_named(s, C, p);
+        }
+    }
     edit_clip(s, "Change Effect Parameter", seq, id, |it, rate| {
         let at = effect_index(C, it, &effect)?;
         let snapshot = it.clone();
@@ -743,7 +770,7 @@ fn effect_remove(s: &mut Session, p: &Value) -> Res {
         ));
     }
     focus(s, seq);
-    s.execute(C, json!({ "clip": id.0, "index": at }))?;
+    super::premises::inner(s, C, json!({ "clip": id.0, "index": at }))?;
     Ok(json!({}))
 }
 
@@ -851,7 +878,7 @@ fn caption_track(s: &mut Session, p: &Value) -> Res {
         engine["language"] = json!(language);
     }
     focus(s, seq);
-    let answer = s.execute(C, engine)?;
+    let answer = super::premises::inner(s, C, engine)?;
     Ok(json!({ "id": typed("track", answer["track"].as_u64().unwrap_or_default()) }))
 }
 
@@ -866,7 +893,7 @@ fn caption_add(s: &mut Session, p: &Value) -> Res {
     let duration = frame_length(C, p, "duration", rate)?.ok_or_else(|| bad(C, "`duration` is missing"))?;
     let words = str_of(C, p, "text")?.ok_or_else(|| bad(C, "`text` is missing"))?;
     focus(s, seq);
-    let answer = s.execute(C, json!({ "track": tid.0, "text": words, "time": start.0, "duration": duration.0 }))?;
+    let answer = super::premises::inner(s, C, json!({ "track": tid.0, "text": words, "time": start.0, "duration": duration.0 }))?;
     Ok(json!({ "id": typed("caption", answer["caption"].as_u64().unwrap_or_default()), "start": seconds(start), "duration": seconds(duration) }))
 }
 
@@ -885,7 +912,7 @@ fn caption_set(s: &mut Session, p: &Value) -> Res {
         if speaker_given {
             engine["speaker"] = p["speaker"].clone();
         }
-        s.execute("caption.setText", engine)?;
+        super::premises::inner(s, "caption.setText", engine)?;
     }
     let start = frame_time(C, p, "start", rate)?;
     let duration = frame_length(C, p, "duration", rate)?;
@@ -894,7 +921,7 @@ fn caption_set(s: &mut Session, p: &Value) -> Res {
             s.project.sequence(seq).and_then(|q| q.find_caption(id)).map(|(_, c)| (c.start, c.duration)).ok_or_else(|| bad(C, "no such caption"))?;
         let start = start.unwrap_or(current.0);
         let end = start + duration.unwrap_or(current.1);
-        s.execute("caption.setTimes", json!({ "caption": id.0, "start": start.0, "end": end.0 }))?;
+        super::premises::inner(s, "caption.setTimes", json!({ "caption": id.0, "start": start.0, "end": end.0 }))?;
     }
     let (start, duration) =
         s.project.sequence(seq).and_then(|q| q.find_caption(id)).map(|(_, c)| (c.start, c.duration)).ok_or_else(|| bad(C, "the caption is gone"))?;
@@ -941,7 +968,7 @@ fn marker_add(s: &mut Session, p: &Value) -> Res {
         engine["color"] = json!(color.word());
     }
     focus(s, seq);
-    let answer = s.execute(C, engine)?;
+    let answer = super::premises::inner(s, C, engine)?;
     let id = answer["marker"].as_u64().unwrap_or_default();
     if let Some(kind) = kind {
         s.edit("Marker Kind", move |project, _| {
@@ -969,6 +996,23 @@ fn marker_edit(s: &mut Session, p: &Value) -> Res {
     let color = marker_color(C, p)?;
     let name = str_of(C, p, "name")?.map(str::to_owned);
     let comment = str_of(C, p, "comment")?.map(str::to_owned);
+    // What the editor's marker.edit of the same members rests on (that marker's fields, by id).
+    {
+        let mut editor = json!({ "target": "program", "marker": id.0 });
+        for (given, key) in [
+            (name.is_some(), "name"),
+            (comment.is_some(), "comment"),
+            (color.is_some() || kind.is_some(), "color"),
+            (start.is_some(), "time"),
+            (duration.is_some(), "duration"),
+        ] {
+            if given {
+                editor[key] = json!(0);
+            }
+        }
+        focus(s, seq);
+        super::premises::as_editor(s, C, editor, &[]);
+    }
     let (start, duration) = s.edit("Edit Marker", move |project, _| {
         let q = project.sequence_mut(seq).ok_or(EngineError::NoSequence)?;
         let m = q.markers.iter_mut().find(|m| m.id == id).ok_or_else(|| EngineError::Other("no such marker".into()))?;
@@ -1045,7 +1089,7 @@ fn music_bed(s: &mut Session, p: &Value) -> Res {
     }
     let before = clip_ids(s, seq);
     focus(s, seq);
-    s.execute(C, engine)?;
+    super::premises::inner(s, C, engine)?;
     let made = gain_to_level(s, seq, &before, "Music Bed")?;
     Ok(json!({ "ids": typed_clips(&made) }))
 }
@@ -1055,7 +1099,7 @@ fn detect_beats(s: &mut Session, p: &Value) -> Res {
     let (seq, _, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
     let markers = bool_of(C, p, "markers")?.unwrap_or(false);
     focus(s, seq);
-    let answer = s.execute(C, json!({ "clip": id.0, "markers": markers }))?;
+    let answer = super::premises::inner(s, C, json!({ "clip": id.0, "markers": markers }))?;
     let rate = rate_of_sequence(s, seq);
     let times: Vec<Value> = answer["frames"].as_array().into_iter().flatten().filter_map(Value::as_i64).map(|f| seconds(rate.tick_of(f))).collect();
     let mut out = json!({ "times": times });
@@ -1095,7 +1139,7 @@ fn sound_phrase(s: &mut Session, p: &Value) -> Res {
     }
     let before = clip_ids(s, seq);
     focus(s, seq);
-    s.execute(C, engine)?;
+    super::premises::inner(s, C, engine)?;
     let made = gain_to_level(s, seq, &before, "Sound Phrase")?;
     Ok(json!({ "ids": typed_clips(&made) }))
 }
@@ -1148,7 +1192,7 @@ fn beat_cut(s: &mut Session, p: &Value) -> Res {
     }
     let before = clip_ids(s, seq);
     focus(s, seq);
-    let answer = s.execute(C, engine)?;
+    let answer = super::premises::inner(s, C, engine)?;
     let made = gain_to_level(s, seq, &before, "Beat Cut Transitions")?;
     let mut out = json!({ "sounds": typed_clips(&made) });
     if let Some(n) = answer.get("transitions").and_then(Value::as_array) {
@@ -1191,7 +1235,7 @@ fn place_many(s: &mut Session, p: &Value) -> Res {
     }
     let before = clip_ids(s, seq);
     focus(s, seq);
-    s.execute(C, json!({ "items": engine_items }))?;
+    super::premises::inner(s, C, json!({ "items": engine_items }))?;
     let made = gain_to_level(s, seq, &before, "Place Sounds")?;
     Ok(json!({ "ids": typed_clips(&made) }))
 }

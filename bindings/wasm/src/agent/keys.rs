@@ -354,7 +354,14 @@ pub(crate) fn set_param(command: &str, it: &TrackItem, rate: FrameRate, e: &mut 
             })
             .collect();
         let first = stored.first().map(|k| k.value.clone()).ok_or_else(|| bad(command, "`keys` is empty"))?;
-        Param { value: first, keyframes: stored }
+        // An animated parameter is its keys; the static value under them stays as it was (the
+        // first key's when it had none), as the editor's keyframe commands leave it.
+        let value = e
+            .params
+            .get(id)
+            .filter(|existing| std::mem::discriminant(&existing.value) == std::mem::discriminant(&first))
+            .map_or(first, |existing| existing.value.clone());
+        Param { value, keyframes: stored }
     } else {
         Param::new(param_value(command, e, id, value)?)
     };

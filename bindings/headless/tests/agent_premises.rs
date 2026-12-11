@@ -133,8 +133,8 @@ async fn a_trim_rests_on_the_clip_it_names() {
     f.shutdown().await;
 }
 
-/// `timeline.setTrack` on a track: refused after another renamed that track, applied after
-/// another renamed another track.
+/// `timeline.setTrack` locking a track: refused after another locked that track (the member the
+/// write sets), applied after another renamed another track.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_track_write_rests_on_the_track_it_names() {
     let f = Fixture::new(2);
@@ -149,8 +149,15 @@ async fn a_track_write_rests_on_the_track_it_names() {
     };
     let step = json!([{ "command": "timeline.setTrack", "params": { "ids": [format!("track:{mine}")], "locked": true } }]);
 
-    rename(mine, "Theirs");
+    rewrite(&f.file(), |p| {
+        let q = p.sequence_mut(sequence).unwrap();
+        q.video_tracks.iter_mut().chain(q.audio_tracks.iter_mut()).find(|t| t.id == TrackId(mine)).unwrap().locked = true;
+    });
     refused_naming(&f, &basis, step.clone(), mine).await;
+    rewrite(&f.file(), |p| {
+        let q = p.sequence_mut(sequence).unwrap();
+        q.video_tracks.iter_mut().chain(q.audio_tracks.iter_mut()).find(|t| t.id == TrackId(mine)).unwrap().locked = false;
+    });
 
     let (_, basis) = read(&f).await;
     rename(theirs, "Theirs too");

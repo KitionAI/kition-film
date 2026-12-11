@@ -180,9 +180,11 @@ impl FilmDocument {
     /// run's `target`) is refused: the command names them.
     fn execute_for_agent(&mut self, command: &str, params: Value, origin: &Origin, named: &[&str]) -> Result<Value, String> {
         if !named.is_empty() {
+            let mut members: Vec<&str> = named.iter().map(|name| if *name == "part" || *name == "time" { "at" } else { *name }).collect();
+            members.dedup();
             return Err(crate::params_failure(format!(
                 "a film step takes no `{}`: name the clips, tracks and sequence by id and the times in seconds in the command's own parameters",
-                named.iter().map(|name| if *name == "part" || *name == "time" { "at" } else { *name }).collect::<Vec<_>>().join("`, `")
+                members.join("`, `")
             )));
         }
         if let Some(spec) = crate::agent::find(command) {

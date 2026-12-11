@@ -22,7 +22,7 @@
     "class": "FilmDocument",
     "contract": 2,
     "crate": "kition-film-kit",
-    "editorState": ["/project", "/sequence", "/sequenceSizes", "/playhead", "/ticksPerSecond", "/prefsRevision", "/stateDigest"]
+    "editorState": ["/project/root", "/project/activeSequence", "/project/sourceItem", "/project/epoch", "/project/path", "/project/dirty", "/project/revision", "/sequence", "/sequenceSizes", "/playhead", "/ticksPerSecond", "/prefsRevision", "/stateDigest"]
   },
   "formats": [
     {

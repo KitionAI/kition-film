@@ -56,6 +56,8 @@ id), `film_commands` (find commands and their parameters), `film_run` (command s
 
 ## What film_inspect reads
 
+- `project`: `{name, safeAreas: {title, action}}` (the safe areas as horizontal and vertical
+  percent; read only).
 - `items`: `{id: "item:<n>", name, kind, duration, video?, audio?}`: media and generators.
 - `sequences`: `{id, name, width, height, frameRate: {num, den}, sampleRate, duration, tracks,
   captionTracks, markers}`. `tracks` are listed top first: video tracks from the highest, then audio
