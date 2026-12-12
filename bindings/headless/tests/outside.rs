@@ -116,7 +116,7 @@ async fn s3b_a_write_by_time_through_the_selection_is_refused_for_an_agent() {
     let (sequence, basis) = f.inspect().await;
     f.colleague(&[ripple_insert_at_start(&sequence["video"][0]["items"][0]["item"])]);
     let steps = json!([
-        { "command": "timeline.selectClipAtPlayhead", "at": { "time": 2.5 } },
+        { "command": "timeline.selectClipAtPlayhead" },
         { "command": "clip.enable" },
     ]);
     refused_for_an_agent(&f, &basis, steps, "unknown-command", SELECTION_KEPT_WAY).await;
@@ -545,7 +545,7 @@ async fn s8b_a_write_by_time_through_the_selection_is_refused_for_an_agent_under
             let theirs = clips[usize::try_from(seed % 23).unwrap()];
             f.colleague(&[opacity(theirs, f64::from(u32::try_from(round).unwrap()) / 100.0)]);
             let steps = json!([
-                { "command": "timeline.selectClipAtPlayhead", "at": { "time": 7.5 } },
+                { "command": "timeline.selectClipAtPlayhead" },
                 { "command": "clip.enable" },
             ]);
             refused_for_an_agent(&f, &basis, steps, "unknown-command", SELECTION_KEPT_WAY).await;

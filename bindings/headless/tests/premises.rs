@@ -280,7 +280,7 @@ async fn add_edit_to_all_tracks_is_refused_for_an_agent() {
             _ => rename_another_item(&sequence),
         };
         f.colleague(&[theirs]);
-        let step = json!({ "command": "sequence.addEditAllTracks", "at": { "time": 2.5 } });
+        let step = json!({ "command": "sequence.addEditAllTracks" });
         refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", "timeline.razor {id, time} cuts").await;
         f.shutdown().await;
     }
@@ -347,7 +347,7 @@ async fn automate_to_sequence_by_items_is_refused_for_an_agent() {
     let item = sequence["video"][0]["items"][1]["item"].as_u64().unwrap();
     f.colleague(&[("timeline.place", json!({ "item": sequence["video"][0]["items"][2]["item"], "track": "V1", "time": {"seconds": 10} }))]);
     let theirs = v1_on_disk(&f.file()).into_iter().find(|(_, start, _)| *start == 10 * SECOND).unwrap().0;
-    let step = json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite" }, "at": { "time": 10 } });
+    let step = json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite" } });
     refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", AUTOMATE_KEPT_WAY).await;
     assert!(v1_on_disk(&f.file()).iter().any(|(id, _, _)| *id == theirs), "the colleague's clip kept");
     f.shutdown().await;
@@ -424,9 +424,9 @@ async fn automate_to_sequence_overwrite_is_refused_for_an_agent() {
         f.colleague(&[("timeline.place", json!({ "item": sequence["video"][0]["items"][2]["item"], "track": "V1", "time": {"seconds": seconds} }))]);
         let theirs = v1_on_disk(&f.file()).into_iter().find(|(_, start, _)| *start == seconds * SECOND).unwrap().0;
         let step = if case.starts_with("sequentially") {
-            json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite" }, "at": { "time": 10 } })
+            json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite" } })
         } else {
-            json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite", "placement": "unnumberedMarkers" }, "at": { "time": 0 } })
+            json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite", "placement": "unnumberedMarkers" } })
         };
         refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", AUTOMATE_KEPT_WAY).await;
         assert!(v1_on_disk(&f.file()).iter().any(|(id, _, _)| *id == theirs), "{case}: the colleague's clip kept");
@@ -483,7 +483,7 @@ async fn transition_at_a_time_is_refused_for_an_agent() {
             }
             q.video_tracks.insert(0, lane);
         });
-        let step = json!({ "command": "sequence.applyVideoTransition", "at": { "time": 4 }, "params": { "duration": {"frames":6} } });
+        let step = json!({ "command": "sequence.applyVideoTransition", "params": { "duration": {"frames":6} } });
         refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", "transition.add {from?, to?, kind").await;
         f.shutdown().await;
     }

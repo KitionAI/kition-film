@@ -249,19 +249,19 @@ fn step(row: &str, q: &Value) -> Value {
             command("timeline.place", json!({"item":typed("item", item),"track":v2,"start":4.5,"duration":0.25,"insert":row=="point-insert"}))
         }
         "point-automate" => {
-            json!({"command":"clip.automateToSequence","at":{"time":4.5},"params":{"items":[item],"method":"overwrite","videoTransition":false,"audioTransition":false}})
+            json!({"command":"clip.automateToSequence","params":{"items":[item],"method":"overwrite","videoTransition":false,"audioTransition":false}})
         }
         "point-marker" => command("marker.add", json!({"sequence":typed("sequence", &q["id"]),"start":4.5,"name":"Mine"})),
         "range-lift" => command("sequence.lift", json!({})),
         "range-extract" => command("sequence.extract", json!({})),
         "caption-id" => command("caption.set", json!({"id":typed("caption", &q["captionTracks"][0]["captions"][1]["id"]),"text":"Mine"})),
-        "caption-time" => json!({"command":"caption.setText","at":{"time":4.5},"params":{"text":"Mine"}}),
+        "caption-time" => json!({"command":"caption.setText","params":{"text":"Mine"}}),
         "marker-id" => command("marker.edit", json!({"id":typed("marker", &q["markers"][1]["id"]),"comment":"Mine"})),
-        "marker-time" => json!({"command":"marker.clearCurrent","at":{"time":4.5}}),
+        "marker-time" => json!({"command":"marker.clearCurrent"}),
         "track-id" => command("timeline.setTrack", json!({"ids":[typed("track", &q["video"][1]["id"])],"name":"Mine"})),
         "track-index" => command("timeline.setTrack", json!({"track":"V2","name":"Mine"})),
         "transition-id" => command("transition.set", json!({"id":typed("transition", &q["video"][lane]["transitions"][0]["id"]),"reverse":true})),
-        "transition-cut" => json!({"command":"sequence.applyVideoTransition","at":{"time":4},"params":{"duration":{"frames":6}}}),
+        "transition-cut" => json!({"command":"sequence.applyVideoTransition","params":{"duration":{"frames":6}}}),
         "playhead" => json!({"command":"timeline.razor","at":{"time":4.5},"params":{"track":"V2"}}),
         _ => panic!("unknown row {row}"),
     }

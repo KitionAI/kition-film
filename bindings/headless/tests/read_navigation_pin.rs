@@ -94,13 +94,8 @@ async fn navigation_after_timebase_and_geometry_changes_is_refused_for_an_agent(
             "membership" => f.colleague(&[("edit.delete", json!({"clips":[v1(&seen)[1]]}))]),
             _ => f.colleague(&[("item.newColorMatte", json!({"duration":{"seconds": 1}}))]),
         };
-        assert_refused_to_the_agent(
-            &f,
-            json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"time":if changed == "start" {2.5} else {0.0}}}]}),
-            "unknown-command",
-            &kept_way(command),
-        )
-        .await;
+        assert_refused_to_the_agent(&f, json!({"basis":basis,"steps":[{"command":command,"params":params}]}), "unknown-command", &kept_way(command))
+            .await;
         f.shutdown().await;
     }
 }

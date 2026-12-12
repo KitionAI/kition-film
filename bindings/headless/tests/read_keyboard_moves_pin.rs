@@ -47,7 +47,7 @@ async fn keyboard_moves_are_refused_for_an_agent() {
                 }
             }
             let before = std::fs::read(f.file()).unwrap();
-            let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"on":[selected],"at":{"time":0.0}}]})).await;
+            let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"on":[selected]}]})).await;
             assert_eq!(refused["error"]["code"], "unknown-command", "{command}/{change}: {refused}");
             assert!(
                 refused["error"]["message"].as_str().unwrap_or_default().contains("timeline.move {moves: [{id, track?, start}]}"),

@@ -34,12 +34,7 @@ async fn gap_navigation_after_a_frame_rate_change_is_refused_for_an_agent() {
         let (_, basis) = f.inspect().await;
         f.colleague(&[("sequence.settings", json!({"fps":60}))]);
         let params = if command.ends_with("InTrack") { json!({"track":"V1"}) } else { json!({}) };
-        assert_refused_for_an_agent(
-            &f,
-            &basis,
-            json!({"command":command,"params":params,"at":{"time":if command.contains("Prev") {3.5} else {0.0}}}),
-        )
-        .await;
+        assert_refused_for_an_agent(&f, &basis, json!({"command":command,"params":params})).await;
         f.shutdown().await;
     }
 }
@@ -73,7 +68,7 @@ async fn gap_navigation_after_a_linked_selection_change_is_refused_for_an_agent(
         } else {
             f.colleague(&[("effect.setParam", json!({"clip":picture,"effect":"opacity","param":"opacity","value":0.25}))]);
         }
-        assert_refused_for_an_agent(&f, &basis, json!({"command":"sequence.goToNextGapInTrack","params":{"track":"V1"},"at":{"time":0}})).await;
+        assert_refused_for_an_agent(&f, &basis, json!({"command":"sequence.goToNextGapInTrack","params":{"track":"V1"}})).await;
         f.shutdown().await;
     }
 }
@@ -107,7 +102,7 @@ async fn enabling_playhead_selection_after_a_group_change_is_refused_for_an_agen
             } else {
                 f.colleague(&[("effect.setParam", json!({"clip":picture,"effect":"opacity","param":"opacity","value":0.25}))]);
             }
-            assert_refused_for_an_agent(&f, &basis, json!({"command":"sequence.selectionFollowsPlayhead","params":params,"at":{"time":0}})).await;
+            assert_refused_for_an_agent(&f, &basis, json!({"command":"sequence.selectionFollowsPlayhead","params":params})).await;
             f.shutdown().await;
         }
     }

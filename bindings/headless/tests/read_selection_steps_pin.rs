@@ -17,7 +17,7 @@ async fn selection_steps_with_a_context_target_are_refused_for_an_agent() {
                 f.colleague(&[("clip.rename", json!({"clip":clips[1],"name":"Unused neighbour name"}))]);
             }
             let before = std::fs::read(f.file()).unwrap();
-            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"on":[anchor],"at":{"time":0.0}}]})).await;
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"on":[anchor]}]})).await;
             assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
             assert!(
                 error["error"]["message"]

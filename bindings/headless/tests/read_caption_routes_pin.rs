@@ -74,12 +74,7 @@ async fn caption_navigation_is_refused_for_an_agent() {
             }]);
             let before = std::fs::read(f.file()).unwrap();
             let params = if command == "caption.goTo" { json!({"caption":caption}) } else { json!({}) };
-            let error = f
-                .refused(
-                    "run",
-                    json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"time":if command=="caption.previous" {1.5} else {0.0}}}]}),
-                )
-                .await;
+            let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
             assert_eq!(error["error"]["code"], "unknown-command", "{command}/geometry={geometry}: {error}");
             assert!(
                 error["error"]["message"].as_str().unwrap_or_default().contains("nothing: the editor's caption view"),

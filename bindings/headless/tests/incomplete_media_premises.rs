@@ -203,7 +203,7 @@ async fn automation_on_tracks_and_intervals_is_refused_for_an_agent() {
         }
         refused_for_an_agent(
             &f,
-            json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": params, "at": {"time": 10}}]}),
+            json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": params}]}),
             "unknown-command",
             &kept_way("clip.automateToSequence"),
         )
@@ -245,7 +245,7 @@ async fn automation_at_a_time_is_refused_for_an_agent() {
     f.colleague(&[("timeline.place", json!({"item": item, "track": "V1", "time": {"seconds": 10}}))]);
     refused_for_an_agent(
         &f,
-        json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": {"items": [item], "method": "overwrite"}, "at": {"time": 10}}]}),
+        json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": {"items": [item], "method": "overwrite"}}]}),
         "unknown-command",
         &kept_way("clip.automateToSequence"),
     )

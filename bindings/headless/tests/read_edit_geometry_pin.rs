@@ -16,8 +16,8 @@ fn kept_way(command: &str) -> String {
         .to_owned()
 }
 
-/// The agent's `step` (one of the editor's commands, as the old test made it, `on` and `at`
-/// included) is refused with `unknown-command` naming the kept way, and the file stays as it was.
+/// The agent's `step` (one of the editor's commands, as the old test made it, `on` included;
+/// the time is in its `params`, a step's `at.time` being no agent's form) is refused with `unknown-command` naming the kept way, and the file stays as it was.
 async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value) {
     let command = step["command"].as_str().unwrap().to_owned();
     let before = std::fs::read(f.file()).unwrap();
@@ -62,7 +62,7 @@ async fn geometry_commands_after_changed_edges_or_distant_opacity_are_refused_fo
             } else {
                 json!({})
             };
-            let mut step = json!({"at":{"time":1.5},"command":command,"params":params});
+            let mut step = json!({"command":command,"params":params});
             if matches!(command, "timeline.slideLeft" | "trim.previous") {
                 step["on"] = json!([middle]);
             }

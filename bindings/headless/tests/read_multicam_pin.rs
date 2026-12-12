@@ -149,7 +149,7 @@ async fn live_camera_switch_is_refused_for_an_agent() {
             let params = if matches!(command, "multicam.cut" | "multicam.cutToCamera") { json!({"camera":2}) } else { json!({}) };
             assert_refused_to_the_agent(
                 &f,
-                json!({"basis":basis,"steps":[{"command":command,"params":params,"at":{"time":0.5}}]}),
+                json!({"basis":basis,"steps":[{"command":command,"params":params}]}),
                 "unknown-command",
                 &kept_way(command),
             )
@@ -184,7 +184,7 @@ async fn live_camera_cut_with_later_pass_recipients_is_refused_for_an_agent() {
     });
     assert_refused_to_the_agent(
         &f,
-        json!({"basis":basis,"steps":[{"command":"multicam.cut","params":{"camera":2},"at":{"time":0.5}}]}),
+        json!({"basis":basis,"steps":[{"command":"multicam.cut","params":{"camera":2}}]}),
         "unknown-command",
         &kept_way("multicam.cut"),
     )
