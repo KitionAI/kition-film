@@ -236,6 +236,16 @@ pub struct FilmDocument {
 }
 
 impl FilmDocument {
+    /// The project's diagnostics ([`check::check`]), fixes in the agent's words when `agent`.
+    fn checked(&self, agent: bool) -> Vec<kition_kit::diagnostics::Diagnostic> {
+        let missing = kition_film_engine::relink::scan(&self.session.project, &*self.session.services)
+            .into_iter()
+            .filter(|media| media.status == "missing")
+            .map(|media| kition_film_engine::project::ItemId(media.item))
+            .collect();
+        check::check(&self.session.project, &missing, agent)
+    }
+
     /// Checks the public export quality range and refuses a parameter `command` does not take (a typo or a guessed name) before it runs,
     /// naming the one it resembles, instead of running without it (engine rule E7a). The schemas
     /// are the ones the catalogue offers agents, read once.
@@ -947,15 +957,18 @@ impl KitDocument for FilmDocument {
         self.covered_places(command, params, objects)
     }
 
-    /// What is wrong with the project (KHP A21): see [`check`]. Whether each media file is there is
-    /// asked of the host (its lent files), never of the file system.
+    /// What is wrong with the project (KHP A21): see [`check`]; its fixes in the agent's words in a
+    /// process serving agents ([`serve_agents`]), else the editor's. Whether each media file is there
+    /// is asked of the host (its lent files), never of the file system.
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        let missing = kition_film_engine::relink::scan(&self.session.project, &*self.session.services)
-            .into_iter()
-            .filter(|media| media.status == "missing")
-            .map(|media| kition_film_engine::project::ItemId(media.item))
-            .collect();
-        check::check(&self.session.project, &missing)
+        self.checked(serving_agents())
+    }
+
+    /// The check as an agent reads it through the person's editor (`document/check`): its fixes in
+    /// the agent's words (`clip.set`, `timeline.move` with `clip:` ids), as the headless
+    /// `kition-film` answers it.
+    fn agent_check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
+        self.checked(true)
     }
 
     /// `file.text` (`KitText 1.0`): the titles and captions as plain text ([`text`]).

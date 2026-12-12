@@ -56,3 +56,30 @@ fn the_fixes_repair_the_gap_and_the_disabled_clip() {
         assert!(!doc.check().iter().any(|d| d.code == code), "{fixture}: {:?}", doc.check());
     }
 }
+
+/// An agent reading the check through the person's editor (`agent_check`) gets each fix in its own
+/// words, as the headless `kition-film` answers it: `clip.set` with `enabled` and `timeline.move`,
+/// naming `clip:` ids, never the editor's `clip.enable` or `sequence.closeGap`; run as the agent
+/// (`executeAs` with an agent origin, the agent's face), each fix repairs what it says. The
+/// person's check keeps the editor's fixes.
+#[test]
+fn an_agent_reads_each_fix_in_its_own_words_and_it_repairs() {
+    let agent = kition_kit::kdm::Origin::agent("agent:check");
+    for (fixture, code, person, words) in [
+        ("check-gap.kfilm", "film.gap", "sequence.closeGap", "timeline.move"),
+        ("check-disabled-clip.kfilm", "film.disabled-clip", "clip.enable", "clip.set"),
+    ] {
+        let bytes = std::fs::read(repo().join("conformance").join(fixture)).unwrap();
+        let mut doc = FilmDocument::open(fixture, &bytes).unwrap();
+        let fix_of = |found: Vec<kition_kit::diagnostics::Diagnostic>| {
+            found.into_iter().find(|d| d.code == code).and_then(|d| d.fix).unwrap_or_else(|| panic!("{fixture}: a fix"))
+        };
+        assert_eq!(fix_of(doc.check()).command, person, "{fixture}: the person's check keeps the editor's fix");
+        let fix = fix_of(doc.agent_check());
+        assert_eq!(fix.command, words, "{fixture}");
+        let params = fix.params.clone().unwrap_or_default();
+        assert!(params.to_string().contains("\"clip:"), "{fixture}: the fix names clips as the agent reads them: {params}");
+        doc.execute_as(&fix.command, params, &agent).unwrap_or_else(|error| panic!("{fixture}: {error}"));
+        assert!(!doc.agent_check().iter().any(|d| d.code == code), "{fixture}: {:?}", doc.agent_check());
+    }
+}

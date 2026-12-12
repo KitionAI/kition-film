@@ -23,9 +23,11 @@ use serde_json::json;
 pub const PER_CODE: usize = 100;
 
 /// Everything worth fixing in the project, errors first. `missing` are the media items whose file
-/// the host does not lend (`kition_film_engine::relink::scan`).
-pub fn check(project: &Project, missing: &BTreeSet<ItemId>) -> Vec<Diagnostic> {
-    let mut found = Found { missing, list: Vec::new(), counts: BTreeMap::new() };
+/// the host does not lend (`kition_film_engine::relink::scan`). `agent`: a fix is in the agent's
+/// words (its commands, `clip:`/`sequence:` ids), as an agent reads the check (the headless
+/// `kition-film`, or `agent_check` through the person's editor); else the editor's.
+pub fn check(project: &Project, missing: &BTreeSet<ItemId>, agent: bool) -> Vec<Diagnostic> {
+    let mut found = Found { missing, agent, list: Vec::new(), counts: BTreeMap::new() };
     for (id, item) in &project.items {
         if let ItemKind::Sequence(sequence) = &item.kind {
             sequence_check(project, id.0, &item.name, sequence, &mut found);
@@ -36,6 +38,7 @@ pub fn check(project: &Project, missing: &BTreeSet<ItemId>) -> Vec<Diagnostic> {
 
 struct Found<'a> {
     missing: &'a BTreeSet<ItemId>,
+    agent: bool,
     list: Vec<Diagnostic>,
     counts: BTreeMap<String, usize>,
 }
@@ -121,12 +124,12 @@ fn sequence_check(project: &Project, id: u64, name: &str, sequence: &Sequence, f
                     ),
                 )
                 .on(on(id, Some(after.id.0)));
-                // For an agent (a process serving agents, `serve_agents`), the fix is in the
+                // For an agent (`Found::agent`), the fix is in the
                 // agent's words: it moves every clip from the gap on up by its length (their linked
                 // sound with them), its times in ticks as `timeline.move` takes them (Kition gives
                 // the fix's parameters to the agent in seconds). For the person's editor, the
                 // editor's Close Gap.
-                let gap = if crate::serving_agents() {
+                let gap = if found.agent {
                     gap.fix(
                         "timeline.move",
                         Some(json!({ "moves": items.iter().filter(|item| item.start.0 >= next).map(|item| json!({
@@ -190,14 +193,9 @@ fn clip_check(project: &Project, sequence: u64, track: &str, clip: &TrackItem, f
             )
             .on(target.clone())
             .fix(
-                // In the agent's words for a process serving agents (`serve_agents`), else the
-                // editor's.
-                if crate::serving_agents() { "clip.set" } else { "clip.enable" },
-                Some(if crate::serving_agents() {
-                    json!({ "ids": [format!("clip:{}", clip.id.0)], "enabled": true })
-                } else {
-                    json!({ "clips": [clip.id.0] })
-                }),
+                // In the agent's words for an agent (`Found::agent`), else the editor's.
+                if found.agent { "clip.set" } else { "clip.enable" },
+                Some(if found.agent { json!({ "ids": [format!("clip:{}", clip.id.0)], "enabled": true }) } else { json!({ "clips": [clip.id.0] }) }),
             ),
         );
     }
