@@ -181,7 +181,7 @@ tool id `` + `binId`.
 
 ### `Clip`
 
-tool id `` + `clipId`.
+tool id `clip:` + `clipId`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -245,7 +245,7 @@ read-only (kept as read); computed by the kit, never stored.
 
 ### `Item`
 
-tool id `` + `itemId`.
+tool id `item:` + `itemId`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -357,7 +357,7 @@ read-only (kept as read); computed by the kit, never stored.
 
 ### `Track`
 
-tool id `` + `trackId`.
+tool id `track:` + `trackId`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -386,7 +386,7 @@ tool id `` + `trackId`.
 
 ### `Transition`
 
-tool id `` + `transitionId`.
+tool id `transition:` + `transitionId`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
