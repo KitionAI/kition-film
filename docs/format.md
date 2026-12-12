@@ -245,7 +245,7 @@ read-only (kept as read); computed by the kit, never stored.
 
 ### `Item`
 
-tool id `item:` + `itemId`.
+tool id `item:` + `itemId`; `sequence:` where `kind` is `sequence`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
