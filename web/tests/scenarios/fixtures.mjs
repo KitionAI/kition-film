@@ -57,7 +57,8 @@ export const test = base.extend({
        * make at that moment (a project replaced while the person's dialog waits); answers its result.
        */
       async agent(command, params = {}) {
-        const result = await page.evaluate(async ([command, params]) => window.devHost.connection().ai.run([{ command, params }], false), [command, params])
+        // The agent speaks seconds (`times: 'seconds'`), as Kition's tools speak for it.
+        const result = await page.evaluate(async ([command, params]) => window.devHost.connection().ai.run([{ command, params }], false, { times: 'seconds' }), [command, params])
         expect(result.failed, JSON.stringify(result)).toBeFalsy()
         expect(result.completed, JSON.stringify(result)).toHaveLength(1)
         return result.completed[0].result

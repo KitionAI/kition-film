@@ -62,7 +62,7 @@ try {
     let polling = true
     const poll = (async () => {
       // The agent's reads (`ai/inspect`, its face); the steps read the editor's (`inspected`).
-      while (polling) await page.evaluate(() => window.devHost.connection().ai.inspect()).catch(() => null)
+      while (polling) await page.evaluate(() => window.devHost.connection().ai.inspect({ times: 'seconds' })).catch(() => null)
     })()
     await page.keyboard.press('Home')
     for (let i = 0; i < taps; i += 1) await page.keyboard.press('ArrowRight')

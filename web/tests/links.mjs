@@ -25,7 +25,8 @@ const until = async (check, tries = 100) => {
   return false
 }
 const links = () => page.evaluate(() => window.devHost.links())
-const ai = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), steps)
+// The agent's steps: it speaks seconds (`times: 'seconds'`), as Kition's tools speak for it.
+const ai = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false, { times: 'seconds' }), steps)
 
 try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html`)

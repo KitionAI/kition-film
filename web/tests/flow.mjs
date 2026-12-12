@@ -284,7 +284,8 @@ const agentRun = async (steps) => {
   const person = await personNow()
   let run = null
   try {
-    run = await page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+    // The agent speaks seconds (`times: 'seconds'`), as Kition's tools speak for it.
+    run = await page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { times: 'seconds' }), steps)
     return run
   } finally {
     const made = agentStepsOf(run)
@@ -1426,16 +1427,17 @@ try {
   })
   step('exports an MP4 next to the project', movie && movie.size > 1000, JSON.stringify(movie))
   // The agent cuts V1 and A1 a quarter into the first clip with its own timeline.razor, naming
-  // each track and the time as its read gives them (`details.sequences`): playhead.set and
+  // each track as its read gives them (`details.sequences`) and the time in seconds, as the agent
+  // speaks (`times: 'seconds'`; the read is the editor's, in ticks): playhead.set and
   // sequence.addEdit are the editor's.
   const cutAt = await (async () => {
     const read = await details()
     const shown = read.sequences.find((sequence) => sequence.id === `sequence:${read.project.activeSequence}`)
     const v1 = shown.tracks.find((track) => track.label === 'V1')
     const a1 = shown.tracks.find((track) => track.label === 'A1')
-    return { v1: v1.id, a1: a1.id, time: v1.clips[0].start + v1.clips[0].duration / 4 }
+    return { v1: v1.id, a1: a1.id, time: (v1.clips[0].start + v1.clips[0].duration / 4) / 254_016_000_000 }
   })()
-  const run = await page.evaluate(async ({ v1, a1, time }) => window.devHost.connection().ai.run([{ command: 'timeline.razor', params: { id: v1, time } }, { command: 'timeline.razor', params: { id: a1, time } }], false), cutAt)
+  const run = await page.evaluate(async ({ v1, a1, time }) => window.devHost.connection().ai.run([{ command: 'timeline.razor', params: { id: v1, time } }, { command: 'timeline.razor', params: { id: a1, time } }], false, { times: 'seconds' }), cutAt)
   await until(async () => (await page.evaluate(() => window.devHost.changes.at(-1)?.by)) === 'agent')
   step('the agent edits the live project', run.completed.some((item) => item.changed) && (await page.evaluate(() => window.devHost.changes.at(-1).by)) === 'agent')
   await kit.getByTestId('film-save').click()
@@ -6078,7 +6080,7 @@ try {
       const connection = window.devHost.connection()
       const read = (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details
       const sequence = read.sequences.find((each) => each.id === `sequence:${read.project.activeSequence}`)
-      return connection.ai.run([{ command: 'marker.add', params: { sequence: sequence.id, start: 0 } }], false)
+      return connection.ai.run([{ command: 'marker.add', params: { sequence: sequence.id, start: 0 } }], false, { times: 'seconds' })
     })
     await kit3.getByTestId('film-unsaved').waitFor({ timeout: 5000 }).catch(() => undefined)
     await kit3.locator('.kui-agent-edited').waitFor({ timeout: 5000 }).catch(() => undefined)

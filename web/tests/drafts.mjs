@@ -37,7 +37,7 @@ const markers = async () => {
 }
 const named = async (name) => (await markers()).some((each) => each.startsWith(`${name}@`))
 /** The agent runs `steps` in its draft. */
-const inDraft = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { draft: true }), steps)
+const inDraft = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { draft: true, times: 'seconds' }), steps)
 /** The person adds a marker at `seconds` with Markers ▸ Add Marker (the playhead put there first). */
 const addMarker = async (seconds) => {
   const before = (await markers()).length
