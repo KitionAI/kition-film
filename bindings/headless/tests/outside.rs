@@ -200,11 +200,15 @@ async fn s3e_a_ripple_insert_before_the_target_refuses_only_a_write_by_id_that_d
     let others = &ran["others"];
     assert_eq!(others["created"].as_array().map(Vec::len), Some(1), "{others}");
     let print = &others["footprint"][0];
+    // The shift is the agent's seconds: the inserted clip's length, V1's second start on disk (ticks).
+    let by = &print["shift"]["by"];
     assert_eq!(
         (print["field"].clone(), print["from"].clone(), print["count"].clone(), print["shift"].clone()),
-        (json!("clips"), json!(1), json!(CLIPS), json!({ "field": "start", "by": v1_on_disk(&f.file())[1].1 })),
+        (json!("clips"), json!(1), json!(CLIPS), json!({ "field": "start", "by": by })),
         "{others}"
     );
+    let by_ticks = (by.as_f64().unwrap_or_else(|| panic!("a time in seconds: {by}")) * SECOND as f64).round() as i64;
+    assert_eq!(by_ticks, v1_on_disk(&f.file())[1].1, "{others}");
     assert!(v1_on_disk(&f.file()).iter().any(|(id, _, enabled)| *id == mine && !enabled), "the target disabled");
     println!("s3e: by id after a ripple insert: independent applied, others {} bytes: {others}", others.to_string().len());
     f.shutdown().await;

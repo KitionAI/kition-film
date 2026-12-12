@@ -135,6 +135,11 @@ async fn a_ripple_delete_names_every_clip_whose_start_moved() {
     }
 }
 
+/// A time an agent reads (a JSON number of seconds) in ticks, the nearest tick, as Kition reads it.
+fn ticks_of_seconds(seconds: &Value) -> i64 {
+    (seconds.as_f64().unwrap_or_else(|| panic!("a time in seconds: {seconds}")) * SECOND as f64).round() as i64
+}
+
 /// A clip placed before the others with a ripple insert is created where it is in time, at index 0
 /// of its track's clips, and every clip after it is named with its new start.
 #[tokio::test(flavor = "multi_thread")]
@@ -154,13 +159,20 @@ async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
     let (after, _) = f.inspect().await;
     assert_eq!(clip["id"], json!(clip_id(v1(&after)[0])), "named by the id inspect lists, the typed id an agent writes");
     // The four clips after it moved later by its duration: one footprint,
-    // and each by name with `changes: "all"`.
+    // and each by name with `changes: "all"`. The receipt's times are the agent's seconds, each the
+    // sequence's duration as inspected before and after (in ticks).
+    let edit = &changes["changed"][0]["edits"][0];
     assert_eq!(
         changes["changed"],
         json!([{
             "id": sequence_id(&sequence["id"]), "type":"Item", "fields":["sequence.duration"],
-            "edits":[{"field":"sequence.duration","before":sequence["duration"].as_i64().unwrap(),"after":after["duration"].as_i64().unwrap()}]
+            "edits":[{"field":"sequence.duration","before":edit["before"],"after":edit["after"]}]
         }]),
+        "{changes}"
+    );
+    assert_eq!(
+        (ticks_of_seconds(&edit["before"]), ticks_of_seconds(&edit["after"])),
+        (sequence["duration"].as_i64().unwrap(), after["duration"].as_i64().unwrap()),
         "{changes}"
     );
     let print = &changes["footprint"][0];
