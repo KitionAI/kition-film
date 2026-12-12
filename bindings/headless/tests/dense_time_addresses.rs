@@ -667,8 +667,9 @@ async fn model_clip_ops(f: &Fixture, q: &Value, form: &str) -> Value {
         fields.as_object_mut().unwrap().remove(field);
     }
     fields["item"] = item;
-    fields["start"] = json!(SECOND * 7 / 2);
-    fields["duration"] = json!(SECOND / 4);
+    // An agent's times are seconds, on `film_batch` as on every tool (the query read them so).
+    fields["start"] = json!(3.5);
+    fields["duration"] = json!(0.25);
     fields["props"]["name"] = json!("Mine");
     if form == "create" {
         json!([{"op":"create","type":"Clip","in":format!("{}.clips",track.as_str().unwrap()),"at":4,"fields":fields}])

@@ -88,10 +88,11 @@ fn what_an_agent_reads_leaves_out_exactly_the_declared_editor_state() {
         assert!(full.pointer(pointer).is_some(), "{pointer} names nothing in inspect(): {full}");
         assert!(Value::Object(inspected.clone()).pointer(pointer).is_none(), "{pointer} is the editor's, not the document's");
     }
-    // The agent's read: V1's first clip, its effects (Motion 0, Opacity 1), times in seconds.
+    // The agent's read: V1's first clip, its effects (Motion 0, Opacity 1), times in ticks as the
+    // kit answers them (Kition gives the agent seconds, by `agent.details`).
     let read = Value::Object(inspected.clone());
     let keyframes = &v1_clips(&read)[0]["effects"][1]["opacity"]["keys"];
-    assert_eq!(keyframes[1]["time"], json!(1), "a keyframe's time is the document's: {keyframes}");
+    assert_eq!(keyframes[1]["time"], json!(254_016_000_000_i64), "a keyframe's time is the document's: {keyframes}");
     assert!(read["project"]["safeAreas"]["title"].is_array(), "the title safe area is the document's: {}", read["project"]);
     let _ = std::fs::remove_dir_all(root);
 }

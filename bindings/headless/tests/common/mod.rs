@@ -225,6 +225,12 @@ pub fn item_id(item: impl std::fmt::Display) -> String {
     format!("item:{item}")
 }
 
+/// A sequence (a project item of kind `sequence`, a number or a number as JSON) as the agent
+/// writes it and as receipts and conflicts name it and what it holds without a tool id of its own.
+pub fn sequence_id(sequence: impl std::fmt::Display) -> String {
+    format!("sequence:{sequence}")
+}
+
 /// The colleague's command setting clip `clip`'s opacity to `value`.
 pub fn opacity(clip: u64, value: f64) -> (&'static str, Value) {
     ("effect.setParam", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "value": value }))

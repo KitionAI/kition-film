@@ -5,9 +5,11 @@
 //! answers is declared `"unit": "tick"` ([`tick_member`]) or a shared type holding times
 //! (`kdm.Keys`), and the model's time fields `unit: tick`.
 //!
-//! Where Kition does not convert (what `film_inspect` reads, a check's fix, a preview's target),
-//! the kit writes and reads seconds with the SDK's own conversion ([`read_seconds`],
-//! [`kition_kit::kdm::tick::Tick::from_seconds_value`]): the kit has no conversion of its own.
+//! Kition converts every time an agent reads or writes, the kit's answers included: command
+//! answers by their output schemas, receipts by the model's fields, `film_inspect`'s details by
+//! `agent.details`, a check's fix by the command's parameters and a preview's target and frames by
+//! `file.render`'s schemas. The kit has no conversion of its own; a sentence an agent reads gives
+//! a time with the SDK's text ([`text`]).
 //!
 //! Times of things that sit on frames are snapped to the nearest frame of the sequence
 //! ([`on_frame`]); the command's description says so and its answer gives the time it took.
@@ -41,12 +43,6 @@ pub fn duration_of(value: &Value, member: &str) -> Result<Tick, String> {
 /// `tick` as the kit answers it: whole ticks (Kition gives the agent seconds).
 pub fn tick_json(tick: Tick) -> Value {
     json!(tick.0)
-}
-
-/// `tick` in seconds, as an agent reads it where Kition does not convert (`film_inspect`, a
-/// check's fix): the SDK's shortest decimal that reads back as the same tick.
-pub fn read_seconds(tick: Tick) -> Value {
-    kition_kit::kdm::tick::Tick::new(tick.0).map_or(Value::Null, kition_kit::kdm::tick::Tick::seconds_value)
 }
 
 /// `tick` in seconds as text, for a sentence an agent reads (`1.5 s`).
@@ -101,8 +97,9 @@ mod tests {
         assert!(ticks_of(&json!({"seconds": 1}), "t").is_err());
         assert!(time_of(&json!(-1), "t").is_err());
         assert!(duration_of(&json!(0), "t").is_err());
-        assert_eq!(read_seconds(Tick(TICKS_PER_SECOND * 3)), json!(3));
-        assert_eq!(read_seconds(Tick(TICKS_PER_SECOND / 2)), json!(0.5));
+        assert_eq!(tick_json(Tick(TICKS_PER_SECOND * 3)), json!(TICKS_PER_SECOND * 3));
+        assert_eq!(text(Tick(TICKS_PER_SECOND * 3)), "3 s");
+        assert_eq!(text(Tick(TICKS_PER_SECOND / 2)), "0.5 s");
         assert_eq!(text(Tick(TICKS_PER_SECOND / 4)), "0.25 s");
     }
 

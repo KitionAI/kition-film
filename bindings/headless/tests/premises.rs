@@ -244,7 +244,7 @@ async fn editing_a_marker_needs_that_marker() {
         let names = |file: &std::path::Path| markers_on_disk(file).into_iter().find(|(id, _)| *id == mine).map(|(_, name)| name);
         match change {
             "that marker" => {
-                assert_conflict(&answer.expect_err(change), &item_id(item), "changed");
+                assert_conflict(&answer.expect_err(change), &sequence_id(item), "changed");
                 assert_eq!(names(&f.file()).as_deref(), Some("Theirs"));
             }
             _ => {
@@ -392,7 +392,7 @@ async fn a_caption_or_marker_is_held_by_its_id_across_others_saves() {
             };
             if change.starts_with("it changed") {
                 let refused = answer.unwrap_err();
-                assert_conflict(&refused, &item_id(item), "changed");
+                assert_conflict(&refused, &sequence_id(item), "changed");
                 let now = doc(&f.file());
                 assert!(now.contains("Theirs") && !now.contains("Mine"), "{write}, {change}: the colleague's kept");
             } else {

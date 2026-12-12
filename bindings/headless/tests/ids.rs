@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 /// the id `film_inspect` lists) to its sequence, its first video track and that track's clips.
 async fn model_clip_ids(f: &Fixture) -> Vec<String> {
     let (sequence, _) = f.inspect().await;
-    let item = load(f, &item_id(sequence["id"].as_u64().unwrap())).await;
+    let item = load(f, &sequence_id(sequence["id"].as_u64().unwrap())).await;
     let seq = load(f, &id_text(&item["fields"]["sequence"]).unwrap()).await;
     let track = load(f, &id_text(&seq["fields"]["videoTracks"][0]).unwrap()).await;
     track["fields"]["clips"].as_array().unwrap().iter().map(|id| id_text(id).unwrap()).collect()
@@ -117,8 +117,9 @@ async fn a_ripple_delete_names_every_clip_whose_start_moved() {
             let told = entry(&changes["changed"], &clip_id(*id));
             assert_eq!(told["fields"], json!(["start"]), "{told}");
             let edit = &told["edits"][0];
-            let (before, after): (i64, i64) = (edit["before"].as_i64().unwrap(), edit["after"].as_i64().unwrap());
-            assert_eq!(before - after, SECOND, "{told}");
+            // A receipt's times are the agent's seconds.
+            let (before, after): (f64, f64) = (edit["before"].as_f64().unwrap(), edit["after"].as_f64().unwrap());
+            assert!((before - after - 1.0).abs() < 1e-9, "{told}");
         }
         assert!(ids(&changes["moved"]).is_empty(), "no clip changed its place among the others: {changes}");
         let all = changes.to_string().len();
@@ -157,7 +158,7 @@ async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
     assert_eq!(
         changes["changed"],
         json!([{
-            "id": item_id(&sequence["id"]), "type":"Item", "fields":["sequence.duration"],
+            "id": sequence_id(&sequence["id"]), "type":"Item", "fields":["sequence.duration"],
             "edits":[{"field":"sequence.duration","before":sequence["duration"].as_i64().unwrap(),"after":after["duration"].as_i64().unwrap()}]
         }]),
         "{changes}"
@@ -256,7 +257,7 @@ async fn a_marker_is_told_under_its_sequences_item() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
     let number = sequence["id"].as_u64().unwrap();
-    let item = item_id(number);
+    let item = sequence_id(number);
     let ran =
         f.ok("run", json!({ "steps": [{ "command": "marker.add", "params": { "sequence": format!("sequence:{number}"), "start": 1.5 } }] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), std::slice::from_ref(&item), "{ran}");
@@ -280,7 +281,7 @@ async fn a_step_cuts_another_sequence_named_in_at_part() {
         .unwrap()
         .iter()
         .find(|object| object["type"] == "Item")
-        .and_then(|object| object["id"].as_str()?.strip_prefix("item:")?.parse::<u64>().ok())
+        .and_then(|object| object["id"].as_str()?.strip_prefix("sequence:")?.parse::<u64>().ok())
         .unwrap_or_else(|| panic!("{made}"));
     let item = item_id(&main["video"][0]["items"][0]["item"]);
     // The other sequence's V1, by the id the agent reads (a step names its track, no `at.part`).

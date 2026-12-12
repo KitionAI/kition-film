@@ -190,14 +190,42 @@ async fn a_marker_write_rests_on_its_sequences_markers() {
     let step = json!([{ "command": "marker.edit", "params": { "id": format!("marker:{marker}"), "name": "Mine" } }]);
 
     rename("Theirs");
-    // A marker has no tool id of its own: its sequence's project item holds it (`item:<n>`).
-    refused_naming(&f, &basis, step.clone(), format!("item:{}", sequence.0)).await;
+    // A marker has no tool id of its own: its sequence holds it (`sequence:<n>`).
+    refused_naming(&f, &basis, step.clone(), format!("sequence:{}", sequence.0)).await;
 
     let (_, basis) = read(&f).await;
     rename_clip(&f, sequence, clip, "Theirs too");
     f.ok("run", json!({ "basis": basis, "steps": step })).await;
     let (after, _) = read(&f).await;
     assert_eq!(after["sequences"][0]["markers"][0]["name"], "Mine", "{after}");
+    assert_eq!(clip_name_on_disk(&f, clip), "Theirs too");
+    f.shutdown().await;
+}
+
+/// `sequence.settings` renaming a sequence (a project item of kind `sequence`, whose tool id is
+/// `sequence:<n>`): refused after another renamed that sequence, naming `sequence:<n>`; applied
+/// after another renamed a clip.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sequence_write_rests_on_the_sequence_it_names() {
+    let f = Fixture::new(2);
+    let (details, basis) = read(&f).await;
+    let sequence = sequence_id(&details);
+    let clip = number(&track(&details, "V1")["clips"][0]["id"]);
+    let rename = |name: &'static str| {
+        rewrite(&f.file(), move |p| {
+            p.item_mut(sequence).unwrap().name = name.into();
+        })
+    };
+    let step = json!([{ "command": "sequence.settings", "params": { "id": format!("sequence:{}", sequence.0), "name": "Mine" } }]);
+
+    rename("Theirs");
+    refused_naming(&f, &basis, step.clone(), format!("sequence:{}", sequence.0)).await;
+
+    let (_, basis) = read(&f).await;
+    rename_clip(&f, sequence, clip, "Theirs too");
+    f.ok("run", json!({ "basis": basis, "steps": step })).await;
+    let (after, _) = read(&f).await;
+    assert_eq!(after["sequences"][0]["name"], "Mine", "{after}");
     assert_eq!(clip_name_on_disk(&f, clip), "Theirs too");
     f.shutdown().await;
 }

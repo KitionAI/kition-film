@@ -263,8 +263,8 @@ mod tests {
         assert!(refused["changes"].is_null() && refused["unavailable"].is_string(), "{refused}");
     }
 
-    /// An agent's reply names objects by their tool ids (an item by its item id, `item:<n>`); text that
-    /// merely holds an object id stays.
+    /// An agent's reply names objects by their tool ids (an item by its item id, `item:<n>`, a
+    /// sequence `sequence:<n>`); text that merely holds an object id stays.
     #[test]
     fn a_reply_names_objects_by_their_tool_ids() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
@@ -275,14 +275,17 @@ mod tests {
             .unwrap()
             .iter()
             .find(|(_, object)| object["$type"] == "Item")
-            .map(|(id, object)| (id.clone(), object["itemId"].as_u64().unwrap()))
+            .map(|(id, object)| {
+                let prefix = if object["kind"] == "sequence" { "sequence" } else { "item" };
+                (id.clone(), format!("{prefix}:{}", object["itemId"].as_u64().unwrap()))
+            })
             .unwrap_or_else(|| panic!("an item object: {state}"));
         let shown: Value =
             serde_json::from_str(&doc.model_reply(&json!({ "target": object, "note": format!("about {object}") }).to_string()).unwrap()).unwrap();
-        assert_eq!(shown["target"], json!(format!("item:{item}")), "{shown}");
+        assert_eq!(shown["target"], json!(item), "{shown}");
         assert_eq!(shown["note"], json!(format!("about {object}")), "text that holds an id stays");
         let keys: Value = serde_json::from_str(&doc.model_reply(&json!({ "project": { "root": object } }).to_string()).unwrap()).unwrap();
-        assert_eq!(keys["project"]["root"], json!(format!("item:{item}")), "the words a reply uses as keys stay: {keys}");
+        assert_eq!(keys["project"]["root"], json!(item), "the words a reply uses as keys stay: {keys}");
         assert_eq!(
             doc.model_reply(r#"{"project":{"name":"Edit"}}"#).unwrap(),
             r#"{"project":{"name":"Edit"}}"#,

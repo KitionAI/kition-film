@@ -216,7 +216,7 @@ async fn insert_moves_hold_the_captions_they_ripple() {
             )
             .await;
         if changed {
-            assert_conflict(&answer.expect_err("rippled caption changed"), &item_id(&sequence["id"]), "changed");
+            assert_conflict(&answer.expect_err("rippled caption changed"), &sequence_id(&sequence["id"]), "changed");
         } else {
             answer.unwrap();
         }
@@ -417,7 +417,7 @@ async fn caption_text_survives_an_unrelated_whole_list_edit() {
             )
             .await;
         if changed {
-            assert_conflict(&answer.expect_err("target caption changed"), &item_id(sequence["id"].as_u64().unwrap()), "changed");
+            assert_conflict(&answer.expect_err("target caption changed"), &sequence_id(sequence["id"].as_u64().unwrap()), "changed");
         } else {
             answer.unwrap();
         }

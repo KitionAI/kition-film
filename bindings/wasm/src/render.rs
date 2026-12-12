@@ -49,8 +49,8 @@ pub fn command() -> KitCommand {
                 "description": "What to show. `time` alone shows one frame; `range` with `frames` a contact sheet; neither, the whole sequence as a contact sheet.",
                 "properties": {
                     "id": { "type": "string", "description": "The sequence (`sequence:<n>`), or a clip (`clip:<n>`: its sequence, at the clip's middle unless `time` or `range` is given). Needed when the project has several sequences that no other sequence holds." },
-                    "time": { "type": "number", "unit": "seconds", "description": "Seconds on the sequence, from 0 to before its end. The frame showing at that time is drawn." },
-                    "range": { "type": "object", "additionalProperties": false, "description": "{start, duration}: seconds on the sequence, within it. The frames are spread evenly from `start` to `start + duration`, both included; an end at the sequence's end shows its last frame.", "properties": { "start": { "type": "number", "required": true }, "duration": { "type": "number", "required": true } } },
+                    "time": { "type": "integer", "unit": "tick", "description": "A time on the sequence, from 0 to before its end. The frame showing at that time is drawn." },
+                    "range": { "type": "object", "additionalProperties": false, "description": "{start, duration}: a span of the sequence, within it. The frames are spread evenly from `start` to `start + duration`, both included; an end at the sequence's end shows its last frame.", "properties": { "start": { "type": "integer", "unit": "tick", "required": true }, "duration": { "type": "integer", "unit": "tick", "required": true } } },
                     "frames": { "type": "integer", "description": "How many frames the contact sheet of `range` shows, 2 to 12 (default 6)." },
                     "path": { "type": "string", "description": "A diagnostic's target: `sequence:<id>` names the sequence, `sequence:<id>/clip:<id>` shows the middle of that clip unless `time` or `range` is given." },
                 },
@@ -68,7 +68,7 @@ pub fn command() -> KitCommand {
                 "height": { "type": "integer", "required": true },
                 "scale": { "type": "number", "required": true, "description": "The scale each frame was drawn at, after `maxSize`." },
                 "sequence": { "type": "string", "required": true, "description": "The sequence drawn, `sequence:<n>`." },
-                "frames": { "type": "array", "required": true, "items": { "type": "json" }, "description": "Each frame drawn, in reading order: {time (seconds at the frame's start), label}." },
+                "frames": { "type": "array", "required": true, "items": { "type": "object", "additionalProperties": false, "properties": { "time": { "type": "integer", "unit": "tick", "required": true, "description": "The time of the frame's start." }, "label": { "type": "string", "required": true, "description": "The time burned into the frame." } } }, "description": "Each frame drawn, in reading order: {time, label}." },
                 "columns": { "type": "integer", "required": true },
                 "rows": { "type": "integer", "required": true },
             },
@@ -84,13 +84,13 @@ fn wrong(path: &str, message: String, expected: &str) -> String {
     refusal(&[ParamError { path: path.to_owned(), message, expected: expected.to_owned() }])
 }
 
-/// Seconds as a short label: at most three decimals, no trailing zeros.
-/// A time of the preview's `target`, in seconds: the inspect passes the agent's target as it is,
-/// so it is read here with the SDK's conversion (exact from the decimal, the nearest tick).
-fn seconds_in(value: &Value, member: &str) -> Result<Tick, String> {
-    kition_kit::kdm::tick::Tick::from_seconds_value(value).map(|tick| Tick(tick.ticks())).map_err(|why| format!("`{member}`: {why}"))
+/// A time of the preview's `target`: whole ticks, which Kition reads from the agent's seconds by
+/// the target's schema.
+fn ticks_in(value: &Value, member: &str) -> Result<Tick, String> {
+    crate::agent::time::ticks_of(value, member)
 }
 
+/// Seconds as a short label: at most three decimals, no trailing zeros.
 fn seconds(t: Tick) -> String {
     let text = format!("{:.3}", t.seconds());
     let text = text.trim_end_matches('0').trim_end_matches('.');
@@ -298,7 +298,7 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         return Err(wrong("/target/frames", "`frames` counts the frames of a `range`: give `range` {start, duration} too".to_owned(), "range"));
     }
     if let Some(time) = time {
-        let given = seconds_in(time, "time").map_err(|why| wrong("/target/time", why, "seconds on the sequence"))?;
+        let given = ticks_in(time, "time").map_err(|why| wrong("/target/time", why, "seconds on the sequence"))?;
         let t = time_on(seq, sequence, name, given, "/target/time")?;
         return Ok(View { sequence, times: vec![t], sheet: false });
     }
@@ -306,8 +306,8 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         let members = range.as_object().filter(|m| m.len() == 2 && m.contains_key("start") && m.contains_key("duration")).ok_or_else(|| {
             wrong("/target/range", format!("`target.range` is {range}: {{start, duration}} in seconds on the sequence"), "{start, duration}")
         })?;
-        let a = seconds_in(&members["start"], "range.start").map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
-        let span = seconds_in(&members["duration"], "range.duration").map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
+        let a = ticks_in(&members["start"], "range.start").map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
+        let span = ticks_in(&members["duration"], "range.duration").map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
         // The one form of a range (`kdm.TimeRange`), in ticks.
         let checked = kition_kit::kdm::time::TimeRange::from_value(&json!({ "start": a.0, "duration": span.0 }))
             .map_err(|why| wrong("/target/range", why, "{start, duration}"))?;
@@ -317,7 +317,9 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
             return Err(wrong(
                 "/target/range",
                 format!(
-                    "`target.range` {range} is not a span of sequence:{} \"{name}\", which runs from 0 to {} s: pass start >= 0, duration > 0 and start + duration <= {}",
+                    "`target.range` {{start: {}, duration: {}}} is not a span of sequence:{} \"{name}\", which runs from 0 to {} s: pass start >= 0, duration > 0 and start + duration <= {}",
+                    crate::agent::time::text(a).trim_end_matches(" s"),
+                    crate::agent::time::text(span).trim_end_matches(" s"),
                     sequence.0,
                     seconds(duration),
                     seconds(duration)
@@ -408,7 +410,7 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
         .iter()
         .map(|t| {
             let at = rate.snap(*t);
-            json!({ "time": crate::agent::time::read_seconds(at), "label": format!("{} s", seconds(at)) })
+            json!({ "time": crate::agent::time::tick_json(at), "label": format!("{} s", seconds(at)) })
         })
         .collect();
     let (rgba, width, height) = if view.sheet {

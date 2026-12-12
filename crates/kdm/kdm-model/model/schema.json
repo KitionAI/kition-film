@@ -194,7 +194,7 @@
         "sourceGraphic": {"kind":"ref","of":"SourceGraphic","optional":true,"owns":true},
         "itemId": {"kind":"integer","optional":true,"readOnly":true}
       },
-      "toolId": {"field":"itemId","prefix":"item:"}
+      "toolId": {"field":"itemId","prefix":"item:","prefixBy":{"member":"kind","prefixes":{"sequence":"sequence:"}}}
     },
     "Transcript": {
       "batchIndependent": true,

@@ -9,6 +9,19 @@ use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
 const RED: [u8; 3] = [255, 0, 0];
+/// Ticks a second: the kit takes a preview's times and answers its frames' times in ticks (Kition
+/// converts them from and to the agent's seconds by `file.render`'s schemas).
+const SECOND: f64 = 254_016_000_000.0;
+
+/// `seconds` in ticks, as the kit takes a time.
+fn ticks(seconds: f64) -> i64 {
+    (seconds * SECOND).round() as i64
+}
+
+/// A frame's `time` (ticks) in seconds.
+fn seconds(time: &Value) -> f64 {
+    time.as_i64().unwrap_or_else(|| panic!("a time in ticks: {time}")) as f64 / SECOND
+}
 const BLUE: [u8; 3] = [0, 0, 255];
 
 fn run(doc: &mut FilmDocument, command: &str, params: Value) -> Value {
@@ -81,7 +94,7 @@ fn editor_state(doc: &FilmDocument) -> (Value, Value, Value, Value, bool, u64, V
 fn rendering_reads_no_playhead_and_changes_nothing() {
     let mut doc = film();
     let [sequence] = sequences(&doc)[..] else { panic!("one sequence") };
-    let call = json!({ "target": { "id": format!("sequence:{sequence}"), "time": 0.5 } });
+    let call = json!({ "target": { "id": format!("sequence:{sequence}"), "time": ticks(0.5) } });
     let before = editor_state(&doc);
     let first = render(&mut doc, call.clone());
     assert_eq!(editor_state(&doc), before, "rendering moved the playhead, the open sequence, the selection or the dirty state");
@@ -103,14 +116,14 @@ fn rendering_reads_no_playhead_and_changes_nothing() {
 #[test]
 fn two_times_are_two_pictures() {
     let mut doc = film();
-    let early = render(&mut doc, json!({ "target": { "time": 0.5 } }));
-    let late = render(&mut doc, json!({ "target": { "time": 1.5 } }));
+    let early = render(&mut doc, json!({ "target": { "time": ticks(0.5) } }));
+    let late = render(&mut doc, json!({ "target": { "time": ticks(1.5) } }));
     assert!(near(picture(&early).get_pixel(160, 90), RED));
     assert!(near(picture(&late).get_pixel(160, 90), BLUE));
     let [sequence] = sequences(&doc)[..] else { panic!("one sequence") };
     assert_eq!(early["sequence"], json!(format!("sequence:{sequence}")));
     // The frame showing at 1.5 s starts on a frame boundary at or before it.
-    let time = late["frames"][0]["time"].as_f64().unwrap();
+    let time = seconds(&late["frames"][0]["time"]);
     assert!((1.4..=1.5).contains(&time), "{late}");
     assert_eq!(late["frames"].as_array().map(Vec::len), Some(1));
 }
@@ -118,9 +131,11 @@ fn two_times_are_two_pictures() {
 #[test]
 fn the_same_call_answers_the_same_bytes() {
     let mut doc = film();
-    for params in
-        [json!({ "target": { "time": 1.25 } }), json!({ "target": { "range": { "start": 0, "duration": 2 }, "frames": 5 }, "scale": 0.5 }), json!({})]
-    {
+    for params in [
+        json!({ "target": { "time": ticks(1.25) } }),
+        json!({ "target": { "range": { "start": ticks(0.0), "duration": ticks(2.0) }, "frames": 5 }, "scale": 0.5 }),
+        json!({}),
+    ] {
         let once = render(&mut doc, params.clone());
         let again = render(&mut doc, params.clone());
         assert_eq!(once, again, "{params}");
@@ -130,7 +145,7 @@ fn the_same_call_answers_the_same_bytes() {
 #[test]
 fn a_time_outside_the_sequence_says_its_range() {
     let mut doc = film();
-    for time in [json!(2.5), json!(-0.5), json!(60)] {
+    for time in [json!(ticks(2.5)), json!(ticks(-0.5)), json!(ticks(60.0))] {
         let error = refused(&mut doc, json!({ "target": { "time": time } }));
         let (message, errors) = kition_kit::schema::parse_refusal(&error).unwrap_or_else(|| panic!("not a typed refusal: {error}"));
         assert_eq!(errors[0].path, "/target/time", "{error}");
@@ -145,13 +160,13 @@ fn a_time_outside_the_sequence_says_its_range() {
 fn an_unknown_sequence_lists_the_sequences() {
     let mut doc = film();
     let [sequence] = sequences(&doc)[..] else { panic!("one sequence") };
-    let error = refused(&mut doc, json!({ "target": { "id": "sequence:999999", "time": 0.5 } }));
+    let error = refused(&mut doc, json!({ "target": { "id": "sequence:999999", "time": ticks(0.5) } }));
     let (message, errors) = kition_kit::schema::parse_refusal(&error).unwrap_or_else(|| panic!("not a typed refusal: {error}"));
     assert_eq!(errors[0].path, "/target/id", "{error}");
     assert!(message.contains(&sequence.to_string()) && message.contains("Sequence 01"), "lists the sequences: {message}");
     // A project item that is not a sequence is no sequence either.
     let matte = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].as_u64().unwrap();
-    let error = refused(&mut doc, json!({ "target": { "id": format!("sequence:{matte}"), "time": 0.5 } }));
+    let error = refused(&mut doc, json!({ "target": { "id": format!("sequence:{matte}"), "time": ticks(0.5) } }));
     assert!(error.contains(&sequence.to_string()), "{error}");
 }
 
@@ -161,18 +176,18 @@ fn several_top_level_sequences_need_the_sequence_named() {
     let [first] = sequences(&doc)[..] else { panic!("one sequence") };
     run(&mut doc, "sequence.new", json!({ "name": "Other", "width": 64, "height": 36 }));
     let [_, other] = sequences(&doc)[..] else { panic!("two sequences") };
-    let error = refused(&mut doc, json!({ "target": { "time": 0.5 } }));
+    let error = refused(&mut doc, json!({ "target": { "time": ticks(0.5) } }));
     let (message, errors) = kition_kit::schema::parse_refusal(&error).unwrap_or_else(|| panic!("not a typed refusal: {error}"));
     assert_eq!(errors[0].path, "/target/id", "{error}");
     for id in [first, other] {
         assert!(message.contains(&id.to_string()), "lists sequence {id}: {message}");
     }
-    let named = render(&mut doc, json!({ "target": { "id": format!("sequence:{first}"), "time": 0.5 } }));
+    let named = render(&mut doc, json!({ "target": { "id": format!("sequence:{first}"), "time": ticks(0.5) } }));
     assert!(near(picture(&named).get_pixel(160, 90), RED));
 
     // Nested in the other sequence, the first is part of it: the other is the one the project shows.
     run(&mut doc, "timeline.place", json!({ "item": first, "track": "V1", "time": { "seconds": 0 } }));
-    let main = render(&mut doc, json!({ "target": { "time": 0.5 } }));
+    let main = render(&mut doc, json!({ "target": { "time": ticks(0.5) } }));
     assert_eq!(main["sequence"], json!(format!("sequence:{other}")), "{}", main["sequence"]);
 }
 
@@ -181,7 +196,7 @@ fn scale_and_max_size_size_the_picture() {
     let mut doc = film();
     let size = |answer: &Value| (answer["width"].as_u64().unwrap(), answer["height"].as_u64().unwrap());
     let at = |doc: &mut FilmDocument, extra: Value| {
-        let mut params = json!({ "target": { "time": 0.5 } });
+        let mut params = json!({ "target": { "time": ticks(0.5) } });
         params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         let answer = render(doc, params);
         let shown = picture(&answer);
@@ -198,7 +213,7 @@ fn scale_and_max_size_size_the_picture() {
     assert!((fitted["scale"].as_f64().unwrap() - 0.3125).abs() < 1e-9, "the scale drawn at, after maxSize: {}", fitted["scale"]);
     assert_eq!(size(&at(&mut doc, json!({ "scale": 2, "maxSize": 4096 }))), (640, 360));
     for bad in [json!({ "scale": 0 }), json!({ "scale": 2.5 }), json!({ "maxSize": 15 }), json!({ "maxSize": 4097 })] {
-        let mut params = json!({ "target": { "time": 0.5 } });
+        let mut params = json!({ "target": { "time": ticks(0.5) } });
         params.as_object_mut().unwrap().extend(bad.as_object().unwrap().clone());
         let error = refused(&mut doc, params);
         let (_, errors) = kition_kit::schema::parse_refusal(&error).unwrap_or_else(|| panic!("not a typed refusal: {error}"));
@@ -210,10 +225,10 @@ fn scale_and_max_size_size_the_picture() {
 #[test]
 fn a_contact_sheet_shows_frames_over_a_range_with_their_times() {
     let mut doc = film();
-    let sheet = render(&mut doc, json!({ "target": { "range": { "start": 0, "duration": 2 }, "frames": 4 } }));
+    let sheet = render(&mut doc, json!({ "target": { "range": { "start": ticks(0.0), "duration": ticks(2.0) }, "frames": 4 } }));
     let frames = sheet["frames"].as_array().unwrap();
     assert_eq!(frames.len(), 4, "{sheet}");
-    let times: Vec<f64> = frames.iter().map(|frame| frame["time"].as_f64().unwrap()).collect();
+    let times: Vec<f64> = frames.iter().map(|frame| seconds(&frame["time"])).collect();
     assert_eq!(times[0], 0.0);
     assert!(times.windows(2).all(|pair| pair[0] < pair[1]), "{times:?}");
     assert!((1.9..2.0).contains(&times[3]), "the range's end shows the last frame: {times:?}");
@@ -237,19 +252,23 @@ fn a_contact_sheet_shows_frames_over_a_range_with_their_times() {
     for (x0, y0) in [(0, 0), (w / 2, 0), (0, h / 2), (w / 2, h / 2)] {
         assert!(label_pixels(x0, y0) > 10, "no label in the cell at {x0}, {y0}");
     }
-    assert_eq!(render(&mut doc, json!({ "target": { "range": { "start": 0, "duration": 2 }, "frames": 4 } })), sheet, "deterministic");
+    assert_eq!(
+        render(&mut doc, json!({ "target": { "range": { "start": ticks(0.0), "duration": ticks(2.0) }, "frames": 4 } })),
+        sheet,
+        "deterministic"
+    );
 }
 
 #[test]
 fn a_contact_sheet_refuses_what_it_cannot_lay_out() {
     let mut doc = film();
     for (target, path) in [
-        (json!({ "range": { "start": 0, "duration": 2 }, "frames": 1 }), "/target/frames"),
-        (json!({ "range": { "start": 0, "duration": 2 }, "frames": 13 }), "/target/frames"),
-        (json!({ "range": { "start": 1.5, "duration": -1 }, "frames": 3 }), "/target/range"),
-        (json!({ "range": { "start": 0, "duration": 9 }, "frames": 3 }), "/target/range"),
-        (json!({ "range": { "start": 0 }, "frames": 3 }), "/target/range"),
-        (json!({ "range": { "start": 0, "duration": 2 }, "time": 1 }), "/target/time"),
+        (json!({ "range": { "start": ticks(0.0), "duration": ticks(2.0) }, "frames": 1 }), "/target/frames"),
+        (json!({ "range": { "start": ticks(0.0), "duration": ticks(2.0) }, "frames": 13 }), "/target/frames"),
+        (json!({ "range": { "start": ticks(1.5), "duration": ticks(-1.0) }, "frames": 3 }), "/target/range"),
+        (json!({ "range": { "start": ticks(0.0), "duration": ticks(9.0) }, "frames": 3 }), "/target/range"),
+        (json!({ "range": { "start": ticks(0.0) }, "frames": 3 }), "/target/range"),
+        (json!({ "range": { "start": ticks(0.0), "duration": ticks(2.0) }, "time": ticks(1.0) }), "/target/time"),
     ] {
         let error = refused(&mut doc, json!({ "target": target }));
         let (_, errors) = kition_kit::schema::parse_refusal(&error).unwrap_or_else(|| panic!("not a typed refusal: {error}"));
@@ -276,7 +295,7 @@ fn a_diagnostic_target_names_the_sequence_and_the_clip() {
     let blue = doc.inspect().unwrap()["sequence"]["video"][0]["items"][1]["clip"].as_u64().unwrap();
     let shown = render(&mut doc, json!({ "target": { "path": format!("sequence:{sequence}/clip:{blue}") } }));
     assert!(near(picture(&shown).get_pixel(160, 90), BLUE), "a clip's target shows the clip");
-    let at = render(&mut doc, json!({ "target": { "path": format!("sequence:{sequence}"), "time": 0.25 } }));
+    let at = render(&mut doc, json!({ "target": { "path": format!("sequence:{sequence}"), "time": ticks(0.25) } }));
     assert!(near(picture(&at).get_pixel(160, 90), RED));
     let error = refused(&mut doc, json!({ "target": { "path": "layer:3" } }));
     assert!(error.contains("sequence:<id>"), "{error}");

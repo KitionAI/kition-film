@@ -55,8 +55,8 @@ id), `film_commands` (find commands and their parameters), `film_run` (command s
 `path`; with `draft: true` your edits go to your draft and the file stays as it is.
 
 A refused write's `conflicts` and a run's `changes` name objects by the same typed ids
-(`clip:9`, `track:4`, `item:8`, `transition:30`); a change of a sequence itself (its markers,
-captions or duration) is named by its project item, `item:<n>` with the sequence's number.
+(`clip:9`, `track:4`, `item:8`, `sequence:7`, `transition:30`); a change of a sequence itself (its
+settings, markers, captions or duration) is named by the sequence, `sequence:<n>`.
 
 ## What film_inspect reads
 

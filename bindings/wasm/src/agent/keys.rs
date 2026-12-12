@@ -2,7 +2,7 @@
 //! `{kind, enabled?, <parameter>: value, …}` (the parameter ids of the effect's definition, a choice
 //! by its option word), and an animated parameter's value is its whole list of keys,
 //! `{"keys": [{time, value, easing?}]}` (`kdm.Keys`), times on the sequence's time: the kit takes
-//! ticks (Kition reads them from the agent's seconds) and the read gives seconds.
+//! and reads ticks, which Kition converts from and to the agent's seconds.
 //!
 //! `easing` is the segment from a key to the next: absent is linear, `"hold"` holds the value, and
 //! a cubic Bézier `[x1, y1, x2, y2]` eases it. The project stores an ease as two influences with
@@ -53,7 +53,7 @@ pub(crate) fn param_json(it: &TrackItem, e: &EffectInstance, id: &str, param: &P
         .enumerate()
         .map(|(i, k)| {
             let mut key = json!({
-                "time": time::read_seconds(commands::timeline_time_of(it, k.time)),
+                "time": time::tick_json(commands::timeline_time_of(it, k.time)),
                 "value": word_out(commands::param_json(def, &k.value)),
             });
             if let Some(next) = keys.get(i + 1)

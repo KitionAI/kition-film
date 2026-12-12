@@ -123,14 +123,15 @@ fn sequence_check(project: &Project, id: u64, name: &str, sequence: &Sequence, f
                 .on(on(id, Some(after.id.0)));
                 // For an agent (a process serving agents, `serve_agents`), the fix is in the
                 // agent's words: it moves every clip from the gap on up by its length (their linked
-                // sound with them), its times in seconds as the agent runs it (Kition converts a
-                // diagnostic's target, not its fix). For the person's editor, the editor's Close Gap.
+                // sound with them), its times in ticks as `timeline.move` takes them (Kition gives
+                // the fix's parameters to the agent in seconds). For the person's editor, the
+                // editor's Close Gap.
                 let gap = if crate::serving_agents() {
                     gap.fix(
                         "timeline.move",
                         Some(json!({ "moves": items.iter().filter(|item| item.start.0 >= next).map(|item| json!({
                             "id": format!("clip:{}", item.id.0),
-                            "start": crate::agent::time::read_seconds(kition_film_time::Tick(item.start.0 - (next - end))),
+                            "start": crate::agent::time::tick_json(kition_film_time::Tick(item.start.0 - (next - end))),
                         })).collect::<Vec<_>>() })),
                     )
                 } else {

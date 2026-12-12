@@ -98,13 +98,13 @@ async fn reordering_clips_cannot_receipt_an_unstored_order() {
 async fn deleting_a_sequence_receipts_every_owned_track_and_clip() {
     let f = Fixture::new(2);
     let (sequence, _) = f.inspect().await;
-    let mut expected = vec![item_id(sequence["id"].as_u64().unwrap())];
+    let mut expected = vec![sequence_id(sequence["id"].as_u64().unwrap())];
     expected.extend(v1(&sequence).iter().map(|id| clip_id(*id)));
     for kind in ["video", "audio"] {
         expected.extend(sequence[kind].as_array().unwrap().iter().map(|track| format!("track:{}", track["id"].as_u64().unwrap())));
     }
     expected.sort();
-    let ran = environment_batch(&f, json!({"changes": "all", "ops": [{"op": "delete", "target": item_id(&sequence["id"])}]})).await;
+    let ran = environment_batch(&f, json!({"changes": "all", "ops": [{"op": "delete", "target": sequence_id(&sequence["id"])}]})).await;
     let mut deleted = ids(&ran["changes"]["deleted"]);
     deleted.sort();
     assert_eq!(deleted, expected, "{ran}");

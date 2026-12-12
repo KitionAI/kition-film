@@ -36,7 +36,7 @@ async fn nested_source_bounds_hold_duration_without_holding_source_clip_names() 
         if related {
             let error = result.expect_err("nested source duration changes the slip clamp");
             assert_eq!(error["error"]["code"], "conflict", "{error}");
-            assert_conflict(&error, &item_id(source), "changed");
+            assert_conflict(&error, &sequence_id(source), "changed");
         } else {
             result.unwrap_or_else(|e| panic!("a source clip's name does not bound the slip: {e}"));
             let saved = FilmDocument::open(FILE, &std::fs::read(f.file()).unwrap()).unwrap().inspect().unwrap();

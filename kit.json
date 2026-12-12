@@ -460,6 +460,28 @@
     "objectModel": true,
     "layout": false,
     "render": "file.render",
+    "details": {
+      "description": "What film_inspect reads (`items`, `sequences`): every time in ticks, which Kition gives the agent in seconds.",
+      "type": "object",
+      "properties": {
+        "items": { "type": "array", "items": { "type": "object", "properties": { "duration": { "type": "integer", "unit": "tick" } } } },
+        "sequences": { "type": "array", "items": { "type": "object", "properties": {
+          "duration": { "type": "integer", "unit": "tick" },
+          "tracks": { "type": "array", "items": { "type": "object", "properties": {
+            "clips": { "type": "array", "items": { "type": "object", "properties": {
+              "start": { "type": "integer", "unit": "tick" }, "duration": { "type": "integer", "unit": "tick" }, "sourceIn": { "type": "integer", "unit": "tick" },
+              "effects": { "type": "array", "items": { "type": "object", "additionalProperties": { "type": "object", "properties": { "keys": { "type": "array", "items": { "type": "object", "properties": { "time": { "type": "integer", "unit": "tick" } } } } } } } },
+              "layers": { "type": "array", "items": { "type": "object", "additionalProperties": { "type": "object", "properties": { "keys": { "type": "array", "items": { "type": "object", "properties": { "time": { "type": "integer", "unit": "tick" } } } } } } } }
+            } } },
+            "transitions": { "type": "array", "items": { "type": "object", "properties": { "start": { "type": "integer", "unit": "tick" }, "duration": { "type": "integer", "unit": "tick" } } } }
+          } } },
+          "captionTracks": { "type": "array", "items": { "type": "object", "properties": {
+            "captions": { "type": "array", "items": { "type": "object", "properties": { "start": { "type": "integer", "unit": "tick" }, "duration": { "type": "integer", "unit": "tick" } } } }
+          } } },
+          "markers": { "type": "array", "items": { "type": "object", "properties": { "start": { "type": "integer", "unit": "tick" }, "duration": { "type": "integer", "unit": "tick" } } } }
+        } } }
+      }
+    },
     "editorOnly": {
       "file.newProject": "nothing: the host opens, saves and closes projects (film_create makes one, film_run saves after each call); file.import {path} brings media in",
       "file.openDemoProject": "nothing: the host opens, saves and closes projects (film_create makes one, film_run saves after each call); file.import {path} brings media in",

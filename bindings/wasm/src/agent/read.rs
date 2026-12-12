@@ -1,14 +1,14 @@
 //! The project as an agent reads it (`film_inspect`'s `details`): every member in the form the
-//! agent's commands take it back, objects by typed id, times in seconds on their sequence (Kition
-//! does not convert what the inspect reads, so the read gives the SDK's seconds,
-//! [`super::time::read_seconds`]).
+//! agent's commands take it back, objects by typed id, times in ticks on their sequence, which
+//! Kition gives the agent in seconds as it does every time: `kit.json` declares the details
+//! (`agent.details`), each time member `"unit": "tick"`.
 
 use kition_film_engine::Session;
 use kition_film_engine::project::{ItemKind, ProjectItem, Sequence, Track, TrackItem, TrackKind, TransitionAlign, graphic};
 use serde_json::{Map, Value, json};
 
 use super::keys::{effect_json, layer_word};
-use super::time::{rate_json, read_seconds as seconds};
+use super::time::{rate_json, tick_json};
 use super::typed;
 
 /// The project's media and sequences.
@@ -30,7 +30,7 @@ fn item_json(item: &ProjectItem) -> Option<Value> {
     let mut out = json!({ "id": typed("item", item.id.0), "name": item.name, "kind": item.kind_word() });
     let duration = item.duration();
     if duration.0 > 0 {
-        out["duration"] = seconds(duration);
+        out["duration"] = tick_json(duration);
     }
     if item.has_video() {
         out["video"] = json!(true);
@@ -63,7 +63,7 @@ fn sequence_json(item: &ProjectItem, q: &Sequence) -> Value {
                 "kind": "caption",
                 "name": t.name,
                 "captions": t.captions.iter().map(|c| {
-                    let mut caption = json!({ "id": typed("caption", c.id.0), "start": seconds(c.start), "duration": seconds(c.duration), "text": c.text });
+                    let mut caption = json!({ "id": typed("caption", c.id.0), "start": tick_json(c.start), "duration": tick_json(c.duration), "text": c.text });
                     if let Some(speaker) = &c.speaker {
                         caption["speaker"] = json!(speaker);
                     }
@@ -79,13 +79,13 @@ fn sequence_json(item: &ProjectItem, q: &Sequence) -> Value {
         "height": settings.height,
         "frameRate": rate_json(settings.frame_rate),
         "sampleRate": settings.sample_rate,
-        "duration": seconds(q.duration()),
+        "duration": tick_json(q.duration()),
         "tracks": tracks,
         "captionTracks": captions,
         "markers": q.markers.iter().map(|m| json!({
             "id": typed("marker", m.id.0),
-            "start": seconds(m.start),
-            "duration": seconds(m.duration),
+            "start": tick_json(m.start),
+            "duration": tick_json(m.duration),
             "name": m.name,
             "comment": m.comment,
             "color": m.color.word(),
@@ -113,8 +113,8 @@ fn track_json(t: &Track, label: String) -> Value {
             if let Some(to) = x.to {
                 transition.insert("to".into(), typed("clip", to.0));
             }
-            transition.insert("start".into(), seconds(x.start));
-            transition.insert("duration".into(), seconds(x.duration));
+            transition.insert("start".into(), tick_json(x.start));
+            transition.insert("duration".into(), tick_json(x.duration));
             transition.insert("align".into(), json!(align_word(x.align)));
             transition.insert("reverse".into(), json!(x.reverse));
             for (id, param) in &x.effect.params {
@@ -146,9 +146,9 @@ fn clip_json(it: &TrackItem) -> Value {
     let mut out = json!({
         "id": typed("clip", it.id.0),
         "name": it.name,
-        "start": seconds(it.start),
-        "duration": seconds(it.duration),
-        "sourceIn": seconds(it.source_in),
+        "start": tick_json(it.start),
+        "duration": tick_json(it.duration),
+        "sourceIn": tick_json(it.source_in),
         "speed": it.speed,
         "reverse": it.reverse,
         "enabled": it.enabled,
