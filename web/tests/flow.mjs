@@ -191,7 +191,8 @@ async function waitForEngine(on, predicate, { history = false, queries = [], tim
           // The person's history (the History panel's read): an agent's history.list answers the
           // agent's own steps (KitModel 1.1 M12a), and the flow's edits are the person's.
           const history = withHistory ? await document.querySelector('#kit')?.contentWindow?.filmPreview?.history?.() ?? await window.filmPreview?.history?.() : undefined
-          const completed = reads.length ? (await connection.ai.run(reads, false)).completed : []
+          // The reads are the editor's commands (closed to an agent): the host runs them (`origin: "system"`).
+          const completed = reads.length ? (await connection.ai.run(reads, false, { origin: 'system' })).completed : []
           const results = Object.fromEntries(completed.map((each) => [each.command, each.result]))
           return { ...state, ...(withHistory ? { history } : {}), results }
         },
@@ -257,9 +258,17 @@ const details = async () => (await inspect()).details
 // a panel's body needs an id of its own, not its panel's.
 const kitFrame = () => page.frames().find((candidate) => candidate.url().includes('index.html'))
 // The person's undo history (the History panel's read) and the person's Undo (the editor's button):
-// an agent's history.list and edit.undo work on the agent's own steps only (KitModel 1.1 M12a,
-// KitAgent A7), and the flow's edits are the person's.
-const agentHistory = async () => (await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'history.list', params: {} }], false))).completed[0].result?.undo ?? []
+// an agent's edit.undo works on the agent's own steps only (KitModel 1.1 M12a, KitAgent A7), and
+// the flow's edits are the person's. `history.list` is the editor's (closed to an agent): the
+// agent's steps are what the host records of them, each change the editor reports `by: 'agent'`.
+const agentChanges = () => page.evaluate(() => window.devHost.changes.filter((change) => change?.by === 'agent').length)
+/** The agent's own undoable steps an `ai/run` answer made (+) or took back (-), as its results say. */
+const agentStepsOf = (run) =>
+  (run?.completed ?? []).reduce((steps, { command, changed, result }) => {
+    if (command === 'edit.undo') return steps - (result?.undone ? 1 : 0)
+    if (command === 'edit.redo') return steps + (result?.redone ? 1 : 0)
+    return steps + (changed ? 1 : 0)
+  }, 0)
 const personHistory = async () => (await kitFrame().evaluate(() => window.filmPreview.history()))?.undo ?? []
 /**
  * Whose step is the latest undoable one: the flow edits as the person (keys, clicks, dialogs,
@@ -273,16 +282,22 @@ const personNow = async () => JSON.stringify(await personHistory().catch(() => [
 /** Runs `steps` as the agent (`ai/run`), noting the agent steps it makes or takes back. */
 const agentRun = async (steps) => {
   const person = await personNow()
-  const before = (await agentHistory().catch(() => [])).length
+  let run = null
   try {
-    return await page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+    run = await page.evaluate(async (list) => window.devHost.connection().ai.run(list, false), steps)
+    return run
   } finally {
-    const made = (await agentHistory().catch(() => [])).length - before
+    const made = agentStepsOf(run)
     const kept = agentNewest && agentNewest.person === person ? agentNewest.steps : 0
     const steps = kept + made
     agentNewest = steps > 0 ? { steps, person: await personNow() } : null
   }
 }
+/**
+ * Runs `steps` as the host's own change (`ai/run` with `origin: "system"`): another program's edit of
+ * the open document with the editor's commands, which an agent may no longer run (`agent.editorOnly`).
+ */
+const hostRun = (steps) => page.evaluate(async (list) => window.devHost.connection().ai.run(list, false, { origin: 'system' }), steps)
 /**
  * Runs `steps` (`{ command, params }`) one after another as the person, through the editor's own
  * `run` as a menu or a key runs a command (development builds' `filmPreview.run`), on the editor of
@@ -1410,7 +1425,17 @@ try {
     return name ? { name, size: window.devHost.files.get(name).bytes.byteLength } : null
   })
   step('exports an MP4 next to the project', movie && movie.size > 1000, JSON.stringify(movie))
-  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'playhead.set', params: { time: { seconds: 0 } } }, { command: 'sequence.addEdit', params: { time: 127008000000 } }], false))
+  // The agent cuts V1 and A1 a quarter into the first clip with its own timeline.razor, naming
+  // each track and the time as its read gives them (`details.sequences`): playhead.set and
+  // sequence.addEdit are the editor's.
+  const cutAt = await (async () => {
+    const read = await details()
+    const shown = read.sequences.find((sequence) => sequence.id === `sequence:${read.project.activeSequence}`)
+    const v1 = shown.tracks.find((track) => track.label === 'V1')
+    const a1 = shown.tracks.find((track) => track.label === 'A1')
+    return { v1: v1.id, a1: a1.id, time: v1.clips[0].start + v1.clips[0].duration / 4 }
+  })()
+  const run = await page.evaluate(async ({ v1, a1, time }) => window.devHost.connection().ai.run([{ command: 'timeline.razor', params: { id: v1, time } }, { command: 'timeline.razor', params: { id: a1, time } }], false), cutAt)
   await until(async () => (await page.evaluate(() => window.devHost.changes.at(-1)?.by)) === 'agent')
   step('the agent edits the live project', run.completed.some((item) => item.changed) && (await page.evaluate(() => window.devHost.changes.at(-1).by)) === 'agent')
   await kit.getByTestId('film-save').click()
@@ -2250,10 +2275,14 @@ try {
         }
         const dragged = await until(async () => (await overlay.getAttribute('data-layer-drag')) != null, 30)
         const agentAt = [before.position[0], before.position[1] + 30]
-        // The agent's step is in the agent's own history (KitModel 1.1 M12a), not the person's.
-        const agentSteps = async () => (await agentRun([{ command: 'history.list', params: {} }])).completed[0].result?.undo?.length ?? -1
+        // The agent's step is in the agent's own history (KitModel 1.1 M12a), not the person's: the
+        // host records it as the agent's change. The agent writes the title's layers back as its
+        // read gives them (`details.sequences`), the hiding paragraph moved: its graphics.set.
+        const agentSteps = agentChanges
         const agentFrom = await agentSteps()
-        await agentRun([{ command: 'graphics.set', params: { clip: text.clip, layer: madeHiding.layer, props: { position: agentAt } } }])
+        const agentLayers = (await details()).sequences.flatMap((sequence) => sequence.tracks.flatMap((track) => track.clips ?? [])).find((clip) => clip.id === `clip:${text.clip}`).layers
+        const hidingLayer = agentLayers.findIndex((layer) => JSON.stringify(layer).includes('Words that a small box cannot hold at all'))
+        await agentRun([{ command: 'graphics.set', params: { id: `clip:${text.clip}`, layers: agentLayers.map((layer, index) => (index === hidingLayer ? { ...layer, position: agentAt } : layer)) } }])
         await until(async () => (await agentSteps()) === agentFrom + 1)
         await page.mouse.up()
         await page.keyboard.up('ControlOrMeta')
@@ -4761,10 +4790,10 @@ try {
       // The panel reads its view again after OK, which makes no revision.
       const metadataShown = await until(async () => (await header('mediaDuration').count()) === 0 && (await header('mediaEnd').count()) === 1, 60)
       step('Metadata Display\'s OK hides Media Duration as previewed (no history step: a preference), and the List view drops it at once', metadataOk.ok && metadataShown, JSON.stringify({ ...metadataOk, metadataShown }))
-      // An agent's project.columns.set brings it back, and the panel draws it without a new revision.
-      await agentRun([{ command: 'project.columns.set', params: { columns: columnsBefore } }])
+      // Another's project.columns.set (the host's; the command is the editor's) brings it back, and the panel draws it without a new revision.
+      await hostRun([{ command: 'project.columns.set', params: { columns: columnsBefore } }])
       const agentShown = await until(async () => (await header('mediaDuration').count()) === 1, 60)
-      step("an agent's project.columns.set redraws the List view at once (no revision)", agentShown, JSON.stringify({ agentShown, columnsBefore }))
+      step("another's project.columns.set redraws the List view at once (no revision)", agentShown, JSON.stringify({ agentShown, columnsBefore }))
 
       // In the Icon view no column is drawn: the strip lists the columns Metadata Display shows.
       await panelMenu('film-project-menu-view-icon')
@@ -4861,8 +4890,8 @@ try {
         await openManage()
         await kit.getByTestId('film-dialog-presets-overwrite').click()
         const queued = await until(async () => pattern(ztRaw('viewPreset.overwrites'), { slot: '\\d+', name: '.*', view: '.*' }).test((await kit.getByTestId('film-preview-view').textContent({ timeout: 300 }).catch(() => '')) ?? ''), 60)
-        // Another: the agent (the person's own commands wait while their dialog is open).
-        await agentRun([{ command: 'project.viewPreset.rename', params: { slot: mineSlot, name: 'Theirs' } }])
+        // Another: the host (the person's own commands wait while their dialog is open; the command is the editor's).
+        await hostRun([{ command: 'project.viewPreset.rename', params: { slot: mineSlot, name: 'Theirs' } }])
         const slot = kit.getByTestId(`film-dialog-presets-slot-${mineSlot}`)
         const followed = await until(async () => /Theirs/.test((await slot.textContent()) ?? '') && (await kit.getByTestId('film-dialog-presets-pending').count()) === 0, 60)
         const notice = await kit.getByTestId('film-dialog-notice').textContent({ timeout: 1000 }).catch(() => null)
@@ -5613,9 +5642,10 @@ try {
 
     // The agent's ai/run runs a dialog's command at once, with no dialog and no preview.
     // Its step is in the agent's own history, and only the agent's undo takes it back (KitModel 1.1 M12a).
-    const agentFrom = (await agentHistory()).length
-    await agentRun([{ command: 'timeline.select', params: { clips: [A.clip] } }, { command: 'clip.speedDuration', params: {} }])
-    const agentRan = (await until(async () => (await agentHistory()).length > agentFrom, 100)) ? true : null
+    // Speed/Duration's dialog command is the editor's: the agent's own clip.set sets the speed.
+    const agentFrom = await agentChanges()
+    const agentSpeed = await agentRun([{ command: 'clip.set', params: { ids: [`clip:${A.clip}`], speed: 0.5 } }])
+    const agentRan = agentStepsOf(agentSpeed) === 1 && (await until(async () => (await agentChanges()) > agentFrom, 100)) ? true : null
     await paintFrames()
     const agentDialog = await dialogShown()
     const agentPreview = (await previewState()).open
@@ -6043,7 +6073,13 @@ try {
     step('with no Tools frame on screen, a denied active tool gives way to the first allowed one', razor && noTools && movedOff, JSON.stringify({ razor, noTools, movedOff }))
     // The status bar stays one line at 1100×700 with the hint, the summary, Unsaved changes, and
     // Edited by the agent: the hint gives way, cut with an ellipsis (upstream draws one line).
-    await page3.evaluate(async () => window.devHost.connection().ai.run([{ command: 'marker.add', params: {} }], false))
+    await page3.evaluate(async () => {
+      // The agent's marker.add names its sequence and its start, as its read gives them.
+      const connection = window.devHost.connection()
+      const read = (await connection.ai.inspect()).details
+      const sequence = read.sequences.find((each) => each.id === `sequence:${read.project.activeSequence}`)
+      return connection.ai.run([{ command: 'marker.add', params: { sequence: sequence.id, start: 0 } }], false)
+    })
     await kit3.getByTestId('film-unsaved').waitFor({ timeout: 5000 }).catch(() => undefined)
     await kit3.locator('.kui-agent-edited').waitFor({ timeout: 5000 }).catch(() => undefined)
     const statusLine = await kit3.locator('.kui-status-bar').evaluate((bar) => {
@@ -6305,8 +6341,9 @@ try {
     const everyPanel = manifest.panels.filter((panel) => WEB_PANEL_IDS.has(panel.id) && !panel.compact).map((panel) => panel.id)
     step('every panel the editor draws is shown once, from All Panels or Window, its controls checked for declared ids', everyPanel.every((panel) => shownPanels.includes(panel)), JSON.stringify({ shown: shownPanels.length, missing: everyPanel.filter((panel) => !shownPanels.includes(panel)) }))
   }
-  // The document replaced while a dialog previews (an agent's file.newProject; last, as it ends
-  // this document): the preview ends and the dialog closes, since what it was drafted for is gone.
+  // The document replaced while a dialog previews (the host's file.newProject, the editor's command
+  // an agent may not run; last, as it ends this document): the preview ends and the dialog closes,
+  // since what it was drafted for is gone.
   {
     const first = (await details()).sequence.video.flatMap((track) => track.items ?? [])[0]
     await personRun([{ command: 'timeline.select', params: { clips: [first.clip] } }])
@@ -6316,7 +6353,7 @@ try {
     await kit.getByTestId('film-cmd-clip.speedDuration').click()
     await kit.getByTestId('film-dialog').waitFor({ timeout: 10000 })
     const opened = await previewOpened(serialFrom)
-    await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'file.newProject', params: {} }], false))
+    await hostRun([{ command: 'file.newProject', params: {} }])
     const closed = await until(async () => (await dialogShown()) === 0 && !(await previewState()).open && (await previewGhosts()) === 0, 60)
     step('a document replaced while a dialog previews (file.newProject) ends the preview and closes the dialog', opened && closed, JSON.stringify({ opened, closed, state: await previewState() }))
   }

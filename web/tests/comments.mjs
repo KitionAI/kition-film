@@ -100,8 +100,8 @@ try {
   step('pressing a pin goes to its clip', await until(async () => (await selected()).includes(10)))
   step('comments are no markers', JSON.stringify((await inspect()).sequence.markers ?? []) === markersBefore)
 
-  // Deleted: the pin goes.
-  await ai([{ command: 'comment.delete', params: { id: thread.id } }])
+  // Deleted by the person (comment.delete is the person's, closed to an agent): the pin goes.
+  await page.frames().find((frame) => frame.url().includes('index.html')).evaluate((id) => window.filmPreview.run('comment.delete', { id }), thread.id)
   step('a thread deleted takes its pin away', await until(async () => (await pin().count()) === 0))
   ;[thread] = await threads()
   step('the other stays', thread?.id === atTime.id)

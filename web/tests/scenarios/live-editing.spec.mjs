@@ -51,7 +51,8 @@ for (const scheme of ['light', 'dark']) {
   test('film.collab.live peer colours and clean output in ' + scheme, async ({ film, page }) => {
     await film.open(room + '&scheme=' + scheme)
     const { first, second, track, sequence } = await titles(film)
-    const render = async () => (await film.agent('file.render', { target: { sequence, time: 0 }, maxSize: 128 })).png
+    // The agent's file.render names the sequence by its typed id (`target.id`).
+    const render = async () => (await film.agent('file.render', { target: { id: `sequence:${sequence}`, time: 0 }, maxSize: 128 })).png
     const exported = await render()
     expect(exported).toMatch(/^iVBORw0KGgo/)
     await film.command('timeline.select', { clips: [first] })

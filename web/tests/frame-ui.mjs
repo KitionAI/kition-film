@@ -143,7 +143,12 @@ try {
   // F-UI7: an edit saves itself; the top bar says Saved again and offers no Save button.
   const version = () => page.evaluate(() => window.devHost.files.get('films/Sample.kfilm')?.version ?? 0)
   const before = await version()
-  await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'marker.add', params: { name: 'Saved by itself' } }], false))
+  await page.evaluate(async () => {
+    // The agent's marker.add names its sequence and its start.
+    const connection = window.devHost.connection()
+    const read = (await connection.ai.inspect()).details
+    return connection.ai.run([{ command: 'marker.add', params: { sequence: `sequence:${read.project.activeSequence}`, start: 0, name: 'Saved by itself' } }], false)
+  })
   step('an edit saves without Save', await until(async () => (await version()) > before, 100), `version ${before} → ${await version()}`)
   step('and the top bar says Saved', await until(async () => (await kit.getByTestId('film-save-state').getAttribute('data-state')) === 'saved', 60))
   step('no Save button left', await until(async () => (await kit.getByTestId('film-save').count()) === 0, 60))

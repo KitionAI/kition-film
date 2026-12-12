@@ -9,8 +9,9 @@ for (const interruption of ['replacement project', 'permissions', 'newer dialog'
     const gate = await holdWorkerReply(film, 'previewEnd')
     await film.kit.getByTestId('film-dialog-ok').click()
     await gate.wait()
-    // The person's dialog holds the document (a preview ending): the agent replaces the project.
-    if (interruption === 'replacement project') await film.agent('file.newProject', { name: 'Replacement stays empty' })
+    // The person's dialog holds the document (a preview ending): the host replaces the project
+    // (file.newProject is the editor's command, which an agent may not run).
+    if (interruption === 'replacement project') await film.host('file.newProject', { name: 'Replacement stays empty' })
     else if (interruption === 'permissions') {
       await film.configure({ disable: ['command:sequence.new'] })
       await film.configure({ disable: [] })

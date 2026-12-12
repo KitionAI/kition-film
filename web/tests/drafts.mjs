@@ -76,7 +76,12 @@ try {
   // (a) The person adds a marker; the agent's draft adds one of its own and is compared.
   await addMarker(0.5)
   const first = await markers()
-  await inDraft([{ command: 'playhead.set', params: { time: Math.round(1 * T) } }, { command: 'marker.add', params: { name: 'From the draft' } }])
+  // The agent's marker.add names its sequence and start (playhead.set is the editor's command).
+  const sequence = await page.evaluate(async () => {
+    const read = (await window.devHost.connection().ai.inspect()).details
+    return `sequence:${read.project.activeSequence}`
+  })
+  await inDraft([{ command: 'marker.add', params: { sequence, start: 0, name: 'From the draft' } }])
   const comparison = await page.evaluate(async () => window.devHost.connection().draft.compare())
   assert.ok(comparison.summary.created.length >= 1, `the comparison lists the draft's marker: ${JSON.stringify(comparison.summary)}`)
   assert.deepEqual(await markers(), first, 'comparing changes nothing in the document')
