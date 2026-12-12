@@ -50,7 +50,7 @@ const until = async (check, ms = 10_000) => {
 }
 try {
   const address = `http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=zh-CN`
-  const inspected = async () => (await page.evaluate(() => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details.sequence
+  const inspected = async () => (await page.evaluate(() => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())).details.sequence
   /**
    * Home and Right tapped `taps` times without waiting between presses, while the host polls
    * `ai.inspect()` as fast as it answers (as an agent's reads do): the engine's playhead ends

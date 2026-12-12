@@ -30,7 +30,7 @@ const until = async (check, tries = 100) => {
 const kit = page.frameLocator('#kit')
 const ai = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), steps)
 const inspect = async () => {
-  const answer = await page.evaluate(async () => document.querySelector('#kit').contentWindow.filmPreview.inspected())
+  const answer = await page.evaluate(async () => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())
   return answer.details ?? answer
 }
 const threads = async () => (await ai([{ command: 'comment.list', params: {} }])).completed[0].result.threads

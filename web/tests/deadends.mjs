@@ -40,7 +40,7 @@ try {
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90_000 })
   const kit = page.frameLocator('#kit')
   await kit.getByTestId('film-clip-10').waitFor({ timeout: 60_000 })
-  const details = async () => (await page.evaluate(() => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details
+  const details = async () => (await page.evaluate(() => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())).details
   const v1 = async () => {
     const q = (await details()).sequence
     const frame = (254_016_000_000 * q.settings.frameRate.den) / q.settings.frameRate.num

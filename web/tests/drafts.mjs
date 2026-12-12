@@ -32,7 +32,7 @@ const T = 254_016_000_000 // ticks per second
 const editor = () => page.frames().find((candidate) => candidate.url().includes('index.html'))
 /** The open sequence's markers as the editor's inspect answer lists them: `name@start`, by time. */
 const markers = async () => {
-  const details = (await page.evaluate(async () => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details
+  const details = (await page.evaluate(async () => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())).details
   return (details.sequence?.markers ?? []).map((marker) => `${marker.name}@${marker.start}`).sort()
 }
 const named = async (name) => (await markers()).some((each) => each.startsWith(`${name}@`))
@@ -78,7 +78,7 @@ try {
   const first = await markers()
   // The agent's marker.add names its sequence and start (playhead.set is the editor's command).
   const sequence = await page.evaluate(async () => {
-    const read = (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details
+    const read = (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details
     return `sequence:${read.project.activeSequence}`
   })
   await inDraft([{ command: 'marker.add', params: { sequence, start: 0, name: 'From the draft' } }])

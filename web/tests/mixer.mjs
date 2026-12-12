@@ -48,7 +48,7 @@ try {
     return value.strips.find((each) => each.ref === ref)
   }
   const undoSteps = async () => (await frame.evaluate(() => window.filmPreview.history()))?.undo?.length ?? 0
-  const sequence = async () => (await page.evaluate(() => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details.sequence
+  const sequence = async () => (await page.evaluate(() => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())).details.sequence
 
   // ---- D1: Window ▸ Audio Track Mixer.
   await kit.getByTestId('film-menu-Window').click()

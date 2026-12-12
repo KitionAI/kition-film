@@ -89,7 +89,7 @@ try {
     await kit.getByTestId('film-file-export-more').click()
   }
   const frame = page.frames().find((candidate) => candidate.url().includes('index.html'))
-  const details = async () => (await page.evaluate(() => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details
+  const details = async () => (await page.evaluate(() => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())).details
   const sequence = async () => (await details()).sequence
   const projectNames = async () => {
     const names = []

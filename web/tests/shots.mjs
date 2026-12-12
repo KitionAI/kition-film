@@ -46,7 +46,7 @@ async function monitorsOpen(page, kit) {
   await timelineProject(page, kit)
   await page.evaluate(async () => {
     const find = (node) => (node?.name?.includes('bars') && node.item != null ? node.item : (node?.children ?? []).map(find).find((id) => id != null))
-    const item = find((await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details.project?.root)
+    const item = find((await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.project?.root)
     await window.devHost.connection().ai.run(
       [
         { command: 'source.open', params: { item } },
@@ -62,7 +62,7 @@ async function monitorsOpen(page, kit) {
 
 /** The page point at fractions (`fx`, `fy`) of the Program picture, from the canvas's view. */
 async function picturePoint(page, kit, fx, fy) {
-  const { width, height } = (await page.evaluate(async () => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details.sequence.settings
+  const { width, height } = (await page.evaluate(async () => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())).details.sequence.settings
   const [zoom, x, y] = ((await kit.getByTestId('film-program').getAttribute('data-view')) ?? '').split(' ').map(Number)
   const region = await kit.locator('[data-testid="film-program"] canvas').first().boundingBox()
   return [region.x + (width * fx - x) * zoom, region.y + (height * fy - y) * zoom]
@@ -76,7 +76,7 @@ async function projectShown(page, kit) {
   await page.evaluate(async () => {
     const run = (list) => window.devHost.connection().ai.run(list, false)
     await run([{ command: 'bin.add', params: { name: 'Selects' } }, { command: 'item.newBarsAndTone', params: {} }])
-    const root = (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details.project.root
+    const root = (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.project.root
     const bin = root.children.find((child) => child.children && child.name === 'Selects')
     const bars = root.children.find((child) => child.item != null && child.name?.includes('bars'))
     if (bin && bars) await run([{ command: 'edit.duplicate', params: {} }, { command: 'project.moveToBin', params: { items: [bars.item], bin: bin.id } }])
@@ -121,7 +121,7 @@ async function effectControlsShown(page, kit) {
   await timelineProject(page, kit)
   await page.evaluate(async () => {
     const run = (list) => window.devHost.connection().ai.run(list, false)
-    const details = (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details
+    const details = (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details
     const clip = details.sequence.video.flatMap((track) => track.items ?? []).find((item) => item.clip === 10)
     const at = (fraction) => Math.round(clip.start + clip.duration * fraction)
     await run([
@@ -146,7 +146,7 @@ async function effectControlsShown(page, kit) {
 async function clipDialogSetup(page, { copy }) {
   await page.evaluate(async (copying) => {
     const run = (list) => window.devHost.connection().ai.run(list, false)
-    const details = (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details
+    const details = (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details
     const clips = (details.sequence.video[0].items ?? []).sort((a, b) => a.start - b.start)
     const target = clips.find((clip) => clip.clip !== 10) ?? clips[0]
     const steps = copying
@@ -592,7 +592,7 @@ const STATES = [
       await monitorsOpen(page, kit)
       await page.evaluate(async () => {
         const run = (list) => window.devHost.connection().ai.run(list, false)
-        const { width, height } = (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details.sequence.settings
+        const { width, height } = (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.sequence.settings
         const k = height / 1080
         const made = (await run([{ command: 'graphics.newText', params: { text: 'Title', position: [width * 0.15, height * 0.35], fontSize: Math.round(140 * k) } }])).completed[0].result
         await run([
@@ -609,7 +609,7 @@ const STATES = [
     show: async (page, kit) => {
       await monitorsOpen(page, kit)
       await page.evaluate(async () => {
-        const { width, height } = (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details.sequence.settings
+        const { width, height } = (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.sequence.settings
         await window.devHost.connection().ai.run([{ command: 'graphics.newShape', params: { shape: 'rectangle', frame: { x: width * 0.45 - width * 0.125, y: height * 0.4 - height * 0.125, width: width * 0.25, height: height * 0.25 } } }], false)
       })
       const corner = kit.locator('[data-kit-ui-id="control:program.layer.handle"][data-handle="2"]')
@@ -930,7 +930,7 @@ const STATES = [
     name: 'dialog-synchronize',
     setup: async (page, kit) => {
       await timelineProject(page, kit)
-      const clips = await page.evaluate(async () => (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details.sequence.video.map((track) => (track.items ?? [])[0]?.clip))
+      const clips = await page.evaluate(async () => (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.sequence.video.map((track) => (track.items ?? [])[0]?.clip))
       await run(page, [{ command: 'timeline.select', params: { clips: clips.filter((each) => each != null).slice(0, 2), linked: false } }])
     },
     dialog: 'clip.synchronize',
@@ -1147,7 +1147,7 @@ const STATES = [
       await timelineProject(page, kit)
       const items = await page.evaluate(async () => {
         const all = (node) => [...(node?.item != null ? [node] : []), ...(node?.children ?? []).flatMap(all)]
-        return all((await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details.project.root).filter((each) => each.kind !== 'sequence').map((each) => each.item)
+        return all((await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.project.root).filter((each) => each.kind !== 'sequence').map((each) => each.item)
       })
       const tone = (await run(page, [{ command: 'item.newOfflineFile', params: { name: 'Room Tone', video: false, audio: true, duration: { seconds: 3 } } }])).completed[0].result?.item
       await run(page, [{ command: 'project.select', params: { items: [...items.slice(0, 1), tone] } }, { command: 'playhead.set', params: { time: { seconds: 1 } } }])
@@ -1170,7 +1170,7 @@ const STATES = [
       await timelineProject(page, kit)
       const leader = (await run(page, [{ command: 'item.newCountingLeader', params: {} }])).completed[0].result?.item
       await run(page, [{ command: 'timeline.place', params: { item: leader, track: 'V3', time: { seconds: 0 } } }])
-      const clip = await page.evaluate(async (item) => (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details.sequence.video.flatMap((track) => track.items ?? []).find((each) => each.item === item)?.clip, leader)
+      const clip = await page.evaluate(async (item) => (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.sequence.video.flatMap((track) => track.items ?? []).find((each) => each.item === item)?.clip, leader)
       await run(page, [{ command: 'timeline.select', params: { clips: [clip] } }, { command: 'source.open', params: { item: leader } }])
       await fromMenu(page, kit, 'clip.sceneEditDetection')
       await kit.getByTestId('film-dialog-sceneDetect').waitFor({ timeout: 10000 })

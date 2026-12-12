@@ -47,7 +47,7 @@ try {
   const kit = page.frameLocator('#kit')
   await kit.getByTestId('film-clip-10').waitFor({ timeout: 60_000 })
   const frame = page.frames().find((candidate) => candidate.url().includes('index.html'))
-  const sequence = async () => (await page.evaluate(() => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details.sequence
+  const sequence = async () => (await page.evaluate(() => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())).details.sequence
   const v1 = async () => (await sequence()).video[0]
   const a1 = async () => (await sequence()).audio[0]
   const undoSteps = async () => (await frame.evaluate(() => window.filmPreview.history()))?.undo?.length ?? 0

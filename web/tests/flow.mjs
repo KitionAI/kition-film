@@ -187,7 +187,7 @@ async function waitForEngine(on, predicate, { history = false, queries = [], tim
       last = await on.evaluate(
         async ([withHistory, reads]) => {
           const connection = window.devHost.connection()
-          const state = await document.querySelector('#kit').contentWindow.filmPreview.inspected()
+          const state = await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()
           // The person's history (the History panel's read): an agent's history.list answers the
           // agent's own steps (KitModel 1.1 M12a), and the flow's edits are the person's.
           const history = withHistory ? await document.querySelector('#kit')?.contentWindow?.filmPreview?.history?.() ?? await window.filmPreview?.history?.() : undefined
@@ -251,7 +251,7 @@ const playheadSettled = (on = page, { source = false } = {}) => {
     source ? { queries: [{ command: 'source.inspect', params: {} }] } : {},
   )
 }
-const inspect = () => page.evaluate(async () => document.querySelector('#kit').contentWindow.filmPreview.inspected())
+const inspect = () => page.evaluate(async () => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())
 const details = async () => (await inspect()).details
 // Every control the editor draws carries a declared Kit UI id (`web/src/filmUi.ts`): call
 // `checkIds()` after showing each panel; the last step reports what it found. Strict: a control in
@@ -659,7 +659,7 @@ try {
   step('L twice plays faster than L once', twice > once * 1.4, `${once.toFixed(2)} s at 1x, ${twice.toFixed(2)} s at 2x after 600 ms`)
   const bars = await page.evaluate(async () => {
     const find = (node) => (node?.name?.includes('bars') && node.item != null ? node.item : (node?.children ?? []).map(find).find((id) => id != null))
-    return find((await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details.project?.root)
+    return find((await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.project?.root)
   })
   await personRun([{ command: 'source.open', params: { item: bars } }])
   await kit.getByTestId('film-source').waitFor({ timeout: 10000 })
@@ -2423,7 +2423,7 @@ try {
     const all = [...(await seq()).video, ...(await seq()).audio].flatMap((track) => (track.items ?? []).map((item) => item.clip))
     const media = await page.evaluate(async () => {
       const find = (node) => (node?.name?.includes('bars') && node.item != null ? node : (node?.children ?? []).map(find).find(Boolean))
-      return find((await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details.project?.root)
+      return find((await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.project?.root)
     })
     const rate = (await seq()).settings.frameRate
     const frameTicks = (T * rate.den) / rate.num
@@ -6076,7 +6076,7 @@ try {
     await page3.evaluate(async () => {
       // The agent's marker.add names its sequence and its start, as its read gives them.
       const connection = window.devHost.connection()
-      const read = (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details
+      const read = (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details
       const sequence = read.sequences.find((each) => each.id === `sequence:${read.project.activeSequence}`)
       return connection.ai.run([{ command: 'marker.add', params: { sequence: sequence.id, start: 0 } }], false)
     })
@@ -6110,7 +6110,7 @@ try {
     const kit4 = page4.frameLocator('#kit')
     await kit4.getByTestId('film-program').waitFor({ timeout: 10000 })
     await waitForEngine(page4, (state) => state.details?.sequence != null, { timeout: 30000 })
-    const details4 = async () => (await page4.evaluate(async () => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details
+    const details4 = async () => (await page4.evaluate(async () => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())).details
     const scale4 = () => kit4.getByTestId('film-program').getAttribute('data-render-scale')
     await until(async () => (await scale4()) != null)
     const pausedScale = await scale4()
