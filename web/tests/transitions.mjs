@@ -33,7 +33,7 @@ try {
   const kit = page.frameLocator('#kit')
   await kit.getByTestId('film-clip-10').waitFor({ timeout: 60_000 })
   const frame = page.frames().find((candidate) => candidate.url().includes('index.html'))
-  const sequence = async () => (await page.evaluate(() => window.devHost.connection().ai.inspect())).details.sequence
+  const sequence = async () => (await page.evaluate(() => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details.sequence
   const v1 = async () => (await sequence()).video[0]
   const undoSteps = async () => (await frame.evaluate(() => window.filmPreview.history()))?.undo?.length ?? 0
   const message = async () => ((await kit.getByTestId('film-message').textContent({ timeout: 300 }).catch(() => '')) ?? '').trim()

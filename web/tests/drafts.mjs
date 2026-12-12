@@ -32,7 +32,7 @@ const T = 254_016_000_000 // ticks per second
 const editor = () => page.frames().find((candidate) => candidate.url().includes('index.html'))
 /** The open sequence's markers as the editor's inspect answer lists them: `name@start`, by time. */
 const markers = async () => {
-  const details = (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+  const details = (await page.evaluate(async () => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details
   return (details.sequence?.markers ?? []).map((marker) => `${marker.name}@${marker.start}`).sort()
 }
 const named = async (name) => (await markers()).some((each) => each.startsWith(`${name}@`))
@@ -78,7 +78,7 @@ try {
   const first = await markers()
   // The agent's marker.add names its sequence and start (playhead.set is the editor's command).
   const sequence = await page.evaluate(async () => {
-    const read = (await window.devHost.connection().ai.inspect()).details
+    const read = (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details
     return `sequence:${read.project.activeSequence}`
   })
   await inDraft([{ command: 'marker.add', params: { sequence, start: 0, name: 'From the draft' } }])

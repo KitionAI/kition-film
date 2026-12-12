@@ -752,6 +752,26 @@ impl KitDocument for FilmDocument {
         commands
     }
 
+    /// The document as an agent reads it through the person's editor (`ai/inspect`): what the
+    /// headless `kition-film` serves it, [`inspect_session`] without the session's bookkeeping and
+    /// the editor's state ([`EDITOR_STATE`]: the open sequence, the playheads, the project tree as
+    /// the editor draws it), so the agent reads the project as `items` and `sequences`.
+    fn agent_inspect(&self) -> Result<Value, String> {
+        Ok(kition_kit::document_content(inspect_session(&self.session), EDITOR_STATE))
+    }
+
+    /// The commands an agent is offered through the person's editor (`ai/commands`): the agent's set
+    /// with its descriptions and parameters ([`agent_commands`]) and the editor's commands it shares
+    /// ([`agent::AGENT_SHARED`]), as the headless `kition-film` lists them; never the editor's own
+    /// (`agent.editorOnly`). Its steps arrive as `executeAs` with an agent origin and run in the
+    /// agent's face there ([`FilmDocument::execute_as`]), on the document and on a draft alike.
+    fn agent_commands(&self) -> Vec<KitCommand> {
+        let mut commands = self.engine_commands();
+        agent_commands(&mut commands);
+        commands.retain(|command| agent::find(&command.id).is_some() || agent::AGENT_SHARED.contains(&command.id.as_str()));
+        commands
+    }
+
     /// The commands that cannot run now, without building the full list and its schemas: what
     /// Kition asks after every change for menu and shortcut states. A command of the agent's set
     /// can always be called where it is listed ([`serve_agents`]); its own checks refuse it.

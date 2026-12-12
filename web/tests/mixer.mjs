@@ -48,7 +48,7 @@ try {
     return value.strips.find((each) => each.ref === ref)
   }
   const undoSteps = async () => (await frame.evaluate(() => window.filmPreview.history()))?.undo?.length ?? 0
-  const sequence = async () => (await page.evaluate(() => window.devHost.connection().ai.inspect())).details.sequence
+  const sequence = async () => (await page.evaluate(() => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details.sequence
 
   // ---- D1: Window ▸ Audio Track Mixer.
   await kit.getByTestId('film-menu-Window').click()

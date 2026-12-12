@@ -50,7 +50,7 @@ const until = async (check, ms = 10_000) => {
 }
 try {
   const address = `http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=zh-CN`
-  const inspected = async () => (await page.evaluate(() => window.devHost.connection().ai.inspect())).details.sequence
+  const inspected = async () => (await page.evaluate(() => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details.sequence
   /**
    * Home and Right tapped `taps` times without waiting between presses, while the host polls
    * `ai.inspect()` as fast as it answers (as an agent's reads do): the engine's playhead ends
@@ -61,7 +61,8 @@ try {
     await kit.locator('.kui-app').focus()
     let polling = true
     const poll = (async () => {
-      while (polling) await inspected().catch(() => null)
+      // The agent's reads (`ai/inspect`, its face); the steps read the editor's (`inspected`).
+      while (polling) await page.evaluate(() => window.devHost.connection().ai.inspect()).catch(() => null)
     })()
     await page.keyboard.press('Home')
     for (let i = 0; i < taps; i += 1) await page.keyboard.press('ArrowRight')

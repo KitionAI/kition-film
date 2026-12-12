@@ -29,7 +29,7 @@ try {
   // The picture: the open sequence's frame, in document pixels.
   let settings = null
   for (let attempt = 0; attempt < 100 && !settings; attempt += 1) {
-    settings = (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details?.sequence?.settings ?? null
+    settings = (await page.evaluate(async () => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details?.sequence?.settings ?? null
     if (!settings) await page.waitForTimeout(150)
   }
   const picture = { width: settings?.width ?? 0, height: settings?.height ?? 0 }

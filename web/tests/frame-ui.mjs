@@ -146,7 +146,7 @@ try {
   await page.evaluate(async () => {
     // The agent's marker.add names its sequence and its start.
     const connection = window.devHost.connection()
-    const read = (await connection.ai.inspect()).details
+    const read = (await document.querySelector('#kit').contentWindow.filmPreview.inspected()).details
     return connection.ai.run([{ command: 'marker.add', params: { sequence: `sequence:${read.project.activeSequence}`, start: 0, name: 'Saved by itself' } }], false)
   })
   step('an edit saves without Save', await until(async () => (await version()) > before, 100), `version ${before} → ${await version()}`)

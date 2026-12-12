@@ -1596,6 +1596,15 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         }
       },
       inspect: () => previewContext.preview.inspect(),
+      // The document as the person's editor reads it (the engine's `inspect()`: the open sequence,
+      // the playhead, numeric ids, ticks), in `ai/inspect`'s shape. The browser tests read the
+      // editor's state here: an agent's `ai/inspect` answers the agent's face (`agentInspect`).
+      inspected: () => {
+        const doc = docNow.current
+        if (!doc) return null
+        const { revision, dirty, canUndo, canRedo, inspected } = doc.info
+        return { revision, dirty, canUndo, canRedo, details: inspected }
+      },
       // Whether the Program monitor's last picture was exact (a scrub's may be approximate): tests/scrub.mjs.
       programExact: async () => (await docNow.current?.invoke('programFrameExact')) !== false,
       // What the open preview changed, read from the engine whatever its kinds (a picture-only

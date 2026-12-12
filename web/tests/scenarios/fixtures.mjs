@@ -35,7 +35,7 @@ export const test = base.extend({
         await this.kit.getByTestId('film-program-zoom').waitFor()
         await expect.poll(() => this.frame()?.evaluate(() => typeof window.filmPreview?.run === 'function')).toBe(true)
       },
-      inspect: () => page.evaluate(() => window.devHost.connection().ai.inspect()),
+      inspect: () => page.evaluate(() => document.querySelector('#kit').contentWindow.filmPreview.inspected()),
       async details() { return (await this.inspect()).details },
       // The scenarios set up and edit as the person, through the editor's own `run` (development
       // builds' `filmPreview.run`, as a menu or a key runs a command): an agent's `ai/run` acts in

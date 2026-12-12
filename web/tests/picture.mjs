@@ -39,7 +39,7 @@ try {
   await kit.getByTestId('film-clip-10').waitFor({ timeout: 60_000 })
   const frame = page.frames().find((candidate) => candidate.url().includes('index.html'))
   const person = (command, params = {}) => frame.evaluate(([c, p]) => window.filmPreview.run(c, p), [command, params])
-  const sequence = async () => (await page.evaluate(() => window.devHost.connection().ai.inspect())).details.sequence
+  const sequence = async () => (await page.evaluate(() => document.querySelector('#kit').contentWindow.filmPreview.inspected())).details.sequence
   const clipOf = async (id) => (await sequence()).video.flatMap((track) => track.items).find((item) => item.clip === id) ?? null
   const motion = async (id) => {
     const params = (await clipOf(id))?.effects.find((effect) => effect.effect === 'motion')?.params ?? {}
