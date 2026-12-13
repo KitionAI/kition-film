@@ -4,7 +4,7 @@
 
 | Path | Contents |
 |---|---|
-| `crates/` | The engine, in groups: `media/` (time base, bitstream reader, frames, media sources, the container and codec crates, and `codecs`, which joins them), `engine/` (`project`, `edit`, `engine`, `audio-dsp`, `captions`, `speech`, `scopes`), `render/` (the compositor, effects, transitions and audio mix), `formats/` (`format`, the `.kfilm` file; `export`, `interchange`, `cfb`), `support/` (`geom`, `color`, `text`, `testkit`) and `kdm/` (`kdm-model`) |
+| `crates/` | The engine, in groups: `media/` (time base, frames, media sources, the container and codec crates, and `codecs`, which joins them), `engine/` (`project`, `edit`, `engine`, `audio-dsp`, `captions`, `speech`, `scopes`), `render/` (the compositor, effects, transitions and audio mix), `formats/` (`format`, the `.kfilm` file; `export`, `interchange`, `cfb`), `support/` (`geom`, `color`, `text`, `testkit`) and `kdm/` (`kdm-model`) |
 | `bindings/` | `wasm`: `kition-film-kit`, the engine behind the Kition SDK's `KitDocument`, compiled to WebAssembly for the editor; `headless`: `kition-film`, the headless executable that Kition's agent drives |
 | `web/` | The editor (React, on `@kition/sdk/editor`); a host shows it in an iframe, and `web/dev.html` is a host for development |
 | `kit.json` | The kit manifest |
@@ -44,7 +44,8 @@ runs clippy, `cargo test --workspace`, `cargo xtask ci` and every `test:*` scrip
 change is done when the CI run of its commit is green and the commit is on `origin/main` (Kition's
 `scripts/kit-ci.sh` `push`, `wait`, `land`).
 
-The Rust engine pins the public SDK revision in `Cargo.toml`.
+The Rust engine pins its SDK dependencies in `Cargo.toml`. The shared `kition-media-*` codecs and
+containers use a separate revision of the same repository.
 
 Dev builds compile dependencies at `opt-level = 2` and workspace crates at `opt-level = 1` (the
 codec crates listed in `Cargo.toml` at 3). For codec speed, use `--release`.
@@ -206,7 +207,7 @@ stream is cut into blocks (there are tests for this).
    published container specs). Never copy GPL/LGPL code, and follow
    [Other vendors' products and code](#other-vendors-products-and-code) on reading other
    implementations. Name the spec edition in the crate README.
-2. Create `crates/media/<name>` as an L0 crate that depends only on `kition-film-bitstream` (plus
+2. Create `crates/media/<name>` as an L0 crate that depends only on `kition-media-bitstream` (plus
    `thiserror` and optional `rayon` behind a `threads` feature). Add `[lints] workspace = true`, add
    it to `[workspace.dependencies]`, and add it to `LAYERS` in `tools/xtask/src/main.rs`. It must build
    for wasm32.
@@ -219,7 +220,7 @@ stream is cut into blocks (there are tests for this).
    - containers: an `Opener` in `codecs::openers()`;
    - encoders: an `export::VideoEncoder` / audio encoder plus a `Format` in `crates/formats/export`.
 5. Write the README: features, API, test matrix, accuracy and speed numbers, limitations. Use
-   `crates/media/h264/README.md` as the model.
+   `crates/media/prores/README.md` as the model.
 
 ### An editor panel or widget
 

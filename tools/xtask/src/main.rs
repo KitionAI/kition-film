@@ -25,25 +25,14 @@ const LAYERS: &[(&str, u8)] = &[
     ("time", 0),
     ("geom", 0),
     ("color", 0),
-    ("bitstream", 0),
-    ("isobmff", 0),
-    ("matroska", 0),
     ("mxf", 0),
     ("cfb", 0),
     ("mpegts", 0),
     ("mpeg2v", 0),
     ("ac3", 0),
-    ("ogg", 0),
-    ("h264", 0),
-    ("h264enc", 0),
-    ("hevc", 0),
-    ("vp9", 0),
     ("prores", 0),
     ("dnx", 0),
     ("apv", 0),
-    ("av1", 0),
-    ("aac", 0),
-    ("opus", 0),
     ("frame", 1),
     ("media", 1),
     ("project", 1),
@@ -68,8 +57,9 @@ const LAYERS: &[(&str, u8)] = &[
     ("kition-film", 6),
 ];
 
-/// L0 crates that are not codecs/containers (no `bitstream`-only restriction).
-const L0_FOUNDATION: &[&str] = &["time", "geom", "color", "bitstream", "testkit"];
+/// L0 crates that are not codecs/containers (no `bitstream`-only restriction). The shared codecs
+/// and containers, and `bitstream`, are kition-sdk's `kition-media-*` crates.
+const L0_FOUNDATION: &[&str] = &["time", "geom", "color", "testkit"];
 
 /// Allowed same-layer edges (from, to).
 const SAME_LAYER: &[(&str, &str)] = &[
@@ -130,8 +120,8 @@ fn layers() -> Result<(), String> {
             }
             let Some(dl) = layer_of(d) else { continue };
             let (a, b) = (short(&name), short(d));
-            if l == 0 && !L0_FOUNDATION.contains(&a) && b != "bitstream" {
-                errors.push(format!("{a} (L0 codec/container) may depend only on bitstream, found {b}"));
+            if l == 0 && !L0_FOUNDATION.contains(&a) {
+                errors.push(format!("{a} (L0 codec/container) must not depend on workspace crate {b}"));
             } else if dl > l {
                 errors.push(format!("{a} (L{l}) depends upward on {b} (L{dl})"));
             } else if dl == l && l > 0 && !SAME_LAYER.contains(&(a, b)) {
@@ -245,10 +235,6 @@ fn wasm() -> Result<(), String> {
 
 /// (crate, test target) whose ignored `generate_fixtures` test builds that crate's fixture matrix.
 const FIXTURE_GENERATORS: &[(&str, &str)] = &[
-    ("h264", "conformance"),
-    ("hevc", "conformance"),
-    ("isobmff", "oracle_demux"),
-    ("matroska", "oracle"),
     ("prores", "oracle_decode"),
     ("dnx", "oracle_decode"),
     ("codecs", "mxf_oracle"),

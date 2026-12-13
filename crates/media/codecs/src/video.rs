@@ -1,7 +1,7 @@
 //! The video decoder trait and the built-in Motion-JPEG decoder.
 
 use kition_film_frame::VideoFrame;
-use kition_film_isobmff::{CodecConfig, SampleEntry};
+use kition_media_isobmff::{CodecConfig, SampleEntry};
 
 use crate::{CodecError, Result};
 
@@ -93,7 +93,7 @@ pub fn h264_disposable(sample: &[u8], length_size: usize) -> bool {
 /// [`h264_disposable`] for an Annex B (start-code) sample.
 pub fn h264_disposable_annexb(sample: &[u8]) -> bool {
     let mut slices = 0;
-    for n in kition_film_bitstream::annexb_nals(sample) {
+    for n in kition_media_bitstream::annexb_nals(sample) {
         let Some(&h) = n.first() else { continue };
         if (1..=5).contains(&(h & 0x1f)) {
             if h & 0x60 != 0 {
@@ -208,7 +208,7 @@ pub fn mjpeg_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 /// Our pure-Rust H.264 decoder (frame-threaded).
 pub struct H264Decoder {
     avcc: Vec<u8>,
-    dec: kition_film_h264::Decoder,
+    dec: kition_media_h264::Decoder,
     length_size: usize,
     draft: bool,
     /// Worker threads (a background decoder gets fewer).
@@ -221,8 +221,8 @@ impl H264Decoder {
         if kition_film_media::cancel::background() { BACKGROUND_H264_THREADS.min(h264_threads()) } else { h264_threads() }
     }
 
-    fn make_inner(avcc: &[u8], threads: usize) -> Result<kition_film_h264::Decoder> {
-        let mut dec = kition_film_h264::Decoder::with_threads(threads);
+    fn make_inner(avcc: &[u8], threads: usize) -> Result<kition_media_h264::Decoder> {
+        let mut dec = kition_media_h264::Decoder::with_threads(threads);
         if !avcc.is_empty() {
             dec.configure_avcc(avcc).map_err(|e| CodecError::Decode(e.to_string()))?;
         }
@@ -240,9 +240,9 @@ impl H264Decoder {
     pub fn annexb() -> Self {
         recycle_h264_planes();
         let threads = Self::threads_now();
-        Self { avcc: Vec::new(), dec: kition_film_h264::Decoder::with_threads(threads), length_size: 0, draft: false, threads }
+        Self { avcc: Vec::new(), dec: kition_media_h264::Decoder::with_threads(threads), length_size: 0, draft: false, threads }
     }
-    fn convert(p: kition_film_h264::Picture) -> DecodedFrame {
+    fn convert(p: kition_media_h264::Picture) -> DecodedFrame {
         use std::sync::Arc;
         let draft = p.draft;
         let (w, h) = (p.width as usize, p.height as usize);
@@ -300,19 +300,19 @@ impl VideoDecoder for H264Decoder {
     }
     fn is_random_access(&self, sample: &[u8]) -> Option<bool> {
         // Annex B samples carry their parameter sets: an IDR access unit is a starting point.
-        (self.length_size == 0).then(|| kition_film_bitstream::annexb_nals(sample).iter().any(|n| n.first().is_some_and(|h| h & 0x1f == 5)))
+        (self.length_size == 0).then(|| kition_media_bitstream::annexb_nals(sample).iter().any(|n| n.first().is_some_and(|h| h & 0x1f == 5)))
     }
 }
 
 /// The H.264 decoder's output planes come from the frames the caches evicted
 /// (`kition_film_frame::pool`) instead of the allocator.
 fn recycle_h264_planes() {
-    kition_film_h264::set_plane_allocator(kition_film_frame::pool::take_u8);
+    kition_media_h264::set_plane_allocator(kition_film_frame::pool::take_u8);
 }
 
 /// Worker threads each H.264 decoder uses (frame threading; 1 on wasm).
 pub fn h264_threads() -> usize {
-    kition_film_h264::default_threads()
+    kition_media_h264::default_threads()
 }
 
 pub fn h264_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
@@ -325,23 +325,23 @@ pub fn h264_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 /// Our pure-Rust HEVC decoder (Main / Main 10, frame-threaded).
 pub struct HevcDecoder {
     hvcc: Vec<u8>,
-    dec: kition_film_hevc::Decoder,
+    dec: kition_media_hevc::Decoder,
     length_size: usize,
     highest_tid: Option<u8>,
 }
 
 impl HevcDecoder {
     pub fn new(hvcc: Vec<u8>) -> Result<Self> {
-        let dec = kition_film_hevc::Decoder::from_hvcc(&hvcc).map_err(|e| CodecError::Decode(e.to_string()))?;
+        let dec = kition_media_hevc::Decoder::from_hvcc(&hvcc).map_err(|e| CodecError::Decode(e.to_string()))?;
         let (length_size, highest_tid) = hvcc_length_size_and_tid(&hvcc);
         Ok(Self { hvcc, dec, length_size, highest_tid })
     }
     /// A decoder for Annex B byte-stream samples (start codes, in-band parameter sets: TS).
     pub fn annexb() -> Self {
-        Self { hvcc: Vec::new(), dec: kition_film_hevc::Decoder::new(), length_size: 0, highest_tid: None }
+        Self { hvcc: Vec::new(), dec: kition_media_hevc::Decoder::new(), length_size: 0, highest_tid: None }
     }
-    fn convert(p: kition_film_hevc::Picture) -> DecodedFrame {
-        use kition_film_hevc::Plane;
+    fn convert(p: kition_media_hevc::Picture) -> DecodedFrame {
+        use kition_media_hevc::Plane;
         use std::sync::Arc;
         let (w, h) = (p.width as usize, p.height as usize);
         let (cw, ch) = (p.chroma_width as usize, p.chroma_height as usize);
@@ -386,8 +386,8 @@ impl VideoDecoder for HevcDecoder {
     }
     fn reset(&mut self) {
         if self.hvcc.is_empty() {
-            self.dec = kition_film_hevc::Decoder::new();
-        } else if let Ok(d) = kition_film_hevc::Decoder::from_hvcc(&self.hvcc) {
+            self.dec = kition_media_hevc::Decoder::new();
+        } else if let Ok(d) = kition_media_hevc::Decoder::from_hvcc(&self.hvcc) {
             self.dec = d;
         }
     }
@@ -404,7 +404,7 @@ impl VideoDecoder for HevcDecoder {
         // Annex B samples carry their parameter sets: an IDR / CRA / BLA access unit is a
         // starting point.
         (self.length_size == 0)
-            .then(|| kition_film_bitstream::annexb_nals(sample).iter().any(|n| n.first().is_some_and(|h| (16..=21).contains(&((h >> 1) & 0x3F)))))
+            .then(|| kition_media_bitstream::annexb_nals(sample).iter().any(|n| n.first().is_some_and(|h| (16..=21).contains(&((h >> 1) & 0x3F)))))
     }
 }
 
@@ -418,7 +418,7 @@ pub fn hevc_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 /// Our pure-Rust VP9 decoder (profiles 0-3, 8/10/12-bit; tile columns and loop filter decode in
 /// parallel).
 pub struct Vp9Decoder {
-    dec: kition_film_vp9::Decoder,
+    dec: kition_media_vp9::Decoder,
     /// Container colour (vpcC / Matroska `Colour`): transfer and primaries are not in the VP9
     /// bitstream.
     transfer: Option<kition_film_color::Transfer>,
@@ -439,19 +439,19 @@ pub(crate) fn primaries_from_code(c: u8) -> Option<kition_film_color::Primaries>
 }
 
 impl Vp9Decoder {
-    pub fn new(cfg: Option<&kition_film_isobmff::VpcConfig>) -> Self {
+    pub fn new(cfg: Option<&kition_media_isobmff::VpcConfig>) -> Self {
         Self {
-            dec: kition_film_vp9::Decoder::new(),
+            dec: kition_media_vp9::Decoder::new(),
             transfer: cfg.and_then(|c| kition_film_color::Transfer::from_code(c.transfer_characteristics)),
             primaries: cfg.and_then(|c| primaries_from_code(c.colour_primaries)),
         }
     }
 
     /// `None` for a picture whose planes mix sample types (never produced by the decoder).
-    fn convert(&self, p: kition_film_vp9::Picture) -> Option<DecodedFrame> {
+    fn convert(&self, p: kition_media_vp9::Picture) -> Option<DecodedFrame> {
         use kition_film_color::Range;
         use kition_film_frame::{Chroma, PixelData};
-        use kition_film_vp9::Plane;
+        use kition_media_vp9::Plane;
         use std::sync::Arc;
         let (w, h) = (p.width as usize, p.height as usize);
         let (cw, ch) = (p.chroma_width as usize, p.chroma_height as usize);
@@ -526,7 +526,7 @@ impl VideoDecoder for Vp9Decoder {
         self.dec.set_draft(on);
     }
     fn is_random_access(&self, sample: &[u8]) -> Option<bool> {
-        Some(kition_film_vp9::is_keyframe(sample))
+        Some(kition_media_vp9::is_keyframe(sample))
     }
 }
 
@@ -540,17 +540,17 @@ pub fn vp9_factory(e: &SampleEntry) -> Option<Result<Box<dyn VideoDecoder>>> {
 /// Our AV1 decoder. The `av1C` configuration OBUs (sequence header) are fed before the first
 /// sample and again after every reset.
 pub struct Av1Decoder {
-    dec: kition_film_av1::Decoder,
+    dec: kition_media_av1::Decoder,
     config_obus: Vec<u8>,
     primed: bool,
 }
 
 impl Av1Decoder {
     pub fn new(config_obus: Vec<u8>) -> Av1Decoder {
-        Av1Decoder { dec: kition_film_av1::Decoder::new(), config_obus, primed: false }
+        Av1Decoder { dec: kition_media_av1::Decoder::new(), config_obus, primed: false }
     }
 
-    fn convert(p: kition_film_av1::Picture, pts: i64) -> DecodedFrame {
+    fn convert(p: kition_media_av1::Picture, pts: i64) -> DecodedFrame {
         use std::sync::Arc;
         let draft = p.draft;
         let w = p.width as usize;
@@ -612,7 +612,7 @@ impl VideoDecoder for Av1Decoder {
             .collect()
     }
     fn reset(&mut self) {
-        self.dec = kition_film_av1::Decoder::new();
+        self.dec = kition_media_av1::Decoder::new();
         self.primed = false;
     }
     fn name(&self) -> &str {
@@ -622,7 +622,7 @@ impl VideoDecoder for Av1Decoder {
         self.dec.set_draft(on);
     }
     fn is_random_access(&self, sample: &[u8]) -> Option<bool> {
-        Some(kition_film_av1::is_key_frame_unit(sample))
+        Some(kition_media_av1::is_key_frame_unit(sample))
     }
 }
 

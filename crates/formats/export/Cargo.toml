@@ -20,13 +20,13 @@ kition-film-render = { workspace = true }
 kition-film-audio-dsp = { workspace = true }
 kition-film-geom = { workspace = true }
 kition-film-text = { workspace = true }
-kition-film-isobmff = { workspace = true }
+kition-media-isobmff = { workspace = true }
 kition-film-prores = { workspace = true }
 kition-film-dnx = { workspace = true }
 kition-film-apv = { workspace = true }
 kition-film-mxf = { workspace = true }
-kition-film-aac = { workspace = true }
-kition-film-h264enc = { workspace = true }
+kition-media-aac = { workspace = true }
+kition-media-h264enc = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

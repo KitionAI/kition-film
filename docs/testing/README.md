@@ -2,8 +2,8 @@
 
 ```sh
 cargo test --workspace                          # everything; oracle tests skip without ffmpeg
-cargo test -p kition-film-h264                    # one crate
-cargo test --release -p kition-film-hevc          # codec tests are much faster in release
+cargo test -p kition-film-codecs                   # one crate
+cargo test --release -p kition-film-prores         # codec tests are much faster in release
 cargo xtask ci                                  # the full checks (fmt, clippy, tests, layers, assets, wasm), run in the kit's CI run
 cargo xtask fixtures                            # pre-generate the ffmpeg fixture matrix
 KITION_FILM_REQUIRE_ORACLES=1 cargo test --workspace   # CI: missing ffmpeg fails instead of skipping
@@ -64,12 +64,13 @@ are never linked or shipped ([development.md](../development.md#other-vendors-pr
   fixtures`) or fetch them pinned by commit and checked against their sha256.
 - Every crate's `tests/common/mod.rs` delegates discovery and fixture paths to testkit, except
   `crates/media/codecs/src/tests.rs`, which has its own lookup.
-- `cargo xtask fixtures [crate…]` pre-generates the whole fixture matrix up front (useful before a
-  parallel test run or on a fresh machine). It runs each crate's ignored `generate_fixtures` test —
-  the same generators the oracle tests call — for `h264`, `hevc`, `isobmff`, `matroska`, `dnx`,
-  `prores`, `mpeg2v`, `ac3` and `codecs` (MXF, Ogg and MPEG TS / PS), and prints one `made` / `cached` / `skipped` line per fixture plus a summary. The
-  `aac`, `opus` and `h264enc` oracles generate small per-test signals on demand and are not part of
-  the matrix.
+- `cargo xtask fixtures [crate…]` pre-generates the fixtures for `dnx`, `prores`, `mpeg2v`, `ac3`
+  and `codecs` (MXF, Ogg and MPEG TS / PS). It runs each crate's `generate_fixtures` test.
+- The shared bitstream, MP4, Matroska, Ogg, H.264, HEVC, VP9, AV1, AAC and Opus tests run in
+  Kition SDK. From its checkout, run `cargo test --release -p 'kition-media-*'`. To pre-generate
+  fixtures for H.264, HEVC, MP4 and Matroska there, append `-- --ignored generate_fixtures`.
+  The SDK uses `KITION_MEDIA_FFMPEG`, `KITION_MEDIA_FFPROBE`, `KITION_MEDIA_FIXTURES_DIR` and
+  `KITION_MEDIA_REQUIRE_ORACLES` for those tests.
 - Fixture sources are synthetic: `testsrc2`, `mandelbrot`, SMPTE bars, noise and fades, sine tones.
   H.264 and HEVC fixtures need ffmpeg built with libx264 and libx265. The VP9 and AV1 fixtures
   (libvpx-vp9, libaom-av1; 360p, 1080p, 2160p, hidden alt-ref frames, two GOPs) need an ffmpeg with
@@ -172,14 +173,17 @@ the same engine headless through `kition-film` (`cargo build -p kition-film`); t
 
 ## 5. Performance
 
+The H.264, HEVC, VP9, AV1, AAC and Opus crates and the containers are kition-sdk's
+`kition-media-*` crates: run their rows below in a kition-sdk checkout.
+
 | Benchmark | Command |
 |---|---|
-| H.264 decode, 1080p, threads sweep | `cargo test --release -p kition-film-h264 --test perf -- --ignored --nocapture` |
-| HEVC decode, 1080p / 2160p | `cargo test --release -p kition-film-hevc --test perf -- --ignored --nocapture` |
+| H.264 decode, 1080p, threads sweep | `cargo test --release -p kition-media-h264 --test perf -- --ignored --nocapture` |
+| HEVC decode, 1080p / 2160p | `cargo test --release -p kition-media-hevc --test perf -- --ignored --nocapture` |
 | ProRes decode/encode | `cargo test --release -p kition-film-prores --test perf -- --ignored --nocapture` |
-| Encoder speed / PSNR / bitrate | `cargo run --release -p kition-film-h264enc --example h264enc_synth -- …` |
+| Encoder speed / PSNR / bitrate | `cargo run --release -p kition-media-h264enc --example h264enc_synth -- …` |
 | CPU compositor, ms per frame | `cargo run --release -p kition-film-render --example frame_bench` |
-| Coding-tool coverage of the fixtures | `cargo test --release -p kition-film-h264 --test conformance coverage_report -- --ignored --nocapture` (same for `hevc`) |
+| Coding-tool coverage of the fixtures | `cargo test --release -p kition-media-h264 --test conformance coverage_report -- --ignored --nocapture` (same for `hevc`) |
 
 The perf tests check bit-exactness before they time anything. Results go in the crate README's
 performance table, with machine and thread count. Measure on an idle machine: parallel agent

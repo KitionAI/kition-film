@@ -10,7 +10,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use kition_film_isobmff::{CodecConfig, SampleEntry};
+use kition_media_isobmff::{CodecConfig, SampleEntry};
 
 pub use crate::hw_frame::{FrameCodec, FrameStreamInfo, PictureParams};
 use crate::video::{avcc_length_size, h264_disposable, hevc_disposable, hvcc_length_size_and_tid, sar_par, vui_color};
@@ -244,7 +244,7 @@ impl NalStreamInfo {
         if sets.len() == nsps {
             return Err(CodecError::Decode("avcC has no PPS".into()));
         }
-        let sps = kition_film_h264::params::Sps::parse(&kition_film_bitstream::unescape_rbsp(sps_nal.get(1..).unwrap_or_default()))
+        let sps = kition_media_h264::params::Sps::parse(&kition_media_bitstream::unescape_rbsp(sps_nal.get(1..).unwrap_or_default()))
             .map_err(|e| CodecError::Decode(e.to_string()))?;
         let crop = sps.crop_rect();
         let vui = sps.vui.clone().unwrap_or_default();
@@ -290,7 +290,7 @@ impl NalStreamInfo {
         if !sets.iter().any(|n| nal_type(n) == Some(32)) || !sets.iter().any(|n| nal_type(n) == Some(34)) {
             return Err(CodecError::Decode("hvcC lacks a VPS or PPS".into()));
         }
-        let sps = kition_film_hevc::params::Sps::parse(&kition_film_bitstream::unescape_rbsp(sps_nal.get(2..).unwrap_or_default()))
+        let sps = kition_media_hevc::params::Sps::parse(&kition_media_bitstream::unescape_rbsp(sps_nal.get(2..).unwrap_or_default()))
             .map_err(|e| CodecError::Decode(e.to_string()))?;
         let crop = sps.crop_rect();
         let vui = sps.vui.clone().unwrap_or_default();

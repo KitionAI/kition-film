@@ -1,8 +1,8 @@
-//! Ogg audio source (`kition-film-ogg` demux): Ogg Opus with our Opus decoder and Ogg Vorbis with the
+//! Ogg audio source (`kition-media-ogg` demux): Ogg Opus with our Opus decoder and Ogg Vorbis with the
 //! bootstrap Vorbis decoder.
 //!
 //! Opus (RFC 7845): packet positions come from granule positions and TOC durations
-//! ([`kition_film_ogg::OpusTiming`]); the pre-skip samples land before 0 and are never returned, the
+//! ([`kition_media_ogg::OpusTiming`]); the pre-skip samples land before 0 and are never returned, the
 //! final page's end trimming is applied, and random access decodes [`crate::audio::OPUS_PRE_ROLL`]
 //! of preceding packets first (so a seek gives the same samples as continuous playback).
 //!
@@ -15,13 +15,13 @@ use std::sync::{Arc, Mutex};
 
 use kition_film_frame::{AudioBuffer, VideoFrame};
 use kition_film_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource};
-use kition_film_ogg::{Codec, OggFile, OpusTiming};
 use kition_film_time::Tick;
+use kition_media_ogg::{Codec, OggFile, OpusTiming};
 
 use crate::CodecError;
 use crate::audio::{OPUS_PRE_ROLL, OPUS_RATE, PacketDecoder, read_resampled};
 
-impl kition_film_ogg::ByteSource for crate::Src {
+impl kition_media_ogg::ByteSource for crate::Src {
     fn len(&self) -> u64 {
         self.0.len()
     }
@@ -31,7 +31,7 @@ impl kition_film_ogg::ByteSource for crate::Src {
 }
 
 pub fn sniff(head: &[u8]) -> bool {
-    kition_film_ogg::sniff(head)
+    kition_media_ogg::sniff(head)
 }
 
 struct OpusState {
@@ -43,7 +43,7 @@ struct OpusState {
 
 enum Kind {
     Opus {
-        head: Box<kition_film_opus::OpusHead>,
+        head: Box<kition_media_opus::OpusHead>,
         timing: OpusTiming,
         state: Mutex<OpusState>,
     },
@@ -69,7 +69,7 @@ impl OggSource {
 
     pub fn open_reader(name: &str, reader: kition_film_media::SharedReader) -> crate::Result<Self> {
         let bytes = crate::Src(reader);
-        let file = kition_film_ogg::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
+        let file = kition_media_ogg::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
         for w in &file.warnings {
             log::warn!("{name}: {w}");
         }
@@ -81,7 +81,7 @@ impl OggSource {
         let st = &file.streams[stream];
         let (kind, rate, channels, codec) = match st.codec {
             Codec::Opus => {
-                let head = kition_film_opus::OpusHead::parse(&st.headers[0]).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?;
+                let head = kition_media_opus::OpusHead::parse(&st.headers[0]).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?;
                 let timing = OpusTiming::of(st, head.pre_skip as u32);
                 let channels = head.channels as u32;
                 (
@@ -123,7 +123,13 @@ impl OggSource {
         &self.file
     }
 
-    fn opus_packet(&self, st: &mut OpusState, head: &kition_film_opus::OpusHead, timing: &OpusTiming, i: usize) -> crate::Result<Arc<Vec<Vec<f32>>>> {
+    fn opus_packet(
+        &self,
+        st: &mut OpusState,
+        head: &kition_media_opus::OpusHead,
+        timing: &OpusTiming,
+        i: usize,
+    ) -> crate::Result<Arc<Vec<Vec<f32>>>> {
         if let Some(p) = st.packets.get(&i) {
             return Ok(p.clone());
         }
@@ -163,7 +169,7 @@ fn decode_vorbis(file: &OggFile, bytes: &crate::Src, s: usize) -> crate::Result<
     if st.headers.len() < 3 {
         return Err(CodecError::Decode("Vorbis: missing header packets".into()));
     }
-    let vi = kition_film_ogg::VorbisInfo::parse(&st.headers[0]).ok_or_else(|| CodecError::Decode("Vorbis: bad identification header".into()))?;
+    let vi = kition_media_ogg::VorbisInfo::parse(&st.headers[0]).ok_or_else(|| CodecError::Decode("Vorbis: bad identification header".into()))?;
     let mut extra = st.headers[0].clone();
     extra.extend_from_slice(&st.headers[2]);
     let mut dec = PacketDecoder::new(CODEC_TYPE_VORBIS, vi.sample_rate, Some(extra))?;

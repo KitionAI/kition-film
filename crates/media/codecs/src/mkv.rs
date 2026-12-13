@@ -1,4 +1,4 @@
-//! Matroska/WebM media source (`kition-film-matroska` demux, GOP-aware video via [`crate::gop`]).
+//! Matroska/WebM media source (`kition-media-matroska` demux, GOP-aware video via [`crate::gop`]).
 //!
 //! Video codecs are mapped onto ISO-BMFF sample entries so the same decoder factories serve both
 //! containers (H.264, HEVC, VP9, AV1, ProRes, MJPEG). Audio: AAC and Opus
@@ -17,10 +17,10 @@ use std::sync::{Arc, Mutex};
 
 use kition_film_color::{ColorInfo, Matrix, Primaries, Range, Transfer};
 use kition_film_frame::{AudioBuffer, VideoFrame};
-use kition_film_isobmff::{AvcConfig, CodecConfig, FourCc, HevcConfig, PcmConfig, SampleEntry, VpcConfig};
-use kition_film_matroska::{Codec, MkvFile, TrackKind};
 use kition_film_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
 use kition_film_time::{FrameRate, Tick};
+use kition_media_isobmff::{AvcConfig, CodecConfig, FourCc, HevcConfig, PcmConfig, SampleEntry, VpcConfig};
+use kition_media_matroska::{Codec, MkvFile, TrackKind};
 
 use crate::audio::{PacketDecoder, decode_pcm};
 use crate::gop::{GopCache, VideoSamples};
@@ -98,7 +98,7 @@ fn audio_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, rate: i64) -> Vec
 /// from each packet's TOC duration, resynchronising to the timestamp only across real gaps (more
 /// than two ticks off). Pre-skip is the exact `CodecDelay` (or the header's pre-skip when it is
 /// absent).
-fn opus_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, head: &kition_film_opus::OpusHead, rate: i64) -> Vec<i64> {
+fn opus_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, head: &kition_media_opus::OpusHead, rate: i64) -> Vec<i64> {
     let Some(t) = file.tracks.get(ti) else { return Vec::new() };
     let (n, d) = tb(t);
     let scale_ns = (n as i128 * 1_000_000_000 / d as i128).max(1);
@@ -117,31 +117,31 @@ fn opus_starts(file: &MkvFile, bytes: &crate::Src, ti: usize, head: &kition_film
 
 /// Two timestamp ticks in sample frames at `rate`, plus one: how far a packet's Matroska timestamp
 /// can be from its exact start.
-fn stamp_tolerance(t: &kition_film_matroska::Track, rate: i64) -> i64 {
+fn stamp_tolerance(t: &kition_media_matroska::Track, rate: i64) -> i64 {
     let (n, d) = tb(t);
     i64::try_from(2 * n as i128 * rate as i128 / d as i128).unwrap_or(i64::MAX).saturating_add(1)
 }
 
 /// Whether a sample's timestamp is its own: frames after the first in a laced block without a
 /// duration repeat the block's timestamp.
-fn own_stamp(s: &kition_film_matroska::Sample) -> bool {
+fn own_stamp(s: &kition_media_matroska::Sample) -> bool {
     s.lace == 0 || s.duration > 0
 }
 
 /// The parsed `OpusHead` of an `A_OPUS` track.
-fn opus_head(c: &Codec) -> Option<kition_film_opus::OpusHead> {
+fn opus_head(c: &Codec) -> Option<kition_media_opus::OpusHead> {
     match c {
-        Codec::Opus { head } => kition_film_opus::OpusHead::parse(head).ok(),
+        Codec::Opus { head } => kition_media_opus::OpusHead::parse(head).ok(),
         _ => None,
     }
 }
 
 /// Seconds per track timestamp unit as a rational.
-fn tb(t: &kition_film_matroska::Track) -> (i64, i64) {
+fn tb(t: &kition_media_matroska::Track) -> (i64, i64) {
     (t.timebase.0.max(1) as i64, t.timebase.1.max(1) as i64)
 }
 
-fn to_tick(t: &kition_film_matroska::Track, pts: i64) -> Tick {
+fn to_tick(t: &kition_media_matroska::Track, pts: i64) -> Tick {
     let (n, d) = tb(t);
     Tick::from_rational(pts * n, 1, d)
 }
@@ -149,14 +149,14 @@ fn to_tick(t: &kition_film_matroska::Track, pts: i64) -> Tick {
 /// A time as the track timestamp to look a frame up by: rounded to the nearest tick, as muxers
 /// round frame times to `TimestampScale` (usually 1 ms). Flooring skipped every frame whose
 /// timestamp was rounded up (every third frame at 30 fps).
-fn from_tick(t: &kition_film_matroska::Track, time: Tick) -> i64 {
+fn from_tick(t: &kition_media_matroska::Track, time: Tick) -> i64 {
     let (n, d) = tb(t);
     time.to_rational_round(n, d)
 }
 
 /// VP9 configuration from the Matroska `CodecPrivate` feature list (ID / length / value triples:
 /// 1 profile, 2 level, 3 bit depth, 4 chroma subsampling) and the track's `Colour`.
-fn vp9_config(private: &[u8], v: Option<&kition_film_matroska::VideoInfo>) -> VpcConfig {
+fn vp9_config(private: &[u8], v: Option<&kition_media_matroska::VideoInfo>) -> VpcConfig {
     let mut c = VpcConfig { bit_depth: 8, colour_primaries: 2, transfer_characteristics: 2, matrix_coefficients: 2, ..Default::default() };
     let mut p = 0;
     while p + 2 <= private.len() {
@@ -187,13 +187,13 @@ fn vp9_config(private: &[u8], v: Option<&kition_film_matroska::VideoInfo>) -> Vp
     c
 }
 
-fn sample_entry(c: &Codec, private: &[u8], v: Option<&kition_film_matroska::VideoInfo>, w: u16, h: u16) -> Option<SampleEntry> {
+fn sample_entry(c: &Codec, private: &[u8], v: Option<&kition_media_matroska::VideoInfo>, w: u16, h: u16) -> Option<SampleEntry> {
     Some(match c {
         Codec::Vp9 { private } => SampleEntry::video(FourCc(*b"vp09"), CodecConfig::Vp9(vp9_config(private, v)), w, h),
         Codec::Av1 { av1c } => {
-            SampleEntry::video(FourCc(*b"av01"), CodecConfig::Av1(kition_film_isobmff::Av1Config::parse(av1c).unwrap_or_default()), w, h)
+            SampleEntry::video(FourCc(*b"av01"), CodecConfig::Av1(kition_media_isobmff::Av1Config::parse(av1c).unwrap_or_default()), w, h)
         }
-        Codec::Apv { apvc } => SampleEntry::apv(kition_film_isobmff::ApvConfig::parse(apvc).unwrap_or_default(), w, h),
+        Codec::Apv { apvc } => SampleEntry::apv(kition_media_isobmff::ApvConfig::parse(apvc).unwrap_or_default(), w, h),
         Codec::Avc { avcc } => SampleEntry::avc(AvcConfig::parse(avcc).ok()?, w, h),
         Codec::Hevc { hvcc } => SampleEntry::hevc(HevcConfig::parse(hvcc).ok()?, w, h),
         Codec::ProRes { fourcc } => SampleEntry::prores(FourCc(fourcc.unwrap_or(*b"apcn")), w, h),
@@ -207,7 +207,7 @@ fn sample_entry(c: &Codec, private: &[u8], v: Option<&kition_film_matroska::Vide
 }
 
 /// HDR static metadata from the Matroska `Colour` element.
-fn hdr_metadata(c: &kition_film_matroska::Colour) -> Option<kition_film_color::HdrMetadata> {
+fn hdr_metadata(c: &kition_media_matroska::Colour) -> Option<kition_film_color::HdrMetadata> {
     if c.mastering.is_none() && c.max_cll.is_none() && c.max_fall.is_none() {
         return None;
     }
@@ -220,7 +220,7 @@ fn hdr_metadata(c: &kition_film_matroska::Colour) -> Option<kition_film_color::H
     })
 }
 
-fn color_of(v: &kition_film_matroska::VideoInfo, w: u32, h: u32) -> (ColorInfo, bool) {
+fn color_of(v: &kition_media_matroska::VideoInfo, w: u32, h: u32) -> (ColorInfo, bool) {
     let mut c =
         ColorInfo { matrix: kition_film_frame::default_matrix(w, h), transfer: Transfer::Bt709, primaries: Primaries::Bt709, range: Range::Limited };
     let Some(col) = &v.colour else { return (c, false) };
@@ -256,11 +256,12 @@ fn codec_label(c: &Codec) -> String {
         Codec::Vp8 => "VP8".into(),
         Codec::Vp9 { .. } => "VP9".into(),
         Codec::Av1 { .. } => "AV1".into(),
-        Codec::Apv { apvc } => match kition_film_isobmff::ApvConfig::parse(apvc).ok().and_then(|a| kition_film_apv::Profile::from_idc(a.profile_idc))
-        {
-            Some(p) => p.name().into(),
-            None => "APV".into(),
-        },
+        Codec::Apv { apvc } => {
+            match kition_media_isobmff::ApvConfig::parse(apvc).ok().and_then(|a| kition_film_apv::Profile::from_idc(a.profile_idc)) {
+                Some(p) => p.name().into(),
+                None => "APV".into(),
+            }
+        }
         Codec::ProRes { .. } => "Apple ProRes".into(),
         Codec::Mjpeg => "Motion JPEG".into(),
         Codec::Aac { .. } => "AAC".into(),
@@ -284,7 +285,7 @@ impl MkvSource {
     /// Open from a random-access reader: only the index is read now, samples on demand.
     pub fn open_reader(name: &str, reader: kition_film_media::SharedReader) -> crate::Result<Self> {
         let bytes = crate::Src(reader);
-        let file = kition_film_matroska::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
+        let file = kition_media_matroska::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
         let vtrack = file.tracks.iter().position(|t| t.kind == TrackKind::Video && !t.samples.is_empty());
         // every audio track is a stream (the track count comes from the file: capped)
         let atracks: Vec<usize> = file
@@ -403,7 +404,7 @@ impl MkvSource {
         match c {
             Codec::Aac { asc } => PacketDecoder::aac(asc, rate),
             Codec::Opus { head } => {
-                PacketDecoder::opus(kition_film_opus::OpusHead::parse(head).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?)
+                PacketDecoder::opus(kition_media_opus::OpusHead::parse(head).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?)
             }
             Codec::Mp3 => PacketDecoder::new(CODEC_TYPE_MP3, rate, None),
             Codec::Mp2 => PacketDecoder::mpeg_audio(2, rate),
@@ -586,8 +587,8 @@ pub fn reader_opener(name: &str, head: &[u8], reader: &kition_film_media::Shared
 
 #[cfg(test)]
 mod multi_audio_tests {
-    use kition_film_matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
     use kition_film_media::MediaSource;
+    use kition_media_matroska::{MkvWriter, MuxOptions, TrackKind, TrackSpec};
 
     #[test]
     fn every_audio_track_is_inspected_and_decoded_independently() {

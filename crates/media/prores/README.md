@@ -1,7 +1,7 @@
 # kition-film-prores
 
 Apple ProRes decoder and encoder in pure Rust, written from the public SMPTE RDD 36
-bitstream description. Layer L0: depends only on `kition-film-bitstream`, `thiserror` and (optional,
+bitstream description. Layer L0: depends only on `kition-media-bitstream`, `thiserror` and (optional,
 feature `threads`, default on) `rayon`. Builds for `wasm32-unknown-unknown`; no `unsafe`.
 
 ## API
@@ -111,4 +111,4 @@ HQ frame takes about 40 ms threaded.
 - The 4:2:2 decoder output is fixed at the coded 10-bit precision unless another depth is
   requested; there is no direct output of packed formats (v210, etc.).
 - No container handling: frames are QuickTime samples, and demuxing/muxing lives in
-  `kition-film-isobmff`.
+  `kition-media-isobmff`.

@@ -3,7 +3,7 @@
 Avid DNxHD / DNxHR (VC-3) decoder and encoder in pure Rust, written from the public
 **SMPTE ST 2019-1:2016** *VC-3 Picture Compression and Data Stream Format* and its
 **Amendment 1:2023** (both free from `pub.smpte.org`). Layer L0: depends only on
-`kition-film-bitstream`, `thiserror` and (optional, feature `threads`, default on) `rayon`. Builds
+`kition-media-bitstream`, `thiserror` and (optional, feature `threads`, default on) `rayon`. Builds
 for `wasm32-unknown-unknown`; no `unsafe`.
 
 The constant tables (Annex D quantisation weights, Annex E VLC tables) were extracted from the
@@ -138,4 +138,4 @@ lower bounds by a factor of roughly 4–10:
 - Encoder: no DNxHD (HD CIDs), interlaced, alpha or VBR output; no RDO/trellis.
 - CIDs 1256/1260 and alpha decoding are implemented from the standard but have no oracle
   fixtures, because no available encoder produces them.
-- No MXF; DNx in MOV only (via `kition-film-isobmff` / `kition-film-codecs`).
+- No MXF; DNx in MOV only (via `kition-media-isobmff` / `kition-film-codecs`).

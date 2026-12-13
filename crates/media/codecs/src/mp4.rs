@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex};
 
 use kition_film_color::{ColorInfo, Matrix, Primaries, Range, Transfer};
 use kition_film_frame::{AudioBuffer, VideoFrame};
-use kition_film_isobmff::{CodecConfig, Mp4File, TrackKind};
 use kition_film_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, SharedSource, VideoStreamInfo};
 use kition_film_time::{FrameRate, Tick};
+use kition_media_isobmff::{CodecConfig, Mp4File, TrackKind};
 
 use crate::audio::{PacketDecoder, decode_pcm};
 use crate::gop::{GopCache, VideoSamples};
@@ -91,7 +91,7 @@ fn audio_starts(file: &Mp4File, bytes: &crate::Src, ti: usize, rate: u32) -> Vec
 }
 
 /// HDR static metadata from the sample entry's `mdcv` / `clli` boxes (0 = unknown).
-fn hdr_metadata(md: Option<&kition_film_isobmff::MasteringDisplay>, cll: Option<(u16, u16)>) -> Option<kition_film_color::HdrMetadata> {
+fn hdr_metadata(md: Option<&kition_media_isobmff::MasteringDisplay>, cll: Option<(u16, u16)>) -> Option<kition_film_color::HdrMetadata> {
     if md.is_none() && cll.is_none() {
         return None;
     }
@@ -104,18 +104,18 @@ fn hdr_metadata(md: Option<&kition_film_isobmff::MasteringDisplay>, cll: Option<
     })
 }
 
-fn color_from(entry: &kition_film_isobmff::SampleEntry, w: u32, h: u32) -> ColorInfo {
+fn color_from(entry: &kition_media_isobmff::SampleEntry, w: u32, h: u32) -> ColorInfo {
     let mut c =
         ColorInfo { matrix: kition_film_frame::default_matrix(w, h), transfer: Transfer::Bt709, primaries: Primaries::Bt709, range: Range::Limited };
     // VP9 and APV carry their colour description in vpcC / apvC (used when there is no colr box).
     let vpc = match &entry.codec {
-        CodecConfig::Vp9(v) => Some(kition_film_isobmff::ColorInfo::Nclx {
+        CodecConfig::Vp9(v) => Some(kition_media_isobmff::ColorInfo::Nclx {
             primaries: v.colour_primaries as u16,
             transfer: v.transfer_characteristics as u16,
             matrix: v.matrix_coefficients as u16,
             full_range: v.full_range,
         }),
-        CodecConfig::Apv(a) if a.color_description_present => Some(kition_film_isobmff::ColorInfo::Nclx {
+        CodecConfig::Apv(a) if a.color_description_present => Some(kition_media_isobmff::ColorInfo::Nclx {
             primaries: a.color_primaries as u16,
             transfer: a.transfer_characteristics as u16,
             matrix: a.matrix_coefficients as u16,
@@ -125,8 +125,8 @@ fn color_from(entry: &kition_film_isobmff::SampleEntry, w: u32, h: u32) -> Color
     };
     if let Some(col) = entry.video.as_ref().and_then(|v| v.color.as_ref()).or(vpc.as_ref()) {
         let (p, t, m, full) = match col {
-            kition_film_isobmff::ColorInfo::Nclx { primaries, transfer, matrix, full_range } => (*primaries, *transfer, *matrix, *full_range),
-            kition_film_isobmff::ColorInfo::Nclc { primaries, transfer, matrix } => (*primaries, *transfer, *matrix, false),
+            kition_media_isobmff::ColorInfo::Nclx { primaries, transfer, matrix, full_range } => (*primaries, *transfer, *matrix, *full_range),
+            kition_media_isobmff::ColorInfo::Nclc { primaries, transfer, matrix } => (*primaries, *transfer, *matrix, false),
             _ => return c,
         };
         if let Some(m) = Matrix::from_code(m as u8) {
@@ -157,10 +157,10 @@ impl Mp4Source {
     /// Open from a random-access reader: only the index is read now, samples on demand.
     pub fn open_reader(name: &str, reader: kition_film_media::SharedReader) -> crate::Result<Self> {
         let bytes = crate::Src(reader);
-        let file = kition_film_isobmff::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
+        let file = kition_media_isobmff::open(&bytes).map_err(|e| CodecError::Container(e.to_string()))?;
         // A track needs samples, a sample description and a timescale to be playable (damaged
         // files can lack them: indexing `entries[0]` or dividing by the timescale used to panic).
-        let playable = |t: &&kition_film_isobmff::Track, kind| t.kind == kind && !t.samples.is_empty() && !t.entries.is_empty() && t.timescale > 0;
+        let playable = |t: &&kition_media_isobmff::Track, kind| t.kind == kind && !t.samples.is_empty() && !t.entries.is_empty() && t.timescale > 0;
         let vtrack = file.tracks.iter().position(|t| playable(&t, TrackKind::Video));
         // every audio track is a stream (the track count comes from the file: capped)
         let atracks: Vec<usize> = file
@@ -191,7 +191,7 @@ impl Mp4Source {
             if entry
                 .video
                 .as_ref()
-                .is_some_and(|v| matches!(v.color, Some(kition_film_isobmff::ColorInfo::Nclx { .. } | kition_film_isobmff::ColorInfo::Nclc { .. })))
+                .is_some_and(|v| matches!(v.color, Some(kition_media_isobmff::ColorInfo::Nclx { .. } | kition_media_isobmff::ColorInfo::Nclc { .. })))
             {
                 explicit_color = Some(color);
             }
@@ -458,7 +458,7 @@ impl MediaSource for Mp4Source {
 }
 
 /// What the file says about one audio track (`None`: the track has no sample description).
-fn audio_stream_info(t: &kition_film_isobmff::Track, bytes: &crate::Src) -> Option<AudioStreamInfo> {
+fn audio_stream_info(t: &kition_media_isobmff::Track, bytes: &crate::Src) -> Option<AudioStreamInfo> {
     let entry = t.entries.first()?;
     let ap = entry.audio.clone().unwrap_or_default();
     let (rate, ch, bits) = match &entry.codec {
@@ -547,7 +547,7 @@ fn yuv_label(chroma_format_idc: u32, bits: u32) -> String {
 /// `chroma_format_idc` and luma bit depth of an H.264 track: from the `avcC` High-profile extension
 /// (ISO/IEC 14496-15 §5.3.3), else from its first SPS. The profile alone can't say (High 4:2:2 is
 /// 8 or 10-bit, High 10 can be 8-bit).
-fn avc_format(a: &kition_film_isobmff::AvcConfig) -> Option<(u32, u32)> {
+fn avc_format(a: &kition_media_isobmff::AvcConfig) -> Option<(u32, u32)> {
     // reserved bits set: '111111' chroma_format, '11111' bit_depth_luma_minus8 (else not an extension)
     if !matches!(a.profile, 66 | 77 | 88)
         && let &[chroma, depth, ..] = a.ext.as_slice()
@@ -556,7 +556,7 @@ fn avc_format(a: &kition_film_isobmff::AvcConfig) -> Option<(u32, u32)> {
     {
         return Some(((chroma & 3) as u32, (depth & 7) as u32 + 8));
     }
-    let sps = kition_film_h264::params::Sps::parse(&kition_film_bitstream::unescape_rbsp(a.sps.first()?.get(1..)?)).ok()?;
+    let sps = kition_media_h264::params::Sps::parse(&kition_media_bitstream::unescape_rbsp(a.sps.first()?.get(1..)?)).ok()?;
     Some((sps.chroma_format_idc, sps.bit_depth_luma))
 }
 
@@ -597,7 +597,7 @@ pub fn opener(name: &str, bytes: Arc<[u8]>) -> Option<Result<SharedSource, Media
 /// extra frame on every ffmpeg / x264 MP4 with B-frames) and shorter by a leading empty edit (the last
 /// frame of a delayed video track was never shown). Fragmented files, and edit lists that add up to
 /// nothing or to more than a [`Tick`] holds, keep the media duration.
-fn presentation_duration(file: &Mp4File, t: &kition_film_isobmff::Track) -> Tick {
+fn presentation_duration(file: &Mp4File, t: &kition_media_isobmff::Track) -> Tick {
     let media = Tick::from_rational(t.duration as i64, 1, t.timescale as i64);
     if file.fragmented || t.edits.is_empty() || file.timescale == 0 {
         return media;
@@ -634,7 +634,7 @@ fn rate_from_durations(timescale: u32, durations: &[u32]) -> FrameRate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kition_film_isobmff::{Brand, FourCc, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+    use kition_media_isobmff::{Brand, FourCc, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
 
     #[test]
     fn millisecond_timescales_read_their_nominal_rate() {
@@ -681,7 +681,7 @@ mod tests {
     }
 
     /// A four-frame 25 fps ProRes MOV (64×32) whose video track carries `edits`.
-    fn mov_with_edits(edits: Vec<kition_film_isobmff::Edit>) -> Arc<[u8]> {
+    fn mov_with_edits(edits: Vec<kition_media_isobmff::Edit>) -> Arc<[u8]> {
         let fr = kition_film_prores::Frame::new(64, 32, kition_film_prores::ChromaFormat::Yuv422, 10, false);
         let data = kition_film_prores::Encoder::new(kition_film_prores::Profile::Hq, 64, 32).encode(&fr).expect("encode");
         let mut mux = Mp4Writer::new(std::io::Cursor::new(Vec::new()), WriterOptions::new(Brand::Mov)).expect("writer");
@@ -699,7 +699,7 @@ mod tests {
     /// frame too long; a video track delayed by an empty edit lost its last frame.
     #[test]
     fn duration_follows_the_edit_list() {
-        use kition_film_isobmff::Edit;
+        use kition_media_isobmff::Edit;
         let frames = |s: &Mp4Source| s.info().duration.to_rational_floor(1, 25);
         // no edit list: the media duration
         assert_eq!(frames(&Mp4Source::open("plain.mov", mov_with_edits(Vec::new())).expect("open")), 4);
@@ -808,14 +808,15 @@ mod tests {
     #[test]
     fn hevc_pixel_format_comes_from_hvcc() {
         for (chroma, bits, want) in [(1, 8, "YUV 4:2:0 8-bit"), (1, 10, "YUV 4:2:0 10-bit"), (2, 8, "YUV 4:2:2 8-bit"), (2, 10, "YUV 4:2:2 10-bit")] {
-            let c = kition_film_isobmff::HevcConfig { general_profile_idc: 1, chroma_format_idc: chroma, bit_depth_luma: bits, ..Default::default() };
+            let c =
+                kition_media_isobmff::HevcConfig { general_profile_idc: 1, chroma_format_idc: chroma, bit_depth_luma: bits, ..Default::default() };
             assert_eq!(pixfmt_label(&CodecConfig::Hevc(c)), want);
         }
     }
 
     /// A High-profile SPS NAL unit (ITU-T H.264 §7.3.2.1.1) with the given chroma format and bit depth, 16×16.
     fn high_sps(profile: u8, chroma: u32, bits: u32) -> Vec<u8> {
-        let mut w = kition_film_bitstream::BitWriter::new();
+        let mut w = kition_media_bitstream::BitWriter::new();
         w.write_bits(0x67, 8);
         w.write_bits(profile as u32, 8);
         w.write_bits(0, 8); // constraint flags
@@ -843,7 +844,7 @@ mod tests {
     #[test]
     fn avc_pixel_format_comes_from_avcc_not_the_profile() {
         let avc = |profile: u8, sps: Vec<u8>, ext: Vec<u8>| {
-            CodecConfig::Avc(kition_film_isobmff::AvcConfig { profile, sps: vec![sps], ext, ..Default::default() })
+            CodecConfig::Avc(kition_media_isobmff::AvcConfig { profile, sps: vec![sps], ext, ..Default::default() })
         };
         // High 4:2:2 at 10 and 8 bits, from the avcC extension (chroma_format 2, bit_depth_luma_minus8)
         assert_eq!(pixfmt_label(&avc(122, high_sps(122, 2, 10), vec![0xFE, 0xFA, 0xFA, 0])), "YUV 4:2:2 10-bit");
@@ -886,8 +887,8 @@ mod tests {
 
 #[cfg(test)]
 mod multi_audio_tests {
-    use kition_film_isobmff::{Brand, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
     use kition_film_media::MediaSource;
+    use kition_media_isobmff::{Brand, Mp4Writer, PcmConfig, SampleEntry, TrackConfig, WriteSample, WriterOptions};
 
     /// Two mono PCM tracks with different rates and samples. Stream indices follow file order;
     /// decoder caches, sample timing and resampling must not cross streams.
@@ -914,8 +915,8 @@ mod multi_audio_tests {
 
 #[cfg(test)]
 mod he_aac_tests {
-    use kition_film_isobmff::{Brand, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
     use kition_film_media::MediaSource;
+    use kition_media_isobmff::{Brand, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
 
     /// An HE-AAC MP4 (explicit SBR signalling, core 22.05 kHz, output 44.1 kHz, timescale
     /// 44.1 kHz) built here from our AAC-LC encoder: the stream has no SBR data, which only the
@@ -926,7 +927,7 @@ mod he_aac_tests {
         let core = 22_050u32;
         let n = core as usize * 2;
         let tone: Vec<f32> = (0..n).map(|i| 0.25 * (2.0 * std::f32::consts::PI * 1000.0 * i as f32 / core as f32).sin()).collect();
-        let mut enc = kition_film_aac::Encoder::new(kition_film_aac::EncoderConfig::cbr(core, 2, 64_000)).unwrap();
+        let mut enc = kition_media_aac::Encoder::new(kition_media_aac::EncoderConfig::cbr(core, 2, 64_000)).unwrap();
         let mut aus = enc.encode(&[&tone, &tone]);
         aus.extend(enc.flush());
         // AOT 5, core 22.05 kHz, stereo, extension 44.1 kHz, core AOT 2
@@ -952,10 +953,10 @@ mod he_aac_tests {
     /// rate, scaled the offset to the source rate in i64 and overflowed. It reads as silence now.
     #[test]
     fn hostile_audio_edit_offset_never_overflows() {
-        use kition_film_isobmff::Edit;
+        use kition_media_isobmff::Edit;
         let rate = 32_000u32;
         let tone: Vec<f32> = (0..rate as usize / 2).map(|i| 0.25 * (i as f32 * 0.05).sin()).collect();
-        let mut enc = kition_film_aac::Encoder::new(kition_film_aac::EncoderConfig::cbr(rate, 1, 64_000)).unwrap();
+        let mut enc = kition_media_aac::Encoder::new(kition_media_aac::EncoderConfig::cbr(rate, 1, 64_000)).unwrap();
         let mut aus = enc.encode(&[&tone]);
         aus.extend(enc.flush());
         // AOT 2 (AAC-LC), 32 kHz (index 5), mono

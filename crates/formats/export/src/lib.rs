@@ -34,10 +34,10 @@ pub use settings::*;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
-use kition_film_isobmff::SampleEntry;
 use kition_film_project::{ItemId, Project};
 use kition_film_render::SourceProvider;
 use kition_film_time::{FrameRate, Tick, TimeRange};
+use kition_media_isobmff::SampleEntry;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -214,7 +214,7 @@ pub enum H264Pass {
     #[default]
     Single,
     First,
-    Second(kition_film_h264enc::PassStats),
+    Second(kition_media_h264enc::PassStats),
 }
 
 /// Every Export-mode setting. Serialized in camelCase; every field is optional on input.
@@ -425,9 +425,9 @@ impl ColorSignal {
         if let Some(v) = e.video.as_mut() {
             let (p, t, m) = (self.primaries as u16, self.transfer as u16, self.matrix as u16);
             v.color = Some(if mov {
-                kition_film_isobmff::ColorInfo::Nclc { primaries: p, transfer: t, matrix: m }
+                kition_media_isobmff::ColorInfo::Nclc { primaries: p, transfer: t, matrix: m }
             } else {
-                kition_film_isobmff::ColorInfo::Nclx { primaries: p, transfer: t, matrix: m, full_range: false }
+                kition_media_isobmff::ColorInfo::Nclx { primaries: p, transfer: t, matrix: m, full_range: false }
             });
             if let Some((md, cll)) = self.static_metadata() {
                 v.mastering_display = Some(md);
@@ -438,8 +438,8 @@ impl ColorSignal {
     /// HDR10 static metadata of a PQ signal: the mastering display (BT.2020/D65, 1000 / 0.0001 cd/m²)
     /// and (MaxCLL, MaxFALL) = (0, 0), unknown. `None` for HLG and SDR. The one definition of these
     /// values: the `mdcv` / `clli` boxes and the SEI messages of every encoder come from here.
-    pub fn static_metadata(&self) -> Option<(kition_film_isobmff::MasteringDisplay, (u16, u16))> {
-        (self.transfer == 16).then(|| (kition_film_isobmff::MasteringDisplay::bt2020(1000.0, 0.0001), (0, 0)))
+    pub fn static_metadata(&self) -> Option<(kition_media_isobmff::MasteringDisplay, (u16, u16))> {
+        (self.transfer == 16).then(|| (kition_media_isobmff::MasteringDisplay::bt2020(1000.0, 0.0001), (0, 0)))
     }
 }
 
@@ -617,7 +617,7 @@ pub trait VideoEncoder: Send {
         None
     }
     /// First-pass statistics of a two-pass encode (H.264).
-    fn pass_stats(&self) -> Option<kition_film_h264enc::PassStats> {
+    fn pass_stats(&self) -> Option<kition_media_h264enc::PassStats> {
         None
     }
 }
@@ -855,7 +855,7 @@ fn mjpeg_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSett
 
 /// AAC-LC (our encoder), 320 kbps stereo by default.
 struct AacEncoder {
-    enc: kition_film_aac::Encoder,
+    enc: kition_media_aac::Encoder,
     rate: u32,
     channels: u32,
 }
@@ -890,7 +890,7 @@ fn aac_factory(_format: Format, sample_rate: u32, channels: u32, s: &ExportSetti
     let max = (6 * sample_rate as u64 * channels.max(1) as u64).min(u32::MAX as u64) as u32;
     let bps = s.audio.bitrate.clamp(32_000, 512_000).min(max);
     Some(
-        kition_film_aac::Encoder::new(kition_film_aac::EncoderConfig::cbr(sample_rate, channels as usize, bps))
+        kition_media_aac::Encoder::new(kition_media_aac::EncoderConfig::cbr(sample_rate, channels as usize, bps))
             .map(|enc| Box::new(AacEncoder { enc, rate: sample_rate, channels }) as Box<dyn AudioEncoder>)
             .map_err(|e| ExportError::Encode(e.to_string())),
     )
@@ -908,7 +908,7 @@ struct ProResEncoder {
 
 impl VideoEncoder for ProResEncoder {
     fn sample_entry(&self) -> SampleEntry {
-        let mut e = SampleEntry::prores(kition_film_isobmff::FourCc(self.profile.fourcc()), self.w as u16, self.h as u16);
+        let mut e = SampleEntry::prores(kition_media_isobmff::FourCc(self.profile.fourcc()), self.w as u16, self.h as u16);
         self.signal.apply_to(&mut e, true);
         e
     }
@@ -1031,7 +1031,7 @@ struct DnxEncoder {
 
 impl VideoEncoder for DnxEncoder {
     fn sample_entry(&self) -> SampleEntry {
-        let mut e = SampleEntry::dnx(kition_film_isobmff::FourCc(*b"AVdh"), self.w as u16, self.h as u16);
+        let mut e = SampleEntry::dnx(kition_media_isobmff::FourCc(*b"AVdh"), self.w as u16, self.h as u16);
         self.signal.apply_to(&mut e, true);
         e
     }
@@ -1093,7 +1093,7 @@ struct ApvEncoder {
 
 impl VideoEncoder for ApvEncoder {
     fn sample_entry(&self) -> SampleEntry {
-        let apvc = kition_film_isobmff::ApvConfig::parse(&self.enc.decoder_config_record()).unwrap_or_default();
+        let apvc = kition_media_isobmff::ApvConfig::parse(&self.enc.decoder_config_record()).unwrap_or_default();
         let mut e = SampleEntry::apv(apvc, self.w as u16, self.h as u16);
         self.signal.apply_to(&mut e, true);
         e
@@ -1164,7 +1164,7 @@ fn apv_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSettin
 /// H.264 High (our encoder): sRGB/709 RGBA8 → 8-bit limited-range BT.709 4:2:0, VBR at the
 /// requested bitrate, length-prefixed samples with the `avcC` in the sample entry.
 struct H264Encoder {
-    enc: kition_film_h264enc::Encoder,
+    enc: kition_media_h264enc::Encoder,
     w: u32,
     h: u32,
     rate: FrameRate,
@@ -1175,7 +1175,7 @@ struct H264Encoder {
 }
 
 impl H264Encoder {
-    fn packets(&self, ps: Vec<kition_film_h264enc::Packet>) -> Vec<EncodedPacket> {
+    fn packets(&self, ps: Vec<kition_media_h264enc::Packet>) -> Vec<EncodedPacket> {
         ps.into_iter()
             .map(|p| EncodedPacket { data: p.data, key: p.keyframe, duration: self.rate.den as u32, composition_offset: (p.pts - p.dts) as i32 })
             .collect()
@@ -1184,9 +1184,9 @@ impl H264Encoder {
 
 impl VideoEncoder for H264Encoder {
     fn sample_entry(&self) -> SampleEntry {
-        let cfg = kition_film_isobmff::AvcConfig::parse(&self.enc.avcc()).unwrap_or_else(|_| {
+        let cfg = kition_media_isobmff::AvcConfig::parse(&self.enc.avcc()).unwrap_or_else(|_| {
             let (sps, pps) = self.enc.sps_pps();
-            kition_film_isobmff::AvcConfig::new(vec![sps], vec![pps], 4)
+            kition_media_isobmff::AvcConfig::new(vec![sps], vec![pps], 4)
         });
         let mut e = SampleEntry::avc(cfg, self.w as u16, self.h as u16);
         self.signal.apply_to(&mut e, false);
@@ -1204,7 +1204,7 @@ impl VideoEncoder for H264Encoder {
             None => rgba_to_yuv420_8(f.rgba, f.width as usize, f.height as usize, &mut self.y, &mut self.u, &mut self.v),
         });
         let cw = (f.width as usize).div_ceil(2);
-        let frame = kition_film_h264enc::YuvFrame { y: &self.y, u: &self.u, v: &self.v, y_stride: f.width as usize, uv_stride: cw };
+        let frame = kition_media_h264enc::YuvFrame { y: &self.y, u: &self.u, v: &self.v, y_stride: f.width as usize, uv_stride: cw };
         let ps = self.enc.try_encode(&frame, f.index as i64 * self.rate.den).map_err(|e| ExportError::Encode(e.to_string()))?;
         Ok(self.packets(ps))
     }
@@ -1216,7 +1216,7 @@ impl VideoEncoder for H264Encoder {
         // With B-frames the first DTS is one frame before the first PTS.
         (self.enc.delay() > 0).then_some(self.rate.den)
     }
-    fn pass_stats(&self) -> Option<kition_film_h264enc::PassStats> {
+    fn pass_stats(&self) -> Option<kition_media_h264enc::PassStats> {
         self.enc.pass_stats()
     }
 }
@@ -1356,35 +1356,35 @@ fn h264_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSetti
     if format != Format::H264 {
         return None;
     }
-    let mut cfg = kition_film_h264enc::EncoderConfig::new(w, h, rate.num as u32, rate.den as u32);
+    let mut cfg = kition_media_h264enc::EncoderConfig::new(w, h, rate.num as u32, rate.den as u32);
     // MXF carries the Annex B byte stream (ST 381-3) with in-band parameter sets
-    cfg.format = if s.format.is_mxf() { kition_film_h264enc::PacketFormat::AnnexB } else { kition_film_h264enc::PacketFormat::LengthPrefixed };
+    cfg.format = if s.format.is_mxf() { kition_media_h264enc::PacketFormat::AnnexB } else { kition_media_h264enc::PacketFormat::LengthPrefixed };
     cfg.aud = s.format.is_mxf();
     cfg.keyint = s.keyframe_distance.filter(|k| *k > 0).unwrap_or_else(|| (rate.num as f64 / rate.den as f64 * 2.0).round().max(1.0) as u32);
     cfg.slices = h264_slices(h);
     let kbps = settings::kbps(s.bitrate).max(100);
     let max = s.max_bitrate.map(settings::kbps).filter(|m| *m >= kbps).unwrap_or_else(|| (u64::from(kbps) * 3 / 2).min(u64::from(u32::MAX)) as u32);
     cfg.rate = match s.bitrate_mode {
-        BitrateMode::Cbr => kition_film_h264enc::RateControl::Cbr { kbps },
-        BitrateMode::Quality => kition_film_h264enc::RateControl::Crf(h264_crf(s.quality)),
-        _ => kition_film_h264enc::RateControl::Vbr { target_kbps: kbps, max_kbps: max },
+        BitrateMode::Cbr => kition_media_h264enc::RateControl::Cbr { kbps },
+        BitrateMode::Quality => kition_media_h264enc::RateControl::Crf(h264_crf(s.quality)),
+        _ => kition_media_h264enc::RateControl::Vbr { target_kbps: kbps, max_kbps: max },
     };
     cfg.pass = match &s.h264_pass {
-        H264Pass::Single => kition_film_h264enc::Pass::Single,
-        H264Pass::First => kition_film_h264enc::Pass::First,
-        H264Pass::Second(st) => kition_film_h264enc::Pass::Second(st.clone()),
+        H264Pass::Single => kition_media_h264enc::Pass::Single,
+        H264Pass::First => kition_media_h264enc::Pass::First,
+        H264Pass::Second(st) => kition_media_h264enc::Pass::Second(st.clone()),
     };
     cfg.profile = match s.h264_profile {
-        H264Profile::Baseline => kition_film_h264enc::Profile::Baseline,
-        H264Profile::Main => kition_film_h264enc::Profile::Main,
-        H264Profile::High => kition_film_h264enc::Profile::High,
+        H264Profile::Baseline => kition_media_h264enc::Profile::Baseline,
+        H264Profile::Main => kition_media_h264enc::Profile::Main,
+        H264Profile::High => kition_media_h264enc::Profile::High,
     };
     cfg.level = s.h264_level;
     if let Some((n, d)) = s.pixel_aspect {
         cfg.sar = (n.clamp(1, 65535) as u16, d.clamp(1, 65535) as u16);
     }
     if s.signal.is_hdr() {
-        cfg.color = kition_film_h264enc::ColorConfig {
+        cfg.color = kition_media_h264enc::ColorConfig {
             primaries: s.signal.primaries,
             transfer: s.signal.transfer,
             matrix: s.signal.matrix,
@@ -1398,7 +1398,7 @@ fn h264_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSetti
         }
     }
     Some(
-        kition_film_h264enc::Encoder::new(cfg)
+        kition_media_h264enc::Encoder::new(cfg)
             .map(|enc| {
                 Box::new(H264Encoder { enc, w, h, rate, y: Vec::new(), u: Vec::new(), v: Vec::new(), signal: s.signal }) as Box<dyn VideoEncoder>
             })

@@ -84,8 +84,8 @@ a panic path, and a crash is fixed before anything is built on top of it.
  L3  render · export
  L2  edit · codecs · interchange · captions · speech
  L1  frame · media · project · audio-dsp · text
- L0  foundation: time · geom · color · bitstream · testkit (dev-dependency only)
-     codecs/containers: isobmff · matroska · mxf · cfb · mpegts · ogg · h264 · h264enc · hevc · vp9 · av1 · mpeg2v · prores · dnx · apv · aac · ac3 · opus
+ L0  foundation: time · geom · color · testkit (dev-dependency only)
+     codecs/containers: mxf · cfb · mpegts · mpeg2v · prores · dnx · apv · ac3
 ```
 
 Crates are named `kition-film-<dir>` (`crates/media/time` is `kition-film-time`), except
@@ -97,24 +97,14 @@ kit's editor runs `bindings/wasm` compiled to WebAssembly.
 | `time` | L0 | `Tick`, `FrameRate`, `TimeRange`, timecode parse/format (NDF/DF, frames, feet+frames, samples) |
 | `geom` | L0 | `Vec2`, `Rect`, `Affine`, Motion-transform composition |
 | `color` | L0 | colour spaces, transfer functions, YUV↔RGB matrices, LUTs |
-| `bitstream` | L0 | bit reader/writer, Exp-Golomb, emulation prevention |
-| `isobmff` | L0 | MP4/MOV demux and mux |
-| `matroska` | L0 | MKV/WebM demux |
 | `mxf` | L0 | MXF demux and mux (SMPTE ST 377-1): OP1a / OP-Atom, index tables, AVC / VC-3 / ProRes / MPEG-2 identification, PCM / AES3 sound, timecode; writer for OP1a / OP-Atom with VC-3, ProRes, AVC and PCM ([README](../crates/media/mxf/README.md)) |
 | `cfb` | L0 | Compound File Binary ([MS-CFB] structured storage) reader and writer, the container of AAF ([README](../crates/formats/cfb/README.md)) |
 | `mpegts` | L0 | MPEG-2 Systems demux (H.222.0): transport streams (188 / 192-byte BDAV / 204), program streams (MPEG-2 / MPEG-1, VOB, MOD), PSI, PES, PTS / PCR, access-unit index built on open ([README](../crates/media/mpegts/README.md)) |
-| `ogg` | L0 | Ogg demux (RFC 3533), Ogg Opus timing (RFC 7845 granules, pre-skip, end trimming), Vorbis headers |
-| `h264`, `h264enc` | L0 | H.264 decoder; H.264 encoder |
-| `hevc` | L0 | H.265 Main/Main 10 decoder |
-| `vp9` | L0 | VP9 decoder (VP9 Bitstream & Decoding Process Specification) ([README](../crates/media/vp9/README.md)) |
 | `prores` | L0 | ProRes decoder and encoder |
 | `dnx` | L0 | DNxHD / DNxHR (SMPTE ST 2019-1 VC-3) decoder and DNxHR encoder |
 | `apv` | L0 | Advanced Professional Video (IETF RFC 9924) decoder and encoder ([README](../crates/media/apv/README.md)) |
-| `av1` | L0 | AV1 decoder (Main profile; bit-exact with libdav1d; see its README for the stage table) |
 | `mpeg2v` | L0 | MPEG-2 video (Main / 4:2:2 profile; frame and field pictures, dual prime) and MPEG-1 video decoder ([README](../crates/media/mpeg2v/README.md)) |
-| `aac` | L0 | AAC-LC decoder and encoder |
 | `ac3` | L0 | AC-3 (ATSC A/52) decoder ([README](../crates/media/ac3/README.md)) |
-| `opus` | L0 | Opus decoder (RFC 6716 / RFC 8251; OpusHead, multistream surround) |
 | `testkit` | L0 | test-only helpers, used only as a dev-dependency: ffmpeg/ffprobe discovery, fixture dirs, expected images ([testing/README.md](testing/README.md)) |
 | `frame` | L1 | `VideoFrame` (planar YUV / RGBA8 / linear RGBA f32, colour metadata), `AudioBuffer` |
 | `media` | L1 | `MediaSource` trait, probing/openers, frame cache, generators, stills, image sequences, WAV / Broadcast WAV |
@@ -133,6 +123,12 @@ kit's editor runs `bindings/wasm` compiled to WebAssembly.
 | `kition-film-kit` | L5 | Kition's in-page Film engine: the engine headless behind the Kition SDK's `KitDocument`, compiled to WebAssembly; media through the SDK's lent files |
 | `kition-film` | L6 | the kit's headless executable, on the Kition SDK's `kition-headless`; Kition's agent drives it, there is no desktop window |
 
+The shared codecs and containers are kition-sdk crates, used here as git dependencies:
+`kition-media-bitstream` (bit reader/writer, Exp-Golomb), `kition-media-isobmff` (MP4/MOV demux
+and mux), `kition-media-matroska` (MKV/WebM demux and mux), `kition-media-ogg`, `kition-media-h264`
+and `kition-media-h264enc`, `kition-media-hevc`, `kition-media-vp9`, `kition-media-av1`,
+`kition-media-aac` and `kition-media-opus`. Motion and Slide also use these SDK crates.
+
 The editor (`web/`) and `kition-film` are the engine's only hosts: this repository has no desktop
 app, no GPU compositor and no OS media layer.
 
@@ -147,7 +143,7 @@ are exempt):
 | Every crate has a layer | A new crate fails the check until it is added to `LAYERS`. |
 | Only downward edges | A crate may not depend on a crate in a higher layer. |
 | Same-layer edges are listed | From L1 up, a same-layer edge must be in `SAME_LAYER`: `media→frame`, `project→media`, `project→frame`, `export→render`, `engine→kdm-model`. |
-| L0 codecs stay standalone | L0 crates other than `time`, `geom`, `color`, `bitstream`, `testkit` may depend on no workspace crate except `kition-film-bitstream`. External crates such as `thiserror` and `rayon` are allowed. |
+| L0 codecs stay standalone | L0 crates other than `time`, `geom`, `color`, `testkit` may depend on no workspace crate (kition-sdk's `kition-media-bitstream` is allowed). External crates such as `thiserror` and `rayon` are allowed. |
 
 `cargo xtask wasm` runs `cargo check --target wasm32-unknown-unknown` on every L0–L4 crate and
 `kition-film-kit`, so everything up to the engine stays portable to the in-page WebAssembly
@@ -687,7 +683,7 @@ OP-Atom). The encoders, as `ExportSettings.format` (presets, `export.queue.*`) n
 
 | Format | Encoder | Container |
 |---|---|---|
-| `h264` | `kition-film-h264enc` (profile, level, CBR / VBR 1-pass / VBR 2-pass, keyframe distance) + `kition-film-aac` | MP4 or QuickTime (`isobmff`, the Multiplexer setting) |
+| `h264` | `kition-media-h264enc` (profile, level, CBR / VBR 1-pass / VBR 2-pass, keyframe distance) + `kition-media-aac` | MP4 or QuickTime (`isobmff`, the Multiplexer setting) |
 | `prores` | `kition-film-prores` (Proxy / LT / 422 / HQ) | MOV |
 | `dnxhr` | `kition-film-dnx` (LB / SQ / HQ / HQX) | MOV (`AVdh`) |
 | `mjpeg` | built in | MOV |

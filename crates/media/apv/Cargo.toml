@@ -11,7 +11,7 @@ default = ["threads"]
 threads = ["dep:rayon"]
 
 [dependencies]
-kition-film-bitstream.workspace = true
+kition-media-bitstream.workspace = true
 rayon = { workspace = true, optional = true }
 thiserror.workspace = true
 

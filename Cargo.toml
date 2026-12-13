@@ -28,25 +28,25 @@ kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "1643a2a27
 kition-film-time = { path = "crates/media/time" }
 kition-film-geom = { path = "crates/support/geom" }
 kition-film-color = { path = "crates/support/color" }
-kition-film-bitstream = { path = "crates/media/bitstream" }
-kition-film-isobmff = { path = "crates/media/isobmff" }
-kition-film-matroska = { path = "crates/media/matroska" }
+kition-media-bitstream = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
+kition-media-isobmff = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
+kition-media-matroska = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
 kition-film-mxf = { path = "crates/media/mxf" }
 kition-film-cfb = { path = "crates/formats/cfb" }
 kition-film-mpegts = { path = "crates/media/mpegts" }
 kition-film-mpeg2v = { path = "crates/media/mpeg2v" }
 kition-film-ac3 = { path = "crates/media/ac3" }
-kition-film-ogg = { path = "crates/media/ogg" }
-kition-film-h264 = { path = "crates/media/h264" }
-kition-film-hevc = { path = "crates/media/hevc" }
-kition-film-vp9 = { path = "crates/media/vp9" }
+kition-media-ogg = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
+kition-media-h264 = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
+kition-media-hevc = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
+kition-media-vp9 = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
 kition-film-prores = { path = "crates/media/prores" }
 kition-film-dnx = { path = "crates/media/dnx" }
 kition-film-apv = { path = "crates/media/apv" }
-kition-film-av1 = { path = "crates/media/av1" }
-kition-film-aac = { path = "crates/media/aac" }
-kition-film-opus = { path = "crates/media/opus" }
-kition-film-h264enc = { path = "crates/media/h264enc" }
+kition-media-av1 = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
+kition-media-aac = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
+kition-media-opus = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
+kition-media-h264enc = { git = "https://github.com/KitionAI/kition-sdk", rev = "df6ae9caa555577b3f29a9bd0aa7abfee4d8993a" }
 kition-film-audio-dsp = { path = "crates/engine/audio-dsp" }
 kition-film-frame = { path = "crates/media/frame" }
 kition-film-media = { path = "crates/media/media" }
@@ -98,13 +98,13 @@ opt-level = 1
 debug = "line-tables-only"
 
 # Codec hot loops: debug-build tests (RFC/oracle vectors) are minutes slower below opt-level 3.
-[profile.dev.package.kition-film-h264]
+[profile.dev.package.kition-media-h264]
 opt-level = 3
 
-[profile.dev.package.kition-film-h264enc]
+[profile.dev.package.kition-media-h264enc]
 opt-level = 3
 
-[profile.dev.package.kition-film-hevc]
+[profile.dev.package.kition-media-hevc]
 opt-level = 3
 
 [profile.dev.package.kition-film-prores]
@@ -116,10 +116,10 @@ opt-level = 3
 [profile.dev.package.kition-film-apv]
 opt-level = 3
 
-[profile.dev.package.kition-film-av1]
+[profile.dev.package.kition-media-av1]
 opt-level = 3
 
-[profile.dev.package.kition-film-aac]
+[profile.dev.package.kition-media-aac]
 opt-level = 3
 
 # Audio effects: realtime-factor tests and long convolution / spectral runs.
@@ -129,10 +129,10 @@ opt-level = 3
 [profile.dev.package.kition-film-mxf]
 opt-level = 3
 
-[profile.dev.package.kition-film-opus]
+[profile.dev.package.kition-media-opus]
 opt-level = 3
 
-[profile.dev.package.kition-film-vp9]
+[profile.dev.package.kition-media-vp9]
 opt-level = 3
 
 [profile.release]

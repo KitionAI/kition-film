@@ -646,7 +646,7 @@ fn opus_mp4_stereo() {
 
 #[test]
 fn apv_mp4_and_raw_bitstream_decode() {
-    use kition_film_isobmff::{ApvConfig, Brand, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
+    use kition_media_isobmff::{ApvConfig, Brand, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions};
 
     let (w, h) = (64u32, 32u32);
     let mut fr = kition_film_apv::Frame::new(w, h, kition_film_apv::ChromaFormat::Yuv422, 10, false);

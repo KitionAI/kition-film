@@ -4,7 +4,7 @@
 //!   OS hardware decoders registered by the platform layer). Factories are tried in registration
 //!   order, so a hardware decoder can take precedence over the pure-Rust one.
 //! - [`Mp4Source`]: a [`MediaSource`](kition_film_media::MediaSource) over MP4/MOV using
-//!   `kition-film-isobmff`: GOP-aware random access (seek to the preceding sync sample and decode
+//!   `kition-media-isobmff`: GOP-aware random access (seek to the preceding sync sample and decode
 //!   forward, caching every decoded frame of the GOP), sequential fast path for playback, and
 //!   packet-cached audio decoding.
 //! - [`MkvSource`], [`MxfSource`] (OP1a / OP-Atom: AVC, MPEG-2 incl. D-10 / XDCAM, VC-3, ProRes,
@@ -99,7 +99,7 @@ pub fn video_decoder_registered(f: VideoDecoderFactory) -> bool {
 }
 
 /// Create a decoder for a sample entry.
-pub fn make_video_decoder(entry: &kition_film_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
+pub fn make_video_decoder(entry: &kition_media_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
     let g = factories().read().unwrap_or_else(|e| e.into_inner());
     for f in g.iter() {
         if let Some(r) = f(entry) {
@@ -111,7 +111,7 @@ pub fn make_video_decoder(entry: &kition_film_isobmff::SampleEntry) -> Result<Bo
 
 /// Create one of our own (software) decoders for a sample entry, skipping registered factories:
 /// what a hardware decoder falls back to when it fails mid-stream.
-pub fn software_video_decoder(entry: &kition_film_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
+pub fn software_video_decoder(entry: &kition_media_isobmff::SampleEntry) -> Result<Box<dyn VideoDecoder>> {
     for f in BUILTIN_FACTORIES {
         if let Some(r) = f(entry) {
             return r;
@@ -152,7 +152,7 @@ pub fn register_reader_opener(f: kition_film_media::ReaderOpener) {
 #[derive(Clone)]
 pub(crate) struct Src(pub kition_film_media::SharedReader);
 
-impl kition_film_isobmff::ByteSource for Src {
+impl kition_media_isobmff::ByteSource for Src {
     fn len(&self) -> u64 {
         self.0.len()
     }
@@ -161,7 +161,7 @@ impl kition_film_isobmff::ByteSource for Src {
     }
 }
 
-impl kition_film_matroska::ByteSource for Src {
+impl kition_media_matroska::ByteSource for Src {
     fn len(&self) -> u64 {
         self.0.len()
     }

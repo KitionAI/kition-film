@@ -1,6 +1,6 @@
 //! RFC 9924 APV frame and tile decoder.
 
-use kition_film_bitstream::BitReader;
+use kition_media_bitstream::BitReader;
 
 use crate::dct::{scale_and_idct8x8, scale_and_idct8x8_dc_only};
 use crate::header::{

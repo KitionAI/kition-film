@@ -1,6 +1,6 @@
 //! RFC 9924 §5.3 and §8 syntax structures: Access Unit, PBU, Frame Header, Tile Info, and Metadata.
 
-use kition_film_bitstream::{BitReader, BitWriter};
+use kition_media_bitstream::{BitReader, BitWriter};
 
 use crate::tables::DEFAULT_Q_MATRIX_VAL;
 use crate::{ChromaFormat, ColorInfo, ContentLightLevel, Error, MasteringDisplay, Result};

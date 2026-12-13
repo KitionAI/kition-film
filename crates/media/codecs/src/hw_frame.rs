@@ -5,7 +5,7 @@
 //! random-access samples, and in-band changes of the stream's parameters.
 
 use kition_film_color::{ColorInfo, Primaries, Transfer};
-use kition_film_isobmff::{CodecConfig, SampleEntry};
+use kition_media_isobmff::{CodecConfig, SampleEntry};
 
 use crate::video::primaries_from_code;
 use crate::{CodecError, Result};
@@ -167,13 +167,13 @@ impl FrameStreamInfo {
         }
     }
 
-    fn from_av1(c: &kition_film_isobmff::Av1Config, entry_size: (u32, u32)) -> Result<Self> {
+    fn from_av1(c: &kition_media_isobmff::Av1Config, entry_size: (u32, u32)) -> Result<Self> {
         let seq = obus(&c.config_obus)
             .into_iter()
             .find(|(t, _)| *t == 1)
             .map(|(_, p)| p)
             .ok_or_else(|| CodecError::Decode("av1C has no sequence header".into()))?;
-        let h = kition_film_av1::SequenceHeader::parse(seq).map_err(|e| CodecError::Decode(e.to_string()))?;
+        let h = kition_media_av1::SequenceHeader::parse(seq).map_err(|e| CodecError::Decode(e.to_string()))?;
         let size = (h.max_frame_width, h.max_frame_height);
         if entry_size != (0, 0) && entry_size != size {
             // the sample entry and the sequence header disagree: leave the stream to our decoder
@@ -225,8 +225,8 @@ impl FrameStreamInfo {
     /// frame is a shown key frame): the software decoders' own test.
     pub fn is_random_access(&self, sample: &[u8]) -> bool {
         match self.codec {
-            FrameCodec::Vp9 => kition_film_vp9::is_keyframe(sample),
-            FrameCodec::Av1 => kition_film_av1::is_key_frame_unit(sample),
+            FrameCodec::Vp9 => kition_media_vp9::is_keyframe(sample),
+            FrameCodec::Av1 => kition_media_av1::is_key_frame_unit(sample),
         }
     }
 
@@ -235,7 +235,7 @@ impl FrameStreamInfo {
     pub fn picture_params(&self, sample: &[u8]) -> Option<PictureParams> {
         match self.codec {
             FrameCodec::Vp9 => {
-                let k = kition_film_vp9::keyframe_info(sample)?;
+                let k = kition_media_vp9::keyframe_info(sample)?;
                 let color = vp9_color(k.width, k.height, k.color.color_space, k.color.full_range, self.transfer, self.primaries);
                 Some(PictureParams {
                     size: (k.width, k.height),
@@ -246,7 +246,7 @@ impl FrameStreamInfo {
             }
             FrameCodec::Av1 => {
                 let seq = obus(sample).into_iter().find(|(t, _)| *t == 1).map(|(_, p)| p)?;
-                let h = kition_film_av1::SequenceHeader::parse(seq).ok()?;
+                let h = kition_media_av1::SequenceHeader::parse(seq).ok()?;
                 let cc = &h.color;
                 let size = (h.max_frame_width, h.max_frame_height);
                 let color = av1_color(size.0, size.1, cc.matrix_coefficients, cc.transfer_characteristics, cc.color_primaries, cc.color_range);
