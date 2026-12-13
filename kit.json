@@ -483,6 +483,9 @@
       }
     },
     "editorOnly": {
+      "comment.goto": "comment.list (each thread with its id and anchor)",
+      "comment.next": "comment.list (each thread with its id and anchor)",
+      "comment.previous": "comment.list (each thread with its id and anchor)",
       "file.newProject": "nothing: the host opens, saves and closes projects (film_create makes one, film_run saves after each call); file.import {path} brings media in",
       "file.openDemoProject": "nothing: the host opens, saves and closes projects (film_create makes one, film_run saves after each call); file.import {path} brings media in",
       "file.inspect": "film_inspect: the project's items and sequences in the agent's words",

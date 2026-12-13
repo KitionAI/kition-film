@@ -6,8 +6,8 @@ intent: >-
   and snapshots carry the reference and none of the LUT's text. A replica opened without the bytes
   reads the LUT as empty text and lists the reference as wanted until the bytes are handed over
   from the host's store (bytes that do not hash to the reference are refused), then reads the
-  LUT; a rename made meanwhile keeps the reference. The .kfilm file keeps the text beside its
-  content (assets/<sha256>), so a program without the host's store opens it whole. The editor keeps
+  LUT; a rename made meanwhile keeps the reference. The project file holds the reference. An exported package carries the text in
+  assets/<sha256>, so a program without the host's store opens it whole. The editor keeps
   each asset in the host's store once, hands the engine the ones it lacks, and refuses importing a
   LUT where the host keeps no assets.
 layer: gate
@@ -18,7 +18,7 @@ source:
 input: []
 steps:
   - cargo-test: { package: kdm-model, test: assets, filter: a_lut_is_a_reference_and_its_change_carries_no_bytes }
-  - cargo-test: { package: kdm-model, test: assets, filter: the_file_keeps_the_text_of_its_luts }
+  - cargo-test: { package: kdm-model, test: assets, filter: the_file_holds_no_bytes_and_a_package_carries_the_text_of_its_luts }
   - exec:
       cmd: [node, --test, web/src/assets.test.mjs]
 expected:

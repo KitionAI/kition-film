@@ -113,3 +113,27 @@ fn bad_anchors_and_texts_are_refused_and_thread_commands_hold_the_thread() {
     assert_eq!(doc.lease_scopes("comment.add", json!({ "anchor": {}, "body": "x" })), Ok(Vec::<String>::new()), "a new thread takes no lease");
     assert_eq!(doc.lease_scopes("comment.reply", json!({ "id": id, "body": "x" })), Ok(vec![format!("thread:{id}")]));
 }
+
+#[test]
+fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), String> {
+    let (mut doc, _, sequence) = project();
+    for x in [1, 2] {
+        doc.execute("comment.add", json!({"body":format!("Review {x}"), "anchor":{"page":format!("sequence:{sequence}"),"point":{"x":x}}}))?;
+    }
+    let commands = doc.commands();
+    for id in ["comment.goto", "comment.next", "comment.previous"] {
+        assert!(commands.iter().any(|c| c.id == id && !c.mutates && c.enabled), "{id}");
+        assert!(!doc.agent_commands().iter().any(|c| c.id == id), "{id} is for the editor");
+    }
+    let before = doc.execute("comment.list", json!({}))?;
+    let first = &before["threads"][0];
+    let second = &before["threads"][1];
+    assert_ne!(first["id"], second["id"]);
+    let visit = doc.execute("comment.goto", json!({"id":first["id"]}))?;
+    assert_eq!(visit, json!({"id":first["id"],"anchor":first["anchor"]}));
+    assert_eq!(doc.execute("comment.previous", json!({"id":first["id"]}))?["anchor"], second["anchor"]);
+    assert_eq!(doc.execute("comment.next", json!({"id":second["id"]}))?["id"], first["id"]);
+    assert!(doc.execute("comment.goto", json!({"id":"missing"})).is_err());
+    assert_eq!(doc.execute("comment.list", json!({}))?, before);
+    Ok(())
+}
