@@ -27,7 +27,7 @@ pub mod ttml;
 pub mod vtt;
 
 use kition_film_project::{Caption, CaptionFormat, CaptionTrack, ClipId, TrackId};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 
 /// A caption file format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

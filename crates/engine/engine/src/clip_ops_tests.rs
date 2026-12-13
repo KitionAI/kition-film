@@ -2,7 +2,7 @@
 //! result, undoes / redoes where it edits, and checks its disabled state.
 
 use kition_film_project::{AudioChannels, FieldProcessing, ItemId, ItemKind, Label, TimeInterpolation, TrackItem};
-use kition_film_time::{TICKS_PER_SECOND, Tick};
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 use serde_json::json;
 
 use crate::Session;
@@ -59,7 +59,7 @@ fn n32_audio_only_subclip_placement_inherits_channel_mapping_and_renders_the_sel
             [0.4 * (std::f32::consts::TAU * 440.0 * t).sin(), 0.2 * (std::f32::consts::TAU * 880.0 * t).sin()]
         })
         .collect();
-    std::fs::write(&path, kition_film_media::wav::write_wav16(&samples, 2, 48_000)).unwrap();
+    std::fs::write(&path, kition_media_source::wav::write_wav16(&samples, 2, 48_000)).unwrap();
     let mut s = Session::default();
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1})).unwrap();
     let parent = s.execute("file.import", json!({"paths": [path.to_string_lossy()]})).unwrap()["items"][0].clone();
@@ -473,7 +473,7 @@ fn close_project_and_save_all() {
 fn make_and_edit_subclips() {
     let mut s = demo();
     let ocean = item_named(&s, "Ocean_Sunset.mp4");
-    let r24 = kition_film_time::FrameRate::FPS_23_976;
+    let r24 = kition_media_time::FrameRate::FPS_23_976;
     s.execute("source.open", json!({"item": ocean.0})).unwrap();
     s.execute("project.setMarks", json!({"item": ocean.0, "markIn": r24.tick_of(24).0, "markOut": r24.tick_of(71).0})).unwrap();
     let r = s.execute("clip.makeSubclip", json!({})).unwrap();
@@ -690,7 +690,7 @@ fn frame_blending_renders_in_between_frames() {
     let t = c.start + rate.tick_of(31);
     s.execute("playhead.set", json!({"time": t.0})).unwrap();
     let it = clip(&s, c.id.0);
-    let src_rate = kition_film_time::FrameRate::FPS_23_976;
+    let src_rate = kition_media_time::FrameRate::FPS_23_976;
     assert!(kition_film_render::interpolation_blend(&it, t, src_rate).is_none(), "frame sampling");
     let sampled = s.render_program(0.125).unwrap();
     s.execute("clip.timeInterpolation.frameBlending", json!({})).unwrap();
@@ -972,7 +972,7 @@ fn audio_source_channels_pick_what_a_clip_plays() {
 fn subclip_source_monitor_trims_and_markers() {
     let mut s = demo();
     let ocean = item_named(&s, "Ocean_Sunset.mp4");
-    let r24 = kition_film_time::FrameRate::FPS_23_976;
+    let r24 = kition_media_time::FrameRate::FPS_23_976;
     let f = |n: i64| r24.tick_of(n);
     // clip markers on the master clip at frames 10, 30, 60 and 90
     let mut p = (*s.project).clone();
@@ -1051,7 +1051,7 @@ fn color_matte_color_changes_and_undoes() {
     let mut s = demo();
     let matte = s.execute("item.newColorMatte", json!({"width": 64, "height": 36, "color": {"rgb": "#FF0000"}})).unwrap()["item"].as_u64().unwrap();
     let px = |s: &Session| {
-        let f = s.source(ItemId(matte)).unwrap().video_frame(kition_film_media::FrameRequest::full(Tick::ZERO)).unwrap();
+        let f = s.source(ItemId(matte)).unwrap().video_frame(kition_media_source::FrameRequest::full(Tick::ZERO)).unwrap();
         f.to_rgba8()[..3].to_vec()
     };
     assert_eq!(px(&s), [255, 0, 0]);
@@ -1094,7 +1094,7 @@ fn add_edit_cuts_only_the_selected_clips() {
     };
     // a V1 clip and a time inside it
     let first = v1(&s)[1].clone();
-    let t = first.start + kition_film_time::Tick(first.duration.0 / 2);
+    let t = first.start + kition_media_time::Tick(first.duration.0 / 2);
     let (v0, a0) = count(&s);
     s.state.selection = vec![first.id];
     s.execute("sequence.addEdit", json!({"time": t.0})).unwrap();
@@ -1136,7 +1136,7 @@ fn source_inspect_names_the_media_size_and_streams() {
     assert_eq!((v["width"].as_u64(), v["height"].as_u64()), (Some(0), Some(0)));
     assert_eq!((v["hasVideo"].as_bool(), v["hasAudio"].as_bool()), (Some(false), Some(true)));
     // A subclip shows its parent's picture and streams (the subclip item itself reports no sound).
-    let r24 = kition_film_time::FrameRate::FPS_23_976;
+    let r24 = kition_media_time::FrameRate::FPS_23_976;
     s.execute("project.setMarks", json!({"item": bars.0, "markIn": r24.tick_of(24).0, "markOut": r24.tick_of(71).0})).unwrap();
     s.execute("project.select", json!({"items": [bars.0]})).unwrap();
     s.state.source_item = None;

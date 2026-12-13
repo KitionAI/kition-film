@@ -4,7 +4,7 @@ use crate::clip_ops::source_view;
 use crate::commands::bad;
 use crate::{EngineError, Result, Session};
 use kition_film_project::{ItemId, Label, Marker, MarkerId, MarkerKind, Project};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use serde_json::{Value, json};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,7 +155,7 @@ pub(crate) fn route(s: &mut Session, id: &str, p: &Value) -> Result<Option<Value
             }
             let time = match p.get("time") {
                 None => cursor,
-                Some(v) => Tick::from_param(v).map_err(|why| bad(id, format!("`time` is ticks or {{\"seconds\": x}}, got {v}: {why}")))?,
+                Some(v) => Tick::from_sequence_param(v).map_err(|why| bad(id, format!("`time` is ticks or {{\"seconds\": x}}, got {v}: {why}")))?,
             };
             if time < view.start || time >= view.end {
                 return Err(bad(id, "marker time is outside the Source clip"));
@@ -224,7 +224,7 @@ fn color(p: &Value, id: &str) -> Result<Option<Label>> {
 }
 fn duration(p: &Value, view: &crate::clip_ops::SourceView, id: &str) -> Result<Tick> {
     let Some(v) = p.get("duration") else { return Ok(Tick::ZERO) };
-    let d = Tick::from_param(v).map_err(|why| bad(id, format!("`duration` is ticks or {{\"seconds\": x}}, got {v}: {why}")))?;
+    let d = Tick::from_sequence_param(v).map_err(|why| bad(id, format!("`duration` is ticks or {{\"seconds\": x}}, got {v}: {why}")))?;
     let span = view.end.0.saturating_sub(view.start.0).max(0);
     if d < Tick::ZERO || d.0 > span {
         return Err(bad(id, format!("`duration` {} ticks is outside the Source clip (0 to {span})", d.0)));

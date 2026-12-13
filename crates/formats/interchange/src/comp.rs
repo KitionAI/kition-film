@@ -10,12 +10,12 @@
 
 use std::collections::HashMap;
 
-use kition_film_media::MediaKind;
 use kition_film_project::{
     AudioChannels, ClipId, Interpolation, ItemId, ItemKind, Keyframe, Label, Marker, MarkerId, MarkerKind, MediaRef, Param, ParamValue, Project,
     Sequence, Track, TrackItem, TrackKind, Transition, TransitionAlign, TransitionId, find_effect,
 };
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick};
+use kition_media_source::MediaKind;
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 
 use crate::common::{Builder, MediaSpec, base_item, db_to_gain, file_name, file_stem, gain_to_db, param, set_param, settings_for, transition_effect};
 use crate::essence::{EssenceData, EssenceKey, MediaOptions};

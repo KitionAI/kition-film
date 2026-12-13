@@ -127,7 +127,7 @@ fn selection_steps_compare_empty_and_multiple_anchors_track_orders_point_targets
                 doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
                 for at in [0, 254_016_000_000i64, 762_048_000_000i64] {
                     doc.execute("playhead.set", json!({"time":at})).unwrap();
-                    let at = q.settings.frame_rate.snap(kition_film_time::Tick(at)).0;
+                    let at = q.settings.frame_rate.snap(kition_media_time::Tick(at)).0;
                     for &(command, path) in PATHS {
                         assert!(compared_path(command, path));
                         let spec = doc.commands().into_iter().find(|s| s.id == command).unwrap();

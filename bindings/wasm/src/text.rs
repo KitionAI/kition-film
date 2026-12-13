@@ -11,8 +11,8 @@
 //! are hidden is still the sequence's subtitles). Captions are plain text, without their markup.
 
 use kition_film_engine::project::{EffectInstance, ParamValue, Project, TrackItem, graphic};
-use kition_film_time::Tick;
 use kition_kit::text::{DocumentText, TextBuilder};
+use kition_media_time::Tick;
 
 /// A part's blocks, each one's lines trimmed of trailing blanks and blank lines dropped, joined
 /// by newlines.

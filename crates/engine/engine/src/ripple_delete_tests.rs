@@ -2,7 +2,7 @@
 //! sound go, and the later clips move up by one amount on every track.
 
 use kition_film_project::ClipId;
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde_json::json;
 
 use crate::Session;

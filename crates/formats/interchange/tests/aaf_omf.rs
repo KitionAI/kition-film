@@ -10,7 +10,7 @@ use kition_film_project::{
     AudioChannels, Interpolation, ItemId, ItemKind, Keyframe, Label, Marker, MarkerId, MarkerKind, MediaRef, Param, ParamValue, Project, TrackKind,
     TransitionAlign,
 };
-use kition_film_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use support::*;
 
 /// V1: a fade-in from black, a cross dissolve, a gap, a clip with a dip-to-black fade-out.
@@ -120,7 +120,7 @@ fn aaf_round_trip_preserves_the_edit() {
         assert_eq!(k.keyframes.len(), 3);
         for (a, b) in k.keyframes.iter().zip(&want.keyframes) {
             // control points are stored in samples: keyframes not on a sample move to the nearest one
-            assert!((a.time - b.time).abs() <= Tick(kition_film_time::TICKS_PER_SECOND / 48_000 / 2), "{rate:?}: {a:?} {b:?}");
+            assert!((a.time - b.time).abs() <= Tick(kition_media_time::TICKS_PER_SECOND / 48_000 / 2), "{rate:?}: {a:?} {b:?}");
             assert!(close(a.value.as_f64().unwrap(), b.value.as_f64().unwrap()), "{a:?} {b:?}");
         }
         // media: paths, timecode, markers
@@ -199,7 +199,7 @@ fn aaf_embedded_trimmed_audio() {
     assert_eq!(a.end, FrameRate::FPS_25.tick_of(365));
     let mut essence = Vec::new();
     for (k, n) in needs.iter().enumerate() {
-        let frames = ((n.end - n.start).0 / (kition_film_time::TICKS_PER_SECOND / 48_000)) as u64;
+        let frames = ((n.end - n.start).0 / (kition_media_time::TICKS_PER_SECOND / 48_000)) as u64;
         essence.push(AudioEssence {
             key: n.key,
             channel: None,
@@ -291,7 +291,7 @@ fn omf_round_trip_audio_only() {
             .iter()
             .enumerate()
             .map(|(k, n)| {
-                let frames = ((n.end - n.start).0 / (kition_film_time::TICKS_PER_SECOND / 48_000)) as u64;
+                let frames = ((n.end - n.start).0 / (kition_media_time::TICKS_PER_SECOND / 48_000)) as u64;
                 AudioEssence {
                     key: n.key,
                     channel: None,
@@ -444,7 +444,7 @@ fn empty_and_damaged_documents() {
 fn unsupported_clips_become_gaps_with_a_report() {
     let mut p = Project::new("g");
     let s = sequence(&mut p, "S", FrameRate::FPS_25, false);
-    let g = generator(&mut p, "Bars", kition_film_media::Generator::BarsAndTone);
+    let g = generator(&mut p, "Bars", kition_media_source::Generator::BarsAndTone);
     let a = media(&mut p, "/m/a.mov", true, true, FrameRate::FPS_25);
     clip(&mut p, s, TrackKind::Video, 0, g, 0, 25, 0);
     clip(&mut p, s, TrackKind::Video, 0, a, 25, 25, 0);
@@ -577,7 +577,7 @@ fn aaf_nested_sequence_of_another_rate_and_broken_out_to_mono() {
             assert_eq!(sound.len(), before.1.len());
             for (c, o) in sound[0].clips.iter().zip(&before.1[0].clips) {
                 assert_eq!((c.start, c.dur, &c.media), (o.start, o.dur, &o.media));
-                assert!((c.src - o.src).abs() <= Tick(kition_film_time::TICKS_PER_SECOND / 44_100), "{c:?} {o:?}");
+                assert!((c.src - o.src).abs() <= Tick(kition_media_time::TICKS_PER_SECOND / 44_100), "{c:?} {o:?}");
             }
         }
     }
@@ -643,7 +643,7 @@ fn omf_carries_the_rendered_sound_of_a_nested_sequence() {
         .iter()
         .enumerate()
         .map(|(k, n)| {
-            let frames = ((n.end - n.start).0 / (kition_film_time::TICKS_PER_SECOND / 48_000)) as u64;
+            let frames = ((n.end - n.start).0 / (kition_media_time::TICKS_PER_SECOND / 48_000)) as u64;
             AudioEssence {
                 key: n.key,
                 channel: None,

@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kition_film_project::{ClipId, ItemId, ItemKind, MediaRef, Project, TrackKind};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde::{Deserialize, Serialize};
 
 /// What a piece of essence stands in for: a whole media item, or one clip's rendered audio.

@@ -1,7 +1,7 @@
 use crate::{Session, keyboard};
-use kition_film_media::{DemoScene, Generator, generators::GeneratorSource};
 use kition_film_project::{ItemId, Label};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick};
+use kition_media_source::{DemoScene, Generator, generators::GeneratorSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use serde_json::json;
 use std::sync::Arc;
 

@@ -11,8 +11,8 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-kition-film-time = { workspace = true }
-kition-film-color = { workspace = true }
+kition-media-time = { workspace = true }
+kition-media-color = { workspace = true }
 kition-film-project = { workspace = true }
 kition-film-text = { workspace = true }
 thiserror = { workspace = true }

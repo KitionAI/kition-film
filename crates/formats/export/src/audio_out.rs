@@ -8,11 +8,11 @@
 
 use std::sync::Arc;
 
-use kition_film_audio_dsp::AudioEffect;
-use kition_film_audio_dsp::effects::Limiter;
 use kition_film_project::{ItemId, Project, Sequence};
 use kition_film_render::SourceProvider;
-use kition_film_time::TimeRange;
+use kition_media_audio_dsp::AudioEffect;
+use kition_media_audio_dsp::effects::Limiter;
+use kition_media_time::TimeRange;
 
 use crate::{ExportError, ExportSettings, Result};
 
@@ -72,7 +72,7 @@ impl AudioOut {
         if !ln.enabled {
             return Ok(());
         }
-        let mut meter = kition_film_audio_dsp::LoudnessMeter::new(self.sr as f64, self.channels);
+        let mut meter = kition_media_audio_dsp::LoudnessMeter::new(self.sr as f64, self.channels);
         let mut pos = self.out;
         while pos < self.end {
             if cancel() {
@@ -85,7 +85,7 @@ impl AudioOut {
             pos += n as i64;
         }
         let measured = meter.integrated();
-        let gain = kition_film_audio_dsp::normalize_gain_db(measured, ln.target);
+        let gain = kition_media_audio_dsp::normalize_gain_db(measured, ln.target);
         self.gain = 10f64.powf(gain / 20.0) as f32;
         self.loudness = Some(LoudnessReport { measured, gain });
         Ok(())
@@ -98,7 +98,7 @@ impl AudioOut {
         let real = (self.end - pos).clamp(0, n as i64) as usize;
         let out_ch = if self.channels == 6 { 6 } else { 2 };
         let mut st = if real > 0 {
-            let layout = kition_film_audio_dsp::channels::Layout::from_channels(out_ch);
+            let layout = kition_media_audio_dsp::channels::Layout::from_channels(out_ch);
             kition_film_render::audio::mix_sequence_layout(
                 &self.project,
                 &self.seq,
@@ -106,7 +106,7 @@ impl AudioOut {
                 real,
                 sources,
                 layout,
-                kition_film_audio_dsp::channels::Mixdown::FrontRear,
+                kition_media_audio_dsp::channels::Mixdown::FrontRear,
             )
             .channels
         } else {

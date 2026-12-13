@@ -27,7 +27,7 @@ use std::collections::BTreeSet;
 use kition_film_project::{
     BinEntry, CaptureFormat, FindOp, FindQuery, FindRow, ItemId, ItemKind, MarkerKind, MediaRef, Project, Renderer, SearchBin, TrackKind,
 };
-use kition_film_time::{Tick, TimeDisplay, TimeRange};
+use kition_media_time::{Tick, TimeDisplay, TimeRange};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -833,7 +833,7 @@ pub(crate) fn export_ale(s: &mut Session, p: &Value, path: String) -> Result<Val
 // ---------------------------------------------------------------------------------------------
 
 /// File properties of a probed media file (Get Media File Properties).
-pub fn info_json(name: &str, path: Option<&str>, info: &kition_film_media::MediaInfo) -> Value {
+pub fn info_json(name: &str, path: Option<&str>, info: &kition_media_source::MediaInfo) -> Value {
     let rate = info.frame_rate();
     let secs = info.duration.seconds();
     let mut v = json!({
@@ -843,8 +843,8 @@ pub fn info_json(name: &str, path: Option<&str>, info: &kition_film_media::Media
         "container": info.container,
         "fileSize": info.file_size,
         "duration": info.duration.0,
-        "durationTimecode": kition_film_time::format_timecode_frames(rate.frame_at(info.duration), rate, false),
-        "startTimecode": info.start_timecode.map(|f| kition_film_time::format_timecode_frames(f, rate, false)),
+        "durationTimecode": kition_media_time::format_timecode_frames(rate.frame_at(info.duration), rate, false),
+        "startTimecode": info.start_timecode.map(|f| kition_media_time::format_timecode_frames(f, rate, false)),
         "dataRate": info.file_size.filter(|_| secs > 0.0).map(|b| (b as f64 * 8.0 / secs).round()),
     });
     if let Some(vs) = &info.video {
@@ -1189,7 +1189,7 @@ pub(crate) fn automation_plan(s: &Session, p: &Value) -> Result<AutomationPlan> 
     let mut plan: Vec<(ItemId, TimeRange)> = Vec::new();
     for id in &items {
         let Some(mut r) = crate::clip_ops::item_range(&s.project, *id, s.prefs.timeline.still_duration(s.sequence_rate())) else { continue };
-        let is_still = s.project.item(*id).and_then(|i| i.as_media()).is_some_and(|m| matches!(m.info.kind, kition_film_media::MediaKind::Still));
+        let is_still = s.project.item(*id).and_then(|i| i.as_media()).is_some_and(|m| matches!(m.info.kind, kition_media_source::MediaKind::Still));
         if is_still && let Some(d) = still {
             r = TimeRange::new(r.start, d);
         }

@@ -20,7 +20,7 @@ use serde_json::Value;
 use crate::effect::{EffectInstance, find_effect};
 use crate::keyframe::ParamValue;
 use crate::{Param, TrackItem};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 /// Clip audio type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -363,7 +363,7 @@ impl AudioMixing {
             // A time setting (the ducking fade) takes ticks or `{"seconds": x}` and stores ticks.
             let ticks;
             let value = if parts.iter().map(String::as_str).eq(["ducking", "fade"]) {
-                ticks = Value::from(Tick::from_param(value).map_err(|e| format!("`{key}`: {e}"))?.0);
+                ticks = Value::from(Tick::from_sequence_param(value).map_err(|e| format!("`{key}`: {e}"))?.0);
                 &ticks
             } else {
                 value

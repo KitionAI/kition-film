@@ -40,7 +40,7 @@ fn bounds(project: &Project, id: ItemId, want: &mut Under) {
             ItemKind::Subclip { parent, .. } => (vec!["kind", "props.restrictTrims", "props.parent"], Some(*parent)),
             ItemKind::Media(media) => {
                 let mut fields = vec!["kind", "props.media.info.kind"];
-                if !matches!(media.info.kind, kition_film_media::MediaKind::Still | kition_film_media::MediaKind::Synthetic) {
+                if !matches!(media.info.kind, kition_media_source::MediaKind::Still | kition_media_source::MediaKind::Synthetic) {
                     fields.push("props.media.info.duration");
                 }
                 (fields, None)

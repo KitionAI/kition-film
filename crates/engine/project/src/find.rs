@@ -131,7 +131,7 @@ pub fn column_text(p: &Project, it: &ProjectItem, column: &str) -> String {
         }
         "mediaDuration" => {
             let rate = it.frame_rate();
-            kition_film_time::format_timecode_frames(rate.frame_at(it.duration()), rate, false)
+            kition_media_time::format_timecode_frames(rate.frame_at(it.duration()), rate, false)
         }
         "videoInfo" => media
             .and_then(|m| m.info.video.as_ref())

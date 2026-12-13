@@ -25,7 +25,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
 
 use kition_film_project::{Bin, BinEntry, BinId, ItemId, ItemKind, MediaRef, Project, ProjectItem, TrackKind};
-use kition_film_time::{Tick, TimeDisplay, format_time};
+use kition_media_time::{Tick, TimeDisplay, format_time};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -419,7 +419,7 @@ pub fn cell(p: &Project, it: &ProjectItem, column: &str) -> (String, SortKey) {
         ),
         "audioCodec" => text(media.and_then(|m| m.info.audio()).map(|a| a.codec.clone()).unwrap_or_default()),
         "colorSpace" => text(match (media.and_then(|m| m.info.video.as_ref().map(|v| (m, v))), &it.kind) {
-            (Some((m, v)), _) => m.interpret.color_space.unwrap_or_else(|| kition_film_color::ColorSpace::from_info(&v.color)).label().to_string(),
+            (Some((m, v)), _) => m.interpret.color_space.unwrap_or_else(|| kition_media_color::ColorSpace::from_info(&v.color)).label().to_string(),
             (None, ItemKind::Sequence(q)) => q.settings.color.working.label().to_string(),
             _ => String::new(),
         }),
@@ -1146,8 +1146,8 @@ fn item_row(rc: &Rows, it: &ProjectItem, depth: usize) -> Value {
     let cells: serde_json::Map<String, Value> = view.columns.iter().map(|c| (c.name.clone(), json!(cell(pr, it, &c.name).0))).collect();
     let icon = match &it.kind {
         ItemKind::Media(m) => match m.info.kind {
-            kition_film_media::MediaKind::AudioOnly => "audio",
-            kition_film_media::MediaKind::Still | kition_film_media::MediaKind::ImageSequence => "image",
+            kition_media_source::MediaKind::AudioOnly => "audio",
+            kition_media_source::MediaKind::Still | kition_media_source::MediaKind::ImageSequence => "image",
             _ => "film",
         },
         ItemKind::Sequence(_) => "sequence",
@@ -1160,7 +1160,7 @@ fn item_row(rc: &Rows, it: &ProjectItem, depth: usize) -> Value {
         _ => (None, None),
     };
     let media = media_of(pr, it);
-    let matte = matches!(&it.kind, ItemKind::Media(m) if matches!(m.media, MediaRef::Generator(kition_film_media::Generator::ColorMatte { .. })));
+    let matte = matches!(&it.kind, ItemKind::Media(m) if matches!(m.media, MediaRef::Generator(kition_media_source::Generator::ColorMatte { .. })));
     let file = matches!(&it.kind, ItemKind::Media(m) if matches!(m.media, MediaRef::File { .. }));
     let (video_uses, audio_uses) = rc.usage.get(&it.id).copied().unwrap_or_default();
     let offline = offline_text(rc.s, it);

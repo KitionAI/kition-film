@@ -18,7 +18,7 @@ whisper = ["dep:candle-core", "dep:candle-nn"]
 download = ["dep:ureq", "dep:rustls", "dep:rustls-rustcrypto", "dep:sha2"]
 
 [dependencies]
-kition-film-time = { workspace = true }
+kition-media-time = { workspace = true }
 kition-film-project = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

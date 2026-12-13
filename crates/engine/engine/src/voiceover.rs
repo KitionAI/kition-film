@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use kition_film_project::{Sequence, TrackId, TrackKind};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 
 use crate::commands::{CommandSpec, bad, bool_p, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};

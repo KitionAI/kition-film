@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
-use kition_film_media::{FrameRequest, MediaKind};
 use kition_film_project::{ClipId, ItemId};
-use kition_film_time::FrameRate;
+use kition_media_source::{FrameRequest, MediaKind};
+use kition_media_time::FrameRate;
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -34,7 +34,7 @@ fn red_at(s: &Session, item: ItemId, frame: i64) -> u8 {
     let rate = src.info().frame_rate();
     let f = src.video_frame(FrameRequest::full(rate.tick_of(frame))).unwrap();
     match &f.data {
-        kition_film_frame::PixelData::Rgba8(p) => p[0],
+        kition_media_frame::PixelData::Rgba8(p) => p[0],
         _ => panic!("rgba frames"),
     }
 }

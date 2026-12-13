@@ -758,7 +758,7 @@ pub(crate) fn scope_of(origin: &Origin) -> UndoScope {
 /// same code the editor's commands run, so a value an agent writes is read as the editor reads it.
 pub mod front {
     use kition_film_project::{ParamDef, ParamValue, Project};
-    use kition_film_time::FrameRate;
+    use kition_media_time::FrameRate;
     use serde_json::Value;
 
     use kition_film_project::ItemId;

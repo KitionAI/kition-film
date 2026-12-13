@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use kition_film_project::{ClipId, ItemId, MulticamSel, Sequence, Track, TrackId, TrackItem};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 
 use crate::{EditCtx, EditError, Result, remove_orphan_transitions, split_track_at};
 

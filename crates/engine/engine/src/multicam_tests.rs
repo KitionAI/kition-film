@@ -10,9 +10,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use kition_film_media::DemoScene;
 use kition_film_project::{ItemId, Marker, MarkerId, MarkerKind, MulticamAudio, Sequence, TrackItem};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick};
+use kition_media_source::DemoScene;
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -280,7 +280,7 @@ fn timeline_synchronize_by_audio_and_timecode() {
     // camera B on V2/A2 at 20 s, recorder on A3 at 1 s, camera A on V1/A1 at 5 s
     let place = |p: &mut kition_film_project::Project, it: ItemId, at: i64, v: Option<usize>, a: usize| {
         let d = p.item(it).unwrap().duration();
-        let range = kition_film_time::TimeRange::new(Tick::ZERO, d);
+        let range = kition_media_time::TimeRange::new(Tick::ZERO, d);
         let link = p.alloc_id();
         if let Some(vt) = v {
             let mut vi = p.make_track_item(it, kition_film_project::TrackKind::Video, rate.tick_of(at), range, rate).unwrap();
@@ -419,7 +419,7 @@ fn multicam_clip_structure_and_render() {
     match &plan {
         kition_film_render::plan::FramePlan::Layers { layers, .. } => {
             assert_eq!(layers.len(), 1);
-            assert!(!matches!(layers[0].frame.data, kition_film_frame::PixelData::RgbaF32(_)), "a decoded frame, not a CPU render");
+            assert!(!matches!(layers[0].frame.data, kition_media_frame::PixelData::RgbaF32(_)), "a decoded frame, not a CPU render");
         }
         _ => panic!("expected layers"),
     }
@@ -580,7 +580,7 @@ fn any_nest_can_be_multicam() {
                 *it,
                 kition_film_project::TrackKind::Video,
                 Tick::ZERO,
-                kition_film_time::TimeRange::new(Tick::ZERO, rate.tick_of(48)),
+                kition_media_time::TimeRange::new(Tick::ZERO, rate.tick_of(48)),
                 rate,
             )
             .unwrap();
@@ -595,7 +595,7 @@ fn any_nest_can_be_multicam() {
             nest,
             kition_film_project::TrackKind::Video,
             Tick::ZERO,
-            kition_film_time::TimeRange::new(Tick::ZERO, rate.tick_of(48)),
+            kition_media_time::TimeRange::new(Tick::ZERO, rate.tick_of(48)),
             rate,
         )
         .unwrap();
@@ -683,19 +683,19 @@ fn many_angles(n: usize) -> (Session, ItemId) {
 
 /// A media source that records the scale of every frame request.
 struct Recording {
-    inner: kition_film_media::SharedSource,
+    inner: kition_media_source::SharedSource,
     scales: std::sync::Arc<std::sync::Mutex<Vec<f32>>>,
 }
 
-impl kition_film_media::MediaSource for Recording {
-    fn info(&self) -> &kition_film_media::MediaInfo {
+impl kition_media_source::MediaSource for Recording {
+    fn info(&self) -> &kition_media_source::MediaInfo {
         self.inner.info()
     }
-    fn video_frame(&self, req: kition_film_media::FrameRequest) -> kition_film_media::Result<std::sync::Arc<kition_film_frame::VideoFrame>> {
+    fn video_frame(&self, req: kition_media_source::FrameRequest) -> kition_media_source::Result<std::sync::Arc<kition_media_frame::VideoFrame>> {
         self.scales.lock().unwrap().push(req.scale);
         self.inner.video_frame(req)
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<kition_film_frame::AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<kition_media_frame::AudioBuffer> {
         self.inner.audio(start, frames, sample_rate)
     }
 }
@@ -759,7 +759,7 @@ fn grid_pages_decode_only_their_angles_at_reduced_resolution() {
         let scales = scales.clone();
         move |item: ItemId| {
             use kition_film_render::SourceProvider;
-            provider.source(item).map(|inner| std::sync::Arc::new(Recording { inner, scales: scales.clone() }) as kition_film_media::SharedSource)
+            provider.source(item).map(|inner| std::sync::Arc::new(Recording { inner, scales: scales.clone() }) as kition_media_source::SharedSource)
         }
     };
     let t = FrameRate::FPS_24.tick_of(10);

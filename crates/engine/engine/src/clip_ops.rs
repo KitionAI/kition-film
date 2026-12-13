@@ -15,7 +15,7 @@ use kition_film_project::{
     AudioChannelMap, AudioChannels, BinEntry, ClipId, FieldOptions, FieldProcessing, ItemId, ItemKind, Label, MediaClip, MediaRef, ParamValue,
     Project, TimeInterpolation, TrackItem, TrackKind,
 };
-use kition_film_time::{FrameRate, Tick, TimeRange, parse_timecode};
+use kition_media_time::{FrameRate, Tick, TimeRange, parse_timecode};
 use serde_json::{Value, json};
 
 use crate::commands::{
@@ -485,7 +485,7 @@ impl SourceView {
 /// The Source monitor view of `item` (see [`SourceView`]).
 pub fn source_view(s: &Session, item: ItemId) -> Option<SourceView> {
     let pi = s.project.item(item)?;
-    let still = |m: &MediaClip| matches!(m.info.kind, kition_film_media::MediaKind::Still) || m.info.duration.0 <= 0;
+    let still = |m: &MediaClip| matches!(m.info.kind, kition_media_source::MediaKind::Still) || m.info.duration.0 <= 0;
     Some(match &pi.kind {
         ItemKind::Media(m) => {
             let rate = m.frame_rate();
@@ -751,7 +751,7 @@ pub(crate) fn item_range(p: &Project, id: ItemId, still: Tick) -> Option<TimeRan
     let rate = item_rate(p, id);
     Some(match &it.kind {
         ItemKind::Media(m) => {
-            let is_still = matches!(m.info.kind, kition_film_media::MediaKind::Still);
+            let is_still = matches!(m.info.kind, kition_media_source::MediaKind::Still);
             let full = if m.info.duration.0 > 0 && !is_still { m.info.duration } else { still };
             let a = m.mark_in.unwrap_or(Tick::ZERO);
             let b = m.mark_out.map(|o| o + rate.frame_duration()).unwrap_or(full);
@@ -819,11 +819,11 @@ fn offline_file(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let file_name = str_p(p, "fileName").map(str::to_string).filter(|n| !n.is_empty()).unwrap_or_else(|| "Offline.mov".into());
     let name = str_p(p, "name").map(str::to_string).filter(|n| !n.is_empty()).unwrap_or_else(|| file_name.clone());
-    let info = kition_film_media::MediaInfo {
+    let info = kition_media_source::MediaInfo {
         name: file_name.clone(),
-        kind: if has_v { kition_film_media::MediaKind::Movie } else { kition_film_media::MediaKind::AudioOnly },
+        kind: if has_v { kition_media_source::MediaKind::Movie } else { kition_media_source::MediaKind::AudioOnly },
         duration,
-        video: has_v.then(|| kition_film_media::VideoStreamInfo {
+        video: has_v.then(|| kition_media_source::VideoStreamInfo {
             width,
             height,
             frame_rate: rate,
@@ -836,7 +836,7 @@ fn offline_file(s: &mut Session, p: &Value) -> Result<Value> {
             hdr: None,
         }),
         audio_streams: has_a
-            .then(|| kition_film_media::AudioStreamInfo {
+            .then(|| kition_media_source::AudioStreamInfo {
                 sample_rate: u64_p(p, "sampleRate").unwrap_or(48_000) as u32,
                 channels: u64_p(p, "channels").unwrap_or(2).max(1) as u32,
                 codec: String::new(),
@@ -1185,7 +1185,7 @@ fn subclip_plan(s: &Session, p: &Value) -> Result<(ItemId, TimeRange, String, La
         let pi = s.project.item(item).ok_or_else(|| EngineError::Other("no such item".into()))?;
         let rate = m.frame_rate();
         let still = s.prefs.timeline.still_duration(rate);
-        let is_still = matches!(m.info.kind, kition_film_media::MediaKind::Still);
+        let is_still = matches!(m.info.kind, kition_media_source::MediaKind::Still);
         let full = sub.unwrap_or(TimeRange::new(Tick::ZERO, if m.info.duration.0 > 0 && !is_still { m.info.duration } else { still }));
         let range = if sub.is_some() {
             full
@@ -1748,7 +1748,7 @@ fn extract_audio(s: &mut Session, p: &Value) -> Result<Value> {
                 inter.push(buf.channels.get(c).and_then(|x| x.get(i)).copied().unwrap_or(0.0));
             }
         }
-        let bytes = kition_film_media::wav::write_wav16(&inter, ch as u16, sr);
+        let bytes = kition_media_source::wav::write_wav16(&inter, ch as u16, sr);
         let mut path = std::path::Path::new(&dir).join(format!("{stem} Audio Extracted.wav"));
         let mut k = 2;
         while s.services.file_size(&path.to_string_lossy()).is_ok() {

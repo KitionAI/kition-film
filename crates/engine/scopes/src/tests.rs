@@ -1,7 +1,7 @@
 //! Scope maths on generated frames with known values.
 
 use crate::*;
-use kition_film_color::rgb_to_ycbcr;
+use kition_media_color::rgb_to_ycbcr;
 
 fn rgba8(w: usize, h: usize, mut f: impl FnMut(usize, usize) -> [u8; 3]) -> Vec<u8> {
     let mut px = Vec::with_capacity(w * h * 4);

@@ -10,7 +10,6 @@
 //! dialog shows beside it (`info`), as upstream's `ClipDialogDraft` keeps them. It reads and never
 //! changes anything.
 
-use kition_film_color::{ColorPipeline, WorkingSpace};
 use kition_film_engine::Session;
 use kition_film_engine::clip_ops::subclip_defaults;
 use kition_film_engine::commands::next_nested_name;
@@ -18,7 +17,8 @@ use kition_film_engine::project::graphic::is_layer_id;
 use kition_film_engine::project::{AudioChannelMap, AudioChannels, EffectInstance, ItemKind, MediaRef, SequenceSettings, TrackKind};
 use kition_film_engine::project_tools::{OFFLINE_FIELDS, general_json, renderer_labels};
 use kition_film_engine::time::{FrameRate, TimeDisplay, format_timecode_frames};
-use kition_film_media::Generator;
+use kition_media_color::{ColorPipeline, WorkingSpace};
+use kition_media_source::Generator;
 use serde_json::{Value, json};
 
 use crate::FilmDocument;
@@ -268,7 +268,7 @@ fn offline_file(s: &Session) -> Value {
     let st = s.active_sequence().map(|q| q.settings.clone()).unwrap_or_default();
     json!({
         "fileName": "Offline.mov", "name": "", "tapeName": "", "description": "", "video": true, "audio": true,
-        "width": st.width, "height": st.height, "fps": st.frame_rate.as_f64(), "timecode": "00:00:00:00", "duration": kition_film_time::Tick::from_units(10, 1).0,
+        "width": st.width, "height": st.height, "fps": st.frame_rate.as_f64(), "timecode": "00:00:00:00", "duration": kition_media_time::Tick::from_units(10, 1).0,
     })
 }
 
@@ -417,7 +417,7 @@ fn simplify(s: &Session) -> (Value, Value) {
 fn new_color_matte(s: &Session) -> (Value, Value) {
     let st = s.active_sequence().map(|q| q.settings.clone()).unwrap_or_default();
     (
-        json!({ "color": { "rgb": "#000000" }, "name": "Color Matte", "width": st.width, "height": st.height, "duration": kition_film_time::Tick::from_units(5, 1).0 }),
+        json!({ "color": { "rgb": "#000000" }, "name": "Color Matte", "width": st.width, "height": st.height, "duration": kition_media_time::Tick::from_units(5, 1).0 }),
         Value::Null,
     )
 }
@@ -435,7 +435,7 @@ fn matte_color(s: &Session) -> Result<(Value, Value), String> {
         _ => None,
     };
     let (id, color) = matte.ok_or("select one Color Matte")?;
-    let color = kition_film_color::kdm::json(color);
+    let color = kition_media_color::kdm::json(color);
     Ok((json!({ "item": id.0, "color": color }), json!({ "current": { "color": color } })))
 }
 

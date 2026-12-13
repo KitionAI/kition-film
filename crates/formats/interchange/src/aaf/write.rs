@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 use super::ids::{META_DICTIONARY, ROOT, cls, ddef, def, path, pid};
 use super::store::{self, Auid, Obj, Value, rational, utf16z};

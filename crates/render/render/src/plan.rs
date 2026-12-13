@@ -18,11 +18,11 @@
 
 use std::sync::Arc;
 
-use kition_film_frame::VideoFrame;
 use kition_film_geom::Affine;
-use kition_film_media::FrameRequest;
 use kition_film_project::{ItemId, ItemKind, Project, Sequence, TrackItem};
-use kition_film_time::Tick;
+use kition_media_frame::VideoFrame;
+use kition_media_source::FrameRequest;
+use kition_media_time::Tick;
 
 use crate::gpufx::FxOp;
 use crate::{Blend, RenderOptions, SourceProvider, motion_matrix, output_size};
@@ -442,7 +442,7 @@ fn push_item(
             // drawn instead of the full picture (a quarter at 1/2, a sixteenth at 1/4 of the
             // upload and sampling). The mean is taken over Y'CbCr codes, not linear light as
             // the shader's supersampling does, so this stays limited to the opt-in draft mode.
-            let n = if kition_film_media::cancel::draft() { crate::decimation(frame.width as f32, size.0 as f32 * want) } else { 1 };
+            let n = if kition_media_source::cancel::draft() { crate::decimation(frame.width as f32, size.0 as f32 * want) } else { 1 };
             let frame = match frame.box_decimated(n) {
                 Some(small) => Arc::new(small),
                 None => frame,
@@ -455,7 +455,7 @@ fn push_item(
         }
     }
     // CPU-rendered layer (standard effects): drawn by the GPU as a pre-rendered canvas image.
-    let tc = kition_film_time::format_time(t, seq.settings.frame_rate, seq.settings.drop_frame, kition_film_time::TimeDisplay::Timecode, 48_000);
+    let tc = kition_media_time::format_time(t, seq.settings.frame_rate, seq.settings.drop_frame, kition_media_time::TimeDisplay::Timecode, 48_000);
     if let Some((img, op2, _)) = crate::item_layer(project, seq, item, t, opts, sources, &tc) {
         out.push(PlanLayer::new(cpu_frame(img), Affine::IDENTITY, op2 * extra_opacity, bl));
     }

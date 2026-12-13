@@ -10,9 +10,9 @@
 //! op to the GPU when [`FxOp::gpu_ok`] says the shader covers it (finite numbers, no minifying
 //! resample), otherwise the clip is rendered on the CPU as before.
 
-use kition_film_color::{hsl_to_rgb, linear_to_srgb, luma709, rgb_to_hsl};
 use kition_film_geom::Affine;
 use kition_film_project::EffectInstance;
+use kition_media_color::{hsl_to_rgb, linear_to_srgb, luma709, rgb_to_hsl};
 use rayon::prelude::*;
 
 use crate::effects::{FxCtx, b, choice, color, dec, enc, f, gaussian_boxes, point};
@@ -707,7 +707,7 @@ impl FxOp {
                     }
                     a = (a * op).clamp(0.0, 1.0);
                     if mask_only {
-                        let g = kition_film_color::srgb_to_linear(a);
+                        let g = kition_media_color::srgb_to_linear(a);
                         p.copy_from_slice(&[g, g, g, 1.0]);
                     } else {
                         p.copy_from_slice(&[c[0] * a, c[1] * a, c[2] * a, a]);

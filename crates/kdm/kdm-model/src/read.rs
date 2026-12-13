@@ -318,9 +318,9 @@ fn placeholder_kind(kind: &str) -> KdmResult<ItemKind> {
     Ok(match kind {
         "media" | "sequence" | "subclip" => ItemKind::Sequence(Box::new(empty_sequence())),
         "adjustment" => {
-            ItemKind::AdjustmentLayer { width: 1, height: 1, rate: kition_film_time::FrameRate::FPS_24, duration: kition_film_time::Tick(1) }
+            ItemKind::AdjustmentLayer { width: 1, height: 1, rate: kition_media_time::FrameRate::FPS_24, duration: kition_media_time::Tick(1) }
         }
-        "graphic" => ItemKind::Graphic { width: 1, height: 1, rate: kition_film_time::FrameRate::FPS_24 },
+        "graphic" => ItemKind::Graphic { width: 1, height: 1, rate: kition_media_time::FrameRate::FPS_24 },
         other => return Err(kdm_err(format!("unknown item kind `{other}`"))),
     })
 }

@@ -13,12 +13,12 @@
 
 use std::collections::HashMap;
 
-use kition_film_media::{Generator, MediaInfo};
 use kition_film_project::{
     ClipId, EffectInstance, ItemId, ItemKind, Label, Marker, MarkerId, MarkerKind, MediaRef, ParamValue, Project, Sequence, SequenceSettings, Track,
     TrackItem, TrackKind, Transition, TransitionAlign, TransitionId,
 };
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick};
+use kition_media_source::{Generator, MediaInfo};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use serde_json::{Value, json};
 
 use crate::common::{

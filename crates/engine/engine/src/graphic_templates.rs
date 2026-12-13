@@ -28,7 +28,7 @@ use kition_film_project::gtemplate::{
 };
 use kition_film_project::{ClipId, EffectInstance, ItemId, ItemKind, Label, ParamValue, Project, TrackItem};
 use kition_film_render::graphic_clip::{item_layer_specs, layer_bounds};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, u64_p};
@@ -162,13 +162,13 @@ pub fn thumbnail(t: &GraphicsTemplate, w: u32) -> (u32, u32, Vec<u8>) {
     let mut meta = t.graphic.clone();
     meta.roll.mode = RollMode::Off;
     let mut p = Project::new("thumb");
-    let rate = kition_film_time::FrameRate::FPS_30;
+    let rate = kition_media_time::FrameRate::FPS_30;
     let g = p.add_item("G", Label::Rose, ItemKind::Graphic { width: t.canvas[0], height: t.canvas[1], rate }, None);
     let Some(mut it) = p.make_track_item(
         g,
         kition_film_project::TrackKind::Video,
         Tick::ZERO,
-        kition_film_time::TimeRange::new(Tick::ZERO, t.duration.max(rate.frame_duration())),
+        kition_media_time::TimeRange::new(Tick::ZERO, t.duration.max(rate.frame_duration())),
         rate,
     ) else {
         return (w, h, vec![0; w as usize * h as usize * 4]);
@@ -176,7 +176,7 @@ pub fn thumbnail(t: &GraphicsTemplate, w: u32) -> (u32, u32, Vec<u8>) {
     it.effects.extend(t.layers.iter().cloned());
     it.graphic = Some(Box::new(meta));
     // a moment into the clip, so intro animations have settled a little
-    let at = Tick((t.duration.0 / 2).min(kition_film_time::TICKS_PER_SECOND));
+    let at = Tick((t.duration.0 / 2).min(kition_media_time::TICKS_PER_SECOND));
     let mut img = kition_film_render::image::Image::new(w as usize, h as usize);
     let k = w as f64 / t.canvas[0].max(1) as f64;
     kition_film_render::graphic_clip::render_graphic(&it, at, (t.canvas[0], t.canvas[1]), &Affine::scale(k, k), &mut img);
@@ -239,7 +239,7 @@ fn control_value(it: &TrackItem, c: &TemplateControl, mt: Tick) -> Value {
             json!({"family": t, "style": style})
         }
         ParamValue::Text(t) => json!(t),
-        ParamValue::Color(c) => kition_film_color::kdm::json(c),
+        ParamValue::Color(c) => kition_media_color::kdm::json(c),
         ParamValue::Vec2(v) => json!([v.x, v.y]),
         ParamValue::Bool(b) => json!(b),
         ParamValue::Float(f) => json!(f),

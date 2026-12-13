@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use kition_film_project::{Caption, ClipId, ItemId, Sequence, TrackId, Transcript};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 
 use crate::EditCtx;
 

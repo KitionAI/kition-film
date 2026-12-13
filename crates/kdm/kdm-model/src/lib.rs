@@ -24,7 +24,7 @@
 //! `Transition.start`/`duration`, a marker's and a caption's `start`/`duration`, a sequence's
 //! `duration`, and the times inside the `json` registers: keyframe times, mark in/out, frame holds,
 //! transcript word times, an item's duration…) is kition-sdk's `kdm.Tick`: a JSON integer within
-//! ±2^53 ticks (about 9.85 hours at `kition_film_time::TICKS_PER_SECOND`). A project with a time
+//! ±2^53 ticks (about 9.85 hours at `kition_media_time::TICKS_PER_SECOND`). A project with a time
 //! beyond that is not written. Other integers beyond ±2^53 inside a `json` register are stored as
 //! their decimal strings and read back exactly ([`big`]).
 #![forbid(unsafe_code)]

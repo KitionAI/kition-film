@@ -9,8 +9,8 @@
 //! Color effect configured as the preset to clips (one undo step), `color.presetThumbnails`
 //! renders a folder's thumbnail grid (our Color effect on the procedural preview picture) to a PNG.
 
-use kition_film_color::{ColorSpace, Lut, LutFormat, WorkingSpace};
 use kition_film_project::{ClipId, ItemId, ItemKind, ParamValue, ProjectLut, TrackKind};
+use kition_media_color::{ColorSpace, Lut, LutFormat, WorkingSpace};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, bool_p, clip_p, has_seq, item_p, str_p, time_p};
@@ -443,7 +443,7 @@ fn apply_match(s: &mut Session, p: &Value) -> Result<Value> {
     let skin = bool_p(p, "faceDetection").unwrap_or(true);
     let q = s.active_sequence().ok_or_else(|| bad("color.applyMatch", "no active sequence"))?;
     let (_, it) = q.find_item(clip).ok_or_else(|| bad("color.applyMatch", "no such clip"))?;
-    let t = s.playhead().clamp(it.start, it.end() - kition_film_time::Tick(1));
+    let t = s.playhead().clamp(it.start, it.end() - kition_media_time::Tick(1));
     if it.range().contains(reference_t) {
         return Err(bad("color.applyMatch", "the reference frame is inside the clip being matched; pick a frame from another shot"));
     }

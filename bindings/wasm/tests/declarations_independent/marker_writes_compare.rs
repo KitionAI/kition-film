@@ -7,8 +7,8 @@
 use super::sync_compare::normalized;
 use kition_film_engine::project::{ItemId, ItemKind};
 use kition_film_kit::FilmDocument;
-use kition_film_time::Tick;
 use kition_kit::{KitDocument, Premise, TimeSpan, Under, Within};
+use kition_media_time::Tick;
 use serde_json::json;
 
 pub const PATHS: &[(&str, &str)] = &[

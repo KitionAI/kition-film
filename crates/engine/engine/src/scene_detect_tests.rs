@@ -5,10 +5,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{DemoScene, Generator, MediaSource};
 use kition_film_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
-use kition_film_time::{FrameRate, Tick, TimeRange};
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{DemoScene, Generator, MediaSource};
+use kition_media_time::{FrameRate, Tick, TimeRange};
 use serde_json::json;
 
 use crate::Session;
@@ -20,7 +20,7 @@ fn make_cut_movie(path: &Path, shots: &[(DemoScene, i64)], w: u32, h: u32) {
     let rate = FrameRate::FPS_24;
     let mut p = Project::new("fixture");
     let seq = p.new_sequence("s", SequenceSettings { width: w, height: h, frame_rate: rate, ..Default::default() }, 1, 1, None);
-    let mut sources: Vec<(ItemId, kition_film_media::SharedSource)> = Vec::new();
+    let mut sources: Vec<(ItemId, kition_media_source::SharedSource)> = Vec::new();
     let mut at = Tick::ZERO;
     for (k, (scene, frames)) in shots.iter().enumerate() {
         let dur = rate.tick_of(*frames);

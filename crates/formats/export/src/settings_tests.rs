@@ -5,11 +5,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{FrameRequest, Generator, MediaSource};
 use kition_film_project::{ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
 use kition_film_render::SourceMap;
-use kition_film_time::TICKS_PER_SECOND;
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{FrameRequest, Generator, MediaSource};
+use kition_media_time::TICKS_PER_SECOND;
 
 use super::*;
 
@@ -220,7 +220,7 @@ fn frame_size_rate_and_scaling() {
     let r = export(&p, seq, &s, &m, &Progress::default()).unwrap();
     assert_eq!(r.frames, 12, "1 s at 12 fps");
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-    let src = kition_film_codecs::open_bytes("square.mp4", bytes).unwrap();
+    let src = kition_media_codecs::open_bytes("square.mp4", bytes).unwrap();
     let v = src.info().video.clone().unwrap();
     assert_eq!((v.width, v.height), (256, 256));
     let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 2))).unwrap().to_rgba8();
@@ -246,7 +246,7 @@ fn frame_size_rate_and_scaling() {
     };
     export(&p, seq, &s, &m, &Progress::default()).unwrap();
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-    let src = kition_film_codecs::open_bytes("fill.mov", bytes).unwrap();
+    let src = kition_media_codecs::open_bytes("fill.mov", bytes).unwrap();
     let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 2))).unwrap().to_rgba8();
     assert!(f[(5 * 200 + 100) * 4] > 200, "filled to the top edge");
 }
@@ -254,7 +254,7 @@ fn frame_size_rate_and_scaling() {
 /// Integrated loudness of planar audio.
 fn lufs(planar: &[Vec<f32>], sr: u32) -> (f64, f64) {
     let refs: Vec<&[f32]> = planar.iter().map(Vec::as_slice).collect();
-    let s = kition_film_audio_dsp::loudness::measure(&refs, sr as f64);
+    let s = kition_media_audio_dsp::loudness::measure(&refs, sr as f64);
     (s.integrated_lufs, s.true_peak_dbtp)
 }
 
@@ -298,7 +298,7 @@ fn loudness_normalization_hits_target_and_true_peak() {
     s.effects.loudness = LoudnessNormalization { enabled: true, target: -20.0, true_peak: -1.0 };
     export(&p, seq, &s, &m, &Progress::default()).unwrap();
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-    let src = kition_film_codecs::open_bytes("loud.mp4", bytes).unwrap();
+    let src = kition_media_codecs::open_bytes("loud.mp4", bytes).unwrap();
     let a = src.audio(4800, 38_400, 48_000).unwrap();
     let (i, _) = lufs(&a.channels, 48_000);
     assert!((i + 20.0).abs() < 0.5, "AAC: {i:.2} LUFS");
@@ -325,7 +325,7 @@ fn two_pass_and_cbr_h264() {
         assert_eq!(prog.total.load(Ordering::Relaxed), 24 * passes);
         assert_eq!(prog.done.load(Ordering::Relaxed), 24 * passes);
         let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-        let src = kition_film_codecs::open_bytes("x.mp4", bytes).unwrap();
+        let src = kition_media_codecs::open_bytes("x.mp4", bytes).unwrap();
         let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 2))).unwrap().to_rgba8();
         assert!((f[2] as i32 - 204).abs() < 12 && (f[1] as i32 - 127).abs() < 12, "{mode:?}: {:?}", &f[..4]);
     }

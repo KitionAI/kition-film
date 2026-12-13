@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::voiceover::{Synthetic, SyntheticInput, cue_times};
-use kition_film_time::TICKS_PER_SECOND;
+use kition_media_time::TICKS_PER_SECOND;
 use serde_json::json;
 
 fn sec(x: f64) -> i64 {
@@ -61,9 +61,9 @@ fn a_failed_recording_save_keeps_the_take_for_retry() {
 #[test]
 fn hostile_record_points_and_preroll_are_bounded() {
     let (mut s, track, _) = demo();
-    assert!(s.execute("audio.voiceover.start", json!({"track":track,"time":{"seconds": -1},"preroll":kition_film_time::Tick::MAX.0})).is_err());
+    assert!(s.execute("audio.voiceover.start", json!({"track":track,"time":{"seconds": -1},"preroll":kition_media_time::Tick::MAX.0})).is_err());
     assert!(!s.voiceover.recording());
-    let result = s.execute("audio.voiceover.start", json!({"track":track,"time":sec(120.0),"preroll":kition_film_time::Tick::MAX.0})).unwrap();
+    let result = s.execute("audio.voiceover.start", json!({"track":track,"time":sec(120.0),"preroll":kition_media_time::Tick::MAX.0})).unwrap();
     assert_eq!(result["captureStart"], sec(60.0));
     assert!(result["cues"].as_array().unwrap().len() <= 61);
     s.execute("audio.voiceover.stop", json!({"discard":true})).unwrap();

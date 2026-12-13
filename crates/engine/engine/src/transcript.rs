@@ -17,7 +17,7 @@ use kition_film_edit as edit;
 use kition_film_edit::transcript::{self as tx, CaptionRules, SeqWord};
 use kition_film_project::{CaptionFormat, CaptionTrack, ItemId, ItemKind, TrackId, Transcript};
 use kition_film_speech::{Options, SpeechError, Transcriber};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 
 use crate::commands::{CommandSpec, always, bad, bool_p, has_seq, str_p, u64_p};
 use crate::{EngineError, Result, Session};

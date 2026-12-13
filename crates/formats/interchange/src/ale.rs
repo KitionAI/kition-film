@@ -23,7 +23,7 @@
 //! spaces). Lines end with CR LF; the reader accepts LF and CR too.
 
 use kition_film_project::{ItemId, ItemKind, MediaRef, Project};
-use kition_film_time::{FrameRate, Tick, format_timecode_frames, parse_timecode};
+use kition_media_time::{FrameRate, Tick, format_timecode_frames, parse_timecode};
 
 /// A parsed or to-be-written ALE file.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -204,9 +204,9 @@ pub fn row_range(doc: &AleDoc, row: usize) -> Option<(Tick, Tick)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kition_film_media::{AudioStreamInfo, MediaInfo, MediaKind, VideoStreamInfo};
     use kition_film_project::{Label, MediaClip};
-    use kition_film_time::TimeRange;
+    use kition_media_source::{AudioStreamInfo, MediaInfo, MediaKind, VideoStreamInfo};
+    use kition_media_time::TimeRange;
 
     fn media(p: &mut Project, name: &str, rate: FrameRate, seconds: i64, tc: Option<i64>, audio: u32) -> ItemId {
         let info = MediaInfo {

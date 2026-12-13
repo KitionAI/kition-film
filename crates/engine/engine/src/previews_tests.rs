@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use kition_film_media::Generator;
-use kition_film_media::generators::GeneratorSource;
 use kition_film_project::{ClipId, Label, ParamValue, SequenceSettings, TrackKind, find_effect};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use kition_media_source::Generator;
+use kition_media_source::generators::GeneratorSource;
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use serde_json::{Value, json};
 
 use crate::Session;

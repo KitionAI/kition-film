@@ -8,9 +8,9 @@
 //! are drawn; a caption with WebVTT word timestamps (`今<00:00:01.200>天`) is karaoke: the word
 //! being sung takes the style's highlight colour and scale.
 
-use kition_film_color::srgb_to_linear;
 use kition_film_project::{Caption, CaptionAlign, CaptionAnchor, CaptionSpan, CaptionStyle, CaptionTrack, Sequence};
-use kition_film_time::Tick;
+use kition_media_color::srgb_to_linear;
+use kition_media_time::Tick;
 
 use kition_film_text::{ParagraphStyle, TextStyle, layout, render};
 

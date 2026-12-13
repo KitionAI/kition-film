@@ -4,7 +4,7 @@
 
 use super::*;
 use kition_film_project::{Label, Project, SequenceSettings, TrackItem};
-use kition_film_time::FrameRate;
+use kition_media_time::FrameRate;
 
 const R: FrameRate = FrameRate { num: 25, den: 1 };
 const MEDIA: ItemId = ItemId(1);

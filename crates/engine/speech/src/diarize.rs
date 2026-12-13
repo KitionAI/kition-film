@@ -22,7 +22,7 @@
 //! speaker, or assign words to a speaker by hand), which is the fallback when it gets them wrong.
 
 use kition_film_project::{Speaker, Transcript};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 use crate::{SAMPLE_RATE, TICKS_PER_SAMPLE};
 

@@ -4,7 +4,7 @@
 
 use super::*;
 use kition_film_project::SequenceView;
-use kition_film_time::{TICKS_PER_SECOND, Tick};
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 use serde_json::json;
 
 /// The demo project with two more sequences open: tabs [main, b, c], `c` active.

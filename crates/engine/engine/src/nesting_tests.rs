@@ -3,7 +3,7 @@
 
 use super::*;
 use kition_film_project::TrackKind;
-use kition_film_time::TimeRange;
+use kition_media_time::TimeRange;
 use serde_json::json;
 
 fn demo() -> Session {
@@ -88,7 +88,7 @@ fn a_project_opened_with_a_cycle_can_still_be_edited_and_repaired() {
     let mut p = (*s.project).clone();
     let rate = p.sequence(a).unwrap().settings.frame_rate;
     let it = p
-        .make_track_item(a, TrackKind::Video, Tick(900 * kition_film_time::TICKS_PER_SECOND), TimeRange::new(Tick::ZERO, rate.tick_of(24)), rate)
+        .make_track_item(a, TrackKind::Video, Tick(900 * kition_media_time::TICKS_PER_SECOND), TimeRange::new(Tick::ZERO, rate.tick_of(24)), rate)
         .unwrap();
     let bad = it.id;
     p.sequence_mut(a).unwrap().video_tracks[0].items.push(it);
@@ -195,7 +195,7 @@ fn nest_clip(s: &Session, id: ClipId) -> kition_film_project::TrackItem {
     s.active_sequence().unwrap().find_item(id).unwrap().1.clone()
 }
 
-fn mix_at(s: &Session, t: Tick, frames: usize) -> kition_film_frame::AudioBuffer {
+fn mix_at(s: &Session, t: Tick, frames: usize) -> kition_media_frame::AudioBuffer {
     let q = s.active_sequence().unwrap();
     let sr = q.settings.sample_rate as i64;
     let provider = s.media.full_res_provider(s.project.clone(), s.services.clone());

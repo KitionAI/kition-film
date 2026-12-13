@@ -6,7 +6,7 @@
 //! JSON form. The interchange formats (EDL, XML, AAF, OTIO) are written from the Rust values, not
 //! from this JSON.
 
-use kition_film_media::Generator;
+use kition_media_source::Generator;
 use serde::{Deserialize, Serialize};
 
 use crate::MediaRef;
@@ -62,7 +62,7 @@ pub enum ParamValueForm {
         y: Option<f64>,
     },
     Color {
-        #[serde(with = "kition_film_color::kdm::rgba32")]
+        #[serde(with = "kition_media_color::kdm::rgba32")]
         value: [f32; 4],
     },
     Bool {

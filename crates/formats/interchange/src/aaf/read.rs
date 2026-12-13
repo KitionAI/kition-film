@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use kition_film_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 
 use super::ids::{cls, ddef, def, pid};
 use super::store::{self, Auid, Obj, Value, rational_of, utf16_of};

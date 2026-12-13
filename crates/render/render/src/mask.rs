@@ -21,7 +21,7 @@
 //! channel, an opacity mask scales the layer's premultiplied pixels.
 
 use kition_film_project::{EffectInstance, Mask, MaskMode};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use rayon::prelude::*;
 
 use crate::image::Image;

@@ -9,7 +9,7 @@
 //! Text panel shows and renames them by name, so two clips whose speakers share a name read as one
 //! speaker in the sequence transcript.
 
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 use serde::{Deserialize, Serialize};
 
 /// One transcribed word.

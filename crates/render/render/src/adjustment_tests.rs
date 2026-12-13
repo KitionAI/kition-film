@@ -3,10 +3,10 @@
 //! and nesting scopes them to their own sequence.
 
 use super::*;
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{DemoScene, Generator, MediaSource};
 use kition_film_project::{ClipId, Label, Mask, MaskPath, MediaClip, MediaRef, SequenceSettings, TrackKind, find_effect};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{DemoScene, Generator, MediaSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
 
 const R: FrameRate = FrameRate::FPS_24;
 

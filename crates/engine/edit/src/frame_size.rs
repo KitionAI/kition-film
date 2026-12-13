@@ -74,7 +74,7 @@ pub fn scale_motion(seq: &mut Sequence, from: (u32, u32), to: (u32, u32)) -> usi
 mod tests {
     use super::*;
     use kition_film_project::{ClipId, ItemId, Keyframe, Label, Project, SequenceSettings, TrackItem, find_effect};
-    use kition_film_time::Tick;
+    use kition_media_time::Tick;
 
     fn seq_with(items: Vec<TrackItem>) -> Sequence {
         let mut p = Project::new("t");

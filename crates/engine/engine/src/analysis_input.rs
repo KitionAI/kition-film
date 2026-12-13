@@ -2,9 +2,9 @@
 
 use std::sync::{Arc, Weak};
 
-use kition_film_media::{MediaSource, SharedSource};
 use kition_film_project::{Project, Sequence, TrackId, TrackItem};
-use kition_film_time::FrameRate;
+use kition_media_source::{MediaSource, SharedSource};
+use kition_media_time::FrameRate;
 
 pub(crate) struct AnalysisInput {
     clip: TrackItem,

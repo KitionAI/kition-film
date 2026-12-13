@@ -12,13 +12,13 @@ workspace = true
 
 [dependencies]
 kition-kit = { workspace = true, features = ["session"] }
-kition-film-time = { workspace = true }
-kition-film-media = { workspace = true }
+kition-media-time = { workspace = true }
+kition-media-source = { workspace = true }
 kition-film-project = { workspace = true }
 kition-film-format = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
-kition-film-media = { workspace = true }
-kition-film-time = { workspace = true }
+kition-media-source = { workspace = true }
+kition-media-time = { workspace = true }

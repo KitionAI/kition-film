@@ -1,8 +1,8 @@
 use serde_json::json;
 
 use crate::Session;
-use kition_film_color::{Lut, Lut3d};
 use kition_film_project::{ClipId, ParamValue};
+use kition_media_color::{Lut, Lut3d};
 
 fn demo() -> Session {
     let mut s = Session::default();
@@ -43,7 +43,7 @@ fn mean(img: &kition_film_render::Image) -> [f32; 3] {
 }
 
 fn tmp(name: &str) -> String {
-    let d = std::env::temp_dir().join(format!("kition-film-color-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("kition-media-color-{}-{name}", std::process::id()));
     d.to_string_lossy().to_string()
 }
 
@@ -97,7 +97,7 @@ fn export_builtin_and_library_luts() {
         let path = tmp(&format!("slog3.{ext}"));
         s.execute("lut.export", json!({"lut": "builtin:slog3-sgamut3cine-to-rec709", "path": path, "format": fmt})).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
-        let back = Lut::parse(&text, kition_film_color::LutFormat::from_path(&path)).unwrap();
+        let back = Lut::parse(&text, kition_media_color::LutFormat::from_path(&path)).unwrap();
         let orig = kition_film_render::luts::resolve(None, "builtin:slog3-sgamut3cine-to-rec709").unwrap();
         for c in [[0.4, 0.4, 0.4], [0.6, 0.3, 0.2]] {
             let (a, b) = (orig.apply(c), back.apply(c));
@@ -138,7 +138,7 @@ fn apply_match_grades_the_clip_towards_the_reference() {
     let q = s.active_sequence().unwrap();
     // reference: the middle of the last clip on V1 (a different shot)
     let other = q.video_tracks[0].items.iter().rfind(|i| i.id != clip).unwrap();
-    let reference = other.start + kition_film_time::Tick(other.duration.0 / 2);
+    let reference = other.start + kition_media_time::Tick(other.duration.0 / 2);
     let r = s.execute("color.applyMatch", json!({"referenceTime": reference.0, "faceDetection": true})).unwrap();
     let (before, after) = (r["distanceBefore"].as_f64().unwrap(), r["distanceAfter"].as_f64().unwrap());
     assert!(after < before * 0.8, "match improves the statistics distance: {r}");
@@ -185,13 +185,13 @@ fn interpret_footage_and_sequence_colour_settings() {
     // a PQ sequence: SDR media keeps its values in working space; the monitor shows the same SDR
     let r = s.execute("sequence.colorSettings", json!({"workingSpace": "Rec. 2100 PQ"})).unwrap();
     assert_eq!(r["workingSpace"], "rec2100-pq");
-    assert_eq!(s.active_sequence().unwrap().settings.working_space, kition_film_color::WorkingSpace::Rec2100Pq);
+    assert_eq!(s.active_sequence().unwrap().settings.working_space, kition_media_color::WorkingSpace::Rec2100Pq);
     let work = mean(&s.render_program_working(0.125).unwrap());
     let disp = mean(&s.render_program(0.125).unwrap());
     assert!(work.iter().zip(&sdr).all(|(a, b)| (a - b).abs() < 0.08), "BT.2020 working values ≈ BT.709 SDR values: {work:?} vs {sdr:?}");
     assert!(disp.iter().zip(&sdr).all(|(a, b)| (a - b).abs() < 0.08), "display transform: {disp:?} vs {sdr:?}");
     let spaces = s.execute("color.spaces", json!({})).unwrap();
-    assert_eq!(spaces["colorSpaces"].as_array().unwrap().len(), kition_film_color::ColorSpace::ALL.len());
+    assert_eq!(spaces["colorSpaces"].as_array().unwrap().len(), kition_media_color::ColorSpace::ALL.len());
     assert!(s.execute("sequence.colorSettings", json!({"workingSpace": "xyz"})).is_err());
 }
 
@@ -268,9 +268,9 @@ fn preset_thumbnails_show_the_program_frame() {
         assert_eq!(r["source"], "program", "{r}");
         std::fs::read(&path).unwrap()
     };
-    s.set_playhead(a.start + kition_film_time::Tick(a.duration.0 / 2));
+    s.set_playhead(a.start + kition_media_time::Tick(a.duration.0 / 2));
     let first = thumb(&mut s, "thumb-a.png");
-    s.set_playhead(b.start + kition_film_time::Tick(b.duration.0 / 2));
+    s.set_playhead(b.start + kition_media_time::Tick(b.duration.0 / 2));
     let second = thumb(&mut s, "thumb-b.png");
     assert_ne!(first, second, "the thumbnails follow the frame at the playhead");
     // with no sequence there is no program frame: the sample picture is graded

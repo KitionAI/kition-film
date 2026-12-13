@@ -82,38 +82,25 @@ a panic path, and a crash is fixed before anything is built on top of it.
  L5  kition-film-kit
  L4  engine · kdm-model
  L3  render · export
- L2  edit · codecs · interchange · captions · speech
- L1  frame · media · project · audio-dsp · text
- L0  foundation: time · geom · color · testkit (dev-dependency only)
-     codecs/containers: mxf · cfb · mpegts · mpeg2v · prores · dnx · apv · ac3
+ L2  edit · interchange · captions · speech · codecs (integration tests)
+ L1  project · text
+ L0  geom · cfb · testkit (dev-dependency only)
 ```
 
-Crates are named `kition-film-<dir>` (`crates/media/time` is `kition-film-time`), except
+Crates are named `kition-film-<dir>` (`crates/engine/project` is `kition-film-project`), except
 `crates/kdm/kdm-model`, which is `kdm-model`. The kit's headless executable is `kition-film`; the
 kit's editor runs `bindings/wasm` compiled to WebAssembly.
 
 | Crate | Layer | Purpose |
 |---|---|---|
-| `time` | L0 | `Tick`, `FrameRate`, `TimeRange`, timecode parse/format (NDF/DF, frames, feet+frames, samples) |
 | `geom` | L0 | `Vec2`, `Rect`, `Affine`, Motion-transform composition |
-| `color` | L0 | colour spaces, transfer functions, YUV↔RGB matrices, LUTs |
-| `mxf` | L0 | MXF demux and mux (SMPTE ST 377-1): OP1a / OP-Atom, index tables, AVC / VC-3 / ProRes / MPEG-2 identification, PCM / AES3 sound, timecode; writer for OP1a / OP-Atom with VC-3, ProRes, AVC and PCM ([README](../crates/media/mxf/README.md)) |
 | `cfb` | L0 | Compound File Binary ([MS-CFB] structured storage) reader and writer, the container of AAF ([README](../crates/formats/cfb/README.md)) |
-| `mpegts` | L0 | MPEG-2 Systems demux (H.222.0): transport streams (188 / 192-byte BDAV / 204), program streams (MPEG-2 / MPEG-1, VOB, MOD), PSI, PES, PTS / PCR, access-unit index built on open ([README](../crates/media/mpegts/README.md)) |
-| `prores` | L0 | ProRes decoder and encoder |
-| `dnx` | L0 | DNxHD / DNxHR (SMPTE ST 2019-1 VC-3) decoder and DNxHR encoder |
-| `apv` | L0 | Advanced Professional Video (IETF RFC 9924) decoder and encoder ([README](../crates/media/apv/README.md)) |
-| `mpeg2v` | L0 | MPEG-2 video (Main / 4:2:2 profile; frame and field pictures, dual prime) and MPEG-1 video decoder ([README](../crates/media/mpeg2v/README.md)) |
-| `ac3` | L0 | AC-3 (ATSC A/52) decoder ([README](../crates/media/ac3/README.md)) |
 | `testkit` | L0 | test-only helpers, used only as a dev-dependency: ffmpeg/ffprobe discovery, fixture dirs, expected images ([testing/README.md](testing/README.md)) |
-| `frame` | L1 | `VideoFrame` (planar YUV / RGBA8 / linear RGBA f32, colour metadata), `AudioBuffer` |
-| `media` | L1 | `MediaSource` trait, probing/openers, frame cache, generators, stills, image sequences, WAV / Broadcast WAV |
 | `project` | L1 | document model, effect definitions, keyframes |
-| `audio-dsp` | L1 | loudness metering (BS.1770 / R128), audio effects, channel layouts (BS.775 up/downmix, 5.1 panner), music remix analysis; no dependencies |
 | `text` | L1 | text engine: font database (bundled OFL fonts + system fonts), shaping (harfrust), bidi, line breaking, paragraph layout, glyph/path rasteriser, strokes ([crates/support/text/README.md](../crates/support/text/README.md)) |
+| `codecs` | L2 | Integration tests for concurrent requests to the SDK’s decoder cache |
 | `edit` | L2 | pure edit algebra (insert, overwrite, razor, ripple, roll, slip, slide, rate stretch…; text-based editing: `edit::transcript`) |
 | `speech` | L2 | speech-to-text: `Transcriber` trait, Whisper model catalogue + verified downloader (feature `download`), pure-Rust Whisper inference on candle with word timestamps (feature `whisper`), speaker labelling ([features/transcripts.md](features/transcripts.md)) |
-| `codecs` | L2 | container + codec hub: MP4/MOV, MKV, MXF, Ogg and MPEG TS / PS / video elementary stream sources, GOP-aware seeking, decoder registry, audio decoding |
 | `interchange` | L2 | EDL, FCP7 XML, FCPXML, OTIO, AAF (on `cfb`) and OMF 2.0 import/export (no file I/O; the engine supplies rendered audio essence) ([README](../crates/formats/interchange/README.md)) |
 | `render` | L3 | sequence evaluation, CPU compositor, video effects (`effects`, `vfx`; effects needing other frames or tracks read them through `vfx::FxEnv`), transitions, audio mix |
 | `scopes` | L3 | video scope maths: waveform, parade, histogram, YUV / HLS vectorscopes, numeric summaries ([crates/engine/scopes/README.md](../crates/engine/scopes/README.md)) |
@@ -123,11 +110,11 @@ kit's editor runs `bindings/wasm` compiled to WebAssembly.
 | `kition-film-kit` | L5 | Kition's in-page Film engine: the engine headless behind the Kition SDK's `KitDocument`, compiled to WebAssembly; media through the SDK's lent files |
 | `kition-film` | L6 | the kit's headless executable, on the Kition SDK's `kition-headless`; Kition's agent drives it, there is no desktop window |
 
-The shared codecs and containers are kition-sdk crates, used here as git dependencies:
-`kition-media-bitstream` (bit reader/writer, Exp-Golomb), `kition-media-isobmff` (MP4/MOV demux
-and mux), `kition-media-matroska` (MKV/WebM demux and mux), `kition-media-ogg`, `kition-media-h264`
-and `kition-media-h264enc`, `kition-media-hevc`, `kition-media-vp9`, `kition-media-av1`,
-`kition-media-aac` and `kition-media-opus`. Motion and Slide also use these SDK crates.
+The engine uses [Kition SDK’s media crates](https://github.com/KitionAI/kition-sdk/tree/main/crates/media)
+at the same revision as the kit protocol. `kition-media-codecs` selects the decoder and manages the
+frame cache. It uses `kition-media-source`, `kition-media-frame`, `kition-media-color` and
+`kition-media-time`. The mixer uses `kition-media-audio-dsp`. Export uses individual encoders
+and container writers from the same directory.
 
 The editor (`web/`) and `kition-film` are the engine's only hosts: this repository has no desktop
 app, no GPU compositor and no OS media layer.
@@ -142,8 +129,8 @@ are exempt):
 |---|---|
 | Every crate has a layer | A new crate fails the check until it is added to `LAYERS`. |
 | Only downward edges | A crate may not depend on a crate in a higher layer. |
-| Same-layer edges are listed | From L1 up, a same-layer edge must be in `SAME_LAYER`: `media→frame`, `project→media`, `project→frame`, `export→render`, `engine→kdm-model`. |
-| L0 codecs stay standalone | L0 crates other than `time`, `geom`, `color`, `testkit` may depend on no workspace crate (kition-sdk's `kition-media-bitstream` is allowed). External crates such as `thiserror` and `rayon` are allowed. |
+| Same-layer edges are listed | From L1 up, a same-layer edge must be in `SAME_LAYER`: `export→render`, `engine→kdm-model`. |
+| L0 codecs stay standalone | L0 crates other than `geom`, `testkit` may depend on no workspace crate (kition-sdk's `kition-media-bitstream` is allowed). External crates such as `thiserror` and `rayon` are allowed. |
 
 `cargo xtask wasm` runs `cargo check --target wasm32-unknown-unknown` on every L0–L4 crate and
 `kition-film-kit`, so everything up to the engine stays portable to the in-page WebAssembly
@@ -151,7 +138,7 @@ build. `unsafe_code = "forbid"` applies workspace-wide, with no exception.
 
 ## 2. Time base
 
-All time is `kition_film_time::Tick(i64)` at `TICKS_PER_SECOND = 254_016_000_000`.
+All time is `kition_media_time::Tick(i64)` at `TICKS_PER_SECOND = 254_016_000_000`.
 
 That number divides evenly into the frame duration of every broadcast rate (23.976, 24, 25, 29.97,
 30, 48, 50, 59.94, 60, 120…) and the sample duration of every common audio rate (8 kHz to 192 kHz,
@@ -253,7 +240,7 @@ Units:
 
 | Value | Unit |
 | --- | --- |
-| A time or a duration (`Clip.start`, `duration`, `sourceIn`, a transition's, a marker's, a caption's, `Sequence.duration`, a keyframe's `time`, `markIn`, `markOut`, `frameHold`, a media item's `duration`, a transcript word's times) | ticks, 254 016 000 000 per second (`kition_film_time::TICKS_PER_SECOND`), exact for every frame and sample rate. The registers above are decimal strings (`"508540032000"`) and a tick inside a `json` value is a JSON integer up to ±2^53 and its decimal string beyond: 2^53 ticks is about 9.85 hours, past which a JSON number is not exact in every reader |
+| A time or a duration (`Clip.start`, `duration`, `sourceIn`, a transition's, a marker's, a caption's, `Sequence.duration`, a keyframe's `time`, `markIn`, `markOut`, `frameHold`, a media item's `duration`, a transcript word's times) | ticks, 254 016 000 000 per second (`kition_media_time::TICKS_PER_SECOND`), exact for every frame and sample rate. The registers above are decimal strings (`"508540032000"`) and a tick inside a `json` value is a JSON integer up to ±2^53 and its decimal string beyond: 2^53 ticks is about 9.85 hours, past which a JSON number is not exact in every reader |
 | A frame rate | a rational `{"num":24000,"den":1001}` |
 | A frame or an item's size, a mask's vertices, feather and expansion, a motion position | pixels of the frame (or the clip, for a mask) |
 | A pixel aspect ratio | `[num, den]` |
@@ -358,7 +345,7 @@ file ──► codecs (MP4/MOV, MKV, audio)        demux + decode, GOP-aware see
   alpha plane, opacity 100 %, Normal) simply becomes the canvas; a plain media frame with an alpha
   plane (a ProRes 4444 banner) is converted and mixed only inside the rectangle where its alpha is
   not zero (`VideoFrame::alpha_region`, `to_linear_f32_region`, `blend::composite_at`), the rest
-  being transparent anyway; and working images are recycled through `kition_film_frame::pool`
+  being transparent anyway; and working images are recycled through `kition_media_frame::pool`
   (`take_f32_overwritten` / `recycle_f32`: the buffer comes back with its old contents, so there is
   no zero-fill) by the export pipeline once a frame is converted to 8 bits; a standalone export's
   pipeline frees the idle float images (`pool::trim_f32`) when it goes away, so a finished export
@@ -366,10 +353,10 @@ file ──► codecs (MP4/MOV, MKV, audio)        demux + decode, GOP-aware see
   with effects, opacity masks, frame blending, colour management, or a picture that is not placed
   one to one on the output takes the general path.
 - **Late and draft frames.** A frame request made inside
-  `kition_film_media::cancel::with_catch_up` tells its sources which frames are already late, and
+  `kition_media_source::cancel::with_catch_up` tells its sources which frames are already late, and
   the GOP cache then skips non-reference pictures of late frames on the way
   (`VideoDecoder::is_disposable`, H.264 `nal_ref_idc` 0 and HEVC sub-layer non-reference pictures;
-  the wanted frame decodes exactly as before). Inside `kition_film_media::cancel::with_draft`, meant
+  the wanted frame decodes exactly as before). Inside `kition_media_source::cancel::with_draft`, meant
   for reduced-resolution playback, the H.264 decoder skips deblocking of non-reference pictures
   (`VideoDecoder::set_draft`), and the GOP cache serves those draft frames to draft requests only.
   The kit (`bindings/`) uses neither today.
@@ -563,8 +550,8 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
   Rec. 2100 HLG, wide gamut, auto tone map) and `Interpretation::color_space` (per media item;
   `None` = from metadata). Commands: `sequence.colorSettings`, `clip.interpretFootage`,
   `color.spaces`, `media.colorInfo`.
-- **Maths** in `kition-film-color` (`transform`, `log`, `spaces`; formulas and sources in
-  [crates/support/color/README.md](../crates/support/color/README.md)); the renderer side is `render::colorman`.
+- **Maths** in `kition-media-color` (`transform`, `log`, `spaces`; formulas and sources in
+  [SDK colour science](https://github.com/KitionAI/kition-sdk/blob/main/crates/media/color/README.md)); the renderer side is `render::colorman`.
 - **Fast path.** A Rec. 709 sequence without wide gamut and media whose metadata says Rec. 709 /
   sRGB decodes exactly as before; log, HDR or wide-gamut media, and every layer of an
   HDR/wide-gamut sequence, go through the conversions above.
@@ -575,7 +562,7 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
 - **HDR grading (the Color effect).** `FxCtx::working` carries the sequence's working space. In a PQ or HLG
   sequence the Color effect grades the working space's own signal normalised to **HDR White** (cd/m²,
   Basic Correction; the curves, wheels, looks and HSL Secondary use the Curves section's **HDR
-  Range**): `kition_film_color::GradeSpace` (PQ: `PQ⁻¹(nits/10000) / PQ⁻¹(white/10000)`; HLG: the
+  Range**): `kition_media_color::GradeSpace` (PQ: `PQ⁻¹(nits/10000) / PQ⁻¹(white/10000)`; HLG: the
   BT.2100 inverse OOTF of a display with that peak, then the OETF). So the sliders and curves span
   0 … HDR White like black … white in SDR, exposure is stops of light, and highlights above HDR
   White pass through (contrast leaves them alone; **HDR Specular** scales them). Rec. 709
@@ -684,10 +671,10 @@ OP-Atom). The encoders, as `ExportSettings.format` (presets, `export.queue.*`) n
 | Format | Encoder | Container |
 |---|---|---|
 | `h264` | `kition-media-h264enc` (profile, level, CBR / VBR 1-pass / VBR 2-pass, keyframe distance) + `kition-media-aac` | MP4 or QuickTime (`isobmff`, the Multiplexer setting) |
-| `prores` | `kition-film-prores` (Proxy / LT / 422 / HQ) | MOV |
-| `dnxhr` | `kition-film-dnx` (LB / SQ / HQ / HQX) | MOV (`AVdh`) |
+| `prores` | `kition-media-prores` (Proxy / LT / 422 / HQ) | MOV |
+| `dnxhr` | `kition-media-dnx` (LB / SQ / HQ / HQX) | MOV (`AVdh`) |
 | `mjpeg` | built in | MOV |
-| `mxf-op1a` | DNxHR (default), ProRes or H.264 (Annex B, long GOP), `mxfVideoCodec`; PCM 16/24-bit | MXF OP1a (`kition-film-mxf` writer: frame-wrapped, index with temporal offsets, start timecode) |
+| `mxf-op1a` | DNxHR (default), ProRes or H.264 (Annex B, long GOP), `mxfVideoCodec`; PCM 16/24-bit | MXF OP1a (`kition-media-mxf` writer: frame-wrapped, index with temporal offsets, start timecode) |
 | `mxf-opatom` | as `mxf-op1a` | Avid-style MXF OP-Atom: clip-wrapped picture at `path`, one mono PCM file per channel (`<stem>_A1.mxf` …, `Report::extra_files`) |
 | `png`, `tiff`, `bmp` | `image` | numbered stills `<name>000.<ext>`, `<name>001.<ext>` … |
 | `gif`, `wav`, `aiff` | built in / `image` | GIF / RIFF WAVE (`WAVE_FORMAT_EXTENSIBLE` for 5.1) / AIFF (16- or 24-bit PCM) |

@@ -1,6 +1,6 @@
 use super::*;
 use kition_film_project::ItemId;
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 use serde_json::json;
 
 fn setup() -> Session {

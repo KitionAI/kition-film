@@ -37,7 +37,7 @@ use kition_film_edit as edit;
 pub use kition_film_export::still::StillFormat;
 use kition_film_geom::Vec2;
 use kition_film_project::{ClipId, ItemKind, ParamValue, Sequence, TrackId, TrackKind};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, has_selection, has_seq, item_p, time_p, with_links};
@@ -596,7 +596,7 @@ pub fn frame_export_target(s: &Session, p: &Value) -> Result<FrameExportTarget> 
         return Err(bad(CMD, "frame rate must be positive and time non-negative"));
     }
     let invalid = || bad(CMD, "frame time exceeds the supported range");
-    let unit = i128::from(kition_film_time::TICKS_PER_SECOND).checked_mul(i128::from(rate.den)).ok_or_else(invalid)?;
+    let unit = i128::from(kition_media_time::TICKS_PER_SECOND).checked_mul(i128::from(rate.den)).ok_or_else(invalid)?;
     let fd = unit / i128::from(rate.num);
     if fd <= 0 || fd > i128::from(i64::MAX) {
         return Err(invalid());

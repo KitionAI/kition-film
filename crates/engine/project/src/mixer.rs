@@ -21,7 +21,7 @@
 
 use std::collections::BTreeMap;
 
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde::{Deserialize, Serialize};
 
 use crate::keyframe::{Interpolation, Keyframe, Param, ParamValue};

@@ -12,7 +12,7 @@
 //! editors use.
 
 use kition_film_geom::Vec2;
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 use crate::effect::{EffectDef, EffectInstance, EffectKind, ParamDef, ParamKind};
 use crate::keyframe::{Param, ParamValue};

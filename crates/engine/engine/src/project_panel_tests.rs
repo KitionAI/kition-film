@@ -3,7 +3,7 @@
 //! project) and bin renames.
 
 use kition_film_project::{ItemId, ItemKind};
-use kition_film_time::TICKS_PER_SECOND;
+use kition_media_time::TICKS_PER_SECOND;
 use serde_json::{Value, json};
 
 use crate::Session;

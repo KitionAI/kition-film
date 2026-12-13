@@ -23,7 +23,7 @@ fn new_replica(project: &kition_film_project::Project) -> (Replica, kdm_model::I
 fn trim_writes_only_that_clips_timing() {
     let (mut project, media, sequence) = demo_project();
     let rate = project.sequence(sequence).unwrap().settings.frame_rate;
-    add_clip(&mut project, sequence, media, kition_film_time::Tick::ZERO, rate.tick_of(24));
+    add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, rate.tick_of(24));
     add_clip(&mut project, sequence, media, rate.tick_of(24), rate.tick_of(24));
     let before = project.clone();
     let (mut replica, mut ids, mut nodes) = new_replica(&project);
@@ -56,7 +56,7 @@ fn ripple_delete_writes_the_shifted_starts() {
     let rate = project.sequence(sequence).unwrap().settings.frame_rate;
     let frame = rate.tick_of(1);
     let ten = rate.tick_of(10);
-    add_clip(&mut project, sequence, media, kition_film_time::Tick::ZERO, ten);
+    add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, ten);
     add_clip(&mut project, sequence, media, ten, ten);
     add_clip(&mut project, sequence, media, ten + ten, ten);
     let before = project.clone();
@@ -105,7 +105,7 @@ fn ripple_delete_writes_the_shifted_starts() {
 fn a_clip_moved_across_tracks_keeps_its_object() {
     let (mut project, media, sequence) = demo_project();
     let rate = project.sequence(sequence).unwrap().settings.frame_rate;
-    add_clip(&mut project, sequence, media, kition_film_time::Tick::ZERO, rate.tick_of(24));
+    add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, rate.tick_of(24));
     add_clip(&mut project, sequence, media, rate.tick_of(24), rate.tick_of(24));
     let v2 = kition_film_project::TrackId(project.alloc_id());
     project.sequence_mut(sequence).unwrap().video_tracks.push(kition_film_project::Track::new(
@@ -181,8 +181,8 @@ fn next_id_after_a_read_is_past_ids_kept_as_data() {
     let base = kdm_model::slot_base(ActorId::from_u64(1).unwrap()) + 50_000;
     let marker = |id: u64| Marker {
         id: MarkerId(id),
-        start: kition_film_time::Tick::ZERO,
-        duration: kition_film_time::Tick::ZERO,
+        start: kition_media_time::Tick::ZERO,
+        duration: kition_media_time::Tick::ZERO,
         name: "m".into(),
         comment: String::new(),
         kind: Default::default(),
@@ -219,8 +219,8 @@ fn next_id_after_a_read_is_past_ids_kept_as_data() {
                 );
                 track.captions.push(kition_film_project::caption::Caption {
                     id: kition_film_project::ClipId(base),
-                    start: kition_film_time::Tick::ZERO,
-                    duration: kition_film_time::Tick(1000),
+                    start: kition_media_time::Tick::ZERO,
+                    duration: kition_media_time::Tick(1000),
                     text: "Hi".into(),
                     speaker: None,
                     cue_id: None,
@@ -255,7 +255,7 @@ fn next_id_after_a_read_is_past_ids_kept_as_data() {
     for (what, edit) in edits {
         let (mut project, media, sequence) = demo_project();
         let rate = project.sequence(sequence).unwrap().settings.frame_rate;
-        add_clip(&mut project, sequence, media, kition_film_time::Tick::ZERO, rate.tick_of(24));
+        add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, rate.tick_of(24));
         edit(&mut project, media, sequence);
         let (replica, _, _) = new_replica(&project);
         let blobs = lut_blobs(&project);
@@ -270,7 +270,7 @@ fn next_id_after_a_read_is_past_ids_kept_as_data() {
 fn next_id_after_a_read_stays_in_the_actors_own_slot() {
     let (mut project, media, sequence) = demo_project();
     let rate = project.sequence(sequence).unwrap().settings.frame_rate;
-    add_clip(&mut project, sequence, media, kition_film_time::Tick::ZERO, rate.tick_of(24));
+    add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, rate.tick_of(24));
     let own = kdm_model::slot_base(ActorId::from_u64(1).unwrap());
     let peer = kdm_model::slot_base(ActorId::from_u64(2).unwrap());
     assert_ne!(own, peer);
@@ -297,7 +297,7 @@ fn lut_blobs(project: &kition_film_project::Project) -> kition_kit::session::Mem
 fn removing_the_middle_effect_deletes_only_that_object() {
     let (mut project, media, sequence) = demo_project();
     let rate = project.sequence(sequence).unwrap().settings.frame_rate;
-    add_clip(&mut project, sequence, media, kition_film_time::Tick::ZERO, rate.tick_of(24));
+    add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, rate.tick_of(24));
     let before = project.clone();
     let (mut replica, mut ids, mut nodes) = new_replica(&project);
 
@@ -327,7 +327,7 @@ fn removing_the_middle_effect_deletes_only_that_object() {
 fn reordering_effects_keeps_all_their_ids() {
     let (mut project, media, sequence) = demo_project();
     let rate = project.sequence(sequence).unwrap().settings.frame_rate;
-    add_clip(&mut project, sequence, media, kition_film_time::Tick::ZERO, rate.tick_of(24));
+    add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, rate.tick_of(24));
     let before = project.clone();
     let (mut replica, mut ids, mut nodes) = new_replica(&project);
 

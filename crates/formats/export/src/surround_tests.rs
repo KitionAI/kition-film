@@ -5,11 +5,11 @@
 
 use std::sync::Arc;
 
-use kition_film_frame::{AudioBuffer, VideoFrame};
-use kition_film_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource};
 use kition_film_project::{AudioChannels, ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
 use kition_film_render::SourceMap;
-use kition_film_time::TICKS_PER_SECOND;
+use kition_media_frame::{AudioBuffer, VideoFrame};
+use kition_media_source::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource};
+use kition_media_time::TICKS_PER_SECOND;
 
 use super::*;
 
@@ -30,10 +30,10 @@ impl MediaSource for Tones6 {
     fn info(&self) -> &MediaInfo {
         &self.info
     }
-    fn video_frame(&self, _: FrameRequest) -> kition_film_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, _: FrameRequest) -> kition_media_source::Result<Arc<VideoFrame>> {
         Err(MediaError::Unsupported("audio only".into()))
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         Ok(AudioBuffer { sample_rate, channels: (0..6).map(|c| (0..frames).map(|i| tone(c, start + i as i64)).collect()).collect() })
     }
 }
@@ -187,7 +187,7 @@ fn aac_51_in_mp4_keeps_every_channel_in_place() {
     export(&p, seq, &st, &m, &Progress::default()).unwrap();
     // our own demuxer sees an AAC track with channel configuration 6
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-    let src = kition_film_codecs::open_bytes("s51.mp4", bytes).unwrap();
+    let src = kition_media_codecs::open_bytes("s51.mp4", bytes).unwrap();
     assert_eq!(src.info().audio().unwrap().channels, 6);
     if let Some((n, layout)) = probe(&path) {
         assert_eq!(n, 6);

@@ -11,13 +11,13 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use kition_film_frame::{AudioBuffer, Chroma, PixelData, VideoFrame};
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{FrameRequest, Generator, MediaInfo, MediaSource};
 use kition_film_project::{ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
 use kition_film_render::blend::{self, Blend};
 use kition_film_render::{Image, RenderOptions, SourceMap, render_sequence};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use kition_media_frame::{AudioBuffer, Chroma, PixelData, VideoFrame};
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{FrameRequest, Generator, MediaInfo, MediaSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 
 const W: usize = 1920;
 const H: usize = 1080;
@@ -32,10 +32,10 @@ impl MediaSource for Still {
     fn info(&self) -> &MediaInfo {
         &self.info
     }
-    fn video_frame(&self, _req: FrameRequest) -> kition_film_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, _req: FrameRequest) -> kition_media_source::Result<Arc<VideoFrame>> {
         Ok(self.frame.clone())
     }
-    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<AudioBuffer> {
+    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         Ok(AudioBuffer::silence(sample_rate, 2, frames))
     }
 }
@@ -50,7 +50,7 @@ fn camera() -> Arc<VideoFrame> {
         width: W as u32,
         height: H as u32,
         data: PixelData::Yuv8 { planes: [Arc::new(y), Arc::new(u), Arc::new(v)], chroma: Chroma::C420, alpha: None },
-        color: kition_film_color::ColorInfo::REC709,
+        color: kition_media_color::ColorInfo::REC709,
         par: (1, 1),
         pts: Tick::ZERO,
     })
@@ -77,7 +77,7 @@ fn banner(bar: usize) -> Arc<VideoFrame> {
             bits: 10,
             alpha: Some(Arc::new(alpha)),
         },
-        color: kition_film_color::ColorInfo::REC709,
+        color: kition_media_color::ColorInfo::REC709,
         par: (1, 1),
         pts: Tick::ZERO,
     })
@@ -167,13 +167,13 @@ fn main() {
             let img = render_sequence(&p, seq, FPS.tick_of(10), opts, &map);
             last = img.over_black_rgba8();
             if recycle {
-                kition_film_frame::pool::recycle_f32(img.px);
+                kition_media_frame::pool::recycle_f32(img.px);
             }
         });
         let render_only = median_ms(|| {
             let img = std::hint::black_box(render_sequence(&p, seq, FPS.tick_of(10), opts, &map));
             if recycle {
-                kition_film_frame::pool::recycle_f32(img.px);
+                kition_media_frame::pool::recycle_f32(img.px);
             }
         });
         println!("{name:16}: render {render_only:6.2}   render + 8-bit {ms:6.2}   checksum {:016x}", checksum(&last));

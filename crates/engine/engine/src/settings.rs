@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use kition_film_project::Label;
-use kition_film_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -212,7 +212,7 @@ impl Default for GraphicsPrefs {
 pub struct LabelColor {
     pub name: String,
     /// The label's colour, opaque, stored and read as a `kdm.Color` (`{"rgb": "#380ea7"}`).
-    #[serde(with = "kition_film_color::kdm::rgb8")]
+    #[serde(with = "kition_media_color::kdm::rgb8")]
     pub color: [u8; 3],
 }
 
@@ -300,8 +300,8 @@ impl LabelPrefs {
         self.colors.get(&label_id(l)).map(|c| c.name.trim()).filter(|n| !n.is_empty()).unwrap_or(l.name()).to_string()
     }
     /// The label a new media item of `kind` gets.
-    pub fn for_media(&self, kind: kition_film_media::MediaKind, has_video: bool, has_audio: bool) -> Label {
-        use kition_film_media::MediaKind as K;
+    pub fn for_media(&self, kind: kition_media_source::MediaKind, has_video: bool, has_audio: bool) -> Label {
+        use kition_media_source::MediaKind as K;
         match kind {
             K::AudioOnly => self.defaults.audio,
             K::Still | K::ImageSequence => self.defaults.still,
@@ -494,7 +494,7 @@ impl DefaultDuration {
                 .or_else(|| frames.as_f64().filter(|x| x.is_finite() && x.fract() == 0.0).map(|x| x.clamp(i64::MIN as f64, i64::MAX as f64) as i64))
                 .map(DefaultDuration::Frames);
         }
-        Tick::from_param(v).ok().map(DefaultDuration::Ticks)
+        Tick::from_sequence_param(v).ok().map(DefaultDuration::Ticks)
     }
 
     pub fn to_value(self) -> Value {
@@ -1157,7 +1157,7 @@ pub fn field(key: &str) -> Option<Field> {
 /// Check a value for `key` against the schema (choices, colours). Ranges are clamped later.
 pub fn validate(key: &str, v: &Value) -> std::result::Result<(), String> {
     if is_label_color(key) {
-        return kition_film_color::kdm::param_rgb(v)
+        return kition_media_color::kdm::param_rgb(v)
             .map(|_| ())
             .map_err(|why| format!("`{key}` is an opaque kdm.Color such as {{\"rgb\": \"#2f6bdf\"}}, got {v}: {why}"));
     }
@@ -1242,7 +1242,7 @@ pub fn sanitize(v: &mut Value, defaults: &Value) {
     let Some(colors) = v.get_mut("labels").and_then(|l| l.get_mut("colors")).and_then(Value::as_object_mut) else { return };
     for (id, entry) in colors.iter_mut() {
         let Some(entry) = entry.as_object_mut() else { continue };
-        if entry.get("color").is_some_and(|c| kition_film_color::kdm::param_rgb(c).is_err()) {
+        if entry.get("color").is_some_and(|c| kition_media_color::kdm::param_rgb(c).is_err()) {
             match defaults.get("labels").and_then(|l| l.get("colors")).and_then(|c| c.get(id)).and_then(|c| c.get("color")) {
                 Some(def) => entry.insert("color".into(), def.clone()),
                 None => entry.remove("color"),
@@ -1255,7 +1255,7 @@ impl crate::autosave::Preferences {
     /// Settings ▸ Playback ▸ Hardware decoding as the process-wide switch the hardware decoder
     /// factories consult (new decoders only).
     pub fn apply_hardware_decoding(&self) {
-        kition_film_codecs::hw::set_hardware_decoding(self.playback.hardware_decoding != "off");
+        kition_media_codecs::hw::set_hardware_decoding(self.playback.hardware_decoding != "off");
     }
 
     /// Values of one category as a JSON object.

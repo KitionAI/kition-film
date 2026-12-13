@@ -12,12 +12,12 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use kition_film_media::Generator;
 use kition_film_project::{
     ItemId, ItemKind, Label, Marker, MarkerId, MarkerKind, ParamValue, Project, Sequence, TrackKind, Transition, TransitionAlign, TransitionId,
     find_effect,
 };
-use kition_film_time::{FrameRate, Tick, fields_to_frames, format_timecode_frames};
+use kition_media_source::Generator;
+use kition_media_time::{FrameRate, Tick, fields_to_frames, format_timecode_frames};
 
 use crate::common::{
     Builder, MediaSpec, empty_sequence, file_name, file_stem, frames_round, generator_of, item_path, on_frame, overwrite, relative_path,
@@ -419,7 +419,7 @@ pub(crate) fn import(text: &str, opts: &ImportOptions, report: &mut Report) -> R
         let c = &ctx;
         parsed.events.iter().flat_map(|e| e.lines.iter().map(move |l| c.frames(l.tcs[2], e.df))).min().unwrap_or(0)
     };
-    let (_, h, _, _, _) = kition_film_time::frames_to_fields(first_rec, rate, ctx.seq.settings.drop_frame);
+    let (_, h, _, _, _) = kition_media_time::frames_to_fields(first_rec, rate, ctx.seq.settings.drop_frame);
     ctx.start_tc = fields_to_frames(h, 0, 0, 0, rate, ctx.seq.settings.drop_frame).min(first_rec);
     ctx.seq.start_timecode = ctx.start_tc;
     if source_tc_warning(&parsed) {

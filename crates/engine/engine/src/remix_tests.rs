@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use kition_film_audio_dsp::remix as dsp;
 use kition_film_project::{ClipId, TrackItem};
-use kition_film_time::Tick;
+use kition_media_audio_dsp::remix as dsp;
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 use super::*;

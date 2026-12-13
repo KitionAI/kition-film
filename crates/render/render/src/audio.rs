@@ -5,15 +5,15 @@
 //! Stereo, mono and adaptive tracks carry two channels. 5.1 tracks carry six (L, R, C, LFE, Ls,
 //! Rs): their clips play the source's first six channels (or the six `source_channels` picked with
 //! Modify ▸ Audio Channels); mono and stereo sources on a 5.1 track are upmixed onto the front
-//! speakers ([`kition_film_audio_dsp::channels`]). The clip Panner (stereo balance) does not apply to
+//! speakers ([`kition_media_audio_dsp::channels`]). The clip Panner (stereo balance) does not apply to
 //! 5.1 clips, and Channel Volume's left/right levels apply to L and R.
 
 use std::collections::HashMap;
 
-use kition_film_audio_dsp::channels::{self as chans, Layout, Mixdown};
-use kition_film_frame::AudioBuffer;
 use kition_film_project::{AudioChannels, Project, Sequence, Track, TrackId, TrackItem};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_audio_dsp::channels::{self as chans, Layout, Mixdown};
+use kition_media_frame::AudioBuffer;
+use kition_media_time::{Tick, TimeRange};
 
 use crate::mixer::Override;
 use crate::{SourceProvider, transitions};

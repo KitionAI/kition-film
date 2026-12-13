@@ -36,8 +36,8 @@ use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use kition_film_project::{ItemId, Project};
 use kition_film_render::SourceProvider;
-use kition_film_time::{FrameRate, Tick, TimeRange};
 use kition_media_isobmff::SampleEntry;
+use kition_media_time::{FrameRate, Tick, TimeRange};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -505,7 +505,7 @@ impl ExportSettings {
                 || rate.as_f64() > 1000.0
                 || rate.num > i64::from(u32::MAX)
                 || rate.den > i64::from(u32::MAX)
-                || (i128::from(kition_film_time::TICKS_PER_SECOND) * i128::from(rate.den) / i128::from(rate.num.max(1))) > i128::from(Tick::MAX.0))
+                || (i128::from(kition_media_time::TICKS_PER_SECOND) * i128::from(rate.den) / i128::from(rate.num.max(1))) > i128::from(Tick::MAX.0))
         {
             return Err(ExportError::Unsupported("output frame rate must be positive and at most 1000 fps".into()));
         }
@@ -898,8 +898,8 @@ fn aac_factory(_format: Format, sample_rate: u32, channels: u32, s: &ExportSetti
 
 /// ProRes 422 encoder (HQ unless the settings pick another flavour): sRGB/709 RGBA8 → 10-bit limited-range BT.709 4:2:2.
 struct ProResEncoder {
-    enc: kition_film_prores::Encoder,
-    profile: kition_film_prores::Profile,
+    enc: kition_media_prores::Encoder,
+    profile: kition_media_prores::Profile,
     w: u32,
     h: u32,
     rate: FrameRate,
@@ -916,7 +916,7 @@ impl VideoEncoder for ProResEncoder {
         self.rate.num as u32
     }
     fn encode(&mut self, f: &EncoderFrame) -> Result<Vec<EncodedPacket>> {
-        let mut fr = kition_film_prores::Frame::new(f.width, f.height, kition_film_prores::ChromaFormat::Yuv422, 10, false);
+        let mut fr = kition_media_prores::Frame::new(f.width, f.height, kition_media_prores::ChromaFormat::Yuv422, 10, false);
         timed(Stage::Convert, || match f.hdr {
             Some(rgb) => {
                 let (kr, kb) = self.signal.kr_kb();
@@ -959,8 +959,8 @@ pub fn rgba_to_yuv422_10(rgba: &[u8], w: usize, h: usize, y: &mut [u16], cb: &mu
 }
 
 /// The ProRes profile named by [`ExportSettings::prores_profile`].
-pub fn prores_profile(name: &str) -> kition_film_prores::Profile {
-    use kition_film_prores::Profile;
+pub fn prores_profile(name: &str) -> kition_media_prores::Profile {
+    use kition_media_prores::Profile;
     match name.to_ascii_lowercase().as_str() {
         "proxy" => Profile::Proxy,
         "lt" => Profile::Lt,
@@ -999,18 +999,18 @@ pub fn rgbf_to_yuv422_10(rgb: &[f32], w: usize, h: usize, kr: f32, kb: f32, y: &
 fn prores_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSettings) -> Option<Result<Box<dyn VideoEncoder>>> {
     (format == Format::ProRes).then(|| {
         let profile = prores_profile(&s.prores_profile);
-        let mut cfg = kition_film_prores::EncoderConfig::new(profile, w, h);
+        let mut cfg = kition_media_prores::EncoderConfig::new(profile, w, h);
         if s.signal.is_hdr() {
-            cfg.color = kition_film_prores::ColorInfo { primaries: s.signal.primaries, transfer: s.signal.transfer, matrix: s.signal.matrix };
+            cfg.color = kition_media_prores::ColorInfo { primaries: s.signal.primaries, transfer: s.signal.transfer, matrix: s.signal.matrix };
         }
-        Ok(Box::new(ProResEncoder { enc: kition_film_prores::Encoder::with_config(cfg), profile, w, h, rate, signal: s.signal })
+        Ok(Box::new(ProResEncoder { enc: kition_media_prores::Encoder::with_config(cfg), profile, w, h, rate, signal: s.signal })
             as Box<dyn VideoEncoder>)
     })
 }
 
 /// The DNxHR profile named by [`ExportSettings::dnx_profile`].
-pub fn dnx_profile(name: &str) -> kition_film_dnx::Profile {
-    use kition_film_dnx::Profile;
+pub fn dnx_profile(name: &str) -> kition_media_dnx::Profile {
+    use kition_media_dnx::Profile;
     match name.to_ascii_lowercase().as_str() {
         "lb" => Profile::Lb,
         "sq" => Profile::Sq,
@@ -1022,7 +1022,7 @@ pub fn dnx_profile(name: &str) -> kition_film_dnx::Profile {
 /// DNxHR encoder (RGBA8 or HDR floats → BT.709 / BT.2020 limited-range 4:2:2; 8-bit for
 /// LB/SQ/HQ, 10-bit for HQX).
 struct DnxEncoder {
-    enc: kition_film_dnx::Encoder,
+    enc: kition_media_dnx::Encoder,
     w: u32,
     h: u32,
     rate: FrameRate,
@@ -1039,7 +1039,7 @@ impl VideoEncoder for DnxEncoder {
         self.rate.num as u32
     }
     fn encode(&mut self, f: &EncoderFrame) -> Result<Vec<EncodedPacket>> {
-        let mut fr = kition_film_dnx::Frame::new(f.width, f.height, kition_film_dnx::ChromaFormat::Yuv422, 10, false);
+        let mut fr = kition_media_dnx::Frame::new(f.width, f.height, kition_media_dnx::ChromaFormat::Yuv422, 10, false);
         match f.hdr {
             Some(rgb) => {
                 let (kr, kb) = self.signal.kr_kb();
@@ -1058,18 +1058,18 @@ impl VideoEncoder for DnxEncoder {
 
 fn dnx_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSettings) -> Option<Result<Box<dyn VideoEncoder>>> {
     (format == Format::DnxHr).then(|| {
-        let mut cfg = kition_film_dnx::EncoderConfig::new(dnx_profile(&s.dnx_profile), w, h);
+        let mut cfg = kition_media_dnx::EncoderConfig::new(dnx_profile(&s.dnx_profile), w, h);
         if s.signal.primaries == 9 {
-            cfg.color_volume = kition_film_dnx::ColorVolume::Bt2020Ncl;
+            cfg.color_volume = kition_media_dnx::ColorVolume::Bt2020Ncl;
         }
-        let enc = kition_film_dnx::Encoder::with_config(cfg).map_err(|e| ExportError::Encode(e.to_string()))?;
+        let enc = kition_media_dnx::Encoder::with_config(cfg).map_err(|e| ExportError::Encode(e.to_string()))?;
         Ok(Box::new(DnxEncoder { enc, w, h, rate, signal: s.signal }) as Box<dyn VideoEncoder>)
     })
 }
 
 /// The APV profile named by [`ExportSettings::apv_profile`].
-pub fn apv_profile(name: &str) -> kition_film_apv::Profile {
-    use kition_film_apv::Profile;
+pub fn apv_profile(name: &str) -> kition_media_apv::Profile {
+    use kition_media_apv::Profile;
     match name.to_ascii_lowercase().replace([' ', '_'], "-").trim_start_matches("apv-").trim_start_matches("apv") {
         "422-12" | "42212" => Profile::P422_12,
         "444-10" | "44410" => Profile::P444_10,
@@ -1083,8 +1083,8 @@ pub fn apv_profile(name: &str) -> kition_film_apv::Profile {
 
 /// APV encoder (RFC 9924: 10/12-bit 4:2:2 or 4:4:4 intra).
 struct ApvEncoder {
-    enc: kition_film_apv::Encoder,
-    chroma: kition_film_apv::ChromaFormat,
+    enc: kition_media_apv::Encoder,
+    chroma: kition_media_apv::ChromaFormat,
     w: u32,
     h: u32,
     rate: FrameRate,
@@ -1103,7 +1103,7 @@ impl VideoEncoder for ApvEncoder {
     }
     fn encode(&mut self, f: &EncoderFrame) -> Result<Vec<EncodedPacket>> {
         let (w, h) = (f.width as usize, f.height as usize);
-        let mut fr = kition_film_apv::Frame::new(f.width, f.height, self.chroma, 10, self.chroma == kition_film_apv::ChromaFormat::Yuv4444);
+        let mut fr = kition_media_apv::Frame::new(f.width, f.height, self.chroma, 10, self.chroma == kition_media_apv::ChromaFormat::Yuv4444);
         let mut y422 = vec![0u16; w * h];
         let cw = w.div_ceil(2);
         let mut cb422 = vec![0u16; cw * h];
@@ -1117,15 +1117,15 @@ impl VideoEncoder for ApvEncoder {
         }
         fr.y = y422;
         match self.chroma {
-            kition_film_apv::ChromaFormat::Monochrome => {
+            kition_media_apv::ChromaFormat::Monochrome => {
                 fr.cb.clear();
                 fr.cr.clear();
             }
-            kition_film_apv::ChromaFormat::Yuv422 => {
+            kition_media_apv::ChromaFormat::Yuv422 => {
                 fr.cb = cb422;
                 fr.cr = cr422;
             }
-            kition_film_apv::ChromaFormat::Yuv444 | kition_film_apv::ChromaFormat::Yuv4444 => {
+            kition_media_apv::ChromaFormat::Yuv444 | kition_media_apv::ChromaFormat::Yuv4444 => {
                 for row in 0..h {
                     for x in 0..w {
                         fr.cb[row * w + x] = cb422[row * cw + x / 2];
@@ -1150,13 +1150,17 @@ impl VideoEncoder for ApvEncoder {
 fn apv_factory(format: Format, w: u32, h: u32, rate: FrameRate, s: &ExportSettings) -> Option<Result<Box<dyn VideoEncoder>>> {
     (format == Format::Apv).then(|| {
         let profile = apv_profile(&s.apv_profile);
-        let mut cfg = kition_film_apv::EncoderConfig::new(profile, w, h);
+        let mut cfg = kition_media_apv::EncoderConfig::new(profile, w, h);
         if s.signal.is_hdr() {
-            cfg.color =
-                kition_film_apv::ColorInfo { primaries: s.signal.primaries, transfer: s.signal.transfer, matrix: s.signal.matrix, full_range: false };
+            cfg.color = kition_media_apv::ColorInfo {
+                primaries: s.signal.primaries,
+                transfer: s.signal.transfer,
+                matrix: s.signal.matrix,
+                full_range: false,
+            };
         }
         let chroma = cfg.chroma;
-        let enc = kition_film_apv::Encoder::with_config(cfg).map_err(|e| ExportError::Encode(e.to_string()))?;
+        let enc = kition_media_apv::Encoder::with_config(cfg).map_err(|e| ExportError::Encode(e.to_string()))?;
         Ok(Box::new(ApvEncoder { enc, chroma, w, h, rate, signal: s.signal }) as Box<dyn VideoEncoder>)
     })
 }

@@ -13,7 +13,7 @@
 //! joins: from the outgoing clip's start to the incoming clip's end.
 
 use kition_film_project::{Sequence, Track, Transition, TransitionAlign, TransitionId};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 use crate::{Edge, EditError, Result};
 
@@ -205,7 +205,7 @@ pub fn remove(seq: &mut Sequence, ids: &[TransitionId]) -> Result<usize> {
 mod tests {
     use super::*;
     use kition_film_project::{ClipId, ItemId, Label, Project, SequenceSettings, TrackItem, find_effect};
-    use kition_film_time::FrameRate;
+    use kition_media_time::FrameRate;
 
     const R: FrameRate = FrameRate::FPS_24;
 

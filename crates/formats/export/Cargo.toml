@@ -11,20 +11,20 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-kition-film-time = { workspace = true }
-kition-film-frame = { workspace = true }
-kition-film-color = { workspace = true }
-kition-film-media = { workspace = true }
+kition-media-time = { workspace = true }
+kition-media-frame = { workspace = true }
+kition-media-color = { workspace = true }
+kition-media-source = { workspace = true }
 kition-film-project = { workspace = true }
 kition-film-render = { workspace = true }
-kition-film-audio-dsp = { workspace = true }
+kition-media-audio-dsp = { workspace = true }
 kition-film-geom = { workspace = true }
 kition-film-text = { workspace = true }
 kition-media-isobmff = { workspace = true }
-kition-film-prores = { workspace = true }
-kition-film-dnx = { workspace = true }
-kition-film-apv = { workspace = true }
-kition-film-mxf = { workspace = true }
+kition-media-prores = { workspace = true }
+kition-media-dnx = { workspace = true }
+kition-media-apv = { workspace = true }
+kition-media-mxf = { workspace = true }
 kition-media-aac = { workspace = true }
 kition-media-h264enc = { workspace = true }
 serde = { workspace = true }
@@ -36,4 +36,4 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 
 [dev-dependencies]
 kition-film-testkit = { workspace = true }
-kition-film-codecs = { workspace = true }
+kition-media-codecs = { workspace = true }

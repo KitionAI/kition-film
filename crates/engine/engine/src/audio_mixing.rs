@@ -17,11 +17,11 @@
 
 use serde_json::{Value, json};
 
-use kition_film_audio_dsp::LoudnessMeter;
 use kition_film_project::audio_mixing::{self as es, AudioMixing, AudioType, Preset, Section};
 use kition_film_project::{ClipId, ParamValue, Project, TrackItem};
 use kition_film_render::SourceProvider;
-use kition_film_time::Tick;
+use kition_media_audio_dsp::LoudnessMeter;
+use kition_media_time::Tick;
 
 use crate::autosave::UserSoundPreset;
 use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, with_links};
@@ -323,7 +323,7 @@ fn auto_match(s: &mut Session, p: &Value) -> Result<Value> {
         // the clip gain (including any earlier match gain) applies linearly after the effects
         let current = st.loudness_gain_db();
         let measured = l - current;
-        let gain = kition_film_audio_dsp::normalize_gain_db(measured, target);
+        let gain = kition_media_audio_dsp::normalize_gain_db(measured, target);
         matches.push((it.id, measured, target, gain));
         report.push(json!({"clip": it.id.0, "measured": measured, "target": target, "gain": gain}));
     }
@@ -415,8 +415,8 @@ fn generate_ducking(s: &mut Session, p: &Value) -> Result<Value> {
             .collect();
         let (a0, a1) = (it.start.to_units_floor(sr as i64), it.end().to_units_floor(sr as i64));
         let env = trigger_envelope(&triggers, a0, a1, sr, &provider);
-        let thr = kition_film_audio_dsp::ducking::sensitivity_threshold_db(d.sensitivity as f32);
-        let regions = kition_film_audio_dsp::ducking::activity(&env, DUCK_HOP_S as f32, thr, DUCK_MIN_ON_S, DUCK_BRIDGE_S);
+        let thr = kition_media_audio_dsp::ducking::sensitivity_threshold_db(d.sensitivity as f32);
+        let regions = kition_media_audio_dsp::ducking::activity(&env, DUCK_HOP_S as f32, thr, DUCK_MIN_ON_S, DUCK_BRIDGE_S);
         let start_s = a0 as f64 / sr as f64;
         let end_s = a1 as f64 / sr as f64;
         let abs: Vec<(f64, f64)> = regions.iter().map(|(x, y)| (start_s + x, start_s + y)).collect();
@@ -426,7 +426,7 @@ fn generate_ducking(s: &mut Session, p: &Value) -> Result<Value> {
             Some(p) => p.value.as_f64().unwrap_or(0.0),
             None => 0.0,
         };
-        let kfs = kition_film_audio_dsp::ducking::duck_keyframes(&abs, start_s, end_s, base, d.reduce, d.fade.seconds());
+        let kfs = kition_media_audio_dsp::ducking::duck_keyframes(&abs, start_s, end_s, base, d.reduce, d.fade.seconds());
         let ticks: Vec<(Tick, f64)> = kfs.iter().map(|(t, v)| (Tick::from_seconds_f64(*t).clamp(it.start, it.end()), *v)).collect();
         report.push(json!({
             "clip": it.id.0,

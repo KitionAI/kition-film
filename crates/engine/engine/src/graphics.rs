@@ -11,7 +11,7 @@ use kition_film_geom::Vec2;
 use kition_film_project::graphic::{self, LayerContent, SHAPE_OPTS, eval_layer, layer_display_name, layer_indices, new_shape_layer, new_text_layer};
 use kition_film_project::{ClipId, EffectInstance, ItemId, ItemKind, Label, Param, ParamValue, Sequence, TrackKind};
 use kition_film_render::graphic_clip::{item_layer_specs, layer_bounds_answer, layer_quad, text_layout};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, f64_p, has_seq, str_p, time_p, u64_p};
@@ -118,7 +118,7 @@ fn frame_of(p: &Value, cmd: &str, automatic_height: bool) -> Result<Option<(Vec2
 
 /// Find or create the graphic source item for the active sequence's frame size (source graphics
 /// have their own items and are never reused here).
-pub(crate) fn graphic_source(p: &mut kition_film_project::Project, w: u32, h: u32, rate: kition_film_time::FrameRate) -> ItemId {
+pub(crate) fn graphic_source(p: &mut kition_film_project::Project, w: u32, h: u32, rate: kition_media_time::FrameRate) -> ItemId {
     if let Some((id, _)) = p.items.iter().find(|(id, i)| {
         !p.source_graphics.contains_key(id)
             && matches!(i.kind, ItemKind::Graphic { width, height, rate: r } if width == w && height == h && r == rate)
@@ -146,7 +146,7 @@ pub(crate) fn place_video_clip(
     p: &Value,
     label: &str,
     extra: Vec<kition_film_project::EffectInstance>,
-    source: impl FnOnce(&mut kition_film_project::Project, (u32, u32, kition_film_time::FrameRate)) -> (ItemId, Tick),
+    source: impl FnOnce(&mut kition_film_project::Project, (u32, u32, kition_media_time::FrameRate)) -> (ItemId, Tick),
 ) -> Result<ClipId> {
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
     let t = time_p(s, p, "").unwrap_or_else(|| s.playhead());

@@ -343,7 +343,7 @@ export function timecode(seconds: number, fps: number) {
 
 /**
  * What File ▸ Import accepts, by extension, as upstream's `file_dialog`: the engine's video, audio,
- * and still types (`kition_film_media`), then captions and interchange files, which the engine's
+ * and still types (`kition_media_source`), then captions and interchange files, which the engine's
  * `file.import` detects and imports too.
  */
 export const IMPORT_TYPES = [

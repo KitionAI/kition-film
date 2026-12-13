@@ -8,7 +8,7 @@
 //! - [`clip_item_to`] trims a copy of an item to a time range (Make Subsequence).
 
 use kition_film_project::{ClipId, Sequence, Track, TrackId, TrackItem};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 
 use crate::remove_orphan_transitions;
 

@@ -10,13 +10,13 @@
 //! | `out` | the Out point (exclusive end) |
 //! | `timecode` | −(start timecode), optionally ignoring hours |
 //! | `marker` | the first clip marker (or the first one named `marker`) |
-//! | `audio` | from the waveform cross-correlation against the reference clip ([`kition_film_audio_dsp::sync`]) |
+//! | `audio` | from the waveform cross-correlation against the reference clip ([`kition_media_audio_dsp::sync`]) |
 //!
 //! `offset` (a time in ticks) shifts every clip but the reference by that much (a known delay to correct).
 
-use kition_film_audio_dsp::sync::{SyncOptions, SyncResult, find_offset, mixdown};
 use kition_film_project::{ItemId, Project, TrackItem};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use kition_media_audio_dsp::sync::{SyncOptions, SyncResult, find_offset, mixdown};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use serde_json::{Value, json};
 
 use crate::{EngineError, Result, Session};

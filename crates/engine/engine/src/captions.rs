@@ -8,11 +8,11 @@
 use serde_json::{Value, json};
 
 use kition_film_captions::{Document, Format, WriteOptions};
-use kition_film_color::kdm::json8;
 use kition_film_edit as edit;
 use kition_film_edit::Edge;
 use kition_film_project::{CaptionAlign, CaptionAnchor, CaptionFormat, CaptionStyle, CaptionTrack, ClipId, SequenceSettings, TrackId};
-use kition_film_time::Tick;
+use kition_media_color::kdm::json8;
+use kition_media_time::Tick;
 
 use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};
@@ -82,7 +82,7 @@ fn one_caption(s: &Session, p: &Value, cmd: &str) -> Result<ClipId> {
 fn color8_p(p: &Value, key: &str) -> Result<Option<[u8; 4]>> {
     match p.get(key) {
         None | Some(Value::Null) => Ok(None),
-        Some(v) => kition_film_color::kdm::param8(v).map(Some).map_err(|e| bad("caption.setStyle", format!("`{key}`: {e}, not {v}"))),
+        Some(v) => kition_media_color::kdm::param8(v).map(Some).map_err(|e| bad("caption.setStyle", format!("`{key}`: {e}, not {v}"))),
     }
 }
 
@@ -232,7 +232,7 @@ fn karaoke_words(p: &Value) -> Result<Option<(String, Tick, Tick)>> {
     let mut words = Vec::with_capacity(list.len());
     for (k, w) in list.iter().enumerate() {
         let text = str_p(w, "text").ok_or_else(|| bad(CMD, format!("words[{k}]: need `text`")))?;
-        let time = |key: &str| w.get(key).and_then(|t| Tick::from_param(t).ok());
+        let time = |key: &str| w.get(key).and_then(|t| Tick::from_sequence_param(t).ok());
         let a = time("start").filter(|t| *t >= Tick::ZERO).ok_or_else(|| {
             bad(
                 CMD,

@@ -7,8 +7,8 @@ use crate::Session;
 /// Decoder / GOP-cache counters since the process started (they only grow: diff two readings to
 /// measure an interval).
 pub fn decode_json() -> Value {
-    let g = kition_film_codecs::gop_stats();
-    let hw = kition_film_codecs::hw::hw_stats();
+    let g = kition_media_codecs::gop_stats();
+    let hw = kition_media_codecs::hw::hw_stats();
     json!({
         "requests": g.hits + g.misses,
         "cacheHits": g.hits,
@@ -20,17 +20,17 @@ pub fn decode_json() -> Value {
         "draftFrames": g.draft,
         // requests a scrub's budget answered with the nearest earlier decoded frame
         "approximateFrames": g.approximate,
-        "h264Threads": kition_film_codecs::video::h264_threads(),
+        "h264Threads": kition_media_codecs::video::h264_threads(),
         "evicted": g.evicted,
         // sources that hold a decoder right now (idle ones give theirs up beyond a cap)
-        "liveDecoders": kition_film_codecs::live_decoders(),
+        "liveDecoders": kition_media_codecs::live_decoders(),
         // decoded frames all sources hold, and the budget idle sources are trimmed to (bytes)
-        "cacheSize": kition_film_codecs::cached_bytes() as u64,
-        "cacheBudget": kition_film_codecs::FRAME_BUDGET as u64,
+        "cacheSize": kition_media_codecs::cached_bytes() as u64,
+        "cacheBudget": kition_media_codecs::FRAME_BUDGET as u64,
         // plane buffers of evicted frames waiting for the next decoded pictures, and how many
         // planes were decoded into a recycled buffer (bytes)
-        "planePoolSize": kition_film_frame::pool::stats().idle_bytes as u64,
-        "planesReused": kition_film_frame::pool::stats().reused,
+        "planePoolSize": kition_media_frame::pool::stats().idle_bytes as u64,
+        "planesReused": kition_media_frame::pool::stats().reused,
         // milliseconds: the decoding time in all, and per sample
         "decode": (g.decode_ns as f64 / 1e6).round() as u64,
         "decodePerSample": g.decode_ms_per_sample(),
@@ -38,9 +38,9 @@ pub fn decode_json() -> Value {
         // Settings ▸ Playback ▸ Hardware decoding: pictures from OS hardware decoders vs ours,
         // hardware decoders created, streams handed to software up front, mid-stream fallbacks.
         "hardware": {
-            "enabled": kition_film_codecs::hw::hardware_decoding(),
+            "enabled": kition_media_codecs::hw::hardware_decoding(),
             // the OS decoder backend registered at startup (null where there is none)
-            "backend": kition_film_codecs::hw::hw_backend(),
+            "backend": kition_media_codecs::hw::hw_backend(),
             "frames": hw.frames,
             "softwareFrames": g.frames.saturating_sub(hw.frames),
             "sessions": hw.sessions,

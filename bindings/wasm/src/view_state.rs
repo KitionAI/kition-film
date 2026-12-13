@@ -42,8 +42,8 @@ mod tests {
     use super::*;
     use crate::tests::fixture;
     use kition_film_engine::project::{ItemId, SequenceView};
-    use kition_film_time::{TICKS_PER_SECOND, Tick};
     use kition_kit::KitDocument;
+    use kition_media_time::{TICKS_PER_SECOND, Tick};
 
     /// The fixture with a second sequence, saved: what two sessions open.
     fn two_sequences() -> (Vec<u8>, [u64; 2]) {

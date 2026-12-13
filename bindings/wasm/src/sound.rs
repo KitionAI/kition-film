@@ -12,13 +12,13 @@
 use std::collections::VecDeque;
 use std::sync::{Mutex, PoisonError};
 
-use kition_film_audio_dsp::channels::Layout;
-use kition_film_audio_dsp::{AudioEffect, LoudnessMeter};
 use kition_film_engine::Session;
 use kition_film_engine::project::mixer::MASTER_STRIP;
 use kition_film_engine::project::{ClipId, ParamValue, Sequence, TrackId};
 use kition_film_engine::render::mixer::{meter_window, width_of};
 use kition_film_engine::time::Tick;
+use kition_media_audio_dsp::channels::Layout;
+use kition_media_audio_dsp::{AudioEffect, LoudnessMeter};
 use serde_json::{Map, Value, json};
 
 use crate::FilmDocument;

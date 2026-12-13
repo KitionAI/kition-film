@@ -349,7 +349,7 @@ impl Mask {
             _ => None,
         }
     }
-    pub fn path_at(&self, t: kition_film_time::Tick) -> MaskPath {
+    pub fn path_at(&self, t: kition_media_time::Tick) -> MaskPath {
         match self.path.value_at(t) {
             ParamValue::Path(p) => p,
             _ => MaskPath::default(),
@@ -399,7 +399,7 @@ pub fn mask_param_defs() -> &'static [ParamDef] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kition_film_time::Tick;
+    use kition_media_time::Tick;
 
     #[test]
     fn ellipse_flattens_onto_the_ellipse() {

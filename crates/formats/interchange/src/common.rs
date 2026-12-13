@@ -3,13 +3,13 @@
 
 use std::collections::HashMap;
 
-use kition_film_color::ColorInfo;
-use kition_film_media::{AudioStreamInfo, Generator, MediaInfo, MediaKind, VideoStreamInfo};
 use kition_film_project::{
     BinId, ClipId, EffectInstance, EffectKind, Interpretation, ItemId, ItemKind, Label, MediaClip, MediaRef, Param, Project, Sequence,
     SequenceSettings, Track, TrackId, TrackItem, TrackKind, effect, effect::find_effect_by_name, find_effect,
 };
-use kition_film_time::{FrameRate, Tick};
+use kition_media_color::ColorInfo;
+use kition_media_source::{AudioStreamInfo, Generator, MediaInfo, MediaKind, VideoStreamInfo};
+use kition_media_time::{FrameRate, Tick};
 
 use crate::{Imported, Report};
 

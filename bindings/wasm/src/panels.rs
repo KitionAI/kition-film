@@ -22,7 +22,7 @@ use kition_film_engine::render::audio::mix_sequence;
 use kition_film_engine::render::graphic_clip::{layer_bounds_answer, layer_matrix, text_layout};
 use kition_film_engine::render::motion_matrix;
 use kition_film_engine::time::{Tick, TimeDisplay, format_time};
-use kition_film_frame::AudioBuffer;
+use kition_media_frame::AudioBuffer;
 use serde_json::{Value, json};
 
 use crate::FilmDocument;
@@ -541,9 +541,9 @@ fn over_black_into(image: &Image, w: usize, h: usize, out: &mut [u8]) {
             }
             let count = ((y1 - y0) * (x1 - x0)) as f32;
             *pixel = [
-                kition_film_color::linear_to_srgb_u8(sum[0] / count),
-                kition_film_color::linear_to_srgb_u8(sum[1] / count),
-                kition_film_color::linear_to_srgb_u8(sum[2] / count),
+                kition_media_color::linear_to_srgb_u8(sum[0] / count),
+                kition_media_color::linear_to_srgb_u8(sum[1] / count),
+                kition_media_color::linear_to_srgb_u8(sum[2] / count),
                 255,
             ];
         }

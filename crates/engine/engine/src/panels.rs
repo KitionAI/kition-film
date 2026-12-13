@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use kition_film_project::{ItemId, ItemKind, Label, MediaRef, Project};
-use kition_film_time::{Tick, TimeDisplay, format_time};
+use kition_media_time::{Tick, TimeDisplay, format_time};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -177,7 +177,7 @@ pub fn metadata_target(s: &Session, p: &Value) -> Option<ItemId> {
     s.state.project_selection.first().copied().or_else(|| s.state.selection.first().and_then(|c| clip_item(*c)))
 }
 
-fn tc(t: Tick, rate: kition_film_time::FrameRate) -> String {
+fn tc(t: Tick, rate: kition_media_time::FrameRate) -> String {
     format_time(t, rate, false, TimeDisplay::Timecode, 48000)
 }
 
@@ -223,7 +223,7 @@ pub fn metadata_fields(p: &Project, id: ItemId) -> Vec<Field> {
     if let Some(v) = media.and_then(|m| m.info.video.as_ref()) {
         add("clip", "videoInfo", format!("{} x {} ({:.4})", v.width, v.height, v.par.0 as f64 / v.par.1.max(1) as f64), false);
         add("clip", "videoCodec", v.codec.clone(), false);
-        let detected = kition_film_color::ColorSpace::from_info(&v.color);
+        let detected = kition_media_color::ColorSpace::from_info(&v.color);
         let cs = media.and_then(|m| m.interpret.color_space).unwrap_or(detected);
         add("clip", "colorSpace", cs.label().to_string(), false);
     }

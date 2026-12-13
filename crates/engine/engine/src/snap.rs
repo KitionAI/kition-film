@@ -11,14 +11,14 @@
 //! Nothing within the tolerance: the edit happens where it was asked for, and the answer's
 //! `snapped` is null. Asking to snap when the sequence has none of the targets is an error.
 
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::bad;
 use crate::{EngineError, Result, Session};
 
 /// The largest `tolerance`: an hour.
-pub(crate) const MAX_TOLERANCE: Tick = Tick(3600 * kition_film_time::TICKS_PER_SECOND);
+pub(crate) const MAX_TOLERANCE: Tick = Tick(3600 * kition_media_time::TICKS_PER_SECOND);
 /// `tolerance` when the call does not say, in frames of the sequence.
 pub(crate) const DEFAULT_TOLERANCE_FRAMES: i64 = 3;
 
@@ -27,7 +27,7 @@ pub(crate) const DEFAULT_TOLERANCE_FRAMES: i64 = 3;
 pub(crate) fn tolerance(s: &Session, p: &Value, cmd: &str) -> Result<Tick> {
     match p.get("tolerance") {
         None | Some(Value::Null) => Ok(s.sequence_rate().tick_of(DEFAULT_TOLERANCE_FRAMES)),
-        Some(v) => Tick::from_param(v)
+        Some(v) => Tick::from_sequence_param(v)
             .ok()
             .filter(|t| (Tick::ZERO..=MAX_TOLERANCE).contains(t))
             .ok_or_else(|| bad(cmd, format!("`tolerance` is a time from 0 to an hour, ticks or {{\"seconds\": x}}, got {v}"))),

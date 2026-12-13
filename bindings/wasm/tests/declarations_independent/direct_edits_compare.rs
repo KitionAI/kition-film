@@ -5,8 +5,8 @@
 use super::{attributes_replace_compare::operands, sync_compare::normalized, trim_edits_compare::source_limits};
 use kition_film_engine::project::{ClipId, ItemId, Project};
 use kition_film_kit::FilmDocument;
-use kition_film_time::Tick;
 use kition_kit::{KitDocument, Premise, TimeSpan, Under, Within};
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 pub const PATHS: &[(&str, &str)] =
     &[("clip.speedDuration", "speed"), ("timeline.trim", "regular/ripple"), ("timeline.roll", "adjacent"), ("timeline.slide", "slide")];

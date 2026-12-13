@@ -19,7 +19,7 @@ use std::sync::{Arc, PoisonError, Weak};
 
 use kition_film_engine::time::Tick;
 use kition_film_engine::{Services, Session};
-use kition_film_media::reader::SharedReader;
+use kition_media_source::reader::SharedReader;
 use serde_json::{Value, json};
 
 mod diff;

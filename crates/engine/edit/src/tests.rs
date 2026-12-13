@@ -1,6 +1,6 @@
 use super::*;
 use kition_film_project::{Label, Project, SequenceSettings, TrackKind};
-use kition_film_time::FrameRate;
+use kition_media_time::FrameRate;
 use proptest::prelude::*;
 
 const R: FrameRate = FrameRate::FPS_24;

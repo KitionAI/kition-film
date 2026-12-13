@@ -3,7 +3,7 @@
 use super::*;
 use kition_film_project::mixer::{LANE_VOLUME, MASTER_STRIP};
 use kition_film_project::{AutomationMode, ParamValue};
-use kition_film_time::TICKS_PER_SECOND;
+use kition_media_time::TICKS_PER_SECOND;
 use serde_json::json;
 
 fn demo() -> Session {

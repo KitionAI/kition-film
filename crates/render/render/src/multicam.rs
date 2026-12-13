@@ -7,7 +7,7 @@
 //! compositing plus the four decodes.
 
 use kition_film_project::{ItemId, Project, Sequence};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use rayon::prelude::*;
 
 use crate::{Image, RenderOptions, SourceProvider, output_size};

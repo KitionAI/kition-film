@@ -1,8 +1,8 @@
 //! Tests of the File / Edit / Clip commands (`project_tools`).
 
-use kition_film_media::DemoScene;
 use kition_film_project::{ItemId, ItemKind};
-use kition_film_time::Tick;
+use kition_media_source::DemoScene;
+use kition_media_time::Tick;
 use serde_json::json;
 
 use crate::Session;
@@ -266,7 +266,7 @@ fn media_properties_settings_and_scratch_disks() {
     .unwrap();
     let st = &s.project.settings;
     assert_eq!(st.renderer, kition_film_project::Renderer::Software);
-    assert_eq!(st.video_display, kition_film_time::TimeDisplay::Frames);
+    assert_eq!(st.video_display, kition_media_time::TimeDisplay::Frames);
     assert!(!st.audio_display_samples);
     assert_eq!((st.title_safe, st.capture_format), ((15.0, 12.0), kition_film_project::CaptureFormat::Hdv));
     assert_eq!(s.history.undo.len(), n + 1);

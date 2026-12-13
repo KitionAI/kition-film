@@ -1,7 +1,7 @@
 # kition-film-captions
 
-Caption files and caption burn-in for Kition Film (layer L2: depends on `kition-film-time`,
-`kition-film-color`, `kition-film-project`, `kition-film-text` and `roxmltree` for TTML).
+Caption files and caption burn-in for Kition Film (layer L2: depends on `kition-media-time`,
+`kition-media-color`, `kition-film-project`, `kition-film-text` and `roxmltree` for TTML).
 
 The caption *model* (caption tracks in a sequence, captions, track style) lives in
 `kition-film-project` (`caption.rs`) because it is part of the `.kfilm` document. This crate reads

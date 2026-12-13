@@ -3,8 +3,8 @@
 //! `start`/`duration`, a sequence's `duration`): each is a KDM `integer`, the shared `kdm.Tick`
 //! form (a JSON integer within ±2^53). A tick outside that range is not written.
 
-use kition_film_time::Tick;
 use kition_kit::kdm::KdmError;
+use kition_media_time::Tick;
 use serde_json::Value;
 
 use crate::kdm_err;

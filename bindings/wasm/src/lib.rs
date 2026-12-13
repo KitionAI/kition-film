@@ -61,9 +61,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use export_files::{ExportFiles, ExportWriter};
 use kition_film_engine::{Services, Session, command_specs};
-use kition_film_media::reader::{ByteReader, SharedReader};
 use kition_kit::raster::{self, Frame};
 use kition_kit::{CallContext, KitCommand, KitDocument};
+use kition_media_source::reader::{ByteReader, SharedReader};
 use serde_json::{Value, json};
 
 /// The formats `file.export` encodes from the sequence as a job (the engine's media formats).
@@ -1106,7 +1106,7 @@ pub(crate) fn inspect_session(session: &Session) -> Value {
             Some((item.id.0.to_string(), json!({ "width": seq.settings.width, "height": seq.settings.height })))
         }).collect::<serde_json::Map<_, _>>(),
         "playhead": session.playhead().0,
-        "ticksPerSecond": kition_film_time::TICKS_PER_SECOND,
+        "ticksPerSecond": kition_media_time::TICKS_PER_SECOND,
         "canUndo": session.history.can_undo(),
         "canRedo": session.history.can_redo(),
         "prefsRevision": session.prefs_revision,

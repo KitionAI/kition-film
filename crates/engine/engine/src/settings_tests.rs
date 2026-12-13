@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use kition_film_project::{ItemId, ItemKind, Label, ParamValue};
-use kition_film_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
 use crate::Session;
@@ -340,7 +340,7 @@ fn label_defaults_names_and_colours() {
     assert_eq!(s.project.item(seq).unwrap().label, Label::Teal);
     // movie / video-only / audio-only media
     let l = &s.prefs.labels;
-    use kition_film_media::MediaKind as K;
+    use kition_media_source::MediaKind as K;
     assert_eq!(l.for_media(K::Movie, true, true), Label::Iris);
     assert_eq!(l.for_media(K::Movie, true, false), Label::Violet);
     assert_eq!(l.for_media(K::AudioOnly, false, true), Label::Caribbean);
@@ -486,7 +486,7 @@ fn auto_transcribe_on_import_and_transcription_defaults() {
     use kition_film_project::{Transcript, Word};
     let dir = tmp_dir("prefs-transcribe");
     let mov = dir.join("talk.mov");
-    crate::media_test_util::make_movie(&mov, kition_film_media::DemoScene::OceanSunset, 64, 36, 24);
+    crate::media_test_util::make_movie(&mov, kition_media_source::DemoScene::OceanSunset, 64, 36, 24);
     let mut s = Session::default();
     let mut t = Transcript { language: "en".into(), ..Default::default() };
     t.words.push(Word::new("hello", Tick::ZERO, Tick::from_seconds_f64(0.4)));
@@ -523,7 +523,7 @@ fn transcription_without_speech_to_text_says_so() {
     }
     let dir = tmp_dir("prefs-no-speech");
     let mov = dir.join("talk.mov");
-    crate::media_test_util::make_movie(&mov, kition_film_media::DemoScene::OceanSunset, 64, 36, 24);
+    crate::media_test_util::make_movie(&mov, kition_media_source::DemoScene::OceanSunset, 64, 36, 24);
     // off: an import reports nothing
     let r = s.execute("file.import", json!({"paths": [mov.to_string_lossy()]})).unwrap();
     assert_eq!(r["errors"], json!([]));
@@ -547,10 +547,10 @@ fn hardware_decoding_setting_drives_the_decoder_switch() {
     let mut s = Session::default();
     assert_eq!(s.prefs.playback.hardware_decoding, "auto", "Auto by default");
     set(&mut s, "playback.hardwareDecoding", json!("off"));
-    assert!(!kition_film_codecs::hw::hardware_decoding(), "Off reaches the decoder registry");
+    assert!(!kition_media_codecs::hw::hardware_decoding(), "Off reaches the decoder registry");
     assert!(s.execute("prefs.set", json!({"key": "playback.hardwareDecoding", "value": "gpu"})).is_err());
     set(&mut s, "playback.hardwareDecoding", json!("auto"));
-    assert!(kition_film_codecs::hw::hardware_decoding());
+    assert!(kition_media_codecs::hw::hardware_decoding());
     assert!(settings::field("playback.hardwareDecoding").is_some_and(|f| f.wired && matches!(f.kind, Kind::Choice(_))));
 }
 

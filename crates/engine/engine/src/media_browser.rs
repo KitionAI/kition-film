@@ -21,8 +21,8 @@
 
 use std::collections::BTreeMap;
 
-use kition_film_media::MediaInfo;
 use kition_film_project::ItemId;
+use kition_media_source::MediaInfo;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -148,11 +148,11 @@ fn ext_of(name: &str) -> String {
 /// The kind of file a name is, or None when the browser doesn't show it.
 pub fn kind_of(name: &str) -> Option<&'static str> {
     let e = ext_of(name);
-    if kition_film_media::VIDEO_EXTENSIONS.contains(&e.as_str()) {
+    if kition_media_source::VIDEO_EXTENSIONS.contains(&e.as_str()) {
         Some("video")
-    } else if kition_film_media::AUDIO_EXTENSIONS.contains(&e.as_str()) {
+    } else if kition_media_source::AUDIO_EXTENSIONS.contains(&e.as_str()) {
         Some("audio")
-    } else if kition_film_media::STILL_EXTENSIONS.contains(&e.as_str()) {
+    } else if kition_media_source::STILL_EXTENSIONS.contains(&e.as_str()) {
         Some("image")
     } else if PROJECT_EXTENSIONS.contains(&e.as_str()) {
         Some("project")
@@ -174,10 +174,10 @@ pub fn passes(filter: &str, kind: &str, name: &str) -> bool {
 
 /// Every extension the browser lists (for the file-type menu).
 pub fn extensions() -> Vec<&'static str> {
-    kition_film_media::VIDEO_EXTENSIONS
+    kition_media_source::VIDEO_EXTENSIONS
         .iter()
-        .chain(kition_film_media::AUDIO_EXTENSIONS)
-        .chain(kition_film_media::STILL_EXTENSIONS)
+        .chain(kition_media_source::AUDIO_EXTENSIONS)
+        .chain(kition_media_source::STILL_EXTENSIONS)
         .chain(&PROJECT_EXTENSIONS)
         .chain(&CAPTION_EXTENSIONS)
         .copied()
@@ -241,7 +241,7 @@ pub fn list(services: &dyn Services, dir: &str, filter: &str) -> std::io::Result
             if !passes(filter, kind, &e.name) {
                 return None;
             }
-            let numbered = kind == "image" && kition_film_media::sequence::Numbered::parse(&path).is_some();
+            let numbered = kind == "image" && kition_media_source::sequence::Numbered::parse(&path).is_some();
             Some(Entry { numbered, name: e.name, path, is_dir: false, kind, size: e.size, modified: e.modified })
         })
         .collect();
@@ -517,7 +517,7 @@ pub fn column_text(e: &Entry, column: &str, probe: Option<&MediaInfo>) -> String
             .filter(|_| e.kind != "image")
             .map(|i| {
                 let rate = i.video.as_ref().map(|v| v.frame_rate).unwrap_or_default();
-                kition_film_time::format_time(i.duration, rate, false, kition_film_time::TimeDisplay::Timecode, 48000)
+                kition_media_time::format_time(i.duration, rate, false, kition_media_time::TimeDisplay::Timecode, 48000)
             })
             .unwrap_or_default(),
         "Video Info" => probe.and_then(|i| i.video.as_ref()).map(|v| format!("{} x {}", v.width, v.height)).unwrap_or_default(),

@@ -2,7 +2,7 @@ use serde_json::json;
 
 use crate::Session;
 use kition_film_project::ClipId;
-use kition_film_time::{TICKS_PER_SECOND, Tick};
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 
 fn demo() -> Session {
     let mut s = Session::default();

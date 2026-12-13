@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use kition_film_frame::{AudioBuffer, VideoFrame};
-use kition_film_media::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource};
 use kition_film_project::mixer::{LANE_MUTE, LANE_PAN, LANE_VOLUME, send_lane};
 use kition_film_project::{
     AudioChannels, AutomationMode, ItemId, ItemKind, Keyframe, Label, MediaClip, MediaRef, ParamValue, Project, SequenceSettings, Track, TrackId,
     TrackKind, TrackSend,
 };
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use kition_media_frame::{AudioBuffer, VideoFrame};
+use kition_media_source::{AudioStreamInfo, FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 
 use crate::SourceMap;
 use crate::mixer::{LiveMix, balance, graph_latency, mix_graph, pan_law_mono};
@@ -27,10 +27,10 @@ impl MediaSource for FnSource {
     fn info(&self) -> &MediaInfo {
         &self.info
     }
-    fn video_frame(&self, _: FrameRequest) -> kition_film_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, _: FrameRequest) -> kition_media_source::Result<Arc<VideoFrame>> {
         Err(MediaError::Unsupported("audio only".into()))
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         let f = self.f;
         Ok(AudioBuffer { sample_rate, channels: (0..self.ch).map(|c| (0..frames).map(|i| f(start + i as i64, c)).collect()).collect() })
     }
@@ -139,13 +139,13 @@ fn audio_clips_from_one_container_mix_distinct_streams() {
         fn info(&self) -> &MediaInfo {
             &self.0
         }
-        fn video_frame(&self, _: FrameRequest) -> kition_film_media::Result<Arc<VideoFrame>> {
+        fn video_frame(&self, _: FrameRequest) -> kition_media_source::Result<Arc<VideoFrame>> {
             Err(MediaError::NoStream("video"))
         }
-        fn audio(&self, start: i64, frames: usize, sr: u32) -> kition_film_media::Result<AudioBuffer> {
+        fn audio(&self, start: i64, frames: usize, sr: u32) -> kition_media_source::Result<AudioBuffer> {
             self.audio_stream(0, start, frames, sr)
         }
-        fn audio_stream(&self, stream: usize, _start: i64, frames: usize, sr: u32) -> kition_film_media::Result<AudioBuffer> {
+        fn audio_stream(&self, stream: usize, _start: i64, frames: usize, sr: u32) -> kition_media_source::Result<AudioBuffer> {
             let v = match stream {
                 0 => 0.25,
                 1 => -0.125,
@@ -629,8 +629,8 @@ fn a_51_track_passes_through_a_51_mix_and_folds_into_stereo() {
         0,
         256,
         &r.map,
-        kition_film_audio_dsp::channels::Layout::Stereo,
-        kition_film_audio_dsp::channels::Mixdown::Front,
+        kition_media_audio_dsp::channels::Layout::Stereo,
+        kition_media_audio_dsp::channels::Mixdown::Front,
     );
     assert!(close(front.channels[0][9], 0.1 + k * 0.3, 1e-6));
     // meters: one per channel of the strip
@@ -718,10 +718,10 @@ impl MediaSource for Tone {
     fn info(&self) -> &MediaInfo {
         &self.info
     }
-    fn video_frame(&self, _: FrameRequest) -> kition_film_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, _: FrameRequest) -> kition_media_source::Result<Arc<VideoFrame>> {
         Err(MediaError::Unsupported("audio only".into()))
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         let ch: Vec<f32> = (0..frames).map(|i| self.at((start + i as i64) as f64 / sample_rate as f64)).collect();
         Ok(AudioBuffer { sample_rate, channels: vec![ch.clone(), ch] })
     }

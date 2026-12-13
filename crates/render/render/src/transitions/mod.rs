@@ -22,7 +22,7 @@
 //! procedural stand-ins (no content analysis, no typed text).
 
 use kition_film_project::{EffectInstance, ParamValue};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use rayon::prelude::*;
 
 use crate::image::Image;
@@ -128,7 +128,7 @@ impl Tx<'_> {
             Some(ParamValue::Color(c)) => c,
             _ => [1.0; 4],
         };
-        let l = |v: f32| kition_film_color::srgb_to_linear(v.clamp(0.0, 1.0));
+        let l = |v: f32| kition_media_color::srgb_to_linear(v.clamp(0.0, 1.0));
         [l(c[0]), l(c[1]), l(c[2]), 1.0]
     }
     /// The `center` point in working pixels (NaN components = frame centre).

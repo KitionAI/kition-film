@@ -4,7 +4,7 @@
 //! * `""` — none;
 //! * `lib:<id>` — a LUT in the project's LUT library (`Project::luts`, imported `.cube`/`.3dl`);
 //! * `builtin:<id>` — a LUT Kition Film generates from code: camera log → Rec. 709 conversions
-//!   (from the published curves in `kition-film-color`; input is video-range normalised, as camera
+//!   (from the published curves in `kition-media-color`; input is video-range normalised, as camera
 //!   LUTs expect) and the procedural Creative looks.
 //!
 //! Parsed LUTs are cached by content, so a library LUT is parsed once however many clips use it.
@@ -12,8 +12,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use kition_film_color::{ColorSpace, Lut, Lut3d, LutFormat, Range};
 use kition_film_project::Project;
+use kition_media_color::{ColorSpace, Lut, Lut3d, LutFormat, Range};
 
 /// A built-in LUT: id, label, and how it is made.
 pub struct Builtin {
@@ -70,8 +70,8 @@ impl Builtin {
     pub fn generate(&self) -> Lut {
         let mut cube = match self.kind {
             BuiltinKind::LogTo709(cs) => {
-                let t = kition_film_color::InputTransform::new(cs, Range::Limited, &kition_film_color::ColorPipeline::REC709, None);
-                Lut3d::from_fn(33, |c| t.convert(c).map(|v| kition_film_color::linear_to_srgb(v.clamp(0.0, 1.0))))
+                let t = kition_media_color::InputTransform::new(cs, Range::Limited, &kition_media_color::ColorPipeline::REC709, None);
+                Lut3d::from_fn(33, |c| t.convert(c).map(|v| kition_media_color::linear_to_srgb(v.clamp(0.0, 1.0))))
             }
             BuiltinKind::Look(n) => Lut3d::from_fn(33, |c| crate::effects::apply_look(n, c).map(|v| v.clamp(0.0, 1.0))),
         };
@@ -148,7 +148,7 @@ mod tests {
         // S-Log3 mid grey (code 420; the LUT sees video-range normalised values like the rest of
         // the Color effect) → ≈ 18 % linear on the sRGB curve
         let g = l.apply([(420.0 - 64.0) / 876.0; 3]);
-        assert!((g[0] - kition_film_color::linear_to_srgb(0.18)).abs() < 0.03, "{g:?}");
+        assert!((g[0] - kition_media_color::linear_to_srgb(0.18)).abs() < 0.03, "{g:?}");
         assert!(resolve(None, "builtin:slog3-sgamut3cine-to-rec709").is_some());
         assert!(resolve(None, "builtin:look-teal-orange").is_some());
         assert!(resolve(None, "").is_none() && resolve(None, "lib:nope").is_none());

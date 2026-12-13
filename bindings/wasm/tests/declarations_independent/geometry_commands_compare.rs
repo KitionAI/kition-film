@@ -4,8 +4,8 @@
 use super::sync_compare::normalized;
 use kition_film_engine::project::{ClipId, ItemId, ItemKind, Project};
 use kition_film_kit::FilmDocument;
-use kition_film_time::Tick;
 use kition_kit::{KitDocument, Premise, Under};
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 pub const PATHS: &[(&str, &str)] = &[
@@ -53,7 +53,7 @@ fn bounds(project: &Project, mut id: ItemId, want: &mut Under) {
                 if *restrict_trims { None } else { Some(*parent) },
             ),
             ItemKind::Media(media) => (
-                if matches!(media.info.kind, kition_film_media::MediaKind::Still | kition_film_media::MediaKind::Synthetic) {
+                if matches!(media.info.kind, kition_media_source::MediaKind::Still | kition_media_source::MediaKind::Synthetic) {
                     vec!["kind", "props.media.info.kind"]
                 } else {
                     vec!["kind", "props.media.info.kind", "props.media.info.duration"]

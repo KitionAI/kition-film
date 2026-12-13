@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 
 use kition_film_project::{ClipId, ItemId, ItemKind, Label, Marker, MarkerId, MarkerKind, TrackKind};
 use kition_film_render::scene::{SceneDetector, SceneOptions};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, bad, bool_p, clips_p, f64_p, has_seq, tick_p};
@@ -91,7 +91,7 @@ struct Work {
     clip: ClipId,
     name: String,
     media_item: ItemId,
-    src: kition_film_media::SharedSource,
+    src: kition_media_source::SharedSource,
     scale: f32,
     /// (timeline time, media time) of every sequence frame of the clip.
     frames: Vec<(Tick, Tick)>,
@@ -254,7 +254,7 @@ impl SceneSteps {
         }
         let k = self.frame;
         let (_, mt) = w.frames[k];
-        match w.src.video_frame(kition_film_media::FrameRequest { time: mt, scale: w.scale }) {
+        match w.src.video_frame(kition_media_source::FrameRequest { time: mt, scale: w.scale }) {
             Ok(f) => {
                 self.detector.push_rgba(&f.to_rgba8(), f.width as usize, f.height as usize);
             }

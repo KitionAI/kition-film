@@ -32,7 +32,7 @@
 
 use std::collections::BTreeMap;
 
-use kition_film_time::{FrameRate, fields_to_frames, frames_to_fields};
+use kition_media_time::{FrameRate, fields_to_frames, frames_to_fields};
 
 use crate::cea608::with_parity;
 use crate::{Cue, Document, Error, Result, scc};

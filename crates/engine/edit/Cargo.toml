@@ -11,12 +11,12 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-kition-film-time = { workspace = true }
+kition-media-time = { workspace = true }
 kition-film-project = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
 kition-film-geom = { workspace = true }
-kition-film-media = { workspace = true }
+kition-media-source = { workspace = true }
 serde_json = { workspace = true }

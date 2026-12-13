@@ -5,7 +5,7 @@ use crate::media_test_util::tmp_dir;
 use kition_film_project::graphic::LayerContent;
 use kition_film_project::{ClipId, ParamValue, TrackItem};
 use kition_film_render::graphic_clip::{item_layer_specs, layer_bounds};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 fn demo(dir: &str) -> Session {
     let mut s = Session::default();

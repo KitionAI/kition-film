@@ -14,9 +14,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
-use kition_film_media::MediaKind;
 use kition_film_project::{ItemId, ItemKind, MediaRef, Project};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_source::MediaKind;
+use kition_media_time::{Tick, TimeRange};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, bad, bool_p, str_p, u64_p};
@@ -123,7 +123,7 @@ pub fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let mut taken: Vec<String> = Vec::new();
     let mut original_bytes = 0u64;
     let mut result_bytes = 0u64;
-    let fd_handles = |rate: kition_film_time::FrameRate| Tick(rate.frame_duration().0 * handles);
+    let fd_handles = |rate: kition_media_time::FrameRate| Tick(rate.frame_duration().0 * handles);
     let ids: Vec<ItemId> = proj.items.keys().copied().collect();
     for id in ids {
         let Some(m) = proj.item(id).and_then(|i| i.as_media()).cloned() else { continue };
@@ -192,7 +192,7 @@ pub fn run(s: &mut Session, p: &Value) -> Result<Value> {
     std::fs::create_dir_all(&dest_dir).map_err(|e| EngineError::Other(format!("{dest}: {e}")))?;
 
     // ---- the job
-    let sources: BTreeMap<ItemId, kition_film_media::SharedSource> = work
+    let sources: BTreeMap<ItemId, kition_media_source::SharedSource> = work
         .iter()
         .filter(|w| w.range.is_some())
         .filter_map(|w| s.media.full_res_source(&s.project, w.item, &*s.services).map(|src| (w.item, src)))
@@ -249,7 +249,7 @@ pub fn run(s: &mut Session, p: &Value) -> Result<Value> {
 fn execute(
     mut proj: Project,
     work: Vec<Work>,
-    sources: BTreeMap<ItemId, kition_film_media::SharedSource>,
+    sources: BTreeMap<ItemId, kition_media_source::SharedSource>,
     previews: Option<(PathBuf, PathBuf)>,
     project_path: &str,
     pr: &Preset,
@@ -257,7 +257,7 @@ fn execute(
     services: &dyn crate::Services,
 ) -> std::result::Result<u64, String> {
     let mut bytes = 0;
-    let openers = kition_film_codecs::openers();
+    let openers = kition_media_codecs::openers();
     for w in &work {
         if prog.cancel.load(Ordering::Relaxed) {
             return Err("cancelled".into());
@@ -282,7 +282,7 @@ fn execute(
                 proj.shift_media_time(w.item, r.start);
                 let b = std::fs::read(&w.out).map_err(|e| format!("{}: {e}", w.out))?;
                 let fname = Path::new(&w.out).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                let info = kition_film_media::open_bytes(&fname, b.into(), &openers).map_err(|e| format!("{}: {e}", w.out))?.info().clone();
+                let info = kition_media_source::open_bytes(&fname, b.into(), &openers).map_err(|e| format!("{}: {e}", w.out))?.info().clone();
                 if let Some(mm) = proj.item_mut(w.item).and_then(|i| i.as_media_mut()) {
                     mm.info = info;
                     mm.proxy = None;

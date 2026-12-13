@@ -4,9 +4,9 @@
 mod support;
 
 use kition_film_interchange::{ExportOptions, Format, detect, import};
-use kition_film_media::Generator;
 use kition_film_project::{Keyframe, Label, Marker, MarkerId, MarkerKind, MediaRef, Param, ParamValue, Project, TrackKind, TransitionAlign};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick};
+use kition_media_source::Generator;
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use proptest::prelude::*;
 use support::*;
 

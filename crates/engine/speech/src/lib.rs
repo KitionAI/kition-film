@@ -24,7 +24,7 @@ pub mod vad;
 pub mod whisper;
 
 use kition_film_project::Transcript;
-use kition_film_time::{TICKS_PER_SECOND, Tick};
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 
 /// The sample rate every transcriber takes.
 pub const SAMPLE_RATE: u32 = 16_000;

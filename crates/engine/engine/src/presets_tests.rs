@@ -6,7 +6,7 @@ use serde_json::json;
 use crate::presets::{KeyframeMode, retime};
 use crate::{Services, Session};
 use kition_film_project::{ClipId, ParamValue, TrackItem};
-use kition_film_time::{TICKS_PER_SECOND, Tick};
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 
 fn demo() -> (Session, Vec<ClipId>) {
     let mut s = Session::default();

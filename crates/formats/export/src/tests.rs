@@ -1,9 +1,9 @@
 use super::*;
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{FrameRequest, Generator, MediaSource};
 use kition_film_project::{ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
 use kition_film_render::SourceMap;
-use kition_film_time::TICKS_PER_SECOND;
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{FrameRequest, Generator, MediaSource};
+use kition_media_time::TICKS_PER_SECOND;
 
 pub(crate) fn project() -> (Arc<Project>, ItemId, SourceMap) {
     let mut p = Project::new("x");
@@ -57,7 +57,7 @@ fn mjpeg_mov_roundtrip() {
     assert_eq!(r.frames, 24);
     assert!(prog.finished.load(Ordering::Relaxed));
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-    let src = kition_film_codecs::open_bytes("out.mov", bytes).unwrap();
+    let src = kition_media_codecs::open_bytes("out.mov", bytes).unwrap();
     let info = src.info();
     assert_eq!(info.video.as_ref().unwrap().width, 320);
     assert!((info.duration.seconds() - 1.0).abs() < 0.05, "{}", info.duration.seconds());
@@ -95,7 +95,7 @@ fn prores_export_roundtrip() {
     let path = tmp("pr.mov");
     export(&p, seq, &ExportSettings { format: Format::ProRes, path: path.clone(), ..Default::default() }, &m, &Progress::default()).unwrap();
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-    let src = kition_film_codecs::open_bytes("pr.mov", bytes).unwrap();
+    let src = kition_media_codecs::open_bytes("pr.mov", bytes).unwrap();
     assert!(src.info().video.as_ref().unwrap().codec.contains("ProRes 422 HQ"));
     let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 3))).unwrap().to_rgba8();
     assert!(f[0] > 240 && f[1] < 15 && f[2] < 15, "{:?}", &f[..4]);
@@ -109,7 +109,7 @@ fn dnxhr_export_roundtrip() {
         let s = ExportSettings { format: Format::DnxHr, path: path.clone(), dnx_profile: profile.into(), ..Default::default() };
         export(&p, seq, &s, &m, &Progress::default()).unwrap();
         let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-        let src = kition_film_codecs::open_bytes("dnx.mov", bytes).unwrap();
+        let src = kition_media_codecs::open_bytes("dnx.mov", bytes).unwrap();
         let info = src.info().video.clone().unwrap();
         assert_eq!(info.codec, label);
         let f = src.video_frame(FrameRequest::full(Tick(TICKS_PER_SECOND / 3))).unwrap();
@@ -206,7 +206,7 @@ fn caption_burn_in_h264_ffmpeg_oracle() {
 /// picture survives the round trip.
 #[test]
 fn hdr_exports_signal_pq_and_hlg() {
-    use kition_film_color::{ColorPipeline, Transfer, WorkingSpace};
+    use kition_media_color::{ColorPipeline, Transfer, WorkingSpace};
     for (ws, fmt, ext, transfer, ff_transfer) in [
         (WorkingSpace::Rec2100Pq, Format::ProRes, "mov", Transfer::Pq, "smpte2084"),
         (WorkingSpace::Rec2100Pq, Format::H264, "mp4", Transfer::Pq, "smpte2084"),
@@ -222,11 +222,11 @@ fn hdr_exports_signal_pq_and_hlg() {
         export(&p, seq, &s, &m, &Progress::default()).unwrap();
         // our demuxer/decoder sees the signalling
         let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-        let src = kition_film_codecs::open_bytes(&path, bytes).unwrap();
+        let src = kition_media_codecs::open_bytes(&path, bytes).unwrap();
         let v = src.info().video.clone().unwrap();
         assert_eq!(v.color.transfer, transfer, "{path}");
-        assert_eq!(v.color.primaries, kition_film_color::Primaries::Bt2020, "{path}");
-        assert_eq!(v.color.matrix, kition_film_color::Matrix::Bt2020Ncl, "{path}");
+        assert_eq!(v.color.primaries, kition_media_color::Primaries::Bt2020, "{path}");
+        assert_eq!(v.color.matrix, kition_media_color::Matrix::Bt2020Ncl, "{path}");
         // PQ exports carry mastering metadata (1000 cd/m² peak; MaxCLL 0 = unknown), which sets
         // the tone-mapping peak when the file is used again
         if transfer == Transfer::Pq {

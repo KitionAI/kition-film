@@ -27,7 +27,7 @@ pub mod transitions;
 use std::collections::HashMap;
 
 use kition_film_project::{ClipId, ItemId, Sequence, Track, TrackId, TrackItem, Transition, TransitionId};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EditError {

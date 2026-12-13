@@ -19,7 +19,7 @@
 
 use std::collections::BTreeMap;
 
-use kition_film_time::{FrameRate, Tick, fields_to_frames, frames_to_fields};
+use kition_media_time::{FrameRate, Tick, fields_to_frames, frames_to_fields};
 
 use crate::cea608::{self, Encoded, misc};
 use crate::{Cue, Document, Error, Result};
@@ -256,7 +256,7 @@ pub fn decode_pairs(pairs: impl IntoIterator<Item = (i64, u8, u8)>, rate: FrameR
         dec.pair(f, b1, b2);
         last_frame = last_frame.max(f + 1);
     }
-    let one_second = rate.frame_at(Tick(kition_film_time::TICKS_PER_SECOND)).max(1);
+    let one_second = rate.frame_at(Tick(kition_media_time::TICKS_PER_SECOND)).max(1);
     if let Some((s, text)) = dec.open.take() {
         let end = last_frame.max(s + 1) + one_second;
         dec.cues.push((s, end, text));

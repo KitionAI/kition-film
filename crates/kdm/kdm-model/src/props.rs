@@ -10,8 +10,8 @@
 use std::collections::BTreeMap;
 
 use kition_film_project::{Camera, ItemId, ItemKind, Label, MediaClip, MergedClip, MulticamAudio, MulticamSource, ProjectItem, SplitMarks, TrackId};
-use kition_film_time::TimeRange;
 use kition_kit::kdm::ObjectId;
+use kition_media_time::TimeRange;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -63,8 +63,8 @@ pub(crate) struct AdjustmentProps {
     pub common: ItemCommon,
     pub width: u32,
     pub height: u32,
-    pub rate: kition_film_time::FrameRate,
-    pub duration: kition_film_time::Tick,
+    pub rate: kition_media_time::FrameRate,
+    pub duration: kition_media_time::Tick,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -73,7 +73,7 @@ pub(crate) struct GraphicProps {
     pub common: ItemCommon,
     pub width: u32,
     pub height: u32,
-    pub rate: kition_film_time::FrameRate,
+    pub rate: kition_media_time::FrameRate,
 }
 
 fn common(item: &ProjectItem) -> ItemCommon {
@@ -119,9 +119,9 @@ pub(crate) fn item_kind_and_props(item: &ProjectItem, ids: &Ids) -> KdmResult<(&
 pub(crate) struct SeqSettings {
     pub settings: kition_film_project::SequenceSettings,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mark_in: Option<kition_film_time::Tick>,
+    pub mark_in: Option<kition_media_time::Tick>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mark_out: Option<kition_film_time::Tick>,
+    pub mark_out: Option<kition_media_time::Tick>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work_area: Option<TimeRange>,
     pub start_timecode: i64,
@@ -253,7 +253,7 @@ pub(crate) struct ClipProps {
     pub label: Label,
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub frame_hold: Option<kition_film_time::Tick>,
+    pub frame_hold: Option<kition_media_time::Tick>,
     pub scale_to_frame: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_mixing: Option<kition_film_project::AudioMixing>,

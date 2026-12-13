@@ -3,7 +3,7 @@
 //! presets keep loading), plus the derived values (output size, rate, bitrate) and the estimated
 //! file size.
 
-use kition_film_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 
 use crate::{ExportSettings, Format};
@@ -467,9 +467,9 @@ impl ExportSettings {
             }
             Format::Apv => {
                 let bpp = match crate::apv_profile(&self.apv_profile) {
-                    kition_film_apv::Profile::P422_12 => 3.6,
-                    kition_film_apv::Profile::P444_10 => 4.2,
-                    kition_film_apv::Profile::P444_12 | kition_film_apv::Profile::P4444_10 | kition_film_apv::Profile::P4444_12 => 5.0,
+                    kition_media_apv::Profile::P422_12 => 3.6,
+                    kition_media_apv::Profile::P444_10 => 4.2,
+                    kition_media_apv::Profile::P444_12 | kition_media_apv::Profile::P4444_10 | kition_media_apv::Profile::P4444_12 => 5.0,
                     _ => 3.0,
                 };
                 px * fps * bpp
@@ -539,7 +539,7 @@ impl ExportSettings {
                     v += &format!(", keyframe every {} frames", r.keyint);
                 }
                 Format::ProRes => {
-                    use kition_film_prores::Profile;
+                    use kition_media_prores::Profile;
                     v += match crate::prores_profile(&self.prores_profile) {
                         Profile::Proxy => ", ProRes 422 Proxy",
                         Profile::Lt => ", ProRes 422 LT",

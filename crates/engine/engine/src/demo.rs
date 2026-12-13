@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{DemoScene, Generator, MediaSource};
 use kition_film_project::{
     BinId, ItemId, ItemKind, Label, Marker, MarkerId, MarkerKind, MediaClip, MediaRef, ParamValue, Project, SequenceSettings, TrackKind, Transition,
     TransitionId, find_effect, resolve_auto_points,
 };
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{DemoScene, Generator, MediaSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 
 use crate::MediaPool;
 
@@ -72,7 +72,7 @@ fn build_demo(pool: &MediaPool) -> Option<(Project, ItemId)> {
     // make the "music" item audio-only in its info
     if let Some(ItemKind::Media(m)) = p.item_mut(music).map(|i| &mut i.kind) {
         m.info.video = None;
-        m.info.kind = kition_film_media::MediaKind::AudioOnly;
+        m.info.kind = kition_media_source::MediaKind::AudioOnly;
         m.info.container = "WAV".into();
     }
     let bars = add_generator(

@@ -18,20 +18,20 @@ whisper = ["kition-film-speech/whisper"]
 speech-download = ["kition-film-speech/download"]
 
 [dependencies]
-kition-film-time = { workspace = true }
+kition-media-time = { workspace = true }
 kition-film-geom = { workspace = true }
-kition-film-color = { workspace = true }
-kition-film-frame = { workspace = true }
-kition-film-media = { workspace = true }
-kition-film-codecs = { workspace = true }
+kition-media-color = { workspace = true }
+kition-media-frame = { workspace = true }
+kition-media-source = { workspace = true }
+kition-media-codecs = { workspace = true }
 kition-film-project = { workspace = true }
 kition-film-edit = { workspace = true }
 kition-film-render = { workspace = true }
 kition-film-scopes = { workspace = true }
 kition-film-text = { workspace = true }
-kition-film-audio-dsp = { workspace = true }
+kition-media-audio-dsp = { workspace = true }
 kition-film-export = { workspace = true }
-kition-film-mxf = { workspace = true }
+kition-media-mxf = { workspace = true }
 kition-film-format = { workspace = true }
 kition-film-interchange = { workspace = true }
 kition-film-captions = { workspace = true }

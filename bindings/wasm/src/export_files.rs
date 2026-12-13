@@ -6,8 +6,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use kition_film_engine::Services;
-use kition_film_media::reader::SharedReader;
 use kition_kit::outputs::{OutputInfo, Outputs};
+use kition_media_source::reader::SharedReader;
 
 use super::{KitServices, mime_of};
 

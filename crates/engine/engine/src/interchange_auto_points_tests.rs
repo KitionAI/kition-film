@@ -3,9 +3,9 @@
 //! and a project saved after an import opens again.
 
 use kition_film_geom::Vec2;
-use kition_film_media::DemoScene;
 use kition_film_project::{ItemId, ParamValue, Project, TrackItem};
-use kition_film_time::Tick;
+use kition_media_source::DemoScene;
+use kition_media_time::Tick;
 use serde_json::json;
 
 use crate::Session;

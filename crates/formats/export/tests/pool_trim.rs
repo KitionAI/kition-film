@@ -1,17 +1,17 @@
 //! A standalone export gives back the float images it left on the frame pool
-//! (`kition_film_frame::pool`) when it ends, however it ends; one part of a batch keeps them. One test in this file on purpose: the pool is shared by every test of a binary,
+//! (`kition_media_frame::pool`) when it ends, however it ends; one part of a batch keeps them. One test in this file on purpose: the pool is shared by every test of a binary,
 //! and its numbers mean something only while nothing else renders.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use kition_film_export::{ExportSettings, Exporter, Format, Progress, Step, export};
-use kition_film_frame::pool;
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{Generator, MediaSource};
 use kition_film_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
 use kition_film_render::SourceMap;
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use kition_media_frame::pool;
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{Generator, MediaSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 
 /// A red matte filling a 320×180 sequence for a second.
 fn project() -> (Arc<Project>, ItemId, SourceMap) {

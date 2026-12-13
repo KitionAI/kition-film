@@ -385,7 +385,7 @@ fn n38_subclip_poster_frame_uses_the_parent_rate_and_survives_history() {
     let parent = s.execute("item.newColorMatte", json!({"duration": {"seconds": 1}})).unwrap()["item"].clone();
     let item = s.execute("clip.makeSubclip", json!({"item": parent, "startFrame": 1, "endFrame": 5})).unwrap()["item"].clone();
     let id = ItemId(item.as_u64().unwrap());
-    let frame = Tick(kition_film_time::TICKS_PER_SECOND / 60);
+    let frame = Tick(kition_media_time::TICKS_PER_SECOND / 60);
     s.execute("clip.setPosterFrame", json!({"item": item, "time": frame.0})).unwrap();
     assert_eq!(keyboard::poster_frame(s.project.item(id).unwrap()), Some(frame));
     s.execute("clip.setPosterFrame", json!({"item": item, "time": frame.0 * 2})).unwrap();

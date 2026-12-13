@@ -5,10 +5,10 @@
 //! (so ½/¼ playback resolution renders the same look). Colour-grading math runs on display-encoded
 //! straight colour where artists expect it (contrast, levels, posterize), linear light elsewhere.
 
-use kition_film_color::{GradeSpace, hsl_to_rgb, linear_to_srgb, luma709, rgb_to_hsl, srgb_to_linear};
 use kition_film_geom::{Affine, Vec2};
 use kition_film_project::{EffectInstance, ParamValue};
-use kition_film_time::Tick;
+use kition_media_color::{GradeSpace, hsl_to_rgb, linear_to_srgb, luma709, rgb_to_hsl, srgb_to_linear};
+use kition_media_time::Tick;
 use rayon::prelude::*;
 
 use crate::image::Image;
@@ -30,8 +30,8 @@ pub struct FxCtx<'a> {
     /// track-reading and reframing effects; `None` in isolated tests and adjustment layers.
     pub env: Option<&'a dyn crate::vfx::FxEnv>,
     /// The sequence's working colour space: the Color effect grades HDR (PQ / HLG) working spaces in their
-    /// own signal, normalised to HDR White ([`kition_film_color::GradeSpace`]).
-    pub working: kition_film_color::WorkingSpace,
+    /// own signal, normalised to HDR White ([`kition_media_color::GradeSpace`]).
+    pub working: kition_media_color::WorkingSpace,
 }
 
 pub(crate) fn f(e: &EffectInstance, id: &str, cx: &FxCtx) -> f32 {
@@ -555,7 +555,7 @@ pub(crate) fn crop_px(img: &mut Image, x0: f32, x1: f32, y0: f32, y1: f32, fe: f
 pub(crate) fn key(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let ultra = e.effect == "ultraKey";
     let kc = if ultra { color(e, "keyColor", cx) } else { color(e, "color", cx) };
-    let kycc = kition_film_color::rgb_to_ycbcr(kc[0], kc[1], kc[2], kition_film_color::Matrix::Bt709);
+    let kycc = kition_media_color::rgb_to_ycbcr(kc[0], kc[1], kc[2], kition_media_color::Matrix::Bt709);
     let (tol, soft, spill, output) = if ultra {
         let tol = 0.05 + f(e, "tolerance", cx) / 100.0 * 0.25 + f(e, "transparency", cx) / 100.0 * 0.05;
         (tol, 0.05 + f(e, "soften", cx) / 100.0 * 0.2 + f(e, "pedestal", cx) / 100.0 * 0.05, f(e, "spill", cx) / 100.0, choice(e, "output"))
@@ -574,7 +574,7 @@ pub(crate) fn key(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
             return;
         }
         let c = enc([p[0] / p[3], p[1] / p[3], p[2] / p[3]]);
-        let ycc = kition_film_color::rgb_to_ycbcr(c[0], c[1], c[2], kition_film_color::Matrix::Bt709);
+        let ycc = kition_media_color::rgb_to_ycbcr(c[0], c[1], c[2], kition_media_color::Matrix::Bt709);
         let d = ((ycc[1] - kycc[1]).powi(2) + (ycc[2] - kycc[2]).powi(2)).sqrt() + (ycc[0] - kycc[0]).abs() * 0.15;
         let alpha = ((d - tol) / soft).clamp(0.0, 1.0);
         let mut o = c;
@@ -920,7 +920,7 @@ mod tests {
             clip_name: "x",
             project: None,
             env: None,
-            working: kition_film_color::WorkingSpace::Rec709,
+            working: kition_media_color::WorkingSpace::Rec709,
         }
     }
 

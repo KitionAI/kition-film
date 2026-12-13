@@ -20,8 +20,8 @@ use common::{
 };
 use kition_film_project::caption::{Caption, CaptionTrack};
 use kition_film_project::{ClipId, EffectInstance, ItemKind, Label, Marker, MarkerId, ParamValue, Project, TrackId};
-use kition_film_time::Tick;
 use kition_kit::kdm::UndoScope;
+use kition_media_time::Tick;
 
 type Session = common::Session;
 
@@ -659,7 +659,7 @@ fn luts_from_both_sides_are_both_kept_with_their_text() {
 #[test]
 fn source_graphics_of_two_items_are_both_kept() {
     let (mut project, _, _) = demo_project();
-    let rate = kition_film_time::FrameRate::FPS_24;
+    let rate = kition_media_time::FrameRate::FPS_24;
     for name in ["Title A", "Title B"] {
         project.add_item(name, Label::Iris, ItemKind::Graphic { width: 64, height: 36, rate }, None);
     }

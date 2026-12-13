@@ -78,7 +78,7 @@ fn expected(project: &Project, seq: u64, p: &Value, linked: bool) -> Under {
     let intervals = if insert {
         q.all_tracks()
             .filter(|t| !t.locked && (t.sync_lock || moves.iter().any(|m| m.1 == t.id)))
-            .map(|t| (t.id, first, kition_film_time::Tick::MAX.0))
+            .map(|t| (t.id, first, kition_media_time::Tick::MAX.0))
             .collect::<Vec<_>>()
     } else {
         moves.iter().map(|(id, track, at)| (*track, *at, *at + q.find_item(ClipId(*id)).unwrap().1.duration.0)).collect()

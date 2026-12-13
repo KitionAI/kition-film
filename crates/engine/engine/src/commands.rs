@@ -5,13 +5,13 @@ use std::sync::OnceLock;
 
 use kition_film_edit as edit;
 use kition_film_edit::{Edge, TrimMode};
-use kition_film_media::Generator;
-use kition_film_media::generators::GeneratorSource;
 use kition_film_project::{
     ClipId, ItemId, ItemKind, Label, Marker, MarkerId, MarkerKind, MediaClip, MediaRef, ParamValue, Project, Sequence, SequenceSettings, Track,
     TrackId, TrackItem, TrackKind, Transition, TransitionAlign, TransitionId, resolve_auto_points,
 };
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange, parse_timecode};
+use kition_media_source::Generator;
+use kition_media_source::generators::GeneratorSource;
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange, parse_timecode};
 use serde_json::{Value, json};
 
 use crate::{EngineError, Result, Session};
@@ -301,7 +301,7 @@ pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &mut Value, rate: O
 pub fn time_p(s: &Session, p: &Value, prefix: &str) -> Option<Tick> {
     let rate = s.sequence_rate();
     let k = |n: &str| if prefix.is_empty() { n.to_string() } else { format!("{prefix}{}{}", n[..1].to_uppercase(), &n[1..]) };
-    if let Some(t) = p.get(time_key(prefix)).and_then(|t| Tick::from_param(t).ok()) {
+    if let Some(t) = p.get(time_key(prefix)).and_then(|t| Tick::from_sequence_param(t).ok()) {
         return Some(t);
     }
     if let Some(f) = p.get(k("frame")).and_then(Value::as_i64) {
@@ -579,7 +579,7 @@ pub fn with_links(s: &Session, clips: &[ClipId]) -> Vec<ClipId> {
     out
 }
 
-pub(crate) fn default_seq_settings_for(info: &kition_film_media::MediaInfo) -> SequenceSettings {
+pub(crate) fn default_seq_settings_for(info: &kition_media_source::MediaInfo) -> SequenceSettings {
     let mut st = SequenceSettings::default();
     if let Some(v) = &info.video {
         st.width = v.width;
@@ -626,7 +626,7 @@ pub fn import_image_sequence(s: &mut Session, path: &str, bin: Option<kition_fil
 
 /// Settings ▸ Media ▸ Import image sequences: a single numbered still with later frames beside it.
 fn detect_image_sequence(s: &Session, path: &str) -> bool {
-    kition_film_media::sequence::Numbered::parse(path).is_some()
+    kition_media_source::sequence::Numbered::parse(path).is_some()
         && crate::media_pool::image_sequence_frames(path, &*s.services).is_ok_and(|f| f.len() > 1)
 }
 
@@ -634,7 +634,7 @@ fn import_source(
     s: &mut Session,
     path: &str,
     name: String,
-    src: kition_film_media::SharedSource,
+    src: kition_media_source::SharedSource,
     identity: kition_film_project::MediaIdentity,
     bin: Option<kition_film_project::BinId>,
 ) -> Result<ItemId> {
@@ -642,7 +642,7 @@ fn import_source(
     // Settings ▸ Labels ▸ Label Defaults
     let label = s.prefs.labels.for_media(info.kind, info.has_video(), info.has_audio());
     // Settings ▸ Media ▸ Indeterminate Media Timebase: the frame rate stills report
-    if info.kind == kition_film_media::MediaKind::Still
+    if info.kind == kition_media_source::MediaKind::Still
         && let Some(v) = info.video.as_mut()
     {
         v.frame_rate = crate::settings::timebase_rate(&s.prefs.media.indeterminate_timebase);
@@ -690,7 +690,7 @@ fn new_generator(s: &mut Session, g: Generator, name: &str, label: Label, p: &Va
 /// panel). Every clip of the matte follows; undo brings the old color back.
 fn set_matte_color(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "project.matteColor";
-    let color = kition_film_color::kdm::param(p.get("color").unwrap_or(&Value::Null)).map_err(|why| {
+    let color = kition_media_color::kdm::param(p.get("color").unwrap_or(&Value::Null)).map_err(|why| {
         bad(CMD, format!("`color` is a kdm.Color such as {{\"rgb\": \"#336699\"}}, got {}: {why}", p.get("color").unwrap_or(&Value::Null)))
     })?;
     let is_matte = |s: &Session, id: ItemId| {
@@ -716,7 +716,7 @@ fn set_matte_color(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({"item": item.0, "color": kition_film_color::kdm::json(color)}))
+    Ok(json!({"item": item.0, "color": kition_media_color::kdm::json(color)}))
 }
 
 /// One audio clip of a placement: how many tracks below the destination it goes, and the source
@@ -742,7 +742,7 @@ pub fn audio_placement_specs(clips: &[Vec<u16>], streams: usize) -> Vec<AudioPla
     }));
     // Interpret Footage's channel map describes stream 0; further container streams keep their
     // own channel layouts and get one clip each, after any channel-map clips.
-    for stream in 1..streams.min(kition_film_media::MAX_AUDIO_STREAMS) {
+    for stream in 1..streams.min(kition_media_source::MAX_AUDIO_STREAMS) {
         if specs.len() >= crate::sequence_tools::MAX_TRACKS {
             break;
         }
@@ -939,7 +939,7 @@ pub(crate) fn place_item_on(
 pub fn source_range(s: &Session, item: ItemId) -> Option<(ItemId, TimeRange)> {
     let pi = s.project.item(item)?;
     let dur = match &pi.kind {
-        ItemKind::Media(m) if matches!(m.info.kind, kition_film_media::MediaKind::Still) => s.prefs.timeline.still_duration(s.sequence_rate()),
+        ItemKind::Media(m) if matches!(m.info.kind, kition_media_source::MediaKind::Still) => s.prefs.timeline.still_duration(s.sequence_rate()),
         _ => pi.duration(),
     };
     let (mi, mo) = match &pi.kind {
@@ -1150,7 +1150,7 @@ fn build() -> Vec<CommandSpec> {
         cmd!("item.newColorMatte", "Color Matte…", ["File", "New"], None, r#"{"color":kdm.Color?,"duration":ticks?}"#, always, |s, p| {
             let c = match p.get("color").filter(|c| !c.is_null()) {
                 None => [0.1, 0.1, 0.1, 1.0],
-                Some(c) => kition_film_color::kdm::param(c)
+                Some(c) => kition_media_color::kdm::param(c)
                     .map_err(|why| bad("item.newColorMatte", format!("`color` is a kdm.Color such as {{\"rgb\": \"#336699\"}}, got {c}: {why}")))?,
             };
             new_generator(s, Generator::ColorMatte { color: c }, "Color Matte", Label::Lavender, p)
@@ -1178,9 +1178,9 @@ fn build() -> Vec<CommandSpec> {
             r#"{"scene":"OceanSunset|Aurora|CityNight|Dunes|Plasma|Forest"}"#,
             always,
             |s, p| {
-                let scenes: Vec<kition_film_media::DemoScene> = match str_p(p, "scene") {
-                    Some(n) => kition_film_media::DemoScene::ALL.iter().copied().filter(|d| format!("{d:?}").eq_ignore_ascii_case(n)).collect(),
-                    None => kition_film_media::DemoScene::ALL.to_vec(),
+                let scenes: Vec<kition_media_source::DemoScene> = match str_p(p, "scene") {
+                    Some(n) => kition_media_source::DemoScene::ALL.iter().copied().filter(|d| format!("{d:?}").eq_ignore_ascii_case(n)).collect(),
+                    None => kition_media_source::DemoScene::ALL.to_vec(),
                 };
                 let pool = s.media.clone();
                 let ids = s.edit("Import Demo Footage", |pr, _| {
@@ -1222,7 +1222,7 @@ fn build() -> Vec<CommandSpec> {
                     continue;
                 }
                 // Media files through the host's reader (no whole-file read) when it has one.
-                let streamed = kition_film_media::is_importable(std::path::Path::new(&path)) && s.services.reader(&path).is_some();
+                let streamed = kition_media_source::is_importable(std::path::Path::new(&path)) && s.services.reader(&path).is_some();
                 let read = if streamed { Ok(Vec::new()) } else { s.services.read_file(&path) };
                 match read {
                     Ok(_) if streamed => match import_streamed(s, &path, bin) {
@@ -1927,7 +1927,7 @@ fn build() -> Vec<CommandSpec> {
                     None => None,
                 };
                 let working = match str_p(p, "workingSpace") {
-                    Some(w) => Some(kition_film_color::WorkingSpace::parse(w).ok_or_else(|| bad(CMD, format!("unknown working space `{w}`")))?),
+                    Some(w) => Some(kition_media_color::WorkingSpace::parse(w).ok_or_else(|| bad(CMD, format!("unknown working space `{w}`")))?),
                     None => None,
                 };
                 let drop_frame = bool_p(p, "dropFrame");
@@ -2386,8 +2386,8 @@ fn build() -> Vec<CommandSpec> {
                 let full = match &pi.kind {
                     // Settings ▸ Timeline ▸ Still Image Default Duration
                     ItemKind::Media(m)
-                        if matches!(m.info.kind, kition_film_media::MediaKind::Still)
-                            || (matches!(m.info.kind, kition_film_media::MediaKind::Synthetic) && m.info.duration.0 <= 0) =>
+                        if matches!(m.info.kind, kition_media_source::MediaKind::Still)
+                            || (matches!(m.info.kind, kition_media_source::MediaKind::Synthetic) && m.info.duration.0 <= 0) =>
                     {
                         s.prefs.timeline.still_duration(s.sequence_rate())
                     }
@@ -3478,7 +3478,7 @@ pub(crate) fn json_to_param(template: &ParamValue, v: &Value) -> Option<ParamVal
             let a = v.as_array()?;
             ParamValue::Vec2(kition_film_geom::Vec2::new(coordinate(a.first()?)?, coordinate(a.get(1)?)?))
         }
-        ParamValue::Color(_) => ParamValue::Color(kition_film_color::kdm::param(v).ok()?),
+        ParamValue::Color(_) => ParamValue::Color(kition_media_color::kdm::param(v).ok()?),
         ParamValue::Bool(_) => ParamValue::Bool(v.as_bool()?),
         // A choice is its option's word: only its definition reads it ([`json_to_param_of`]).
         ParamValue::Choice(_) => return None,
@@ -4178,7 +4178,7 @@ pub fn param_json(def: Option<&kition_film_project::ParamDef>, value: &ParamValu
     match value {
         ParamValue::Float(n) => number(*n),
         ParamValue::Vec2(point) => json!([number(point.x), number(point.y)]),
-        ParamValue::Color(color) => kition_film_color::kdm::json(*color),
+        ParamValue::Color(color) => kition_media_color::kdm::json(*color),
         ParamValue::Bool(on) => json!(on),
         ParamValue::Choice(index) => def.and_then(|def| def.choice_word(*index)).map_or_else(|| json!(index), Value::from),
         ParamValue::Text(text) => json!(text),
@@ -4324,7 +4324,7 @@ pub(crate) fn file_properties(s: &Session) -> Value {
     {
         let name = project.item(id).map(|item| item.name.clone()).unwrap_or_default();
         let rate = q.settings.frame_rate;
-        let length = kition_film_time::format_timecode_frames(rate.frame_at(q.duration()), rate, q.settings.drop_frame);
+        let length = kition_media_time::format_timecode_frames(rate.frame_at(q.duration()), rate, q.settings.drop_frame);
         facts.extend([
             json!({"label": "Sequence", "value": name}),
             json!({"label": "Frame size", "value": format!("{} × {}", q.settings.width, q.settings.height)}),

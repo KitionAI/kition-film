@@ -26,7 +26,7 @@ mod tests;
 
 use kition_film_geom::{Affine, Vec2};
 use kition_film_project::{EffectInstance, ParamValue, Project, Sequence, TrackItem};
-use kition_film_time::{Tick, TimeDisplay, format_time};
+use kition_media_time::{Tick, TimeDisplay, format_time};
 use rayon::prelude::*;
 
 use crate::effects::FxCtx;
@@ -95,7 +95,7 @@ impl FxEnv for ItemEnv<'_> {
         // Other frames feed analyses that are cached (Auto Reframe, Warp Stabilizer): exact only,
         // never a scrub's approximate frame.
         let base =
-            kition_film_media::cancel::with_exact(|| crate::base_layer(self.project, self.seq, self.item, t2, self.opts, self.sources, self.want))?;
+            kition_media_source::cancel::with_exact(|| crate::base_layer(self.project, self.seq, self.item, t2, self.opts, self.sources, self.want))?;
         let mut img = resize(base, self.layer_size.0, self.layer_size.1);
         let src = crate::source_size(self.project, self.item.item).unwrap_or((1, 1));
         let cx = FxCtx {
@@ -120,7 +120,7 @@ impl FxEnv for ItemEnv<'_> {
     }
     fn source_frame(&self, dt: f64, scale: f32) -> Option<Image> {
         let t2 = self.t + Tick::from_seconds_f64(dt);
-        kition_film_media::cancel::with_exact(|| {
+        kition_media_source::cancel::with_exact(|| {
             crate::base_layer(self.project, self.seq, self.item, t2, self.opts, self.sources, scale.clamp(1.0 / 64.0, 1.0))
         })
     }

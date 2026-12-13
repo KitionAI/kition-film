@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use kition_film_media::cancel;
-use kition_film_time::Tick;
+use kition_media_source::cancel;
+use kition_media_time::Tick;
 
 use crate::FilmDocument;
 

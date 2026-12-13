@@ -491,14 +491,14 @@ fn selection_follows_playhead() {
 fn go_to_in_out_without_marks_go_to_the_sequence_ends() {
     let mut s = demo();
     let end = s.active_sequence().unwrap().duration();
-    let mid = kition_film_time::Tick(end.0 / 2);
+    let mid = kition_media_time::Tick(end.0 / 2);
     s.execute("playhead.set", json!({"time": mid.0})).unwrap();
     s.execute("marker.goToIn", json!({})).unwrap();
-    assert_eq!(s.playhead(), kition_film_time::Tick::ZERO, "the start");
+    assert_eq!(s.playhead(), kition_media_time::Tick::ZERO, "the start");
     s.execute("marker.goToOut", json!({})).unwrap();
     assert_eq!(s.playhead(), end, "the end");
     // with marks, the marks
-    let at = kition_film_time::Tick(end.0 / 4);
+    let at = kition_media_time::Tick(end.0 / 4);
     s.execute("playhead.set", json!({"time": at.0})).unwrap();
     s.execute("marker.markIn", json!({})).unwrap();
     s.execute("playhead.set", json!({"time": mid.0})).unwrap();

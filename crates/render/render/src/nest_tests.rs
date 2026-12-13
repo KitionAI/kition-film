@@ -2,12 +2,12 @@
 //! frame rate, through the clip's speed, holds and effects, with the sequence's captions.
 
 use super::*;
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{DemoScene, Generator, MediaSource};
 use kition_film_project::{
     Caption, CaptionFormat, CaptionTrack, ClipId, Label, MediaClip, MediaRef, ParamValue, SequenceSettings, TrackId, TrackKind,
 };
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{DemoScene, Generator, MediaSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 

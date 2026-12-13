@@ -5,7 +5,7 @@
 //! Auto Bezier, Continuous Bezier, Ease In/Out (Bezier presets): the temporal set.
 
 use kition_film_geom::Vec2;
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde::{Deserialize, Serialize};
 
 /// A parameter's value. Its JSON names the shape by `kind` ([`crate::stored::ParamValueForm`]):

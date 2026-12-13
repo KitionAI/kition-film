@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use kition_film_edit as edit;
 use kition_film_project::{ClipId, EffectKind, ItemId, TrackKind, Transition, TransitionId};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, NewTracks, bad, f64_p, has_seq, item_p, place_item_on};
@@ -32,7 +32,7 @@ const MAX_PEAK_SECONDS: i64 = 60;
 const MAX_SOUNDS: usize = 512;
 
 type Key = (i64, i64);
-type Cached = (Weak<dyn kition_film_media::MediaSource>, Key, Tick);
+type Cached = (Weak<dyn kition_media_source::MediaSource>, Key, Tick);
 
 fn cache() -> &'static Mutex<Vec<Cached>> {
     static C: OnceLock<Mutex<Vec<Cached>>> = OnceLock::new();

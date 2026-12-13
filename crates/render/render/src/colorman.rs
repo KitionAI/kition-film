@@ -1,6 +1,6 @@
 //! Colour management in the renderer: source colour space resolution (Interpret Footage override
 //! or stream metadata), source → working conversion of decoded frames, and the working → monitor
-//! transform. The maths lives in `kition_film_color::transform`.
+//! transform. The maths lives in `kition_media_color::transform`.
 //!
 //! A sequence whose pipeline is "plain" (Rec. 709 working space without wide gamut) and media
 //! whose metadata says Rec. 709 / sRGB / linear take the original fast path unchanged.
@@ -8,9 +8,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use kition_film_color::{ColorPipeline, ColorSpace, InputTransform, OutputTransform, Range};
-use kition_film_frame::VideoFrame;
 use kition_film_project::{ItemId, Project};
+use kition_media_color::{ColorPipeline, ColorSpace, InputTransform, OutputTransform, Range};
+use kition_media_frame::VideoFrame;
 
 use crate::Image;
 
@@ -60,11 +60,11 @@ pub fn decode(project: &Project, item: ItemId, frame: &VideoFrame, n: usize, pip
     }
     // RGB stills/generators carry full-range code values; YUV carries its own range flag
     let range = match frame.data {
-        kition_film_frame::PixelData::Rgba8(_) | kition_film_frame::PixelData::RgbaF32(_) => Range::Full,
+        kition_media_frame::PixelData::Rgba8(_) | kition_media_frame::PixelData::RgbaF32(_) => Range::Full,
         _ => frame.color.range,
     };
     let t = input_transform(cs, range, pipe, source_peak_nits(project, item));
-    let float_src = matches!(frame.data, kition_film_frame::PixelData::RgbaF32(_));
+    let float_src = matches!(frame.data, kition_media_frame::PixelData::RgbaF32(_));
     // float frames are linear already: only the gamut/tone stages apply to them
     let (w, h, px) = frame.to_linear_f32_decimated_with(n, if float_src { None } else { Some(&t.table) });
     let mut img = Image { w, h, px };
@@ -95,7 +95,7 @@ pub fn display_transform(pipe: &ColorPipeline) -> Arc<OutputTransform> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kition_film_color::{ColorInfo, Primaries, Transfer, WorkingSpace};
+    use kition_media_color::{ColorInfo, Primaries, Transfer, WorkingSpace};
 
     fn frame(rgb: [u8; 3], color: ColorInfo) -> VideoFrame {
         let mut f = VideoFrame::rgba8(2, 2, [rgb[0], rgb[1], rgb[2], 255].repeat(4));
@@ -105,17 +105,17 @@ mod tests {
 
     #[test]
     fn mastering_metadata_sets_the_tone_mapping_peak() {
-        use kition_film_color::HdrMetadata;
-        use kition_film_media::MediaSource;
         use kition_film_project::{ItemKind, Label, MediaClip, MediaRef};
+        use kition_media_color::HdrMetadata;
+        use kition_media_source::MediaSource;
         let pq = ColorInfo { transfer: Transfer::Pq, primaries: Primaries::Bt2020, ..ColorInfo::SRGB_FULL };
         // a PQ grey of ≈ 2000 cd/m² (code 0.83) and one of ≈ 4000 cd/m² (code 0.90)
-        let px = |nits: f32| (kition_film_color::pq_inverse_eotf(nits / 10_000.0) * 255.0).round() as u8;
+        let px = |nits: f32| (kition_media_color::pq_inverse_eotf(nits / 10_000.0) * 255.0).round() as u8;
         let item_with = |hdr: Option<HdrMetadata>| {
             let mut p = Project::new("t");
-            let g = kition_film_media::Generator::BlackVideo;
+            let g = kition_media_source::Generator::BlackVideo;
             let mut info =
-                kition_film_media::generators::GeneratorSource::new(g.clone(), 2, 2, Default::default(), kition_film_time::Tick(1)).info().clone();
+                kition_media_source::generators::GeneratorSource::new(g.clone(), 2, 2, Default::default(), kition_media_time::Tick(1)).info().clone();
             if let Some(v) = info.video.as_mut() {
                 v.color = pq;
                 v.hdr = hdr;

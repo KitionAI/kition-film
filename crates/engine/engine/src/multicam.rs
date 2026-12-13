@@ -34,7 +34,7 @@ use kition_film_project::{
     BinEntry, Camera, ClipId, ItemId, ItemKind, Label, MergedClip, MulticamAudio, MulticamSel, MulticamSource, Project, Sequence, SequenceSettings,
     Track, TrackId, TrackItem, TrackKind, resolve_auto_points,
 };
-use kition_film_time::{FrameRate, Tick, TimeRange};
+use kition_media_time::{FrameRate, Tick, TimeRange};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 

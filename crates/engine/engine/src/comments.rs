@@ -19,7 +19,7 @@
 use kdm_model::kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, NewComment};
 use kdm_model::kition_kit::kdm::{ObjectId, Origin, Tx};
 use kition_film_project::{ClipId, ItemId};
-use kition_film_time::{TICKS_PER_SECOND, Tick};
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 use serde_json::{Value, json};
 
 use crate::kdm_bridge::{kdm_error, scope_of};

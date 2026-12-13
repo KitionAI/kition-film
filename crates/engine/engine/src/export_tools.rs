@@ -27,7 +27,7 @@ use std::sync::atomic::Ordering;
 use kition_film_export::presets::{DEFAULT_PRESET, preset_key};
 use kition_film_export::{ExportPreset, ExportSettings, Format, HardwareEncoding};
 use kition_film_project::{ItemId, Project};
-use kition_film_time::{FrameRate, Tick, TimeRange};
+use kition_media_time::{FrameRate, Tick, TimeRange};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 

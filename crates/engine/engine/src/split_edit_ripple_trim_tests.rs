@@ -2,7 +2,7 @@
 //! and has to move with it.
 
 use kition_film_project::ClipId;
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde_json::json;
 
 use crate::Session;

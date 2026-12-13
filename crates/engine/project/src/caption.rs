@@ -8,7 +8,7 @@
 //! Caption text is kept as written (lines separated by `\n`, inline `<i>`/`<b>`/`<u>` tags and
 //! WebVTT cue settings preserved) so files round-trip; renderers strip markup for display.
 
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 use serde::{Deserialize, Serialize};
 
 use crate::{ClipId, TrackId};
@@ -85,12 +85,12 @@ pub struct CaptionStyle {
     #[serde(rename = "fontSize")]
     pub size: f32,
     /// Text colour, sRGB + alpha, stored as `kdm.Color`.
-    #[serde(with = "kition_film_color::kdm::rgba8")]
+    #[serde(with = "kition_media_color::kdm::rgba8")]
     pub color: [u8; 4],
     /// Draw a background box behind each line.
     pub background: bool,
     /// Background box colour, sRGB + alpha, stored as `kdm.Color`.
-    #[serde(with = "kition_film_color::kdm::rgba8")]
+    #[serde(with = "kition_media_color::kdm::rgba8")]
     pub background_color: [u8; 4],
     pub align: CaptionAlign,
     /// Where the caption block sits in the frame: top, center or bottom.
@@ -102,11 +102,11 @@ pub struct CaptionStyle {
     pub line_spacing: f32,
     /// Text outline width in pixels at 1080 lines (0 = none).
     pub outline: f32,
-    #[serde(with = "kition_film_color::kdm::rgba8")]
+    #[serde(with = "kition_media_color::kdm::rgba8")]
     pub outline_color: [u8; 4],
     /// Karaoke: the colour of the word being sung (captions with WebVTT `<00:00:01.000>` word
     /// timestamps), sRGB + alpha.
-    #[serde(with = "kition_film_color::kdm::rgba8")]
+    #[serde(with = "kition_media_color::kdm::rgba8")]
     pub highlight_color: [u8; 4],
     /// Karaoke: the size of the word being sung relative to the others (1 = same size).
     pub highlight_scale: f32,

@@ -17,7 +17,7 @@ fn cx() -> FxCtx<'static> {
         clip_name: "clip",
         project: None,
         env: None,
-        working: kition_film_color::WorkingSpace::Rec709,
+        working: kition_media_color::WorkingSpace::Rec709,
     }
 }
 
@@ -932,7 +932,7 @@ impl FxEnv for ClipEnv {
 
 fn texture(x: f64, y: f64) -> [f32; 3] {
     let v = 0.5 + 0.45 * fbm(x as f32 / 9.0, y as f32 / 9.0, 0.3, 4.0, 11);
-    let l = kition_film_color::srgb_to_linear(v.clamp(0.0, 1.0));
+    let l = kition_media_color::srgb_to_linear(v.clamp(0.0, 1.0));
     [l, l, l]
 }
 /// Camera jitter at time t: a few pixels, changing every frame.
@@ -1047,10 +1047,10 @@ fn auto_reframe_follows_the_subject() {
 mod pipeline {
     use super::*;
     use crate::{RenderOptions, SourceMap, render_sequence};
-    use kition_film_media::generators::GeneratorSource;
-    use kition_film_media::{DemoScene, Generator, MediaSource, SharedSource};
     use kition_film_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
-    use kition_film_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
+    use kition_media_source::generators::GeneratorSource;
+    use kition_media_source::{DemoScene, Generator, MediaSource, SharedSource};
+    use kition_media_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
 
     fn add(p: &mut Project, map: &mut SourceMap, g: GeneratorSource) -> ItemId {
         let info = g.info().clone();

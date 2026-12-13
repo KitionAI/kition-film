@@ -285,12 +285,12 @@ pub(super) fn scoped_clip_fields(session: &Session, id: kition_film_engine::proj
 pub(super) fn source_sequence_copy_ranges(
     session: &Session,
     item: kition_film_engine::project::ItemId,
-) -> Option<(kition_film_time::TimeRange, kition_film_time::TimeRange)> {
+) -> Option<(kition_media_time::TimeRange, kition_media_time::TimeRange)> {
     let source = session.project.sequence(item).filter(|q| q.multicam.is_none())?;
     // The real command catches malformed range arithmetic as an edit failure.
     // Premise discovery must not introduce that arithmetic outside its wrapper.
     let frame = source.settings.frame_rate.frame_duration().0;
-    let valid = |time: kition_film_time::Tick| time.0 >= 0 && time.0.checked_add(frame).is_some();
+    let valid = |time: kition_media_time::Tick| time.0 >= 0 && time.0.checked_add(frame).is_some();
     if source.mark_in.into_iter().chain(source.mark_out).any(|time| !valid(time))
         || session.project.item(item).is_some_and(|item| {
             [item.split.video_in, item.split.video_out, item.split.audio_in, item.split.audio_out].into_iter().flatten().any(|time| !valid(time))
@@ -760,7 +760,7 @@ pub(super) fn source_bounds(session: &Session, mut id: kition_film_engine::proje
             }
             ItemKind::Media(media) => {
                 fields.push("props.media.info.kind");
-                if !matches!(media.info.kind, kition_film_media::MediaKind::Still | kition_film_media::MediaKind::Synthetic) {
+                if !matches!(media.info.kind, kition_media_source::MediaKind::Still | kition_media_source::MediaKind::Synthetic) {
                     fields.push("props.media.info.duration");
                 }
                 None

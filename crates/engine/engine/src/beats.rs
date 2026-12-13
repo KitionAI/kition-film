@@ -1,5 +1,5 @@
 //! Audio ▸ Detect Beats: where the beats of a piece of music fall, for cutting picture on the beat
-//! (analysis in [`kition_film_audio_dsp::remix::detect`]).
+//! (analysis in [`kition_media_audio_dsp::remix::detect`]).
 //!
 //! | command | what it does |
 //! |---|---|
@@ -12,9 +12,9 @@
 
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use kition_film_audio_dsp::remix::{self as dsp, Beats, RemixError};
 use kition_film_project::{ClipId, ItemId, Label, Marker, MarkerId, MarkerKind, TrackKind};
-use kition_film_time::Tick;
+use kition_media_audio_dsp::remix::{self as dsp, Beats, RemixError};
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, bad, bool_p, clip_p, item_p, str_p};
@@ -27,7 +27,7 @@ const RATE: u32 = 22_050;
 const MAX_SECONDS: i64 = 30 * 60;
 
 type Key = (i64, i64);
-type Cached = (Weak<dyn kition_film_media::MediaSource>, Key, std::result::Result<Arc<Beats>, RemixError>);
+type Cached = (Weak<dyn kition_media_source::MediaSource>, Key, std::result::Result<Arc<Beats>, RemixError>);
 
 fn cache() -> &'static Mutex<Vec<Cached>> {
     static C: OnceLock<Mutex<Vec<Cached>>> = OnceLock::new();

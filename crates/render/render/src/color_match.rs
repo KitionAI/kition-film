@@ -18,7 +18,7 @@
 
 use kition_film_geom::Vec2;
 use kition_film_project::{EffectInstance, ParamValue};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 use crate::Image;
 use crate::effects::{FxCtx, apply};
@@ -192,7 +192,7 @@ fn graded_stats(img: &Image, base: &EffectInstance, x: &[f32; 10], skin_protect:
         clip_name: "",
         project: None,
         env: None,
-        working: kition_film_color::WorkingSpace::Rec709,
+        working: kition_media_color::WorkingSpace::Rec709,
     };
     apply(&mut g, &set_params(base, x), &cx);
     stats(&g, skin_protect)
@@ -361,7 +361,7 @@ mod tests {
             clip_name: "",
             project: None,
             env: None,
-            working: kition_film_color::WorkingSpace::Rec709,
+            working: kition_media_color::WorkingSpace::Rec709,
         };
         apply(&mut g, &set_params(base, &x), &cx);
         g

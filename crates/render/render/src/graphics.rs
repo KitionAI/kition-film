@@ -1,9 +1,9 @@
 //! Text and vector graphics drawn with `kition-film-text`: the Timecode / Clip Name burn-ins and
 //! (see below) graphic clips' text and shape layers.
 
-use kition_film_color::srgb_to_linear;
 use kition_film_geom::Vec2;
 use kition_film_text::{Align, Mask, ParagraphStyle, TextStyle, layout, render};
+use kition_media_color::srgb_to_linear;
 use rayon::prelude::*;
 
 use crate::image::Image;

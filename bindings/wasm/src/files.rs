@@ -9,7 +9,7 @@
 use kition_kit::files::FileParam;
 
 /// Every file or folder parameter of the kit's commands.
-/// What `file.import` and the Media Browser take: the extensions `kition_film_media::is_importable`
+/// What `file.import` and the Media Browser take: the extensions `kition_media_source::is_importable`
 /// accepts (stills, audio, video).
 const MEDIA: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "tif", "tiff", "bmp", "wav", "wave", "bwf", "aif", "aiff", "mp3", "mp2", "m4a", "aac", "flac", "ogg",

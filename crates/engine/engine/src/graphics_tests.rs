@@ -3,7 +3,7 @@ use serde_json::json;
 use crate::Session;
 use kition_film_project::graphic::{LayerContent, eval_layer, layer_indices};
 use kition_film_project::{ClipId, ItemKind};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 fn demo() -> Session {
     let mut s = Session::default();

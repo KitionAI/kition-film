@@ -97,7 +97,7 @@ fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
             for item in project.items.values_mut() {
                 // Footage (a movie) that ends halfway through its clip.
                 if let ItemKind::Media(media) = &mut item.kind {
-                    media.info.kind = kition_film_media::MediaKind::Movie;
+                    media.info.kind = kition_media_source::MediaKind::Movie;
                     media.info.duration.0 /= 2;
                 }
             }

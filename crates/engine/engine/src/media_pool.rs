@@ -14,11 +14,11 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
-use kition_film_frame::{AudioBuffer, VideoFrame};
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{FrameRequest, MediaError, MediaInfo, MediaSource, Opener, SharedSource};
 use kition_film_project::{ItemId, MediaClip, MediaRef, Project};
 use kition_film_render::offline::OfflineReason;
+use kition_media_frame::{AudioBuffer, VideoFrame};
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{FrameRequest, MediaError, MediaInfo, MediaSource, Opener, SharedSource};
 
 use crate::Services;
 
@@ -48,7 +48,7 @@ impl Default for MediaPool {
             proxies: RwLock::new(HashMap::new()),
             offline: RwLock::new(HashMap::new()),
             use_proxies: AtomicBool::new(false),
-            openers: RwLock::new(kition_film_codecs::openers()),
+            openers: RwLock::new(kition_media_codecs::openers()),
         }
     }
 }
@@ -72,7 +72,7 @@ pub fn media_key(m: &MediaClip) -> String {
 /// the highest present one, played at `rate`. Frames are listed with [`Services::list_dir`], or
 /// found by probing consecutive numbers (stopping after 100 missing in a row) when the host cannot
 /// list directories.
-pub fn open_image_sequence(first: &str, services: &dyn Services, rate: kition_film_time::FrameRate, name: &str) -> Result<SharedSource, MediaError> {
+pub fn open_image_sequence(first: &str, services: &dyn Services, rate: kition_media_time::FrameRate, name: &str) -> Result<SharedSource, MediaError> {
     let frames = image_sequence_frames(first, services)?;
     let loader = match services.file_loader() {
         Some(l) => l,
@@ -87,12 +87,12 @@ pub fn open_image_sequence(first: &str, services: &dyn Services, rate: kition_fi
             Arc::new(move |p: &str| files.get(p).map(|b| b.to_vec()).ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, p.to_string())))
         }
     };
-    Ok(Arc::new(kition_film_media::sequence::ImageSequenceSource::new(name, frames, rate, loader)?))
+    Ok(Arc::new(kition_media_source::sequence::ImageSequenceSource::new(name, frames, rate, loader)?))
 }
 
 /// The frames of the image sequence starting at `first` (see [`open_image_sequence`]).
 pub fn image_sequence_frames(first: &str, services: &dyn Services) -> Result<Vec<Option<String>>, MediaError> {
-    use kition_film_media::sequence::{Numbered, sequence_frames};
+    use kition_media_source::sequence::{Numbered, sequence_frames};
     let n = Numbered::parse(first).ok_or_else(|| MediaError::Unsupported(format!("{first}: not a numbered still image")))?;
     let io = |e: std::io::Error| {
         if e.kind() == std::io::ErrorKind::NotFound { MediaError::Offline(format!("{first}: {e}")) } else { MediaError::Io(format!("{first}: {e}")) }
@@ -195,7 +195,7 @@ impl MediaPool {
     /// Open a file through the registered openers.
     pub fn open_bytes(&self, name: &str, bytes: Arc<[u8]>) -> Result<SharedSource, MediaError> {
         let openers = self.openers.read().unwrap_or_else(|e| e.into_inner()).clone();
-        kition_film_media::open_bytes(name, bytes, &openers)
+        kition_media_source::open_bytes(name, bytes, &openers)
     }
 
     /// Read and open a file through `services` (through its random-access reader when the host
@@ -206,7 +206,7 @@ impl MediaPool {
         };
         if let Some(r) = services.reader(path) {
             let openers = self.openers.read().unwrap_or_else(|e| e.into_inner()).clone();
-            return kition_film_media::reader::open_reader(&file_name(path), r.map_err(io)?, &kition_film_codecs::reader_openers(), &openers);
+            return kition_media_source::reader::open_reader(&file_name(path), r.map_err(io)?, &kition_media_codecs::reader_openers(), &openers);
         }
         let bytes = services.read_file(path).map_err(io)?;
         self.open_bytes(&file_name(path), bytes.into())
@@ -220,7 +220,7 @@ impl MediaPool {
         let r =
             r.map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { MediaError::Offline(e.to_string()) } else { MediaError::Io(e.to_string()) })?;
         let openers = self.openers.read().unwrap_or_else(|e| e.into_inner()).clone();
-        kition_film_media::reader::open_reader_within(&file_name(path), r, &kition_film_codecs::reader_openers(), &openers, PROBE_WHOLE_FILE_MAX)
+        kition_media_source::reader::open_reader_within(&file_name(path), r, &kition_media_codecs::reader_openers(), &openers, PROBE_WHOLE_FILE_MAX)
     }
 
     /// Resolve (and cache) the source for a project item, using proxies when they are enabled.
@@ -259,7 +259,7 @@ impl MediaPool {
                 self.set_offline(item, OfflineReason::MadeOffline, path, "made offline");
                 Arc::new(SlateSource::new(m.info.clone(), &file_name(path), OfflineReason::MadeOffline))
             }
-            MediaRef::File { path } => match if m.info.kind == kition_film_media::MediaKind::ImageSequence {
+            MediaRef::File { path } => match if m.info.kind == kition_media_source::MediaKind::ImageSequence {
                 open_image_sequence(path, services, m.info.frame_rate(), &it.name)
             } else {
                 self.open_file(path, services)
@@ -268,7 +268,7 @@ impl MediaPool {
                     self.offline.write().unwrap_or_else(|e| e.into_inner()).remove(&item);
                     s
                 }
-                Err(_) if kition_film_media::pending::is_set() => {
+                Err(_) if kition_media_source::pending::is_set() => {
                     // the host is still fetching the file's bytes: show the slate for now, retry later
                     return Some(Arc::new(SlateSource::new(m.info.clone(), &file_name(path), OfflineReason::Missing)));
                 }
@@ -376,7 +376,7 @@ impl MediaSource for SlateSource {
     fn info(&self) -> &MediaInfo {
         &self.info
     }
-    fn video_frame(&self, req: FrameRequest) -> kition_film_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, req: FrameRequest) -> kition_media_source::Result<Arc<VideoFrame>> {
         let v = self.info.video.as_ref().ok_or(MediaError::NoStream("video"))?;
         let s = req.scale.clamp(1.0 / 64.0, 1.0);
         let (w, h) = (((v.width as f32 * s).round() as u32).max(2), ((v.height as f32 * s).round() as u32).max(2));
@@ -392,7 +392,7 @@ impl MediaSource for SlateSource {
         *last = Some(f.clone());
         Ok(Arc::new((*f).clone().with_pts(req.time)))
     }
-    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<AudioBuffer> {
+    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         Ok(AudioBuffer::silence(sample_rate, self.info.audio().map_or(2, |a| a.channels as usize), frames))
     }
 }
@@ -411,7 +411,7 @@ impl MediaSource for ProxySource {
     fn info(&self) -> &MediaInfo {
         &self.info
     }
-    fn video_frame(&self, req: FrameRequest) -> kition_film_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, req: FrameRequest) -> kition_media_source::Result<Arc<VideoFrame>> {
         let full = self.info.video.as_ref().ok_or(MediaError::NoStream("video"))?;
         let pv = self.proxy.info().video.as_ref().map(|v| (v.width, v.height)).unwrap_or((full.width, full.height));
         // ask the proxy for the scale relative to its own size
@@ -432,10 +432,10 @@ impl MediaSource for ProxySource {
         }
         Ok(Arc::new(VideoFrame::rgba8(w as u32, h as u32, out).with_pts(f.pts)))
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         self.audio_from.as_ref().unwrap_or(&self.proxy).audio(start, frames, sample_rate)
     }
-    fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<AudioBuffer> {
+    fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         self.audio_from.as_ref().unwrap_or(&self.proxy).audio_stream(stream, start, frames, sample_rate)
     }
 }
@@ -454,8 +454,8 @@ mod tests {
         fn write_file(&self, _path: &str, _data: &[u8]) -> std::io::Result<()> {
             Ok(())
         }
-        fn reader(&self, _path: &str) -> Option<std::io::Result<kition_film_media::SharedReader>> {
-            Some(Ok(Arc::new(kition_film_media::reader::MemReader(self.0.clone()))))
+        fn reader(&self, _path: &str) -> Option<std::io::Result<kition_media_source::SharedReader>> {
+            Some(Ok(Arc::new(kition_media_source::reader::MemReader(self.0.clone()))))
         }
     }
 
@@ -467,7 +467,7 @@ mod tests {
             kition_film_project::Label::Iris,
             ItemKind::Subclip {
                 parent: ItemId(999),
-                range: kition_film_time::TimeRange::new(kition_film_time::Tick::ZERO, kition_film_time::Tick(1000)),
+                range: kition_media_time::TimeRange::new(kition_media_time::Tick::ZERO, kition_media_time::Tick(1000)),
                 restrict_trims: false,
             },
             None,
@@ -477,7 +477,7 @@ mod tests {
             kition_film_project::Label::Iris,
             ItemKind::Subclip {
                 parent: a,
-                range: kition_film_time::TimeRange::new(kition_film_time::Tick::ZERO, kition_film_time::Tick(1000)),
+                range: kition_media_time::TimeRange::new(kition_media_time::Tick::ZERO, kition_media_time::Tick(1000)),
                 restrict_trims: false,
             },
             None,
@@ -506,7 +506,7 @@ mod tests {
     /// document's pool, whose decoded sources stay the same `Arc`s.
     #[test]
     fn a_fork_keeps_what_it_opens_relinks_and_marks_offline_to_itself() {
-        let wav = kition_film_media::wav::write_wav16(&[0.0, 0.5, -0.5, 0.25], 2, 48_000);
+        let wav = kition_media_source::wav::write_wav16(&[0.0, 0.5, -0.5, 0.25], 2, 48_000);
         let pool = MediaPool::default();
         let source = pool.open_file("a.wav", &ReaderOnly(wav.clone().into())).unwrap();
         let (kept, lost) = (ItemId(1), ItemId(2));
@@ -535,7 +535,7 @@ mod tests {
 
     #[test]
     fn open_file_prefers_the_hosts_reader() {
-        let wav = kition_film_media::wav::write_wav16(&[0.0, 0.5, -0.5, 0.25], 2, 48_000);
+        let wav = kition_media_source::wav::write_wav16(&[0.0, 0.5, -0.5, 0.25], 2, 48_000);
         let s = MediaPool::default().open_file("a.wav", &ReaderOnly(wav.into())).unwrap();
         assert!(s.info().has_audio());
     }
@@ -547,7 +547,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kition-film-pool-reader-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("a.wav");
-        let wav = kition_film_media::wav::write_wav16(&[0.0, 0.5, -0.5, 0.25], 2, 48_000);
+        let wav = kition_media_source::wav::write_wav16(&[0.0, 0.5, -0.5, 0.25], 2, 48_000);
         std::fs::write(&path, &wav).unwrap();
         let p = path.to_string_lossy().to_string();
         let r = crate::FsServices.reader(&p).expect("a reader").unwrap();

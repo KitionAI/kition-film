@@ -16,9 +16,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use kition_film_export::{ExportSettings, Format, Progress, Report};
-use kition_film_media::{MediaKind, SharedSource};
 use kition_film_project::{IngestAction, ItemId, ItemKind, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_source::{MediaKind, SharedSource};
+use kition_media_time::{Tick, TimeRange};
 use serde::Serialize;
 use serde_json::{Value, json};
 

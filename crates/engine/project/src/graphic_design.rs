@@ -18,7 +18,7 @@
 
 use std::collections::BTreeMap;
 
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde::{Deserialize, Serialize};
 
 use crate::effect::EffectInstance;
@@ -61,7 +61,7 @@ pub struct CharStyle {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font_size: Option<f32>,
     /// Fill colour (sRGB, straight alpha).
-    #[serde(skip_serializing_if = "Option::is_none", with = "kition_film_color::kdm::opt_rgba32")]
+    #[serde(skip_serializing_if = "Option::is_none", with = "kition_media_color::kdm::opt_rgba32")]
     pub fill: Option<[f32; 4]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub faux_bold: Option<bool>,
@@ -486,7 +486,7 @@ pub type SourceGraphics = BTreeMap<crate::ItemId, SourceGraphic>;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kition_film_time::TICKS_PER_SECOND;
+    use kition_media_time::TICKS_PER_SECOND;
 
     fn sec(s: f64) -> Tick {
         Tick((s * TICKS_PER_SECOND as f64).round() as i64)

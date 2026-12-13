@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use kition_film_project::{Project, SequenceSettings, TrackKind, TransitionAlign, TransitionId, find_effect};
-use kition_film_time::{FrameRate, TimeRange};
+use kition_media_time::{FrameRate, TimeRange};
 
 use super::bento::{self, Container};
 use super::*;
@@ -12,12 +12,17 @@ use crate::essence::{AudioEssence, EssenceData, NeedOptions, audio_needs};
 
 fn project() -> (Project, ItemId) {
     let mut p = Project::new("t");
-    let info = kition_film_media::MediaInfo {
+    let info = kition_media_source::MediaInfo {
         name: "a.wav".into(),
-        kind: kition_film_media::MediaKind::AudioOnly,
+        kind: kition_media_source::MediaKind::AudioOnly,
         duration: FrameRate::FPS_25.tick_of(2500),
         video: None,
-        audio_streams: vec![kition_film_media::AudioStreamInfo { sample_rate: 48_000, channels: 2, codec: String::new(), bits_per_sample: Some(16) }],
+        audio_streams: vec![kition_media_source::AudioStreamInfo {
+            sample_rate: 48_000,
+            channels: 2,
+            codec: String::new(),
+            bits_per_sample: Some(16),
+        }],
         container: String::new(),
         start_timecode: None,
         file_size: None,

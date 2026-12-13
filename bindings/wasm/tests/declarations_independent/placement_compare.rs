@@ -5,8 +5,8 @@
 use super::sync_compare::normalized;
 use kition_film_engine::project::{ItemId, ItemKind, Project};
 use kition_film_kit::FilmDocument;
-use kition_film_time::Tick;
 use kition_kit::{KitDocument, Premise, TimeSpan, Under, Within};
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 pub const PATHS: &[(&str, &str)] = &[
@@ -167,7 +167,7 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
     // Zero overlap and explicit order make the independent automation layout
     // unambiguous. Source durations still need the sequence's frame snapping.
     let starts = if automated && p["placement"] == "unnumberedMarkers" {
-        vec![0, q.settings.frame_rate.snap(Tick(2 * kition_film_time::TICKS_PER_SECOND)).0]
+        vec![0, q.settings.frame_rate.snap(Tick(2 * kition_media_time::TICKS_PER_SECOND)).0]
     } else if automated {
         vec![0, durations[0]]
     } else {
@@ -246,7 +246,7 @@ fn placements_compare_named_default_auto_source_and_automation_layouts() {
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
     let sub =
-        doc.execute("clip.makeSubclip", json!({"item":item,"start":0,"end":kition_film_time::TICKS_PER_SECOND})).unwrap()["item"].as_u64().unwrap();
+        doc.execute("clip.makeSubclip", json!({"item":item,"start":0,"end":kition_media_time::TICKS_PER_SECOND})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":item,"track":"V1","audioTrack":"A1","time":{"seconds": 4}})).unwrap();
     doc.execute("marker.add", json!({"time":0})).unwrap();
     doc.execute("marker.add", json!({"time":{"seconds": 2}})).unwrap();

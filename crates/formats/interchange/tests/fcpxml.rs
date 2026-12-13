@@ -7,7 +7,7 @@ use kition_film_interchange::{ExportOptions, FcpxmlVersion, Format, detect, impo
 use kition_film_project::{
     ItemKind, Keyframe, Label, Marker, MarkerId, MarkerKind, MediaRef, Param, ParamValue, Project, TrackKind, TransitionAlign,
 };
-use kition_film_time::FrameRate;
+use kition_media_time::FrameRate;
 use proptest::prelude::*;
 use support::*;
 
@@ -124,7 +124,7 @@ fn expected_connected_clips() {
     assert_eq!(pier.effect("motion").unwrap().param("rotation").unwrap().value, ParamValue::Float(-90.0));
     // retimed clip: 2x, source in = 10 s into an asset whose timecode starts at 3600 s
     assert_eq!(boats.speed, 2.0);
-    assert_eq!(boats.source_in, kition_film_time::Tick(10 * kition_film_time::TICKS_PER_SECOND));
+    assert_eq!(boats.source_in, kition_media_time::Tick(10 * kition_media_time::TICKS_PER_SECOND));
     assert_eq!(media_key(p, boats.item), "/proj/boats.mov");
     let t = &v1.transitions[0];
     assert_eq!(
@@ -201,7 +201,7 @@ fn project() -> (Project, kition_film_project::ItemId) {
         u.markers.push(Marker {
             id: MarkerId(77),
             start: r.tick_of(10),
-            duration: kition_film_time::Tick::ZERO,
+            duration: kition_media_time::Tick::ZERO,
             name: "in nest".into(),
             comment: String::new(),
             kind: MarkerKind::Comment,

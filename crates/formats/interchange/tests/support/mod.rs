@@ -2,19 +2,19 @@
 #![allow(dead_code)]
 
 use kition_film_interchange::{ExportOptions, Format, Imported, Report, export, import};
-use kition_film_media::{Generator, MediaKind};
 use kition_film_project::{
     ClipId, ItemId, ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind, Transition, TransitionAlign, TransitionId,
     find_effect,
 };
-use kition_film_time::{FrameRate, Tick, TimeRange};
+use kition_media_source::{Generator, MediaKind};
+use kition_media_time::{FrameRate, Tick, TimeRange};
 
-pub fn media_info(name: &str, video: bool, audio: bool, rate: FrameRate, secs: i64) -> kition_film_media::MediaInfo {
-    kition_film_media::MediaInfo {
+pub fn media_info(name: &str, video: bool, audio: bool, rate: FrameRate, secs: i64) -> kition_media_source::MediaInfo {
+    kition_media_source::MediaInfo {
         name: name.into(),
         kind: if video { MediaKind::Movie } else { MediaKind::AudioOnly },
-        duration: Tick(secs * kition_film_time::TICKS_PER_SECOND),
-        video: video.then(|| kition_film_media::VideoStreamInfo {
+        duration: Tick(secs * kition_media_time::TICKS_PER_SECOND),
+        video: video.then(|| kition_media_source::VideoStreamInfo {
             width: 1920,
             height: 1080,
             frame_rate: rate,
@@ -27,7 +27,7 @@ pub fn media_info(name: &str, video: bool, audio: bool, rate: FrameRate, secs: i
             hdr: None,
         }),
         audio_streams: audio
-            .then(|| kition_film_media::AudioStreamInfo { sample_rate: 48_000, channels: 2, codec: "aac".into(), bits_per_sample: None })
+            .then(|| kition_media_source::AudioStreamInfo { sample_rate: 48_000, channels: 2, codec: "aac".into(), bits_per_sample: None })
             .into_iter()
             .collect(),
         container: "mp4".into(),

@@ -68,10 +68,10 @@ pub fn tighten_words(audio: &[f32], words: &mut [Word]) {
             continue;
         }
         if s > a {
-            w.start = kition_film_time::Tick(s as i64 * frame_ticks);
+            w.start = kition_media_time::Tick(s as i64 * frame_ticks);
         }
         if e < b {
-            w.end = kition_film_time::Tick(e as i64 * frame_ticks).max(w.start);
+            w.end = kition_media_time::Tick(e as i64 * frame_ticks).max(w.start);
         }
     }
 }

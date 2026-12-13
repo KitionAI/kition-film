@@ -394,10 +394,10 @@ mod tests {
         if crate::agent::is_agent(origin) {
             // The agent's forms: typed ids, times in ticks as the kit takes them (Kition reads
             // them from the agent's seconds).
-            let second = kition_film_time::TICKS_PER_SECOND;
+            let second = kition_media_time::TICKS_PER_SECOND;
             let v1 = doc.session.active_sequence().unwrap().video_tracks[0].id.0;
             let matte = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": second }), origin).unwrap();
-            let start = kition_film_time::Tick::from_seconds_f64(seconds).0;
+            let start = kition_media_time::Tick::from_seconds_f64(seconds).0;
             doc.execute_as("timeline.place", json!({ "item": matte["id"], "track": format!("track:{v1}"), "start": start }), origin).unwrap();
             return;
         }

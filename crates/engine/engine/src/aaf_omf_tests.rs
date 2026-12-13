@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use kition_film_project::{ItemId, ItemKind, MediaRef, Param, ParamValue, TrackKind};
-use kition_film_time::FrameRate;
+use kition_media_time::FrameRate;
 use serde_json::json;
 
 use crate::Session;
@@ -14,8 +14,8 @@ fn setup(name: &str) -> (Session, Vec<ItemId>, ItemId, std::path::PathBuf) {
     let dir = tmp_dir(name);
     let a = dir.join("a.mov");
     let b = dir.join("b.mov");
-    make_movie(&a, kition_film_media::DemoScene::Aurora, 64, 36, 48);
-    make_movie(&b, kition_film_media::DemoScene::Plasma, 64, 36, 48);
+    make_movie(&a, kition_media_source::DemoScene::Aurora, 64, 36, 48);
+    make_movie(&b, kition_media_source::DemoScene::Plasma, 64, 36, 48);
     let (mut s, items, seq) = session_with(&[&a, &b]);
     // trim both clips so handles exist: A plays media 12..36, B 6..30
     let rate = FrameRate::FPS_24;
@@ -127,9 +127,9 @@ fn aaf_separate_aiff_breakout_and_linked() {
     assert_eq!(files.len(), 4);
     for f in &files {
         let b = std::fs::read(f).unwrap();
-        let m = kition_film_mxf::open(&b).unwrap();
+        let m = kition_media_mxf::open(&b).unwrap();
         assert_eq!(m.operational_pattern.name(), "OP-Atom");
-        let t = m.track_of_kind(kition_film_mxf::TrackKind::Sound).unwrap();
+        let t = m.track_of_kind(kition_media_mxf::TrackKind::Sound).unwrap();
         assert_eq!(m.tracks[t].stored_sample_frames(), 48_000);
     }
     let r = s.execute("file.importAaf", json!({"path": path})).unwrap();

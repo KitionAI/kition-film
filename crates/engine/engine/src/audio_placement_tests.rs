@@ -1,8 +1,8 @@
 //! Multi-clip audio placement: `audio_placement_specs` and dynamic audio track allocation.
 
-use kition_film_media::MediaSource;
 use kition_film_project::{AudioChannels, ItemId, TrackKind};
-use kition_film_time::{FrameRate, Tick, TimeRange};
+use kition_media_source::MediaSource;
+use kition_media_time::{FrameRate, Tick, TimeRange};
 
 use serde_json::json;
 
@@ -54,14 +54,14 @@ fn placing_media_with_two_streams_expands_tracks_and_keeps_stream_indices() {
     let mut p = (*s.project).clone();
     let rate = FrameRate::FPS_24;
     let seq = p.new_sequence("Two streams", Default::default(), 1, 1, None);
-    let source = kition_film_media::generators::GeneratorSource::new(kition_film_media::Generator::BarsAndTone, 32, 32, rate, rate.tick_of(24));
+    let source = kition_media_source::generators::GeneratorSource::new(kition_media_source::Generator::BarsAndTone, 32, 32, rate, rate.tick_of(24));
     let mut info = source.info().clone();
     info.audio_streams.push(info.audio_streams[0].clone());
     let item = p.add_item(
         "two streams",
         kition_film_project::Label::Iris,
         kition_film_project::ItemKind::Media(kition_film_project::MediaClip {
-            media: kition_film_project::MediaRef::Generator(kition_film_media::Generator::BarsAndTone),
+            media: kition_film_project::MediaRef::Generator(kition_media_source::Generator::BarsAndTone),
             info,
             interpret: Default::default(),
             mark_in: None,

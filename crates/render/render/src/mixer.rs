@@ -31,7 +31,7 @@
 //! * **Channels.** Buses are 2 channels wide, or 6 (L, R, C, LFE, Ls, Rs) for 5.1 tracks, 5.1
 //!   submixes and a 5.1 Mix (`SequenceSettings::audio_master`). A strip feeding a 5.1 bus pans with
 //!   the 5.1 panner (lanes `pan51.x`, `pan51.y`, `pan51.center` as ratios, `pan51.lfe` in dB;
-//!   [`kition_film_audio_dsp::channels::pan51_matrix`]); a 5.1 strip feeding a stereo bus is folded
+//!   [`kition_media_audio_dsp::channels::pan51_matrix`]); a 5.1 strip feeding a stereo bus is folded
 //!   with the ITU-R BS.775 downmix and then balanced. Sends convert between widths with the same
 //!   BS.775 matrices. [`mix_graph`] returns the Mix's width; [`crate::audio::mix_sequence`] always
 //!   returns stereo.
@@ -44,14 +44,14 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use kition_film_audio_dsp::AudioEffect;
-use kition_film_audio_dsp::channels::{self as chans, Layout, Mixdown, Pan51};
-use kition_film_frame::AudioBuffer;
 use kition_film_project::mixer::{
     LANE_MUTE, LANE_PAN, LANE_PAN51_CENTER, LANE_PAN51_LFE, LANE_PAN51_X, LANE_PAN51_Y, LANE_VOLUME, fx_lane, send_lane,
 };
 use kition_film_project::{AudioChannels, EffectInstance, InputMap, Param, ParamValue, Project, Sequence, Track, TrackId};
-use kition_film_time::Tick;
+use kition_media_audio_dsp::AudioEffect;
+use kition_media_audio_dsp::channels::{self as chans, Layout, Mixdown, Pan51};
+use kition_media_frame::AudioBuffer;
+use kition_media_time::Tick;
 use rayon::prelude::*;
 
 use crate::SourceProvider;
@@ -609,7 +609,7 @@ struct GraphState {
 
 fn build_state(plan: &Plan, sr: u32) -> GraphState {
     let mk = |v: &[Insert], w: usize| -> Vec<Box<dyn AudioEffect>> {
-        v.iter().filter_map(|i| kition_film_audio_dsp::create_effect(i.map.dsp, sr as f32, w)).collect()
+        v.iter().filter_map(|i| kition_media_audio_dsp::create_effect(i.map.dsp, sr as f32, w)).collect()
     };
     let mut strips: Vec<StripState> = plan
         .strips
@@ -975,7 +975,7 @@ pub(crate) fn mix_graph_at(
     let mut bus: Vec<Option<Bus>> = (0..ns).map(|_| None).collect();
     let mut meters: Vec<(TrackId, Vec<f32>)> = Vec::new();
     let mut windows: Vec<(TrackId, Vec<(i64, Vec<f32>)>)> = Vec::new();
-    let range = kition_film_time::TimeRange::from_bounds(Tick::from_units(x0, sr as i64), Tick::from_units(x0 + total as i64, sr as i64));
+    let range = kition_media_time::TimeRange::from_bounds(Tick::from_units(x0, sr as i64), Tick::from_units(x0 + total as i64, sr as i64));
     // tracks: independent, in parallel
     let ntr = plan.strips.iter().take_while(|s| s.kind == Kind::Track).count();
     let (track_states, rest) = st.strips.split_at_mut(ntr);

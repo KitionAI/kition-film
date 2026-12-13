@@ -44,7 +44,7 @@ pub(super) fn source_limits(project: &Project, mut id: ItemId, want: &mut Under)
             }
             ItemKind::Media(media) => {
                 let mut fields = vec!["props.media.info.kind"];
-                if !matches!(media.info.kind, kition_film_media::MediaKind::Still | kition_film_media::MediaKind::Synthetic) {
+                if !matches!(media.info.kind, kition_media_source::MediaKind::Still | kition_media_source::MediaKind::Synthetic) {
                     fields.push("props.media.info.duration");
                 }
                 want.premises.push(leaf(id.0, fields));

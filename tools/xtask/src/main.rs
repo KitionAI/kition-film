@@ -22,21 +22,9 @@ use serde_json::Value;
 /// (crate name without the `kition-film-` prefix, layer).
 const LAYERS: &[(&str, u8)] = &[
     ("testkit", 0),
-    ("time", 0),
     ("geom", 0),
-    ("color", 0),
-    ("mxf", 0),
     ("cfb", 0),
-    ("mpegts", 0),
-    ("mpeg2v", 0),
-    ("ac3", 0),
-    ("prores", 0),
-    ("dnx", 0),
-    ("apv", 0),
-    ("frame", 1),
-    ("media", 1),
     ("project", 1),
-    ("audio-dsp", 1),
     ("text", 1),
     ("edit", 2),
     ("codecs", 2),
@@ -59,13 +47,10 @@ const LAYERS: &[(&str, u8)] = &[
 
 /// L0 crates that are not codecs/containers (no `bitstream`-only restriction). The shared codecs
 /// and containers, and `bitstream`, are kition-sdk's `kition-media-*` crates.
-const L0_FOUNDATION: &[&str] = &["time", "geom", "color", "testkit"];
+const L0_FOUNDATION: &[&str] = &["geom", "testkit"];
 
 /// Allowed same-layer edges (from, to).
 const SAME_LAYER: &[(&str, &str)] = &[
-    ("media", "frame"),
-    ("project", "media"),
-    ("project", "frame"),
     ("export", "render"),
     // `engine` depends on `kdm-model`, its same-layer sibling.
     ("engine", "kdm-model"),
@@ -255,12 +240,15 @@ fn fixtures(only: &[String]) -> Result<(), String> {
     };
     println!("ffmpeg:   {}", ff.display());
     println!("fixtures: {}", kition_film_testkit::fixtures::fixtures_root().display());
+    let root = kition_film_testkit::workspace_root();
+    let sdk = std::env::var_os("KITION_SDK_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-sdk"));
     let (mut made, mut cached, mut skipped) = (0, 0, 0);
     let mut failed = Vec::new();
     for (krate, target) in FIXTURE_GENERATORS.iter().filter(|(c, _)| only.is_empty() || only.iter().any(|o| short(o) == *c)) {
-        let pkg = format!("kition-film-{krate}");
+        let pkg = format!("kition-media-{krate}");
         println!("\n== {pkg} ({target})");
         let mut cmd = Command::new(env!("CARGO"));
+        cmd.current_dir(&sdk).env("KITION_MEDIA_FFMPEG", &ff).env("KITION_MEDIA_FIXTURES_DIR", kition_film_testkit::fixtures::fixtures_root());
         cmd.args(["test", "--release", "-p", &pkg, "--test", target, "--", "--ignored", "--exact", "generate_fixtures", "--nocapture"]);
         cmd.stderr(std::process::Stdio::inherit());
         let out = cmd.output().map_err(|e| e.to_string())?;

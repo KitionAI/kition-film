@@ -37,7 +37,7 @@
 //! its MIT License.
 
 use kition_film_geom::Vec2;
-use kition_film_time::{TICKS_PER_SECOND, Tick};
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 use serde::{Deserialize, Serialize};
 
 use crate::effect::EffectInstance;

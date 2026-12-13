@@ -16,12 +16,12 @@
 use std::collections::{HashMap, HashSet};
 
 use kition_film_geom::Vec2;
-use kition_film_media::{DemoScene, Generator, MediaKind};
 use kition_film_project::{
     BinId, ClipId, EffectInstance, Interpolation, ItemId, ItemKind, Keyframe, Label, Marker, MarkerId, MarkerKind, Param, ParamValue, Project,
     Sequence, TrackItem, TrackKind, Transition, TransitionAlign, TransitionId, effect::find_effect_by_name, find_effect,
 };
-use kition_film_time::{FrameRate, Tick, format_timecode_frames};
+use kition_media_source::{DemoScene, Generator, MediaKind};
+use kition_media_time::{FrameRate, Tick, format_timecode_frames};
 use roxmltree::Node;
 
 use crate::common::{

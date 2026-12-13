@@ -5,7 +5,7 @@ use serde_json::json;
 use crate::Session;
 use kition_film_project::{ItemId, Transcript, Word};
 use kition_film_speech::FixedTranscriber;
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 /// The demo project with a fake transcriber whose transcript fits the first A1 clip's media:
 /// "Hello um world." (Speaker 1), a 1.2 s pause, "Second speaker here." (Speaker 2).

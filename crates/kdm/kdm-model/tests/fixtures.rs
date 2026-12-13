@@ -6,7 +6,7 @@
 
 use kdm_model::file::{decode, encode, open_file, save_file};
 use kition_film_project::{ClipId, ItemId, ItemKind, Project};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)).unwrap()
@@ -57,19 +57,19 @@ fn legacy_audio_field_becomes_primary_stream_and_clip_defaults_to_zero() {
 fn hostile_audio_stream_counts_and_indices_are_repaired_not_rejected() {
     let mut p = decode(&fixture("edit.kfilm")).unwrap().project;
     let seq = ItemId(21);
-    for bad in [kition_film_media::MAX_AUDIO_STREAMS, usize::MAX] {
+    for bad in [kition_media_source::MAX_AUDIO_STREAMS, usize::MAX] {
         p.sequence_mut(seq).unwrap().audio_tracks[0].items[0].audio_stream = bad;
         let loaded = decode(&encode(&p)).unwrap().project;
         assert_eq!(loaded.sequence(seq).unwrap().audio_tracks[0].items[0].audio_stream, 0);
     }
-    p.sequence_mut(seq).unwrap().audio_tracks[0].items[0].audio_stream = kition_film_media::MAX_AUDIO_STREAMS - 1;
+    p.sequence_mut(seq).unwrap().audio_tracks[0].items[0].audio_stream = kition_media_source::MAX_AUDIO_STREAMS - 1;
     let loaded = decode(&encode(&p)).unwrap().project;
-    assert_eq!(loaded.sequence(seq).unwrap().audio_tracks[0].items[0].audio_stream, kition_film_media::MAX_AUDIO_STREAMS - 1, "in range: kept");
+    assert_eq!(loaded.sequence(seq).unwrap().audio_tracks[0].items[0].audio_stream, kition_media_source::MAX_AUDIO_STREAMS - 1, "in range: kept");
     let media = p.item_mut(ItemId(5)).unwrap().as_media_mut().unwrap();
     let stream = media.info.audio_streams[0].clone();
-    media.info.audio_streams.resize(kition_film_media::MAX_AUDIO_STREAMS + 1, stream);
+    media.info.audio_streams.resize(kition_media_source::MAX_AUDIO_STREAMS + 1, stream);
     let loaded = decode(&encode(&p)).unwrap().project;
-    assert_eq!(loaded.item(ItemId(5)).unwrap().as_media().unwrap().info.audio_streams.len(), kition_film_media::MAX_AUDIO_STREAMS);
+    assert_eq!(loaded.item(ItemId(5)).unwrap().as_media().unwrap().info.audio_streams.len(), kition_media_source::MAX_AUDIO_STREAMS);
 }
 
 /// Build a project with `n` clips (half video, half linked audio) on 4+4 tracks.

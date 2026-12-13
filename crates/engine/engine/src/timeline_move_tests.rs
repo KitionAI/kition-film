@@ -2,7 +2,7 @@
 //! sequence start, and hostile times are refused.
 
 use kition_film_project::{ClipId, TrackId, TrackItem};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde_json::json;
 
 use crate::{EngineError, Session};
@@ -227,7 +227,7 @@ fn hostile_times_are_refused_or_clamped_never_a_panic() {
 fn a_move_that_lands_on_another_clip_reports_what_it_cut() {
     let mut s = demo();
     let (_, _, a_track, a1) = pair_in_an_empty_sequence(&mut s, 0.0);
-    let later = a1.end().0 as f64 / kition_film_time::TICKS_PER_SECOND as f64 + 2.0;
+    let later = a1.end().0 as f64 / kition_media_time::TICKS_PER_SECOND as f64 + 2.0;
     let item = a1.item.0;
     s.execute("timeline.place", json!({"item": item, "time": {"seconds": later}})).unwrap();
     let a2 = s.active_sequence().unwrap().track(a_track).unwrap().items[1].clone();

@@ -1,6 +1,6 @@
 # kition-film-scopes
 
-Video scope maths for the Scopes panel (layer L3; depends only on `kition-film-color` and
+Video scope maths for the Scopes panel (layer L3; depends only on `kition-media-color` and
 `serde`; no UI, builds for wasm32). `scope.read` (`crates/engine/engine/src/scopes.rs`) returns
 what this crate computes as numbers for agents.
 

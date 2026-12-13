@@ -4,10 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{DemoScene, Generator, MediaSource};
 use kition_film_project::{ItemId, ItemKind, Label, MediaClip, MediaRef, Project, SequenceSettings, TrackKind};
-use kition_film_time::{FrameRate, Tick, TimeRange};
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{DemoScene, Generator, MediaSource};
+use kition_media_time::{FrameRate, Tick, TimeRange};
 use serde_json::json;
 
 use crate::Session;
@@ -52,7 +52,7 @@ pub fn make_movie(path: &Path, scene: DemoScene, w: u32, h: u32, frames: i64) {
     let fmt = if path.extension().is_some_and(|e| e == "mp4") { kition_film_export::Format::H264 } else { kition_film_export::Format::ProRes };
     let settings =
         kition_film_export::ExportSettings { format: fmt, path: path.to_string_lossy().into_owned(), bitrate: 4_000_000, ..Default::default() };
-    let shared: kition_film_media::SharedSource = Arc::new(src);
+    let shared: kition_media_source::SharedSource = Arc::new(src);
     let provider = move |id: ItemId| (id == item).then(|| shared.clone());
     kition_film_export::export(&Arc::new(p), seq, &settings, &provider, &Default::default()).unwrap();
 }

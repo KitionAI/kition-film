@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use kition_film_project::{Project, SequenceSettings, TrackKind, TransitionAlign, TransitionId, find_effect};
-use kition_film_time::{FrameRate, Tick, TimeRange};
+use kition_media_time::{FrameRate, Tick, TimeRange};
 
 use super::ids::{self, cls, ddef, def, path, pid};
 use super::store::{self, Obj, Value};
@@ -12,11 +12,11 @@ use super::*;
 
 fn project() -> (Project, ItemId) {
     let mut p = Project::new("t");
-    let info = kition_film_media::MediaInfo {
+    let info = kition_media_source::MediaInfo {
         name: "a.mov".into(),
-        kind: kition_film_media::MediaKind::Movie,
+        kind: kition_media_source::MediaKind::Movie,
         duration: FrameRate::FPS_24.tick_of(2400),
-        video: Some(kition_film_media::VideoStreamInfo {
+        video: Some(kition_media_source::VideoStreamInfo {
             width: 1280,
             height: 720,
             frame_rate: FrameRate::FPS_24,
@@ -28,7 +28,12 @@ fn project() -> (Project, ItemId) {
             bitrate: None,
             hdr: None,
         }),
-        audio_streams: vec![kition_film_media::AudioStreamInfo { sample_rate: 48_000, channels: 2, codec: String::new(), bits_per_sample: Some(24) }],
+        audio_streams: vec![kition_media_source::AudioStreamInfo {
+            sample_rate: 48_000,
+            channels: 2,
+            codec: String::new(),
+            bits_per_sample: Some(24),
+        }],
         container: String::new(),
         start_timecode: Some(86_400),
         file_size: None,

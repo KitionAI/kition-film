@@ -62,7 +62,7 @@ pub fn validate(mut project: Project) -> Result<Project, ContainerError> {
 /// the load would lose the whole project over one bad index). A media item keeps its first
 /// `MAX_AUDIO_STREAMS` streams; a clip pointing past that plays stream 0.
 pub fn repair_audio_streams(project: &mut Project) {
-    let max = kition_film_media::MAX_AUDIO_STREAMS;
+    let max = kition_media_source::MAX_AUDIO_STREAMS;
     for item in project.items.values_mut() {
         let name = item.name.clone();
         match &mut item.kind {
@@ -104,7 +104,7 @@ mod tests {
     #[test]
     fn structural_rule_breaks_still_open() {
         use kition_film_project::{ItemKind, SequenceSettings, TrackKind};
-        use kition_film_time::{FrameRate, Tick, TimeRange};
+        use kition_media_time::{FrameRate, Tick, TimeRange};
         let mut p = Project::new("Legacy");
         let rate = FrameRate::FPS_24;
         let layer = p.add_item(

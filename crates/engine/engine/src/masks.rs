@@ -13,7 +13,7 @@
 
 use kition_film_geom::{Affine, Vec2};
 use kition_film_project::{ClipId, EffectInstance, Mask, MaskMode, MaskPath, MaskVertex, ParamValue, TrackKind, TrackMethod};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
@@ -676,7 +676,7 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
         use std::sync::atomic::Ordering;
         let t0 = web_time::Instant::now();
         let gray = |t: Tick| -> Option<(kition_film_render::track::Prepared, f64)> {
-            let f = src.video_frame(kition_film_media::FrameRequest { time: t, scale }).ok()?;
+            let f = src.video_frame(kition_media_source::FrameRequest { time: t, scale }).ok()?;
             let g = kition_film_render::track::Gray::from_rgba8(f.width as usize, f.height as usize, &f.to_rgba8());
             Some((kition_film_render::track::Prepared::new(g), f.width as f64 / size.0.max(1) as f64))
         };

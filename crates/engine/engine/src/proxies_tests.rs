@@ -2,8 +2,8 @@
 //! resolution (scale-aware effects and Motion), attach checks, export ignores proxies, toggling
 //! doesn't dirty the project, ingest copies on import.
 
-use kition_film_media::DemoScene;
 use kition_film_project::{ParamValue, find_effect};
+use kition_media_source::DemoScene;
 use serde_json::json;
 
 use crate::Session;
@@ -223,10 +223,10 @@ fn proxy_playback_perf_4k() {
     let measure = |s: &mut Session| {
         let rate = s.sequence_rate();
         let src = s.source(items[0]).unwrap();
-        let _ = src.video_frame(kition_film_media::FrameRequest { time: rate.tick_of(0), scale: 0.5 });
+        let _ = src.video_frame(kition_media_source::FrameRequest { time: rate.tick_of(0), scale: 0.5 });
         let t0 = std::time::Instant::now();
         for f in 1..n {
-            let _ = src.video_frame(kition_film_media::FrameRequest { time: rate.tick_of(f), scale: 0.5 }).unwrap();
+            let _ = src.video_frame(kition_media_source::FrameRequest { time: rate.tick_of(f), scale: 0.5 }).unwrap();
         }
         let decode = t0.elapsed().as_secs_f64() * 1000.0 / (n - 1) as f64;
         let mut comp = [0.0; 2];

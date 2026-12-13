@@ -92,7 +92,7 @@ pub fn encode(image: &Image, format: StillFormat, depth: u8) -> Result<Vec<u8>> 
         let [r, g, b, a] = *pixel;
         let a = if a.is_finite() { a.clamp(0.0, 1.0) } else { 0.0 };
         let encode_channel = |v: f32| {
-            let v = if a > 0.0 && v.is_finite() { kition_film_color::linear_to_srgb(v / a).clamp(0.0, 1.0) } else { 0.0 };
+            let v = if a > 0.0 && v.is_finite() { kition_media_color::linear_to_srgb(v / a).clamp(0.0, 1.0) } else { 0.0 };
             (v * 65535.0 + 0.5) as u16
         };
         for v in [encode_channel(r), encode_channel(g), encode_channel(b), (a * 65535.0 + 0.5) as u16] {

@@ -109,7 +109,7 @@ fn source_bounds(session: &Session, mut id: ItemId) -> Vec<Premise> {
             }
             ItemKind::Media(media) => {
                 let mut fields = vec!["props.media.info.kind"];
-                if !matches!(media.info.kind, kition_film_media::MediaKind::Still | kition_film_media::MediaKind::Synthetic) {
+                if !matches!(media.info.kind, kition_media_source::MediaKind::Still | kition_media_source::MediaKind::Synthetic) {
                     fields.push("props.media.info.duration");
                 }
                 out.push(Premise::content(id.0, &fields));
@@ -487,7 +487,7 @@ impl Session {
                     ];
                     let positions = if sequence.mark_out.is_none() { vec!["sequence.duration".to_owned()] } else { Vec::new() };
                     if command == "sequence.extract" {
-                        let start = sequence.mark_in.unwrap_or(kition_film_time::Tick::ZERO);
+                        let start = sequence.mark_in.unwrap_or(kition_media_time::Tick::ZERO);
                         let end =
                             sequence.mark_out.map(|out| out + sequence.settings.frame_rate.frame_duration()).unwrap_or_else(|| sequence.duration());
                         for track in &sequence.caption_tracks {
@@ -902,7 +902,7 @@ impl Session {
                         out.push(Premise { id: item, fields: Some(fields), positions: Some(Vec::new()) });
                     } else if command == "caption.add" || command == "caption.trim" || command == "caption.setTimes" || command == "caption.move" {
                         let mut fields = Vec::new();
-                        if command != "caption.move" || params.get("delta").is_none_or(kition_film_time::Tick::is_frame_count) {
+                        if command != "caption.move" || params.get("delta").is_none_or(kition_media_time::Tick::is_frame_count) {
                             fields.push("sequence.settings.settings.frameRate".to_owned());
                         }
                         let track = crate::captions::track_param(self, params);
@@ -1005,7 +1005,7 @@ impl Session {
             && crate::commands::find(command).is_some_and(|spec| {
                 crate::commands::tick_keys(spec.params).iter().any(|key| {
                     (!crate::commands::OWN_FRAME_RATE.contains(&(command, key.as_str()))
-                        && params.get(key).is_some_and(kition_film_time::Tick::is_frame_count))
+                        && params.get(key).is_some_and(kition_media_time::Tick::is_frame_count))
                         || crate::commands::seconds_on_frames(command, key, params).is_some()
                 })
             })

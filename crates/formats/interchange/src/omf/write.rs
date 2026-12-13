@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 use super::bento;
 use crate::comp::{CItem, CKind, Document, Gain, Source, ticks_to_units};

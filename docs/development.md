@@ -4,7 +4,7 @@
 
 | Path | Contents |
 |---|---|
-| `crates/` | The engine, in groups: `media/` (time base, frames, media sources, the container and codec crates, and `codecs`, which joins them), `engine/` (`project`, `edit`, `engine`, `audio-dsp`, `captions`, `speech`, `scopes`), `render/` (the compositor, effects, transitions and audio mix), `formats/` (`format`, the `.kfilm` file; `export`, `interchange`, `cfb`), `support/` (`geom`, `color`, `text`, `testkit`) and `kdm/` (`kdm-model`) |
+| `crates/` | The engine, in groups: `media/` (SDK decoder integration tests), `engine/` (`project`, `edit`, `engine`, `captions`, `speech`, `scopes`), `render/` (the compositor, effects, transitions and audio mix), `formats/` (`format`, the `.kfilm` file; `export`, `interchange`, `cfb`), `support/` (`geom`, `text`, `testkit`) and `kdm/` (`kdm-model`) |
 | `bindings/` | `wasm`: `kition-film-kit`, the engine behind the Kition SDK's `KitDocument`, compiled to WebAssembly for the editor; `headless`: `kition-film`, the headless executable that Kition's agent drives |
 | `web/` | The editor (React, on `@kition/sdk/editor`); a host shows it in an iframe, and `web/dev.html` is a host for development |
 | `kit.json` | The kit manifest |
@@ -15,7 +15,7 @@
 | `assets/` | The bundled Latin fonts (`assets/fonts/`) and the README's pictures (`assets/readme/`), each with its `.attribution` sidecar |
 | `tools/` | `tools/xtask`: `cargo xtask layers`, `assets`, `wasm`, `fixtures`, `ci` and `ai` |
 
-Crates are named `kition-film-<dir>` (`crates/media/time` is `kition-film-time`); the exception is
+Crates are named `kition-film-<dir>` (`crates/engine/project` is `kition-film-project`); the exception is
 `crates/kdm/kdm-model`, which is `kdm-model`. Layers and what each crate does are in
 [architecture.md](architecture.md) §1.
 
@@ -44,8 +44,8 @@ runs clippy, `cargo test --workspace`, `cargo xtask ci` and every `test:*` scrip
 change is done when the CI run of its commit is green and the commit is on `origin/main` (Kition's
 `scripts/kit-ci.sh` `push`, `wait`, `land`).
 
-The Rust engine pins its SDK dependencies in `Cargo.toml`. The shared `kition-media-*` codecs and
-containers use a separate revision of the same repository.
+The Rust engine pins its SDK dependencies in `Cargo.toml`. The `kition-media-*` crates in
+the SDK’s `crates/media/` directory share that revision.
 
 Dev builds compile dependencies at `opt-level = 2` and workspace crates at `opt-level = 1` (the
 codec crates listed in `Cargo.toml` at 3). For codec speed, use `--release`.
@@ -181,7 +181,7 @@ it is empty; when you touch fonts, run the gates both with and without it.
 3. Add a test in `crates/render/render/src/tests.rs`. This repository has no GPU compositor: every
    effect runs on the CPU.
 
-Audio effects implement `AudioEffect` in `crates/engine/audio-dsp` and register in its `effects()`
+Audio effects implement `AudioEffect` in `kition-media-audio-dsp` and register in its `effects()`
 registry. Then add an `audio(…)` definition in `effect.rs` and a `Mapping` from project parameters
 to DSP parameters in `crates/render/render/src/audio_fx.rs`. The DSP must give the same output however the
 stream is cut into blocks (there are tests for this).
@@ -207,20 +207,18 @@ stream is cut into blocks (there are tests for this).
    published container specs). Never copy GPL/LGPL code, and follow
    [Other vendors' products and code](#other-vendors-products-and-code) on reading other
    implementations. Name the spec edition in the crate README.
-2. Create `crates/media/<name>` as an L0 crate that depends only on `kition-media-bitstream` (plus
-   `thiserror` and optional `rayon` behind a `threads` feature). Add `[lints] workspace = true`, add
-   it to `[workspace.dependencies]`, and add it to `LAYERS` in `tools/xtask/src/main.rs`. It must build
-   for wasm32.
+2. Add `kition-media-<name>` under `crates/media/<name>` in Kition SDK. Use the shared
+   bitstream tools there. Check the decoder on wasm32 as well as native targets.
 3. Test it against ffmpeg as an oracle (see [testing/README.md](testing/README.md)):
    - generate fixtures with ffmpeg on first use into `target/fixtures/<crate>/`;
    - skip with a message when ffmpeg is missing;
    - never commit media.
 4. Wire it in:
-   - decoders: a `VideoDecoderFactory` in `crates/media/codecs` (`video.rs`, default list in `lib.rs`);
+   - decoders: a `VideoDecoderFactory` in the SDK’s `crates/media/codecs` (`video.rs`, default list in `lib.rs`);
    - containers: an `Opener` in `codecs::openers()`;
    - encoders: an `export::VideoEncoder` / audio encoder plus a `Format` in `crates/formats/export`.
 5. Write the README: features, API, test matrix, accuracy and speed numbers, limitations. Use
-   `crates/media/prores/README.md` as the model.
+   the SDK’s `crates/media/prores/README.md` as the model.
 
 ### An editor panel or widget
 
@@ -276,7 +274,7 @@ reproduce an image (for example, point lists traced from someone else's icon).
 6. **When in doubt, leave it out**, and draw or generate it yourself. Third-party marks (Adobe,
    GitHub and other logos) stay out: draw a generic icon instead.
 
-In this kit the code-drawn assets are the procedural demo footage in `crates/media/media` and the
+In this kit the code-drawn assets are the procedural demo footage in `kition-media-source` and the
 procedural looks in `crates/render/render`.
 
 **Fonts live in [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts), not here.** Don't

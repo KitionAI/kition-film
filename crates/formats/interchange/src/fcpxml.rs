@@ -17,12 +17,12 @@
 use std::collections::HashMap;
 
 use kition_film_geom::Vec2;
-use kition_film_media::MediaKind;
 use kition_film_project::{
     BinId, ItemId, ItemKind, Keyframe, Label, Marker, MarkerId, MarkerKind, Param, ParamValue, Project, Sequence, TrackItem, TrackKind, Transition,
     TransitionAlign, TransitionId, effect::find_effect_by_name,
 };
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick};
+use kition_media_source::MediaKind;
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use roxmltree::Node;
 
 use crate::common::{

@@ -3,11 +3,11 @@
 //! some of these; a function unused by one binary is still used by another.
 #![allow(dead_code)]
 
-use kition_film_media::{DemoScene, Generator, MediaSource, generators::GeneratorSource};
 use kition_film_project::{ItemId, Label, MediaClip, Project, SequenceSettings, TrackKind};
-use kition_film_time::{FrameRate, TimeRange};
 use kition_kit::kdm::{ActorId, DocId, Origin, Replica};
 use kition_kit::session::{KitModel, KitSession, MemoryBlobs};
+use kition_media_source::{DemoScene, Generator, MediaSource, generators::GeneratorSource};
+use kition_media_time::{FrameRate, TimeRange};
 
 pub type Session = KitSession<kdm_model::FilmModel>;
 
@@ -55,10 +55,10 @@ pub fn demo_project() -> (Project, ItemId, ItemId) {
 }
 
 /// Appends a clip of `media` to the sequence's first video track, `duration` long, at `start`.
-pub fn add_clip(project: &mut Project, sequence: ItemId, media: ItemId, start: kition_film_time::Tick, duration: kition_film_time::Tick) -> u64 {
+pub fn add_clip(project: &mut Project, sequence: ItemId, media: ItemId, start: kition_media_time::Tick, duration: kition_media_time::Tick) -> u64 {
     let rate = project.sequence(sequence).map(|s| s.settings.frame_rate).unwrap_or(FrameRate::FPS_24);
     let clip =
-        project.make_track_item(media, TrackKind::Video, start, TimeRange::new(kition_film_time::Tick::ZERO, duration), rate).unwrap_or_else(|| {
+        project.make_track_item(media, TrackKind::Video, start, TimeRange::new(kition_media_time::Tick::ZERO, duration), rate).unwrap_or_else(|| {
             panic!("make_track_item");
         });
     let id = clip.id.0;

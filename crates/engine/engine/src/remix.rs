@@ -1,5 +1,5 @@
 //! Clip ▸ Remix: retime a music clip to a target duration by cutting it at musically similar beat
-//! boundaries (analysis and planning in [`kition_film_audio_dsp::remix`], playback
+//! boundaries (analysis and planning in [`kition_media_audio_dsp::remix`], playback
 //! in [`kition_film_render::remix`]).
 //!
 //! | command | menu | what it does |
@@ -21,17 +21,17 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use kition_film_audio_dsp::remix::{self as dsp, Analysis, Params};
 use kition_film_project::{ClipId, ItemId, TrackKind};
 use kition_film_render::remix::{Remix, TickPiece};
-use kition_film_time::Tick;
+use kition_media_audio_dsp::remix::{self as dsp, Analysis, Params};
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, bad, f64_p, has_seq, u64_p};
 use crate::{EngineError, Result, Session};
 
 type Key = (i64, i64, u32);
-type CachedAnalysis = (Weak<dyn kition_film_media::MediaSource>, Key, Arc<Analysis>);
+type CachedAnalysis = (Weak<dyn kition_media_source::MediaSource>, Key, Arc<Analysis>);
 
 fn cache() -> &'static Mutex<Vec<CachedAnalysis>> {
     static C: OnceLock<Mutex<Vec<CachedAnalysis>>> = OnceLock::new();
@@ -94,7 +94,7 @@ fn duration_p(s: &Session, p: &Value) -> Option<Tick> {
     }
     if let Some(tc) = p.get("timecode").and_then(Value::as_str) {
         let df = s.active_sequence().map(|q| q.settings.drop_frame).unwrap_or(false);
-        return kition_film_time::parse_timecode(tc, rate, df, 0).ok().map(|f| rate.tick_of(f));
+        return kition_media_time::parse_timecode(tc, rate, df, 0).ok().map(|f| rate.tick_of(f));
     }
     None
 }

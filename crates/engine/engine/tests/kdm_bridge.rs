@@ -82,7 +82,7 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
         }),
         ("sequence.addEditAllTracks (split)", |s| {
             let item = s.active_sequence().unwrap().find_item(first_video_clip(s)).unwrap().1.clone();
-            s.set_playhead(kition_film_time::Tick(item.start.0 + item.duration.0 / 2));
+            s.set_playhead(kition_media_time::Tick(item.start.0 + item.duration.0 / 2));
             s.execute("sequence.addEditAllTracks", json!({})).unwrap();
         }),
         ("timeline.move", |s| {

@@ -3,8 +3,8 @@
 use super::{attributes_replace_compare::operands, sync_compare::normalized};
 use kition_film_engine::project::{ClipId, ItemId, Project, TrackItem};
 use kition_film_kit::FilmDocument;
-use kition_film_time::Tick;
 use kition_kit::{Covers, KitDocument, Premise, Under};
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 

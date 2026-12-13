@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use kition_film_project::{ClipId, ItemId};
-use kition_film_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 
 use crate::{EngineError, Result, Session, Targeting};

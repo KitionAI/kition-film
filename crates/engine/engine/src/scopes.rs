@@ -4,7 +4,7 @@
 //! bins, and the densest vectorscope spots with their angle and saturation.
 
 use kition_film_scopes::{self as scopes, ColorSpace, ParadeType, Params, ScopeKind, Signal, WaveformType, summary};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, bad, bool_p, has_seq, str_p, time_p, u64_p};

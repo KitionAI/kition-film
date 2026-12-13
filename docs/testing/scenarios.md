@@ -153,7 +153,7 @@ Browser scenario IDs are stable and appear in test titles, logs and the JUnit re
 ```sh
 pnpm --dir web exec playwright test --project=webkit --grep '^F33 '
 cargo test --locked -p kition-film-kit --test editing_scenarios
-cargo test --locked -p kition-film-time --test extremes
+cargo test --manifest-path ../kition-sdk/Cargo.toml --locked -p kition-media-time --test extremes
 pnpm --dir web exec playwright show-report
 ```
 

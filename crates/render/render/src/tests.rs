@@ -1,8 +1,8 @@
 use super::*;
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{DemoScene, Generator, MediaSource};
 use kition_film_project::{Label, MediaClip, MediaRef, SequenceSettings, TrackKind};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{DemoScene, Generator, MediaSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
 
 fn setup() -> (Project, ItemId, ItemId, ItemId, SourceMap) {
     let mut p = Project::new("r");
@@ -349,28 +349,28 @@ fn offline_slate_is_deterministic_and_marked() {
 struct YuvSource(GeneratorSource);
 
 impl MediaSource for YuvSource {
-    fn info(&self) -> &kition_film_media::MediaInfo {
+    fn info(&self) -> &kition_media_source::MediaInfo {
         self.0.info()
     }
-    fn video_frame(&self, _req: FrameRequest) -> kition_film_media::Result<Arc<kition_film_frame::VideoFrame>> {
+    fn video_frame(&self, _req: FrameRequest) -> kition_media_source::Result<Arc<kition_media_frame::VideoFrame>> {
         let (w, h) = (320usize, 180usize);
         let y = (0..w * h).map(|i| (16 + (i % w) * 200 / w + (i / w) * 20 / h) as u8).collect();
         let u = (0..w * h / 4).map(|i| (90 + (i % (w / 2)) * 60 / (w / 2)) as u8).collect();
         let v = (0..w * h / 4).map(|i| (100 + (i / (w / 2)) * 50 / (h / 2)) as u8).collect();
-        Ok(Arc::new(kition_film_frame::VideoFrame {
+        Ok(Arc::new(kition_media_frame::VideoFrame {
             width: w as u32,
             height: h as u32,
-            data: kition_film_frame::PixelData::Yuv8 {
+            data: kition_media_frame::PixelData::Yuv8 {
                 planes: [Arc::new(y), Arc::new(u), Arc::new(v)],
-                chroma: kition_film_frame::Chroma::C420,
+                chroma: kition_media_frame::Chroma::C420,
                 alpha: None,
             },
-            color: kition_film_color::ColorInfo::REC709,
+            color: kition_media_color::ColorInfo::REC709,
             par: (1, 1),
             pts: Tick::ZERO,
         }))
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<kition_film_frame::AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<kition_media_frame::AudioBuffer> {
         self.0.audio(start, frames, sample_rate)
     }
 }
@@ -385,11 +385,11 @@ fn draft_reduced_resolution_plans_carry_decimated_yuv() {
     for draft in [false, true] {
         for (scale, small_w) in [(1.0f32, 320u32), (0.5, 160), (0.25, 80)] {
             let opts = RenderOptions { scale, ..Default::default() };
-            let plan = kition_film_media::cancel::with_draft(draft, || plan::plan_frame(&p, seq, t, opts, &map));
+            let plan = kition_media_source::cancel::with_draft(draft, || plan::plan_frame(&p, seq, t, opts, &map));
             let plan::FramePlan::Layers { layers, .. } = &plan else { panic!("GPU-drawable") };
             // exact playback hands over the decoded picture; draft playback planes at the drawn size
             assert_eq!(layers[0].frame.width, if draft { small_w } else { 320 }, "scale {scale}, draft {draft}");
-            assert!(matches!(layers[0].frame.data, kition_film_frame::PixelData::Yuv8 { .. }));
+            assert!(matches!(layers[0].frame.data, kition_media_frame::PixelData::Yuv8 { .. }));
             let got = plan::execute_cpu(&plan);
             let reference = render_sequence(&p, seq, t, opts, &map);
             assert_eq!((got.w, got.h), (reference.w, reference.h));
@@ -428,16 +428,16 @@ struct NearestUnitSource {
 }
 
 impl MediaSource for NearestUnitSource {
-    fn info(&self) -> &kition_film_media::MediaInfo {
+    fn info(&self) -> &kition_media_source::MediaInfo {
         self.inner.info()
     }
-    fn video_frame(&self, req: FrameRequest) -> kition_film_media::Result<Arc<kition_film_frame::VideoFrame>> {
+    fn video_frame(&self, req: FrameRequest) -> kition_media_source::Result<Arc<kition_media_frame::VideoFrame>> {
         // 12288 units a second: 512 a frame at 24 fps
         let units = req.time.to_rational_round(1, 12_288);
         self.asked.lock().unwrap().push(units.div_euclid(512));
         self.inner.video_frame(req)
     }
-    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<kition_film_frame::AudioBuffer> {
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<kition_media_frame::AudioBuffer> {
         self.inner.audio(start, frames, sample_rate)
     }
 }

@@ -6,7 +6,7 @@ mod support;
 
 use kition_film_interchange::{ExportOptions, Format, Report, export, import};
 use kition_film_project::{ItemId, ItemKind, Label, ParamValue, Project, TrackKind, find_effect};
-use kition_film_time::FrameRate;
+use kition_media_time::FrameRate;
 use support::*;
 
 const RATE: FrameRate = FrameRate::FPS_24;

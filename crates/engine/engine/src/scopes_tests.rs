@@ -29,7 +29,7 @@ fn scopes_read_reports_exact_levels_of_a_colour_matte() {
     }
     assert_eq!(r["parade"]["traces"]["G"].as_array().unwrap().len(), 4);
     // the vectorscope: one spot at the matte's chroma
-    let [_, cb, cr] = kition_film_color::rgb_to_ycbcr(200.0 / 255.0, 100.0 / 255.0, 50.0 / 255.0, kition_film_color::Matrix::Bt709);
+    let [_, cb, cr] = kition_media_color::rgb_to_ycbcr(200.0 / 255.0, 100.0 / 255.0, 50.0 / 255.0, kition_media_color::Matrix::Bt709);
     let pk = &r["vectorscopeYuv"]["peaks"][0];
     assert_eq!(pk["share"], json!(1.0));
     assert!((pk["cb"].as_f64().unwrap() - cb as f64 * 100.0).abs() < 0.3 && (pk["cr"].as_f64().unwrap() - cr as f64 * 100.0).abs() < 0.3, "{pk}");
@@ -56,7 +56,7 @@ fn scopes_read_finds_the_colour_bar_targets() {
     let peaks = r["vectorscopeYuv"]["peaks"].as_array().unwrap();
     let cells: Vec<(u64, u64)> = peaks.iter().take(7).map(|p| (p["x"].as_u64().unwrap(), p["y"].as_u64().unwrap())).collect();
     let p = kition_film_scopes::Params::default();
-    for t in kition_film_scopes::targets(kition_film_color::Matrix::Bt709, 191.0 / 255.0) {
+    for t in kition_film_scopes::targets(kition_media_color::Matrix::Bt709, 191.0 / 255.0) {
         let (x, y) = kition_film_scopes::cell_of(t.cb, t.cr, p.vector_size, kition_film_scopes::VECTOR_EXTENT).unwrap();
         assert!(cells.contains(&(x as u64, y as u64)), "{} target ({x}, {y}) not among {cells:?}", t.name);
     }

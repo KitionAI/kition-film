@@ -4,7 +4,7 @@ mod support;
 
 use kition_film_interchange::{ExportOptions, Format, ImportOptions, ReelMode, detect, export, export_edl_per_track, import, import_with};
 use kition_film_project::{ItemKind, MediaRef, TrackKind, TransitionAlign};
-use kition_film_time::{FrameRate, Tick, fields_to_frames};
+use kition_media_time::{FrameRate, Tick, fields_to_frames};
 use proptest::prelude::*;
 use support::*;
 

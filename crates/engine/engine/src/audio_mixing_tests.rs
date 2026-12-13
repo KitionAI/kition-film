@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use kition_film_audio_dsp::LoudnessMeter;
 use kition_film_project::{AudioType, ClipId, TrackItem};
-use kition_film_time::Tick;
+use kition_media_audio_dsp::LoudnessMeter;
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 use super::*;
@@ -274,7 +274,7 @@ fn auto_match_measures_a_mono_clip_as_one_channel() {
     let sig = speech(12.0, 0.3, |t| (t % 3.0) < 2.2);
     let (mut s, c) = session_with(&[(sig.clone(), 0.0)]);
     let stereo = c[0];
-    let mono_wav: Arc<[u8]> = kition_film_media::wav::write_wav16(&sig, 1, SR).into();
+    let mono_wav: Arc<[u8]> = kition_media_source::wav::write_wav16(&sig, 1, SR).into();
     let mono_item = crate::commands::import_bytes(&mut s, "/mono.wav", mono_wav, None).unwrap();
     let r = s.execute("timeline.place", json!({"item": mono_item.0, "audioTrack": "A2", "time": {"seconds": 0.0}})).unwrap();
     let mono = ClipId(r["clips"][0].as_u64().unwrap());
@@ -316,7 +316,7 @@ fn ducking_generates_volume_keyframes_under_dialogue() {
     let r = s.execute("audioMixing.generateDucking", json!({"clips": [c[1].0]})).unwrap();
     let kf = r["clips"][0]["keyframes"].as_array().unwrap();
     let got: Vec<(f64, f64)> =
-        kf.iter().map(|k| (k["time"].as_i64().unwrap() as f64 / kition_film_time::TICKS_PER_SECOND as f64, k["level"].as_f64().unwrap())).collect();
+        kf.iter().map(|k| (k["time"].as_i64().unwrap() as f64 / kition_media_time::TICKS_PER_SECOND as f64, k["level"].as_f64().unwrap())).collect();
     println!("ducking keyframes: {got:?}");
     let want = [(1.2, 0.0), (2.0, -15.0), (4.0, -15.0), (4.8, 0.0), (5.2, 0.0), (6.0, -15.0), (7.5, -15.0), (8.3, 0.0)];
     assert_eq!(got.len(), want.len(), "{got:?}");
@@ -474,7 +474,7 @@ fn rendered_mix_is_identical_however_requests_are_cut_and_matches_export() {
     let path = dir.join("es.wav");
     s.execute("file.export", json!({"path": path.to_string_lossy(), "format": "wav", "wait": true})).unwrap();
     let bytes: Arc<[u8]> = std::fs::read(&path).unwrap().into();
-    let src = kition_film_media::open_bytes("es.wav", bytes, &[]).unwrap();
+    let src = kition_media_source::open_bytes("es.wav", bytes, &[]).unwrap();
     let back = src.audio(0, n, SR).unwrap();
     let d = (0..n).map(|i| (back.channels[0][i] - whole[0][i]).abs().max((back.channels[1][i] - whole[1][i]).abs())).fold(0.0f32, f32::max);
     println!("export vs render: max diff {d:e}");

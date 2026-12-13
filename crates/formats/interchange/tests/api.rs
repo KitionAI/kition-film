@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use kition_film_interchange::{ExportOptions, Format, detect, export, import, merge_into, rebase_source_timecode};
 use kition_film_project::{ItemKind, Project, TrackKind, TransitionAlign};
-use kition_film_time::FrameRate;
+use kition_media_time::FrameRate;
 use support::*;
 
 #[test]

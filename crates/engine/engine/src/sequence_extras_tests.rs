@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use kition_film_project::{ItemKind, MarkerKind, Transcript, Word};
 use kition_film_speech::FixedTranscriber;
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use serde_json::json;
 
 use crate::Session;

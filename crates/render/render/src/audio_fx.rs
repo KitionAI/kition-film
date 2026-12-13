@@ -1,4 +1,4 @@
-//! Clip audio effects: project effect instances → `kition-film-audio-dsp` processors.
+//! Clip audio effects: project effect instances → `kition-media-audio-dsp` processors.
 //!
 //! The mixer is pull-based (any sample range, any order), but most audio effects are stateful
 //! (filters, dynamics, delay/reverb tails). A small cache keeps processed effect chains per clip
@@ -10,9 +10,9 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use kition_film_audio_dsp::AudioEffect;
 use kition_film_project::{EffectInstance, TrackItem};
-use kition_film_time::Tick;
+use kition_media_audio_dsp::AudioEffect;
+use kition_media_time::Tick;
 
 /// How a project effect maps onto a DSP effect.
 pub(crate) struct Mapping {
@@ -281,14 +281,14 @@ fn direct(d: &mut dyn AudioEffect, e: &EffectInstance, t: Tick) {
 /// effect editors: [`AudioEffect::response_db`] / [`AudioEffect::transfer_db`]).
 pub fn configured(e: &EffectInstance, t: Tick, sample_rate: u32) -> Option<Box<dyn AudioEffect>> {
     let m = mapping(&e.effect)?;
-    let mut d = kition_film_audio_dsp::create_effect(m.dsp, sample_rate as f32, 2)?;
+    let mut d = kition_media_audio_dsp::create_effect(m.dsp, sample_rate as f32, 2)?;
     (m.apply)(d.as_mut(), e, t);
     Some(d)
 }
 
 /// Processing latency (samples) of a project audio effect at `sample_rate`.
 pub fn latency(effect_id: &str, sample_rate: u32) -> usize {
-    mapping(effect_id).and_then(|m| kition_film_audio_dsp::create_effect(m.dsp, sample_rate as f32, 2)).map_or(0, |d| d.latency())
+    mapping(effect_id).and_then(|m| kition_media_audio_dsp::create_effect(m.dsp, sample_rate as f32, 2)).map_or(0, |d| d.latency())
 }
 
 fn shelf(d: &mut dyn AudioEffect, kind: f32, freq: f32, gain: f32) {
@@ -391,7 +391,7 @@ pub fn process(item: &TrackItem, a0: i64, n: usize, sr: u32, read: &dyn Fn(i64, 
             let pre = (pre_s * sr as f64).ceil() as usize;
             let mut fx: Vec<Box<dyn AudioEffect>> = Vec::new();
             for (_, m) in &act {
-                if let Some(d) = kition_film_audio_dsp::create_effect(m.dsp, sr as f32, width) {
+                if let Some(d) = kition_media_audio_dsp::create_effect(m.dsp, sr as f32, width) {
                     fx.push(d);
                 }
             }
@@ -420,14 +420,14 @@ pub fn process(item: &TrackItem, a0: i64, n: usize, sr: u32, read: &dyn Fn(i64, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kition_film_audio_dsp::Unit;
     use kition_film_project::{EffectKind, ParamKind, effect_defs};
+    use kition_media_audio_dsp::Unit;
 
     #[test]
     fn every_audio_effect_has_dsp() {
         for d in effect_defs().iter().filter(|d| d.kind == EffectKind::Audio && !d.intrinsic) {
             let m = mapping(d.id).unwrap_or_else(|| panic!("{} has no DSP mapping", d.id));
-            assert!(kition_film_audio_dsp::effect_info(m.dsp).is_some(), "{} → unknown DSP {}", d.id, m.dsp);
+            assert!(kition_media_audio_dsp::effect_info(m.dsp).is_some(), "{} → unknown DSP {}", d.id, m.dsp);
             let inst = d.instance();
             let mut fx = configured(&inst, Tick::ZERO, 48000).unwrap();
             let mut l: Vec<f32> = (0..4800).map(|i| ((i * 7919 % 1000) as f32 / 1000.0 - 0.5) * 0.5).collect();
@@ -442,7 +442,7 @@ mod tests {
     fn direct_mappings_match_dsp_parameters() {
         for &(pid, dsp, _) in DIRECT {
             let def = kition_film_project::find_effect(pid).unwrap_or_else(|| panic!("{pid}"));
-            let info = kition_film_audio_dsp::effect_info(dsp).unwrap_or_else(|| panic!("{dsp}"));
+            let info = kition_media_audio_dsp::effect_info(dsp).unwrap_or_else(|| panic!("{dsp}"));
             for p in &def.params {
                 let s = info.params.iter().find(|s| s.id == p.id).unwrap_or_else(|| panic!("{pid}.{} missing in {dsp}", p.id));
                 match &p.kind {

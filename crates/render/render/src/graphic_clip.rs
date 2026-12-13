@@ -17,7 +17,7 @@ use kition_film_project::graphic_design::{GraphicMeta, PinNode, remap_time, reso
 use kition_film_project::{EffectInstance, TrackItem};
 use kition_film_text::raster::{Xform, apply, fill_into, xform_scale};
 use kition_film_text::{Align, Caps, Layout, Mask, ParagraphStyle, StrokeKind, StyleRun, TextStyle, layout_rich, mask, render};
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 use rayon::prelude::*;
 
 use crate::graphics::premul_linear;
@@ -589,14 +589,14 @@ mod tests {
     /// A 5 s graphic clip holding `layers` (canvas 400×300 at 25 fps).
     fn graphic_item(layers: Vec<EffectInstance>) -> TrackItem {
         let mut p = kition_film_project::Project::new("t");
-        let rate = kition_film_time::FrameRate::FPS_25;
+        let rate = kition_media_time::FrameRate::FPS_25;
         let g = p.add_item("G", kition_film_project::Label::Rose, kition_film_project::ItemKind::Graphic { width: 400, height: 300, rate }, None);
         let mut it = p
             .make_track_item(
                 g,
                 kition_film_project::TrackKind::Video,
                 Tick::ZERO,
-                kition_film_time::TimeRange::new(Tick::ZERO, Tick::from_seconds_f64(5.0)),
+                kition_media_time::TimeRange::new(Tick::ZERO, Tick::from_seconds_f64(5.0)),
                 rate,
             )
             .unwrap();

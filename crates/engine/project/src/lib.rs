@@ -27,8 +27,8 @@ pub mod vtransition;
 use std::collections::BTreeMap;
 
 use kition_film_geom::Vec2;
-use kition_film_media::{Generator, MediaInfo};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use kition_media_source::{Generator, MediaInfo};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use serde::{Deserialize, Serialize};
 
 pub use audio_mixing::{AudioMixing, AudioType};
@@ -216,7 +216,7 @@ pub struct Interpretation {
     pub invert_alpha: bool,
     /// Color Management ▸ override the colour space detected from the file's metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub color_space: Option<kition_film_color::ColorSpace>,
+    pub color_space: Option<kition_media_color::ColorSpace>,
     /// Modify ▸ Audio Channels: how the source channels map to the audio clips made when the item
     /// is edited into a sequence. None = one stereo clip of the first two channels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -419,11 +419,11 @@ impl ProjectItem {
     pub fn kind_word(&self) -> &'static str {
         match &self.kind {
             ItemKind::Media(m) => match m.info.kind {
-                kition_film_media::MediaKind::Movie => "movie",
-                kition_film_media::MediaKind::AudioOnly => "audioOnly",
-                kition_film_media::MediaKind::Still => "still",
-                kition_film_media::MediaKind::ImageSequence => "imageSequence",
-                kition_film_media::MediaKind::Synthetic => "synthetic",
+                kition_media_source::MediaKind::Movie => "movie",
+                kition_media_source::MediaKind::AudioOnly => "audioOnly",
+                kition_media_source::MediaKind::Still => "still",
+                kition_media_source::MediaKind::ImageSequence => "imageSequence",
+                kition_media_source::MediaKind::Synthetic => "synthetic",
             },
             ItemKind::Sequence(s) if s.multicam.is_some() => "multicamSequence",
             ItemKind::Sequence(s) if s.merged.is_some() => "mergedClip",
@@ -437,11 +437,11 @@ impl ProjectItem {
     pub fn type_label(&self) -> &'static str {
         match &self.kind {
             ItemKind::Media(m) => match m.info.kind {
-                kition_film_media::MediaKind::Movie => "Movie",
-                kition_film_media::MediaKind::AudioOnly => "Audio",
-                kition_film_media::MediaKind::Still => "Still Image",
-                kition_film_media::MediaKind::ImageSequence => "Image Sequence",
-                kition_film_media::MediaKind::Synthetic => "Synthetic",
+                kition_media_source::MediaKind::Movie => "Movie",
+                kition_media_source::MediaKind::AudioOnly => "Audio",
+                kition_media_source::MediaKind::Still => "Still Image",
+                kition_media_source::MediaKind::ImageSequence => "Image Sequence",
+                kition_media_source::MediaKind::Synthetic => "Synthetic",
             },
             ItemKind::Sequence(s) if s.multicam.is_some() => "Multi-Camera Source Sequence",
             ItemKind::Sequence(s) if s.merged.is_some() => "Merged Clip",
@@ -931,15 +931,15 @@ pub struct SequenceSettings {
     pub max_bit_depth: bool,
     pub max_render_quality: bool,
     /// Working colour space, the same as `color.working` (which the renderer reads).
-    pub working_space: kition_film_color::WorkingSpace,
+    pub working_space: kition_media_color::WorkingSpace,
     /// Colour pipeline: working space (Rec. 709 / Rec. 2100 PQ / HLG), wide-gamut compositing,
     /// Auto Tone Map Media.
     #[serde(default = "default_color_pipeline")]
-    pub color: kition_film_color::ColorPipeline,
+    pub color: kition_media_color::ColorPipeline,
 }
 
-fn default_color_pipeline() -> kition_film_color::ColorPipeline {
-    kition_film_color::ColorPipeline::REC709
+fn default_color_pipeline() -> kition_media_color::ColorPipeline {
+    kition_media_color::ColorPipeline::REC709
 }
 
 impl Default for SequenceSettings {
@@ -956,8 +956,8 @@ impl Default for SequenceSettings {
             preview_codec: "ProRes 422".into(),
             max_bit_depth: false,
             max_render_quality: false,
-            working_space: kition_film_color::WorkingSpace::Rec709,
-            color: kition_film_color::ColorPipeline::REC709,
+            working_space: kition_media_color::WorkingSpace::Rec709,
+            color: kition_media_color::ColorPipeline::REC709,
         }
     }
 }
@@ -1177,7 +1177,7 @@ pub(crate) fn bounded_time_range(start: Tick, duration: Tick) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSettings {
     pub renderer: Renderer,
-    pub video_display: kition_film_time::TimeDisplay,
+    pub video_display: kition_media_time::TimeDisplay,
     pub audio_display_samples: bool,
     /// Kept for file compatibility; the editor uses Settings ▸ Timeline (user preferences) for
     /// still and transition default durations.
@@ -1303,7 +1303,7 @@ impl Default for ProjectSettings {
     fn default() -> Self {
         Self {
             renderer: Renderer::Gpu,
-            video_display: kition_film_time::TimeDisplay::Timecode,
+            video_display: kition_media_time::TimeDisplay::Timecode,
             audio_display_samples: true,
             default_still_duration: Tick(5 * TICKS_PER_SECOND),
             default_transition_duration: Tick(TICKS_PER_SECOND),
@@ -1916,11 +1916,11 @@ fn has_auto_point(e: &EffectInstance) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kition_film_media::{DemoScene, MediaSource};
+    use kition_media_source::{DemoScene, MediaSource};
 
     fn demo_project() -> (Project, ItemId, ItemId) {
         let mut p = Project::new("Test");
-        let src = kition_film_media::generators::GeneratorSource::demo(DemoScene::OceanSunset);
+        let src = kition_media_source::generators::GeneratorSource::demo(DemoScene::OceanSunset);
         let info = src.info().clone();
         let clip = p.add_item(
             "Ocean_Sunset.mp4",

@@ -7,8 +7,8 @@ mod common;
 
 use common::{add_clip, demo_project, first, peer, person, record, sequence_id, sync};
 use kition_film_project::{BinEntry, Project};
-use kition_film_time::Tick;
 use kition_kit::kdm::ObjectId;
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 fn clip_ids(project: &Project) -> Vec<u64> {

@@ -101,8 +101,8 @@ fn h264_slices_follow_the_frame_size_not_the_cores() {
 // rendering the next batch while the current one is encoded (job.rs, "Overlapping render and encode")
 // ---------------------------------------------------------------------------------------------
 
-use kition_film_media::SharedSource;
 use kition_film_render::SourceMap;
+use kition_media_source::SharedSource;
 use std::sync::atomic::AtomicUsize;
 
 fn pool(threads: usize) -> rayon::ThreadPool {
@@ -164,7 +164,7 @@ fn rendering_ahead_in_a_two_pass_export() {
 
 #[test]
 fn hdr_with_audio_is_the_same_file_when_the_memory_budget_caps_the_batch() {
-    use kition_film_color::{ColorPipeline, WorkingSpace};
+    use kition_media_color::{ColorPipeline, WorkingSpace};
     for (format, ext) in [(Format::ProRes, "mov"), (Format::H264, "mp4")] {
         let run = |name: &str, batch: i64, overlap: bool, budget: Option<u64>| {
             let (p, seq, m) = project();
@@ -234,7 +234,7 @@ impl SourceProvider for Flaky<'_> {
             panic!("a source blew up (test)");
         }
         if self.loading.contains(&n) {
-            kition_film_media::pending::mark();
+            kition_media_source::pending::mark();
             return None;
         }
         self.inner.source(item)

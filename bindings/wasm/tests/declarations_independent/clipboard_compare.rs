@@ -38,7 +38,7 @@ fn leaf(id: Value, fields: impl IntoIterator<Item = impl Into<String>>) -> Premi
 }
 fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], linked: bool, markers: bool, captions: bool, at: i64) -> Under {
     let q = project.sequence(ItemId(sequence)).unwrap();
-    let at = q.settings.frame_rate.snap(kition_film_time::Tick(at)).0;
+    let at = q.settings.frame_rate.snap(kition_media_time::Tick(at)).0;
     let mut want = Under::default();
     if captions {
         want.premises.push(leaf(json!(sequence), ["sequence.captionTracks", "sequence.captions"]));

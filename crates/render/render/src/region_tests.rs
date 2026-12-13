@@ -4,11 +4,11 @@
 //! (the path every clip takes when no shortcut applies).
 
 use super::*;
-use kition_film_frame::{AudioBuffer, Chroma};
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{Generator, MediaInfo, MediaSource};
 use kition_film_project::{Label, MediaClip, MediaRef, SequenceSettings, TrackKind, find_effect};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
+use kition_media_frame::{AudioBuffer, Chroma};
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{Generator, MediaInfo, MediaSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, TimeRange};
 
 const FPS: FrameRate = FrameRate::FPS_24;
 
@@ -21,16 +21,16 @@ impl MediaSource for Still {
     fn info(&self) -> &MediaInfo {
         &self.info
     }
-    fn video_frame(&self, _req: FrameRequest) -> kition_film_media::Result<Arc<VideoFrame>> {
+    fn video_frame(&self, _req: FrameRequest) -> kition_media_source::Result<Arc<VideoFrame>> {
         Ok(self.frame.clone())
     }
-    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<AudioBuffer> {
+    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         Ok(AudioBuffer::silence(sample_rate, 2, frames))
     }
 }
 
 fn frame(w: usize, h: usize, data: PixelData) -> Arc<VideoFrame> {
-    Arc::new(VideoFrame { width: w as u32, height: h as u32, data, color: kition_film_color::ColorInfo::REC709, par: (1, 1), pts: Tick::ZERO })
+    Arc::new(VideoFrame { width: w as u32, height: h as u32, data, color: kition_media_color::ColorInfo::REC709, par: (1, 1), pts: Tick::ZERO })
 }
 
 /// A camera-like picture: 8-bit 4:2:0, no alpha.

@@ -4,8 +4,8 @@
 use super::sync_compare::normalized;
 use kition_film_engine::project::ItemId;
 use kition_film_kit::FilmDocument;
-use kition_film_time::Tick;
 use kition_kit::{EditorState, KitDocument, Premise, RelativeOrder, TimeSpan, Under, Within};
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 pub const COMMANDS: &[&str] = &[

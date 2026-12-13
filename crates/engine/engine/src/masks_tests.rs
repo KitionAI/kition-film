@@ -2,7 +2,7 @@ use serde_json::json;
 
 use crate::Session;
 use kition_film_project::ClipId;
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 fn demo() -> (Session, ClipId) {
     let mut s = Session::default();
@@ -209,7 +209,7 @@ fn a_zero_duration_clip_cannot_panic_mask_commands() {
 /// A 320×240 24 fps clip of a textured disc moving under a known similarity motion over a static
 /// textured background.
 struct Moving {
-    info: kition_film_media::MediaInfo,
+    info: kition_media_source::MediaInfo,
 }
 
 fn texture(u: f64, v: f64) -> f64 {
@@ -232,12 +232,12 @@ fn truth(k: f64) -> kition_film_geom::Affine {
     )
 }
 
-impl kition_film_media::MediaSource for Moving {
-    fn info(&self) -> &kition_film_media::MediaInfo {
+impl kition_media_source::MediaSource for Moving {
+    fn info(&self) -> &kition_media_source::MediaInfo {
         &self.info
     }
-    fn video_frame(&self, req: kition_film_media::FrameRequest) -> kition_film_media::Result<std::sync::Arc<kition_film_frame::VideoFrame>> {
-        let rate = kition_film_time::FrameRate::FPS_24;
+    fn video_frame(&self, req: kition_media_source::FrameRequest) -> kition_media_source::Result<std::sync::Arc<kition_media_frame::VideoFrame>> {
+        let rate = kition_media_time::FrameRate::FPS_24;
         let k = rate.frame_at(req.time) as f64;
         let inv = truth(k).inverse().unwrap();
         let (w, h) = (320usize, 240usize);
@@ -254,18 +254,18 @@ impl kition_film_media::MediaSource for Moving {
                 px[(y * w + x) * 4..][..4].copy_from_slice(&[v, v, v, 255]);
             }
         }
-        Ok(std::sync::Arc::new(kition_film_frame::VideoFrame::rgba8(w as u32, h as u32, px)))
+        Ok(std::sync::Arc::new(kition_media_frame::VideoFrame::rgba8(w as u32, h as u32, px)))
     }
-    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_film_media::Result<kition_film_frame::AudioBuffer> {
-        Ok(kition_film_frame::AudioBuffer::silence(sample_rate, 2, frames))
+    fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<kition_media_frame::AudioBuffer> {
+        Ok(kition_media_frame::AudioBuffer::silence(sample_rate, 2, frames))
     }
 }
 
 fn tracking_session() -> (Session, ClipId) {
-    use kition_film_media::MediaSource;
-    let rate = kition_film_time::FrameRate::FPS_24;
-    let g = kition_film_media::generators::GeneratorSource::new(
-        kition_film_media::Generator::ColorMatte { color: [0.5, 0.5, 0.5, 1.0] },
+    use kition_media_source::MediaSource;
+    let rate = kition_media_time::FrameRate::FPS_24;
+    let g = kition_media_source::generators::GeneratorSource::new(
+        kition_media_source::Generator::ColorMatte { color: [0.5, 0.5, 0.5, 1.0] },
         320,
         240,
         rate,
@@ -296,7 +296,7 @@ fn tracking_session() -> (Session, ClipId) {
             item,
             kition_film_project::TrackKind::Video,
             Tick::ZERO,
-            kition_film_time::TimeRange::new(Tick::ZERO, rate.tick_of(48)),
+            kition_media_time::TimeRange::new(Tick::ZERO, rate.tick_of(48)),
             rate,
         )
         .unwrap();
@@ -316,7 +316,7 @@ fn pending_mask_tracking_does_not_edit_a_reopened_project() {
     let root = crate::media_test_util::tmp_dir("mask-project-context");
     let project = root.join("saved.kfilm");
     let (mut s, _) = tracking_session();
-    let rate = kition_film_time::FrameRate::FPS_24;
+    let rate = kition_media_time::FrameRate::FPS_24;
     s.set_playhead(rate.tick_of(10));
     let center = truth(10.0).apply(kition_film_geom::Vec2::ZERO);
     s.execute("mask.add", json!({"effect": "opacity", "shape": "ellipse", "center": [center.x, center.y], "size": [90, 90]})).unwrap();
@@ -372,7 +372,7 @@ fn n27_pending_tracking_cannot_write_into_a_mask_that_reused_its_index() {
 #[test]
 fn tracking_follows_known_motion_forward_and_backward() {
     let (mut s, _) = tracking_session();
-    let rate = kition_film_time::FrameRate::FPS_24;
+    let rate = kition_media_time::FrameRate::FPS_24;
     s.set_playhead(rate.tick_of(10));
     // a circle of radius 45 inside the disc at frame 10
     let c = truth(10.0).apply(kition_film_geom::Vec2::ZERO);

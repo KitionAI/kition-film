@@ -382,14 +382,14 @@ fn a_clip_a_transition_a_parameter_a_marker_and_a_lut_are_written_as_the_file_ho
 /// settings, and a clip's Audio Mixing, field options, frame interpolation, channels, graphic and
 /// links.
 fn every_stored_value() -> (Project, ClipId) {
-    use kition_film_color::{ColorSpace, HdrMetadata};
     use kition_film_engine::project::gtemplate::{ControlKind, TemplateControl, TemplateLink};
     use kition_film_engine::project::{
         AudioChannelMap, AudioChannels, AudioMixing, AudioType, AutomationMode, BinId, CharStyle, FieldOptions, FieldProcessing, FindOp, FindQuery,
         FindRow, GraphicMeta, InputMap, Interpretation, LayerExtra, MediaClip, MergedClip, MixerStrip, Param, Pin, PinTarget, Roll, RollMode,
         SearchBin, SourceGraphic, Speaker, SplitMarks, StyleRun, TimeInterpolation, TrackSend, Transcript, Word,
     };
-    use kition_film_media::{AudioStreamInfo, DemoScene, Generator};
+    use kition_media_color::{ColorSpace, HdrMetadata};
+    use kition_media_source::{AudioStreamInfo, DemoScene, Generator};
 
     let (mut project, first) = everything_project();
     let matte =

@@ -29,7 +29,7 @@
 use kition_film_edit as edit;
 pub use kition_film_edit::through::{SingleJoinPlan, all_join_plan, single_join_plan};
 use kition_film_project::{AudioChannels, ClipId, ItemId, Label, Marker, MarkerId, MarkerKind, SplitMarks, TrackId, TrackItem, TrackKind};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, bool_p, clips_p, has_seq, str_p, time_p, track_p, with_links};

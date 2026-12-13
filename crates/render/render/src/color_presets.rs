@@ -8,10 +8,10 @@
 //! reflection, a grey ramp down the left edge and six colour chips along the bottom, so a
 //! thumbnail shows what a look does to sky, shadows, saturated colours and neutrals.
 
-use kition_film_color::srgb_to_linear;
 use kition_film_geom::Vec2;
 use kition_film_project::{EffectInstance, ParamValue, find_effect};
-use kition_film_time::Tick;
+use kition_media_color::srgb_to_linear;
+use kition_media_time::Tick;
 
 use crate::Image;
 use crate::effects::{FxCtx, apply};
@@ -256,7 +256,7 @@ pub fn thumbnail_of(preset: &ColorPreset, base: &Image, px_scale: f32) -> Image 
         clip_name: "",
         project: None,
         env: None,
-        working: kition_film_color::WorkingSpace::Rec709,
+        working: kition_media_color::WorkingSpace::Rec709,
     };
     apply(&mut img, &preset.instance(), &cx);
     img

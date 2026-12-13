@@ -24,7 +24,7 @@ use kition_film_interchange::essence::{
     AudioEssence, AudioNeed, EssenceData, EssenceKey, MediaOptions, MixdownVideo, NeedOptions, NestNeeds, audio_needs,
 };
 use kition_film_project::{ClipId, ItemId, Project, Sequence, SequenceSettings, Track, TrackItem, TrackKind};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 
 use crate::commands::{bad, bool_p, str_p, u64_p};
 use crate::{EngineError, Result, Session};
@@ -301,15 +301,15 @@ pub fn prepare_audio(s: &Session, seq: ItemId, plan: &AudioPlan, media_dir: &str
                             .chunks_exact(bps)
                             .map(|b| if bps == 3 { i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 8 } else { i16::from_le_bytes([b[0], b[1]]) as i32 })
                             .collect();
-                        let opts = kition_film_mxf::OpAtomPcm {
+                        let opts = kition_media_mxf::OpAtomPcm {
                             sample_rate: plan.sample_rate,
                             bits: plan.bits as u32,
                             channels: n,
                             edit_rate: None,
-                            ids: kition_film_mxf::PackageIds::from_seed(&path, &name),
+                            ids: kition_media_mxf::PackageIds::from_seed(&path, &name),
                             timecode: None,
                         };
-                        kition_film_mxf::write_opatom_pcm(&opts, &samples).map_err(|e| EngineError::Other(format!("{path}: {e}")))?
+                        kition_media_mxf::write_opatom_pcm(&opts, &samples).map_err(|e| EngineError::Other(format!("{path}: {e}")))?
                     } else if plan.aiff {
                         kition_film_interchange::wav::aiff_file(&pcm, n as u16, plan.sample_rate, plan.bits)
                     } else {

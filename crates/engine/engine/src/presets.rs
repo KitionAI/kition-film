@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use kition_film_geom::{Affine, Vec2};
 use kition_film_project::{ClipId, EffectInstance, Keyframe, Mask, MaskPath, Param, ParamValue, TrackItem, TrackKind};
-use kition_film_time::{TICKS_PER_SECOND, Tick};
+use kition_media_time::{TICKS_PER_SECOND, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 

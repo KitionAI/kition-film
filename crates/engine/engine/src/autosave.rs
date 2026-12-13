@@ -31,10 +31,10 @@ use serde_json::{Value, json};
 use web_time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::settings;
-use kition_film_time::Tick;
+use kition_media_time::Tick;
 
 /// The longest playback preroll or postroll: one minute.
-pub const MAX_ROLL: Tick = Tick(60 * kition_film_time::TICKS_PER_SECOND);
+pub const MAX_ROLL: Tick = Tick(60 * kition_media_time::TICKS_PER_SECOND);
 
 // ------------------------------------------------------------------ preferences
 

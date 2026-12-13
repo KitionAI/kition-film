@@ -17,7 +17,7 @@
 //! (unmapped effects, speed ramps, …). Exporters take a sequence of a project and never fail on
 //! unsupported features either; they record them in the report instead.
 //!
-//! All time math is exact on [`kition_film_time::Tick`]s: document frame counts, SMPTE timecode and
+//! All time math is exact on [`kition_media_time::Tick`]s: document frame counts, SMPTE timecode and
 //! rational seconds (`1001/24000s`) map onto ticks without rounding for every broadcast rate.
 //!
 //! This crate is L2: it does no file I/O. Media references are strings (absolute paths, or paths
@@ -42,7 +42,7 @@ mod xml;
 use std::collections::{BTreeMap, HashMap};
 
 use kition_film_project::{BinEntry, BinId, ClipId, ItemId, ItemKind, MarkerId, Project, TrackId, TransitionId};
-use kition_film_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 
 pub use common::{file_url_to_path, path_to_file_url, resolve_path};

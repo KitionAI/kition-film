@@ -15,8 +15,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kition_film_engine::project::graphic::{LayerContent, eval_layer, layer_indices};
 use kition_film_engine::project::{ItemId, ItemKind, Project, Sequence, TrackItem, TrackKind};
-use kition_film_media::MediaKind;
 use kition_kit::diagnostics::{Diagnostic, Severity, Target};
+use kition_media_source::MediaKind;
 use serde_json::json;
 
 /// At most this many diagnostics of one code; the rest are counted in one `film.truncated`.
@@ -134,7 +134,7 @@ fn sequence_check(project: &Project, id: u64, name: &str, sequence: &Sequence, f
                         "timeline.move",
                         Some(json!({ "moves": items.iter().filter(|item| item.start.0 >= next).map(|item| json!({
                             "id": format!("clip:{}", item.id.0),
-                            "start": crate::agent::time::tick_json(kition_film_time::Tick(item.start.0 - (next - end))),
+                            "start": crate::agent::time::tick_json(kition_media_time::Tick(item.start.0 - (next - end))),
                         })).collect::<Vec<_>>() })),
                     )
                 } else {

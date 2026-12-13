@@ -17,7 +17,7 @@ fn a1_clip(s: &Session) -> u64 {
     s.active_sequence().unwrap().audio_tracks[0].items[0].id.0
 }
 
-fn render(s: &Session, frames: usize) -> kition_film_frame::AudioBuffer {
+fn render(s: &Session, frames: usize) -> kition_media_frame::AudioBuffer {
     let provider = s.media.provider(s.project.clone(), s.services.clone());
     kition_film_render::audio::mix_sequence(&s.project, s.active_sequence().unwrap(), 0, frames, &provider)
 }
@@ -64,7 +64,7 @@ fn parameters_are_set_by_id_and_change_the_sound() {
     let mut s = demo();
     let clip = a1_clip(&s);
     let before = render(&s, 4800);
-    let peak = |b: &kition_film_frame::AudioBuffer| b.channels.iter().flatten().fold(0.0f32, |a, v| a.max(v.abs()));
+    let peak = |b: &kition_media_frame::AudioBuffer| b.channels.iter().flatten().fold(0.0f32, |a, v| a.max(v.abs()));
     assert!(peak(&before) > 1e-3, "the demo has audio on A1");
     // Mute (a loose item) silences the clip.
     s.execute("effect.apply", json!({"clips": [clip], "effect": "Mute"})).unwrap();
@@ -89,7 +89,7 @@ fn parameters_are_set_by_id_and_change_the_sound() {
     s.execute("mixer.addInsert", json!({"strip": "A1", "effect": "graphicEq30"})).unwrap();
     s.execute("mixer.setInsert", json!({"strip": "A1", "slot": 0, "params": {"gain": -12.0}})).unwrap();
     let quieter = render(&s, 4800);
-    let rms = |b: &kition_film_frame::AudioBuffer| {
+    let rms = |b: &kition_media_frame::AudioBuffer| {
         (b.channels.iter().flatten().map(|v| (*v as f64).powi(2)).sum::<f64>() / (b.frames() * b.channel_count()) as f64).sqrt()
     };
     let d = 20.0 * (rms(&quieter) / rms(&before)).log10();

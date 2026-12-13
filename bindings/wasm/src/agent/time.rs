@@ -14,7 +14,7 @@
 //! Times of things that sit on frames are snapped to the nearest frame of the sequence
 //! ([`on_frame`]); the command's description says so and its answer gives the time it took.
 
-use kition_film_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
 /// `value`, a time as the kit takes it (whole ticks, `kdm.Tick`). `member` names it in the refusal.
@@ -88,7 +88,7 @@ pub fn rate_of(value: &Value, member: &str) -> Result<FrameRate, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kition_film_time::TICKS_PER_SECOND;
+    use kition_media_time::TICKS_PER_SECOND;
 
     #[test]
     fn a_time_is_whole_ticks_and_reads_as_the_sdks_seconds() {

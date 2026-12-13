@@ -133,7 +133,7 @@ fn navigation_compares_caption_addresses_visibility_timebases_and_following_sele
                                     .map(|caption| (caption.start, caption.id))
                                     .collect();
                                 candidates.sort();
-                                let now = q.settings.frame_rate.snap(kition_film_time::Tick(time));
+                                let now = q.settings.frame_rate.snap(kition_media_time::Tick(time));
                                 let destination = if command == "caption.next" {
                                     candidates.iter().find(|(start, _)| *start > now)
                                 } else {

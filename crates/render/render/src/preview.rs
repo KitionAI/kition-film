@@ -40,7 +40,7 @@
 //! store, which knows which hashes have files.
 
 use kition_film_project::{ClipId, ItemId, ItemKind, Project, Sequence, TrackItem, Transition};
-use kition_film_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use serde::Serialize;
 
 /// Bump when the hash layout or the preview format changes (invalidates every preview).
@@ -423,7 +423,7 @@ fn decode_cost_ms(project: &Project, id: ItemId, depth: u32) -> f64 {
             let Some(v) = &m.info.video else { return 0.0 };
             let px = (v.width as f64 * v.height as f64) / HD_PIXELS;
             let c = v.codec.to_ascii_lowercase();
-            let base = if matches!(m.info.kind, kition_film_media::MediaKind::Still | kition_film_media::MediaKind::Synthetic)
+            let base = if matches!(m.info.kind, kition_media_source::MediaKind::Still | kition_media_source::MediaKind::Synthetic)
                 || matches!(m.media, kition_film_project::MediaRef::Generator(_))
             {
                 1.0

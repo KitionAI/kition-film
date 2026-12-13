@@ -316,7 +316,7 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                 let start = sequence.mark_in.unwrap_or_default();
                 let end = sequence
                     .mark_out
-                    .map(|end| kition_film_time::Tick(end.0.saturating_add(sequence.settings.frame_rate.frame_duration().0)))
+                    .map(|end| kition_media_time::Tick(end.0.saturating_add(sequence.settings.frame_rate.frame_duration().0)))
                     .unwrap_or_else(|| sequence.duration());
                 sequence
                     .caption_tracks
@@ -795,7 +795,7 @@ fn camera_keyboard_write(command: &str) -> bool {
             .any(|prefix| command.strip_prefix(prefix).and_then(|suffix| suffix.parse::<u8>().ok()).is_some_and(|camera| (1..=9).contains(&camera)))
 }
 
-fn camera_lookup(session: &Session, time: kition_film_time::Tick, answer: &mut Under) {
+fn camera_lookup(session: &Session, time: kition_media_time::Tick, answer: &mut Under) {
     if let Some(q) = session.active_sequence() {
         if let Some(sequence) = session.state.active_sequence {
             hold(answer, sequence.0, ["~videoTrackOrder"], [] as [&str; 0]);

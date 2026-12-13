@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use kition_film_project::{ClipId, Project, Sequence, TrackId, TrackKind};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 
 use crate::{EngineError, Result, Session};
 

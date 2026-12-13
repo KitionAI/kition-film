@@ -6,7 +6,7 @@
 //! extract edits on the media tracks (see [`crate::insert`] / [`crate::extract`]).
 
 use kition_film_project::{Caption, CaptionTrack, ClipId, Sequence, TrackId};
-use kition_film_time::{Tick, TimeRange};
+use kition_media_time::{Tick, TimeRange};
 
 use crate::{Edge, EditCtx, EditError, Result};
 

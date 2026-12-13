@@ -1,9 +1,9 @@
 //! Render-bar segments: splitting, hashing, invalidation and cost classification.
 
-use kition_film_media::generators::GeneratorSource;
-use kition_film_media::{DemoScene, Generator, MediaSource};
 use kition_film_project::{ClipId, ItemId, ItemKind, Label, MediaClip, MediaRef, ParamValue, Project, SequenceSettings, TrackKind, find_effect};
-use kition_film_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
+use kition_media_source::generators::GeneratorSource;
+use kition_media_source::{DemoScene, Generator, MediaSource};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 
 use crate::preview::{Need, Segment, effect_cost_ms, segment_at, video_segments};
 
@@ -234,7 +234,7 @@ fn effect_costs() {
             clip_name: "x",
             project: None,
             env: None,
-            working: kition_film_color::WorkingSpace::Rec709,
+            working: kition_media_color::WorkingSpace::Rec709,
         };
         apply(&mut img, &e, &cx);
         let t0 = std::time::Instant::now();

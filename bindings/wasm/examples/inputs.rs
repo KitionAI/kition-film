@@ -73,7 +73,7 @@ pub fn legacy_edit() -> Result<Project, String> {
     let mut p = Project::new("Legacy Edit");
     let footage = p.add_bin("Footage", None);
     p.next_id = 5;
-    let source = kition_film_media::generators::GeneratorSource::demo(kition_film_media::DemoScene::OceanSunset);
+    let source = kition_media_source::generators::GeneratorSource::demo(kition_media_source::DemoScene::OceanSunset);
     let media = add_generator(&mut p, &pool, source, "Ocean_Sunset.mp4", Label::Iris, Some(footage));
     let settings = SequenceSettings::default();
     let rate = settings.frame_rate;

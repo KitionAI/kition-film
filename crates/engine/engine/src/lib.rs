@@ -64,7 +64,7 @@ use std::sync::Arc;
 
 use kition_film_edit::EditCtx;
 use kition_film_project::{ClipId, ItemId, Project, Sequence, TrackId, TrackKind};
-use kition_film_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -74,7 +74,7 @@ pub use kdm_model::kition_kit::session::Damage;
 pub use kition_film_export as export;
 pub use kition_film_project as project;
 pub use kition_film_render as render;
-pub use kition_film_time as time;
+pub use kition_media_time as time;
 pub use media_pool::MediaPool;
 
 /// The OS temp folder; `/tmp` on wasm32, where `std::env::temp_dir()` panics ("no filesystem on
@@ -96,7 +96,7 @@ pub enum EngineError {
     #[error("edit failed: {0}")]
     Edit(#[from] kition_film_edit::EditError),
     #[error("media: {0}")]
-    Media(#[from] kition_film_media::MediaError),
+    Media(#[from] kition_media_source::MediaError),
     #[error("{0}")]
     Other(String),
 }
@@ -120,7 +120,7 @@ pub trait Services: Send + Sync {
     }
     /// A random-access reader for a media file, so containers are opened without reading the
     /// whole file (web: `Blob` range reads). `None`: the host has none; media are read whole.
-    fn reader(&self, _path: &str) -> Option<std::io::Result<kition_film_media::SharedReader>> {
+    fn reader(&self, _path: &str) -> Option<std::io::Result<kition_media_source::SharedReader>> {
         None
     }
     /// File names in a directory (image sequence detection). `None`: the host cannot list
@@ -130,7 +130,7 @@ pub trait Services: Send + Sync {
     }
     /// A loader the media pool keeps for reading files later (image sequence frames on demand).
     /// `None`: the frames are read when the sequence is opened.
-    fn file_loader(&self) -> Option<kition_film_media::sequence::FrameLoader> {
+    fn file_loader(&self) -> Option<kition_media_source::sequence::FrameLoader> {
         None
     }
     /// Exports are encoded in memory and handed to [`Services::write_file`] (hosts without a
@@ -172,15 +172,15 @@ impl Services for FsServices {
         let dir = if dir.is_empty() { "." } else { dir };
         Some(std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect()))
     }
-    fn file_loader(&self) -> Option<kition_film_media::sequence::FrameLoader> {
+    fn file_loader(&self) -> Option<kition_media_source::sequence::FrameLoader> {
         Some(std::sync::Arc::new(|p: &str| std::fs::read(p)))
     }
     /// Media are read in place from the open file: a clip costs its index, not its size.
     #[cfg(any(unix, windows))]
-    fn reader(&self, path: &str) -> Option<std::io::Result<kition_film_media::SharedReader>> {
+    fn reader(&self, path: &str) -> Option<std::io::Result<kition_media_source::SharedReader>> {
         Some(
-            kition_film_media::reader::FileReader::open(std::path::Path::new(path))
-                .map(|r| std::sync::Arc::new(r) as kition_film_media::SharedReader),
+            kition_media_source::reader::FileReader::open(std::path::Path::new(path))
+                .map(|r| std::sync::Arc::new(r) as kition_media_source::SharedReader),
         )
     }
     fn list_entries(&self, dir: &str) -> Option<std::io::Result<Vec<media_browser::DirEntry>>> {
@@ -1299,7 +1299,7 @@ impl Session {
     }
 
     /// The media source for an item (creating it on first use).
-    pub fn source(&self, item: ItemId) -> Option<kition_film_media::SharedSource> {
+    pub fn source(&self, item: ItemId) -> Option<kition_media_source::SharedSource> {
         self.media.source_for(&self.project, item, &*self.services)
     }
 
@@ -1374,7 +1374,7 @@ pub fn media_duration(p: &Project, _pool: &MediaPool, id: ItemId) -> Option<Tick
         let it = p.item(id)?;
         return match &it.kind {
             kition_film_project::ItemKind::Media(m) => match m.info.kind {
-                kition_film_media::MediaKind::Still | kition_film_media::MediaKind::Synthetic => None,
+                kition_media_source::MediaKind::Still | kition_media_source::MediaKind::Synthetic => None,
                 _ => Some(m.info.duration),
             },
             kition_film_project::ItemKind::Sequence(s) => Some(s.duration()),

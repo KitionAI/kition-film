@@ -220,9 +220,9 @@ fn sequence_settings_timecode_render_quality_and_colour() {
     }
     s.execute("sequence.settings", json!({"workingSpace":"rec2100-pq","wideGamut":true,"autoToneMap":true})).unwrap();
     let st = s.active_sequence().unwrap().settings.clone();
-    assert_eq!(st.color.working, kition_film_color::WorkingSpace::Rec2100Pq);
+    assert_eq!(st.color.working, kition_media_color::WorkingSpace::Rec2100Pq);
     assert!(st.color.wide_gamut && st.color.auto_tone_map);
-    assert_eq!(st.working_space, kition_film_color::WorkingSpace::Rec2100Pq);
+    assert_eq!(st.working_space, kition_media_color::WorkingSpace::Rec2100Pq);
     // disabled without a sequence
     let mut empty = Session::default();
     assert!(empty.execute("sequence.settings", json!({"width":1280})).is_err());
@@ -781,8 +781,8 @@ fn a_scratch_session_deletes_no_file_and_ingests_nothing() {
     use crate::media_test_util::{make_movie, session_with, tmp_dir};
     let root = tmp_dir("scratch-files");
     let (a, b) = (root.join("A.mov"), root.join("B.mov"));
-    make_movie(&a, kition_film_media::DemoScene::Forest, 64, 36, 4);
-    make_movie(&b, kition_film_media::DemoScene::Forest, 64, 36, 4);
+    make_movie(&a, kition_media_source::DemoScene::Forest, 64, 36, 4);
+    make_movie(&b, kition_media_source::DemoScene::Forest, 64, 36, 4);
     let (mut s, items, _) = session_with(&[a.as_path()]);
     let dest = root.join("Ingest");
     s.execute("project.ingestSettings", json!({"enabled": true, "action": "copy", "destination": dest.to_string_lossy()})).unwrap();

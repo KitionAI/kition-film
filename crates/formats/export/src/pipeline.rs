@@ -8,7 +8,7 @@ use std::sync::Arc;
 use kition_film_geom::Vec2;
 use kition_film_project::{ItemId, Project};
 use kition_film_render::{Image, RenderOptions, SourceProvider};
-use kition_film_time::FrameRate;
+use kition_media_time::FrameRate;
 use rayon::prelude::*;
 
 use crate::settings::{ExportEffects, Placement, Scaling, TextOverlay};
@@ -63,7 +63,7 @@ pub(crate) struct Pipeline {
     pub hdr_out: bool,
     /// Keep straight alpha in the RGBA8 output instead of flattening over black.
     alpha: bool,
-    out_tf: Option<kition_film_color::OutputTransform>,
+    out_tf: Option<kition_media_color::OutputTransform>,
     effects: ExportEffects,
     overlay: Option<Image>,
     start_tc: i64,
@@ -75,13 +75,13 @@ pub(crate) struct Pipeline {
 
 impl Drop for Pipeline {
     /// The export is over, however it ended (done, failed, cancelled, dropped half way). The float
-    /// images its frames left on the `kition_film_frame::pool` float shelf are the size of its
+    /// images its frames left on the `kition_media_frame::pool` float shelf are the size of its
     /// frames, which nothing else asks for, so free them instead of holding up to 320 MiB idle. A
     /// job still rendering at that moment allocates a few images again; the pool is only a cache.
     /// Parts of a larger job (render-preview segments, proxies) keep them for the next part.
     fn drop(&mut self) {
         if self.trim_pool {
-            kition_film_frame::pool::trim_f32();
+            kition_media_frame::pool::trim_f32();
         }
     }
 }
@@ -104,7 +104,7 @@ impl Pipeline {
         let h = u32::try_from(h).map_err(|_| ExportError::Unsupported("rendered picture height is too large".into()))?;
         kition_film_project::validate_frame_size(w, h).map_err(ExportError::Unsupported)?;
         let pipe = q.settings.color;
-        let out_tf = hdr_out.then(|| kition_film_color::OutputTransform::new(&pipe, pipe.working.output_space()));
+        let out_tf = hdr_out.then(|| kition_media_color::OutputTransform::new(&pipe, pipe.working.output_space()));
         let opts = RenderOptions { scale: geom.render_scale, captions: settings.burn_captions, working_output: hdr_out, ..Default::default() };
         let effects = settings.effects.clone();
         let overlay = if effects.image_overlay.enabled && !effects.image_overlay.path.is_empty() {
@@ -151,12 +151,12 @@ impl Pipeline {
                 limit_f32(&mut out, lim.min_luma, lim.max_luma);
             }
             // the float image is not needed any more: its buffer serves the next frame's layers
-            kition_film_frame::pool::recycle_f32(img.px);
+            kition_media_frame::pool::recycle_f32(img.px);
             return (Vec::new(), out);
         }
         let mut rgba = if self.alpha { img.to_rgba8() } else { img.over_black_rgba8() };
         // the float image is not needed any more: its buffer serves the next frame's layers
-        kition_film_frame::pool::recycle_f32(img.px);
+        kition_media_frame::pool::recycle_f32(img.px);
         if lim.enabled {
             limit_rgba8(&mut rgba, lim.min_luma, lim.max_luma);
         }
@@ -192,7 +192,7 @@ impl Pipeline {
         out
     }
 
-    fn overlays(&self, img: &mut Image, t: kition_film_time::Tick) {
+    fn overlays(&self, img: &mut Image, t: kition_media_time::Tick) {
         let fx = &self.effects;
         if let Some(ov) = &self.overlay {
             let o = &fx.image_overlay;
@@ -204,7 +204,7 @@ impl Pipeline {
         }
         if fx.timecode_overlay.enabled {
             let frame = self.seq_rate.frame_at(t) + self.start_tc;
-            let tc = kition_film_time::format_timecode_frames(frame, self.seq_rate, self.drop_frame);
+            let tc = kition_media_time::format_timecode_frames(frame, self.seq_rate, self.drop_frame);
             let text = if fx.timecode_overlay.text.trim().is_empty() { tc } else { format!("{} {tc}", fx.timecode_overlay.text.trim()) };
             self.text(img, &fx.timecode_overlay, &text);
         }
@@ -278,7 +278,7 @@ fn load_overlay(path: &str, width: f32) -> Result<Image> {
     for (o, p) in img.px.as_chunks_mut::<4>().0.iter_mut().zip(rgba.as_raw().as_chunks::<4>().0) {
         let a = p[3] as f32 / 255.0;
         for c in 0..3 {
-            o[c] = kition_film_color::srgb_to_linear(p[c] as f32 / 255.0) * a;
+            o[c] = kition_media_color::srgb_to_linear(p[c] as f32 / 255.0) * a;
         }
         o[3] = a;
     }
