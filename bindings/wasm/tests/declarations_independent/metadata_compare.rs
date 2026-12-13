@@ -21,7 +21,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     };
     PATHS.contains(&(command, path))
         && source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3))
-            == if command == "metadata.set" { 0x7f98b9ce358fd59d } else { 0x34db72b28b92d64d }
+            == if command == "metadata.set" { 0xe6e76808549107bd } else { 0x0f0dda8e1bcb2fe3 }
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {

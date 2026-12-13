@@ -26,12 +26,12 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x22c34ba81cf2c350
-        && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x018c2005de8b1601
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x70aa690b7cb37aa8
+        && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x7faed2751e124d11
         && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == SOURCE_HASH
 }
 
-const SOURCE_HASH: u64 = 0x41a35454e2f8ae29;
+const SOURCE_HASH: u64 = 0xfc7add5671c42e2f;
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-active-state"];

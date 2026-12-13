@@ -25,10 +25,10 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let commands = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs"));
     let clips = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/clip_ops.rs"));
     if command == "item.newOfflineFile" {
-        matches_source(clips, "fn offline_file(", "fn close_project(", 0x40575f174f9dccc1)
+        matches_source(clips, "fn offline_file(", "fn close_project(", 0x0fa9c1bc4cec5634)
     } else {
         matches_source(commands, "fn new_generator(", "/// `project.matteColor`", 0xbe3855e465c06067)
-            && matches_source(commands, "        cmd!(\"item.newAdjustmentLayer\",", "            \"file.importDemoFootage\",", 0x64388a065a933ec1)
+            && matches_source(commands, "        cmd!(\"item.newAdjustmentLayer\",", "            \"file.importDemoFootage\",", 0x045596eb8e7aea87)
     }
 }
 
