@@ -139,15 +139,7 @@ pub const fn available() -> bool {
     cfg!(feature = "whisper")
 }
 
-/// Mix a multi-channel buffer down to mono.
-pub fn downmix(channels: &[Vec<f32>]) -> Vec<f32> {
-    let n = channels.iter().map(Vec::len).min().unwrap_or(0);
-    if channels.len() == 1 {
-        return channels[0][..n].to_vec();
-    }
-    let k = 1.0 / channels.len().max(1) as f32;
-    (0..n).map(|i| channels.iter().map(|c| c[i]).sum::<f32>() * k).collect()
-}
+pub use kition_media_frame::downmix;
 
 /// Word error rate between a reference and a hypothesis (words compared case-insensitively
 /// without punctuation, hyphenated words split): (substitutions + deletions + insertions) / reference words.
