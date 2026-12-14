@@ -278,7 +278,7 @@ fn delete_preset(s: &mut Session, p: &Value) -> Result<Value> {
 ///
 /// The clip is measured with the channels it has: a stereo (or wider) source as the two channels
 /// it plays, a mono source or a mono pick as one channel (its two identical sides folded to one),
-/// as BS.1770 measures a mono programme. Metering the dual-mono pair the
+/// the way BS.1770 and ffmpeg's `ebur128` measure a mono programme. Metering the dual-mono pair the
 /// clip plays would read 3 LU louder than the file and match it 3 dB too quietly.
 pub fn clip_loudness(item: &TrackItem, sr: u32, sources: &dyn SourceProvider) -> Option<f64> {
     let a0 = item.start.to_units_floor(sr as i64);
