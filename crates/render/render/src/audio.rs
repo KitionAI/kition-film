@@ -359,9 +359,8 @@ pub fn clip_signal(item: &TrackItem, start: i64, frames: usize, sr: u32, sources
 
 /// Whether a clip plays one source channel on both sides: a mono source, or one picked channel
 /// (Modify ▸ Audio Channels, Breakout to Mono). Loudness Auto-Match measures such a clip as the one
-/// channel it is, as BS.1770 (and ffmpeg's `ebur128`) measure a mono programme, not as the
-/// dual-mono pair [`clip_signal`] plays, which reads 3 LU louder. `None` when the clip has no
-/// audio source.
+/// channel it is, following BS.1770. The dual-mono pair [`clip_signal`] plays would read
+/// 3 LU louder. Returns `None` when the clip has no audio source.
 pub fn clip_is_mono(item: &TrackItem, sources: &dyn SourceProvider) -> Option<bool> {
     let src = sources.source(item.item)?;
     let available = src.info().audio_streams.get(item.audio_stream)?.channels as usize;

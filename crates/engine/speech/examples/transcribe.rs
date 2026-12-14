@@ -1,7 +1,7 @@
 //! Transcribe raw mono 16 kHz f32 files and report the word error rate against `<file>.txt`.
 //!
 //! ```sh
-//! ffmpeg -i speech.flac -ar 16000 -ac 1 -f f32le speech.f32
+//! kition media samples speech.wav --params '{"format":"f32le","sampleRate":16000,"channels":1}' --output speech.f32
 //! cargo run --release -p kition-film-speech --features whisper --example transcribe -- <model dir> [--words] [--diarize] speech.f32…
 //! ```
 

@@ -28,6 +28,7 @@ use kition_media_time::{Tick, TimeRange};
 
 use crate::commands::{bad, bool_p, str_p, u64_p};
 use crate::{EngineError, Result, Session};
+use kition_media_source::pcm::{AudioFormat, planar_bytes};
 
 /// Where exported audio goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,43 +95,6 @@ fn plan_from(s: &Session, p: &Value, seq: ItemId, cmd: &str, omf: bool) -> Resul
         breakout: bool_p(p, "breakoutToMono").unwrap_or(false),
         nests: if omf { NestNeeds::Render } else { NestNeeds::Inside },
     })
-}
-
-fn quantize(planar: &[&Vec<f32>], bits: u16) -> Vec<u8> {
-    let n = planar.first().map_or(0, |c| c.len());
-    let bps = if bits >= 24 { 3 } else { 2 };
-    let mut out = Vec::with_capacity(n * planar.len() * bps);
-    for i in 0..n {
-        for c in planar {
-            let x = c[i].clamp(-1.0, 1.0);
-            if bps == 3 {
-                out.extend_from_slice(&((x * 8_388_607.0).round() as i32).to_le_bytes()[..3]);
-            } else {
-                out.extend_from_slice(&((x * 32_767.0).round() as i16).to_le_bytes());
-            }
-        }
-    }
-    out
-}
-
-fn dequantize(pcm: &[u8], channels: usize, bits: u16) -> Vec<Vec<f32>> {
-    let bps = bits.div_ceil(8) as usize;
-    let ch = channels.max(1);
-    let n = pcm.len() / (bps * ch).max(1);
-    let mut out = vec![Vec::with_capacity(n); ch];
-    for i in 0..n {
-        for (c, o) in out.iter_mut().enumerate() {
-            let s = &pcm[(i * ch + c) * bps..(i * ch + c + 1) * bps];
-            let v = match bps {
-                1 => (s[0] as f32 - 128.0) / 128.0,
-                2 => i16::from_le_bytes([s[0], s[1]]) as f32 / 32_768.0,
-                3 => (i32::from_le_bytes([0, s[0], s[1], s[2]]) >> 8) as f32 / 8_388_608.0,
-                _ => i32::from_le_bytes([s[0], s[1], s[2], s[3]]) as f32 / 2_147_483_648.0,
-            };
-            o.push(v);
-        }
-    }
-    out
 }
 
 /// Decode a media range at `sample_rate` (planar).
@@ -206,7 +170,7 @@ fn render_clip(s: &Session, seq: ItemId, need: &AudioNeed, sample_rate: u32, bit
     let wav = std::mem::take(&mut *buf.lock().unwrap_or_else(|e| e.into_inner()));
     let (pcm, ch, _, b) =
         kition_film_interchange::wav::parse_wav(&wav).ok_or_else(|| EngineError::Other("audio render produced no WAVE data".into()))?;
-    Ok(dequantize(&pcm, ch as usize, b))
+    kition_media_source::pcm::integer_planes(&pcm, usize::from(ch), b).ok_or_else(|| EngineError::Other("invalid integer PCM layout".into()))
 }
 
 /// The audio clip `clip` with its track and sequence: in `seq`, or in a sequence nested in it
@@ -272,7 +236,8 @@ pub fn prepare_audio(s: &Session, seq: ItemId, plan: &AudioPlan, media_dir: &str
             ),
         };
         for (ch, chans) in groups {
-            let pcm = quantize(&chans, plan.bits);
+            let pcm = planar_bytes(&chans, AudioFormat::signed(plan.bits), false)
+                .ok_or_else(|| EngineError::Other("PCM channels differ in length".into()))?;
             let n = chans.len() as u32;
             let data = match plan.mode {
                 AudioMode::Embedded => EssenceData::Embedded(pcm),

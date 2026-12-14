@@ -153,17 +153,7 @@ impl AudioOut {
     }
 }
 
-/// Interleave planar samples.
-pub(crate) fn interleave(planar: &[Vec<f32>]) -> Vec<f32> {
-    let n = planar.first().map_or(0, Vec::len);
-    let mut out = Vec::with_capacity(n * planar.len());
-    for i in 0..n {
-        for c in planar {
-            out.push(c.get(i).copied().unwrap_or(0.0));
-        }
-    }
-    out
-}
+pub(crate) use kition_media_source::pcm::interleave;
 
 #[cfg(test)]
 mod bounds_tests {
