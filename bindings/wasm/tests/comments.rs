@@ -130,6 +130,10 @@ fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), St
     let second = &before["threads"][1];
     assert_ne!(first["id"], second["id"]);
     let visit = doc.execute("comment.goto", json!({"id":first["id"]}))?;
+    for command in kition_kit::comments::NAVIGATION {
+        assert!(doc.lease_scopes(command, json!({"id":first["id"]}))?.is_empty());
+    }
+    assert_eq!(doc.execute_as("comment.goto", json!({"id":first["id"]}), &kition_film_engine::kdm_bridge::local_person())?, visit);
     assert_eq!(visit, json!({"id":first["id"],"anchor":first["anchor"]}));
     assert_eq!(doc.execute("comment.previous", json!({"id":first["id"]}))?["anchor"], second["anchor"]);
     assert_eq!(doc.execute("comment.next", json!({"id":second["id"]}))?["id"], first["id"]);

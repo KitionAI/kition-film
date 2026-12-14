@@ -733,10 +733,6 @@ impl KitDocument for FilmDocument {
         if command == render::RENDER {
             return render::render(&self.session, &params);
         }
-        if kition_kit::comments::NAVIGATION.contains(&command) {
-            let listed = self.comment("comment.list", &serde_json::json!({}), &kition_film_engine::kdm_bridge::local_person())?;
-            return kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string());
-        }
         if comments::is_comment(command) {
             return self.comment(command, &params, &kition_film_engine::kdm_bridge::local_person());
         }

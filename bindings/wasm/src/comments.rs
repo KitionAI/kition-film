@@ -1,4 +1,4 @@
-//! The comment commands (KitCommon CM-C, `kition_film_engine::comments`): `comment.list`,
+//! Comment navigation and the thread commands (KitCommon CM-C, `kition_film_engine::comments`): `comment.list`,
 //! `comment.add`, `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move` and
 //! `comment.delete`, run by the binding beside the engine's command table, written as their caller
 //! at the time of the page's clock unless `created` says otherwise.
@@ -12,7 +12,7 @@ use crate::FilmDocument;
 
 /// Whether `command` is a comment command.
 pub fn is_comment(command: &str) -> bool {
-    COMMANDS.contains(&command)
+    COMMANDS.contains(&command) || kition_kit::comments::NAVIGATION.contains(&command)
 }
 
 /// The anchor's schema: on a clip, or at a time of a sequence.
@@ -129,6 +129,10 @@ fn list_output() -> Value {
 impl FilmDocument {
     /// Runs comment command `command` as `origin`.
     pub(crate) fn comment(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
+        if kition_kit::comments::NAVIGATION.contains(&command) {
+            let listed = self.comment("comment.list", &json!({}), origin)?;
+            return kition_kit::comments::navigate(command, params, &listed).map_err(|error| error.to_string());
+        }
         let now = kition_film_engine::comments::now();
         let caller = Caller { principal: &origin.principal, local: *origin == kition_film_engine::kdm_bridge::local_person(), now: &now };
         let value = self.session.comment(command, params, origin, &caller).map_err(crate::command_failure)?;

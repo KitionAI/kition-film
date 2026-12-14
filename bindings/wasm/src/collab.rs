@@ -151,10 +151,6 @@ impl FilmDocument {
         if command == crate::render::RENDER {
             return crate::render::render(&self.session, &params);
         }
-        if kition_kit::comments::NAVIGATION.contains(&command) {
-            let listed = self.comment("comment.list", &serde_json::json!({}), origin)?;
-            return kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string());
-        }
         if crate::comments::is_comment(command) {
             return self.comment(command, &params, origin);
         }
