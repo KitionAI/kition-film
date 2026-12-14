@@ -621,10 +621,7 @@ pub fn render_audio(s: &mut Session, p: &Value) -> Result<Value> {
                 }
                 let n = (g.first_sample + g.samples - pos).min(sr) as usize;
                 let buf = kition_film_render::audio::mix_sequence(&project, q, pos, n, &provider);
-                for i in 0..n {
-                    inter.push(buf.channels[0][i]);
-                    inter.push(buf.channels[buf.channels.len().min(2) - 1][i]);
-                }
+                kition_media_source::pcm::append_stereo(&mut inter, &buf.channels, n);
                 pos += n as i64;
                 prog.done.fetch_add(n as u64, Ordering::Relaxed);
             }
@@ -666,54 +663,15 @@ pub fn render_audio(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"job": id, "segments": nseg, "samples": total}))
 }
 
-/// 32-bit float stereo WAV (WAVE_FORMAT_IEEE_FLOAT) from interleaved samples.
+/// 32-bit float stereo WAV for the preview cache.
 pub fn write_wav_f32(interleaved: &[f32], rate: u32) -> Vec<u8> {
-    let data_len = (interleaved.len() * 4) as u32;
-    let mut v = Vec::with_capacity(44 + data_len as usize);
-    v.extend_from_slice(b"RIFF");
-    v.extend_from_slice(&(36 + data_len).to_le_bytes());
-    v.extend_from_slice(b"WAVEfmt ");
-    v.extend_from_slice(&16u32.to_le_bytes());
-    v.extend_from_slice(&3u16.to_le_bytes()); // IEEE float
-    v.extend_from_slice(&2u16.to_le_bytes());
-    v.extend_from_slice(&rate.to_le_bytes());
-    v.extend_from_slice(&(rate * 8).to_le_bytes());
-    v.extend_from_slice(&8u16.to_le_bytes());
-    v.extend_from_slice(&32u16.to_le_bytes());
-    v.extend_from_slice(b"data");
-    v.extend_from_slice(&data_len.to_le_bytes());
-    for s in interleaved {
-        v.extend_from_slice(&s.to_le_bytes());
-    }
-    v
+    kition_media_source::pcm::write_wav_f32(interleaved, 2, rate)
 }
 
-/// Read the interleaved stereo samples of a file written by [`write_wav_f32`].
 pub fn read_wav_f32(b: &[u8]) -> Option<Vec<f32>> {
-    if b.len() < 12 || &b[0..4] != b"RIFF" || &b[8..12] != b"WAVE" {
-        return None;
-    }
-    let mut i = 12;
-    let mut float_stereo = false;
-    while i + 8 <= b.len() {
-        let id = &b[i..i + 4];
-        let len = u32::from_le_bytes(b[i + 4..i + 8].try_into().ok()?) as usize;
-        let body = b.get(i + 8..(i + 8 + len).min(b.len()))?;
-        if id == b"fmt " && body.len() >= 16 {
-            let fmt = u16::from_le_bytes([body[0], body[1]]);
-            let ch = u16::from_le_bytes([body[2], body[3]]);
-            let bits = u16::from_le_bytes([body[14], body[15]]);
-            float_stereo = fmt == 3 && ch == 2 && bits == 32;
-        } else if id == b"data" {
-            if !float_stereo {
-                return None;
-            }
-            return Some(body.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect());
-        }
-        i += 8 + len + (len & 1);
-    }
-    None
+    kition_media_source::pcm::interchange::read_wav_f32(b, 2)
 }
+
 /// Delete Render Files (all of the project's previews) or Delete Render Files In to Out.
 pub fn delete(s: &mut Session, in_to_out: bool) -> Result<Value> {
     let n = if in_to_out {

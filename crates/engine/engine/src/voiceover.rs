@@ -237,24 +237,7 @@ pub fn cue_times(capture_start: Tick, record_start: Tick) -> Vec<Tick> {
 
 /// Mono 32-bit float WAV.
 pub fn write_wav_f32(samples: &[f32], rate: u32) -> Vec<u8> {
-    let data_len = samples.len() * 4;
-    let mut v = Vec::with_capacity(44 + data_len);
-    v.extend_from_slice(b"RIFF");
-    v.extend_from_slice(&((36 + data_len) as u32).to_le_bytes());
-    v.extend_from_slice(b"WAVEfmt ");
-    v.extend_from_slice(&16u32.to_le_bytes());
-    v.extend_from_slice(&3u16.to_le_bytes());
-    v.extend_from_slice(&1u16.to_le_bytes());
-    v.extend_from_slice(&rate.to_le_bytes());
-    v.extend_from_slice(&(rate * 4).to_le_bytes());
-    v.extend_from_slice(&4u16.to_le_bytes());
-    v.extend_from_slice(&32u16.to_le_bytes());
-    v.extend_from_slice(b"data");
-    v.extend_from_slice(&(data_len as u32).to_le_bytes());
-    for s in samples {
-        v.extend_from_slice(&s.to_le_bytes());
-    }
-    v
+    kition_media_source::pcm::write_wav_f32(samples, 1, rate)
 }
 
 // ------------------------------------------------------------------------------------- commands
