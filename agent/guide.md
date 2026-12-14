@@ -44,7 +44,7 @@ with `film_inspect` on any other project.
 | "a film step takes no `at`" | Put the id and time in the command's own parameters |
 | `$name` not found | `as` names only what a step of the same run made, earlier in it |
 
-An agent cannot export the finished film: there is no `film_export`, and delivery is the person's.
+Deliver a movie with `film_export {"path":"Edit.kfilm","to":"Edit.mp4"}`. For several top-level sequences, set `options.sequence` to the id from `film_inspect`.
 <!-- /agent-start -->
 
 ## Tools
@@ -53,6 +53,12 @@ An agent cannot export the finished film: there is no `film_export`, and deliver
 id), `film_commands` (find commands and their parameters), `film_run` (command steps; it saves),
 `film_check` (diagnostics), `film_create`, `film_draft_ready`, `film_draft_reopen`. Every tool takes
 `path`; with `draft: true` your edits go to your draft and the file stays as it is.
+
+Use `film_export` for a finished file. The extension of `to` chooses the format. MP4 exports
+the complete sequence with its mixed audio regardless of the editor's In and Out marks.
+For example, `options` can be `{"sequence":"sequence:7","width":1280,"height":720,"fps":30}`.
+The default is the only sequence that no other sequence contains. A PNG, BMP or TIF gives
+its opening frame. The host chooses a free name if the destination already exists.
 
 A refused write's `conflicts` and a run's `changes` name objects by the same typed ids
 (`clip:9`, `track:4`, `item:8`, `sequence:7`, `transition:30`); a change of a sequence itself (its
@@ -98,7 +104,7 @@ Every time is seconds on the sequence (0 at its first frame); a frame rate is `{
 | Also | `edit.undo`, `edit.redo` (your own steps), `file.properties`, the `comment.*` commands |
 
 Every other command is the editor's: a step that names one is refused with the command to use
-instead. An agent cannot: export, use the Source monitor and In/Out marks, multi-camera editing,
+instead. An agent cannot use the Source monitor and In/Out marks, multi-camera editing,
 masks, colour presets and LUTs, the mixer's automation, nested sequences, subclips, frame holds,
 transcripts, or the editor's view and preferences.
 

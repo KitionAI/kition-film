@@ -1,0 +1,23 @@
+format: 1
+id: film.agent.export/sequence-movie
+feature: film.agent.export
+intent: >-
+  The export tool writes the requested sequence with picture and mixed sound to a free
+  workspace name. The project and existing destination stay intact. Invalid sequence ids
+  and file settings fail before delivery.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: one_way
+      filter: host_exports_a_movie_without_changing_the_project
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-14"

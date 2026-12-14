@@ -543,3 +543,31 @@ async fn a_project_saved_elsewhere_keeps_its_ids_after_an_agents_write() {
     assert!(w.path("basic.kfilm").exists());
     w.close().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn host_exports_a_movie_without_changing_the_project() {
+    let w = Workspace::new("movie");
+    let path = "Edit.kfilm";
+    w.ok("film_create", json!({"path":path})).await;
+    let project = w.read(path).await;
+    let sequence = project["sequences"][0]["id"].clone();
+    for (name, label) in [("card.png", "V1"), ("music.wav", "A1")] {
+        let item = w.step(path, "file.import", json!({"path":name})).await;
+        w.step(path, "timeline.place", json!({"item":item["id"],"track":track(&project,label)["id"],"start":0,"duration":0.25})).await;
+    }
+    let saved = std::fs::read(w.path(path)).unwrap();
+    w.put("Cut.mp4", b"keep");
+    w.ok("film_export", json!({"path":path,"to":"Cut.mp4","options":{"sequence":sequence,"width":64,"height":36}})).await;
+    assert_eq!(std::fs::read(w.path("Cut.mp4")).unwrap(), b"keep");
+    let movie = std::fs::read(w.path("Cut 2.mp4")).unwrap();
+    assert_eq!(&movie[4..8], b"ftyp");
+    for tag in [b"avc1", b"mp4a", b"mdat"] {
+        assert!(movie.windows(4).any(|bytes| bytes == tag));
+    }
+    w.refused("film_export", json!({"path":path,"to":"Bad.mp4","options":{"sequence":"sequence:999999"}})).await;
+    w.refused("film_export", json!({"path":path,"to":"Bad.mp4","options":{"settings":{"path":"Other.mp4"}}})).await;
+    w.refused_step(path, "file.export", json!({"format":"mp4","path":"Bad.mp4"})).await;
+    assert!(!w.path("Bad.mp4").exists() && !w.path("Other.mp4").exists());
+    assert_eq!(std::fs::read(w.path(path)).unwrap(), saved);
+    w.close().await;
+}

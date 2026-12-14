@@ -19,6 +19,7 @@ mod drafts;
 mod export_files;
 mod facts;
 pub mod files;
+mod host_export;
 mod panels;
 mod params;
 mod picture;
@@ -736,6 +737,9 @@ impl KitDocument for FilmDocument {
         if comments::is_comment(command) {
             return self.comment(command, &params, &kition_film_engine::kdm_bridge::local_person());
         }
+        if command == "file.export" && serving_agents() {
+            return self.host_export(params);
+        }
         if matches!(command, "file.export" | "file.saveCopy") {
             return self.write_files(command, params);
         }
@@ -759,6 +763,7 @@ impl KitDocument for FilmDocument {
         let mut commands = self.engine_commands();
         if serving_agents() {
             agent_commands(&mut commands);
+            host_export::describe(&mut commands);
         }
         commands
     }
@@ -1797,7 +1802,13 @@ pub mod web {
             let params = kition_kit::parse_params(params).map_err(error)?;
             let origin =
                 kition_film_engine::Origin::decode(origin).ok_or_else(|| error(format!("origin is not [kind, principal, label]: {origin}")))?;
-            self.0.execute_as(command, params, &origin).map(|value| value.to_string()).map_err(error)
+            // A host export on the open document or its draft never names a file.
+            let result = if command == "file.export" && crate::agent::is_agent(&origin) {
+                self.0.host_export(params)
+            } else {
+                self.0.execute_as(command, params, &origin)
+            };
+            result.map(|value| value.to_string()).map_err(error)
         }
 
         /// The blobs a change needs: none (an empty bundle); a LUT's text is the host's asset.

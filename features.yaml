@@ -4,6 +4,14 @@ updated: "2026-12-01"
 gate_budget_s: 600
 protected: ["crates/render/render/src/transitions/expected_fingerprints.txt"]
 features:
+  - id: film.agent.export
+    title: An agent exports a sequence to a new workspace file
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [film.agent.export/sequence-movie]
+    since: "2026-12-14"
   - id: film.agent.observe
     title: An agent reads the timeline and marks what it finds
     dimension: [ai]

@@ -126,7 +126,7 @@ fn top_level(project: &Project) -> Vec<ItemId> {
 }
 
 /// The main sequence: the only one no other sequence holds.
-fn main_sequence(project: &Project) -> Result<ItemId, String> {
+pub(super) fn main_sequence(project: &Project) -> Result<ItemId, String> {
     let top = top_level(project);
     match top[..] {
         [one] => Ok(one),
