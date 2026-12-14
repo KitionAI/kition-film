@@ -189,7 +189,10 @@ try {
     await notices()
     return (await dialog.count()) === 0
   }, 60_000)
-  assert.ok(done, `the export finishes and the dialog closes: ${await kit.getByTestId('film-export-dialog-error').textContent().catch(() => null)}`)
+  // Building a passing assertion's message must not wait for an error in the
+  // closed dialog. The completion notice is visible only briefly after close.
+  const exportError = done ? null : await kit.getByTestId('film-export-dialog-error').textContent().catch(() => null)
+  assert.ok(done, `the export finishes and the dialog closes: ${exportError}`)
   // The notice (KitCommon CM-F12), "已导出 {name}".
   assert.ok(await until(async () => (await notices()).some((text) => text.includes('已导出') && text.includes('Sample.mp4')), 5_000), `and says where it went, in Chinese: ${JSON.stringify(await notices())}`)
   assert.ok(sawProgress == null || /^\d+$/.test(sawProgress), `the progress shows its percentage: ${sawProgress}`)
