@@ -737,7 +737,9 @@ impl KitDocument for FilmDocument {
         if comments::is_comment(command) {
             return self.comment(command, &params, &kition_film_engine::kdm_bridge::local_person());
         }
-        if command == "file.export" && serving_agents() {
+        // Only a pathless host request returns bytes. A named export from an
+        // embedded document still goes through write_files and its host file gate.
+        if command == "file.export" && serving_agents() && params["path"].is_null() {
             return self.host_export(params);
         }
         if matches!(command, "file.export" | "file.saveCopy") {
