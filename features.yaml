@@ -386,7 +386,8 @@ features:
     priority: P1
     status: partial
     commands: [playhead.set, playhead.step, playhead.stepForward, playhead.stepBack, playhead.stepForward5, playhead.stepBack5, playhead.nextEdit, playhead.prevEdit, playhead.start, playhead.end, source.open, source.setPlayhead, source.inspect, source.insert, source.overwrite, playhead.nextEditAnyTrack, playhead.prevEditAnyTrack, playhead.selectedClipStart, playhead.selectedClipEnd]
-    paths: [crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/lib.rs]
+    paths: [crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/lib.rs, web/src/session/reads.ts, web/src/session/useFilmSession.ts]
+    cases: [regressions/issue-source-inspect-refresh]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"

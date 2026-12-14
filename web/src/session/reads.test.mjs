@@ -57,3 +57,10 @@ test("a drag's merged steps ask the preferences' revision once, after the drag h
   assert.equal(timers.size, 0)
   assert.equal(checks, 2, 'playheads never ask')
 })
+
+test('inspecting the running Source needs no follow-up reads, opening a clip still does', () => {
+  assert.equal(skipsStateRead('source.inspect'), true)
+  assert.equal(checksPrefs('source.inspect'), false)
+  assert.deepEqual(rereadsAfter('source.inspect', 4, 4), { state: false, labels: false, keys: false, projectView: false })
+  assert.equal(rereadsAfter('source.open', 4, 4).state, true)
+})

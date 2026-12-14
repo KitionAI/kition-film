@@ -8,14 +8,14 @@
  * Pure, so `node --test` runs it.
  */
 
-/** Commands that never read the session state again: the program and source playheads. */
+/** Moving a playhead or inspecting the Source never changes panel state or preferences. */
 export function skipsStateRead(command: string) {
-  return command.startsWith('playhead.') || command === 'source.setPlayhead'
+  return command.startsWith('playhead.') || command === 'source.setPlayhead' || command === 'source.inspect'
 }
 
 /**
  * Whether to ask the engine's preferences revision after `command` (`prefsSync.ts`): not after a
- * playhead move (playback runs them every frame) nor a drag's merged steps (`merge: true`, one per
+ * playhead move or Source read during playback, nor a drag's merged steps (`merge: true`, one per
  * frame), whose first step and release ask.
  */
 export function checksPrefs(command: string, params: Record<string, unknown> = {}) {

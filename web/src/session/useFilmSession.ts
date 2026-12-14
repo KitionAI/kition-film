@@ -352,13 +352,14 @@ export function useFilmSession<S extends Session>(session: S, hostShortcuts: rea
       if (refused) throw new Error(refused)
       const before = docNow.current?.info.revision ?? null
       try {
-        return await baseRun(command, params, damage, options)
+        // Polling the Source position must not repaint the entire editor. The SDK still
+        // refreshes if the engine reports a change while the read is in flight.
+        return await baseRun(command, params, damage, command === 'source.inspect' ? { ...options, reads: true } : options)
       } finally {
         const after = docNow.current?.info
         if (after) ownInfos.current.add(after)
-        // Every command but the playheads' (which playback runs each frame, and which raise no
-        // event) drains the engine's events here, whatever it refreshes: a 'repaint' or 'none'
-        // command's toast shows too.
+        // Playhead moves and Source reads raise no events. Other commands drain events
+        // here so a 'repaint' or 'none' command's toast shows too.
         // Any command may have changed a preference (every change moves the engine's prefsVersion);
         // a drag asks on its first step and once it has rested.
         prefsAfter(command, (params ?? {}) as Record<string, unknown>)
