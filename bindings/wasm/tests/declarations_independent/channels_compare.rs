@@ -13,7 +13,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && include_str!("../../../../crates/engine/engine/src/clip_ops.rs")
             .bytes()
             .fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3))
-            == 0xd553cdebf2a1cc97
+            == 0xe746c2974cec07c1
 }
 pub fn more() -> Vec<&'static str> {
     vec!["coarse-selection-state", "whole-source-audio-streams", "coarse-source-profile", "clip-owner-position"]
@@ -26,7 +26,7 @@ fn expected(project: &Project, sequence: u64, selection: &[u64], items: &[u64], 
     let candidates: Vec<_> = params["items"]
         .as_array()
         .map(|a| a.iter().filter_map(Value::as_u64).collect())
-        .unwrap_or_else(|| params["item"].as_u64().map(|id| vec![id]).unwrap_or_else(|| items.to_vec()));
+        .unwrap_or_else(|| params["id"].as_u64().map(|id| vec![id]).unwrap_or_else(|| items.to_vec()));
     let eligible: Vec<_> =
         candidates.iter().copied().filter(|id| project.item(ItemId(*id)).and_then(|i| i.as_media()).is_some_and(|m| m.info.has_audio())).collect();
     let timeline = params.get("channels").is_some() || eligible.is_empty();
@@ -90,8 +90,8 @@ fn audio_channels_compare_project_candidates_channel_values_timeline_owners_and_
     let spec = doc.commands().into_iter().find(|s| s.id == "clip.audioChannels").unwrap();
     assert!(spec.mutates && spec.targets.is_none());
     assert_eq!(spec.reads, [EditorState::Part, EditorState::Selection]);
-    assert_eq!(spec.objects, ["item", "items"]);
-    assert_eq!(spec.object_types, [("item", &["Item"][..]), ("items", &["Item"][..])]);
+    assert_eq!(spec.objects, ["id", "items"]);
+    assert_eq!(spec.object_types, [("id", &["Item"][..]), ("items", &["Item"][..])]);
     assert!(
         spec.places.is_empty()
             && spec.name_params.is_empty()

@@ -42,7 +42,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let commands = include_str!("../../../../crates/engine/engine/src/commands.rs");
     let sequence = include_str!("../../../../crates/engine/engine/src/sequence_tools.rs");
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
-    hash(commands) == 0x70aa690b7cb37aa8 && hash(sequence) == 0x7faed2751e124d11
+    hash(commands) == 0x2b9015a9879bb812 && hash(sequence) == 0x77b66bc442158eee
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
@@ -150,7 +150,7 @@ fn mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides() {
                 },
                 "{command}"
             );
-            assert_eq!(spec.targets, (command == "project.setMarks").then_some("item"));
+            assert_eq!(spec.targets, (command == "project.setMarks").then_some("id"));
             assert!(
                 spec.objects.is_empty()
                     && spec.name_params.is_empty()
@@ -159,14 +159,14 @@ fn mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides() {
                     && !spec.index_numbers
                     && !spec.index_reversed
             );
-            assert_eq!(spec.object_types, if command == "project.setMarks" { vec![("item", &["Item"][..])] } else { vec![] });
+            assert_eq!(spec.object_types, if command == "project.setMarks" { vec![("id", &["Item"][..])] } else { vec![] });
             assert_eq!(spec.places, if timed { vec!["time", "frame", "timecode"] } else { vec![] });
             if command == "project.setMarks" {
                 for explicit in [false, true] {
                     for sides in 0..4 {
                         let mut params = json!({});
                         if explicit {
-                            params["item"] = json!(source);
+                            params["id"] = json!(source);
                         }
                         for (mask, side) in [(1, "markIn"), (2, "markOut")] {
                             if sides & mask != 0 {

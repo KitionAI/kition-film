@@ -22,7 +22,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/beats.rs")) == 0xbe78f0c2f832366d
+        && hash(include_str!("../../../../crates/engine/engine/src/beats.rs")) == 0x5bb8c6bb00058eb9
         && hash(include_str!("../../../../crates/engine/engine/src/remix.rs")) == 0x6532e13279d2b0e6
         && hash(include_str!("../../../../crates/engine/engine/src/scene_detect.rs")) == 0x4be5042f14660499
         && hash(include_str!("../../../../crates/engine/engine/src/analysis_input.rs")) == 0x14883c354f930336
@@ -50,7 +50,7 @@ fn expected(project: &Project, sequence: u64, command: &str, params: &Value, sel
     let mut want = Under::default();
     if beats {
         want.premises.push(leaf(sequence, ["sequence.settings.settings.frameRate"]));
-        if let Some(id) = params["item"].as_u64() {
+        if let Some(id) = params["id"].as_u64() {
             source(&mut want, project, ItemId(id));
         }
     } else {

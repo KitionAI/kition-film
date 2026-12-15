@@ -62,7 +62,7 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], i
     }
     let targets = if let Some(a) = p["items"].as_array() {
         a.iter().filter_map(Value::as_u64).filter(|id| project.items.contains_key(&ItemId(*id))).collect::<Vec<_>>()
-    } else if let Some(id) = p["item"].as_u64() {
+    } else if let Some(id) = p["id"].as_u64() {
         vec![id]
     } else if !items.is_empty() {
         items.to_vec()

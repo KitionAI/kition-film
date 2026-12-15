@@ -21,7 +21,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/transcript.rs")) == 0xfe9d58143f446444
+        && hash(include_str!("../../../../crates/engine/engine/src/transcript.rs")) == 0x3bce1856f343a0ac
         && hash(include_str!("../../../../crates/engine/edit/src/transcript.rs")) == 0x595c3e8e21f9941e
 }
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -68,14 +68,14 @@ fn transcript_paths_compare_all_source_routes_word_operations_and_empty_audio_me
                 "{command}"
             );
             assert!(spec.mutates && spec.places.is_empty() && spec.objects.is_empty());
-            assert_eq!(spec.targets, if sources { Some(if command == "transcript.delete" { "items" } else { "item" }) } else { None });
+            assert_eq!(spec.targets, if sources { Some(if command == "transcript.delete" { "items" } else { "id" }) } else { None });
             assert!(spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none() && !spec.index_numbers && !spec.index_reversed);
             for target in [None, Some(source), Some(sub)] {
                 let mut params = json!({"from":0,"to":0});
                 let mut want = Under { premises: project.items.keys().map(|id| leaf(json!(id.0), ["transcript"])).collect(), ..Default::default() };
                 if sources {
                     if let Some(id) = target {
-                        params[if command == "transcript.delete" { "items" } else { "item" }] =
+                        params[if command == "transcript.delete" { "items" } else { "id" }] =
                             if command == "transcript.delete" { json!([id]) } else { json!(id) };
                         want.premises.push(leaf(json!(id), ["kind", "props.parent"]));
                         if id == sub {

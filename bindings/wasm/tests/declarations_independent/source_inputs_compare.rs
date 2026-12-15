@@ -46,10 +46,10 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0xf523cfb7fafb1c91
-        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xd553cdebf2a1cc97
+        && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0x528c531af93c4c37
+        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xe746c2974cec07c1
         && hash(include_str!("../../../../crates/engine/engine/src/presets.rs")) == 0x2a626e22804139df
-        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0x42718b149bf9ee5e
+        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0x1b5f9909b7481357
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -265,8 +265,8 @@ fn posters_compare_explicit_project_and_source_items_zero_time_and_parent_timeba
                 assert!(compared_path(command, path));
                 let clear = command == "clip.clearPosterFrame";
                 let spec = doc.commands().into_iter().find(|spec| spec.id == command).unwrap();
-                assert!(spec.enabled && spec.mutates && spec.objects.is_empty() && spec.targets == Some("item"));
-                assert_eq!(spec.object_types, [("item", &["Item"][..])]);
+                assert!(spec.enabled && spec.mutates && spec.objects.is_empty() && spec.targets == Some("id"));
+                assert_eq!(spec.object_types, [("id", &["Item"][..])]);
                 assert_eq!(
                     spec.reads,
                     if clear {
@@ -287,7 +287,7 @@ fn posters_compare_explicit_project_and_source_items_zero_time_and_parent_timeba
                     for time in [0, 254_016_000_000i64] {
                         let mut params = if clear { json!({}) } else { json!({"time":time}) };
                         if explicit {
-                            params["item"] = json!(source);
+                            params["id"] = json!(source);
                         }
                         let target = if explicit { source } else { selected.first().copied().unwrap_or(source) };
                         let mut want = Under { premises: vec![leaf(target, ["kind", "props.common.metadata.Poster Frame"])], ..Default::default() };

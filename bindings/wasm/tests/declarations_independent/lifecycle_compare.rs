@@ -28,10 +28,10 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x70aa690b7cb37aa8
-        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0x2ff616eac1a2b836
-        && hash(include_str!("../../../../crates/engine/engine/src/project_panel.rs")) == 0x0f0dda8e1bcb2fe3
-        && hash(include_str!("../../../../crates/engine/engine/src/panels.rs")) == 0xe6e76808549107bd
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xa2204b50c4c55fbc
+        && hash(include_str!("../../../../crates/engine/engine/src/project_panel.rs")) == 0x101d708a024c226d
+        && hash(include_str!("../../../../crates/engine/engine/src/panels.rs")) == 0x8ecf1f07b9df4f3f
         && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0x866a31ade36b4e63
 }
 
@@ -86,8 +86,8 @@ fn lifecycle_paths_compare_local_identity_inputs_root_replacement_and_extra_prog
                 };
                 assert_eq!(spec.reads, reads, "{command}");
                 assert!(spec.mutates && spec.objects.is_empty() && spec.places.is_empty());
-                assert_eq!(spec.targets, sequence_command.then_some("item"));
-                assert_eq!(spec.object_types, if sequence_command { vec![("item", &["Item"][..])] } else { vec![] });
+                assert_eq!(spec.targets, sequence_command.then_some("id"));
+                assert_eq!(spec.object_types, if sequence_command { vec![("id", &["Item"][..])] } else { vec![] });
                 assert!(
                     spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none() && !spec.index_numbers && !spec.index_reversed
                 );
@@ -96,7 +96,7 @@ fn lifecycle_paths_compare_local_identity_inputs_root_replacement_and_extra_prog
                     let mut p = json!({});
                     if sequence_command {
                         if let Some(value) = value {
-                            p["item"] = value;
+                            p["id"] = value;
                         }
                         if command == "sequence.moveTab" {
                             p["index"] = json!(0);

@@ -71,7 +71,7 @@ fn expected(project: &Project, seq: u64, timeline: &[u64], selected: &[u64], mon
     let source = monitor
         .filter(|id| project.resolve_media(ItemId(*id)).is_some())
         .or_else(|| selected.iter().copied().find(|id| project.resolve_media(ItemId(*id)).is_some()));
-    let item = p.get("item").and_then(Value::as_u64);
+    let item = p.get("id").and_then(Value::as_u64);
     let clip = p.get("clip").and_then(Value::as_u64).or_else(|| if item.is_none() && source.is_none() { timeline.first().copied() } else { None });
     if let Some(id) = clip {
         want.premises

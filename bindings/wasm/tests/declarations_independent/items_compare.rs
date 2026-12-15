@@ -21,8 +21,8 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x70aa690b7cb37aa8
-        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xd553cdebf2a1cc97
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xe746c2974cec07c1
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -71,16 +71,16 @@ fn item_commands_compare_explicit_selection_precedence_all_kinds_and_subclip_rou
             let spec = doc.commands().into_iter().find(|spec| spec.id == command).unwrap();
             assert_eq!(spec.reads, [EditorState::Selection], "{command}");
             assert!(spec.mutates && spec.places.is_empty() && spec.objects.is_empty());
-            assert_eq!(spec.targets, if command == "edit.duplicate" { None } else { Some("item") });
-            assert_eq!(spec.object_types, if command == "edit.duplicate" { vec![] } else { vec![("item", &["Item"][..])] });
+            assert_eq!(spec.targets, if command == "edit.duplicate" { None } else { Some("id") });
+            assert_eq!(spec.object_types, if command == "edit.duplicate" { vec![] } else { vec![("id", &["Item"][..])] });
             assert_eq!(spec.enabled, command != "edit.duplicate" || !selected.is_empty());
             assert!(spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none() && !spec.index_numbers && !spec.index_reversed);
             for item in [None, Some(Value::Null)].into_iter().chain(items.iter().flat_map(|id| [Some(json!(id)), Some(json!(*id as f64))])) {
                 let mut params = json!({"color":{"rgb":"#123456"}});
                 if let Some(item) = item {
-                    params["item"] = item;
+                    params["id"] = item;
                 }
-                let explicit = params.get("item").and_then(scalar);
+                let explicit = params.get("id").and_then(scalar);
                 let target = explicit
                     .or_else(|| if command == "project.matteColor" { (selected.len() == 1).then(|| selected[0]) } else { selected.first().copied() });
                 let mut expected = Under::default();

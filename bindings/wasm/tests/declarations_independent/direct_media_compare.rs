@@ -16,9 +16,9 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xd553cdebf2a1cc97
-        && hash(include_str!("../../../../crates/engine/engine/src/proxies.rs")) == 0x2cd1da92e24a624a
-        && hash(include_str!("../../../../crates/engine/engine/src/relink.rs")) == 0xdbe4ccfe45dffd41
+        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xe746c2974cec07c1
+        && hash(include_str!("../../../../crates/engine/engine/src/proxies.rs")) == 0x64252ae68067093f
+        && hash(include_str!("../../../../crates/engine/engine/src/relink.rs")) == 0x6d216dc78bae94a2
 }
 
 pub fn more(_: &str) -> Vec<&'static str> {
@@ -67,11 +67,11 @@ fn direct_media_paths_compare_all_target_spellings_selection_and_assignment_bran
                 let timecode = command == "clip.setTimecode";
                 assert!(spec.mutates);
                 assert_eq!(spec.reads, [EditorState::Selection]);
-                assert_eq!(spec.targets, Some(if timecode { "item" } else { "items" }));
-                assert_eq!(spec.objects, if timecode { vec![] } else { vec!["item"] });
+                assert_eq!(spec.targets, Some(if timecode { "id" } else { "items" }));
+                assert_eq!(spec.objects, if timecode { vec![] } else { vec!["id"] });
                 assert_eq!(
                     spec.object_types,
-                    if timecode { vec![("item", &["Item"][..])] } else { vec![("items", &["Item"][..]), ("item", &["Item"][..])] }
+                    if timecode { vec![("id", &["Item"][..])] } else { vec![("items", &["Item"][..]), ("id", &["Item"][..])] }
                 );
                 assert!(spec.places.is_empty() && spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none());
                 assert!(!spec.index_numbers && !spec.index_reversed);
@@ -85,7 +85,7 @@ fn direct_media_paths_compare_all_target_spellings_selection_and_assignment_bran
                             json!({"deleteFiles":true}),
                         ] {
                             let mut params = operation;
-                            params["item"] = target.clone();
+                            params["id"] = target.clone();
                             if !timecode && let Some(many) = &many {
                                 params["items"] = many.clone();
                             }

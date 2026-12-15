@@ -40,7 +40,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && if matches!(command, "clip.link" | "clip.group" | "clip.ungroup" | "clip.scaleToFrameSize") {
             matches(commands, "        cmd!(\"clip.link\",", "            \"clip.audioGain\",", 0x3275f6862cc92cc0)
         } else if command == "clip.rename" {
-            matches(commands, "        cmd!(\"clip.rename\",", "            \"clip.speedDuration\",", 0xae9623bfd2bd6147)
+            matches(commands, "        cmd!(\"clip.rename\",", "            \"clip.speedDuration\",", 0xf9f10b38647c5397)
         } else {
             matches(clips, "fn video_clips(", "fn frame_hold_options(", 0x4501b301931c339a)
                 && matches(clips, "fn field_options(", "/// Fit to frame", 0xe8bdbc2490956949)
@@ -149,12 +149,12 @@ fn rename_paths_compare_item_precedence_and_first_selection() {
             for clip_form in [None, Some(Value::Null), Some(json!(video)), Some(json!(audio)), Some(json!(audio as f64))] {
                 let mut params = json!({"name":"Assigned"});
                 if let Some(value) = &item_form {
-                    params["item"] = value.clone();
+                    params["id"] = value.clone();
                 }
                 if let Some(value) = &clip_form {
                     params["clip"] = value.clone();
                 }
-                let item = params.get("item").and_then(scalar);
+                let item = params.get("id").and_then(scalar);
                 let clip = params.get("clip").and_then(scalar);
                 let path = if item.is_some() { "item" } else { "clip" };
                 assert!(compared_path("clip.rename", path));
@@ -177,8 +177,8 @@ fn rename_paths_compare_item_precedence_and_first_selection() {
     assert_eq!(spec.reads, [EditorState::Part]);
     assert_eq!(spec.targets, Some("clip"));
     assert!(spec.enabled && spec.mutates);
-    assert_eq!(spec.objects, ["item"]);
-    assert_eq!(spec.object_types, [("clip", &["Clip"][..]), ("item", &["Item"][..])]);
+    assert_eq!(spec.objects, ["id"]);
+    assert_eq!(spec.object_types, [("clip", &["Clip"][..]), ("id", &["Item"][..])]);
     assert!(spec.places.is_empty() && spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none());
     assert!(!spec.index_numbers && !spec.index_reversed);
     println!("COMPARED_RENAME_PATHS differing=1 less=0 more=1 classes=item-only-part:1");

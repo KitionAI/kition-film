@@ -963,7 +963,7 @@ mod tests {
             let ingest = json!({ "enabled": false, "action": "createProxies", "preset": "" });
             let general = json!({
                 "renderer": "Kition Film GPU Acceleration (wgpu)", "videoDisplay": "Timecode", "audioDisplay": "Audio Samples",
-                "captureFormat": "DV", "titleSafe": [20.0, 20.0], "actionSafe": [10.0, 10.0],
+                "captureFormat": "DV", "titleSafe": {"horizontal": 20.0, "vertical": 20.0}, "actionSafe": {"horizontal": 10.0, "vertical": 10.0},
             });
             let mut params = general.clone();
             params["tab"] = json!("general");
@@ -981,13 +981,14 @@ mod tests {
             );
             // Ingest Settings… opens the same dialog on its Ingest tab, with the project's settings.
             doc.execute("project.ingestSettings", json!({ "enabled": true, "action": "copy" })).unwrap();
-            doc.execute("file.projectSettings.general", json!({ "audioDisplay": "milliseconds", "actionSafe": [15, 12] })).unwrap();
+            doc.execute("file.projectSettings.general", json!({ "audioDisplay": "milliseconds", "actionSafe": {"horizontal": 15, "vertical": 12} }))
+                .unwrap();
             let shown = doc.dialog_defaults("project.ingestSettings").unwrap();
             assert_eq!(shown["params"]["tab"], "ingest");
             assert_eq!(shown["params"]["ingest"], json!({ "enabled": true, "action": "copy", "preset": "" }));
             assert_eq!(
                 (shown["params"]["audioDisplay"].clone(), shown["params"]["actionSafe"].clone()),
-                (json!("Milliseconds"), json!([15.0, 12.0]))
+                (json!("Milliseconds"), json!({"horizontal": 15.0, "vertical": 12.0}))
             );
         });
     }

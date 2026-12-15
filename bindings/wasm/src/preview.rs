@@ -943,7 +943,7 @@ mod tests {
 
             // Link Media ▸ Locate… picks lost.wav again: the copy relinks it and shows it online.
             let link = json!({
-                "item": ids.lost,
+                "id": ids.lost,
                 "path": "lost.wav",
                 "match": { "fileName": true, "extension": true, "clipId": true, "duration": true, "mediaStart": false, "metadata": true },
                 "alignTimecode": false,
@@ -1335,7 +1335,7 @@ mod tests {
             assert!(fields.contains(&"tracks".to_owned()) && fields.contains(&"clips".to_owned()), "{fields:?}");
 
             // the project's own settings
-            doc.preview_begin("file.projectSettings.general", json!({ "actionSafe": [85, 85] })).unwrap();
+            doc.preview_begin("file.projectSettings.general", json!({ "actionSafe": {"horizontal": 85, "vertical": 85} })).unwrap();
             let diff = doc.preview_diff().unwrap();
             assert_eq!(diff["project"]["changed"], json!(["settings"]), "{diff}");
             for part in ["sequences", "items", "clips", "tracks", "bins", "markers"] {

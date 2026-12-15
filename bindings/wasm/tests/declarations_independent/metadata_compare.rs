@@ -21,7 +21,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     };
     PATHS.contains(&(command, path))
         && source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3))
-            == if command == "metadata.set" { 0xe6e76808549107bd } else { 0x0f0dda8e1bcb2fe3 }
+            == if command == "metadata.set" { 0x8ecf1f07b9df4f3f } else { 0x101d708a024c226d }
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -95,8 +95,8 @@ fn metadata_paths_compare_every_target_precedence_literal_key_and_read_only_fami
     let spec = doc.commands().into_iter().find(|spec| spec.id == "metadata.set").unwrap();
     assert_eq!(spec.reads, [EditorState::Part, EditorState::Selection]);
     assert!(spec.mutates && spec.enabled && spec.targets.is_none() && spec.places.is_empty());
-    assert_eq!(spec.objects, ["clip", "item"]);
-    assert_eq!(spec.object_types, [("clip", &["Clip"][..]), ("item", &["Item"][..])]);
+    assert_eq!(spec.objects, ["clip", "id"]);
+    assert_eq!(spec.object_types, [("clip", &["Clip"][..]), ("id", &["Item"][..])]);
     assert!(spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none() && !spec.index_numbers && !spec.index_reversed);
     for item in [sequence, media, subclip, adjustment] {
         for project_selected in [false, true] {
@@ -127,7 +127,7 @@ fn metadata_paths_compare_every_target_precedence_literal_key_and_read_only_fami
                             params["fields"][key] = json!("Assigned");
                         }
                         if address == 0 {
-                            params["item"] = json!(item);
+                            params["id"] = json!(item);
                             params["clip"] = clip.clone();
                         }
                         if address == 1 {

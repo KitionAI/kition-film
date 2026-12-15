@@ -28,7 +28,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         matches_source(clips, "fn offline_file(", "fn close_project(", 0x0fa9c1bc4cec5634)
     } else {
         matches_source(commands, "fn new_generator(", "/// `project.matteColor`", 0xbe3855e465c06067)
-            && matches_source(commands, "        cmd!(\"item.newAdjustmentLayer\",", "            \"file.importDemoFootage\",", 0x045596eb8e7aea87)
+            && matches_source(commands, "        cmd!(\"item.newAdjustmentLayer\",", "            \"file.importDemoFootage\",", 0x0296b2c356495cf1)
     }
 }
 

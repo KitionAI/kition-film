@@ -25,7 +25,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && include_str!("../../../../crates/engine/engine/src/project_panel.rs")
             .bytes()
             .fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3))
-            == 0x0f0dda8e1bcb2fe3
+            == 0x101d708a024c226d
 }
 
 fn relative(command: &str) -> bool {
@@ -143,7 +143,7 @@ fn layout_paths_compare_target_precedence_bin_defaults_visibility_and_literal_na
             assert!(!spec.index_numbers && !spec.index_reversed);
             assert_eq!(spec.targets, relative(command).then_some("items"));
             let objects = if matches!(command, "project.freeform.stack" | "project.freeform.unstack") {
-                vec!["item"]
+                vec!["id"]
             } else if relative(command) {
                 vec![]
             } else {
@@ -166,7 +166,7 @@ fn layout_paths_compare_target_precedence_bin_defaults_visibility_and_literal_na
                             if address == 1
                                 && let Some(first) = selected.first()
                             {
-                                params["item"] = json!(first);
+                                params["id"] = json!(first);
                             }
                             if let Some(bin) = bin {
                                 params["bin"] = json!(bin);

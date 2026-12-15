@@ -13,7 +13,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && include_str!("../../../../crates/engine/engine/src/clip_ops.rs")
             .bytes()
             .fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3))
-            == 0xd553cdebf2a1cc97
+            == 0xe746c2974cec07c1
 }
 pub fn more(_: &str) -> Vec<&'static str> {
     vec!["coarse-selection-state"]
@@ -27,10 +27,10 @@ fn subclip_edits_compare_target_precedence_conversion_and_every_range_spelling()
     for selected in [vec![], vec![parent], vec![subclip], vec![parent, subclip]] {
         doc.execute("project.select", json!({"items":selected})).unwrap();
         let spec = doc.commands().into_iter().find(|s| s.id == "clip.editSubclip").unwrap();
-        assert!(spec.mutates && spec.targets == Some("item"));
+        assert!(spec.mutates && spec.targets == Some("id"));
         assert_eq!(spec.reads, [EditorState::Selection]);
         assert_eq!(spec.enabled, selected.contains(&subclip));
-        assert!(spec.objects.is_empty() && spec.object_types == [("item", &["Item"][..])]);
+        assert!(spec.objects.is_empty() && spec.object_types == [("id", &["Item"][..])]);
         assert!(spec.places.is_empty() && spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none());
         assert!(!spec.index_numbers && !spec.index_reversed);
         for target in [Value::Null, json!(subclip), json!(subclip as f64), json!(parent)] {

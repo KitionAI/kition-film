@@ -19,9 +19,9 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x70aa690b7cb37aa8
-        && hash(include_str!("../../../../crates/engine/engine/src/project_panel.rs")) == 0x0f0dda8e1bcb2fe3
-        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0x42718b149bf9ee5e
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/project_panel.rs")) == 0x101d708a024c226d
+        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0x1b5f9909b7481357
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -84,7 +84,7 @@ fn project_identity_paths_compare_parent_fallbacks_selections_addresses_and_assi
                     assert!(spec.enabled && spec.mutates && spec.places.is_empty());
                     let target = match command {
                         "project.select" | "project.moveToBin" => Some("items"),
-                        "sequence.revealInProject" => Some("item"),
+                        "sequence.revealInProject" => Some("id"),
                         _ => None,
                     };
                     assert_eq!(spec.targets, target);
@@ -107,7 +107,7 @@ fn project_identity_paths_compare_parent_fallbacks_selections_addresses_and_assi
                         "project.select" => vec![("items", &["Item", "Bin"][..])],
                         "project.renameBin" => vec![("bin", &["Bin"][..])],
                         "project.moveToBin" => vec![("items", &["Item"][..]), ("bin", &["Bin"][..])],
-                        _ => vec![("item", &["Item"][..])],
+                        _ => vec![("id", &["Item"][..])],
                     };
                     assert_eq!(spec.object_types, types);
                     assert!(
