@@ -105,7 +105,7 @@ export function MarkersPanel({ markers: documentMarkers, sequence, fps, dropFram
               title={phrase('Show or hide {color} markers').replace('{color}', phrase(markerColorLabel(label)))}
               data-kit-ui-id="control:markers.filter"
               data-testid={`film-markers-filter-${markerColorLabel(label)}`}
-              onClick={() => void invoke('marker.filterColors', { color: label, visible: !on })}
+              onClick={() => void invoke('marker.filterColors', { color: label, hidden: on })}
             />
           )
         })}

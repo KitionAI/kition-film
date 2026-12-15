@@ -47,7 +47,7 @@ fn first_key(file: &std::path::Path, id: u64) -> i64 {
 
 /// A colleague's change outside the open sequence: another project item renamed.
 fn rename_another_item(sequence: &Value) -> (&'static str, Value) {
-    ("clip.rename", json!({ "item": sequence["video"][0]["items"][7]["item"], "name": "Elsewhere" }))
+    ("clip.rename", json!({ "id": sequence["video"][0]["items"][7]["item"], "name": "Elsewhere" }))
 }
 
 /// The sequence's markers as a new engine reads the file: (id, name).
@@ -326,7 +326,7 @@ async fn place_clip_after_a_change_of_its_project_item_is_refused() {
     let (sequence, basis) = f.inspect().await;
     let item = sequence["video"][0]["items"][1]["item"].as_u64().unwrap();
     let track = f.track("V1").await;
-    f.colleague(&[("clip.rename", json!({ "item": item, "name": "Theirs" }))]);
+    f.colleague(&[("clip.rename", json!({ "id": item, "name": "Theirs" }))]);
     let step = json!({ "command": "timeline.place", "params": { "item": item_id(item), "track": track, "start": 10 } });
     let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
     assert_conflict(&refused, &item_id(item), "changed");

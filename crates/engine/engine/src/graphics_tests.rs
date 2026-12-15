@@ -189,7 +189,7 @@ fn graphic_renders_in_the_program_and_survives_save() {
     assert_eq!(s2.project.items, s.project.items, "graphic clips round-trip");
     let _ = std::fs::remove_dir_all(&dir);
     let fonts = s.execute("font.list", json!({"system": false})).unwrap();
-    assert!(fonts.as_array().unwrap().iter().any(|f| f["family"] == "Inter"));
+    assert!(fonts.as_array().unwrap().iter().any(|f| f["fontFamily"] == "Inter"));
 }
 
 /// `file.export` of an interchange format wrote a title out of the document without saying so:

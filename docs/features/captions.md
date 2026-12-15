@@ -5,8 +5,8 @@ video tracks. Caption tracks are saved in the `.kfilm`.
 
 ## Model
 
-- **Caption track** (`CaptionTrack`, `crates/engine/project/src/caption.rs`): name, format (`Subtitle`,
-  `CEA-608`, `CEA-708`, `Teletext`), language, output eye (shown in the Program monitor and
+- **Caption track** (`CaptionTrack`, `crates/engine/project/src/caption.rs`): name, format (`subtitle`,
+  `cea608`, `cea708`, `teletext`), language, output eye (shown in the Program monitor and
   burned in on export), lock, sync lock, and a **track style**:
   font size (pixels at 1080 lines, scaled to the frame), text colour, background box and its colour,
   outline width and colour, alignment (left/centre/right), position (top/middle/bottom) and

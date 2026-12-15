@@ -166,13 +166,13 @@ fn interpret_footage_and_sequence_colour_settings() {
     let item = s.active_sequence().unwrap().find_item(clip).unwrap().1.item;
     let sdr = mean(&s.render_program(0.125).unwrap());
     // metadata: the demo footage is SDR
-    let info = s.execute("media.colorInfo", json!({"item": item.0})).unwrap();
+    let info = s.execute("media.colorInfo", json!({"id": item.0})).unwrap();
     assert_eq!(info["override"], serde_json::Value::Null);
     assert_eq!(info["hdr"], false);
     // interpret it as S-Log3: decoded as log (lifted signal → brighter scene light), tone mapped
     let r = s.execute("clip.interpretFootage", json!({"colorSpace": "slog3-sgamut3cine"})).unwrap();
     assert_eq!(r["items"][0], item.0);
-    let info = s.execute("media.colorInfo", json!({"item": item.0})).unwrap();
+    let info = s.execute("media.colorInfo", json!({"id": item.0})).unwrap();
     assert_eq!(info["effective"], "slog3-sgamut3cine");
     assert_eq!(info["hdr"], true);
     let log = mean(&s.render_program(0.125).unwrap());
@@ -251,7 +251,7 @@ fn hdr_color_and_mastering_metadata_through_commands() {
     assert_eq!(it.effects[idx].param("hdrWhite").unwrap().value, ParamValue::Float(2000.0));
     // media.colorInfo reports the HDR metadata (none for the demo's generated media)
     let item = it.item;
-    let r = s.execute("media.colorInfo", json!({"item": item.0})).unwrap();
+    let r = s.execute("media.colorInfo", json!({"id": item.0})).unwrap();
     assert!(r["hdrMetadata"].is_null() && r["toneMapPeakNits"].is_null(), "{r}");
 }
 

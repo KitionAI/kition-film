@@ -420,7 +420,7 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
           void invoke('project.select', { items: [item] }).then(() => invoke('project.matteColor', {}))
           return
         }
-        void invoke(isSequenceKind(row.kind) ? 'sequence.open' : 'source.open', { item: row.item })
+        void invoke(isSequenceKind(row.kind) ? 'sequence.open' : 'source.open', { id: row.item })
       },
       /** A click on a bin selects it; in the List view a click on the selected bin folds or opens it. */
       clickBin(event, target, toggleIfSelected) {
@@ -480,7 +480,7 @@ export const ProjectPanel = memo(function ProjectPanel({ root, projectName, sele
         const name = rename.text.trim()
         if (!name) return
         if (rename.item != null) {
-          if (now.current.rows.find((row) => row.item === rename.item)?.name !== name) void invoke('clip.rename', { item: rename.item, name })
+          if (now.current.rows.find((row) => row.item === rename.item)?.name !== name) void invoke('clip.rename', { id: rename.item, name })
         } else if (rename.bin != null && findBin(now.current.root, rename.bin)?.name !== name) void invoke('project.renameBin', { bin: rename.bin, name })
       },
       sort: (column) => void invoke('project.sort', { column }),

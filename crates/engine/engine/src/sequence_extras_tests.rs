@@ -166,7 +166,7 @@ fn simplify_sequence_makes_a_clean_copy() {
     let o = s.project.sequence(orig_id).unwrap();
     assert!(o.find_item(c2).is_some() && o.video_tracks.len() == 3);
     // keep audio only
-    s.execute("sequence.open", json!({"item": orig_id.0})).unwrap();
+    s.execute("sequence.open", json!({"id": orig_id.0})).unwrap();
     let r2 = s.execute("sequence.simplify", json!({"keep": "audio", "name": "Audio Only"})).unwrap();
     let q2 = s.project.sequence(kition_film_project::ItemId(r2["sequence"].as_u64().unwrap())).unwrap();
     assert!(q2.video_tracks.is_empty() && !q2.audio_tracks.is_empty());

@@ -107,7 +107,7 @@ fn search_bins_update_live() {
     assert_eq!(r["items"], json!([ocean.0]));
     // renaming another item to match adds it to the bin
     let dunes = item_named(&s, "Desert_Dunes.mp4");
-    s.execute("clip.rename", json!({"item": dunes.0, "name": "Ocean Dunes"})).unwrap();
+    s.execute("clip.rename", json!({"id": dunes.0, "name": "Ocean Dunes"})).unwrap();
     let r = s.execute("project.searchBinItems", json!({"bin": bin})).unwrap();
     assert_eq!(r["items"].as_array().unwrap().len(), 2);
     // edit the query, rename, delete; all undoable
@@ -257,11 +257,11 @@ fn media_properties_settings_and_scratch_disks() {
     assert!(s.execute("file.mediaPropertiesFile", json!({"path": dir.join("missing.mp4").to_string_lossy()})).is_err());
     // Project Settings ▸ General
     let g = s.execute("file.projectSettings.general", json!({})).unwrap();
-    assert_eq!(g["titleSafe"], json!([20.0, 20.0]));
+    assert_eq!(g["titleSafe"], json!({"horizontal": 20.0, "vertical": 20.0}));
     let n = s.history.undo.len();
     s.execute(
         "file.projectSettings.general",
-        json!({"renderer": "software", "videoDisplay": "frames", "audioDisplay": "milliseconds", "titleSafe": [15, 12], "captureFormat": "HDV"}),
+        json!({"renderer": "software", "videoDisplay": "frames", "audioDisplay": "milliseconds", "titleSafe": {"horizontal": 15, "vertical": 12}, "captureFormat": "HDV"}),
     )
     .unwrap();
     let st = &s.project.settings;
@@ -359,7 +359,7 @@ fn automate_to_sequence_places_clips_with_overlap_and_transitions() {
     let ids: Vec<ItemId> = names.iter().map(|n| item_named(&s, n)).collect();
     // short In/Out ranges: 3 s each
     for id in &ids {
-        s.execute("project.setMarks", json!({"item": id.0, "markIn": 0, "markOut": rate.tick_of(71).0})).unwrap();
+        s.execute("project.setMarks", json!({"id": id.0, "markIn": 0, "markOut": rate.tick_of(71).0})).unwrap();
     }
     s.execute("project.select", json!({"items": ids.iter().map(|i| i.0).collect::<Vec<_>>()})).unwrap();
     assert!(s.is_enabled("clip.automateToSequence"));
@@ -505,7 +505,7 @@ fn inspect_names_the_projects_safe_areas() {
     let mut s = Session::default();
     s.execute("file.newProject", json!({"name": "Safe"})).unwrap();
     let shown = crate::commands::inspect_project(&s);
-    assert_eq!(shown["safeAreas"], json!({"title": [20.0, 20.0], "action": [10.0, 10.0]}));
-    s.execute("file.projectSettings.general", json!({"actionSafe": [15, 12]})).unwrap();
-    assert_eq!(crate::commands::inspect_project(&s)["safeAreas"]["action"], json!([15.0, 12.0]));
+    assert_eq!(shown["safeAreas"], json!({"title": {"horizontal": 20.0, "vertical": 20.0}, "action": {"horizontal": 10.0, "vertical": 10.0}}));
+    s.execute("file.projectSettings.general", json!({"actionSafe": {"horizontal": 15, "vertical": 12}})).unwrap();
+    assert_eq!(crate::commands::inspect_project(&s)["safeAreas"]["action"], json!({"horizontal": 15.0, "vertical": 12.0}));
 }

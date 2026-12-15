@@ -136,7 +136,7 @@ test('Interpret Footage opens on the given items, or the Project selection, or t
     queries: { 'media.colorInfo': { override: 'slog3-sgamut3cine', detectedLabel: 'Rec. 709' }, 'color.spaces': { colorSpaces: [{ id: 'rec709', label: 'Rec. 709' }, { id: 'slog3-sgamut3cine', label: 'S-Log3' }] } },
   })
   const draft = await spec('clip.interpretFootage').defaults(ctx)
-  assert.deepEqual(ctx.asked.find((each) => each[1] === 'media.colorInfo'), ['query', 'media.colorInfo', { item: 8 }])
+  assert.deepEqual(ctx.asked.find((each) => each[1] === 'media.colorInfo'), ['query', 'media.colorInfo', { id: 8 }])
   assert.equal(draft.colorSpace, 'slog3-sgamut3cine', "the first item's override")
   assert.deepEqual(draft.info, { detected: 'Rec. 709', spaces: [['rec709', 'Rec. 709'], ['slog3-sgamut3cine', 'S-Log3']] })
   assert.deepEqual(dialogSteps(spec('clip.interpretFootage'), { ...draft, colorSpace: 'auto' }, ctx), [{ command: 'clip.interpretFootage', params: { items: [8], colorSpace: 'auto' } }])

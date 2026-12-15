@@ -7,7 +7,7 @@
 pub fn description(id: &str) -> &'static str {
     match id {
         "audio.detectBeats" => {
-            "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project `item` (times from its start). Answers {bpm, confidence 0–1, timebase, beats (times in ticks), frames (with a sequence open)}; speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
+            "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project item `id` (times from its start). Answers {bpm, confidence 0–1, timebase, beats (times in ticks), frames (with a sequence open)}; speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
         }
         "audio.bed" => {
             "Lays music under the film as one undo step: an audio `clip`, or a project `item` placed from `time`/`frame` (0) to the end of the picture on the first free audio track. Sets clip gain `gain` (dB, −9.4, about 0.34 linear) and Constant Gain fades of `fadeIn` (1 second) and `fadeOut` (1.7 seconds); `duck` {against: dialogue (or sfx, ambience, a list), reduce, sensitivity, fade} makes it Music, sets its ducking and generates the ducking keyframes. Answers {clips, audioTrack, gain, frames [start, end], ducking regions}."
@@ -52,7 +52,7 @@ pub fn description(id: &str) -> &'static str {
             "Shifts `captions` (default: selected) by `delta` (ticks or {\"seconds\": x}), clamped at zero and so they don't overlap captions that stay. Answers {applied} ticks."
         }
         "caption.newTrack" => {
-            "Adds a caption track of `format` Subtitle|CEA-608|CEA-708|Teletext (default Subtitle) with `name` and `language` (default en), after the existing caption tracks (C1, C2… keep their tracks). Answers the new track's id and label."
+            "Adds a caption track of `format` subtitle|cea608|cea708|teletext (default subtitle) with `name` and `language` (default en), after the existing caption tracks (C1, C2… keep their tracks). Answers the new track's id and label."
         }
         "caption.next" => "Moves the playhead to the start of the next caption on enabled caption tracks and selects it. Answers {time, caption}.",
         "caption.previous" => {
@@ -90,15 +90,15 @@ pub fn description(id: &str) -> &'static str {
         "clip.breakoutToMono" => {
             "Creates one mono project item per audio channel of each selected item with audio, in the same bin. Answers the new items."
         }
-        "clip.clearPosterFrame" => "Clears the poster frame of a project `item` (default selected), so its thumbnail returns to the first frame.",
+        "clip.clearPosterFrame" => "Clears the poster frame of a project item `id` (default selected), so its thumbnail returns to the first frame.",
         "clip.addMulticam" => {
             "Builds a multi-camera source sequence from synchronized project `items` (aligned by in, out, timecode, marker or audio), with `audio` mode and camera names from clip, track or metadata."
         }
         "clip.editOffline" => {
-            "Edits the offline-file information of an offline `item`: media name, tape name, description, scene, shot and log note."
+            "Edits the offline-file information of an offline item `id`: media name, tape name, description, scene, shot and log note."
         }
         "clip.editSubclip" => {
-            "Changes an existing subclip `item`'s start/end (ticks or frames of its master), `restrictTrims`, or converts it back to a master clip with `convertToMaster`."
+            "Changes an existing subclip `id`'s start/end (ticks or frames of its master), `restrictTrims`, or converts it back to a master clip with `convertToMaster`."
         }
         "clip.enable" => {
             "Toggles whether the selected or listed `clips` (with linked partners) play and render: all disabled when they were all enabled, else all enabled."
@@ -133,12 +133,12 @@ pub fn description(id: &str) -> &'static str {
             "Links the selected (or listed) video and audio clips so they select and move together; if they are all already linked, unlinks them instead."
         }
         "clip.makeSubclip" => {
-            "Creates a subclip project item from a master `item` or timeline `clip` between start and end (ticks or frames), default the item's In/Out; `restrictTrims` keeps edits inside that range. Answers the new item."
+            "Creates a subclip project item from a master item `id` or timeline `clip` between start and end (ticks or frames), default the item's In/Out; `restrictTrims` keeps edits inside that range. Answers the new item."
         }
         "clip.mergeClips" => {
             "Merges one video item and audio items, aligned by in, out, timecode, marker or audio, into a new merged project item; `removeVideoAudio` drops the camera audio."
         }
-        "clip.setTimecode" => "Sets the start `timecode` (or `frame`) and `tapeName` of a media `item`; `reset` restores the file's own timecode.",
+        "clip.setTimecode" => "Sets the start `timecode` (or `frame`) and `tapeName` of a media item `id`; `reset` restores the file's own timecode.",
         "clip.multicamEnable" => "Turns multi-camera behaviour of the selected nested clips on or off (`enabled`, toggles when omitted).",
         "clip.multicamFlatten" => {
             "Replaces the selected multi-camera clips with the clips their active angles show; the result no longer switches angles."
@@ -160,7 +160,7 @@ pub fn description(id: &str) -> &'static str {
             "Without parameters reads a remix clip's settings; with a target duration, `segments` or `variations` re-plans the remix."
         }
         "clip.remix.revert" => "Restores a remix `clip` to how it was before remixing.",
-        "clip.rename" => "Renames a timeline `clip` (default the first selected) or a project `item` to `name`.",
+        "clip.rename" => "Renames a timeline `clip` (default the first selected) or a project item `id` to `name`.",
         "clip.replaceFromBin" => {
             "Replaces the source of the selected or listed `clips` with project `item`, keeping position and length; `keepSourceIn` keeps the old In point instead of the new item's."
         }
@@ -178,11 +178,13 @@ pub fn description(id: &str) -> &'static str {
         "clip.sceneEditDetection" => {
             "Detects shot changes in the selected video `clips` (`sensitivity` a ratio 0–1, shortest shot `minShotDuration`, 6 frames by default) and cuts there, and/or makes subclips or markers; `wait` blocks until analysis ends."
         }
-        "clip.setPosterFrame" => "Sets a project `item`'s poster (thumbnail) frame to `time` or its Source playhead.",
+        "clip.setPosterFrame" => "Sets a project item `id`'s poster (thumbnail) frame to `time` or its Source playhead.",
         "clip.setTimeInterpolation" => {
             "Sets how the selected or listed `clips` render changed speed: `mode` frameSampling, frameBlending or opticalFlow."
         }
-        "clip.sourceSettings" => "Reads the source settings of a media `item` (codec-specific decode options) as Clip ▸ Source Settings shows them.",
+        "clip.sourceSettings" => {
+            "Reads the source settings of a media item `id` (codec-specific decode options) as Clip ▸ Source Settings shows them."
+        }
         "clip.speedDuration" => {
             "Changes the selected or listed `clips`' `speed`, a ratio (1 = normal speed; length scales by 1/speed), `reverse`, `ripple` (move later clips) and time `interpolation`."
         }
@@ -370,7 +372,7 @@ pub fn description(id: &str) -> &'static str {
         "export.resolve" => "Answers the full export settings a preset plus overrides would use, and the output path, without exporting.",
         "file.autoSaveNow" => "Writes an auto-save of the current project immediately (sessions with auto-save running). Answers the file written.",
         "file.autoSaveStatus" => "Reads the auto-save state: whether it runs, its preferences, data folder and the last save time.",
-        "file.close" => "Closes the active sequence's timeline tab (or `item`'s), like File ▸ Close; the project stays open.",
+        "file.close" => "Closes the active sequence's timeline tab (or `id`'s), like File ▸ Close; the project stays open.",
         "file.closeAllOtherProjects" => "Closes every other open project; always refused, since a session holds one project.",
         "file.closeAllProjects" => "Closes the project, as file.closeProject; `force` discards unsaved changes.",
         "file.closeProject" => "Closes the project; refused with unsaved changes unless `force` discards them.",
@@ -390,7 +392,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "file.importAaf" => "Imports an AAF (or OMF) file at `path` as new sequences with their media.",
         "file.importDemoFootage" => {
-            "Adds generated demo footage items (`scene` OceanSunset, Aurora, CityNight, Dunes, Plasma or Forest; all when omitted) to the project."
+            "Adds generated demo footage items (`scene` oceanSunset, aurora, cityNight, dunes, plasma or forest; all when omitted) to the project."
         }
         "file.importFromMediaBrowser" => {
             "Imports the Media Browser's selected files, or `paths`; `imageSequence` treats numbered stills as one clip."
@@ -623,7 +625,7 @@ pub fn description(id: &str) -> &'static str {
             "Changes a marker by id (`marker`): name, comment, `color` (a marker colour or label name), `duration` (ticks or {\"seconds\": x}, on the nearest frame; 0 makes it a point marker), or where a sequence marker starts (`time`, ticks; a Source marker keeps its time)."
         }
         "marker.filterColors" => {
-            "Hides or shows marker colors in the Markers panel: `hidden` lists colors to hide, or `color` with `visible`. View filter only."
+            "Hides or shows marker colors in the Markers panel: `hidden` lists colors to hide, or `color` with `hidden` true or false (left out: toggles that color). View filter only."
         }
         "marker.goNext" => "Moves the playhead to the next marker after it on the sequence (or Source clip).",
         "marker.goPrev" => "Moves the playhead to the previous marker before it on the sequence (or Source clip).",
@@ -668,11 +670,11 @@ pub fn description(id: &str) -> &'static str {
             "Tracks a mask through the clip `direction` forward or backward (for `frames`, default to the end), keyframing its path by position, rotation and scale; `wait` blocks."
         }
         "mask.translate" => "Moves a whole mask by `delta` [dx, dy] frame pixels.",
-        "media.attachProxies" => "Attaches existing proxy files (`path` or `paths`) to media `item`/`items`; `force` skips the format check.",
+        "media.attachProxies" => "Attaches existing proxy files (`path` or `paths`) to media items `id`/`items`; `force` skips the format check.",
         "media.autoRelink" => {
             "Relinks missing media by remapping a folder prefix (`from` → `to`) or by searching a `folder` tree for the same file names."
         }
-        "media.colorInfo" => "Reads a media `item`'s detected color: primaries, transfer, matrix, range, bit depth and the color space used.",
+        "media.colorInfo" => "Reads a media item `id`'s detected color: primaries, transfer, matrix, range, bit depth and the color space used.",
         "media.addProxies" => {
             "Creates proxy files for the selected or listed `items` with a `preset` (ProRes or H.264, quarter/half size) in `destination`, attaching them by default; `wait` blocks."
         }
@@ -686,13 +688,13 @@ pub fn description(id: &str) -> &'static str {
         }
         "media.offlineAll" => "Leaves every missing file offline and closes the Link Media dialog.",
         "media.proxyPresets" => "Lists the proxy presets media.addProxies accepts.",
-        "media.reconnectFullRes" => "Points media `item`'s full-resolution file at `path` while keeping its proxy.",
+        "media.reconnectFullRes" => "Points media item `id`'s full-resolution file at `path` while keeping its proxy.",
         "media.relink" => {
-            "Links media `item` to the file at `path` (checked to match unless `force`), then relinks other missing items found the same way when `relinkOthers`."
+            "Links media item `id` to the file at `path` (checked to match unless `force`), then relinks other missing items found the same way when `relinkOthers`."
         }
-        "media.replaceFootage" => "Replaces media `item`'s file with the one at `path` without matching checks; clips using it show the new file.",
-        "media.search" => "Searches `folder` for files matching missing media (`item` or all) by `exactName`; answers candidates without relinking.",
-        "media.status" => "Reads media `item`'s (or every item's) file status: online, offline or missing, proxy attached, path.",
+        "media.replaceFootage" => "Replaces media item `id`'s file with the one at `path` without matching checks; clips using it show the new file.",
+        "media.search" => "Searches `folder` for files matching missing media (`id` or all) by `exactName`; answers candidates without relinking.",
+        "media.status" => "Reads media item `id`'s (or every item's) file status: online, offline or missing, proxy attached, path.",
         "media.toggleProxies" => {
             "Switches playback between proxies and full-resolution media (`enabled`, toggles when omitted). Export always uses full resolution."
         }
@@ -711,10 +713,10 @@ pub fn description(id: &str) -> &'static str {
         "mediaCache.clean" => "Deletes media cache files no longer used by open projects, or `all` of them.",
         "mediaCache.info" => "Reads the media cache: folder, size, and file counts (peaks, conformed audio, previews).",
         "metadata.get" => {
-            "Reads the metadata fields of project `item` or timeline `clip`'s source (by key: name, label, description, scene, shot, logNote…; each with its section, clip or file)."
+            "Reads the metadata fields of project item `id` or timeline `clip`'s source (by key: name, label, description, scene, shot, logNote…; each with its section, clip or file)."
         }
         "metadata.set" => {
-            "Sets metadata `field` to `value` (or several `fields`) on project `item` or `clip`'s source; one undo step. Name renames the item and Label sets its color label."
+            "Sets metadata `field` to `value` (or several `fields`) on project item `id` or `clip`'s source; one undo step. Name renames the item and Label sets its color label."
         }
         "mixer.addInsert" => {
             "Adds a track effect `effect` to a mixer `strip` (A1…, S1…, Mix) at `slot` (default last), pre-fader unless `postFader`."
@@ -929,7 +931,7 @@ pub fn description(id: &str) -> &'static str {
             "Lists the rows the Project panel shows for `bin` (default root; `recursive` for sub-bins), sorted, with each shown column's text."
         }
         "project.matteColor" => {
-            "Changes a Color Matte item's color (`item` or the Project panel selection) to `color` (a kdm.Color such as {\"rgb\": \"#336699\"}); every clip of the matte follows."
+            "Changes a Color Matte item's color (`id` or the Project panel selection) to `color` (a kdm.Color such as {\"rgb\": \"#336699\"}); every clip of the matte follows."
         }
         "project.moveToBin" => "Moves the listed or selected project `items` into `bin` (null for the root). Answers how many moved.",
         "project.renameBin" => "Renames bin `bin` to `name`.",
@@ -938,7 +940,7 @@ pub fn description(id: &str) -> &'static str {
         "project.select" => "Sets the Project panel selection to `items`; many project commands act on this selection.",
         "project.selectAll" => "Selects every item in the project. Answers {selected}.",
         "project.setMarks" => {
-            "Sets or clears (null) the source In and Out points, `markIn` and `markOut`, of project `item` (default the Source monitor item), in ticks of the item's time."
+            "Sets or clears (null) the source In and Out points, `markIn` and `markOut`, of project item `id` (default the Source monitor item), in ticks of the item's time."
         }
         "project.sort" => "Sorts the Project panel List view by `column` (`descending` reverses). View setting only.",
         "project.view.get" => {
@@ -971,11 +973,11 @@ pub fn description(id: &str) -> &'static str {
         "sequence.applyVideoTransition" => {
             "Applies a video transition (`effect` e.g. crossDissolve, `duration` long: ticks or {\"seconds\": x}, on the sequence's frames, default from preferences) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there; `params` and `reverse` set it up. Its length is kept inside the clips it joins."
         }
-        "sequence.close" => "Closes the timeline tab of sequence `item` (default the active one); the sequence stays in the project.",
+        "sequence.close" => "Closes the timeline tab of sequence `id` (default the active one); the sequence stays in the project.",
         "sequence.closeGap" => {
             "Closes the gap on `track` at `time` (default playhead) by moving the clips after it earlier (ripple delete of the gap)."
         }
-        "sequence.closeOthers" => "Closes every open timeline tab except sequence `item` (default the active one).",
+        "sequence.closeOthers" => "Closes every open timeline tab except sequence `id` (default the active one).",
         "sequence.colorSettings" => {
             "Sets the active sequence's color management: `workingSpace` rec709, rec2100-pq or rec2100-hlg, `wideGamut`, `autoToneMap`."
         }
@@ -991,7 +993,7 @@ pub fn description(id: &str) -> &'static str {
         "sequence.goToPrevGap" => "Moves the playhead to the start of the previous gap across the whole sequence.",
         "sequence.goToPrevGapInTrack" => "Moves the playhead to the start of the previous gap on `track` (default the first targeted track).",
         "sequence.inspect" => {
-            "Reads sequence `item` (default active): settings, tracks with their clips (ids, times in ticks, sources, effects), transitions, markers, In/Out and playhead. The main read before editing a timeline."
+            "Reads sequence `id` (default active): settings, tracks with their clips (ids, times in ticks, sources, effects), transitions, markers, In/Out and playhead. The main read before editing a timeline."
         }
         "sequence.joinThroughEdits" => {
             "Removes through edits (cuts where the media continues uninterrupted) at the selected `clips`, or everywhere with `all`, rejoining the pieces."
@@ -1004,10 +1006,10 @@ pub fn description(id: &str) -> &'static str {
             "Creates a new sequence named `name` from the clips between In and Out (or the selected clips) on targeted tracks; the original is unchanged."
         }
         "sequence.matchFrame" => "Opens the source of the topmost clip under the playhead in the Source monitor at the matching source frame.",
-        "sequence.moveTab" => "Moves the timeline tab of sequence `item` to position `index` (0-based) among the open tabs.",
+        "sequence.moveTab" => "Moves the timeline tab of sequence `id` to position `index` (0-based) among the open tabs.",
         "sequence.nestSequences" => "Sets whether sequences placed into a timeline go in as one nested clip (`on`) or as their individual clips.",
         "sequence.normalizeMixTrack" => "Sets the Mix track fader so the whole mix peaks at `peak` dB (default 0 dBFS).",
-        "sequence.open" => "Opens sequence `item` in a timeline tab and makes it the active sequence that other commands act on.",
+        "sequence.open" => "Opens sequence `id` in a timeline tab and makes it the active sequence that other commands act on.",
         "sequence.renderAudio" => "Renders audio previews (float WAV) for In–Out or the whole sequence; `wait` blocks until done.",
         "sequence.renderBar" => "Reads the active sequence's render bar: the spans that are rendered, need rendering or play in real time.",
         "sequence.renderEffectsInToOut" => {
@@ -1015,7 +1017,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "sequence.renderInToOut" => "Renders previews for every segment between In and Out; `wait` blocks until done.",
         "sequence.renderSelection" => "Renders previews for the time spanned by the selected clips; `wait` blocks until done.",
-        "sequence.revealInProject" => "Selects and shows sequence `item` (default the active one) in the Project panel.",
+        "sequence.revealInProject" => "Selects and shows sequence `id` (default the active one) in the Project panel.",
         "sequence.revealNested" => {
             "Opens the nested sequence of the selected (or topmost targeted) nested clip with its playhead on the matching frame."
         }
@@ -1071,7 +1073,7 @@ pub fn description(id: &str) -> &'static str {
         "source.inspect" => {
             "Reads the Source monitor: the open item, its In/Out, source playhead, frame size and streams. Answers {item:null} when nothing is open."
         }
-        "source.open" => "Opens a project `item` (default: the Project panel selection) in the Source monitor; a subclip opens at its In point.",
+        "source.open" => "Opens a project item `id` (default: the Project panel selection) in the Source monitor; a subclip opens at its In point.",
         "source.overwrite" => {
             "Three-point edit: places the Source monitor's In–Out range at the sequence In point (else the playhead) on the source-patched tracks, replacing what is there; nothing moves."
         }
@@ -1185,10 +1187,10 @@ pub fn description(id: &str) -> &'static str {
         "transcript.removePauses" => {
             "Extracts pauses longer than `minPause` from the sequence, keeping `keep` of each (times: ticks or {\"seconds\": x}), by ripple delete."
         }
-        "transcript.renameSpeaker" => "Renames a transcript speaker (\"Speaker 1\" or index) to `name`, in `item`'s transcript or all.",
+        "transcript.renameSpeaker" => "Renames a transcript speaker (\"Speaker 1\" or index) to `name`, in item `id`'s transcript or all.",
         "transcript.search" => "Finds `query` in the active sequence's transcript and answers the matching words with their sequence times.",
         "transcript.select" => "Sets In and Out around transcript words `from`–`to` (word indices from transcript.inspect).",
-        "transcript.set" => "Stores a transcript for `item` from the given words (text, start/end ticks, speaker) instead of transcribing.",
+        "transcript.set" => "Stores a transcript for item `id` from the given words (text, start/end ticks, speaker) instead of transcribing.",
         "transition.beatCut" => {
             "Cuts picture on the beat as one undo step: puts a video transition centred on every cut between two clips that lies within `tolerance` (one frame by default) of a beat of the sequence's music (or of a sequence marker when no audio clip has a beat; `onBeat: false` takes every cut), or only on the cuts into `clips`, or at the `at` frames (taken as given). `effect` is whip, flash, push, crossZoom, cut (no transition, sound only) or any video transition id, or a list used in turn; `duration` sets the length (whip 8, flash 6, push 10, crossZoom 10); `params` are transition parameters, each effect taking the ones it has (booleans for amounts such as motionBlur, a choice's option word such as `fromEast` for direction). `sfx` (a sound item or a list used in turn) drops a whoosh or impact peak-aligned to each cut at `sfxGain` (−6.9 dB, about 0.45 linear) on a free audio track. Answers `cuts` [{frame, track, effect, transition, frames, sfx}] and `skipped` cuts with the reason."
         }

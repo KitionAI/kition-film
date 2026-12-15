@@ -67,7 +67,7 @@ fn generate_inspect_search_and_rename() {
     assert_eq!(r["words"][3]["speaker"], "Ann");
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.project.transcripts[&item].speakers[1].name, "Speaker 2");
-    s.execute("transcript.renameSpeaker", json!({"speaker": 0, "item": item.0, "name": "Bo"})).unwrap();
+    s.execute("transcript.renameSpeaker", json!({"speaker": 0, "id": item.0, "name": "Bo"})).unwrap();
     assert_eq!(s.project.transcripts[&item].speakers[0].name, "Bo");
     assert!(s.execute("transcript.renameSpeaker", json!({"speaker": "Nobody", "name": "X"})).is_err());
 
@@ -140,14 +140,14 @@ fn set_delete_and_models() {
         {"text": "b", "start": 2000, "end": 3000, "speaker": 1},
         {"text": "a", "start": 0, "end": 1000},
     ]});
-    let r = s.execute("transcript.set", json!({"item": item.0, "transcript": t})).unwrap();
+    let r = s.execute("transcript.set", json!({"id": item.0, "transcript": t})).unwrap();
     assert_eq!(r["words"], 2);
     let tr = &s.project.transcripts[&item];
     assert_eq!(tr.words[0].text, "a", "normalized: sorted");
     assert_eq!(tr.speakers.len(), 2, "missing speaker labels added");
     assert_eq!(tr.source, "imported");
-    assert!(s.execute("transcript.set", json!({"item": 999_999, "transcript": {}})).is_err());
-    assert!(s.execute("transcript.set", json!({"item": item.0, "transcript": {"words": 3}})).is_err());
+    assert!(s.execute("transcript.set", json!({"id": 999_999, "transcript": {}})).is_err());
+    assert!(s.execute("transcript.set", json!({"id": item.0, "transcript": {"words": 3}})).is_err());
 
     // survives save/load
     let bytes = kdm_model::file::encode(&s.project);

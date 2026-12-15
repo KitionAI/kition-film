@@ -10,7 +10,7 @@
 //! | `effect.setKeyframe`, `effect.deleteKeyframe`, `effect.moveKeyframe`, `effect.setInterpolation` with `mediaTime` | the clip | `effects` | none |
 //! | `effect.toggleEnabled` | the clip | `effects` | none |
 //! | `clip.enable` | each clip and, with Linked Selection, its linked clips | `props.enabled`, `link` | none |
-//! | `clip.rename` | the clip, or the project item `item` | `props.name` (`name` for an item) | none |
+//! | `clip.rename` | the clip, or the project item `id` | `props.name` (`name` for an item) | none |
 //! | `caption.setTrack`, `.deleteTrack`, `.setStyle` | the open sequence's item | `sequence.captionTracks[id=<id>]` (`.deleteTrack` also its captions, `sequence.captions[track=<id>]`); an ordinal also holds its indexed id | none |
 //! | `caption.setText` | the open sequence's item | its caption by its id, `sequence.captions[id=<id>]` | none |
 //! | `caption.setTimes`, `.trim`, `.move`, `.delete`, `.merge`, `.split` (and `.setText` on a caption it cannot find, or the one under the playhead) | the open sequence's item | `sequence.captionTracks`, `sequence.captions` | none |
@@ -803,7 +803,7 @@ impl Session {
                     out.extend(with_links(self, &clips).into_iter().map(|clip| Premise::content(clip.0, &["props.enabled", "link"])));
                 }
             }
-            "clip.rename" => match (whole(params, "item"), whole(params, "clip")) {
+            "clip.rename" => match (whole(params, "id"), whole(params, "clip")) {
                 (Some(item), _) => out.push(Premise::content(item, &["name"])),
                 (None, Some(clip)) => out.push(Premise::content(clip, &["props.name"])),
                 (None, None) => {}

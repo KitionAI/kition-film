@@ -13,7 +13,7 @@ fn later_subclip_parent_dimensions_do_not_hold_its_unused_rate() {
     let leading = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
     let parent =
         doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":false})).unwrap()["item"].as_u64().unwrap();
-    let source = doc.execute("clip.makeSubclip", json!({"item":parent,"name":"Subclip","start":0,"end":127_008_000_000i64})).unwrap()["item"].clone();
+    let source = doc.execute("clip.makeSubclip", json!({"id":parent,"name":"Subclip","start":0,"end":127_008_000_000i64})).unwrap()["item"].clone();
     let under = doc.under("sequence.newFromClip", &json!({"items":[leading,source]})).unwrap().unwrap();
     let need = under.premises.iter().find(|need| need.id == json!(parent)).unwrap();
     assert_eq!(
@@ -109,7 +109,7 @@ fn fixture() -> (FilmDocument, u64, Vec<u64>) {
         .iter()
         .map(|id| id.as_u64().unwrap())
         .collect::<Vec<_>>();
-    let sub = doc.execute("clip.makeSubclip", json!({"item":item,"start":0,"end":254_016_000_000i64})).unwrap()["item"].clone();
+    let sub = doc.execute("clip.makeSubclip", json!({"id":item,"start":0,"end":254_016_000_000i64})).unwrap()["item"].clone();
     clips.extend(
         doc.execute("timeline.place", json!({"item":sub,"track":"V2","audioTrack":"A2","time":0})).unwrap()["clips"]
             .as_array()
@@ -258,7 +258,7 @@ fn posters_compare_explicit_project_and_source_items_zero_time_and_parent_timeba
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let items = project.items.keys().map(|id| id.0).collect::<Vec<_>>();
     for source in items.iter().copied() {
-        doc.execute("source.open", json!({"item":source})).unwrap();
+        doc.execute("source.open", json!({"id":source})).unwrap();
         for selected in [vec![], vec![source], vec![items[0]]] {
             doc.execute("project.select", json!({"items":selected})).unwrap();
             for &(command, path) in &PATHS[5..] {

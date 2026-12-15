@@ -150,8 +150,8 @@ fn new_sequences_compare_empty_destinations_all_sources_parameter_overrides_and_
     doc.execute("sequence.applyVideoTransition", json!({"clip":second,"edge":"in","duration":84_756_672_000i64})).unwrap();
     let adjustment = doc.execute("item.newAdjustmentLayer", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     let synthetic = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
-    let restricted = doc.execute("clip.makeSubclip", json!({"item":finite,"start":0,"end":508_032_000_000i64})).unwrap()["item"].as_u64().unwrap();
-    let open = doc.execute("clip.makeSubclip", json!({"item":restricted,"start":0,"end":254_016_000_000i64,"restrictTrims":false})).unwrap()["item"]
+    let restricted = doc.execute("clip.makeSubclip", json!({"id":finite,"start":0,"end":508_032_000_000i64})).unwrap()["item"].as_u64().unwrap();
+    let open = doc.execute("clip.makeSubclip", json!({"id":restricted,"start":0,"end":254_016_000_000i64,"restrictTrims":false})).unwrap()["item"]
         .as_u64()
         .unwrap();
     let audio_only =

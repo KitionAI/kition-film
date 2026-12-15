@@ -172,7 +172,7 @@ fn poster_projection_holds_the_physical_item_metadata_key() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
     for command in ["clip.setPosterFrame", "clip.clearPosterFrame"] {
-        let under = doc.under(command, &json!({"item":item})).unwrap().unwrap();
+        let under = doc.under(command, &json!({"id":item})).unwrap().unwrap();
         let held = under.premises.iter().find(|held| held.id == item).unwrap();
         assert_eq!(
             held.fields.as_deref(),

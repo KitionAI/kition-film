@@ -65,7 +65,7 @@ fn media_targets_compare_explicit_empty_lists_project_precedence_timeline_source
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let media = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     let silent = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
-    let sub = doc.execute("clip.makeSubclip", json!({"item":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
+    let sub = doc.execute("clip.makeSubclip", json!({"id":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let bin = doc.execute("bin.add", json!({"name":"Sources"})).unwrap()["bin"].clone();
     doc.execute("project.moveToBin", json!({"items":[media],"bin":bin})).unwrap();
     let clips: Vec<_> = doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap()["clips"]

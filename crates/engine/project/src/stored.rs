@@ -174,3 +174,126 @@ impl From<BinEntryForm> for crate::BinEntry {
         }
     }
 }
+
+/// A pixel aspect ratio `(num, den)` as stored: `{"num": 10, "den": 11}`, a pixel's width over its
+/// height.
+pub mod aspect_ratio {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    struct AspectRatio {
+        num: u32,
+        den: u32,
+    }
+
+    pub fn serialize<S: Serializer>(value: &(u32, u32), s: S) -> Result<S::Ok, S::Error> {
+        AspectRatio { num: value.0, den: value.1 }.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<(u32, u32), D::Error> {
+        let AspectRatio { num, den } = AspectRatio::deserialize(d)?;
+        Ok((num, den))
+    }
+
+    /// The same for an optional value (left out when it is `None`).
+    pub mod optional {
+        use serde::{Deserialize, Deserializer, Serializer};
+
+        pub fn serialize<S: Serializer>(value: &Option<(u32, u32)>, s: S) -> Result<S::Ok, S::Error> {
+            match value {
+                Some(value) => super::serialize(value, s),
+                None => s.serialize_none(),
+            }
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<(u32, u32)>, D::Error> {
+            Ok(Option::<super::AspectRatio>::deserialize(d)?.map(|r| (r.num, r.den)))
+        }
+    }
+}
+
+/// A margin `(horizontal, vertical)` as stored: `{"horizontal": 10.0, "vertical": 10.0}`.
+pub mod margin {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    struct Margin {
+        horizontal: f64,
+        vertical: f64,
+    }
+
+    pub fn serialize<S: Serializer>(value: &(f64, f64), s: S) -> Result<S::Ok, S::Error> {
+        Margin { horizontal: value.0, vertical: value.1 }.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<(f64, f64), D::Error> {
+        let Margin { horizontal, vertical } = Margin::deserialize(d)?;
+        Ok((horizontal, vertical))
+    }
+}
+
+/// Four distances `[left, top, right, bottom]` as stored: `{"left": 0, "top": 0, "right": 0,
+/// "bottom": 0}`.
+pub mod edges {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Serialize, Deserialize)]
+    struct Edges {
+        left: f64,
+        top: f64,
+        right: f64,
+        bottom: f64,
+    }
+
+    pub fn serialize<S: Serializer>(value: &[f64; 4], s: S) -> Result<S::Ok, S::Error> {
+        let [left, top, right, bottom] = *value;
+        Edges { left, top, right, bottom }.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[f64; 4], D::Error> {
+        let Edges { left, top, right, bottom } = Edges::deserialize(d)?;
+        Ok([left, top, right, bottom])
+    }
+}
+
+/// A media file's [`MediaInfo`](kition_media_source::MediaInfo) as stored: as its serde form, with
+/// the video stream's pixel aspect ratio `par` as [`aspect_ratio`] writes it.
+pub mod media_info {
+    use kition_media_source::MediaInfo;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use serde_json::{Value, json};
+
+    fn par_mut(value: &mut Value) -> Option<&mut Value> {
+        value.get_mut("video")?.get_mut("par")
+    }
+
+    /// `info` as stored, and as every command that answers it gives it.
+    pub fn to_json(info: &MediaInfo) -> Result<Value, serde_json::Error> {
+        let mut value = serde_json::to_value(info)?;
+        if let Some(par) = par_mut(&mut value)
+            && let Some([num, den]) = par.as_array().and_then(|pair| <&[Value; 2]>::try_from(pair.as_slice()).ok()).cloned()
+        {
+            *par = json!({ "num": num, "den": den });
+        }
+        Ok(value)
+    }
+
+    pub fn serialize<S: Serializer>(info: &MediaInfo, s: S) -> Result<S::Ok, S::Error> {
+        to_json(info).map_err(serde::ser::Error::custom)?.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<MediaInfo, D::Error> {
+        let mut value = Value::deserialize(d)?;
+        if let Some(par) = par_mut(&mut value) {
+            let pair = match par {
+                Value::Object(members) => match (members.get("num"), members.get("den"), members.len()) {
+                    (Some(num), Some(den), 2) => json!([num, den]),
+                    _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"num\": n, \"den\": d}")),
+                },
+                _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"num\": n, \"den\": d}")),
+            };
+            *par = pair;
+        }
+        serde_json::from_value(value).map_err(serde::de::Error::custom)
+    }
+}

@@ -57,7 +57,7 @@ fn item_commands_compare_explicit_selection_precedence_all_kinds_and_subclip_rou
     items.push(initial.sequence(ItemId(sequence)).unwrap().find_item(kition_film_engine::project::ClipId(graphic)).unwrap().1.item.0);
     for restricted in [false, true] {
         items.push(
-            doc.execute("clip.makeSubclip", json!({"item":items[1],"start":10_584_000_000i64,"end":254_016_000_000i64,"restrictTrims":restricted}))
+            doc.execute("clip.makeSubclip", json!({"id":items[1],"start":10_584_000_000i64,"end":254_016_000_000i64,"restrictTrims":restricted}))
                 .unwrap()["item"]
                 .as_u64()
                 .unwrap(),

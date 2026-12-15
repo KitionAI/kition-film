@@ -93,7 +93,7 @@ fn what_an_agent_reads_leaves_out_exactly_the_declared_editor_state() {
     let read = Value::Object(inspected.clone());
     let keyframes = &v1_clips(&read)[0]["effects"][1]["opacity"]["keys"];
     assert_eq!(keyframes[1]["time"], json!(254_016_000_000_i64), "a keyframe's time is the document's: {keyframes}");
-    assert!(read["project"]["safeAreas"]["title"].is_array(), "the title safe area is the document's: {}", read["project"]);
+    assert!(read["project"]["safeAreas"]["title"].is_object(), "the title safe area is the document's: {}", read["project"]);
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -107,7 +107,7 @@ fn the_editors_state_changes_nothing_an_agent_reads() {
     let (clip, item) = (number(&blue["id"]), number(&blue["item"]));
     run(&mut kit, &id, "playhead.set", json!({ "time": { "seconds": 3 } }), Origin::User);
     run(&mut kit, &id, "timeline.select", json!({ "clips": [clip] }), Origin::User);
-    run(&mut kit, &id, "source.open", json!({ "item": item }), Origin::User);
+    run(&mut kit, &id, "source.open", json!({ "id": item }), Origin::User);
     assert_eq!(kit.describe(&id).unwrap().state, before, "the editor's state changed what the agent reads of the project");
     let _ = std::fs::remove_dir_all(root);
 }

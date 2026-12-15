@@ -11,7 +11,7 @@ async fn choose(f: &Fixture, source: u64, clip: u64) {
     let _ = f.inspect().await;
     let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
     for (command, params) in
-        [("project.select", json!({"items":[source]})), ("source.open", json!({"item":source})), ("timeline.select", json!({"clips":[clip]}))]
+        [("project.select", json!({"items":[source]})), ("source.open", json!({"id":source})), ("timeline.select", json!({"clips":[clip]}))]
     {
         f.kits.execute(kition_kits::Caller::User, view.kit_id, &view.document_id, command, params.as_object().unwrap().clone()).await.unwrap();
     }

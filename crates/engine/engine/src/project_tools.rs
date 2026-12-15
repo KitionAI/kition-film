@@ -87,7 +87,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             edit_search_bin,
         ),
         spec("project.deleteSearchBin", "Delete Search Bin", &[], None, r#"{"bin":id}"#, always, delete_search_bin),
-        spec("file.close", "Close", &["File"], Some("Cmd+W"), r#"{"item":id?}"#, has_seq, |s, p| s.execute("sequence.close", p.clone())),
+        spec("file.close", "Close", &["File"], Some("Cmd+W"), r#"{"id":id?}"#, has_seq, |s, p| s.execute("sequence.close", p.clone())),
         spec("file.closeAllProjects", "Close All Projects", &["File"], None, r#"{"force":bool?}"#, always, |s, p| {
             s.execute("file.closeProject", p.clone())
         }),
@@ -167,7 +167,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "General…",
             &["File", "Project Settings"],
             None,
-            r#"{"renderer":"gpu|software"?,"videoDisplay":"timecode|feet35|feet16|frames"?,"audioDisplay":"samples|milliseconds"?,"captureFormat":"DV|HDV"?,"titleSafe":[h,v]?,"actionSafe":[h,v]?}"#,
+            r#"{"renderer":"gpu|software"?,"videoDisplay":"timecode|feet35|feet16|frames"?,"audioDisplay":"samples|milliseconds"?,"captureFormat":"DV|HDV"?,"titleSafe":{"horizontal":percent,"vertical":percent}?,"actionSafe":{"horizontal":percent,"vertical":percent}?}"#,
             always,
             project_settings_general,
         ),
@@ -190,11 +190,11 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Edit Offline…",
             &["Clip"],
             None,
-            r#"{"item":id?,"mediaName":str?,"tapeName":str?,"description":str?,"scene":str?,"shot":str?,"logNote":str?}"#,
+            r#"{"id":id?,"mediaName":str?,"tapeName":str?,"description":str?,"scene":str?,"shot":str?,"logNote":str?}"#,
             has_offline_selection,
             edit_offline,
         ),
-        query("clip.sourceSettings", "Source Settings…", &["Clip"], None, r#"{"item":id?}"#, has_media_selection, source_settings),
+        query("clip.sourceSettings", "Source Settings…", &["Clip"], None, r#"{"id":id?}"#, has_media_selection, source_settings),
         spec("clip.restoreCaptionsFromSource", "Restore Captions from Source Clip", &["Clip"], None, "{}", no_embedded_captions, |_, _| {
             Err(EngineError::Other(NO_CAPTIONS.into()))
         }),
@@ -365,13 +365,13 @@ fn has_find(s: &Session) -> std::result::Result<(), String> {
     if s.state.find.is_some() { Ok(()) } else { Err("use Find… first".into()) }
 }
 
-/// Project items the command works on: `items`, else the Project panel selection, else the media
-/// of the selected timeline clips.
+/// Project items the command works on: `items` or `id`, else the Project panel selection, else the
+/// media of the selected timeline clips.
 fn targets(s: &Session, p: &Value) -> Vec<ItemId> {
     if let Some(a) = p.get("items").and_then(Value::as_array) {
         return a.iter().filter_map(|v| v.as_u64().map(ItemId)).filter(|i| s.project.items.contains_key(i)).collect();
     }
-    if let Some(i) = u64_p(p, "item") {
+    if let Some(i) = u64_p(p, "id") {
         return vec![ItemId(i)];
     }
     if !s.state.project_selection.is_empty() {
@@ -883,9 +883,10 @@ fn media_properties_file(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(info_json(&name, Some(path), src.info()))
 }
 
-fn pair_p(p: &Value, k: &str) -> Option<(f64, f64)> {
-    let a = p.get(k)?.as_array()?;
-    Some((a.first()?.as_f64()?.clamp(0.0, 50.0), a.get(1)?.as_f64()?.clamp(0.0, 50.0)))
+/// A safe-area margin `{"horizontal": h, "vertical": v}` in percent, each kept within 0 to 50.
+fn margin_p(p: &Value, k: &str) -> Option<(f64, f64)> {
+    let m = p.get(k)?;
+    Some((m.get("horizontal")?.as_f64()?.clamp(0.0, 50.0), m.get("vertical")?.as_f64()?.clamp(0.0, 50.0)))
 }
 
 /// The renderers by the names the Project Settings dialog shows.
@@ -902,8 +903,8 @@ pub fn general_json(st: &kition_film_project::ProjectSettings) -> Value {
         "videoDisplay": st.video_display.label(),
         "audioDisplay": if st.audio_display_samples { "Audio Samples" } else { "Milliseconds" },
         "captureFormat": st.capture_format.label(),
-        "titleSafe": [st.title_safe.0, st.title_safe.1],
-        "actionSafe": [st.action_safe.0, st.action_safe.1],
+        "titleSafe": {"horizontal": st.title_safe.0, "vertical": st.title_safe.1},
+        "actionSafe": {"horizontal": st.action_safe.0, "vertical": st.action_safe.1},
     })
 }
 
@@ -935,10 +936,10 @@ fn project_settings_general(s: &mut Session, p: &Value) -> Result<Value> {
         st.capture_format =
             CaptureFormat::ALL.into_iter().find(|x| x.label().eq_ignore_ascii_case(c)).ok_or_else(|| bad(cmd, "`captureFormat` is dv or hdv"))?;
     }
-    if let Some(t) = pair_p(p, "titleSafe") {
+    if let Some(t) = margin_p(p, "titleSafe") {
         st.title_safe = t;
     }
-    if let Some(a) = pair_p(p, "actionSafe") {
+    if let Some(a) = margin_p(p, "actionSafe") {
         st.action_safe = a;
     }
     if st != s.project.settings {

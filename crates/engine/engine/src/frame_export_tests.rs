@@ -17,7 +17,7 @@ fn session() -> (Session, ItemId) {
         None,
     );
     s.execute("timeline.place", json!({"item":item.0,"track":"V1"})).unwrap();
-    s.execute("source.open", json!({"item":item.0})).unwrap();
+    s.execute("source.open", json!({"id":item.0})).unwrap();
     (s, item)
 }
 

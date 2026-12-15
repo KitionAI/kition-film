@@ -15,7 +15,7 @@ const SPACES = [['rec709', 'Rec. 709'], ['rec2100-pq', 'Rec. 2100 PQ'], ['rec210
 
 /** The active sequence as `dialogDefaults` reads it: 1920 × 1080 at 23.976, stereo at 48 kHz, named "Sequence 01". */
 const current = { name: 'Sequence 01', fpsNum: 24000, fpsDen: 1001, width: 1920, height: 1080, dropFrame: false, mix: 'stereo', sampleRate: 48000, maxRenderQuality: false, workingSpace: 'rec709', wideGamut: false, autoToneMap: true }
-const info = (keys = current) => ({ current: keys, par: [1, 1], previewCodec: 'ProRes 422', maxBitDepth: false, audioDisplaySamples: true, timebases: TIMEBASES, workingSpaces: SPACES })
+const info = (keys = current) => ({ current: keys, par: { num: 1, den: 1 }, previewCodec: 'ProRes 422', maxBitDepth: false, audioDisplaySamples: true, timebases: TIMEBASES, workingSpaces: SPACES })
 const draftOf = (keys, newSequence) => ({ tab: 'general', ...keys, newSequence, video: 3, audio: 3, scaleMotion: true })
 const answers = {
   'sequence.settings': { params: draftOf(current, false), info: info() },
@@ -88,7 +88,7 @@ test('a new timebase starts on its usual timecode, and drop-frame only travels f
 
 test("upstream's labels: the aspect, the pixel aspect ratio, and the rates", () => {
   assert.deepEqual([aspect(1920, 1080), aspect(640, 360), aspect(1080, 1920), aspect(1440, 1080), aspect(4096, 2160)], ['16:9', '16:9', '9:16', '4:3', '1.90:1'])
-  assert.deepEqual([parLabel([1, 1]), parLabel([10, 11]), parLabel([1, 0])], ['Square Pixels (1.0)', 'Custom (0.9091)', 'Custom'])
+  assert.deepEqual([parLabel({ num: 1, den: 1 }), parLabel({ num: 10, den: 11 }), parLabel({ num: 1, den: 0 })], ['Square Pixels (1.0)', 'Custom (0.9091)', 'Custom'])
   assert.deepEqual(TIMEBASES.map((each) => each.label), ['10', '12', '12.5', '15', '23.976', '24', '25', '29.97', '30', '48', '50', '59.94', '60', '119.88', '120'])
 })
 

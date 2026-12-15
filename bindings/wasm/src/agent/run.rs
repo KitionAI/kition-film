@@ -894,7 +894,7 @@ fn title_set(s: &mut Session, p: &Value) -> Res {
 fn caption_track(s: &mut Session, p: &Value) -> Res {
     const C: &str = "caption.newTrack";
     let seq = sequence(s, C, need(C, p, "sequence")?, "sequence")?;
-    let mut engine = json!({ "format": "Subtitle" });
+    let mut engine = json!({ "format": "subtitle" });
     if let Some(name) = str_of(C, p, "name")? {
         engine["name"] = json!(name);
     }

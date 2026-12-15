@@ -122,7 +122,7 @@ fn n26_pending_scene_analysis_cannot_overwrite_changed_source_edits() {
                 s.execute("project.delete", json!({})).unwrap();
             }
             "relink" => {
-                s.execute("media.relink", json!({"item": sources[0].0, "path": replacement.to_string_lossy(), "force": true, "relinkOthers": false}))
+                s.execute("media.relink", json!({"id": sources[0].0, "path": replacement.to_string_lossy(), "force": true, "relinkOthers": false}))
                     .unwrap();
             }
             _ => unreachable!(),

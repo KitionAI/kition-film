@@ -333,7 +333,7 @@ fn poster_frame_and_export_frame() {
     let mut s = demo();
     let v = items(&s, TrackKind::Video, 0)[0];
     let item = clip(&s, v.0).item;
-    s.execute("source.open", json!({"item": item.0})).unwrap();
+    s.execute("source.open", json!({"id": item.0})).unwrap();
     s.execute("source.setPlayhead", json!({"frame": 12})).unwrap();
     let r = s.execute("clip.setPosterFrame", json!({})).unwrap();
     let rate = s.project.item(item).unwrap().frame_rate();
@@ -383,12 +383,12 @@ fn n38_subclip_poster_frame_uses_the_parent_rate_and_survives_history() {
     s.execute("file.newProject", json!({})).unwrap();
     s.execute("sequence.new", json!({"fps": 60, "width": 64, "height": 36})).unwrap();
     let parent = s.execute("item.newColorMatte", json!({"duration": {"seconds": 1}})).unwrap()["item"].clone();
-    let item = s.execute("clip.makeSubclip", json!({"item": parent, "startFrame": 1, "endFrame": 5})).unwrap()["item"].clone();
+    let item = s.execute("clip.makeSubclip", json!({"id": parent, "startFrame": 1, "endFrame": 5})).unwrap()["item"].clone();
     let id = ItemId(item.as_u64().unwrap());
     let frame = Tick(kition_media_time::TICKS_PER_SECOND / 60);
-    s.execute("clip.setPosterFrame", json!({"item": item, "time": frame.0})).unwrap();
+    s.execute("clip.setPosterFrame", json!({"id": item, "time": frame.0})).unwrap();
     assert_eq!(keyboard::poster_frame(s.project.item(id).unwrap()), Some(frame));
-    s.execute("clip.setPosterFrame", json!({"item": item, "time": frame.0 * 2})).unwrap();
+    s.execute("clip.setPosterFrame", json!({"id": item, "time": frame.0 * 2})).unwrap();
     assert_eq!(keyboard::poster_frame(s.project.item(id).unwrap()), Some(Tick(frame.0 * 2)));
     s.undo();
     assert_eq!(keyboard::poster_frame(s.project.item(id).unwrap()), Some(frame));

@@ -82,7 +82,7 @@ fn consolidate_trims_to_used_ranges_with_handles() {
     let r = s
         .execute(
             "file.projectManager",
-            json!({"destination": dest.to_string_lossy(), "mode": "consolidate", "handles": 4, "preset": "prores_hq", "wait": true}),
+            json!({"destination": dest.to_string_lossy(), "mode": "consolidate", "handles": 4, "preset": "proresHq", "wait": true}),
         )
         .unwrap();
     let trim = &r["files"].as_array().unwrap().iter().find(|f| f["item"] == json!(items[0].0)).unwrap()["trim"];

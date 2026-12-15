@@ -16,7 +16,7 @@ async fn search_bin_writes_are_refused_for_an_agent() {
             let (_, basis) = f.inspect().await;
             match change {
                 "name" => {
-                    f.colleague(&[("clip.rename", json!({"item":item,"name":"Absent"}))]);
+                    f.colleague(&[("clip.rename", json!({"id":item,"name":"Absent"}))]);
                 }
                 "add" => {
                     f.colleague(&[("item.newColorMatte", json!({"name":"Needle added","duration":{"seconds": 1}}))]);

@@ -67,7 +67,7 @@ fn marker_destinations_compare_program_source_split_and_missing_mark_fallbacks()
         }
         doc.execute("marker.add", json!({"time":254_016_000_000i64,"name":"Cue"})).unwrap();
         for source in [media, sequence] {
-            doc.execute("source.open", json!({"item":source})).unwrap();
+            doc.execute("source.open", json!({"id":source})).unwrap();
             let specs = doc.commands();
             for &(command, path) in PATHS {
                 let spec = specs.iter().find(|s| s.id == command).unwrap();

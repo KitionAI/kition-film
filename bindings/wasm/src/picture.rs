@@ -380,11 +380,11 @@ mod tests {
         // Over the red matte the parade's red levels are at the top and green and blue at the
         // bottom, and the histogram's red peaks in its top bin.
         let parade = &ours["parade"]["traces"];
-        assert_eq!(parade["R"].as_array().unwrap().len(), 16);
-        for column in parade["R"].as_array().unwrap() {
+        assert_eq!(parade["r"].as_array().unwrap().len(), 16);
+        for column in parade["r"].as_array().unwrap() {
             assert!(column["min"].as_f64().unwrap() > 95.0, "red is high: {column}");
         }
-        for trace in ["G", "B"] {
+        for trace in ["g", "b"] {
             for column in parade[trace].as_array().unwrap() {
                 assert!(column["max"].as_f64().unwrap() < 5.0, "{trace} is low: {column}");
             }
@@ -393,7 +393,7 @@ mod tests {
         assert_eq!(ours["histogram"]["peakBin"]["g"], 0);
         // Past the matte the frame is black.
         let black = doc.scopes(10.0, json!({ "scopes": ["parade"] })).unwrap();
-        assert!(black["parade"]["traces"]["R"].as_array().unwrap().iter().all(|c| c["max"].as_f64().unwrap() < 5.0));
+        assert!(black["parade"]["traces"]["r"].as_array().unwrap().iter().all(|c| c["max"].as_f64().unwrap() < 5.0));
         // `time` in the params never wins over the seconds asked for.
         assert_eq!(doc.scopes(10.0, json!({ "scopes": ["parade"], "time": 0 })).unwrap(), black);
     }

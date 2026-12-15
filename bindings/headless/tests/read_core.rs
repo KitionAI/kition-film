@@ -12,8 +12,7 @@ async fn slip_holds_the_source_bounds_and_allows_unrelated_source_metadata() {
         let (sequence, _) = f.inspect().await;
         let mine = v1(&sequence)[1];
         let source = sequence["video"][0]["items"][1]["item"].as_u64().unwrap();
-        let sub =
-            f.colleague(&[("clip.makeSubclip", json!({"item":source,"start":0,"end":SECOND,"restrictTrims":true}))])[0]["item"].as_u64().unwrap();
+        let sub = f.colleague(&[("clip.makeSubclip", json!({"id":source,"start":0,"end":SECOND,"restrictTrims":true}))])[0]["item"].as_u64().unwrap();
         rewrite(&f.file(), |p| {
             let q = p.sequence_mut(ItemId(sequence["id"].as_u64().unwrap())).unwrap();
             q.find_item_mut(ClipId(mine)).unwrap().1.item = ItemId(sub);

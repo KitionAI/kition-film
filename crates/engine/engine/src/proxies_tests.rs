@@ -28,9 +28,8 @@ fn pending_job_context(replace_project: bool) {
     for action in [OnDone::AttachProxies, OnDone::ReplaceMedia] {
         let (mut s, items, _) = session_with(&[&original]);
         let output = root.join(format!("{action:?}.mov")).to_string_lossy().into_owned();
-        let job =
-            start_job(&mut s, "Context regression".into(), vec![(items[0], output.clone(), preset("prores_proxy_half").unwrap())], action, false)
-                .unwrap();
+        let job = start_job(&mut s, "Context regression".into(), vec![(items[0], output.clone(), preset("proresProxyHalf").unwrap())], action, false)
+            .unwrap();
         let deadline = Instant::now() + Duration::from_secs(30);
         let job = s.jobs.iter().find(|j| j.id == job).unwrap();
         while !job.progress.finished.load(Ordering::Relaxed) || job.result.lock().unwrap().is_none() {
@@ -45,7 +44,7 @@ fn pending_job_context(replace_project: bool) {
             let imported = s.execute("file.import", json!({"paths": [replacement.to_string_lossy()]})).unwrap();
             assert_eq!(imported["items"][0], items[0].0);
         } else {
-            s.execute("media.relink", json!({"item": items[0].0, "path": replacement.to_string_lossy(), "force": true, "relinkOthers": false}))
+            s.execute("media.relink", json!({"id": items[0].0, "path": replacement.to_string_lossy(), "force": true, "relinkOthers": false}))
                 .unwrap();
         }
         let before = (*s.project).clone();
@@ -96,7 +95,7 @@ fn create_attach_toggle_renders_the_same_picture() {
     add_effects(&mut s);
     let full = frame_rgba(&mut s, 5, 1.0);
     let full_half = frame_rgba(&mut s, 5, 0.5);
-    let r = s.execute("media.addProxies", json!({"items": [items[0].0], "preset": "prores_proxy_half", "wait": true})).unwrap();
+    let r = s.execute("media.addProxies", json!({"items": [items[0].0], "preset": "proresProxyHalf", "wait": true})).unwrap();
     let out = r["outputs"][0]["path"].as_str().unwrap().to_string();
     assert!(std::path::Path::new(&out).ends_with(std::path::Path::new("Proxies").join("a_Proxy.mov")), "{out}");
     let job = s.execute("job.list", json!({})).unwrap();
@@ -132,9 +131,9 @@ fn attach_checks_duration_and_export_ignores_proxies() {
     let other = root.join("other.mp4");
     make_movie(&other, DemoScene::Plasma, W / 4, H / 4, 12);
     let (mut s, items, _) = session_with(&[&a]);
-    let e = s.execute("media.attachProxies", json!({"item": items[0].0, "path": short.to_string_lossy()})).unwrap_err().to_string();
+    let e = s.execute("media.attachProxies", json!({"id": items[0].0, "path": short.to_string_lossy()})).unwrap_err().to_string();
     assert!(e.contains("long"), "{e}");
-    s.execute("media.attachProxies", json!({"item": items[0].0, "path": other.to_string_lossy()})).unwrap();
+    s.execute("media.attachProxies", json!({"id": items[0].0, "path": other.to_string_lossy()})).unwrap();
     let full = frame_rgba(&mut s, 4, 1.0);
     s.execute("media.toggleProxies", json!({"enabled": true})).unwrap();
     assert!(psnr(&frame_rgba(&mut s, 4, 1.0).2, &full.2) < 20.0, "monitors show the (different) proxy");
@@ -160,7 +159,7 @@ fn ingest_copies_and_creates_proxies_on_import() {
     let mut s = Session::default();
     s.execute(
         "project.ingestSettings",
-        json!({"enabled": true, "action": "copyAndCreateProxies", "destination": dest.to_string_lossy(), "preset": "h264_quarter"}),
+        json!({"enabled": true, "action": "copyAndCreateProxies", "destination": dest.to_string_lossy(), "preset": "h264Quarter"}),
     )
     .unwrap();
     let r = s.execute("file.import", json!({"paths": [a.to_string_lossy()]})).unwrap();
@@ -243,7 +242,7 @@ fn proxy_playback_perf_4k() {
     };
     let full = measure(&mut s);
     eprintln!("4K H.264, full res: decode {:.1} ms/frame; CPU composite {:.1} ms/frame at 1/2, {:.1} at 1/4", full.0, full.1, full.2);
-    for preset in ["prores_proxy_quarter", "h264_quarter"] {
+    for preset in ["proresProxyQuarter", "h264Quarter"] {
         let t0 = std::time::Instant::now();
         s.execute("media.addProxies", json!({"items": [items[0].0], "preset": preset, "wait": true})).unwrap();
         let make = t0.elapsed().as_secs_f64();
@@ -275,7 +274,7 @@ fn render_previews_ignore_proxies() {
     let (mut s, items, _) = session_with(&[&a]);
     add_effects(&mut s);
     let full = frame_rgba(&mut s, 4, 1.0);
-    s.execute("media.attachProxies", json!({"item": items[0].0, "path": other.to_string_lossy()})).unwrap();
+    s.execute("media.attachProxies", json!({"id": items[0].0, "path": other.to_string_lossy()})).unwrap();
     s.execute("media.toggleProxies", json!({"enabled": true})).unwrap();
     s.execute("sequence.renderInToOut", json!({"wait": true})).unwrap();
     let seq = s.state.active_sequence.unwrap();

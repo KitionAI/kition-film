@@ -29,7 +29,7 @@ async fn every_explicit_target_form_of_the_editors_clip_writes_is_refused_for_an
         select(&f, &[clips[1]]).await;
         let step = match form {
             "rename-clip" => json!({"command":"clip.rename","params":{"clip":clips[0],"name":"Agent"}}),
-            "rename-item" => json!({"command":"clip.rename","params":{"item":q["video"][0]["items"][0]["item"],"name":"Agent"}}),
+            "rename-item" => json!({"command":"clip.rename","params":{"id":q["video"][0]["items"][0]["item"],"name":"Agent"}}),
             "interpolation-clip" => json!({"command":"clip.setTimeInterpolation","params":{"clip":clips[0],"mode":"opticalFlow"}}),
             "interpolation-clips" => json!({"command":"clip.setTimeInterpolation","params":{"clips":[clips[0]],"mode":"opticalFlow"}}),
             _ => json!({"command":"clip.setTimeInterpolation","on":[clips[0],clips[1]],"params":{"mode":"opticalFlow"}}),

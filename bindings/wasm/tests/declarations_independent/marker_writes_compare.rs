@@ -246,14 +246,14 @@ fn source_marker_writes_compare_parent_routes_filtered_destinations_and_duration
     let mut sources = vec![sequence, media];
     for restrict in [false, true] {
         sources.push(
-            doc.execute("clip.makeSubclip", json!({"item":media,"start":10_584_000_000i64,"end":508_032_000_000i64,"restrictTrims":restrict}))
-                .unwrap()["item"]
+            doc.execute("clip.makeSubclip", json!({"id":media,"start":10_584_000_000i64,"end":508_032_000_000i64,"restrictTrims":restrict})).unwrap()
+                ["item"]
                 .as_u64()
                 .unwrap(),
         );
     }
     for source in sources {
-        doc.execute("source.open", json!({"item":source})).unwrap();
+        doc.execute("source.open", json!({"id":source})).unwrap();
         let marker = doc.execute("marker.add", json!({"target":"source","time":254_016_000_000i64})).unwrap()["marker"].as_u64().unwrap();
         let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let root = if source == sequence { sequence } else { media };

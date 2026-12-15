@@ -25,7 +25,7 @@ async fn nest_and_flatten_with_changed_or_unrelated_destinations_are_refused_for
             let source = doc.execute("sequence.new", json!({"name":"Camera","video":2,"audio":1})).unwrap()["sequence"].clone();
             let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
-            doc.execute("sequence.open", json!({"item":seq})).unwrap();
+            doc.execute("sequence.open", json!({"id":seq})).unwrap();
             let clips = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap()["clips"].clone();
             doc.execute("clip.multicamEnable", json!({"clips":clips,"enabled":true})).unwrap();
             let distant = doc.execute("timeline.place", json!({"item":item,"track":"V2","time":6*SECOND})).unwrap()["clips"][0].clone();
@@ -56,7 +56,7 @@ async fn flatten_after_a_camera_track_reorder_is_refused_for_an_agent() {
     for track in ["V1", "V2"] {
         doc.execute("timeline.place", json!({"item":item,"track":track,"time":0})).unwrap();
     }
-    doc.execute("sequence.open", json!({"item":seq})).unwrap();
+    doc.execute("sequence.open", json!({"id":seq})).unwrap();
     let clips = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap()["clips"].clone();
     doc.execute("clip.multicamEnable", json!({"clips":clips,"enabled":true})).unwrap();
     let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());

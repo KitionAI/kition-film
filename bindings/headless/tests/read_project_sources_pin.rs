@@ -41,7 +41,7 @@ async fn unnamed_bins_from_a_selection_are_refused_for_an_agent() {
         if related {
             f.colleague(&[("bin.add", json!({"name":"Bin 01"}))]);
         } else {
-            f.colleague(&[("clip.rename", json!({"item":item,"name":"Unread name"}))]);
+            f.colleague(&[("clip.rename", json!({"id":item,"name":"Unread name"}))]);
         }
         let step = json!({"command":"bin.addFromSelection","params":{"items":[item]}});
         assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use nothing: the Project panel's bins, views and items").await;
@@ -58,7 +58,7 @@ async fn sequences_from_clips_are_refused_for_an_agent() {
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
         if related {
-            f.colleague(&[("clip.rename", json!({"item":item,"name":"Copied name"}))]);
+            f.colleague(&[("clip.rename", json!({"id":item,"name":"Copied name"}))]);
         } else {
             f.colleague(&[("effect.setParam", json!({"clip":clip,"effect":"opacity","param":"opacity","value":0.45}))]);
         }

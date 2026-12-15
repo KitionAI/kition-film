@@ -385,7 +385,7 @@
     }
   },
   "definitions": {
-    "AspectRatio": {"description":"A pixel aspect ratio `[num, den]`.","tuple":[{"kind":"integer"},{"kind":"integer"}]},
+    "AspectRatio": {"description":"A pixel aspect ratio, `num / den`: a pixel's width over its height (`{\"num\": 1, \"den\": 1}` for square pixels).","members":{"num":{"kind":"integer","minimum":0},"den":{"kind":"integer","minimum":0}}},
     "AudioMixing": {
       "description": "A clip’s Audio Mixing settings: its audio type and each section’s controls.",
       "members": {
@@ -553,10 +553,6 @@
         "caseSensitive": {"kind":"boolean"}
       }
     },
-    "FrameRate": {
-      "description": "A frame rate as an exact fraction, `num / den` frames per second (`{\"num\": 24000, \"den\": 1001}`).",
-      "members": {"num":{"kind":"integer"},"den":{"kind":"integer"}}
-    },
     "Generator": {
       "description": "A synthetic source.",
       "tag": "kind",
@@ -597,7 +593,7 @@
     "Interpretation": {
       "description": "How the footage is interpreted (Interpret Footage).",
       "members": {
-        "frameRate": {"type":"FrameRate","description":"The frame rate assumed instead of the file’s.","optional":true},
+        "frameRate": {"type":"kdm.FrameRate","description":"The frame rate assumed instead of the file’s.","optional":true},
         "par": {"type":"AspectRatio","description":"The pixel aspect ratio assumed instead of the file’s.","optional":true},
         "ignoreAlpha": {"kind":"boolean"},
         "invertAlpha": {"kind":"boolean"},
@@ -654,7 +650,7 @@
           "description": "A subclip: a media item restricted to a range.",
           "members": {
             "parent": {"kind":"string","description":"The parent media `Item` object's id.","optional":true},
-            "range": {"type":"TimeRange","description":"The range of the parent’s media time."},
+            "range": {"type":"kdm.TimeRange","description":"The range of the parent’s media time."},
             "restrictTrims": {"kind":"boolean","description":"Clips of the subclip cannot be trimmed past its range."}
           }
         },
@@ -663,7 +659,7 @@
           "members": {
             "width": {"kind":"integer","unit":"px","minimum":0},
             "height": {"kind":"integer","unit":"px","minimum":0},
-            "rate": {"type":"FrameRate"},
+            "rate": {"type":"kdm.FrameRate"},
             "duration": {"type":"kdm.Tick"}
           }
         },
@@ -672,7 +668,7 @@
           "members": {
             "width": {"kind":"integer","unit":"px","minimum":0,"optional":true},
             "height": {"kind":"integer","unit":"px","minimum":0,"optional":true},
-            "rate": {"type":"FrameRate","optional":true}
+            "rate": {"type":"kdm.FrameRate","optional":true}
           }
         }
       }
@@ -720,8 +716,8 @@
             "right": {"kind":"boolean"},
             "bottom": {"kind":"boolean"},
             "offsets": {
-              "tuple": [{"kind":"number","unit":"px"},{"kind":"number","unit":"px"},{"kind":"number","unit":"px"},{"kind":"number","unit":"px"}],
-              "description": "Distances `[left, top, right, bottom]` in pixels."
+              "members": {"left":{"kind":"number","unit":"px"},"top":{"kind":"number","unit":"px"},"right":{"kind":"number","unit":"px"},"bottom":{"kind":"number","unit":"px"}},
+              "description": "The distance of each pinned edge from its target's edge, in pixels."
             }
           },
           "optional": true
@@ -871,11 +867,11 @@
           }
         },
         "titleSafe": {
-          "tuple": [{"kind":"number","description":"Horizontal percent."},{"kind":"number","description":"Vertical percent."}],
+          "members": {"horizontal":{"kind":"number","description":"Horizontal percent."},"vertical":{"kind":"number","description":"Vertical percent."}},
           "description": "The title-safe margin, in percent of the frame, horizontal and vertical."
         },
         "actionSafe": {
-          "tuple": [{"kind":"number","description":"Horizontal percent."},{"kind":"number","description":"Vertical percent."}],
+          "members": {"horizontal":{"kind":"number","description":"Horizontal percent."},"vertical":{"kind":"number","description":"Vertical percent."}},
           "description": "The action-safe margin, in percent of the frame, horizontal and vertical."
         },
         "captureFormat": {"values":["dv","hdv"],"description":"The capture format (informational: there is no tape capture)."},
@@ -908,7 +904,7 @@
         "settings": {"type":"SequenceSettings"},
         "markIn": {"type":"kdm.Tick","optional":true},
         "markOut": {"type":"kdm.Tick","optional":true},
-        "workArea": {"type":"TimeRange","optional":true},
+        "workArea": {"type":"kdm.TimeRange","optional":true},
         "startTimecode": {"kind":"integer","description":"The timecode of the sequence’s first frame, in frames."},
         "split": {"type":"SplitMarks"},
         "multicam": {
@@ -936,7 +932,7 @@
       "members": {
         "width": {"kind":"integer","description":"The frame width.","unit":"px","minimum":0},
         "height": {"kind":"integer","description":"The frame height.","unit":"px","minimum":0},
-        "frameRate": {"type":"FrameRate"},
+        "frameRate": {"type":"kdm.FrameRate"},
         "par": {"type":"AspectRatio"},
         "sampleRate": {"kind":"integer","description":"Hertz.","minimum":0},
         "dropFrame": {"kind":"boolean","description":"Drop-frame timecode."},
@@ -974,7 +970,6 @@
         "max": {"kind":"number","description":"A slider’s highest value, in the parameter’s unit.","optional":true}
       }
     },
-    "TimeRange": {"description":"A range of time: where it starts and how long it lasts.","members":{"start":{"type":"kdm.Tick"},"duration":{"type":"kdm.Tick"}}},
     "TrackProps": {
       "description": "A track’s values without a field of their own.",
       "members": {
@@ -1005,7 +1000,7 @@
       "members": {
         "width": {"kind":"integer","description":"Pixels.","unit":"px","minimum":0},
         "height": {"kind":"integer","description":"Pixels.","unit":"px","minimum":0},
-        "frameRate": {"type":"FrameRate"},
+        "frameRate": {"type":"kdm.FrameRate"},
         "par": {"type":"AspectRatio"},
         "codec": {"kind":"string","description":"The codec’s name, as the file names it."},
         "pixelFormat": {"kind":"string","description":"The pixel format’s name, as the decoder names it."},

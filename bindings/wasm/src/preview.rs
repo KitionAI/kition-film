@@ -608,10 +608,10 @@ mod tests {
         let (tone, lost) = (imported["items"][0].as_u64().unwrap(), imported["items"][1].as_u64().unwrap());
         assert_eq!(imported["items"].as_array().map(Vec::len), Some(3), "{imported}");
         doc.execute("timeline.place", json!({ "item": tone, "track": "A1", "time": { "seconds": 0.0 } })).unwrap();
-        doc.execute("media.attachProxies", json!({ "item": tone, "path": "tone_Proxy.wav" })).unwrap();
+        doc.execute("media.attachProxies", json!({ "id": tone, "path": "tone_Proxy.wav" })).unwrap();
         doc.execute("media.makeOffline", json!({ "items": [lost] })).unwrap();
         let half = kition_film_engine::time::TICKS_PER_SECOND / 2;
-        let subclip = doc.execute("clip.makeSubclip", json!({ "item": tone, "start": 0, "end": half })).unwrap()["item"].as_u64().unwrap();
+        let subclip = doc.execute("clip.makeSubclip", json!({ "id": tone, "start": 0, "end": half })).unwrap()["item"].as_u64().unwrap();
         let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 4.0 } })).unwrap()["item"]
             .as_u64()
             .unwrap();
@@ -648,8 +648,8 @@ mod tests {
         match command {
             "clip.audioChannels" => json!({ "items": [ids.tone], "format": "stereo" }),
             "clip.audioGain" => json!({ "delta": 3.0 }),
-            "clip.editOffline" => json!({ "item": ids.lost, "mediaName": "Lost Tape" }),
-            "clip.editSubclip" => json!({ "item": ids.subclip, "start": 0, "end": half / 2, "convertToMaster": true }),
+            "clip.editOffline" => json!({ "id": ids.lost, "mediaName": "Lost Tape" }),
+            "clip.editSubclip" => json!({ "id": ids.subclip, "start": 0, "end": half / 2, "convertToMaster": true }),
             "clip.interpretFootage" => json!({ "colorSpace": "auto" }),
             "clip.mergeClips" => json!({ "items": [ids.matte, ids.tone], "method": "in" }),
             "clip.setTimecode" => json!({ "timecode": "01:00:00:00" }),
@@ -665,12 +665,12 @@ mod tests {
             "graphics.setTextType" => json!({ "clip": ids.title, "layer": 0, "textKind": "paragraph" }),
             "marker.edit" => json!({ "marker": ids.marker, "name": "Edited" }),
             "media.makeOffline" => json!({ "items": [ids.tone], "deleteFiles": true }),
-            "media.relink" => json!({ "item": ids.lost, "path": "tone.wav", "force": true }),
+            "media.relink" => json!({ "id": ids.lost, "path": "tone.wav", "force": true }),
             "preset.save" => json!({ "clip": ids.red, "effects": [0], "name": "Preview Preset" }),
             "project.columns.set" => json!({ "columns": ["name", "mediaDuration"] }),
             "project.freeform.options" => json!({ "grid": 20, "snap": true }),
             "project.freeform.saveArrangement" => json!({ "name": "Arrangement" }),
-            "project.matteColor" => json!({ "item": ids.matte, "color": {"rgb": "#00FF00"} }),
+            "project.matteColor" => json!({ "id": ids.matte, "color": {"rgb": "#00FF00"} }),
             "project.viewPreset.delete" | "project.viewPreset.restore" => json!({ "slot": 1 }),
             "project.viewPreset.rename" => json!({ "slot": 1, "name": "Renamed" }),
             "project.viewPreset.saveAs" => json!({ "name": "View 2" }),
@@ -885,11 +885,11 @@ mod tests {
             let steps: [(&str, Value); 6] = [
                 ("media.makeOffline", json!({ "items": [ids.tone] })),
                 ("media.offlineAll", json!({})),
-                ("media.relink", json!({ "item": ids.lost, "path": "tone.wav", "force": true })),
+                ("media.relink", json!({ "id": ids.lost, "path": "tone.wav", "force": true })),
                 // 1000 ticks, written as seconds: a bare number this small is refused as seconds without {"seconds": x}
                 (
                     "clip.editSubclip",
-                    json!({ "item": ids.subclip, "start": 0, "end": { "seconds": 1000.0 / kition_film_engine::time::TICKS_PER_SECOND as f64 }, "convertToMaster": true }),
+                    json!({ "id": ids.subclip, "start": 0, "end": { "seconds": 1000.0 / kition_film_engine::time::TICKS_PER_SECOND as f64 }, "convertToMaster": true }),
                 ),
                 ("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 1.0 } })),
                 ("clip.mergeClips", json!({ "items": [ids.matte, ids.tone], "method": "in" })),
@@ -905,7 +905,7 @@ mod tests {
             // Reconnect Full Resolution Media goes to a host picker, with no dialog; a copy that
             // runs it still leaves the document's pool alone.
             let mut scratch = doc.scratch();
-            scratch.execute("media.reconnectFullRes", json!({ "item": ids.tone, "path": "tone.wav" })).unwrap();
+            scratch.execute("media.reconnectFullRes", json!({ "id": ids.tone, "path": "tone.wav" })).unwrap();
             scratch.media.full_res_source(&scratch.project, ItemId(ids.tone), &*scratch.services).unwrap();
             crate::session_audio(&scratch, &doc.services.levels, 0.25, 4_800).unwrap();
             drop(scratch);
@@ -1221,7 +1221,7 @@ mod tests {
 
             // Make Subclip: one new item
             let half = kition_film_engine::time::TICKS_PER_SECOND / 2;
-            let made = doc.preview_begin("clip.makeSubclip", json!({ "item": ids.tone, "start": 0, "end": half / 2, "name": "Short" })).unwrap();
+            let made = doc.preview_begin("clip.makeSubclip", json!({ "id": ids.tone, "start": 0, "end": half / 2, "name": "Short" })).unwrap();
             let diff = doc.preview_diff().unwrap();
             assert_eq!(listed(&diff, "items", "added"), vec![made["item"].as_u64().unwrap()], "{diff}");
             assert!(quiet(&diff, "clips") && quiet(&diff, "sequences") && quiet(&diff, "tracks"), "{diff}");
@@ -1253,7 +1253,7 @@ mod tests {
             assert!(quiet(&diff, "clips") && quiet(&diff, "tracks"), "{diff}");
 
             // Rename through Edit Offline: an item's changed fields
-            doc.preview_begin("clip.editOffline", json!({ "item": ids.lost, "mediaName": "Lost Tape" })).unwrap();
+            doc.preview_begin("clip.editOffline", json!({ "id": ids.lost, "mediaName": "Lost Tape" })).unwrap();
             let diff = doc.preview_diff().unwrap();
             assert!(!changed(&diff, "items", ids.lost).is_empty(), "{diff}");
 
@@ -1456,7 +1456,7 @@ mod tests {
             assert_eq!(rgb(&frame, 4, 4), [0, 255, 0], "the copy's green matte");
             assert!(doc.preview_item_frame(matte, 0.0, 32).is_ok());
             let half = kition_film_engine::time::TICKS_PER_SECOND / 2;
-            let sub = doc.preview_begin("clip.makeSubclip", json!({ "item": ids.matte, "start": 0, "end": half, "name": "Red part" })).unwrap();
+            let sub = doc.preview_begin("clip.makeSubclip", json!({ "id": ids.matte, "start": 0, "end": half, "name": "Red part" })).unwrap();
             let frame = doc.preview_item_frame(sub["item"].as_u64().unwrap(), 0.0, 16).unwrap();
             assert_eq!(rgb(&frame, 2, 2), [255, 0, 0], "the copy's subclip of the red matte");
             assert!(doc.preview_item_frame(9_999_999, 0.0, 16).is_err());

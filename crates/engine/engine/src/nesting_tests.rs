@@ -42,7 +42,7 @@ fn a_sequence_cannot_be_placed_in_itself() {
     refused(&mut s, "timeline.place", json!({"item": a.0, "time": {"seconds": 1.0}}));
     refused(&mut s, "timeline.place", json!({"item": a.0, "time": {"seconds": 1.0}, "insert": true}));
     // from the Source monitor as well
-    s.execute("source.open", json!({"item": a.0})).unwrap();
+    s.execute("source.open", json!({"id": a.0})).unwrap();
     refused(&mut s, "source.insert", json!({}));
     refused(&mut s, "source.overwrite", json!({}));
 }
@@ -52,18 +52,18 @@ fn a_sequence_cannot_be_placed_in_a_sequence_it_contains() {
     let mut s = demo();
     let (outer, nested) = nest_one(&mut s, "Inner");
     // outer holds Inner: Inner cannot take outer, nor itself
-    s.execute("sequence.open", json!({"item": nested.0})).unwrap();
+    s.execute("sequence.open", json!({"id": nested.0})).unwrap();
     refused(&mut s, "timeline.place", json!({"item": outer.0, "time": {"seconds": 0.0}}));
     refused(&mut s, "timeline.place", json!({"item": nested.0, "time": {"seconds": 0.0}}));
     // one level further: a third sequence that holds outer cannot go into Inner either
-    s.execute("sequence.open", json!({"item": outer.0})).unwrap();
+    s.execute("sequence.open", json!({"id": outer.0})).unwrap();
     let third = ItemId(s.execute("sequence.new", json!({"name": "Third"})).unwrap()["sequence"].as_u64().unwrap());
-    s.execute("sequence.open", json!({"item": third.0})).unwrap();
+    s.execute("sequence.open", json!({"id": third.0})).unwrap();
     s.execute("timeline.place", json!({"item": outer.0, "time": {"seconds": 0.0}})).expect("a nest of a nest is fine");
-    s.execute("sequence.open", json!({"item": nested.0})).unwrap();
+    s.execute("sequence.open", json!({"id": nested.0})).unwrap();
     refused(&mut s, "timeline.place", json!({"item": third.0, "time": {"seconds": 0.0}}));
     // the other direction stays allowed
-    s.execute("sequence.open", json!({"item": third.0})).unwrap();
+    s.execute("sequence.open", json!({"id": third.0})).unwrap();
     s.execute("timeline.place", json!({"item": nested.0, "time": {"seconds": 30.0}})).expect("Inner may be used twice");
 }
 
@@ -75,7 +75,7 @@ fn pasting_a_nest_into_its_own_sequence_is_refused() {
     let nest = s.active_sequence().unwrap().video_tracks[0].items.iter().find(|i| i.item == nested).unwrap().id;
     s.execute("timeline.select", json!({"clips": [nest.0]})).unwrap();
     s.execute("edit.copy", json!({})).unwrap();
-    s.execute("sequence.open", json!({"item": nested.0})).unwrap();
+    s.execute("sequence.open", json!({"id": nested.0})).unwrap();
     refused(&mut s, "edit.paste", json!({}));
     refused(&mut s, "edit.pasteInsert", json!({}));
 }
@@ -211,11 +211,11 @@ fn a_nest_keeps_its_length_when_its_sequence_gets_shorter() {
     assert_eq!(whole.duration, first + second);
     assert_eq!(s.project.nest_overhang(&whole), None);
     // remove the second clip inside the nest
-    s.execute("sequence.open", json!({"item": nested.0})).unwrap();
+    s.execute("sequence.open", json!({"id": nested.0})).unwrap();
     s.execute("timeline.select", json!({"clips": [second_id.0]})).unwrap();
     s.execute("edit.delete", json!({})).unwrap();
     assert_eq!(s.active_sequence().unwrap().duration(), first);
-    s.execute("sequence.open", json!({"item": outer.0})).unwrap();
+    s.execute("sequence.open", json!({"id": outer.0})).unwrap();
     // the nest is as long as before; its end is now past the contents
     let c = nest_clip(&s, nest);
     assert_eq!(c.range(), whole.range());
@@ -254,10 +254,10 @@ fn a_nest_can_be_trimmed_out_to_reveal_what_its_sequence_gained() {
     s.execute("edit.delete", json!({})).unwrap();
     // add 48 frames of media to the end of the nested sequence
     let media = s.project.items.values().find(|i| i.name == "Desert_Dunes.mp4").unwrap().id;
-    s.execute("sequence.open", json!({"item": nested.0})).unwrap();
+    s.execute("sequence.open", json!({"id": nested.0})).unwrap();
     s.execute("timeline.place", json!({"item": media.0, "time": (first + second).0, "duration": rate.tick_of(48).0})).unwrap();
     assert_eq!(s.active_sequence().unwrap().duration(), first + second + rate.tick_of(48));
-    s.execute("sequence.open", json!({"item": outer.0})).unwrap();
+    s.execute("sequence.open", json!({"id": outer.0})).unwrap();
     // the nest did not grow by itself
     assert_eq!(nest_clip(&s, nest).range(), whole.range());
     // trimming reveals the new material, up to the end of the contents and no further
@@ -278,10 +278,10 @@ fn the_outer_sequence_shows_changes_made_inside_a_nest() {
     let before = frame_at(&s, t);
     let revision = s.revision;
     // disable the clip that is on screen, inside the nest
-    s.execute("sequence.open", json!({"item": nested.0})).unwrap();
+    s.execute("sequence.open", json!({"id": nested.0})).unwrap();
     s.execute("timeline.select", json!({"clips": [first_id.0]})).unwrap();
     s.execute("clip.enable", json!({})).unwrap();
-    s.execute("sequence.open", json!({"item": outer.0})).unwrap();
+    s.execute("sequence.open", json!({"id": outer.0})).unwrap();
     assert_ne!(s.revision, revision, "frames cached for the outer sequence are stale");
     let after = frame_at(&s, t);
     assert!(before.px != after.px, "the outer sequence shows the nest's new contents");

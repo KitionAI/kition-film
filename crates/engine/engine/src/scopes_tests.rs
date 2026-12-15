@@ -24,10 +24,10 @@ fn scopes_read_reports_exact_levels_of_a_colour_matte() {
     // levels in percent: 200 / 255 = 78.43 %
     assert_eq!(r["stats"]["r"]["mean"], json!(78.43));
     assert_eq!(r["stats"]["b"]["max"], json!(19.61));
-    for col in r["waveform"]["traces"]["R"].as_array().unwrap() {
+    for col in r["waveform"]["traces"]["r"].as_array().unwrap() {
         assert!((col["mean"].as_f64().unwrap() - 78.43).abs() < 0.01, "{col}");
     }
-    assert_eq!(r["parade"]["traces"]["G"].as_array().unwrap().len(), 4);
+    assert_eq!(r["parade"]["traces"]["g"].as_array().unwrap().len(), 4);
     // the vectorscope: one spot at the matte's chroma
     let [_, cb, cr] = kition_media_color::rgb_to_ycbcr(200.0 / 255.0, 100.0 / 255.0, 50.0 / 255.0, kition_media_color::Matrix::Bt709);
     let pk = &r["vectorscopeYuv"]["peaks"][0];
@@ -41,7 +41,7 @@ fn scopes_read_reports_exact_levels_of_a_colour_matte() {
     // options and errors
     let r = s.execute("scope.read", json!({"scopes": ["waveform"], "waveformType": "yc", "bins": false})).unwrap();
     assert_eq!(r["waveform"]["kind"], "yc");
-    assert!(r["waveform"]["traces"]["C"].is_array());
+    assert!(r["waveform"]["traces"]["c"].is_array());
     assert!(s.execute("scope.read", json!({"scopes": ["oscilloscope"]})).is_err());
     assert!(s.execute("scope.read", json!({"colorSpace": "P3"})).is_err());
     assert!(Session::default().execute("scope.read", json!({})).is_err());

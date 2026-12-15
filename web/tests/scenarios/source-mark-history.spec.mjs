@@ -7,8 +7,8 @@ for (const route of ['shortcut', 'menu', 'toolbar', 'shortcut then Out', 'shortc
     await film.command('file.newProject', { name: 'Pending mark history' })
     await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
     const item = (await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })).item
-    await film.command('source.open', { item })
-    await film.command('project.setMarks', { item, markIn: TICKS, markOut: 9 * TICKS })
+    await film.command('source.open', { id: item })
+    await film.command('project.setMarks', { id: item, markIn: TICKS, markOut: 9 * TICKS })
     await film.command('source.setPlayhead', { time: { seconds: 3 } })
     await expect(film.kit.getByTestId('film-source-time')).toHaveText('00:00:03:00')
     await film.kit.getByTestId('film-source').click()
@@ -52,7 +52,7 @@ for (const route of ['shortcut', 'menu', 'toolbar', 'shortcut then Out', 'shortc
     await expect.poll(readMarks).toEqual(redone)
     expect(editState(await film.sequence())).toEqual(sequence)
     await film.saveReopen()
-    await film.command('source.open', { item })
+    await film.command('source.open', { id: item })
     expect(await readMarks()).toEqual(redone)
   })
 }

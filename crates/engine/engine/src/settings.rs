@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use kition_film_project::Label;
-use kition_media_time::{FrameRate, Tick};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -439,9 +439,9 @@ pub struct TimelinePrefs {
 impl Default for TimelinePrefs {
     fn default() -> Self {
         Self {
-            video_transition_duration: DefaultDuration::Frames(30),
-            audio_transition_duration: DefaultDuration::Seconds(1.0),
-            still_image_duration: DefaultDuration::Seconds(5.0),
+            video_transition_duration: DefaultDuration(Tick(TICKS_PER_SECOND)),
+            audio_transition_duration: DefaultDuration(Tick(TICKS_PER_SECOND)),
+            still_image_duration: DefaultDuration(Tick(5 * TICKS_PER_SECOND)),
             auto_scroll: "pageScroll".into(),
             mouse_scrolling: "vertical".into(),
             mono_media_tracks: "useFile".into(),
@@ -461,69 +461,36 @@ impl Default for TimelinePrefs {
     }
 }
 
-/// A default duration setting (Settings ▸ Timeline), stored in one of the three forms a time
-/// parameter takes: ticks (a JSON integer), `{"seconds": x}`, or `{"frames": n}`, whole frames that
-/// follow the rate of the sequence the duration is used in.
+/// A default duration setting (Settings ▸ Timeline): a whole number of ticks, stored, read and
+/// written as one JSON integer.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum DefaultDuration {
-    Ticks(Tick),
-    Seconds(f64),
-    Frames(i64),
-}
+pub struct DefaultDuration(pub Tick);
 
 impl DefaultDuration {
-    /// The longest default duration, an hour (or 100,000 frames), and the shortest, 0.01 seconds
-    /// (or one frame).
+    /// The longest default duration, an hour, and the shortest, 0.01 seconds.
     const MAX_SECONDS: f64 = 3600.0;
     const MIN_SECONDS: f64 = 0.01;
-    const MAX_FRAMES: i64 = 100_000;
 
-    /// Reads a stored or given value; `None` when it is none of the three forms.
+    /// Reads a stored or given value; `None` when it is not a whole number of ticks.
     pub fn from_value(v: &Value) -> Option<Self> {
-        if let Some(members) = v.as_object() {
-            if members.len() != 1 {
-                return None;
-            }
-            if let Some(seconds) = members.get("seconds") {
-                return seconds.as_f64().filter(|x| x.is_finite()).map(DefaultDuration::Seconds);
-            }
-            // A whole number of frames; `1e9` written as a number without a fraction counts.
-            let frames = members.get("frames")?;
-            return frames
-                .as_i64()
-                .or_else(|| frames.as_f64().filter(|x| x.is_finite() && x.fract() == 0.0).map(|x| x.clamp(i64::MIN as f64, i64::MAX as f64) as i64))
-                .map(DefaultDuration::Frames);
+        if v.as_i64().is_none() {
+            return None;
         }
-        Tick::from_sequence_param(v).ok().map(DefaultDuration::Ticks)
+        Tick::from_sequence_param(v).ok().map(DefaultDuration)
     }
 
     pub fn to_value(self) -> Value {
-        match self {
-            DefaultDuration::Ticks(t) => json!(t.0),
-            DefaultDuration::Seconds(x) => json!({ "seconds": x }),
-            DefaultDuration::Frames(n) => json!({ "frames": n }),
-        }
+        json!(self.0.0)
     }
 
-    /// Kept within its range: 0.01 seconds to an hour, or one to 100,000 frames.
+    /// Kept within its range: 0.01 seconds to an hour.
     pub fn clamped(self) -> Self {
-        match self {
-            DefaultDuration::Ticks(t) => {
-                DefaultDuration::Ticks(t.clamp(Tick::from_seconds_f64(Self::MIN_SECONDS), Tick::from_seconds_f64(Self::MAX_SECONDS)))
-            }
-            DefaultDuration::Seconds(x) => DefaultDuration::Seconds(x.clamp(Self::MIN_SECONDS, Self::MAX_SECONDS)),
-            DefaultDuration::Frames(n) => DefaultDuration::Frames(n.clamp(1, Self::MAX_FRAMES)),
-        }
+        DefaultDuration(self.0.clamp(Tick::from_seconds_f64(Self::MIN_SECONDS), Tick::from_seconds_f64(Self::MAX_SECONDS)))
     }
 
     /// The duration in a sequence at `rate`: whole frames, at least one.
     pub fn at(self, rate: FrameRate) -> Tick {
-        let d = match self.clamped() {
-            DefaultDuration::Frames(n) => rate.tick_of(n),
-            DefaultDuration::Seconds(x) => rate.snap_nearest(Tick::from_seconds_f64(x)),
-            DefaultDuration::Ticks(t) => rate.snap_nearest(t),
-        };
-        d.max(rate.frame_duration())
+        rate.snap_nearest(self.clamped().0).max(rate.frame_duration())
     }
 }
 
@@ -536,8 +503,7 @@ impl Serialize for DefaultDuration {
 impl<'de> Deserialize<'de> for DefaultDuration {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
         let v = Value::deserialize(d)?;
-        DefaultDuration::from_value(&v)
-            .ok_or_else(|| serde::de::Error::custom(format!("a default duration is ticks, {{\"seconds\": x}} or {{\"frames\": n}}, not {v}")))
+        DefaultDuration::from_value(&v).ok_or_else(|| serde::de::Error::custom(format!("a default duration is a whole number of ticks, not {v}")))
     }
 }
 
@@ -607,7 +573,7 @@ pub enum Kind {
     },
     /// One of (value, label).
     Choice(&'static [(&'static str, &'static str)]),
-    /// A default duration ([`DefaultDuration`]): ticks, `{"seconds": x}` or `{"frames": n}`.
+    /// A default duration ([`DefaultDuration`]): a whole number of ticks.
     Duration,
     /// Free text.
     Text,
@@ -1179,9 +1145,7 @@ pub fn validate(key: &str, v: &Value) -> std::result::Result<(), String> {
             }
         }
         Kind::Color if v.as_str().and_then(parse_hex).is_none() => Err(format!("`{key}` must be a colour like \"#2f6bdf\"")),
-        Kind::Duration if DefaultDuration::from_value(v).is_none() => {
-            Err(format!("`{key}` is a duration: ticks, {{\"seconds\": x}} or {{\"frames\": n}}, not {v}"))
-        }
+        Kind::Duration if DefaultDuration::from_value(v).is_none() => Err(format!("`{key}` is a duration, a whole number of ticks, not {v}")),
         _ => Ok(()),
     }
 }
@@ -1200,8 +1164,7 @@ pub fn folder_refused(key: &str) -> String {
     )
 }
 
-/// Whether preference `key` is a default duration ([`Kind::Duration`]): one value, even when it is
-/// written `{"seconds": x}` or `{"frames": n}`.
+/// Whether preference `key` is a default duration ([`Kind::Duration`]): one value.
 pub fn is_duration(key: &str) -> bool {
     field(key).is_some_and(|f| matches!(f.kind, Kind::Duration))
 }

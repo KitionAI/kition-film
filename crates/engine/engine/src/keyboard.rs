@@ -127,7 +127,7 @@ fn reveal_nested(s: &mut Session) -> Result<Value> {
         })
         .ok_or_else(|| EngineError::Other("select a nested sequence clip".into()))?;
     let (nested, t) = (pick.item, pick.source_time_at(ph.clamp(pick.start, pick.end() - Tick(1))));
-    s.execute("sequence.open", json!({"item": nested.0}))?;
+    s.execute("sequence.open", json!({"id": nested.0}))?;
     s.set_playhead(t);
     Ok(json!({"sequence": nested.0, "time": s.playhead().0}))
 }
@@ -671,7 +671,7 @@ fn export_frame(s: &mut Session, p: &Value) -> Result<Value> {
 /// The item Set / Clear Poster Frame acts on: explicit id, first Project
 /// selection, or the Source monitor item. Matching selection/Source ids agree.
 pub fn poster_item(s: &Session, p: &Value) -> Option<kition_film_project::ItemId> {
-    item_p(p, "item").or_else(|| s.state.project_selection.first().copied()).or(s.state.source_item)
+    item_p(p, "id").or_else(|| s.state.project_selection.first().copied()).or(s.state.source_item)
 }
 
 /// Set Poster Frame uses an explicit/Project time (default zero), or the Source
@@ -679,7 +679,7 @@ pub fn poster_item(s: &Session, p: &Value) -> Option<kition_film_project::ItemId
 pub fn poster_target(s: &Session, p: &Value) -> Option<(kition_film_project::ItemId, Tick)> {
     let item = poster_item(s, p)?;
     let time =
-        if item_p(p, "item").is_none() && s.state.source_item == Some(item) { s.state.source_playhead } else { time_p(s, p, "").unwrap_or_default() };
+        if item_p(p, "id").is_none() && s.state.source_item == Some(item) { s.state.source_playhead } else { time_p(s, p, "").unwrap_or_default() };
     Some((item, time))
 }
 
@@ -831,8 +831,8 @@ pub fn commands() -> Vec<CommandSpec> {
             always,
             export_frame,
         ),
-        spec("clip.setPosterFrame", "Set Poster Frame", Some("Cmd+P"), r#"{"item":id?,"time":ticks?}"#, has_poster_target, set_poster),
-        spec("clip.clearPosterFrame", "Clear Poster Frame", Some("Alt+P"), r#"{"item":id?}"#, has_poster_target, clear_poster),
+        spec("clip.setPosterFrame", "Set Poster Frame", Some("Cmd+P"), r#"{"id":id?,"time":ticks?}"#, has_poster_target, set_poster),
+        spec("clip.clearPosterFrame", "Clear Poster Frame", Some("Alt+P"), r#"{"id":id?}"#, has_poster_target, clear_poster),
     ];
     v.extend(target_toggles());
     v

@@ -142,10 +142,11 @@ export type SafeAreas = { title: [number, number]; action: [number, number] }
 /** The project's default safe areas (upstream's 80% title and 90% action). */
 export const DEFAULT_SAFE_AREAS: SafeAreas = { title: [20, 20], action: [10, 10] }
 
-/** An inspected safe area, `fallback` for a missing or malformed one. */
+/** An inspected safe area, `{ horizontal, vertical }`, as a pair; `fallback` for a missing or malformed one. */
 function areaOf(raw: unknown, fallback: [number, number]): [number, number] {
-  if (!Array.isArray(raw) || raw.length < 2) return fallback
-  const [h, v] = raw.map(Number)
+  if (!raw || typeof raw !== 'object') return fallback
+  const { horizontal, vertical } = raw as { horizontal?: unknown; vertical?: unknown }
+  const [h, v] = [Number(horizontal), Number(vertical)]
   return Number.isFinite(h) && Number.isFinite(v) ? [h, v] : fallback
 }
 

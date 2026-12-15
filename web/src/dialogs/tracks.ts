@@ -360,7 +360,7 @@ const matteColor: DialogSpec = {
     const info = current ? { ...(read.info as object), current: { ...current, color: hexOf(current.color, '#000000') } } : read.info
     return { ...params, color: hexOf(params.color, '#000000'), info }
   },
-  toParams: (draft) => ({ item: draft.item, color: { rgb: String(draft.color ?? '#000000') } }),
+  toParams: (draft) => ({ id: draft.id, color: { rgb: String(draft.color ?? '#000000') } }),
 }
 
 export const TRACKS_DIALOGS: readonly DialogSpec[] = [addTracks, deleteTracks, normalizeMix, simplify, newColorMatte, matteColor]

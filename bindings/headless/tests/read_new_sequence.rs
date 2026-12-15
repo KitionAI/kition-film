@@ -16,7 +16,7 @@ async fn new_sequence_from_media_is_refused_for_an_agent() {
                 .as_u64()
                 .unwrap();
             let source = if subclip {
-                doc.execute("clip.makeSubclip", json!({"item":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap()
+                doc.execute("clip.makeSubclip", json!({"id":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap()
             } else {
                 parent
             };
@@ -189,7 +189,7 @@ async fn sequence_from_clip_after_a_parent_change_is_refused_for_an_agent() {
                 .as_u64()
                 .unwrap();
             let source =
-                doc.execute("clip.makeSubclip", json!({"item":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap();
+                doc.execute("clip.makeSubclip", json!({"id":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (_, basis) = f.inspect().await;
             rewrite(&f.file(), |p| {

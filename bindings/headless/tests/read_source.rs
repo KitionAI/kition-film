@@ -35,7 +35,7 @@ async fn open_source(f: &Fixture, source: u64) {
     let _ = f.inspect().await;
     let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
     f.kits
-        .execute(kition_kits::Caller::User, view.kit_id, &view.document_id, "source.open", json!({"item":source}).as_object().unwrap().clone())
+        .execute(kition_kits::Caller::User, view.kit_id, &view.document_id, "source.open", json!({"id":source}).as_object().unwrap().clone())
         .await
         .unwrap();
 }
@@ -52,14 +52,14 @@ async fn source_selected_by_a_prior_step_is_refused_for_an_agent() {
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (q, basis) = f.inspect().await;
             if related {
-                f.colleague(&[("project.setMarks", json!({"item":source,"markOut":SECOND/2}))]);
+                f.colleague(&[("project.setMarks", json!({"id":source,"markOut":SECOND/2}))]);
             } else {
-                f.colleague(&[("metadata.set", json!({"item":source,"field":"description","value":"Unrelated"}))]);
+                f.colleague(&[("metadata.set", json!({"id":source,"field":"description","value":"Unrelated"}))]);
             }
             assert_refused_to_an_agent(
                 &f,
                 json!({"basis":basis,"steps":[
-                    {"command":"source.open","params":{"item":source}},
+                    {"command":"source.open","params":{"id":source}},
                     {"command":command,"at":{"part":{"sequence":q["id"]},"time":1.0},"params":{}}
                 ]}),
                 "source.open",
@@ -122,7 +122,7 @@ async fn source_placement_of_a_marked_range_is_refused_for_an_agent() {
             let (q, basis) = f.inspect().await;
             f.colleague(&[(
                 if related { "project.setMarks" } else { "metadata.set" },
-                if related { json!({"item":source,"markOut":SECOND/2}) } else { json!({"item":source,"field":"description","value":"Unrelated"}) },
+                if related { json!({"id":source,"markOut":SECOND/2}) } else { json!({"id":source,"field":"description","value":"Unrelated"}) },
             )]);
             assert_refused_to_an_agent(
                 &f,
@@ -165,9 +165,9 @@ async fn source_sequence_overwrite_is_refused_for_an_agent() {
             }
             doc.execute("timeline.place", json!({"item":media,"track":"V2","time":0})).unwrap();
             if change == "outside-name" {
-                doc.execute("project.setMarks", json!({"item":source,"markOut":SECOND/2})).unwrap();
+                doc.execute("project.setMarks", json!({"id":source,"markOut":SECOND/2})).unwrap();
             }
-            doc.execute("sequence.open", json!({"item":destination})).unwrap();
+            doc.execute("sequence.open", json!({"id":destination})).unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             open_source(&f, source).await;
             let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();

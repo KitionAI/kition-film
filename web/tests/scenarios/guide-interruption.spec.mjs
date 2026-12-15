@@ -6,7 +6,7 @@ for (const monitor of ['program', 'source']) {
       test(`F84 ${monitor} ${control} drag is cancelled when disabled${restore ? ' and restored before release' : ' through release'}`, async ({ film, page }) => {
         await film.open()
         if (monitor === 'source') {
-          await film.command('source.open', { item: clips(await film.sequence())[0].item })
+          await film.command('source.open', { id: clips(await film.sequence())[0].item })
           await film.kit.getByTestId('film-source').click()
         } else await film.kit.getByTestId('film-program').click()
         await film.menu('view.showRulers')

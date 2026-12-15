@@ -18,7 +18,7 @@ async function heldSourceDrag(film, page) {
 test('F43 revoking and restoring timeline placement cancels a held native source drag', async ({ film, page }) => {
   await film.open()
   const item = clips(await film.sequence())[0].item
-  await film.command('source.open', { item })
+  await film.command('source.open', { id: item })
   const before = editState(await film.sequence())
   const history = await film.history()
   const at = await heldSourceDrag(film, page)

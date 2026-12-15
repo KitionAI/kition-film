@@ -27,7 +27,7 @@ fn metadata_edits_are_undoable_and_saved_in_the_project() {
     let mut s = demo();
     let id = first_media(&s);
     let name = s.project.item(id).unwrap().name.clone();
-    let g = s.execute("metadata.get", json!({"item": id.0})).unwrap();
+    let g = s.execute("metadata.get", json!({"id": id.0})).unwrap();
     assert_eq!(field(&g, "name")["value"], json!(name));
     assert_eq!(field(&g, "mediaStart")["editable"], json!(false));
     assert_eq!(field(&g, "description")["value"], json!(""));
@@ -36,17 +36,17 @@ fn metadata_edits_are_undoable_and_saved_in_the_project() {
     }
 
     let undo0 = s.history.undo.len();
-    s.execute("metadata.set", json!({"item": id.0, "field": "description", "value": "Wide establishing shot"})).unwrap();
+    s.execute("metadata.set", json!({"id": id.0, "field": "description", "value": "Wide establishing shot"})).unwrap();
     assert_eq!(s.project.item(id).unwrap().metadata["description"], "Wide establishing shot");
     assert_eq!(s.history.undo.len(), undo0 + 1);
     assert_eq!(s.history.undo.last().unwrap().0, "Edit Metadata");
     // several fields in one step, including the name and the label
-    s.execute("metadata.set", json!({"item": id.0, "fields": {"scene": "12", "shot": "4B", "name": "Hero Shot", "label": "mango"}})).unwrap();
+    s.execute("metadata.set", json!({"id": id.0, "fields": {"scene": "12", "shot": "4B", "name": "Hero Shot", "label": "mango"}})).unwrap();
     assert_eq!(s.history.undo.len(), undo0 + 2);
     let it = s.project.item(id).unwrap();
     assert_eq!((it.name.as_str(), it.label, it.metadata["scene"].as_str(), it.metadata["shot"].as_str()), ("Hero Shot", Label::Mango, "12", "4B"));
     // the same value again is not a new undo step
-    s.execute("metadata.set", json!({"item": id.0, "field": "scene", "value": "12"})).unwrap();
+    s.execute("metadata.set", json!({"id": id.0, "field": "scene", "value": "12"})).unwrap();
     assert_eq!(s.history.undo.len(), undo0 + 2);
     // undo / redo
     s.execute("edit.undo", json!({})).unwrap();
@@ -56,7 +56,7 @@ fn metadata_edits_are_undoable_and_saved_in_the_project() {
     s.execute("edit.redo", json!({})).unwrap();
     assert_eq!(s.project.item(id).unwrap().name, "Hero Shot");
     // an empty value removes the field
-    s.execute("metadata.set", json!({"item": id.0, "field": "shot", "value": ""})).unwrap();
+    s.execute("metadata.set", json!({"id": id.0, "field": "shot", "value": ""})).unwrap();
     assert!(!s.project.item(id).unwrap().metadata.contains_key("shot"));
     // errors: read-only fields, bad labels, empty names; nothing changes
     let n = s.history.undo.len();

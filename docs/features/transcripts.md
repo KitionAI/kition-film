@@ -28,7 +28,7 @@ agent can do the same through the headless `kition-film`.
 | `transcript.search` | Word-index ranges matching a phrase (case and punctuation ignored; the last word may be a prefix). |
 | `transcript.select` | Mark In/Out around words `from..=to` (frame-snapped outward) and move the playhead there. |
 | `transcript.extract` / `transcript.lift` | Extract (ripple) or lift the words' frames on the targeted tracks. |
-| `transcript.renameSpeaker` | Rename a speaker by name (every transcript) or by index in one `item`. |
+| `transcript.renameSpeaker` | Rename a speaker by name (every transcript) or by index in the transcript of item `id`. |
 | `transcript.removeFillers` | Ripple-delete filler words (`fillers`, default um/uh/erm/…; phrases such as "you know" allowed). |
 | `transcript.removePauses` | Ripple-delete pauses longer than `minPause`, keeping `keep` of air on both sides (times: ticks or `{"seconds": x}`). |
 | `transcript.addCaptions` | Lay the words out as captions on a new caption track (`maxChars`, `lines`, `minDuration`, `maxDuration`, `gap`). |

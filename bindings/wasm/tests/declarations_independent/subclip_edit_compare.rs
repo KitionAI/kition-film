@@ -23,7 +23,7 @@ pub fn more(_: &str) -> Vec<&'static str> {
 fn subclip_edits_compare_target_precedence_conversion_and_every_range_spelling() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let parent = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 3}})).unwrap()["item"].as_u64().unwrap();
-    let subclip = doc.execute("clip.makeSubclip", json!({"item":parent,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
+    let subclip = doc.execute("clip.makeSubclip", json!({"id":parent,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     for selected in [vec![], vec![parent], vec![subclip], vec![parent, subclip]] {
         doc.execute("project.select", json!({"items":selected})).unwrap();
         let spec = doc.commands().into_iter().find(|s| s.id == "clip.editSubclip").unwrap();
@@ -37,7 +37,7 @@ fn subclip_edits_compare_target_precedence_conversion_and_every_range_spelling()
             for convert in [false, true] {
                 assert!(compared_path("clip.editSubclip", if convert { "convertToMaster" } else { "range edit" }));
                 for mask in 0..16 {
-                    let mut params = json!({"item":target,"convertToMaster":convert,"restrictTrims":true});
+                    let mut params = json!({"id":target,"convertToMaster":convert,"restrictTrims":true});
                     for (bit, key, value) in [(0, "start", 0), (1, "end", 254_016_000_000i64), (2, "startFrame", 0), (3, "endFrame", 12)] {
                         if mask & (1 << bit) != 0 {
                             params[key] = json!(value);

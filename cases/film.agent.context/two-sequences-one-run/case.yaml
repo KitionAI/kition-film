@@ -19,8 +19,8 @@ steps:
         In edit.kfilm, cut the clips on track V1 at 3.5 seconds in the sequence "Main" and at 1
         second in the sequence "Other", in one film_run call. Change nothing else.
       max_turns: 20
-  - run: { path: edit.kfilm, args: { save: false }, steps: [{ command: sequence.inspect, params: { item: 23 } }], as: main }
-  - run: { path: edit.kfilm, args: { save: false }, steps: [{ command: sequence.inspect, params: { item: 14 } }], as: other }
+  - run: { path: edit.kfilm, args: { save: false }, steps: [{ command: sequence.inspect, params: { id: 23 } }], as: main }
+  - run: { path: edit.kfilm, args: { save: false }, steps: [{ command: sequence.inspect, params: { id: 14 } }], as: other }
 expected:
   - actual: out:main
     compare: values
@@ -37,9 +37,9 @@ solution:
     args:
       path: edit.kfilm
       steps:
-        - { command: sequence.open, params: { item: 23 } }
+        - { command: sequence.open, params: { id: 23 } }
         - { command: timeline.razor, at: { time: 3.5 }, params: { track: V1 } }
-        - { command: sequence.open, params: { item: 14 } }
+        - { command: sequence.open, params: { id: 14 } }
         - { command: timeline.razor, at: { time: 1 }, params: { track: V1 } }
 since: "2026-11-17"
 timeout_s: 600

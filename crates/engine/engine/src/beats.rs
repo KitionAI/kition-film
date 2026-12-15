@@ -115,8 +115,8 @@ fn detect_beats(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "audio.detectBeats";
     let markers = bool_p(p, "markers").unwrap_or(false);
     // (media item, media In, span, where beat 0 s lands on the sequence, speed, timebase)
-    let (item, from, span, origin, speed, timebase) = match (clip_p(p, "clip"), item_p(p, "item")) {
-        (Some(_), Some(_)) => return Err(bad(CMD, "name a `clip` or an `item`, not both")),
+    let (item, from, span, origin, speed, timebase) = match (clip_p(p, "clip"), item_p(p, "id")) {
+        (Some(_), Some(_)) => return Err(bad(CMD, "name a `clip` or an item `id`, not both")),
         (Some(c), None) => {
             let (item, from, span, start, speed) = clip_span(s, c, CMD)?;
             (item, from, span, start, speed, "sequence")
@@ -126,7 +126,7 @@ fn detect_beats(s: &mut Session, p: &Value) -> Result<Value> {
             let (from, span) = item_span(s, i, CMD)?;
             (i, from, span, Tick::ZERO, 1.0, "item")
         }
-        (None, None) => return Err(bad(CMD, "need an audio `clip` on the timeline or a project `item`")),
+        (None, None) => return Err(bad(CMD, "need an audio `clip` on the timeline or a project item `id`")),
     };
     if markers && s.active_sequence().is_none() {
         return Err(EngineError::NoSequence);
@@ -179,7 +179,7 @@ pub fn commands() -> Vec<CommandSpec> {
         label: "Detect Beats",
         menu: &[],
         shortcut: None,
-        params: r#"{"clip":id?,"item":id?,"markers":bool=false,"name":str="Beat"?,"color":label?}"#,
+        params: r#"{"clip":id?,"id":id?,"markers":bool=false,"name":str="Beat"?,"color":label?}"#,
         enabled: crate::commands::always,
         run: detect_beats,
         journal: true,

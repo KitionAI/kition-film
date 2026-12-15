@@ -62,7 +62,7 @@ async fn source_mark_assignments_are_refused_for_an_agent() {
 
             let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
             f.kits
-                .execute(kition_kits::Caller::User, view.kit_id, &view.document_id, "source.open", json!({"item":item}).as_object().unwrap().clone())
+                .execute(kition_kits::Caller::User, view.kit_id, &view.document_id, "source.open", json!({"id":item}).as_object().unwrap().clone())
                 .await
                 .unwrap();
             let (_, basis) = f.inspect().await;

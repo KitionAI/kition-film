@@ -133,7 +133,7 @@ fn every_supplied_field_combination_has_exact_patch_premises() {
                 ("enabled", "settings.ingest.enabled", json!(true)),
                 ("action", "settings.ingest.action", json!("copy")),
                 ("destination", "settings.ingest.destination", json!("media")),
-                ("preset", "settings.ingest.preset", json!("prores_proxy_quarter")),
+                ("preset", "settings.ingest.preset", json!("proresProxyQuarter")),
             ],
         ),
     ];

@@ -28,7 +28,8 @@ pub fn scope_signal(s: &Session, t: Tick, scale: f32, hdr: bool) -> Option<Signa
 fn levels_json(w: &scopes::Waveform, columns: usize) -> Value {
     let mut o = serde_json::Map::new();
     for g in &w.traces {
-        o.insert(g.name.to_string(), json!(summary::trace_columns(w, g, columns)));
+        // A trace's key is its channel's name in lower camel case (`r`, `y`, `cb`).
+        o.insert(g.name.to_lowercase(), json!(summary::trace_columns(w, g, columns)));
     }
     json!({"lo": (w.lo as f64 * 100.0).round(), "hi": (w.hi as f64 * 100.0).round(), "columns": columns, "traces": o})
 }

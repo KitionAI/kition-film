@@ -23,8 +23,8 @@ for (const [name, key, from] of [['play', 'Space', 7.5], ['toOut', 'Control+Spac
   test(`F93 Source ${name} honors the last scrub before starting`, async ({ film, page }) => {
     await film.open()
     const item = await project(film)
-    await film.command('source.open', { item })
-    await film.command('project.setMarks', { item, markIn: TICKS, markOut: 9 * TICKS })
+    await film.command('source.open', { id: item })
+    await film.command('project.setMarks', { id: item, markIn: TICKS, markOut: 9 * TICKS })
     await film.command('prefs.set', { key: 'playback.preroll', value: TICKS / 4 })
     await film.command('prefs.set', { key: 'playback.postroll', value: TICKS / 4 })
     const { gate } = await queuedScrubs(film)
@@ -60,13 +60,13 @@ for (const interruption of ['source', 'project']) {
     await film.open()
     const first = await project(film)
     const second = (await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })).item
-    await film.command('source.open', { item: first })
+    await film.command('source.open', { id: first })
     const { bar, gate } = await queuedScrubs(film)
     let released = false
     try {
       const item = interruption === 'project' ? await project(film) : second
       if (interruption === 'project') expect(item).toBe(first)
-      await film.command('source.open', { item })
+      await film.command('source.open', { id: item })
       const history = await film.history()
       const sequence = editState(await film.sequence())
       await expect(bar, 'replacement Source must load while the old reply is still held').toBeVisible()

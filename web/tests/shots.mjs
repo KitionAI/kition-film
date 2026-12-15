@@ -49,8 +49,8 @@ async function monitorsOpen(page, kit) {
     const item = find((await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.project?.root)
     await window.devHost.connection().ai.run(
       [
-        { command: 'source.open', params: { item } },
-        { command: 'project.setMarks', params: { item, markIn: 254016000000, markOut: 3 * 254016000000 } },
+        { command: 'source.open', params: { id: item } },
+        { command: 'project.setMarks', params: { id: item, markIn: 254016000000, markOut: 3 * 254016000000 } },
         { command: 'source.setPlayhead', params: { time: { seconds: 2 } } },
       ],
       false,
@@ -854,7 +854,7 @@ const STATES = [
     name: 'dialog-make-subclip',
     setup: async (page, kit) => {
       await projectPlain(page, kit)
-      await run(page, [{ command: 'source.open', params: { item: 8 } }, { command: 'project.setMarks', params: { item: 8, markIn: 254016000000, markOut: 254016000000 * 3 } }, { command: 'project.select', params: { items: [8] } }])
+      await run(page, [{ command: 'source.open', params: { id: 8 } }, { command: 'project.setMarks', params: { id: 8, markIn: 254016000000, markOut: 254016000000 * 3 } }, { command: 'project.select', params: { items: [8] } }])
     },
     dialog: 'clip.makeSubclip',
     after: async (page, kit) => {
@@ -866,7 +866,7 @@ const STATES = [
     name: 'dialog-edit-subclip',
     setup: async (page, kit) => {
       await projectPlain(page, kit)
-      const made = await run(page, [{ command: 'clip.makeSubclip', params: { item: 8, startFrame: 24, endFrame: 96, name: 'Bars middle' } }])
+      const made = await run(page, [{ command: 'clip.makeSubclip', params: { id: 8, startFrame: 24, endFrame: 96, name: 'Bars middle' } }])
       await run(page, [{ command: 'project.select', params: { items: [made.completed[0].result.item] } }])
     },
     dialog: 'clip.editSubclip',
@@ -1171,7 +1171,7 @@ const STATES = [
       const leader = (await run(page, [{ command: 'item.newCountingLeader', params: {} }])).completed[0].result?.item
       await run(page, [{ command: 'timeline.place', params: { item: leader, track: 'V3', time: { seconds: 0 } } }])
       const clip = await page.evaluate(async (item) => (await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.sequence.video.flatMap((track) => track.items ?? []).find((each) => each.item === item)?.clip, leader)
-      await run(page, [{ command: 'timeline.select', params: { clips: [clip] } }, { command: 'source.open', params: { item: leader } }])
+      await run(page, [{ command: 'timeline.select', params: { clips: [clip] } }, { command: 'source.open', params: { id: leader } }])
       await fromMenu(page, kit, 'clip.sceneEditDetection')
       await kit.getByTestId('film-dialog-sceneDetect').waitFor({ timeout: 10000 })
       await kit.getByTestId('film-dialog-sceneDetect-applyCuts').uncheck()

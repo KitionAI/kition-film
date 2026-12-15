@@ -12,7 +12,7 @@ for (const read of ['inspect', 'preferences']) {
       await film.open()
       const first = await project(film)
       const second = (await film.command('item.newBarsAndTone', { duration: { seconds: 3 } })).item
-      await film.command('source.open', { item: first })
+      await film.command('source.open', { id: first })
       await film.command('prefs.set', { key: 'playback.stepManyFrames', value: 5 })
       await film.command('source.setPlayhead', { frame: 12 })
       await expect(film.kit.getByTestId('film-source-time')).toHaveText('00:00:00:12')
@@ -31,10 +31,10 @@ for (const read of ['inspect', 'preferences']) {
         replacement = await project(film)
         expect(replacement, 'new project reuses the original source ID').toBe(first)
       }
-      await film.command('source.open', { item: replacement })
+      await film.command('source.open', { id: replacement })
       await expect(film.kit.getByTestId('film-source-time')).toHaveText('00:00:00:00')
       if (interruption === 'return') {
-        await film.command('source.open', { item: first })
+        await film.command('source.open', { id: first })
         await film.command('source.setPlayhead', { frame: 0 })
         await expect(film.kit.getByTestId('film-source-time')).toHaveText('00:00:00:00')
         replacement = first

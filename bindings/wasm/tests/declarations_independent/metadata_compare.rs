@@ -88,7 +88,7 @@ fn metadata_paths_compare_every_target_precedence_literal_key_and_read_only_fami
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let media = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
-    let subclip = doc.execute("clip.makeSubclip", json!({"item":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
+    let subclip = doc.execute("clip.makeSubclip", json!({"id":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let adjustment = doc.execute("item.newAdjustmentLayer", json!({})).unwrap()["item"].as_u64().unwrap();
     let clips = doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap()["clips"].as_array().unwrap().clone();
     let clip = clips[0].clone();

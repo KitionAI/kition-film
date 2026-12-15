@@ -221,7 +221,7 @@ fn omf_renders_clip_effects_into_embedded_audio() {
 /// −6.0206 dB (half amplitude) on the nest's sound clip.
 fn setup_nested(name: &str) -> (Session, Vec<ItemId>, ItemId, ItemId, std::path::PathBuf) {
     let (mut s, items, seq, dir) = setup(name);
-    s.execute("sequence.open", json!({"item": seq.0})).unwrap();
+    s.execute("sequence.open", json!({"id": seq.0})).unwrap();
     let clips: Vec<u64> = s.project.sequence(seq).unwrap().all_tracks().flat_map(|t| t.items.iter().map(|c| c.id.0)).collect();
     s.execute("timeline.select", json!({"clips": clips})).unwrap();
     let inner = ItemId(s.execute("clip.nest", json!({"name": "Inner"})).unwrap()["sequence"].as_u64().unwrap());

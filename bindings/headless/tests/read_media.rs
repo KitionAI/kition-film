@@ -54,7 +54,7 @@ async fn scratch_settings_are_refused_for_an_agent() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ingest_settings_are_refused_for_an_agent() {
     // Ingest settings stay host-only: the agent's call is refused whatever the other program changed.
-    patch_case("project.ingestSettings", json!({"enabled":false}), json!({"enabled":true}), json!({"preset":"h264_half"})).await;
+    patch_case("project.ingestSettings", json!({"enabled":false}), json!({"enabled":true}), json!({"preset":"h264Half"})).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -66,7 +66,7 @@ async fn freeform_position_moves_are_refused_for_an_agent() {
         f.colleague(&[if position {
             ("project.freeform.move", json!({"positions":{item.to_string():[70,80]},"snap":false}))
         } else {
-            ("clip.rename", json!({"item":item,"name":"colleague"}))
+            ("clip.rename", json!({"id":item,"name":"colleague"}))
         }]);
         assert_refused_to_the_agent(
             &f,
@@ -86,7 +86,7 @@ async fn metadata_log_patches_via_clip_and_item_are_refused_for_an_agent() {
             let (sequence, basis) = f.inspect().await;
             let clip = sequence["video"][0]["items"][0]["clip"].as_u64().unwrap();
             let item = sequence["video"][0]["items"][0]["item"].as_u64().unwrap();
-            f.colleague(&[("metadata.set", json!({"item":item,"field":if description {"description"} else {"scene"},"value":"theirs"}))]);
+            f.colleague(&[("metadata.set", json!({"id":item,"field":if description {"description"} else {"scene"},"value":"theirs"}))]);
             let mut params = json!({"field":"description","value":"mine"});
             params[if via_clip { "clip" } else { "item" }] = json!(if via_clip { clip } else { item });
             assert_refused_to_the_agent(&f, "metadata.set", json!({"basis":basis,"steps":[{"command":"metadata.set","params":params}]})).await;

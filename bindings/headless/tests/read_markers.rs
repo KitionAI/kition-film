@@ -115,7 +115,7 @@ fn source_split_points_hold_the_source_item_not_the_program_sequence() {
     use kition_kit::KitDocument;
     let mut doc = FilmDocument::open(FILE, &project(6)).unwrap();
     let item = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].as_u64().unwrap();
-    doc.execute("source.open", json!({"item":item})).unwrap();
+    doc.execute("source.open", json!({"id":item})).unwrap();
     for command in SPLIT_COMMANDS {
         let held = doc.under(command, &json!({"target":"source","time":SECOND})).unwrap().unwrap();
         let channel = if command.contains("Video") { "video" } else { "audio" };

@@ -5,7 +5,7 @@ async function setup(film) {
   await film.command('file.newProject', { name: 'Source marks during queued seeks' })
   await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
   const item = (await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })).item
-  await film.command('source.open', { item })
+  await film.command('source.open', { id: item })
   const bar = film.kit.getByTestId('film-source-scrub')
   await expect(bar).toBeVisible()
   return { item, bar, area: await bar.boundingBox(), history: await film.history(), sequence: editState(await film.sequence()) }
@@ -38,7 +38,7 @@ for (const [key, side] of [['i', 'markIn'], ['o', 'markOut']]) {
       await film.redo()
       await expect.poll(async () => (await film.command('source.inspect'))[side]).toBe(marked)
       await film.saveReopen()
-      await film.command('source.open', { item })
+      await film.command('source.open', { id: item })
       expect((await film.command('source.inspect'))[side]).toBe(marked)
     })
   }

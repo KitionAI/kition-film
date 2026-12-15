@@ -201,7 +201,7 @@ fn generate(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn set(s: &mut Session, p: &Value) -> Result<Value> {
-    let item = u64_p(p, "item").map(ItemId).ok_or_else(|| bad("transcript.set", "`item` is required"))?;
+    let item = u64_p(p, "id").map(ItemId).ok_or_else(|| bad("transcript.set", "`id` is required"))?;
     let item = media_item(s, item).ok_or_else(|| bad("transcript.set", "no such media item"))?;
     let v = p.get("transcript").cloned().ok_or_else(|| bad("transcript.set", "`transcript` is required"))?;
     let mut t: Transcript = serde_json::from_value(v).map_err(|e| bad("transcript.set", e.to_string()))?;
@@ -327,15 +327,15 @@ fn extract_or_lift(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
 fn rename_speaker(s: &mut Session, p: &Value) -> Result<Value> {
     let name =
         str_p(p, "name").map(str::trim).filter(|n| !n.is_empty()).ok_or_else(|| bad("transcript.renameSpeaker", "`name` is required"))?.to_string();
-    let item = u64_p(p, "item").map(ItemId).and_then(|i| media_item(s, i));
-    // `speaker`: the current name (every transcript), or an index (needs `item`)
+    let item = u64_p(p, "id").map(ItemId).and_then(|i| media_item(s, i));
+    // `speaker`: the current name (every transcript), or an index (needs `id`)
     let (old_name, index) = match p.get("speaker") {
         Some(Value::String(n)) => (Some(n.clone()), None),
         Some(v) if v.is_u64() => (None, v.as_u64().map(|n| n as usize)),
-        _ => return Err(bad("transcript.renameSpeaker", "`speaker` (name, or index with `item`) is required")),
+        _ => return Err(bad("transcript.renameSpeaker", "`speaker` (name, or index with `id`) is required")),
     };
     if index.is_some() && item.is_none() {
-        return Err(bad("transcript.renameSpeaker", "a speaker index needs `item`"));
+        return Err(bad("transcript.renameSpeaker", "a speaker index needs `id`"));
     }
     let mut n = 0;
     let mut next = s.project.transcripts.clone();
@@ -464,7 +464,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "transcript.set",
             "Import Transcript",
             &[],
-            r#"{"item":id,"transcript":{"language":str,"speakers":[{"name":str}],"words":[{"text":str,"start":tick,"end":tick,"speaker":n?}]}}"#,
+            r#"{"id":id,"transcript":{"language":str,"speakers":[{"name":str}],"words":[{"text":str,"start":tick,"end":tick,"speaker":n?}]}}"#,
             always,
             set,
             true,
@@ -489,7 +489,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "transcript.renameSpeaker",
             "Rename Speaker…",
             &[],
-            r#"{"speaker":"Speaker 1"|index,"name":str,"item":id?}"#,
+            r#"{"speaker":"Speaker 1"|index,"name":str,"id":id?}"#,
             has_transcripts,
             rename_speaker,
             true,

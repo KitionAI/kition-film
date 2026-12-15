@@ -124,7 +124,7 @@ fn sound_paths_compare_target_precedence_link_closure_gain_modes_reconciliation_
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let parent = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
-    let sub = doc.execute("clip.makeSubclip", json!({"item":parent,"start":0,"end":254_016_000_000i64})).unwrap()["item"].clone();
+    let sub = doc.execute("clip.makeSubclip", json!({"id":parent,"start":0,"end":254_016_000_000i64})).unwrap()["item"].clone();
     let mut clips = Vec::new();
     for (item, video, audio) in [(parent, "V1", "A1"), (sub, "V2", "A2")] {
         clips.extend(

@@ -65,7 +65,7 @@ async fn a_subclips_metadata_field_write_is_refused_for_an_agent() {
             doc.execute("item.newOfflineFile", json!({"name":"Sound","duration":{"seconds": 1},"video":false})).unwrap()["item"].as_u64().unwrap();
         let video =
             doc.execute("item.newOfflineFile", json!({"name":"Picture","duration":{"seconds": 1},"audio":false})).unwrap()["item"].as_u64().unwrap();
-        let sub = doc.execute("clip.makeSubclip", json!({"item":parent,"name":"Sub","start":0,"end":SECOND/2})).unwrap()["item"].clone();
+        let sub = doc.execute("clip.makeSubclip", json!({"id":parent,"name":"Sub","start":0,"end":SECOND/2})).unwrap()["item"].clone();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
         rewrite(&f.file(), |p| {
@@ -78,7 +78,7 @@ async fn a_subclips_metadata_field_write_is_refused_for_an_agent() {
         });
         assert_refused_to_the_agent(
             &f,
-            json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":sub,"field":"videoCodec","value":"Mine"}}]}),
+            json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"id":sub,"field":"videoCodec","value":"Mine"}}]}),
             "unknown-command",
             &kept_way("metadata.set"),
         )
@@ -95,8 +95,8 @@ async fn metadata_writes_after_unused_value_changes_are_refused_for_an_agent() {
             doc.execute("item.newOfflineFile", json!({"name":"A","duration":{"seconds": 1},"video":false})).unwrap()["item"].as_u64().unwrap();
         let other =
             doc.execute("item.newOfflineFile", json!({"name":"B","duration":{"seconds": 1},"video":false})).unwrap()["item"].as_u64().unwrap();
-        doc.execute("project.setMarks", json!({"item":parent,"markIn":SECOND/8})).unwrap();
-        let sub = doc.execute("clip.makeSubclip", json!({"item":parent,"name":"Sub","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap();
+        doc.execute("project.setMarks", json!({"id":parent,"markIn":SECOND/8})).unwrap();
+        let sub = doc.execute("clip.makeSubclip", json!({"id":parent,"name":"Sub","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
         rewrite(&f.file(), |p| {
@@ -111,7 +111,7 @@ async fn metadata_writes_after_unused_value_changes_are_refused_for_an_agent() {
         let (item, field) = if change == "mark-value" { (parent, "inPoint") } else { (sub, "videoCodec") };
         assert_refused_to_the_agent(
             &f,
-            json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":item,"field":field,"value":"Mine"}}]}),
+            json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"id":item,"field":field,"value":"Mine"}}]}),
             "unknown-command",
             &kept_way("metadata.set"),
         )
@@ -135,7 +135,7 @@ async fn literal_metadata_key_writes_are_refused_for_an_agent() {
     });
     assert_refused_to_the_agent(
         &f,
-        json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":item,"field":"flag[id=7]","value":"2"}}]}),
+        json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"id":item,"field":"flag[id=7]","value":"2"}}]}),
         "unknown-command",
         &kept_way("metadata.set"),
     )

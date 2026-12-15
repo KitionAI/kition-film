@@ -110,7 +110,7 @@ export function linkParams(draft: Draft): Params | null {
     match: Object.fromEntries(MATCH_OPTIONS.map(([key]) => [key, draft[key] === true])),
     alignTimecode: draft.alignTimecode === true,
     relinkOthers: draft.relinkOthers === true,
-    item: located.item,
+    id: located.item,
     path: located.path,
   }
 }
@@ -183,12 +183,12 @@ export function fileItems(answer: unknown): number[] {
 }
 
 /**
- * What Make Offline makes offline: the item the Project item menu named (`draft.item`), else the
+ * What Make Offline makes offline: the item the Project item menu named (`draft.id`), else the
  * Project selection, its file items only (the engine skips the rest).
  */
 export function offlineTargets(draft: Draft, ctx: Pick<DialogContext, 'session'>): number[] {
   const files = new Set(Array.isArray((draft.info as { files?: unknown } | null | undefined)?.files) ? (draft.info as { files: number[] }).files : [])
-  const chosen = typeof draft.item === 'number' ? [draft.item] : (ctx.session?.projectSelection ?? [])
+  const chosen = typeof draft.id === 'number' ? [draft.id] : (ctx.session?.projectSelection ?? [])
   return chosen.filter((item) => files.has(item))
 }
 
@@ -198,7 +198,7 @@ export function offlineTargets(draft: Draft, ctx: Pick<DialogContext, 'session'>
  * there is none.
  */
 export function relinkItem(params: Readonly<Params>, selection: readonly number[] | null | undefined): number | null {
-  return typeof params.item === 'number' ? params.item : (selection?.[0] ?? null)
+  return typeof params.id === 'number' ? params.id : (selection?.[0] ?? null)
 }
 
 /**
@@ -326,14 +326,14 @@ const makeOffline: DialogSpec = {
       upstream: ['makeOffline.keep'],
     },
   ],
-  // The Project item menu names its item (`{item}`), so the dialog acts on it, not on a selection
+  // The Project item menu names its item (`{id}`), so the dialog acts on it, not on a selection
   // that lands after the call; any other value runs the command at once (an agent's, upstream's).
-  opens: (params) => Object.keys(params).every((key) => key === 'item') && (params.item === undefined || typeof params.item === 'number'),
+  opens: (params) => Object.keys(params).every((key) => key === 'id') && (params.id === undefined || typeof params.id === 'number'),
   dependsOn: (ctx) => ctx.session?.projectSelection ?? [],
   // The project's file items, so the question counts and OK names only what the engine makes offline.
   defaults: async (ctx) => ({
     deleteFiles: false,
-    item: typeof ctx.params.item === 'number' ? ctx.params.item : null,
+    id: typeof ctx.params.id === 'number' ? ctx.params.id : null,
     info: { files: fileItems(await ctx.query('media.status', {})) },
   }),
   // Upstream sends `{deleteFiles}` for the Project selection; the items are named, so OK makes

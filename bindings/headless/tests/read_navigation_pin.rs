@@ -168,7 +168,7 @@ async fn marker_and_source_navigation_are_refused_for_an_agent() {
         };
         let mut steps = Vec::new();
         if source {
-            steps.push(json!({"command":"source.open","params":{"item":item}}));
+            steps.push(json!({"command":"source.open","params":{"id":item}}));
         }
         steps.push(json!({"command":command,"params":params}));
         // The run's first step is refused: the Source monitor's, or the navigation itself.
@@ -201,7 +201,7 @@ async fn source_marker_routes_are_refused_for_an_agent() {
             "marker.add" => json!({"target":"source","time":0}),
             _ => json!({"target":"source"}),
         };
-        let mut steps = vec![json!({"command":"source.open","params":{"item":source}})];
+        let mut steps = vec![json!({"command":"source.open","params":{"id":source}})];
         if command == "marker.goPrev" {
             steps.push(json!({"command":"source.setPlayhead","params":{"time":SECOND*3/2}}));
         }

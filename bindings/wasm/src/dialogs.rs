@@ -221,7 +221,7 @@ fn edit_subclip(s: &Session) -> (Value, Value) {
     let ItemKind::Subclip { parent, range, restrict_trims } = &it.kind else { return (json!({}), Value::Null) };
     let rate = s.project.item(*parent).and_then(|p| p.as_media()).map(|m| m.frame_rate()).unwrap_or_default();
     (
-        json!({ "item": it.id.0, "startFrame": rate.frame_at(range.start), "endFrame": rate.frame_at(range.end()), "restrictTrims": restrict_trims, "convertToMaster": false }),
+        json!({ "id": it.id.0, "startFrame": rate.frame_at(range.start), "endFrame": rate.frame_at(range.end()), "restrictTrims": restrict_trims, "convertToMaster": false }),
         json!({ "name": it.name, "fps": rate.as_f64() }),
     )
 }
@@ -276,7 +276,7 @@ fn offline_file(s: &Session) -> Value {
 fn edit_offline(s: &Session) -> Value {
     let mut p = json!({});
     if let Some(it) = s.state.project_selection.first().and_then(|i| s.project.item(*i)) {
-        p["item"] = json!(it.id.0);
+        p["id"] = json!(it.id.0);
         p["mediaName"] = json!(it.name);
         for (key, field) in OFFLINE_FIELDS {
             p[key] = json!(it.metadata.get(field).cloned().unwrap_or_default());
@@ -367,7 +367,7 @@ fn sequence_settings(s: &Session, new_sequence: bool) -> (Value, Value) {
         rates.iter().map(|r| json!({ "num": r.num, "den": r.den, "label": r.label(), "dropFrame": r.supports_drop_frame() })).collect();
     let info = json!({
         "current": settings_keys(&st, &current_name),
-        "par": [st.par.0, st.par.1],
+        "par": { "num": st.par.0, "den": st.par.1 },
         "previewCodec": st.preview_codec,
         "maxBitDepth": st.max_bit_depth,
         "audioDisplaySamples": s.project.settings.audio_display_samples,
@@ -436,7 +436,7 @@ fn matte_color(s: &Session) -> Result<(Value, Value), String> {
     };
     let (id, color) = matte.ok_or("select one Color Matte")?;
     let color = kition_media_color::kdm::json(color);
-    Ok((json!({ "item": id.0, "color": color }), json!({ "current": { "color": color } })))
+    Ok((json!({ "id": id.0, "color": color }), json!({ "current": { "color": color } })))
 }
 
 /// Find: the last project Find's rows (blank Name / contains rows otherwise), at least two.
@@ -636,7 +636,7 @@ mod tests {
             // Edit Subclip: the Project panel's first subclip.
             let tone = tone_item(doc, audio);
             let sub = doc
-                .execute("clip.makeSubclip", json!({ "item": tone, "startFrame": 4, "endFrame": 20, "name": "Short", "restrictTrims": false }))
+                .execute("clip.makeSubclip", json!({ "id": tone, "startFrame": 4, "endFrame": 20, "name": "Short", "restrictTrims": false }))
                 .unwrap()["item"]
                 .as_u64()
                 .unwrap();
@@ -644,7 +644,7 @@ mod tests {
             let edit = doc.dialog_defaults("clip.editSubclip").unwrap();
             assert_eq!(
                 edit["params"],
-                json!({ "item": sub, "startFrame": 4, "endFrame": 20, "restrictTrims": false, "convertToMaster": false }),
+                json!({ "id": sub, "startFrame": 4, "endFrame": 20, "restrictTrims": false, "convertToMaster": false }),
                 "{edit}"
             );
             assert_eq!(edit["info"]["name"], "Short");
@@ -703,7 +703,7 @@ mod tests {
             let edit = doc.dialog_defaults("clip.editOffline").unwrap();
             assert_eq!(
                 edit["params"],
-                json!({ "item": lost, "mediaName": "Lost", "tapeName": "T1", "description": "", "scene": "", "shot": "", "logNote": "" }),
+                json!({ "id": lost, "mediaName": "Lost", "tapeName": "T1", "description": "", "scene": "", "shot": "", "logNote": "" }),
                 "{edit}"
             );
         });
@@ -760,7 +760,7 @@ mod tests {
             // What the greyed rows show: the pixel aspect, the codec, the bit depth, and the audio display.
             assert_eq!(
                 (info["par"].clone(), info["previewCodec"].clone(), info["maxBitDepth"].clone(), info["audioDisplaySamples"].clone()),
-                (json!([1, 1]), json!("ProRes 422"), json!(false), json!(true))
+                (json!({ "num": 1, "den": 1 }), json!("ProRes 422"), json!(false), json!(true))
             );
             assert_eq!(info["workingSpaces"], json!([["rec709", "Rec. 709"], ["rec2100-pq", "Rec. 2100 PQ"], ["rec2100-hlg", "Rec. 2100 HLG"]]));
             // Upstream's 15 timebases, each with its label and whether it has drop-frame timecode.
@@ -910,7 +910,7 @@ mod tests {
             let before = state(doc);
             let shown = doc.dialog_defaults("project.matteColor").unwrap();
             assert_eq!(state(doc), before, "a read changes nothing");
-            assert_eq!(shown["params"], json!({ "item": matte, "color": { "rgb": "#FF0000" } }));
+            assert_eq!(shown["params"], json!({ "id": matte, "color": { "rgb": "#FF0000" } }));
             assert_eq!(shown["info"]["current"], json!({ "color": { "rgb": "#FF0000" } }));
             for selected in [json!([tone]), json!([matte, tone]), json!([])] {
                 doc.execute("project.select", json!({ "items": selected })).unwrap();

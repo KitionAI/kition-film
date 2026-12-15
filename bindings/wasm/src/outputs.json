@@ -905,7 +905,7 @@
   "items": {
    "additionalProperties": true,
    "properties": {
-    "family": {
+    "fontFamily": {
      "type": "string"
     },
     "styles": {
@@ -2539,33 +2539,8 @@
         "type": "boolean"
        },
        "audioTransitionDuration": {
-        "description": "ticks, {\"seconds\": x} or {\"frames\": n} (frames of the sequence it is used in)",
-        "oneOf": [
-         {
-          "type": "integer",
-          "unit": "tick"
-         },
-         {
-          "additionalProperties": false,
-          "properties": {
-           "seconds": {
-            "type": "number",
-            "unit": "seconds"
-           }
-          },
-          "type": "object"
-         },
-         {
-          "additionalProperties": false,
-          "properties": {
-           "frames": {
-            "type": "integer",
-            "unit": "frame"
-           }
-          },
-          "type": "object"
-         }
-        ]
+        "type": "integer",
+        "unit": "tick"
        },
        "autoScroll": {
         "type": "string"
@@ -2607,65 +2582,15 @@
         "type": "string"
        },
        "stillImageDuration": {
-        "description": "ticks, {\"seconds\": x} or {\"frames\": n} (frames of the sequence it is used in)",
-        "oneOf": [
-         {
-          "type": "integer",
-          "unit": "tick"
-         },
-         {
-          "additionalProperties": false,
-          "properties": {
-           "seconds": {
-            "type": "number",
-            "unit": "seconds"
-           }
-          },
-          "type": "object"
-         },
-         {
-          "additionalProperties": false,
-          "properties": {
-           "frames": {
-            "type": "integer",
-            "unit": "frame"
-           }
-          },
-          "type": "object"
-         }
-        ]
+        "type": "integer",
+        "unit": "tick"
        },
        "surroundMediaTracks": {
         "type": "string"
        },
        "videoTransitionDuration": {
-        "description": "ticks, {\"seconds\": x} or {\"frames\": n} (frames of the sequence it is used in)",
-        "oneOf": [
-         {
-          "type": "integer",
-          "unit": "tick"
-         },
-         {
-          "additionalProperties": false,
-          "properties": {
-           "seconds": {
-            "type": "number",
-            "unit": "seconds"
-           }
-          },
-          "type": "object"
-         },
-         {
-          "additionalProperties": false,
-          "properties": {
-           "frames": {
-            "type": "integer",
-            "unit": "frame"
-           }
-          },
-          "type": "object"
-         }
-        ]
+        "type": "integer",
+        "unit": "tick"
        }
       },
       "type": "object"
@@ -2953,16 +2878,28 @@
     "additionalProperties": true,
     "properties": {
      "action": {
-      "items": {
-       "type": "number"
+      "additionalProperties": true,
+      "properties": {
+       "horizontal": {
+        "type": "number"
+       },
+       "vertical": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      },
      "title": {
-      "items": {
-       "type": "number"
+      "additionalProperties": true,
+      "properties": {
+       "horizontal": {
+        "type": "number"
+       },
+       "vertical": {
+        "type": "number"
+       }
       },
-      "type": "array"
+      "type": "object"
      }
     },
     "type": "object"
@@ -3404,19 +3341,19 @@
      "traces": {
       "additionalProperties": true,
       "properties": {
-       "B": {
+       "b": {
         "items": {
          "type": "json"
         },
         "type": "array"
        },
-       "G": {
+       "g": {
         "items": {
          "type": "json"
         },
         "type": "array"
        },
-       "R": {
+       "r": {
         "items": {
          "type": "json"
         },
@@ -3632,19 +3569,19 @@
      "traces": {
       "additionalProperties": true,
       "properties": {
-       "B": {
+       "b": {
         "items": {
          "type": "json"
         },
         "type": "array"
        },
-       "G": {
+       "g": {
         "items": {
          "type": "json"
         },
         "type": "array"
        },
-       "R": {
+       "r": {
         "items": {
          "type": "json"
         },
@@ -3780,10 +3717,16 @@
       "type": "boolean"
      },
      "par": {
-      "items": {
-       "type": "integer"
+      "additionalProperties": true,
+      "properties": {
+       "den": {
+        "type": "integer"
+       },
+       "num": {
+        "type": "integer"
+       }
       },
-      "type": "array"
+      "type": "object"
      },
      "preset": {
       "type": "string"

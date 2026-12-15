@@ -35,7 +35,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             .get("items")
             .and_then(Value::as_array)
             .map(|ids| ids.iter().filter_map(Value::as_u64).collect::<Vec<_>>())
-            .unwrap_or_else(|| params.get("item").and_then(Value::as_u64).into_iter().collect());
+            .unwrap_or_else(|| params.get("id").and_then(Value::as_u64).into_iter().collect());
         for id in ids {
             let mut current = kition_film_engine::project::ItemId(id);
             for _ in 0..=16 {

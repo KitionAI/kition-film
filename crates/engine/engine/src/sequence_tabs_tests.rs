@@ -46,31 +46,31 @@ fn close_others_keeps_one_tab_and_shows_it() {
     // from another tab: that one becomes the active one
     let (mut s, _) = three_tabs();
     s.drain_events();
-    s.execute("sequence.closeOthers", json!({"item": b.0})).unwrap();
+    s.execute("sequence.closeOthers", json!({"id": b.0})).unwrap();
     assert_eq!((s.state.open_sequences.clone(), s.state.active_sequence), (vec![b], Some(b)));
     assert!(s.drain_events().contains(&Event::OpenSequence(b)));
     // a sequence that is not open cannot be the one to keep
     s.execute("sequence.close", json!({})).unwrap();
-    assert!(s.execute("sequence.closeOthers", json!({"item": main.0})).is_err());
+    assert!(s.execute("sequence.closeOthers", json!({"id": main.0})).is_err());
 }
 
 #[test]
 fn a_tab_moves_to_another_place_among_the_tabs() {
     let (mut s, [main, b, c]) = three_tabs();
     let (revision, steps) = (s.revision, s.history.undo.len());
-    s.execute("sequence.moveTab", json!({"item": c.0, "index": 0})).unwrap();
+    s.execute("sequence.moveTab", json!({"id": c.0, "index": 0})).unwrap();
     assert_eq!(s.state.open_sequences, [c, main, b]);
     assert_eq!(s.state.active_sequence, Some(c), "moving a tab does not change which is shown");
-    s.execute("sequence.moveTab", json!({"item": c.0, "index": 1})).unwrap();
+    s.execute("sequence.moveTab", json!({"id": c.0, "index": 1})).unwrap();
     assert_eq!(s.state.open_sequences, [main, c, b]);
     // past the end is the end; the active tab is the default
     assert_eq!(s.execute("sequence.moveTab", json!({"index": u64::MAX})).unwrap()["index"], json!(2));
     assert_eq!(s.state.open_sequences, [main, b, c]);
     // not an undo step, not an edit
     assert_eq!((s.revision, s.history.undo.len()), (revision, steps));
-    s.execute("sequence.close", json!({"item": b.0})).unwrap();
-    assert!(s.execute("sequence.moveTab", json!({"item": b.0, "index": 0})).is_err());
-    assert!(s.execute("sequence.moveTab", json!({"item": c.0})).is_err());
+    s.execute("sequence.close", json!({"id": b.0})).unwrap();
+    assert!(s.execute("sequence.moveTab", json!({"id": b.0, "index": 0})).is_err());
+    assert!(s.execute("sequence.moveTab", json!({"id": c.0})).is_err());
 }
 
 /// A project file keeps no view: it reopens on its first sequence. What was open (the tabs in
@@ -79,8 +79,8 @@ fn a_tab_moves_to_another_place_among_the_tabs() {
 #[test]
 fn a_saved_project_reopens_with_its_tabs_and_their_views_from_the_view_state() {
     let (mut s, [main, b, c]) = three_tabs();
-    s.execute("sequence.moveTab", json!({"item": c.0, "index": 0})).unwrap();
-    s.execute("sequence.open", json!({"item": b.0})).unwrap();
+    s.execute("sequence.moveTab", json!({"id": c.0, "index": 0})).unwrap();
+    s.execute("sequence.open", json!({"id": b.0})).unwrap();
     s.state.timeline_views.insert(main, view(12.5, 3.0));
     s.state.timeline_views.insert(b, view(400.0, 0.25));
     let dir = temp_dir("reopen");
@@ -166,8 +166,8 @@ fn n31_history_restores_a_sequence_to_an_empty_timeline_without_reopening_closed
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.state.active_sequence, Some(id));
     assert_eq!(s.state.open_sequences, [id]);
-    s.execute("sequence.close", json!({"item": id.0})).unwrap();
-    s.execute("clip.rename", json!({"item": id.0, "name": "Renamed"})).unwrap();
+    s.execute("sequence.close", json!({"id": id.0})).unwrap();
+    s.execute("clip.rename", json!({"id": id.0, "name": "Renamed"})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     s.execute("edit.redo", json!({})).unwrap();
     assert!(s.state.active_sequence.is_none(), "an ordinary history edit must respect a deliberately closed tab");

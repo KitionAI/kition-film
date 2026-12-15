@@ -121,7 +121,7 @@ fn compound_paths_compare_all_source_forms_options_locked_lanes_marks_and_time_s
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let media = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
-    let sub = doc.execute("clip.makeSubclip", json!({"item":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].clone();
+    let sub = doc.execute("clip.makeSubclip", json!({"id":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].clone();
     let clip = doc.execute("timeline.place", json!({"item":media,"track":"V1","audioTrack":"A1","time":0})).unwrap()["clips"][1].clone();
     for locked in [false, true] {
         doc.execute("timeline.setTrack", json!({"track":"A1","locked":locked})).unwrap();

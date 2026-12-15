@@ -19,8 +19,8 @@ for (const mode of modes) {
       await film.open()
       const first = await project(film)
       const second = (await film.command('item.newBarsAndTone', { duration: { seconds: 3 } })).item
-      await film.command('source.open', { item: first })
-      await film.command('project.setMarks', { item: first, markIn: TICKS / 2, markOut: 3 * TICKS / 2 })
+      await film.command('source.open', { id: first })
+      await film.command('project.setMarks', { id: first, markIn: TICKS / 2, markOut: 3 * TICKS / 2 })
       await film.command('prefs.set', { key: 'playback.preroll', value: TICKS / 4 })
       await film.command('prefs.set', { key: 'playback.postroll', value: TICKS / 4 })
       await film.command('source.setPlayhead', { frame: 18 })
@@ -36,7 +36,7 @@ for (const mode of modes) {
       else {
         replacement = interruption === 'project' ? await project(film) : second
         if (interruption === 'project') expect(replacement).toBe(first)
-        await film.command('source.open', { item: replacement })
+        await film.command('source.open', { id: replacement })
         await expect(film.kit.getByTestId('film-source')).toBeVisible()
       }
       const expected = interruption === 'stop' ? 18 * TICKS / 24 : 0

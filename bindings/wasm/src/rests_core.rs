@@ -464,7 +464,7 @@ fn poster_dependencies(session: &Session, command: &str, params: &Value) -> Opti
         return Some(answer);
     }
     let (_, time) = kition_film_engine::keyboard::poster_target(session, params)?;
-    let uses_source = params.get("item").and_then(Value::as_u64).is_none() && session.state.source_item == Some(source);
+    let uses_source = params.get("id").and_then(Value::as_u64).is_none() && session.state.source_item == Some(source);
     if !uses_source
         && (params.get("frame").and_then(Value::as_i64).is_some() || params.get("timecode").and_then(Value::as_str).is_some())
         && let Some(sequence) = session.state.active_sequence
@@ -575,7 +575,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         return Some(Under { premises: vec![Premise::on(json!(id.0)).fields(fields).positions(Vec::<String>::new())], ..Default::default() });
     }
     if command == "project.setMarks" {
-        let id = kition_film_engine::commands::item_p(params, "item").or(session.state.source_item)?;
+        let id = kition_film_engine::commands::item_p(params, "id").or(session.state.source_item)?;
         return source_marks(session, id, params.get("markIn").is_some(), params.get("markOut").is_some());
     }
     if params.get("target").and_then(Value::as_str) == Some("source")
@@ -617,7 +617,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         });
     }
     if command == "clip.rename" {
-        let target = params.get("item").and_then(|_| kition_film_engine::commands::item_p(params, "item")).map(|id| (id.0, "name")).or_else(|| {
+        let target = params.get("id").and_then(|_| kition_film_engine::commands::item_p(params, "id")).map(|id| (id.0, "name")).or_else(|| {
             kition_film_engine::commands::clip_p(params, "clip").or_else(|| session.state.selection.first().copied()).map(|id| (id.0, "props.name"))
         });
         return Some(Under {
@@ -635,7 +635,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         });
     }
     if command == "project.matteColor" {
-        let id = kition_film_engine::commands::item_p(params, "item").map(|id| id.0).or(match session.state.project_selection.as_slice() {
+        let id = kition_film_engine::commands::item_p(params, "id").map(|id| id.0).or(match session.state.project_selection.as_slice() {
             [id] => Some(id.0),
             _ => None,
         })?;
@@ -666,7 +666,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         return Some(Under { premises, ..Default::default() });
     }
     if command == "source.open" {
-        let item = kition_film_engine::commands::item_p(params, "item").or_else(|| session.state.project_selection.first().copied())?;
+        let item = kition_film_engine::commands::item_p(params, "id").or_else(|| session.state.project_selection.first().copied())?;
         let mut answer = Under::default();
         let mut current = item;
         for _ in 0..=16 {

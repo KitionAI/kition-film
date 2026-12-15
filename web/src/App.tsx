@@ -896,7 +896,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     (sequence: number | undefined, clip: number | null | undefined, time: number | undefined) => {
       const run = session.run
       void (async () => {
-        if (sequence != null && sequence !== state?.activeSequence) await run('sequence.open', { item: sequence })
+        if (sequence != null && sequence !== state?.activeSequence) await run('sequence.open', { id: sequence })
         if (clip != null) await run('timeline.select', { clips: [clip] })
         if (time != null) await run('playhead.set', { time: Math.max(0, Math.round(time)) })
       })().catch(() => undefined)
@@ -1756,14 +1756,14 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         // Upstream asks for the item before it opens the picker; Reconnect needs a proxy (the
         // engine's refusal, asked here before the picker rather than after it).
         if (item == null) throw new Error(phrase('select a clip in the Project panel'))
-        const refusal = relinkRefusal(id, await query('media.status', { item }))
+        const refusal = relinkRefusal(id, await query('media.status', { id: item }))
         if (!current()) return null
         if (refusal) throw new Error(phrase(refusal))
       }
       const picked = await host.pick('media', relinks ? VIDEO_TYPES : id === 'file.mediaPropertiesFile' ? MEDIA_TYPES : IMPORT_TYPES)
       if (!picked || !current()) return null
       const folder = projectFolder()
-      if (relinks) return session.run(id, { item, path: relativePath(folder, picked) })
+      if (relinks) return session.run(id, { id: item, path: relativePath(folder, picked) })
       if (id === 'file.mediaPropertiesFile') {
         const file = await askQuery(id, { path: relativePath(folder, picked) })
         if (!current()) return null

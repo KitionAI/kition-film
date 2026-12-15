@@ -354,7 +354,7 @@ fn mc_session(audio: &str) -> (Session, Vec<ItemId>, ItemId, ItemId) {
     s.project = std::sync::Arc::new(p);
     s.reset_kdm();
     s.state.active_sequence = Some(edit);
-    s.execute("source.open", json!({"item": src.0})).unwrap();
+    s.execute("source.open", json!({"id": src.0})).unwrap();
     s.execute("source.overwrite", json!({})).unwrap();
     s.set_playhead(Tick::ZERO);
     (s, items, src, edit)
@@ -675,7 +675,7 @@ fn many_angles(n: usize) -> (Session, ItemId) {
     s.project = std::sync::Arc::new(p);
     s.reset_kdm();
     s.state.active_sequence = Some(edit);
-    s.execute("source.open", json!({"item": src.0})).unwrap();
+    s.execute("source.open", json!({"id": src.0})).unwrap();
     s.execute("source.overwrite", json!({})).unwrap();
     s.set_playhead(FrameRate::FPS_24.tick_of(10));
     (s, src)

@@ -16,7 +16,7 @@ async fn nested_source_bounds_hold_duration_without_holding_source_clip_names() 
         let source = doc.execute("sequence.new", json!({"name":"Nested source","video":1,"audio":0})).unwrap()["sequence"].as_u64().unwrap();
         doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
         let source_duration = doc.inspect().unwrap()["sequence"]["duration"].as_i64().unwrap();
-        doc.execute("sequence.open", json!({"item":destination})).unwrap();
+        doc.execute("sequence.open", json!({"id":destination})).unwrap();
         let outer =
             doc.execute("timeline.place", json!({"item":source,"track":"V2","time":0,"duration":SECOND/2})).unwrap()["clips"][0].as_u64().unwrap();
         let q = doc.inspect().unwrap()["sequence"].clone();
@@ -56,7 +56,7 @@ async fn nested_placement_after_a_source_change_is_refused_for_an_agent() {
             let source = doc.execute("sequence.new", json!({"name":"Nested source","video":1,"audio":0})).unwrap()["sequence"].as_u64().unwrap();
             doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
             let source_duration = doc.inspect().unwrap()["sequence"]["duration"].clone();
-            doc.execute("sequence.open", json!({"item":destination})).unwrap();
+            doc.execute("sequence.open", json!({"id":destination})).unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (_, basis) = f.inspect().await;
             rewrite(&f.file(), |project| {

@@ -29,7 +29,7 @@ for (const view of ['icon', 'freeform']) {
   test(`F71 ${view} subclip thumbnails and hover scrubbing stay inside a short nonzero source range`, async ({ film, page }, testInfo) => {
     const colors = Array.from({ length: 24 }, (_, frame) => frame >= 13 && frame < 17 ? [0, 0, 255] : [255, 0, 0])
     const parent = await coloredMedia(film, testInfo, colors, 24)
-    const { item } = await film.command('clip.makeSubclip', { item: parent, startFrame: 13, endFrame: 17 })
+    const { item } = await film.command('clip.makeSubclip', { id: parent, startFrame: 13, endFrame: 17 })
     await film.command('project.view.set', { view, hoverScrub: true })
     await showColor(film, item, [0, 0, 255])
     const art = film.kit.getByTestId(`film-project-thumb-${item}`)
@@ -52,10 +52,10 @@ for (const subclip of [false, true]) {
   test(`F72 an explicit ${subclip ? 'subclip' : 'parent'} poster preserves the exact 60 fps frame through history and reopen`, async ({ film }, testInfo) => {
     const colors = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [0, 255, 255], [255, 0, 255]]
     const parent = await coloredMedia(film, testInfo, colors, 60)
-    const item = subclip ? (await film.command('clip.makeSubclip', { item: parent, startFrame: 1, endFrame: 5 })).item : parent
+    const item = subclip ? (await film.command('clip.makeSubclip', { id: parent, startFrame: 1, endFrame: 5 })).item : parent
     await film.command('project.view.set', { view: 'icon' })
     for (const frame of [1, 2, 4]) {
-      const result = await film.command('clip.setPosterFrame', { item, time: frame * TICKS / 60 })
+      const result = await film.command('clip.setPosterFrame', { id: item, time: frame * TICKS / 60 })
       expect(result.posterFrame).toBe(frame * TICKS / 60)
       await showColor(film, item, colors[frame])
     }

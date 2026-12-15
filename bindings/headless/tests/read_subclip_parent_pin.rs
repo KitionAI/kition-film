@@ -35,7 +35,7 @@ async fn subclip_edits_are_refused_for_an_agent() {
                 let f = Fixture::new(1);
                 let (seen, _) = f.inspect().await;
                 let parent = seen["video"][0]["items"][0]["item"].as_u64().unwrap();
-                let subclip = f.colleague(&[("clip.makeSubclip", json!({"item":parent,"start":0,"end":SECOND}))])[0]["item"].clone();
+                let subclip = f.colleague(&[("clip.makeSubclip", json!({"id":parent,"start":0,"end":SECOND}))])[0]["item"].clone();
                 let (_, basis) = f.inspect().await;
                 rewrite(&f.file(), |project| {
                     let source = project.items.values_mut().find(|source| source.id.0 == parent).unwrap();
@@ -52,7 +52,7 @@ async fn subclip_edits_are_refused_for_an_agent() {
                         }
                     }
                 });
-                let mut params = json!({"item":subclip,"convertToMaster":convert});
+                let mut params = json!({"id":subclip,"convertToMaster":convert});
                 if frames {
                     params["startFrame"] = json!(0);
                     params["endFrame"] = json!(12);

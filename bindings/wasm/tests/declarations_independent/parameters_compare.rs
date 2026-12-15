@@ -107,7 +107,7 @@ fn mask_parameter_mapping_compares_source_kinds_and_motion_fallbacks() {
                 doc.execute("mask.add", json!({"clip":clip,"shape":"rectangle"})).unwrap();
                 let source = match kind {
                     "subclip" => {
-                        doc.execute("clip.makeSubclip", json!({"item":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap()
+                        doc.execute("clip.makeSubclip", json!({"id":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap()
                     }
                     "adjustment" => doc.execute("item.newAdjustmentLayer", json!({})).unwrap()["item"].as_u64().unwrap(),
                     "graphic" => {
@@ -127,7 +127,7 @@ fn mask_parameter_mapping_compares_source_kinds_and_motion_fallbacks() {
                     "sequence" => {
                         let nested =
                             doc.execute("sequence.new", json!({"name":"Source","width":640,"height":360})).unwrap()["sequence"].as_u64().unwrap();
-                        doc.execute("sequence.open", json!({"item":sequence})).unwrap();
+                        doc.execute("sequence.open", json!({"id":sequence})).unwrap();
                         nested
                     }
                     _ => media,

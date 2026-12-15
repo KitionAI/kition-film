@@ -23,7 +23,7 @@ fn source_and_empty(s: &mut Session) -> (ItemId, ItemId) {
     s.execute("timeline.select", json!({"clips": v1})).unwrap();
     let source = ItemId(s.execute("sequence.makeSubsequence", json!({"name": "Source"})).unwrap()["sequence"].as_u64().unwrap());
     let empty = ItemId(s.execute("sequence.new", json!({"name": "Target"})).unwrap()["sequence"].as_u64().unwrap());
-    s.execute("sequence.open", json!({"item": empty.0})).unwrap();
+    s.execute("sequence.open", json!({"id": empty.0})).unwrap();
     (source, empty)
 }
 
@@ -93,11 +93,11 @@ fn source_tracks_with_clips_go_to_consecutive_tracks_and_missing_tracks_are_adde
     let mut s = demo();
     let (source, target) = source_and_empty(&mut s);
     // in the source, put the third clip's picture on V3 (V2 stays empty)
-    s.execute("sequence.open", json!({"item": source.0})).unwrap();
+    s.execute("sequence.open", json!({"id": source.0})).unwrap();
     let third = clips(&s, TrackKind::Video, 0)[2].clone();
     s.execute("timeline.move", json!({"moves": [{"clip": third.id.0, "track": "V3", "time": third.start.0}], "linked": false})).unwrap();
     assert_eq!(s.active_sequence().unwrap().video_tracks[2].items.len(), 1);
-    s.execute("sequence.open", json!({"item": target.0})).unwrap();
+    s.execute("sequence.open", json!({"id": target.0})).unwrap();
     s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
     // dropped on V1: source V1 and V3 land on V1 and V2
     s.execute("timeline.place", json!({"item": source.0, "track": "V1", "time": {"seconds": 0.0}})).unwrap();
@@ -125,8 +125,8 @@ fn from_the_source_monitor_the_marked_part_of_a_sequence_is_edited_in() {
     let src_v = s.project.sequence(source).unwrap().video_tracks[0].clone();
     // In inside the first clip, Out inside the second
     let (mark_in, mark_out) = (src_v.items[0].start + rate.tick_of(12), src_v.items[1].start + rate.tick_of(23));
-    s.execute("source.open", json!({"item": source.0})).unwrap();
-    s.execute("project.setMarks", json!({"item": source.0, "markIn": mark_in.0, "markOut": mark_out.0})).unwrap();
+    s.execute("source.open", json!({"id": source.0})).unwrap();
+    s.execute("project.setMarks", json!({"id": source.0, "markIn": mark_in.0, "markOut": mark_out.0})).unwrap();
     let marked = TimeRange::from_bounds(mark_in, mark_out + rate.frame_duration());
 
     // as a nest: one clip showing that part of the sequence
@@ -217,13 +217,13 @@ fn mark_in_and_out_in_the_source_monitor_mark_a_sequence_like_a_clip() {
     let mut s = demo();
     let (source, _) = source_and_empty(&mut s);
     let rate = s.sequence_rate();
-    s.execute("source.open", json!({"item": source.0})).unwrap();
+    s.execute("source.open", json!({"id": source.0})).unwrap();
     s.execute("marker.markIn", json!({"target": "source", "time": rate.tick_of(10).0})).unwrap();
     s.execute("marker.markOut", json!({"target": "source", "time": rate.tick_of(40).0})).unwrap();
     let q = s.project.sequence(source).unwrap();
     assert_eq!((q.mark_in, q.mark_out), (Some(rate.tick_of(10)), Some(rate.tick_of(40))));
     // and can be cleared again
-    s.execute("project.setMarks", json!({"item": source.0, "markIn": null, "markOut": null})).unwrap();
+    s.execute("project.setMarks", json!({"id": source.0, "markIn": null, "markOut": null})).unwrap();
     let q = s.project.sequence(source).unwrap();
     assert_eq!((q.mark_in, q.mark_out), (None, None));
 }

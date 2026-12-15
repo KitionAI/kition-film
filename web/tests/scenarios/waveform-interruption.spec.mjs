@@ -8,7 +8,7 @@ for (const display of ['audioWaveform', 'videoAndWaveform']) {
       await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
       const first = (await film.command('item.newBarsAndTone', { duration: { seconds: 2 } })).item
       const second = (await film.command('item.newBarsAndTone', { duration: { seconds: 1 } })).item
-      await film.command('source.open', { item: first })
+      await film.command('source.open', { id: first })
       await film.kit.getByTestId('film-source-settings').click()
       await film.kit.getByTestId(`film-source-settings-display-${display}`).click()
       const waveform = film.kit.getByTestId('film-source-waveform')
@@ -25,7 +25,7 @@ for (const display of ['audioWaveform', 'videoAndWaveform']) {
       await expect.poll(async () => Math.abs(await time() - TICKS)).toBeLessThanOrEqual(TICKS / 24)
       const held = await time()
       if (interruption === 'source') {
-        await film.command('source.open', { item: second })
+        await film.command('source.open', { id: second })
         await expect.poll(async () => (await read()).item).toBe(second)
         await expect(waveform).toHaveAttribute('data-state', 'drawn')
         // Opening another source starts at its own beginning. Cleanup of the old waveform

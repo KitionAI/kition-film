@@ -24,7 +24,7 @@ fn two_sessions_that_open_the_same_file_and_save_without_editing_write_byte_iden
     let a = FilmDocument::open("Edit.kfilm", &file).unwrap();
     let mut b = FilmDocument::open("Edit.kfilm", &file).unwrap();
     // `b`'s person opens the other sequence, turns the nest toggle off and zooms its Timeline.
-    b.execute("sequence.open", json!({ "item": second })).unwrap();
+    b.execute("sequence.open", json!({ "id": second })).unwrap();
     b.execute("sequence.nestSequences", json!({ "on": false })).unwrap();
     let mut zoomed = b.view_state();
     zoomed["view"]["sequences"] = json!({ second.to_string(): { "pixelsPerSecond": 300.0, "scroll": 2 * kition_media_time::TICKS_PER_SECOND, "videoScroll": 0.0, "audioScroll": 0.0, "videoTrackHeight": 80.0, "audioTrackHeight": 40.0 } });

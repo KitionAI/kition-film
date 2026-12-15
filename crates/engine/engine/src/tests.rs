@@ -65,9 +65,9 @@ fn source_insert_three_point() {
             }
         })
         .unwrap();
-    s.execute("source.open", json!({"item": item.0})).unwrap();
+    s.execute("source.open", json!({"id": item.0})).unwrap();
     let r = s.sequence_rate();
-    s.execute("project.setMarks", json!({"item": item.0, "markIn": r.tick_of(24).0, "markOut": r.tick_of(47).0})).unwrap();
+    s.execute("project.setMarks", json!({"id": item.0, "markIn": r.tick_of(24).0, "markOut": r.tick_of(47).0})).unwrap();
     s.execute("playhead.set", json!({"frame": 0})).unwrap();
     let dur0 = s.active_sequence().unwrap().duration();
     s.execute("source.insert", json!({})).unwrap();
@@ -511,7 +511,7 @@ fn interchange_roundtrip_through_files() {
         if matches!(ext, "xml" | "otio") {
             assert_eq!(clip_ids(&s, 0).len(), n0, "{ext}: V1 clip count survives the round trip");
         }
-        s.execute("sequence.open", json!({"item": s.state.open_sequences[0].0})).unwrap();
+        s.execute("sequence.open", json!({"id": s.state.open_sequences[0].0})).unwrap();
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1342,7 +1342,7 @@ mod write_back {
     #[test]
     fn a_caption_style_written_back_changes_nothing() {
         let mut s = demo();
-        s.execute("caption.newTrack", json!({"format": "Subtitle", "name": "Subtitles"})).unwrap();
+        s.execute("caption.newTrack", json!({"format": "subtitle", "name": "Subtitles"})).unwrap();
         s.execute("caption.setStyle", json!({"track": "C1", "fontSize": 40, "color": {"rgb": "#FFEE00"}, "align": "left", "margin": 0.1})).unwrap();
         let list = s.execute("caption.list", json!({})).unwrap();
         let (track, style) = (list["tracks"][0]["id"].clone(), list["tracks"][0]["style"].clone());

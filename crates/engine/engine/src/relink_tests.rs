@@ -70,7 +70,7 @@ fn moved_media_opens_offline_and_relinks_others_by_folder() {
     assert_eq!(m["missing"].as_array().unwrap().len(), 2);
 
     // link a; b follows by the derived folder remap
-    let r = s.execute("media.relink", json!({"item": items[0].0, "path": moved.join("a.mov").to_string_lossy()})).unwrap();
+    let r = s.execute("media.relink", json!({"id": items[0].0, "path": moved.join("a.mov").to_string_lossy()})).unwrap();
     assert_eq!(r["relinked"].as_array().unwrap().len(), 2, "{r}");
     assert_eq!(r["remaining"], json!([]));
     assert!(!s.offline.prompt);
@@ -100,7 +100,7 @@ fn auto_relink_by_prefix_and_by_folder_search() {
 
     // again, this time searching a folder tree
     let mut s = open(&path);
-    let r = s.execute("media.search", json!({"folder": root.to_string_lossy(), "item": items[1].0})).unwrap();
+    let r = s.execute("media.search", json!({"folder": root.to_string_lossy(), "id": items[1].0})).unwrap();
     let c = &r["results"][0]["candidates"][0];
     assert_eq!(c["identityMatch"], json!(true), "{r}");
     let r = s.execute("media.autoRelink", json!({"folder": root.to_string_lossy()})).unwrap();
@@ -118,11 +118,11 @@ fn fingerprint_mismatch_is_refused_unless_forced() {
     std::fs::create_dir_all(&other).unwrap();
     make_movie(&other.join("a.mov"), DemoScene::Dunes, W, H, 12);
     let mut s = open(&path);
-    let e = s.execute("media.relink", json!({"item": items[0].0, "path": other.join("a.mov").to_string_lossy()})).unwrap_err().to_string();
+    let e = s.execute("media.relink", json!({"id": items[0].0, "path": other.join("a.mov").to_string_lossy()})).unwrap_err().to_string();
     assert!(e.contains("not the same file"), "{e}");
     assert_eq!(s.offline.missing.len(), 2, "nothing changed");
     let r = s
-        .execute("media.relink", json!({"item": items[0].0, "path": other.join("a.mov").to_string_lossy(), "force": true, "relinkOthers": false}))
+        .execute("media.relink", json!({"id": items[0].0, "path": other.join("a.mov").to_string_lossy(), "force": true, "relinkOthers": false}))
         .unwrap();
     assert_eq!(r["relinked"].as_array().unwrap().len(), 1);
     assert_eq!(r["remaining"], json!([items[1].0]));
@@ -139,11 +139,11 @@ fn make_offline_shows_the_slate_until_relinked() {
     s.execute("media.makeOffline", json!({})).unwrap();
     let (w, h, px) = frame_rgba(&mut s, 3, 1.0);
     assert!(psnr(&px, &slate_rgba8(w, h, "a.mov", OfflineReason::MadeOffline)) > 40.0);
-    let st = s.execute("media.status", json!({"item": items[0].0})).unwrap();
+    let st = s.execute("media.status", json!({"id": items[0].0})).unwrap();
     assert_eq!(st[0]["status"], json!("offline"));
     assert!(root.join("Media/a.mov").exists(), "media stays on disk by default");
     let a = root.join("Media/a.mov").to_string_lossy().into_owned();
-    s.execute("media.relink", json!({"item": items[0].0, "path": a})).unwrap();
+    s.execute("media.relink", json!({"id": items[0].0, "path": a})).unwrap();
     assert_eq!(frame_rgba(&mut s, 3, 1.0), online);
     let _ = std::fs::remove_dir_all(&root);
 }

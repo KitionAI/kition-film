@@ -110,7 +110,7 @@ fn nesting_and_flatten_compare_links_locks_copy_material_sources_and_destination
     let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
     doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
     doc.execute("timeline.place", json!({"item":item,"track":"V2","audioTrack":"A2","time":0})).unwrap();
-    doc.execute("sequence.open", json!({"item":seq})).unwrap();
+    doc.execute("sequence.open", json!({"id":seq})).unwrap();
     let clips = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap()["clips"]
         .as_array()
         .unwrap()

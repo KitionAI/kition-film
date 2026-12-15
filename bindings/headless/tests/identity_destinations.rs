@@ -132,13 +132,13 @@ async fn placing_a_sequence_expanded_or_nested_is_refused_for_an_agent() {
         doc.execute("timeline.select", json!({"clips":[clips[1]]})).unwrap();
         let inner = doc.execute("clip.nest", json!({"name":"Inner"})).unwrap()["sequence"].clone();
         doc.execute("sequence.nestSequences", json!({"on":!expand})).unwrap();
-        doc.execute("sequence.open", json!({"item":inner})).unwrap();
+        doc.execute("sequence.open", json!({"id":inner})).unwrap();
         let inside = v1(&doc.inspect().unwrap()["sequence"])[0];
-        doc.execute("sequence.open", json!({"item":outer})).unwrap();
+        doc.execute("sequence.open", json!({"id":outer})).unwrap();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (shown, basis) = f.inspect().await;
         assert_eq!(shown["id"], outer, "the file opens on its first sequence, the outer one");
-        f.colleague(&[("sequence.open", json!({"item":inner})), opacity(inside, 0.25), ("sequence.open", json!({"item":outer}))]);
+        f.colleague(&[("sequence.open", json!({"id":inner})), opacity(inside, 0.25), ("sequence.open", json!({"id":outer}))]);
         // The file keeps no placement mode (it is the person's view state): nesting is the
         // default, and the run turns it off to expand.
         let mut steps = vec![json!({"command":"timeline.place","params":{"item":inner,"track":"V2","time":{"seconds": 6}}})];
@@ -204,9 +204,9 @@ async fn multicam_flatten_is_refused_for_an_agent() {
         doc.execute("clip.multicamEnable", json!({"clips":[target],"enabled":true})).unwrap();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
-        f.colleague(&[("sequence.open", json!({"item":source})), opacity(inside, 0.25), ("sequence.open", json!({"item":program}))]);
+        f.colleague(&[("sequence.open", json!({"id":source})), opacity(inside, 0.25), ("sequence.open", json!({"id":program}))]);
         // The file keeps no open sequence (the person's view state): the run opens the program.
-        let steps = json!([{"command":"sequence.open","params":{"item":program}},{"command":"clip.multicamFlatten","params":{"clips":[target]}}]);
+        let steps = json!([{"command":"sequence.open","params":{"id":program}},{"command":"clip.multicamFlatten","params":{"clips":[target]}}]);
         let saved = std::fs::read(f.file()).unwrap();
         let refused = f.refused("run", json!({"basis":basis,"steps":steps})).await;
         assert_eq!(refused["error"]["code"], "unknown-command", "{refused}");

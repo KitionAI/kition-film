@@ -76,7 +76,7 @@ fn caption_creation_compares_append_counts_automatic_destinations_formats_and_ti
             assert_eq!(spec.reads, vec![EditorState::Part]);
             let values = doc.derived(&[json!(sequence)], &["captionTrackCount".to_string()]).unwrap();
             assert_eq!(values.iter().find(|v| v.id == json!(sequence)).unwrap().values["captionTrackCount"], json!(count));
-            for format in [Value::Null, json!("Subtitle"), json!("CEA-608"), json!("CEA-708"), json!("Teletext")] {
+            for format in [Value::Null, json!("subtitle"), json!("cea608"), json!("cea708"), json!("teletext")] {
                 for name in [Value::Null, json!("Named")] {
                     let params = json!({"format":format,"name":name,"language":"zh"});
                     assert_eq!(normalized(doc.under(command, &params).unwrap().unwrap()), normalized(leaf(sequence, &["~captionTrackCount"])));

@@ -138,7 +138,7 @@ fn fixture(explicit: bool) -> (FilmDocument, u64, u64, Vec<u64>) {
     let source = doc.execute("sequence.new", json!({"name":"Cameras","video":9,"audio":2})).unwrap()["sequence"].as_u64().unwrap();
     let bars = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
     doc.execute("timeline.place", json!({"item":bars,"track":"V1","time":0})).unwrap();
-    doc.execute("sequence.open", json!({"item":sequence})).unwrap();
+    doc.execute("sequence.open", json!({"id":sequence})).unwrap();
     let clips = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0,"duration":508_032_000_000i64})).unwrap()["clips"]
         .as_array()
         .unwrap()

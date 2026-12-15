@@ -14,7 +14,7 @@ pub(super) fn id(holder: &Value, path: &str) -> String {
 pub fn selection(session: &Session, command: &str, params: &Value, under: &mut Under) {
     use kition_film_engine::commands::{clip_p, item_p};
     let field = match command {
-        "clip.rename" if item_p(params, "item").is_none() && clip_p(params, "clip").is_none() => "~renameSelection",
+        "clip.rename" if item_p(params, "id").is_none() && clip_p(params, "clip").is_none() => "~renameSelection",
         "clip.setTimeInterpolation" if params.get("clips").and_then(Value::as_array).is_none() && clip_p(params, "clip").is_none() => {
             "~interpolationSelection"
         }

@@ -210,7 +210,7 @@ pub enum MediaRef {
 pub struct Interpretation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame_rate: Option<FrameRate>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "stored::aspect_ratio::optional")]
     pub par: Option<(u32, u32)>,
     pub ignore_alpha: bool,
     pub invert_alpha: bool,
@@ -250,6 +250,7 @@ impl AudioChannelMap {
 #[serde(rename_all = "camelCase")]
 pub struct MediaClip {
     pub media: MediaRef,
+    #[serde(with = "stored::media_info")]
     pub info: MediaInfo,
     pub interpret: Interpretation,
     /// Source in/out marks (media time).
@@ -920,6 +921,7 @@ pub struct SequenceSettings {
     pub width: u32,
     pub height: u32,
     pub frame_rate: FrameRate,
+    #[serde(with = "stored::aspect_ratio")]
     pub par: (u32, u32),
     pub sample_rate: u32,
     pub drop_frame: bool,
@@ -1188,9 +1190,9 @@ pub struct ProjectSettings {
     #[serde(default)]
     pub ingest: IngestSettings,
     /// Project Settings ▸ General ▸ Action and Title Safe Areas: (horizontal, vertical) percent.
-    #[serde(default = "title_safe_default")]
+    #[serde(default = "title_safe_default", with = "stored::margin")]
     pub title_safe: (f64, f64),
-    #[serde(default = "action_safe_default")]
+    #[serde(default = "action_safe_default", with = "stored::margin")]
     pub action_safe: (f64, f64),
     /// Project Settings ▸ General ▸ Capture Format (informational, Kition Film has no tape capture).
     #[serde(default)]

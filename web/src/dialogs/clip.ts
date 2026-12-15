@@ -318,7 +318,7 @@ const interpretFootage: DialogSpec = {
   defaults: async (ctx) => {
     const items = interpretItems(ctx)
     const [color, spaces] = await Promise.all([
-      items.length ? (ctx.query('media.colorInfo', { item: items[0] }) as Promise<{ override?: unknown; detectedLabel?: unknown } | null>).catch(() => null) : Promise.resolve(null),
+      items.length ? (ctx.query('media.colorInfo', { id: items[0] }) as Promise<{ override?: unknown; detectedLabel?: unknown } | null>).catch(() => null) : Promise.resolve(null),
       (ctx.query('color.spaces', {}) as Promise<{ colorSpaces?: Array<{ id?: unknown; label?: unknown }> } | null>).catch(() => null),
     ])
     const info: InterpretInfo = {

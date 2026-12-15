@@ -81,7 +81,7 @@ function useFontFamilies(doc: KitEngine | null, invoke: Invoke, wanted: boolean)
       list = Promise.resolve(invoke('font.list', {}))
         .then((answer) => {
           const rows = typeof answer === 'string' ? (JSON.parse(answer) as unknown) : answer
-          return Array.isArray(rows) ? rows.map((row) => (row as { family?: unknown })?.family).filter((family): family is string => typeof family === 'string') : []
+          return Array.isArray(rows) ? rows.map((row) => (row as { fontFamily?: unknown })?.fontFamily).filter((family): family is string => typeof family === 'string') : []
         })
         .catch(() => [])
       fontLists.set(doc, list)

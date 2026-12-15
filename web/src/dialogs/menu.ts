@@ -283,10 +283,12 @@ const properties: DialogSpec = {
 
 // ---- Project Settings
 
+/** A safe area's margin as the engine reads and writes it, `{ horizontal, vertical }` percent, as a pair within 0 to 50. */
 const pair = (value: unknown): [number, number] => {
-  const list = Array.isArray(value) ? value : []
-  return [clamp(list[0], 0, 50, 0), clamp(list[1], 0, 50, 0)]
+  const margin = value && typeof value === 'object' ? (value as { horizontal?: unknown; vertical?: unknown }) : {}
+  return [clamp(margin.horizontal, 0, 50, 0), clamp(margin.vertical, 0, 50, 0)]
 }
+const margin = ([horizontal, vertical]: [number, number]) => ({ horizontal, vertical })
 type Ingest = { enabled?: boolean; action?: string; destination?: string | null; preset?: string }
 const ingestOf = (draft: Draft): Ingest => (draft.ingest && typeof draft.ingest === 'object' ? (draft.ingest as Ingest) : {})
 const listed = (value: unknown, fallback: readonly string[]) => (Array.isArray(value) && value.length ? value.map(String) : fallback).map((each) => [each, each] as const)
@@ -310,7 +312,7 @@ const safeAxis = (key: 'titleSafe' | 'actionSafe', axis: 0 | 1, area: string): F
     change: (draft, value) => {
       const next = pair(draft[key])
       next[axis] = clamp(value, 0, 50, next[axis])
-      return { ...draft, [key]: next }
+      return { ...draft, [key]: margin(next) }
     },
   }
 }
@@ -383,8 +385,8 @@ const SETTINGS_FALLBACK = {
   videoDisplay: 'Timecode',
   audioDisplay: 'Audio Samples',
   captureFormat: 'DV',
-  titleSafe: [20, 20],
-  actionSafe: [10, 10],
+  titleSafe: { horizontal: 20, vertical: 20 },
+  actionSafe: { horizontal: 10, vertical: 10 },
   ingest: { enabled: false, action: 'createProxies', destination: null, preset: '' },
 }
 
@@ -398,8 +400,8 @@ function settingsSteps(draft: Draft): DialogStep[] {
         videoDisplay: text(draft.videoDisplay),
         audioDisplay: draft.audioDisplay === 'Milliseconds' ? 'milliseconds' : 'samples',
         captureFormat: text(draft.captureFormat),
-        titleSafe: pair(draft.titleSafe),
-        actionSafe: pair(draft.actionSafe),
+        titleSafe: margin(pair(draft.titleSafe)),
+        actionSafe: margin(pair(draft.actionSafe)),
       },
     },
   ]

@@ -60,7 +60,7 @@ async fn a_run_whose_earlier_step_sets_a_mode_is_refused_for_an_agent() {
     let source = doc.execute("sequence.new", json!({"name":"Source","video":2,"audio":0})).unwrap()["sequence"].clone();
     doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
     doc.execute("timeline.place", json!({"item":media,"track":"V2","time":0})).unwrap();
-    doc.execute("sequence.open", json!({"item":destination})).unwrap();
+    doc.execute("sequence.open", json!({"id":destination})).unwrap();
     let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
     let before = f.ok("inspect", json!({})).await["details"]["stateDigest"].clone();
     assert_refused_to_the_agent(

@@ -127,7 +127,7 @@ pub(crate) fn route(s: &mut Session, id: &str, p: &Value) -> Result<Option<Value
             s.execute("source.setPlayhead", json!({"time":time.0}))?;
         }
         "marker.clearIn" | "marker.clearOut" | "marker.clearInOut" => {
-            let mut marks = json!({"item":item.0});
+            let mut marks = json!({"id":item.0});
             if id != "marker.clearOut" {
                 marks["markIn"] = Value::Null;
             }
@@ -238,7 +238,7 @@ mod tests {
     fn fixture() -> Session {
         let mut s = Session::default();
         s.execute("file.openDemoProject", json!({})).unwrap();
-        s.execute("source.open", json!({"item":5})).unwrap();
+        s.execute("source.open", json!({"id":5})).unwrap();
         s
     }
     #[test]
@@ -313,7 +313,7 @@ mod tests {
             let mut s = fixture();
             let rate = source_view(&s, ItemId(5)).unwrap().rate;
             let (mark_in, mark_out) = (rate.tick_of(24), rate.tick_of(72));
-            s.execute("project.setMarks", json!({"item": 5, "markIn": mark_in.0, "markOut": mark_out.0})).unwrap();
+            s.execute("project.setMarks", json!({"id": 5, "markIn": mark_in.0, "markOut": mark_out.0})).unwrap();
             s.execute(clear, json!({"target":"source"})).unwrap();
             let v = source_view(&s, ItemId(5)).unwrap();
             assert_eq!(v.mark_in, (!cleared_in).then_some(mark_in), "{clear}");

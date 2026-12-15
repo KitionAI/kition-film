@@ -44,11 +44,11 @@ fn transcript_paths_compare_all_source_routes_word_operations_and_empty_audio_me
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
         let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
-        let sub = doc.execute("clip.makeSubclip", json!({"item":source,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
+        let sub = doc.execute("clip.makeSubclip", json!({"id":source,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
         if populated {
             doc.execute("timeline.place", json!({"item":source,"track":"V1","audioTrack":"A1","time":0})).unwrap();
             doc.execute("timeline.place", json!({"item":sub,"track":"V2","audioTrack":"A2","time":508_032_000_000i64})).unwrap();
-            doc.execute("transcript.set", json!({"item":source,"transcript":{"words":[{"text":"um","start":0,"end":127_008_000_000i64}]}})).unwrap();
+            doc.execute("transcript.set", json!({"id":source,"transcript":{"words":[{"text":"um","start":0,"end":127_008_000_000i64}]}})).unwrap();
         }
         let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
         let q = project.sequence(ItemId(sequence)).unwrap();

@@ -111,7 +111,7 @@ fn analysis(session: &Session, command: &str, params: &Value) -> Option<Under> {
             &["sequence.settings.settings.frameRate", "sequence.settings.settings.dropFrame", "sequence.settings.settings.sampleRate"]
         },
     ));
-    if beats && let Some(item) = params.get("item").and_then(Value::as_u64) {
+    if beats && let Some(item) = params.get("id").and_then(Value::as_u64) {
         super::rests_effects::source(session, ItemId(item), &mut answer);
     }
     let targets = if scene {

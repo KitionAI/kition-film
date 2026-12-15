@@ -177,12 +177,12 @@ export function dropAlignment(drop: { cut: number; alignment: Alignment }, t: nu
   return t < drop.cut ? 'end' : 'start'
 }
 
-/** A default duration of Settings ▸ Timeline as the engine stores it: ticks, `{ seconds }`, or `{ frames }` of the sequence it is used in. */
-export type DefaultDuration = number | { seconds: number } | { frames: number }
+/** A default duration of Settings ▸ Timeline as the engine stores it: a whole number of ticks. */
+export type DefaultDuration = number
 
-/** Settings ▸ Timeline's default duration `value` in ticks, `frame` ticks a frame; one second when it is missing or not positive. */
-export function defaultDuration(value: DefaultDuration | null | undefined, frame: number, ticksPerSecond: number): number {
-  const ticks = typeof value === 'number' ? value : value && 'frames' in value ? value.frames * frame : value && 'seconds' in value ? value.seconds * ticksPerSecond : NaN
+/** Settings ▸ Timeline's default duration `value` in ticks; one second when it is missing or not positive. */
+export function defaultDuration(value: DefaultDuration | null | undefined, ticksPerSecond: number): number {
+  const ticks = typeof value === 'number' ? value : NaN
   return Number.isFinite(ticks) && ticks > 0 ? ticks : ticksPerSecond
 }
 

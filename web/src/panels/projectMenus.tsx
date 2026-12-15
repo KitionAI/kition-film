@@ -89,8 +89,8 @@ function ItemMenuRows({ row, invoke, phrase, labels, ui }: Omit<ItemMenuProps, '
   return (
     <>
       <MenuItem label={phrase('Rename')} uiId="control:project.itemMenu.rename" testId="film-project-item-rename" onSelect={() => void invoke('projectPanel.rename', { item })} />
-      <MenuItem label={phrase('Open in Source Monitor')} uiId="control:project.itemMenu.openInSourceMonitor" testId="film-project-item-source" onSelect={() => void invoke('source.open', { item })} />
-      {isSequenceKind(row.kind) ? <MenuItem label={phrase('Open in Timeline')} uiId="control:project.itemMenu.openInTimeline" testId="film-project-item-timeline" onSelect={() => void invoke('sequence.open', { item })} /> : null}
+      <MenuItem label={phrase('Open in Source Monitor')} uiId="control:project.itemMenu.openInSourceMonitor" testId="film-project-item-source" onSelect={() => void invoke('source.open', { id: item })} />
+      {isSequenceKind(row.kind) ? <MenuItem label={phrase('Open in Timeline')} uiId="control:project.itemMenu.openInTimeline" testId="film-project-item-timeline" onSelect={() => void invoke('sequence.open', { id: item })} /> : null}
       <MenuItem label={phrase('New Sequence From Clip')} uiId="control:project.itemMenu.newSequenceFromClip" testId="film-project-item-new-sequence" onSelect={() => void invoke('sequence.new', { fromItem: item })} />
       <MenuItem label={phrase('Duplicate')} uiId="control:project.itemMenu.duplicate" testId="film-project-item-duplicate" onSelect={() => then('edit.duplicate')} />
       <MenuItem
@@ -99,7 +99,7 @@ function ItemMenuRows({ row, invoke, phrase, labels, ui }: Omit<ItemMenuProps, '
         testId="film-project-item-poster"
         onSelect={() => {
           const hover = ui.hover.current
-          then('clip.setPosterFrame', hover?.item === item ? { item, time: hover.time } : {})
+          then('clip.setPosterFrame', hover?.item === item ? { id: item, time: hover.time } : {})
         }}
       />
       {/* Upstream `item_menu` sends the item (`{"items": [id]}`), which opens Interpret Footage on it. */}
@@ -109,7 +109,7 @@ function ItemMenuRows({ row, invoke, phrase, labels, ui }: Omit<ItemMenuProps, '
       {row.kind === 'subclip' ? (
         <>
           <MenuItem label={phrase('Edit Subclip…')} uiId="control:project.itemMenu" testId="film-project-item-edit-subclip" onSelect={() => then('clip.editSubclip')} />
-          <MenuItem label={phrase('Convert to Master Clip')} uiId="control:project.itemMenu" testId="film-project-item-convert" onSelect={() => then('clip.editSubclip', { item, convertToMaster: true })} />
+          <MenuItem label={phrase('Convert to Master Clip')} uiId="control:project.itemMenu" testId="film-project-item-convert" onSelect={() => then('clip.editSubclip', { id: item, convertToMaster: true })} />
         </>
       ) : null}
       <SubMenu label="Label" path="Label" uiId="control:project.itemMenu.label" testId="film-project-item-label">
@@ -122,12 +122,12 @@ function ItemMenuRows({ row, invoke, phrase, labels, ui }: Omit<ItemMenuProps, '
           <MenuSeparator />
           {/* Upstream selects the item, then sends each with `{}`: Link Media… and Make Offline… open their dialogs, Attach Proxies… and Reconnect… the host's picker. Make Offline… and the picker rows also name the item, as the selection lands after the call. */}
           <MenuItem label={phrase('Link Media…')} uiId="control:project.itemMenu.linkMedia" testId="film-project-item-link" onSelect={() => then('media.linkMedia')} />
-          <MenuItem label={phrase('Make Offline…')} uiId="control:project.itemMenu.makeOffline" testId="film-project-item-offline" onSelect={() => then('media.makeOffline', { item })} />
+          <MenuItem label={phrase('Make Offline…')} uiId="control:project.itemMenu.makeOffline" testId="film-project-item-offline" onSelect={() => then('media.makeOffline', { id: item })} />
           <SubMenu label="Proxy" path="Proxy" uiId="control:project.itemMenu.proxy" testId="film-project-item-proxy">
             {/* Create Proxies… is hidden on the web (`menus/hidden.ts`): its job writes files into a local folder. */}
             {/* The item is named (no path: the host's picker still opens), so the picker acts on it, not on a selection that lands later. */}
-            <MenuItem label={phrase('Attach Proxies…')} uiId="control:project.itemMenu.attachProxies" testId="film-project-item-attach-proxies" onSelect={() => then('media.attachProxies', { item })} />
-            <MenuItem label={phrase('Reconnect Full Resolution Media…')} uiId="control:project.itemMenu.reconnectFullResolutionMedia" testId="film-project-item-reconnect" onSelect={() => then('media.reconnectFullRes', { item })} />
+            <MenuItem label={phrase('Attach Proxies…')} uiId="control:project.itemMenu.attachProxies" testId="film-project-item-attach-proxies" onSelect={() => then('media.attachProxies', { id: item })} />
+            <MenuItem label={phrase('Reconnect Full Resolution Media…')} uiId="control:project.itemMenu.reconnectFullResolutionMedia" testId="film-project-item-reconnect" onSelect={() => then('media.reconnectFullRes', { id: item })} />
             <MenuItem label={phrase('Detach Proxies')} uiId="control:project.itemMenu.detachProxies" testId="film-project-item-detach-proxies" onSelect={() => then('media.detachProxies')} />
           </SubMenu>
         </>

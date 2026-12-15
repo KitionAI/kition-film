@@ -63,8 +63,8 @@ fn slips_compare_all_keys_link_closures_restricted_routes_frame_holds_and_delta_
     let nested = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let finite = doc.execute("item.newOfflineFile", json!({"name":"Finite","duration":{"seconds": 4}})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":finite,"track":"V1","time":0})).unwrap();
-    let restricted = doc.execute("clip.makeSubclip", json!({"item":finite,"start":0,"end":762_048_000_000i64})).unwrap()["item"].as_u64().unwrap();
-    let open = doc.execute("clip.makeSubclip", json!({"item":restricted,"start":0,"end":508_032_000_000i64,"restrictTrims":false})).unwrap()["item"]
+    let restricted = doc.execute("clip.makeSubclip", json!({"id":finite,"start":0,"end":762_048_000_000i64})).unwrap()["item"].as_u64().unwrap();
+    let open = doc.execute("clip.makeSubclip", json!({"id":restricted,"start":0,"end":508_032_000_000i64,"restrictTrims":false})).unwrap()["item"]
         .as_u64()
         .unwrap();
     let tone = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 4}})).unwrap()["item"].as_u64().unwrap();

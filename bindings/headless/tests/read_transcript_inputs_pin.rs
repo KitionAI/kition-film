@@ -50,18 +50,18 @@ async fn transcript_edits_are_refused_for_an_agent() {
             let mut doc = FilmDocument::open(FILE, &project(0)).unwrap();
             let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":item,"track":"V1","audioTrack":"A1","time":0})).unwrap();
-            doc.execute("transcript.set", json!({"item":item,"transcript":words("um")})).unwrap();
+            doc.execute("transcript.set", json!({"id":item,"transcript":words("um")})).unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (_, basis) = f.inspect().await;
             if change == "words" {
-                f.colleague(&[("transcript.set", json!({"item":item,"transcript":words("outside")}))]);
+                f.colleague(&[("transcript.set", json!({"id":item,"transcript":words("outside")}))]);
             } else {
-                f.colleague(&[("clip.rename", json!({"item":item,"name":"Unrelated source name"}))]);
+                f.colleague(&[("clip.rename", json!({"id":item,"name":"Unrelated source name"}))]);
             }
             let params = match command {
-                "transcript.set" => json!({"item":item,"transcript":words("assigned")}),
+                "transcript.set" => json!({"id":item,"transcript":words("assigned")}),
                 "transcript.delete" => json!({"items":[item]}),
-                "transcript.renameSpeaker" => json!({"item":item,"speaker":0,"name":"Assigned"}),
+                "transcript.renameSpeaker" => json!({"id":item,"speaker":0,"name":"Assigned"}),
                 "transcript.select" | "transcript.lift" | "transcript.extract" => json!({"from":0}),
                 _ => json!({}),
             };

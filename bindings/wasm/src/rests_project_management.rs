@@ -14,7 +14,7 @@ fn targets(session: &Session, params: &Value, answer: &mut Under) -> Vec<ItemId>
     if let Some(ids) = params.get("items").and_then(Value::as_array) {
         return ids.iter().filter_map(Value::as_u64).map(ItemId).filter(|id| session.project.items.contains_key(id)).collect();
     }
-    if let Some(id) = commands::item_p(params, "item") {
+    if let Some(id) = commands::item_p(params, "id") {
         return vec![id];
     }
     if !session.state.project_selection.is_empty() {

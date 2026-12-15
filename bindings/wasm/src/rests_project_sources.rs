@@ -57,7 +57,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         .source_item
         .filter(|id| session.project.resolve_media(*id).is_some())
         .or_else(|| session.state.project_selection.iter().copied().find(|id| session.project.resolve_media(*id).is_some()));
-    let item = commands::item_p(params, "item");
+    let item = commands::item_p(params, "id");
     let clip =
         commands::clip_p(params, "clip").or_else(|| if item.is_none() && source.is_none() { session.state.selection.first().copied() } else { None });
     if let Some(id) = clip {

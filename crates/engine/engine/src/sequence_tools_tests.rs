@@ -99,7 +99,7 @@ fn reverse_match_frame_finds_the_source_frame() {
     place(&mut s, bars, "V1", 0, 0, 48); // media 0–48
     place(&mut s, bars, "V1", 96, 72, 48); // media 72–120 at 96
     assert!(s.execute("sequence.reverseMatchFrame", json!({})).is_err(), "needs a source clip");
-    s.execute("source.open", json!({"item": bars})).unwrap();
+    s.execute("source.open", json!({"id": bars})).unwrap();
     s.execute("source.setPlayhead", json!({"frame": 84})).unwrap();
     let r = s.execute("sequence.reverseMatchFrame", json!({})).unwrap();
     assert_eq!(s.playhead(), f(&s, 108), "{r}");
@@ -355,9 +355,9 @@ fn split_points_on_the_sequence() {
 #[test]
 fn source_split_points_make_l_and_j_cuts() {
     let (mut s, bars) = fresh();
-    s.execute("source.open", json!({"item": bars})).unwrap();
+    s.execute("source.open", json!({"id": bars})).unwrap();
     let r = s.sequence_rate();
-    s.execute("project.setMarks", json!({"item": bars, "markIn": r.tick_of(48).0, "markOut": r.tick_of(95).0})).unwrap();
+    s.execute("project.setMarks", json!({"id": bars, "markIn": r.tick_of(48).0, "markOut": r.tick_of(95).0})).unwrap();
     // J-cut: audio starts 12 frames before the picture
     s.execute("marker.markSplitAudioIn", json!({"target": "source", "time": r.tick_of(36).0})).unwrap();
     assert_eq!(s.project.item(ItemId(bars)).unwrap().split.audio_in, Some(r.tick_of(36)));
@@ -397,7 +397,7 @@ fn range_and_chapter_markers() {
     assert_eq!((m.kind, m.name.as_str(), m.start), (MarkerKind::Chapter, "Chapter 1", f(&s, 100)));
     // colour filter + Show All Marker Colors
     assert!(!s.is_enabled("marker.showAllMarkerColors"));
-    s.execute("marker.filterColors", json!({"color": "rose", "visible": false})).unwrap();
+    s.execute("marker.filterColors", json!({"color": "rose", "hidden": true})).unwrap();
     assert_eq!(s.state.hidden_marker_colors, vec![Label::Rose]);
     s.execute("marker.showAllMarkerColors", json!({})).unwrap();
     assert!(s.state.hidden_marker_colors.is_empty());
@@ -429,9 +429,9 @@ fn ripple_sequence_markers_follow_ripple_edits() {
     s.execute("edit.undo", json!({})).unwrap();
     // insert from the source pushes later markers right
     let item = s.active_sequence().unwrap().video_tracks[0].items[0].item;
-    s.execute("source.open", json!({"item": item.0})).unwrap();
+    s.execute("source.open", json!({"id": item.0})).unwrap();
     let r = s.sequence_rate();
-    s.execute("project.setMarks", json!({"item": item.0, "markIn": r.tick_of(0).0, "markOut": r.tick_of(11).0})).unwrap();
+    s.execute("project.setMarks", json!({"id": item.0, "markIn": r.tick_of(0).0, "markOut": r.tick_of(11).0})).unwrap();
     s.execute("marker.clearInOut", json!({})).unwrap();
     s.execute("playhead.set", json!({"frame": 100})).unwrap();
     s.execute("source.insert", json!({})).unwrap();

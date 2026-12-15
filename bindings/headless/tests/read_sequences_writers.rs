@@ -142,7 +142,7 @@ fn multicam() -> (Fixture, u64, u64, u64) {
     let media = doc.execute("item.newColorMatte", json!({"name":"Camera","duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":media,"track":"V1","time":{"seconds": 0}})).unwrap();
     doc.execute("timeline.place", json!({"item":media,"track":"V2","time":{"seconds": 0}})).unwrap();
-    doc.execute("sequence.open", json!({"item":sequence})).unwrap();
+    doc.execute("sequence.open", json!({"id":sequence})).unwrap();
     let clip = doc.execute("timeline.place", json!({"item":source,"track":"V2","time":{"seconds": 0},"duration":2*SECOND})).unwrap()["clips"][0]
         .as_u64()
         .unwrap();
@@ -190,7 +190,7 @@ fn simplified_sequence_has_independent_object_identities() {
     let copy_clips = v1(&copy);
     assert!(copy_clips.iter().all(|clip| !original_clips.contains(clip)), "copied clips must receive fresh stable identities");
     doc.execute("clip.rename", json!({"clip":copy_clips[0],"name":"Copy only"})).unwrap();
-    doc.execute("sequence.open", json!({"item":original})).unwrap();
+    doc.execute("sequence.open", json!({"id":original})).unwrap();
     assert_eq!(doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["name"], before["video"][0]["items"][0]["name"]);
 }
 
@@ -199,12 +199,12 @@ async fn source_marker_edit_by_target_is_refused_for_an_agent() {
     for related in [true, false] {
         let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
         let source = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].as_u64().unwrap();
-        doc.execute("source.open", json!({"item":source})).unwrap();
+        doc.execute("source.open", json!({"id":source})).unwrap();
         let marker = doc.execute("marker.add", json!({"target":"source","time":0,"name":"Old"})).unwrap()["marker"].as_u64().unwrap();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
         f.kits
-            .execute(kition_kits::Caller::User, view.kit_id, &view.document_id, "source.open", json!({"item":source}).as_object().unwrap().clone())
+            .execute(kition_kits::Caller::User, view.kit_id, &view.document_id, "source.open", json!({"id":source}).as_object().unwrap().clone())
             .await
             .unwrap();
         let (_, basis) = f.inspect().await;

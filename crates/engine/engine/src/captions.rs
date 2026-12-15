@@ -285,7 +285,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Add New Caption Track…",
             &["Sequence", "Captions"],
             Some("Cmd+Alt+A"),
-            r#"{"format":"Subtitle|CEA-608|CEA-708|Teletext","name":str?,"language":str?}"#,
+            r#"{"format":"subtitle|cea608|cea708|teletext","name":str?,"language":str?}"#,
             has_seq,
             |s, p| {
                 let format = str_p(p, "format").and_then(CaptionFormat::from_name).unwrap_or_default();

@@ -619,7 +619,7 @@ fn snap(v: f32, grid: f32) -> f32 {
 pub fn items_p(s: &Session, p: &Value) -> Vec<ItemId> {
     match p.get("items").and_then(Value::as_array) {
         Some(a) => a.iter().filter_map(|v| v.as_u64().map(ItemId)).collect(),
-        None => item_p(p, "item").map(|i| vec![i]).unwrap_or_else(|| s.state.project_selection.clone()),
+        None => item_p(p, "id").map(|i| vec![i]).unwrap_or_else(|| s.state.project_selection.clone()),
     }
 }
 
@@ -633,7 +633,7 @@ fn layout_json(s: &Session, bin: Option<BinId>, width: f32) -> Value {
     json!({"bin": bin.map(|b| b.0), "cards": cards})
 }
 
-/// `project.freeform.move {items?|item?, x, y}` (the first card goes to x, y; the others keep
+/// `project.freeform.move {items?, x, y}` (the first card goes to x, y; the others keep
 /// their offsets from it) or `{positions: {"<id>": [x, y]}}`.
 fn freeform_move(s: &mut Session, p: &Value) -> Result<Value> {
     let opts = s.prefs.project_panel.freeform.clone();

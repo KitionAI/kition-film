@@ -232,7 +232,8 @@ pub struct Pin {
     pub top: bool,
     pub right: bool,
     pub bottom: bool,
-    /// Distances `[left, top, right, bottom]`.
+    /// Distances `[left, top, right, bottom]`, stored as an object with those members.
+    #[serde(with = "crate::stored::edges")]
     pub offsets: [f64; 4],
 }
 

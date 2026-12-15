@@ -82,7 +82,7 @@ fn fixture() -> (FilmDocument, Vec<u64>, Vec<u64>) {
         doc.execute("item.newOfflineFile", json!({"name":"Video","duration":{"seconds": 2},"audio":false})).unwrap()["item"].as_u64().unwrap();
     let audio =
         doc.execute("item.newOfflineFile", json!({"name":"Audio","duration":{"seconds": 2},"video":false})).unwrap()["item"].as_u64().unwrap();
-    let subclip = doc.execute("clip.makeSubclip", json!({"item":video,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
+    let subclip = doc.execute("clip.makeSubclip", json!({"id":video,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let mut clips = Vec::new();
     for (item, track) in [(video, "V1"), (audio, "A1")] {
         clips.extend(

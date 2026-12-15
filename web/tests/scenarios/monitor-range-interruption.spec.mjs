@@ -6,10 +6,10 @@ for (const monitor of ['program', 'source']) {
       test(`F85 ${monitor} ${edge} range drag is cancelled on ${interruption} interruption and recovers through history/reopen`, async ({ film, page }) => {
         await film.open()
         const source = clips(await film.sequence())[0].item
-        await film.command('source.open', { item: source })
+        await film.command('source.open', { id: source })
         const item = monitor === 'source' ? source : (await film.sequence()).id
         const initial = { markIn: TICKS / 4, markOut: 30 * TICKS / 24 }
-        await film.command('project.setMarks', { item, ...initial })
+        await film.command('project.setMarks', { id: item, ...initial })
         const marks = async () => {
           if (monitor === 'source') {
             const view = await film.command('source.inspect')
@@ -74,7 +74,7 @@ for (const monitor of ['program', 'source']) {
         await film.redo()
         await expect.poll(marks).toEqual(changed)
         await film.saveReopen()
-        if (monitor === 'source') await film.command('source.open', { item: source })
+        if (monitor === 'source') await film.command('source.open', { id: source })
         expect(await marks()).toEqual(changed)
         expect(editState(await film.sequence())).toEqual(content)
       })

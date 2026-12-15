@@ -217,7 +217,7 @@ fn grouping_a_clip_sets_its_group_and_ungrouping_clears_it() {
     let mut doc = project(1);
     let sequence = sequence_id(&doc);
     doc.execute("sequence.new", json!({"name": "Other"})).unwrap();
-    doc.execute("sequence.open", json!({"item": sequence})).unwrap();
+    doc.execute("sequence.open", json!({"id": sequence})).unwrap();
     let clip = v1(&doc)[0];
     let group = |doc: &FilmDocument| saved(doc).sequence(ItemId(sequence)).unwrap().find_item(ClipId(clip)).unwrap().1.group;
     doc.execute("timeline.select", json!({"clips": [clip]})).unwrap();
@@ -354,9 +354,9 @@ fn an_expanded_nest_placement_rests_on_the_clips_it_copies() {
         let clips = v1(&doc);
         doc.execute("timeline.select", json!({"clips": [clips[1]]})).unwrap();
         let inner = doc.execute("clip.nest", json!({"name": "Inner"})).unwrap()["sequence"].clone();
-        doc.execute("sequence.open", json!({"item": inner})).unwrap();
+        doc.execute("sequence.open", json!({"id": inner})).unwrap();
         let inside = v1(&doc)[0];
-        doc.execute("sequence.open", json!({"item": outer})).unwrap();
+        doc.execute("sequence.open", json!({"id": outer})).unwrap();
         doc.execute("sequence.nestSequences", json!({"on": !expand})).unwrap();
         let under = doc.under("timeline.place", &json!({"item": inner, "track": "V2", "time": 6 * SECOND})).unwrap().unwrap();
         // The copy is of the nested sequence's content (its clip `inside` among it): the inner

@@ -405,9 +405,12 @@ The value shapes the schema defines once and names by `type` (KitModel M31):
 
 ### `AspectRatio`
 
-A pixel aspect ratio `[num, den]`.
+A pixel aspect ratio, `num / den`: a pixel's width over its height (`{"num": 1, "den": 1}` for square pixels).
 
-Value: [integer, integer].
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `num` | integer (≥ 0) |  | required |  |
+| `den` | integer (≥ 0) |  | required |  |
 
 ### `AudioMixing`
 
@@ -625,15 +628,6 @@ A search bin’s query.
 | `op` | one of `contains`, `matches`, `beginsWith`, `endsWith`, `doesNotContain` |  | required |  |
 | `text` | string |  | required |  |
 
-### `FrameRate`
-
-A frame rate as an exact fraction, `num / den` frames per second (`{"num": 24000, "den": 1001}`).
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `num` | integer |  | required |  |
-| `den` | integer |  | required |  |
-
 ### `Generator`
 
 A synthetic source.
@@ -677,7 +671,7 @@ How the footage is interpreted (Interpret Footage).
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `frameRate` | [`FrameRate`](#framerate) |  |  | The frame rate assumed instead of the file’s. |
+| `frameRate` | [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) |  |  | The frame rate assumed instead of the file’s. |
 | `par` | [`AspectRatio`](#aspectratio) |  |  | The pixel aspect ratio assumed instead of the file’s. |
 | `ignoreAlpha` | boolean |  | required |  |
 | `invertAlpha` | boolean |  | required |  |
@@ -719,9 +713,9 @@ What an item holds beside its kind, name and markers; its members follow `Item.k
 Told apart by the one member it holds:
 
 - `media`: `media`: [`MediaClip`](#mediaclip)
-- `range`: `parent`: string (optional); `range`: [`TimeRange`](#timerange); `restrictTrims`: boolean
-- `duration`: `width`: integer (≥ 0); `height`: integer (≥ 0); `rate`: [`FrameRate`](#framerate); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
-- none of them: `width`: integer (≥ 0) (optional); `height`: integer (≥ 0) (optional); `rate`: [`FrameRate`](#framerate) (optional)
+- `range`: `parent`: string (optional); `range`: [`kdm.TimeRange`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtimerange); `restrictTrims`: boolean
+- `duration`: `width`: integer (≥ 0); `height`: integer (≥ 0); `rate`: [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate); `duration`: [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
+- none of them: `width`: integer (≥ 0) (optional); `height`: integer (≥ 0) (optional); `rate`: [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) (optional)
 
 ### `Keyframe`
 
@@ -761,7 +755,7 @@ What a graphic layer holds beside its parameters: its stable id, its text’s st
 | `top` | boolean |  | required |  |
 | `right` | boolean |  | required |  |
 | `bottom` | boolean |  | required |  |
-| `offsets` | [number, number, number, number] |  | required | Distances `[left, top, right, bottom]` in pixels. |
+| `offsets` | object: `left`, `top`, `right`, `bottom` |  | required | The distance of each pinned edge from its target's edge, in pixels. |
 
 ### `Mask`
 
@@ -903,8 +897,8 @@ The project’s settings (Project Settings).
 | `defaultTransitionDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | Put on the nearest frame of the sequence it is used in, at least one frame. |
 | `defaultAudioTransitionDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 | `ingest` | object: `enabled`, `action`, `destination`, `preset` |  | required | Ingest settings. |
-| `titleSafe` | [number, number] |  | required | The title-safe margin, in percent of the frame, horizontal and vertical. |
-| `actionSafe` | [number, number] |  | required | The action-safe margin, in percent of the frame, horizontal and vertical. |
+| `titleSafe` | object: `horizontal`, `vertical` |  | required | The title-safe margin, in percent of the frame, horizontal and vertical. |
+| `actionSafe` | object: `horizontal`, `vertical` |  | required | The action-safe margin, in percent of the frame, horizontal and vertical. |
 | `captureFormat` | one of `dv`, `hdv` |  | required | The capture format (informational: there is no tape capture). |
 | `scratch` | object: `captured`, `videoPreviews`, `audioPreviews`, `autoSave` |  | required | Scratch disks: each a folder path, left out for the folder of the project. |
 
@@ -916,6 +910,20 @@ The project’s settings (Project Settings).
 | `action` | one of `copy`, `transcode`, `createProxies`, `copyAndCreateProxies` |  | required |  |
 | `destination` | string |  |  | A folder path. |
 | `preset` | string |  | required | The name of the preset used to transcode or make proxies. |
+
+`ProjectSettings.titleSafe` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `horizontal` | number |  | required | Horizontal percent. |
+| `vertical` | number |  | required | Vertical percent. |
+
+`ProjectSettings.actionSafe` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `horizontal` | number |  | required | Horizontal percent. |
+| `vertical` | number |  | required | Vertical percent. |
 
 `ProjectSettings.scratch` members:
 
@@ -949,7 +957,7 @@ A sequence’s settings and every other sequence value without a field of its ow
 | `settings` | [`SequenceSettings`](#sequencesettings) |  | required |  |
 | `markIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
 | `markOut` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
-| `workArea` | [`TimeRange`](#timerange) |  |  |  |
+| `workArea` | [`kdm.TimeRange`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtimerange) |  |  |  |
 | `startTimecode` | integer |  | required | The timecode of the sequence’s first frame, in frames. |
 | `split` | [`SplitMarks`](#splitmarks) |  | required |  |
 | `multicam` | object: `cameras`, `audio`, `sync` |  |  | A multi-camera source sequence: its camera angles. |
@@ -979,7 +987,7 @@ A sequence’s video and audio settings.
 | --- | --- | --- | --- | --- |
 | `width` | integer (≥ 0) | pixels | required | The frame width. |
 | `height` | integer (≥ 0) | pixels | required | The frame height. |
-| `frameRate` | [`FrameRate`](#framerate) |  | required |  |
+| `frameRate` | [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) |  | required |  |
 | `par` | [`AspectRatio`](#aspectratio) |  | required |  |
 | `sampleRate` | integer (≥ 0) |  | required | Hertz. |
 | `dropFrame` | boolean |  | required | Drop-frame timecode. |
@@ -1024,15 +1032,6 @@ One editable control of a motion graphics template, bound to a layer’s paramet
 | `param` | string |  | required | The parameter’s id. |
 | `min` | number |  |  | A slider’s lowest value, in the parameter’s unit. |
 | `max` | number |  |  | A slider’s highest value, in the parameter’s unit. |
-
-### `TimeRange`
-
-A range of time: where it starts and how long it lasts.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `start` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
-| `duration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 
 ### `TrackProps`
 
@@ -1079,7 +1078,7 @@ What a media file’s video stream is, as read when it was imported.
 | --- | --- | --- | --- | --- |
 | `width` | integer (≥ 0) | pixels | required | Pixels. |
 | `height` | integer (≥ 0) | pixels | required | Pixels. |
-| `frameRate` | [`FrameRate`](#framerate) |  | required |  |
+| `frameRate` | [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate) |  | required |  |
 | `par` | [`AspectRatio`](#aspectratio) |  | required |  |
 | `codec` | string |  | required | The codec’s name, as the file names it. |
 | `pixelFormat` | string |  | required | The pixel format’s name, as the decoder names it. |
@@ -1124,8 +1123,10 @@ The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
+- [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 - [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
+- [`kdm.TimeRange`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtimerange)
 
 ## Not yet described
 
@@ -1151,7 +1152,7 @@ what it stores, its ids aside):
       "name": "Minimal",
       "projectId": "project",
       "settings": {
-        "actionSafe": [10, 10],
+        "actionSafe": {"horizontal": 10, "vertical": 10},
         "audioDisplaySamples": true,
         "captureFormat": "dv",
         "defaultAudioTransitionDuration": 254016000000,
@@ -1160,7 +1161,7 @@ what it stores, its ids aside):
         "ingest": {"action": "createProxies", "enabled": false, "preset": ""},
         "renderer": "gpu",
         "scratch": {},
-        "titleSafe": [20, 20],
+        "titleSafe": {"horizontal": 20, "vertical": 20},
         "videoDisplay": "timecode"
       }
     },

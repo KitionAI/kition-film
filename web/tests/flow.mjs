@@ -662,7 +662,7 @@ try {
     const find = (node) => (node?.name?.includes('bars') && node.item != null ? node.item : (node?.children ?? []).map(find).find((id) => id != null))
     return find((await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.project?.root)
   })
-  await personRun([{ command: 'source.open', params: { item: bars } }])
+  await personRun([{ command: 'source.open', params: { id: bars } }])
   await kit.getByTestId('film-source').waitFor({ timeout: 10000 })
   // The Source monitor's timecode (`film.ts` `timecode`) at the bars clip's 24 fps.
   const sourceTimecode = (at) => {
@@ -1328,7 +1328,7 @@ try {
     const marked = await until(async () => (await revision()) > marksFrom && (await itemIn()) != null && (await itemIn()) > 0, 40)
     step('Hover Scrub across a card, then I sets that item\'s In at the hovered time, not the sequence\'s', scrubShown && marked && ((await details()).sequence.markIn ?? null) === sequenceIn, JSON.stringify({ scrubShown, marked, in: await itemIn(), sequenceIn, sequenceInNow: (await details()).sequence.markIn ?? null }))
     await page.mouse.move(5, 5)
-    await personRun([{ command: 'project.setMarks', params: { item: scrubbed, markIn: null, markOut: null } }])
+    await personRun([{ command: 'project.setMarks', params: { id: scrubbed, markIn: null, markOut: null } }])
     // The fold state (UI state outside the panel) survives a revision and the panel being hidden
     // and shown again; a search opens every bin and keeps only matching names.
     await kit.getByTestId('film-project-view-list').click()
@@ -2962,9 +2962,9 @@ try {
       })
       step("Interpret Footage… (from the Project item menu) previews bars.mp4 in S-Log3 on the Program monitor (the centre pixel changes) and its row as changed, and Cancel leaves the document as it was", interpretCancel.ok, JSON.stringify({ ...interpretCancel, interpreted }))
       const interpretOk = await previewThenOk({ open: interpretOpen, change: toLog })
-      const override = (await person([{ command: 'media.colorInfo', params: { item: media.item } }])).completed[0].result?.override ?? null
+      const override = (await person([{ command: 'media.colorInfo', params: { id: media.item } }])).completed[0].result?.override ?? null
       await edited(undoKey)
-      const overrideBack = (await person([{ command: 'media.colorInfo', params: { item: media.item } }])).completed[0].result?.override ?? null
+      const overrideBack = (await person([{ command: 'media.colorInfo', params: { id: media.item } }])).completed[0].result?.override ?? null
       step('Interpret Footage… OK overrides the colour space in one history step, and one undo restores it', interpretOk.ok && override === 'slog3-sgamut3cine' && overrideBack == null, JSON.stringify({ ...interpretOk, override, overrideBack }))
       // Interpret Footage opened with no place kept keeps off the Project panel it previews in and
       // off the Program monitor's Preview badge.
@@ -3121,7 +3121,7 @@ try {
       // Make Subclip… from the Project item menu, with In and Out set on bars.mp4: a subclip row
       // whose icon is bars.mp4's picture (not black).
       const marks = { markIn: piece, markOut: piece * 2 }
-      await person([{ command: 'timeline.select', params: { clips: [] } }, { command: 'source.open', params: { item: media.item } }, { command: 'project.setMarks', params: { item: media.item, ...marks } }, { command: 'project.select', params: { items: [media.item] } }])
+      await person([{ command: 'timeline.select', params: { clips: [] } }, { command: 'source.open', params: { id: media.item } }, { command: 'project.setMarks', params: { id: media.item, ...marks } }, { command: 'project.select', params: { items: [media.item] } }])
       const subclipOpen = async () => {
         const card = row(media.item)
         await card.scrollIntoViewIfNeeded()
@@ -3196,7 +3196,7 @@ try {
         await undoneTo()
         await undoneTo(async () => named(await documentRoot(), 'Bars middle') == null)
       }
-      await person([{ command: 'project.setMarks', params: { item: media.item, markIn: null, markOut: null } }])
+      await person([{ command: 'project.setMarks', params: { id: media.item, markIn: null, markOut: null } }])
 
       // Modify ▸ Audio Channels… on bars.mp4 (a project item): Mono maps a clip per channel.
       await person([{ command: 'timeline.select', params: { clips: [] } }, { command: 'project.select', params: { items: [media.item] } }])
@@ -3495,7 +3495,7 @@ try {
 
       // Another sequence made active (its Timeline tab clicked) closes Sequence Settings, and nothing is applied.
       {
-        const other = (await person([{ command: 'sequence.new', params: { name: 'Other cut' } }, { command: 'sequence.open', params: { item: sequenceId } }])).completed[0].result?.sequence ?? null
+        const other = (await person([{ command: 'sequence.new', params: { name: 'Other cut' } }, { command: 'sequence.open', params: { id: sequenceId } }])).completed[0].result?.sequence ?? null
         await waitForEngine(page, (state) => state.details?.sequence?.id === sequenceId)
         const before = await documentNow()
         const serial = (await previewState()).serial
@@ -3518,7 +3518,7 @@ try {
         const switched = await waitForEngine(page, (state) => state.details?.sequence?.id === other, { orNull: true })
         await kitFrame().evaluate(() => Object.keys(localStorage).filter((key) => key.includes('dialogPlace')).forEach((key) => localStorage.removeItem(key)))
         const settings = (await details()).sequence?.settings
-        await person([{ command: 'sequence.open', params: { item: sequenceId } }])
+        await person([{ command: 'sequence.open', params: { id: sequenceId } }])
         const after = await documentNow()
         const back = (await waitForEngine(page, (state) => state.details?.sequence?.id === sequenceId))?.details?.sequence?.settings
         // The switch is a view change: the history is as before (the tab open is session state).
@@ -3598,7 +3598,7 @@ try {
         step('New Sequence… at 29.97 drop-frame makes "Cut DF" in two history steps (New Sequence, then its drop-frame setting), as previewed', twoOk.ok && dfMade != null && df.sequence?.settings?.dropFrame === true, JSON.stringify({ ...twoOk, made: dfMade?.item, dropFrame: df.sequence?.settings?.dropFrame }))
       }
       // Back on the sample's sequence (undo restores it; opening it again is not an edit).
-      if (!(await until(async () => (await details()).sequence?.id === sequenceId, 20))) await person([{ command: 'sequence.open', params: { item: sequenceId } }])
+      if (!(await until(async () => (await details()).sequence?.id === sequenceId, 20))) await person([{ command: 'sequence.open', params: { id: sequenceId } }])
       await waitForEngine(page, (state) => state.details?.sequence?.id === sequenceId)
 
       // Sequence ▸ Color Management…: with A interpreted as S-Log3, Auto Tone Map off changes its picture's centre pixel.
@@ -3760,7 +3760,7 @@ try {
       // Another sequence made active (its Timeline tab clicked) with Add Tracks open: it stays
       // open, as upstream's, and lists that sequence's tracks after its last ones.
       {
-        const made = (await person([{ command: 'sequence.new', params: { name: 'Two tracks', video: 1, audio: 2 } }, { command: 'sequence.open', params: { item: sequenceId } }])).completed[0].result?.sequence ?? null
+        const made = (await person([{ command: 'sequence.new', params: { name: 'Two tracks', video: 1, audio: 2 } }, { command: 'sequence.open', params: { id: sequenceId } }])).completed[0].result?.sequence ?? null
         await waitForEngine(page, (state) => state.details?.sequence?.id === sequenceId)
         await addOpen()
         const title = await settledBox(kit.locator('[data-testid="film-dialog"] h2'))
@@ -3779,7 +3779,7 @@ try {
         const shown = { open: await dialogShown(), audio: await options.allTextContents(), video: await kit.getByTestId('film-dialog-addTracks-video-placement').inputValue(), previewed: (await previewState()).open }
         await closeDialog()
         await kitFrame().evaluate(() => Object.keys(localStorage).filter((key) => key.includes('dialogPlace')).forEach((key) => localStorage.removeItem(key)))
-        await person([{ command: 'sequence.open', params: { item: sequenceId } }])
+        await person([{ command: 'sequence.open', params: { id: sequenceId } }])
         await waitForEngine(page, (state) => state.details?.sequence?.id === sequenceId)
         await edited(undoKey, async () => !itemsOf((await details()).project?.root).some((each) => each.item === made))
         step("Add Tracks… stays open when another sequence's Timeline tab is clicked, and lists that sequence's tracks after its last ones (upstream's dialog follows the active sequence)", made != null && switched != null && listed && shown.open === 1 && shown.previewed, JSON.stringify({ made, switched: switched != null, listed, ...shown }))
@@ -4237,7 +4237,7 @@ try {
       const longMatte = (await person([{ command: 'item.newColorMatte', params: { color: { rgb: '#203040' }, duration: { seconds: 300 } } }])).completed[0].result?.item ?? null
       await person([{ command: 'timeline.place', params: { item: longMatte, track: 'V1', time: (await details()).sequence?.duration ?? 0 } }])
       const analysed = (await details()).sequence.video.flatMap((track) => track.items ?? []).filter((clip) => clip.item === leader || clip.item === longMatte).map((clip) => clip.clip)
-      await person([{ command: 'timeline.select', params: { clips: analysed } }, { command: 'source.open', params: { item: leader } }, { command: 'playhead.set', params: { time: end } }])
+      await person([{ command: 'timeline.select', params: { clips: analysed } }, { command: 'source.open', params: { id: leader } }, { command: 'playhead.set', params: { time: end } }])
       await kit.getByTestId('film-source').waitFor({ timeout: 10000 })
       const jobsBefore = await documentJobs()
       /** Records, each animation frame in the page, the preview's progress and whether the strip draws its bar. */
@@ -4525,7 +4525,7 @@ try {
         return node?.name === 'bars.mp4' && node.item != null ? node.item : (node?.children ?? []).map(find).find((id) => id != null)
       })((await details()).project?.root)
       /** The document's own view of bars: its media status, and its row's offline badge in the Project panel. */
-      const statusNow = async () => (await person([{ command: 'media.status', params: { item: bars } }])).completed[0].result?.[0]?.status ?? null
+      const statusNow = async () => (await person([{ command: 'media.status', params: { id: bars } }])).completed[0].result?.[0]?.status ?? null
       const row = kit.getByTestId(`film-project-item-${bars}`)
       const badge = row.locator('[data-kit-ui-id="control:project.item.offline"]')
       /** The document's thumbnail of bars as the Project panel draws it (its canvas's pixels), or null when none is drawn. */
@@ -4720,7 +4720,7 @@ try {
         const sequenceItem = (function find(node) {
           return node?.kind === 'sequence' && node.item != null ? node.item : (node?.children ?? []).map(find).find((id) => id != null)
         })((await details()).project?.root)
-        const proxyNow = async () => (await person([{ command: 'media.status', params: { item: bars } }])).completed[0].result?.[0]?.proxy?.path ?? null
+        const proxyNow = async () => (await person([{ command: 'media.status', params: { id: bars } }])).completed[0].result?.[0]?.proxy?.path ?? null
         const fromItemMenu = async (testId) => {
           await person([{ command: 'project.select', params: { items: sequenceItem != null ? [sequenceItem] : [] } }])
           await row.click({ button: 'right' })

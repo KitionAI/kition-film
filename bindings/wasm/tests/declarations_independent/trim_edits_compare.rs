@@ -141,7 +141,7 @@ fn selected_trim_edits_compare_all_wrappers_kinds_edges_links_marker_modes_and_m
         let source = match source_kind {
             "synthetic" => doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone(),
             "restricted" | "open" => doc
-                .execute("clip.makeSubclip", json!({"item":finite,"start":0,"end":1_016_064_000_000i64,"restrictTrims":source_kind=="restricted"}))
+                .execute("clip.makeSubclip", json!({"id":finite,"start":0,"end":1_016_064_000_000i64,"restrictTrims":source_kind=="restricted"}))
                 .unwrap()["item"]
                 .clone(),
             "adjustment" => doc.execute("item.newAdjustmentLayer", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone(),

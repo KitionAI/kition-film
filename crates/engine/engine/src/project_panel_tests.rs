@@ -42,7 +42,7 @@ fn n35_subclip_project_rows_report_their_actual_parent_streams_and_metadata() {
         ItemId(s.execute("item.newColorMatte", json!({"width": 64, "height": 36, "duration": {"seconds": 2}})).unwrap()["item"].as_u64().unwrap());
     for (parent, has_video, has_audio) in [(audio, false, true), (av, true, true), (video, true, false)] {
         let item =
-            s.execute("clip.makeSubclip", json!({"item": parent.0, "start": TICKS_PER_SECOND / 2, "end": TICKS_PER_SECOND})).unwrap()["item"].clone();
+            s.execute("clip.makeSubclip", json!({"id": parent.0, "start": TICKS_PER_SECOND / 2, "end": TICKS_PER_SECOND})).unwrap()["item"].clone();
         let rows = s.execute("project.items", json!({"recursive": true})).unwrap();
         let row = rows["rows"].as_array().unwrap().iter().find(|row| row["item"] == item).unwrap();
         let original = rows["rows"].as_array().unwrap().iter().find(|row| row["item"] == parent.0).unwrap();
@@ -52,7 +52,7 @@ fn n35_subclip_project_rows_report_their_actual_parent_streams_and_metadata() {
         assert_eq!(row["info"]["videoInfo"], original["info"]["videoInfo"]);
         assert_eq!(row["info"]["frameRate"], original["info"]["frameRate"]);
         assert_eq!(row["frame"], original["frame"]);
-        s.execute("source.open", json!({"item": item})).unwrap();
+        s.execute("source.open", json!({"id": item})).unwrap();
         let source = s.execute("source.inspect", json!({})).unwrap();
         assert_eq!((source["hasVideo"].clone(), source["hasAudio"].clone()), (json!(has_video), json!(has_audio)));
     }
@@ -87,7 +87,7 @@ fn view_settings_are_preferences() {
 fn metadata_display_chooses_and_orders_columns() {
     let mut s = demo();
     let ids = media(&s);
-    s.execute("metadata.set", json!({"item": ids[0].0, "field": "Mood", "value": "calm"})).unwrap();
+    s.execute("metadata.set", json!({"id": ids[0].0, "field": "Mood", "value": "calm"})).unwrap();
     let l = s.execute("project.columns.list", json!({})).unwrap();
     let avail: Vec<&str> = l["available"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
     for c in ["name", "label", "mediaDuration", "videoUsage", "Mood"] {
@@ -233,7 +233,7 @@ fn freeform_positions_are_undoable_and_saved_with_the_project() {
     let p2: kition_film_project::Project = serde_json::from_str(&text).unwrap();
     assert_eq!(p2.item(ids[0]).unwrap().metadata.get(FREEFORM_POS), s.project.item(ids[0]).unwrap().metadata.get(FREEFORM_POS));
     // the Metadata panel doesn't list the bookkeeping keys
-    let m = s.execute("metadata.get", json!({"item": ids[0].0})).unwrap();
+    let m = s.execute("metadata.get", json!({"id": ids[0].0})).unwrap();
     assert!(!m["fields"].as_array().unwrap().iter().any(|f| f["name"] == FREEFORM_POS));
     // Reset to Grid
     s.execute("project.freeform.reset", json!({"bin": bin})).unwrap();
@@ -341,7 +341,7 @@ fn items_carry_what_the_icon_view_and_preview_area_draw() {
     let ids = media(&s);
     let bin = bin_of(&s, ids[0]);
     // every row says what the card draws: kind, duration, streams, marks, poster frame, the Preview Area's lines
-    s.execute("project.setMarks", json!({"item": ids[0].0, "markIn": 0, "markOut": TICKS_PER_SECOND})).unwrap();
+    s.execute("project.setMarks", json!({"id": ids[0].0, "markIn": 0, "markOut": TICKS_PER_SECOND})).unwrap();
     let rows = s.execute("project.items", json!({"bin": bin})).unwrap();
     let row = rows["rows"].as_array().unwrap().iter().find(|r| r["item"] == json!(ids[0].0)).unwrap().clone();
     let it = s.project.item(ids[0]).unwrap();
@@ -403,9 +403,9 @@ fn the_offline_badge_names_missing_media_as_upstream() {
     s.media.set_offline(ids[2], kition_film_render::offline::OfflineReason::Unreadable, "x.mov", "bad data");
     assert_eq!(row(&mut s, ids[2])["offlineText"], "Unreadable");
     // a subclip shows its parent's state
-    s.execute("source.open", json!({"item": ids[0].0})).unwrap();
+    s.execute("source.open", json!({"id": ids[0].0})).unwrap();
     let frame = s.project.item(ids[0]).unwrap().frame_rate().frame_duration().0;
-    s.execute("project.setMarks", json!({"item": ids[0].0, "markIn": 0, "markOut": frame * 4})).unwrap();
+    s.execute("project.setMarks", json!({"id": ids[0].0, "markIn": 0, "markOut": frame * 4})).unwrap();
     let sub = ItemId(s.execute("clip.makeSubclip", json!({})).unwrap()["item"].as_u64().unwrap());
     let rows = s.execute("project.items", json!({"order": "icon"})).unwrap();
     let sub_row = rows["rows"].as_array().unwrap().iter().find(|r| r["item"] == json!(sub.0)).unwrap().clone();
@@ -468,9 +468,9 @@ fn a_media_row_stamp_follows_its_file_offline_state_and_proxy() {
     s.media.set_use_proxies(false);
     assert_eq!(row(&mut s, ids[0]), attached.0);
     // a subclip follows its parent; a sequence keeps its own stamp
-    s.execute("source.open", json!({"item": ids[0].0})).unwrap();
+    s.execute("source.open", json!({"id": ids[0].0})).unwrap();
     let frame = s.project.item(ids[0]).unwrap().frame_rate().frame_duration().0;
-    s.execute("project.setMarks", json!({"item": ids[0].0, "markIn": 0, "markOut": frame * 4})).unwrap();
+    s.execute("project.setMarks", json!({"id": ids[0].0, "markIn": 0, "markOut": frame * 4})).unwrap();
     let sub = ItemId(s.execute("clip.makeSubclip", json!({})).unwrap()["item"].as_u64().unwrap());
     let parent = (row(&mut s, ids[0]), inspected(&s, ids[0]));
     assert_eq!((row(&mut s, sub), inspected(&s, sub)), parent);
@@ -507,7 +507,7 @@ fn a_sequence_row_stamp_follows_its_own_content_only() {
     let outer = s.state.active_sequence.unwrap();
     s.execute("timeline.place", json!({"item": seq.0, "track": "V1", "time": {"seconds": 0.0}})).unwrap();
     let nesting = stamp(&mut s, outer);
-    s.execute("sequence.open", json!({"item": seq.0})).ok();
+    s.execute("sequence.open", json!({"id": seq.0})).ok();
     s.state.active_sequence = Some(seq);
     s.execute("timeline.place", json!({"item": m.0, "track": "V1", "time": {"seconds": 30.0}})).unwrap();
     assert_ne!(stamp(&mut s, outer), nesting, "the nested sequence changed");
@@ -567,14 +567,14 @@ fn n39_project_rows_expose_the_absolute_media_range_for_subclip_thumbnails() {
     s.execute("file.newProject", json!({})).unwrap();
     s.execute("sequence.new", json!({"fps": 24, "width": 64, "height": 36})).unwrap();
     let parent = s.execute("item.newColorMatte", json!({"duration": {"seconds": 1}})).unwrap()["item"].clone();
-    let item = s.execute("clip.makeSubclip", json!({"item": parent, "startFrame": 13, "endFrame": 17})).unwrap()["item"].clone();
+    let item = s.execute("clip.makeSubclip", json!({"id": parent, "startFrame": 13, "endFrame": 17})).unwrap()["item"].clone();
     let row = |s: &mut Session, id: &Value| {
         s.execute("project.items", json!({})).unwrap()["rows"].as_array().unwrap().iter().find(|row| row["item"] == *id).unwrap().clone()
     };
     assert_eq!(row(&mut s, &parent)["start"], 0);
     assert_eq!(row(&mut s, &item)["start"], 13 * TICKS_PER_SECOND / 24);
     assert_eq!(row(&mut s, &item)["duration"], 4 * TICKS_PER_SECOND / 24);
-    s.execute("clip.editSubclip", json!({"item": item, "startFrame": 17, "endFrame": 21})).unwrap();
+    s.execute("clip.editSubclip", json!({"id": item, "startFrame": 17, "endFrame": 21})).unwrap();
     assert_eq!(row(&mut s, &item)["start"], 17 * TICKS_PER_SECOND / 24);
     s.undo();
     assert_eq!(row(&mut s, &item)["start"], 13 * TICKS_PER_SECOND / 24);

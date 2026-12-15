@@ -45,7 +45,7 @@ fn history_fixture(edits: usize) -> (Session, Value) {
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24})).unwrap();
     let matte = s.execute("item.newColorMatte", json!({"duration": {"seconds": 0.5}})).unwrap()["item"].clone();
     for n in 0..edits {
-        s.execute("clip.rename", json!({"item": matte, "name": format!("Take {n}")})).unwrap();
+        s.execute("clip.rename", json!({"id": matte, "name": format!("Take {n}")})).unwrap();
     }
     (s, matte)
 }
@@ -95,7 +95,7 @@ fn n48_invalid_template_properties_restore_content_context_and_redo() {
             } else {
                 Some(clip_of(&s.execute("graphics.template.apply", json!({"template": "builtin:title-centered"})).unwrap()))
             };
-            s.execute("clip.rename", json!({"item": matte, "name": "Redo survives"})).unwrap();
+            s.execute("clip.rename", json!({"id": matte, "name": "Redo survives"})).unwrap();
             s.execute("edit.undo", json!({})).unwrap();
             let before = refusal_snapshot(&s);
             let command = if apply { "graphics.template.apply" } else { "graphics.template.set" };
@@ -139,7 +139,7 @@ fn n50_locked_caption_upgrade_refuses_without_leaving_graphics_or_losing_redo() 
         s.execute("caption.add", json!({"text": "Locked caption", "time": {"seconds": 0}, "duration": {"seconds": 1}})).unwrap();
         let caption = s.active_sequence().unwrap().caption_tracks[0].captions[0].id;
         s.execute("caption.setTrack", json!({"track": "C1", "locked": true})).unwrap();
-        s.execute("clip.rename", json!({"item": matte, "name": "Redo survives"})).unwrap();
+        s.execute("clip.rename", json!({"id": matte, "name": "Redo survives"})).unwrap();
         s.execute("edit.undo", json!({})).unwrap();
         let before = refusal_snapshot(&s);
         assert!(s.execute("graphics.upgradeCaption", json!({"captions": [caption.0]})).is_err());

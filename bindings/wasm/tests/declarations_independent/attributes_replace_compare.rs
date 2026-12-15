@@ -116,7 +116,7 @@ fn attributes_and_replacements_compare_links_stream_eligibility_source_routes_an
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let parent = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
-    let sub = doc.execute("clip.makeSubclip", json!({"item":parent,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
+    let sub = doc.execute("clip.makeSubclip", json!({"id":parent,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let silent = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     let clips: Vec<_> = doc.execute("timeline.place", json!({"item":parent,"track":"V1","time":0})).unwrap()["clips"]
         .as_array()
@@ -132,7 +132,7 @@ fn attributes_and_replacements_compare_links_stream_eligibility_source_routes_an
         for selected in [vec![], vec![clips[0]], vec![clips[1]], clips.clone()] {
             doc.execute("timeline.select", json!({"clips":selected,"linked":false})).unwrap();
             for from in [parent, sub, silent, sequence] {
-                doc.execute("source.open", json!({"item":from})).unwrap();
+                doc.execute("source.open", json!({"id":from})).unwrap();
                 doc.execute("project.select", json!({"items":[from]})).unwrap();
                 for &(command, path) in PATHS {
                     assert!(compared_path(command, path));

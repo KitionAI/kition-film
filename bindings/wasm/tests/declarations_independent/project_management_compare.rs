@@ -114,7 +114,7 @@ fn project_management_compares_recursive_bins_reference_scans_and_ordered_offlin
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let offline = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 3}})).unwrap()["item"].as_u64().unwrap();
     let live = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 3}})).unwrap()["item"].as_u64().unwrap();
-    let sub = doc.execute("clip.makeSubclip", json!({"item":offline,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
+    let sub = doc.execute("clip.makeSubclip", json!({"id":offline,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let bin = doc.execute("bin.add", json!({"name":"Sources"})).unwrap()["bin"].as_u64().unwrap();
     let nested = doc.execute("bin.add", json!({"name":"Child","parent":bin})).unwrap()["bin"].as_u64().unwrap();
     doc.execute("project.moveToBin", json!({"items":[offline,sub],"bin":nested})).unwrap();
@@ -126,7 +126,7 @@ fn project_management_compares_recursive_bins_reference_scans_and_ordered_offlin
             doc.execute("project.select", json!({"items":items})).unwrap();
             for &(command, _) in PATHS {
                 for mut p in
-                    [json!({}), json!({"items":[]}), json!({"items":[live,sub,offline]}), json!({"items":[bin,nested]}), json!({"item":offline})]
+                    [json!({}), json!({"items":[]}), json!({"items":[live,sub,offline]}), json!({"items":[bin,nested]}), json!({"id":offline})]
                 {
                     if command == "clip.editOffline" {
                         p["mediaName"] = json!("Assigned");

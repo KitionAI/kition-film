@@ -76,7 +76,7 @@ const FADE_IN = fade(Math.sin)
 
 /** Settings ▸ Timeline and ▸ Trim, as the panel reads them. */
 type Prefs = { autoScroll: string; mouseScrolling: string; still: StillDuration; rollRipple: boolean; transitions: TransitionDurations }
-const DEFAULT_PREFS: Prefs = { autoScroll: 'pageScroll', mouseScrolling: 'vertical', still: { seconds: 5 }, rollRipple: false, transitions: { video: { frames: 30 }, audio: { seconds: 1 } } }
+const DEFAULT_PREFS: Prefs = { autoScroll: 'pageScroll', mouseScrolling: 'vertical', still: 5 * TICKS_PER_SECOND, rollRipple: false, transitions: { video: TICKS_PER_SECOND, audio: TICKS_PER_SECOND } }
 
 /** Transition names by effect id, and which effects are audio transitions (the engine's `effect.list`). */
 type Transitions = { names: Record<string, string>; audio: ReadonlySet<string> }
@@ -1003,13 +1003,13 @@ export function SequenceTabs({ active, film, session, invoke, phrase }: { active
         items={tabs}
         activeKey={ghost ? GHOST : String(current)}
         onChange={(key) => {
-          if (key !== GHOST && Number(key) !== current) void invoke('sequence.open', { item: Number(key) })
+          if (key !== GHOST && Number(key) !== current) void invoke('sequence.open', { id: Number(key) })
         }}
-        onClose={(key) => void invoke('sequence.close', { item: Number(key) })}
+        onClose={(key) => void invoke('sequence.close', { id: Number(key) })}
         closeButton="active"
         closeSide="start"
         onReorder={(key, index) => {
-          if (key !== GHOST) void invoke('sequence.moveTab', { item: Number(key), index })
+          if (key !== GHOST) void invoke('sequence.moveTab', { id: Number(key), index })
         }}
       />
     </span>
@@ -1033,7 +1033,7 @@ export function SequenceRows({ film, session, invoke, close }: { film: FilmInfo 
           testId={`film-sequence-list-${id}`}
           onSelect={() => {
             close()
-            if (id !== film?.activeSequence) void invoke('sequence.open', { item: id })
+            if (id !== film?.activeSequence) void invoke('sequence.open', { id })
           }}
         />
       ))}

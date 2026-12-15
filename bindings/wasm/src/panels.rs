@@ -640,7 +640,7 @@ mod tests {
         let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
         doc.execute("sequence.new", json!({"width": 320, "height": 180, "fps": 60})).unwrap();
         let parent = doc.execute("item.newCountingLeader", json!({})).unwrap()["item"].as_u64().unwrap();
-        let item = doc.execute("clip.makeSubclip", json!({"item": parent, "startFrame": 1, "endFrame": 60})).unwrap()["item"].as_u64().unwrap();
+        let item = doc.execute("clip.makeSubclip", json!({"id": parent, "startFrame": 1, "endFrame": 60})).unwrap()["item"].as_u64().unwrap();
         assert_ne!(doc.item_frame(parent, 0.0, 160).unwrap(), doc.item_frame(parent, 3.0 / 60.0, 160).unwrap(), "the original leader must move");
         for frame in [1, 2, 3, 4, 12, 37, 59] {
             let seconds = f64::from(frame) / 60.0;

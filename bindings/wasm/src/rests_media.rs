@@ -354,7 +354,7 @@ fn source_rate(session: &Session, mut source: ItemId, origin: bool, answer: &mut
 }
 
 fn edit_subclip(session: &Session, params: &Value) -> Under {
-    let item = kition_film_engine::commands::item_p(params, "item").or_else(|| {
+    let item = kition_film_engine::commands::item_p(params, "id").or_else(|| {
         session
             .state
             .project_selection
@@ -563,7 +563,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             })
             .collect();
         let mut premises = vec![Premise { id: json!(item.0), fields: Some(fields), positions: Some(Vec::new()), ..Default::default() }];
-        let clip = if kition_film_engine::commands::item_p(params, "item").is_some() {
+        let clip = if kition_film_engine::commands::item_p(params, "id").is_some() {
             None
         } else if let Some(clip) = kition_film_engine::commands::clip_p(params, "clip") {
             Some(clip)
@@ -638,7 +638,7 @@ mod tests {
         let sequence = session.state.active_sequence.unwrap();
         let media =
             ItemId(session.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds":1}})).unwrap()["item"].as_u64().unwrap());
-        let sub = ItemId(session.execute("clip.makeSubclip", json!({"item":media.0,"name":"Sub"})).unwrap()["item"].as_u64().unwrap());
+        let sub = ItemId(session.execute("clip.makeSubclip", json!({"id":media.0,"name":"Sub"})).unwrap()["item"].as_u64().unwrap());
         let nested = {
             let project = std::sync::Arc::make_mut(&mut session.project);
             project.add_item(

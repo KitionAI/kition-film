@@ -188,7 +188,7 @@ test("Link's params carry the match options, Align Timecode, and Relink others, 
         },
         alignTimecode: true,
         relinkOthers: false,
-        item: 9,
+        id: 9,
         path: 'audio/found/tone.wav',
       },
     },
@@ -401,11 +401,11 @@ test('Create Proxies is hidden with its reason (its job writes files into a loca
 
 test("Attach Proxies… and Reconnect… act on the item the Project item menu names, else the selection's first; Reconnect without a proxy is refused before the picker", () => {
   // The item menu names its item: the selection it sets lands later.
-  assert.equal(relinkItem({ item: 9 }, [8]), 9)
+  assert.equal(relinkItem({ id: 9 }, [8]), 9)
   assert.equal(relinkItem({}, [8, 9]), 8)
   assert.equal(relinkItem({}, []), null)
-  assert.equal(routeOf('media.attachProxies', { item: 9 }, 'project'), 'fileDialog', 'an item without a path still picks')
-  assert.equal(routeOf('media.reconnectFullRes', { item: 9 }, 'project'), 'fileDialog')
+  assert.equal(routeOf('media.attachProxies', { id: 9 }, 'project'), 'fileDialog', 'an item without a path still picks')
+  assert.equal(routeOf('media.reconnectFullRes', { id: 9 }, 'project'), 'fileDialog')
   assert.equal(relinkRefusal('media.reconnectFullRes', [{ item: 9, proxy: null }]), 'the clip has no proxy attached')
   assert.equal(relinkRefusal('media.reconnectFullRes', [{ item: 9, proxy: { path: 'p.mov', online: true } }]), null)
   assert.equal(relinkRefusal('media.attachProxies', [{ item: 9, proxy: null }]), null)
@@ -457,27 +457,27 @@ test("Cancel waits for this dialog's preview to end, or to be overtaken by a new
 
 test("Make Offline from the Project item menu opens on the menu's item, not the selection the call finds; other values run at once", async () => {
   const make = spec('media.makeOffline')
-  assert.equal(routeOf('media.makeOffline', { item: 9 }, 'project'), 'dialog')
+  assert.equal(routeOf('media.makeOffline', { id: 9 }, 'project'), 'dialog')
   assert.equal(routeOf('media.makeOffline', { items: [9] }, 'project'), 'session')
-  assert.equal(routeOf('media.makeOffline', { item: 9, deleteFiles: false }, 'project'), 'session')
+  assert.equal(routeOf('media.makeOffline', { id: 9, deleteFiles: false }, 'project'), 'session')
   // The menu selected 9, but the selection the dialog reads is still 8.
-  const ctx = { ...context({ projectSelection: [8] }), params: { item: 9 } }
+  const ctx = { ...context({ projectSelection: [8] }), params: { id: 9 } }
   const draft = await make.defaults(ctx)
   assert.deepEqual(offlineTargets(draft, ctx), [9])
   assert.deepEqual(dialogSteps(make, draft, ctx), [{ command: 'media.makeOffline', params: { items: [9], deleteFiles: false } }])
   // A colour matte from the menu counts nothing.
-  const matte = { ...ctx, params: { item: 12 } }
+  const matte = { ...ctx, params: { id: 12 } }
   assert.deepEqual(offlineTargets(await make.defaults(matte), matte), [])
 })
 test('the dialogs open with no params and run at once with them; Attach Proxies… and Reconnect… go to the host picker without a path', () => {
   assert.equal(routeOf('media.linkMedia', {}, 'project'), 'dialog')
   assert.equal(routeOf('media.makeOffline', {}, 'project'), 'dialog')
   assert.equal(routeOf('media.makeOffline', { items: [8] }, 'project'), 'session')
-  assert.equal(routeOf('media.relink', { item: 8, path: 'a.mp4' }, 'project'), 'session')
+  assert.equal(routeOf('media.relink', { id: 8, path: 'a.mp4' }, 'project'), 'session')
   assert.equal(routeOf('media.attachProxies', {}, 'project'), 'fileDialog')
-  assert.equal(routeOf('media.attachProxies', { item: 8, path: 'p.mov' }, 'project'), 'session')
+  assert.equal(routeOf('media.attachProxies', { id: 8, path: 'p.mov' }, 'project'), 'session')
   assert.equal(routeOf('media.reconnectFullRes', {}, 'project'), 'fileDialog')
-  assert.equal(routeOf('media.reconnectFullRes', { item: 8, path: 'full.mov' }, 'project'), 'session')
+  assert.equal(routeOf('media.reconnectFullRes', { id: 8, path: 'full.mov' }, 'project'), 'session')
 })
 
 test("every field upstream's Link Media and Make Offline register has a declared id standing for it, the hidden ones aside", () => {

@@ -6,7 +6,7 @@ async function setup(film, edits) {
   await film.command('file.newProject', { name: 'Graphics transactions' })
   await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
   const { item } = await film.command('item.newColorMatte', { duration: { seconds: 0.5 } })
-  const result = await film.commands(Array.from({ length: edits }, (_, n) => ({ command: 'clip.rename', params: { item, name: `Take ${n}` } })))
+  const result = await film.commands(Array.from({ length: edits }, (_, n) => ({ command: 'clip.rename', params: { id: item, name: `Take ${n}` } })))
   expect(result).toHaveLength(edits)
   return item
 }
@@ -43,7 +43,7 @@ for (const edits of [0, 205]) {
     test(`F79 invalid template ${operation} preserves content and redo after ${edits} prior edits`, async ({ film }) => {
       const item = await setup(film, edits)
       const clip = operation === 'set' ? (await film.command('graphics.template.apply', { template })).clip : undefined
-      await film.command('clip.rename', { item, name: 'Redo survives' })
+      await film.command('clip.rename', { id: item, name: 'Redo survives' })
       await film.command('edit.undo')
       const before = await snapshot(film)
       // Apply names the template and set the clip: a command refuses a parameter it does not take
@@ -82,7 +82,7 @@ for (const edits of [0, 205]) {
     await film.command('caption.add', { text: 'Locked caption', time: { seconds: 0 }, duration: { seconds: 1 } })
     const captions = (await film.command('caption.list')).tracks[0].captions.map(caption => caption.id)
     await film.command('caption.setTrack', { track: 'C1', locked: true })
-    await film.command('clip.rename', { item, name: 'Redo survives' })
+    await film.command('clip.rename', { id: item, name: 'Redo survives' })
     await film.command('edit.undo')
     const before = await snapshot(film)
     expect(await refusal(film, 'graphics.upgradeCaption', { captions })).toContain('locked')

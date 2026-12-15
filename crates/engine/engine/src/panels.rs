@@ -162,10 +162,10 @@ pub struct Field {
     pub editable: bool,
 }
 
-/// The item the Metadata panel describes: `item`, else the item of timeline clip `clip`, else the
+/// The item the Metadata panel describes: `id`, else the item of timeline clip `clip`, else the
 /// Project panel selection, else the timeline selection.
 pub fn metadata_target(s: &Session, p: &Value) -> Option<ItemId> {
-    if let Some(i) = item_p(p, "item") {
+    if let Some(i) = item_p(p, "id") {
         return Some(i);
     }
     let clip = u64_p(p, "clip").map(kition_film_project::ClipId);
@@ -274,7 +274,7 @@ fn format_bytes(b: u64) -> String {
 }
 
 fn metadata_get(s: &mut Session, p: &Value) -> Result<Value> {
-    let id = metadata_target(s, p).ok_or_else(|| bad("metadata.get", "no item: pass `item` or `clip`, or select one"))?;
+    let id = metadata_target(s, p).ok_or_else(|| bad("metadata.get", "no item: pass `id` or `clip`, or select one"))?;
     let it = s.project.item(id).ok_or_else(|| bad("metadata.get", "no such item"))?;
     let fields = metadata_fields(&s.project, id);
     Ok(json!({"item": id.0, "name": it.name, "fields": fields, "metadata": it.metadata}))
@@ -284,7 +284,7 @@ fn metadata_get(s: &mut Session, p: &Value) -> Result<Value> {
 /// `name` renames the item, `label` sets its label, every other key is a log field (an empty value
 /// removes it).
 fn metadata_set(s: &mut Session, p: &Value) -> Result<Value> {
-    let id = metadata_target(s, p).ok_or_else(|| bad("metadata.set", "no item: pass `item` or `clip`, or select one"))?;
+    let id = metadata_target(s, p).ok_or_else(|| bad("metadata.set", "no item: pass `id` or `clip`, or select one"))?;
     let mut changes: Vec<(String, String)> = Vec::new();
     if let Some(f) = str_p(p, "field") {
         let v = p.get("value").map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())).unwrap_or_default();
@@ -362,13 +362,13 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             },
             journal: true,
         },
-        q("metadata.get", "Get Metadata", r#"{"item":id?,"clip":id?}"#, metadata_get),
+        q("metadata.get", "Get Metadata", r#"{"id":id?,"clip":id?}"#, metadata_get),
         CommandSpec {
             id: "metadata.set",
             label: "Edit Metadata",
             menu: &[],
             shortcut: None,
-            params: r#"{"item":id?,"clip":id?,"field":"name|label|description|scene|shot|logNote|comment|tapeName|client|cameraAngle|…","value":str} | {"item":id?,"fields":{name:str}}"#,
+            params: r#"{"id":id?,"clip":id?,"field":"name|label|description|scene|shot|logNote|comment|tapeName|client|cameraAngle|…","value":str} | {"id":id?,"fields":{name:str}}"#,
             enabled: always,
             run: metadata_set,
             journal: true,

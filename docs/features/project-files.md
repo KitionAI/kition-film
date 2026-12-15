@@ -214,12 +214,12 @@ is relinked without the fingerprint check.
 | Command | |
 |---|---|
 | `media.findMissing` | `{missing: [{item, name, fileName, path, status: missing\|offline\|proxyMissing, duration, startTimecode}]}` |
-| `media.status {item?}` | per item: `online`, `missing`, `offline`, `unreadable` or `generated`, plus identity and proxy |
+| `media.status {id?}` | per item: `online`, `missing`, `offline`, `unreadable` or `generated`, plus identity and proxy |
 | `media.linkMedia` | File ▸ Link Media… (rescans; the editor opens its dialog) |
-| `media.relink {item, path, force?, relinkOthers?=true, alignTimecode?, match?}` | check, link, then the others |
+| `media.relink {id, path, force?, relinkOthers?=true, alignTimecode?, match?}` | check, link, then the others |
 | `media.autoRelink {from, to}` / `{folder}` | batch relink: a folder-prefix remap, or a search of a folder tree |
-| `media.search {folder, item?, exactName?=true}` | ranked candidates with `ok`, `identityMatch`, `problems` |
-| `media.replaceFootage {item, path}` | relink without checks (Replace Footage) |
+| `media.search {folder, id?, exactName?=true}` | ranked candidates with `ok`, `identityMatch`, `problems` |
+| `media.replaceFootage {id, path}` | relink without checks (Replace Footage) |
 | `media.offlineAll` | close the dialog and leave the rest offline |
 
 `match` selects which properties must agree. Each defaults as shown:
@@ -253,17 +253,17 @@ badge (`project.item.<id>.proxy`).
 | Command | Menu | |
 |---|---|---|
 | `media.addProxies {items?, preset?, destination?, attach?=true, wait?}` | Clip ▸ Proxy ▸ Create Proxies… | background job; attaches when done |
-| `media.attachProxies {item, path}` / `{items, paths}` | Attach Proxies… | duration within one frame and the same frame rate are required; size and aspect may differ |
+| `media.attachProxies {id, path}` / `{items, paths}` | Attach Proxies… | duration within one frame and the same frame rate are required; size and aspect may differ |
 | `media.detachProxies {items?}` | Detach Proxies | |
-| `media.reconnectFullRes {item, path}` | Reconnect Full Resolution Media… | link the full-resolution file of a clip that has a proxy |
+| `media.reconnectFullRes {id, path}` | Reconnect Full Resolution Media… | link the full-resolution file of a clip that has a proxy |
 | `media.toggleProxies {enabled?}` | View ▸ Toggle Proxies, monitor button | Preferences ▸ Media ▸ `media.enableProxies` |
 | `media.proxyPresets` | | |
 
 The presets use our own encoders:
 
-- `prores_proxy_quarter` (default), `prores_proxy_half`, `prores_lt_half`: ProRes 422 Proxy or LT
+- `proresProxyQuarter` (default), `proresProxyHalf`, `proresLtHalf`: ProRes 422 Proxy or LT
   in MOV with PCM audio;
-- `h264_quarter`, `h264_half`: H.264 + AAC in MP4.
+- `h264Quarter`, `h264Half`: H.264 + AAC in MP4.
 
 Proxies go to `<media folder>/Proxies/<name>_Proxy.<ext>`, or to the chosen folder. Job progress is
 in `job.list`. `Session::poll_persistence`, which the kit calls from `jobsStep`, attaches
@@ -315,14 +315,14 @@ destination?, preset?}` (Project Settings ▸ Ingest) acts on every `file.import
 
 ```json
 {"destination": "/path/Folder", "mode": "collect|consolidate", "sequences": [id], "excludeUnused": true,
- "handles": 30, "preset": "prores_lt", "includeProxies": true, "includePreviews": false,
+ "handles": 30, "preset": "proresLt", "includeProxies": true, "includePreviews": false,
  "projectName": "…", "dryRun": false, "overwrite": false, "wait": false}
 ```
 
 - **collect** copies every media file that the chosen sequences use (following nested sequences and
   subclips), plus their proxies and render previews if asked.
 - **consolidate** writes only the used range of each movie or audio file, plus `handles` frames on
-  each side, with a transcode preset (`prores_lt`, `prores_hq`, `h264`). It then re-bases the clips'
+  each side, with a transcode preset (`proresLt`, `proresHq`, `h264`). It then re-bases the clips'
   media time, so every edit, keyframe and marker stays in place. Stills are copied.
 - **excludeUnused** drops media items and sequences that the chosen sequences don't use.
 - **dryRun** returns the plan and the disk-space estimate (`originalSize`, `resultSize`, in bytes, `files`)

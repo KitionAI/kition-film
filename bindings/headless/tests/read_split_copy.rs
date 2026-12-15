@@ -23,7 +23,7 @@ fn split_source() -> (Vec<u8>, u64, u64, ClipId, ClipId) {
             .as_u64()
             .unwrap(),
     );
-    doc.execute("sequence.open", json!({"item":destination})).unwrap();
+    doc.execute("sequence.open", json!({"id":destination})).unwrap();
     let mut loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     let item = loaded.project.item_mut(ItemId(source)).unwrap();
     let mut time = item.duration();
@@ -50,7 +50,7 @@ fn sequence_copy_preserves_separate_audio_source_range_and_offset() {
     for command in ["source.insert", "source.overwrite"] {
         let (bytes, destination, source, _, _) = split_source();
         let mut doc = FilmDocument::open(FILE, &bytes).unwrap();
-        doc.execute("source.open", json!({"item":source})).unwrap();
+        doc.execute("source.open", json!({"id":source})).unwrap();
         doc.execute("sequence.nestSequences", json!({"on":false})).unwrap();
         doc.execute(command, json!({})).unwrap();
         let loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
@@ -78,7 +78,7 @@ fn equal_channel_split_marks_still_replace_the_ordinary_source_range() {
             item.split.audio_out = split.audio_out;
             let bytes = kdm_model::file::encode(&loaded.project);
             let mut doc = FilmDocument::open(FILE, &bytes).unwrap();
-            doc.execute("source.open", json!({"item":source.0})).unwrap();
+            doc.execute("source.open", json!({"id":source.0})).unwrap();
             doc.execute("sequence.nestSequences", json!({"on":false})).unwrap();
             doc.execute(command, json!({})).unwrap();
             let saved = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
@@ -118,7 +118,7 @@ async fn assert_refused_to_an_agent(f: &Fixture, input: serde_json::Value, comma
 async fn choose(f: &Fixture, source: u64) {
     let _ = f.inspect().await;
     let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
-    for (command, params) in [("source.open", json!({"item":source})), ("sequence.nestSequences", json!({"on":false}))] {
+    for (command, params) in [("source.open", json!({"id":source})), ("sequence.nestSequences", json!({"on":false}))] {
         f.kits.execute(kition_kits::Caller::User, view.kit_id, &view.document_id, command, params.as_object().unwrap().clone()).await.unwrap();
     }
 }

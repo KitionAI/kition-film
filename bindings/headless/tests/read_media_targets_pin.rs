@@ -30,7 +30,7 @@ async fn timeline_footage_interpretation_is_refused_for_an_agent() {
                     Some(serde_json::from_value(json!("srgb")).unwrap());
             });
         } else {
-            f.colleague(&[("clip.rename", json!({"item":source,"name":"Unused name"}))]);
+            f.colleague(&[("clip.rename", json!({"id":source,"name":"Unused name"}))]);
         }
         let before = std::fs::read(f.file()).unwrap();
         let refused = f

@@ -71,11 +71,11 @@ fn duplicated_sequences_have_independent_timeline_identities() {
     let original_clips = v1(&original);
     doc.execute("project.select", json!({"items":[original["id"]]})).unwrap();
     let duplicate = doc.execute("edit.duplicate", json!({})).unwrap()["items"][0].clone();
-    doc.execute("sequence.open", json!({"item":duplicate})).unwrap();
+    doc.execute("sequence.open", json!({"id":duplicate})).unwrap();
     let copied = doc.inspect().unwrap()["sequence"].clone();
     assert!(v1(&copied).iter().all(|id| !original_clips.contains(id)), "a duplicate must not alias another sequence's timeline ids");
     doc.execute("clip.rename", json!({"clip":v1(&copied)[0],"name":"Copy only"})).unwrap();
-    doc.execute("sequence.open", json!({"item":original["id"]})).unwrap();
+    doc.execute("sequence.open", json!({"id":original["id"]})).unwrap();
     assert_eq!(doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["name"], original["video"][0]["items"][0]["name"]);
 }
 
@@ -111,8 +111,8 @@ async fn multicamera_creation_by_timecode_is_refused_for_an_agent() {
         let (seq, _) = f.inspect().await;
         let sources: Vec<_> = seq["video"][0]["items"].as_array().unwrap().iter().map(|clip| clip["item"].as_u64().unwrap()).collect();
         let subs = f.colleague(&[
-            ("clip.makeSubclip", json!({"item":sources[0],"start":0,"end":SECOND})),
-            ("clip.makeSubclip", json!({"item":sources[1],"start":0,"end":SECOND})),
+            ("clip.makeSubclip", json!({"id":sources[0],"start":0,"end":SECOND})),
+            ("clip.makeSubclip", json!({"id":sources[1],"start":0,"end":SECOND})),
         ]);
         let (_, basis) = f.inspect().await;
         rewrite(&f.file(), |p| {
@@ -142,7 +142,7 @@ async fn trim_forward_is_refused_for_an_agent() {
         let clip = v1(&seq)[1];
         let source = seq["video"][0]["items"][1]["item"].as_u64().unwrap();
         let sub =
-            f.colleague(&[("clip.makeSubclip", json!({"item":source,"start":0,"end":2*SECOND,"restrictTrims":true}))])[0]["item"].as_u64().unwrap();
+            f.colleague(&[("clip.makeSubclip", json!({"id":source,"start":0,"end":2*SECOND,"restrictTrims":true}))])[0]["item"].as_u64().unwrap();
         let sequence = ItemId(seq["id"].as_u64().unwrap());
         rewrite(&f.file(), |p| {
             p.sequence_mut(sequence).unwrap().find_item_mut(ClipId(clip)).unwrap().1.item = ItemId(sub);

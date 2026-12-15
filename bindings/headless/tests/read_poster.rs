@@ -21,7 +21,7 @@ async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value, labe
 async fn choose(f: &Fixture, route: &str, source: u64) {
     let _ = f.inspect().await;
     let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
-    let (command, params) = if route == "source" { ("source.open", json!({"item":source})) } else { ("project.select", json!({"items":[source]})) };
+    let (command, params) = if route == "source" { ("source.open", json!({"id":source})) } else { ("project.select", json!({"items":[source]})) };
     f.kits.execute(kition_kits::Caller::User, view.kit_id, &view.document_id, command, params.as_object().unwrap().clone()).await.unwrap();
 }
 
@@ -50,7 +50,7 @@ async fn poster_writes_by_every_route_are_refused_for_an_agent() {
                     _ => p.sequence_mut(sequence).unwrap().find_item_mut(clip).unwrap().1.enabled = false,
                 });
                 choose(&f, route, source).await;
-                let params = if route == "explicit" { json!({"item":source}) } else { json!({}) };
+                let params = if route == "explicit" { json!({"id":source}) } else { json!({}) };
                 assert_refused_for_an_agent(&f, &basis, json!({"command":command,"params":params}), &format!("{command}/{route}/{change}")).await;
                 f.shutdown().await;
             }
@@ -67,7 +67,7 @@ async fn poster_writes_on_a_subclip_are_refused_for_an_agent() {
             let mut doc = FilmDocument::open(FILE, &project(2)).unwrap();
             let parent = ItemId(doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].as_u64().unwrap());
             let source = ItemId(
-                doc.execute("clip.makeSubclip", json!({"item":parent.0,"name":"Poster","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap(),
+                doc.execute("clip.makeSubclip", json!({"id":parent.0,"name":"Poster","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap(),
             );
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             if change == "parent-deleted" {
@@ -96,7 +96,7 @@ async fn poster_writes_on_a_subclip_are_refused_for_an_agent() {
                     range.duration.0 -= SECOND / 10;
                 }
             });
-            let mut params = json!({"item":source.0});
+            let mut params = json!({"id":source.0});
             if command == "clip.setPosterFrame" {
                 params["time"] = json!(SECOND / 3);
             }

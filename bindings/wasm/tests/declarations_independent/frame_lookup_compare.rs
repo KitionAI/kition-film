@@ -73,7 +73,7 @@ fn frame_lookups_compare_source_routes_explicit_selection_empty_tracks_order_and
     let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
     let nested = doc.execute("sequence.new", json!({"name":"Nested","fromItem":source})).unwrap()["sequence"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap();
-    doc.execute("sequence.open", json!({"item":seq})).unwrap();
+    doc.execute("sequence.open", json!({"id":seq})).unwrap();
     let mut clips = Vec::new();
     for (item, track, at) in [(source, "V1", 0), (nested, "V2", 254_016_000_000i64)] {
         clips.extend(
@@ -84,7 +84,7 @@ fn frame_lookups_compare_source_routes_explicit_selection_empty_tracks_order_and
                 .filter_map(Value::as_u64),
         );
     }
-    doc.execute("source.open", json!({"item":source})).unwrap();
+    doc.execute("source.open", json!({"id":source})).unwrap();
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     for follows in [false, true] {
         doc.execute("sequence.selectionFollowsPlayhead", json!({"on":follows})).unwrap();

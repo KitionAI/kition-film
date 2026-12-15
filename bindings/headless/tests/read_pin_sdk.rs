@@ -43,13 +43,12 @@ async fn literal_metadata_writes_are_refused_for_an_agent() {
             let f = Fixture::new(1);
             let (q, _) = f.inspect().await;
             let item = q["video"][0]["items"][0]["item"].clone();
-            f.colleague(&[("metadata.set", json!({"item":item,"field":key,"value":"Observed"}))]);
+            f.colleague(&[("metadata.set", json!({"id":item,"field":key,"value":"Observed"}))]);
             let (_, basis) = f.inspect().await;
-            f.colleague(&[("metadata.set", json!({"item":item,"field":if related {key} else {"Other"},"value":"Colleague"}))]);
+            f.colleague(&[("metadata.set", json!({"id":item,"field":if related {key} else {"Other"},"value":"Colleague"}))]);
             let bytes = std::fs::read(f.file()).unwrap();
-            let error = f
-                .refused("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"item":item,"field":key,"value":"Agent"}}]}))
-                .await;
+            let error =
+                f.refused("run", json!({"basis":basis,"steps":[{"command":"metadata.set","params":{"id":item,"field":key,"value":"Agent"}}]})).await;
             assert_eq!(error["error"]["code"], "unknown-command", "{key}/{related}: {error}");
             assert!(
                 error["error"]["message"]

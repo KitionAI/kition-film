@@ -9,7 +9,7 @@ for (const removeBin of [false, true]) {
     await film.command('file.newProject', { name: 'Subclip dependencies' })
     await film.command('sequence.new', { name: 'Subclip', width: 64, height: 36, fps: 24, video: 1, audio: 0 })
     const { item: parent } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: { seconds: 2 } })
-    const { item: subclip } = await film.command('clip.makeSubclip', { item: parent, startFrame: 12, endFrame: 24, name: 'Half-second excerpt' })
+    const { item: subclip } = await film.command('clip.makeSubclip', { id: parent, startFrame: 12, endFrame: 24, name: 'Half-second excerpt' })
     const { bin } = await film.command('bin.add', { name: 'Originals' })
     await film.command('project.moveToBin', { items: [parent], bin })
     await film.command('timeline.place', { item: subclip, time: { seconds: 0 } })
@@ -30,7 +30,7 @@ for (const removeBin of [false, true]) {
     await expect.poll(async () => editState(await film.sequence())).toEqual(timeline)
     await film.saveReopen()
     expect(editState(await film.sequence())).toEqual(timeline)
-    await film.command('source.open', { item: subclip })
+    await film.command('source.open', { id: subclip })
     await film.command('source.inspect')
     await film.command('playhead.set', { frame: 6 })
     // Check the real raster still resolves the parent after history and persistence.

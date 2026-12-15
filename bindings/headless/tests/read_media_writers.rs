@@ -22,7 +22,7 @@ async fn resizing_a_card_is_refused_for_an_agent() {
         f.colleague(&[if related {
             ("project.freeform.move", json!({"positions":{first.to_string():[40,400]},"snap":false}))
         } else {
-            ("clip.rename", json!({"item":first,"name":"unrelated"}))
+            ("clip.rename", json!({"id":first,"name":"unrelated"}))
         }]);
         let before = std::fs::read(f.file()).unwrap();
         let refused =
@@ -120,9 +120,9 @@ async fn sorting_by_a_column_is_refused_for_an_agent() {
         let f = Fixture::new(2);
         let (seq, _) = f.inspect().await;
         let item = seq["video"][0]["items"][0]["item"].as_u64().unwrap();
-        f.colleague(&[("metadata.set", json!({"item":item,"field":"Rating","value":"A"}))]);
+        f.colleague(&[("metadata.set", json!({"id":item,"field":"Rating","value":"A"}))]);
         let (_, basis) = f.inspect().await;
-        f.colleague(&[("metadata.set", json!({"item":item,"field":"Rating","value":if related {""} else {"B"}}))]);
+        f.colleague(&[("metadata.set", json!({"id":item,"field":"Rating","value":if related {""} else {"B"}}))]);
         let before = std::fs::read(f.file()).unwrap();
         let refused = f.refused("run", json!({"basis":basis,"steps":[{"command":"project.sort","params":{"column":"Rating"}}]})).await;
         assert_eq!(refused["error"]["code"], "unknown-command", "related={related}: {refused}");

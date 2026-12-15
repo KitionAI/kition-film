@@ -45,14 +45,14 @@ for (const replacement of ['project', 'relink']) {
       item = replacementItem
     } else {
       await film.command('clip.remix.revert')
-      await film.command('media.relink', { item, path: '../media/silence.wav', force: true, relinkOthers: false })
+      await film.command('media.relink', { id: item, path: '../media/silence.wav', force: true, relinkOthers: false })
     }
     const before = editState(await film.sequence()), history = await film.history()
     const error = await film.attempt('clip.remix', { duration: { seconds: 10 } })
     expect(error).toContain('beat')
     expect(editState(await film.sequence())).toEqual(before)
     expect(await film.history()).toEqual(history)
-    await film.command('media.relink', { item, path: '../media/rhythm.wav', force: true, relinkOthers: false })
+    await film.command('media.relink', { id: item, path: '../media/rhythm.wav', force: true, relinkOthers: false })
     const restored = await film.command('clip.remix', { duration: { seconds: 10 } })
     expect(restored.pieces).toEqual(report.pieces)
     const after = editState(await film.sequence())

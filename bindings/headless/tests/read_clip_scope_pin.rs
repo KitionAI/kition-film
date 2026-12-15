@@ -18,7 +18,7 @@ async fn core_field_patches_are_refused_for_an_agent() {
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
             let sequence = ItemId(doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap());
             let other = ItemId(doc.execute("sequence.new", json!({"name":"Other"})).unwrap()["sequence"].as_u64().unwrap());
-            doc.execute("sequence.open", json!({"item":sequence.0})).unwrap();
+            doc.execute("sequence.open", json!({"id":sequence.0})).unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (q, basis) = f.inspect().await;
             let clip = ClipId(v1(&q)[0]);
@@ -54,7 +54,7 @@ async fn explicit_unlinked_selection_is_refused_for_an_agent() {
     let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
     let sequence = ItemId(doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap());
     let other = ItemId(doc.execute("sequence.new", json!({"name":"Other"})).unwrap()["sequence"].as_u64().unwrap());
-    doc.execute("sequence.open", json!({"item":sequence.0})).unwrap();
+    doc.execute("sequence.open", json!({"id":sequence.0})).unwrap();
     let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
     let (q, basis) = f.inspect().await;
     let clip = v1(&q)[0];

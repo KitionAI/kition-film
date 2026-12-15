@@ -447,8 +447,8 @@ function PreviewStrip({ spec, draft, ctx, documentInspect, playhead, answered, q
     }
     const sequences = Promise.all(
       others.flatMap((item) => [
-        engine ? engine.invoke('previewQuery', 'sequence.inspect', JSON.stringify({ item })).then(parse, () => null) : Promise.resolve(null),
-        ctx.query('sequence.inspect', { item }).catch(() => null),
+        engine ? engine.invoke('previewQuery', 'sequence.inspect', JSON.stringify({ id: item })).then(parse, () => null) : Promise.resolve(null),
+        ctx.query('sequence.inspect', { id: item }).catch(() => null),
       ]),
     )
     // A bin the preview adds may be a search bin (Create Search Bin): named from the copy's list.

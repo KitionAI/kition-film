@@ -99,12 +99,12 @@ fn captions_import_edit_export_and_burn_in() {
 #[test]
 fn caption_track_follows_sync_locked_insert() {
     let mut s = demo();
-    s.execute("caption.newTrack", json!({"format": "CEA-608"})).unwrap();
+    s.execute("caption.newTrack", json!({"format": "cea608"})).unwrap();
     s.execute("playhead.set", json!({"time": {"seconds": 4.0}})).unwrap();
     s.execute("caption.add", json!({"text": "later"})).unwrap();
     let start = s.active_sequence().unwrap().caption_tracks[0].captions[0].start;
     let item = s.project.items.values().find(|i| i.as_media().is_some_and(|m| m.info.has_video())).unwrap().id;
-    s.execute("source.open", json!({"item": item.0})).unwrap();
+    s.execute("source.open", json!({"id": item.0})).unwrap();
     s.execute("playhead.set", json!({"time": {"seconds": 0.0}})).unwrap();
     s.execute("source.insert", json!({})).unwrap();
     let after = s.active_sequence().unwrap().caption_tracks[0].captions[0].start;

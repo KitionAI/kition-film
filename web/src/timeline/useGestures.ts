@@ -972,7 +972,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       // On a cut between two clips the pointer picks the alignment: on the cut, centred; on the
       // outgoing clip, ending there; on the incoming one, starting there.
       const alignment = dropAlignment(drop, t, (DROP_CENTER_PX / layout.pps) * scene.tps)
-      const span = transitionSpan(cut, defaultDuration(track.kind === 'video' ? transitionDurations.video : transitionDurations.audio, scene.frame, scene.tps), alignment, scene.frame)
+      const span = transitionSpan(cut, defaultDuration(track.kind === 'video' ? transitionDurations.video : transitionDurations.audio, scene.tps), alignment, scene.frame)
       const left = xOf(scene, layout, span.start)
       return {
         // `effect.apply` takes no edge: the transition commands place it on the clip's edge the pointer is nearer.
@@ -1029,7 +1029,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
         return
       }
       const item = items.get(payload.item)
-      const stillSeconds = defaultDuration(still, film.frame * scene.tps, scene.tps) / scene.tps
+      const stillSeconds = defaultDuration(still, scene.tps) / scene.tps
       const seconds = payload.duration != null ? payload.duration / scene.tps : item && item.duration > 0 && item.kind !== 'still' ? item.duration : stillSeconds
       dragView.set({ drop: { x: xOf(scene, layout, snapped.time), width: seconds * layout.pps, top: row.top, height: row.height, insert: modsOf(event).command }, snapX: snapped.x })
     },

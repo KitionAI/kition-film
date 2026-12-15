@@ -11,7 +11,7 @@ for (const interruption of ['source', 'project', 'stop']) {
     await film.open()
     const first = await project(film)
     const second = (await film.command('item.newBarsAndTone', { duration: { seconds: 3 } })).item
-    await film.command('source.open', { item: first })
+    await film.command('source.open', { id: first })
     const bar = film.kit.getByTestId('film-source-scrub')
     await expect(bar).toBeVisible()
     const area = await bar.boundingBox()
@@ -31,7 +31,7 @@ for (const interruption of ['source', 'project', 'stop']) {
     else {
       replacement = interruption === 'project' ? await project(film) : second
       if (interruption === 'project') expect(replacement).toBe(first)
-      await film.command('source.open', { item: replacement })
+      await film.command('source.open', { id: replacement })
     }
     const history = await film.history()
     const sequence = editState(await film.sequence())

@@ -25,7 +25,7 @@ for (const split of [false, true]) {
     const { items: [parent] } = await film.command('file.import', { paths: ['../media/stereo-routing.wav'] })
     await film.command('project.select', { items: [parent] })
     await film.command('clip.audioChannels', { format: 'mono', clips: split ? [[1], [0]] : [[1]] })
-    const { item } = await film.command('clip.makeSubclip', { item: parent, start: TICKS / 2, end: TICKS })
+    const { item } = await film.command('clip.makeSubclip', { id: parent, start: TICKS / 2, end: TICKS })
     const before = editState(await film.sequence())
     await film.command('timeline.place', { item, track: 'A1', time: { seconds: 0 } })
     const placed = editState(await film.sequence())

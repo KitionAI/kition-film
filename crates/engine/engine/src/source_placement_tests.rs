@@ -7,7 +7,7 @@ fn setup() -> Session {
     let mut s = Session::default();
     s.execute("file.openDemoProject", json!({})).unwrap();
     s.execute("sequence.new", json!({"name":"Source test","width":1280,"height":720,"fps":24})).unwrap();
-    s.execute("source.open", json!({"item":5})).unwrap();
+    s.execute("source.open", json!({"id":5})).unwrap();
     s
 }
 fn counts(s: &Session) -> (usize, usize) {
@@ -29,7 +29,7 @@ fn marked_range_places_video_audio_or_linked_both_as_one_undo_step() {
         let mut s = setup();
         let start = Tick::from_seconds_f64(1.0);
         let out = Tick::from_seconds_f64(3.0);
-        s.execute("project.setMarks", json!({"item":5,"markIn":start.0,"markOut":out.0})).unwrap();
+        s.execute("project.setMarks", json!({"id":5,"markIn":start.0,"markOut":out.0})).unwrap();
         let view = clip_ops::source_view(&s, ItemId(5)).unwrap();
         let range = view.selected_range();
         assert_eq!(range.end(), out + view.rate.frame_duration());

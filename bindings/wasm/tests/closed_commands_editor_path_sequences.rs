@@ -45,7 +45,7 @@ fn nested_placement_rests_on_the_source_name_and_its_implicit_length_but_not_met
         let source = doc.execute("sequence.new", json!({"name":"Nested source","video":1,"audio":0})).unwrap()["sequence"].as_u64().unwrap();
         let inner = doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap()["clips"][0].clone();
         let source_duration = doc.inspect().unwrap()["sequence"]["duration"].clone();
-        doc.execute("sequence.open", json!({"item":destination})).unwrap();
+        doc.execute("sequence.open", json!({"id":destination})).unwrap();
         let mut params = json!({"item":source,"track":"V2","time":0});
         if explicit {
             params["duration"] = source_duration;
@@ -80,7 +80,7 @@ fn new_sequence_from_media_or_a_subclip_holds_the_source_on_v1_and_a1() {
         let parent =
             doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":true})).unwrap()["item"].as_u64().unwrap();
         let source = if subclip {
-            doc.execute("clip.makeSubclip", json!({"item":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap()
+            doc.execute("clip.makeSubclip", json!({"id":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap()
         } else {
             parent
         };
@@ -135,7 +135,7 @@ fn sequence_from_clips_takes_the_size_of_the_first_source_and_the_active_frame_r
         let parent =
             doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":false})).unwrap()["item"].as_u64().unwrap();
         let source =
-            doc.execute("clip.makeSubclip", json!({"item":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap();
+            doc.execute("clip.makeSubclip", json!({"id":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap();
         let items = if first { json!([source]) } else { json!([leading, source]) };
         let id = doc.execute("sequence.newFromClip", json!({"items":items})).unwrap()["sequence"].as_u64().unwrap();
         let project = saved(&doc);

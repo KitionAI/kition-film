@@ -195,7 +195,7 @@ fn relinking_later_resolves_the_anchor_that_waited_for_the_real_size() {
     let found = d.join("found/shot.mov");
     make_movie(&found, DemoScene::OceanSunset, 320, 180, 24);
     let waiting = t.project.clone();
-    let r = t.execute("media.relink", json!({"item": clip.item.0, "path": found.to_string_lossy(), "force": true})).unwrap();
+    let r = t.execute("media.relink", json!({"id": clip.item.0, "path": found.to_string_lossy(), "force": true})).unwrap();
     assert_eq!(r["relinked"].as_array().map(Vec::len), Some(1), "{r}");
     let clip = first_clip(&t, seq);
     assert_eq!(t.project.source_size(clip.item), Some((320, 180)));
@@ -217,7 +217,7 @@ fn relinking_later_resolves_the_anchor_that_waited_for_the_real_size() {
     std::fs::create_dir_all(d.join("other")).unwrap();
     let other = d.join("other/shot.mov");
     make_movie(&other, DemoScene::OceanSunset, 160, 90, 24);
-    t.execute("media.relink", json!({"item": clip.item.0, "path": other.to_string_lossy(), "force": true})).unwrap();
+    t.execute("media.relink", json!({"id": clip.item.0, "path": other.to_string_lossy(), "force": true})).unwrap();
     assert_eq!(motion_point(&first_clip(&t, seq), "origin"), Vec2::new(160.0, 90.0));
     let _ = std::fs::remove_dir_all(&d);
 }

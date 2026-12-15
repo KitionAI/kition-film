@@ -409,9 +409,9 @@ fn others(s: &Session, skip: ItemId, old: &str, new: &str, o: &MatchOptions) -> 
     out
 }
 
-/// `media.relink`: link `item` to `path` (checked unless `force`), then the others.
+/// `media.relink`: link item `id` to `path` (checked unless `force`), then the others.
 pub fn relink(s: &mut Session, p: &Value) -> Result<Value> {
-    let item = u64_p(p, "item").map(ItemId).ok_or_else(|| bad("media.relink", "need `item`"))?;
+    let item = u64_p(p, "id").map(ItemId).ok_or_else(|| bad("media.relink", "need `id`"))?;
     let path = str_p(p, "path").ok_or_else(|| bad("media.relink", "need `path`"))?.to_string();
     let force = bool_p(p, "force").unwrap_or(false);
     let o = MatchOptions::from_params(p);
@@ -505,13 +505,13 @@ pub fn index_folder(root: &Path, limit: usize) -> BTreeMap<String, Vec<PathBuf>>
     out
 }
 
-/// `media.search {folder, item?, exactName?}`: candidate files for one missing item (or all).
+/// `media.search {folder, id?, exactName?}`: candidate files for one missing item (or all).
 pub fn search(s: &Session, p: &Value) -> Result<Value> {
     let folder = str_p(p, "folder").ok_or_else(|| bad("media.search", "need `folder`"))?;
     s.need_file_system("media.search (it lists a folder)")?;
     let exact = bool_p(p, "exactName").unwrap_or(true);
     let o = MatchOptions::from_params(p);
-    let items: Vec<ItemId> = match u64_p(p, "item") {
+    let items: Vec<ItemId> = match u64_p(p, "id") {
         Some(i) => vec![ItemId(i)],
         None => scan(&s.project, &*s.services).into_iter().filter(|m| m.status == "missing").map(|m| ItemId(m.item)).collect(),
     };
@@ -543,7 +543,7 @@ pub fn search(s: &Session, p: &Value) -> Result<Value> {
 pub fn make_offline(s: &mut Session, p: &Value) -> Result<Value> {
     let items: Vec<ItemId> = match p.get("items").and_then(Value::as_array) {
         Some(a) => a.iter().filter_map(Value::as_u64).map(ItemId).collect(),
-        None => u64_p(p, "item").map(|i| vec![ItemId(i)]).unwrap_or_else(|| s.state.project_selection.clone()),
+        None => u64_p(p, "id").map(|i| vec![ItemId(i)]).unwrap_or_else(|| s.state.project_selection.clone()),
     };
     let files: Vec<(ItemId, String)> = items
         .iter()
@@ -628,10 +628,10 @@ pub fn commands() -> Vec<CommandSpec> {
             label: "Media Status",
             menu: &[],
             shortcut: None,
-            params: r#"{"item":id?}"#,
+            params: r#"{"id":id?}"#,
             enabled: always,
             run: |s, p| {
-                let ids: Vec<ItemId> = match u64_p(p, "item") {
+                let ids: Vec<ItemId> = match u64_p(p, "id") {
                     Some(i) => vec![ItemId(i)],
                     None => s.project.items.values().filter(|i| i.as_media().is_some()).map(|i| i.id).collect(),
                 };
@@ -658,7 +658,7 @@ pub fn commands() -> Vec<CommandSpec> {
             label: "Relink Media",
             menu: &[],
             shortcut: None,
-            params: r#"{"item":id,"path":str,"force":bool=false,"relinkOthers":bool=true,"alignTimecode":bool=false,"match":{"fileName":bool,"extension":bool,"clipId":bool,"duration":bool,"mediaStart":bool,"metadata":bool}?}"#,
+            params: r#"{"id":id,"path":str,"force":bool=false,"relinkOthers":bool=true,"alignTimecode":bool=false,"match":{"fileName":bool,"extension":bool,"clipId":bool,"duration":bool,"mediaStart":bool,"metadata":bool}?}"#,
             enabled: always,
             run: relink,
             journal: true,
@@ -668,7 +668,7 @@ pub fn commands() -> Vec<CommandSpec> {
             label: "Replace Footage…",
             menu: &[],
             shortcut: None,
-            params: r#"{"item":id,"path":str}"#,
+            params: r#"{"id":id,"path":str}"#,
             enabled: always,
             run: |s, p| {
                 let mut q = p.clone();
@@ -693,7 +693,7 @@ pub fn commands() -> Vec<CommandSpec> {
             label: "Search for Media",
             menu: &[],
             shortcut: None,
-            params: r#"{"folder":str,"item":id?,"exactName":bool=true}"#,
+            params: r#"{"folder":str,"id":id?,"exactName":bool=true}"#,
             enabled: always,
             run: |s, p| search(s, p),
             journal: false,

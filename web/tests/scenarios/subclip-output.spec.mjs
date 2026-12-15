@@ -10,7 +10,7 @@ test('F59 a nonzero subclip range retains linked picture and tone through histor
   await film.command('file.newProject', { name: 'Subclip picture and sound' })
   await film.command('sequence.new', { name: 'Subclip', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
   const { item: parent } = await film.command('item.newBarsAndTone', { duration: { seconds: 2 } })
-  const { item } = await film.command('clip.makeSubclip', { item: parent, startFrame: 12, endFrame: 24 })
+  const { item } = await film.command('clip.makeSubclip', { id: parent, startFrame: 12, endFrame: 24 })
   const before = editState(await film.sequence())
   await film.command('timeline.place', { item, time: { seconds: 0 } })
   const after = editState(await film.sequence())

@@ -86,7 +86,8 @@ pub fn local_settings(id: &str) -> bool {
 
 /// The parameter that names what command `id` acts on, by the ids `film_inspect` lists, as the
 /// engine takes them in place of the selection (`Session::enabled_for`): `clips` or `clip`
-/// (timeline clips), else `items` or `item` (project items). A command that takes both kinds
+/// (timeline clips), else `items`, `id` (the project item a command acts on) or `item` (project
+/// items; the export queue's `id` names a queued export instead). A command that takes both kinds
 /// declares none: an agent's `on` reaches it through the selections it reads, which `set_context`
 /// tells apart. Only where kition-sdk's `schema::check_targets` takes the parameter's schema.
 pub fn targets(id: &str, schema: Option<&Value>) -> Option<&'static str> {
@@ -100,7 +101,12 @@ pub fn targets(id: &str, schema: Option<&Value>) -> Option<&'static str> {
         return kition_kit::schema::check_targets(schema, "clip").is_ok().then_some("clip");
     }
     let first = |names: [&'static str; 2]| names.into_iter().find(|name| schema.get(*name).is_some());
-    let named = match (first(["clips", "clip"]), first(["items", "item"])) {
+    let items = if id.starts_with("export.") {
+        first(["items", "item"])
+    } else {
+        ["items", "id", "item"].into_iter().find(|name| schema.get(*name).is_some())
+    };
+    let named = match (first(["clips", "clip"]), items) {
         (Some(clips), None) => clips,
         (None, Some(items)) => items,
         _ => return None,
@@ -162,10 +168,10 @@ pub fn moves_the_editor(id: &str) -> bool {
         )
 }
 
-/// Whether a call names what it acts on (`clips`, `clip`, `items`, `item`) or when (`time`,
+/// Whether a call names what it acts on (`clips`, `clip`, `items`, `id`, `item`) or when (`time`,
 /// `frame`, `timecode`, the keys a command reads in place of the playhead).
 pub fn names_what_or_when(params: &Value) -> bool {
-    ["clips", "clip", "items", "item", "time", "frame", "timecode"].iter().any(|key| params.get(*key).is_some_and(|value| !value.is_null()))
+    ["clips", "clip", "items", "id", "item", "time", "frame", "timecode"].iter().any(|key| params.get(*key).is_some_and(|value| !value.is_null()))
 }
 
 /// The parameters of command `id` that name a place rather than an object (kition-sdk
@@ -200,6 +206,8 @@ fn object_type(id: &str, name: &str) -> Option<&'static str> {
         "clip" | "clips" | "left" | "right" => "Clip",
         "reference" if id == "clip.synchronize" => "Clip",
         "item" | "items" | "fromItem" | "sequence" | "sequences" => "Item",
+        // the project item a command acts on (the export queue's `id` names a queued export)
+        "id" if !id.starts_with("export.") => "Item",
         // the media items an Avid Log Exchange lists
         "ids" if id == "file.export" => "Item",
         "reference" if id == "clip.addMulticam" => "Item",

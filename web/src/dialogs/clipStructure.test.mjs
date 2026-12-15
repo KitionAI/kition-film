@@ -72,8 +72,8 @@ test('Make Subclip sends the name, the frames, and Restrict Trims, never what it
 })
 
 test('Edit Subclip sends the subclip, its frames, Restrict Trims, and Convert to Master Clip, and shows its name', async () => {
-  const ctx = engine({ 'clip.editSubclip': { params: { item: 21, startFrame: 4, endFrame: 20, restrictTrims: false, convertToMaster: false }, info: { name: 'Short', fps: 25 } } })
-  assert.deepEqual(await ok('clip.editSubclip', ctx, (draft) => ({ ...draft, convertToMaster: true })), [{ command: 'clip.editSubclip', params: { item: 21, startFrame: 4, endFrame: 20, restrictTrims: false, convertToMaster: true } }])
+  const ctx = engine({ 'clip.editSubclip': { params: { id: 21, startFrame: 4, endFrame: 20, restrictTrims: false, convertToMaster: false }, info: { name: 'Short', fps: 25 } } })
+  assert.deepEqual(await ok('clip.editSubclip', ctx, (draft) => ({ ...draft, convertToMaster: true })), [{ command: 'clip.editSubclip', params: { id: 21, startFrame: 4, endFrame: 20, restrictTrims: false, convertToMaster: true } }])
   const fields = fieldRows(spec('clip.editSubclip').layout).map((row) => row.field)
   assert.ok(!fields.includes('name'), 'Edit Subclip shows the name, it does not edit it')
   assert.ok(fields.includes('convertToMaster'))
@@ -128,7 +128,7 @@ test('New Offline File drops an empty name, keeps a typed one, and disables the 
 })
 
 test('Edit Offline File sends the item and its six fields as drafted', async () => {
-  const draft = { item: 30, mediaName: 'Lost', tapeName: 'T1', description: '', scene: '4', shot: '2', logNote: '' }
+  const draft = { id: 30, mediaName: 'Lost', tapeName: 'T1', description: '', scene: '4', shot: '2', logNote: '' }
   const ctx = engine({ 'clip.editOffline': { params: draft, info: null } })
   assert.deepEqual(await ok('clip.editOffline', ctx, (each) => ({ ...each, logNote: 'soft' })), [{ command: 'clip.editOffline', params: { ...draft, logNote: 'soft' } }])
 })
@@ -201,8 +201,8 @@ test("every field upstream's clip structure dialogs register has a declared id s
 
 test('Clip ▸ Rename… starts the Project panel\'s inline rename, and with a name renames at once', () => {
   assert.equal(routeOf('clip.rename', {}, 'project'), 'projectPanel')
-  assert.equal(routeOf('clip.rename', { item: 8 }, 'project'), 'projectPanel')
-  assert.equal(routeOf('clip.rename', { item: 8, name: 'Take 2' }, 'project'), 'session')
+  assert.equal(routeOf('clip.rename', { id: 8 }, 'project'), 'projectPanel')
+  assert.equal(routeOf('clip.rename', { id: 8, name: 'Take 2' }, 'project'), 'session')
 })
 
 test('the dialogs open with no params and run at once with them, as upstream routes them', () => {

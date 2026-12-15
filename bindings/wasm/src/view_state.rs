@@ -61,7 +61,7 @@ mod tests {
     fn the_view_state_is_put_back_when_the_file_opens_again() {
         let (file, [first, second]) = two_sequences();
         let mut a = FilmDocument::open("Edit.kfilm", &file).unwrap();
-        a.execute("sequence.open", json!({ "item": second })).unwrap();
+        a.execute("sequence.open", json!({ "id": second })).unwrap();
         let shown = SequenceView {
             pixels_per_second: 300.0,
             scroll: Tick(2 * TICKS_PER_SECOND),
@@ -92,7 +92,7 @@ mod tests {
     fn a_view_state_written_back_changes_nothing() {
         let (file, [_, second]) = two_sequences();
         let mut a = FilmDocument::open("Edit.kfilm", &file).unwrap();
-        a.execute("sequence.open", json!({ "item": second })).unwrap();
+        a.execute("sequence.open", json!({ "id": second })).unwrap();
         let shown = SequenceView {
             pixels_per_second: 125.5,
             scroll: Tick(3 * TICKS_PER_SECOND / 2),
@@ -116,7 +116,7 @@ mod tests {
     fn a_view_state_it_cannot_read_is_ignored() {
         let (file, [first, second]) = two_sequences();
         let mut a = FilmDocument::open("Edit.kfilm", &file).unwrap();
-        a.execute("sequence.open", json!({ "item": second })).unwrap();
+        a.execute("sequence.open", json!({ "id": second })).unwrap();
         let good = a.view_state();
         let mut b = FilmDocument::open("Edit.kfilm", &file).unwrap();
         let mut other = good.clone();

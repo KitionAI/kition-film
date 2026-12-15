@@ -121,7 +121,7 @@ fn has_clipboard(s: &Session) -> std::result::Result<(), String> {
 }
 
 /// The ids a caller named under `many` (a list) or `one` (a single id), when the command documents
-/// that key as ids (`"clips":[id]`, `"item":id`); `None` when it named none.
+/// that key as ids (`"clips":[id]`, `"id":id`); `None` when it named none.
 fn named_ids(spec: &CommandSpec, p: &Value, many: &str, one: &str) -> Option<Vec<u64>> {
     let ids: Vec<u64> = if spec.params.contains(&format!("\"{many}\":[id]"))
         && let Some(a) = p.get(many).and_then(Value::as_array)
@@ -141,16 +141,19 @@ pub(crate) fn named_clips(s: &Session, spec: &CommandSpec, p: &Value) -> Option<
     let clips: Vec<ClipId> = named_ids(spec, p, "clips", "clip")?.into_iter().map(ClipId).filter(|c| seq.find_item(*c).is_some()).collect();
     (!clips.is_empty()).then_some(clips)
 }
-/// Project items named explicitly in `items` / `item`, likewise. The Project panel's selection
-/// holds bins beside items (one id space, see `project.select`), so a bin named here counts too;
-/// the project's own top bin does not, since no command acts on it.
+/// Project items named explicitly in `items`, or in `id` (the item a command acts on) or `item`
+/// (an item another object takes, such as the clip a replacement makes), likewise. The Project
+/// panel's selection holds bins beside items (one id space, see `project.select`), so a bin named
+/// here counts too; the project's own top bin does not, since no command acts on it. The export
+/// queue's `id` names a queued export, not an item.
 pub(crate) fn named_items(s: &Session, spec: &CommandSpec, p: &Value) -> Option<Vec<ItemId>> {
     let root = s.project.root.id;
     let exists = |i: &ItemId| {
         let b = kition_film_project::BinId(i.0);
         s.project.item(*i).is_some() || (b != root && s.project.root.find_bin(b).is_some())
     };
-    let items: Vec<ItemId> = named_ids(spec, p, "items", "item")?.into_iter().map(ItemId).filter(exists).collect();
+    let one = if spec.params.contains("\"id\":id") && !spec.id.starts_with("export.") { "id" } else { "item" };
+    let items: Vec<ItemId> = named_ids(spec, p, "items", one)?.into_iter().map(ItemId).filter(exists).collect();
     (!items.is_empty()).then_some(items)
 }
 
@@ -698,11 +701,11 @@ fn set_matte_color(s: &mut Session, p: &Value) -> Result<Value> {
             .item(id)
             .is_some_and(|it| matches!(&it.kind, ItemKind::Media(m) if matches!(m.media, MediaRef::Generator(Generator::ColorMatte { .. }))))
     };
-    let item = match item_p(p, "item") {
+    let item = match item_p(p, "id") {
         Some(id) => id,
         None => match s.state.project_selection.as_slice() {
             [id] => *id,
-            _ => return Err(bad(CMD, "select one Color Matte (or pass `item`)")),
+            _ => return Err(bad(CMD, "select one Color Matte (or pass `id`)")),
         },
     };
     if !is_matte(s, item) {
@@ -1155,7 +1158,7 @@ fn build() -> Vec<CommandSpec> {
             };
             new_generator(s, Generator::ColorMatte { color: c }, "Color Matte", Label::Lavender, p)
         }),
-        cmd!("project.matteColor", "Color Matte Color…", [], None, r#"{"item":id?,"color":kdm.Color}"#, always, set_matte_color),
+        cmd!("project.matteColor", "Color Matte Color…", [], None, r#"{"id":id?,"color":kdm.Color}"#, always, set_matte_color),
         cmd!("item.newCountingLeader", "Universal Counting Leader…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
             Generator::CountingLeader,
@@ -1175,7 +1178,7 @@ fn build() -> Vec<CommandSpec> {
             "Demo Footage",
             ["File", "Import From"],
             None,
-            r#"{"scene":"OceanSunset|Aurora|CityNight|Dunes|Plasma|Forest"}"#,
+            r#"{"scene":"oceanSunset|aurora|cityNight|dunes|plasma|forest"}"#,
             always,
             |s, p| {
                 let scenes: Vec<kition_media_source::DemoScene> = match str_p(p, "scene") {
@@ -1553,9 +1556,9 @@ fn build() -> Vec<CommandSpec> {
             Ok(Value::Null)
         }),
         // ================= Clip =================
-        cmd!("clip.rename", "Rename…", ["Clip"], None, r#"{"clip":id?,"item":id?,"name":str}"#, always, |s, p| {
+        cmd!("clip.rename", "Rename…", ["Clip"], None, r#"{"clip":id?,"id":id?,"name":str}"#, always, |s, p| {
             let name = str_p(p, "name").ok_or_else(|| bad("clip.rename", "need `name`"))?.to_string();
-            let item = item_p(p, "item");
+            let item = item_p(p, "id");
             let clip = clip_p(p, "clip").or_else(|| s.state.selection.first().copied());
             let seq = s.state.active_sequence;
             s.edit("Rename", |pr, _| {
@@ -1715,13 +1718,13 @@ fn build() -> Vec<CommandSpec> {
                 .ok_or_else(|| EngineError::Other("select a clip to reveal".into()))?;
             reveal_in_project(s, item)
         }),
-        cmd!("sequence.revealInProject", "Reveal Sequence in Project", [], None, r#"{"item":id?}"#, has_seq, |s, p| {
-            let item = item_p(p, "item").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
+        cmd!("sequence.revealInProject", "Reveal Sequence in Project", [], None, r#"{"id":id?}"#, has_seq, |s, p| {
+            let item = item_p(p, "id").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
             reveal_in_project(s, item)
         }),
         // ================= Sequence =================
-        cmd!("sequence.open", "Open in Timeline", [], None, r#"{"item":id}"#, always, |s, p| {
-            let id = item_p(p, "item").ok_or_else(|| bad("sequence.open", "need `item`"))?;
+        cmd!("sequence.open", "Open in Timeline", [], None, r#"{"id":id}"#, always, |s, p| {
+            let id = item_p(p, "id").ok_or_else(|| bad("sequence.open", "need `id`"))?;
             s.project.sequence(id).ok_or_else(|| bad("sequence.open", "not a sequence"))?;
             s.state.active_sequence = Some(id);
             if !s.state.open_sequences.contains(&id) {
@@ -1731,16 +1734,16 @@ fn build() -> Vec<CommandSpec> {
             s.events.push(crate::Event::OpenSequence(id));
             Ok(Value::Null)
         }),
-        cmd!("sequence.close", "Close Sequence", [], None, r#"{"item":id?}"#, has_seq, |s, p| {
-            let id = item_p(p, "item").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
+        cmd!("sequence.close", "Close Sequence", [], None, r#"{"id":id?}"#, has_seq, |s, p| {
+            let id = item_p(p, "id").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
             s.state.open_sequences.retain(|x| *x != id);
             if s.state.active_sequence == Some(id) {
                 s.state.active_sequence = s.state.open_sequences.last().copied();
             }
             Ok(Value::Null)
         }),
-        cmd!("sequence.closeOthers", "Close Other Timeline Panels", [], None, r#"{"item":id?}"#, has_seq, |s, p| {
-            let id = item_p(p, "item").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
+        cmd!("sequence.closeOthers", "Close Other Timeline Panels", [], None, r#"{"id":id?}"#, has_seq, |s, p| {
+            let id = item_p(p, "id").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
             if !s.state.open_sequences.contains(&id) {
                 return Err(bad("sequence.closeOthers", "that sequence is not open"));
             }
@@ -1753,8 +1756,8 @@ fn build() -> Vec<CommandSpec> {
             }
             Ok(json!({"closed": closed}))
         }),
-        cmd!("sequence.moveTab", "Move Sequence Tab", [], None, r#"{"item":id?,"index":int}"#, has_seq, |s, p| {
-            let id = item_p(p, "item").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
+        cmd!("sequence.moveTab", "Move Sequence Tab", [], None, r#"{"id":id?,"index":int}"#, has_seq, |s, p| {
+            let id = item_p(p, "id").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
             let to = u64_p(p, "index").ok_or_else(|| bad("sequence.moveTab", "need `index`"))?;
             let from = s.state.open_sequences.iter().position(|x| *x == id).ok_or_else(|| bad("sequence.moveTab", "that sequence is not open"))?;
             // past the end is the end
@@ -2278,10 +2281,10 @@ fn build() -> Vec<CommandSpec> {
             Ok(Value::Null)
         }),
         // ================= Source monitor =================
-        cmd!("source.open", "Open in Source Monitor", [], None, r#"{"item":id?}"#, always, |s, p| {
-            let id = item_p(p, "item")
+        cmd!("source.open", "Open in Source Monitor", [], None, r#"{"id":id?}"#, always, |s, p| {
+            let id = item_p(p, "id")
                 .or(s.state.project_selection.first().copied())
-                .ok_or_else(|| bad("source.open", "need `item` (or a Project panel selection)"))?;
+                .ok_or_else(|| bad("source.open", "need `id` (or a Project panel selection)"))?;
             s.project.item(id).ok_or_else(|| bad("source.open", "no such item"))?;
             s.state.source_item = Some(id);
             // a subclip opens at its In point
@@ -3149,8 +3152,8 @@ fn build() -> Vec<CommandSpec> {
             let moved = s.edit("Move to Bin", |pr, _| pr.move_to_bin(&items, bin).ok_or_else(|| bad("project.moveToBin", "no such bin")))?;
             Ok(json!({"moved": moved}))
         }),
-        cmd!("project.setMarks", "Set Source In/Out", [], None, r#"{"item":id,"markIn":ticks?|null,"markOut":ticks?|null}"#, always, |s, p| {
-            let id = item_p(p, "item").or(s.state.source_item).ok_or_else(|| bad("project.setMarks", "need `item`"))?;
+        cmd!("project.setMarks", "Set Source In/Out", [], None, r#"{"id":id,"markIn":ticks?|null,"markOut":ticks?|null}"#, always, |s, p| {
+            let id = item_p(p, "id").or(s.state.source_item).ok_or_else(|| bad("project.setMarks", "need `id`"))?;
             let p = p.clone();
             s.edit("Mark", |pr, _| {
                 let it = pr.item_mut(id).ok_or_else(|| bad("project.setMarks", "no such item"))?;
@@ -3202,8 +3205,8 @@ fn build() -> Vec<CommandSpec> {
         }),
         query!("file.inspect", "Inspect Project", "{}", |s, _| Ok(crate::commands::inspect_project(s))),
         query!("file.properties", "Properties", "{}", |s, _| Ok(file_properties(s))),
-        query!("sequence.inspect", "Inspect Sequence", r#"{"item":id?}"#, |s, p| {
-            let id = item_p(p, "item").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
+        query!("sequence.inspect", "Inspect Sequence", r#"{"id":id?}"#, |s, p| {
+            let id = item_p(p, "id").or(s.state.active_sequence).ok_or(EngineError::NoSequence)?;
             let q = s.project.sequence(id).ok_or(EngineError::NoSequence)?;
             Ok(inspect_sequence(s, id, q))
         }),
@@ -3211,7 +3214,7 @@ fn build() -> Vec<CommandSpec> {
         query!(
             "effect.list",
             "List Effects",
-            r#"{"kind":"video"|"audio"|"videoTransition"|"audioTransition"?,"folder":"Video Transitions/Wipe"?,"effect":"push"|"Push"?,"detail":bool?}"#,
+            r#"{"kind":"video"|"audio"|"videoTransition"|"audioTransition"?,"folder":"Video Transitions/Wipe"?,"effect":str? (an effect's id, like push, or its name),"detail":bool?}"#,
             |_, p| list_effects(p)
         ),
         query!("history.list", "List History", "{}", |s, _| Ok(
@@ -3383,7 +3386,7 @@ fn mark(s: &mut Session, p: &Value, is_in: bool) -> Result<Value> {
         }
         let t = tick_p(p, "time").unwrap_or(s.state.source_playhead);
         let key = if is_in { "markIn" } else { "markOut" };
-        return s.execute("project.setMarks", json!({"item": item.0, key: t.0}));
+        return s.execute("project.setMarks", json!({"id": item.0, key: t.0}));
     }
     let t = time_p(s, p, "").unwrap_or(s.playhead());
     s.edit_sequence(if is_in { "Mark In" } else { "Mark Out" }, |q, _, _| {
@@ -4165,7 +4168,10 @@ pub fn inspect_project(s: &Session) -> Value {
         "activeSequence": s.state.active_sequence.map(|i| i.0),
         "sourceItem": s.state.source_item.map(|i| i.0),
         // Project Settings ▸ General ▸ Action and Title Safe Areas, (horizontal, vertical) percent
-        "safeAreas": {"title": [p.settings.title_safe.0, p.settings.title_safe.1], "action": [p.settings.action_safe.0, p.settings.action_safe.1]},
+        "safeAreas": {
+            "title": {"horizontal": p.settings.title_safe.0, "vertical": p.settings.title_safe.1},
+            "action": {"horizontal": p.settings.action_safe.0, "vertical": p.settings.action_safe.1},
+        },
     })
 }
 

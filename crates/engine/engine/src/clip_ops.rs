@@ -124,7 +124,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Make Subclip…",
             &["Clip"],
             Some("Cmd+U"),
-            r#"{"item":id?,"clip":id?,"name":str?,"start":ticks?,"end":ticks?,"startFrame":i64?,"endFrame":i64?,"restrictTrims":bool=true}"#,
+            r#"{"id":id?,"clip":id?,"name":str?,"start":ticks?,"end":ticks?,"startFrame":i64?,"endFrame":i64?,"restrictTrims":bool=true}"#,
             can_make_subclip,
             make_subclip,
         ),
@@ -133,7 +133,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Edit Subclip…",
             &["Clip"],
             None,
-            r#"{"item":id?,"start":ticks?,"end":ticks?,"startFrame":i64?,"endFrame":i64?,"restrictTrims":bool?,"convertToMaster":bool?}"#,
+            r#"{"id":id?,"start":ticks?,"end":ticks?,"startFrame":i64?,"endFrame":i64?,"restrictTrims":bool?,"convertToMaster":bool?}"#,
             has_subclip,
             edit_subclip,
         ),
@@ -151,7 +151,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Timecode…",
             &["Clip", "Modify"],
             None,
-            r#"{"item":id?,"timecode":"HH:MM:SS:FF"?,"frame":i64?,"tapeName":str?,"reset":bool?}"#,
+            r#"{"id":id?,"timecode":"HH:MM:SS:FF"?,"frame":i64?,"tapeName":str?,"reset":bool?}"#,
             has_media_selection,
             modify_timecode,
         ),
@@ -549,7 +549,7 @@ fn item_rate(p: &Project, id: ItemId) -> FrameRate {
 pub fn items_p(s: &Session, p: &Value) -> Vec<ItemId> {
     match p.get("items").and_then(Value::as_array) {
         Some(a) => a.iter().filter_map(|v| v.as_u64().map(ItemId)).collect(),
-        None => item_p(p, "item").map(|i| vec![i]).unwrap_or_else(|| s.state.project_selection.clone()),
+        None => item_p(p, "id").map(|i| vec![i]).unwrap_or_else(|| s.state.project_selection.clone()),
     }
 }
 
@@ -1180,7 +1180,7 @@ fn subclip_plan(s: &Session, p: &Value) -> Result<(ItemId, TimeRange, String, La
         let (root, _, _) = media_root(&s.project, it.item).ok_or_else(|| bad("clip.makeSubclip", "only media clips can be subclipped"))?;
         (root, TimeRange::from_bounds(it.source_in, it.source_out()), it.name.clone(), it.label)
     } else {
-        let item = item_p(p, "item").or_else(|| subclip_source(s)).ok_or_else(|| bad("clip.makeSubclip", "open a clip in the Source monitor"))?;
+        let item = item_p(p, "id").or_else(|| subclip_source(s)).ok_or_else(|| bad("clip.makeSubclip", "open a clip in the Source monitor"))?;
         let (root, m, sub) = media_root(&s.project, item).ok_or_else(|| bad("clip.makeSubclip", "only media clips can be subclipped"))?;
         let pi = s.project.item(item).ok_or_else(|| EngineError::Other("no such item".into()))?;
         let rate = m.frame_rate();
@@ -1237,19 +1237,19 @@ fn make_subclip(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// `clip` param, else the timeline selection when nothing is loaded in the Source monitor and no
-/// `item` is given.
+/// `id` is given.
 fn clip_p_or_selection(s: &Session, p: &Value) -> Option<ClipId> {
     if let Some(c) = crate::commands::clip_p(p, "clip") {
         return Some(c);
     }
-    if item_p(p, "item").is_some() || subclip_source(s).is_some() {
+    if item_p(p, "id").is_some() || subclip_source(s).is_some() {
         return None;
     }
     s.state.selection.first().copied()
 }
 
 fn edit_subclip(s: &mut Session, p: &Value) -> Result<Value> {
-    let item = item_p(p, "item")
+    let item = item_p(p, "id")
         .or_else(|| {
             s.state.project_selection.iter().copied().find(|i| s.project.item(*i).is_some_and(|it| matches!(it.kind, ItemKind::Subclip { .. })))
         })
@@ -1402,7 +1402,7 @@ fn audio_channels(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn modify_timecode(s: &mut Session, p: &Value) -> Result<Value> {
-    let item = item_p(p, "item")
+    let item = item_p(p, "id")
         .or_else(|| s.state.project_selection.iter().copied().find(|i| s.project.item(*i).and_then(|it| it.as_media()).is_some()))
         .ok_or_else(|| bad("clip.setTimecode", "select a clip"))?;
     let m = s.project.item(item).and_then(|i| i.as_media()).ok_or_else(|| bad("clip.setTimecode", "not a media clip"))?;

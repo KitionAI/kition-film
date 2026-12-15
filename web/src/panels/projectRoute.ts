@@ -185,11 +185,13 @@ export function createProjectRoute(deps: ProjectRouteDeps) {
         const hover = ui.hover.current
         if (!hover) return run(op === 'markIn' ? 'marker.markIn' : 'marker.markOut', {})
         const key = op
-        await run('project.setMarks', { item: hover.item, [key]: hover.time })
+        await run('project.setMarks', { id: hover.item, [key]: hover.time })
         return { item: hover.item, [key]: hover.time }
       }
       case 'rename': {
-        let item = typeof params.item === 'number' ? params.item : null
+        // Clip ▸ Rename… names its item `id`; the panel's own Rename names it `item`.
+        const named = id === 'clip.rename' ? params.id : params.item
+        let item = typeof named === 'number' ? named : null
         let bin = typeof params.bin === 'number' ? params.bin : null
         if (item == null && bin == null) {
           // An item selection wins over a bin clicked earlier.

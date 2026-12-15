@@ -70,7 +70,7 @@ fn audio_channels_compare_project_candidates_channel_values_timeline_owners_and_
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let media = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
-    let sub = doc.execute("clip.makeSubclip", json!({"item":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
+    let sub = doc.execute("clip.makeSubclip", json!({"id":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let clips: Vec<_> = doc.execute("timeline.place", json!({"item":sub,"track":"V1","time":0})).unwrap()["clips"]
         .as_array()
         .unwrap()
@@ -109,9 +109,9 @@ fn audio_channels_compare_project_candidates_channel_values_timeline_owners_and_
                 json!({"items":[]}),
                 json!({"items":[media]}),
                 json!({"items":[sequence,media]}),
-                json!({"item":media}),
-                json!({"item":sequence}),
-                json!({"item":media,"items":[]}),
+                json!({"id":media}),
+                json!({"id":sequence}),
+                json!({"id":media,"items":[]}),
             ] {
                 for channels in [None, Some(json!([])), Some(json!([0, 1]))] {
                     for maps in [None, Some(json!([[0], [1]])), Some(json!([clips[1]])), Some(json!([]))] {

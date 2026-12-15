@@ -226,7 +226,7 @@ fn groups() -> Vec<(&'static str, Vec<CommandSpec>)> {
                     "Marker Colour Filter",
                     &[],
                     None,
-                    r#"{"hidden":[label]}|{"color":label,"visible":bool?}"#,
+                    r#"{"hidden":[label]|bool? (the colours to hide; with `color`, whether that colour is hidden; left out with `color`, it toggles),"color":label?}"#,
                     always,
                     filter_colors,
                 ),
@@ -988,10 +988,9 @@ fn filter_colors(s: &mut Session, p: &Value) -> Result<Value> {
         s.state.hidden_marker_colors = v;
     } else if let Some(n) = str_p(p, "color") {
         let c = crate::commands::marker_color(n, "marker.filterColors")?;
-        let hidden = s.state.hidden_marker_colors.contains(&c);
-        let visible = bool_p(p, "visible").unwrap_or(hidden);
+        let hidden = bool_p(p, "hidden").unwrap_or(!s.state.hidden_marker_colors.contains(&c));
         s.state.hidden_marker_colors.retain(|x| *x != c);
-        if !visible {
+        if hidden {
             s.state.hidden_marker_colors.push(c);
         }
     } else {

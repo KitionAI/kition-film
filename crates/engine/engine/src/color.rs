@@ -53,7 +53,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             r#"{"folder":str?,"names":[str]?,"width":n=160,"columns":n=4,"path":str?}"#,
             preset_thumbnails,
         ),
-        query("media.colorInfo", "Media Colour Info", r#"{"item":id}"#, color_info),
+        query("media.colorInfo", "Media Colour Info", r#"{"id":id}"#, color_info),
         spec("lut.import", "Import LUT…", &[], r#"{"path":str,"name":str?}"#, always, import),
         query("lut.list", "List LUTs", "{}", list),
         spec("lut.remove", "Remove LUT", &[], r#"{"id":str}"#, always, remove),
@@ -331,7 +331,7 @@ fn spaces(_: &mut Session, _: &Value) -> Result<Value> {
 }
 
 fn color_info(s: &mut Session, p: &Value) -> Result<Value> {
-    let id = item_p(p, "item").ok_or_else(|| bad("media.colorInfo", "need `item`"))?;
+    let id = item_p(p, "id").ok_or_else(|| bad("media.colorInfo", "need `id`"))?;
     let Some(ItemKind::Media(m)) = s.project.item(id).map(|i| &i.kind) else { return Err(bad("media.colorInfo", "not a media item")) };
     let detected = m.info.video.as_ref().map(|v| ColorSpace::from_info(&v.color));
     let effective = m.interpret.color_space.or(detected);

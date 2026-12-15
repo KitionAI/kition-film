@@ -144,7 +144,7 @@ async function startPeer(page, sequence) {
     await init()
     const writer = FilmDocument.openWithReplica(name, new Uint8Array(host.files.get(name).bytes), new Uint8Array(saved.snapshot), new Uint8Array(saved.blobs))
     writer.startLive(1n)
-    writer.execute('sequence.open', JSON.stringify({ item: sequence }))
+    writer.execute('sequence.open', JSON.stringify({ id: sequence }))
     let seq = 1
     window.receiveFilmCommand = async (cmd, params) => {
       if (cmd === 'edit.delete') writer.execute('timeline.select', JSON.stringify({ clips: params.clips, linked: false }))

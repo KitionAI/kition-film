@@ -62,7 +62,7 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("caption.delete", &[("caption", Kind::Integer)]),
     ("caption.merge", &[("caption", Kind::Integer)]),
     ("caption.move", &[("caption", Kind::Integer)]),
-    ("clip.audioChannels", &[("item", Kind::Integer)]),
+    ("clip.audioChannels", &[("id", Kind::Integer)]),
     ("clip.fillFrame", &[("clip", Kind::Integer)]),
     ("clip.fitToFrame", &[("clip", Kind::Integer)]),
     ("clip.frameHold", &[("clip", Kind::Integer)]),
@@ -138,9 +138,9 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("graphics.distributeSpaceVertically", &[("layer", Kind::IndexOrName)]),
     ("graphics.distributeVertically", &[("layer", Kind::IndexOrName)]),
     ("marker.edit", &[("time", Kind::Integer)]),
-    ("media.addProxies", &[("item", Kind::Integer)]),
-    ("media.detachProxies", &[("item", Kind::Integer)]),
-    ("media.makeOffline", &[("item", Kind::Integer)]),
+    ("media.addProxies", &[("id", Kind::Integer)]),
+    ("media.detachProxies", &[("id", Kind::Integer)]),
+    ("media.makeOffline", &[("id", Kind::Integer)]),
     ("media.reconnectFullRes", &[("force", Kind::Boolean), ("match", Kind::MatchOptions), ("relinkOthers", Kind::Boolean)]),
     (
         "media.replaceFootage",
@@ -149,8 +149,8 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("media.search", &[("alignTimecode", Kind::Boolean), ("match", Kind::MatchOptions), ("relinkOthers", Kind::Boolean)]),
     ("mediaBrowser.import", &[("path", Kind::String)]),
     ("mediaBrowser.openInSource", &[("paths", Kind::Array)]),
-    ("project.freeform.stack", &[("item", Kind::Integer)]),
-    ("project.freeform.unstack", &[("item", Kind::Integer)]),
+    ("project.freeform.stack", &[("id", Kind::Integer)]),
+    ("project.freeform.unstack", &[("id", Kind::Integer)]),
     ("sequence.applyAudioTransition", &[("edge", Kind::String), ("params", Kind::TransitionParams), ("reverse", Kind::Boolean)]),
 ];
 

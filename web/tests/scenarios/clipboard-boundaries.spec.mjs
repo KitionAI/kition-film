@@ -86,7 +86,7 @@ test('F47 clipboard refuses recursive sequence nesting and is cleared when the p
   await film.command('timeline.place', { item: source, time: { seconds: 0 } })
   await film.command('timeline.select', { clips: clips(await film.sequence()).map(item => item.clip) })
   await film.command('edit.copy')
-  await film.command('sequence.open', { item: source })
+  await film.command('sequence.open', { id: source })
   await refuse(film, 'edit.paste', 'cannot be nested inside itself')
   await film.command('file.newProject', { name: 'Replacement' })
   await film.command('sequence.new', { name: 'Replacement', width: 64, height: 36, fps: 24, video: 2, audio: 1 })

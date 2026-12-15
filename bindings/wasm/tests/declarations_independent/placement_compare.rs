@@ -246,7 +246,7 @@ fn placements_compare_named_default_auto_source_and_automation_layouts() {
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
     let sub =
-        doc.execute("clip.makeSubclip", json!({"item":item,"start":0,"end":kition_media_time::TICKS_PER_SECOND})).unwrap()["item"].as_u64().unwrap();
+        doc.execute("clip.makeSubclip", json!({"id":item,"start":0,"end":kition_media_time::TICKS_PER_SECOND})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":item,"track":"V1","audioTrack":"A1","time":{"seconds": 4}})).unwrap();
     doc.execute("marker.add", json!({"time":0})).unwrap();
     doc.execute("marker.add", json!({"time":{"seconds": 2}})).unwrap();
@@ -260,7 +260,7 @@ fn placements_compare_named_default_auto_source_and_automation_layouts() {
         for locked in [false, true] {
             doc.execute("timeline.setTrack", json!({"track":"V1","locked":locked})).unwrap();
             for source_id in [item, sub] {
-                doc.execute("source.open", json!({"item":source_id})).unwrap();
+                doc.execute("source.open", json!({"id":source_id})).unwrap();
                 doc.execute("playhead.set", json!({"time":0})).unwrap();
                 let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
                 let q = project.sequence(ItemId(seq)).unwrap();

@@ -15,7 +15,7 @@ import { routeOf } from '../session/invoke.ts'
 import { safeMargins } from '../monitors/model.ts'
 
 const T = 254_016_000_000
-const general = { renderer: 'Kition Film GPU Acceleration (wgpu)', videoDisplay: 'Timecode', audioDisplay: 'Audio Samples', captureFormat: 'DV', titleSafe: [20, 20], actionSafe: [10, 10] }
+const general = { renderer: 'Kition Film GPU Acceleration (wgpu)', videoDisplay: 'Timecode', audioDisplay: 'Audio Samples', captureFormat: 'DV', titleSafe: { horizontal: 20, vertical: 20 }, actionSafe: { horizontal: 10, vertical: 10 } }
 const ingest = { enabled: false, action: 'createProxies', destination: null, preset: '' }
 const settings = (tab, current = { ...general, ingest }) => ({
   params: { ...current, tab },
@@ -258,13 +258,13 @@ test('Project Settings opens on the General tab (Ingest Settings… on Ingest) f
   assert.deepEqual(steps, [
     {
       command: 'file.projectSettings.general',
-      params: { renderer: 'Kition Film Software Only (CPU)', videoDisplay: 'Frames', audioDisplay: 'milliseconds', captureFormat: 'HDV', titleSafe: [20, 22.5], actionSafe: [15, 10] },
+      params: { renderer: 'Kition Film Software Only (CPU)', videoDisplay: 'Frames', audioDisplay: 'milliseconds', captureFormat: 'HDV', titleSafe: { horizontal: 20, vertical: 22.5 }, actionSafe: { horizontal: 15, vertical: 10 } },
     },
   ])
   // Upstream sends samples for Audio Samples; the safe areas stay within 0 to 50.
   const [same] = await ok('file.projectSettings.general', [['actionSafe.vertical', 80]])
   assert.equal(same.params.audioDisplay, 'samples')
-  assert.deepEqual(same.params.actionSafe, [10, 50])
+  assert.deepEqual(same.params.actionSafe, { horizontal: 10, vertical: 50 })
   const ingestSteps = await ok('file.projectSettings.general', [
     ['ingest.enabled', true],
     ['ingest.action', 'copy'],
@@ -290,7 +290,7 @@ test("the safe margins draw the project's areas (upstream's 90% and 80% by defau
   const picture = { x: 0, y: 0, width: 200, height: 100 }
   assert.deepEqual(safeMargins(picture), { action: { x: 10, y: 5, width: 180, height: 90 }, title: { x: 20, y: 10, width: 160, height: 80 } })
   assert.deepEqual(safeMargins(picture, { title: [20, 20], action: [15, 10] }).action, { x: 15, y: 5, width: 170, height: 90 })
-  const shown = describeFilm({ width: 64, height: 36, canUndo: false, canRedo: false, inspected: { ticksPerSecond: T, project: { name: 'P', safeAreas: { title: [20, 20], action: [15, 12] } } } })
+  const shown = describeFilm({ width: 64, height: 36, canUndo: false, canRedo: false, inspected: { ticksPerSecond: T, project: { name: 'P', safeAreas: { title: { horizontal: 20, vertical: 20 }, action: { horizontal: 15, vertical: 12 } } } } })
   assert.deepEqual(shown.safeAreas, { title: [20, 20], action: [15, 12] })
   assert.deepEqual(describeFilm({ width: 64, height: 36, canUndo: false, canRedo: false, inspected: { ticksPerSecond: T, project: { name: 'P' } } }).safeAreas, { title: [20, 20], action: [10, 10] })
 })

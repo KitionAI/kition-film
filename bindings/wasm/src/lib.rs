@@ -2230,7 +2230,7 @@ pub(crate) mod tests {
         assert!(add_font(&bytes) > 0);
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let families = doc.execute("font.list", json!({ "system": false })).unwrap();
-        assert!(families.as_array().unwrap().iter().any(|f| f["family"] == "Droid Sans Fallback"), "{families}");
+        assert!(families.as_array().unwrap().iter().any(|f| f["fontFamily"] == "Droid Sans Fallback"), "{families}");
     }
 
     #[test]

@@ -36,7 +36,7 @@ fn cameras() -> (Fixture, u64, u64, u64) {
         let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
         doc.execute("timeline.place", json!({"item":item,"track":track,"time":0})).unwrap();
     }
-    doc.execute("sequence.open", json!({"item":sequence})).unwrap();
+    doc.execute("sequence.open", json!({"id":sequence})).unwrap();
     let clip = doc.execute("timeline.place", json!({"item":source,"track":"V2","time":0,"duration":2*SECOND})).unwrap()["clips"][0].as_u64().unwrap();
     doc.execute("clip.multicamEnable", json!({"clips":[clip],"enabled":true})).unwrap();
     (Fixture::from_bytes(&doc.save(None).unwrap(), Default::default()), sequence, source, clip)
@@ -94,9 +94,9 @@ async fn camera_page_navigation_is_refused_for_an_agent() {
     for command in ["multicam.page", "multicam.nextPage", "multicam.prevPage"] {
         let (f, sequence, source, _) = cameras();
         f.colleague(&[
-            ("sequence.open", json!({"item":source})),
+            ("sequence.open", json!({"id":source})),
             ("sequence.addTracks", json!({"video":7,"audio":0})),
-            ("sequence.open", json!({"item":sequence})),
+            ("sequence.open", json!({"id":sequence})),
         ]);
         let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
         f.kits

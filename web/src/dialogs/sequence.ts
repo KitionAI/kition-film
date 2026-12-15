@@ -31,7 +31,8 @@ export type SequenceKeys = {
 export type SequenceInfo = {
   /** What OK compares the draft with: the active sequence and its name (New Sequence: the defaults and a blank name). */
   current: SequenceKeys
-  par: readonly [number, number]
+  /** The pixel aspect ratio, `num / den`. */
+  par: { readonly num: number; readonly den: number }
   previewCodec: string
   maxBitDepth: boolean
   audioDisplaySamples: boolean
@@ -43,7 +44,7 @@ export type SequenceInfo = {
 const DEFAULT_KEYS: SequenceKeys = { name: '', fpsNum: 24_000, fpsDen: 1001, width: 1920, height: 1080, dropFrame: false, mix: 'stereo', sampleRate: 48_000, maxRenderQuality: false, workingSpace: 'rec709', wideGamut: false, autoToneMap: true }
 const DEFAULT_INFO: SequenceInfo = {
   current: DEFAULT_KEYS,
-  par: [1, 1],
+  par: { num: 1, den: 1 },
   previewCodec: 'ProRes 422',
   maxBitDepth: false,
   audioDisplaySamples: true,
@@ -95,7 +96,7 @@ export function aspect(width: number, height: number): string {
 }
 
 /** Upstream's `par_label`. */
-export function parLabel([a, b]: readonly [number, number]): string {
+export function parLabel({ num: a, den: b }: { readonly num: number; readonly den: number }): string {
   if (a === b) return 'Square Pixels (1.0)'
   return b > 0 ? `Custom (${(a / b).toFixed(4)})` : 'Custom'
 }

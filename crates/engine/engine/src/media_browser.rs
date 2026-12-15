@@ -475,7 +475,7 @@ fn open_in_source(s: &mut Session, p: &Value) -> Result<Value> {
                 .ok_or_else(|| bad("mediaBrowser.openInSource", "the file could not be imported"))?
         }
     };
-    s.execute("source.open", json!({"item": item.0}))?;
+    s.execute("source.open", json!({"id": item.0}))?;
     Ok(json!({"item": item.0}))
 }
 
@@ -558,6 +558,8 @@ pub fn format_date(secs: u64) -> String {
 fn probe_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("mediaBrowser.probe", "need `path`"))?.to_string();
     let info = probe(s, &path);
+    let info =
+        info.as_ref().map(kition_film_project::stored::media_info::to_json).transpose().map_err(|e| bad("mediaBrowser.probe", e.to_string()))?;
     Ok(json!({"path": path, "media": info.is_some(), "info": info}))
 }
 

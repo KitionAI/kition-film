@@ -168,7 +168,7 @@ fn a_step_in_another_sequence_leaves_the_open_one() {
     f.doc.restore_editor_state(&saved).unwrap();
     assert_eq!(editor(&f.doc), (json!(f.main), json!(SECOND), json!([f.red])));
     assert_eq!(v1(&f.doc), main_before, "Main is untouched");
-    run(&mut f.doc, "sequence.open", json!({ "item": f.other }));
+    run(&mut f.doc, "sequence.open", json!({ "id": f.other }));
     let other: Vec<i64> = v1(&f.doc).iter().map(|(_, start, _)| *start).collect();
     assert_eq!(other, [0, SECOND], "Other's green matte is cut at 1 s");
 }
@@ -230,7 +230,7 @@ fn an_agent_command_leaves_the_editor_and_moving_the_editor_is_refused_for_an_ag
     for (command, params) in [
         ("timeline.select", json!({ "clips": [f.red] })),
         ("playhead.set", json!({ "time": { "seconds": 3 } })),
-        ("sequence.open", json!({ "item": f.other })),
+        ("sequence.open", json!({ "id": f.other })),
     ] {
         let refused = agent(&mut f.doc, command, params).unwrap_err();
         assert!(refused.contains("is the editor's, not an agent's command") && refused.contains("use nothing"), "{command}: {refused}");

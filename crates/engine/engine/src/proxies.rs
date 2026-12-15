@@ -43,7 +43,7 @@ pub struct Preset {
 
 pub const PRESETS: &[Preset] = &[
     Preset {
-        id: "prores_proxy_quarter",
+        id: "proresProxyQuarter",
         label: "ProRes 422 Proxy, ¼ size",
         format: Format::ProRes,
         scale: 0.25,
@@ -52,7 +52,7 @@ pub const PRESETS: &[Preset] = &[
         proxy: true,
     },
     Preset {
-        id: "prores_proxy_half",
+        id: "proresProxyHalf",
         label: "ProRes 422 Proxy, ½ size",
         format: Format::ProRes,
         scale: 0.5,
@@ -60,16 +60,16 @@ pub const PRESETS: &[Preset] = &[
         extension: "mov",
         proxy: true,
     },
-    Preset { id: "prores_lt_half", label: "ProRes 422 LT, ½ size", format: Format::ProRes, scale: 0.5, prores: "lt", extension: "mov", proxy: true },
-    Preset { id: "h264_quarter", label: "H.264, ¼ size", format: Format::H264, scale: 0.25, prores: "", extension: "mp4", proxy: true },
-    Preset { id: "h264_half", label: "H.264, ½ size", format: Format::H264, scale: 0.5, prores: "", extension: "mp4", proxy: true },
-    Preset { id: "prores_lt", label: "ProRes 422 LT (full size)", format: Format::ProRes, scale: 1.0, prores: "lt", extension: "mov", proxy: false },
-    Preset { id: "prores_hq", label: "ProRes 422 HQ (full size)", format: Format::ProRes, scale: 1.0, prores: "hq", extension: "mov", proxy: false },
+    Preset { id: "proresLtHalf", label: "ProRes 422 LT, ½ size", format: Format::ProRes, scale: 0.5, prores: "lt", extension: "mov", proxy: true },
+    Preset { id: "h264Quarter", label: "H.264, ¼ size", format: Format::H264, scale: 0.25, prores: "", extension: "mp4", proxy: true },
+    Preset { id: "h264Half", label: "H.264, ½ size", format: Format::H264, scale: 0.5, prores: "", extension: "mp4", proxy: true },
+    Preset { id: "proresLt", label: "ProRes 422 LT (full size)", format: Format::ProRes, scale: 1.0, prores: "lt", extension: "mov", proxy: false },
+    Preset { id: "proresHq", label: "ProRes 422 HQ (full size)", format: Format::ProRes, scale: 1.0, prores: "hq", extension: "mov", proxy: false },
     Preset { id: "h264", label: "H.264 (full size)", format: Format::H264, scale: 1.0, prores: "", extension: "mp4", proxy: false },
 ];
 
-pub const DEFAULT_PROXY_PRESET: &str = "prores_proxy_quarter";
-pub const DEFAULT_TRANSCODE_PRESET: &str = "prores_lt";
+pub const DEFAULT_PROXY_PRESET: &str = "proresProxyQuarter";
+pub const DEFAULT_TRANSCODE_PRESET: &str = "proresLt";
 
 pub fn preset(id: &str) -> Option<&'static Preset> {
     PRESETS.iter().find(|p| p.id == id)
@@ -190,7 +190,7 @@ fn media_path(p: &Project, item: ItemId) -> Option<(MediaClip, String, String)> 
 fn items_param(s: &Session, p: &Value) -> Vec<ItemId> {
     match p.get("items").and_then(Value::as_array) {
         Some(a) => a.iter().filter_map(Value::as_u64).map(ItemId).collect(),
-        None => u64_p(p, "item").map(|i| vec![ItemId(i)]).unwrap_or_else(|| s.state.project_selection.clone()),
+        None => u64_p(p, "id").map(|i| vec![ItemId(i)]).unwrap_or_else(|| s.state.project_selection.clone()),
     }
 }
 
@@ -365,7 +365,7 @@ pub fn attach(s: &mut Session, pairs: &[(ItemId, String)], force: bool) -> Resul
 
 fn replace_media(s: &mut Session, outs: &[(ItemId, String)]) -> Result<()> {
     for (i, p) in outs {
-        let q = json!({"item": i.0, "path": p, "force": true, "relinkOthers": false});
+        let q = json!({"id": i.0, "path": p, "force": true, "relinkOthers": false});
         crate::relink::relink(s, &q)?;
     }
     Ok(())
@@ -452,7 +452,7 @@ pub fn ingest(s: &mut Session, items: &[ItemId]) -> Result<Value> {
             if a != b {
                 return Err(EngineError::Other(format!("the copy of {fname} doesn't match the original")));
             }
-            crate::relink::relink(s, &json!({"item": i.0, "path": out_s, "relinkOthers": false}))?;
+            crate::relink::relink(s, &json!({"id": i.0, "path": out_s, "relinkOthers": false}))?;
             copied.push(json!({"item": i.0, "path": out_s}));
         }
     }
@@ -500,7 +500,7 @@ pub fn commands() -> Vec<CommandSpec> {
             label: "Create Proxies…",
             menu: &["Clip", "Proxy"],
             shortcut: None,
-            params: r#"{"items":[id]?,"preset":"prores_proxy_quarter|prores_proxy_half|prores_lt_half|h264_quarter|h264_half","destination":str?,"attach":bool=true,"wait":bool=false}"#,
+            params: r#"{"items":[id]?,"preset":"proresProxyQuarter|proresProxyHalf|proresLtHalf|h264Quarter|h264Half","destination":str?,"attach":bool=true,"wait":bool=false}"#,
             enabled: has_file_media,
             run: create,
             journal: true,
@@ -510,13 +510,13 @@ pub fn commands() -> Vec<CommandSpec> {
             label: "Attach Proxies…",
             menu: &["Clip", "Proxy"],
             shortcut: None,
-            params: r#"{"item":id,"path":str,"force":bool=false}|{"items":[id],"paths":[str],"force":bool=false}"#,
+            params: r#"{"id":id,"path":str,"force":bool=false}|{"items":[id],"paths":[str],"force":bool=false}"#,
             enabled: has_file_media,
             run: |s, p| {
                 let pairs: Vec<(ItemId, String)> = match (p.get("items").and_then(Value::as_array), p.get("paths").and_then(Value::as_array)) {
                     (Some(i), Some(ps)) => i.iter().zip(ps).filter_map(|(i, p)| Some((ItemId(i.as_u64()?), p.as_str()?.to_string()))).collect(),
                     _ => vec![(
-                        u64_p(p, "item").map(ItemId).ok_or_else(|| bad("media.attachProxies", "need `item`"))?,
+                        u64_p(p, "id").map(ItemId).ok_or_else(|| bad("media.attachProxies", "need `id`"))?,
                         str_p(p, "path").ok_or_else(|| bad("media.attachProxies", "need `path`"))?.to_string(),
                     )],
                 };
@@ -553,10 +553,10 @@ pub fn commands() -> Vec<CommandSpec> {
             label: "Reconnect Full Resolution Media…",
             menu: &["Clip", "Proxy"],
             shortcut: None,
-            params: r#"{"item":id,"path":str}"#,
+            params: r#"{"id":id,"path":str}"#,
             enabled: has_file_media,
             run: |s, p| {
-                let item = u64_p(p, "item").map(ItemId).ok_or_else(|| bad("media.reconnectFullRes", "need `item`"))?;
+                let item = u64_p(p, "id").map(ItemId).ok_or_else(|| bad("media.reconnectFullRes", "need `id`"))?;
                 if s.project.item(item).and_then(|i| i.as_media()).is_none_or(|m| m.proxy.is_none()) {
                     return Err(EngineError::Other("the clip has no proxy attached".into()));
                 }

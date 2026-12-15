@@ -67,9 +67,9 @@ async fn project_sort_after_another_columns_change_is_refused_for_an_agent() {
     let f = Fixture::new(2);
     let (seq, _) = f.inspect().await;
     let item = seq["video"][0]["items"][0]["item"].as_u64().unwrap();
-    f.colleague(&[("metadata.set", json!({"item":item,"field":"Rating","value":"A"}))]);
+    f.colleague(&[("metadata.set", json!({"id":item,"field":"Rating","value":"A"}))]);
     let (_, basis) = f.inspect().await;
-    f.colleague(&[("metadata.set", json!({"item":item,"field":"New unrelated column","value":"B"}))]);
+    f.colleague(&[("metadata.set", json!({"id":item,"field":"New unrelated column","value":"B"}))]);
     assert_refused_for_an_agent(&f, &basis, json!({"command":"project.sort","params":{"column":"Rating"}})).await;
     f.shutdown().await;
 }

@@ -1202,7 +1202,7 @@ pub fn commands() -> Vec<CommandSpec> {
             if p.get("system").and_then(Value::as_bool).unwrap_or(true) {
                 kition_film_text::fonts::scan_system();
             }
-            Ok(json!(kition_film_text::families().into_iter().map(|(f, st)| json!({"family": f, "styles": st})).collect::<Vec<_>>()))
+            Ok(json!(kition_film_text::families().into_iter().map(|(f, st)| json!({"fontFamily": f, "styles": st})).collect::<Vec<_>>()))
         }),
     ];
     v.extend(menu_commands());

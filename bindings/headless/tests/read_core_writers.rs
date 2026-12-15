@@ -32,7 +32,7 @@ async fn a_roll_holds_source_limits_but_not_source_metadata() {
         let clips = v1(&seq);
         let source = seq["video"][0]["items"][1]["item"].as_u64().unwrap();
         let sub =
-            f.colleague(&[("clip.makeSubclip", json!({"item":source,"start":0,"end":2*SECOND,"restrictTrims":true}))])[0]["item"].as_u64().unwrap();
+            f.colleague(&[("clip.makeSubclip", json!({"id":source,"start":0,"end":2*SECOND,"restrictTrims":true}))])[0]["item"].as_u64().unwrap();
         let sequence = ItemId(seq["id"].as_u64().unwrap());
         rewrite(&f.file(), |p| {
             p.sequence_mut(sequence).unwrap().find_item_mut(ClipId(clips[1])).unwrap().1.item = ItemId(sub);

@@ -4,7 +4,7 @@ for (const monitor of ['program', 'source']) {
   for (const interruption of ['permission', 'capture']) {
     test(`F86 ${monitor} scrub stops on ${interruption} interruption and a released pointer cannot seek`, async ({ film, page }) => {
       await film.open()
-      await film.command('source.open', { item: clips(await film.sequence())[0].item })
+      await film.command('source.open', { id: clips(await film.sequence())[0].item })
       const readTime = async () => monitor === 'source'
         ? (await film.command('source.inspect')).playhead
         : (await film.details()).playhead
