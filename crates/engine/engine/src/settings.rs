@@ -473,9 +473,7 @@ impl DefaultDuration {
 
     /// Reads a stored or given value; `None` when it is not a whole number of ticks.
     pub fn from_value(v: &Value) -> Option<Self> {
-        if v.as_i64().is_none() {
-            return None;
-        }
+        v.as_i64()?;
         Tick::from_sequence_param(v).ok().map(DefaultDuration)
     }
 
