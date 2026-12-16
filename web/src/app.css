@@ -4222,9 +4222,13 @@
   pointer-events: none;
 }
 
-.film-clip[data-comment-pending] {
-  outline: 2px dashed var(--kit-primary);
-  outline-offset: -2px;
+.film-clip[data-comment-pending]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px dashed var(--kit-text);
+  box-shadow: inset 0 0 0 2px var(--kit-surface), inset 0 0 0 999px color-mix(in srgb, var(--kit-primary-soft) 45%, transparent);
+  pointer-events: none;
 }
 
 /* On a clip: its threads' pins at its top right, left of the fade handle. */

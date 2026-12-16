@@ -858,7 +858,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     }
     return kitEditor.commands.map((command) => {
       const [shortcut, ...moreShortcuts] = global.get(command.id) ?? []
-      return { ...command, shortcut: shortcut ?? null, moreShortcuts }
+      // New Comment's key is listed under Edit in Keyboard Shortcuts (the command is in no menu, and its own group is the id's `comment`).
+      const group = command.id === 'comment.add' && shortcut === NEW_COMMENT_KEYS ? { group: 'Edit' } : {}
+      return { ...command, shortcut: shortcut ?? null, moreShortcuts, ...group }
     })
   }, [bindings, kitEditor.commands, shortcuts])
   const editor = {
