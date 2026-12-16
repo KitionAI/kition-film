@@ -145,3 +145,55 @@ fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), St
     assert_eq!(doc.execute("comment.list", json!({}))?, before);
     Ok(())
 }
+
+/// A thread on several clips of one sequence: it shows at the earliest start of those still there,
+/// moves with them, stays while one of them is left, and loses its place only when all are gone;
+/// undo brings it back. Clips of two sequences in one anchor are refused.
+#[test]
+fn a_thread_on_several_clips_stays_until_all_of_them_are_gone() {
+    let (mut doc, clips, sequence) = project();
+    let made = run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "ids": [format!("clip:{}", clips[1]), format!("clip:{}", clips[0])], "label": "Two shots" }, "body": "Both too dark?" }),
+    );
+    let thread = made["thread"].as_str().unwrap().to_owned();
+    let listed = |doc: &mut FilmDocument| threads(doc).into_iter().find(|t| t["id"] == thread.as_str()).unwrap();
+    let ticks = |value: &Value| value.as_i64().unwrap();
+    const SECOND: i64 = 254_016_000_000;
+    let now = listed(&mut doc);
+    assert_eq!(now["anchor"]["ids"].as_array().unwrap().len(), 2, "both clips are kept, by the replica's ids: {now}");
+    assert!(now["anchor"]["page"].is_string(), "the sequence is filled in from the clips: {now}");
+    assert_eq!(now["clips"], json!([clips[1], clips[0]]), "the clips still there, in the anchor's order: {now}");
+    assert_eq!((now["clip"].as_u64(), now["sequence"].as_u64()), (Some(clips[1]), Some(sequence)));
+    assert!(ticks(&now["time"]).abs() < 254_016, "at the earliest start, 0 s: {now}");
+
+    // The first clip deleted: the thread stays on the other, at its start.
+    run(&mut doc, "edit.delete", json!({ "clips": [clips[0]] }));
+    let one = listed(&mut doc);
+    assert!(one.get("orphaned").is_none(), "{one}");
+    assert_eq!(one["clips"], json!([clips[1]]));
+    assert!((ticks(&one["time"]) - 4 * SECOND).abs() < 254_016, "at the other clip's start: {one}");
+    // Both deleted: it loses its place, and keeps its anchor.
+    run(&mut doc, "edit.delete", json!({ "clips": [clips[1]] }));
+    let gone = listed(&mut doc);
+    assert_eq!(gone["orphaned"], json!(true), "{gone}");
+    assert!(gone.get("clips").is_none() && gone.get("time").is_none(), "{gone}");
+    assert_eq!(gone["anchor"], now["anchor"], "the anchor as written");
+    // Undo puts the clips back, and the thread on them.
+    run(&mut doc, "edit.undo", json!({}));
+    run(&mut doc, "edit.undo", json!({}));
+    let back = listed(&mut doc);
+    assert!(back.get("orphaned").is_none() && back["clips"] == json!([clips[1], clips[0]]), "{back}");
+
+    // Clips of two sequences in one anchor are refused.
+    run(&mut doc, "sequence.new", json!({ "name": "Other", "width": 64, "height": 36 }));
+    let open = doc.inspect().unwrap()["project"]["activeSequence"].as_u64().unwrap();
+    assert_ne!(open, sequence, "the new sequence is open");
+    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#00ff00"}, "duration": 508032000000_i64 }));
+    run(&mut doc, "timeline.place", json!({ "item": matte["item"], "track": "V1", "time": 0 }));
+    let elsewhere = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["clip"].as_u64().unwrap();
+    let refused =
+        doc.execute("comment.add", json!({ "anchor": { "ids": [format!("clip:{}", clips[0]), format!("clip:{elsewhere}")] }, "body": "x" }));
+    assert!(refused.is_err_and(|error| error.contains("one sequence")), "clips of two sequences are refused");
+}

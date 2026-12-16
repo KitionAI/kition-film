@@ -160,5 +160,7 @@ wants. Every code is on the [checks page](/kits/film/checks/).
 ## Comments
 
 People's comment threads are not markers. `comment.list` reads them; `comment.add {anchor, body}`
-opens one on clips (`anchor: {ids: ["clip:<n>"]}`) and `comment.reply`, `comment.resolve` answer and
-close one. A thread you have dealt with is resolved, not moved or deleted.
+opens one on clips (`anchor: {ids: ["clip:<n>", "clip:<m>"]}`, one or more clips of one sequence) and
+`comment.reply`, `comment.resolve` answer and close one. A thread on clips shows at the earliest start
+of those still there and loses its place only when all of them are gone. A thread you have dealt with
+is resolved, not moved or deleted.

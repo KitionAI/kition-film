@@ -413,6 +413,11 @@ const TIMELINE_BY_HAND: readonly KitUiItem[] = [
   { id: 'control:timeline.gapMenu.closeGap', label: 'Close Gap' },
   { id: 'control:timeline.gapMenu.selectForward', label: 'timeline.selectForward' },
   { id: 'control:timeline.gapMenu.addTrack', label: 'Add Track' },
+  // New Comment in the clip's, the ruler's and empty track space's menus, and the Program monitor's picture menu.
+  { id: 'control:timeline.clipMenu.newComment', label: 'commentNew' },
+  { id: 'control:timeline.rulerMenu.newComment', label: 'commentNew' },
+  { id: 'control:timeline.gapMenu.newComment', label: 'commentNew' },
+  { id: 'control:monitor.pictureMenu.newComment', label: 'commentNew' },
 ]
 
 /** Controls Kition draws that upstream does not register. */

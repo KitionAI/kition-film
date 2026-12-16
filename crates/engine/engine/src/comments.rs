@@ -4,8 +4,10 @@
 //! thread is people talking about it.
 //!
 //! A Film anchor has two forms (KitCommon's anchor, CM-C3):
-//! - on a clip: `{ ids: [clip], page: sequence, point?: { x: seconds into the clip, y: 0 }, label? }`;
-//!   the thread follows the clip when it moves or is trimmed;
+//! - on clips: `{ ids: [clip, ...], page: sequence, point?: { x: seconds into the clip, y: 0 }, label? }`,
+//!   one or more clips of one sequence; the thread follows them when they move, are trimmed or go to
+//!   another track. It shows at the earliest start of those still there (plus `point.x`, at most the
+//!   clip's length), and loses its place (`orphaned`) only when all of them are gone;
 //! - at a time of a sequence: `{ page: sequence, point: { x: seconds on the sequence, y: 0 }, label? }`.
 //!
 //! `ids` and `page` are the replica's object ids, so a thread keeps its place in every session.
@@ -56,7 +58,7 @@ fn opt_str<'a>(command: &str, params: &'a Value, key: &str) -> Result<Option<&'a
 
 /// A place in the project, resolved: the objects the anchor names and the engine's ids for them.
 struct Place {
-    clip: Option<(ObjectId, ClipId)>,
+    clips: Vec<(ObjectId, ClipId)>,
     sequence: (ObjectId, ItemId),
 }
 
@@ -101,8 +103,9 @@ impl Session {
 
     /// `comment.list { resolved?, author?, sequence? }` → `{ threads }`: each thread with its anchor
     /// as written, its comments in order, and where it shows now: `sequence` (the engine's item
-    /// id), `clip` (the engine's clip id, for a thread on a clip), `time` (ticks on the sequence), or
-    /// `orphaned` when its clip or its sequence is gone.
+    /// id), `clips` (the engine's ids of its clips still there, for a thread on clips) and `clip`
+    /// (the first of them), `time` (ticks on the sequence), or `orphaned` when all its clips or its
+    /// sequence are gone.
     fn comment_list(&mut self, params: &Value) -> Result<Value> {
         let command = "comment.list";
         let resolved = match params.get("resolved") {
@@ -129,23 +132,33 @@ impl Session {
             let anchor = thread.anchor();
             let on_sequence =
                 anchor.as_ref().and_then(|anchor| anchor.page.as_deref()).and_then(|page| ids.items.local(&ObjectId::from_string(page)));
-            let clip = anchor.as_ref().and_then(|anchor| anchor.ids.first()).and_then(|id| ids.clips.local(&ObjectId::from_string(id)));
             let located = on_sequence.and_then(|item| self.project.sequence(item).map(|found| (item, found)));
             let at = |offset: f64| offset * TICKS_PER_SECOND as f64;
             let place = match (located, anchor.as_ref()) {
                 (Some((item, found)), Some(anchor)) if !anchor.ids.is_empty() => {
-                    clip.and_then(|clip| found.find_item(clip)).map(|(_, track_item)| {
-                        let offset = anchor.point.map_or(0.0, |point| point.x.max(0.0));
-                        let time = Tick::from_seconds_f64(
-                            (track_item.start.0 as f64 + at(offset).min(track_item.duration.0 as f64)) / TICKS_PER_SECOND as f64,
-                        );
-                        (item, Some(track_item.id), time)
-                    })
+                    // The clips still on the sequence, in the anchor's order; the thread shows at
+                    // the earliest of their starts (plus the offset, at most a clip's length).
+                    let offset = anchor.point.map_or(0.0, |point| point.x.max(0.0));
+                    let mut present: Vec<ClipId> = Vec::new();
+                    let mut earliest: Option<f64> = None;
+                    for id in &anchor.ids {
+                        let Some(local) = ids.clips.local(&ObjectId::from_string(id)) else { continue };
+                        let Some((_, track_item)) = found.find_item(local) else { continue };
+                        if present.contains(&track_item.id) {
+                            continue;
+                        }
+                        present.push(track_item.id);
+                        let shown = track_item.start.0 as f64 + at(offset).min(track_item.duration.0 as f64);
+                        earliest = Some(earliest.map_or(shown, |was: f64| was.min(shown)));
+                    }
+                    earliest.map(|ticks| (item, present, Tick::from_seconds_f64(ticks / TICKS_PER_SECOND as f64)))
                 }
-                (Some((item, _)), Some(anchor)) => Some((item, None, Tick::from_seconds_f64(anchor.point.map_or(0.0, |point| point.x.max(0.0))))),
+                (Some((item, _)), Some(anchor)) => {
+                    Some((item, Vec::new(), Tick::from_seconds_f64(anchor.point.map_or(0.0, |point| point.x.max(0.0)))))
+                }
                 _ => None,
             };
-            if sequence.is_some_and(|wanted| place.is_none_or(|(item, _, _)| item != wanted)) {
+            if sequence.is_some_and(|wanted| place.as_ref().is_none_or(|(item, _, _)| *item != wanted)) {
                 continue;
             }
             let comments: Vec<Value> = thread
@@ -167,11 +180,12 @@ impl Session {
             let mut out = json!({ "id": thread.id.as_str(), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
             if let Some(fields) = out.as_object_mut() {
                 match place {
-                    Some((item, clip, time)) => {
+                    Some((item, clips, time)) => {
                         fields.insert("sequence".into(), json!(item.0));
                         fields.insert("time".into(), json!(time.0));
-                        if let Some(clip) = clip {
-                            fields.insert("clip".into(), json!(clip.0));
+                        if let Some(first) = clips.first() {
+                            fields.insert("clip".into(), json!(first.0));
+                            fields.insert("clips".into(), json!(clips.iter().map(|clip| clip.0).collect::<Vec<_>>()));
                         }
                     }
                     None => {
@@ -188,20 +202,20 @@ impl Session {
     /// replica's ids.
     fn anchor(&mut self, command: &str, value: Option<&Value>) -> Result<CommentAnchor> {
         let Some(Value::Object(fields)) = value else {
-            return Err(invalid(command, "`anchor` must be { ids: [clip], page?, point?, label? } or { page: sequence, point, label? }"));
+            return Err(invalid(command, "`anchor` must be { ids: [clip, ...], page?, point?, label? } or { page: sequence, point, label? }"));
         };
         for key in fields.keys() {
             if !matches!(key.as_str(), "ids" | "page" | "point" | "label") {
                 return Err(invalid(command, format!("`anchor.{key}` is not part of a Film anchor (ids, page, point, label)")));
             }
         }
-        let clip = match fields.get("ids") {
-            None | Some(Value::Null) => None,
-            Some(Value::Array(items)) if items.len() == 1 => {
-                Some(items[0].as_str().ok_or_else(|| invalid(command, "`anchor.ids` must hold a clip's id"))?.to_owned())
-            }
-            Some(Value::Array(items)) if items.is_empty() => None,
-            Some(_) => return Err(invalid(command, "`anchor.ids` must name one clip")),
+        let clips: Vec<String> = match fields.get("ids") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::Array(items)) => items
+                .iter()
+                .map(|item| item.as_str().map(str::to_owned).ok_or_else(|| invalid(command, "`anchor.ids` must hold clips' ids")))
+                .collect::<Result<_>>()?,
+            Some(_) => return Err(invalid(command, "`anchor.ids` must name clips")),
         };
         let page = match fields.get("page") {
             None | Some(Value::Null) => None,
@@ -224,12 +238,12 @@ impl Session {
             Some(Value::String(label)) => Some(label.clone()).filter(|label| !label.trim().is_empty()),
             Some(_) => return Err(invalid(command, "`anchor.label` must be a string")),
         };
-        let place = self.place(command, clip.as_deref(), page.as_deref())?;
-        if place.clip.is_none() && point.is_none() {
+        let place = self.place(command, &clips, page.as_deref())?;
+        if place.clips.is_empty() && point.is_none() {
             return Err(invalid(command, "an anchor on a sequence needs `point` (the time, in seconds)"));
         }
         Ok(CommentAnchor {
-            ids: place.clip.map(|(object, _)| vec![object.as_str().to_owned()]).unwrap_or_default(),
+            ids: place.clips.iter().map(|(object, _)| object.as_str().to_owned()).collect(),
             page: Some(place.sequence.0.as_str().to_owned()),
             point,
             label,
@@ -237,30 +251,30 @@ impl Session {
         })
     }
 
-    /// The clip and the sequence an anchor names, by the replica's ids or the engine's
-    /// (`clip:<id>`, `sequence:<id>`).
-    fn place(&mut self, command: &str, clip: Option<&str>, page: Option<&str>) -> Result<Place> {
+    /// The clips and the sequence an anchor names, by the replica's ids or the engine's
+    /// (`clip:<id>`, `sequence:<id>`): the clips all of one sequence, each once.
+    fn place(&mut self, command: &str, clips: &[String], page: Option<&str>) -> Result<Place> {
         let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project replica yet and none could be made".into()))?;
         let ids = kdm.model().ids().clone();
         let engine_id = |text: &str, prefix: &str| text.strip_prefix(prefix).and_then(|id| id.parse::<u64>().ok());
-        let clip = match clip {
-            None => None,
-            Some(text) => {
-                let local = match engine_id(text, "clip:") {
-                    Some(id) => ClipId(id),
-                    None => ids.clips.local(&ObjectId::from_string(text)).ok_or_else(|| EngineError::Other(format!("not-found: no clip {text}")))?,
-                };
-                let object = ids.clips.object(local).cloned().ok_or_else(|| EngineError::Other(format!("not-found: no clip {text}")))?;
-                Some((object, local))
+        let mut named: Vec<(ObjectId, ClipId)> = Vec::new();
+        for text in clips {
+            let local = match engine_id(text, "clip:") {
+                Some(id) => ClipId(id),
+                None => ids.clips.local(&ObjectId::from_string(text)).ok_or_else(|| EngineError::Other(format!("not-found: no clip {text}")))?,
+            };
+            let object = ids.clips.object(local).cloned().ok_or_else(|| EngineError::Other(format!("not-found: no clip {text}")))?;
+            if !named.iter().any(|(_, seen)| *seen == local) {
+                named.push((object, local));
             }
-        };
+        }
         let item = match page {
             Some(text) => match engine_id(text, "sequence:") {
                 Some(id) => ItemId(id),
                 None => ids.items.local(&ObjectId::from_string(text)).ok_or_else(|| EngineError::Other(format!("not-found: no sequence {text}")))?,
             },
             None => {
-                let (_, clip) = clip.as_ref().ok_or_else(|| invalid(command, "`anchor` names no clip and no sequence"))?;
+                let (_, clip) = named.first().ok_or_else(|| invalid(command, "`anchor` names no clip and no sequence"))?;
                 self.project
                     .sequences()
                     .find(|item| item.as_sequence().is_some_and(|sequence| sequence.find_item(*clip).is_some()))
@@ -269,13 +283,12 @@ impl Session {
             }
         };
         let sequence = self.project.sequence(item).ok_or_else(|| EngineError::Other(format!("not-found: no sequence {}", item.0)))?;
-        if let Some((_, local)) = &clip
-            && sequence.find_item(*local).is_none()
-        {
-            return Err(invalid(command, "`anchor.page` is not the sequence of the clip"));
+        if named.iter().any(|(_, local)| sequence.find_item(*local).is_none()) {
+            let why = if page.is_some() { "`anchor.page` is not the sequence of the clips" } else { "the clips are not all on one sequence" };
+            return Err(invalid(command, why));
         }
         let object = ids.items.object(item).cloned().ok_or_else(|| EngineError::Other(format!("not-found: no sequence {}", item.0)))?;
-        Ok(Place { clip, sequence: (object, item) })
+        Ok(Place { clips: named, sequence: (object, item) })
     }
 }
 

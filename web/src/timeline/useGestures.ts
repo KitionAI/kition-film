@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
-import { formatTimecode, isMac, useReadOnly, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
+import { formatTimecode, isMac, useFrameComments, useReadOnly, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
 import type { FilmClip, FilmInfo, FilmProjectItem, FilmTrack } from '../film'
 import type { FilmSessionState } from '../session/useFilmSession'
 import { scrollHalf, zoomAt } from './layout'
@@ -178,8 +178,10 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   const epoch = useRef(0)
   const dragView = useMemo(createDragView, [])
   const scene = useMemo(() => (film ? sceneOf(film, session, rollRipple) : null), [film, session, rollRipple])
-  const latest = useRef({ scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, readOnly })
-  latest.current = { scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, readOnly }
+  // A person who may only comment (`readOnly` too) right-clicks for New Comment.
+  const canComment = useFrameComments()?.canComment === true
+  const latest = useRef({ scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, readOnly, canComment })
+  latest.current = { scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, readOnly, canComment }
   const gesture = useRef<Gesture | null>(null)
   // Commands go out one after another, in the order the gesture made them.
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -871,11 +873,15 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       if (!scene || !(event.target as Element).closest('.film-tl-lane')) return
       event.preventDefault()
       if (previewing) return
-      // A viewer's right-click selects the clip under it and opens no menu (its rows edit).
+      // A viewer's right-click selects the clip under it and opens no menu (its rows edit); a person
+      // who may only comment gets the clip's or empty track space's menu with New Comment alone.
       if (latest.current.readOnly) {
         const at = placeOf(event)
         const hit = hitAt(scene, layoutNow(), at.x, at.y)
         if (hit.kind === 'clip' && !scene.selection.includes(hit.clip)) send([{ id: 'timeline.select', params: { clips: [hit.clip] } }])
+        if (!latest.current.canComment) return
+        if (hit.kind === 'clip') setMenu({ at: { x: event.clientX, y: event.clientY }, clip: hit.clip })
+        else if (hit.kind === 'empty') setLaneMenu({ at: { x: event.clientX, y: event.clientY }, track: hit.track, seconds: tickAt(scene, layoutNow(), at.x) / scene.tps })
         return
       }
       // On macOS a browser turns Ctrl with the primary button into a context menu; upstream gets the

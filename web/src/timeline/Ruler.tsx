@@ -1,9 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { formatTimecode, type Phrases } from '@kition/sdk/editor'
+import { formatTimecode, useFrameComments, type Phrases } from '@kition/sdk/editor'
 import type { FilmInfo, FilmMarker } from '../film'
 import { RULER_H, rulerSteps, xOf } from './layout'
 import { MARKER_DRAG_PX, draggedMark, draggedMarker, markerNear } from './menusAt'
-import { commentPins } from '../comments'
+import { commentPins, pendingOf } from '../comments'
+import { CommentMark, PendingCommentMark } from '../CommentMark'
 
 /** A stretch of the render bar (`sequence.renderBar`), in seconds. */
 export type RenderSpan = { start: number; end: number; state: 'yellow' | 'red' | 'green' }
@@ -119,6 +120,8 @@ type RulerProps = {
  */
 export const Ruler = memo(function Ruler({ film, pps, scroll, width, renderBar, phrase, onScrub, markerMarks, markerSelected, onMark, onEditMarker, onMoveMarker, onMenu }: RulerProps) {
   const pins = useSyncExternalStore(commentPins.subscribe, commentPins.get)
+  // The moment a comment is being written at (H4): marked on the ruler until it is sent or cancelled.
+  const pending = pendingOf(useFrameComments()?.panelProps.newThread).seconds
   const canvas = useRef<HTMLCanvasElement>(null)
   const theme = useThemeVersion()
   const dpr = useDevicePixelRatio()
@@ -322,26 +325,11 @@ export const Ruler = memo(function Ruler({ film, pps, scroll, width, renderBar, 
       {pins.map((pin) => {
         const x = xOf(at, pin.seconds)
         if (x < -8 || x > width + 8) return null
-        // A comment thread's pin (comments.ts): pressing it goes to the thread's place; not a marker.
-        return (
-          <button
-            key={pin.id}
-            type="button"
-            className="film-tl-comment"
-            data-resolved={pin.resolved || undefined}
-            style={{ left: x - 6 }}
-            title={pin.label}
-            aria-label={pin.label}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation()
-              commentPins.press(pin)
-            }}
-            data-kit-ui-id="control:timeline.commentPin"
-            data-testid={`film-comment-pin-${pin.id}`}
-          />
-        )
+        // A comment thread's pin (comments.ts): pressing it shows the thread above the ruler and goes
+        // to the thread's place; not a marker.
+        return <CommentMark key={pin.id} thread={pin.id} testId={`film-comment-pin-${pin.id}`} side="top" className="film-tl-comment" style={{ left: x }} onPress={() => commentPins.press(pin)} />
       })}
+      {pending != null && xOf(at, pending) >= -8 && xOf(at, pending) <= width + 8 ? <PendingCommentMark testId="film-comment-pending" style={{ left: xOf(at, pending) }} /> : null}
       {film.markers.map((marker: FilmMarker) => {
         const moving = markerDrag?.id === marker.id
         const x = xOf(at, moving ? markerDrag.time : marker.start)

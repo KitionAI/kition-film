@@ -1,0 +1,33 @@
+format: 1
+id: film.review.comments/by-hand
+feature: film.review.comments
+intent: >-
+  A person comments on what they point at, with the mouse and the keyboard, through the
+  development host: clips pressed on the Timeline, New Comment from the clip's menu with the clip
+  outlined while it is written, a pin on the ruler, on the clip and on the Program monitor at the
+  clip's time; pressing a pin shows the thread beside it, not over the clips; selecting it in the
+  panel goes back to its place; the thread follows its clip trimmed, moved and moved to another
+  track, a moment stays at its time, and a deleted clip leaves the thread without its place until
+  undo. A person who may only comment comments from the clip's menu; New Comment is in the panel,
+  on its key and in the clip's, the tracks', the ruler's and the Program monitor's menus; with
+  nothing selected it is the moment at the playhead, from the ruler's menu the time pressed; a
+  resolved thread's pins show only while it is selected; after sending or Escape the keys go to the
+  Timeline; a viewer sees the pins and opens a thread but has no New.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/comments-by-hand.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/comments-by-hand.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/comments-by-hand.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-16"
+timeout_s: 300
+requires: [chromium, webkit]
+tags: [browser]

@@ -768,18 +768,33 @@ Agent guide: [agent/guide.md](../agent/guide.md).
 
 People discuss a project in comment threads (KitCommon CM-C): the shared `CommentThread` and
 `Comment` objects of the KDM, beside the project's content, never markers (a marker's comment is
-part of the edit). A thread is on a clip (`{ ids: [clip], page: sequence, point?: { x: seconds into
-the clip } }`, following the clip) or at a time of a sequence (`{ page: sequence, point: { x:
-seconds } }`), stored by the replica's object ids; a caller may name them by the engine's
-(`clip:<id>`, `sequence:<id>`). The binding runs `comment.list`, `comment.add`, `comment.reply`,
-`comment.edit`, `comment.resolve`, `comment.move` and `comment.delete` beside the engine's command
-table (`crates/engine/engine/src/comments.rs`, `bindings/wasm/src/comments.rs`): each write is one
+part of the edit). A thread is on clips (`{ ids: [clip, ...], page: sequence, point?: { x: seconds
+into the clip } }`, one or more clips of one sequence, following them) or at a time of a sequence
+(`{ page: sequence, point: { x: seconds } }`), stored by the replica's object ids; a caller may name
+them by the engine's (`clip:<id>`, `sequence:<id>`). A thread on clips shows at the earliest start of
+those still there (`comment.list` `clips`, `clip`, `time`) and loses its place (`orphaned`) only when
+all of them are gone; a moment stays at its time whatever happens to the clips around it. The
+binding runs `comment.list`, `comment.add`, `comment.reply`, `comment.edit`, `comment.resolve`,
+`comment.move` and `comment.delete` beside the engine's command table
+(`crates/engine/engine/src/comments.rs`, `bindings/wasm/src/comments.rs`): each write is one
 transaction of its caller and one undo step that takes back only the thread; a comment is written as
 its caller and only its author edits it. A new thread takes no lease; a thread's commands hold
-`thread:<id>` with the comment permission (`kit.json` `collaboration`). The editor shows the
-frame's comments button and panel, makes a new thread on the selected clip or at the playhead, and
-draws the open sequence's threads as pins on the Timeline's ruler (`web/src/comments.ts`,
-`timeline/Ruler.tsx`). Threads are kept in the `.kfilm` with the content.
+`thread:<id>` with the comment permission (`kit.json` `collaboration`); they are the
+`commentCommands` a person who may only comment runs on a read-only project (`web/src/engine.ts`).
+
+The editor shows the frame's comments button and panel. New Comment is in the panel, on Cmd/Ctrl+Alt+Y
+(the frame's Cmd/Ctrl+Alt+M is Clear Selected Marker's here), and last in the clip's, the ruler's and
+empty track space's menus and the Program monitor's picture menu; a person who may only comment gets
+those menus with New Comment alone. It starts a thread on the selected clip, else at the playhead,
+or at the time the ruler's or the tracks' menu was opened on (`web/src/comments.ts` `anchorFor`);
+the clip or the moment is marked (dashed) while the comment is written. The open sequence's threads
+show as pins on the Timeline's ruler, on their clips, and on the Program monitor while the playhead
+is inside their clips or within half a second of their moment; a resolved thread's pins only while
+it is selected in the panel. Pressing a pin shows the thread beside it, above the Timeline or beside
+the Program monitor, selects it in the panel and goes to its place; selecting a thread in the panel
+goes to its place (`web/src/CommentMark.tsx`, `timeline/Ruler.tsx`, `timeline/ClipView.tsx`,
+`monitors/ProgramComments.tsx`). `web/tests/comments-by-hand.mjs` walks it with the mouse and the
+keyboard. Threads are kept in the `.kfilm` with the content.
 
 ### 7.1 Co-editing
 

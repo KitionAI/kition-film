@@ -5,6 +5,7 @@ import { FILM_MENUS } from '../menus/catalog'
 import { isHiddenCommand } from '../menus/hidden'
 import type { FilmLabels } from '../session/useFilmSession'
 import { CLIP_MENU, clipMenuState, opensDialog } from './clipMenuRows'
+import { useNewComment } from '../CommentMark'
 
 const LABEL_ROW = 'edit.label.'
 
@@ -22,6 +23,10 @@ export type ClipMenuProps = {
   /** A read-only engine query: Unlink reads the selection the link leaves. */
   query: (id: string, params?: Record<string, unknown>) => Promise<unknown>
   phrase: Phrases
+  /** New Comment's label (the editor's own string). */
+  newComment: string
+  /** A person who may only comment: the menu has New Comment alone. */
+  readOnly?: boolean
 }
 
 /** A command row drawn disabled while no clip is selected, under the same id (a host's hide still applies). */
@@ -37,8 +42,21 @@ function DisabledRow({ command, label }: { command: string; label: string }) {
  * for now. With no clip selected every command row is disabled (upstream
  * `add_enabled(!sel.is_empty() && is_enabled(cmd))`); the Label submenu's rows are not (upstream
  * draws them before that check). Rows run through `invoke`; a "…" row opens its command's dialog.
+ * New Comment, last, starts a thread on the selected clips (the clip right-clicked is selected).
  */
-export function ClipMenu({ at, onClose, film, labels, clip, invoke, query, phrase }: ClipMenuProps) {
+export function ClipMenu({ at, onClose, film, labels, clip, invoke, query, phrase, newComment, readOnly = false }: ClipMenuProps) {
+  const comment = useNewComment()
+  const commentRow = comment.canComment ? (
+    <MenuItem
+      label={newComment}
+      uiId="control:timeline.clipMenu.newComment"
+      testId="film-clip-menu-comment"
+      onSelect={() => {
+        onClose()
+        comment.start()
+      }}
+    />
+  ) : null
   const picked = useMemo(() => {
     const selected = new Set(film.selection)
     return film.tracks.flatMap((track) => track.clips).filter((each) => selected.has(each.id))
@@ -53,6 +71,12 @@ export function ClipMenu({ at, onClose, film, labels, clip, invoke, query, phras
       if (selection.includes(clip)) await invoke('timeline.select', { clips: [clip] })
     })
   }
+  if (readOnly)
+    return (
+      <ContextMenu at={at} onClose={onClose} label={phrase('Clip')} testId="film-clip-menu">
+        {commentRow}
+      </ContextMenu>
+    )
   return (
     <ContextMenu at={at} onClose={onClose} label={phrase('Clip')} testId="film-clip-menu">
       {CLIP_MENU.map((group, index) => (
@@ -86,6 +110,12 @@ export function ClipMenu({ at, onClose, film, labels, clip, invoke, query, phras
           })}
         </Fragment>
       ))}
+      {commentRow ? (
+        <>
+          <MenuSeparator />
+          {commentRow}
+        </>
+      ) : null}
     </ContextMenu>
   )
 }

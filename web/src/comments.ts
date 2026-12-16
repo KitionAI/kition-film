@@ -3,10 +3,12 @@
  * run the engine's `comment.*` commands; this module makes a new thread's anchor from what the
  * person is looking at, and keeps the threads' places for the pins the Timeline's ruler draws.
  *
- * A Film anchor is on a clip (`{ ids: ['clip:<id>'], page: 'sequence:<id>' }`, the pin at the
- * clip's start, following the clip) or at a time of a sequence (`{ page, point: { x: seconds } }`).
- * The engine stores the replica's ids and answers where each thread shows now (`comment.list`:
- * `sequence`, `clip`, `time` in ticks, or `orphaned`). Comments are not markers.
+ * A Film anchor is on clips (`{ ids: ['clip:<id>', ...], page: 'sequence:<id>' }`, the pin at the
+ * earliest clip's start, following the clips) or at a time of a sequence (`{ page, point: { x:
+ * seconds } }`). The engine stores the replica's ids and answers where each thread shows now
+ * (`comment.list`: `sequence`, `clips` and `clip`, `time` in ticks, or `orphaned`). Comments are
+ * not markers. Its marks: a pin on the Timeline's ruler, a pin on each of its clips, and a pin on
+ * the Program monitor while the playhead is at its place.
  *
  * No React or browser here, so it runs under `node --test`.
  */
@@ -21,6 +23,8 @@ export type ListedThread = {
   anchor: { label?: string }
   sequence?: number
   clip?: number
+  /** Its clips still on the sequence (the engine's ids), for a thread on clips. */
+  clips?: number[]
   /** Where it shows on the sequence, in ticks. */
   time?: number
   orphaned?: boolean
@@ -32,6 +36,8 @@ export type CommentPin = { id: string; seconds: number; clip: number | null; res
 
 /** What a new thread's anchor is made from. */
 export type AnchorSource = {
+  /** A moment the person pointed at (New Comment in the ruler's or the tracks' menu), in seconds: it wins over the selection. */
+  at?: number | null
   sequence: number | null
   sequenceName: string
   selection: readonly number[]
@@ -49,9 +55,9 @@ export type AnchorSource = {
 export function anchorFor(source: AnchorSource): { ids?: string[]; page: string; point?: { x: number; y: number }; label: string } | null {
   if (source.sequence == null) return null
   const page = `sequence:${source.sequence}`
-  const clip = source.selection[0]
+  const clip = source.at == null ? source.selection[0] : undefined
   if (clip != null) return { ids: [`clip:${clip}`], page, label: source.clipLabel(source.clipName(clip) ?? String(clip)) }
-  const seconds = Math.max(0, Math.round(source.playheadSeconds * 1000) / 1000)
+  const seconds = Math.max(0, Math.round((source.at ?? source.playheadSeconds) * 1000) / 1000)
   return { page, point: { x: seconds, y: 0 }, label: source.timeLabel(source.sequenceName, seconds) }
 }
 
@@ -68,6 +74,69 @@ export function pinsOf(threads: readonly ListedThread[], sequence: number | null
       label: thread.anchor.label ?? thread.comments[0]?.body ?? '',
     }))
 }
+
+/** The clips of the open sequence's threads: each clip's threads, oldest first, orphans left out. */
+export function clipThreadsOf(threads: readonly ListedThread[], sequence: number | null): Map<number, string[]> {
+  const out = new Map<number, string[]>()
+  if (sequence == null) return out
+  for (const thread of threads) {
+    if (thread.orphaned || thread.sequence !== sequence) continue
+    for (const clip of thread.clips ?? (thread.clip != null ? [thread.clip] : [])) {
+      const list = out.get(clip)
+      if (list) list.push(thread.id)
+      else out.set(clip, [thread.id])
+    }
+  }
+  return out
+}
+
+/** How near the playhead a moment's thread shows on the Program monitor, in seconds either side. */
+export const MOMENT_NEAR = 0.5
+
+/**
+ * Whether the Program monitor shows a thread with the playhead at `seconds`: a thread on clips
+ * while the playhead is inside one of them (`spans`, each clip's start and end in seconds), a
+ * moment's within MOMENT_NEAR of its time.
+ */
+export function showsAt(pin: { seconds: number; clips: readonly number[] }, seconds: number, spans: (clip: number) => { start: number; end: number } | null): boolean {
+  if (!pin.clips.length) return Math.abs(seconds - pin.seconds) <= MOMENT_NEAR
+  return pin.clips.some((clip) => {
+    const span = spans(clip)
+    return span != null && seconds >= span.start && seconds < span.end
+  })
+}
+
+/**
+ * Where a comment being written is (the anchor of the panel's new-thread field), to mark it while
+ * it is written: its clips (the engine's ids), or its time in seconds on the sequence.
+ */
+export function pendingOf(anchor: { ids?: readonly string[]; point?: { x: number } } | null | undefined): { clips: number[]; seconds: number | null } {
+  if (!anchor) return { clips: [], seconds: null }
+  const clips = (anchor.ids ?? []).map((id) => /^clip:(\d+)$/.exec(id)?.[1]).filter((id): id is string => id != null).map(Number)
+  return { clips, seconds: clips.length || typeof anchor.point?.x !== 'number' ? null : anchor.point.x }
+}
+
+/**
+ * A moment the person pointed at for the next New Comment (a menu's time): read once by the
+ * anchor, and only for a moment after it was asked for, so a New Comment that never asked for its
+ * anchor leaves nothing behind.
+ */
+export function createMomentRequest(now: () => number = () => Date.now()) {
+  let asked: { seconds: number; at: number } | null = null
+  return {
+    ask(seconds: number) {
+      asked = { seconds, at: now() }
+    },
+    take(): number | null {
+      const found = asked && now() - asked.at < 2000 ? asked.seconds : null
+      asked = null
+      return found
+    },
+  }
+}
+
+/** The editor's one moment request. */
+export const commentMoment = createMomentRequest()
 
 type Listener = () => void
 
@@ -96,3 +165,33 @@ export function createPinStore() {
 
 /** The editor's one pin store. */
 export const commentPins = createPinStore()
+
+/** The open sequence's threads by clip (`clipThreadsOf`), for the marks on clips and the Program monitor (a store outside React). */
+export function createClipThreadStore() {
+  let byClip: ReadonlyMap<number, readonly string[]> = new Map()
+  const listeners = new Set<Listener>()
+  const same = (a: ReadonlyMap<number, readonly string[]>, b: ReadonlyMap<number, readonly string[]>) =>
+    a.size === b.size && [...a].every(([clip, ids]) => JSON.stringify(b.get(clip)) === JSON.stringify(ids))
+  return {
+    get: () => byClip,
+    set(next: ReadonlyMap<number, readonly string[]>) {
+      if (same(next, byClip)) return
+      byClip = next
+      for (const listener of listeners) listener()
+    },
+    subscribe(listener: Listener) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+  }
+}
+
+/** The editor's one store of threads by clip. */
+export const commentClips = createClipThreadStore()
+
+/**
+ * New Comment's key in Film (H3). The shared Cmd/Ctrl+Alt+M is Clear Selected Marker's
+ * (`marker.clearCurrent`), and a key with Shift or Alt added still runs the command of the key
+ * without them (`session/keys.ts`), so New Comment takes a letter no command binds with Cmd/Ctrl.
+ */
+export const NEW_COMMENT_KEYS = 'Cmd+Alt+Y'

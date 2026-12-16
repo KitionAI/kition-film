@@ -1,6 +1,7 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TesseraIcons } from '@kition/sdk/editor'
-import { IconButton, MenuButton, MenuItem, MenuSeparator, TimecodeField, isMac, useReadOnly, useUi, type IconComponent, type Phrases } from '@kition/sdk/editor'
+import { IconButton, MenuButton, MenuItem, MenuSeparator, TimecodeField, isMac, useFrameComments, useReadOnly, useUi, type IconComponent, type Phrases } from '@kition/sdk/editor'
+import { commentClips, commentPins, pendingOf } from '../comments'
 import { Tabs, type TabItem } from '@kition/tessera/ui'
 import { tabClosePress, tabPressEndsEdit } from '../workspace/editorFocus'
 import { TICKS_PER_SECOND, projectItems, type FilmClip, type FilmInfo, type FilmProjectItem, type FilmTrack } from '../film'
@@ -329,6 +330,13 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
   const volumeShown = useDragView(dragView, (shown) => shown.volume)
   const fadeShown = useDragView(dragView, (shown) => shown.fade)
   const fadeLabels = useMemo(() => ({ in: phrase('Fade In'), out: phrase('Fade Out') }), [phrase])
+  // The comment threads on clips (a pin each), and the clips of a comment being written (outlined).
+  const clipComments = useSyncExternalStore(commentClips.subscribe, commentClips.get)
+  const pendingClips = pendingOf(useFrameComments()?.panelProps.newThread).clips
+  const onComment = useCallback((thread: string) => {
+    const pin = commentPins.get().find((each) => each.id === thread)
+    if (pin) commentPins.press(pin)
+  }, [])
   if (height <= 0) return null
   const tps = film.ticksPerSecond
   const visibleFrom = timeAt(view, -2)
@@ -438,6 +446,9 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                       {...fadeProps(track, clip.id, shown != null || previewing || track.locked)}
                       fadeActive={fadeShown?.clip === clip.id ? fadeShown.edge : null}
                       fadeLabels={fadeLabels}
+                      comments={clipComments.get(clip.id)}
+                      commentPending={pendingClips.includes(clip.id)}
+                      onComment={onComment}
                     />
                   )
                 })}
@@ -527,8 +538,10 @@ function EmptyTimeline({ film, invoke, phrase }: { film: FilmInfo | null; invoke
 export function TimelinePanel(props: TimelinePanelProps) {
   const { film: documentFilm, session, labels, revision, playback, store, media, tool, invoke, query, scrub: scrubber, phrase, t, doc, dropFiles } = props
   const view = useTimelineView(store)
-  // A viewer's document (UI-K7): no toggle, marker or ruler gesture that edits.
+  // A viewer's document (UI-K7): no toggle, marker or ruler gesture that edits. A person who may
+  // only comment still gets the ruler's menu, with New Comment alone.
   const readOnly = useReadOnly()
+  const canComment = useFrameComments()?.canComment === true
   // A dialog's preview: the Timeline draws its timeline, markers, and selection kinds
   // while it shows a sequence (the strip lists them otherwise), laid out from the preview's
   // inspect() with this panel's own layout code, the diff marked on it.
@@ -584,6 +597,17 @@ export function TimelinePanel(props: TimelinePanelProps) {
   useLayoutEffect(() => {
     store.setGeometry(contentWidth, duration)
   }, [store, contentWidth, duration])
+  // The moment a comment is being written at stays in view while it is written (H4): the panel
+  // opening beside the Timeline narrows it, which may leave the time pressed out of view.
+  const pendingSeconds = pendingOf(useFrameComments()?.panelProps.newThread).seconds
+  useEffect(() => {
+    if (pendingSeconds == null || contentWidth <= 0) return
+    const current = store.get()
+    const span = contentWidth / current.pps
+    if (pendingSeconds >= current.scroll + span * 0.05 && pendingSeconds <= current.scroll + span * 0.95) return
+    const scroll = Math.min(maxScroll(duration, contentWidth, current.pps), Math.max(0, pendingSeconds - span / 2))
+    store.set({ scroll, targetScroll: scroll })
+  }, [pendingSeconds, contentWidth, duration, store])
   useEffect(() => {
     if (documentFilm) store.showSequence(documentFilm.activeSequence, doc)
   }, [store, documentFilm?.activeSequence, doc])
@@ -846,7 +870,7 @@ export function TimelinePanel(props: TimelinePanelProps) {
         ) : null}
       </div>
       <div className="film-tl-ruler-wrap" style={{ left: headerWidth, top: TOP_H - RULER_H, width: contentWidth }}>
-        <Ruler film={film} pps={view.pps} scroll={view.scroll} width={contentWidth} renderBar={renderBar} phrase={phrase} onScrub={scrub} markerMarks={preview?.markers} markerSelected={preview?.selectedMarkers ?? undefined} onMark={preview || readOnly ? undefined : onMark} onEditMarker={preview || readOnly ? undefined : onEditMarker} onMoveMarker={preview || readOnly ? undefined : onMoveMarker} onMenu={preview || readOnly ? undefined : onRulerMenu} />
+        <Ruler film={film} pps={view.pps} scroll={view.scroll} width={contentWidth} renderBar={renderBar} phrase={phrase} onScrub={scrub} markerMarks={preview?.markers} markerSelected={preview?.selectedMarkers ?? undefined} onMark={preview || readOnly ? undefined : onMark} onEditMarker={preview || readOnly ? undefined : onEditMarker} onMoveMarker={preview || readOnly ? undefined : onMoveMarker} onMenu={preview || (readOnly && !canComment) ? undefined : onRulerMenu} />
       </div>
       <TrackHalf kind="video" tracks={video} rows={rows.video} top={tracksTop} height={videoHeight} {...halfProps} />
       <div
@@ -886,9 +910,9 @@ export function TimelinePanel(props: TimelinePanelProps) {
       <GestureOverlay dragView={gestures.dragView} left={headerWidth} width={contentWidth} top={TOP_H - RULER_H} bottom={audioTop + audioHeight} phrase={phrase} />
       {gestures.transitionMenu ? <TransitionMenu at={gestures.transitionMenu.at} onClose={gestures.closeTransitionMenu} onDuration={() => gestures.openDurationDialog(gestures.transitionMenu!.id)} onClear={() => gestures.clearTransition(gestures.transitionMenu!.id)} phrase={phrase} /> : null}
       {gestures.durationDialog != null ? <TransitionDurationDialog id={gestures.durationDialog} film={film} invoke={invoke} onClose={gestures.closeDurationDialog} phrase={phrase} /> : null}
-      {gestures.laneMenu ? <LaneMenu at={gestures.laneMenu.at} track={gestures.laneMenu.track} seconds={gestures.laneMenu.seconds} film={film} invoke={invoke} onClose={gestures.closeLaneMenu} phrase={phrase} t={t} /> : null}
-      {rulerMenu ? <RulerMenu at={rulerMenu.at} seconds={rulerMenu.seconds} marker={rulerMenu.marker} film={film} invoke={invoke} onClose={closeRulerMenu} phrase={phrase} /> : null}
-      {gestures.menu ? <ClipMenu at={gestures.menu.at} onClose={gestures.closeMenu} film={film} labels={labels} clip={gestures.menu.clip} invoke={invoke} query={query} phrase={phrase} /> : null}
+      {gestures.laneMenu ? <LaneMenu at={gestures.laneMenu.at} track={gestures.laneMenu.track} seconds={gestures.laneMenu.seconds} film={film} invoke={invoke} onClose={gestures.closeLaneMenu} phrase={phrase} t={t} readOnly={readOnly} /> : null}
+      {rulerMenu ? <RulerMenu at={rulerMenu.at} seconds={rulerMenu.seconds} marker={rulerMenu.marker} film={film} invoke={invoke} onClose={closeRulerMenu} phrase={phrase} newComment={t('commentNew')} readOnly={readOnly} /> : null}
+      {gestures.menu ? <ClipMenu at={gestures.menu.at} onClose={gestures.closeMenu} film={film} labels={labels} clip={gestures.menu.clip} invoke={invoke} query={query} phrase={phrase} newComment={t('commentNew')} readOnly={readOnly} /> : null}
     </div>
   )
 }

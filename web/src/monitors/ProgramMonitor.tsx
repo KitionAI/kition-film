@@ -1,5 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MutableRefObject, type RefObject } from 'react'
-import { KitDocumentCanvas, type KitCanvasHandle, type KitCanvasView, type KitEngine, type Phrases, type RasterView } from '@kition/sdk/editor'
+import { ContextMenu, KitDocumentCanvas, MenuItem, type ContextMenuPoint, type KitCanvasHandle, type KitCanvasView, type KitEngine, type Phrases, type RasterView } from '@kition/sdk/editor'
+import { useNewComment } from '../CommentMark'
+import { ProgramComments } from './ProgramComments'
 import { TICKS_PER_SECOND, picturePanBounds, type FilmInfo } from '../film'
 import { CanvasScrollbars, createViewStore } from '../CanvasScrollbars'
 import type { Playback } from '../session/playback'
@@ -118,6 +120,9 @@ export function ProgramMonitor(props: Props) {
     else props.scrub.move(seconds)
   }
   const ticks = (seconds: number | null) => (seconds == null ? null : Math.round(seconds * tps))
+  // The picture's right-click: New Comment, on the selected clips or at the playhead (H3).
+  const newComment = useNewComment()
+  const [commentMenu, setCommentMenu] = useState<ContextMenuPoint | null>(null)
   const marks = { start: 0, end: Math.round(film.duration * tps), markIn: ticks(film.in), markOut: ticks(film.out) }
 
   // ---- the render scale: the effective resolution, no more than the picture needs on screen
@@ -528,6 +533,12 @@ export function ProgramMonitor(props: Props) {
           onWheelCapture={() => {
             wheeled.current = performance.now()
           }}
+          onContextMenu={(event) => {
+            // The canvas takes the browser's menu away (KitCanvas); a tool here has no menu of its own.
+            if (!newComment.canComment || previewing || compare) return
+            event.preventDefault()
+            setCommentMenu({ x: event.clientX, y: event.clientY })
+          }}
         >
           {/* The picture (the current one in the Comparison View): the canvas and what is drawn over it. */}
           <div ref={current} className="film-program-current">
@@ -576,7 +587,21 @@ export function ProgramMonitor(props: Props) {
               </span>
             ) : null}
             {playing ? <DroppedDot playback={playback} /> : null}
+            {previewing || compare ? null : <ProgramComments film={film} clock={clock} />}
           </div>
+          {commentMenu ? (
+            <ContextMenu at={commentMenu} onClose={() => setCommentMenu(null)} label={phrase('Program')} testId="film-program-menu">
+              <MenuItem
+                label={phrase('New Comment')}
+                uiId="control:monitor.pictureMenu.newComment"
+                testId="film-program-menu-comment"
+                onSelect={() => {
+                  setCommentMenu(null)
+                  newComment.start()
+                }}
+              />
+            </ContextMenu>
+          ) : null}
           {compare && film.activeSequence != null ? (
             <CompareView
               doc={doc}

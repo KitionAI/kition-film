@@ -4187,25 +4187,78 @@
 }
 
 /* A comment thread's pin on the ruler (comments.ts): a speech-bubble mark below the markers row, apart from them. */
-.film-tl-comment {
+/* A comment thread's mark (CommentMark.tsx): Tessera's pin, its point at the place. */
+.film-comment-mark {
   position: absolute;
-  bottom: 1px;
-  width: 12px;
-  height: 11px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px 6px 6px 1px;
-  background: var(--kit-primary);
-  cursor: pointer;
   z-index: 2;
+  display: inline-flex;
+  line-height: 0;
 }
 
-.film-tl-comment[data-resolved] {
-  background: var(--kit-text-muted);
-  opacity: 0.6;
+/* On the Timeline's ruler: the pin's point at the thread's time, a little smaller than Tessera's. */
+.film-tl-comment {
+  bottom: 2px;
 }
 
-.film-tl-comment:focus-visible {
-  outline: 2px solid var(--kit-text);
-  outline-offset: 1px;
+.film-tl-comment .kui-comment-marker[data-variant='pin'] {
+  width: 18px;
+  height: 18px;
+  border-width: 1px;
+  border-radius: 9px 9px 9px 2px;
+  font-size: 10px;
+}
+
+/* The place of a comment being written (H4): a dashed pin on the ruler, a dashed outline on clips. */
+.film-comment-pending {
+  position: absolute;
+  bottom: 2px;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px dashed var(--kit-primary);
+  border-radius: 9px 9px 9px 2px;
+  background: color-mix(in srgb, var(--kit-primary) 18%, transparent);
+  pointer-events: none;
+}
+
+.film-clip[data-comment-pending] {
+  outline: 2px dashed var(--kit-primary);
+  outline-offset: -2px;
+}
+
+/* On a clip: its threads' pins at its top right, left of the fade handle. */
+.film-clip-comments {
+  position: absolute;
+  top: 2px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+}
+
+.film-clip-comments .film-comment-mark {
+  position: static;
+}
+
+.film-clip-comment .kui-comment-marker[data-variant='pin'] {
+  width: 16px;
+  height: 16px;
+  border-width: 1px;
+  border-radius: 8px 8px 8px 2px;
+  font-size: 9px;
+}
+
+/* On the Program monitor: the threads at the playhead, at its top right. */
+.film-program-comments {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+}
+
+.film-program-comments .film-comment-mark {
+  position: static;
 }

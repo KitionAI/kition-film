@@ -39,7 +39,7 @@ import {
 } from '@kition/sdk/editor'
 import { engineManifest } from './engine'
 import { FilmAssets, type AssetStore } from './assets'
-import { anchorFor, commentPins, pinsOf, type ListedThread } from './comments'
+import { NEW_COMMENT_KEYS, anchorFor, clipThreadsOf, commentClips, commentMoment, commentPins, pinsOf, type ListedThread } from './comments'
 import { useAssetGate } from './session/assetGate'
 import { CATALOGS } from './strings'
 import { TESSERA_CATALOGS } from '@kition/tessera/ui'
@@ -840,7 +840,13 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // kit-editor's menus, context menus, and palette open a command's dialog through the editor's `run`
   // (no params) and `ask`: a command with an upstream dialog opens Film's, through `invoke`.
   const dialogInvoke = useRef<(id: string, params: Record<string, unknown>, ask?: boolean) => Promise<unknown>>(async () => null)
-  const bindings = useMemo(() => shortcutList(shortcuts ?? [], upstream, isReserved), [shortcuts, isReserved])
+  // New Comment's key (comments.ts NEW_COMMENT_KEYS): the frame's Cmd/Ctrl+Alt+M is Clear Selected
+  // Marker's here, so the frame gives it way. Listed with the engine's keys, the frame runs it (and
+  // shows it on New Comment); a key a person rebinds to an engine command goes to that command first.
+  const bindings = useMemo(
+    () => [...shortcutList(shortcuts ?? [], upstream, isReserved), ...(isReserved(NEW_COMMENT_KEYS) ? [] : [{ command: 'comment.add', label: 'New Comment', category: 'Edit', keys: NEW_COMMENT_KEYS, panel: null }])],
+    [shortcuts, isReserved],
+  )
   const frameCommands = useMemo(() => {
     if (!shortcuts) return kitEditor.commands
     const global = new Map<string, string[]>()
@@ -871,9 +877,11 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const { state } = session
 
   // Comments (KitCommon CM-C; comments.ts): the frame's button and panel over the engine's
-  // `comment.*`. A new thread goes on the selected clip, else at the playhead of the open sequence;
-  // the Timeline's ruler draws the open sequence's threads as pins, and pressing one (or
-  // double-clicking a thread in the panel) goes to its place.
+  // `comment.*`. A new thread goes on the selected clip, else at the playhead of the open sequence,
+  // or at the time a menu was opened on (the ruler's, empty track space's). The open sequence's
+  // threads are pins on the Timeline's ruler, on their clips and, at their time, on the Program
+  // monitor (CommentMark.tsx: pressing one shows the thread beside it and goes to its place);
+  // selecting a thread in the panel goes to its place.
   const commentDoc = session.doc
   const commentRevision = session.info?.revision ?? null
   const threadsNow = useRef<ListedThread[]>([])
@@ -886,33 +894,43 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         if (!live) return
         threadsNow.current = (JSON.parse(answer) as { threads: ListedThread[] }).threads
         commentPins.set(pinsOf(threadsNow.current, state?.activeSequence ?? null))
+        commentClips.set(clipThreadsOf(threadsNow.current, state?.activeSequence ?? null))
       })
       .catch(() => undefined)
     return () => {
       live = false
     }
   }, [commentDoc, commentRevision, state?.activeSequence])
+  /** Goes to a thread's place: its sequence open, its clips selected, the playhead at its time (ticks). */
   const goToThread = useCallback(
-    (sequence: number | undefined, clip: number | null | undefined, time: number | undefined) => {
+    (sequence: number | undefined, clips: readonly number[], time: number | undefined) => {
       const run = session.run
       void (async () => {
         if (sequence != null && sequence !== state?.activeSequence) await run('sequence.open', { id: sequence })
-        if (clip != null) await run('timeline.select', { clips: [clip] })
+        if (clips.length) await run('timeline.select', { clips: [...clips] })
         if (time != null) await run('playhead.set', { time: Math.max(0, Math.round(time)) })
       })().catch(() => undefined)
     },
     [session.run, state?.activeSequence, state?.ticksPerSecond],
   )
-  useEffect(() => commentPins.onPress((pin) => goToThread(state?.activeSequence ?? undefined, pin.clip, Math.round(pin.seconds * TICKS_PER_SECOND))), [goToThread, state?.activeSequence])
+  const threadClips = (found: ListedThread | undefined) => found?.clips ?? (found?.clip != null ? [found.clip] : [])
+  useEffect(
+    () => commentPins.onPress((pin) => goToThread(state?.activeSequence ?? undefined, threadClips(threadsNow.current.find((each) => each.id === pin.id)), Math.round(pin.seconds * TICKS_PER_SECOND))),
+    [goToThread, state?.activeSequence],
+  )
   const commentOptions = useMemo<CommentsOptions>(
     () => ({
       revisionKey: commentRevision ?? undefined,
       markerVariant: () => 'pin',
+      // A pressed mark shows its thread beside it (CommentMark.tsx), and the panel stays as it is.
+      markers: 'kit',
       selectionAnchor: () => {
+        const at = commentMoment.take()
         if (!state) return null
         const items = state.root ? projectItems(state.root) : null
         const clipName = (clip: number) => state.tracks.flatMap((track) => track.clips).find((item) => item.id === clip)?.name ?? null
         return anchorFor({
+          at,
           sequence: state.activeSequence,
           sequenceName: (state.activeSequence != null ? items?.get(state.activeSequence)?.name : null) ?? state.name,
           selection: state.selection,
@@ -924,7 +942,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       },
       onActivate: (thread) => {
         const found = threadsNow.current.find((each) => each.id === thread.id)
-        if (found) goToThread(found.sequence, found.clip, found.time)
+        if (found) goToThread(found.sequence, threadClips(found), found.time)
       },
     }),
     [commentRevision, goToThread, state, t],

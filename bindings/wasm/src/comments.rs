@@ -20,10 +20,10 @@ fn anchor_schema() -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "description": "Where the thread is: on a clip `{ids: [\"clip:<clip id>\"], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: \"sequence:<item id>\", point: {x: seconds on the sequence}}`. The replica's object ids work too.",
+        "description": "Where the thread is: on clips of one sequence `{ids: [\"clip:<clip id>\", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: \"sequence:<item id>\", point: {x: seconds on the sequence}}`. The replica's object ids work too.",
         "properties": {
-            "ids": { "type": "array", "items": { "type": "string" }, "description": "The clip, one: `clip:<clip id>`." },
-            "page": { "type": "string", "description": "The sequence: `sequence:<item id>`; filled in from the clip." },
+            "ids": { "type": "array", "items": { "type": "string" }, "description": "The clips, one or more of one sequence: `clip:<clip id>`." },
+            "page": { "type": "string", "description": "The sequence: `sequence:<item id>`; filled in from the clips." },
             "point": { "type": "object", "additionalProperties": false, "properties": { "x": { "type": "number", "minimum": 0 }, "y": { "type": "number" } }, "description": "`x`: seconds into the clip, or on the sequence." },
             "label": { "type": "string", "description": "A short name of the place." }
         }
@@ -52,7 +52,7 @@ pub fn commands() -> Vec<KitCommand> {
             "List Comments",
             false,
             "{resolved?: bool, author?: str, sequence?: item id} → {threads}",
-            "Lists the comment threads: each with its anchor, whether it is resolved, its comments (id, author, name, body, created) in order, and where it shows now (`sequence`, `clip`, `seconds` on the sequence), or `orphaned` when its clip or sequence is gone. Changes nothing.",
+            "Lists the comment threads: each with its anchor, whether it is resolved, its comments (id, author, name, body, created) in order, and where it shows now (`sequence`; `clips`, those of its clips still there, and `clip`, the first; `time` on the sequence, the earliest start of its clips), or `orphaned` when all its clips or its sequence are gone. Changes nothing.",
             json!({ "resolved": { "type": "boolean" }, "author": text("Only threads with a comment by this principal."), "sequence": { "type": "integer", "description": "Only threads on this sequence (its item id)." } }),
         ),
         command(
@@ -60,7 +60,7 @@ pub fn commands() -> Vec<KitCommand> {
             "New Comment",
             true,
             "{anchor, body: str, name?: str} → {thread, comment}",
-            "Opens a comment thread with its first comment, on a clip or at a time of a sequence (`anchor`). Comments are not markers and change nothing of the edit; written as the caller.",
+            "Opens a comment thread with its first comment, on clips or at a time of a sequence (`anchor`). Comments are not markers and change nothing of the edit; written as the caller.",
             json!({ "anchor": anchor_schema(), "body": text("The comment's text."), "name": text("The writer's display name."), "author": text("The page's own person's principal."), "created": text("When, ISO 8601 UTC; now by default.") }),
         ),
         command(
@@ -92,7 +92,7 @@ pub fn commands() -> Vec<KitCommand> {
             "Move Comment",
             true,
             "{id: thread, anchor}",
-            "Puts thread `id` on another clip or at another time.",
+            "Puts thread `id` on other clips or at another time.",
             json!({ "id": text("The thread's id."), "anchor": anchor_schema() }),
         ),
         command(

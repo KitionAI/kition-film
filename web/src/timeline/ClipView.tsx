@@ -5,6 +5,7 @@ import type { TimelineMedia } from './media'
 import { paintFrame, type Thumbnails } from './thumbnails'
 import { bandOf, linePoints, yOfDb } from './volumeBand'
 import { handleX } from './fades'
+import { CommentMark } from '../CommentMark'
 
 /** The name band's height (`draw_clip`'s `name_h`). */
 const NAME_H = 16
@@ -289,6 +290,12 @@ export type ClipViewProps = {
   fadeActive?: 'in' | 'out' | null
   /** The handles' tooltips (Fade In, Fade Out), in the person's language. */
   fadeLabels?: { in: string; out: string }
+  /** The comment threads on this clip (comments.ts `clipThreadsOf`): a pin each, at its top right. */
+  comments?: readonly string[]
+  /** A comment on this clip is being written (H4): the clip is outlined until it is sent or cancelled. */
+  commentPending?: boolean
+  /** A press on one of its comment pins: the Timeline goes to the thread's place. */
+  onComment?: (thread: string) => void
 }
 
 /**
@@ -298,7 +305,7 @@ export type ClipViewProps = {
  * place on the track's layer, which scrolls by a transform: scrolling does not redraw it.
  */
 export const ClipView = memo(function ClipView(props: ClipViewProps) {
-  const { clip, kind, track, pps, fps, rowHeight, color, inRange, noHead, noTail, thumbnail, thumbnailWidth, waveform, dynamicWaveform, revision, stamp, from, to, animating, dpr, start, duration, carried, copy = false, media, preview, previewSelected, pictures, noPeaks, volume = null, selectedKey = null, fadeIn = null, fadeOut = null, fadeActive = null, fadeLabels } = props
+  const { clip, kind, track, pps, fps, rowHeight, color, inRange, noHead, noTail, thumbnail, thumbnailWidth, waveform, dynamicWaveform, revision, stamp, from, to, animating, dpr, start, duration, carried, copy = false, media, preview, previewSelected, pictures, noPeaks, volume = null, selectedKey = null, fadeIn = null, fadeOut = null, fadeActive = null, fadeLabels, comments, commentPending = false, onComment } = props
   const left = start * pps
   const width = Math.max(1, duration * pps)
   const selected = clip.selected || Boolean(carried)
@@ -319,6 +326,7 @@ export const ClipView = memo(function ClipView(props: ClipViewProps) {
       data-preview={preview}
       data-preview-selected={previewSelected || undefined}
       data-copy={copy || undefined}
+      data-comment-pending={commentPending || undefined}
       style={{ transform: `translateX(${left}px)`, width, height, background: fill }}
       title={clip.name}
       data-testid={copy ? `film-clip-copy-${clip.id}` : `film-clip-${clip.id}`}
@@ -347,6 +355,13 @@ export const ClipView = memo(function ClipView(props: ClipViewProps) {
       {fadeOut != null && width > 24 ? <span className="film-clip-fade" data-edge="out" data-active={fadeActive === 'out' || undefined} style={{ left: handleX('out', fadeOut, width) }} title={fadeLabels?.out} data-kit-ui-id="control:timeline.clip.fadeOut" data-testid={`film-clip-fade-out-${clip.id}`} /> : null}
       {noHead && width > 12 ? <span className="film-clip-corner" data-side="head" /> : null}
       {noTail && width > 12 ? <span className="film-clip-corner" data-side="tail" /> : null}
+      {comments?.length && !copy && width > 20 ? (
+        <span className="film-clip-comments">
+          {comments.map((thread) => (
+            <CommentMark key={thread} thread={thread} testId={`film-clip-comment-${thread}-${clip.id}`} side="top" className="film-clip-comment" onPress={() => onComment?.(thread)} />
+          ))}
+        </span>
+      ) : null}
     </div>
   )
 })

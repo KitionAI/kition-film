@@ -194,12 +194,12 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `level` number, Its level in dB.
   - `sequence` string, required, The sequence.
   - `start` number, seconds, Where it starts.
-- `comment.list` (reads): Lists the comment threads: each with its anchor, whether it is resolved, its comments (id, author, name, body, created) in order, and where it shows now (`sequence`, `clip`, `seconds` on the sequence), or `orphaned` when its clip or sequence is gone. Changes nothing.
+- `comment.list` (reads): Lists the comment threads: each with its anchor, whether it is resolved, its comments (id, author, name, body, created) in order, and where it shows now (`sequence`; `clips`, those of its clips still there, and `clip`, the first; `time` on the sequence, the earliest start of its clips), or `orphaned` when all its clips or its sequence are gone. Changes nothing.
   - `author` string, Only threads with a comment by this principal.
   - `resolved` boolean
   - `sequence` integer, Only threads on this sequence (its item id).
-- `comment.add` (writes): Opens a comment thread with its first comment, on a clip or at a time of a sequence (`anchor`). Comments are not markers and change nothing of the edit; written as the caller.
-  - `anchor` object, Where the thread is: on a clip `{ids: ["clip:<clip id>"], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: "sequence:<item id>", point: {x: seconds on the sequence}}`. The replica's object ids work too.
+- `comment.add` (writes): Opens a comment thread with its first comment, on clips or at a time of a sequence (`anchor`). Comments are not markers and change nothing of the edit; written as the caller.
+  - `anchor` object, Where the thread is: on clips of one sequence `{ids: ["clip:<clip id>", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: "sequence:<item id>", point: {x: seconds on the sequence}}`. The replica's object ids work too.
   - `body` string, The comment's text.
   - `name` string, The writer's display name.
 - `comment.reply` (writes): Adds a comment to thread `id`, written as the caller.

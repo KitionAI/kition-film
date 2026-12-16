@@ -1,0 +1,19 @@
+format: 1
+id: film.review.comments/several-clips
+feature: film.review.comments
+intent: >-
+  A thread on several clips of one sequence keeps them all (by the replica's ids) and shows at the
+  earliest start of those still there; with one of them deleted it stays on the others, and it
+  loses its place (`orphaned`, its anchor kept) only when all of them are gone; undo puts the clips
+  and the thread back. Clips of two sequences in one anchor are refused.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: comments, filter: a_thread_on_several_clips_stays_until_all_of_them_are_gone }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-16"
