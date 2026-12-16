@@ -74,7 +74,7 @@ async fn generator_defaults_hold_sequence_size_but_not_sequence_markers() {
         if related {
             f.colleague(&[("sequence.settings", json!({"width":640}))]);
         } else {
-            f.colleague(&[("marker.add", json!({"time":{"seconds": 3},"name":"unrelated"}))]);
+            f.colleague(&[("marker.add", json!({"time":762048000000_i64,"name":"unrelated"}))]);
         }
         let result =
             f.call("run", json!({"basis":basis,"steps":[{"command":"item.newColorMatte","params":{"color":{"rgb": "#557799"},"duration":1}}]})).await;

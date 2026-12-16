@@ -42,7 +42,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let commands = include_str!("../../../../crates/engine/engine/src/commands.rs");
     let sequence = include_str!("../../../../crates/engine/engine/src/sequence_tools.rs");
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
-    hash(commands) == 0x2b9015a9879bb812 && hash(sequence) == 0x77b66bc442158eee
+    hash(commands) == 0x19fe9f2dcb20edc0 && hash(sequence) == 0x77b66bc442158eee
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
@@ -124,7 +124,7 @@ fn source_fields(project: &Project, source: u64, mark_in: bool, mark_out: bool) 
 #[test]
 fn mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let media = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 3}})).unwrap()["item"].as_u64().unwrap();
+    let media = doc.execute("item.newColorMatte", json!({"duration":762048000000_i64})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
     let subclip = doc.execute("clip.makeSubclip", json!({"id":media,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
@@ -188,7 +188,7 @@ fn mark_paths_compare_all_source_kinds_time_spellings_and_assigned_sides() {
                 (json!({}), 0, false, false),
                 (json!({"time":254_016_000}), 254_016_000, false, false),
                 (json!({"frame":1}), sequence.settings.frame_rate.tick_of(1).0, true, false),
-                (json!({"time":{"seconds": 0.5}}), 127_008_000_000, false, false),
+                (json!({"time":127008000000_i64}), 127_008_000_000, false, false),
                 (json!({"timecode":"00:00:00:01"}), sequence.settings.frame_rate.tick_of(1).0, true, true),
                 (json!({"time":254_016_000,"frame":9,"timecode":"00:00:00:08"}), 254_016_000, false, false),
             ] {

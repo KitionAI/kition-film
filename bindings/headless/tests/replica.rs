@@ -73,7 +73,7 @@ fn item_names(doc: &FilmDocument) -> Vec<String> {
 }
 
 fn matte(doc: &mut FilmDocument, color: &str) {
-    doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": { "seconds": 2 } })).unwrap();
+    doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": 508032000000_i64 })).unwrap();
 }
 
 #[test]
@@ -120,7 +120,7 @@ fn opens_a_room_without_a_file_and_imports_exports_and_saves_it() {
     matte(&mut peer, "#00ff00");
     kit.model("model.import", json!({ "documentId": id, "changes": encode(&peer.export_changes(&since).unwrap()) })).unwrap();
 
-    let batch = json!({ "documentId": id, "ops": [{ "op": "command", "id": "item.newColorMatte", "params": { "color": {"rgb": "#0000FF"}, "duration": { "seconds": 2 } } }] });
+    let batch = json!({ "documentId": id, "ops": [{ "op": "command", "id": "item.newColorMatte", "params": { "color": {"rgb": "#0000FF"}, "duration": 508032000000_i64 } }] });
     kit.model("model.batch", batch).unwrap();
     let exported = kit.model("model.export", json!({ "documentId": id, "since": encode(&peer.version().unwrap()) })).unwrap();
     peer.import_changes(&decode(exported["changes"].as_str().unwrap())).unwrap();

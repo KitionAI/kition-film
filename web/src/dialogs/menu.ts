@@ -3,7 +3,7 @@
 // Markers row opens (Kition's Marker dialog over the engine's `marker.edit`; upstream's panel
 // opens none): each one's title, draft, fields, and params. Imports carry `.ts` so `node --test`
 // loads this module as it is.
-import type { FilmBin, FilmInfo, FilmMarker } from '../film.ts'
+import { ticksOf, type FilmBin, type FilmInfo, type FilmMarker } from '../film.ts'
 import { engineDefaults } from './clip.ts'
 import type { DiffEntry, DiffPartName, PreviewCovers, PreviewDiff } from './preview.ts'
 import { dialogFps, type DialogContext, type DialogSpec, type DialogStep, type Draft, type FieldRow, type Params } from './registry.ts'
@@ -157,8 +157,8 @@ const editMarker: DialogSpec = {
     name: text(draft.name),
     comment: text(draft.comment),
     color: text(draft.color),
-    // Whole frames, as seconds: the engine puts the duration on the sequence's nearest frame.
-    duration: { seconds: Math.max(0, Math.round(clamp(draft.duration, 0, Number.MAX_SAFE_INTEGER, 0) * dialogFps(ctx))) / dialogFps(ctx) },
+    // Whole frames, as ticks: the engine puts the duration on the sequence's nearest frame.
+    duration: ticksOf(Math.max(0, Math.round(clamp(draft.duration, 0, Number.MAX_SAFE_INTEGER, 0) * dialogFps(ctx))) / dialogFps(ctx)),
   }),
   baseline: (draft) => {
     const current = infoOf(draft).current as Record<string, unknown> | undefined

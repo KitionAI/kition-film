@@ -1,10 +1,10 @@
-import { test, expect, editState, TICKS, holdWorkerCommandReply } from './fixtures.mjs'
+import { test, expect, editState, TICKS, holdWorkerCommandReply, ticks } from './fixtures.mjs'
 
 async function queuedScrubs(film) {
   await film.open()
   await film.command('file.newProject', { name: 'Source mark navigation' })
   await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
-  const item = (await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })).item
+  const item = (await film.command('item.newBarsAndTone', { duration: ticks(10) })).item
   await film.command('source.open', { id: item })
   await film.command('project.setMarks', { id: item, markIn: TICKS, markOut: 9 * TICKS })
   await film.command('prefs.set', { key: 'playback.stepManyFrames', value: 7 })

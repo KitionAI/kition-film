@@ -100,10 +100,10 @@ async fn program_mark_assignment_is_refused_for_an_agent() {
         let (_, basis) = f.inspect().await;
         f.colleague(&[(
             if related { "marker.markIn" } else { "marker.add" },
-            if related { json!({"time":{ "seconds": 0.5 }}) } else { json!({"time":{ "seconds": 0.5 },"name":"Other"}) },
+            if related { json!({"time":127008000000_i64}) } else { json!({"time":127008000000_i64,"name":"Other"}) },
         )]);
         let before = std::fs::read(f.file()).unwrap();
-        let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"marker.markIn","params":{"time":{"seconds":2.5}}}]})).await;
+        let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"marker.markIn","params":{"time":2.5}}]})).await;
         assert_eq!(error["error"]["code"], "unknown-command", "related={related}: {error}");
         assert!(error["error"]["message"].as_str().unwrap_or_default().contains("timeline.razor {id, time} cuts"), "related={related}: {error}");
         assert_eq!(std::fs::read(f.file()).unwrap(), before);

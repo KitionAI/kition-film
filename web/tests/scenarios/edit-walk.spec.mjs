@@ -1,4 +1,4 @@
-import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
+import { test, expect, clips, editState, TICKS, ticks } from './fixtures.mjs'
 
 const steps = Number(process.env.FILM_EDIT_WALK_STEPS ?? 24)
 if (!Number.isInteger(steps) || steps < 1 || steps > 180) throw new Error('FILM_EDIT_WALK_STEPS must be an integer from 1 to 180')
@@ -11,7 +11,7 @@ for (const [num, den, seed] of [[24, 1, 0x241], [25, 1, 0x251], [30000, 1001, 0x
     await film.command('sequence.new', { name: 'Walk', width: 64, height: 36, fps: num / den, video: 1, audio: 1 })
     const frame = TICKS * den / num
     expect((await film.sequence()).settings.frameRate).toEqual({ num, den })
-    const { item } = await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })
+    const { item } = await film.command('item.newBarsAndTone', { duration: ticks(10) })
     for (const at of [0, 24, 48]) await film.command('timeline.place', { item, track: 'V1', time: at * frame, sourceIn: 24 * frame, duration: 12 * frame })
     let random = seed
     const next = maximum => { random = (Math.imul(random, 1664525) + 1013904223) >>> 0; return random % maximum }
@@ -50,9 +50,9 @@ for (const [num, den, seed] of [[24, 1, 0x241], [25, 1, 0x251], [30000, 1001, 0x
         if (kind === 0 && clip.duration >= 3 * frame) {
           command = 'sequence.addEdit'; params = { time: clip.start + Math.floor(clip.duration / frame / 2) * frame }
         } else if (kind === 1 && clip.duration >= 2 * frame) {
-          command = 'timeline.trim'; params = { clip: clip.clip, edge: 'out', mode: 'regular', delta: { frames: -1 } }
+          command = 'timeline.trim'; params = { clip: clip.clip, edge: 'out', mode: 'regular', delta: -frame }
         } else if (kind === 2) {
-          command = 'timeline.slip'; params = { clip: clip.clip, delta: { frames: next(2) ? 1 : -1 } }
+          command = 'timeline.slip'; params = { clip: clip.clip, delta: next(2) ? frame : -frame }
         } else if (kind === 3) {
           command = 'marker.add'; params = { time: next(96) * frame, name: `Seed ${seed} mark ${index}`, target: 'program' }
         } else {

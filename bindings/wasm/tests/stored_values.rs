@@ -49,16 +49,16 @@ fn one_effect_per_parameter_kind() -> Vec<&'static str> {
 /// comment is put on.
 fn everything_project() -> (Project, ClipId) {
     let mut doc = FilmDocument::create("film.kfilm", 640, 360).unwrap();
-    let a = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#1F4E8C"}, "duration": { "seconds": 2 } }))["item"].as_u64().unwrap();
-    let b = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#C0392B"}, "duration": { "seconds": 2 } }))["item"].as_u64().unwrap();
-    run(&mut doc, "timeline.place", json!({ "item": a, "track": "V1", "time": { "seconds": 0 } }));
-    run(&mut doc, "timeline.place", json!({ "item": b, "track": "V1", "time": { "seconds": 2 } }));
+    let a = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#1F4E8C"}, "duration": 508032000000_i64 }))["item"].as_u64().unwrap();
+    let b = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#C0392B"}, "duration": 508032000000_i64 }))["item"].as_u64().unwrap();
+    run(&mut doc, "timeline.place", json!({ "item": a, "track": "V1", "time": 0 }));
+    run(&mut doc, "timeline.place", json!({ "item": b, "track": "V1", "time": 508032000000_i64 }));
     run(&mut doc, "bin.add", json!({ "name": "Footage bin" }));
-    run(&mut doc, "item.newAdjustmentLayer", json!({ "duration": { "seconds": 1 } }));
+    run(&mut doc, "item.newAdjustmentLayer", json!({ "duration": 254016000000_i64 }));
     run(&mut doc, "mixer.addSubmix", json!({ "name": "Reverb bus" }));
     let multicam = run(&mut doc, "clip.addMulticam", json!({ "items": [a, b], "method": "in", "audio": "camera1", "cameraNames": "clip" }));
     let multicam = multicam["sequence"].as_u64().unwrap();
-    run(&mut doc, "timeline.place", json!({ "item": multicam, "track": "V2", "time": { "seconds": 0 } }));
+    run(&mut doc, "timeline.place", json!({ "item": multicam, "track": "V2", "time": 0 }));
 
     let mut project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let mut media = project.item(ItemId(a)).unwrap().as_media().unwrap().clone();
@@ -583,8 +583,8 @@ fn a_project_using_every_feature_conforms_to_the_schema() {
     assert!(objects(&content, "Clip").iter().any(|(_, clip)| clip["props"].get("audioMixing").is_some() && clip["props"].get("graphic").is_some()));
 
     let mut doc = FilmDocument::open("film.kfilm", &file).unwrap();
-    let green = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#2E8B57"}, "duration": { "seconds": 1 } }))["item"].clone();
-    run(&mut doc, "timeline.place", json!({ "item": green, "track": "V1", "time": { "seconds": 8 } }));
+    let green = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#2E8B57"}, "duration": 254016000000_i64 }))["item"].clone();
+    run(&mut doc, "timeline.place", json!({ "item": green, "track": "V1", "time": 2032128000000_i64 }));
     run(&mut doc, "edit.selectAll", json!({}));
     run(&mut doc, "edit.delete", json!({}));
     let (clean, report) = conforms(&doc.save(None).unwrap());

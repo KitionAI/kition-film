@@ -27,7 +27,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/captions.rs")) == 0xef1c8e2bbe6fd7e6
+        && hash(include_str!("../../../../crates/engine/engine/src/captions.rs")) == 0x5a11d3f8a433513f
         && hash(include_str!("../../../../crates/engine/edit/src/captions.rs")) == 0x02384437a20acccf
 }
 
@@ -64,7 +64,7 @@ fn fixture() -> (FilmDocument, u64, Vec<u64>, Vec<Vec<u64>>) {
         let mut ids = Vec::new();
         for index in 0..3 {
             ids.push(
-                doc.execute("caption.add", json!({"track":track,"time":254_016_000_000i64 * index * 2,"duration":{"seconds": 1},"text":"Caption"}))
+                doc.execute("caption.add", json!({"track":track,"time":254_016_000_000i64 * index * 2,"duration":254016000000_i64,"text":"Caption"}))
                     .unwrap()["caption"]
                     .as_u64()
                     .unwrap(),

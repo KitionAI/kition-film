@@ -23,7 +23,7 @@ async fn replacements_after_a_source_or_target_change_are_refused_for_an_agent()
         for change in ["source-name", "source-label", "source-metadata", "target-effect", "target-time"] {
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
             let source =
-                doc.execute("item.newOfflineFile", json!({"name":"Observed source","duration":{"seconds": 4},"audio":false})).unwrap()["item"]
+                doc.execute("item.newOfflineFile", json!({"name":"Observed source","duration":1016064000000_i64,"audio":false})).unwrap()["item"]
                     .as_u64()
                     .unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());

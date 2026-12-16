@@ -17,8 +17,8 @@ fn run(doc: &mut FilmDocument, command: &str, params: Value) -> Value {
 /// A 24 fps sequence with a red matte on V1, as the person makes it in the editor.
 fn film() -> FilmDocument {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let red = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 2 } }));
-    run(&mut doc, "timeline.place", json!({ "item": red["item"], "track": "V1", "time": { "seconds": 0 } }));
+    let red = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": 508032000000_i64 }));
+    run(&mut doc, "timeline.place", json!({ "item": red["item"], "track": "V1", "time": 0 }));
     doc
 }
 

@@ -1,4 +1,4 @@
-import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
+import { test, expect, clips, editState, TICKS, ticks } from './fixtures.mjs'
 
 /** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
 const FRAME = 254_016_000_000 / 24
@@ -8,11 +8,11 @@ for (const removeBin of [false, true]) {
     await film.open()
     await film.command('file.newProject', { name: 'Subclip dependencies' })
     await film.command('sequence.new', { name: 'Subclip', width: 64, height: 36, fps: 24, video: 1, audio: 0 })
-    const { item: parent } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: { seconds: 2 } })
+    const { item: parent } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: ticks(2) })
     const { item: subclip } = await film.command('clip.makeSubclip', { id: parent, startFrame: 12, endFrame: 24, name: 'Half-second excerpt' })
     const { bin } = await film.command('bin.add', { name: 'Originals' })
     await film.command('project.moveToBin', { items: [parent], bin })
-    await film.command('timeline.place', { item: subclip, time: { seconds: 0 } })
+    await film.command('timeline.place', { item: subclip, time: ticks(0) })
     const timeline = editState(await film.sequence())
     expect(clips(await film.sequence()).map(clip => [clip.item, clip.start / FRAME, clip.duration / FRAME, clip.sourceIn])).toEqual([[subclip, 0, 12, TICKS / 2]])
     await film.command('project.select', { items: [removeBin ? bin : parent] })

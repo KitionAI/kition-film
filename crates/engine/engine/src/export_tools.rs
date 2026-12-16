@@ -309,10 +309,8 @@ pub fn range_param(s: &Session, project: &Project, seq: ItemId, v: Option<&Value
         }
         "workarea" => q.work_area.ok_or_else(|| bad(cmd, "the sequence has no work area"))?,
         "custom" => {
-            let a = time_p(s, p, "start")
-                .ok_or_else(|| bad(cmd, "custom range: need `start` (ticks or {\"seconds\": x}), `startFrame` or `startTimecode`"))?;
-            let b =
-                time_p(s, p, "end").ok_or_else(|| bad(cmd, "custom range: need `end` (ticks or {\"seconds\": x}), `endFrame` or `endTimecode`"))?;
+            let a = time_p(s, p, "start").ok_or_else(|| bad(cmd, "custom range: need `start` (ticks), `startFrame` or `startTimecode`"))?;
+            let b = time_p(s, p, "end").ok_or_else(|| bad(cmd, "custom range: need `end` (ticks), `endFrame` or `endTimecode`"))?;
             if b <= a {
                 return Err(bad(cmd, "custom range: end must be after start"));
             }

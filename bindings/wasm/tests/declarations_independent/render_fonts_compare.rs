@@ -13,7 +13,7 @@ pub const PATHS: &[(&str, &str)] =
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/graphic_templates.rs")) == 0xa259671a09c43c4e
+        && hash(include_str!("../../../../crates/engine/engine/src/graphic_templates.rs")) == 0x9583cdeee86e565a
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_extras.rs")) == 0x0699f0c723e13b61
         && hash(include_str!("../../../../crates/engine/engine/src/color.rs")) == 0xfda3d4e45d4d8cfa
 }
@@ -124,10 +124,10 @@ fn picture(project: &Project, clip: &TrackItem, want: &mut Under) {
 fn render_consumers_compare_mix_graph_and_reference_frame_membership() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
+    let item = doc.execute("item.newBarsAndTone", json!({"duration":508032000000_i64})).unwrap()["item"].clone();
     let clips = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"].as_array().unwrap().clone();
     let target = clips[0].as_u64().unwrap();
-    doc.execute("timeline.place", json!({"item":item,"track":"V2","time":{"seconds": 3}})).unwrap();
+    doc.execute("timeline.place", json!({"item":item,"track":"V2","time":762048000000_i64})).unwrap();
     doc.execute("timeline.select", json!({"clips":[target],"linked":false})).unwrap();
     doc.execute("effect.apply", json!({"clips":[target],"effect":"color"})).unwrap();
     for enabled in [true, false] {

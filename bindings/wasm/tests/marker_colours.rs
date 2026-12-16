@@ -14,13 +14,13 @@ fn run(doc: &mut FilmDocument, command: &str, params: Value) -> Value {
 fn markers_answer_the_colour_asked_for() {
     let mut doc = FilmDocument::create("Markers.kfilm", 64, 36).unwrap();
     run(&mut doc, "sequence.new", json!({ "name": "Edit", "width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1 }));
-    let item = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#203040"}, "duration": { "seconds": 10 } }))["item"].clone();
-    run(&mut doc, "timeline.place", json!({ "item": item, "track": "V1", "time": { "seconds": 0 } }));
+    let item = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#203040"}, "duration": 2540160000000_i64 }))["item"].clone();
+    run(&mut doc, "timeline.place", json!({ "item": item, "track": "V1", "time": 0 }));
     let colours = ["rose", "mango", "yellow", "green", "teal", "blue", "purple", "violet"];
     for (at, colour) in colours.iter().enumerate() {
-        run(&mut doc, "marker.add", json!({ "time": { "seconds": at }, "name": colour, "color": colour }));
+        run(&mut doc, "marker.add", json!({ "time": at as i64 * 254_016_000_000, "name": colour, "color": colour }));
     }
-    run(&mut doc, "marker.add", json!({ "time": { "seconds": 9 }, "name": "Rose", "color": "rose" }));
+    run(&mut doc, "marker.add", json!({ "time": 2286144000000_i64, "name": "Rose", "color": "rose" }));
     let markers = doc.inspect().unwrap()["sequence"]["markers"].clone();
     let read: Vec<(String, String)> =
         markers.as_array().unwrap().iter().map(|m| (m["name"].as_str().unwrap().to_owned(), m["color"].as_str().unwrap().to_owned())).collect();

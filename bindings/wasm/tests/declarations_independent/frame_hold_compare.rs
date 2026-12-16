@@ -74,7 +74,7 @@ fn expected(project: &Project, sequence: u64, ids: &[u64], enabled: bool, mode: 
 fn frame_hold_options_compare_every_mode_selector_source_route_and_time_spelling() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let source = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 3}})).unwrap()["item"].as_u64().unwrap();
+    let source = doc.execute("item.newOfflineFile", json!({"duration":762048000000_i64})).unwrap()["item"].as_u64().unwrap();
     let subclip = doc.execute("clip.makeSubclip", json!({"id":source,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let adjustment = doc.execute("item.newAdjustmentLayer", json!({})).unwrap()["item"].as_u64().unwrap();
     let mut ids = Vec::new();
@@ -109,7 +109,7 @@ fn frame_hold_options_compare_every_mode_selector_source_route_and_time_spelling
                 };
                 assert!(compared_path("clip.frameHoldOptions", path));
                 for (spelling, time) in
-                    [("time", json!(0)), ("time", json!({"seconds": 0.5})), ("frame", json!(3)), ("timecode", json!("00:00:00:01"))]
+                    [("time", json!(0)), ("time", json!(127008000000_i64)), ("frame", json!(3)), ("timecode", json!("00:00:00:01"))]
                 {
                     for many in [None, Some(json!([])), Some(json!(ids)), Some(json!([ids[0] as f64]))] {
                         for scalar in [None, Some(ids[0])] {

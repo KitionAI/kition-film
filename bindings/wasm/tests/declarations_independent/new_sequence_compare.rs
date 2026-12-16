@@ -11,8 +11,8 @@ pub const PATHS: &[(&str, &str)] = &[("sequence.new", "plain"), ("sequence.new",
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
-        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0x1b5f9909b7481357
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x19fe9f2dcb20edc0
+        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0xc8d285d5202f3d08
 }
 pub fn more() -> Vec<&'static str> {
     vec!["coarse-mode-state"]
@@ -144,18 +144,18 @@ pub(super) fn expected(project: &Project, params: &Value, flattening: bool, fact
 fn new_sequences_compare_empty_destinations_all_sources_parameter_overrides_and_flattened_material() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let nested = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let finite = doc.execute("item.newOfflineFile", json!({"name":"Finite","duration":{"seconds": 4}})).unwrap()["item"].as_u64().unwrap();
+    let finite = doc.execute("item.newOfflineFile", json!({"name":"Finite","duration":1016064000000_i64})).unwrap()["item"].as_u64().unwrap();
     let first = doc.execute("timeline.place", json!({"item":finite,"track":"V1","audioTrack":"A1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
     let second = doc.execute("timeline.razor", json!({"clip":first,"time":254_016_000_000i64})).unwrap()["clips"][0].clone();
     doc.execute("sequence.applyVideoTransition", json!({"clip":second,"edge":"in","duration":84_756_672_000i64})).unwrap();
-    let adjustment = doc.execute("item.newAdjustmentLayer", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
-    let synthetic = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
+    let adjustment = doc.execute("item.newAdjustmentLayer", json!({"duration":508032000000_i64})).unwrap()["item"].as_u64().unwrap();
+    let synthetic = doc.execute("item.newBarsAndTone", json!({"duration":508032000000_i64})).unwrap()["item"].as_u64().unwrap();
     let restricted = doc.execute("clip.makeSubclip", json!({"id":finite,"start":0,"end":508_032_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let open = doc.execute("clip.makeSubclip", json!({"id":restricted,"start":0,"end":254_016_000_000i64,"restrictTrims":false})).unwrap()["item"]
         .as_u64()
         .unwrap();
     let audio_only =
-        doc.execute("item.newOfflineFile", json!({"name":"Audio","video":false,"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
+        doc.execute("item.newOfflineFile", json!({"name":"Audio","video":false,"duration":508032000000_i64})).unwrap()["item"].as_u64().unwrap();
     let graphic_clip =
         doc.execute("graphics.newText", json!({"newClip":true,"text":"Graphic","time":1_524_096_000_000i64})).unwrap()["clip"].as_u64().unwrap();
     let interim = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;

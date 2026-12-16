@@ -416,7 +416,7 @@ impl Preferences {
     pub fn keys(&self) -> Vec<String> {
         fn walk(prefix: &str, v: &Value, out: &mut Vec<String>) {
             match v {
-                // A default duration written `{"seconds": x}` or `{"frames": n}`, or a label's
+                // A label's
                 // colour (a kdm.Color), is one value.
                 Value::Object(m) if !settings::is_one_value(prefix) => {
                     for (k, c) in m {

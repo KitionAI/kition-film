@@ -7,6 +7,7 @@
 // `.ts` so `node --test` loads this module as it is.
 import { engineDefaults } from './clip.ts'
 import { TICKS_PER_SECOND } from '../film.ts'
+import { rateOf, tickOf, type Rate } from '../monitors/model.ts'
 import type { DialogContext, DialogSpec, Draft, FieldRow, Params } from './registry.ts'
 
 /**
@@ -295,12 +296,16 @@ export const SYNC_METHODS = [
 ] as const
 
 /**
- * The Offset field counts whole frames; the command's `offset` takes them as `{ frames }`, which
- * the engine counts at the sequence's rate (Merge Clips and Multi-Camera at the new clip's).
+ * The Offset field counts whole frames of the clip Merge Clips makes, or of the open sequence
+ * (Synchronize), at the rate the engine's draft names (`info.frameRate`; else the sequence's fps);
+ * the command's `offset` takes them as ticks.
  */
-function offsetFrames(draft: Draft): 0 | { frames: number } {
+function offsetTicks(draft: Draft, ctx?: DialogContext): number {
   const frames = Math.trunc(Number(draft.offset) || 0)
-  return frames === 0 ? 0 : { frames }
+  if (frames === 0) return 0
+  const named = (draft.info as { frameRate?: Rate } | null | undefined)?.frameRate
+  const fps = ctx?.film?.fps && ctx.film.fps > 0 ? ctx.film.fps : 30
+  return tickOf(named && named.num > 0 && named.den > 0 ? named : rateOf(fps), frames)
 }
 
 /**
@@ -309,8 +314,8 @@ function offsetFrames(draft: Draft): 0 | { frames: number } {
  * reference track when typed (the engine syncs the timeline's selection, which the preview
  * follows).
  */
-export function syncParams(draft: Draft, merge: boolean): Params {
-  const params: Params = { method: typeof draft.method === 'string' ? draft.method : 'audio', offset: offsetFrames(draft), ignoreHours: draft.ignoreHours === true }
+export function syncParams(draft: Draft, merge: boolean, ctx?: DialogContext): Params {
+  const params: Params = { method: typeof draft.method === 'string' ? draft.method : 'audio', offset: offsetTicks(draft, ctx), ignoreHours: draft.ignoreHours === true }
   if (typeof draft.marker === 'string' && draft.marker !== '') params.marker = draft.marker
   if (merge) {
     params.items = Array.isArray(draft.items) ? draft.items.filter((each) => typeof each === 'number') : []
@@ -353,7 +358,7 @@ function sync(merge: boolean): DialogSpec {
       const draft = await opened(ctx, id, syncFallback(ctx))
       return merge ? draft : { ...draft, name: '' }
     },
-    toParams: (draft) => syncParams(draft, merge),
+    toParams: (draft, ctx) => syncParams(draft, merge, ctx),
   }
 }
 

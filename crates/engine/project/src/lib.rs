@@ -45,6 +45,25 @@ pub use mixer::{AutomationMode, InputMap, MixerStrip, TrackSend};
 pub use multicam::{Camera, MergedClip, MulticamAudio, MulticamSel, MulticamSource};
 pub use transcript::{Speaker, Transcript, Word};
 
+/// A time or duration as a command takes it: a whole number of ticks within ±2^53
+/// (254,016,000,000 a second), the one form reads answer. Any other form (`{"seconds": x}`,
+/// `{"frames": n}`, a fraction, text) is refused saying what to send.
+pub fn tick_of(value: &serde_json::Value) -> Result<Tick, String> {
+    let per = TICKS_PER_SECOND;
+    if let Some(n) = value.as_i64()
+        && n.unsigned_abs() <= Tick::MAX.0.unsigned_abs()
+    {
+        return Ok(Tick(n));
+    }
+    if let Some(seconds) = value.get("seconds").and_then(serde_json::Value::as_f64) {
+        return Err(format!(
+            "a time is a whole number of ticks ({per} a second), not {value}: {seconds} seconds is {}",
+            Tick::from_seconds_f64(seconds).0
+        ));
+    }
+    Err(format!("a time is a whole number of ticks within ±{} (2^53; {per} a second, so 1.5 seconds is 381024000000), not {value}", Tick::MAX.0))
+}
+
 macro_rules! id_type {
     ($name:ident) => {
         #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

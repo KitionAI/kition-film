@@ -148,14 +148,11 @@ pub(crate) fn route(s: &mut Session, id: &str, p: &Value) -> Result<Option<Value
         }
         "marker.add" => {
             if p.get("frame").is_some() || p.get("timecode").is_some() {
-                return Err(bad(
-                    id,
-                    "a Source marker takes `time` and `duration` in the source (ticks or {\"seconds\": x}), not `frame` or `timecode`",
-                ));
+                return Err(bad(id, "a Source marker takes `time` and `duration` in the source (ticks), not `frame` or `timecode`"));
             }
             let time = match p.get("time") {
                 None => cursor,
-                Some(v) => Tick::from_sequence_param(v).map_err(|why| bad(id, format!("`time` is ticks or {{\"seconds\": x}}, got {v}: {why}")))?,
+                Some(v) => crate::commands::tick_of(v).map_err(|why| bad(id, format!("`time`: {why}")))?,
             };
             if time < view.start || time >= view.end {
                 return Err(bad(id, "marker time is outside the Source clip"));
@@ -224,7 +221,7 @@ fn color(p: &Value, id: &str) -> Result<Option<Label>> {
 }
 fn duration(p: &Value, view: &crate::clip_ops::SourceView, id: &str) -> Result<Tick> {
     let Some(v) = p.get("duration") else { return Ok(Tick::ZERO) };
-    let d = Tick::from_sequence_param(v).map_err(|why| bad(id, format!("`duration` is ticks or {{\"seconds\": x}}, got {v}: {why}")))?;
+    let d = crate::commands::tick_of(v).map_err(|why| bad(id, format!("`duration`: {why}")))?;
     let span = view.end.0.saturating_sub(view.start.0).max(0);
     if d < Tick::ZERO || d.0 > span {
         return Err(bad(id, format!("`duration` {} ticks is outside the Source clip (0 to {span})", d.0)));
@@ -330,7 +327,7 @@ mod tests {
             json!({"target":"source","time":i64::MAX}),
             json!({"target":"source","time":"bad"}),
             json!({"target":"source","duration":i64::MAX}),
-            json!({"target":"source","duration":{"seconds":-1}}),
+            json!({"target":"source","duration":-254016000000_i64}),
             json!({"target":"source","name":23}),
             json!({"target":"source","color":"unknown"}),
         ] {

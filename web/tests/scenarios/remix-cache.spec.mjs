@@ -1,4 +1,4 @@
-import { test, expect, clips, editState, lendMedia } from './fixtures.mjs'
+import { test, expect, clips, editState, lendMedia, ticks } from './fixtures.mjs'
 
 /** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
 const FRAME = 254_016_000_000 / 24
@@ -29,12 +29,12 @@ for (const replacement of ['project', 'relink']) {
       await film.command('file.newProject', { name: 'Music cache context' })
       await film.command('sequence.new', { name: 'Music', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
       const { items: [item] } = await film.command('file.import', { paths: [path] })
-      await film.command('timeline.place', { item, time: { seconds: 0 } })
+      await film.command('timeline.place', { item, time: ticks(0) })
       await film.command('timeline.select', { clips: clips(await film.sequence(), 'audio').map(clip => clip.clip) })
       return item
     }
     let item = await setup('../media/rhythm.wav')
-    const report = await film.command('clip.remix', { duration: { seconds: 10 } })
+    const report = await film.command('clip.remix', { duration: ticks(10) })
     expect(report.beats).toBeGreaterThan(25)
     expect(report.bpm).toBeGreaterThan(118)
     expect(report.bpm).toBeLessThan(122)
@@ -48,12 +48,12 @@ for (const replacement of ['project', 'relink']) {
       await film.command('media.relink', { id: item, path: '../media/silence.wav', force: true, relinkOthers: false })
     }
     const before = editState(await film.sequence()), history = await film.history()
-    const error = await film.attempt('clip.remix', { duration: { seconds: 10 } })
+    const error = await film.attempt('clip.remix', { duration: ticks(10) })
     expect(error).toContain('beat')
     expect(editState(await film.sequence())).toEqual(before)
     expect(await film.history()).toEqual(history)
     await film.command('media.relink', { id: item, path: '../media/rhythm.wav', force: true, relinkOthers: false })
-    const restored = await film.command('clip.remix', { duration: { seconds: 10 } })
+    const restored = await film.command('clip.remix', { duration: ticks(10) })
     expect(restored.pieces).toEqual(report.pieces)
     const after = editState(await film.sequence())
     await film.undo()

@@ -1,4 +1,4 @@
-import { test, expect, editState, TICKS, holdWorkerCommandReply } from './fixtures.mjs'
+import { test, expect, editState, TICKS, holdWorkerCommandReply, ticks } from './fixtures.mjs'
 
 const modes = [
   { name: 'play', key: 'Space' },
@@ -10,7 +10,7 @@ const modes = [
 async function project(film) {
   await film.command('file.newProject', { name: 'Pending Source playback' })
   await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
-  return (await film.command('item.newBarsAndTone', { duration: { seconds: 2 } })).item
+  return (await film.command('item.newBarsAndTone', { duration: ticks(2) })).item
 }
 
 for (const mode of modes) {
@@ -18,7 +18,7 @@ for (const mode of modes) {
     test(`F91 pending Source ${mode.name} cannot play after ${interruption} interruption`, async ({ film, page }) => {
       await film.open()
       const first = await project(film)
-      const second = (await film.command('item.newBarsAndTone', { duration: { seconds: 3 } })).item
+      const second = (await film.command('item.newBarsAndTone', { duration: ticks(3) })).item
       await film.command('source.open', { id: first })
       await film.command('project.setMarks', { id: first, markIn: TICKS / 2, markOut: 3 * TICKS / 2 })
       await film.command('prefs.set', { key: 'playback.preroll', value: TICKS / 4 })

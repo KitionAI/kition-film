@@ -12,7 +12,7 @@ async fn new_sequence_from_media_is_refused_for_an_agent() {
     for subclip in [false, true] {
         for change in ["width", "audio-stream", "sample-rate", "frame-rate", "label", "name", "metadata", "marks", "parent-name"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
-            let parent = doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":true})).unwrap()["item"]
+            let parent = doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":254016000000_i64,"audio":true})).unwrap()["item"]
                 .as_u64()
                 .unwrap();
             let source = if subclip {
@@ -115,7 +115,7 @@ async fn new_sequence_from_a_nested_source_is_refused_for_an_agent() {
 async fn new_sequence_from_media_with_an_unused_channel_format_is_refused_for_an_agent() {
     let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
     let source =
-        doc.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds": 1},"audio":true})).unwrap()["item"].as_u64().unwrap();
+        doc.execute("item.newOfflineFile", json!({"name":"Source","duration":254016000000_i64,"audio":true})).unwrap()["item"].as_u64().unwrap();
     let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
     let (_, basis) = f.inspect().await;
     rewrite(&f.file(), |project| {
@@ -185,7 +185,7 @@ async fn sequence_from_clip_after_a_parent_change_is_refused_for_an_agent() {
         for change in ["width", "rate", "metadata", "deleted-parent"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
             let leading = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].clone();
-            let parent = doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":false})).unwrap()["item"]
+            let parent = doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":254016000000_i64,"audio":false})).unwrap()["item"]
                 .as_u64()
                 .unwrap();
             let source =

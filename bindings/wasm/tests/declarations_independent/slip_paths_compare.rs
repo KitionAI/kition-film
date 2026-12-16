@@ -17,9 +17,9 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x19fe9f2dcb20edc0
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0x528c531af93c4c37
-        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0xfe4ba9a19e971f2a
+        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x6cadcf3402ee45f5
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-mode-state"];
@@ -61,14 +61,14 @@ fn bounds(project: &Project, id: ItemId, want: &mut Under) {
 fn slips_compare_all_keys_link_closures_restricted_routes_frame_holds_and_delta_units() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let nested = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let finite = doc.execute("item.newOfflineFile", json!({"name":"Finite","duration":{"seconds": 4}})).unwrap()["item"].as_u64().unwrap();
+    let finite = doc.execute("item.newOfflineFile", json!({"name":"Finite","duration":1016064000000_i64})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":finite,"track":"V1","time":0})).unwrap();
     let restricted = doc.execute("clip.makeSubclip", json!({"id":finite,"start":0,"end":762_048_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let open = doc.execute("clip.makeSubclip", json!({"id":restricted,"start":0,"end":508_032_000_000i64,"restrictTrims":false})).unwrap()["item"]
         .as_u64()
         .unwrap();
-    let tone = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 4}})).unwrap()["item"].as_u64().unwrap();
-    let adjustment = doc.execute("item.newAdjustmentLayer", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
+    let tone = doc.execute("item.newBarsAndTone", json!({"duration":1016064000000_i64})).unwrap()["item"].as_u64().unwrap();
+    let adjustment = doc.execute("item.newAdjustmentLayer", json!({"duration":508032000000_i64})).unwrap()["item"].as_u64().unwrap();
     let sequence = doc.execute("sequence.new", json!({"name":"Outer"})).unwrap()["sequence"].as_u64().unwrap();
     let mut clips = Vec::new();
     for (index, item) in [finite, restricted, open, tone, adjustment, nested].into_iter().enumerate() {
@@ -109,14 +109,15 @@ fn slips_compare_all_keys_link_closures_restricted_routes_frame_holds_and_delta_
                 for clip in &clips {
                     for ticks in [false, true] {
                         let params = if direct {
-                            if ticks { json!({"clip":clip,"delta":2_540_160_000i64}) } else { json!({"clip":clip,"delta":{"frames":2}}) }
+                            if ticks { json!({"clip":clip,"delta":2_540_160_000i64}) } else { json!({"clip":clip,"delta":2 * 10_594_584_000_i64}) }
                         } else {
                             json!({})
                         };
                         let base = if direct { vec![*clip] } else { selected.clone() };
                         let mut targets = base.clone();
                         let mut want = Under::default();
-                        if !direct || !ticks {
+                        // A delta in ticks reads no frame rate; the slip keys step by the sequence's frames.
+                        if !direct {
                             want.premises.push(leaf(sequence, ["sequence.settings.settings.frameRate"]));
                         }
                         if linked {

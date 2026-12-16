@@ -1,7 +1,7 @@
 // A viewer's editor (Kit UI protocol UI-K7: the host opens the project read-only, `role=viewer` in
 // the development host): nothing on screen invites an edit, and looking at the project (playing,
 // stepping, zooming, selecting) writes nothing. A person's mouse and keys only.
-import { test, expect, clips, editState } from './fixtures.mjs'
+import { test, expect, clips, editState, ticks } from './fixtures.mjs'
 
 /** The project file's version as the development host keeps it: a write moves it. */
 const version = (film) => film.page.evaluate(() => window.devHost.files.get('films/Sample.kfilm')?.version)
@@ -56,7 +56,7 @@ test('V2 viewer: a clip press selects it but neither moves nor trims it; a right
   await film.focus()
   for (const key of ['Backspace', 'Delete', 'ControlOrMeta+x', 'ControlOrMeta+v']) await page.keyboard.press(key)
   // A command after them flushes anything queued before the document is read.
-  await film.command('playhead.set', { time: { seconds: 0 } })
+  await film.command('playhead.set', { time: ticks(0) })
   expect(editState(await film.sequence())).toEqual(editState(before))
   await expect(film.kit.getByTestId('film-message')).toHaveCount(0)
   expect(await version(film)).toBe(written)
@@ -85,7 +85,7 @@ test("V4 viewer: playing, stepping and moving the Timeline's zoom bar write noth
   await film.kit.getByTestId('film-program-transport-playback.toggle').click()
   const ruler = await film.kit.getByTestId('film-timeline-zoombar').boundingBox()
   await page.mouse.click(ruler.x + ruler.width / 2, ruler.y + ruler.height / 2)
-  await film.command('playhead.set', { time: { seconds: 0 } })
+  await film.command('playhead.set', { time: ticks(0) })
   expect(editState(await film.sequence())).toEqual(editState(before.sequence))
   expect(await version(film)).toBe(written)
   await expect(film.kit.getByTestId('film-message')).toHaveCount(0)

@@ -1,4 +1,4 @@
-import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
+import { test, expect, clips, editState, TICKS, ticks } from './fixtures.mjs'
 
 /** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
 const FRAME = 254_016_000_000 / 24
@@ -7,8 +7,8 @@ test('F37 Copy and Paste Insert duplicate linked sound/picture, ripple once, and
   await film.open()
   await film.command('file.newProject', { name: 'Linked clipboard' })
   await film.command('sequence.new', { name: 'Clipboard', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-  const { item } = await film.command('item.newBarsAndTone', { duration: { seconds: 2 } })
-  await film.command('timeline.place', { item, time: { seconds: 0 } })
+  const { item } = await film.command('item.newBarsAndTone', { duration: ticks(2) })
+  await film.command('timeline.place', { item, time: ticks(0) })
   await film.command('sequence.addEdit', { time: TICKS })
   const before = await film.sequence()
   await film.command('timeline.select', { clips: [clips(before)[0].clip] })

@@ -14,7 +14,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "audio.toggleScrubbing" => "Turns audio during scrubbing on or off (the audio.scrubAudio preference). Answers {scrubAudio}.",
         "audio.voiceover.settings" => {
-            "Reads or changes the Voice-Over Record Settings preferences: source device, input channel, take `name`, countdown cues, `preroll` and `postroll` (times: ticks or {\"seconds\": x}, up to a minute). Answers the settings and the input devices."
+            "Reads or changes the Voice-Over Record Settings preferences: source device, input channel, take `name`, countdown cues, `preroll` and `postroll` (times: ticks, up to a minute). Answers the settings and the input devices."
         }
         "audio.voiceover.start" => {
             "Arms and starts a voice-over take at the playhead or `time` (the sequence In point when In/Out are set), on `track` or the record-armed/targeted audio track; `preroll` overrides the pre-roll. Answers the record, capture and punch-out times."
@@ -26,7 +26,7 @@ pub fn description(id: &str) -> &'static str {
             "Tells the recorder that host playback actually started at `time`, so capture restarts there and the take lands sample-accurately. Call after audio.voiceover.start once playback runs."
         }
         "caption.add" => {
-            "Adds a caption on a caption track at the playhead (or `time`, ticks or {\"seconds\": x}), `duration` long (3 seconds by default) with `text`, its In and Out each on the frame that shows their time; creates track C1 if the sequence has none. `words` [{text, start, end} in sequence seconds] makes a karaoke caption spanning the words: each word gets a WebVTT timestamp, Chinese/Japanese/Korean words join without spaces, and burned-in captions draw the word being sung in the track's highlight colour and scale (a pause between words highlights nothing). Inline <b>, <i>, <u> are drawn. Answers the new caption."
+            "Adds a caption on a caption track at the playhead (or `time`, ticks), `duration` long (3 seconds by default) with `text`, its In and Out each on the frame that shows their time; creates track C1 if the sequence has none. `words` [{text, start, end} in sequence seconds] makes a karaoke caption spanning the words: each word gets a WebVTT timestamp, Chinese/Japanese/Korean words join without spaces, and burned-in captions draw the word being sung in the track's highlight colour and scale (a pause between words highlights nothing). Inline <b>, <i>, <u> are drawn. Answers the new caption."
         }
         "caption.delete" => {
             "Deletes the listed `captions` (default: the caption selection). `ripple: true` also closes the gaps by moving later captions earlier. Answers {deleted}."
@@ -49,7 +49,7 @@ pub fn description(id: &str) -> &'static str {
             "Joins consecutive captions on one track into the first: it spans from the first start to the last end, texts joined with line breaks. Answers {caption}."
         }
         "caption.move" => {
-            "Shifts `captions` (default: selected) by `delta` (ticks or {\"seconds\": x}), clamped at zero and so they don't overlap captions that stay. Answers {applied} ticks."
+            "Shifts `captions` (default: selected) by `delta` (ticks), clamped at zero and so they don't overlap captions that stay. Answers {applied} ticks."
         }
         "caption.newTrack" => {
             "Adds a caption track of `format` subtitle|cea608|cea708|teletext (default subtitle) with `name` and `language` (default en), after the existing caption tracks (C1, C2… keep their tracks). Answers the new track's id and label."
@@ -64,7 +64,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "caption.setText" => "Changes the `text` and/or `speaker` (null clears it) of one caption (default: the selected one).",
         "caption.setTimes" => {
-            "Sets a caption's start and/or end, each as `start`/`end` (ticks or {\"seconds\": x}), `startFrame`/`endFrame` or `startTimecode`/`endTimecode`; default caption is the selected one."
+            "Sets a caption's start and/or end, each as `start`/`end` (ticks), `startFrame`/`endFrame` or `startTimecode`/`endTimecode`; default caption is the selected one."
         }
         "caption.setTrack" => "Changes a caption track's name, format, language, enabled, locked or sync-lock settings.",
         "caption.showActiveOnly" => "Enables only `track` (default the first) and disables the other caption tracks, so one language shows.",
@@ -73,7 +73,7 @@ pub fn description(id: &str) -> &'static str {
             "Splits `caption` at `time` (default: the playhead), or every caption under the playhead on unlocked caption tracks when no caption is given. Answers the new captions."
         }
         "caption.trim" => {
-            "Moves the in or out `edge` of one caption by `delta` (ticks or {\"seconds\": x}), without moving neighbours. Use caption.setTimes to set an absolute time."
+            "Moves the in or out `edge` of one caption by `delta` (ticks), without moving neighbours. Use caption.setTimes to set an absolute time."
         }
         "clip.audioChannels" => {
             "Sets how project `items`' audio channels map to clips: `format` mono|stereo|surround51|adaptive and which source `channels` each clip carries. Applies to clips made after; existing timeline clips keep theirs."
@@ -85,7 +85,7 @@ pub fn description(id: &str) -> &'static str {
             "Reads the peak amplitude (dBFS) of the selected or listed audio clips at their current gain, as the Audio Gain dialog shows it."
         }
         "clip.automateToSequence" => {
-            "Places the selected project `items` in the active sequence in `ordering` (sort or selection), sequentially or at unnumbered markers, by insert or overwrite, with optional default transitions of `overlap` (ticks or {\"seconds\": x}; 30 frames by default)."
+            "Places the selected project `items` in the active sequence in `ordering` (sort or selection), sequentially or at unnumbered markers, by insert or overwrite, with optional default transitions of `overlap` (ticks; 30 frames by default)."
         }
         "clip.breakoutToMono" => {
             "Creates one mono project item per audio channel of each selected item with audio, in the same bin. Answers the new items."
@@ -151,7 +151,7 @@ pub fn description(id: &str) -> &'static str {
         "clip.nudgeVolumeUp1" => "Raises the Volume level of the selected audio clips by 1 dB (keyframed levels shift as a whole).",
         "clip.nudgeVolumeUp3" => "Raises the Volume level of the selected audio clips by 3 dB (keyframed levels shift as a whole).",
         "clip.remix" => {
-            "Remixes an audio `clip` (default selected) to a target length (`duration`, ticks or {\"seconds\": x}, `frame` or `timecode`) by cutting and crossfading its musical segments, enabling remix first if needed. Answers the plan."
+            "Remixes an audio `clip` (default selected) to a target length (`duration`, ticks, `frame` or `timecode`) by cutting and crossfading its musical segments, enabling remix first if needed. Answers the plan."
         }
         "clip.remix.enable" => {
             "Analyses the selected audio `clip` and makes it a remix clip at its current duration, so its length can later be changed with clip.remix."
@@ -189,7 +189,7 @@ pub fn description(id: &str) -> &'static str {
             "Changes the selected or listed `clips`' `speed`, a ratio (1 = normal speed; length scales by 1/speed), `reverse`, `ripple` (move later clips) and time `interpolation`."
         }
         "clip.synchronize" => {
-            "Aligns the selected timeline clips to a `reference` clip by in, out, timecode, a named clip `marker` or audio waveform, plus `offset` (a time: ticks or {\"seconds\": x})."
+            "Aligns the selected timeline clips to a `reference` clip by in, out, timecode, a named clip `marker` or audio waveform, plus `offset` (a time: ticks)."
         }
         "clip.timeInterpolation.frameBlending" => {
             "Sets the selected clips' time interpolation to Frame Blending (blends neighbouring frames when speed changes)."
@@ -323,10 +323,10 @@ pub fn description(id: &str) -> &'static str {
             "Changes the keyframe at `mediaTime`: its `value` and bezier in/out influence (0–1). `mask` targets a mask's parameter."
         }
         "effect.setParam" => {
-            "Sets `param` of `clip`'s `effect` (\"motion\", \"opacity\", a name or index) to `value`. With a `time` (sequence ticks or {\"seconds\": x}; or `frame`, `timecode`) it sets a keyframe there, turning animation on if the parameter was static; without one it keys the playhead when the parameter is animated, else sets the static value. `param` is a parameter id or label, and a choice takes its option's name (any case) or index. `mask` targets a mask's parameter (a mask `path` in frame pixels). A parameter whose unit is `ratio` (Motion's `scale`, Opacity's `opacity`, a balance) is 1 for 100%. Motion's `scaleWidth` needs `uniformScale` false (it is refused while Uniform Scale is on). `merge: true` makes a drag of this parameter one undo step; `merge` with a name makes every call with that name on the clip one undo step (a drag that changes several parameters); `begin` starts a new step."
+            "Sets `param` of `clip`'s `effect` (\"motion\", \"opacity\", a name or index) to `value`. With a `time` (sequence ticks; or `frame`, `timecode`) it sets a keyframe there, turning animation on if the parameter was static; without one it keys the playhead when the parameter is animated, else sets the static value. `param` is a parameter id or label, and a choice takes its option's name (any case) or index. `mask` targets a mask's parameter (a mask `path` in frame pixels). A parameter whose unit is `ratio` (Motion's `scale`, Opacity's `opacity`, a balance) is 1 for 100%. Motion's `scaleWidth` needs `uniformScale` false (it is refused while Uniform Scale is on). `merge: true` makes a drag of this parameter one undo step; `merge` with a name makes every call with that name on the clip one undo step (a drag that changes several parameters); `begin` starts a new step."
         }
         "effect.toggleAnimation" => {
-            "Turns keyframe animation of an effect parameter on (a keyframe at `time`, sequence ticks or {\"seconds\": x}, or `frame`, default the playhead) or off (removes its keyframes, keeping the value at that time)."
+            "Turns keyframe animation of an effect parameter on (a keyframe at `time`, sequence ticks, or `frame`, default the playhead) or off (removes its keyframes, keeping the value at that time)."
         }
         "effect.toggleEnabled" => "Turns the effect at `index` of `clip` on or off without removing it.",
         "audioMixing.applyPreset" => "Applies audio mixing `preset` to the selected or listed `clips` (for audio `kind`).",
@@ -546,7 +546,7 @@ pub fn description(id: &str) -> &'static str {
             "Styles characters `start`–`end` of a text layer with a `style` of the stored run members (`fontFamily`, `fontStyle`, `fontSize`, `fill`, `fauxBold`, `fauxItalic`, `underline`, `tracking`, `baselineShift`, `caps`: `normal`, `allCaps` or `smallCaps`); `clear` removes run styles from the range."
         }
         "graphics.setResponsiveTime" => {
-            "Sets a graphic clip's protected intro and outro (`intro`/`outro`, ticks or {\"seconds\": x}) that keep their timing when the clip is trimmed."
+            "Sets a graphic clip's protected intro and outro (`intro`/`outro`, ticks) that keep their timing when the clip is trimmed."
         }
         "graphics.setRoll" => {
             "Makes a graphic clip roll (credits) or crawl left/right with start/end off screen and preroll, ease and postroll frames; `mode: off` stops it."
@@ -601,16 +601,16 @@ pub fn description(id: &str) -> &'static str {
         "lut.list" => "Lists the LUTs installed for the Color effect's Input LUT and Creative Look.",
         "lut.remove" => "Uninstalls LUT `id` from the LUT library; clips that use it keep a copy.",
         "marker.add" => {
-            "Adds a marker at the playhead or `time` (ticks or {\"seconds\": x}; or `frame`, `timecode`) with `name`, `comment`, `color` (a marker colour: Red, Orange, Yellow, Green, Cyan, Blue, Purple, or a label name; it reads back as the marker colour, Red for Rose; an unknown colour is refused) and optional `duration` (ticks or {\"seconds\": x}, on the nearest frame; a range marker), on the sequence or, with target \"source\", the Source monitor clip. Answers the marker id."
+            "Adds a marker at the playhead or `time` (ticks; or `frame`, `timecode`) with `name`, `comment`, `color` (a marker colour: Red, Orange, Yellow, Green, Cyan, Blue, Purple, or a label name; it reads back as the marker colour, Red for Rose; an unknown colour is refused) and optional `duration` (ticks, on the nearest frame; a range marker), on the sequence or, with target \"source\", the Source monitor clip. Answers the marker id."
         }
         "marker.addChapter" => {
-            "Adds a chapter marker (exported as a chapter in MP4/DVD) at the playhead or `time` (ticks or {\"seconds\": x}; or `frame`, `timecode`); named Chapter n by default."
+            "Adds a chapter marker (exported as a chapter in MP4/DVD) at the playhead or `time` (ticks; or `frame`, `timecode`); named Chapter n by default."
         }
         "marker.addFlashCue" => {
-            "Adds a Flash Cue marker (an event cue for interactive exports) at the playhead or `time` (ticks or {\"seconds\": x}; or `frame`, `timecode`)."
+            "Adds a Flash Cue marker (an event cue for interactive exports) at the playhead or `time` (ticks; or `frame`, `timecode`)."
         }
         "marker.addRange" => {
-            "Adds a range marker starting at the playhead or `time` (ticks or {\"seconds\": x}; or `frame`, `timecode`), `duration` long (ticks or {\"seconds\": x}, on the nearest frame; 1 second by default) or `duration` ticks."
+            "Adds a range marker starting at the playhead or `time` (ticks; or `frame`, `timecode`), `duration` long (ticks, on the nearest frame; 1 second by default) or `duration` ticks."
         }
         "marker.addRangeInOut" => "Adds a range marker spanning the sequence In to Out points. Needs both In and Out set.",
         "marker.clearAll" => "Removes every marker from the sequence (or the Source clip with target \"source\").",
@@ -622,7 +622,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets whether copying and pasting clips also carries the sequence markers over them (`on`, toggles when omitted)."
         }
         "marker.edit" => {
-            "Changes a marker by id (`marker`): name, comment, `color` (a marker colour or label name), `duration` (ticks or {\"seconds\": x}, on the nearest frame; 0 makes it a point marker), or where a sequence marker starts (`time`, ticks; a Source marker keeps its time)."
+            "Changes a marker by id (`marker`): name, comment, `color` (a marker colour or label name), `duration` (ticks, on the nearest frame; 0 makes it a point marker), or where a sequence marker starts (`time`, ticks; a Source marker keeps its time)."
         }
         "marker.filterColors" => {
             "Hides or shows marker colors in the Markers panel: `hidden` lists colors to hide, or `color` with `hidden` true or false (left out: toggles that color). View filter only."
@@ -637,10 +637,10 @@ pub fn description(id: &str) -> &'static str {
         "marker.goToSplitVideoOut" => "Moves the playhead to the split video Out point. Needs a split edit.",
         "marker.markClip" => "Sets In and Out around the clip under the playhead on the first targeted track.",
         "marker.markIn" => {
-            "Sets the In point at the playhead or at `time` (ticks or {\"seconds\": x}), `frame` or `timecode` on the sequence, or on the Source clip with target \"source\" (`time`, ticks or {\"seconds\": x})."
+            "Sets the In point at the playhead or at `time` (ticks), `frame` or `timecode` on the sequence, or on the Source clip with target \"source\" (`time`, ticks)."
         }
         "marker.markOut" => {
-            "Sets the Out point at the playhead or at `time` (ticks or {\"seconds\": x}), `frame` or `timecode` on the sequence, or on the Source clip with target \"source\" (`time`, ticks or {\"seconds\": x})."
+            "Sets the Out point at the playhead or at `time` (ticks), `frame` or `timecode` on the sequence, or on the Source clip with target \"source\" (`time`, ticks)."
         }
         "marker.markSelection" => "Sets In and Out around the selected clips (from the earliest start to the latest end). Needs a clip selection.",
         "marker.markSplitAudioIn" => "Sets a separate audio In point (a split edit, J/L cut) at the playhead or `time`; video keeps its own In.",
@@ -868,7 +868,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "playhead.selectedClipStart" => "Moves the playhead to the first frame of the selected clips. Needs a clip selection. Answers {time}.",
         "playhead.set" => {
-            "Moves the sequence playhead to `time` (ticks, 254016000000 per second), `frame` (0-based sequence frame) or `timecode`; `time` also takes {\"seconds\": x}. Answers {time} in ticks."
+            "Moves the sequence playhead to `time` (ticks, 254016000000 per second), `frame` (0-based sequence frame) or `timecode`. Answers {time} in ticks."
         }
         "playhead.start" => "Moves the playhead to the start of the active sequence (time 0).",
         "playhead.step" => "Moves the playhead by `frames` sequence frames (negative steps back, stops at 0). Answers {frame}.",
@@ -959,19 +959,19 @@ pub fn description(id: &str) -> &'static str {
             "Measures the program frame at the playhead or `time` with scopes (waveform, parade, histogram, vectorscopes), summarised in `columns`, `peaks` and bins."
         }
         "sequence.addEdit" => {
-            "Cuts clips at the playhead or at `time` (ticks or {\"seconds\": x}), `frame` or `timecode`: the selected clips under it if any, otherwise every clip on the targeted tracks. Use sequence.addEditAllTracks to cut all tracks."
+            "Cuts clips at the playhead or at `time` (ticks), `frame` or `timecode`: the selected clips under it if any, otherwise every clip on the targeted tracks. Use sequence.addEditAllTracks to cut all tracks."
         }
         "sequence.addEditAllTracks" => {
-            "Cuts every clip on all unlocked tracks (and caption tracks) at the playhead or at `time` (ticks or {\"seconds\": x}), `frame` or `timecode`."
+            "Cuts every clip on all unlocked tracks (and caption tracks) at the playhead or at `time` (ticks), `frame` or `timecode`."
         }
         "sequence.addTracks" => {
             "Adds `video`, `audio` and `submix` tracks, each after a given track (`videoAfter` \"first\", \"V2\" or an index), with `audioType` and `submixType` channel layouts."
         }
         "sequence.applyAudioTransition" => {
-            "Applies an audio transition (`effect`, default the default audio transition, `duration` long: ticks or {\"seconds\": x}, on the sequence's frames) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there. Its length is kept inside the clips it joins."
+            "Applies an audio transition (`effect`, default the default audio transition, `duration` long: ticks, on the sequence's frames) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there. Its length is kept inside the clips it joins."
         }
         "sequence.applyVideoTransition" => {
-            "Applies a video transition (`effect` e.g. crossDissolve, `duration` long: ticks or {\"seconds\": x}, on the sequence's frames, default from preferences) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there; `params` and `reverse` set it up. Its length is kept inside the clips it joins."
+            "Applies a video transition (`effect` e.g. crossDissolve, `duration` long: ticks, on the sequence's frames, default from preferences) at the edit nearest the playhead on targeted tracks, or at `clip`'s `edge`; between two clips `align` puts it centred on the cut (default), starting or ending there; `params` and `reverse` set it up. Its length is kept inside the clips it joins."
         }
         "sequence.close" => "Closes the timeline tab of sequence `id` (default the active one); the sequence stays in the project.",
         "sequence.closeGap" => {
@@ -1028,7 +1028,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets whether the clips under the playhead on targeted tracks are selected automatically as it moves (`on`, toggles when omitted)."
         }
         "sequence.setTransition" => {
-            "Changes an applied `transition` by id: effect `params`, `reverse`, `reset` to defaults, and where it sits: `duration` (ticks or {\"seconds\": x}) resizes it as its alignment says, `align` (center, start, end) puts it on its cut, `start` (ticks) moves it, with `duration` one end. It stays over its cut and inside the clips it joins. `merge` makes a drag's calls one undo step (`begin` starts a new one). Answers its `start`, `duration` and `align`."
+            "Changes an applied `transition` by id: effect `params`, `reverse`, `reset` to defaults, and where it sits: `duration` (ticks) resizes it as its alignment says, `align` (center, start, end) puts it on its cut, `start` (ticks) moves it, with `duration` one end. It stays over its cut and inside the clips it joins. `merge` makes a drag's calls one undo step (`begin` starts a new one). Answers its `start`, `duration` and `align`."
         }
         "sequence.removeTransition" => "Removes the applied `transitions` (ids) in one undo step; the clips stay.",
         "sequence.settings" => {
@@ -1065,7 +1065,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "shortcut.undo" => "Undoes the last keyboard shortcut change.",
         "sound.phrase" => {
-            "Builds a stock sound phrase at `time` (ticks or {\"seconds\": x}) or `frame` from sound items the caller imported, as one undo step, each sound peak-aligned (its loudest sample on the frame) on the first free audio track: `closing` = items.riser starting at the frame (0.5), items.impact peaking `impactAfterFrames` (35) later at 0.55 (keep it the loudest sound, at most three such hits a film), items.sparkle `sparkleAfterFrames` (25) after the impact at 0.3; `titleIn` = items.swoosh 0.4; `sceneIn` = items.transition 0.4; `click` = items.click 0.6; `hitRun` = `count` (6) hits alternating items.hit / items.hitAlt, volume stepping 0.40 → 0.25, spacing from `spacingFrames` (5) to `endSpacingFrames`; hits closer than 3 frames blur, so items.swoosh plays once over the run instead. `gainOffset` shifts every gain. Answers `placed` as timeline.placeMany."
+            "Builds a stock sound phrase at `time` (ticks) or `frame` from sound items the caller imported, as one undo step, each sound peak-aligned (its loudest sample on the frame) on the first free audio track: `closing` = items.riser starting at the frame (0.5), items.impact peaking `impactAfterFrames` (35) later at 0.55 (keep it the loudest sound, at most three such hits a film), items.sparkle `sparkleAfterFrames` (25) after the impact at 0.3; `titleIn` = items.swoosh 0.4; `sceneIn` = items.transition 0.4; `click` = items.click 0.6; `hitRun` = `count` (6) hits alternating items.hit / items.hitAlt, volume stepping 0.40 → 0.25, spacing from `spacingFrames` (5) to `endSpacingFrames`; hits closer than 3 frames blur, so items.swoosh plays once over the run instead. `gainOffset` shifts every gain. Answers `placed` as timeline.placeMany."
         }
         "source.insert" => {
             "Three-point edit: inserts the Source monitor's In–Out range at the sequence In point (else the playhead) on the source-patched tracks, pushing later clips right. Use source.overwrite to replace instead."
@@ -1078,7 +1078,7 @@ pub fn description(id: &str) -> &'static str {
             "Three-point edit: places the Source monitor's In–Out range at the sequence In point (else the playhead) on the source-patched tracks, replacing what is there; nothing moves."
         }
         "source.setPlayhead" => {
-            "Moves the Source monitor playhead to `time` (ticks or {\"seconds\": x}) or `frame` (source frame). Needs a clip open in the Source monitor."
+            "Moves the Source monitor playhead to `time` (ticks) or `frame` (source frame). Needs a clip open in the Source monitor."
         }
         "state.inspect" => {
             "Reads the editor state: active sequence, playhead, selections (clips, captions, project items, edit points), targeting, In/Out and toggles like snapping and linked selection."
@@ -1101,19 +1101,19 @@ pub fn description(id: &str) -> &'static str {
             "Moves the selected clips (with linked partners) one track up as displayed (video to V(n+1), audio to A(n-1)), overwriting there."
         }
         "timeline.place" => {
-            "Places project `item` on the timeline at `time` (ticks or {\"seconds\": x}) or `frame` on `track` (and `audioTrack`), from `sourceIn` for `duration`; `insert: true` pushes later clips right, false overwrites. `video`/`audio` choose streams. `track: \"auto\"` / `audioTrack: \"auto\"` put the picture / sound on the first track with room for it (a new track when none has) instead of overwriting, and answer the track chosen (\"V2\", \"A3\"). `snap` (\"markers\", \"beats\" or both) starts the clip on the nearest sequence marker or music beat within `tolerance` (three frames by default). Answers the new clip ids (and `snapped`)."
+            "Places project `item` on the timeline at `time` (ticks) or `frame` on `track` (and `audioTrack`), from `sourceIn` for `duration`; `insert: true` pushes later clips right, false overwrites. `video`/`audio` choose streams. `track: \"auto\"` / `audioTrack: \"auto\"` put the picture / sound on the first track with room for it (a new track when none has) instead of overwriting, and answer the track chosen (\"V2\", \"A3\"). `snap` (\"markers\", \"beats\" or both) starts the clip on the nearest sequence marker or music beat within `tolerance` (three frames by default). Answers the new clip ids (and `snapped`)."
         }
         "timeline.placeMany" => {
-            "Places several sounds as one undo step: each of `items` ({item, time | frame, gain (dB), fadeIn, fadeOut, duration (times: ticks or {\"seconds\": x})}) goes on the first audio track with no clip in its span (a new track below the others when none has room), so sounds never overwrite each other. `alignPeak: true` starts the clip at frame − the sound's peak lag (its loudest sample, from the decoded audio), so a whoosh's or impact's hit lands on the frame; a head before 0 is dropped. Fades are Constant Gain audio transitions on the clip's edges. Answers `placed`: [{clips, audioTrack (\"A3\"), frame (clip start), peakFrame, peakLagFrames, gain}]."
+            "Places several sounds as one undo step: each of `items` ({item, time | frame, gain (dB), fadeIn, fadeOut, duration (times: ticks)}) goes on the first audio track with no clip in its span (a new track below the others when none has room), so sounds never overwrite each other. `alignPeak: true` starts the clip at frame − the sound's peak lag (its loudest sample, from the decoded audio), so a whoosh's or impact's hit lands on the frame; a head before 0 is dropped. Fades are Constant Gain audio transitions on the clip's edges. Answers `placed`: [{clips, audioTrack (\"A3\"), frame (clip start), peakFrame, peakLagFrames, gain}]."
         }
         "timeline.rateStretch" => {
             "Drags `clip`'s in or out `edge` by `delta` ticks and changes its speed so the same media fills the new length (Rate Stretch tool). Answers the new speed."
         }
         "timeline.razor" => {
-            "Cuts clips at `time` (ticks or {\"seconds\": x}), `frame` or `timecode` (default playhead): only `clip` (and linked partners) when given, else every clip on `track`, else all unlocked tracks. Answers `cuts`, the new clip ids (`clips`: the right-hand piece of each cut; the cut clip keeps its id for the left piece), and `pieces` ({left, right} for each cut)."
+            "Cuts clips at `time` (ticks), `frame` or `timecode` (default playhead): only `clip` (and linked partners) when given, else every clip on `track`, else all unlocked tracks. Answers `cuts`, the new clip ids (`clips`: the right-hand piece of each cut; the cut clip keeps its id for the left piece), and `pieces` ({left, right} for each cut)."
         }
         "timeline.roll" => {
-            "Rolling edit between adjacent clips `left` and `right`: moves the cut by `delta` (ticks or {\"seconds\": x}), lengthening one and shortening the other; total duration is unchanged."
+            "Rolling edit between adjacent clips `left` and `right`: moves the cut by `delta` (ticks), lengthening one and shortening the other; total duration is unchanged."
         }
         "timeline.select" => {
             "Sets the timeline clip selection to `clips`; `add` adds to it, `toggle` flips each clip; linked partners are included unless `linked: false`."
@@ -1130,14 +1130,14 @@ pub fn description(id: &str) -> &'static str {
         }
         "timeline.setTrack" => "Changes a track's settings: locked, sync lock, enabled (output), muted, solo, name, and for audio volume dB and pan.",
         "timeline.slide" => {
-            "Slide edit: moves `clip` by `delta` (ticks or {\"seconds\": x}) while trimming its neighbours to keep the gap closed; the clip's content and the sequence length don't change."
+            "Slide edit: moves `clip` by `delta` (ticks) while trimming its neighbours to keep the gap closed; the clip's content and the sequence length don't change."
         }
         "timeline.slideLeft" => "Slides the selected clips one frame earlier, trimming their neighbours (Slide tool).",
         "timeline.slideLeft5" => "Slides the selected clips five frames earlier, trimming their neighbours.",
         "timeline.slideRight" => "Slides the selected clips one frame later, trimming their neighbours.",
         "timeline.slideRight5" => "Slides the selected clips five frames later, trimming their neighbours.",
         "timeline.slip" => {
-            "Slip edit: shifts which part of the source `clip` shows by `delta` (ticks or {\"seconds\": x}), keeping its position and length on the timeline."
+            "Slip edit: shifts which part of the source `clip` shows by `delta` (ticks), keeping its position and length on the timeline."
         }
         "timeline.slipLeft" => "Slips the selected clips' content one frame (shows later source frames) without moving them.",
         "timeline.slipLeft5" => "Slips the selected clips' content five frames (later source frames) without moving them.",
@@ -1167,10 +1167,10 @@ pub fn description(id: &str) -> &'static str {
         "timeline.toggleTargetV7" => "Toggles track targeting of video track V7.",
         "timeline.toggleTargetV8" => "Toggles track targeting of video track V8.",
         "timeline.trim" => {
-            "Trims `clip`'s in or out `edge` by `delta` (ticks or {\"seconds\": x}): `mode` regular leaves a gap or overlaps; ripple moves later clips to keep the edit closed. `snap` (\"markers\", \"beats\" or both) lands the trimmed edge on the nearest sequence marker or music beat within `tolerance` (three frames by default)."
+            "Trims `clip`'s in or out `edge` by `delta` (ticks): `mode` regular leaves a gap or overlaps; ripple moves later clips to keep the edit closed. `snap` (\"markers\", \"beats\" or both) lands the trimmed edge on the nearest sequence marker or music beat within `tolerance` (three frames by default)."
         }
         "transcript.addCaptions" => {
-            "Creates a caption track from the sequence transcript: `maxChars` per line, 1 or 2 `lines`, caption length between `minDuration` and `maxDuration`, `gap` between captions (times: ticks or {\"seconds\": x})."
+            "Creates a caption track from the sequence transcript: `maxChars` per line, 1 or 2 `lines`, caption length between `minDuration` and `maxDuration`, `gap` between captions (times: ticks)."
         }
         "transcript.delete" => "Deletes the transcripts of the selected or listed `items`.",
         "transcript.downloadModel" => "Downloads speech `model` (default whisper-base) for transcript.generate.",
@@ -1179,13 +1179,13 @@ pub fn description(id: &str) -> &'static str {
             "Transcribes the speech of the selected or listed `items` with a local speech `model` in `language` (auto detects), with speaker labels when `diarize`."
         }
         "transcript.inspect" => {
-            "Reads the active sequence's transcript as paragraphs of words with sequence times and speakers; `paragraphGap` (ticks or {\"seconds\": x}) sets where paragraphs break."
+            "Reads the active sequence's transcript as paragraphs of words with sequence times and speakers; `paragraphGap` (ticks) sets where paragraphs break."
         }
         "transcript.lift" => "Removes the sequence span of transcript words `from`–`to` and leaves a gap.",
         "transcript.models" => "Lists the local speech models and whether each is downloaded.",
         "transcript.removeFillers" => "Extracts filler words (`fillers`, default um, uh…) from the sequence by ripple delete.",
         "transcript.removePauses" => {
-            "Extracts pauses longer than `minPause` from the sequence, keeping `keep` of each (times: ticks or {\"seconds\": x}), by ripple delete."
+            "Extracts pauses longer than `minPause` from the sequence, keeping `keep` of each (times: ticks), by ripple delete."
         }
         "transcript.renameSpeaker" => "Renames a transcript speaker (\"Speaker 1\" or index) to `name`, in item `id`'s transcript or all.",
         "transcript.search" => "Finds `query` in the active sequence's transcript and answers the matching words with their sequence times.",

@@ -33,15 +33,15 @@ async fn assert_refused_to_an_agent(f: &Fixture, input: Value, command: &str) {
 async fn merging_clips_is_refused_for_an_agent() {
     for move_source in [true, false] {
         let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
-        let video = doc.execute("item.newOfflineFile", json!({"name":"Video","duration":{"seconds": 2},"audio":false})).unwrap()["item"].clone();
-        let audio = doc.execute("item.newOfflineFile", json!({"name":"Audio","duration":{"seconds": 2},"video":false})).unwrap()["item"].clone();
+        let video = doc.execute("item.newOfflineFile", json!({"name":"Video","duration":508032000000_i64,"audio":false})).unwrap()["item"].clone();
+        let audio = doc.execute("item.newOfflineFile", json!({"name":"Audio","duration":508032000000_i64,"video":false})).unwrap()["item"].clone();
         let bin = doc.execute("bin.add", json!({"name":"Destination"})).unwrap()["bin"].clone();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
         if move_source {
             f.colleague(&[("project.moveToBin", json!({"items":[video],"bin":bin}))]);
         } else {
-            f.colleague(&[("item.newColorMatte", json!({"name":"Sibling","duration":{"seconds": 1}}))]);
+            f.colleague(&[("item.newColorMatte", json!({"name":"Sibling","duration":254016000000_i64}))]);
         }
         assert_refused_to_an_agent(
             &f,

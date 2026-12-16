@@ -31,10 +31,10 @@ async fn assert_refused_to_an_agent(f: &Fixture, input: Value, command: &str) {
 fn captions() -> (Fixture, u64, u64, u64) {
     let mut doc = FilmDocument::open(FILE, &project(8)).unwrap();
     let track = doc.execute("caption.newTrack", json!({"name":"Words"})).unwrap()["track"].as_u64().unwrap();
-    let a = doc.execute("caption.add", json!({"track":track,"time":{"seconds": 1},"duration":{"seconds": 1},"text":"one"})).unwrap()["caption"]
+    let a = doc.execute("caption.add", json!({"track":track,"time":254016000000_i64,"duration":254016000000_i64,"text":"one"})).unwrap()["caption"]
         .as_u64()
         .unwrap();
-    let b = doc.execute("caption.add", json!({"track":track,"time":{"seconds": 4},"duration":{"seconds": 1},"text":"two"})).unwrap()["caption"]
+    let b = doc.execute("caption.add", json!({"track":track,"time":1016064000000_i64,"duration":254016000000_i64,"text":"two"})).unwrap()["caption"]
         .as_u64()
         .unwrap();
     (Fixture::from_bytes(&doc.save(None).unwrap(), Default::default()), track, a, b)
@@ -103,7 +103,7 @@ async fn caption_trim_is_refused_for_an_agent() {
         let (f, _, a, b) = captions();
         let (_, basis) = f.inspect().await;
         f.colleague(&[if timing {
-            ("caption.setTimes", json!({"caption":b,"start":{"seconds": 3.5},"end":{"seconds": 5}}))
+            ("caption.setTimes", json!({"caption":b,"start":889056000000_i64,"end":1270080000000_i64}))
         } else {
             ("caption.setText", json!({"caption":b,"text":"colleague"}))
         }]);
@@ -123,7 +123,7 @@ async fn a_caption_add_holds_the_next_start_that_clamps_its_duration() {
         let (f, track, _, b) = captions();
         let (_, basis) = f.inspect().await;
         f.colleague(&[if timing {
-            ("caption.setTimes", json!({"caption":b,"start":{"seconds": 3.5},"end":{"seconds": 5}}))
+            ("caption.setTimes", json!({"caption":b,"start":889056000000_i64,"end":1270080000000_i64}))
         } else {
             ("caption.setText", json!({"caption":b,"text":"colleague"}))
         }]);

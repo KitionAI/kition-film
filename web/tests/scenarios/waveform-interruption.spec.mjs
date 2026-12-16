@@ -1,4 +1,4 @@
-import { test, expect, editState, TICKS } from './fixtures.mjs'
+import { test, expect, editState, TICKS, ticks } from './fixtures.mjs'
 
 for (const display of ['audioWaveform', 'videoAndWaveform']) {
   for (const interruption of ['source', 'permission']) {
@@ -6,8 +6,8 @@ for (const display of ['audioWaveform', 'videoAndWaveform']) {
       await film.open()
       await film.command('file.newProject', { name: 'Waveform interruption' })
       await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
-      const first = (await film.command('item.newBarsAndTone', { duration: { seconds: 2 } })).item
-      const second = (await film.command('item.newBarsAndTone', { duration: { seconds: 1 } })).item
+      const first = (await film.command('item.newBarsAndTone', { duration: ticks(2) })).item
+      const second = (await film.command('item.newBarsAndTone', { duration: ticks(1) })).item
       await film.command('source.open', { id: first })
       await film.kit.getByTestId('film-source-settings').click()
       await film.kit.getByTestId(`film-source-settings-display-${display}`).click()

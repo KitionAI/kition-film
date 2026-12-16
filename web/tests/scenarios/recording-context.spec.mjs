@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
-import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
+import { test, expect, clips, editState, TICKS, ticks } from './fixtures.mjs'
 
 /** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
 const FRAME = 254_016_000_000 / 24
@@ -76,11 +76,11 @@ async function multicamProject(film) {
   await film.command('file.newProject', { name: 'Original multicam colors' })
   const { sequence: source } = await newSequence(film, 'Cameras', 2)
   for (const [track, color] of [['V1', '#ff0000'], ['V2', '#0000ff']]) {
-    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: { seconds: 2 } })
-    await film.command('timeline.place', { item, track, time: { seconds: 0 } })
+    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: ticks(2) })
+    await film.command('timeline.place', { item, track, time: ticks(0) })
   }
   await newSequence(film, 'Program')
-  await film.command('timeline.place', { item: source, time: { seconds: 0 } })
+  await film.command('timeline.place', { item: source, time: ticks(0) })
   await film.command('timeline.select', { clips: clips(await film.sequence()).map(clip => clip.clip) })
   await film.command('clip.multicamEnable', { enabled: true })
 }

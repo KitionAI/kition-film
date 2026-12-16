@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
-import { test, expect, TICKS } from './fixtures.mjs'
+import { test, expect, TICKS, ticks } from './fixtures.mjs'
 
 test('F54 Latch automation holds after release, changes gain at the next touch, and exports the saved stereo envelope', async ({ film, page }, testInfo) => {
   await film.open()
   await film.command('file.newProject', { name: 'Original automation tone' })
   await film.command('sequence.new', { name: 'Latch', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-  const { item } = await film.command('item.newBarsAndTone', { duration: { seconds: 0.5 } })
-  await film.command('timeline.place', { item, time: { seconds: 0 } })
+  const { item } = await film.command('item.newBarsAndTone', { duration: ticks(0.5) })
+  await film.command('timeline.place', { item, time: ticks(0) })
   const exportWindows = async (path, name) => {
     await film.exportMovie()
     await expect.poll(() => page.evaluate(path => window.devHost.files.has(path), path), { timeout: 30_000 }).toBe(true)

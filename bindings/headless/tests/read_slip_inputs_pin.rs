@@ -34,7 +34,7 @@ async fn slip_keys_are_refused_for_an_agent() {
     for command in ["timeline.slip", "timeline.slipLeft", "timeline.slipRight", "timeline.slipLeft5", "timeline.slipRight5"] {
         for change in ["source", "bounds", "name"] {
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
-            let parent = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
+            let parent = doc.execute("item.newColorMatte", json!({"duration":1016064000000_i64})).unwrap()["item"].clone();
             let sub = doc.execute("clip.makeSubclip", json!({"id":parent,"start":0,"end":3*SECOND,"restrictTrims":true})).unwrap()["item"].clone();
             let clip =
                 doc.execute("timeline.place", json!({"item":sub,"track":"V2","time":2*SECOND,"sourceIn":SECOND,"duration":SECOND})).unwrap()["clips"]
@@ -44,7 +44,7 @@ async fn slip_keys_are_refused_for_an_agent() {
             let (_, basis) = f.inspect().await;
             match change {
                 "source" => {
-                    f.colleague(&[("timeline.slip", json!({"clip":clip,"delta":{"frames":2}}))]);
+                    f.colleague(&[("timeline.slip", json!({"clip":clip,"delta":2 * 10_594_584_000_i64}))]);
                 }
                 "bounds" => {
                     f.colleague(&[("clip.editSubclip", json!({"id":sub,"start":0,"end":2*SECOND,"restrictTrims":true}))]);

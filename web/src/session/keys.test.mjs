@@ -250,9 +250,9 @@ test('every engine-routed done key command runs in a fixture project: it changes
     const doc = sdk.FilmDocument.create('Untitled', 640, 360)
     const run = (command, params = {}) => JSON.parse(doc.execute(command, JSON.stringify(params)))
     const bars = run('item.newBarsAndTone')
-    for (const seconds of [0, 12]) run('timeline.place', { item: bars.item ?? bars.items[0], track: 1, audioTrack: 4, time: { seconds } })
-    run('graphics.newText', { text: 'Title', duration: { seconds: 4 }, time: 2 * TICKS })
-    run('playhead.set', { time: { seconds: 3 } })
+    for (const seconds of [0, 12]) run('timeline.place', { item: bars.item ?? bars.items[0], track: 1, audioTrack: 4, time: seconds * TICKS })
+    run('graphics.newText', { text: 'Title', duration: 4 * TICKS, time: 2 * TICKS })
+    run('playhead.set', { time: 3 * TICKS })
     run('timeline.select', { clips: [JSON.parse(doc.inspect()).sequence.video[0].items[selected].clip] })
     return doc
   }

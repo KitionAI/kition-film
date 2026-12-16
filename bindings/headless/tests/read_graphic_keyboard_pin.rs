@@ -77,7 +77,7 @@ async fn text_layer_creation_after_a_graphics_default_change_is_refused_for_an_a
 #[tokio::test(flavor = "multi_thread")]
 async fn motion_nudge_after_an_audio_clip_moved_to_video_is_refused_for_an_agent() {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
-    let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
+    let source = doc.execute("item.newBarsAndTone", json!({"duration":508032000000_i64})).unwrap()["item"].clone();
     doc.execute("timeline.place", json!({"item":source,"track":"V1","audioTrack":"A1","time":0})).unwrap();
     let loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
@@ -98,7 +98,7 @@ async fn motion_nudge_after_an_audio_clip_moved_to_video_is_refused_for_an_agent
 #[tokio::test(flavor = "multi_thread")]
 async fn motion_nudge_after_a_video_clip_moved_to_audio_is_refused_for_an_agent() {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
-    let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
+    let source = doc.execute("item.newBarsAndTone", json!({"duration":508032000000_i64})).unwrap()["item"].clone();
     let first = doc.execute("timeline.place", json!({"item":source,"track":"V1","audioTrack":"A1","time":0})).unwrap()["clips"][0].clone();
     let second = doc.execute("timeline.place", json!({"item":source,"track":"V2","audioTrack":"A2","time":0})).unwrap()["clips"][0].clone();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();

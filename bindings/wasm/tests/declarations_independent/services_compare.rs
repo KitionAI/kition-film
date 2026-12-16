@@ -42,12 +42,12 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     }
     let (source, reviewed) = match command {
         id if id.starts_with("shortcut.") => (include_str!("../../../../crates/engine/engine/src/shortcuts.rs"), 0xd79017e9d0cde75d),
-        id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0xbff6887c3354a4a0),
+        id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0x5978a25e73cca04a),
         "audio.toggleScrubbing" => (include_str!("../../../../crates/engine/engine/src/keyboard.rs"), 0x528c531af93c4c37),
         "audio.voiceover.settings" => (include_str!("../../../../crates/engine/engine/src/voiceover.rs"), 0x4a64ecf8a92f2f57),
         "audioMixing.deletePreset" => (include_str!("../../../../crates/engine/engine/src/audio_mixing.rs"), 0xb1baebaba7de2598),
-        "multicam.gridLayout" => (include_str!("../../../../crates/engine/engine/src/multicam.rs"), 0x6c35110170cb5618),
-        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0x2b9015a9879bb812),
+        "multicam.gridLayout" => (include_str!("../../../../crates/engine/engine/src/multicam.rs"), 0x6a5956e9b1e56453),
+        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0x19fe9f2dcb20edc0),
     };
     source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)) == reviewed
 }
@@ -59,8 +59,8 @@ pub fn more(_: &str) -> Vec<&'static str> {
 #[test]
 fn local_service_paths_compare_all_parameter_families_without_document_holds() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
-    doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 0}})).unwrap();
+    let item = doc.execute("item.newColorMatte", json!({"duration":254016000000_i64})).unwrap()["item"].clone();
+    doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
     let specs = doc.commands();
     for &(command, path) in PATHS {
         assert!(compared_path(command, path), "review expired: {command}/{path}");
@@ -80,7 +80,7 @@ fn local_service_paths_compare_all_parameter_families_without_document_holds() {
             json!({"category":"graphics"}),
             json!({"name":"Working","kind":"dialogue","effect":"crossDissolve","layout":"2x2","favorite":false}),
             json!({"command":"timeline.razor","keys":"Cmd+K","panel":"Timeline","add":true,"keepConflicts":true,"activate":false,"overwrite":false}),
-            json!({"source":"synthetic","inputChannel":1,"name":"Take","countdownSoundCues":false,"preroll":{"seconds":2},"postroll":{"seconds":1}}),
+            json!({"source":"synthetic","inputChannel":1,"name":"Take","countdownSoundCues":false,"preroll":508032000000_i64,"postroll":254016000000_i64}),
             json!({"from":"Match Source","settings":{"width":1920,"height":1080},"format":"h264","width":64,"height":36,"fps":24,"scale":0.5,"quality":80}),
         ] {
             assert_eq!(doc.under(command, &params).unwrap(), None, "{command}/{params}");
@@ -103,11 +103,8 @@ fn service_mode_captures_shortcuts_queue_and_export_favorites() {
     doc.execute("export.presets.save", json!({"name":"Working","settings":{"width":64,"height":36}})).unwrap();
     doc.execute("export.presets.favorite", json!({"name":"Working","favorite":true})).unwrap();
     assert_ne!(doc.editor_state()["mode"]["exportFavorites"], before["exportFavorites"]);
-    doc.execute(
-        "export.queue.add",
-        json!({"path":"out.mp4","preset":"Working","timeSpans":[{"mode":"custom","start":{"seconds": 0},"end":{"seconds": 1}}]}),
-    )
-    .unwrap();
+    doc.execute("export.queue.add", json!({"path":"out.mp4","preset":"Working","timeSpans":[{"mode":"custom","start":0,"end":254016000000_i64}]}))
+        .unwrap();
     let queued = doc.editor_state()["mode"]["exportQueue"].clone();
     assert_eq!(queued["items"].as_array().unwrap().len(), 1);
     let id = queued["items"][0]["id"].clone();

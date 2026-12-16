@@ -65,7 +65,12 @@ fn session_with(tracks: &[(Vec<f32>, f64)]) -> (Session, Vec<ClipId>) {
         let inter: Vec<f32> = x.iter().flat_map(|v| [*v, *v]).collect();
         let bytes: Arc<[u8]> = crate::previews::write_wav_f32(&inter, SR).into();
         let item = crate::commands::import_bytes(&mut s, &format!("/sig{k}.wav"), bytes, None).unwrap();
-        let r = s.execute("timeline.place", json!({"item": item.0, "audioTrack": format!("A{}", k + 1), "time": {"seconds": start}})).unwrap();
+        let r = s
+            .execute(
+                "timeline.place",
+                json!({"item": item.0, "audioTrack": format!("A{}", k + 1), "time": kition_media_time::Tick::from_seconds_f64(*start).0}),
+            )
+            .unwrap();
         clips.push(ClipId(r["clips"][0].as_u64().unwrap()));
     }
     s.execute("edit.deselectAll", json!({})).unwrap();
@@ -276,7 +281,7 @@ fn auto_match_measures_a_mono_clip_as_one_channel() {
     let stereo = c[0];
     let mono_wav: Arc<[u8]> = kition_media_source::wav::write_wav16(&sig, 1, SR).into();
     let mono_item = crate::commands::import_bytes(&mut s, "/mono.wav", mono_wav, None).unwrap();
-    let r = s.execute("timeline.place", json!({"item": mono_item.0, "audioTrack": "A2", "time": {"seconds": 0.0}})).unwrap();
+    let r = s.execute("timeline.place", json!({"item": mono_item.0, "audioTrack": "A2", "time": 0})).unwrap();
     let mono = ClipId(r["clips"][0].as_u64().unwrap());
     for c in [stereo, mono] {
         s.execute("audioMixing.setType", json!({"clips": [c.0], "kind": "dialogue"})).unwrap();
@@ -310,7 +315,7 @@ fn ducking_generates_volume_keyframes_under_dialogue() {
     s.execute("audioMixing.setType", json!({"clips": [c[1].0], "kind": "music"})).unwrap();
     s.execute(
         "audioMixing.set",
-        json!({"clips": [c[1].0], "values": {"ducking.enabled": true, "ducking.reduce": -15.0, "ducking.fade": {"seconds": 0.8}}}),
+        json!({"clips": [c[1].0], "values": {"ducking.enabled": true, "ducking.reduce": -15.0, "ducking.fade": 203212800000_i64}}),
     )
     .unwrap();
     let r = s.execute("audioMixing.generateDucking", json!({"clips": [c[1].0]})).unwrap();

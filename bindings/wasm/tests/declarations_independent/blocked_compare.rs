@@ -63,7 +63,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     PATHS.contains(&(command, path))
         && hash(include_str!("../../src/files.rs")) == 0x12c3dfb009da5390
         && hash(include_str!("../../../headless/src/main.rs")) == 0x039d79fe49e279ed
-        && hash(include_str!("../../src/collab.rs")) == 0xacbfc90427bfdf44
+        && hash(include_str!("../../src/collab.rs")) == 0xf521cdca8ad8426e
 }
 
 #[test]

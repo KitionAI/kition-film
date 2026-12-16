@@ -13,10 +13,10 @@ use serde_json::{Value, json};
 #[test]
 fn native_scalar_id_spellings_have_identical_premises() {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
-    let source = doc.execute("item.newColorMatte", json!({"name":"Target","duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
-    let clip = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":{"seconds": 0}})).unwrap()["clips"][0].as_u64().unwrap();
-    let other = doc.execute("item.newColorMatte", json!({"name":"Other","duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
-    let other_clip = doc.execute("timeline.place", json!({"item":other,"track":"V1","time":{"seconds": 1}})).unwrap()["clips"][0].as_u64().unwrap();
+    let source = doc.execute("item.newColorMatte", json!({"name":"Target","duration":254016000000_i64})).unwrap()["item"].as_u64().unwrap();
+    let clip = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
+    let other = doc.execute("item.newColorMatte", json!({"name":"Other","duration":254016000000_i64})).unwrap()["item"].as_u64().unwrap();
+    let other_clip = doc.execute("timeline.place", json!({"item":other,"track":"V1","time":254016000000_i64})).unwrap()["clips"][0].as_u64().unwrap();
     doc.execute("timeline.select", json!({"clips":[other_clip],"linked":false})).unwrap();
     let bin = doc.execute("bin.add", json!({"name":"Another bin"})).unwrap()["bin"].as_u64().unwrap();
     let cases = [
@@ -31,7 +31,7 @@ fn native_scalar_id_spellings_have_identical_premises() {
         ("clip.timeInterpolation.frameBlending", "clip", clip, json!({})),
         ("clip.timeInterpolation.opticalFlow", "clip", clip, json!({})),
         ("preset.save", "clip", clip, json!({"name":"New"})),
-        ("color.applyMatch", "clip", clip, json!({"referenceTime":{"seconds":1.5}})),
+        ("color.applyMatch", "clip", clip, json!({"referenceTime":381024000000_i64})),
         ("project.freeform.stack", "id", source, json!({})),
         ("project.freeform.unstack", "id", source, json!({})),
         ("project.freeform.alignToGrid", "bin", bin, json!({})),

@@ -57,9 +57,9 @@ async fn explicit_integral_float_dimensions_of_an_offline_file_are_refused_for_a
             let (_, basis) = f.inspect().await;
             f.colleague(&[("sequence.settings", if change == "width" { json!({"width":800}) } else { json!({"name":"Unrelated"}) })]);
             let params = if floating {
-                json!({"name":"Explicit","width":640.0,"height":360.0,"fps":25,"duration":{"seconds": 1},"audio":false})
+                json!({"name":"Explicit","width":640.0,"height":360.0,"fps":25,"duration":254016000000_i64,"audio":false})
             } else {
-                json!({"name":"Explicit","width":640,"height":360,"fps":25,"duration":{"seconds": 1},"audio":false})
+                json!({"name":"Explicit","width":640,"height":360,"fps":25,"duration":254016000000_i64,"audio":false})
             };
             let before = std::fs::read(f.file()).unwrap();
             let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"item.newOfflineFile","params":params}]})).await;

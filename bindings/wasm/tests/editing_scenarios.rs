@@ -19,8 +19,8 @@ fn fixture() -> FilmDocument {
     let mut doc = FilmDocument::create("Scenario.kfilm", 64, 36).unwrap();
     run(&mut doc, "file.newProject", json!({"name": "Original comparison fixture"}));
     run(&mut doc, "sequence.new", json!({"name": "24 fps edit", "width": 64, "height": 36, "fps": 24, "video": 2, "audio": 2}));
-    let item = run(&mut doc, "item.newBarsAndTone", json!({"duration": {"seconds": 4}}))["item"].clone();
-    run(&mut doc, "timeline.place", json!({"item": item, "track": "V1", "time": {"seconds": 0}}));
+    let item = run(&mut doc, "item.newBarsAndTone", json!({"duration": 1016064000000_i64}))["item"].clone();
+    run(&mut doc, "timeline.place", json!({"item": item, "track": "V1", "time": 0}));
     doc
 }
 
@@ -99,7 +99,7 @@ fn n04_regular_trim_shortens_linked_picture_and_sound_by_exactly_twenty_four_fra
     let mut doc = fixture();
     let before = sequence(&doc);
     let clip = before["video"][0]["items"][0]["clip"].clone();
-    run(&mut doc, "timeline.trim", json!({"clip": clip, "edge": "out", "mode": "regular", "delta": {"frames": -24}}));
+    run(&mut doc, "timeline.trim", json!({"clip": clip, "edge": "out", "mode": "regular", "delta": -24 * FRAME}));
     let after = sequence(&doc);
     for kind in ["video", "audio"] {
         assert_eq!(after[kind][0]["items"][0]["duration"], 72 * FRAME);
@@ -115,16 +115,16 @@ fn n04_regular_trim_shortens_linked_picture_and_sound_by_exactly_twenty_four_fra
 #[test]
 fn n05_bad_trim_and_move_parameters_never_panic_or_damage_the_project() {
     let cases = [
-        ("timeline.trim", json!({"edge": "out", "delta": {"frames": i64::MAX}})),
-        ("timeline.trim", json!({"edge": "in", "delta": {"frames": i64::MIN}})),
-        ("timeline.trim", json!({"edge": "bad", "delta": {"frames": -1}})),
-        ("timeline.trim", json!({"mode": "bad", "delta": {"frames": -1}})),
-        ("timeline.trim", json!({"edge": true, "delta": {"frames": -1}})),
-        ("timeline.trim", json!({"delta": {"frames": "12"}})),
+        ("timeline.trim", json!({"edge": "out", "delta": i64::MAX})),
+        ("timeline.trim", json!({"edge": "in", "delta": i64::MIN})),
+        ("timeline.trim", json!({"edge": "bad", "delta": -FRAME})),
+        ("timeline.trim", json!({"mode": "bad", "delta": -FRAME})),
+        ("timeline.trim", json!({"edge": true, "delta": -FRAME})),
+        ("timeline.trim", json!({"delta": "12"})),
         ("timeline.trim", json!({"delta": false})),
-        ("timeline.slip", json!({"delta": {"frames": i64::MAX}})),
-        ("timeline.slide", json!({"delta": {"frames": i64::MIN}})),
-        ("timeline.rateStretch", json!({"edge": "bad", "delta": {"frames": -1}})),
+        ("timeline.slip", json!({"delta": i64::MAX})),
+        ("timeline.slide", json!({"delta": i64::MIN})),
+        ("timeline.rateStretch", json!({"edge": "bad", "delta": -FRAME})),
         ("timeline.move", json!({"moves": [{"clip": 999999, "track": "V1", "time": i64::MAX}]})),
     ];
     for (command, mut params) in cases {
@@ -177,7 +177,7 @@ fn n07_extreme_playhead_steps_never_panic_or_wrap_backwards() {
 #[test]
 fn n08_unicode_captions_split_merge_lock_export_and_reopen() {
     let mut doc = fixture();
-    let caption = run(&mut doc, "caption.add", json!({"time": SECOND, "duration": {"seconds": 1}, "text": "你好 🌊"}))["caption"].clone();
+    let caption = run(&mut doc, "caption.add", json!({"time": SECOND, "duration": 254016000000_i64, "text": "你好 🌊"}))["caption"].clone();
     let split = run(&mut doc, "caption.split", json!({"caption": caption, "time": SECOND + SECOND / 2}));
     let right = split["captions"][0].clone();
     let list = run(&mut doc, "caption.list", json!({}));
@@ -279,7 +279,7 @@ fn undo_and_redo_keep_a_bin_where_the_person_put_it_among_the_items() {
     let mut doc = fixture();
     let root = |doc: &FilmDocument| doc.inspect().unwrap()["project"]["root"].clone();
     run(&mut doc, "bin.add", json!({"name": "Selects"}));
-    run(&mut doc, "item.newColorMatte", json!({"color": {"rgb": "#00FF00"}, "duration": {"seconds": 2}}));
+    run(&mut doc, "item.newColorMatte", json!({"color": {"rgb": "#00FF00"}, "duration": 508032000000_i64}));
     let arranged = root(&doc);
     let names: Vec<_> = arranged["children"].as_array().unwrap().iter().map(|entry| entry["name"].clone()).collect();
     let bin = names.iter().position(|name| name == "Selects").unwrap();

@@ -414,7 +414,7 @@ impl Session {
                 if params.get("snap").is_some_and(|snap| !snap.is_null()) {
                     let tolerance = params
                         .get("tolerance")
-                        .and_then(|t| Tick::from_sequence_param(t).ok())
+                        .and_then(|t| crate::commands::tick_of(t).ok())
                         .unwrap_or(sequence.settings.frame_rate.tick_of(crate::snap::DEFAULT_TOLERANCE_FRAMES))
                         .clamp(Tick::ZERO, crate::snap::MAX_TOLERANCE);
                     let from = Tick(at.0.saturating_sub(tolerance.0).max(0));

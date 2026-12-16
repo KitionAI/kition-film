@@ -10,9 +10,9 @@ use serde_json::{Value, json};
 #[test]
 fn later_subclip_parent_dimensions_do_not_hold_its_unused_rate() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-    let leading = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
+    let leading = doc.execute("item.newColorMatte", json!({"duration":508032000000_i64})).unwrap()["item"].clone();
     let parent =
-        doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":false})).unwrap()["item"].as_u64().unwrap();
+        doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":254016000000_i64,"audio":false})).unwrap()["item"].as_u64().unwrap();
     let source = doc.execute("clip.makeSubclip", json!({"id":parent,"name":"Subclip","start":0,"end":127_008_000_000i64})).unwrap()["item"].clone();
     let under = doc.under("sequence.newFromClip", &json!({"items":[leading,source]})).unwrap().unwrap();
     let need = under.premises.iter().find(|need| need.id == json!(parent)).unwrap();
@@ -49,7 +49,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0x528c531af93c4c37
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xe746c2974cec07c1
         && hash(include_str!("../../../../crates/engine/engine/src/presets.rs")) == 0x2a626e22804139df
-        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0x1b5f9909b7481357
+        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0xc8d285d5202f3d08
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -102,7 +102,7 @@ pub(super) fn dimensions(project: &Project, sequence: u64, source: ItemId, want:
 fn fixture() -> (FilmDocument, u64, Vec<u64>) {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
+    let item = doc.execute("item.newBarsAndTone", json!({"duration":508032000000_i64})).unwrap()["item"].clone();
     let mut clips = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"]
         .as_array()
         .unwrap()
@@ -117,7 +117,7 @@ fn fixture() -> (FilmDocument, u64, Vec<u64>) {
             .iter()
             .map(|id| id.as_u64().unwrap()),
     );
-    let adjustment = doc.execute("item.newAdjustmentLayer", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
+    let adjustment = doc.execute("item.newAdjustmentLayer", json!({"duration":254016000000_i64})).unwrap()["item"].clone();
     clips.push(doc.execute("timeline.place", json!({"item":adjustment,"track":"V3","time":0})).unwrap()["clips"][0].as_u64().unwrap());
     clips.push(
         doc.execute("graphics.newText", json!({"newClip":true,"text":"Text","track":2,"time":762_048_000_000i64})).unwrap()["clip"].as_u64().unwrap(),

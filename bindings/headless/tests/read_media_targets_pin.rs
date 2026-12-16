@@ -11,7 +11,7 @@ async fn timeline_footage_interpretation_is_refused_for_an_agent() {
     const KEPT: &str = "nothing: the selection and track targets are the editor's";
     for related in [false, true] {
         let f = Fixture::new(0);
-        let source = f.colleague(&[("item.newBarsAndTone", json!({"duration":{"seconds": 2}}))])[0]["item"].as_u64().unwrap();
+        let source = f.colleague(&[("item.newBarsAndTone", json!({"duration":508032000000_i64}))])[0]["item"].as_u64().unwrap();
         let clip = f.colleague(&[("timeline.place", json!({"item":source,"track":"V1","time":0}))])[0]["clips"][0].as_u64().unwrap();
         let before = std::fs::read(f.file()).unwrap();
         let refused = f

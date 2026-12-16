@@ -52,11 +52,11 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     } else if command.starts_with("preset.") {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/presets.rs")), 0x2a626e22804139df)
     } else if command.starts_with("multicam.") {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/multicam.rs")), 0x6c35110170cb5618)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/multicam.rs")), 0x6a5956e9b1e56453)
     } else if command.starts_with("marker.") || command == "sequence.showThroughEdits" {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/sequence_tools.rs")), 0x77b66bc442158eee)
     } else {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")), 0x2b9015a9879bb812)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")), 0x19fe9f2dcb20edc0)
     };
     hash(source) == reviewed
 }
@@ -73,8 +73,8 @@ pub fn more(command: &str) -> Vec<&'static str> {
 fn local_editor_paths_compare_eligibility_all_parameters_and_empty_document_holds() {
     for prepared in [false, true] {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-        let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
-        doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 0}})).unwrap();
+        let item = doc.execute("item.newColorMatte", json!({"duration":254016000000_i64})).unwrap()["item"].clone();
+        doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
         if prepared {
             doc.execute("project.viewPreset.saveAs", json!({"slot":2,"name":"Working"})).unwrap();
             doc.execute("marker.filterColors", json!({"hidden":["rose"]})).unwrap();

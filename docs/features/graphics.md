@@ -79,7 +79,7 @@ The Timecode and Clip Name effects also draw with the text engine.
 
 | Command | Menu / shortcut | Params |
 |---|---|---|
-| `graphics.newText` | Graphics and Titles ▸ New Layer ▸ Text (⌘T) | `text`, `position` (point text), `frame` (`{x, y, width, height}`: paragraph text in this frame, `x`, `y` its top-left corner; without `height` the box is as tall as its text), `clip` (add to this graphic), `vertical`, `fontSize`, `fontFamily`, `fontStyle`, `duration` (5 seconds), `track`, `time` (ticks, `{"seconds": x}` or `{"frames": n}`) |
+| `graphics.newText` | Graphics and Titles ▸ New Layer ▸ Text (⌘T) | `text`, `position` (point text), `frame` (`{x, y, width, height}`: paragraph text in this frame, `x`, `y` its top-left corner; without `height` the box is as tall as its text), `clip` (add to this graphic), `vertical`, `fontSize`, `fontFamily`, `fontStyle`, `duration` (5 seconds), `track`, `time` (ticks) |
 | `graphics.newVerticalText` | New Layer ▸ Vertical Text | as `graphics.newText`; characters stack top to bottom, paragraphs are columns right to left |
 | `graphics.newRectangle`, `graphics.newEllipse`, `graphics.newPolygon` | New Layer ▸ Rectangle (⌥⌘R), Ellipse (⌥⌘E), Polygon | `frame` (`{x, y, width, height}`, `x`, `y` the top-left corner; 400×200, polygon 300×300, at the centre by default), `clip`, `time`; polygon `sides` (6) |
 | `graphics.newFromFile` | New Layer ▸ From file… | `path` — imports the image or video and places it above the clips at the playhead (a separate clip; graphics have no media layers yet) |
@@ -160,7 +160,7 @@ a box pinned on all four edges to a text layer grows with the text; a shape pinn
 edges is resized, a text layer only moves. Pins resolve in dependency order (cycles are ignored).
 Moving a pinned layer keeps the pin at its new distance. Layers get a stable `uid` for this.
 
-**Time (intro / outro).** `graphics.setResponsiveTime {intro, outro}` (times: ticks, `{"seconds": x}` or `{"frames": n}`)
+**Time (intro / outro).** `graphics.setResponsiveTime {intro, outro}` (times: ticks)
 protects the first and last part of a graphic: when the clip is trimmed or extended, keyframes inside the intro
 keep their timing from the clip start, those inside the outro from the clip end, and the middle is
 stretched or squeezed (`graphic_design::remap_time`). Trimming the head keeps the intro playing

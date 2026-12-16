@@ -1,4 +1,4 @@
-import { test, expect, clips, editState } from './fixtures.mjs'
+import { test, expect, clips, editState, ticks } from './fixtures.mjs'
 
 /** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
 const FRAME = 254_016_000_000 / 24
@@ -9,8 +9,8 @@ async function copiedLayers(film) {
   const { sequence } = await film.command('sequence.new', { name: 'Source', width: 64, height: 36, fps: 24, video: 2, audio: 1 })
   const sources = []
   for (const [track, color] of [['V1', '#ff0000'], ['V2', '#0000ff']]) {
-    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: { seconds: 1 } })
-    await film.command('timeline.place', { item, track, time: { seconds: 0 } })
+    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: ticks(1) })
+    await film.command('timeline.place', { item, track, time: ticks(0) })
     sources.push(item)
   }
   await film.command('timeline.select', { clips: clips(await film.sequence()).map(item => item.clip) })
@@ -83,7 +83,7 @@ for (const command of ['edit.paste', 'edit.pasteInsert']) {
 test('F47 clipboard refuses recursive sequence nesting and is cleared when the project is replaced', async ({ film }) => {
   const { sequence: source } = await copiedLayers(film)
   await film.command('sequence.new', { name: 'Outer', width: 64, height: 36, fps: 24, video: 2, audio: 1 })
-  await film.command('timeline.place', { item: source, time: { seconds: 0 } })
+  await film.command('timeline.place', { item: source, time: ticks(0) })
   await film.command('timeline.select', { clips: clips(await film.sequence()).map(item => item.clip) })
   await film.command('edit.copy')
   await film.command('sequence.open', { id: source })

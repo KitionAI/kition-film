@@ -360,10 +360,10 @@ impl AudioMixing {
             for part in &parts {
                 cur = cur.get_mut(part.as_str()).ok_or_else(|| format!("unknown audio mixing setting `{key}`"))?;
             }
-            // A time setting (the ducking fade) takes ticks or `{"seconds": x}` and stores ticks.
+            // A time setting (the ducking fade) takes ticks and stores ticks.
             let ticks;
             let value = if parts.iter().map(String::as_str).eq(["ducking", "fade"]) {
-                ticks = Value::from(Tick::from_sequence_param(value).map_err(|e| format!("`{key}`: {e}"))?.0);
+                ticks = Value::from(crate::tick_of(value).map_err(|e| format!("`{key}`: {e}"))?.0);
                 &ticks
             } else {
                 value

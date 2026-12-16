@@ -948,7 +948,7 @@
  },
  "scope.read": {
   "time": {
-   "description": "ticks?|\"frame\"|\"seconds\"|\"timecode\"",
+   "description": "ticks?|\"frame\"|\"timecode\"",
    "type": "integer"
   }
  },

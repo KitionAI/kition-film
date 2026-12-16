@@ -42,7 +42,7 @@ Details of each format and the SCC encoder are in [`crates/engine/captions/READM
 | `caption.split` | Text panel ✂ | `caption`, `time` (default: every caption under the playhead) |
 | `caption.merge` | Text panel | `captions` (consecutive, one track) |
 | `caption.setText` | Text panel text field | `caption`, `text`, `speaker` |
-| `caption.setTimes` | Text panel in/out fields | `caption`, `start`/`end` (ticks or `{"seconds": x}`), or `startFrame`/`endFrame`, `startTimecode`/`endTimecode` |
+| `caption.setTimes` | Text panel in/out fields | `caption`, `start`/`end` (ticks), or `startFrame`/`endFrame`, `startTimecode`/`endTimecode` |
 | `caption.trim` | drag a caption edge in the timeline | `caption`, `edge` (`in`/`out`), `delta` |
 | `caption.move` | drag a caption in the timeline | `captions`, `delta` |
 | `caption.delete` | Edit ▸ Clear / Ripple Delete with captions selected | `captions`, `ripple` |

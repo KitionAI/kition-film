@@ -34,9 +34,9 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x19fe9f2dcb20edc0
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
-        && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == 0xf3fd31bfb7523eed
+        && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == 0x4472f60a70eb53c5
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xe746c2974cec07c1
 }
 
@@ -72,11 +72,11 @@ fn private_source_tick_facts_keep_exact_values_and_honor_requested_names() {
     // parameter and the limit; nothing is made.
     let items = |doc: &mut FilmDocument| kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project.items.len();
     let before = items(&mut doc);
-    let refused = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 60_000}})).unwrap_err().to_string();
+    let refused = doc.execute("item.newColorMatte", json!({"duration":15_240_960_000_000_000_i64})).unwrap_err().to_string();
     assert!(refused.contains("`duration`") && refused.contains("9007199254740992"), "{refused}");
     assert_eq!(items(&mut doc), before, "nothing was made");
     // A long source within the range keeps its exact tick.
-    let source = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 35_000}})).unwrap()["item"].as_u64().unwrap();
+    let source = doc.execute("item.newColorMatte", json!({"duration":8890560000000000_i64})).unwrap()["item"].as_u64().unwrap();
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let duration = project.item(ItemId(source)).unwrap().as_media().unwrap().duration().0;
     assert_eq!(duration, 35_000 * 254_016_000_000);
@@ -97,7 +97,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
     const SECOND: i64 = 254_016_000_000;
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
+    let item = doc.execute("item.newColorMatte", json!({"duration":1016064000000_i64})).unwrap()["item"].clone();
     let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
     let marker = doc.execute("marker.add", json!({"time":SECOND})).unwrap()["marker"].as_u64().unwrap();
     doc.execute("marker.markIn", json!({"time":0})).unwrap();
@@ -110,12 +110,12 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
         for time in [0, SECOND, 5 * SECOND] {
             doc.execute("playhead.set", json!({"time":time})).unwrap();
             let at = doc.inspect().unwrap()["playhead"].as_i64().unwrap();
-            for params in [json!({}), json!({"time":0}), json!({"frame":12}), json!({"time":{"seconds": 1.5}}), json!({"timecode":"00:00:01:00"})] {
+            for params in [json!({}), json!({"time":0}), json!({"frame":12}), json!({"time":381024000000_i64}), json!({"timecode":"00:00:01:00"})] {
                 for patch in [
                     json!({}),
                     json!({"name":"Assigned","comment":"Text","color":"rose"}),
                     json!({"duration":127_135_008_000i64}),
-                    json!({"duration":{"seconds": 0.5}}),
+                    json!({"duration":127008000000_i64}),
                     json!({"duration":SECOND}),
                 ] {
                     let mut p = params.clone();
@@ -130,7 +130,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
                             0
                         } else if add {
                             if let Some(time) = p.get("time") {
-                                // ticks as given; `{"seconds": 1.5}` on the frame that shows it
+                                // ticks as given
                                 time.as_i64().unwrap_or_else(|| q.settings.frame_rate.snap(Tick::from_seconds_f64(1.5)).0)
                             } else if p.get("frame").is_some() {
                                 q.settings.frame_rate.tick_of(12).0
@@ -241,7 +241,7 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
 fn source_marker_writes_compare_parent_routes_filtered_destinations_and_duration_bounds() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let media = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 4}})).unwrap()["item"].as_u64().unwrap();
+    let media = doc.execute("item.newColorMatte", json!({"duration":1016064000000_i64})).unwrap()["item"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
     let mut sources = vec![sequence, media];
     for restrict in [false, true] {

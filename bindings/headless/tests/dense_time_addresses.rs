@@ -110,14 +110,18 @@ fn seed(row: &str) -> Vec<u8> {
     let mut doc = FilmDocument::open(FILE, &project(10)).unwrap();
     if row.starts_with("transition-") {
         let clip = v1(&doc.inspect().unwrap()["sequence"])[4];
-        doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","duration":{"frames":6}})).unwrap();
+        doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","duration":6 * 10_594_584_000_i64})).unwrap();
     }
     for t in [1.5, 4.5, 8.5] {
-        doc.execute("marker.add", json!({"time":{"seconds": t},"name":format!("M{t}")})).unwrap();
-        doc.execute("caption.add", json!({"time":{"seconds": t-0.5},"duration":{"seconds": 1},"text":format!("C{t}")})).unwrap();
+        doc.execute("marker.add", json!({"time":kition_kit::kdm::tick::Tick::from_seconds(t).unwrap().ticks(),"name":format!("M{t}")})).unwrap();
+        doc.execute(
+            "caption.add",
+            json!({"time":kition_kit::kdm::tick::Tick::from_seconds(t - 0.5).unwrap().ticks(),"duration":254016000000_i64,"text":format!("C{t}")}),
+        )
+        .unwrap();
     }
-    doc.execute("marker.markIn", json!({"time":{"seconds": 4}})).unwrap();
-    doc.execute("marker.markOut", json!({"time":{"seconds": 5}})).unwrap();
+    doc.execute("marker.markIn", json!({"time":1016064000000_i64})).unwrap();
+    doc.execute("marker.markOut", json!({"time":1270080000000_i64})).unwrap();
     let mut loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     let id = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
     // An empty track above the addressed track makes insertion/removal-above meaningful.

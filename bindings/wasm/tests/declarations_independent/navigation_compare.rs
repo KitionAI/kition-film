@@ -31,9 +31,9 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     COMMANDS.contains(&command)
         && path == if command.ends_with("selectAll") { if command.starts_with("project") { "all items" } else { "selection" } } else { "navigation" }
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x19fe9f2dcb20edc0
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0x528c531af93c4c37
-        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0xfe4ba9a19e971f2a
+        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x6cadcf3402ee45f5
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
 }
 
@@ -141,7 +141,7 @@ fn navigation_compares_all_commands_parameters_selections_and_target_modes() {
     const SECOND: i64 = 254_016_000_000;
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
+    let source = doc.execute("item.newBarsAndTone", json!({"duration":508032000000_i64})).unwrap()["item"].clone();
     let mut clips = Vec::new();
     for (time, track) in [(0, "V1"), (3 * SECOND, "V2")] {
         clips.extend(
@@ -202,7 +202,7 @@ fn navigation_compares_all_commands_parameters_selections_and_target_modes() {
                                 json!({}),
                                 json!({"time":SECOND}),
                                 json!({"frame":12,"frames":-3}),
-                                json!({"time":{"seconds": 1.5},"frames":4}),
+                                json!({"time":381024000000_i64,"frames":4}),
                                 json!({"timecode":"00:00:01:00"}),
                                 json!({"time":null,"frame":null,"timecode":"00:00:01:00"}),
                                 json!({"time":0,"frame":12,"timecode":"00:00:01:00"}),

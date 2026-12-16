@@ -306,7 +306,7 @@ fn default_transition_durations() {
     // an explicit duration still wins
     let cut2 = s.active_sequence().unwrap().video_tracks[0].items[3].start;
     s.execute("playhead.set", json!({"time": cut2.0})).unwrap();
-    let r = s.execute("sequence.applyVideoTransition", json!({"duration": {"frames": 4}})).unwrap();
+    let r = s.execute("sequence.applyVideoTransition", json!({"duration": s.sequence_rate().tick_of(4).0})).unwrap();
     assert_eq!(transition_duration(&s, &r), rate.tick_of(4));
 }
 

@@ -15,11 +15,13 @@ import { routeOf } from '../session/invoke.ts'
 import { createWorkspaceRoute } from '../workspace/route.ts'
 import { FILM_WORKSPACES } from '../workspace/presets.ts'
 
+/** One frame of the dialog's 24 fps sequence (`film.fps` below), in ticks: the engine reads and answers the overlap and the still duration in ticks. */
+const FRAME = 254_016_000_000 / 24
 const blank = { column: 'name', operator: 'contains', text: '' }
 const answers = {
   'project.find': { params: { scope: 'project', rows: [{ column: 'mediaType', operator: 'beginsWith', text: 'Aud' }, blank], matchAll: true, caseSensitive: false, in: 'all' }, info: {} },
   'clip.automateToSequence': {
-    params: { ordering: 'sort', placement: 'sequentially', method: 'insert', overlap: { frames: 30 }, still: { frames: 150 }, videoTransition: true, audioTransition: true, ignoreAudio: false, ignoreVideo: false },
+    params: { ordering: 'sort', placement: 'sequentially', method: 'insert', overlap: 30 * FRAME, still: 150 * FRAME, videoTransition: true, audioTransition: true, ignoreAudio: false, ignoreVideo: false },
     info: { sequence: 'Sequence 01' },
   },
 }
@@ -200,7 +202,7 @@ test("Automate's ordering, placement, and method map to upstream's values, its f
   ])
   assert.deepEqual(step, {
     command: 'clip.automateToSequence',
-    params: { ordering: 'selection', placement: 'unnumberedMarkers', method: 'overwrite', overlap: { frames: 12 }, still: { frames: 1 }, videoTransition: true, audioTransition: false, ignoreAudio: false, ignoreVideo: true },
+    params: { ordering: 'selection', placement: 'unnumberedMarkers', method: 'overwrite', overlap: 12 * FRAME, still: 1 * FRAME, videoTransition: true, audioTransition: false, ignoreAudio: false, ignoreVideo: true },
   })
   // Opened as upstream's defaults, OK sends them as they are.
   assert.deepEqual((await ok('clip.automateToSequence'))[0].params, answers['clip.automateToSequence'].params)

@@ -25,7 +25,7 @@ async fn arrangement_commands_are_refused_for_an_agent() {
         for name in ["Review.v1", "Review[1]", "Review/mix~1"] {
             for changed_name in [name, "Other", "Review", "Review.v1.extra"] {
                 let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
-                let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
+                let item = doc.execute("item.newColorMatte", json!({"duration":254016000000_i64})).unwrap()["item"].as_u64().unwrap();
                 doc.execute("project.freeform.saveArrangement", json!({"name":name})).unwrap();
                 let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
                 let (_, basis) = f.inspect().await;

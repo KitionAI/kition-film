@@ -11,6 +11,8 @@ import { readCatalog } from '../parity/i18n.mjs'
 import { kitManifest } from '../parity/renames.ts'
 
 const which = process.argv[2] ?? 'chromium'
+/** The ticks of `seconds` (rounded as the engine rounds): commands take every time and duration in whole ticks. */
+const ticks = (seconds) => Math.round(seconds * 254_016_000_000)
 // The flow's page runs in Chinese (`dev.html?locale=zh-CN`); a second page or a fresh one opens in
 // the browser's English. Steps match drawn text through the catalogs, never through literals.
 const ZH = readCatalog(new URL('../src/i18n/zh-hans.tsv', import.meta.url)).table
@@ -597,7 +599,7 @@ try {
   await kit.getByTestId('film-message').click().catch(() => undefined)
   step('a failed command shows in the status bar until clicked', said && (await kit.getByTestId('film-message').count()) === 0)
   // Playback, the shuttle, and source playback (upstream's `menus.rs` playback arms).
-  const seekTo = (seconds) => personRun([{ command: 'playhead.set', params: { time: { seconds } } }])
+  const seekTo = (seconds) => personRun([{ command: 'playhead.set', params: { time: ticks(seconds) } }])
   const seconds = async () => (await details()).playhead / 254016000000
   const kitWindow = kitFrame()
   const requests = () => kitWindow.evaluate(() => ({ ...window.workerRequests }))
@@ -938,7 +940,7 @@ try {
         return 0
       }
       // Program ▸ Red: the bars' red channel in grey, from a reduced copy drawn over the canvas.
-      await personRun([{ command: 'playhead.set', params: { time: { seconds: 0.5 } } }])
+      await personRun([{ command: 'playhead.set', params: { time: ticks(0.5) } }])
       await until(async () => (await tones(programCanvas)).coloured > 20)
       const composite = await tones(programCanvas)
       await chooseWrench('program', 'display-red', true)
@@ -973,7 +975,7 @@ try {
       const back = await until(async () => (await kit.getByTestId('film-program-channel').count()) === 0 && (await kit.getByTestId('film-program-mode').count()) === 0)
       step('Composite Video takes the channel picture away', back)
       // Comparison View: the reference on the left, the current picture on the right; ◀ and ▶ step the reference one frame, Set takes the playhead.
-      await personRun([{ command: 'playhead.set', params: { time: { seconds: 1 } } }])
+      await personRun([{ command: 'playhead.set', params: { time: ticks(1) } }])
       await until(async () => Math.abs((await seconds()) - 1) < 0.05)
       const enteredAt = (await details()).playhead
       // Magnified to 200% first: the Comparison View fits both pictures, and leaving it magnifies again.
@@ -998,7 +1000,7 @@ try {
       await kit.getByTestId('film-program-compare-next').click()
       await kit.getByTestId('film-program-compare-next').click()
       const stepOn = await until(async () => (await reference()) === entered + frame && (await drawnAt()) === snap(entered + frame))
-      await personRun([{ command: 'playhead.set', params: { time: { seconds: 2 } } }])
+      await personRun([{ command: 'playhead.set', params: { time: ticks(2) } }])
       await until(async () => Math.abs((await seconds()) - 2) < 0.05)
       const playheadNow = (await details()).playhead
       await kit.getByTestId('film-program-compare-set').click()
@@ -1082,7 +1084,7 @@ try {
   await page.keyboard.press('Escape')
   // Import… is KitCommon's row of the File menu (CM-S1), `command:file.import`, which Film's own import serves.
   step('File draws no row a browser hides', fileRows.includes('command:file.import') && !fileRows.some((id) => /file\.(save|open|close|newProject|revert)$/.test(id)), JSON.stringify(fileRows.slice(0, 12)))
-  await personRun([{ command: 'marker.clearInOut', params: {} }, { command: 'playhead.set', params: { time: { seconds: 1 } } }])
+  await personRun([{ command: 'marker.clearInOut', params: {} }, { command: 'playhead.set', params: { time: ticks(1) } }])
   await until(async () => (await details()).sequence.markIn == null)
   await kit.getByTestId('film-menu-Markers').click()
   await kit.getByTestId('film-cmd-marker.markIn').click()
@@ -1673,7 +1675,7 @@ try {
     await kit.getByTestId('film-program-zoom-fit').click()
     await until(async () => (await kit.getByTestId('film-program-zoom').textContent()) === zh('Fit'))
     await person([
-      { command: 'playhead.set', params: { time: { seconds: 0.5 } } },
+      { command: 'playhead.set', params: { time: ticks(0.5) } },
       { command: 'timeline.select', params: { clips: [] } },
     ])
     const tracksBefore = await videoTracks()
@@ -2434,7 +2436,7 @@ try {
       { command: 'timeline.select', params: { clips: all } },
       { command: 'edit.delete', params: {} },
       { command: 'marker.clearInOut', params: {} },
-      { command: 'playhead.set', params: { time: { seconds: 0 } } },
+      { command: 'playhead.set', params: { time: ticks(0) } },
       { command: 'timeline.place', params: { item: media.item, track: 'V1', audioTrack: 'A1', time: 0, sourceIn: piece, duration: piece } },
       { command: 'timeline.place', params: { item: media.item, track: 'V1', audioTrack: 'A1', time: piece, sourceIn: piece * 2, duration: piece } },
       { command: 'timeline.select', params: { clips: [] } },
@@ -2567,7 +2569,7 @@ try {
     // I and O around A, then ; lifts (B keeps its place: the sequence keeps its length) and ' extracts (it shrinks).
     await pressKey('V')
     const duration = (await seq()).duration
-    await person([{ command: 'playhead.set', params: { time: { seconds: 0 } } }])
+    await person([{ command: 'playhead.set', params: { time: ticks(0) } }])
     await until(async () => (await details()).playhead === 0)
     await edited(() => pressKey('I'), async () => (await seq()).markIn === 0)
     await person([{ command: 'playhead.set', params: { frame: Math.round((A.start + A.duration) / frameTicks) - 1 } }])
@@ -3308,7 +3310,7 @@ try {
       // Merge Clips… bars.mp4 with an audio-only (offline) file: upstream's Audio method cannot
       // synchronize a file with no sound, so its preview turns off and says why; In Points and
       // Preview again show the merged item row, named as typed.
-      const tone = (await person([{ command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, duration: { seconds: 3 } } }])).completed[0].result?.item ?? null
+      const tone = (await person([{ command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, duration: ticks(3) } }])).completed[0].result?.item ?? null
       await person([{ command: 'timeline.select', params: { clips: [] } }, { command: 'project.select', params: { items: [media.item, tone] } }])
       const mergedName = 'Merged A'
       const byIn = (prefix) => async () => kit.getByTestId(`film-dialog-${prefix}-method-in`).check()
@@ -3984,7 +3986,7 @@ try {
       const toneNamed = async () => itemsOf((await details()).project?.root).filter((each) => /tone/i.test(each.name ?? ''))
       let toneItems = await toneNamed()
       if (toneItems.length === 0) {
-        await person([{ command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, duration: { seconds: 3 } } }])
+        await person([{ command: 'item.newOfflineFile', params: { name: 'Tone', video: false, audio: true, duration: ticks(3) } }])
         toneItems = await toneNamed()
       }
       const tone = toneItems[0]?.item ?? null
@@ -4097,7 +4099,7 @@ try {
       // Automate to Sequence… from the Project panel's footer with two items selected: both are
       // placed on the Timeline as added clips (dashed), at the playhead.
       if (bars != null && tone != null) {
-        await person([{ command: 'project.select', params: { items: [bars, tone] } }, { command: 'playhead.set', params: { time: { seconds: 0 } } }])
+        await person([{ command: 'project.select', params: { items: [bars, tone] } }, { command: 'playhead.set', params: { time: ticks(0) } }])
         // The whole sequence in view (\\, Zoom to Sequence), so the placed clips are drawn.
         await kit.locator('.kui-app').focus()
         await page.keyboard.press('\\')
@@ -4234,7 +4236,7 @@ try {
       const leader = (await person([{ command: 'item.newCountingLeader', params: {} }])).completed[0].result?.item ?? null
       const end = (await details()).sequence?.duration ?? 0
       await person([{ command: 'timeline.place', params: { item: leader, track: 'V1', time: end } }])
-      const longMatte = (await person([{ command: 'item.newColorMatte', params: { color: { rgb: '#203040' }, duration: { seconds: 300 } } }])).completed[0].result?.item ?? null
+      const longMatte = (await person([{ command: 'item.newColorMatte', params: { color: { rgb: '#203040' }, duration: ticks(300) } }])).completed[0].result?.item ?? null
       await person([{ command: 'timeline.place', params: { item: longMatte, track: 'V1', time: (await details()).sequence?.duration ?? 0 } }])
       const analysed = (await details()).sequence.video.flatMap((track) => track.items ?? []).filter((clip) => clip.item === leader || clip.item === longMatte).map((clip) => clip.clip)
       await person([{ command: 'timeline.select', params: { clips: analysed } }, { command: 'source.open', params: { id: leader } }, { command: 'playhead.set', params: { time: end } }])
@@ -5617,7 +5619,7 @@ try {
     {
       let shown = null
       const result = await previewThenCancel({
-        open: openFake({ id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: { rgb: '#FF0000' }, duration: { seconds: 2 } } }),
+        open: openFake({ id: 'item.newColorMatte', family: 'tracks', title: 'New Color Matte', prefix: 'colorMatte', preview: ['project'], draft: { color: { rgb: '#FF0000' }, duration: ticks(2) } }),
         change: null,
         expectPreview: async () => {
           const added = kit.locator('[data-testid="film-project"] [data-testid^="film-project-item-"][data-preview="added"]')
@@ -6217,7 +6219,7 @@ try {
       await kit.locator('.kui-app').focus()
     }
     await focusTimeline()
-    await person([{ command: 'playhead.set', params: { time: { seconds: 0.5 } } }, { command: 'timeline.select', params: { clips: [] } }])
+    await person([{ command: 'playhead.set', params: { time: ticks(0.5) } }, { command: 'timeline.select', params: { clips: [] } }])
     const keyed = {}
     await page.keyboard.press('End')
     keyed.end = await until(async () => (await details()).playhead > 0 && (await details()).playhead >= ((await details()).sequence.duration ?? 0) - 254016000000, 40)
@@ -6281,7 +6283,7 @@ try {
     const thumbsBack = await until(async () => (await thumbs()) > 0, 40)
     step("the Timeline panel menu's Video Thumbnails hides and shows the thumbnails", thumbsOn && thumbsOff && thumbsBack, JSON.stringify({ thumbsOn, thumbsOff, thumbsBack }))
     // Begin Text Editing (Cmd+Alt+'): the graphic's text layer opens in the Program monitor with its whole text selected.
-    const made = await person([{ command: 'graphics.newText', params: { text: 'Title', duration: { seconds: 2 }, time: 0 } }, { command: 'playhead.set', params: { time: { seconds: 0.5 } } }])
+    const made = await person([{ command: 'graphics.newText', params: { text: 'Title', duration: ticks(2), time: 0 } }, { command: 'playhead.set', params: { time: ticks(0.5) } }])
     const textClip = made.completed[0].result?.clip
     await person([{ command: 'timeline.select', params: { clips: [textClip] } }])
     await kit.locator('.kui-app').focus()
@@ -6292,7 +6294,7 @@ try {
     await page.keyboard.press('Escape')
     await kit.locator('.kui-app').focus()
     // Past the graphic's end the layer is selected, and the status bar says the picture does not show it.
-    await person([{ command: 'playhead.set', params: { time: { seconds: 5 } } }, { command: 'timeline.select', params: { clips: [textClip] } }])
+    await person([{ command: 'playhead.set', params: { time: ticks(5) } }, { command: 'timeline.select', params: { clips: [textClip] } }])
     await kit.locator('.kui-app').focus()
     await page.keyboard.press("ControlOrMeta+Alt+'")
     const notShown = await until(async () => ((text) => text.includes(zt('textNotShown')))((await kit.getByTestId('film-message').textContent({ timeout: 200 }).catch(() => '')) ?? ''), 40)

@@ -14,8 +14,8 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     COMMANDS.contains(&command)
         && KINDS.contains(&path)
         && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0x866a31ade36b4e63
-        && hash(include_str!("../../../../crates/engine/engine/src/place.rs")) == 0xa1129cb3092beab5
-        && hash(include_str!("../../../../crates/engine/engine/src/premise.rs")) == 0x8b3d533e094b4302
+        && hash(include_str!("../../../../crates/engine/engine/src/place.rs")) == 0xc0d6e748849657b6
+        && hash(include_str!("../../../../crates/engine/engine/src/premise.rs")) == 0x8c54f8e8071d6f43
 }
 pub fn more(path: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-active-state", "coarse-mode-state", "whole-trim-lane-order", "clip-owner-position"];
@@ -135,16 +135,16 @@ fn selected_trim_edits_compare_all_wrappers_kinds_edges_links_marker_modes_and_m
     for source_kind in ["synthetic", "finite", "restricted", "open", "adjustment", "sequence"] {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let nested = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-        let finite = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 8}})).unwrap()["item"].clone();
+        let finite = doc.execute("item.newOfflineFile", json!({"duration":2032128000000_i64})).unwrap()["item"].clone();
         doc.execute("timeline.place", json!({"item":finite,"track":"V1","time":0})).unwrap();
         let sequence = doc.execute("sequence.new", json!({"name":"Outer"})).unwrap()["sequence"].as_u64().unwrap();
         let source = match source_kind {
-            "synthetic" => doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone(),
+            "synthetic" => doc.execute("item.newBarsAndTone", json!({"duration":1016064000000_i64})).unwrap()["item"].clone(),
             "restricted" | "open" => doc
                 .execute("clip.makeSubclip", json!({"id":finite,"start":0,"end":1_016_064_000_000i64,"restrictTrims":source_kind=="restricted"}))
                 .unwrap()["item"]
                 .clone(),
-            "adjustment" => doc.execute("item.newAdjustmentLayer", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone(),
+            "adjustment" => doc.execute("item.newAdjustmentLayer", json!({"duration":1016064000000_i64})).unwrap()["item"].clone(),
             "sequence" => json!(nested),
             _ => finite,
         };

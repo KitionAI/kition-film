@@ -30,7 +30,7 @@ agent can do the same through the headless `kition-film`.
 | `transcript.extract` / `transcript.lift` | Extract (ripple) or lift the words' frames on the targeted tracks. |
 | `transcript.renameSpeaker` | Rename a speaker by name (every transcript) or by index in the transcript of item `id`. |
 | `transcript.removeFillers` | Ripple-delete filler words (`fillers`, default um/uh/erm/…; phrases such as "you know" allowed). |
-| `transcript.removePauses` | Ripple-delete pauses longer than `minPause`, keeping `keep` of air on both sides (times: ticks or `{"seconds": x}`). |
+| `transcript.removePauses` | Ripple-delete pauses longer than `minPause`, keeping `keep` of air on both sides (times: ticks). |
 | `transcript.addCaptions` | Lay the words out as captions on a new caption track (`maxChars`, `lines`, `minDuration`, `maxDuration`, `gap`). |
 | `transcript.models` / `transcript.downloadModel` | List the speech models (size, license, installed) / download one. |
 

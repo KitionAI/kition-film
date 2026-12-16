@@ -206,6 +206,11 @@ type Inspected = {
 /** The engine's time unit: ticks per second. */
 export const TICKS_PER_SECOND = 254_016_000_000
 
+/** `seconds` as the whole number of ticks a command takes. */
+export function ticksOf(seconds: number): number {
+  return Math.round(seconds * TICKS_PER_SECOND)
+}
+
 function bin(entry: InspectedBin, tps: number): FilmBin {
   return {
     id: entry.id ?? 0,

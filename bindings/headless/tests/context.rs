@@ -37,16 +37,16 @@ fn open(name: &str) -> (Headless<FilmDocument>, String, std::path::PathBuf) {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
     let mut clips = Vec::new();
     for (color, seconds) in [("#ff0000", 0), ("#0000ff", 2)] {
-        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": { "seconds": 2 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": 508032000000_i64 })).unwrap();
         clips.push(
-            doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": seconds } })).unwrap()["clips"][0]
+            doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": i64::from(seconds) * 254_016_000_000 })).unwrap()["clips"][0]
                 .clone(),
         );
     }
     for (value, seconds) in [(0.0, 0), (1.0, 1)] {
         doc.execute(
             "effect.setParam",
-            json!({ "clip": clips[0], "effect": "opacity", "param": "opacity", "value": value, "time": {"seconds": seconds} }),
+            json!({ "clip": clips[0], "effect": "opacity", "param": "opacity", "value": value, "time": i64::from(seconds) * 254_016_000_000 }),
         )
         .unwrap();
     }
@@ -82,7 +82,7 @@ fn what_an_agent_reads_leaves_out_exactly_the_declared_editor_state() {
     let (mut kit, id, root) = open("declared");
     let inspected = kit.describe(&id).unwrap().state;
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
-    doc.execute("playhead.set", json!({ "time": { "seconds": 0 } })).unwrap();
+    doc.execute("playhead.set", json!({ "time": 0 })).unwrap();
     let full = doc.inspect().unwrap();
     for pointer in kition_film_kit::EDITOR_STATE {
         assert!(full.pointer(pointer).is_some(), "{pointer} names nothing in inspect(): {full}");
@@ -105,7 +105,7 @@ fn the_editors_state_changes_nothing_an_agent_reads() {
     let before = kit.describe(&id).unwrap().state;
     let blue = v1_clips(&Value::Object(before.clone()))[1].clone();
     let (clip, item) = (number(&blue["id"]), number(&blue["item"]));
-    run(&mut kit, &id, "playhead.set", json!({ "time": { "seconds": 3 } }), Origin::User);
+    run(&mut kit, &id, "playhead.set", json!({ "time": 762048000000_i64 }), Origin::User);
     run(&mut kit, &id, "timeline.select", json!({ "clips": [clip] }), Origin::User);
     run(&mut kit, &id, "source.open", json!({ "id": item }), Origin::User);
     assert_eq!(kit.describe(&id).unwrap().state, before, "the editor's state changed what the agent reads of the project");
@@ -129,7 +129,7 @@ fn an_agents_step_in_a_context_is_refused() {
     let described = kit.describe(&id).unwrap().state;
     let clips = v1_clips(&Value::Object(described.clone()));
     let (red, blue) = (number(&clips[0]["id"]), number(&clips[1]["id"]));
-    run(&mut kit, &id, "playhead.set", json!({ "time": { "seconds": 1 } }), Origin::User);
+    run(&mut kit, &id, "playhead.set", json!({ "time": 254016000000_i64 }), Origin::User);
     run(&mut kit, &id, "timeline.select", json!({ "clips": [red] }), Origin::User);
     let before = editor(&mut kit, &id);
     let saved = kit.context_get(&id).unwrap();

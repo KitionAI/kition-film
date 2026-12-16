@@ -30,7 +30,7 @@ async fn assert_refused_to_the_agent(f: &Fixture, input: Value, code: &str, inst
 async fn following_navigation_is_refused_for_an_agent() {
     for reordered in [false, true] {
         let f = Fixture::new(1);
-        let item = f.colleague(&[("item.newColorMatte", json!({"duration":{"seconds": 1}}))])[0]["item"].clone();
+        let item = f.colleague(&[("item.newColorMatte", json!({"duration":254016000000_i64}))])[0]["item"].clone();
         f.colleague(&[("timeline.place", json!({"item":item,"track":"V2","time":0}))]);
         let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
         f.kits
@@ -92,7 +92,7 @@ async fn navigation_after_timebase_and_geometry_changes_is_refused_for_an_agent(
             }
             "start" => f.colleague(&[("timeline.move", json!({"moves":[{"clip":v1(&seen)[1],"time":4*SECOND,"track":"V1"}]}))]),
             "membership" => f.colleague(&[("edit.delete", json!({"clips":[v1(&seen)[1]]}))]),
-            _ => f.colleague(&[("item.newColorMatte", json!({"duration":{"seconds": 1}}))]),
+            _ => f.colleague(&[("item.newColorMatte", json!({"duration":254016000000_i64}))]),
         };
         assert_refused_to_the_agent(&f, json!({"basis":basis,"steps":[{"command":command,"params":params}]}), "unknown-command", &kept_way(command))
             .await;
@@ -115,7 +115,7 @@ async fn navigation_after_unconsumed_changes_is_refused_for_an_agent() {
         f.shutdown().await;
     }
     let f = Fixture::new(2);
-    let item = f.colleague(&[("item.newColorMatte", json!({"duration":{"seconds": 1}}))])[0]["item"].clone();
+    let item = f.colleague(&[("item.newColorMatte", json!({"duration":254016000000_i64}))])[0]["item"].clone();
     let distant = f.colleague(&[("timeline.place", json!({"item":item,"track":"V2","time":0}))])[0]["clips"][0].clone();
     f.colleague(&[("timeline.setTargeting", json!({"track":"V2","targeted":false}))]);
     let (_, basis) = f.inspect().await;

@@ -24,8 +24,8 @@ fn sequence(doc: &FilmDocument) -> Value {
 fn project() -> FilmDocument {
     let mut doc = FilmDocument::create("Edit.kfilm", W, H).unwrap();
     run(&mut doc, "sequence.new", json!({ "name": "Cut", "width": W, "height": H, "fps": 24, "video": 2, "audio": 2 }));
-    let bars = run(&mut doc, "item.newBarsAndTone", json!({ "duration": { "seconds": 4 } }))["item"].clone();
-    run(&mut doc, "timeline.place", json!({ "item": bars, "track": "V1", "time": { "seconds": 0 } }));
+    let bars = run(&mut doc, "item.newBarsAndTone", json!({ "duration": 1016064000000_i64 }))["item"].clone();
+    run(&mut doc, "timeline.place", json!({ "item": bars, "track": "V1", "time": 0 }));
     doc
 }
 
@@ -118,15 +118,15 @@ fn assert_round_trip(doc: &mut FilmDocument) {
 #[test]
 fn tracks_and_clips_survive_save_and_reopen() {
     let mut doc = project();
-    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#CC3300"}, "duration": { "seconds": 2 } }))["item"].clone();
-    run(&mut doc, "timeline.place", json!({ "item": matte, "track": "V2", "time": { "seconds": 1 } }));
+    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#CC3300"}, "duration": 508032000000_i64 }))["item"].clone();
+    run(&mut doc, "timeline.place", json!({ "item": matte, "track": "V2", "time": 254016000000_i64 }));
     run(&mut doc, "timeline.setTrack", json!({ "track": "V2", "name": "Overlay", "locked": false }));
     run(&mut doc, "timeline.setTrack", json!({ "track": "A2", "muted": true, "name": "Spare" }));
     let bars = clips(&doc, "video", 0)[0]["clip"].clone();
     run(&mut doc, "timeline.razor", json!({ "track": "V1", "time": 2 * SECOND }));
     let first = clips(&doc, "video", 0)[0]["clip"].clone();
     assert_eq!(first, bars);
-    run(&mut doc, "timeline.trim", json!({ "clip": first, "edge": "out", "delta": { "frames": -6 } }));
+    run(&mut doc, "timeline.trim", json!({ "clip": first, "edge": "out", "delta": -6 * FRAME }));
     run(&mut doc, "clip.rename", json!({ "clip": first, "name": "Opening 中文 ✓" }));
     let overlay = clips(&doc, "video", 1)[0]["clip"].clone();
     run(&mut doc, "clip.speedDuration", json!({ "clips": [overlay], "speed": 0.5 }));
@@ -141,7 +141,7 @@ fn tracks_and_clips_survive_save_and_reopen() {
 #[test]
 fn markers_and_in_out_survive_save_and_reopen() {
     let mut doc = project();
-    run(&mut doc, "marker.add", json!({ "time": SECOND, "name": "Beat", "comment": "drop 中文", "color": "forest", "duration": { "frames": 12 } }));
+    run(&mut doc, "marker.add", json!({ "time": SECOND, "name": "Beat", "comment": "drop 中文", "color": "forest", "duration": 12 * FRAME }));
     run(&mut doc, "marker.add", json!({ "time": 3 * SECOND, "name": "End" }));
     run(&mut doc, "marker.markIn", json!({ "time": 12 * FRAME }));
     run(&mut doc, "marker.markOut", json!({ "time": 3 * SECOND }));
@@ -172,9 +172,9 @@ fn transitions_survive_save_and_reopen() {
     let mut doc = project();
     run(&mut doc, "timeline.razor", json!({ "track": "V1", "time": 2 * SECOND }));
     let first = clips(&doc, "video", 0)[0]["clip"].clone();
-    run(&mut doc, "sequence.applyVideoTransition", json!({ "clip": first, "edge": "out", "effect": "crossDissolve", "duration": { "frames": 12 } }));
+    run(&mut doc, "sequence.applyVideoTransition", json!({ "clip": first, "edge": "out", "effect": "crossDissolve", "duration": 12 * FRAME }));
     let audio = clips(&doc, "audio", 0)[0]["clip"].clone();
-    run(&mut doc, "sequence.applyAudioTransition", json!({ "clip": audio, "effect": "constantPower", "duration": { "frames": 12 } }));
+    run(&mut doc, "sequence.applyAudioTransition", json!({ "clip": audio, "effect": "constantPower", "duration": 12 * FRAME }));
     let cut = sequence(&doc);
     assert_eq!(cut["video"][0]["transitions"].as_array().unwrap().len(), 1, "{cut}");
     assert_eq!(cut["audio"][0]["transitions"].as_array().unwrap().len(), 1, "{cut}");
@@ -187,7 +187,7 @@ fn titles_survive_save_and_reopen() {
     let title = run(
         &mut doc,
         "graphics.newText",
-        json!({ "text": "Kition 中文 ✓", "time": 0, "duration": { "seconds": 3 }, "track": 1, "fontSize": 12, "position": [6, 20] }),
+        json!({ "text": "Kition 中文 ✓", "time": 0, "duration": 762048000000_i64, "track": 1, "fontSize": 12, "position": [6, 20] }),
     );
     let clip = title["clip"].clone();
     run(&mut doc, "graphics.set", json!({ "clip": clip, "layer": 0, "props": { "fillColor": {"rgb": "#FFCC00"}, "scale": 0.8, "rotation": 5 } }));

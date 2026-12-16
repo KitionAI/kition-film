@@ -1,13 +1,13 @@
-import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
+import { test, expect, clips, editState, TICKS, ticks } from './fixtures.mjs'
 
 for (const command of ['clip.replaceFromBin', 'clip.replaceFromSource', 'clip.replaceFromSourceMatchFrame']) {
   test(`F67 ${command} replaces both linked picture and sound with the subclip's nonzero source range`, async ({ film }) => {
     await film.open()
     await film.command('file.newProject', { name: 'Replace linked media' })
     await film.command('sequence.new', { name: 'Linked replacement', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-    const { item: old } = await film.command('item.newBarsAndTone', { duration: { seconds: 0.5 } })
-    await film.command('timeline.place', { item: old, time: { seconds: 0 } })
-    const { item: parent } = await film.command('item.newBarsAndTone', { duration: { seconds: 2 } })
+    const { item: old } = await film.command('item.newBarsAndTone', { duration: ticks(0.5) })
+    await film.command('timeline.place', { item: old, time: ticks(0) })
+    const { item: parent } = await film.command('item.newBarsAndTone', { duration: ticks(2) })
     const { item } = await film.command('clip.makeSubclip', { id: parent, startFrame: 12, endFrame: 36 })
     await film.command('source.open', { id: item })
     await film.command('playhead.set', { frame: 0 })

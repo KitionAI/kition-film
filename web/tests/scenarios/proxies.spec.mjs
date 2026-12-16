@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { test, expect, editState, lendMedia } from './fixtures.mjs'
+import { test, expect, editState, lendMedia, ticks } from './fixtures.mjs'
 
 test('F52 attached proxy changes the monitor, full-resolution export stays original, and invalid proxy attachment is atomic', async ({ film, page }, testInfo) => {
   const ffmpeg = process.env.KITION_FILM_FFMPEG ?? 'ffmpeg'
@@ -16,7 +16,7 @@ test('F52 attached proxy changes the monitor, full-resolution export stays origi
   const imported = await film.command('file.import', { paths: ['../clips/original.mp4'] })
   expect(imported.errors).toEqual([])
   const item = imported.items[0]
-  await film.command('timeline.place', { item, time: { seconds: 0 } })
+  await film.command('timeline.place', { item, time: ticks(0) })
   await film.command('playhead.set', { frame: 3 })
   const before = editState(await film.sequence())
   const center = () => film.kit.locator('[data-testid="film-program"] canvas').first().evaluate(canvas => {

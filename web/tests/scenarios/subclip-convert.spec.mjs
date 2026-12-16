@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { test, expect, lendMedia, clips, editState, TICKS } from './fixtures.mjs'
+import { test, expect, lendMedia, clips, editState, TICKS, ticks } from './fixtures.mjs'
 
 test('F64 converting a subclip to a master preserves its source range after deleting the former parent, history and reopen', async ({ film, page }, testInfo) => {
   const source = testInfo.outputPath('source.mp4')
@@ -13,7 +13,7 @@ test('F64 converting a subclip to a master preserves its source range after dele
   await film.command('sequence.new', { name: 'Excerpt', width: 64, height: 36, fps: 24, video: 1, audio: 0 })
   const { items: [parent] } = await film.command('file.import', { paths: ['../media/subclip-master.mp4'] })
   const { item } = await film.command('clip.makeSubclip', { id: parent, startFrame: 6, endFrame: 18 })
-  await film.command('timeline.place', { item, time: { seconds: 0 } })
+  await film.command('timeline.place', { item, time: ticks(0) })
   const timeline = editState(await film.sequence()), history = await film.history()
   expect(clips(timeline).map(clip => [clip.item, clip.sourceIn, clip.duration])).toEqual([[item, TICKS / 4, TICKS / 2]])
   await film.command('clip.editSubclip', { id: item, convertToMaster: true })

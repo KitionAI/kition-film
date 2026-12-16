@@ -33,7 +33,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && include_str!("../../../../crates/engine/engine/src/commands.rs")
             .bytes()
             .fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3))
-            == 0x2b9015a9879bb812
+            == 0x19fe9f2dcb20edc0
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -166,7 +166,7 @@ fn fixture() -> (FilmDocument, u64, u64, Vec<u64>) {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
     doc.execute("sequence.linkedSelection", json!({"on":false})).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let media = doc.execute("item.newOfflineFile", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
+    let media = doc.execute("item.newOfflineFile", json!({"duration":508032000000_i64})).unwrap()["item"].as_u64().unwrap();
     let clips = doc.execute("timeline.place", json!({"item":media,"time":0,"track":"V1","audioTrack":"A1"})).unwrap()["clips"]
         .as_array()
         .unwrap()
@@ -297,7 +297,7 @@ fn effect_value_paths_compare_index_defaults_animation_mask_and_time_precedence(
                         json!({}),
                         json!({"time":0,"frame":10}),
                         json!({"frame":10}),
-                        json!({"time":{"seconds": 0.5}}),
+                        json!({"time":127008000000_i64}),
                         json!({"timecode":"00:00:00:10"}),
                     ] {
                         for (media_time, merge) in [None, Some(0)]

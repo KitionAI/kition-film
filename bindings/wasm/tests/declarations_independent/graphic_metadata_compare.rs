@@ -20,8 +20,8 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/graphic_templates.rs")) == 0xa259671a09c43c4e
-        && hash(include_str!("../../../../crates/engine/engine/src/graphics.rs")) == 0xdf878d0724d52818
+        && hash(include_str!("../../../../crates/engine/engine/src/graphic_templates.rs")) == 0x9583cdeee86e565a
+        && hash(include_str!("../../../../crates/engine/engine/src/graphics.rs")) == 0xc56368b5096e678d
 }
 pub fn more(path: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-selection-state", "coarse-source-profile", "whole-graphic-target", "graphic-layer-profile"];
@@ -44,7 +44,7 @@ fn graphic_metadata_compares_partial_assignments_duration_spellings_template_con
             }
             if shared {
                 let item = doc.execute("graphics.upgradeToSourceGraphic", json!({"clip":target})).unwrap()["item"].clone();
-                doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 10},"duration":254_016_000_000i64})).unwrap();
+                doc.execute("timeline.place", json!({"item":item,"track":"V1","time":2540160000000_i64,"duration":254_016_000_000i64})).unwrap();
             }
             let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
             for selected in [vec![], vec![target]] {

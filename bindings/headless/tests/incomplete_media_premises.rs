@@ -59,7 +59,7 @@ async fn missing_item_fixture_is_readable_and_keeps_the_missing_reference() {
 #[tokio::test(flavor = "multi_thread")]
 async fn relinking_a_missing_source_clears_and_receipts_its_missing_id() {
     let f = Fixture::from_bytes(include_bytes!("../../../conformance/check-missing-item.kfilm"), Default::default());
-    let made = f.colleague(&[("item.newColorMatte", json!({"duration": {"seconds": 2}}))]);
+    let made = f.colleague(&[("item.newColorMatte", json!({"duration": 508032000000_i64}))]);
     let source = item_id(made[0]["item"].as_u64().unwrap());
     let (sequence, _) = f.inspect().await;
     let clip = clip_id(v1(&sequence)[0]);
@@ -186,7 +186,7 @@ async fn automation_on_tracks_and_intervals_is_refused_for_an_agent() {
             .collect::<Vec<_>>();
         f.colleague(&[("edit.delete", json!({"clips": clear}))]);
         if case == "between markers" {
-            f.colleague(&[("marker.add", json!({"time": {"seconds": 10}})), ("marker.add", json!({"time": {"seconds": 20}}))]);
+            f.colleague(&[("marker.add", json!({"time": 2540160000000_i64})), ("marker.add", json!({"time": 5080320000000_i64}))]);
         }
         let (sequence, basis) = f.inspect().await;
         let item = sequence["video"][0]["items"][1]["item"].as_u64().unwrap();
@@ -196,7 +196,10 @@ async fn automation_on_tracks_and_intervals_is_refused_for_an_agent() {
             "between markers" => 15.0,
             _ => 10.0,
         };
-        f.colleague(&[("timeline.place", json!({"item": item, "track": track, "time": {"seconds": seconds}}))]);
+        f.colleague(&[(
+            "timeline.place",
+            json!({"item": item, "track": track, "time": kition_kit::kdm::tick::Tick::from_seconds(seconds).unwrap().ticks()}),
+        )]);
         let mut params = json!({"items": [item, item], "method": "overwrite", "videoTransition": false, "audioTransition": false});
         if case == "between markers" {
             params["placement"] = json!("unnumberedMarkers");
@@ -220,12 +223,12 @@ async fn automation_on_tracks_and_intervals_is_refused_for_an_agent() {
 async fn automation_at_markers_beside_captions_is_refused_for_an_agent() {
     for sync in [true, false] {
         let f = Fixture::new(2);
-        let made = f.colleague(&[("caption.newTrack", json!({"name": "Captions"})), ("marker.add", json!({"time": {"seconds": 10}}))]);
+        let made = f.colleague(&[("caption.newTrack", json!({"name": "Captions"})), ("marker.add", json!({"time": 2540160000000_i64}))]);
         let track = made[0]["track"].as_u64().unwrap();
         f.colleague(&[("caption.setTrack", json!({"track": track, "syncLock": sync}))]);
         let (sequence, basis) = f.inspect().await;
         let item = sequence["video"][0]["items"][0]["item"].as_u64().unwrap();
-        f.colleague(&[("caption.add", json!({"track": track, "time": {"seconds": 15}, "duration": {"seconds": 1}, "text": "Theirs"}))]);
+        f.colleague(&[("caption.add", json!({"track": track, "time": 3810240000000_i64, "duration": 254016000000_i64, "text": "Theirs"}))]);
         refused_for_an_agent(
             &f,
             json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": {"items": [item], "method": "insert", "placement": "unnumberedMarkers"}}]}),
@@ -242,7 +245,7 @@ async fn automation_at_a_time_is_refused_for_an_agent() {
     let f = Fixture::new(12);
     let (sequence, basis) = f.inspect().await;
     let item = sequence["video"][0]["items"][0]["item"].as_u64().unwrap();
-    f.colleague(&[("timeline.place", json!({"item": item, "track": "V1", "time": {"seconds": 10}}))]);
+    f.colleague(&[("timeline.place", json!({"item": item, "track": "V1", "time": 2540160000000_i64}))]);
     refused_for_an_agent(
         &f,
         json!({"basis": basis, "steps": [{"command": "clip.automateToSequence", "params": {"items": [item], "method": "overwrite"}}]}),

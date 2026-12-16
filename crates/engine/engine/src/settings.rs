@@ -473,8 +473,7 @@ impl DefaultDuration {
 
     /// Reads a stored or given value; `None` when it is not a whole number of ticks.
     pub fn from_value(v: &Value) -> Option<Self> {
-        v.as_i64()?;
-        Tick::from_sequence_param(v).ok().map(DefaultDuration)
+        crate::commands::tick_of(v).ok().map(DefaultDuration)
     }
 
     pub fn to_value(self) -> Value {

@@ -166,9 +166,9 @@ fn act(root: &Path) -> Vec<String> {
 
     // A short movie in the workspace, made by the kit (for proxies and ingest), and a project.
     let mut maker = FilmDocument::create("maker.kfilm", 64, 36).unwrap();
-    let matte = maker.execute("item.newColorMatte", json!({ "color": {"rgb": "#3060C0"}, "duration": { "seconds": 1.0 } })).unwrap();
-    maker.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
-    let range = json!({ "timeSpan": "custom", "start": { "seconds": 0.0 }, "end": { "seconds": 0.5 }, "wait": true });
+    let matte = maker.execute("item.newColorMatte", json!({ "color": {"rgb": "#3060C0"}, "duration": 254016000000_i64 })).unwrap();
+    maker.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": 0 })).unwrap();
+    let range = json!({ "timeSpan": "custom", "start": 0, "end": 127008000000_i64, "wait": true });
     let mut movie = json!({ "path": workspace.join("clip.mov"), "format": "mov", "codec": "prores" });
     movie.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());
     let made = maker.execute("file.export", movie).unwrap();
@@ -280,8 +280,8 @@ fn act(root: &Path) -> Vec<String> {
 
     // An export's image overlay names a picture outside the workspace: it is not burned in.
     let mut exporter = FilmDocument::create("overlay.kfilm", 64, 36).unwrap();
-    let matte = exporter.execute("item.newColorMatte", json!({ "color": {"rgb": "#000000"}, "duration": { "seconds": 1.0 } })).unwrap();
-    exporter.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
+    let matte = exporter.execute("item.newColorMatte", json!({ "color": {"rgb": "#000000"}, "duration": 254016000000_i64 })).unwrap();
+    exporter.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": 0 })).unwrap();
     let overlay = json!({ "enabled": true, "path": at("overlay.bmp"), "relativeWidth": 1.0, "opacity": 1.0 });
     let mut export = json!({ "path": "overlay.png", "format": "png", "settings": { "effects": { "imageOverlay": overlay } } });
     export.as_object_mut().unwrap().extend(range.as_object().unwrap().clone());

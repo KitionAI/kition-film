@@ -562,7 +562,7 @@ fn template_thumbnail(s: &mut Session, p: &Value) -> Result<Value> {
 // Responsive design
 // ------------------------------------------------------------------------------------------------
 
-/// Duration parameter `key`: ticks or `{"seconds": x}`, at least 0.
+/// Duration parameter `key`: ticks, at least 0.
 fn dur_p(_: &Session, p: &Value, key: &str) -> Option<Tick> {
     crate::commands::tick_p(p, key).map(|t| t.max(Tick::ZERO))
 }
@@ -611,7 +611,7 @@ fn set_responsive_time(s: &mut Session, p: &Value) -> Result<Value> {
     let clip = target_clip(s, p).ok_or_else(|| bad("graphics.setResponsiveTime", "no graphic clip"))?;
     let (intro, outro) = (dur_p(s, p, "intro"), dur_p(s, p, "outro"));
     if intro.is_none() && outro.is_none() {
-        return Err(bad("graphics.setResponsiveTime", "need `intro` or `outro`, ticks or {\"seconds\": x}"));
+        return Err(bad("graphics.setResponsiveTime", "need `intro` or `outro`, ticks"));
     }
     let m = edit_meta(s, clip, "Responsive Design - Time", |m, it| {
         if !m.has_responsive_time() {

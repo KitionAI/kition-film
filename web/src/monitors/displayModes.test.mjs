@@ -54,11 +54,11 @@ test("checked: the waveform modes read the Source's view and Comparison the Prog
   assert.equal(monitorViewChecked(red, 'view.display.multicam', 'program'), undefined)
 })
 
-test('view.compare.setReference: its time in ticks, else its seconds, else the program playhead', () => {
+test('view.compare.setReference: its time in ticks (a time in seconds is refused), else the program playhead', () => {
   const at = (params) => monitorViewCommand(DEFAULT_VIEWS, 'view.compare.setReference', params, 'source', 3 * TPS)
   assert.deepEqual(at({ time: 2 * TPS }).result, { reference: 2 * TPS })
   assert.equal(at({ time: 2 * TPS }).views.program.compareRef, 2 * TPS)
-  assert.equal(at({ time: { seconds: 1.5 } }).views.program.compareRef, 1.5 * TPS)
+  assert.throws(() => at({ time: { seconds: 1.5 } }), /ticks/)
   assert.deepEqual(at({}).result, { reference: 3 * TPS })
   // It sets the reference only: the display mode stays.
   assert.equal(at({}).views.program.display, 'composite')

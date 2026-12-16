@@ -210,7 +210,7 @@ pub fn complete(id: &str, schema: &mut Value) {
     let spellings = |prefix: &str| -> [(String, Option<Kind>, &'static str); 3] {
         let name = |unit: &str| if prefix.is_empty() { unit.to_ascii_lowercase() } else { format!("{prefix}{unit}") };
         [
-            (kition_film_engine::commands::time_key(prefix), None, "ticks or {\"seconds\": x}"),
+            (kition_film_engine::commands::time_key(prefix), None, "ticks"),
             (name("Frame"), Some(Kind::Integer), "as a frame of the sequence"),
             (name("Timecode"), Some(Kind::String), "as a timecode"),
         ]

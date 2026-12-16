@@ -15,7 +15,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x19fe9f2dcb20edc0
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0x528c531af93c4c37
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
 }
@@ -70,7 +70,7 @@ fn expected(project: &kition_film_engine::project::Project, seq: u64, command: &
 fn frame_lookups_compare_source_routes_explicit_selection_empty_tracks_order_and_following_modes() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let source = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
+    let source = doc.execute("item.newBarsAndTone", json!({"duration":508032000000_i64})).unwrap()["item"].as_u64().unwrap();
     let nested = doc.execute("sequence.new", json!({"name":"Nested","fromItem":source})).unwrap()["sequence"].as_u64().unwrap();
     doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap();
     doc.execute("sequence.open", json!({"id":seq})).unwrap();

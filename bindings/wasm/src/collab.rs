@@ -371,14 +371,14 @@ mod tests {
     /// A 64 x 36 project with a four-second red colour matte on V1 at 0s: no media files needed.
     fn fixture() -> Vec<u8> {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": {"seconds": 4.0}})).unwrap();
-        doc.execute("timeline.place", json!({"item": matte["item"], "track": "V1", "time": {"seconds": 0.0}})).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": 1016064000000_i64})).unwrap();
+        doc.execute("timeline.place", json!({"item": matte["item"], "track": "V1", "time": 0})).unwrap();
         doc.save(None).unwrap()
     }
 
     fn extra_edit(doc: &mut FilmDocument) {
-        let matte = doc.execute("item.newColorMatte", json!({"color": {"rgb": "#0000FF"}, "duration": {"seconds": 2.0}})).unwrap();
-        doc.execute("timeline.place", json!({"item": matte["item"], "track": "V1", "time": {"seconds": 4.0}})).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({"color": {"rgb": "#0000FF"}, "duration": 508032000000_i64})).unwrap();
+        doc.execute("timeline.place", json!({"item": matte["item"], "track": "V1", "time": 1016064000000_i64})).unwrap();
     }
 
     /// A `.kfilm` holds its replica: the project opens with it.
@@ -442,7 +442,7 @@ mod tests {
         // the time in ticks, which Kition reads from the agent's seconds).
         let tone = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": 3 * 254_016_000_000_i64 }), &agent).unwrap();
         let tone_item: u64 = tone["id"].as_str().and_then(|id| id.strip_prefix("item:")).and_then(|n| n.parse().ok()).unwrap();
-        doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 2.0 } }), &person).unwrap();
+        doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": 508032000000_i64 }), &person).unwrap();
         doc.execute_as("edit.undo", json!({}), &person).unwrap();
         doc.execute_as("edit.undo", json!({}), &agent).unwrap();
         let after = root_ids(&doc);
@@ -585,7 +585,7 @@ mod tests {
         assert!(error.contains("unknown command"), "{error}");
         assert_eq!(doc.session.state_hash().unwrap(), before, "a refused call changes nothing");
         // A person runs the same editor command.
-        doc.execute("item.newOfflineFile", json!({ "name": "Tone", "video": false, "audio": true, "duration": { "seconds": 3 } })).unwrap();
+        doc.execute("item.newOfflineFile", json!({ "name": "Tone", "video": false, "audio": true, "duration": 762048000000_i64 })).unwrap();
         // A shared command runs for the agent in the editor's form.
         doc.execute_as("effect.list", json!({}), &agent).unwrap();
     }

@@ -1,19 +1,19 @@
-import { test, expect, editState } from './fixtures.mjs'
+import { test, expect, editState, ticks } from './fixtures.mjs'
 
 test('F74 failed Automate to Sequence restores content and the full history when its insert gap reached the history limit', async ({ film }) => {
   await film.open()
   await film.command('file.newProject', { name: 'Atomic automatic placement' })
   await film.command('sequence.new', { name: 'Before', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-  const { item } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: { seconds: 0.5 } })
-  await film.command('timeline.place', { item, time: { seconds: 0 } })
+  const { item } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: ticks(0.5) })
+  await film.command('timeline.place', { item, time: ticks(0) })
   const renamed = await film.commands(Array.from({ length: 205 }, (_, i) => ({ command: 'clip.rename', params: { id: item, name: `Take ${i}` } })))
   expect(renamed).toHaveLength(205)
   const before = editState(await film.sequence()), history = await film.history()
-  const error = await film.attempt('clip.automateToSequence', { items: [item], ignoreVideo: true, overlap: { frames: 0 } })
+  const error = await film.attempt('clip.automateToSequence', { items: [item], ignoreVideo: true, overlap: 0 })
   expect(error).toContain('no destination track')
   expect(editState(await film.sequence())).toEqual(before)
   expect(await film.history()).toEqual(history)
-  await film.command('clip.automateToSequence', { items: [item], ignoreVideo: false, overlap: { frames: 0 }, videoTransition: false, audioTransition: false })
+  await film.command('clip.automateToSequence', { items: [item], ignoreVideo: false, overlap: 0, videoTransition: false, audioTransition: false })
   expect(editState(await film.sequence())).not.toEqual(before)
   await film.undo()
   await expect.poll(async () => editState(await film.sequence())).toEqual(before)

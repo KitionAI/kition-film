@@ -203,20 +203,17 @@ pub(crate) fn place_sound(s: &mut Session, snd: &Sound, label: &str) -> Result<V
     Ok(out)
 }
 
-/// A time in a JSON object: `time` (ticks or `{"seconds": x}`) or `frame`.
+/// A time in a JSON object: `time` (ticks) or `frame`.
 fn when(s: &Session, v: &Value) -> Option<Tick> {
     crate::commands::time_p(s, v, "")
 }
 
-/// A duration in a JSON object: `key`, ticks, `{"seconds": x}` or `{"frames": n}` (frames of the
-/// open sequence), at least 0; a value that is not a time is refused naming `what`.
-fn span_p(s: &Session, v: &Value, key: &str, what: &str, cmd: &str) -> Result<Option<Tick>> {
-    let rate = s.active_sequence().map(|sequence| sequence.settings.frame_rate);
+/// A duration in a JSON object: `key`, ticks, at least 0; a value that is not a time is refused
+/// naming `what`.
+fn span_p(v: &Value, key: &str, what: &str, cmd: &str) -> Result<Option<Tick>> {
     match v.get(key).filter(|t| !t.is_null()) {
         None => Ok(None),
-        Some(t) => Tick::from_param_at(t, rate)
-            .map(|t| Some(t.max(Tick::ZERO)))
-            .map_err(|why| bad(cmd, format!("`{what}` is a time, ticks, {{\"seconds\": x}} or {{\"frames\": n}}, got {t}: {why}"))),
+        Some(t) => crate::commands::tick_of(t).map(|t| Some(t.max(Tick::ZERO))).map_err(|why| bad(cmd, format!("`{what}`: {why}"))),
     }
 }
 
@@ -238,15 +235,15 @@ fn place_many(s: &mut Session, p: &Value) -> Result<Value> {
     let mut sounds = Vec::with_capacity(list.len());
     for (k, v) in list.iter().enumerate() {
         let item = item_p(v, "item").ok_or_else(|| bad(CMD, format!("items[{k}]: need `item`")))?;
-        let at = when(s, v).ok_or_else(|| bad(CMD, format!("items[{k}]: need `time` (ticks or {{\"seconds\": x}}) or `frame`")))?;
+        let at = when(s, v).ok_or_else(|| bad(CMD, format!("items[{k}]: need `time` (ticks) or `frame`")))?;
         let gain = f64_p(v, "gain").unwrap_or(0.0);
         if !gain.is_finite() {
             return Err(bad(CMD, format!("items[{k}]: `gain` must be a number")));
         }
         let mut snd = Sound::new(item, at, gain, v.get("alignPeak").and_then(Value::as_bool).unwrap_or(false));
-        snd.fade_in = span_p(s, v, "fadeIn", &format!("items[{k}].fadeIn"), CMD)?.unwrap_or_default();
-        snd.fade_out = span_p(s, v, "fadeOut", &format!("items[{k}].fadeOut"), CMD)?.unwrap_or_default();
-        snd.length = span_p(s, v, "duration", &format!("items[{k}].duration"), CMD)?;
+        snd.fade_in = span_p(v, "fadeIn", &format!("items[{k}].fadeIn"), CMD)?.unwrap_or_default();
+        snd.fade_out = span_p(v, "fadeOut", &format!("items[{k}].fadeOut"), CMD)?.unwrap_or_default();
+        snd.length = span_p(v, "duration", &format!("items[{k}].duration"), CMD)?;
         sounds.push(snd);
     }
     let placed = crate::graphic_templates::grouped_edit(s, "Place Sounds", |s| {
@@ -268,7 +265,7 @@ const MIN_HIT_SPACING: f64 = 3.0;
 fn phrase(s: &mut Session, p: &Value) -> Result<Value> {
     const CMD: &str = "sound.phrase";
     let preset = crate::commands::str_p(p, "preset").ok_or_else(|| bad(CMD, "need `preset`: closing, titleIn, sceneIn, click or hitRun"))?;
-    let at = when(s, p).ok_or_else(|| bad(CMD, "need `time` (ticks or {\"seconds\": x}) or `frame`: where the phrase lands"))?;
+    let at = when(s, p).ok_or_else(|| bad(CMD, "need `time` (ticks) or `frame`: where the phrase lands"))?;
     let items = p.get("items").cloned().unwrap_or(Value::Null);
     let item = |key: &str| item_p(&items, key);
     let need = |key: &str| item(key).ok_or_else(|| bad(CMD, format!("preset `{preset}` needs `items.{key}` (a sound item)")));
@@ -279,7 +276,7 @@ fn phrase(s: &mut Session, p: &Value) -> Result<Value> {
     let rate = s.sequence_rate();
     let frame = |f: f64| at + Tick::from_seconds_f64(f / rate.as_f64().max(1e-9));
     // a duration parameter as (fractional) frames of the sequence
-    let frames_of = |key: &str, default: f64| -> Result<f64> { Ok(span_p(s, p, key, key, CMD)?.map_or(default, |t| t.seconds() * rate.as_f64())) };
+    let frames_of = |key: &str, default: f64| -> Result<f64> { Ok(span_p(p, key, key, CMD)?.map_or(default, |t| t.seconds() * rate.as_f64())) };
     // (sound, at, linear volume, peak-aligned)
     let mut plan: Vec<(ItemId, Tick, f64, bool)> = Vec::new();
     let mut note = Value::Null;
@@ -558,8 +555,7 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
                 }
             }
             if let Some(fade) = d.get("fade").filter(|v| !v.is_null()) {
-                let fade = Tick::from_param_at(fade, s.active_sequence().map(|sequence| sequence.settings.frame_rate))
-                    .map_err(|e| bad(CMD, format!("`duck.fade`: {e}")))?;
+                let fade = crate::commands::tick_of(fade).map_err(|e| bad(CMD, format!("`duck.fade`: {e}")))?;
                 values["ducking.fade"] = json!(fade.0);
             }
             Some(values)

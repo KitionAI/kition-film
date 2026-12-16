@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
-import { test, expect, clips, editState } from './fixtures.mjs'
+import { test, expect, clips, editState, ticks } from './fixtures.mjs'
 
 // The generated tone is original media. Compare actual decoded samples, independently of
 // the engine's gain metadata: adding 6 dB multiplies RMS by 10 ** (6 / 20).
@@ -8,8 +8,8 @@ test('F36 Audio Gain preview cancels cleanly; committed +6 dB survives history/r
   await film.open()
   await film.command('file.newProject', { name: 'Original gain comparison' })
   await film.command('sequence.new', { name: 'Gain', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-  const { item } = await film.command('item.newBarsAndTone', { duration: { seconds: 0.5 } })
-  await film.command('timeline.place', { item, time: { seconds: 0 } })
+  const { item } = await film.command('item.newBarsAndTone', { duration: ticks(0.5) })
+  await film.command('timeline.place', { item, time: ticks(0) })
   const before = await film.sequence()
   const audio = clips(before, 'audio')[0].clip
   const exportRms = async (path, name) => {

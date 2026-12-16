@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
-import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
+import { test, expect, clips, editState, TICKS, ticks } from './fixtures.mjs'
 
 /** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
 const FRAME = 254_016_000_000 / 24
@@ -10,8 +10,8 @@ test('F25 Nest preserves two colored shots through history, reopen, and actual e
   await film.command('file.newProject', { name: 'Nested colors' })
   const { sequence: outer } = await film.command('sequence.new', { name: 'Outer', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
   for (const [seconds, color] of [[0, '#ff0000'], [0.25, '#0000ff']]) {
-    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: { seconds: 0.25 } })
-    await film.command('timeline.place', { item, time: { seconds }, track: 'V1' })
+    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: ticks(0.25) })
+    await film.command('timeline.place', { item, time: ticks(seconds), track: 'V1' })
   }
   const before = await film.sequence()
   await film.command('timeline.select', { clips: clips(before).map(clip => clip.clip) })
@@ -57,8 +57,8 @@ for (const operation of ['lift', 'extract']) {
     await film.open()
     await film.command('file.newProject', { name: 'Range editing' })
     await film.command('sequence.new', { name: 'Range', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-    const { item } = await film.command('item.newBarsAndTone', { duration: { seconds: 4 } })
-    await film.command('timeline.place', { item, time: { seconds: 0 } })
+    const { item } = await film.command('item.newBarsAndTone', { duration: ticks(4) })
+    await film.command('timeline.place', { item, time: ticks(0) })
     await film.command('marker.markIn', { time: TICKS, target: 'program' })
     await film.command('marker.markOut', { time: 2 * TICKS - TICKS / 24, target: 'program' })
     const before = await film.sequence()

@@ -3,6 +3,7 @@
 // `node --test` loads this module as it is.
 import { engineDefaults } from './clip.ts'
 import { TICKS_PER_SECOND } from '../film.ts'
+import { rateOf, tickOf } from '../monitors/model.ts'
 import type { DialogContext, DialogSpec, Draft, FieldRow, Params } from './registry.ts'
 import { columnLabel } from '../panels/projectColumns.ts'
 
@@ -250,18 +251,24 @@ const automate: DialogSpec = {
     }
     return { ...AUTOMATE, info: { sequence: ctx.film?.activeSequence != null ? (ctx.film.name ?? '') : null, fps } }
   },
-  // Whole frames, rounded, sent as `{ frames }` (the engine counts them at the sequence's rate).
-  toParams: (draft) => ({
+  // Whole frames, rounded, sent as ticks at the sequence's rate.
+  toParams: (draft, ctx) => ({
     ordering: String(draft.ordering ?? 'sort'),
     placement: String(draft.placement ?? 'sequentially'),
     method: String(draft.method ?? 'insert'),
-    overlap: { frames: whole(draft.overlapFrames, 0, 600, 30) },
-    still: { frames: whole(draft.stillFrames, 1, 100_000, 150) },
+    overlap: tickOf(automateRate(draft, ctx), whole(draft.overlapFrames, 0, 600, 30)),
+    still: tickOf(automateRate(draft, ctx), whole(draft.stillFrames, 1, 100_000, 150)),
     videoTransition: draft.videoTransition !== false,
     audioTransition: draft.audioTransition !== false,
     ignoreAudio: draft.ignoreAudio === true,
     ignoreVideo: draft.ignoreVideo === true,
   }),
+}
+
+/** The rate Automate to Sequence counts its frames in: the draft's sequence fps (else the open one's, else 24). */
+function automateRate(draft: Draft, ctx: DialogContext) {
+  const fps = Number((draft.info as { fps?: unknown } | null | undefined)?.fps)
+  return rateOf(fps > 0 ? fps : ctx.film?.fps || 24)
 }
 
 export const FIND_DIALOGS: readonly DialogSpec[] = [find, newSearchBin, automate]

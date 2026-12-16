@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
-import { test, expect, editState, TICKS } from './fixtures.mjs'
+import { test, expect, editState, TICKS, ticks } from './fixtures.mjs'
 
 for (const num of [30000, 60000]) {
   test(`F41 ${num}/1001 fps export retains the exact frame count, cut boundary, and audio duration`, async ({ film, page }, testInfo) => {
@@ -9,10 +9,10 @@ for (const num of [30000, 60000]) {
     await film.command('sequence.new', { name: 'NTSC export', width: 64, height: 36, fps: num / 1001, video: 2, audio: 1 })
     const frames = num / 1000
     const duration = TICKS * 1001 / 1000
-    const { item: tone } = await film.command('item.newBarsAndTone', { duration: { seconds: 2 } })
+    const { item: tone } = await film.command('item.newBarsAndTone', { duration: ticks(2) })
     await film.command('timeline.place', { item: tone, track: 'V1', time: 0, duration })
     for (const [time, color] of [[0, '#ff0000'], [duration / 2, '#0000ff']]) {
-      const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: { seconds: 2 } })
+      const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: ticks(2) })
       await film.command('timeline.place', { item, track: 'V2', time, duration: duration / 2 })
     }
     const before = await film.sequence()

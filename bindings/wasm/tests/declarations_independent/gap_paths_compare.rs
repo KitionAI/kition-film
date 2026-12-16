@@ -22,7 +22,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
         && hash(include_str!("../../../../crates/engine/edit/src/through.rs")) == 0xeb3152ba21c52f40
-        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0xfe4ba9a19e971f2a
+        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x6cadcf3402ee45f5
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -85,7 +85,7 @@ fn gaps_and_selection_follow_compare_target_sets_gap_directions_links_and_empty_
             doc.execute("sequence.settings", json!({"fps":30})).unwrap();
             let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
             if populated {
-                let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
+                let item = doc.execute("item.newBarsAndTone", json!({"duration":254016000000_i64})).unwrap()["item"].clone();
                 for (time, track, audio) in [(0, "V1", "A1"), (3 * SECOND, "V1", "A1"), (2 * SECOND, "V2", "A2"), (6 * SECOND, "V2", "A2")] {
                     doc.execute("timeline.place", json!({"item":item,"track":track,"audioTrack":audio,"time":time})).unwrap();
                 }

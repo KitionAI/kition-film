@@ -9,7 +9,7 @@
 //!             { "command": "timeline.place", "params": { "item": "$matte.item", "track": "V1" } }],
 //!   "save": "/abs/out/x.kfilm",
 //!   "renders": [{ "file": "/abs/out/thumb.png", "max": 640, "area": null,
-//!                 "steps": [{ "command": "playhead.set", "params": { "time": { "seconds": 1 } } }] }],
+//!                 "steps": [{ "command": "playhead.set", "params": { "time": 254016000000 } }] }],
 //!   "frames": { "dir": "/abs/frames", "seek": "playhead.set", "from": 0, "to": 3, "fps": 10, "max": 320 },
 //!   "inspect": "/abs/out/inspect.json" }
 //! ```
@@ -146,7 +146,8 @@ fn build(request: &Value) -> Result<Value, String> {
         let max = spec["max"].as_u64().unwrap_or(320) as u32;
         while from + f64::from(frames) / fps < to {
             let seconds = from + f64::from(frames) / fps;
-            doc.execute(seek, json!({ "time": { "seconds": seconds } })).map_err(|error| format!("{seek} {seconds}: {error}"))?;
+            doc.execute(seek, json!({ "time": kition_film_engine::time::Tick::from_seconds_f64(seconds).0 }))
+                .map_err(|error| format!("{seek} {seconds}: {error}"))?;
             render(&doc, max, None, &format!("{dir}/{frames:04}.png"))?;
             frames += 1;
         }

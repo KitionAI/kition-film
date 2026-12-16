@@ -57,7 +57,7 @@ async fn multicamera_creation_into_a_processed_bin_is_refused_for_an_agent() {
 fn normalization_stays_representable_by_the_project_model() {
     use kition_kit::KitDocument;
     let mut doc = kition_film_kit::FilmDocument::open(FILE, &project(1)).unwrap();
-    let tone = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 1}})).unwrap()["item"].clone();
+    let tone = doc.execute("item.newBarsAndTone", json!({"duration":254016000000_i64})).unwrap()["item"].clone();
     doc.execute("timeline.place", json!({"item":tone,"track":"A1","time":0})).unwrap();
     let normalized = doc.execute("sequence.normalizeMixTrack", json!({"peak":-3})).unwrap();
     assert!(normalized["masterVolume"].as_f64().unwrap() <= 15.0, "the schema's Mix fader maximum is +15 dB: {normalized}");
@@ -83,7 +83,7 @@ fn duplicated_sequences_have_independent_timeline_identities() {
 async fn mix_normalization_is_refused_for_an_agent() {
     for related in [true, false] {
         let f = Fixture::new(2);
-        let tone = f.colleague(&[("item.newBarsAndTone", json!({"duration":{"seconds": 2}}))])[0]["item"].as_u64().unwrap();
+        let tone = f.colleague(&[("item.newBarsAndTone", json!({"duration":508032000000_i64}))])[0]["item"].as_u64().unwrap();
         let clip = f.colleague(&[("timeline.place", json!({"item":tone,"track":"A1","time":0}))])[0]["clips"][0].as_u64().unwrap();
         let (seq, basis) = f.inspect().await;
         rewrite(&f.file(), |p| {

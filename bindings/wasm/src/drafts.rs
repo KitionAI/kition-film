@@ -196,7 +196,7 @@ mod tests {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         let base = doc.version().unwrap();
         let mut draft = FilmDocument::open_with_replica("Edit.kfilm", &[], &doc.snapshot().unwrap(), &doc.blobs().unwrap()).unwrap();
-        draft.execute("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 2.0 } })).unwrap();
+        draft.execute("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": 508032000000_i64 })).unwrap();
         let changes = draft.export_changes(&base).unwrap();
         doc.execute("timeline.setTrack", json!({ "track": "V1", "name": "Meanwhile" })).unwrap();
         let before = items(&doc);
@@ -229,7 +229,7 @@ mod tests {
         doc.version().unwrap();
         let checkpoint = doc.snapshot().unwrap();
         let before = items(&doc);
-        doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": { "seconds": 2.0 } })).unwrap();
+        doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": 508032000000_i64 })).unwrap();
         assert_eq!(items(&doc), before + 1);
         let damage = doc.restore_state(&checkpoint, &person()).unwrap();
         assert_ne!(damage, Damage::None);
@@ -308,7 +308,7 @@ mod tests {
         let before = items(&doc);
         let origin = json!({ "kind": "person", "principal": "person:local" });
         doc.model_batch(
-            &json!({ "origin": origin, "ops": [{ "op": "command", "id": "item.newColorMatte", "params": { "color": {"rgb": "#0000FF"}, "duration": { "seconds": 2 } } }] }),
+            &json!({ "origin": origin, "ops": [{ "op": "command", "id": "item.newColorMatte", "params": { "color": {"rgb": "#0000FF"}, "duration": 508032000000_i64 } }] }),
         )
         .unwrap();
         assert_eq!(items(&doc), before + 1, "the batch's command ran on the project");
@@ -339,7 +339,7 @@ mod tests {
     #[test]
     fn two_sessions_that_open_one_file_save_the_same_bytes() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
-        doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 1.0 } })).unwrap();
+        doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": 254016000000_i64 })).unwrap();
         let bytes = doc.save(None).unwrap();
         let (snapshot, blobs) = (doc.snapshot().unwrap(), doc.blobs().unwrap());
         let mut one = FilmDocument::open_with_replica("Edit.kfilm", &bytes, &snapshot, &blobs).unwrap();
@@ -401,8 +401,13 @@ mod tests {
             doc.execute_as("timeline.place", json!({ "item": matte["id"], "track": format!("track:{v1}"), "start": start }), origin).unwrap();
             return;
         }
-        let matte = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 1.0 } }), origin).unwrap();
-        doc.execute_as("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": seconds } }), origin).unwrap();
+        let matte = doc.execute_as("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": 254016000000_i64 }), origin).unwrap();
+        doc.execute_as(
+            "timeline.place",
+            json!({ "item": matte["item"], "track": "V1", "time": kition_media_time::Tick::from_seconds_f64(seconds).0 }),
+            origin,
+        )
+        .unwrap();
     }
 
     /// KitModel M12a: an agent's draft, merged with the agent's origin as the editor merges it
@@ -564,7 +569,7 @@ mod tests {
     fn a_reply_shows_the_ids_the_full_read_gives_and_one_naming_none_is_unchanged() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         for _ in 0..100 {
-            doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": { "seconds": 1.0 } })).unwrap();
+            doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": 254016000000_i64 })).unwrap();
         }
         let state = doc.replicated_state().unwrap();
         let objects: Vec<String> = state["objects"].as_object().unwrap().keys().filter(|id| is_object_id(id)).cloned().collect();

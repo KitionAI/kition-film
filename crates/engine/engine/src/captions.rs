@@ -222,7 +222,7 @@ fn escape(t: &str) -> String {
 fn karaoke_words(p: &Value) -> Result<Option<(String, Tick, Tick)>> {
     const CMD: &str = "caption.add";
     let Some(list) = p.get("words") else { return Ok(None) };
-    let list = list.as_array().ok_or_else(|| bad(CMD, "`words` is a list of {text, start, end} (times: ticks or {\"seconds\": x})"))?;
+    let list = list.as_array().ok_or_else(|| bad(CMD, "`words` is a list of {text, start, end} (times: ticks)"))?;
     if list.is_empty() {
         return Err(bad(CMD, "`words` is empty"));
     }
@@ -232,21 +232,12 @@ fn karaoke_words(p: &Value) -> Result<Option<(String, Tick, Tick)>> {
     let mut words = Vec::with_capacity(list.len());
     for (k, w) in list.iter().enumerate() {
         let text = str_p(w, "text").ok_or_else(|| bad(CMD, format!("words[{k}]: need `text`")))?;
-        let time = |key: &str| w.get(key).and_then(|t| Tick::from_sequence_param(t).ok());
+        let time = |key: &str| w.get(key).and_then(|t| crate::commands::tick_of(t).ok());
         let a = time("start").filter(|t| *t >= Tick::ZERO).ok_or_else(|| {
-            bad(
-                CMD,
-                format!("words[{k}]: need `start`, a time at least 0 (ticks or {{\"seconds\": x}}), got {}", w.get("start").unwrap_or(&Value::Null)),
-            )
+            bad(CMD, format!("words[{k}]: need `start`, a time at least 0 (ticks), got {}", w.get("start").unwrap_or(&Value::Null)))
         })?;
         let b = time("end").filter(|t| *t >= a).ok_or_else(|| {
-            bad(
-                CMD,
-                format!(
-                    "words[{k}]: need `end`, a time at least `start` (ticks or {{\"seconds\": x}}), got {}",
-                    w.get("end").unwrap_or(&Value::Null)
-                ),
-            )
+            bad(CMD, format!("words[{k}]: need `end`, a time at least `start` (ticks), got {}", w.get("end").unwrap_or(&Value::Null)))
         })?;
         words.push((text.replace(['\n', '\r'], " "), a, b));
     }
@@ -543,13 +534,13 @@ pub fn commands() -> Vec<CommandSpec> {
         spec("caption.trim", "Trim Caption", &[], None, r#"{"caption":id,"edge":"in|out","delta":ticks}"#, has_captions, |s, p| {
             let id = one_caption(s, p, "caption.trim")?;
             let edge = if str_p(p, "edge") == Some("in") { Edge::In } else { Edge::Out };
-            let d = delta_p(p).ok_or_else(|| bad("caption.trim", "need `delta`, ticks or {\"seconds\": x}"))?;
+            let d = delta_p(p).ok_or_else(|| bad("caption.trim", "need `delta`, ticks"))?;
             let applied = s.edit_sequence("Trim Caption", |q, ctx, _| Ok(edit::captions::trim_caption(q, id, edge, d, ctx)?))?;
             Ok(json!({"applied": applied.0}))
         }),
         spec("caption.move", "Move Captions", &[], None, r#"{"captions":[id]?,"delta":ticks}"#, has_captions, |s, p| {
             let ids = caption_ids(s, p);
-            let d = delta_p(p).ok_or_else(|| bad("caption.move", "need `delta`, ticks or {\"seconds\": x}"))?;
+            let d = delta_p(p).ok_or_else(|| bad("caption.move", "need `delta`, ticks"))?;
             let applied = s.edit_sequence("Move Captions", |q, _, _| Ok(edit::captions::move_captions(q, &ids, d)?))?;
             Ok(json!({"applied": applied.0}))
         }),

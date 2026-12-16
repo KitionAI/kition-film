@@ -9,11 +9,11 @@ use serde_json::json;
 fn fixture() -> (Fixture, u64, u64, u64) {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
     let graphic =
-        doc.execute("graphics.newText", json!({"text":"Title","newClip":true,"track":0,"time":0,"duration":{"seconds": 1}})).unwrap()["clip"]
+        doc.execute("graphics.newText", json!({"text":"Title","newClip":true,"track":0,"time":0,"duration":254016000000_i64})).unwrap()["clip"]
             .as_u64()
             .unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
-    let next = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 10}})).unwrap()["clips"][0].as_u64().unwrap();
+    let item = doc.execute("item.newColorMatte", json!({"duration":254016000000_i64})).unwrap()["item"].as_u64().unwrap();
+    let next = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":2540160000000_i64})).unwrap()["clips"][0].as_u64().unwrap();
     (Fixture::from_bytes(&doc.save(None).unwrap(), Default::default()), graphic, next, item)
 }
 
@@ -33,7 +33,7 @@ async fn resetting_a_graphics_duration_is_refused_for_an_agent() {
                 project.sequence_mut(sequence).unwrap().find_item_mut(ClipId(next)).unwrap().1.start.0 = 7 * SECOND;
             }),
             "nearer-successor" => {
-                f.colleague(&[("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 5}}))]);
+                f.colleague(&[("timeline.place", json!({"item":item,"track":"V1","time":1270080000000_i64}))]);
             }
             "rate" => {
                 f.colleague(&[("sequence.settings", json!({"fps":25}))]);
@@ -42,17 +42,13 @@ async fn resetting_a_graphics_duration_is_refused_for_an_agent() {
                 f.colleague(&[("clip.rename", json!({"clip":next,"name":"Unrelated"}))]);
             }
             "later-append" => {
-                f.colleague(&[("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 30}}))]);
+                f.colleague(&[("timeline.place", json!({"item":item,"track":"V1","time":7620480000000_i64}))]);
             }
             _ => unreachable!(),
         }
         let before = std::fs::read(f.file()).unwrap();
-        let refused = f
-            .refused(
-                "run",
-                json!({"basis":basis,"steps":[{"command":"graphics.resetDuration","params":{"clip":graphic,"duration":{"seconds": 20}}}]}),
-            )
-            .await;
+        let refused =
+            f.refused("run", json!({"basis":basis,"steps":[{"command":"graphics.resetDuration","params":{"clip":graphic,"duration":20}}]})).await;
         assert_eq!(refused["error"]["code"], "unknown-command", "{change}: {refused}");
         assert!(refused["error"]["message"].as_str().unwrap_or_default().contains("graphics.set {id, layers}"), "{change}: {refused}");
         assert_eq!(std::fs::read(f.file()).unwrap(), before, "{change}");

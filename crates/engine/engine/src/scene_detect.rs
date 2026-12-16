@@ -102,9 +102,10 @@ struct Work {
 fn min_shot_frames(p: &Value, fd: Tick) -> Result<usize> {
     match tick_p(p, "minShotDuration") {
         None => Ok(6),
-        Some(d) if d <= Tick::ZERO => {
-            Err(bad("clip.sceneEditDetection", format!("`minShotDuration` is a duration above 0, got {} ticks; for example {{\"frames\": 6}}", d.0)))
-        }
+        Some(d) if d <= Tick::ZERO => Err(bad(
+            "clip.sceneEditDetection",
+            format!("`minShotDuration` is a duration above 0, got {} ticks; for example six frames are {} ticks", d.0, 6 * fd.0),
+        )),
         Some(d) => Ok(((d.0 as f64 / fd.0.max(1) as f64).round() as u64).clamp(1, 10_000) as usize),
     }
 }

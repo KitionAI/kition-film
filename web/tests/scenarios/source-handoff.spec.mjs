@@ -1,9 +1,9 @@
-import { test, expect, editState, TICKS, holdWorkerCommandReply } from './fixtures.mjs'
+import { test, expect, editState, TICKS, holdWorkerCommandReply, ticks } from './fixtures.mjs'
 
 async function project(film) {
   await film.command('file.newProject', { name: 'Source scrub to play' })
   await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
-  return (await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })).item
+  return (await film.command('item.newBarsAndTone', { duration: ticks(10) })).item
 }
 
 async function queuedScrubs(film) {
@@ -59,7 +59,7 @@ for (const interruption of ['source', 'project']) {
   test(`F93 fresh scrub progresses during an obsolete ${interruption} seek acknowledgement`, async ({ film }) => {
     await film.open()
     const first = await project(film)
-    const second = (await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })).item
+    const second = (await film.command('item.newBarsAndTone', { duration: ticks(10) })).item
     await film.command('source.open', { id: first })
     const { bar, gate } = await queuedScrubs(film)
     let released = false

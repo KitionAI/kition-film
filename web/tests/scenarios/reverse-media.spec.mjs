@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { test, expect, clips, editState, TICKS, lendMedia } from './fixtures.mjs'
+import { test, expect, clips, editState, TICKS, lendMedia, ticks } from './fixtures.mjs'
 
 test('F31 imported H.264 reverses and retimes real frames through Speed Duration, history and reopen', async ({ film, page }, testInfo) => {
   const ffmpeg = process.env.KITION_FILM_FFMPEG ?? 'ffmpeg'
@@ -14,7 +14,7 @@ test('F31 imported H.264 reverses and retimes real frames through Speed Duration
   expect(imported.errors).toEqual([])
   expect(imported.items).toHaveLength(1)
   expect(reads.some(read => read.method === 'GET' && read.range != null)).toBe(true)
-  await film.command('timeline.place', { item: imported.items[0], track: 'V1', time: { seconds: 0 } })
+  await film.command('timeline.place', { item: imported.items[0], track: 'V1', time: ticks(0) })
   for (const [speed, frameCount, exported] of [[100, 12, 'films/Sample.mp4'], [200, 6, 'films/Sample 2.mp4']]) {
     const before = await film.sequence()
     await film.command('timeline.select', { clips: [clips(before)[0].clip] })

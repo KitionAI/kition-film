@@ -302,14 +302,11 @@ fn method_p(p: &Value, cmd: &str) -> Result<Method> {
     Method::from_params(p).map_err(|e| bad(cmd, e))
 }
 
-/// `offset`: a time (ticks, `{"seconds": x}`, or `{"frames": n}`, whole frames at `rate`) every
-/// clip but the reference moves later by. Synchronize's frames are the open sequence's (settled
-/// before the handler runs); Merge Clips and a multi-camera source sequence count the frames of the
-/// clip they make (`commands::OWN_FRAME_RATE`).
-fn offset_p(p: &Value, rate: FrameRate, cmd: &str) -> Result<Tick> {
+/// `offset`: a time (ticks) every clip but the reference moves later by.
+fn offset_p(p: &Value, cmd: &str) -> Result<Tick> {
     match p.get("offset").filter(|value| !value.is_null()) {
         None => Ok(Tick::ZERO),
-        Some(value) => Tick::from_param_at(value, Some(rate)).map_err(|why| bad(cmd, format!("`offset` is a time, not {value}: {why}"))),
+        Some(value) => crate::commands::tick_of(value).map_err(|why| bad(cmd, format!("`offset`: {why}"))),
     }
 }
 
@@ -426,7 +423,7 @@ fn synchronize(s: &mut Session, p: &Value) -> Result<Value> {
         (0..units.len()).min_by_key(|&i| (if units[i].rep_track.0 == TrackKind::Video { 0 } else { 1 }, units[i].rep_track.1)).unwrap_or(0)
     };
     let clips: Vec<SyncClip> = units.iter().map(|u| sync::timeline_clip(&s.project, &u.rep)).collect();
-    let anchors = sync::anchors(s, &clips, reference, &method, offset_p(p, rate, cmd)?)?;
+    let anchors = sync::anchors(s, &clips, reference, &method, offset_p(p, cmd)?)?;
     // timeline time of each unit's anchor must equal the reference's
     let at = |u: &Unit, a: Tick| u.rep.start + Tick(((a - u.rep.source_in).0 as f64 / u.rep.speed.abs().max(1e-9)).round() as i64);
     let t_ref = at(&units[reference], anchors[reference].anchor);
@@ -513,6 +510,14 @@ fn sync_items(s: &Session, items: &[ItemId], cmd: &str) -> Result<Vec<SyncClip>>
     Ok(out)
 }
 
+/// The frame rate of the clip Merge Clips makes of `items` (the video clip's, else the first
+/// clip's; the open sequence's when none is a clip): what a dialog counts its Offset frames in.
+pub fn merge_rate(s: &Session, items: &[ItemId]) -> FrameRate {
+    let clips: Vec<SyncClip> = items.iter().filter_map(|i| sync::project_clip(&s.project, *i)).collect();
+    let reference = clips.iter().find(|c| s.project.item(c.item).is_some_and(|i| i.has_video())).or(clips.first());
+    reference.map_or_else(|| s.sequence_rate(), |c| settings_for(s, c.item).frame_rate)
+}
+
 fn settings_for(s: &Session, item: ItemId) -> SequenceSettings {
     let info = match s.project.item(item).map(|i| &i.kind) {
         Some(ItemKind::Media(m)) => Some(m.info.clone()),
@@ -559,7 +564,7 @@ fn merge_clips(s: &mut Session, p: &Value) -> Result<Value> {
     let clips: Vec<SyncClip> = order.iter().map(|&i| clips[i].clone()).collect();
     let settings = settings_for(s, clips[0].item);
     let rate = settings.frame_rate;
-    let anchors = sync::anchors(s, &clips, 0, &method, offset_p(p, rate, cmd)?)?;
+    let anchors = sync::anchors(s, &clips, 0, &method, offset_p(p, cmd)?)?;
     let starts = sync::placements(&clips, &anchors, rate, false);
     let remove_video_audio = bool_p(p, "removeVideoAudio").unwrap_or(false);
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| format!("{} - Merged", clips[0].name));
@@ -642,7 +647,7 @@ fn create_multicam(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let settings = settings_for(s, clips[reference].item);
     let rate = settings.frame_rate;
-    let anchors = sync::anchors(s, &clips, reference, &method, offset_p(p, rate, cmd)?)?;
+    let anchors = sync::anchors(s, &clips, reference, &method, offset_p(p, cmd)?)?;
     let starts = sync::placements(&clips, &anchors, rate, false);
     let rep = sync::report(&clips, &anchors, &starts);
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| format!("{} Multicam", clips[reference].name));

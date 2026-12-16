@@ -1,11 +1,11 @@
-import { test, expect, clips } from './fixtures.mjs'
+import { test, expect, clips, ticks } from './fixtures.mjs'
 
 const template = 'builtin:title-centered'
 async function setup(film, edits) {
   await film.open()
   await film.command('file.newProject', { name: 'Graphics transactions' })
   await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
-  const { item } = await film.command('item.newColorMatte', { duration: { seconds: 0.5 } })
+  const { item } = await film.command('item.newColorMatte', { duration: ticks(0.5) })
   const result = await film.commands(Array.from({ length: edits }, (_, n) => ({ command: 'clip.rename', params: { id: item, name: `Take ${n}` } })))
   expect(result).toHaveLength(edits)
   return item
@@ -61,8 +61,8 @@ for (const edits of [0, 205]) {
 
   test(`F80 multiple captions upgrade as one complete undo step after ${edits} prior edits`, async ({ film }) => {
     await setup(film, edits)
-    await film.command('caption.add', { text: 'First', time: { seconds: 0 }, duration: { seconds: 1 } })
-    await film.command('caption.add', { text: 'Second', time: { seconds: 2 }, duration: { seconds: 1 } })
+    await film.command('caption.add', { text: 'First', time: ticks(0), duration: ticks(1) })
+    await film.command('caption.add', { text: 'Second', time: ticks(2), duration: ticks(1) })
     const before = await film.command('caption.list')
     const captions = before.tracks[0].captions.map(caption => caption.id)
     const result = await film.command('graphics.upgradeCaption', { captions })
@@ -79,7 +79,7 @@ for (const edits of [0, 205]) {
 
   test(`F81 locked caption upgrade refuses without leaving graphics after ${edits} prior edits`, async ({ film }) => {
     const item = await setup(film, edits)
-    await film.command('caption.add', { text: 'Locked caption', time: { seconds: 0 }, duration: { seconds: 1 } })
+    await film.command('caption.add', { text: 'Locked caption', time: ticks(0), duration: ticks(1) })
     const captions = (await film.command('caption.list')).tracks[0].captions.map(caption => caption.id)
     await film.command('caption.setTrack', { track: 'C1', locked: true })
     await film.command('clip.rename', { id: item, name: 'Redo survives' })

@@ -22,15 +22,15 @@ pub(crate) const MAX_TOLERANCE: Tick = Tick(3600 * kition_media_time::TICKS_PER_
 /// `tolerance` when the call does not say, in frames of the sequence.
 pub(crate) const DEFAULT_TOLERANCE_FRAMES: i64 = 3;
 
-/// The `tolerance` of a snapping edit (ticks or `{"seconds": x}`; three frames of the sequence
+/// The `tolerance` of a snapping edit (ticks; three frames of the sequence
 /// when not given), or why it is refused.
 pub(crate) fn tolerance(s: &Session, p: &Value, cmd: &str) -> Result<Tick> {
     match p.get("tolerance") {
         None | Some(Value::Null) => Ok(s.sequence_rate().tick_of(DEFAULT_TOLERANCE_FRAMES)),
-        Some(v) => Tick::from_sequence_param(v)
+        Some(v) => crate::commands::tick_of(v)
             .ok()
             .filter(|t| (Tick::ZERO..=MAX_TOLERANCE).contains(t))
-            .ok_or_else(|| bad(cmd, format!("`tolerance` is a time from 0 to an hour, ticks or {{\"seconds\": x}}, got {v}"))),
+            .ok_or_else(|| bad(cmd, format!("`tolerance` is a time from 0 to an hour, whole ticks (254016000000 a second), got {v}"))),
     }
 }
 

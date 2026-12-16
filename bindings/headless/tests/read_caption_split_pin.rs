@@ -9,7 +9,7 @@ use serde_json::json;
 async fn caption_split_is_refused_for_an_agent() {
     for change_rate in [true, false] {
         let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
-        let added = doc.execute("caption.add", json!({"text":"Split this caption", "time":0,"duration":{"seconds": 1}})).unwrap();
+        let added = doc.execute("caption.add", json!({"text":"Split this caption", "time":0,"duration":254016000000_i64})).unwrap();
         let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
         let (_, basis) = f.inspect().await;
         f.colleague(&[("sequence.settings", if change_rate { json!({"fps":30}) } else { json!({"name":"Independent"}) })]);
@@ -35,7 +35,7 @@ async fn caption_timecode_and_tick_addresses_are_refused_for_an_agent() {
         for timecode in [true, false] {
             let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
             doc.execute("sequence.settings", json!({"fps":29.97,"dropFrame":false})).unwrap();
-            let caption = doc.execute("caption.add", json!({"text":"Original", "time":0,"duration":{"seconds": 1}})).unwrap()["caption"].clone();
+            let caption = doc.execute("caption.add", json!({"text":"Original", "time":0,"duration":254016000000_i64})).unwrap()["caption"].clone();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (_, basis) = f.inspect().await;
             f.colleague(&[("sequence.settings", json!({"dropFrame":true}))]);

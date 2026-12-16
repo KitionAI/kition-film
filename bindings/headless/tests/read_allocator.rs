@@ -16,7 +16,7 @@ fn stored_inline_ids_are_reserved_before_editing_without_changing_the_decoded_co
     let floor = loaded.project.minimum_next_id(true).unwrap();
     assert!(floor > 800_000);
     let mut doc = FilmDocument::open(FILE, bytes).unwrap();
-    let created = doc.execute("item.newColorMatte", json!({"name":"Fresh","color":{"rgb": "#000000"},"duration":{"seconds": 1}})).unwrap()["item"]
+    let created = doc.execute("item.newColorMatte", json!({"name":"Fresh","color":{"rgb": "#000000"},"duration":254016000000_i64})).unwrap()["item"]
         .as_u64()
         .unwrap();
     assert!(created >= floor, "creation must reserve every existing inline identity");
@@ -37,7 +37,7 @@ fn creation_after_open_never_reuses_an_id_the_file_holds() {
     let mut created = Vec::new();
     for n in 0..3 {
         let id = doc
-            .execute("item.newColorMatte", json!({"name":format!("Fresh {n}"),"color":{"rgb": "#000000"},"duration":{"seconds": 1}}))
+            .execute("item.newColorMatte", json!({"name":format!("Fresh {n}"),"color":{"rgb": "#000000"},"duration":254016000000_i64}))
             .unwrap()["item"]
             .as_u64()
             .unwrap();

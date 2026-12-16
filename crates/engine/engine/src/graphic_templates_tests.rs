@@ -12,7 +12,7 @@ fn demo(dir: &str) -> Session {
     s.execute("file.openDemoProject", json!({})).unwrap();
     s.prefs_path = Some(tmp_dir(dir).join("prefs.json"));
     // far after the demo clips, so graphics have free tracks around them
-    s.execute("playhead.set", json!({"time": {"seconds": 600}})).unwrap();
+    s.execute("playhead.set", json!({"time": 152409600000000_i64})).unwrap();
     s
 }
 
@@ -43,7 +43,7 @@ fn clip_of(v: &Value) -> ClipId {
 fn history_fixture(edits: usize) -> (Session, Value) {
     let mut s = Session::default();
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24})).unwrap();
-    let matte = s.execute("item.newColorMatte", json!({"duration": {"seconds": 0.5}})).unwrap()["item"].clone();
+    let matte = s.execute("item.newColorMatte", json!({"duration": 127008000000_i64})).unwrap()["item"].clone();
     for n in 0..edits {
         s.execute("clip.rename", json!({"id": matte, "name": format!("Take {n}")})).unwrap();
     }
@@ -117,8 +117,8 @@ fn n48_invalid_template_properties_restore_content_context_and_redo() {
 fn n49_caption_upgrade_is_one_complete_step_at_history_capacity() {
     for edits in [0, 205] {
         let (mut s, _) = history_fixture(edits);
-        s.execute("caption.add", json!({"text": "First", "time": {"seconds": 0}, "duration": {"seconds": 1}})).unwrap();
-        s.execute("caption.add", json!({"text": "Second", "time": {"seconds": 2}, "duration": {"seconds": 1}})).unwrap();
+        s.execute("caption.add", json!({"text": "First", "time": 0, "duration": 254016000000_i64})).unwrap();
+        s.execute("caption.add", json!({"text": "Second", "time": 508032000000_i64, "duration": 254016000000_i64})).unwrap();
         let captions: Vec<_> = s.active_sequence().unwrap().caption_tracks[0].captions.iter().map(|c| c.id.0).collect();
         let before = s.project.clone();
         let out = s.execute("graphics.upgradeCaption", json!({"captions": captions})).unwrap();
@@ -136,7 +136,7 @@ fn n49_caption_upgrade_is_one_complete_step_at_history_capacity() {
 fn n50_locked_caption_upgrade_refuses_without_leaving_graphics_or_losing_redo() {
     for edits in [0, 205] {
         let (mut s, matte) = history_fixture(edits);
-        s.execute("caption.add", json!({"text": "Locked caption", "time": {"seconds": 0}, "duration": {"seconds": 1}})).unwrap();
+        s.execute("caption.add", json!({"text": "Locked caption", "time": 0, "duration": 254016000000_i64})).unwrap();
         let caption = s.active_sequence().unwrap().caption_tracks[0].captions[0].id;
         s.execute("caption.setTrack", json!({"track": "C1", "locked": true})).unwrap();
         s.execute("clip.rename", json!({"id": matte, "name": "Redo survives"})).unwrap();
@@ -295,14 +295,14 @@ fn builtin_templates_apply_and_thumbnail() {
         assert!(png.starts_with(b"\x89PNG"));
         let (_, _, rgba) = super::thumbnail(&super::find_template(&s, id).unwrap().template, 160);
         assert!(rgba.chunks(4).filter(|p| p[3] > 128).count() > 50, "{id}: the thumbnail shows something");
-        s.execute("playhead.set", json!({"time": {"seconds": 600 + 20 * s.history.undo.len()}})).unwrap();
+        s.execute("playhead.set", json!({"time": (600 + 20 * s.history.undo.len()) as i64 * 254_016_000_000})).unwrap();
     }
 }
 
 #[test]
 fn responsive_time_protects_intro_and_outro_when_trimmed() {
     let mut s = demo("gt-time");
-    let c = clip_of(&s.execute("graphics.newText", json!({"text": "Fade", "duration": {"seconds": 5}})).unwrap());
+    let c = clip_of(&s.execute("graphics.newText", json!({"text": "Fade", "duration": 1270080000000_i64})).unwrap());
     let sec = |x: f64| Tick::from_seconds_f64(x);
     // opacity: 0 → 1 over the first second, 1 → 0 over the last
     s.edit_sequence("kf", |q, _, _| {
@@ -318,7 +318,7 @@ fn responsive_time_protects_intro_and_outro_when_trimmed() {
         Ok(())
     })
     .unwrap();
-    s.execute("graphics.setResponsiveTime", json!({"clip": c.0, "intro": {"seconds": 1}, "outro": {"seconds": 1}})).unwrap();
+    s.execute("graphics.setResponsiveTime", json!({"clip": c.0, "intro": 254016000000_i64, "outro": 254016000000_i64})).unwrap();
     // opacity (0..1) at clip-relative `u` seconds, or `u` seconds before the clip end
     let op = |s: &Session, u: f64| {
         let it = item(s, c);
@@ -337,19 +337,19 @@ fn responsive_time_protects_intro_and_outro_when_trimmed() {
     assert!(near(op_end(&s, 0.5), 0.5));
     // extend by 150 frames: the intro and outro keep their timing, the middle holds
     let rate = s.sequence_rate();
-    s.execute("timeline.trim", json!({"clip": c.0, "edge": "out", "delta": {"frames": 150}})).unwrap();
+    s.execute("timeline.trim", json!({"clip": c.0, "edge": "out", "delta": s.sequence_rate().tick_of(150).0})).unwrap();
     assert_eq!(item(&s, c).duration, d0 + rate.tick_of(150));
     assert!(near(op(&s, 0.5), 0.5));
     assert!(near(op(&s, 5.0), 1.0));
     assert!(near(op_end(&s, 0.5), 0.5));
     assert!(near(op_end(&s, 0.25), 0.25));
     // trim the head by 60 frames: the intro plays from the new start
-    s.execute("timeline.trim", json!({"clip": c.0, "edge": "in", "delta": {"frames": 60}})).unwrap();
+    s.execute("timeline.trim", json!({"clip": c.0, "edge": "in", "delta": s.sequence_rate().tick_of(60).0})).unwrap();
     assert!(near(op(&s, 0.0), 0.0));
     assert!(near(op(&s, 0.5), 0.5));
     assert!(near(op_end(&s, 0.5), 0.5), "the outro still ends at the clip end");
     // without responsive time the head trim would have cut the fade-in
-    assert!(s.execute("graphics.setResponsiveTime", json!({"clip": c.0, "intro": {"seconds": 30}})).is_err());
+    assert!(s.execute("graphics.setResponsiveTime", json!({"clip": c.0, "intro": 7620480000000_i64})).is_err());
 }
 
 #[test]
@@ -358,7 +358,7 @@ fn rolls_at_exact_times() {
     let c = clip_of(
         &s.execute(
             "graphics.newShape",
-            json!({"shape": "rectangle", "frame": {"x": 860, "y": 490, "width": 200, "height": 100}, "duration": {"seconds": 4}}),
+            json!({"shape": "rectangle", "frame": {"x": 860, "y": 490, "width": 200, "height": 100}, "duration": 1016064000000_i64}),
         )
         .unwrap(),
     );
@@ -374,7 +374,7 @@ fn rolls_at_exact_times() {
     assert!((top(&s, d) - (-100.0)).abs() < 1e-6);
     assert!((top(&s, Tick(d.0 / 4)) - (h as f64 - (h as f64 + 100.0) / 4.0)).abs() < 1e-6);
     // ease in / out
-    s.execute("graphics.setRoll", json!({"clip": c.0, "easeIn": {"seconds": 1}, "easeOut": {"seconds": 1}})).unwrap();
+    s.execute("graphics.setRoll", json!({"clip": c.0, "easeIn": 254016000000_i64, "easeOut": 254016000000_i64})).unwrap();
     let u = Tick::from_seconds_f64(0.5);
     let v = 1.0 / (d.seconds() - 1.0);
     let want = h as f64 - (h as f64 + 100.0) * v * 0.25 / 2.0;
@@ -448,7 +448,7 @@ fn character_styles_follow_edits() {
 #[test]
 fn upgrade_caption_to_graphic() {
     let mut s = demo("gt-caption");
-    s.execute("caption.add", json!({"text": "Hello <i>there</i>", "time": {"seconds": 600}, "duration": {"seconds": 2}})).unwrap();
+    s.execute("caption.add", json!({"text": "Hello <i>there</i>", "time": 152409600000000_i64, "duration": 508032000000_i64})).unwrap();
     let caps = s.execute("caption.list", json!({})).unwrap()["tracks"][0]["captions"].clone();
     let before = caps.as_array().unwrap().len();
     let cap = caps.as_array().unwrap().iter().find(|c| c["text"] == "Hello <i>there</i>").unwrap().clone();
@@ -490,7 +490,7 @@ fn source_graphics_share_edits() {
     assert_ne!(size(&s, c2), ParamValue::Float(60.0));
     // new plain graphics do not reuse the source graphic's item
     let c3 = clip_of(
-        &s.execute("graphics.newText", json!({"text": "Plain", "duration": {"seconds": 1}, "time": Tick::from_seconds_f64(800.0).0})).unwrap(),
+        &s.execute("graphics.newText", json!({"text": "Plain", "duration": 254016000000_i64, "time": Tick::from_seconds_f64(800.0).0})).unwrap(),
     );
     assert_ne!(item(&s, c3).item.0, item_id);
 }
@@ -514,8 +514,8 @@ fn replace_fonts_in_project() {
 #[test]
 fn caption_formats_through_the_engine() {
     let mut s = demo("gt-capfmt");
-    s.execute("caption.add", json!({"text": "One", "time": {"seconds": 1}, "duration": {"seconds": 2}})).unwrap();
-    s.execute("caption.add", json!({"text": "Two\nlines", "time": {"seconds": 4}, "duration": {"seconds": 1}})).unwrap();
+    s.execute("caption.add", json!({"text": "One", "time": 254016000000_i64, "duration": 508032000000_i64})).unwrap();
+    s.execute("caption.add", json!({"text": "Two\nlines", "time": 1016064000000_i64, "duration": 254016000000_i64})).unwrap();
     let d = tmp_dir("gt-capfmt-files");
     let want = s.execute("caption.list", json!({})).unwrap()["tracks"][0]["captions"].clone();
     for ext in ["mcc", "stl", "ttml", "dfxp"] {
@@ -537,11 +537,11 @@ fn caption_formats_through_the_engine() {
 #[test]
 fn copy_paste_duplicates_a_graphic_clip() {
     let mut s = demo("gt-paste");
-    let c = clip_of(&s.execute("graphics.newText", json!({"text": "Lyric", "duration": {"seconds": 2}})).unwrap());
+    let c = clip_of(&s.execute("graphics.newText", json!({"text": "Lyric", "duration": 508032000000_i64})).unwrap());
     s.execute("timeline.select", json!({"clips": [c.0]})).unwrap();
     let v = s.execute("edit.copy", json!({})).unwrap();
     assert_eq!(v["copied"], 1, "{v}");
-    s.execute("playhead.set", json!({"time": {"seconds": 620}})).unwrap();
+    s.execute("playhead.set", json!({"time": 157489920000000_i64})).unwrap();
     s.execute("edit.paste", json!({})).unwrap();
     let q = s.active_sequence().unwrap();
     let pasted: Vec<&TrackItem> = q.all_tracks().flat_map(|t| t.items.iter()).filter(|i| i.id != c && i.item == item(&s, c).item).collect();

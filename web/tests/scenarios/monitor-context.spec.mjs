@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.mjs'
+import { test, expect, ticks } from './fixtures.mjs'
 
 async function view(film, width, height) {
   return film.kit.getByTestId('film-program').evaluate((program, [width, height]) => {
@@ -21,8 +21,8 @@ for (const zoom of ['fit', '200']) {
     await film.kit.getByTestId(`film-program-zoom-${zoom}`).click()
     await film.command('file.newProject', { name: 'Monitor dimensions' })
     await film.command('sequence.new', { name: 'Tiny frame', width: 64, height: 36, fps: 24, video: 1, audio: 0 })
-    const { item } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: { seconds: 1 } })
-    await film.command('timeline.place', { item, time: { seconds: 0 } })
+    const { item } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: ticks(1) })
+    await film.command('timeline.place', { item, time: ticks(0) })
     await expect.poll(async () => (await view(film, 64, 36)).centerError).toBeLessThan(2)
     const small = await view(film, 64, 36)
     expect(small.pixel[0]).toBeGreaterThan(230)

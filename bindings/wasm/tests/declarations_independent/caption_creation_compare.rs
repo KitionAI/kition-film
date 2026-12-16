@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 pub const PATHS: &[(&str, &str)] = &[("caption.newTrack", "append"), ("caption.add", "automatic C1")];
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
-    PATHS.contains(&(command, path)) && hash(include_str!("../../../../crates/engine/engine/src/captions.rs")) == 0xef1c8e2bbe6fd7e6
+    PATHS.contains(&(command, path)) && hash(include_str!("../../../../crates/engine/engine/src/captions.rs")) == 0x5a11d3f8a433513f
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     if command == "caption.add" { vec!["unconsumed-program-material", "unused-caption-playhead"] } else { vec![] }
@@ -23,7 +23,7 @@ fn caption_creation_compares_append_counts_automatic_destinations_formats_and_ti
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
         if populated {
-            let source = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
+            let source = doc.execute("item.newColorMatte", json!({"duration":1016064000000_i64})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap();
         }
         let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
@@ -32,15 +32,19 @@ fn caption_creation_compares_append_counts_automatic_destinations_formats_and_ti
             for timing in [
                 json!({}),
                 json!({"time":254_016_000}),
-                json!({"time":{"seconds": 1.0}}),
+                json!({"time":254016000000_i64}),
                 json!({"frame":1}),
                 json!({"timecode":"00:00:00:01"}),
-                json!({"words":[{"text":"word","start":{"seconds":1.0},"end":{"seconds":2.0}}]}),
+                json!({"words":[{"text":"word","start":254016000000_i64,"end":508032000000_i64}]}),
             ] {
                 for duration in [Value::Null, json!(0.0), json!(1.0)] {
                     let mut params = timing.clone();
                     params["track"] = address.clone();
-                    params["duration"] = if duration.is_null() { duration } else { json!({ "seconds": duration }) };
+                    params["duration"] = if duration.is_null() {
+                        duration
+                    } else {
+                        json!(kition_film_engine::time::Tick::from_seconds_f64(duration.as_f64().unwrap()).0)
+                    };
                     let mut want = leaf(
                         sequence,
                         if timing.get("timecode").is_some() {
@@ -50,7 +54,7 @@ fn caption_creation_compares_append_counts_automatic_destinations_formats_and_ti
                         },
                     );
                     let at = if let Some(time) = timing.get("time") {
-                        // ticks as given, or `{"seconds": 1.0}`: a second of ticks
+                        // ticks as given
                         time.as_i64().unwrap_or(254_016_000_000)
                     } else if timing.get("frame").is_some() || timing.get("timecode").is_some() {
                         q.settings.frame_rate.tick_of(1).0

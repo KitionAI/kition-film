@@ -23,7 +23,7 @@ async fn nest_and_flatten_with_changed_or_unrelated_destinations_are_refused_for
             let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
             let seq = doc.inspect().unwrap()["sequence"]["id"].clone();
             let source = doc.execute("sequence.new", json!({"name":"Camera","video":2,"audio":1})).unwrap()["sequence"].clone();
-            let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
+            let item = doc.execute("item.newBarsAndTone", json!({"duration":762048000000_i64})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
             doc.execute("sequence.open", json!({"id":seq})).unwrap();
             let clips = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap()["clips"].clone();
@@ -52,7 +52,7 @@ async fn flatten_after_a_camera_track_reorder_is_refused_for_an_agent() {
     let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].clone();
     let source = doc.execute("sequence.new", json!({"name":"Camera","video":2,"audio":1})).unwrap()["sequence"].as_u64().unwrap();
-    let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 3}})).unwrap()["item"].clone();
+    let item = doc.execute("item.newColorMatte", json!({"duration":762048000000_i64})).unwrap()["item"].clone();
     for track in ["V1", "V2"] {
         doc.execute("timeline.place", json!({"item":item,"track":track,"time":0})).unwrap();
     }

@@ -1,4 +1,4 @@
-import { test, expect, editState, TICKS, holdWorkerCommandReply } from './fixtures.mjs'
+import { test, expect, editState, TICKS, holdWorkerCommandReply, ticks } from './fixtures.mjs'
 
 for (const [keys, clear, shortcut] of [
   [['i'], 'marker.clearIn', 'ControlOrMeta+Shift+i'],
@@ -9,10 +9,10 @@ for (const [keys, clear, shortcut] of [
     await film.open()
     await film.command('file.newProject', { name: 'Pending marks then clear' })
     await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
-    const item = (await film.command('item.newBarsAndTone', { duration: { seconds: 10 } })).item
+    const item = (await film.command('item.newBarsAndTone', { duration: ticks(10) })).item
     await film.command('source.open', { id: item })
     await film.command('project.setMarks', { id: item, markIn: TICKS, markOut: 9 * TICKS })
-    await film.command('source.setPlayhead', { time: { seconds: 3 } })
+    await film.command('source.setPlayhead', { time: ticks(3) })
     await expect(film.kit.getByTestId('film-source-time')).toHaveText('00:00:03:00')
     await film.kit.getByTestId('film-source').click()
     await film.focus()

@@ -637,7 +637,7 @@ mod tests {
         session.execute("sequence.new", json!({"name":"Sequence","width":64,"height":36})).unwrap();
         let sequence = session.state.active_sequence.unwrap();
         let media =
-            ItemId(session.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds":1}})).unwrap()["item"].as_u64().unwrap());
+            ItemId(session.execute("item.newOfflineFile", json!({"name":"Source","duration":254016000000_i64})).unwrap()["item"].as_u64().unwrap());
         let sub = ItemId(session.execute("clip.makeSubclip", json!({"id":media.0,"name":"Sub"})).unwrap()["item"].as_u64().unwrap());
         let nested = {
             let project = std::sync::Arc::make_mut(&mut session.project);

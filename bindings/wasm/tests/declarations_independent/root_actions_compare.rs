@@ -9,7 +9,7 @@ pub const PATHS: &[(&str, &str)] = &[("file.revert", "load"), ("file.saveAll", "
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x19fe9f2dcb20edc0
         && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xa2204b50c4c55fbc
 }
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -20,7 +20,7 @@ fn root_actions_hold_every_serialized_or_replaced_field_in_empty_and_populated_p
     for (populated, saved) in [(false, false), (false, true), (true, false), (true, true)] {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         if populated {
-            let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
+            let item = doc.execute("item.newBarsAndTone", json!({"duration":508032000000_i64})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
         }
         if saved {

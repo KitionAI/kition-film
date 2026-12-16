@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { test, expect, clips, editState, lendMedia, holdWorkerCall, TICKS } from './fixtures.mjs'
+import { test, expect, clips, editState, lendMedia, holdWorkerCall, TICKS, ticks } from './fixtures.mjs'
 
 /** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
 const FRAME = 254_016_000_000 / 24
@@ -18,7 +18,7 @@ test('F60 moving an analyzed clip discards obsolete scene cuts; a fresh analysis
   await film.command('file.newProject', { name: 'Scene analysis edits' })
   await film.command('sequence.new', { name: 'Scenes', width: 64, height: 36, fps: 24, video: 1, audio: 0 })
   const { items: [item] } = await film.command('file.import', { paths: ['../media/two-shots.mp4'] })
-  await film.command('timeline.place', { item, time: { seconds: 0 } })
+  await film.command('timeline.place', { item, time: ticks(0) })
   const clip = clips(await film.sequence())[0].clip
   await film.command('timeline.select', { clips: [clip] })
   const gate = await holdWorkerCall(film, 'jobsStep')

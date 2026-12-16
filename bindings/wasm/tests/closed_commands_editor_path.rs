@@ -19,8 +19,8 @@ fn project(clips: usize) -> FilmDocument {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
     for n in 0..clips {
         let color = format!("#{:02x}{:02x}{:02x}", (n * 37) % 256, (n * 91) % 256, (n * 53) % 256);
-        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": { "seconds": 1 } })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": n } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": 254016000000_i64 })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": n as i64 * 254_016_000_000 })).unwrap();
     }
     doc
 }
@@ -53,7 +53,7 @@ fn video_clips(doc: &FilmDocument) -> Vec<u64> {
 fn a_snapped_move_rests_on_the_sequence_markers() {
     let mut doc = project(8);
     let sequence = sequence_id(&doc);
-    doc.execute("marker.add", json!({"time": {"seconds": 4.05}})).unwrap();
+    doc.execute("marker.add", json!({"time": 1028764800000_i64})).unwrap();
     let clip = v1(&doc)[2];
     let under = doc
         .under("timeline.move", &json!({"moves": [{"clip": clip, "track": "V1", "time": 4 * SECOND}], "linked": false, "snap": "markers"}))
@@ -174,8 +174,8 @@ fn automation_keeps_clips_outside_the_track_and_interval_it_writes() {
             .collect::<Vec<_>>();
         doc.execute("edit.delete", json!({"clips": clear})).unwrap();
         if case == "between markers" {
-            doc.execute("marker.add", json!({"time": {"seconds": 10}})).unwrap();
-            doc.execute("marker.add", json!({"time": {"seconds": 20}})).unwrap();
+            doc.execute("marker.add", json!({"time": 2540160000000_i64})).unwrap();
+            doc.execute("marker.add", json!({"time": 5080320000000_i64})).unwrap();
         }
         let item = doc.inspect().unwrap()["sequence"]["video"][0]["items"][1]["item"].as_u64().unwrap();
         let track = if case == "other track" { "V2" } else { "V1" };
@@ -184,13 +184,15 @@ fn automation_keeps_clips_outside_the_track_and_interval_it_writes() {
             "between markers" => 15.0,
             _ => 10.0,
         };
-        let placed = doc.execute("timeline.place", json!({"item": item, "track": track, "time": {"seconds": seconds}})).unwrap();
+        let placed = doc
+            .execute("timeline.place", json!({"item": item, "track": track, "time": kition_film_engine::time::Tick::from_seconds_f64(seconds).0}))
+            .unwrap();
         let theirs = placed["clips"][0].as_u64().unwrap();
         let mut params = json!({"items": [item, item], "method": "overwrite", "videoTransition": false, "audioTransition": false});
         if case == "between markers" {
             params["placement"] = json!("unnumberedMarkers");
         }
-        doc.execute("playhead.set", json!({"time": {"seconds": 10}})).unwrap();
+        doc.execute("playhead.set", json!({"time": 2540160000000_i64})).unwrap();
         doc.execute("clip.automateToSequence", params).unwrap_or_else(|error| panic!("{case}: {error}"));
         let reopened = FilmDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
         assert!(video_clips(&reopened).contains(&theirs), "{case}: clip {theirs} lost: {}", reopened.inspect().unwrap());
@@ -201,10 +203,10 @@ fn automation_keeps_clips_outside_the_track_and_interval_it_writes() {
 fn an_insert_at_markers_leaves_a_caption_track_without_sync_lock_unchanged() {
     let mut doc = project(2);
     let track = doc.execute("caption.newTrack", json!({"name": "Captions"})).unwrap()["track"].as_u64().unwrap();
-    doc.execute("marker.add", json!({"time": {"seconds": 10}})).unwrap();
+    doc.execute("marker.add", json!({"time": 2540160000000_i64})).unwrap();
     doc.execute("caption.setTrack", json!({"track": track, "syncLock": false})).unwrap();
     let item = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].as_u64().unwrap();
-    doc.execute("caption.add", json!({"track": track, "time": {"seconds": 15}, "duration": {"seconds": 1}, "text": "Theirs"})).unwrap();
+    doc.execute("caption.add", json!({"track": track, "time": 3810240000000_i64, "duration": 254016000000_i64, "text": "Theirs"})).unwrap();
     let before = doc.execute("caption.list", json!({})).unwrap();
     doc.execute("clip.automateToSequence", json!({"items": [item], "method": "insert", "placement": "unnumberedMarkers"})).unwrap();
     let mut reopened = FilmDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
@@ -233,19 +235,19 @@ fn grouping_a_clip_sets_its_group_and_ungrouping_clears_it() {
 fn a_graphics_reset_duration_stops_at_the_next_clip_on_its_track() {
     for change in ["next-name", "later-append"] {
         let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
-        let graphic =
-            doc.execute("graphics.newText", json!({"text":"Title","newClip":true,"track":0,"time":0,"duration":{"seconds": 1}})).unwrap()["clip"]
-                .as_u64()
-                .unwrap();
-        let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 1}})).unwrap()["item"].as_u64().unwrap();
-        let next = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 10}})).unwrap()["clips"][0].as_u64().unwrap();
+        let graphic = doc.execute("graphics.newText", json!({"text":"Title","newClip":true,"track":0,"time":0,"duration":254016000000_i64})).unwrap()
+            ["clip"]
+            .as_u64()
+            .unwrap();
+        let item = doc.execute("item.newColorMatte", json!({"duration":254016000000_i64})).unwrap()["item"].as_u64().unwrap();
+        let next = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":2540160000000_i64})).unwrap()["clips"][0].as_u64().unwrap();
         if change == "next-name" {
             doc.execute("clip.rename", json!({"clip":next,"name":"Unrelated"})).unwrap();
         } else {
-            doc.execute("timeline.place", json!({"item":item,"track":"V1","time":{"seconds": 30}})).unwrap();
+            doc.execute("timeline.place", json!({"item":item,"track":"V1","time":7620480000000_i64})).unwrap();
         }
         let sequence = sequence_id(&doc);
-        doc.execute("graphics.resetDuration", json!({"clip":graphic,"duration":{"seconds": 20}})).unwrap();
+        doc.execute("graphics.resetDuration", json!({"clip":graphic,"duration":5080320000000_i64})).unwrap();
         let project = saved(&doc);
         assert_eq!(project.sequence(ItemId(sequence)).unwrap().find_item(ClipId(graphic)).unwrap().1.duration.0, 10 * SECOND, "{change}");
     }
@@ -310,9 +312,9 @@ fn a_sequential_overwrite_at_ten_seconds_leaves_the_clip_at_thirty_seconds() {
     let mut doc = project(8);
     let items = doc.inspect().unwrap()["sequence"]["video"][0]["items"].clone();
     let item = items[1]["item"].as_u64().unwrap();
-    let placed = doc.execute("timeline.place", json!({"item": items[2]["item"], "track": "V1", "time": {"seconds": 30}})).unwrap();
+    let placed = doc.execute("timeline.place", json!({"item": items[2]["item"], "track": "V1", "time": 7620480000000_i64})).unwrap();
     let theirs = placed["clips"][0].as_u64().unwrap();
-    doc.execute("playhead.set", json!({"time": {"seconds": 10}})).unwrap();
+    doc.execute("playhead.set", json!({"time": 2540160000000_i64})).unwrap();
     doc.execute("clip.automateToSequence", json!({"items": [item], "method": "overwrite"})).unwrap();
     let reopened = FilmDocument::open(FILE, &doc.save(None).unwrap()).unwrap();
     let kept = reopened.inspect().unwrap()["sequence"]["video"][0]["items"]
@@ -329,14 +331,14 @@ fn a_keyframe_edit_by_media_time_after_a_move_sets_the_key_it_names() {
     let mut doc = project(8);
     let sequence = sequence_id(&doc);
     let mine = v1(&doc)[2];
-    doc.execute("effect.setParam", json!({"clip": mine, "effect": "opacity", "param": "opacity", "value": 0.8, "time": {"seconds": 2.5}})).unwrap();
+    doc.execute("effect.setParam", json!({"clip": mine, "effect": "opacity", "param": "opacity", "value": 0.8, "time": 635040000000_i64})).unwrap();
     let opacity = |doc: &FilmDocument| {
         let clip = saved(doc).sequence(ItemId(sequence)).unwrap().find_item(ClipId(mine)).unwrap().1.clone();
         clip.effects.iter().find(|effect| effect.effect == "opacity").unwrap().params["opacity"].clone()
     };
     let key = opacity(&doc).keyframes[0].time.0;
     let first = doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["item"].clone();
-    doc.execute("timeline.place", json!({"item": first, "track": "V1", "time": {"seconds": 0}, "insert": true})).unwrap();
+    doc.execute("timeline.place", json!({"item": first, "track": "V1", "time": 0, "insert": true})).unwrap();
     doc.execute("effect.setKeyframe", json!({"clip": mine, "effect": "opacity", "param": "opacity", "mediaTime": key, "value": 0.4})).unwrap();
     assert_eq!(opacity(&doc).keyframes[0].time.0, key, "the key at that source time");
     let reopened = FilmDocument::open(FILE, &doc.save(None).unwrap()).unwrap();

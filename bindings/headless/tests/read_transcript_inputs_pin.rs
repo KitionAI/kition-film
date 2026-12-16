@@ -48,7 +48,7 @@ async fn transcript_edits_are_refused_for_an_agent() {
     ] {
         for change in ["words", "name"] {
             let mut doc = FilmDocument::open(FILE, &project(0)).unwrap();
-            let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
+            let item = doc.execute("item.newBarsAndTone", json!({"duration":508032000000_i64})).unwrap()["item"].clone();
             doc.execute("timeline.place", json!({"item":item,"track":"V1","audioTrack":"A1","time":0})).unwrap();
             doc.execute("transcript.set", json!({"id":item,"transcript":words("um")})).unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());

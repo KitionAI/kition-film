@@ -1,11 +1,11 @@
-import { test, expect, clips } from './fixtures.mjs'
+import { test, expect, clips, ticks } from './fixtures.mjs'
 
 for (const edits of [0, 205]) {
   test(`F77 failed New Sequence From Clip restores the original project, active sequence and redo branch after ${edits} prior edits`, async ({ film, page }) => {
     await film.open()
     await film.command('file.newProject', { name: 'Sequence creation refusal' })
     const { sequence: empty } = await film.command('sequence.new', { name: 'Empty source', width: 64, height: 36, fps: 24 })
-    const { item } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: { seconds: 0.5 } })
+    const { item } = await film.command('item.newColorMatte', { color: { rgb: '#FF0000' }, duration: ticks(0.5) })
     await film.command('sequence.nestSequences', { on: false })
     const renamed = await film.commands(Array.from({ length: edits }, (_, i) => ({ command: 'clip.rename', params: { id: item, name: `Take ${i}` } })))
     expect(renamed).toHaveLength(edits)

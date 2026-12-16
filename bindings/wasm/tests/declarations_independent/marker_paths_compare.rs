@@ -26,12 +26,12 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x19fe9f2dcb20edc0
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
         && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == SOURCE_HASH
 }
 
-const SOURCE_HASH: u64 = 0xf3fd31bfb7523eed;
+const SOURCE_HASH: u64 = 0x4472f60a70eb53c5;
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-active-state"];
@@ -56,7 +56,7 @@ fn marker_destinations_compare_program_source_split_and_missing_mark_fallbacks()
     for marked in [false, true] {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-        let media = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 3}})).unwrap()["item"].as_u64().unwrap();
+        let media = doc.execute("item.newColorMatte", json!({"duration":762048000000_i64})).unwrap()["item"].as_u64().unwrap();
         doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap();
         if marked {
             doc.execute("marker.markIn", json!({"time":254_016_000_000i64})).unwrap();

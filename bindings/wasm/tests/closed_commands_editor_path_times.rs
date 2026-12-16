@@ -27,15 +27,19 @@ fn seed(below: bool) -> Vec<u8> {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
     for n in 0..10 {
         let color = format!("#{:02x}{:02x}{:02x}", (n * 37) % 256, (n * 91) % 256, (n * 53) % 256);
-        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": { "seconds": 1 } })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": n } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": 254016000000_i64 })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": i64::from(n) * 254_016_000_000 })).unwrap();
     }
     for t in [1.5, 4.5, 8.5] {
-        doc.execute("marker.add", json!({"time":{"seconds": t},"name":format!("M{t}")})).unwrap();
-        doc.execute("caption.add", json!({"time":{"seconds": t-0.5},"duration":{"seconds": 1},"text":format!("C{t}")})).unwrap();
+        doc.execute("marker.add", json!({"time":kition_film_engine::time::Tick::from_seconds_f64(t).0,"name":format!("M{t}")})).unwrap();
+        doc.execute(
+            "caption.add",
+            json!({"time":kition_film_engine::time::Tick::from_seconds_f64(t - 0.5).0,"duration":254016000000_i64,"text":format!("C{t}")}),
+        )
+        .unwrap();
     }
-    doc.execute("marker.markIn", json!({"time":{"seconds": 4}})).unwrap();
-    doc.execute("marker.markOut", json!({"time":{"seconds": 5}})).unwrap();
+    doc.execute("marker.markIn", json!({"time":1016064000000_i64})).unwrap();
+    doc.execute("marker.markOut", json!({"time":1270080000000_i64})).unwrap();
     let mut loaded = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap();
     if below {
         let sequence = sequence_id(&doc);

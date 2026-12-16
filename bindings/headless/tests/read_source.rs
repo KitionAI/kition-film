@@ -48,7 +48,7 @@ async fn source_selected_by_a_prior_step_is_refused_for_an_agent() {
         for related in [true, false] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
             let source =
-                doc.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds": 1},"audio":false})).unwrap()["item"].clone();
+                doc.execute("item.newOfflineFile", json!({"name":"Source","duration":254016000000_i64,"audio":false})).unwrap()["item"].clone();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (q, basis) = f.inspect().await;
             if related {
@@ -75,7 +75,7 @@ async fn source_placement_after_a_change_of_its_inputs_is_refused_for_an_agent()
     for command in ["source.insert", "source.overwrite"] {
         for field in ["label", "source-size", "split", "program-in", "sequence-size", "lock", "metadata"] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
-            let source = doc.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds": 1},"audio":false})).unwrap()["item"]
+            let source = doc.execute("item.newOfflineFile", json!({"name":"Source","duration":254016000000_i64,"audio":false})).unwrap()["item"]
                 .as_u64()
                 .unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
@@ -114,7 +114,7 @@ async fn source_placement_of_a_marked_range_is_refused_for_an_agent() {
     for command in ["source.insert", "source.overwrite"] {
         for related in [true, false] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
-            let source = doc.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds": 1},"audio":false})).unwrap()["item"]
+            let source = doc.execute("item.newOfflineFile", json!({"name":"Source","duration":254016000000_i64,"audio":false})).unwrap()["item"]
                 .as_u64()
                 .unwrap();
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
@@ -161,7 +161,7 @@ async fn source_sequence_overwrite_is_refused_for_an_agent() {
             let first = doc.execute("timeline.place", json!({"item":media,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
             let last = doc.execute("timeline.place", json!({"item":media,"track":"V1","time":SECOND})).unwrap()["clips"][0].as_u64().unwrap();
             if change == "deleted-transition" {
-                doc.execute("sequence.applyVideoTransition", json!({"clip":first,"edge":"out","duration":{"frames":6}})).unwrap();
+                doc.execute("sequence.applyVideoTransition", json!({"clip":first,"edge":"out","duration":6 * 10_594_584_000_i64})).unwrap();
             }
             doc.execute("timeline.place", json!({"item":media,"track":"V2","time":0})).unwrap();
             if change == "outside-name" {
@@ -237,7 +237,7 @@ async fn split_media_source_placement_is_refused_for_an_agent() {
         ] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
             let source = doc
-                .execute("item.newOfflineFile", json!({"name":"Split Source","duration":{"seconds": 1},"video":false,"audio":true}))
+                .execute("item.newOfflineFile", json!({"name":"Split Source","duration":254016000000_i64,"video":false,"audio":true}))
                 .unwrap()["item"]
                 .as_u64()
                 .unwrap();

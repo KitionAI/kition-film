@@ -130,14 +130,13 @@ export function resizedFrames(cut: number, alignment: Alignment, t: number, fram
 }
 
 /**
- * The one command that gives `transition` a length of `frames` whole frames
- * (`sequence.setTransition`'s `duration` as `{ frames }`, which the engine counts at the
- * sequence's rate), resized as its alignment says, or with `align` placed so on its cut first.
- * One undo step.
+ * The one command that gives `transition` a length of `frames` whole frames, `frame` ticks each
+ * (`sequence.setTransition`'s `duration`, in ticks), resized as its alignment says, or with
+ * `align` placed so on its cut first. One undo step.
  */
-export function durationCommand(transition: TransitionInfo, _kind: 'video' | 'audio', frames: number, align?: Alignment): Command | null {
+export function durationCommand(transition: TransitionInfo, _kind: 'video' | 'audio', frames: number, frame: number, align?: Alignment): Command | null {
   if ((transition.from == null && transition.to == null) || !(frames >= 1)) return null
-  const params: Record<string, unknown> = { transition: transition.id, duration: { frames: Math.round(frames) } }
+  const params: Record<string, unknown> = { transition: transition.id, duration: Math.round(frames) * frame }
   if (align && transition.from != null && transition.to != null) params.align = align
   return { id: 'sequence.setTransition', params }
 }

@@ -292,10 +292,12 @@ fn sync_draft(s: &Session, merge: bool) -> (Value, Value) {
     let names: Vec<String> = s.state.project_selection.iter().filter_map(|i| s.project.item(*i).map(|it| it.name.clone())).collect();
     let first = s.state.project_selection.first().and_then(|i| s.project.item(*i)).map(|it| it.name.clone()).unwrap_or_default();
     let name = if merge { format!("{first} - Merged") } else { String::new() };
+    let rate = if merge { kition_film_engine::multicam::merge_rate(s, &s.state.project_selection) } else { s.sequence_rate() };
     (
         json!({ "items": items, "name": name, "method": "audio", "ignoreHours": false, "marker": "", "offset": 0, "track": "", "removeVideoAudio": false }),
-        // The Offset field counts frames of the open sequence; the dialog sends it as ticks.
-        json!({ "names": names, "fps": s.sequence_rate().as_f64() }),
+        // The Offset field counts frames of the clip Merge Clips makes, or of the open sequence
+        // (Synchronize), at `frameRate`; the dialog sends it as ticks.
+        json!({ "names": names, "fps": s.sequence_rate().as_f64(), "frameRate": { "num": rate.num, "den": rate.den } }),
     )
 }
 
@@ -507,10 +509,10 @@ mod tests {
         std::fs::write(dir.join("tone.wav"), tone_wav()).unwrap();
         kition_kit::host::set_root(Some(dir.clone()));
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
-        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 4.0 } })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": 0.0 } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": 1016064000000_i64 })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": 0 })).unwrap();
         let imported = doc.execute("file.import", json!({ "paths": ["tone.wav"] })).unwrap();
-        doc.execute("timeline.place", json!({ "item": imported["items"][0], "track": "A1", "time": { "seconds": 0.0 } })).unwrap();
+        doc.execute("timeline.place", json!({ "item": imported["items"][0], "track": "A1", "time": 0 })).unwrap();
         let inspected = doc.inspect().unwrap();
         let video = inspected["sequence"]["video"][0]["items"][0]["clip"].as_u64().unwrap();
         let audio = inspected["sequence"]["audio"][0]["items"][0]["clip"].as_u64().unwrap();
@@ -583,7 +585,7 @@ mod tests {
             let unheld = doc.dialog_defaults("clip.frameHoldOptions").unwrap();
             assert_eq!(unheld["params"]["enabled"], false, "a clip that holds nothing opens unchecked");
             assert_eq!(unheld["params"]["holdFilters"], false);
-            doc.execute("playhead.set", json!({ "time": { "seconds": 1.0 } })).unwrap();
+            doc.execute("playhead.set", json!({ "time": 254016000000_i64 })).unwrap();
             doc.execute("clip.frameHoldOptions", json!({ "clips": [video], "holdOn": "playhead", "holdFilters": true })).unwrap();
             let held = doc.dialog_defaults("clip.frameHoldOptions").unwrap();
             assert_eq!(held["params"]["enabled"], true);

@@ -21,7 +21,7 @@ fn kept_way(command: &str) -> String {
 async fn a_project_channel_map_is_refused_for_an_agent() {
     for changed in [false, true] {
         let f = Fixture::new(0);
-        let source = f.colleague(&[("item.newBarsAndTone", json!({"duration":{"seconds": 2}}))])[0]["item"].as_u64().unwrap();
+        let source = f.colleague(&[("item.newBarsAndTone", json!({"duration":508032000000_i64}))])[0]["item"].as_u64().unwrap();
         let (_, basis) = f.inspect().await;
         if changed {
             f.colleague(&[("clip.audioChannels", json!({"items":[source],"format":"stereo","clips":[[1,0]]}))]);
@@ -44,7 +44,7 @@ async fn a_project_channel_map_is_refused_for_an_agent() {
 async fn timeline_channels_on_a_clip_are_refused_for_an_agent() {
     for related in [false, true] {
         let f = Fixture::new(0);
-        let source = f.colleague(&[("item.newBarsAndTone", json!({"duration":{"seconds": 2}}))])[0]["item"].as_u64().unwrap();
+        let source = f.colleague(&[("item.newBarsAndTone", json!({"duration":508032000000_i64}))])[0]["item"].as_u64().unwrap();
         let placed = f.colleague(&[("timeline.place", json!({"item":source,"track":"V1","time":0}))]);
         let audio = placed[0]["clips"][1].as_u64().unwrap();
         let (_, basis) = f.inspect().await;

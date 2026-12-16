@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
-import { test, expect, lendMedia, clips, editState, TICKS } from './fixtures.mjs'
+import { test, expect, lendMedia, clips, editState, TICKS, ticks } from './fixtures.mjs'
 
 // Original stereo PCM: left 440 Hz, right 880 Hz, so accidental channel mixing is measurable.
 function stereoWav() {
@@ -27,7 +27,7 @@ for (const split of [false, true]) {
     await film.command('clip.audioChannels', { format: 'mono', clips: split ? [[1], [0]] : [[1]] })
     const { item } = await film.command('clip.makeSubclip', { id: parent, start: TICKS / 2, end: TICKS })
     const before = editState(await film.sequence())
-    await film.command('timeline.place', { item, track: 'A1', time: { seconds: 0 } })
+    await film.command('timeline.place', { item, track: 'A1', time: ticks(0) })
     const placed = editState(await film.sequence())
     expect(clips(placed)).toHaveLength(0)
     expect(clips(placed, 'audio')).toHaveLength(split ? 2 : 1)

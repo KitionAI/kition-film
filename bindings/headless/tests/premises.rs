@@ -16,7 +16,7 @@ const CLIPS: usize = 8;
 
 /// The colleague's ripple insert of a one-second clip at 0 s on V1: every clip after it moves.
 fn ripple_insert(sequence: &Value) -> (&'static str, Value) {
-    ("timeline.place", json!({ "item": sequence["video"][0]["items"][0]["item"], "track": "V1", "time": {"seconds": 0}, "insert": true }))
+    ("timeline.place", json!({ "item": sequence["video"][0]["items"][0]["item"], "track": "V1", "time": 0, "insert": true }))
 }
 
 /// Clip `id` as a new engine reads the file.
@@ -71,7 +71,7 @@ async fn an_effect_parameter_by_id_on_an_animated_clip_after_a_ripple_insert_is_
     let f = Fixture::new(CLIPS);
     let (sequence, _) = f.inspect().await;
     let mine = v1(&sequence)[2];
-    f.colleague(&[("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 0.8, "time": {"seconds": 2.5} }))]);
+    f.colleague(&[("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 0.8, "time": 635040000000_i64 }))]);
     let (sequence, basis) = f.inspect().await;
     f.colleague(&[ripple_insert(&sequence)]);
     let before = std::fs::read(f.file()).unwrap();
@@ -107,12 +107,12 @@ async fn a_keyframe_edit_by_media_time_is_refused_for_an_agent() {
         let f = Fixture::new(CLIPS);
         let (sequence, _) = f.inspect().await;
         let mine = v1(&sequence)[2];
-        f.colleague(&[("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 0.8, "time": {"seconds": 2.5} }))]);
+        f.colleague(&[("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 0.8, "time": 635040000000_i64 }))]);
         let key = first_key(&f.file(), mine);
         let (sequence, basis) = f.inspect().await;
         let theirs = match change {
             "ripple insert" => ripple_insert(&sequence),
-            _ => ("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 0.1, "time": {"seconds": 2.75} })),
+            _ => ("effect.setParam", json!({ "clip": mine, "effect": "opacity", "param": "opacity", "value": 0.1, "time": 698544000000_i64 })),
         };
         f.colleague(&[theirs]);
         let step = json!({ "command": "effect.setKeyframe", "params": { "clip": mine, "effect": "opacity", "param": "opacity", "mediaTime": key, "value": 0.4 } });
@@ -191,8 +191,8 @@ async fn moving_a_caption_needs_the_caption_tracks() {
     for change in ["another caption", "another project item"] {
         let f = Fixture::new(CLIPS);
         let made = f.colleague(&[
-            ("caption.add", json!({ "text": "first", "time": { "seconds": 1 } })),
-            ("caption.add", json!({ "text": "second", "time": { "seconds": 6 } })),
+            ("caption.add", json!({ "text": "first", "time": 254016000000_i64 })),
+            ("caption.add", json!({ "text": "second", "time": 1524096000000_i64 })),
         ]);
         let (mine, other) = (made[0]["caption"].as_u64().unwrap(), made[1]["caption"].as_u64().unwrap());
         let (sequence, basis) = f.inspect().await;
@@ -233,7 +233,7 @@ async fn moving_a_caption_needs_the_caption_tracks() {
 async fn editing_a_marker_needs_that_marker() {
     for change in ["that marker", "another marker"] {
         let f = Fixture::new(CLIPS);
-        let made = f.colleague(&[("marker.add", json!({ "time": { "seconds": 1 } })), ("marker.add", json!({ "time": { "seconds": 5 } }))]);
+        let made = f.colleague(&[("marker.add", json!({ "time": 254016000000_i64 })), ("marker.add", json!({ "time": 1270080000000_i64 }))]);
         let (mine, other) = (made[0]["marker"].as_u64().unwrap_or_else(|| panic!("{made:?}")), made[1]["marker"].as_u64().unwrap());
         let (sequence, basis) = f.inspect().await;
         let item = sequence["id"].as_u64().unwrap();
@@ -276,7 +276,7 @@ async fn add_edit_to_all_tracks_is_refused_for_an_agent() {
         let f = Fixture::new(CLIPS);
         let (sequence, basis) = f.inspect().await;
         let theirs = match change {
-            "caption there" => ("caption.add", json!({ "text": "theirs", "time": { "seconds": 2 } })),
+            "caption there" => ("caption.add", json!({ "text": "theirs", "time": 508032000000_i64 })),
             _ => rename_another_item(&sequence),
         };
         f.colleague(&[theirs]);
@@ -296,13 +296,13 @@ async fn place_clip_with_snap_is_refused_for_an_agent() {
     for change in ["marker near", "marker far", "another project item", "caption elsewhere"] {
         let f = Fixture::new(CLIPS);
         let (sequence, _) = f.inspect().await;
-        f.colleague(&[("marker.add", json!({ "time": { "seconds": 15 } }))]);
+        f.colleague(&[("marker.add", json!({ "time": 3810240000000_i64 }))]);
         let (_, basis) = f.inspect().await;
         let track = f.track("V1").await;
         f.colleague(&[match change {
-            "marker near" => ("marker.add", json!({ "time": { "seconds": 10.0 + 1.0 / 30.0 } })),
-            "marker far" => ("marker.add", json!({ "time": { "seconds": 15.5 } })),
-            "caption elsewhere" => ("caption.add", json!({ "text": "theirs", "time": { "seconds": 2 } })),
+            "marker near" => ("marker.add", json!({ "time": 2548627200000_i64 })),
+            "marker far" => ("marker.add", json!({ "time": 3937248000000_i64 })),
+            "caption elsewhere" => ("caption.add", json!({ "text": "theirs", "time": 508032000000_i64 })),
             _ => rename_another_item(&sequence),
         }]);
         let step = json!({ "command": "timeline.place", "params": { "item": item_id(&sequence["video"][0]["items"][1]["item"]), "track": track, "start": 10, "snap": "markers" } });
@@ -345,7 +345,7 @@ async fn automate_to_sequence_by_items_is_refused_for_an_agent() {
     let f = Fixture::new(CLIPS);
     let (sequence, basis) = f.inspect().await;
     let item = sequence["video"][0]["items"][1]["item"].as_u64().unwrap();
-    f.colleague(&[("timeline.place", json!({ "item": sequence["video"][0]["items"][2]["item"], "track": "V1", "time": {"seconds": 10} }))]);
+    f.colleague(&[("timeline.place", json!({ "item": sequence["video"][0]["items"][2]["item"], "track": "V1", "time": 2540160000000_i64 }))]);
     let theirs = v1_on_disk(&f.file()).into_iter().find(|(_, start, _)| *start == 10 * SECOND).unwrap().0;
     let step = json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite" } });
     refused_for_an_agent(&f, &basis, json!([step]), "unknown-command", AUTOMATE_KEPT_WAY).await;
@@ -365,8 +365,8 @@ async fn a_caption_or_marker_is_held_by_its_id_across_others_saves() {
         for change in ["one added before it", "it changed, then one added before it"] {
             let f = Fixture::new(CLIPS);
             let add = |seconds: i64| match write {
-                "caption" => ("caption.add", json!({ "text": "added", "time": { "seconds": seconds } })),
-                _ => ("marker.add", json!({ "time": { "seconds": seconds } })),
+                "caption" => ("caption.add", json!({ "text": "added", "time": seconds * 254_016_000_000 })),
+                _ => ("marker.add", json!({ "time": seconds * 254_016_000_000 })),
             };
             let made = f.colleague(&[add(5)]);
             let mine = made[0][write].as_u64().unwrap_or_else(|| panic!("{made:?}"));
@@ -416,12 +416,15 @@ async fn automate_to_sequence_overwrite_is_refused_for_an_agent() {
     for case in ["sequentially, a clip after", "at markers, a clip at one"] {
         let f = Fixture::new(CLIPS);
         if case.starts_with("at markers") {
-            f.colleague(&[("marker.add", json!({ "time": { "seconds": 12 } }))]);
+            f.colleague(&[("marker.add", json!({ "time": 3048192000000_i64 }))]);
         }
         let (sequence, basis) = f.inspect().await;
         let item = sequence["video"][0]["items"][1]["item"].as_u64().unwrap();
         let seconds = if case.starts_with("at markers") { 12 } else { 30 };
-        f.colleague(&[("timeline.place", json!({ "item": sequence["video"][0]["items"][2]["item"], "track": "V1", "time": {"seconds": seconds} }))]);
+        f.colleague(&[(
+            "timeline.place",
+            json!({ "item": sequence["video"][0]["items"][2]["item"], "track": "V1", "time": seconds * 254_016_000_000 }),
+        )]);
         let theirs = v1_on_disk(&f.file()).into_iter().find(|(_, start, _)| *start == seconds * SECOND).unwrap().0;
         let step = if case.starts_with("sequentially") {
             json!({ "command": "clip.automateToSequence", "params": { "items": [item], "method": "overwrite" } })
@@ -498,8 +501,10 @@ async fn transition_at_a_time_is_refused_for_an_agent() {
 async fn a_caption_or_marker_write_applies_after_a_change_of_a_clip() {
     for write in ["caption", "marker"] {
         let f = Fixture::new(CLIPS);
-        let made = f
-            .colleague(&[("caption.add", json!({ "text": "first", "time": { "seconds": 1 } })), ("marker.add", json!({ "time": { "seconds": 5 } }))]);
+        let made = f.colleague(&[
+            ("caption.add", json!({ "text": "first", "time": 254016000000_i64 })),
+            ("marker.add", json!({ "time": 1270080000000_i64 })),
+        ]);
         let (caption, marker) = (made[0]["caption"].as_u64().unwrap(), made[1]["marker"].as_u64().unwrap());
         let (sequence, basis) = f.inspect().await;
         f.colleague(&[opacity(v1(&sequence)[6], 0.3)]);

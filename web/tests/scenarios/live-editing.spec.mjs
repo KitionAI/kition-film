@@ -1,7 +1,9 @@
-import { expect, test } from './fixtures.mjs'
+import { expect, test, ticks } from './fixtures.mjs'
 
 const room = '&replica=1&live=1&leases=1&presence=1'
 const peer = { principal: 'film-peer', name: 'Ada', color: '#bd4776' }
+/** One frame of the opened project's 23.976 fps sequence (the dev host's Sample.kfilm), in ticks. */
+const FRAME = (254_016_000_000 * 1001) / 24000
 const clipId = id => 'clip:' + id
 const trackId = id => 'track:' + id
 const object = (page, id) => JSON.stringify({ type: 'object', page, id })
@@ -12,8 +14,8 @@ const setPeers = (page, presence, scopes) => page.evaluate(([presence, leases]) 
 const version = page => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
 
 async function twoTitles(film) {
-  const { clip: first } = await film.command('graphics.newText', { text: 'Opening title', newClip: true, track: 0, time: { frames: 0 }, duration: { seconds: 1 } })
-  const { clip: second } = await film.command('graphics.newText', { text: 'Credits', newClip: true, track: 0, time: { frames: 48 }, duration: { seconds: 1 } })
+  const { clip: first } = await film.command('graphics.newText', { text: 'Opening title', newClip: true, track: 0, time: 0, duration: ticks(1) })
+  const { clip: second } = await film.command('graphics.newText', { text: 'Credits', newClip: true, track: 0, time: 48 * FRAME, duration: ticks(1) })
   const sequence = await film.sequence()
   const track = sequence.video.find(t => t.items.some(c => c.clip === second))
   return { first, second, track: track.id, sequence: sequence.id }

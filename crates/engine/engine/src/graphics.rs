@@ -85,7 +85,7 @@ pub(crate) fn vec2_p(p: &Value, k: &str) -> Option<Vec2> {
 
 /// A new graphic's position and size, `frame` `{x, y, width, height}` in sequence pixels (`x`, `y`
 /// its top-left corner): its top-left corner and its size. A number there is refused with the way
-/// to write a start time (`time`, which takes `{"frames": n}`).
+/// to write a start time (`time`, ticks).
 pub(crate) fn frame_p(p: &Value, cmd: &str) -> Result<Option<(Vec2, Vec2)>> {
     frame_of(p, cmd, false)
 }
@@ -100,9 +100,9 @@ fn text_frame_p(p: &Value, cmd: &str) -> Result<Option<(Vec2, Vec2)>> {
 fn frame_of(p: &Value, cmd: &str, automatic_height: bool) -> Result<Option<(Vec2, Vec2)>> {
     let Some(v) = p.get("frame").filter(|v| !v.is_null()) else { return Ok(None) };
     let how = if automatic_height {
-        r#"`frame` is the position and size {"x": px, "y": px, "width": px, "height": px?} (no height: as tall as the text); the start is `time` (ticks, {"seconds": x} or {"frames": n})"#
+        r#"`frame` is the position and size {"x": px, "y": px, "width": px, "height": px?} (no height: as tall as the text); the start is `time` (ticks)"#
     } else {
-        r#"`frame` is the position and size {"x": px, "y": px, "width": px, "height": px}; the start is `time` (ticks, {"seconds": x} or {"frames": n})"#
+        r#"`frame` is the position and size {"x": px, "y": px, "width": px, "height": px}; the start is `time` (ticks)"#
     };
     let o = v.as_object().ok_or_else(|| bad(cmd, format!("{how}, got {v}")))?;
     let n = |k: &str| o.get(k).and_then(Value::as_f64).filter(|x| x.is_finite());
@@ -891,10 +891,7 @@ fn menu_commands() -> Vec<CommandSpec> {
             has_seq,
             |s, p| {
                 if p.get("frame").is_some_and(|v| !v.is_null()) {
-                    return Err(bad(
-                        "graphics.newFromFile",
-                        r#"`frame` is not a parameter: the start is `time` (ticks, {"seconds": x} or {"frames": n})"#,
-                    ));
+                    return Err(bad("graphics.newFromFile", r#"`frame` is not a parameter: the start is `time` (ticks)"#));
                 }
                 let path = str_p(p, "path").ok_or_else(|| bad("graphics.newFromFile", "need `path`"))?.to_string();
                 let r = s.execute("file.import", json!({"paths": [path]}))?;

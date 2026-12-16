@@ -324,7 +324,7 @@ async fn each_listed_member_is_taken_and_the_old_spellings_are_refused() {
     for (params, what) in [
         (json!({ "item": card, "track": "V1", "start": 0 }), "a track by position"),
         (json!({ "item": card, "track": v1, "time": 0 }), "`time` for `start`"),
-        (json!({ "item": card, "track": v1, "start": { "seconds": 1 } }), "{seconds}"),
+        (json!({ "item": card, "track": v1, "start": 254016000000_i64 }), "{seconds}"),
         (json!({ "item": card, "track": v1, "start": "1.5" }), "a time as text"),
         (json!({ "item": 1, "track": v1, "start": 0 }), "a bare number for an id"),
         (json!({ "item": card, "track": v1, "start": 0, "frame": 3 }), "`frame`"),

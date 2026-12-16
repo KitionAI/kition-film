@@ -55,7 +55,7 @@ async fn volume_shortcuts_are_refused_for_an_agent() {
     ] {
         for related in [false, true] {
             let mut doc = FilmDocument::create(FILE, 64, 36).unwrap();
-            let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 2}})).unwrap()["item"].clone();
+            let item = doc.execute("item.newBarsAndTone", json!({"duration":508032000000_i64})).unwrap()["item"].clone();
             let placed = doc.execute("timeline.place", json!({"item":item,"time":SECOND,"track":"V1"})).unwrap();
             let video = placed["clips"][0].clone();
             let audio = placed["clips"][1].clone();

@@ -5,7 +5,7 @@
 //! | command | menu | what it does |
 //! |---|---|---|
 //! | `clip.remix.enable` | Clip ▸ Remix ▸ Enable Remix | analyses the selected audio clip and makes it a remix clip at its current duration |
-//! | `clip.remix.properties` | Clip ▸ Remix ▸ Remix Properties… | without parameters returns the settings; with `duration` (ticks or `{"seconds": x}`), `frame` or `timecode`, `segments`, `variations` re-plans |
+//! | `clip.remix.properties` | Clip ▸ Remix ▸ Remix Properties… | without parameters returns the settings; with `duration` (ticks), `frame` or `timecode`, `segments`, `variations` re-plans |
 //! | `clip.remix.revert` | Clip ▸ Remix ▸ Revert Remix | restores the clip as it was before the remix |
 //! | `clip.remix` | — | agents: enable (if needed) and remix `clip` (default: the selected audio clip) to a target |
 //!
@@ -83,7 +83,7 @@ fn target_clip(s: &Session, p: &Value, cmd: &str) -> Result<ClipId> {
     Ok(c)
 }
 
-/// Target duration from `duration` (ticks or `{"seconds": x}`), `frame` or `timecode` (a duration).
+/// Target duration from `duration` (ticks), `frame` or `timecode` (a duration).
 fn duration_p(s: &Session, p: &Value) -> Option<Tick> {
     if let Some(d) = p.get("duration").and_then(Value::as_i64) {
         return Some(Tick(d));
@@ -224,7 +224,7 @@ fn remix(s: &mut Session, p: &Value, cmd: &str, label: &str) -> Result<Value> {
     let variations = f64_p(p, "variations");
     if target.is_none() && segments.is_none() && variations.is_none() {
         if cmd == "clip.remix" {
-            return Err(bad(cmd, "need a target `duration` (ticks or {\"seconds\": x}), `frame` or `timecode`"));
+            return Err(bad(cmd, "need a target `duration` (ticks), `frame` or `timecode`"));
         }
         return Ok(report(s, c, None));
     }

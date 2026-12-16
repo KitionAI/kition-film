@@ -15,7 +15,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     COMMANDS.contains(&command)
         && METHODS.contains(&path)
-        && hash(include_str!("../../../../crates/engine/engine/src/multicam.rs")) == 0x6c35110170cb5618
+        && hash(include_str!("../../../../crates/engine/engine/src/multicam.rs")) == 0x6a5956e9b1e56453
         && hash(include_str!("../../../../crates/engine/engine/src/sync.rs")) == 0x9bba37dd58165bc7
 }
 
@@ -79,9 +79,9 @@ fn source(project: &Project, id: ItemId, out: &mut Under) {
 fn fixture() -> (FilmDocument, Vec<u64>, Vec<u64>) {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let video =
-        doc.execute("item.newOfflineFile", json!({"name":"Video","duration":{"seconds": 2},"audio":false})).unwrap()["item"].as_u64().unwrap();
+        doc.execute("item.newOfflineFile", json!({"name":"Video","duration":508032000000_i64,"audio":false})).unwrap()["item"].as_u64().unwrap();
     let audio =
-        doc.execute("item.newOfflineFile", json!({"name":"Audio","duration":{"seconds": 2},"video":false})).unwrap()["item"].as_u64().unwrap();
+        doc.execute("item.newOfflineFile", json!({"name":"Audio","duration":508032000000_i64,"video":false})).unwrap()["item"].as_u64().unwrap();
     let subclip = doc.execute("clip.makeSubclip", json!({"id":video,"start":0,"end":254_016_000_000i64})).unwrap()["item"].as_u64().unwrap();
     let mut clips = Vec::new();
     for (item, track) in [(video, "V1"), (audio, "A1")] {

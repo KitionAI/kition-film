@@ -1,6 +1,6 @@
 // Imports carry `.ts` so `node --test` loads this module as it is; React is imported only by the hook.
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import { TICKS_PER_SECOND } from '../film.ts'
+import { TICKS_PER_SECOND, ticksOf } from '../film.ts'
 import { targetsSource } from './target.ts'
 
 type Params = Record<string, unknown>
@@ -195,7 +195,7 @@ export function createPlayback(deps: PlaybackDeps) {
   /** Longer than this between two clock frames, the page was not drawing (a hidden tab): the clock resyncs, nothing counted. */
   const RESYNC_MS = 250
   const sendProgram = latestOnly(
-    ({ seconds, refresh }: { seconds: number; refresh: PlaybackRefresh }) => deps.run('playhead.set', { time: { seconds } }, refresh),
+    ({ seconds, refresh }: { seconds: number; refresh: PlaybackRefresh }) => deps.run('playhead.set', { time: ticksOf(seconds) }, refresh),
     fail,
     () => {
       if (program.playing) meter.dropped += 1

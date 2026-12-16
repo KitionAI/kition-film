@@ -19,9 +19,9 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x19fe9f2dcb20edc0
         && hash(include_str!("../../../../crates/engine/engine/src/project_panel.rs")) == 0x101d708a024c226d
-        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0x1b5f9909b7481357
+        && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0xc8d285d5202f3d08
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {
@@ -65,7 +65,7 @@ fn project_identity_paths_compare_parent_fallbacks_selections_addresses_and_assi
     for populated in [false, true] {
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
         let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-        let item = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 2}})).unwrap()["item"].as_u64().unwrap();
+        let item = doc.execute("item.newColorMatte", json!({"duration":508032000000_i64})).unwrap()["item"].as_u64().unwrap();
         let bin = doc.execute("bin.add", json!({"name":"Parent"})).unwrap()["bin"].as_u64().unwrap();
         let child = doc.execute("bin.add", json!({"name":"Child","parent":bin})).unwrap()["bin"].as_u64().unwrap();
         if populated {

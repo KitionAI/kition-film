@@ -31,10 +31,10 @@ fn run(doc: &mut FilmDocument, command: &str, params: Value) -> Value {
 /// A 320 x 180 sequence that is red for its first second and blue for its second.
 fn film() -> FilmDocument {
     let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
-    let red = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": { "seconds": 1 } }));
-    run(&mut doc, "timeline.place", json!({ "item": red["item"], "track": "V1", "time": { "seconds": 0 } }));
-    let blue = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": { "seconds": 1 } }));
-    run(&mut doc, "timeline.place", json!({ "item": blue["item"], "track": "V1", "time": { "seconds": 1 } }));
+    let red = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": 254016000000_i64 }));
+    run(&mut doc, "timeline.place", json!({ "item": red["item"], "track": "V1", "time": 0 }));
+    let blue = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#0000FF"}, "duration": 254016000000_i64 }));
+    run(&mut doc, "timeline.place", json!({ "item": blue["item"], "track": "V1", "time": 254016000000_i64 }));
     doc
 }
 
@@ -101,7 +101,7 @@ fn rendering_reads_no_playhead_and_changes_nothing() {
     assert!(near(picture(&first).get_pixel(160, 90), RED), "the frame at 0.5 s is red");
 
     // Move the playhead past the cut, select a clip, and open another sequence.
-    run(&mut doc, "playhead.set", json!({ "time": { "seconds": 1.5 } }));
+    run(&mut doc, "playhead.set", json!({ "time": 381024000000_i64 }));
     let clip = doc.inspect().unwrap()["sequence"]["video"][0]["items"][1]["clip"].clone();
     run(&mut doc, "timeline.select", json!({ "clips": [clip] }));
     run(&mut doc, "sequence.new", json!({ "name": "Other", "width": 64, "height": 36 }));
@@ -186,7 +186,7 @@ fn several_top_level_sequences_need_the_sequence_named() {
     assert!(near(picture(&named).get_pixel(160, 90), RED));
 
     // Nested in the other sequence, the first is part of it: the other is the one the project shows.
-    run(&mut doc, "timeline.place", json!({ "item": first, "track": "V1", "time": { "seconds": 0 } }));
+    run(&mut doc, "timeline.place", json!({ "item": first, "track": "V1", "time": 0 }));
     let main = render(&mut doc, json!({ "target": { "time": ticks(0.5) } }));
     assert_eq!(main["sequence"], json!(format!("sequence:{other}")), "{}", main["sequence"]);
 }

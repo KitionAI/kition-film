@@ -15,15 +15,15 @@ fn run(doc: &mut FilmDocument, command: &str, params: Value) -> Value {
 fn transition_params_read_back_as_commands_take_them() {
     let mut doc = FilmDocument::create("Iris.kfilm", 64, 36).unwrap();
     run(&mut doc, "sequence.new", json!({ "name": "Edit", "width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1 }));
-    let first = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#203040"}, "duration": { "seconds": 2 } }))["item"].clone();
-    let second = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#C08040"}, "duration": { "seconds": 2 } }))["item"].clone();
-    run(&mut doc, "timeline.place", json!({ "item": first, "track": "V1", "time": { "seconds": 0 } }));
-    let placed = run(&mut doc, "timeline.place", json!({ "item": second, "track": "V1", "time": { "seconds": 2 } }));
+    let first = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#203040"}, "duration": 508032000000_i64 }))["item"].clone();
+    let second = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#C08040"}, "duration": 508032000000_i64 }))["item"].clone();
+    run(&mut doc, "timeline.place", json!({ "item": first, "track": "V1", "time": 0 }));
+    let placed = run(&mut doc, "timeline.place", json!({ "item": second, "track": "V1", "time": 508032000000_i64 }));
     let clip = placed["clips"][0].clone();
     run(
         &mut doc,
         "sequence.applyVideoTransition",
-        json!({ "clip": clip, "edge": "in", "effect": "irisRound", "duration": { "frames": 12 }, "params": { "borderWidth": 6, "borderColor": { "rgb": "#FFD9A0" } } }),
+        json!({ "clip": clip, "edge": "in", "effect": "irisRound", "duration": 12 * 10_584_000_000_i64, "params": { "borderWidth": 6, "borderColor": { "rgb": "#FFD9A0" } } }),
     );
     let params = doc.inspect().unwrap()["sequence"]["video"][0]["transitions"][0]["params"].clone();
     assert_eq!(params["borderWidth"], json!({ "value": 6.0 }), "{params}");

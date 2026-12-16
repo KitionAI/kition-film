@@ -195,7 +195,7 @@ pub fn checked_u32_p(p: &Value, key: &str, cmd: &str) -> Result<Option<u32>> {
     exact.map(Some).ok_or_else(|| bad(cmd, format!("`{key}` must be an unsigned 32-bit integer")))
 }
 
-/// A timeline drag's `delta`: a time (ticks or `{"seconds": x}`) in the representable range.
+/// A timeline drag's `delta`: a time (ticks) in the representable range.
 fn edit_delta(p: &Value) -> Tick {
     tick_p(p, "delta").unwrap_or(Tick::ZERO)
 }
@@ -210,8 +210,7 @@ fn edit_edge(p: &Value, command: &str) -> Result<Edge> {
 }
 
 /// The top-level parameters `notation` (a command's `{…}` parameters) types `ticks` or `[ticks]`:
-/// times and durations, the shared `kdm.Tick` (ticks, 254,016,000,000 a second, or
-/// `{"seconds": x}`), or a count of frames `{"frames": n}` at the sequence's frame rate.
+/// times and durations, the shared `kdm.Tick` (a whole number of ticks, 254,016,000,000 a second).
 pub fn tick_keys(notation: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for (at, _) in notation.match_indices("\":") {
@@ -235,76 +234,34 @@ pub fn tick_keys(notation: &str) -> Vec<String> {
     found
 }
 
-/// The time parameters whose frame count (`{"frames": n}`) counts frames of what the command makes,
-/// not of the open sequence: the handler resolves it (Merge Clips' and a multi-camera source
-/// sequence's `offset`, at the rate of the clip they make).
-pub(crate) const OWN_FRAME_RATE: [(&str, &str); 2] = [("clip.mergeClips", "offset"), ("clip.addMulticam", "offset")];
+pub use kition_film_project::tick_of;
 
-/// The sequence-marker places whose `{"seconds": x}` lands on a frame of the open sequence, as these
-/// commands' `seconds` (the frame that shows the time) and `durationSeconds` (the nearest frame)
-/// put it: (command, parameter, nearest frame). Ticks and frame counts are kept as given, as
-/// they were; a Source marker (`"target": "source"`) keeps its seconds exact, as it did.
-pub(crate) const SECONDS_ON_FRAMES: [(&str, &str, bool); 5] = [
-    ("marker.add", "time", false),
-    ("marker.addRange", "time", false),
-    ("marker.addRange", "duration", true),
-    ("marker.addChapter", "time", false),
-    ("marker.addFlashCue", "time", false),
-];
-
-/// Whether `value`, given for `key` of `command`, is a `{"seconds": x}` that [`SECONDS_ON_FRAMES`]
-/// puts on a frame (the call reads the sequence's frame rate).
-pub(crate) fn seconds_on_frames(command: &str, key: &str, params: &Value) -> Option<bool> {
-    if params.get("target").and_then(Value::as_str) == Some("source") {
-        return None;
-    }
-    params.get(key)?.as_object().filter(|members| members.contains_key("seconds"))?;
-    SECONDS_ON_FRAMES.iter().find(|(id, name, _)| *id == command && *name == key).map(|(_, _, nearest)| *nearest)
-}
-
-/// Reads every time parameter of `spec` ([`tick_keys`]) as `kdm.Tick` and writes it back as
-/// ticks, so a handler reads ticks whichever form the caller used: ticks, `{"seconds": x}`, or
-/// `{"frames": n}`, whole frames at `rate` (the open sequence's frame rate; refused without one); a value that is not a time
-/// is refused, naming the parameter, what it got and how to write it.
-pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &mut Value, rate: Option<FrameRate>) -> Result<()> {
-    let aligned: Vec<(String, bool)> =
-        tick_keys(spec.params).into_iter().filter_map(|key| seconds_on_frames(spec.id, &key, params).map(|nearest| (key, nearest))).collect();
-    let Some(object) = params.as_object_mut() else { return Ok(()) };
+/// Reads every time parameter of `spec` ([`tick_keys`]) as `kdm.Tick`, a whole number of ticks
+/// ([`tick_of`]); any other value (`{"seconds": x}`, `{"frames": n}`, a fraction) is refused,
+/// naming the parameter, what it got and how to write it.
+pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &Value) -> Result<()> {
+    let Some(object) = params.as_object() else { return Ok(()) };
     for key in tick_keys(spec.params) {
-        let Some(value) = object.get_mut(&key).filter(|value| !value.is_null()) else { continue };
-        if OWN_FRAME_RATE.contains(&(spec.id, key.as_str())) && Tick::is_frame_count(value) {
-            continue;
-        }
-        let read = |value: &Value| {
-            Tick::from_param_at(value, rate).map_err(|why| {
-                bad(
-                    spec.id,
-                    format!("`{key}` is a time, ticks ({TICKS_PER_SECOND} a second), {{\"seconds\": x}} or {{\"frames\": n}}, not {value}: {why}"),
-                )
-            })
-        };
+        let Some(value) = object.get(&key).filter(|value| !value.is_null()) else { continue };
+        let read = |value: &Value| tick_of(value).map_err(|why| bad(spec.id, format!("`{key}`: {why}")));
         if let Value::Array(items) = value {
-            for item in items.iter_mut().filter(|item| !item.is_null() && !item.is_array()) {
-                *item = Value::from(read(item)?.0);
+            for item in items.iter().filter(|item| !item.is_null() && !item.is_array()) {
+                read(item)?;
             }
         } else {
-            let mut tick = read(value)?;
-            if let (Some((_, nearest)), Some(rate)) = (aligned.iter().find(|(name, _)| *name == key), rate) {
-                tick = if *nearest { rate.snap_nearest(tick) } else { rate.snap(tick) };
-            }
-            *value = Value::from(tick.0);
+            read(value)?;
         }
     }
     Ok(())
 }
 
-/// Parse a time from params with `prefix`: the time itself (`kdm.Tick`: ticks or
-/// `{"seconds": x}`; `time` without a prefix, `start` and `end` for those prefixes, `<prefix>Time`
-/// for others), or the sequence's `frame` or `timecode` there.
+/// Parse a time from params with `prefix`: the time itself (`kdm.Tick`, ticks; `time` without a
+/// prefix, `start` and `end` for those prefixes, `<prefix>Time` for others), or the sequence's
+/// `frame` or `timecode` there.
 pub fn time_p(s: &Session, p: &Value, prefix: &str) -> Option<Tick> {
     let rate = s.sequence_rate();
     let k = |n: &str| if prefix.is_empty() { n.to_string() } else { format!("{prefix}{}{}", n[..1].to_uppercase(), &n[1..]) };
-    if let Some(t) = p.get(time_key(prefix)).and_then(|t| Tick::from_sequence_param(t).ok()) {
+    if let Some(t) = p.get(time_key(prefix)).and_then(|t| tick_of(t).ok()) {
         return Some(t);
     }
     if let Some(f) = p.get(k("frame")).and_then(Value::as_i64) {
@@ -347,17 +304,13 @@ pub(crate) fn marker_color_p(p: &Value, cmd: &str) -> Result<Option<Label>> {
     }
 }
 
-/// A sequence marker's time: `time` (ticks as given, or `{"seconds": x}` on the frame that shows
-/// it, [`SECONDS_ON_FRAMES`]), `frame` or `timecode`. Reads the parameters before or after
-/// [`settle_tick_params`] alike (the premises read them before).
+/// A sequence marker's time: `time` (ticks, as given), `frame` or `timecode`.
 pub(crate) fn marker_time_p(s: &Session, p: &Value) -> Option<Tick> {
-    let t = time_p(s, p, "")?;
-    let seconds = p.get("time").is_some_and(|time| time.get("seconds").is_some());
-    Some(if seconds { s.sequence_rate().snap(t) } else { t })
+    time_p(s, p, "")
 }
 
-/// A marker's duration: `duration` (ticks or `{"seconds": x}`), at least 0, on the nearest whole
-/// frame of the sequence.
+/// A marker's duration: `duration` (ticks), at least 0, on the nearest whole frame of the
+/// sequence.
 pub(crate) fn marker_duration_p(s: &Session, p: &Value, cmd: &str) -> Result<Option<Tick>> {
     match tick_p(p, "duration") {
         Some(d) if d < Tick::ZERO => Err(bad(cmd, format!("`duration` is at least 0, got {} ticks", d.0))),
@@ -2245,7 +2198,7 @@ fn build() -> Vec<CommandSpec> {
         ),
         // ================= Playhead / navigation =================
         cmd!("playhead.set", "Set Playhead", [], None, r#"{"time":ticks|"frame":i64|"timecode":str}"#, has_seq, |s, p| {
-            let t = time_p(s, p, "").ok_or_else(|| bad("playhead.set", "need `time` (ticks or {\"seconds\": x}), `frame` or `timecode`"))?;
+            let t = time_p(s, p, "").ok_or_else(|| bad("playhead.set", "need `time` (ticks), `frame` or `timecode`"))?;
             s.set_playhead(t);
             Ok(json!({"time": s.playhead().0}))
         }),
@@ -3380,9 +3333,9 @@ fn mark(s: &mut Session, p: &Value, is_in: bool) -> Result<Value> {
     let target_source = str_p(p, "target") == Some("source");
     if target_source {
         let item = s.state.source_item.ok_or_else(|| EngineError::Other("no source clip".into()))?;
-        // Source marks are in the clip's media time: `time`, ticks or {"seconds": x}.
+        // Source marks are in the clip's media time: `time`, ticks.
         if p.get("frame").is_some() || p.get("timecode").is_some() {
-            return Err(bad(if is_in { "marker.markIn" } else { "marker.markOut" }, "a Source mark takes `time`, ticks or {\"seconds\": x}"));
+            return Err(bad(if is_in { "marker.markIn" } else { "marker.markOut" }, "a Source mark takes `time`, ticks"));
         }
         let t = tick_p(p, "time").unwrap_or(s.state.source_playhead);
         let key = if is_in { "markIn" } else { "markOut" };
@@ -4042,7 +3995,7 @@ fn apply_transition(s: &mut Session, p: &Value, kind: TrackKind) -> Result<Value
     let dur = match p.get("duration").and_then(Value::as_i64) {
         Some(d) if d > 0 => rate.snap_nearest(Tick(d)).max(rate.frame_duration()),
         Some(d) => {
-            return Err(bad("transition", format!("`duration` got {d} ticks: a transition lasts at least one frame (ticks, or {{\"seconds\": x}})")));
+            return Err(bad("transition", format!("`duration` got {d} ticks: a transition lasts at least one frame (ticks)")));
         }
         None if kind == TrackKind::Video => s.prefs.timeline.video_transition_duration(rate),
         None => s.prefs.timeline.audio_transition_duration(rate),

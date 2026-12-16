@@ -21,7 +21,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0x866a31ade36b4e63
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2b9015a9879bb812
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x19fe9f2dcb20edc0
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     if command == "trim.selectEditPoint" {
@@ -38,7 +38,7 @@ fn leaf(id: u64, fields: impl IntoIterator<Item = impl Into<String>>) -> Premise
 fn fixture() -> (FilmDocument, u64, u64) {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let item = doc.execute("item.newBarsAndTone", json!({"duration":{"seconds": 4}})).unwrap()["item"].clone();
+    let item = doc.execute("item.newBarsAndTone", json!({"duration":1016064000000_i64})).unwrap()["item"].clone();
     let first = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
     doc.execute("timeline.razor", json!({"clip":first,"time":508_032_000_000i64})).unwrap();
     (doc, sequence, first)

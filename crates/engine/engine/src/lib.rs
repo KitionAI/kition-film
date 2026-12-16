@@ -885,15 +885,7 @@ impl Session {
     /// Run a command by id.
     pub fn execute(&mut self, id: &str, params: Value) -> Result<Value> {
         let spec = commands::find(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
-        let mut params = params;
-        // A frame count (`{"frames": n}`) counts frames of what the command acts on: the open
-        // Source clip's media for `"target": "source"`, else the open sequence.
-        let rate = if params.get("target").and_then(Value::as_str) == Some("source") {
-            self.state.source_item.and_then(|item| clip_ops::source_view(self, item)).map(|view| view.rate)
-        } else {
-            self.active_sequence().map(|sequence| sequence.settings.frame_rate)
-        };
-        commands::settle_tick_params(spec, &mut params, rate)?;
+        commands::settle_tick_params(spec, &params)?;
         // Captured only for the outermost call: a command that runs other commands (fold_undo's
         // `edit.undo`, `sync_source_graphics`'s own edits…) must be replicated as its own single
         // transaction, not one per nested call. Captured before a dynamic trim is settled, so the

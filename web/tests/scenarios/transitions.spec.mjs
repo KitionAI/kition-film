@@ -1,14 +1,14 @@
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
-import { test, expect, clips, editState, TICKS } from './fixtures.mjs'
+import { test, expect, clips, editState, TICKS, ticks } from './fixtures.mjs'
 
 test('F34 default Cross Dissolve joins two shots with exact handles and the expected linear-light exported colors', async ({ film, page }, testInfo) => {
   await film.open()
   await film.command('file.newProject', { name: 'Original dissolve' })
   await film.command('sequence.new', { name: 'Dissolve', width: 64, height: 36, fps: 24, video: 1, audio: 0 })
   for (const [seconds, color] of [[0, '#ff0000'], [0.5, '#0000ff']]) {
-    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: { seconds: 0.5 } })
-    await film.command('timeline.place', { item, track: 'V1', time: { seconds } })
+    const { item } = await film.command('item.newColorMatte', { color: { rgb: color }, duration: ticks(0.5) })
+    await film.command('timeline.place', { item, track: 'V1', time: ticks(seconds) })
   }
   await film.command('prefs.set', { values: { 'timeline.videoTransitionDuration': 6 * TICKS / 24 } })
   await film.command('playhead.set', { frame: 12 })

@@ -1,4 +1,4 @@
-import { test, expect, holdWorkerCall, clips, editState, TICKS } from './fixtures.mjs'
+import { test, expect, holdWorkerCall, clips, editState, TICKS, ticks } from './fixtures.mjs'
 
 /** One frame of this test's 24 fps sequences, in ticks: sequence.inspect gives times in ticks. */
 const FRAME = 254_016_000_000 / 24
@@ -98,8 +98,8 @@ test('F19 Speed Duration ripple changes linked picture and sound and moves the f
   await film.open()
   await film.command('file.newProject', { name: 'Three shots' })
   await film.command('sequence.new', { name: '24 fps', width: 64, height: 36, fps: 24, video: 1, audio: 1 })
-  const { item } = await film.command('item.newBarsAndTone', { duration: { seconds: 4 } })
-  for (let second = 0; second < 3; second += 1) await film.command('timeline.place', { item, time: { seconds: second }, sourceIn: TICKS, duration: TICKS })
+  const { item } = await film.command('item.newBarsAndTone', { duration: ticks(4) })
+  for (let second = 0; second < 3; second += 1) await film.command('timeline.place', { item, time: ticks(second), sourceIn: TICKS, duration: TICKS })
   const before = await film.sequence()
   await film.command('timeline.select', { clips: [clips(before)[1].clip] })
   const history = await film.history()

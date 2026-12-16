@@ -16,8 +16,8 @@ fn project(clips: usize) -> FilmDocument {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
     for n in 0..clips {
         let color = format!("#{:02x}{:02x}{:02x}", (n * 37) % 256, (n * 91) % 256, (n * 53) % 256);
-        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": { "seconds": 1 } })).unwrap();
-        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": { "seconds": n } })).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": color}, "duration": 254016000000_i64 })).unwrap();
+        doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": n as i64 * 254_016_000_000 })).unwrap();
     }
     doc
 }
@@ -78,7 +78,7 @@ fn new_sequence_from_media_or_a_subclip_holds_the_source_on_v1_and_a1() {
     for subclip in [false, true] {
         let mut doc = project(4);
         let parent =
-            doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":true})).unwrap()["item"].as_u64().unwrap();
+            doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":254016000000_i64,"audio":true})).unwrap()["item"].as_u64().unwrap();
         let source = if subclip {
             doc.execute("clip.makeSubclip", json!({"id":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap()
         } else {
@@ -113,7 +113,7 @@ fn new_sequence_from_a_sequence_holds_one_v1_clip_of_the_media_or_the_nested_sou
 fn new_sequence_from_media_with_an_unused_channel_format_places_a1_without_a_channel_map() {
     let mut doc = project(4);
     let source =
-        doc.execute("item.newOfflineFile", json!({"name":"Source","duration":{"seconds": 1},"audio":true})).unwrap()["item"].as_u64().unwrap();
+        doc.execute("item.newOfflineFile", json!({"name":"Source","duration":254016000000_i64,"audio":true})).unwrap()["item"].as_u64().unwrap();
     let mut doc = reopened(&doc, |project| {
         project.item_mut(ItemId(source)).unwrap().as_media_mut().unwrap().interpret.audio_channels =
             Some(AudioChannelMap { format: AudioChannels::Mono, clips: Vec::new() });
@@ -133,7 +133,7 @@ fn sequence_from_clips_takes_the_size_of_the_first_source_and_the_active_frame_r
         let active = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
         let expected_rate = saved(&doc).sequence(ItemId(active)).unwrap().settings.frame_rate;
         let parent =
-            doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":{"seconds": 1},"audio":false})).unwrap()["item"].as_u64().unwrap();
+            doc.execute("item.newOfflineFile", json!({"name":"Parent","duration":254016000000_i64,"audio":false})).unwrap()["item"].as_u64().unwrap();
         let source =
             doc.execute("clip.makeSubclip", json!({"id":parent,"name":"Subclip","start":0,"end":SECOND/2})).unwrap()["item"].as_u64().unwrap();
         let items = if first { json!([source]) } else { json!([leading, source]) };
@@ -153,9 +153,9 @@ fn an_offline_file_of_explicit_integral_float_size_keeps_it_in_a_resized_sequenc
         let mut doc = project(1);
         doc.execute("sequence.settings", json!({"width":800})).unwrap();
         let params = if floating {
-            json!({"name":"Explicit","width":640.0,"height":360.0,"fps":25,"duration":{"seconds": 1},"audio":false})
+            json!({"name":"Explicit","width":640.0,"height":360.0,"fps":25,"duration":254016000000_i64,"audio":false})
         } else {
-            json!({"name":"Explicit","width":640,"height":360,"fps":25,"duration":{"seconds": 1},"audio":false})
+            json!({"name":"Explicit","width":640,"height":360,"fps":25,"duration":254016000000_i64,"audio":false})
         };
         doc.execute("item.newOfflineFile", params).unwrap();
         let project = saved(&doc);

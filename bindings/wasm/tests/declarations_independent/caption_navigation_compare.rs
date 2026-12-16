@@ -19,7 +19,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/captions.rs")) == 0xef1c8e2bbe6fd7e6
+        && hash(include_str!("../../../../crates/engine/engine/src/captions.rs")) == 0x5a11d3f8a433513f
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_extras.rs")) == 0x0699f0c723e13b61
 }
 
@@ -40,7 +40,7 @@ fn navigation_compares_caption_addresses_visibility_timebases_and_following_sele
     const SECOND: i64 = 254_016_000_000;
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let source = doc.execute("item.newColorMatte", json!({"duration":{"seconds": 10}})).unwrap()["item"].clone();
+    let source = doc.execute("item.newColorMatte", json!({"duration":2540160000000_i64})).unwrap()["item"].clone();
     let clip = doc.execute("timeline.place", json!({"item":source,"track":"V1","time":0})).unwrap()["clips"][0].as_u64().unwrap();
     let mut tracks = Vec::new();
     let mut captions = Vec::new();
@@ -48,7 +48,7 @@ fn navigation_compares_caption_addresses_visibility_timebases_and_following_sele
         let track = doc.execute("caption.newTrack", json!({"name":format!("Track {n}")})).unwrap()["track"].clone();
         tracks.push(track.clone());
         captions.push(
-            doc.execute("caption.add", json!({"track":track,"time":(n+1)*SECOND,"duration":{"seconds": 1},"text":"Caption"})).unwrap()["caption"]
+            doc.execute("caption.add", json!({"track":track,"time":(n+1)*SECOND,"duration":254016000000_i64,"text":"Caption"})).unwrap()["caption"]
                 .as_u64()
                 .unwrap(),
         );
