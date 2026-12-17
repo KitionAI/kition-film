@@ -168,9 +168,31 @@ pub(crate) fn str_p<'a>(p: &'a Value, k: &str) -> Option<&'a str> {
 pub(crate) fn f64_p(p: &Value, k: &str) -> Option<f64> {
     p.get(k).and_then(Value::as_f64)
 }
-/// `fps` as a sequence frame rate; zero or negative rates are refused (all frame maths divides by them).
+/// `k` as text: absent (or null) is `None`; a present value that is not a string is refused,
+/// naming what came, before anything changes (a number where a word goes is never skipped).
+pub(crate) fn text_p<'a>(p: &'a Value, k: &str, cmd: &str) -> Result<Option<&'a str>> {
+    match p.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(text)) => Ok(Some(text)),
+        Some(other) => Err(bad(cmd, format!("`{k}` got {other}: a string"))),
+    }
+}
+/// `k` as true or false: absent (or null) is `None`; any other value is refused.
+pub(crate) fn flag_p(p: &Value, k: &str, cmd: &str) -> Result<Option<bool>> {
+    match p.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(flag)) => Ok(Some(*flag)),
+        Some(other) => Err(bad(cmd, format!("`{k}` got {other}: true or false"))),
+    }
+}
+/// `fps` as a sequence frame rate; zero or negative rates are refused (all frame maths divides by
+/// them), and so is a value that is not a number (`"25"`), which would otherwise leave the rate as
+/// it was.
 fn fps_p(p: &Value, cmd: &str) -> Result<Option<FrameRate>> {
-    let Some(fps) = f64_p(p, "fps") else { return Ok(None) };
+    let fps = match p.get("fps") {
+        None | Some(Value::Null) => return Ok(None),
+        Some(value) => value.as_f64().ok_or_else(|| bad(cmd, format!("`fps` got {value}: a number of frames a second, such as 25 or 29.97")))?,
+    };
     let r = FrameRate::from_f64(fps);
     if r.num <= 0 || r.frame_duration() <= Tick::ZERO {
         return Err(bad(cmd, format!("fps must be a positive frame rate, got {fps}")));
@@ -1005,11 +1027,11 @@ fn build() -> Vec<CommandSpec> {
                 if let Some(sr) = checked_u32_p(p, "sampleRate", "sequence.new")? {
                     st.sample_rate = sr;
                 }
-                if let Some(m) = str_p(p, "mix") {
+                if let Some(m) = text_p(p, "mix", "sequence.new")? {
                     st.audio_master = crate::mixer::channels_from(m)
                         .ok_or_else(|| bad("sequence.new", format!("`mix` got {m:?}: one of {}", crate::mixer::CHANNEL_WORDS)))?;
                 }
-                let track_type = match str_p(p, "trackType") {
+                let track_type = match text_p(p, "trackType", "sequence.new")? {
                     Some(t) => Some(
                         crate::mixer::channels_from(t)
                             .ok_or_else(|| bad("sequence.new", format!("`trackType` got {t:?}: one of {}", crate::mixer::CHANNEL_WORDS)))?,
@@ -1024,7 +1046,7 @@ fn build() -> Vec<CommandSpec> {
                     return Err(bad("sequence.new", "at most 256 video and 256 audio tracks are supported"));
                 }
                 let n = s.project.sequences().count() + 1;
-                let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| format!("Sequence {n:02}"));
+                let name = text_p(p, "name", "sequence.new")?.map(str::to_string).unwrap_or_else(|| format!("Sequence {n:02}"));
                 let seq_label = s.prefs.labels.defaults.sequence;
                 let history = item_p(p, "fromItem").map(|_| crate::clip_ops::begin_history_group(s));
                 let id = s.edit("New Sequence", |pr, st2| {
@@ -1876,26 +1898,30 @@ fn build() -> Vec<CommandSpec> {
                 const CMD: &str = "sequence.settings";
                 let id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
                 let fps = fps_p(p, CMD)?;
-                let mix = match str_p(p, "mix") {
+                let name = text_p(p, "name", CMD)?.map(str::to_owned);
+                let mix = match text_p(p, "mix", CMD)? {
                     Some(m) => Some(
                         crate::mixer::channels_from(m).ok_or_else(|| bad(CMD, format!("`mix` got {m:?}: one of {}", crate::mixer::CHANNEL_WORDS)))?,
                     ),
                     None => None,
                 };
-                let working = match str_p(p, "workingSpace") {
+                let working = match text_p(p, "workingSpace", CMD)? {
                     Some(w) => Some(kition_media_color::WorkingSpace::parse(w).ok_or_else(|| bad(CMD, format!("unknown working space `{w}`")))?),
                     None => None,
                 };
-                let drop_frame = bool_p(p, "dropFrame");
+                let drop_frame = flag_p(p, "dropFrame", CMD)?;
+                let max_quality = flag_p(p, "maxRenderQuality", CMD)?;
+                let wide_gamut = flag_p(p, "wideGamut", CMD)?;
+                let tone_map = flag_p(p, "autoToneMap", CMD)?;
                 let rate = fps.or_else(|| s.active_sequence().map(|q| q.settings.frame_rate)).unwrap_or(FrameRate::FPS_23_976);
                 if drop_frame == Some(true) && !rate.supports_drop_frame() {
                     return Err(bad(CMD, format!("drop-frame timecode needs a 29.97, 59.94 or 119.88 fps timebase, not {rate}")));
                 }
-                let scale_motion = bool_p(p, "scaleMotion").unwrap_or(false);
+                let scale_motion = flag_p(p, "scaleMotion", CMD)?.unwrap_or(false);
                 let p = p.clone();
                 let scaled = s.edit("Sequence Settings", |pr, _| {
-                    if let Some(n) = str_p(&p, "name") {
-                        pr.item_mut(id).ok_or(EngineError::NoSequence)?.name = n.to_string();
+                    if let Some(n) = name {
+                        pr.item_mut(id).ok_or(EngineError::NoSequence)?.name = n;
                     }
                     let q = pr.sequence_mut(id).ok_or(EngineError::NoSequence)?;
                     let old_size = (q.settings.width, q.settings.height);
@@ -1917,17 +1943,17 @@ fn build() -> Vec<CommandSpec> {
                     if let Some(df) = drop_frame {
                         q.settings.drop_frame = df;
                     }
-                    if let Some(v) = bool_p(&p, "maxRenderQuality") {
+                    if let Some(v) = max_quality {
                         q.settings.max_render_quality = v;
                     }
                     let c = &mut q.settings.color;
                     if let Some(w) = working {
                         c.working = w;
                     }
-                    if let Some(v) = bool_p(&p, "wideGamut") {
+                    if let Some(v) = wide_gamut {
                         c.wide_gamut = v;
                     }
-                    if let Some(v) = bool_p(&p, "autoToneMap") {
+                    if let Some(v) = tone_map {
                         c.auto_tone_map = v;
                     }
                     q.settings.working_space = q.settings.color.working;

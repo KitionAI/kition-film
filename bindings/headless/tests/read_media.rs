@@ -40,8 +40,13 @@ async fn patch_case(command: &str, mine: Value, related: Value, unrelated: Value
 
 #[tokio::test(flavor = "multi_thread")]
 async fn project_general_settings_are_refused_for_an_agent() {
-    patch_case("file.projectSettings.general", json!({"titleSafe":[0.2,0.2]}), json!({"titleSafe":[0.12,0.14]}), json!({"captureFormat":"HDV"}))
-        .await;
+    patch_case(
+        "file.projectSettings.general",
+        json!({"titleSafe":[0.2,0.2]}),
+        json!({"titleSafe":{"horizontal":0.12,"vertical":0.14}}),
+        json!({"captureFormat":"HDV"}),
+    )
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -231,8 +231,8 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
     if let Some(key) = target.keys().find(|key| !KEYS.contains(&key.as_str())) {
         return Err(wrong(
             &format!("/target/{key}"),
-            format!("this kit draws a sequence's frames and takes no `target.{key}`: it takes `id`, `time`, `range` and `frames`"),
-            "id, time, range or frames",
+            format!("this kit draws a sequence's frames and takes no `target.{key}`: it takes `id`, `time`, `range`, `frames` and `path`"),
+            "id, time, range, frames or path",
         ));
     }
     let (named, named_clip) = match target.get("id").filter(|v| !v.is_null()) {
@@ -266,11 +266,13 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         return Err(wrong("/target/path", "give `id` or a diagnostic's `path`, not both".to_owned(), "id or path"));
     }
     let clip = named_clip.or(path_clip);
+    // A refusal names the member the call gave: `id`, or a diagnostic's `path`.
+    let given = if from_path.is_some() { "/target/path" } else { "/target/id" };
     let sequence = match named.or(from_path) {
         Some(id) => {
             if project.sequence(id).is_none() {
                 return Err(wrong(
-                    "/target/id",
+                    given,
                     format!("there is no sequence:{}: the project's sequences are {}", id.0, listing(project, &all_sequences(project))),
                     "a sequence's id",
                 ));
@@ -342,7 +344,7 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
     }
     if let Some(clip) = clip {
         let Some(item) = seq.all_tracks().flat_map(|track| track.items.iter()).find(|item| item.id == clip) else {
-            return Err(wrong("/target/id", format!("sequence:{} \"{name}\" has no clip:{}", sequence.0, clip.0), "a clip of the sequence"));
+            return Err(wrong(given, format!("sequence:{} \"{name}\" has no clip:{}", sequence.0, clip.0), "a clip of the sequence"));
         };
         let middle = Tick(item.start.0.saturating_add(item.duration.0 / 2));
         let t = if middle >= duration { Tick((duration.0 - 1).max(0)) } else { middle.max(Tick::ZERO) };

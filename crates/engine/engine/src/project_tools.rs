@@ -31,7 +31,7 @@ use kition_media_time::{Tick, TimeDisplay, TimeRange};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::commands::{CommandSpec, always, bad, bool_p, has_project_selection, has_seq, str_p, u64_p};
+use crate::commands::{CommandSpec, always, bad, bool_p, has_project_selection, has_seq, str_p, text_p, u64_p};
 use crate::{EngineError, Result, Session};
 
 type Run = fn(&mut Session, &Value) -> Result<Value>;
@@ -883,10 +883,29 @@ fn media_properties_file(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(info_json(&name, Some(path), src.info()))
 }
 
-/// A safe-area margin `{"horizontal": h, "vertical": v}` in percent, each kept within 0 to 50.
-fn margin_p(p: &Value, k: &str) -> Option<(f64, f64)> {
-    let m = p.get(k)?;
-    Some((m.get("horizontal")?.as_f64()?.clamp(0.0, 50.0), m.get("vertical")?.as_f64()?.clamp(0.0, 50.0)))
+/// A safe-area margin `{"horizontal": h, "vertical": v}` in percent, each kept within 0 to 50 (the
+/// answer reads the stored values). Absent is no change; any other form (a list, a member missing,
+/// an unknown member, a value that is not a number) is refused before anything changes.
+fn margin_p(p: &Value, k: &str, cmd: &str) -> Result<Option<(f64, f64)>> {
+    let Some(m) = p.get(k).filter(|v| !v.is_null()) else { return Ok(None) };
+    let form = r#"{"horizontal": percent, "vertical": percent}, each a number from 0 to 50"#;
+    let Some(members) = m.as_object() else {
+        return Err(bad(cmd, format!("`{k}` got {m}: send {form}")));
+    };
+    if let Some(unknown) = members.keys().find(|key| !matches!(key.as_str(), "horizontal" | "vertical")) {
+        return Err(bad(cmd, format!("`{k}.{unknown}` is not a member of `{k}` (got {m}): send {form}")));
+    }
+    let member = |name: &str| -> Result<f64> {
+        match members.get(name) {
+            None | Some(Value::Null) => Err(bad(cmd, format!("`{k}.{name}` is missing (got {m}): send {form}"))),
+            Some(v) => v
+                .as_f64()
+                .filter(|f| f.is_finite())
+                .map(|f| f.clamp(0.0, 50.0))
+                .ok_or_else(|| bad(cmd, format!("`{k}.{name}` got {v}: a number of percent from 0 to 50"))),
+        }
+    };
+    Ok(Some((member("horizontal")?, member("vertical")?)))
 }
 
 /// The renderers by the names the Project Settings dialog shows.
@@ -911,35 +930,35 @@ pub fn general_json(st: &kition_film_project::ProjectSettings) -> Value {
 fn project_settings_general(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "file.projectSettings.general";
     let mut st = s.project.settings.clone();
-    if let Some(r) = str_p(p, "renderer") {
+    if let Some(r) = text_p(p, "renderer", cmd)? {
         st.renderer = match r.to_ascii_lowercase().as_str() {
             "gpu" => Renderer::Gpu,
             "software" | "cpu" => Renderer::Software,
             _ => Renderer::ALL.into_iter().find(|x| x.label() == r).ok_or_else(|| bad(cmd, "`renderer` is gpu or software"))?,
         };
     }
-    if let Some(d) = str_p(p, "videoDisplay") {
+    if let Some(d) = text_p(p, "videoDisplay", cmd)? {
         let k = d.to_ascii_lowercase().replace([' ', '-'], "");
         st.video_display = TimeDisplay::ALL
             .into_iter()
             .find(|x| x.label().to_ascii_lowercase().replace([' ', '-'], "") == k || format!("{x:?}").to_ascii_lowercase() == k)
             .ok_or_else(|| bad(cmd, format!("unknown video display format `{d}`")))?;
     }
-    if let Some(a) = str_p(p, "audioDisplay") {
+    if let Some(a) = text_p(p, "audioDisplay", cmd)? {
         st.audio_display_samples = match a.to_ascii_lowercase().as_str() {
             "samples" | "audio samples" => true,
             "milliseconds" | "ms" => false,
             _ => return Err(bad(cmd, "`audioDisplay` is samples or milliseconds")),
         };
     }
-    if let Some(c) = str_p(p, "captureFormat") {
+    if let Some(c) = text_p(p, "captureFormat", cmd)? {
         st.capture_format =
             CaptureFormat::ALL.into_iter().find(|x| x.label().eq_ignore_ascii_case(c)).ok_or_else(|| bad(cmd, "`captureFormat` is dv or hdv"))?;
     }
-    if let Some(t) = margin_p(p, "titleSafe") {
+    if let Some(t) = margin_p(p, "titleSafe", cmd)? {
         st.title_safe = t;
     }
-    if let Some(a) = margin_p(p, "actionSafe") {
+    if let Some(a) = margin_p(p, "actionSafe", cmd)? {
         st.action_safe = a;
     }
     if st != s.project.settings {

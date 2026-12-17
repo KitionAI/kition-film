@@ -14,7 +14,7 @@ use kition_film_project::{CaptionAlign, CaptionAnchor, CaptionFormat, CaptionSty
 use kition_media_color::kdm::json8;
 use kition_media_time::Tick;
 
-use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, time_p, u64_p};
+use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, text_p, time_p, u64_p};
 use crate::{EngineError, Result, Session};
 
 type Run = fn(&mut Session, &Value) -> Result<Value>;
@@ -276,12 +276,18 @@ pub fn commands() -> Vec<CommandSpec> {
             "Add New Caption Track…",
             &["Sequence", "Captions"],
             Some("Cmd+Alt+A"),
-            r#"{"format":"subtitle|cea608|cea708|teletext","name":str?,"language":str?}"#,
+            r#"{"format":"subtitle|cea608|cea708|teletext"="subtitle","name":str?,"language":str?}"#,
             has_seq,
             |s, p| {
-                let format = str_p(p, "format").and_then(CaptionFormat::from_name).unwrap_or_default();
-                let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| format.label().to_string());
-                let lang = str_p(p, "language").unwrap_or("en").to_string();
+                const CMD: &str = "caption.newTrack";
+                let format = match text_p(p, "format", CMD)? {
+                    None => CaptionFormat::default(),
+                    Some(name) => CaptionFormat::from_name(name).ok_or_else(|| {
+                        bad(CMD, format!("`format` got {name:?}: one of subtitle, cea608, cea708, teletext (a caption file's format, such as srt, is caption.import's)"))
+                    })?,
+                };
+                let name = text_p(p, "name", CMD)?.map_or_else(|| format.label().to_string(), str::to_string);
+                let lang = text_p(p, "language", CMD)?.unwrap_or("en").to_string();
                 let seq = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
                 let (id, index) = s.edit("Add Caption Track", |pr, _| {
                     let id = TrackId(pr.alloc_id());

@@ -636,18 +636,35 @@ fn set_responsive_time(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"clip": clip.0, "intro": m.intro.0, "outro": m.outro.0, "designDuration": m.design_duration.0}))
 }
 
-fn edges_p(p: &Value) -> [bool; 4] {
-    match p.get("edges") {
+/// `edges`: the layer edges a pin holds, `"all"` (the default), a list of edge names, or the names
+/// in one string (`"left,top"`). Any other form (true or false per edge, an object, an unknown
+/// name) is refused, naming what came: read some other way it would pin the edges not meant.
+fn edges_p(p: &Value) -> Result<[bool; 4]> {
+    const EDGES: [&str; 4] = ["left", "top", "right", "bottom"];
+    let refuse = |got: &Value, why: &str| {
+        bad(
+            "graphics.pin",
+            format!("`edges` got {got}{why}: send \"all\" or a list of edge names, such as [\"left\", \"top\"] (left, top, right, bottom)"),
+        )
+    };
+    let names: Vec<&str> = match p.get("edges") {
+        None | Some(Value::Null) => return Ok([true; 4]),
+        Some(Value::String(x)) if x == "all" => return Ok([true; 4]),
+        Some(Value::String(x)) => x.split([',', ' ']).filter(|v| !v.is_empty()).collect(),
         Some(Value::Array(a)) => {
-            let has = |n: &str| a.iter().any(|v| v.as_str().is_some_and(|x| x.eq_ignore_ascii_case(n)));
-            [has("left"), has("top"), has("right"), has("bottom")]
+            let mut names = Vec::with_capacity(a.len());
+            for v in a {
+                names.push(v.as_str().ok_or_else(|| refuse(&p["edges"], &format!(" (an edge is a name, not {v})")))?);
+            }
+            names
         }
-        Some(Value::String(x)) if x != "all" => {
-            let has = |n: &str| x.split([',', ' ']).any(|v| v.eq_ignore_ascii_case(n));
-            [has("left"), has("top"), has("right"), has("bottom")]
-        }
-        _ => [true; 4],
+        Some(other) => return Err(refuse(other, "")),
+    };
+    if let Some(unknown) = names.iter().find(|n| !EDGES.iter().any(|e| e.eq_ignore_ascii_case(n))) {
+        return Err(refuse(&p["edges"], &format!(" (no edge is named {unknown:?})")));
     }
+    let has = |e: &str| names.iter().any(|n| n.eq_ignore_ascii_case(e));
+    Ok(EDGES.map(has))
 }
 
 fn pin_layer(s: &mut Session, p: &Value) -> Result<Value> {
@@ -663,7 +680,11 @@ fn pin_layer(s: &mut Session, p: &Value) -> Result<Value> {
     let target: Option<Option<usize>> = match &to {
         Value::String(x) if x == "none" || x.is_empty() => None,
         Value::String(x) if x == "frame" || x.eq_ignore_ascii_case("video frame") => Some(None),
-        Value::Number(n) => Some(Some(n.as_u64().unwrap_or(0) as usize)),
+        Value::Number(n) => Some(Some(
+            n.as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .ok_or_else(|| bad("graphics.pin", format!("`to` got {n}: a layer's index is a whole number from 0")))?,
+        )),
         Value::String(name) => Some(Some(
             (0..idx.len())
                 .find(|&i| layer_display_name(&it.effects[idx[i]], i).eq_ignore_ascii_case(name))
@@ -676,7 +697,7 @@ fn pin_layer(s: &mut Session, p: &Value) -> Result<Value> {
     {
         return Err(bad("graphics.pin", "pin to another layer of the same graphic"));
     }
-    let edges = edges_p(p);
+    let edges = edges_p(p)?;
     let mt = mt_at_playhead(s, &it);
     // pins are measured at rest (without the roll / crawl offset)
     let mut rest = it.clone();
