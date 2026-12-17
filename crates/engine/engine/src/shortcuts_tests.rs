@@ -254,6 +254,26 @@ fn default_keymaps_have_no_conflicts_on_any_platform() {
 }
 
 #[test]
+fn no_preset_takes_the_new_comment_key() {
+    // Cmd/Ctrl+Alt+M is New Comment, the frame's key in every kit: no built-in preset binds it, in
+    // any panel, on any platform; Clear Selected Marker is Alt+M.
+    let s = Session::default();
+    for name in crate::shortcuts::BUILTIN_PRESETS {
+        for p in [Platform::Mac, Platform::Windows, Platform::Linux] {
+            let key = Chord::parse("Cmd+Alt+M").unwrap().effective(p);
+            let bindings = s.shortcuts.builtin_for(name, p).unwrap();
+            let taken: Vec<&str> = bindings
+                .iter()
+                .filter(|b| Chord::parse(&b.keys).ok().map(|c| c.effective(p)) == Some(key.clone()))
+                .map(|b| b.command.as_str())
+                .collect();
+            assert!(taken.is_empty(), "{name} on {p:?} binds Cmd+Alt+M to {taken:?}");
+        }
+    }
+    assert_eq!(s.shortcuts.primary("marker.clearCurrent").as_deref(), Some("Alt+M"));
+}
+
+#[test]
 fn a_frontend_registers_its_commands_through_a_command() {
     // A frontend without access to the session (the web editor) registers its UI commands with
     // `shortcut.registerExternal`, as the native UI calls `register_external` at startup: the

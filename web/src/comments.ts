@@ -42,21 +42,32 @@ export type AnchorSource = {
   sequenceName: string
   selection: readonly number[]
   clipName: (clip: number) => string | null
+  /** The clip a selected clip comes with: an audio clip's linked video, which the thread goes on in its place. */
+  follows?: (clip: number) => number | null
   playheadSeconds: number
-  /** "Sequence 01 at 00:00:03:12" and "Clip: Interview" in the person's words. */
+  /** "Sequence 01 at 00:00:03:12", "Clip: Interview" and "2 clips: Interview, B-roll" in the person's words. */
   timeLabel: (sequence: string, seconds: number) => string
   clipLabel: (name: string) => string
+  clipsLabel: (names: readonly string[]) => string
 }
 
 /**
- * A new thread's anchor: on the first selected clip, else at the playhead of the open sequence;
- * `null` without an open sequence.
+ * A new thread's anchor: on every selected clip (H1: what is selected is what is commented on;
+ * an audio clip selected with its linked video goes with that video), else at the playhead of the
+ * open sequence; `null` without an open sequence.
  */
 export function anchorFor(source: AnchorSource): { ids?: string[]; page: string; point?: { x: number; y: number }; label: string } | null {
   if (source.sequence == null) return null
   const page = `sequence:${source.sequence}`
-  const clip = source.at == null ? source.selection[0] : undefined
-  if (clip != null) return { ids: [`clip:${clip}`], page, label: source.clipLabel(source.clipName(clip) ?? String(clip)) }
+  const selected = source.at == null ? source.selection : []
+  const clips = selected.filter((clip) => {
+    const lead = source.follows?.(clip)
+    return lead == null || !selected.includes(lead)
+  })
+  if (clips.length) {
+    const names = clips.map((clip) => source.clipName(clip) ?? String(clip))
+    return { ids: clips.map((clip) => `clip:${clip}`), page, label: names.length === 1 ? source.clipLabel(names[0]) : source.clipsLabel(names) }
+  }
   const seconds = Math.max(0, Math.round((source.at ?? source.playheadSeconds) * 1000) / 1000)
   return { page, point: { x: seconds, y: 0 }, label: source.timeLabel(source.sequenceName, seconds) }
 }
@@ -189,9 +200,3 @@ export function createClipThreadStore() {
 /** The editor's one store of threads by clip. */
 export const commentClips = createClipThreadStore()
 
-/**
- * New Comment's key in Film (H3). The shared Cmd/Ctrl+Alt+M is Clear Selected Marker's
- * (`marker.clearCurrent`), and a key with Shift or Alt added still runs the command of the key
- * without them (`session/keys.ts`), so New Comment takes a letter no command binds with Cmd/Ctrl.
- */
-export const NEW_COMMENT_KEYS = 'Cmd+Alt+Y'

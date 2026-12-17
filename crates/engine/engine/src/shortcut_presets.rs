@@ -125,7 +125,7 @@ pub const PREMIERE: &[Entry] = &[
     ("marker.goNext", "Shift+M", ""),
     ("marker.goPrev", "Cmd+Shift+M", ""),
     ("marker.clearCurrent", "Alt+M", ""),
-    ("marker.clearAll", "Cmd+Alt+M", ""),
+    // Clear Markers keeps Kition Film's ⌥⇧⌘M: ⌥⌘M is New Comment, the frame's key in every kit.
     ("marker.addRange", "Ctrl+Shift+M", ""),
     ("marker.addRangeInOut", "Ctrl+M", ""),
     ("sequence.reverseMatchFrame", "Shift+R", ""),

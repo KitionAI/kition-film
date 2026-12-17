@@ -1484,7 +1484,7 @@
         "Markers"
       ],
       "label": "Clear Selected Marker",
-      "shortcut": "Cmd+Alt+M",
+      "shortcut": "Alt+M",
       "command": "markers.clearCurrent",
       "origin": "engine"
     },

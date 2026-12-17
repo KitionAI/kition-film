@@ -31,7 +31,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     COMMANDS.contains(&command)
         && path == if command.ends_with("selectAll") { if command.starts_with("project") { "all items" } else { "selection" } } else { "navigation" }
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x12df948f506f580f
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x0b868404ac82c3d4
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0x528c531af93c4c37
         && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x6cadcf3402ee45f5
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee

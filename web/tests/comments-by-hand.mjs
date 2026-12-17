@@ -35,8 +35,8 @@ const commit = (() => {
     return 'unknown'
   }
 })()
-/** New Comment's key in Film: Cmd/Ctrl+Alt+M is Clear Selected Marker's (`marker.clearCurrent`). */
-const NEW_COMMENT_KEY = 'ControlOrMeta+Alt+KeyY'
+/** New Comment's key: the frame's Cmd/Ctrl+Alt+M, as in every kit (Clear Selected Marker is Alt+M). */
+const NEW_COMMENT_KEY = 'ControlOrMeta+Alt+KeyM'
 /** Whether the installed @kition/sdk is the one that gives the keyboard back to the document after a comment is sent or cancelled (H10). */
 const sdkKeyboardHome = (() => {
   try {
@@ -326,10 +326,8 @@ try {
     await snap('marks', true)
     check(clipsOf(posted).includes(A), `the thread is not on the pressed clip: on ${JSON.stringify(clipsOf(posted))} (anchor ${JSON.stringify(posted.anchor)})`)
     for (const clip of clipsOf(posted)) check(await until(async () => visible(kit.getByTestId(`film-clip-comment-${posted.id}-${clip}`)), 20), `clip ${clip} has no mark on the Timeline`)
-    // H1: on both clips the person selected. Held: web/src/comments.test.mjs (case
-    // film.review.comments/editor) fixes a new thread on the first selected clip only; the engine
-    // takes several clips (bindings/wasm/tests/comments.rs, a_thread_on_several_clips_...).
-    if (!sameSet(clipsOf(posted), [A, B])) throw new Check(`H1 held for the owner: the thread is on ${JSON.stringify(clipsOf(posted))} of the selected ${JSON.stringify([A, B])} (an existing unit test fixes the first clip only)`, 'skip')
+    // H1: on both clips the person selected (their linked audio comes with them, the thread goes on the shots).
+    check(sameSet(clipsOf(posted), [A, B]), `the thread is on ${JSON.stringify(clipsOf(posted))}, not on both selected clips ${JSON.stringify([A, B])}`)
   })
 
   await step('4-mark-press', ['H6'], "Press the thread's mark on the ruler", async () => {

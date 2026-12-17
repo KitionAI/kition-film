@@ -39,7 +39,7 @@ import {
 } from '@kition/sdk/editor'
 import { engineManifest } from './engine'
 import { FilmAssets, type AssetStore } from './assets'
-import { NEW_COMMENT_KEYS, anchorFor, clipThreadsOf, commentClips, commentMoment, commentPins, pinsOf, type ListedThread } from './comments'
+import { anchorFor, clipThreadsOf, commentClips, commentMoment, commentPins, pinsOf, type ListedThread } from './comments'
 import { useAssetGate } from './session/assetGate'
 import { CATALOGS } from './strings'
 import { TESSERA_CATALOGS } from '@kition/tessera/ui'
@@ -840,13 +840,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // kit-editor's menus, context menus, and palette open a command's dialog through the editor's `run`
   // (no params) and `ask`: a command with an upstream dialog opens Film's, through `invoke`.
   const dialogInvoke = useRef<(id: string, params: Record<string, unknown>, ask?: boolean) => Promise<unknown>>(async () => null)
-  // New Comment's key (comments.ts NEW_COMMENT_KEYS): the frame's Cmd/Ctrl+Alt+M is Clear Selected
-  // Marker's here, so the frame gives it way. Listed with the engine's keys, the frame runs it (and
-  // shows it on New Comment); a key a person rebinds to an engine command goes to that command first.
-  const bindings = useMemo(
-    () => [...shortcutList(shortcuts ?? [], upstream, isReserved), ...(isReserved(NEW_COMMENT_KEYS) ? [] : [{ command: 'comment.add', label: 'New Comment', category: 'Edit', keys: NEW_COMMENT_KEYS, panel: null }])],
-    [shortcuts, isReserved],
-  )
+  const bindings = useMemo(() => shortcutList(shortcuts ?? [], upstream, isReserved), [shortcuts, isReserved])
   const frameCommands = useMemo(() => {
     if (!shortcuts) return kitEditor.commands
     const global = new Map<string, string[]>()
@@ -858,9 +852,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     }
     return kitEditor.commands.map((command) => {
       const [shortcut, ...moreShortcuts] = global.get(command.id) ?? []
-      // New Comment's key is listed under Edit in Keyboard Shortcuts (the command is in no menu, and its own group is the id's `comment`).
-      const group = command.id === 'comment.add' && shortcut === NEW_COMMENT_KEYS ? { group: 'Edit' } : {}
-      return { ...command, shortcut: shortcut ?? null, moreShortcuts, ...group }
+      return { ...command, shortcut: shortcut ?? null, moreShortcuts }
     })
   }, [bindings, kitEditor.commands, shortcuts])
   const editor = {
@@ -931,15 +923,23 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         if (!state) return null
         const items = state.root ? projectItems(state.root) : null
         const clipName = (clip: number) => state.tracks.flatMap((track) => track.clips).find((item) => item.id === clip)?.name ?? null
+        // An audio clip's linked video (the same link group): a shot selected with its sound is commented on as the shot.
+        const clipsOf = (kind: 'video' | 'audio') => state.tracks.filter((track) => track.kind === kind).flatMap((track) => track.clips)
+        const follows = (clip: number) => {
+          const link = clipsOf('audio').find((item) => item.id === clip)?.link
+          return link == null ? null : (clipsOf('video').find((item) => item.link === link)?.id ?? null)
+        }
         return anchorFor({
           at,
           sequence: state.activeSequence,
           sequenceName: (state.activeSequence != null ? items?.get(state.activeSequence)?.name : null) ?? state.name,
           selection: state.selection,
           clipName,
+          follows,
           playheadSeconds: state.playhead,
           timeLabel: (sequence, seconds) => t('commentTime', { sequence, time: formatTimecode(seconds, state.fps, state.dropFrame) }),
           clipLabel: (name) => t('commentClip', { name }),
+          clipsLabel: (names) => t('commentClips', { count: names.length, names: names.join(t('commentClipSeparator')) }),
         })
       },
       onActivate: (thread) => {

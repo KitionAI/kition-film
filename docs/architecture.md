@@ -782,11 +782,11 @@ its caller and only its author edits it. A new thread takes no lease; a thread's
 `thread:<id>` with the comment permission (`kit.json` `collaboration`); they are the
 `commentCommands` a person who may only comment runs on a read-only project (`web/src/engine.ts`).
 
-The editor shows the frame's comments button and panel. New Comment is in the panel, on Cmd/Ctrl+Alt+Y
-(the frame's Cmd/Ctrl+Alt+M is Clear Selected Marker's here), and last in the clip's, the ruler's and
+The editor shows the frame's comments button and panel. New Comment is in the panel, on the frame's
+Cmd/Ctrl+Alt+M (Clear Selected Marker is Alt+M), and last in the clip's, the ruler's and
 empty track space's menus and the Program monitor's picture menu; a person who may only comment gets
-those menus with New Comment alone. It starts a thread on the selected clip, else at the playhead,
-or at the time the ruler's or the tracks' menu was opened on (`web/src/comments.ts` `anchorFor`);
+those menus with New Comment alone. It starts a thread on every selected clip (a linked audio clip
+selected with its video goes with the video), else at the playhead, or at the time the ruler's or the tracks' menu was opened on (`web/src/comments.ts` `anchorFor`);
 the clip or the moment is marked (dashed) while the comment is written. The open sequence's threads
 show as pins on the Timeline's ruler, on their clips, and on the Program monitor while the playhead
 is inside their clips or within half a second of their moment; a resolved thread's pins only while

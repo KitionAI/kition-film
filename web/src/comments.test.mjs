@@ -11,11 +11,17 @@ const source = (over = {}) => ({
   playheadSeconds: 3.5004,
   timeLabel: (name, seconds) => `${name} at ${seconds}`,
   clipLabel: (name) => `Clip: ${name}`,
+  clipsLabel: (names) => `${names.length} clips: ${names.join(', ')}`,
   ...over,
 })
 
-test('a new thread goes on the selected clip, else at the playhead, and nowhere without a sequence', () => {
-  assert.deepEqual(anchorFor(source({ selection: [12, 13] })), { ids: ['clip:12'], page: 'sequence:7', label: 'Clip: Interview' })
+test('a new thread goes on the selected clips, else at the playhead, and nowhere without a sequence', () => {
+  // Every selected clip: what is selected is what is commented on.
+  assert.deepEqual(anchorFor(source({ selection: [12, 13] })), { ids: ['clip:12', 'clip:13'], page: 'sequence:7', label: '2 clips: Interview, 13' })
+  assert.deepEqual(anchorFor(source({ selection: [12] })), { ids: ['clip:12'], page: 'sequence:7', label: 'Clip: Interview' })
+  // An audio clip selected with its linked video goes with the video.
+  assert.deepEqual(anchorFor(source({ selection: [12, 20], follows: (clip) => (clip === 20 ? 12 : null) })), { ids: ['clip:12'], page: 'sequence:7', label: 'Clip: Interview' })
+  assert.deepEqual(anchorFor(source({ selection: [20], follows: (clip) => (clip === 20 ? 12 : null) })).ids, ['clip:20'])
   assert.deepEqual(anchorFor(source()), { page: 'sequence:7', point: { x: 3.5, y: 0 }, label: 'Sequence 01 at 3.5' })
   assert.equal(anchorFor(source({ sequence: null })), null)
 })

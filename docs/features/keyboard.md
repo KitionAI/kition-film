@@ -50,6 +50,7 @@ Frame has no default key; the Premiere Pro Compatible preset moves Shift+E to Ex
 
 | Command (key, scope) | Reason |
 |---|---|
+| Clear Markers (⌥⌘M) | ⌥⌘M is New Comment, the frame's key in every Kition kit; Clear Markers keeps Kition Film's ⌥⇧⌘M, and Clear Selected Marker is ⌥M in every preset. |
 | Generative Media Tool (⇧V) | Cloud generation; not part of Kition Film. |
 | Add to object / Subtract from object (⌘= / ⌘-) | Refine an AI object mask (Object Mask tool); Kition Film has no AI object masks. |
 | Change Draw Mode (⌥⌘L) | Shape draw modes for the Pen/shape tools; Kition Film's shape tools have no draw modes. |

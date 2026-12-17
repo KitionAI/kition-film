@@ -16,7 +16,7 @@ export type FilmClip = {
   sourceOut: number
   speed: number
   reverse: boolean
-  /** The clip it is linked to (its video's audio), or null. */
+  /** Its link group (a video clip and its audio share one), or null. */
   link: number | null
   enabled: boolean
   gain: number

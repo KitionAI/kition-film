@@ -2151,7 +2151,7 @@ fn build() -> Vec<CommandSpec> {
             }
             Ok(Value::Null)
         }),
-        cmd!("marker.clearCurrent", "Clear Selected Marker", ["Markers"], Some("Cmd+Alt+M"), r#"{"target":"program|source"}"#, always, |s, p| {
+        cmd!("marker.clearCurrent", "Clear Selected Marker", ["Markers"], Some("Alt+M"), r#"{"target":"program|source"}"#, always, |s, p| {
             if let Some(v) = crate::source_monitor::route(s, "marker.clearCurrent", p)? {
                 return Ok(v);
             }
