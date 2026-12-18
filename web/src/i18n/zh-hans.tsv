@@ -2911,6 +2911,7 @@
 	Save a Copy…	保存副本…
 # File ▸ Export…: the names the SDK gives file.export's parameters and choices before Film's own labels (exportFields).
 	Apv profile	APV 配置
+	Alpha channel	Alpha 通道
 	Audio format	声音格式
 	Wav	WAV
 	Aiff	AIFF

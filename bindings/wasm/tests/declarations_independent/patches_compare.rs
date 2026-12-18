@@ -31,7 +31,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let general = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/project_tools.rs"));
     let proxies = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/proxies.rs"));
     match command {
-        "file.projectSettings.general" => matches_source(general, "fn project_settings_general(", "/// Where each scratch disk", 0x3a442b5dc4f54eb5),
+        "file.projectSettings.general" => matches_source(general, "fn project_settings_general(", "/// Where each scratch disk", 0x75e624f05075ce15),
         "file.projectSettings.scratchDisks" => matches_source(
             general,
             "fn project_settings_scratch(",

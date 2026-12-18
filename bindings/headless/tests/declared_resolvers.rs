@@ -49,7 +49,7 @@ fn nested_references_and_mixer_names_are_declared() {
     }
     for command in &commands {
         for (path, _) in command.object_types {
-            let takes_name = (command.id.starts_with("mixer.") && matches!(*path, "strip" | "track" | "target" | "output"))
+            let takes_name = (command.id.starts_with("mixer.") && matches!(*path, "strip" | "track" | "target" | "submix" | "output"))
                 || (command.id == "audio.voiceover.start" && *path == "track");
             assert_eq!(command.name_params.contains(&(*path, "props.name")), takes_name, "{}.{}", command.id, path);
         }
