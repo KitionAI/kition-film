@@ -197,3 +197,44 @@ fn a_thread_on_several_clips_stays_until_all_of_them_are_gone() {
         doc.execute("comment.add", json!({ "anchor": { "ids": [format!("clip:{}", clips[0]), format!("clip:{elsewhere}")] }, "body": "x" }));
     assert!(refused.is_err_and(|error| error.contains("one sequence")), "clips of two sequences are refused");
 }
+
+fn bodies(doc: &mut FilmDocument) -> Vec<String> {
+    let mut all: Vec<String> = threads(doc).iter().map(|t| t["comments"][0]["body"].as_str().unwrap().to_owned()).collect();
+    all.sort();
+    all
+}
+
+/// regressions/issue-changed-kfilm-brings-its-comments: a `.kfilm` holds its comments, so when
+/// the file changed since the host stored its replica (saved by another copy with other comments),
+/// the file's threads replace the replica's; while the file is unchanged, the replica's stay, a
+/// commenter's (which lives in the replica alone) among them.
+#[test]
+fn a_changed_kfilm_brings_its_own_comments_and_an_unchanged_one_keeps_the_replicas() {
+    let (mut doc, _, sequence) = project();
+    let page = format!("sequence:{sequence}");
+    run(&mut doc, "comment.add", json!({ "anchor": { "page": page, "point": { "x": 1.0 } }, "body": "In the file" }));
+    let saved = doc.save(None).unwrap();
+    doc.mark_saved();
+    // A commenter's thread: written to the replica the host stores, never to the file.
+    run(&mut doc, "comment.add", json!({ "anchor": { "page": page, "point": { "x": 2.0 } }, "body": "From the commenter" }));
+    let stored = doc.snapshot().unwrap();
+
+    // The file is the one the replica was stored with: the commenter's thread stays.
+    let mut same = FilmDocument::open_with_replica_keeping("Review.kfilm", &saved, &stored, &[], true).unwrap();
+    assert!(same.has_replica());
+    assert_eq!(bodies(&mut same), ["From the commenter", "In the file"]);
+
+    // Another copy changed the file's comments and saved it.
+    let mut other = FilmDocument::open("Review.kfilm", &saved).unwrap();
+    let first = threads(&mut other)[0]["id"].clone();
+    run(&mut other, "comment.delete", json!({ "id": first }));
+    run(&mut other, "comment.add", json!({ "anchor": { "page": page, "point": { "x": 3.0 } }, "body": "Saved elsewhere" }));
+    let changed = other.save(None).unwrap();
+    for mut reopened in [
+        FilmDocument::open_with_replica_keeping("Review.kfilm", &changed, &stored, &[], false).unwrap(),
+        FilmDocument::open_with_replica("Review.kfilm", &changed, &stored, &[]).unwrap(),
+    ] {
+        assert!(reopened.has_replica());
+        assert_eq!(bodies(&mut reopened), ["Saved elsewhere"], "the changed file's comments win");
+    }
+}

@@ -308,6 +308,29 @@ impl FilmSession {
         Ok(())
     }
 
+    /// Makes this replica's comment threads and comments those of `file` (a `.kfilm` file's
+    /// replica, of the same document): the threads `file` lacks are deleted, its own are written,
+    /// as one `system` transaction labelled `import` that is no undo step. The project is
+    /// untouched. What a host's reopen does when the file changed since the replica was stored: a
+    /// `.kfilm` holds its comments, and the file wins (data model 7.3). Answers whether anything
+    /// changed.
+    pub fn take_comments(&mut self, file: &Replica) -> Result<bool> {
+        use kition_kit::session::{state, write_state};
+        let is_comment = |object: &serde_json::Value| {
+            kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default())
+        };
+        let before = state(self.inner.replica())?;
+        let mut after = before.clone();
+        after.retain(|_, object| !is_comment(object));
+        after.extend(state(file)?.into_iter().filter(|(_, object)| is_comment(object)));
+        if before == after {
+            return Ok(false);
+        }
+        let schema = FilmModel::schema();
+        self.write(&Origin::system("import"), |tx| write_state(tx, &schema, &before, &after))?;
+        Ok(true)
+    }
+
     /// Writes `f` as one transaction of `origin` that leaves the project as it is (a comment
     /// thread, beside the content), ending any open undo group first. Answers `f`'s value and the
     /// undo steps it made (1 when it wrote and `origin` is a person or an agent, else 0).

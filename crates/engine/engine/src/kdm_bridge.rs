@@ -354,13 +354,28 @@ impl Session {
     /// undo step), keeping the document's identity, so collaborators get it as ordinary changes.
     /// A file that does not open, or a replica of another document, is an error (the host opens
     /// the file plainly).
+    ///
+    /// A `.kfilm` holds its comments, and the file wins: its comment threads replace the
+    /// replica's ([`Session::open_with_replica_keeping`] with `file_unchanged` false).
     pub fn open_with_replica(&mut self, kition_film_bytes: &[u8], snapshot: &[u8]) -> Result<()> {
+        self.open_with_replica_keeping(kition_film_bytes, snapshot, false)
+    }
+
+    /// [`Session::open_with_replica`] told whether the file is unchanged since the replica was
+    /// stored (the frame's `fileUnchanged`: the file's stamp is the stored replica's). When it is,
+    /// the replica's comments stay, a commenter's among them (they live in the replica alone: a
+    /// read-only document's file is never written). When it is not, the file's comment threads
+    /// replace the replica's (the file, changed elsewhere, wins).
+    pub fn open_with_replica_keeping(&mut self, kition_film_bytes: &[u8], snapshot: &[u8], file_unchanged: bool) -> Result<()> {
         let opened = kdm_model::file::open_file(kition_film_bytes).map_err(|error| EngineError::Other(error.to_string()))?;
         let doc_id = opened.base.doc_id().to_owned();
         self.open_snapshot(snapshot)?;
         let kdm = self.kdm.as_mut().ok_or_else(no_replica)?;
         if kdm.replica().doc_id().to_string() != doc_id {
             return Err(EngineError::Other(format!("the stored replica is not of the document {doc_id} the file names")));
+        }
+        if !file_unchanged {
+            kdm.take_comments(opened.session.replica()).map_err(kdm_error)?;
         }
         self.file_base = Some(opened.base);
         let kdm = self.kdm.as_mut().ok_or_else(no_replica)?;

@@ -34,7 +34,18 @@ impl FilmDocument {
     /// Empty `bytes` mean there is no file yet, only the replica (a host opening a shared
     /// project for the first time from its sync room's snapshot, to save it as a new file): the
     /// project is the replica's alone, as `PhotoDocument::open_with_replica` already does.
+    ///
+    /// A `.kfilm` holds its comments: its comment threads replace the replica's (the file wins),
+    /// as [`FilmDocument::open_with_replica_keeping`] with `file_unchanged` false.
     pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    }
+
+    /// [`FilmDocument::open_with_replica`] told whether the file is unchanged since the replica
+    /// was stored (the frame's `fileUnchanged`, the fifth argument of `openWithReplica`): when it
+    /// is, the replica's comments stay (a commenter's live there alone); when it is not, the
+    /// file's comment threads replace them.
+    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         let services = Arc::new(KitServices::default());
         let restored = (|| -> Result<Session, String> {
             check_no_blobs(blobs)?;
@@ -46,7 +57,7 @@ impl FilmDocument {
                 session.state.active_sequence = first;
                 session.state.open_sequences = first.into_iter().collect();
             } else {
-                session.open_with_replica(bytes, snapshot).map_err(|error| error.to_string())?;
+                session.open_with_replica_keeping(bytes, snapshot, file_unchanged).map_err(|error| error.to_string())?;
             }
             // The new project is the active one, as after `open`, and is saved to `name`.
             session.path = Some(name.to_owned());
