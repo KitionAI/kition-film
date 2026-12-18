@@ -254,8 +254,8 @@ pub fn settings_from_params(s: &Session, p: &Value, cmd: &str) -> Result<(Option
     if let Some(v) = bool_p(p, "sdr") {
         settings.sdr = v;
     }
-    if let Some(v) = bool_p(p, "alpha") {
-        settings.alpha = v;
+    if let Some(v) = bool_p(p, "alphaChannel") {
+        settings.alpha_channel = v;
     }
     match (crate::commands::checked_u32_p(p, "width", cmd)?, crate::commands::checked_u32_p(p, "height", cmd)?) {
         (Some(w), Some(h)) => settings.frame_size = Some((w, h)),
@@ -557,7 +557,7 @@ const EXPORT_PARAM_FORMATS: &[(&str, &[&str])] = &[
     ("proresProfile", &["mov", "mxf"]),
     ("dnxProfile", &["mov", "mxf"]),
     ("apvProfile", &["mov"]),
-    ("alpha", &["png", "tif"]),
+    ("alphaChannel", &["png", "tif"]),
     ("loudness", SOUND),
     ("mixdownVideo", &["aaf"]),
     ("mixdownFormat", &["aaf"]),
@@ -600,7 +600,7 @@ pub const EXPORT_PARAMS: &str = concat!(
     r#""hardwareEncoding":"off|auto" (a platform encoder when there is one)?,"audio":bool=true (sound beside the picture)?,"#,
     r#""sdr":bool (tone-map an HDR sequence to SDR)?,"#,
     r#""proresProfile":"proxy|lt|standard|hq" (ProRes flavour)?,"dnxProfile":"lb|sq|hq|hqx" (DNxHR profile)?,"#,
-    r#""apvProfile":"422-10|422-12|444-10|444-12" (APV profile)?,"alpha":bool=false (keep transparency)?,"#,
+    r#""apvProfile":"422-10|422-12|444-10|444-12" (APV profile)?,"alphaChannel":bool=false (keep transparency)?,"#,
     r#""loudness":f64 (normalize the mix to this integrated loudness, LUFS)?,"#,
     r#""mixdownVideo":bool=false (render the picture to one file beside the document)?,"mixdownFormat":"mov|mxf" (the video mixdown's file type)?,"#,
     r#""smallSectors":bool=false (512-byte sectors)?,"title":str (the composition's name; default the sequence's)?,"#,
@@ -1306,7 +1306,7 @@ type Run = fn(&mut Session, &Value) -> Result<Value>;
 /// that takes them names them (engine rule E7a), instead of `…settings params`.
 macro_rules! settings_notation {
     () => {
-        r#""settings":ExportSettings?,"format":"h264|hevc|prores|dnxhr|apv|mjpeg|mxf-op1a|mxf-opatom|png|tiff|bmp|gif|wav|aiff"?,"width":u32?,"height":u32?,"fps":f64?,"bitrate":u64?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality"?,"maxBitrate":u64?,"keyframeDistance":u32?,"hardwareEncoding":"off|auto"?,"scale":f32?,"audio":bool?,"quality":0..100?,"burnCaptions":bool?,"alpha":bool?,"sdr":bool?,"captionSidecar":"srt|vtt"?,"loudness":f64?,"proresProfile":"proxy|lt|standard|hq"?,"dnxProfile":"lb|sq|hq|hqx"?,"apvProfile":"422-10|422-12|444-10|444-12"?,"mxfVideoCodec":"dnxhr|proRes|h264"?"#
+        r#""settings":ExportSettings?,"format":"h264|hevc|prores|dnxhr|apv|mjpeg|mxf-op1a|mxf-opatom|png|tiff|bmp|gif|wav|aiff"?,"width":u32?,"height":u32?,"fps":f64?,"bitrate":u64?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality"?,"maxBitrate":u64?,"keyframeDistance":u32?,"hardwareEncoding":"off|auto"?,"scale":f32?,"audio":bool?,"quality":0..100?,"burnCaptions":bool?,"alphaChannel":bool?,"sdr":bool?,"captionSidecar":"srt|vtt"?,"loudness":f64?,"proresProfile":"proxy|lt|standard|hq"?,"dnxProfile":"lb|sq|hq|hqx"?,"apvProfile":"422-10|422-12|444-10|444-12"?,"mxfVideoCodec":"dnxhr|proRes|h264"?"#
     };
 }
 

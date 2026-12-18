@@ -637,7 +637,7 @@
     }
    ]
   },
-  "target": {
+  "submix": {
    "description": "\"S1\"|id",
    "oneOf": [
     {

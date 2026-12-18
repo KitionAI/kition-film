@@ -983,7 +983,7 @@ fn menu_commands() -> Vec<CommandSpec> {
             "Reset Duration",
             &["Graphics and Titles"],
             None,
-            r#"{"clip":id?,"duration":ticks? (5 seconds by default; limited by the next clip on the track)}"#,
+            r#"{"clip":id?,"duration":ticks? (1270080000000 by default; limited by the next clip on the track)}"#,
             has_graphic,
             |s, p| {
                 let clip = target_clip(s, p).ok_or_else(|| bad("graphics.resetDuration", "no graphic clip"))?;

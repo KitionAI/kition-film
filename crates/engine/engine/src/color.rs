@@ -26,13 +26,28 @@ fn query(id: &'static str, label: &'static str, params: &'static str, run: Run) 
     CommandSpec { id, label, menu: &[], shortcut: None, params, enabled: always, run, journal: false }
 }
 
+/// The word a working colour space is stored as (`rec709`, `rec2100Pq`, `rec2100Hlg`), which
+/// `sequence.settings` and `sequence.colorSettings` take and answer.
+pub fn working_word(working: WorkingSpace) -> &'static str {
+    match working {
+        WorkingSpace::Rec709 => "rec709",
+        WorkingSpace::Rec2100Pq => "rec2100Pq",
+        WorkingSpace::Rec2100Hlg => "rec2100Hlg",
+    }
+}
+
+/// The working colour space stored as `word` (exactly: no other spelling).
+pub fn working_of(word: &str) -> Option<WorkingSpace> {
+    WorkingSpace::ALL.into_iter().find(|working| working_word(*working) == word)
+}
+
 pub(crate) fn commands() -> Vec<CommandSpec> {
     vec![
         spec(
             "sequence.colorSettings",
             "Color Management…",
             &["Sequence"],
-            r#"{"workingSpace":"rec709"|"rec2100-pq"|"rec2100-hlg"?,"wideGamut":bool?,"autoToneMap":bool?}"#,
+            r#"{"workingSpace":"rec709"|"rec2100Pq"|"rec2100Hlg"?,"wideGamut":bool?,"autoToneMap":bool?}"#,
             has_seq,
             color_settings,
         ),
@@ -246,7 +261,9 @@ fn set_section(s: &mut Session, p: &Value) -> Result<Value> {
 fn color_settings(s: &mut Session, p: &Value) -> Result<Value> {
     let id = s.state.active_sequence.ok_or_else(|| bad("sequence.colorSettings", "no active sequence"))?;
     let ws = match str_p(p, "workingSpace") {
-        Some(w) => Some(WorkingSpace::parse(w).ok_or_else(|| bad("sequence.colorSettings", format!("unknown working space `{w}`")))?),
+        Some(w) => Some(
+            working_of(w).ok_or_else(|| bad("sequence.colorSettings", format!("unknown working space `{w}`: rec709, rec2100Pq or rec2100Hlg")))?,
+        ),
         None => None,
     };
     let (wide, tone) = (bool_p(p, "wideGamut"), bool_p(p, "autoToneMap"));
@@ -270,7 +287,7 @@ fn color_settings(s: &mut Session, p: &Value) -> Result<Value> {
         })?;
     }
     let c = s.project.sequence(id).map(|q| q.settings.color).unwrap_or_default();
-    Ok(json!({"workingSpace": c.working.id(), "label": c.working.label(), "wideGamut": c.wide_gamut, "autoToneMap": c.auto_tone_map}))
+    Ok(json!({"workingSpace": working_word(c.working), "label": c.working.label(), "wideGamut": c.wide_gamut, "autoToneMap": c.auto_tone_map}))
 }
 
 fn has_footage(s: &Session) -> std::result::Result<(), String> {
@@ -326,7 +343,7 @@ fn spaces(_: &mut Session, _: &Value) -> Result<Value> {
         .iter()
         .map(|c| json!({"id": c.id(), "label": c.label(), "hdr": c.is_hdr(), "log": c.is_log(), "gamut": format!("{:?}", c.gamut())}))
         .collect();
-    let ws: Vec<Value> = WorkingSpace::ALL.iter().map(|w| json!({"id": w.id(), "label": w.label(), "hdr": w.is_hdr()})).collect();
+    let ws: Vec<Value> = WorkingSpace::ALL.iter().map(|w| json!({"id": working_word(*w), "label": w.label(), "hdr": w.is_hdr()})).collect();
     Ok(json!({"colorSpaces": cs, "workingSpaces": ws}))
 }
 

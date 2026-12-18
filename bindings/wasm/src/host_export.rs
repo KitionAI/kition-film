@@ -28,7 +28,7 @@ const OPTIONS: &[&str] = &[
     "proresProfile",
     "dnxProfile",
     "apvProfile",
-    "alpha",
+    "alphaChannel",
 ];
 
 pub(super) fn describe(commands: &mut [KitCommand]) {

@@ -86,7 +86,7 @@ async fn deleting_submix_after_a_send_or_fader_change_is_refused_for_an_agent() 
     for related in [true, false] {
         let f = Fixture::new(2);
         let sub = f.colleague(&[("mixer.addSubmix", json!({"name":"bus"}))])[0]["id"].as_u64().unwrap();
-        f.colleague(&[("mixer.addSend", json!({"strip":"A1","target":sub,"level":-10}))]);
+        f.colleague(&[("mixer.addSend", json!({"strip":"A1","submix":sub,"level":-10}))]);
         let (_, basis) = f.inspect().await;
         f.colleague(&[if related {
             ("mixer.setSend", json!({"strip":"A1","send":0,"level":-6}))

@@ -1272,6 +1272,14 @@ impl CaptureFormat {
             CaptureFormat::Hdv => "HDV",
         }
     }
+
+    /// The word it is stored as, which `file.projectSettings.general` takes and answers.
+    pub const fn word(self) -> &'static str {
+        match self {
+            CaptureFormat::Dv => "dv",
+            CaptureFormat::Hdv => "hdv",
+        }
+    }
 }
 
 /// Project Settings ▸ Scratch Disks: where generated files go. `None` = Same as Project (next to

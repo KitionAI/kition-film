@@ -261,7 +261,7 @@ fn media_properties_settings_and_scratch_disks() {
     let n = s.history.undo.len();
     s.execute(
         "file.projectSettings.general",
-        json!({"renderer": "software", "videoDisplay": "frames", "audioDisplay": "milliseconds", "titleSafe": {"horizontal": 15, "vertical": 12}, "captureFormat": "HDV"}),
+        json!({"renderer": "software", "videoDisplay": "frames", "audioDisplay": "milliseconds", "titleSafe": {"horizontal": 15, "vertical": 12}, "captureFormat": "hdv"}),
     )
     .unwrap();
     let st = &s.project.settings;

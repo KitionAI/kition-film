@@ -543,7 +543,7 @@ mod tests {
 
     #[test]
     fn hdr_scopes_read_the_working_space_on_the_nits_axis() {
-        let mut doc = graded(json!({ "workingSpace": "rec2100-pq" }));
+        let mut doc = graded(json!({ "workingSpace": "rec2100Pq" }));
         let before = state(&mut doc);
         let bytes = doc.scope_images(0.5, json!({ "scopes": ["waveform"], "rows": 128 })).unwrap();
         let (header, pixels) = split(&bytes);

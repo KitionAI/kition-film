@@ -38,7 +38,7 @@ fn vectorscope_json(v: &scopes::Vectorscope, peaks: usize) -> Value {
     json!({
         "samples": v.samples,
         "mean": [(v.mean[0] as f64 * 10_000.0).round() / 100.0, (v.mean[1] as f64 * 10_000.0).round() / 100.0],
-        "meanAngleDeg": (scopes::angle_deg(v.mean[0], v.mean[1]) as f64 * 100.0).round() / 100.0,
+        "meanAngle": (scopes::angle_deg(v.mean[0], v.mean[1]) as f64 * 100.0).round() / 100.0,
         "peaks": summary::peaks(v, peaks, 0.0),
     })
 }

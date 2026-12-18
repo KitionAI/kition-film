@@ -94,7 +94,7 @@ fn a_strips_output_and_a_sends_target_are_the_submix_named_by_id() {
         if reference == "output" {
             doc.execute("mixer.setStrip", json!({"strip": audio, "output": submix})).unwrap();
         } else {
-            doc.execute("mixer.addSend", json!({"strip": audio, "target": "S2"})).unwrap();
+            doc.execute("mixer.addSend", json!({"strip": audio, "submix": "S2"})).unwrap();
             doc.execute("mixer.setSend", json!({"strip": audio, "send": 0, "target": submix})).unwrap();
         }
         let project = saved(&doc);
@@ -115,12 +115,12 @@ fn submix_routing_stores_the_output_and_send_target_and_keeps_the_strips_name() 
         }
         let (source, target) = (strips[0], strips[2]);
         if command == "mixer.setSend" {
-            doc.execute("mixer.addSend", json!({"strip": source, "target": strips[4]})).unwrap();
+            doc.execute("mixer.addSend", json!({"strip": source, "submix": strips[4]})).unwrap();
         }
         doc.execute("mixer.setStrip", json!({"strip": source, "name": "Colleague"})).unwrap();
         let params = match command {
             "mixer.setStrip" => json!({"strip": source, "output": target}),
-            "mixer.addSend" => json!({"strip": source, "target": target}),
+            "mixer.addSend" => json!({"strip": source, "submix": target}),
             _ => json!({"strip": source, "send": 0, "target": target}),
         };
         doc.execute(command, params).unwrap();

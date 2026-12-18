@@ -630,8 +630,11 @@ fn submix_routing_projection_holds_relative_eligibility_instead_of_absolute_indi
             }
         }
         for command in ["mixer.setStrip", "mixer.addSend", "mixer.setSend"] {
-            let params =
-                if command == "mixer.setStrip" { json!({"strip":ids[0],"output":ids[2]}) } else { json!({"strip":ids[0],"target":ids[2],"send":0}) };
+            let params = match command {
+                "mixer.setStrip" => json!({"strip":ids[0],"output":ids[2]}),
+                "mixer.addSend" => json!({"strip":ids[0],"submix":ids[2]}),
+                _ => json!({"strip":ids[0],"target":ids[2],"send":0}),
+            };
             let under = doc.under(command, &params).unwrap().unwrap();
             assert!(under.objects.is_empty(), "stable numeric strip ids are not Program places: {command}/{under:?}");
             assert!(under.premises.iter().all(|premise| premise.positions.as_ref().is_some_and(Vec::is_empty)), "{command}/{under:?}");
@@ -657,7 +660,7 @@ fn submix_routing_projection_holds_relative_eligibility_instead_of_absolute_indi
     let doc = FilmDocument::open("Edit.kfilm", &kdm_model::file::encode(&large)).unwrap();
     let values = doc.derived(&[json!(sequence)], &["mixerRoutes".into()]).unwrap();
     assert!(values.iter().find(|values| values.id == sequence).unwrap().values["mixerRoutes"].is_null());
-    let held = doc.under("mixer.addSend", &json!({"strip":ids[0],"target":ids[2]})).unwrap().unwrap();
+    let held = doc.under("mixer.addSend", &json!({"strip":ids[0],"submix":ids[2]})).unwrap().unwrap();
     for id in [ids[0], ids[2]] {
         assert!(
             held.premises

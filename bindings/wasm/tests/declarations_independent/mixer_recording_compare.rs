@@ -168,7 +168,7 @@ fn recorded_lanes_compare_modes_sampling_and_clip_source_mappings() {
 fn submix_append_and_removal_compare_references_removed_content_and_all_dependants() {
     let (mut doc, sequence, audio, bus, _) = fixture();
     doc.execute("mixer.setStrip", json!({"strip":audio,"output":bus})).unwrap();
-    doc.execute("mixer.addSend", json!({"strip":audio,"target":bus})).unwrap();
+    doc.execute("mixer.addSend", json!({"strip":audio,"submix":bus})).unwrap();
     for name in [Value::Null, json!("Named")] {
         assert_eq!(
             doc.under("mixer.addSubmix", &json!({"name":name})).unwrap(),

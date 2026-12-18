@@ -15,7 +15,7 @@ import { routeOf } from '../session/invoke.ts'
 import { safeMargins } from '../monitors/model.ts'
 
 const T = 254_016_000_000
-const general = { renderer: 'Kition Film GPU Acceleration (wgpu)', videoDisplay: 'Timecode', audioDisplay: 'Audio Samples', captureFormat: 'DV', titleSafe: { horizontal: 20, vertical: 20 }, actionSafe: { horizontal: 10, vertical: 10 } }
+const general = { renderer: 'Kition Film GPU Acceleration (wgpu)', videoDisplay: 'Timecode', audioDisplay: 'Audio Samples', captureFormat: 'dv', titleSafe: { horizontal: 20, vertical: 20 }, actionSafe: { horizontal: 10, vertical: 10 } }
 const ingest = { enabled: false, action: 'createProxies', destination: null, preset: '' }
 const settings = (tab, current = { ...general, ingest }) => ({
   params: { ...current, tab },
@@ -251,14 +251,14 @@ test('Project Settings opens on the General tab (Ingest Settings… on Ingest) f
     ['renderer', 'Kition Film Software Only (CPU)'],
     ['videoDisplay', 'Frames'],
     ['audioDisplay', 'Milliseconds'],
-    ['captureFormat', 'HDV'],
+    ['captureFormat', 'hdv'],
     ['actionSafe.horizontal', 15],
     ['titleSafe.vertical', 22.5],
   ])
   assert.deepEqual(steps, [
     {
       command: 'file.projectSettings.general',
-      params: { renderer: 'Kition Film Software Only (CPU)', videoDisplay: 'Frames', audioDisplay: 'milliseconds', captureFormat: 'HDV', titleSafe: { horizontal: 20, vertical: 22.5 }, actionSafe: { horizontal: 15, vertical: 10 } },
+      params: { renderer: 'Kition Film Software Only (CPU)', videoDisplay: 'Frames', audioDisplay: 'milliseconds', captureFormat: 'hdv', titleSafe: { horizontal: 20, vertical: 22.5 }, actionSafe: { horizontal: 15, vertical: 10 } },
     },
   ])
   // Upstream sends samples for Audio Samples; the safe areas stay within 0 to 50.
@@ -279,11 +279,11 @@ test('Project Settings draws no Scratch Disks tab and no ingest destination (loc
   assert.deepEqual(tabs.tabs.map((tab) => tab.id), ['general', 'ingest'])
   assert.equal(rowsOf('file.projectSettings.general').has('ingest.destination'), false)
   assert.equal(projectSettings.rebase, true)
-  const draft = setAll('file.projectSettings.general', await opened('file.projectSettings.general'), [['captureFormat', 'HDV']], context())
-  const peer = { ...general, videoDisplay: 'Frames', captureFormat: 'DV' }
+  const draft = setAll('file.projectSettings.general', await opened('file.projectSettings.general'), [['captureFormat', 'hdv']], context())
+  const peer = { ...general, videoDisplay: 'Frames', captureFormat: 'dv' }
   const rebased = rebaseDraft(projectSettings, draft, settings('general', { ...peer, ingest }))
   assert.equal(rebased.videoDisplay, 'Frames')
-  assert.equal(rebased.captureFormat, 'HDV')
+  assert.equal(rebased.captureFormat, 'hdv')
 })
 
 test("the safe margins draw the project's areas (upstream's 90% and 80% by default)", () => {

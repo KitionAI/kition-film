@@ -21,7 +21,7 @@ async fn routing_pairs(changes: &[&str]) {
             if command == "mixer.setSend" {
                 // The existing send remains valid after the source moves: the
                 // fifth bus is still later than its new fourth position.
-                doc.execute("mixer.addSend", json!({"strip":source,"target":strips[4]})).unwrap();
+                doc.execute("mixer.addSend", json!({"strip":source,"submix":strips[4]})).unwrap();
             }
             let f = Fixture::from_bytes(&doc.save(None).unwrap(), Default::default());
             let (_, basis) = f.inspect().await;
@@ -46,7 +46,7 @@ async fn routing_pairs(changes: &[&str]) {
             assert_eq!(current.iter().find(|values| values.id == sequence.0).unwrap().values["mixerRoutes"][&pair], change != "across");
             let params = match command {
                 "mixer.setStrip" => json!({"strip":source,"output":target}),
-                "mixer.addSend" => json!({"strip":source,"target":target}),
+                "mixer.addSend" => json!({"strip":source,"submix":target}),
                 _ => json!({"strip":source,"send":0,"target":target}),
             };
             // The three are the editor's (`kit.json` `agent.editorOnly`): an agent's call is refused

@@ -671,7 +671,7 @@ pub fn commands() -> Vec<CommandSpec> {
         spec(
             "audio.bed",
             "Music Bed",
-            r#"{"clip":id?|"item":id? (placed from time/frame, default 0, to the end of the picture),"time":ticks?|"frame":i64?,"gain":db=-9.4,"fadeIn":ticks? (1 second),"fadeOut":ticks? (1.7 seconds),"duck":{"against":"dialogue"|"sfx"|…|[types]="dialogue","reduce":db=-15,"sensitivity":0..10?,"fade":ticks?}?}"#,
+            r#"{"clip":id?|"item":id? (placed from time/frame, default 0, to the end of the picture),"time":ticks?|"frame":i64?,"gain":db=-9.4,"fadeIn":ticks? (254016000000 by default),"fadeOut":ticks? (431827200000 by default),"duck":{"against":"dialogue"|"sfx"|…|[types]="dialogue","reduce":db=-15,"sensitivity":0..10?,"fade":ticks?}?}"#,
             bed,
         ),
     ]

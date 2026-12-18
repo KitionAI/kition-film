@@ -89,7 +89,7 @@ fn fixture() -> (FilmDocument, u64, u64, u64) {
             doc.execute("mixer.addInsert", json!({"strip":strip,"effect":"studioReverb"})).unwrap();
         }
         if strip == json!(audio) {
-            doc.execute("mixer.addSend", json!({"strip":strip,"target":bus})).unwrap();
+            doc.execute("mixer.addSend", json!({"strip":strip,"submix":bus})).unwrap();
         }
     }
     (doc, sequence, audio, bus)
@@ -113,7 +113,8 @@ fn spec(doc: &FilmDocument, command: &str) {
     assert_eq!(s.places, if placed { vec!["time"] } else { vec![] });
     let objects = match command {
         "mixer.setStrip" => vec!["output", "strip", "track"],
-        "mixer.addSend" | "mixer.setSend" => vec!["strip", "target", "track"],
+        "mixer.addSend" => vec!["strip", "submix", "track"],
+        "mixer.setSend" => vec!["strip", "target", "track"],
         _ => vec!["strip", "track"],
     };
     assert_eq!(s.objects, objects);

@@ -263,7 +263,7 @@ async fn mixer_strip_and_send_references_are_refused_for_an_agent() {
             let (sequence, _) = f.inspect().await;
             let audio = sequence["audio"][0]["id"].as_u64().unwrap();
             if reference == "send target" {
-                f.colleague(&[("mixer.addSend", json!({"strip": audio, "target": "S2"}))]);
+                f.colleague(&[("mixer.addSend", json!({"strip": audio, "submix": "S2"}))]);
             }
             let (_, basis) = f.inspect().await;
             f.colleague(&[if changed { ("mixer.setStrip", json!({"strip": submix, "volume": -7})) } else { opacity(v1(&sequence)[0], 0.25) }]);

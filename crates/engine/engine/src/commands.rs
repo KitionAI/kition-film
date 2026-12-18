@@ -1892,7 +1892,7 @@ fn build() -> Vec<CommandSpec> {
             "Sequence Settings…",
             ["Sequence"],
             None,
-            r#"{"width":u32?,"height":u32?,"fps":f64?,"name":str?,"sampleRate":u32?,"mix":"stereo|mono|surround51|adaptive"?,"dropFrame":bool?,"maxRenderQuality":bool?,"workingSpace":"rec709"|"rec2100-pq"|"rec2100-hlg"?,"wideGamut":bool?,"autoToneMap":bool?,"scaleMotion":bool=false}"#,
+            r#"{"width":u32?,"height":u32?,"fps":f64?,"name":str?,"sampleRate":u32?,"mix":"stereo|mono|surround51|adaptive"?,"dropFrame":bool?,"maxRenderQuality":bool?,"workingSpace":"rec709"|"rec2100Pq"|"rec2100Hlg"?,"wideGamut":bool?,"autoToneMap":bool?,"scaleMotion":bool=false}"#,
             has_seq,
             |s, p| {
                 const CMD: &str = "sequence.settings";
@@ -1906,7 +1906,10 @@ fn build() -> Vec<CommandSpec> {
                     None => None,
                 };
                 let working = match text_p(p, "workingSpace", CMD)? {
-                    Some(w) => Some(kition_media_color::WorkingSpace::parse(w).ok_or_else(|| bad(CMD, format!("unknown working space `{w}`")))?),
+                    Some(w) => Some(
+                        crate::color::working_of(w)
+                            .ok_or_else(|| bad(CMD, format!("unknown working space `{w}`: rec709, rec2100Pq or rec2100Hlg")))?,
+                    ),
                     None => None,
                 };
                 let drop_frame = flag_p(p, "dropFrame", CMD)?;

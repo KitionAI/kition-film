@@ -854,10 +854,13 @@ fn set_insert(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
-fn send_target(s: &Session, p: &Value, id: TrackId, cmd: &str) -> Result<TrackId> {
+/// The submix a send goes to, named by parameter `key` (`submix` in mixer.addSend, `target` in
+/// mixer.setSend, the send's stored member).
+fn send_target(s: &Session, p: &Value, key: &str, id: TrackId, cmd: &str) -> Result<TrackId> {
     let seq = active_seq(s)?;
-    let v = p.get("target").ok_or_else(|| bad(cmd, "need `target` (a submix)"))?;
-    let t = strip_ref(seq, v).filter(|t| seq.submix_tracks.iter().any(|x| x.id == *t)).ok_or_else(|| bad(cmd, "`target` must be a submix"))?;
+    let v = p.get(key).ok_or_else(|| bad(cmd, format!("need `{key}` (a submix)")))?;
+    let t =
+        strip_ref(seq, v).filter(|t| seq.submix_tracks.iter().any(|x| x.id == *t)).ok_or_else(|| bad(cmd, format!("`{key}` must be a submix")))?;
     if !submix_routing_allowed(seq, id, t) {
         return Err(bad(cmd, "a submix can only send to a submix after it (no feedback)"));
     }
@@ -869,7 +872,7 @@ fn add_send(s: &mut Session, p: &Value) -> Result<Value> {
     if id == MASTER_STRIP {
         return Err(bad("mixer.addSend", "the Mix track has no sends"));
     }
-    let target = send_target(s, p, id, "mixer.addSend")?;
+    let target = send_target(s, p, "submix", id, "mixer.addSend")?;
     let mut snd = TrackSend::new(target);
     snd.level = f64_p(p, "level").unwrap_or(0.0).clamp(FADER_MIN_DB, FADER_MAX_DB);
     snd.pre_fader = bool_p(p, "preFader").unwrap_or(false);
@@ -890,7 +893,7 @@ fn add_send(s: &mut Session, p: &Value) -> Result<Value> {
 fn set_send(s: &mut Session, p: &Value) -> Result<Value> {
     let id = strip_p(s, p, "mixer.setSend")?;
     let i = u64_p(p, "send").ok_or_else(|| bad("mixer.setSend", "need `send` (0-based)"))? as usize;
-    let target = if p.get("target").is_some() { Some(send_target(s, p, id, "mixer.setSend")?) } else { None };
+    let target = if p.get("target").is_some() { Some(send_target(s, p, "target", id, "mixer.setSend")?) } else { None };
     let p = p.clone();
     s.edit_sequence("Send Settings", move |q, _, _| {
         q.with_strip_mut(id, |t| -> Result<()> {
@@ -1416,7 +1419,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Add Send",
             &[],
             None,
-            r#"{"strip":"A1"|"S1"|id,"target":"S1"|id,"level":db?,"preFader":bool?,"pan":ratio? (-1 … 1)}"#,
+            r#"{"strip":"A1"|"S1"|id,"submix":"S1"|id,"level":db?,"preFader":bool?,"pan":ratio? (-1 … 1)}"#,
             has_seq,
             add_send,
             true,

@@ -530,7 +530,7 @@
      "adaptiveBitrate": {
       "type": "json"
      },
-     "alpha": {
+     "alphaChannel": {
       "type": "boolean"
      },
      "apvProfile": {
@@ -3410,8 +3410,9 @@
       },
       "type": "object"
      },
-     "hueDeg": {
-      "type": "number"
+     "hue": {
+      "type": "number",
+      "unit": "deg"
      },
      "r": {
       "additionalProperties": true,
@@ -3464,15 +3465,17 @@
       },
       "type": "array"
      },
-     "meanAngleDeg": {
-      "type": "number"
+     "meanAngle": {
+      "type": "number",
+      "unit": "deg"
      },
      "peaks": {
       "items": {
        "additionalProperties": true,
        "properties": {
-        "angleDeg": {
-         "type": "number"
+        "angle": {
+         "type": "number",
+         "unit": "deg"
         },
         "cb": {
          "type": "number"
@@ -3512,15 +3515,17 @@
       },
       "type": "array"
      },
-     "meanAngleDeg": {
-      "type": "number"
+     "meanAngle": {
+      "type": "number",
+      "unit": "deg"
      },
      "peaks": {
       "items": {
        "additionalProperties": true,
        "properties": {
-        "angleDeg": {
-         "type": "number"
+        "angle": {
+         "type": "number",
+         "unit": "deg"
         },
         "cb": {
          "type": "number"

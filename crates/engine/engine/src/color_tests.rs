@@ -183,8 +183,8 @@ fn interpret_footage_and_sequence_colour_settings() {
     let back = mean(&s.render_program(0.125).unwrap());
     assert!((back[0] - sdr[0]).abs() < 1e-4, "undo restores the metadata interpretation");
     // a PQ sequence: SDR media keeps its values in working space; the monitor shows the same SDR
-    let r = s.execute("sequence.colorSettings", json!({"workingSpace": "Rec. 2100 PQ"})).unwrap();
-    assert_eq!(r["workingSpace"], "rec2100-pq");
+    let r = s.execute("sequence.colorSettings", json!({"workingSpace": "rec2100Pq"})).unwrap();
+    assert_eq!(r["workingSpace"], "rec2100Pq");
     assert_eq!(s.active_sequence().unwrap().settings.working_space, kition_media_color::WorkingSpace::Rec2100Pq);
     let work = mean(&s.render_program_working(0.125).unwrap());
     let disp = mean(&s.render_program(0.125).unwrap());
@@ -230,7 +230,7 @@ fn color_presets_list_apply_and_thumbnails() {
 fn hdr_color_and_mastering_metadata_through_commands() {
     let mut s = demo();
     let clip = pick_clip(&mut s);
-    s.execute("sequence.colorSettings", json!({"workingSpace": "rec2100-pq"})).unwrap();
+    s.execute("sequence.colorSettings", json!({"workingSpace": "rec2100Pq"})).unwrap();
     s.execute("effect.apply", json!({"clips": [clip.0], "effect": "color"})).unwrap();
     let idx = s.active_sequence().unwrap().find_item(clip).unwrap().1.effects.iter().position(|e| e.effect == "color").unwrap();
     // +1 stop doubles the light of the (SDR) clip in the PQ working space: no clipping at

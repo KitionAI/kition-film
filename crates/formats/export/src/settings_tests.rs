@@ -109,14 +109,14 @@ fn image_sequences_are_numbered_from_the_file_name() {
     }
 }
 
-/// `alpha` keeps straight alpha in PNG and TIFF sequences; off (the default) flattens over black.
+/// `alphaChannel` keeps straight alpha in PNG and TIFF sequences; off (the default) flattens over black.
 #[test]
 fn image_sequences_keep_alpha_when_asked() {
     let (p, seq, m) = matte([0.0, 0.0, 1.0, 0.5], 64, 36, None);
     for (fmt, ext) in [(Format::PngSequence, "png"), (Format::TiffSequence, "tif")] {
         for alpha in [false, true] {
             let dir = Scratch::new(&format!("alpha-{ext}-{alpha}"));
-            let mut s = ExportSettings { format: fmt, path: dir.path(&format!("a.{ext}")), alpha, ..Default::default() };
+            let mut s = ExportSettings { format: fmt, path: dir.path(&format!("a.{ext}")), alpha_channel: alpha, ..Default::default() };
             s.range = Some(TimeRange::new(Tick::ZERO, FrameRate::FPS_24.tick_of(2)));
             export(&p, seq, &s, &m, &Progress::default()).unwrap();
             let img = image::open(dir.0.join(format!("a000.{ext}"))).unwrap();

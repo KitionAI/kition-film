@@ -140,7 +140,7 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
     add('scale', { label: phrase('Scale') })
     add('size', { kind: 'size', label: phrase('Size'), linked: false, min: 16, presets: sequenceSizePresets(context.sequenceSize(scope)) })
     number('fps', 'Frame rate', { unit: 'fps', min: 1, max: 240 })
-    if (format === 'png' || format === 'tif') check('alpha', 'Keep transparency')
+    if (format === 'png' || format === 'tif') check('alphaChannel', 'Keep transparency')
   }
 
   // The rate control (movies): H.264 and HEVC have bitrates; quality is constant quality for H.264 and Motion JPEG's.

@@ -468,7 +468,7 @@ fn mixer(session: &Session, command: &str, params: &Value) -> Option<Under> {
         }
         _ => return None,
     }
-    for key in ["output", "target"] {
+    for key in ["output", "target", "submix"] {
         if let Some(other) = params.get(key).and_then(|v| kition_film_engine::mixer::strip_ref(q, v)) {
             let id = if other == MASTER_STRIP { sequence_id } else { other.0 };
             under.premises.push(content(id, &[]));

@@ -722,7 +722,7 @@ pub fn description(id: &str) -> &'static str {
             "Adds a track effect `effect` to a mixer `strip` (A1…, S1…, Mix) at `slot` (default last), pre-fader unless `postFader`."
         }
         "mixer.addSend" => {
-            "Adds a send from an audio track or submix `strip` to submix `target` at `level` (dB), post-fader unless `preFader`, with `pan`. The Mix has no sends."
+            "Adds a send from an audio track or submix `strip` to `submix` at `level` (dB), post-fader unless `preFader`, with `pan`. The Mix has no sends."
         }
         "mixer.addSubmix" => {
             "Adds an audio submix track with `name` and `channels` Mono|Stereo|5.1 (default Stereo). Route tracks to it with mixer.setStrip `output` or mixer.addSend."
@@ -979,7 +979,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "sequence.closeOthers" => "Closes every open timeline tab except sequence `id` (default the active one).",
         "sequence.colorSettings" => {
-            "Sets the active sequence's color management: `workingSpace` rec709, rec2100-pq or rec2100-hlg, `wideGamut`, `autoToneMap`."
+            "Sets the active sequence's color management: `workingSpace` rec709, rec2100Pq or rec2100Hlg, `wideGamut`, `autoToneMap`."
         }
         "sequence.deleteRenderFiles" => "Deletes all preview render files of the active sequence (it shows unrendered again).",
         "sequence.deleteRenderFilesInToOut" => "Deletes the preview render files between the sequence In and Out points.",

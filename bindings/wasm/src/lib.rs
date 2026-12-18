@@ -1987,7 +1987,7 @@ impl FilmDocument {
                 && let Some(sequence) = self.session.active_sequence()
             {
                 let mut under = kition_kit::Under::default();
-                for key in ["strip", "track", "output", "target"] {
+                for key in ["strip", "track", "output", "target", "submix"] {
                     let Some(value) = params.get(key) else { continue };
                     let Some(track) = kition_film_engine::mixer::strip_ref(sequence, value) else { continue };
                     if track == kition_film_engine::project::mixer::MASTER_STRIP {

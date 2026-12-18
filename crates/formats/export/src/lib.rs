@@ -261,7 +261,7 @@ pub struct ExportSettings {
     /// Keep the alpha channel in PNG and TIFF sequences (straight alpha, "Include Alpha
     /// Channel"). Off, every frame is flattened over black. Other formats ignore it.
     #[serde(default)]
-    pub alpha: bool,
+    pub alpha_channel: bool,
     /// Output frame size (None = Match Source: the sequence size times `scale`).
     pub frame_size: Option<(u32, u32)>,
     /// Output frame rate (None = Match Source).
@@ -460,7 +460,7 @@ impl Default for ExportSettings {
             apv_profile: String::new(),
             mxf_video_codec: MxfVideoCodec::default(),
             sdr: false,
-            alpha: false,
+            alpha_channel: false,
             frame_size: None,
             frame_rate: None,
             scaling: Scaling::default(),
@@ -1418,7 +1418,7 @@ pub fn export(project: &Arc<Project>, seq: ItemId, settings: &ExportSettings, so
                     let written: Vec<Result<u64>> = (f..end)
                         .into_par_iter()
                         .map(|fi| {
-                            let data = encode_still(settings.format, pipe.frame(fi, sources).0, w, h, settings.alpha)?;
+                            let data = encode_still(settings.format, pipe.frame(fi, sources).0, w, h, settings.alpha_channel)?;
                             write_output(settings, &pcm::image_sequence_path(&settings.path, (fi - f0) as u64, count), data)
                         })
                         .collect();

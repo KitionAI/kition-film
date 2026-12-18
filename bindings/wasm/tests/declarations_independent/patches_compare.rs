@@ -113,7 +113,7 @@ fn every_supplied_field_combination_has_exact_patch_premises() {
                 ("renderer", "settings.renderer", json!("software")),
                 ("videoDisplay", "settings.videoDisplay", json!("timecode")),
                 ("audioDisplay", "settings.audioDisplaySamples", json!("samples")),
-                ("captureFormat", "settings.captureFormat", json!("DV")),
+                ("captureFormat", "settings.captureFormat", json!("dv")),
                 ("titleSafe", "settings.titleSafe", json!([20, 20])),
                 ("actionSafe", "settings.actionSafe", json!([10, 10])),
             ],

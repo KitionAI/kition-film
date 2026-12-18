@@ -44,7 +44,7 @@ async fn project_general_settings_are_refused_for_an_agent() {
         "file.projectSettings.general",
         json!({"titleSafe":[0.2,0.2]}),
         json!({"titleSafe":{"horizontal":0.12,"vertical":0.14}}),
-        json!({"captureFormat":"HDV"}),
+        json!({"captureFormat":"hdv"}),
     )
     .await;
 }

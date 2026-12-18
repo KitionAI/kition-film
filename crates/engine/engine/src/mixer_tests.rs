@@ -94,13 +94,13 @@ fn submixes_sends_and_inserts() {
     let r = s.execute("mixer.addSubmix", json!({"name": "Reverb"})).unwrap();
     assert_eq!(r["ref"], "S1");
     s.execute("mixer.addSubmix", json!({})).unwrap();
-    s.execute("mixer.addSend", json!({"strip": "A1", "target": "S1", "level": -6.0, "preFader": true})).unwrap();
+    s.execute("mixer.addSend", json!({"strip": "A1", "submix": "S1", "level": -6.0, "preFader": true})).unwrap();
     s.execute("mixer.addInsert", json!({"strip": "S1", "effect": "studioReverb"})).unwrap();
     s.execute("mixer.addInsert", json!({"strip": "A1", "effect": "dynamics", "postFader": true})).unwrap();
     s.execute("mixer.setInsert", json!({"strip": "A1", "slot": 0, "params": {"threshold": -30.0}})).unwrap();
     s.execute("mixer.setStrip", json!({"strip": "S1", "output": "S2"})).unwrap();
     assert!(s.execute("mixer.setStrip", json!({"strip": "S2", "output": "S1"})).is_err(), "no feedback");
-    assert!(s.execute("mixer.addSend", json!({"strip": "S2", "target": "S1"})).is_err(), "no feedback");
+    assert!(s.execute("mixer.addSend", json!({"strip": "S2", "submix": "S1"})).is_err(), "no feedback");
     assert!(s.execute("mixer.addInsert", json!({"strip": "A1", "effect": "gaussianBlur"})).is_err());
     let q = s.active_sequence().unwrap();
     assert_eq!(q.audio_tracks[0].mixer.sends[0].level, -6.0);

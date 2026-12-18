@@ -47,7 +47,7 @@ async fn deleting_a_submix_is_refused_for_an_agent() {
                 f.colleague(&[("mixer.setStrip", json!({"strip":audio,"output":bus}))]);
             }
             "new-send" => {
-                f.colleague(&[("mixer.addSend", json!({"strip":audio,"target":bus}))]);
+                f.colleague(&[("mixer.addSend", json!({"strip":audio,"submix":bus}))]);
             }
             _ => {
                 f.colleague(&[("clip.rename", json!({"clip":clip,"name":"Unrelated"}))]);

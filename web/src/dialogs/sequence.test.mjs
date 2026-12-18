@@ -11,7 +11,7 @@ import { routeOf } from '../session/invoke.ts'
 const TIMEBASES = [
   [10, 1], [12, 1], [25, 2], [15, 1], [24000, 1001], [24, 1], [25, 1], [30000, 1001], [30, 1], [48, 1], [50, 1], [60000, 1001], [60, 1], [120000, 1001], [120, 1],
 ].map(([num, den]) => ({ num, den, label: rateLabel({ num, den }), dropFrame: supportsDropFrame({ num, den }) }))
-const SPACES = [['rec709', 'Rec. 709'], ['rec2100-pq', 'Rec. 2100 PQ'], ['rec2100-hlg', 'Rec. 2100 HLG']]
+const SPACES = [['rec709', 'Rec. 709'], ['rec2100Pq', 'Rec. 2100 PQ'], ['rec2100Hlg', 'Rec. 2100 HLG']]
 
 /** The active sequence as `dialogDefaults` reads it: 1920 × 1080 at 23.976, stereo at 48 kHz, named "Sequence 01". */
 const current = { name: 'Sequence 01', fpsNum: 24000, fpsDen: 1001, width: 1920, height: 1080, dropFrame: false, mix: 'stereo', sampleRate: 48000, maxRenderQuality: false, workingSpace: 'rec709', wideGamut: false, autoToneMap: true }
@@ -50,7 +50,7 @@ test('Sequence Settings sends only what changed (changes()), and nothing at all 
   assert.deepEqual(await ok('sequence.settings', [['name', '   ']]), [])
   assert.deepEqual(await ok('sequence.settings', [['name', ' Sequence 01 ']]), [])
   // The colour tab's three, each only when changed.
-  assert.deepEqual(await ok('sequence.settings', [['workingSpace', 'rec2100-pq'], ['autoToneMap', false]]), [{ command: 'sequence.settings', params: { workingSpace: 'rec2100-pq', autoToneMap: false } }])
+  assert.deepEqual(await ok('sequence.settings', [['workingSpace', 'rec2100Pq'], ['autoToneMap', false]]), [{ command: 'sequence.settings', params: { workingSpace: 'rec2100Pq', autoToneMap: false } }])
 })
 
 test('a 5.1 channel format sends mix "surround51", and a new sample rate its number', async () => {
@@ -111,7 +111,7 @@ test('New Sequence sends sequence.new, and its second step only when drop-frame 
 
 test('Color Management sends the working space, wide gamut, and auto tone map, as upstream does', async () => {
   assert.deepEqual(await ok('sequence.colorSettings'), [{ command: 'sequence.colorSettings', params: { workingSpace: 'rec709', wideGamut: false, autoToneMap: true } }])
-  assert.deepEqual(await ok('sequence.colorSettings', [['working', 'rec2100-pq'], ['wideGamut', true]]), [{ command: 'sequence.colorSettings', params: { workingSpace: 'rec2100-pq', wideGamut: true, autoToneMap: true } }])
+  assert.deepEqual(await ok('sequence.colorSettings', [['working', 'rec2100Pq'], ['wideGamut', true]]), [{ command: 'sequence.colorSettings', params: { workingSpace: 'rec2100Pq', wideGamut: true, autoToneMap: true } }])
   assert.equal(spec('sequence.colorSettings').title, 'Sequence Color Management')
 })
 
@@ -141,7 +141,7 @@ test("every field upstream's sequence dialogs register has a declared id standin
   assert.deepEqual(known.filter((id) => !stands.has(id)), [])
   const ids = new Set(dialogDeclarations(DIALOGS).map((item) => item.id))
   for (const tab of ['general', 'color', 'vr', 'tracks']) assert.ok(ids.has(`control:dialog.sequenceSettings.tab.${tab}`), tab)
-  for (const space of ['rec709', 'rec2100-pq', 'rec2100-hlg']) assert.ok(ids.has(`control:dialog.colorDialog.working.${space}`), space)
+  for (const space of ['rec709', 'rec2100Pq', 'rec2100Hlg']) assert.ok(ids.has(`control:dialog.colorDialog.working.${space}`), space)
 })
 
 test('the dialogs open with no params and run at once with them, as upstream routes them', () => {
@@ -180,9 +180,9 @@ test('Color Management rebases too, and sends the live values of the fields left
   const id = 'sequence.colorSettings'
   assert.equal(spec(id).rebase, true)
   const opened = await spec(id).defaults(context())
-  const fresh = await spec(id).defaults(context({ ...answers, [id]: { params: { workingSpace: 'rec2100-hlg', wideGamut: true, autoToneMap: true }, info: { workingSpaces: SPACES } } }))
+  const fresh = await spec(id).defaults(context({ ...answers, [id]: { params: { workingSpace: 'rec2100Hlg', wideGamut: true, autoToneMap: true }, info: { workingSpaces: SPACES } } }))
   const touched = setAll(id, opened, [['autoToneMap', false]], context())
-  assert.deepEqual(dialogSteps(spec(id), rebaseDraft(spec(id), touched, fresh), context()), [{ command: id, params: { workingSpace: 'rec2100-hlg', wideGamut: true, autoToneMap: false } }])
+  assert.deepEqual(dialogSteps(spec(id), rebaseDraft(spec(id), touched, fresh), context()), [{ command: id, params: { workingSpace: 'rec2100Hlg', wideGamut: true, autoToneMap: false } }])
 })
 
 test('Sequence Settings and Color Management close when another sequence becomes active; New Sequence does not rebase or close', () => {

@@ -12,6 +12,7 @@
 
 use kition_film_engine::Session;
 use kition_film_engine::clip_ops::subclip_defaults;
+use kition_film_engine::color::working_word;
 use kition_film_engine::commands::next_nested_name;
 use kition_film_engine::project::graphic::is_layer_id;
 use kition_film_engine::project::{AudioChannelMap, AudioChannels, EffectInstance, ItemKind, MediaRef, SequenceSettings, TrackKind};
@@ -322,7 +323,7 @@ const TIMEBASES: [(i64, i64); 15] = [
 
 /// The working colour spaces, `[id, label]` (upstream's `WorkingSpace::ALL`).
 fn working_spaces() -> Value {
-    json!(WorkingSpace::ALL.iter().map(|w| json!([w.id(), w.label()])).collect::<Vec<_>>())
+    json!(WorkingSpace::ALL.iter().map(|w| json!([working_word(*w), w.label()])).collect::<Vec<_>>())
 }
 
 /// The draft's keys upstream's `changes()` compares, for `st` named `name`.
@@ -331,7 +332,7 @@ fn settings_keys(st: &SequenceSettings, name: &str) -> Value {
     json!({
         "name": name, "fpsNum": rate.num, "fpsDen": rate.den, "width": st.width, "height": st.height,
         "dropFrame": st.drop_frame && rate.supports_drop_frame(), "mix": channels_name(st.audio_master), "sampleRate": st.sample_rate,
-        "maxRenderQuality": st.max_render_quality, "workingSpace": st.color.working.id(), "wideGamut": st.color.wide_gamut, "autoToneMap": st.color.auto_tone_map,
+        "maxRenderQuality": st.max_render_quality, "workingSpace": working_word(st.color.working), "wideGamut": st.color.wide_gamut, "autoToneMap": st.color.auto_tone_map,
     })
 }
 
@@ -383,7 +384,7 @@ fn sequence_settings(s: &Session, new_sequence: bool) -> (Value, Value) {
 fn colour_settings(s: &Session) -> (Value, Value) {
     let c = s.active_sequence().map(|q| q.settings.color).unwrap_or(ColorPipeline::REC709);
     (
-        json!({ "workingSpace": c.working.id(), "wideGamut": c.wide_gamut, "autoToneMap": c.auto_tone_map }),
+        json!({ "workingSpace": working_word(c.working), "wideGamut": c.wide_gamut, "autoToneMap": c.auto_tone_map }),
         json!({ "workingSpaces": working_spaces() }),
     )
 }
@@ -764,7 +765,7 @@ mod tests {
                 (info["par"].clone(), info["previewCodec"].clone(), info["maxBitDepth"].clone(), info["audioDisplaySamples"].clone()),
                 (json!({ "num": 1, "den": 1 }), json!("ProRes 422"), json!(false), json!(true))
             );
-            assert_eq!(info["workingSpaces"], json!([["rec709", "Rec. 709"], ["rec2100-pq", "Rec. 2100 PQ"], ["rec2100-hlg", "Rec. 2100 HLG"]]));
+            assert_eq!(info["workingSpaces"], json!([["rec709", "Rec. 709"], ["rec2100Pq", "Rec. 2100 PQ"], ["rec2100Hlg", "Rec. 2100 HLG"]]));
             // Upstream's 15 timebases, each with its label and whether it has drop-frame timecode.
             let timebases = info["timebases"].as_array().unwrap();
             assert_eq!(timebases.len(), 15, "29.97 is one of upstream's own: nothing added");
@@ -822,11 +823,11 @@ mod tests {
     #[test]
     fn colour_settings_opens_on_the_active_sequences_pipeline() {
         with_clips(|doc, _, _| {
-            doc.execute("sequence.colorSettings", json!({ "workingSpace": "rec2100-hlg", "wideGamut": true })).unwrap();
+            doc.execute("sequence.colorSettings", json!({ "workingSpace": "rec2100Hlg", "wideGamut": true })).unwrap();
             let before = state(doc);
             let shown = doc.dialog_defaults("sequence.colorSettings").unwrap();
             assert_eq!(state(doc), before, "a read changes nothing");
-            assert_eq!(shown["params"], json!({ "workingSpace": "rec2100-hlg", "wideGamut": true, "autoToneMap": true }));
+            assert_eq!(shown["params"], json!({ "workingSpace": "rec2100Hlg", "wideGamut": true, "autoToneMap": true }));
             assert_eq!(shown["info"]["workingSpaces"].as_array().unwrap().len(), 3);
         });
     }
@@ -965,7 +966,7 @@ mod tests {
             let ingest = json!({ "enabled": false, "action": "createProxies", "preset": "" });
             let general = json!({
                 "renderer": "Kition Film GPU Acceleration (wgpu)", "videoDisplay": "Timecode", "audioDisplay": "Audio Samples",
-                "captureFormat": "DV", "titleSafe": {"horizontal": 20.0, "vertical": 20.0}, "actionSafe": {"horizontal": 10.0, "vertical": 10.0},
+                "captureFormat": "dv", "titleSafe": {"horizontal": 20.0, "vertical": 20.0}, "actionSafe": {"horizontal": 10.0, "vertical": 10.0},
             });
             let mut params = general.clone();
             params["tab"] = json!("general");

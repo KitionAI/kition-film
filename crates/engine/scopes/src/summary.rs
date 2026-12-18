@@ -52,9 +52,9 @@ pub struct ChannelStats {
     pub g: Level,
     pub b: Level,
     pub y: Level,
-    /// Mean chroma (Cb, Cr) in −50..50 and its angle / magnitude (percent of 0.5).
+    /// Mean chroma (Cb, Cr) in −50..50 and its angle (`hue`, degrees) / magnitude (percent of 0.5).
     pub chroma_mean: [f64; 2],
-    pub hue_deg: f64,
+    pub hue: f64,
     pub saturation: f64,
 }
 
@@ -80,7 +80,7 @@ pub fn channel_stats(s: &Signal, m: Matrix) -> Option<ChannelStats> {
         b: acc[2].level()?,
         y: acc[3].level()?,
         chroma_mean: [round2(cb * 100.0), round2(cr * 100.0)],
-        hue_deg: round2(angle_deg(cb, cr)),
+        hue: round2(angle_deg(cb, cr)),
         saturation: round2((cb * cb + cr * cr).sqrt() / 0.5 * 100.0),
     })
 }
@@ -116,7 +116,8 @@ pub struct Peak {
     /// Cb, Cr at the cell centre (percent: −50..50 is the nominal range).
     pub cb: f64,
     pub cr: f64,
-    pub angle_deg: f64,
+    /// The angle of (Cb, Cr), in degrees.
+    pub angle: f64,
     /// Distance from the centre in percent of 0.5 (100 % red in BT.709 ≈ 102.6).
     pub magnitude: f64,
     /// Share of the plotted samples in this cell (0..1).
@@ -140,7 +141,7 @@ pub fn peaks(v: &Vectorscope, n: usize, min_share: f32) -> Vec<Peak> {
                 y,
                 cb: round2(cb * 100.0),
                 cr: round2(cr * 100.0),
-                angle_deg: round2(angle_deg(cb, cr)),
+                angle: round2(angle_deg(cb, cr)),
                 magnitude: round2((cb * cb + cr * cr).sqrt() / 0.5 * 100.0),
                 share: (c as f64 / total as f64 * 10_000.0).round() / 10_000.0,
             }

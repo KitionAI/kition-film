@@ -144,7 +144,7 @@ fn hls_vectorscope_puts_hue_on_the_angle_and_saturation_on_the_radius() {
     // half-saturated red (HSL s = 0.5) at half the radius; grey in the centre
     let v = vectorscope_hls(&solid(4, 4, [191, 64, 64]), &p);
     let pk = summary::peaks(&v, 1, 0.0)[0];
-    assert!((pk.magnitude - 50.0).abs() < 1.0 && (pk.angle_deg - red as f64).abs() < 0.5, "{pk:?}");
+    assert!((pk.magnitude - 50.0).abs() < 1.0 && (pk.angle - red as f64).abs() < 0.5, "{pk:?}");
     let v = vectorscope_hls(&solid(4, 4, [90, 90, 90]), &p);
     assert_eq!(v.at(127, 127), 16);
 }

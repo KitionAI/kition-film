@@ -51,8 +51,8 @@ const DEFAULT_INFO: SequenceInfo = {
   timebases: [],
   workingSpaces: [
     ['rec709', 'Rec. 709'],
-    ['rec2100-pq', 'Rec. 2100 PQ'],
-    ['rec2100-hlg', 'Rec. 2100 HLG'],
+    ['rec2100Pq', 'Rec. 2100 PQ'],
+    ['rec2100Hlg', 'Rec. 2100 HLG'],
   ],
 }
 

@@ -167,8 +167,8 @@ fn the_editor_s_forms_pass_the_declared_parameters() {
     for (id, params) in [
         ("sequence.settings", json!({ "width": 1280, "height": 720, "scaleMotion": true, "maxRenderQuality": true })),
         ("sequence.settings", json!({ "name": "Rough Cut" })),
-        ("sequence.settings", json!({ "workingSpace": "rec2100-pq", "autoToneMap": false })),
-        ("sequence.settings", json!({ "workingSpace": "rec2100-hlg", "wideGamut": true })),
+        ("sequence.settings", json!({ "workingSpace": "rec2100Pq", "autoToneMap": false })),
+        ("sequence.settings", json!({ "workingSpace": "rec2100Hlg", "wideGamut": true })),
         ("sequence.settings", json!({ "mix": "surround51" })),
         ("sequence.settings", json!({ "sampleRate": 44100 })),
         ("sequence.settings", json!({ "fps": 30000.0 / 1001.0, "dropFrame": true })),

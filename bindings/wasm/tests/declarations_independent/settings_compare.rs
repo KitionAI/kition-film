@@ -58,7 +58,7 @@ fn sequence_settings_compare_every_patch_subset_resize_branch_and_motion_inputs(
         ("mix", "audioMaster", json!("mono")),
         ("dropFrame", "dropFrame", json!(true)),
         ("maxRenderQuality", "maxRenderQuality", json!(true)),
-        ("workingSpace", "color.working", json!("rec2100-pq")),
+        ("workingSpace", "color.working", json!("rec2100Pq")),
         ("wideGamut", "color.wideGamut", json!(true)),
         ("autoToneMap", "color.autoToneMap", json!(false)),
         ("name", "name", json!("Assigned")),
@@ -126,7 +126,7 @@ fn color_settings_compare_patch_subsets_native_types_and_label_normalization() {
     assert_eq!(spec.reads, [EditorState::Part]);
     assert!(spec.targets.is_none() && spec.objects.is_empty() && spec.object_types.is_empty() && spec.places.is_empty());
     assert!(spec.name_field.is_none() && spec.name_params.is_empty() && spec.index.is_none() && !spec.index_numbers && !spec.index_reversed);
-    for working in [None, Some(Value::Null), Some(json!("rec709")), Some(json!("rec2100-pq"))] {
+    for working in [None, Some(Value::Null), Some(json!("rec709")), Some(json!("rec2100Pq"))] {
         for wide in [None, Some(Value::Null), Some(json!(false)), Some(json!(true))] {
             for tone in [None, Some(Value::Null), Some(json!(false)), Some(json!(true))] {
                 let mut params = json!({});

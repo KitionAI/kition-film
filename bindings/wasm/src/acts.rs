@@ -220,7 +220,8 @@ fn object_type(id: &str, name: &str) -> Option<&'static str> {
         "parent" if id == "bin.add" => "Bin",
         "track" if !id.starts_with("caption.") && !id.starts_with("graphics.") => "Track",
         "strip" if id.starts_with("mixer.") => "Track",
-        "target" if matches!(id, "mixer.addSend" | "mixer.setSend") => "Track",
+        "submix" if id == "mixer.addSend" => "Track",
+        "target" if id == "mixer.setSend" => "Track",
         "output" if id == "mixer.setStrip" => "Track",
         "transition" | "transitions" => "Transition",
         _ => return None,
@@ -294,7 +295,7 @@ pub fn name_params(id: &str, objects: &[&'static str]) -> &'static [(&'static st
     let found: Vec<_> = objects
         .iter()
         .copied()
-        .filter(|name| id.starts_with("mixer.") && matches!(*name, "strip" | "track" | "target" | "output"))
+        .filter(|name| id.starts_with("mixer.") && matches!(*name, "strip" | "track" | "target" | "submix" | "output"))
         .map(|name| (name, "props.name"))
         .collect();
     let leaked: Names = Box::leak(found.into_boxed_slice());

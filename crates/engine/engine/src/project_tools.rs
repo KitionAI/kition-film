@@ -167,7 +167,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "General…",
             &["File", "Project Settings"],
             None,
-            r#"{"renderer":"gpu|software"?,"videoDisplay":"timecode|feet35|feet16|frames"?,"audioDisplay":"samples|milliseconds"?,"captureFormat":"DV|HDV"?,"titleSafe":{"horizontal":percent,"vertical":percent}?,"actionSafe":{"horizontal":percent,"vertical":percent}?}"#,
+            r#"{"renderer":"gpu|software"?,"videoDisplay":"timecode|feet35|feet16|frames"?,"audioDisplay":"samples|milliseconds"?,"captureFormat":"dv|hdv"?,"titleSafe":{"horizontal":percent,"vertical":percent}?,"actionSafe":{"horizontal":percent,"vertical":percent}?}"#,
             always,
             project_settings_general,
         ),
@@ -914,14 +914,15 @@ pub fn renderer_labels() -> Vec<&'static str> {
 }
 
 /// Project Settings ▸ General as `file.projectSettings.general` answers it (and its dialog opens on):
-/// the stored words as the dialog shows them.
+/// the renderer and display formats as the dialog shows them, the capture format as it is stored (a
+/// word) and the safe areas.
 pub fn general_json(st: &kition_film_project::ProjectSettings) -> Value {
     json!({
         "renderer": st.renderer.label(),
         "renderers": renderer_labels(),
         "videoDisplay": st.video_display.label(),
         "audioDisplay": if st.audio_display_samples { "Audio Samples" } else { "Milliseconds" },
-        "captureFormat": st.capture_format.label(),
+        "captureFormat": st.capture_format.word(),
         "titleSafe": {"horizontal": st.title_safe.0, "vertical": st.title_safe.1},
         "actionSafe": {"horizontal": st.action_safe.0, "vertical": st.action_safe.1},
     })
@@ -953,7 +954,7 @@ fn project_settings_general(s: &mut Session, p: &Value) -> Result<Value> {
     }
     if let Some(c) = text_p(p, "captureFormat", cmd)? {
         st.capture_format =
-            CaptureFormat::ALL.into_iter().find(|x| x.label().eq_ignore_ascii_case(c)).ok_or_else(|| bad(cmd, "`captureFormat` is dv or hdv"))?;
+            CaptureFormat::ALL.into_iter().find(|x| x.word() == c).ok_or_else(|| bad(cmd, format!("`captureFormat` got {c:?}: dv or hdv")))?;
     }
     if let Some(t) = margin_p(p, "titleSafe", cmd)? {
         st.title_safe = t;

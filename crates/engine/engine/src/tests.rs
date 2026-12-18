@@ -218,7 +218,7 @@ fn sequence_settings_timecode_render_quality_and_colour() {
         assert_eq!(*s.project, before, "{params}");
         assert_eq!(s.history.undo.len(), history);
     }
-    s.execute("sequence.settings", json!({"workingSpace":"rec2100-pq","wideGamut":true,"autoToneMap":true})).unwrap();
+    s.execute("sequence.settings", json!({"workingSpace":"rec2100Pq","wideGamut":true,"autoToneMap":true})).unwrap();
     let st = s.active_sequence().unwrap().settings.clone();
     assert_eq!(st.color.working, kition_media_color::WorkingSpace::Rec2100Pq);
     assert!(st.color.wide_gamut && st.color.auto_tone_map);
@@ -581,7 +581,7 @@ fn file_export_refuses_parameters_of_other_formats() {
         (json!({"format": "wav", "path": path("a.wav"), "width": 640}), "`width` does not apply to wav"),
         (json!({"format": "wav", "path": path("a.wav"), "height": 360}), "`height` does not apply to wav"),
         (json!({"format": "png", "path": path("a.png"), "codec": "h264"}), "`codec` does not apply to png"),
-        (json!({"format": "mp4", "path": path("a.mp4"), "alpha": true}), "`alpha` does not apply to mp4"),
+        (json!({"format": "mp4", "path": path("a.mp4"), "alphaChannel": true}), "`alphaChannel` does not apply to mp4"),
         (json!({"format": "mp4", "path": path("a.mp4"), "opAtom": true}), "`opAtom` does not apply to mp4"),
         (json!({"format": "aaf", "path": path("a.aaf"), "ids": [1]}), "`ids` does not apply to aaf"),
         (json!({"format": "ale", "path": path("a.ale"), "sequence": 1}), "`sequence` does not apply to ale"),
