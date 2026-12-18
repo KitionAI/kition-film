@@ -4149,7 +4149,7 @@ pub fn inspect_project(s: &Session) -> Value {
         "root": bin(&p.root, s),
         "activeSequence": s.state.active_sequence.map(|i| i.0),
         "sourceItem": s.state.source_item.map(|i| i.0),
-        // Project Settings ▸ General ▸ Action and Title Safe Areas, (horizontal, vertical) percent
+        // Project Settings ▸ General ▸ Action and Title Safe Areas, (horizontal, vertical) ratios of the frame
         "safeAreas": {
             "title": {"horizontal": p.settings.title_safe.0, "vertical": p.settings.title_safe.1},
             "action": {"horizontal": p.settings.action_safe.0, "vertical": p.settings.action_safe.1},

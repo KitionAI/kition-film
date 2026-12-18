@@ -13,7 +13,7 @@ pub const PATHS: &[(&str, &str)] =
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0x808dac50d4d437be
+        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0xe9335c262df30372
         && hash(include_str!("../../../../crates/engine/project/src/find.rs")) == 0xcca74748b4d812c9
 }
 pub fn more(command: &str) -> Vec<&'static str> {

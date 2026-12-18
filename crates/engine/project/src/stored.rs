@@ -175,24 +175,24 @@ impl From<BinEntryForm> for crate::BinEntry {
     }
 }
 
-/// A pixel aspect ratio `(num, den)` as stored: `{"num": 10, "den": 11}`, a pixel's width over its
-/// height.
+/// A pixel aspect ratio `(numerator, denominator)` as stored: `{"numerator": 10, "denominator": 11}`,
+/// a pixel's width over its height.
 pub mod aspect_ratio {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     #[derive(Serialize, Deserialize)]
     struct AspectRatio {
-        num: u32,
-        den: u32,
+        numerator: u32,
+        denominator: u32,
     }
 
     pub fn serialize<S: Serializer>(value: &(u32, u32), s: S) -> Result<S::Ok, S::Error> {
-        AspectRatio { num: value.0, den: value.1 }.serialize(s)
+        AspectRatio { numerator: value.0, denominator: value.1 }.serialize(s)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<(u32, u32), D::Error> {
-        let AspectRatio { num, den } = AspectRatio::deserialize(d)?;
-        Ok((num, den))
+        let AspectRatio { numerator, denominator } = AspectRatio::deserialize(d)?;
+        Ok((numerator, denominator))
     }
 
     /// The same for an optional value (left out when it is `None`).
@@ -207,12 +207,12 @@ pub mod aspect_ratio {
         }
 
         pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<(u32, u32)>, D::Error> {
-            Ok(Option::<super::AspectRatio>::deserialize(d)?.map(|r| (r.num, r.den)))
+            Ok(Option::<super::AspectRatio>::deserialize(d)?.map(|r| (r.numerator, r.denominator)))
         }
     }
 }
 
-/// A margin `(horizontal, vertical)` as stored: `{"horizontal": 10.0, "vertical": 10.0}`.
+/// A margin `(horizontal, vertical)` as stored: `{"horizontal": 0.1, "vertical": 0.1}`.
 pub mod margin {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -271,9 +271,9 @@ pub mod media_info {
     pub fn to_json(info: &MediaInfo) -> Result<Value, serde_json::Error> {
         let mut value = serde_json::to_value(info)?;
         if let Some(par) = par_mut(&mut value)
-            && let Some([num, den]) = par.as_array().and_then(|pair| <&[Value; 2]>::try_from(pair.as_slice()).ok()).cloned()
+            && let Some([numerator, denominator]) = par.as_array().and_then(|pair| <&[Value; 2]>::try_from(pair.as_slice()).ok()).cloned()
         {
-            *par = json!({ "num": num, "den": den });
+            *par = json!({ "numerator": numerator, "denominator": denominator });
         }
         Ok(value)
     }
@@ -286,11 +286,11 @@ pub mod media_info {
         let mut value = Value::deserialize(d)?;
         if let Some(par) = par_mut(&mut value) {
             let pair = match par {
-                Value::Object(members) => match (members.get("num"), members.get("den"), members.len()) {
-                    (Some(num), Some(den), 2) => json!([num, den]),
-                    _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"num\": n, \"den\": d}")),
+                Value::Object(members) => match (members.get("numerator"), members.get("denominator"), members.len()) {
+                    (Some(numerator), Some(denominator), 2) => json!([numerator, denominator]),
+                    _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"numerator\": n, \"denominator\": d}")),
                 },
-                _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"num\": n, \"den\": d}")),
+                _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"numerator\": n, \"denominator\": d}")),
             };
             *par = pair;
         }

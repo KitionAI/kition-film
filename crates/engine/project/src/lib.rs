@@ -366,9 +366,9 @@ pub struct ProjectItem {
     /// `comment`, `tapeName`, `client`, `cameraAngle`, `good`), and fields a person adds by their own names.
     #[serde(default)]
     pub metadata: BTreeMap<String, String>,
-    /// Import time counter (for "Date Created"/sorting), not wall clock.
+    /// The import counter when the item was added (for "Date Created"/sorting), not a clock time.
     #[serde(default)]
-    pub created: u64,
+    pub import_order: u64,
     /// Split In/Out points set in the Source monitor (Markers ▸ Mark Split); they override the
     /// item's In/Out for one channel (J- and L-cuts).
     #[serde(default, skip_serializing_if = "SplitMarks::is_empty")]
@@ -1208,7 +1208,8 @@ pub struct ProjectSettings {
     /// Project Settings ▸ Ingest Settings: what happens to media on import.
     #[serde(default)]
     pub ingest: IngestSettings,
-    /// Project Settings ▸ General ▸ Action and Title Safe Areas: (horizontal, vertical) percent.
+    /// Project Settings ▸ General ▸ Action and Title Safe Areas: (horizontal, vertical), each a
+    /// ratio of the frame from 0 to 0.5.
     #[serde(default = "title_safe_default", with = "stored::margin")]
     pub title_safe: (f64, f64),
     #[serde(default = "action_safe_default", with = "stored::margin")]
@@ -1222,10 +1223,10 @@ pub struct ProjectSettings {
 }
 
 fn title_safe_default() -> (f64, f64) {
-    (20.0, 20.0)
+    (0.2, 0.2)
 }
 fn action_safe_default() -> (f64, f64) {
-    (10.0, 10.0)
+    (0.1, 0.1)
 }
 
 /// Project Settings ▸ General ▸ Renderer, stored as a word; [`Renderer::label`] is what the dialog
@@ -1555,8 +1556,9 @@ impl Project {
     /// Add an item to a bin (root when None / not found).
     pub fn add_item(&mut self, name: &str, label: Label, kind: ItemKind, bin: Option<BinId>) -> ItemId {
         let id = ItemId(self.alloc_id());
-        let created = id.0;
-        self.items.insert(id, ProjectItem { id, name: name.into(), label, kind, metadata: BTreeMap::new(), created, split: SplitMarks::default() });
+        let import_order = id.0;
+        self.items
+            .insert(id, ProjectItem { id, name: name.into(), label, kind, metadata: BTreeMap::new(), import_order, split: SplitMarks::default() });
         if let Some(b) = bin.and_then(|b| self.root.find_bin_mut(b)) {
             b.children.push(BinEntry::Item(id));
         } else {

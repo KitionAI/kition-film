@@ -257,18 +257,18 @@ fn media_properties_settings_and_scratch_disks() {
     assert!(s.execute("file.mediaPropertiesFile", json!({"path": dir.join("missing.mp4").to_string_lossy()})).is_err());
     // Project Settings ▸ General
     let g = s.execute("file.projectSettings.general", json!({})).unwrap();
-    assert_eq!(g["titleSafe"], json!({"horizontal": 20.0, "vertical": 20.0}));
+    assert_eq!(g["titleSafe"], json!({"horizontal": 0.2, "vertical": 0.2}));
     let n = s.history.undo.len();
     s.execute(
         "file.projectSettings.general",
-        json!({"renderer": "software", "videoDisplay": "frames", "audioDisplay": "milliseconds", "titleSafe": {"horizontal": 15, "vertical": 12}, "captureFormat": "hdv"}),
+        json!({"renderer": "software", "videoDisplay": "frames", "audioDisplay": "milliseconds", "titleSafe": {"horizontal": 0.15, "vertical": 0.12}, "captureFormat": "hdv"}),
     )
     .unwrap();
     let st = &s.project.settings;
     assert_eq!(st.renderer, kition_film_project::Renderer::Software);
     assert_eq!(st.video_display, kition_media_time::TimeDisplay::Frames);
     assert!(!st.audio_display_samples);
-    assert_eq!((st.title_safe, st.capture_format), ((15.0, 12.0), kition_film_project::CaptureFormat::Hdv));
+    assert_eq!((st.title_safe, st.capture_format), ((0.15, 0.12), kition_film_project::CaptureFormat::Hdv));
     assert_eq!(s.history.undo.len(), n + 1);
     assert!(s.execute("file.projectSettings.general", json!({"renderer": "quantum"})).is_err());
     s.execute("edit.undo", json!({})).unwrap();
@@ -507,7 +507,7 @@ fn inspect_names_the_projects_safe_areas() {
     let mut s = Session::default();
     s.execute("file.newProject", json!({"name": "Safe"})).unwrap();
     let shown = crate::commands::inspect_project(&s);
-    assert_eq!(shown["safeAreas"], json!({"title": {"horizontal": 20.0, "vertical": 20.0}, "action": {"horizontal": 10.0, "vertical": 10.0}}));
-    s.execute("file.projectSettings.general", json!({"actionSafe": {"horizontal": 15, "vertical": 12}})).unwrap();
-    assert_eq!(crate::commands::inspect_project(&s)["safeAreas"]["action"], json!({"horizontal": 15.0, "vertical": 12.0}));
+    assert_eq!(shown["safeAreas"], json!({"title": {"horizontal": 0.2, "vertical": 0.2}, "action": {"horizontal": 0.1, "vertical": 0.1}}));
+    s.execute("file.projectSettings.general", json!({"actionSafe": {"horizontal": 0.15, "vertical": 0.12}})).unwrap();
+    assert_eq!(crate::commands::inspect_project(&s)["safeAreas"]["action"], json!({"horizontal": 0.15, "vertical": 0.12}));
 }

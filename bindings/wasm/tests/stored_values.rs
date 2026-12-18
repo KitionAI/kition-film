@@ -664,3 +664,45 @@ fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
     let (clean, report) = conforms(&file);
     assert!(clean, "the minimal file:\n{report}");
 }
+
+/// The safe areas are stored as ratios of the frame (0 to 0.5), an item's import counter as
+/// `importOrder` and a pixel aspect ratio as `{numerator, denominator}`: written so, read back the
+/// same, and the old names (`created`, `num`, `den`) are not in the file.
+#[test]
+fn safe_areas_import_order_and_pixel_aspect_ratio_are_stored_by_their_names() {
+    let mut doc = FilmDocument::create("film.kfilm", 640, 360).unwrap();
+    run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#1F4E8C"}, "duration": 254016000000_i64 }));
+    let safe = json!({ "titleSafe": {"horizontal": 0.15, "vertical": 0.125}, "actionSafe": {"horizontal": 0.05, "vertical": 0.075} });
+    run(&mut doc, "file.projectSettings.general", safe.clone());
+    let file = doc.save(None).unwrap();
+    let content = content_of(&file);
+
+    let projects = objects(&content, "Project");
+    let (_, project) = projects.first().unwrap();
+    assert_eq!((&project["settings"]["titleSafe"], &project["settings"]["actionSafe"]), (&safe["titleSafe"], &safe["actionSafe"]));
+
+    let items = objects(&content, "Item");
+    assert!(!items.is_empty(), "{content}");
+    for (id, item) in &items {
+        let common = &item["props"]["common"];
+        assert!(common["importOrder"].is_u64(), "{id}: {common}");
+        assert!(common.get("created").is_none(), "{id}: {common}");
+    }
+
+    let sequences = objects(&content, "Sequence");
+    assert!(!sequences.is_empty(), "{content}");
+    for (id, sequence) in &sequences {
+        let par = sequence["settings"]["settings"]["par"].as_object().unwrap_or_else(|| panic!("{id}: {sequence:?}"));
+        let mut names: Vec<&str> = par.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["denominator", "numerator"], "{id}: {par:?}");
+        assert!(par.values().all(Value::is_u64), "{id}: {par:?}");
+    }
+
+    // Read back: the same safe areas, and the file it writes again holds the same content.
+    let mut reopened = FilmDocument::open("film.kfilm", &file).unwrap();
+    let general = run(&mut reopened, "file.projectSettings.general", json!({}));
+    assert_eq!((&general["titleSafe"], &general["actionSafe"]), (&safe["titleSafe"], &safe["actionSafe"]));
+    let again = content_of(&reopened.save(None).unwrap());
+    assert_eq!(objects(&again, "Project").first().map(|(_, project)| &project["settings"]), Some(&project["settings"]));
+}

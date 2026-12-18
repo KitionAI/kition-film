@@ -167,7 +167,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "General…",
             &["File", "Project Settings"],
             None,
-            r#"{"renderer":"gpu|software"?,"videoDisplay":"timecode|feet35|feet16|frames"?,"audioDisplay":"samples|milliseconds"?,"captureFormat":"dv|hdv"?,"titleSafe":{"horizontal":percent,"vertical":percent}?,"actionSafe":{"horizontal":percent,"vertical":percent}?}"#,
+            r#"{"renderer":"gpu|software"?,"videoDisplay":"timecode|feet35|feet16|frames"?,"audioDisplay":"samples|milliseconds"?,"captureFormat":"dv|hdv"?,"titleSafe":{"horizontal":0..0.5,"vertical":0..0.5}?,"actionSafe":{"horizontal":0..0.5,"vertical":0..0.5}?}"#,
             always,
             project_settings_general,
         ),
@@ -883,12 +883,12 @@ fn media_properties_file(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(info_json(&name, Some(path), src.info()))
 }
 
-/// A safe-area margin `{"horizontal": h, "vertical": v}` in percent, each kept within 0 to 50 (the
-/// answer reads the stored values). Absent is no change; any other form (a list, a member missing,
-/// an unknown member, a value that is not a number) is refused before anything changes.
+/// A safe-area margin `{"horizontal": h, "vertical": v}`, each a ratio of the frame kept within 0 to
+/// 0.5 (the answer reads the stored values). Absent is no change; any other form (a list, a member
+/// missing, an unknown member, a value that is not a number) is refused before anything changes.
 fn margin_p(p: &Value, k: &str, cmd: &str) -> Result<Option<(f64, f64)>> {
     let Some(m) = p.get(k).filter(|v| !v.is_null()) else { return Ok(None) };
-    let form = r#"{"horizontal": percent, "vertical": percent}, each a number from 0 to 50"#;
+    let form = r#"{"horizontal": ratio, "vertical": ratio}, each a ratio of the frame from 0 to 0.5"#;
     let Some(members) = m.as_object() else {
         return Err(bad(cmd, format!("`{k}` got {m}: send {form}")));
     };
@@ -901,8 +901,8 @@ fn margin_p(p: &Value, k: &str, cmd: &str) -> Result<Option<(f64, f64)>> {
             Some(v) => v
                 .as_f64()
                 .filter(|f| f.is_finite())
-                .map(|f| f.clamp(0.0, 50.0))
-                .ok_or_else(|| bad(cmd, format!("`{k}.{name}` got {v}: a number of percent from 0 to 50"))),
+                .map(|f| f.clamp(0.0, 0.5))
+                .ok_or_else(|| bad(cmd, format!("`{k}.{name}` got {v}: a ratio of the frame from 0 to 0.5"))),
         }
     };
     Ok(Some((member("horizontal")?, member("vertical")?)))
@@ -914,8 +914,8 @@ pub fn renderer_labels() -> Vec<&'static str> {
 }
 
 /// Project Settings ▸ General as `file.projectSettings.general` answers it (and its dialog opens on):
-/// the renderer and display formats as the dialog shows them, the capture format as it is stored (a
-/// word) and the safe areas.
+/// the renderer and display formats as the dialog shows them, the capture format and the safe areas
+/// as they are stored (a word; ratios of the frame).
 pub fn general_json(st: &kition_film_project::ProjectSettings) -> Value {
     json!({
         "renderer": st.renderer.label(),

@@ -85,7 +85,7 @@ What the definitions do not say:
 | A frame rate | a fraction `{"num": 24000, "den": 1001}` |
 | A frame's, an item's or a video stream's size, a mask's vertices, feather and expansion, a point parameter, a graphic's font size, baseline shift and pin offsets | pixels of the frame (of the clip, for a mask) |
 | A caption's font size and outline | pixels of a 1080-line frame, scaled with the frame height |
-| A pixel aspect ratio | `[num, den]` |
+| A pixel aspect ratio | a fraction `{"numerator": 10, "denominator": 11}` |
 | A sample rate, a tone, a hum filter | hertz |
 | Clip gain, track and master volume (`gain`, `volume`, `masterVolume`), send levels, Audio Mixing levels | decibels |
 | Track and send pan, Audio Mixing pan | −100 (left) to 100 (right) |
@@ -94,7 +94,7 @@ What the definitions do not say:
 | A caption style's colours | `[r, g, b, a]` in 8-bit channel values 0 to 255 |
 | A mask's opacity, a keyframe's influence, a transcript word's confidence, a caption's margin | a fraction, 1 being 100% |
 | An effect's or a transition's parameter, an automation lane | the unit the parameter's definition declares (`%`, `px`, `°`, `dB`, ...) |
-| Title and action safe areas | percent of the frame, horizontal and vertical (`[20, 20]`) |
+| Title and action safe areas | a fraction of the frame, 0 to 0.5, horizontal and vertical (`{"horizontal": 0.2, "vertical": 0.2}`) |
 | Audio Mixing ducking's fade (`fadeS`) | seconds |
 | Audio Mixing amounts, ducking sensitivity | the panel's scale, 0 to 10 |
 | A graphic's tracking | thousandths of an em |
@@ -405,12 +405,12 @@ The value shapes the schema defines once and names by `type` (KitModel M31):
 
 ### `AspectRatio`
 
-A pixel aspect ratio, `num / den`: a pixel's width over its height (`{"num": 1, "den": 1}` for square pixels).
+A pixel aspect ratio, `numerator / denominator`: a pixel's width over its height (`{"numerator": 1, "denominator": 1}` for square pixels).
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `num` | integer (≥ 0) |  | required |  |
-| `den` | integer (≥ 0) |  | required |  |
+| `numerator` | integer (≥ 0) |  | required |  |
+| `denominator` | integer (≥ 0) |  | required |  |
 
 ### `AudioMixing`
 
@@ -693,7 +693,7 @@ What every project item has beside its kind.
 | --- | --- | --- | --- | --- |
 | `label` | one of `violet`, `iris`, `caribbean`, `lavender`, `cerulean`, `forest`, `rose`, `mango`, `purple`, `blue`, `teal`, `magenta` and 4 more |  | required | The label colour. |
 | `metadata` | object of string |  | required | Metadata fields, each a text: the built-in log fields by their column key (`description`, `scene`, `shot`, `logNote`, `comment`, `tapeName`, `client`, `cameraAngle`, `good`), a field a person adds by its own name. |
-| `created` | integer (≥ 0) |  | required | The import counter when the item was added, for ordering by date created; not a clock time. |
+| `importOrder` | integer (≥ 0) |  | required | The import counter when the item was added, for ordering by date created; not a clock time. |
 | `split` | [`SplitMarks`](#splitmarks) |  | required |  |
 
 `ItemCommon.metadata` members:
@@ -897,8 +897,8 @@ The project’s settings (Project Settings).
 | `defaultTransitionDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | Put on the nearest frame of the sequence it is used in, at least one frame. |
 | `defaultAudioTransitionDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 | `ingest` | object: `enabled`, `action`, `destination`, `preset` |  | required | Ingest settings. |
-| `titleSafe` | object: `horizontal`, `vertical` |  | required | The title-safe margin, in percent of the frame, horizontal and vertical. |
-| `actionSafe` | object: `horizontal`, `vertical` |  | required | The action-safe margin, in percent of the frame, horizontal and vertical. |
+| `titleSafe` | object: `horizontal`, `vertical` |  | required | The title-safe margin, horizontal and vertical, each a ratio of the frame. |
+| `actionSafe` | object: `horizontal`, `vertical` |  | required | The action-safe margin, horizontal and vertical, each a ratio of the frame. |
 | `captureFormat` | one of `dv`, `hdv` |  | required | The capture format (informational: there is no tape capture). |
 | `scratch` | object: `captured`, `videoPreviews`, `audioPreviews`, `autoSave` |  | required | Scratch disks: each a folder path, left out for the folder of the project. |
 
@@ -915,15 +915,15 @@ The project’s settings (Project Settings).
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `horizontal` | number |  | required | Horizontal percent. |
-| `vertical` | number |  | required | Vertical percent. |
+| `horizontal` | number (≥ 0, ≤ 0.5) | fraction | required | The horizontal margin, a ratio of the frame's width. |
+| `vertical` | number (≥ 0, ≤ 0.5) | fraction | required | The vertical margin, a ratio of the frame's height. |
 
 `ProjectSettings.actionSafe` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `horizontal` | number |  | required | Horizontal percent. |
-| `vertical` | number |  | required | Vertical percent. |
+| `horizontal` | number (≥ 0, ≤ 0.5) | fraction | required | The horizontal margin, a ratio of the frame's width. |
+| `vertical` | number (≥ 0, ≤ 0.5) | fraction | required | The vertical margin, a ratio of the frame's height. |
 
 `ProjectSettings.scratch` members:
 
@@ -1152,7 +1152,7 @@ what it stores, its ids aside):
       "name": "Minimal",
       "projectId": "project",
       "settings": {
-        "actionSafe": {"horizontal": 10, "vertical": 10},
+        "actionSafe": {"horizontal": 0.1, "vertical": 0.1},
         "audioDisplaySamples": true,
         "captureFormat": "dv",
         "defaultAudioTransitionDuration": 254016000000,
@@ -1161,7 +1161,7 @@ what it stores, its ids aside):
         "ingest": {"action": "createProxies", "enabled": false, "preset": ""},
         "renderer": "gpu",
         "scratch": {},
-        "titleSafe": {"horizontal": 20, "vertical": 20},
+        "titleSafe": {"horizontal": 0.2, "vertical": 0.2},
         "videoDisplay": "timecode"
       }
     },

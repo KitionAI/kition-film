@@ -435,7 +435,7 @@ pub fn merge_into(target: &mut Project, fragment: Imported, bin: Option<BinId>) 
     let mut new_items: BTreeMap<ItemId, kition_film_project::ProjectItem> = BTreeMap::new();
     for (old, mut it) in frag.items {
         it.id = items[&old];
-        it.created = it.id.0;
+        it.import_order = it.id.0;
         match &mut it.kind {
             ItemKind::Sequence(seq) => {
                 for m in &mut seq.markers {

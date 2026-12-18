@@ -306,7 +306,7 @@ fn read_items(replica: &Replica, project: &mut Project, known: &Known, mint: &mu
             label: kition_film_project::Label::Iris,
             kind: placeholder_kind(&kind_str)?,
             metadata: Default::default(),
-            created: 0,
+            import_order: 0,
             split: Default::default(),
         };
         project.items.insert(id, item);
@@ -390,7 +390,7 @@ fn resolve_item_props(replica: &Replica, mut item: ProjectItem, ids: &Ids) -> Kd
 fn apply_common(item: &mut ProjectItem, common: props::ItemCommon) {
     item.label = common.label;
     item.metadata = common.metadata;
-    item.created = common.created;
+    item.import_order = common.import_order;
     item.split = common.split;
 }
 

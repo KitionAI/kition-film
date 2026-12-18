@@ -25,7 +25,7 @@ type KdmResult<T> = Result<T, kition_kit::kdm::KdmError>;
 pub(crate) struct ItemCommon {
     pub label: Label,
     pub metadata: BTreeMap<String, String>,
-    pub created: u64,
+    pub import_order: u64,
     pub split: SplitMarks,
 }
 
@@ -77,7 +77,7 @@ pub(crate) struct GraphicProps {
 }
 
 fn common(item: &ProjectItem) -> ItemCommon {
-    ItemCommon { label: item.label, metadata: item.metadata.clone(), created: item.created, split: item.split }
+    ItemCommon { label: item.label, metadata: item.metadata.clone(), import_order: item.import_order, split: item.split }
 }
 
 /// The `Item.kind` enum value and its `props` JSON for `item`.

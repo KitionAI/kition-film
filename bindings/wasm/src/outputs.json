@@ -2881,10 +2881,12 @@
       "additionalProperties": true,
       "properties": {
        "horizontal": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "vertical": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -2893,10 +2895,12 @@
       "additionalProperties": true,
       "properties": {
        "horizontal": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "vertical": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -3724,10 +3728,10 @@
      "par": {
       "additionalProperties": true,
       "properties": {
-       "den": {
+       "denominator": {
         "type": "integer"
        },
-       "num": {
+       "numerator": {
         "type": "integer"
        }
       },

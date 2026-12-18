@@ -1319,7 +1319,7 @@ mod tests {
             assert!(changed(&diff, "items", ids.tone).contains(&"markers".to_owned()), "{diff}");
 
             // a field no name covers is `other`
-            let diff = diff_after(&doc, |copy| Arc::make_mut(&mut copy.project).items.get_mut(&ItemId(ids.tone)).unwrap().created += 1);
+            let diff = diff_after(&doc, |copy| Arc::make_mut(&mut copy.project).items.get_mut(&ItemId(ids.tone)).unwrap().import_order += 1);
             assert_eq!(changed(&diff, "items", ids.tone), vec!["other".to_owned()], "{diff}");
 
             // new tracks and moved clips in one change: both are reported
@@ -1331,7 +1331,7 @@ mod tests {
             assert!(fields.contains(&"tracks".to_owned()) && fields.contains(&"clips".to_owned()), "{fields:?}");
 
             // the project's own settings
-            doc.preview_begin("file.projectSettings.general", json!({ "actionSafe": {"horizontal": 85, "vertical": 85} })).unwrap();
+            doc.preview_begin("file.projectSettings.general", json!({ "actionSafe": {"horizontal": 0.85, "vertical": 0.85} })).unwrap();
             let diff = doc.preview_diff().unwrap();
             assert_eq!(diff["project"]["changed"], json!(["settings"]), "{diff}");
             for part in ["sequences", "items", "clips", "tracks", "bins", "markers"] {

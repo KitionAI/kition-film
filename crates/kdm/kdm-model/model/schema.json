@@ -385,7 +385,7 @@
     }
   },
   "definitions": {
-    "AspectRatio": {"description":"A pixel aspect ratio, `num / den`: a pixel's width over its height (`{\"num\": 1, \"den\": 1}` for square pixels).","members":{"num":{"kind":"integer","minimum":0},"den":{"kind":"integer","minimum":0}}},
+    "AspectRatio": {"description":"A pixel aspect ratio, `numerator / denominator`: a pixel's width over its height (`{\"numerator\": 1, \"denominator\": 1}` for square pixels).","members":{"numerator":{"kind":"integer","minimum":0},"denominator":{"kind":"integer","minimum":0}}},
     "AudioMixing": {
       "description": "A clip’s Audio Mixing settings: its audio type and each section’s controls.",
       "members": {
@@ -637,7 +637,7 @@
           "description": "The label colour."
         },
         "metadata": {"description":"Metadata fields, each a text: the built-in log fields by their column key (`description`, `scene`, `shot`, `logNote`, `comment`, `tapeName`, `client`, `cameraAngle`, `good`), a field a person adds by its own name.","members":{"*":{"kind":"string"}}},
-        "created": {"kind":"integer","description":"The import counter when the item was added, for ordering by date created; not a clock time.","minimum":0},
+        "importOrder": {"kind":"integer","description":"The import counter when the item was added, for ordering by date created; not a clock time.","minimum":0},
         "split": {"type":"SplitMarks"}
       }
     },
@@ -867,12 +867,12 @@
           }
         },
         "titleSafe": {
-          "members": {"horizontal":{"kind":"number","description":"Horizontal percent."},"vertical":{"kind":"number","description":"Vertical percent."}},
-          "description": "The title-safe margin, in percent of the frame, horizontal and vertical."
+          "members": {"horizontal":{"kind":"number","unit":"ratio","minimum":0,"maximum":0.5,"description":"The horizontal margin, a ratio of the frame's width."},"vertical":{"kind":"number","unit":"ratio","minimum":0,"maximum":0.5,"description":"The vertical margin, a ratio of the frame's height."}},
+          "description": "The title-safe margin, horizontal and vertical, each a ratio of the frame."
         },
         "actionSafe": {
-          "members": {"horizontal":{"kind":"number","description":"Horizontal percent."},"vertical":{"kind":"number","description":"Vertical percent."}},
-          "description": "The action-safe margin, in percent of the frame, horizontal and vertical."
+          "members": {"horizontal":{"kind":"number","unit":"ratio","minimum":0,"maximum":0.5,"description":"The horizontal margin, a ratio of the frame's width."},"vertical":{"kind":"number","unit":"ratio","minimum":0,"maximum":0.5,"description":"The vertical margin, a ratio of the frame's height."}},
+          "description": "The action-safe margin, horizontal and vertical, each a ratio of the frame."
         },
         "captureFormat": {"values":["dv","hdv"],"description":"The capture format (informational: there is no tape capture)."},
         "scratch": {
