@@ -288,6 +288,7 @@ features:
     paths: [crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.file.new-items/save-reopen]
     since: "2026-11-17"
   - id: film.export.presets
     title: "Export presets"
@@ -381,7 +382,7 @@ features:
     paths: [crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/sequence_extras.rs, bindings/wasm/src/dialogs.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-14]
+    cases: [regressions/issue-14, film.sequence.manage/save-reopen]
     since: "2026-11-17"
   - id: film.source.playhead
     title: "Source monitor and playhead navigation"
@@ -425,7 +426,7 @@ features:
     paths: [crates/engine/engine/src/multicam.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-9]
+    cases: [regressions/issue-9, film.multicam.edit/save-reopen]
     since: "2026-11-17"
   - id: film.captions.edit
     title: "Caption tracks, captions, styles, import and export"
@@ -436,7 +437,7 @@ features:
     paths: [crates/engine/engine/src/captions.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_extras.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-8]
+    cases: [regressions/issue-8, film.captions.edit/save-reopen]
     since: "2026-11-17"
   - id: film.transcript.edit
     title: "Transcripts, text-based editing and captions from transcripts"
@@ -447,6 +448,7 @@ features:
     paths: [crates/engine/engine/src/transcript.rs, web/src/commandIcons.ts, crates/engine/engine/src/media_pool.rs, crates/engine/engine/src/sequence_extras.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.transcript.edit/save-reopen]
     since: "2026-11-17"
   - id: film.graphics.template
     title: "Motion graphics templates"

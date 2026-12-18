@@ -1005,3 +1005,579 @@ fn music_remixes_survive_save_and_reopen() {
     assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
     assert_read_round_trip(&mut doc, "the remix", report);
 }
+
+/// The Source Monitor's clip belongs to the session, not the file: an unused matte opened there is
+/// removed, which empties the Source Monitor (it also removes any other unused media).
+fn empty_source_monitor(doc: &mut FilmDocument) {
+    let unused = new_matte(doc, "#999999");
+    run(doc, "source.open", json!({ "id": unused }));
+    run(doc, "edit.removeUnused", json!({}));
+    assert!(doc.inspect().unwrap()["project"]["sourceItem"].is_null());
+}
+
+/// Start, duration and source In of every clip on V1 (`video`) or A1 (`audio`).
+fn timings(doc: &FilmDocument, kind: &str) -> Vec<(i64, i64, i64)> {
+    (0..clips(doc, kind, 0).len()).map(|at| timing(doc, kind, at)).collect()
+}
+
+/// The names of the active sequence's video or audio tracks.
+fn track_names(doc: &FilmDocument, kind: &str) -> Vec<Value> {
+    sequence(doc)[kind].as_array().unwrap().iter().map(|track| track["name"].clone()).collect()
+}
+
+/// `read` with what belongs to the session left out: the playhead and the timeline's selection.
+fn without_session(mut read: Value) -> Value {
+    for key in ["playhead", "selection"] {
+        read.as_object_mut().unwrap().remove(key);
+    }
+    read
+}
+
+#[test]
+fn sequence_settings_tracks_and_mix_survive_save_and_reopen() {
+    // Sequence Settings: name, frame size and rate, sample rate, mix, render quality and colour.
+    let mut doc = project();
+    run(
+        &mut doc,
+        "sequence.settings",
+        json!({ "name": "Renamed 中文", "width": 48, "height": 18, "fps": 25, "sampleRate": 44100, "mix": "mono", "maxRenderQuality": true, "workingSpace": "rec2100Hlg", "wideGamut": true, "autoToneMap": true }),
+    );
+    let cut = sequence(&doc);
+    assert_eq!(cut["name"], "Renamed 中文");
+    let settings = &cut["settings"];
+    assert_eq!(
+        [&settings["width"], &settings["height"], &settings["frameRate"], &settings["sampleRate"], &settings["audioMaster"]],
+        [&json!(48), &json!(18), &json!({ "num": 25, "den": 1 }), &json!(44100), &json!("mono")]
+    );
+    assert_eq!((settings["maxRenderQuality"].clone(), settings["preset"].clone()), (json!(true), json!("48x18 25")));
+    assert_eq!(settings["color"], json!({ "working": "rec2100Hlg", "wideGamut": true, "autoToneMap": true }));
+    assert_round_trip(&mut doc);
+
+    // Drop-frame timecode, Color Management, Normalize Mix Track, and tracks added and deleted.
+    let mut doc = project();
+    run(&mut doc, "sequence.settings", json!({ "fps": 29.97, "dropFrame": true }));
+    run(&mut doc, "sequence.colorSettings", json!({ "workingSpace": "rec2100Pq", "wideGamut": true, "autoToneMap": false }));
+    let settings = sequence(&doc)["settings"].clone();
+    assert_eq!((settings["frameRate"].clone(), settings["dropFrame"].clone()), (json!({ "num": 30000, "den": 1001 }), json!(true)));
+    assert_eq!(settings["color"], json!({ "working": "rec2100Pq", "wideGamut": true, "autoToneMap": false }));
+    let normalized = run(&mut doc, "sequence.normalizeMixTrack", json!({ "peak": -3.0 }));
+    let gain = normalized["masterVolume"].as_f64().unwrap();
+    assert!(gain > 0.0, "the bars' tone is raised: {normalized}");
+    let mixer = run(&mut doc, "mixer.inspect", json!({}));
+    let mix = mixer["strips"].as_array().unwrap().iter().find(|strip| strip["kind"] == "mix").unwrap();
+    assert_eq!(mix["volume"].as_f64(), Some(gain));
+    run(&mut doc, "sequence.addTracks", json!({ "video": 2, "audio": 2, "submix": 1, "audioType": "mono", "submixType": "stereo" }));
+    assert_eq!(track_names(&doc, "video"), [json!("Video 1"), json!("Video 2"), json!("Video 3"), json!("Video 4")]);
+    assert_eq!(track_names(&doc, "audio"), [json!("Audio 1"), json!("Audio 2"), json!("Audio 3"), json!("Audio 4")]);
+    run(&mut doc, "sequence.deleteTracks", json!({ "audio": "A4" }));
+    run(&mut doc, "sequence.deleteTrack", json!({ "track": "V4" }));
+    assert_eq!(track_names(&doc, "video"), [json!("Video 1"), json!("Video 2"), json!("Video 3")]);
+    assert_eq!(track_names(&doc, "audio"), [json!("Audio 1"), json!("Audio 2"), json!("Audio 3")]);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+}
+
+#[test]
+fn sequence_edits_and_transition_settings_survive_save_and_reopen() {
+    let (s, f) = (SECOND, FRAME);
+
+    // Add Edit to All Tracks cuts the clips and the caption across the time; Join Through Edits
+    // joins the clips again.
+    let mut doc = project();
+    run(&mut doc, "caption.add", json!({ "text": "Across", "time": 0, "duration": 2 * s }));
+    assert_eq!(run(&mut doc, "sequence.addEditAllTracks", json!({ "time": s }))["cuts"], 3);
+    assert_eq!((timings(&doc, "video"), timings(&doc, "audio")), (vec![(0, s, 0), (s, 3 * s, s)], vec![(0, s, 0), (s, 3 * s, s)]));
+    let captions = caption_tracks(&mut doc)[0]["captions"].clone();
+    assert_eq!(
+        captions.as_array().unwrap().iter().map(|caption| (caption["start"].clone(), caption["duration"].clone())).collect::<Vec<_>>(),
+        [(json!(0), json!(s)), (json!(s), json!(s))]
+    );
+    let through = |doc: &mut FilmDocument| run(doc, "sequence.throughEdits", json!({}));
+    assert_eq!(through(&mut doc).as_array().unwrap().len(), 2);
+    assert_read_round_trip(&mut doc, "List Through Edits", through);
+    assert_eq!(run(&mut doc, "sequence.joinThroughEdits", json!({ "all": true }))["joined"], 2);
+    assert_eq!((timings(&doc, "video"), timings(&doc, "audio")), (vec![(0, 4 * s, 0)], vec![(0, 4 * s, 0)]));
+    assert_round_trip(&mut doc);
+
+    // Lift the second piece, then Close Gap.
+    let mut doc = four_pieces();
+    run(&mut doc, "marker.markIn", json!({ "time": s }));
+    run(&mut doc, "marker.markOut", json!({ "time": 2 * s - f }));
+    run(&mut doc, "sequence.lift", json!({}));
+    assert_eq!(timings(&doc, "video"), [(0, s, 0), (2 * s, s, 2 * s), (3 * s, s, 3 * s)]);
+    run(&mut doc, "sequence.closeGap", json!({ "track": "V1", "time": s + 12 * f }));
+    let closed = vec![(0, s, 0), (s, s, 2 * s), (2 * s, s, 3 * s)];
+    assert_eq!((timings(&doc, "video"), timings(&doc, "audio")), (closed.clone(), closed.clone()));
+    assert_round_trip(&mut doc);
+
+    // Extract the second piece. Reads: Inspect Sequence and the render bar answer the same.
+    let mut doc = four_pieces();
+    run(&mut doc, "marker.markIn", json!({ "time": s }));
+    run(&mut doc, "marker.markOut", json!({ "time": 2 * s - f }));
+    run(&mut doc, "sequence.extract", json!({}));
+    assert_eq!((timings(&doc, "video"), timings(&doc, "audio")), (closed.clone(), closed));
+    assert!(sequence(&doc)["markIn"].is_null());
+    assert_eq!(sequence(&doc)["duration"], 3 * s);
+    let inspected = |doc: &mut FilmDocument| without_session(run(doc, "sequence.inspect", json!({})));
+    let bar = |doc: &mut FilmDocument| run(doc, "sequence.renderBar", json!({}));
+    assert_eq!(inspected(&mut doc)["duration"], 3 * s);
+    assert_eq!(bar(&mut doc)["segments"].as_array().unwrap().len(), 3);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "Inspect Sequence", inspected);
+    assert_read_round_trip(&mut doc, "the render bar", bar);
+
+    // Edit Transition Settings on one cross dissolve; Clear Transition on another.
+    let mut doc = four_pieces();
+    let (first, second, third) = (piece(&doc, "video", 0), piece(&doc, "video", 1), piece(&doc, "video", 2));
+    let kept = run(&mut doc, "sequence.applyVideoTransition", json!({ "clip": first, "edge": "out", "effect": "crossDissolve", "duration": 12 * f }))
+        ["transition"]
+        .clone();
+    let cleared = run(
+        &mut doc,
+        "sequence.applyVideoTransition",
+        json!({ "clip": third, "edge": "out", "effect": "crossDissolve", "duration": 12 * f }),
+    )["transition"]
+        .clone();
+    run(&mut doc, "sequence.setTransition", json!({ "transition": kept, "duration": 6 * f, "align": "start", "reverse": true }));
+    assert_eq!(run(&mut doc, "sequence.removeTransition", json!({ "transitions": [cleared] }))["removed"], 1);
+    let transitions = sequence(&doc)["video"][0]["transitions"].clone();
+    assert_eq!(
+        transitions,
+        json!([{ "id": kept, "effect": "crossDissolve", "start": s, "duration": 6 * f, "from": first, "to": second, "reverse": true, "align": "start", "params": {} }])
+    );
+    assert_round_trip(&mut doc);
+}
+
+#[test]
+fn subsequences_and_simplified_copies_survive_save_and_reopen() {
+    let s = SECOND;
+
+    // Make Subsequence of the second and third pieces.
+    let mut doc = four_pieces();
+    let (second, third) = (piece(&doc, "video", 1), piece(&doc, "video", 2));
+    select(&mut doc, json!([second, third]), true);
+    let made = run(&mut doc, "sequence.makeSubsequence", json!({ "name": "Sub 中文" }));
+    let sub = made["sequence"].clone();
+    assert_eq!(made["name"], "Sub 中文");
+    let kind = stored_item(&doc, &sub)["kind"].clone();
+    for tracks in ["videoTracks", "audioTracks"] {
+        let copies: Vec<(Value, Value, Value)> = kind[tracks][0]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|clip| (clip["start"].clone(), clip["duration"].clone(), clip["sourceIn"].clone()))
+            .collect();
+        assert_eq!(copies, [(json!(0), json!(s), json!(s)), (json!(s), json!(s), json!(2 * s))], "{tracks}");
+    }
+    // Make Subsequence loads the new sequence in the Source Monitor, which the file does not keep.
+    assert_eq!(doc.inspect().unwrap()["project"]["sourceItem"], sub);
+    empty_source_monitor(&mut doc);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+
+    // Simplify Sequence: a copy without the switched-off third piece, its empty tracks and the gap.
+    let mut doc = four_pieces();
+    let third = piece(&doc, "video", 2);
+    select(&mut doc, json!([third]), true);
+    run(&mut doc, "clip.enable", json!({}));
+    let simplified =
+        run(&mut doc, "sequence.simplify", json!({ "name": "Simple 中文", "removeDisabled": true, "removeEmptyTracks": true, "closeGaps": true }));
+    assert_eq!(
+        (simplified["removedClips"].clone(), simplified["removedTracks"].clone(), simplified["closedGaps"].clone()),
+        (json!(2), json!(2), json!(s))
+    );
+    let copy = sequence(&doc);
+    assert_eq!((copy["name"].clone(), copy["video"].as_array().unwrap().len()), (json!("Simple 中文"), 1));
+    assert_eq!(timings(&doc, "video"), [(0, s, 0), (s, s, s), (2 * s, s, 3 * s)]);
+    assert!(sequence_named(&doc, "Cut").is_some(), "the original stays");
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+}
+
+/// Nine mattes as the cameras of a multi-camera source sequence, placed on V2 over the bars:
+/// (the source sequence, the placed clip).
+fn nine_cameras(doc: &mut FilmDocument) -> (Value, Value) {
+    let colours = ["#CC0000", "#00CC00", "#0000CC", "#CCCC00", "#00CCCC", "#CC00CC", "#FFFFFF", "#808080", "#000000"];
+    let items: Vec<Value> = colours.iter().map(|colour| new_matte(doc, colour)).collect();
+    run(doc, "project.select", json!({ "items": items }));
+    let source = run(doc, "clip.addMulticam", json!({ "items": items, "method": "in", "name": "Nine" }))["sequence"].clone();
+    run(doc, "timeline.place", json!({ "item": source, "track": "V2", "time": 0 }));
+    (source, clips(doc, "video", 1)[0]["clip"].clone())
+}
+
+/// Start, duration and multi-camera angle (as the saved file stores it) of every clip on V2.
+fn angles(doc: &FilmDocument) -> Vec<(i64, i64, i64)> {
+    clips(doc, "video", 1)
+        .iter()
+        .map(|clip| {
+            let angle = stored_clip(doc, &clip["clip"])["multicam"]["angle"].as_i64().unwrap();
+            (clip["start"].as_i64().unwrap(), clip["duration"].as_i64().unwrap(), angle)
+        })
+        .collect()
+}
+
+#[test]
+fn multicam_camera_keys_survive_save_and_reopen() {
+    let (s, f) = (SECOND, FRAME);
+    let mut doc = project();
+    nine_cameras(&mut doc);
+    // Cut to Camera N at N quarter seconds: an edit there, and camera N from it.
+    for n in 1..=9 {
+        playhead(&mut doc, n * 6 * f);
+        run(&mut doc, &format!("multicam.cutToCamera{n}"), json!({}));
+    }
+    let mut expected: Vec<(i64, i64, i64)> = vec![(0, 6 * f, 0)];
+    expected.extend((1..9).map(|n| (n * 6 * f, 6 * f, n - 1)));
+    expected.push((54 * f, 4 * s - 54 * f, 8));
+    assert_eq!(angles(&doc), expected);
+    // Select Camera N switches the clip at the playhead: camera 10 - n on the n-th cut.
+    for n in 1..=9 {
+        playhead(&mut doc, (10 - n) * 6 * f + 3 * f);
+        run(&mut doc, &format!("multicam.selectCamera{n}"), json!({}));
+    }
+    for (at, piece) in expected.iter_mut().enumerate().skip(1) {
+        piece.2 = 9 - at as i64;
+    }
+    assert_eq!(angles(&doc), expected);
+    // Reads: Inspect Multi-Camera and the angle grid answer the same.
+    let inspect = |doc: &mut FilmDocument| run(doc, "multicam.inspect", json!({ "time": 9 * f }));
+    let grid = |doc: &mut FilmDocument| run(doc, "multicam.grid", json!({ "time": 9 * f }));
+    assert_eq!(inspect(&mut doc)["angle"], 8);
+    assert_eq!(grid(&mut doc)["cells"].as_array().unwrap().len(), 9);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "Inspect Multi-Camera", inspect);
+    assert_read_round_trip(&mut doc, "the angle grid", grid);
+}
+
+#[test]
+fn multicam_switching_recording_and_cameras_survive_save_and_reopen() {
+    let (s, f) = (SECOND, FRAME);
+
+    // Switch the angle, record a pass of cuts, then cut while stopped.
+    let mut doc = project();
+    let (_, placed) = nine_cameras(&mut doc);
+    assert_eq!(run(&mut doc, "multicam.switchAngle", json!({ "camera": 4, "clips": [placed] }))["angle"], 3);
+    assert_eq!(angles(&doc), [(0, 4 * s, 3)]);
+    run(&mut doc, "multicam.recordStart", json!({ "time": 0 }));
+    run(&mut doc, "multicam.cut", json!({ "camera": 3, "time": s }));
+    run(&mut doc, "multicam.cut", json!({ "camera": 5, "time": 2 * s }));
+    assert_eq!(run(&mut doc, "multicam.recordStop", json!({ "time": 3 * s }))["cuts"], 2);
+    assert_eq!(angles(&doc), [(0, s, 3), (s, s, 2), (2 * s, s, 4), (3 * s, s, 3)]);
+    run(&mut doc, "multicam.cut", json!({ "camera": 2, "time": 3 * s + 6 * f }));
+    assert_eq!(angles(&doc), [(0, s, 3), (s, s, 2), (2 * s, s, 4), (3 * s, s, 1)]);
+    // Cut to Camera with its camera and time given: an edit there, and camera 6 from it.
+    assert_eq!(run(&mut doc, "multicam.cutToCamera", json!({ "camera": 6, "time": 3 * s + 12 * f }))["angle"], 5);
+    assert_eq!(angles(&doc), [(0, s, 3), (s, s, 2), (2 * s, s, 4), (3 * s, 12 * f, 1), (3 * s + 12 * f, s - 12 * f, 5)]);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+
+    // Edit Cameras: the second camera renamed and hidden, and every camera's audio.
+    let mut doc = project();
+    let (source, _) = nine_cameras(&mut doc);
+    run(
+        &mut doc,
+        "multicam.editCameras",
+        json!({ "sequence": source, "cameras": [{ "angle": 1, "name": "Wide 中文", "enabled": false }], "audio": "all" }),
+    );
+    let inspect = |doc: &mut FilmDocument| run(doc, "multicam.inspect", json!({ "time": 0 }));
+    let cameras = inspect(&mut doc);
+    assert_eq!(cameras["cameras"][1], json!({ "angle": 1, "name": "Wide 中文", "enabled": false, "video": true }));
+    assert_eq!((cameras["audio"].clone(), cameras["shown"].clone()), (json!("all"), json!([0, 2, 3, 4, 5, 6, 7, 8])));
+    assert_eq!(stored_item(&doc, &source)["kind"]["multicam"]["audio"], "allCameras");
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "Inspect Multi-Camera", inspect);
+}
+
+/// The active sequence's caption tracks as List Captions answers them, without the caption
+/// selection (the session's).
+fn caption_tracks(doc: &mut FilmDocument) -> Value {
+    run(doc, "caption.list", json!({}))["tracks"].clone()
+}
+
+#[test]
+fn caption_tracks_styles_and_captions_survive_save_and_reopen() {
+    let (s, f) = (SECOND, FRAME);
+    let mut doc = project();
+    run(&mut doc, "caption.newTrack", json!({ "format": "subtitle", "name": "English 中文", "language": "en" }));
+    run(&mut doc, "caption.newTrack", json!({ "format": "cea608", "name": "608", "language": "fr" }));
+    run(&mut doc, "caption.newTrack", json!({ "format": "teletext", "name": "Gone" }));
+    run(
+        &mut doc,
+        "caption.setTrack",
+        json!({ "track": "C2", "name": "Français", "format": "cea708", "language": "fr-CA", "enabled": true, "locked": true, "syncLock": false }),
+    );
+    let style = json!({ "fontFamily": "Inter", "fontSize": 30.0, "color": { "rgb": "#FFCC00" }, "background": true, "backgroundColor": { "rgb": "#202020" }, "align": "left", "verticalAlign": "top", "lineSpacing": 1.5, "outline": 2.0, "outlineColor": { "rgb": "#000000" }, "highlightColor": { "rgb": "#33CCFF" }, "highlightScale": 1.5 });
+    let mut params = style.clone();
+    params["track"] = json!("C1");
+    params["margin"] = json!(0.1);
+    run(&mut doc, "caption.setStyle", params);
+
+    // Captions on C1: added, split, merged, retexted with a speaker, retimed, trimmed, moved and deleted.
+    let one = run(&mut doc, "caption.add", json!({ "track": "C1", "text": "One 中文", "time": 0, "duration": 2 * s }))["caption"].clone();
+    let two = run(&mut doc, "caption.add", json!({ "track": "C1", "text": "Two", "time": 2 * s, "duration": s }))["caption"].clone();
+    let three = run(&mut doc, "caption.add", json!({ "track": "C1", "text": "Three", "time": 3 * s, "duration": 12 * f }))["caption"].clone();
+    let doomed =
+        run(&mut doc, "caption.add", json!({ "track": "C1", "text": "Doomed", "time": 3 * s + 18 * f, "duration": 3 * f }))["caption"].clone();
+    run(
+        &mut doc,
+        "caption.add",
+        json!({ "track": "C3", "text": "Karaoke", "words": [{ "text": "sing", "start": 0, "end": 6 * f }, { "text": "along", "start": 12 * f, "end": s }] }),
+    );
+    let right = run(&mut doc, "caption.split", json!({ "caption": one, "time": s }))["captions"][0].clone();
+    assert_eq!(run(&mut doc, "caption.merge", json!({ "captions": [two, three] }))["caption"], two);
+    run(&mut doc, "caption.setText", json!({ "caption": one, "text": "Uno\nline two", "speaker": "Ann" }));
+    run(&mut doc, "caption.setTimes", json!({ "caption": right, "start": s + 6 * f, "end": 2 * s - 6 * f }));
+    assert_eq!(run(&mut doc, "caption.trim", json!({ "caption": one, "edge": "out", "delta": -6 * f }))["applied"], -6 * f);
+    assert_eq!(run(&mut doc, "caption.delete", json!({ "captions": [doomed], "ripple": false }))["deleted"], 1);
+    assert_eq!(run(&mut doc, "caption.move", json!({ "captions": [two], "delta": 6 * f }))["applied"], 6 * f);
+    let shown = |tracks: &Value| -> Vec<(Value, Value, Value, Value)> {
+        tracks["captions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|caption| (caption["start"].clone(), caption["end"].clone(), caption["text"].clone(), caption["speaker"].clone()))
+            .collect()
+    };
+    let edited = vec![
+        (json!(0), json!(18 * f), json!("Uno\nline two"), json!("Ann")),
+        (json!(s + 6 * f), json!(2 * s - 6 * f), json!("One 中文"), Value::Null),
+        (json!(2 * s + 6 * f), json!(3 * s + 18 * f), json!("Two\nThree"), Value::Null),
+    ];
+    assert_eq!(shown(&caption_tracks(&mut doc)[0]), edited);
+
+    // Hide All, Show All, and Show Active Caption Tracks Only (C1).
+    let enabled = |doc: &mut FilmDocument| -> Vec<Value> { caption_tracks(doc).as_array().unwrap().iter().map(|t| t["enabled"].clone()).collect() };
+    run(&mut doc, "caption.hideAll", json!({}));
+    assert_eq!(enabled(&mut doc), [json!(false), json!(false), json!(false)]);
+    run(&mut doc, "caption.showAll", json!({}));
+    assert_eq!(enabled(&mut doc), [json!(true), json!(true), json!(true)]);
+    assert_eq!(run(&mut doc, "caption.showActiveOnly", json!({ "track": "C1" }))["track"], caption_tracks(&mut doc)[0]["id"]);
+    assert_eq!(enabled(&mut doc), [json!(true), json!(false), json!(false)]);
+
+    // Delete Caption Track C3; export C1 as SubRip and import it as a new track.
+    run(&mut doc, "caption.deleteTrack", json!({ "track": "C3" }));
+    assert_eq!(run(&mut doc, "caption.export", json!({ "path": "/captions.srt", "track": "C1" }))["captions"], 3);
+    let exported = doc.take_file("/captions.srt").unwrap();
+    assert!(String::from_utf8_lossy(&exported).contains("00:00:02,250 --> 00:00:03,750\nTwo\nThree"));
+    run(&mut doc, "caption.export", json!({ "path": "/captions.srt", "track": "C1" }));
+    assert_eq!(run(&mut doc, "caption.import", json!({ "path": "/captions.srt", "name": "Imported" }))["captions"], 3);
+
+    let tracks = caption_tracks(&mut doc);
+    assert_eq!(tracks.as_array().unwrap().len(), 3);
+    let c1 = &tracks[0];
+    assert_eq!((c1["name"].clone(), c1["format"].clone(), c1["language"].clone()), (json!("English 中文"), json!("Subtitle"), json!("en")));
+    for (key, value) in style.as_object().unwrap() {
+        assert_eq!(&c1["style"][key], value, "style {key}");
+    }
+    assert!((c1["style"]["margin"].as_f64().unwrap() - 0.1).abs() < 1e-6);
+    let c2 = &tracks[1];
+    assert_eq!(
+        [&c2["name"], &c2["format"], &c2["language"], &c2["locked"], &c2["syncLock"], &c2["enabled"]],
+        [&json!("Français"), &json!("CEA-708"), &json!("fr-CA"), &json!(true), &json!(false), &json!(false)]
+    );
+    let imported = &tracks[2];
+    let without_speakers: Vec<_> = edited.iter().map(|(start, end, text, _)| (start.clone(), end.clone(), text.clone(), Value::Null)).collect();
+    assert_eq!((imported["name"].clone(), shown(imported)), (json!("Imported"), without_speakers));
+
+    // Reads: List Captions and the exported file answer the same after reopening.
+    let export = |doc: &mut FilmDocument| {
+        run(doc, "caption.export", json!({ "path": "/again.srt", "track": "C1" }));
+        Value::String(String::from_utf8(doc.take_file("/again.srt").unwrap()).unwrap())
+    };
+    assert_eq!(export(&mut doc), Value::String(String::from_utf8(exported).unwrap()));
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "List Captions", caption_tracks);
+    assert_read_round_trip(&mut doc, "the exported captions", export);
+}
+
+/// [`project`] with a transcript of the bars' sound (in media time): "Hello um world." by Speaker 1,
+/// a pause of 1.2 s, then "Second speaker here." by Speaker 2. Returns the document and the bars.
+fn transcribed() -> (FilmDocument, Value) {
+    let mut doc = project();
+    let bars = clips(&doc, "video", 0)[0]["item"].clone();
+    let at = |hundredths: i64| SECOND * hundredths / 100;
+    let words: Vec<Value> =
+        [("Hello", 25, 50, 0), ("um", 60, 90, 0), ("world.", 100, 140, 0), ("Second", 260, 300, 1), ("speaker", 300, 350, 1), ("here.", 350, 390, 1)]
+            .iter()
+            .map(|(text, start, end, speaker)| json!({ "text": text, "start": at(*start), "end": at(*end), "speaker": speaker }))
+            .collect();
+    let transcript = json!({ "language": "en", "speakers": [{ "name": "Speaker 1" }, { "name": "Speaker 2" }], "words": words });
+    assert_eq!(run(&mut doc, "transcript.set", json!({ "id": bars, "transcript": transcript }))["words"], 6);
+    (doc, bars)
+}
+
+/// The sequence transcript's words, as Inspect Transcript lists them.
+fn transcript_words(doc: &mut FilmDocument) -> Vec<Value> {
+    run(doc, "transcript.inspect", json!({}))["words"].as_array().unwrap().iter().map(|word| word["text"].clone()).collect()
+}
+
+#[test]
+fn transcripts_and_speakers_survive_save_and_reopen() {
+    let (mut doc, bars) = transcribed();
+    // Rename Speaker by name, and by index in one item's transcript.
+    run(&mut doc, "transcript.renameSpeaker", json!({ "speaker": "Speaker 2", "name": "Ann 中文" }));
+    run(&mut doc, "transcript.renameSpeaker", json!({ "speaker": 0, "id": bars, "name": "Bo" }));
+    assert_eq!(stored(&doc)["transcripts"][bars.to_string()]["speakers"], json!([{ "name": "Bo" }, { "name": "Ann 中文" }]));
+    // Mark Selected Text sets In and Out around the last three words.
+    let marked = run(&mut doc, "transcript.select", json!({ "from": 3, "to": 5 }));
+    let cut = sequence(&doc);
+    assert_eq!((cut["markIn"].clone(), cut["markOut"].as_i64().unwrap() + FRAME), (marked["start"].clone(), marked["end"].as_i64().unwrap()));
+    // Create Captions from Transcript makes the first caption track.
+    assert_eq!(
+        run(&mut doc, "transcript.addCaptions", json!({ "maxChars": 12, "lines": 1, "name": "From transcript", "format": "subtitle" }))["captions"],
+        5
+    );
+    let captions = sequence_named(&doc, "Cut").unwrap()["captionTracks"][0].clone();
+    assert_eq!((captions["name"].clone(), captions["captions"].as_array().unwrap().len()), (json!("From transcript"), 5));
+
+    // Reads: Inspect Transcript (with the playhead at 0: the current word is the session's),
+    // Search Transcript and List Speech Models answer the same.
+    let inspect = |doc: &mut FilmDocument| {
+        playhead(doc, 0);
+        run(doc, "transcript.inspect", json!({}))
+    };
+    let search = |doc: &mut FilmDocument| run(doc, "transcript.search", json!({ "query": "second spea" }));
+    let models = |doc: &mut FilmDocument| run(doc, "transcript.models", json!({}));
+    assert_eq!(inspect(&mut doc)["speakers"], json!(["Bo", "Ann 中文"]));
+    assert_eq!(search(&mut doc)["matches"].as_array().unwrap().len(), 1);
+    assert!(models(&mut doc)["models"].as_array().is_some_and(|models| !models.is_empty()));
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "Inspect Transcript", inspect);
+    assert_read_round_trip(&mut doc, "Search Transcript", search);
+    assert_read_round_trip(&mut doc, "List Speech Models", models);
+}
+
+#[test]
+fn text_based_edits_survive_save_and_reopen() {
+    let s = SECOND;
+    let all: Vec<Value> = ["Hello", "um", "world.", "Second", "speaker", "here."].iter().map(|word| json!(word)).collect();
+    let without_um: Vec<Value> = all.iter().filter(|word| *word != "um").cloned().collect();
+    // Each command on the transcribed bars: the words left and the sequence's duration after it.
+    for (command, params, words, duration) in [
+        ("transcript.lift", json!({ "from": 1 }), without_um.clone(), 4 * s),
+        ("transcript.extract", json!({ "from": 1, "to": 1 }), without_um.clone(), 4 * s - 8 * FRAME),
+        ("transcript.removeFillers", json!({}), without_um.clone(), 4 * s - 8 * FRAME),
+        ("transcript.removePauses", json!({ "minPause": s, "keep": s / 10 }), all.clone(), 3 * s),
+        ("transcript.delete", Value::Null, vec![], 4 * s),
+    ] {
+        let (mut doc, bars) = transcribed();
+        // Delete Transcript names the transcribed bars.
+        let params = if params.is_null() { json!({ "items": [bars] }) } else { params };
+        run(&mut doc, command, params);
+        assert_eq!(transcript_words(&mut doc), words, "{command}");
+        assert_eq!(sequence(&doc)["duration"], duration, "{command}");
+        assert_round_trip(&mut doc);
+        assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    }
+}
+
+#[test]
+fn new_sequences_bins_and_generated_media_survive_save_and_reopen() {
+    let s = SECOND;
+    let mut doc = project();
+    let first_bars = clips(&doc, "video", 0)[0]["item"].clone();
+    // A new sequence with its own settings and tracks.
+    let second =
+        run(&mut doc, "sequence.new", json!({ "name": "Second 中文", "width": 48, "height": 18, "fps": 25, "sampleRate": 44100, "video": 1, "audio": 3, "mix": "mono", "trackType": "mono" }))
+            ["sequence"]
+            .clone();
+    let active = sequence(&doc);
+    assert_eq!((active["id"].clone(), active["name"].clone()), (second, json!("Second 中文")));
+    let settings = &active["settings"];
+    assert_eq!(
+        [&settings["width"], &settings["height"], &settings["frameRate"], &settings["sampleRate"], &settings["audioMaster"]],
+        [&json!(48), &json!(18), &json!({ "num": 25, "den": 1 }), &json!(44100), &json!("mono")]
+    );
+    assert_eq!((track_names(&doc, "video").len(), track_names(&doc, "audio").len()), (1, 3));
+
+    // Generated media, an adjustment layer and an offline file, at the new sequence's size and rate.
+    let mut made = Vec::new();
+    for (command, params, name, kind) in [
+        ("item.newBarsAndTone", json!({ "duration": 2 * s }), "Bars and Tone", "synthetic"),
+        ("item.newBlackVideo", json!({ "duration": 2 * s }), "Black Video", "synthetic"),
+        ("item.newColorMatte", json!({ "color": { "rgb": "#3366CC" }, "duration": 3 * s }), "Color Matte", "synthetic"),
+        ("item.newCountingLeader", json!({ "duration": 11 * s }), "Universal Counting Leader", "synthetic"),
+        ("item.newTransparentVideo", json!({ "duration": s }), "Transparent Video", "synthetic"),
+        ("item.newAdjustmentLayer", json!({ "duration": 4 * s }), "Adjustment Layer", "adjustment"),
+        (
+            "item.newOfflineFile",
+            json!({ "name": "Reel 中文", "fileName": "reel.mov", "tapeName": "T1", "video": true, "audio": true, "width": 1280, "height": 720, "fps": 25, "sampleRate": 48000, "channels": 1, "timecode": "01:00:00:00", "duration": 2 * s, "description": "d" }),
+            "Reel 中文",
+            "movie",
+        ),
+    ] {
+        let item = run(&mut doc, command, params.clone())["item"].clone();
+        let entry = project_entry(&doc, &item);
+        assert_eq!(
+            (entry["name"].clone(), entry["kind"].clone(), entry["duration"].clone()),
+            (json!(name), json!(kind), params["duration"].clone()),
+            "{command}"
+        );
+        made.push(item);
+    }
+    let [bars, black, matte, leader, clear, adjustment, offline] = <[Value; 7]>::try_from(made).unwrap();
+    let generator = |doc: &FilmDocument, item: &Value| stored_item(doc, item)["kind"]["media"]["generator"].clone();
+    assert_eq!(generator(&doc, &bars)["kind"], "barsAndTone");
+    assert_eq!(generator(&doc, &black)["kind"], "blackVideo");
+    assert_eq!(generator(&doc, &matte), json!({ "kind": "colorMatte", "color": { "rgb": "#3366CC" } }));
+    assert_eq!(generator(&doc, &leader)["kind"], "countingLeader");
+    assert_eq!(generator(&doc, &clear)["kind"], "transparentVideo");
+    assert_eq!(stored_item(&doc, &bars)["kind"]["info"]["video"]["frameRate"], json!({ "num": 25, "den": 1 }));
+    assert_eq!(
+        stored_item(&doc, &adjustment)["kind"],
+        json!({ "kind": "adjustmentLayer", "width": 48, "height": 18, "rate": { "num": 25, "den": 1 }, "duration": 4 * s })
+    );
+    let reel = stored_item(&doc, &offline);
+    assert_eq!((reel["kind"]["offline"].clone(), reel["kind"]["info"]["startTimecode"].clone()), (json!(true), json!(90000)));
+    assert_eq!(reel["kind"]["info"]["audioStreams"][0]["channels"], 1);
+    assert_eq!(reel["metadata"], json!({ "tapeName": "T1", "description": "d" }));
+
+    // Sequence From Clip on the black video.
+    run(&mut doc, "project.select", json!({ "items": [black] }));
+    let from_clip = run(&mut doc, "sequence.newFromClip", json!({ "items": [black] }));
+    assert_eq!((sequence(&doc)["name"].clone(), clips(&doc, "video", 0)[0]["item"].clone()), (json!("Black Video"), black.clone()));
+    assert_eq!(sequence(&doc)["id"], from_clip["sequence"]);
+
+    // Bins: a bin with a bin inside, a bin from the selected matte and leader, and a search bin.
+    // They are made after the items, as the saved file keeps a bin's items ahead of its bins: an
+    // item made after a bin comes back ahead of it when the project is reopened.
+    let bin = run(&mut doc, "bin.add", json!({ "name": "Bin 中文" }))["bin"].clone();
+    run(&mut doc, "bin.add", json!({ "name": "Inner", "parent": bin }));
+    run(&mut doc, "project.select", json!({ "items": [matte, leader] }));
+    assert_eq!(run(&mut doc, "bin.addFromSelection", json!({ "items": [matte, leader], "name": "Picked" }))["moved"], 2);
+    let searched = run(&mut doc, "bin.addSearch", json!({ "name": "Find bars", "text": "Bars" }));
+    assert_eq!(searched["query"]["rows"], json!([{ "column": "all", "op": "contains", "text": "Bars" }]));
+    let root = doc.inspect().unwrap()["project"]["root"]["children"].clone();
+    let bins: Vec<&Value> = root.as_array().unwrap().iter().filter(|entry| entry["children"].is_array()).collect();
+    assert_eq!(bins.len(), 2);
+    assert_eq!((bins[0]["name"].clone(), bins[0]["children"][0]["name"].clone()), (json!("Bin 中文"), json!("Inner")));
+    let picked: Vec<Value> = bins[1]["children"].as_array().unwrap().iter().map(|entry| entry["item"].clone()).collect();
+    assert_eq!((bins[1]["name"].clone(), picked), (json!("Picked"), vec![matte, leader]));
+    let search_bins = |doc: &mut FilmDocument| run(doc, "project.searchBins", json!({}));
+    assert_eq!(search_bins(&mut doc), json!([{ "bin": searched["bin"], "name": "Find bars", "items": [first_bars, bars] }]));
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "the search bins", search_bins);
+}
+
+#[test]
+fn projects_from_templates_survive_save_and_reopen() {
+    // A project saved as a template (the bytes stay in the document's own files), then a new
+    // project from it.
+    let mut doc = project();
+    new_matte(&mut doc, "#3366CC");
+    doc.mark_saved();
+    run(&mut doc, "file.saveAsTemplate", json!({ "name": "Look", "path": "/Look.kfilm" }));
+    let made = run(&mut doc, "file.newProjectFromTemplate", json!({ "template": "/Look.kfilm", "name": "From Template 中文" }));
+    assert_eq!(made["items"], 4);
+    let opened = doc.inspect().unwrap()["project"].clone();
+    assert_eq!((opened["name"].clone(), opened["root"]["name"].clone()), (json!("From Template 中文"), json!("From Template 中文")));
+    let names: Vec<Value> = opened["root"]["children"].as_array().unwrap().iter().map(|entry| entry["name"].clone()).collect();
+    assert_eq!(names, [json!("Sequence 01"), json!("Cut"), json!("Bars and Tone"), json!("Color Matte")]);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+}

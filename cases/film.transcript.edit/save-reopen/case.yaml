@@ -1,0 +1,22 @@
+format: 1
+id: film.transcript.edit/save-reopen
+feature: film.transcript.edit
+intent: >-
+  Transcript edits survive saving and reopening: a transcript set on generated bars and tone,
+  speakers renamed, Mark Selected Text, Create Captions from Transcript, Lift and Extract
+  Selected Text, Remove Filler Words, Remove Pauses and Delete Transcript, each checked in the
+  transcript or the sequence and then compared whole after the reopen; Inspect Transcript, Search
+  Transcript and List Speech Models answer the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (transcripts_and_speakers_survive_save_and_reopen, text_based_edits_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: transcripts_and_speakers_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: text_based_edits_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
