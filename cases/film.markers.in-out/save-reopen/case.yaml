@@ -1,0 +1,20 @@
+format: 1
+id: film.markers.in-out/save-reopen
+feature: film.markers.in-out
+intent: >-
+  In and Out marks from a clip or the selection, split edit marks and what the clear commands
+  leave, and range, In-to-Out, chapter and Flash cue markers with their edits and removals survive
+  saving and reopening, compared whole after the reopen.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (clip_marks_and_split_edits_survive_save_and_reopen, range_chapter_and_cue_markers_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: clip_marks_and_split_edits_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: range_chapter_and_cue_markers_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
