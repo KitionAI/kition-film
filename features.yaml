@@ -338,6 +338,7 @@ features:
     paths: [crates/engine/engine/src/clip_ops.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.edit.labels/save-reopen]
     since: "2026-11-17"
   - id: film.edit.select-find
     title: "Select, find, remove unused, consolidate duplicates and edit original"
@@ -358,6 +359,7 @@ features:
     paths: [crates/engine/engine/src/keyboard.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/panels.rs, crates/engine/engine/src/trim.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.timeline.edit/save-reopen]
     since: "2026-11-17"
   - id: film.trim.mode
     title: "Trim mode and edit points"
@@ -368,6 +370,7 @@ features:
     paths: [crates/engine/engine/src/lib.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/shortcuts.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.trim.mode/save-reopen]
     since: "2026-11-17"
   - id: film.sequence.manage
     title: "Sequences: tabs, settings, render, match frame, transitions, gaps, tracks, nesting and through edits"
@@ -400,6 +403,7 @@ features:
     paths: [crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/panels.rs, crates/engine/engine/src/project_tools.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.markers.in-out/save-reopen]
     since: "2026-11-17"
   - id: film.clip.properties
     title: "Clip properties, subclips, speed, frame hold, audio gain, linking, nesting and multicam clips"
@@ -410,6 +414,7 @@ features:
     paths: [crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/project_tools.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.clip.properties/save-reopen]
     since: "2026-11-17"
   - id: film.multicam.edit
     title: "Multi-camera editing"
