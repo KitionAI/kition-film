@@ -1,0 +1,21 @@
+format: 1
+id: film.multicam.edit/save-reopen
+feature: film.multicam.edit
+intent: >-
+  Multi-camera edits survive saving and reopening: Cut to Camera 1 to 9, Select Camera 1 to 9,
+  switching the angle, recording a pass of cuts, Cut to Camera and Edit Cameras, each checked in
+  the saved clips and then compared whole after the reopen; Inspect Multi-Camera and the angle
+  grid answer the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (multicam_camera_keys_survive_save_and_reopen, multicam_switching_recording_and_cameras_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: multicam_camera_keys_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: multicam_switching_recording_and_cameras_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

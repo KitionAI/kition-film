@@ -1,0 +1,23 @@
+format: 1
+id: film.audio.mixing/save-reopen
+feature: film.audio.mixing
+intent: >-
+  Audio mixing survives saving and reopening: submixes, sends, track effects, track keyframes,
+  written automation, automation passes in Latch and Touch with the Audio Clip Mixer, audio types,
+  presets, loudness matching, ducking keyframes and voice-over recordings, each checked in the
+  mixer, the clips or Inspect Audio Mixing and then compared whole after the reopen.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (mixer_submixes_sends_inserts_and_keyframes_survive_save_and_reopen, mixer_automation_passes_survive_save_and_reopen, audio_mixing_types_presets_loudness_and_ducking_survive_save_and_reopen, voice_over_recordings_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: mixer_submixes_sends_inserts_and_keyframes_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: mixer_automation_passes_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: audio_mixing_types_presets_loudness_and_ducking_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: voice_over_recordings_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

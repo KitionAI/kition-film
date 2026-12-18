@@ -1,0 +1,21 @@
+format: 1
+id: film.color.grade/save-reopen
+feature: film.color.grade
+intent: >-
+  Colour grades survive saving and reopening: a colour preset, built-in LUTs as input LUT and
+  creative look, sections switched on and off, Apply Match, and an imported LUT removed from the
+  library, each checked in the Color effect or List LUTs and then compared whole after the reopen;
+  the colour spaces, presets, preset thumbnails, LUTs and scopes answer the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (color_looks_presets_sections_and_matches_survive_save_and_reopen, lut_removals_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: color_looks_presets_sections_and_matches_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: lut_removals_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

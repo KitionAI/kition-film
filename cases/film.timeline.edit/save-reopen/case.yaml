@@ -1,0 +1,21 @@
+format: 1
+id: film.timeline.edit/save-reopen
+feature: film.timeline.edit
+intent: >-
+  Timeline edits survive saving and reopening: placing, moving, rolling, slipping, sliding and
+  rate-stretching clips, the keyboard nudges, slips and slides, and muting, soloing or switching
+  off the targeted tracks, each checked in the sequence and then compared whole after the reopen.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (timeline_clip_edits_survive_save_and_reopen, keyboard_nudges_slips_and_slides_survive_save_and_reopen, targeted_track_switches_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: timeline_clip_edits_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: keyboard_nudges_slips_and_slides_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: targeted_track_switches_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

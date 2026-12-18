@@ -1,0 +1,21 @@
+format: 1
+id: film.trim.mode/save-reopen
+feature: film.trim.mode
+intent: >-
+  Trim mode edits survive saving and reopening: trimming the selected edit point by frames, to the
+  playhead or with a dynamic trim (committed or cancelled), the default transition on it, and the
+  ripple, trim and extend edits at the playhead, each checked in the sequence and then compared
+  whole after the reopen.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (trim_mode_edits_survive_save_and_reopen, playhead_trims_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: trim_mode_edits_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: playhead_trims_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
