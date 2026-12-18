@@ -459,6 +459,7 @@ features:
     paths: [crates/engine/engine/src/graphic_templates.rs, bindings/wasm/src/files.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.graphics.template/save-reopen]
     since: "2026-11-17"
   - id: film.graphics.titles
     title: "Graphics and titles: text, shapes, layers, alignment and fonts"
@@ -469,7 +470,7 @@ features:
     paths: [crates/engine/engine/src/graphics.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/graphic_templates.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-2, regressions/issue-3]
+    cases: [regressions/issue-2, regressions/issue-3, film.graphics.titles/save-reopen]
     since: "2026-11-17"
   - id: film.effects.keyframes
     title: "Effects, keyframes, transitions and masks"
@@ -480,7 +481,7 @@ features:
     paths: [crates/engine/engine/src/masks.rs, bindings/wasm/src/panels.rs, bindings/wasm/src/files.rs, bindings/wasm/src/sound.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-13, regressions/issue-19]
+    cases: [regressions/issue-13, regressions/issue-19, film.effects.keyframes/save-reopen]
     since: "2026-11-17"
   - id: film.color.grade
     title: "Colour grading, LUTs, colour spaces and scopes"
@@ -491,7 +492,7 @@ features:
     paths: [crates/engine/engine/src/color.rs, bindings/wasm/src/files.rs, web/src/commandIcons.ts, bindings/wasm/src/picture.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-12]
+    cases: [regressions/issue-12, film.color.grade/save-reopen]
     since: "2026-11-17"
   - id: film.audio.mixing
     title: "Audio track and clip mixers, the Audio Mixing panel, scrubbing and voice-over"
@@ -502,6 +503,7 @@ features:
     paths: [crates/engine/engine/src/mixer.rs, crates/engine/engine/src/audio_mixing.rs, crates/engine/engine/src/voiceover.rs, crates/engine/engine/src/promo.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.audio.mixing/save-reopen]
     since: "2026-11-17"
   - id: film.project.panel
     title: "Project panel: bins, views, columns, freeform layout, metadata and the media browser"

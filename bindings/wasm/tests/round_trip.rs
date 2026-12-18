@@ -1581,3 +1581,914 @@ fn projects_from_templates_survive_save_and_reopen() {
     assert_round_trip(&mut doc);
     assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
 }
+
+/// Files lent from the workspace, as a host lends them (`kition_kit::host`): written to a folder of
+/// their own for as long as the value lives. One test lends files at a time.
+struct Lent {
+    dir: std::path::PathBuf,
+    _lock: std::sync::MutexGuard<'static, ()>,
+}
+
+impl Drop for Lent {
+    fn drop(&mut self) {
+        kition_kit::host::set_root(None);
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// Lends `files` (a path in the workspace and its bytes) to every document of this process.
+fn lend(files: &[(&str, &[u8])]) -> Lent {
+    static HOST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let lock = HOST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = std::env::temp_dir().join(format!("kition-film-round-trip-{}", std::process::id()));
+    for (path, bytes) in files {
+        let file = dir.join(path.trim_start_matches('/'));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, bytes).unwrap();
+    }
+    kition_kit::host::set_root(Some(dir.clone()));
+    Lent { dir, _lock: lock }
+}
+
+/// A `width` x `height` picture of one colour, as a 24-bit BMP file.
+fn bmp(width: u32, height: u32, rgb: [u8; 3]) -> Vec<u8> {
+    let row = (width * 3).div_ceil(4) * 4;
+    let size = 54 + row * height;
+    let mut out = Vec::new();
+    out.extend_from_slice(b"BM");
+    for value in [size, 0, 54, 40, width, height] {
+        out.extend_from_slice(&value.to_le_bytes());
+    }
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&24u16.to_le_bytes());
+    for value in [0, row * height, 2835, 2835, 0, 0] {
+        out.extend_from_slice(&value.to_le_bytes());
+    }
+    for _ in 0..height {
+        let mut line: Vec<u8> = (0..width).flat_map(|_| [rgb[2], rgb[1], rgb[0]]).collect();
+        line.resize(row as usize, 0);
+        out.extend_from_slice(&line);
+    }
+    out
+}
+
+fn near(a: f64, b: f64) -> bool {
+    (a - b).abs() < 0.51
+}
+
+/// The layers of graphic clip `clip`, as List Graphic Layers answers them.
+fn layers(doc: &mut FilmDocument, clip: &Value) -> Vec<Value> {
+    run(doc, "graphics.list", json!({ "clip": clip }))["layers"].as_array().unwrap().clone()
+}
+
+/// Each layer of `clip`, back to front: its text, or the kind of its shape.
+fn layer_names(doc: &mut FilmDocument, clip: &Value) -> Vec<String> {
+    layers(doc, clip).iter().map(|layer| layer["text"].as_str().or(layer["kind"].as_str()).unwrap().to_owned()).collect()
+}
+
+/// Layer `at` of `clip` in the frame: [left, top, right, bottom] of its corners.
+fn layer_box(doc: &mut FilmDocument, clip: &Value, at: usize) -> [f64; 4] {
+    let layer = &layers(doc, clip)[at];
+    let corners: Vec<(f64, f64)> =
+        layer["quad"].as_array().unwrap().iter().map(|corner| (corner[0].as_f64().unwrap(), corner[1].as_f64().unwrap())).collect();
+    let fold = |pick: fn(&(f64, f64)) -> f64, min: bool| {
+        corners.iter().map(pick).fold(if min { f64::MAX } else { f64::MIN }, |a, b| if min { a.min(b) } else { a.max(b) })
+    };
+    [fold(|c| c.0, true), fold(|c| c.1, true), fold(|c| c.0, false), fold(|c| c.1, false)]
+}
+
+/// The union of boxes.
+fn union(boxes: &[[f64; 4]]) -> [f64; 4] {
+    boxes.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |u, b| [u[0].min(b[0]), u[1].min(b[1]), u[2].max(b[2]), u[3].max(b[3])])
+}
+
+/// The edge or centre of `b` that an alignment named `which` lines up.
+fn edge(b: [f64; 4], which: &str) -> f64 {
+    match which {
+        "left" => b[0],
+        "top" => b[1],
+        "right" => b[2],
+        "bottom" => b[3],
+        "hcenter" => (b[0] + b[2]) / 2.0,
+        "vcenter" => (b[1] + b[3]) / 2.0,
+        _ => panic!("no edge {which}"),
+    }
+}
+
+/// Whether three boxes are spread evenly along `axis` (0 across, 1 down): their centres, or the
+/// gaps between them with `space`.
+fn evenly_spread(mut boxes: Vec<[f64; 4]>, axis: usize, space: bool) -> bool {
+    boxes.sort_by(|a, b| (a[axis] + a[axis + 2]).total_cmp(&(b[axis] + b[axis + 2])));
+    let (first, second) = if space {
+        (boxes[1][axis] - boxes[0][axis + 2], boxes[2][axis] - boxes[1][axis + 2])
+    } else {
+        let centre = |b: &[f64; 4]| (b[axis] + b[axis + 2]) / 2.0;
+        (centre(&boxes[1]) - centre(&boxes[0]), centre(&boxes[2]) - centre(&boxes[1]))
+    };
+    near(first, second)
+}
+
+/// Parameter `param` of layer `at` of `clip`, as the inspected sequence shows it.
+fn layer_param(doc: &mut FilmDocument, clip: &Value, at: usize, param: &str) -> Value {
+    let effect = layers(doc, clip)[at]["effectIndex"].as_u64().unwrap() as usize;
+    find_clip(doc, clip)["effects"][effect]["params"][param]["value"].clone()
+}
+
+#[test]
+fn graphic_shapes_and_layer_order_survive_save_and_reopen() {
+    let mut doc = project();
+    // A rectangle makes a new graphic clip; the other shapes and a vertical text go into it.
+    let clip = run(
+        &mut doc,
+        "graphics.newRectangle",
+        json!({ "frame": { "x": 2, "y": 2, "width": 8, "height": 4 }, "time": 0, "duration": 4 * SECOND }),
+    )["clip"]
+        .clone();
+    run(&mut doc, "graphics.newEllipse", json!({ "clip": clip, "frame": { "x": 12, "y": 2, "width": 6, "height": 6 } }));
+    run(&mut doc, "graphics.newPolygon", json!({ "clip": clip, "frame": { "x": 20, "y": 2, "width": 8, "height": 8 }, "sides": 5 }));
+    run(&mut doc, "graphics.newShape", json!({ "clip": clip, "shape": "path", "points": [[0, 0], [8, 0], [4, 6]], "position": [30, 4] }));
+    run(&mut doc, "graphics.newVerticalText", json!({ "clip": clip, "text": "竖排", "position": [50, 2], "fontSize": 8 }));
+    assert_eq!(layer_names(&mut doc, &clip), ["Rectangle", "Ellipse", "Polygon", "Path", "竖排"]);
+    assert_eq!(layer_param(&mut doc, &clip, 2, "sides").as_f64(), Some(5.0));
+    assert_eq!(layer_param(&mut doc, &clip, 3, "points").as_array().map(Vec::len), Some(3));
+    assert_eq!(layer_param(&mut doc, &clip, 4, "vertical"), true);
+    assert_eq!(layers(&mut doc, &clip)[4]["textKind"], "point");
+    assert!(near(layer_box(&mut doc, &clip, 0)[2] - layer_box(&mut doc, &clip, 0)[0], 8.0));
+
+    // Text Layer Type: a text layer made paragraph text.
+    let text = run(&mut doc, "graphics.newText", json!({ "clip": clip, "text": "Para 中文", "position": [4, 30], "fontSize": 6 }))["layer"].clone();
+    assert_eq!(text, 5);
+    assert_eq!(run(&mut doc, "graphics.setTextType", json!({ "clip": clip, "layer": 5, "textKind": "paragraph" }))["changed"], true);
+    assert_eq!(layers(&mut doc, &clip)[5]["textKind"], "paragraph");
+
+    // Arrange: to the back, to the front, back again, forward and backward by one; then delete.
+    let order = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+    for (command, layer, expected) in [
+        ("graphics.arrangeLayer", 5, ["Para 中文", "Rectangle", "Ellipse", "Polygon", "Path", "竖排"]),
+        ("graphics.bringToFront", 0, ["Rectangle", "Ellipse", "Polygon", "Path", "竖排", "Para 中文"]),
+        ("graphics.sendToBack", 4, ["竖排", "Rectangle", "Ellipse", "Polygon", "Path", "Para 中文"]),
+        ("graphics.bringForward", 0, ["Rectangle", "竖排", "Ellipse", "Polygon", "Path", "Para 中文"]),
+        ("graphics.sendBackward", 3, ["Rectangle", "竖排", "Polygon", "Ellipse", "Path", "Para 中文"]),
+    ] {
+        let mut params = json!({ "clip": clip, "layer": layer });
+        if command == "graphics.arrangeLayer" {
+            params["to"] = json!("back");
+        }
+        run(&mut doc, command, params);
+        assert_eq!(layer_names(&mut doc, &clip), order(&expected[..]), "{command}");
+    }
+    run(&mut doc, "graphics.deleteLayer", json!({ "clip": clip, "layer": 4 }));
+    assert_eq!(layer_names(&mut doc, &clip), ["Rectangle", "竖排", "Polygon", "Ellipse", "Para 中文"]);
+    assert_eq!(layers(&mut doc, &clip)[4]["textKind"], "paragraph");
+
+    playhead(&mut doc, 0);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+}
+
+#[test]
+fn graphic_alignment_and_distribution_survive_save_and_reopen() {
+    let (w, h) = (f64::from(W), f64::from(H));
+    let rectangles = |doc: &mut FilmDocument, frames: [[i64; 4]; 3]| {
+        let [x, y, width, height] = frames[0];
+        let clip = run(
+            doc,
+            "graphics.newRectangle",
+            json!({ "frame": { "x": x, "y": y, "width": width, "height": height }, "time": 0, "duration": 4 * SECOND }),
+        )["clip"]
+            .clone();
+        for [x, y, width, height] in &frames[1..] {
+            run(doc, "graphics.newRectangle", json!({ "clip": clip, "frame": { "x": x, "y": y, "width": width, "height": height } }));
+        }
+        clip
+    };
+
+    // Align Layers, then Align to Frame on one layer, to Group and to Selection on two.
+    let mut doc = project();
+    let clip = rectangles(&mut doc, [[2, 2, 8, 4], [20, 10, 6, 6], [40, 20, 10, 8]]);
+    run(&mut doc, "graphics.align", json!({ "clip": clip, "layers": [0], "horizontal": "right", "vertical": "bottom" }));
+    let aligned = layer_box(&mut doc, &clip, 0);
+    assert!(near(aligned[2], w) && near(aligned[3], h), "{aligned:?}");
+    for (which, target) in [("left", 0.0), ("top", 0.0), ("right", w), ("bottom", h), ("hcenter", w / 2.0), ("vcenter", h / 2.0)] {
+        run(&mut doc, &format!("graphics.alignFrame.{which}"), json!({ "clip": clip, "layers": [1] }));
+        let b = layer_box(&mut doc, &clip, 1);
+        assert!(near(edge(b, which), target), "Align to Frame {which}: {b:?}");
+    }
+    run(&mut doc, "graphics.selectLayer", json!({ "clip": clip, "layers": [0, 2] }));
+    for (which, target) in [("left", 0.0), ("top", 0.0), ("right", w), ("bottom", h), ("hcenter", w / 2.0), ("vcenter", h / 2.0)] {
+        let apart = |doc: &mut FilmDocument| {
+            let (a, b) = (layer_box(doc, &clip, 0), layer_box(doc, &clip, 2));
+            (b[0] - a[0], b[1] - a[1])
+        };
+        let before = apart(&mut doc);
+        run(&mut doc, &format!("graphics.alignGroup.{which}"), json!({ "clip": clip, "layers": [0, 2] }));
+        let group = union(&[layer_box(&mut doc, &clip, 0), layer_box(&mut doc, &clip, 2)]);
+        assert!(near(edge(group, which), target), "Align to Group {which}: {group:?}");
+        let after = apart(&mut doc);
+        assert!(near(after.0, before.0) && near(after.1, before.1), "Align to Group {which} keeps the layers apart as they were");
+    }
+    run(&mut doc, "graphics.selectLayer", json!({ "clip": clip, "layers": [0, 1] }));
+    for which in ["left", "top", "right", "bottom", "hcenter", "vcenter"] {
+        run(&mut doc, &format!("graphics.alignSelection.{which}"), json!({ "clip": clip, "layers": [0, 1] }));
+        let (a, b) = (layer_box(&mut doc, &clip, 0), layer_box(&mut doc, &clip, 1));
+        assert!(near(edge(a, which), edge(b, which)), "Align to Selection {which}: {a:?} {b:?}");
+    }
+    playhead(&mut doc, 0);
+    assert_round_trip(&mut doc);
+
+    // Distribute: centres and gaps across, then down.
+    let mut doc = project();
+    let clip = rectangles(&mut doc, [[2, 2, 4, 4], [10, 20, 8, 6], [50, 8, 6, 10]]);
+    run(&mut doc, "graphics.selectLayer", json!({ "clip": clip, "layers": [0, 1, 2] }));
+    for (command, axis, space) in [
+        ("graphics.distributeHorizontally", 0, false),
+        ("graphics.distributeSpaceHorizontally", 0, true),
+        ("graphics.distribute", 1, false),
+        ("graphics.distributeSpaceVertically", 1, true),
+        ("graphics.distributeVertically", 1, false),
+    ] {
+        let mut params = json!({ "clip": clip, "layers": [0, 1, 2] });
+        if command == "graphics.distribute" {
+            params["axis"] = json!("vertical");
+            params["space"] = json!(false);
+        }
+        let before: Vec<[f64; 4]> = (0..3).map(|at| layer_box(&mut doc, &clip, at)).collect();
+        run(&mut doc, command, params);
+        let after: Vec<[f64; 4]> = (0..3).map(|at| layer_box(&mut doc, &clip, at)).collect();
+        assert!(after != before, "{command} moves a layer");
+        assert!(evenly_spread(after.clone(), axis, space), "{command}: {after:?}");
+    }
+    playhead(&mut doc, 0);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+}
+
+#[test]
+fn graphic_text_styles_and_keys_survive_save_and_reopen() {
+    let mut doc = project();
+    let clip = run(
+        &mut doc,
+        "graphics.newText",
+        json!({ "text": "Kition 中文 title", "time": 0, "duration": 4 * SECOND, "track": 1, "fontSize": 10, "position": [4, 20] }),
+    )["clip"]
+        .clone();
+    run(&mut doc, "graphics.newRectangle", json!({ "clip": clip, "frame": { "x": 40, "y": 4, "width": 8, "height": 6 } }));
+
+    // Font size, leading and text alignment keys on the selected text layer.
+    run(&mut doc, "graphics.selectLayer", json!({ "clip": clip, "layers": [0] }));
+    for (command, size) in
+        [("graphics.fontSizeUp", 11.0), ("graphics.fontSizeUp5", 16.0), ("graphics.fontSizeDown", 15.0), ("graphics.fontSizeDown5", 10.0)]
+    {
+        run(&mut doc, command, json!({}));
+        assert_eq!(layer_param(&mut doc, &clip, 0, "fontSize").as_f64(), Some(size), "{command}");
+    }
+    run(&mut doc, "graphics.fontSizeUp5", json!({}));
+    for (command, leading) in
+        [("graphics.leadingUp5", 5.0), ("graphics.leadingDown", 4.0), ("graphics.leadingDown5", -1.0), ("graphics.leadingUp", 0.0)]
+    {
+        run(&mut doc, command, json!({}));
+        assert_eq!(layer_param(&mut doc, &clip, 0, "leading").as_f64(), Some(leading), "{command}");
+    }
+    run(&mut doc, "graphics.leadingUp", json!({}));
+    for (command, align) in [("graphics.alignTextRight", "right"), ("graphics.alignTextLeft", "left"), ("graphics.alignTextCenter", "center")] {
+        run(&mut doc, command, json!({}));
+        assert_eq!(layer_param(&mut doc, &clip, 0, "align"), align, "{command}");
+    }
+    assert_eq!(layer_param(&mut doc, &clip, 0, "fontSize").as_f64(), Some(15.0));
+    assert_eq!(layer_param(&mut doc, &clip, 0, "leading").as_f64(), Some(1.0));
+
+    // Character styles on the first word, then cleared from its last three characters.
+    run(
+        &mut doc,
+        "graphics.setCharStyle",
+        json!({ "clip": clip, "layer": 0, "start": 0, "end": 6, "style": { "fauxBold": true, "fill": { "rgb": "#FF0000" }, "fontSize": 14, "underline": true } }),
+    );
+    let styles = layers(&mut doc, &clip)[0]["styles"].clone();
+    assert_eq!((styles[0]["start"].clone(), styles[0]["end"].clone(), styles[0]["fauxBold"].clone()), (json!(0), json!(6), json!(true)), "{styles}");
+    run(&mut doc, "graphics.setCharStyle", json!({ "clip": clip, "layer": 0, "start": 3, "end": 6, "clear": true }));
+    let styles = layers(&mut doc, &clip)[0]["styles"].clone();
+    assert_eq!((styles.as_array().unwrap().len(), styles[0]["end"].clone()), (1, json!(3)), "{styles}");
+
+    // Nudges move the selected rectangle by one or five pixels.
+    run(&mut doc, "graphics.selectLayer", json!({ "clip": clip, "layers": [1] }));
+    let position = |doc: &mut FilmDocument| {
+        let at = &layers(doc, &clip)[1]["position"];
+        (at[0].as_f64().unwrap(), at[1].as_f64().unwrap())
+    };
+    let mut expected = position(&mut doc);
+    for (command, dx, dy) in [
+        ("graphics.nudgeLeft", -1.0, 0.0),
+        ("graphics.nudgeRight5", 5.0, 0.0),
+        ("graphics.nudgeUp", 0.0, -1.0),
+        ("graphics.nudgeDown5", 0.0, 5.0),
+        ("graphics.nudgeRight", 1.0, 0.0),
+        ("graphics.nudgeUp5", 0.0, -5.0),
+        ("graphics.nudgeDown", 0.0, 1.0),
+        ("graphics.nudgeLeft5", -5.0, 0.0),
+    ] {
+        run(&mut doc, command, json!({}));
+        expected = (expected.0 + dx, expected.1 + dy);
+        assert_eq!(position(&mut doc), expected, "{command}");
+    }
+    run(&mut doc, "graphics.nudgeDown5", json!({}));
+
+    // Reset All Parameters on the rectangle after scaling it; Reset Duration to three seconds.
+    run(&mut doc, "graphics.set", json!({ "clip": clip, "layer": 1, "props": { "scale": 0.5, "rotation": 10 } }));
+    assert_eq!(layers(&mut doc, &clip)[1]["scale"].as_f64(), Some(0.5));
+    assert_eq!(run(&mut doc, "graphics.resetAllParameters", json!({ "clip": clip, "layers": [1] }))["reset"], 1);
+    assert_eq!(layers(&mut doc, &clip)[1]["scale"].as_f64(), Some(1.0));
+    assert_eq!(layer_param(&mut doc, &clip, 1, "rotation").as_f64(), Some(0.0));
+    run(&mut doc, "graphics.resetDuration", json!({ "clip": clip, "duration": 3 * SECOND }));
+    assert_eq!(find_clip(&doc, &clip)["duration"], 3 * SECOND);
+
+    // Reads: List Fonts (without scanning the machine's fonts) and List Fonts Used.
+    let fonts = |doc: &mut FilmDocument| run(doc, "font.list", json!({ "system": false }));
+    let used = |doc: &mut FilmDocument| run(doc, "graphics.fonts.used", json!({}));
+    assert!(fonts(&mut doc).as_array().is_some_and(|fonts| !fonts.is_empty()));
+    assert!(used(&mut doc).as_array().is_some_and(|used| !used.is_empty()));
+    playhead(&mut doc, 0);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "List Fonts", fonts);
+    assert_read_round_trip(&mut doc, "List Fonts Used", used);
+}
+
+#[test]
+fn graphic_rolls_responsive_design_and_upgrades_survive_save_and_reopen() {
+    let (s, f) = (SECOND, FRAME);
+    let mut doc = project();
+    let clip = run(
+        &mut doc,
+        "graphics.newText",
+        json!({ "text": "Credits 中文", "time": 0, "duration": 4 * s, "track": 1, "fontSize": 8, "position": [4, 10] }),
+    )["clip"]
+        .clone();
+    run(&mut doc, "graphics.newRectangle", json!({ "clip": clip, "frame": { "x": 40, "y": 20, "width": 8, "height": 6 } }));
+
+    // Roll/Crawl Options, Responsive Design - Time and - Position.
+    let roll = run(
+        &mut doc,
+        "graphics.setRoll",
+        json!({ "clip": clip, "mode": "crawlLeft", "startOffScreen": true, "endOffScreen": false, "preroll": 6 * f, "easeIn": 3 * f, "easeOut": 3 * f, "postroll": 6 * f }),
+    )["roll"]
+        .clone();
+    assert!(roll.is_object(), "{roll}");
+    let timed = run(&mut doc, "graphics.setResponsiveTime", json!({ "clip": clip, "intro": s, "outro": s }));
+    assert_eq!(timed["designDuration"], 4 * s);
+    let pinned = run(&mut doc, "graphics.pin", json!({ "clip": clip, "layer": 1, "to": 0, "edges": ["left", "top"] }))["pin"].clone();
+    let listed = run(&mut doc, "graphics.list", json!({ "clip": clip }));
+    assert_eq!(listed["graphic"]["roll"], roll);
+    assert_eq!((listed["graphic"]["intro"].clone(), listed["graphic"]["outro"].clone()), (json!(s), json!(s)));
+    assert!(pinned.is_object(), "{pinned}");
+    assert_eq!(listed["layers"][1]["pin"], pinned);
+
+    // Upgrade to Source Graphic: the clip's item becomes a source graphic.
+    let item = run(&mut doc, "graphics.upgradeToSourceGraphic", json!({ "clip": clip }))["item"].clone();
+    assert_eq!(
+        (find_clip(&doc, &clip)["item"].clone(), run(&mut doc, "graphics.list", json!({ "clip": clip }))["sourceGraphic"].clone()),
+        (item.clone(), item)
+    );
+
+    // Upgrade Caption to Graphic: the caption becomes a text layer, its italics a style run.
+    run(&mut doc, "caption.add", json!({ "text": "Hello <i>there</i>", "time": 2 * s, "duration": s }));
+    playhead(&mut doc, 2 * s + 6 * f);
+    let upgraded = run(&mut doc, "graphics.upgradeCaption", json!({}));
+    assert_eq!(upgraded["upgraded"], 1);
+    let caption = upgraded["clips"][0].clone();
+    let layer = layers(&mut doc, &caption)[0].clone();
+    assert_eq!((layer["text"].clone(), layer["styles"][0]["fauxItalic"].clone()), (json!("Hello there"), json!(true)), "{layer}");
+    assert_eq!((find_clip(&doc, &caption)["start"].clone(), find_clip(&doc, &caption)["duration"].clone()), (json!(2 * s), json!(s)));
+    assert!(!caption_tracks(&mut doc).to_string().contains("there"), "the caption is gone");
+
+    playhead(&mut doc, 0);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+
+    // Graphics > From File: a picture lent from the workspace, placed above the bars.
+    let picture = bmp(4, 2, [0x33, 0x99, 0xFF]);
+    let _lent = lend(&[("dot.bmp", picture.as_slice())]);
+    let mut doc = project();
+    let placed = run(&mut doc, "graphics.newFromFile", json!({ "path": "dot.bmp", "time": s }));
+    let clip = find_clip(&doc, &placed["clip"]);
+    assert_eq!((clip["item"].clone(), clip["start"].clone()), (placed["item"].clone(), json!(s)));
+    assert_eq!(clips(&doc, "video", 1)[0]["clip"], placed["clip"], "the picture is placed above the bars");
+    playhead(&mut doc, 0);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+}
+
+/// The control `id` of the template clip `clip`, with its value, as List Template Properties
+/// answers it.
+fn template_control(doc: &mut FilmDocument, clip: &Value, id: &str) -> Value {
+    run(doc, "graphics.template.controls", json!({ "clip": clip }))["controls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|control| control["id"] == id)
+        .cloned()
+        .unwrap_or_else(|| panic!("no control {id}"))
+}
+
+#[test]
+fn graphics_templates_survive_save_and_reopen() {
+    let mut doc = project();
+    let list = |doc: &mut FilmDocument| run(doc, "graphics.template.list", json!({}));
+    let listed = list(&mut doc);
+    assert!(listed.as_array().unwrap().iter().any(|template| template["id"] == "builtin:lower-third-rule"), "{listed}");
+
+    // Apply a built-in template with values; set its properties one at a time and together.
+    let rule = run(
+        &mut doc,
+        "graphics.template.apply",
+        json!({ "template": "builtin:lower-third-rule", "values": { "name": "Ann 中文", "role": "Host" }, "time": 0, "track": 1 }),
+    )["clip"]
+        .clone();
+    assert_eq!(template_control(&mut doc, &rule, "name")["value"], "Ann 中文");
+    assert_eq!(template_control(&mut doc, &rule, "role")["value"], "Host");
+    assert_eq!(run(&mut doc, "graphics.template.set", json!({ "clip": rule, "control": "role", "value": "Guest" }))["set"], 1);
+    run(&mut doc, "graphics.template.set", json!({ "clip": rule, "values": { "nameSize": 60 } }));
+    assert_eq!(template_control(&mut doc, &rule, "role")["value"], "Guest");
+    assert_eq!(template_control(&mut doc, &rule, "nameSize")["value"].as_f64(), Some(60.0));
+    assert!(run(&mut doc, "graphics.list", json!({ "clip": rule })).to_string().contains("Ann 中文"));
+
+    // Export As Motion Graphics Template into the document's own files, then apply that file.
+    let exported = run(&mut doc, "graphics.template.export", json!({ "clip": rule, "name": "Rule copy", "path": "/Rule.fcgt" }));
+    assert_eq!(exported["path"], "/Rule.fcgt");
+    let copy = run(&mut doc, "graphics.template.apply", json!({ "template": "/Rule.fcgt", "time": 0 }))["clip"].clone();
+    assert!(run(&mut doc, "graphics.list", json!({ "clip": copy })).to_string().contains("Ann 中文"));
+    let first = exported["controls"][0]["id"].as_str().unwrap().to_owned();
+    run(&mut doc, "graphics.template.set", json!({ "clip": copy, "control": first, "value": "From file" }));
+    assert_eq!(template_control(&mut doc, &copy, &first)["value"], "From file");
+
+    // Reads: the template list, a clip's properties and a thumbnail answer the same.
+    let controls = |doc: &mut FilmDocument| run(doc, "graphics.template.controls", json!({ "clip": rule }));
+    let thumbnail = |doc: &mut FilmDocument| run(doc, "graphics.template.thumbnail", json!({ "template": "builtin:title-boxed", "width": 32 }));
+    assert!(thumbnail(&mut doc)["pngBase64"].as_str().is_some_and(|png| !png.is_empty()));
+    playhead(&mut doc, 0);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "List Graphics Templates", list);
+    assert_read_round_trip(&mut doc, "List Template Properties", controls);
+    assert_read_round_trip(&mut doc, "a template thumbnail", thumbnail);
+}
+
+/// The effect `effect` of clip `clip`, as the inspected sequence shows it.
+fn effect_of(doc: &FilmDocument, clip: &Value, effect: &str) -> Value {
+    find_clip(doc, clip)["effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["effect"] == effect)
+        .cloned()
+        .unwrap_or_else(|| panic!("no {effect} on clip {clip}"))
+}
+
+/// The effects of clip `clip`, in order.
+fn effect_names(doc: &FilmDocument, clip: &Value) -> Vec<Value> {
+    find_clip(doc, clip)["effects"].as_array().unwrap().iter().map(|e| e["effect"].clone()).collect()
+}
+
+/// Media time, value and interpolation of each keyframe of `param` of effect `effect`.
+fn keyframes(doc: &FilmDocument, clip: &Value, effect: &str, param: &str) -> Vec<(Value, Value, Value)> {
+    effect_of(doc, clip, effect)["params"][param]["keyframes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|k| (k["mediaTime"].clone(), k["value"].clone(), k["interpolation"].clone()))
+        .collect()
+}
+
+#[test]
+fn effect_order_switches_and_keyframes_survive_save_and_reopen() {
+    let (s, f) = (SECOND, FRAME);
+    let mut doc = project();
+    let clip = clips(&doc, "video", 0)[0]["clip"].clone();
+
+    // Effects: applied, moved, switched off, reset and removed.
+    run(&mut doc, "effect.apply", json!({ "clips": [clip], "effect": "gaussianBlur" }));
+    run(&mut doc, "effect.apply", json!({ "clips": [clip], "effect": "color" }));
+    let names = effect_names(&doc, &clip);
+    assert_eq!(names[..2], [json!("gaussianBlur"), json!("color")]);
+    assert_eq!(run(&mut doc, "effect.move", json!({ "clip": clip, "index": 1, "to": 0 }))["index"], 0);
+    assert_eq!(effect_names(&doc, &clip)[..2], [json!("color"), json!("gaussianBlur")]);
+    run(&mut doc, "effect.toggleEnabled", json!({ "clip": clip, "index": 1 }));
+    assert_eq!(effect_of(&doc, &clip, "gaussianBlur")["enabled"], false);
+    run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "color", "param": "saturation", "value": 40.0 }));
+    assert_eq!(effect_of(&doc, &clip, "color")["params"]["saturation"]["value"], 40.0);
+    run(&mut doc, "effect.reset", json!({ "clip": clip, "index": 0 }));
+    assert_eq!(effect_of(&doc, &clip, "color")["params"]["saturation"]["value"], 100.0);
+    run(&mut doc, "effect.apply", json!({ "clips": [clip], "effect": "tint" }));
+    let tint = effect_names(&doc, &clip).iter().position(|name| name == "tint").unwrap();
+    run(&mut doc, "effect.remove", json!({ "clip": clip, "index": tint }));
+    assert_eq!(
+        effect_names(&doc, &clip),
+        names
+            .iter()
+            .map(|name| if name == "gaussianBlur" {
+                json!("color")
+            } else if name == "color" {
+                json!("gaussianBlur")
+            } else {
+                name.clone()
+            })
+            .collect::<Vec<_>>()
+    );
+
+    // Keyframes on Motion's scale: moved, deleted, given Hold, and edited with influences.
+    run(&mut doc, "effect.addKeyframe", json!({ "clip": clip, "effect": "motion", "param": "scale", "time": 0 }));
+    for (time, value) in [(s, 1.5), (2 * s, 0.8), (3 * s, 1.2)] {
+        run(&mut doc, "effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "time": time, "value": value }));
+    }
+    assert_eq!(keyframes(&doc, &clip, "motion", "scale").len(), 4);
+    let key = |media: i64| json!({ "clip": clip, "effect": "motion", "param": "scale", "mediaTime": media });
+    let with = |mut params: Value, more: Value| {
+        for (k, v) in more.as_object().unwrap() {
+            params[k] = v.clone();
+        }
+        params
+    };
+    run(&mut doc, "effect.moveKeyframe", with(key(s), json!({ "to": s + 6 * f, "value": 1.4 })));
+    run(&mut doc, "effect.deleteKeyframe", key(3 * s));
+    run(&mut doc, "effect.setInterpolation", with(key(2 * s), json!({ "interpolation": "hold" })));
+    run(&mut doc, "effect.setKeyframe", with(key(0), json!({ "value": 1.1, "inInfluence": 0.5, "outInfluence": 0.75 })));
+    let keys = keyframes(&doc, &clip, "motion", "scale");
+    let shown: Vec<(Value, Value)> = keys.iter().map(|(time, value, _)| (time.clone(), value.clone())).collect();
+    assert_eq!(shown, [(json!(0), json!(1.1)), (json!(s + 6 * f), json!(1.4)), (json!(2 * s), json!(0.8))]);
+    assert_eq!(keys[2].2, "hold");
+    let motion = stored_clip(&doc, &clip)["effects"].as_array().unwrap().iter().find(|e| e["effect"] == "motion").cloned().unwrap();
+    let first = motion["params"]["scale"]["keyframes"][0].to_string();
+    assert!(first.contains("0.75") && first.contains("0.5"), "the influences are saved: {first}");
+
+    // Toggle Animation starts opacity's keyframes at 1 s.
+    run(&mut doc, "effect.toggleAnimation", json!({ "clip": clip, "effect": "opacity", "param": "opacity", "time": s }));
+    assert_eq!(keyframes(&doc, &clip, "opacity", "opacity").iter().map(|k| k.0.clone()).collect::<Vec<_>>(), [json!(s)]);
+
+    // A read: List Effects answers the same.
+    let list = |doc: &mut FilmDocument| run(doc, "effect.list", json!({ "effect": "Gaussian Blur", "detail": true }));
+    assert!(list(&mut doc).to_string().contains("Gaussian Blur"));
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "List Effects", list);
+}
+
+/// The masks of clip `clip` at `time` as List Masks answers them, without the mask selection (the
+/// session's).
+fn mask_list(doc: &mut FilmDocument, clip: &Value, time: i64) -> Vec<Value> {
+    run(doc, "mask.list", json!({ "clip": clip, "time": time }))["masks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|mask| {
+            let mut mask = mask.clone();
+            mask.as_object_mut().unwrap().remove("selected");
+            mask
+        })
+        .collect()
+}
+
+/// The points of the vertices of mask `at` of clip `clip` at 0.
+fn vertices(doc: &mut FilmDocument, clip: &Value, at: usize) -> Vec<(f64, f64)> {
+    mask_list(doc, clip, 0)[at]["path"]["vertices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|vertex| (vertex["p"][0].as_f64().unwrap(), vertex["p"][1].as_f64().unwrap()))
+        .collect()
+}
+
+#[test]
+fn masks_survive_save_and_reopen() {
+    let mut doc = project();
+    let clip = clips(&doc, "video", 0)[0]["clip"].clone();
+    playhead(&mut doc, 0);
+    run(&mut doc, "mask.add", json!({ "clip": clip, "shape": "rectangle", "center": [32, 18], "size": [20, 10] }));
+    run(&mut doc, "mask.add", json!({ "clip": clip, "shape": "ellipse", "center": [16, 10], "size": [10, 10] }));
+    assert_eq!(effect_of(&doc, &clip, "opacity")["masks"], 2);
+
+    // Change Mask: name, inversion, mode, feather, opacity, expansion and tracking method.
+    run(
+        &mut doc,
+        "mask.set",
+        json!({ "clip": clip, "mask": 0, "name": "Window 中文", "inverted": true, "mode": "subtract", "feather": 2.0, "opacity": 0.8, "expansion": 1.0, "trackMethod": "positionScaleRotation" }),
+    );
+    let set = &mask_list(&mut doc, &clip, 0)[0];
+    assert_eq!(
+        [&set["name"], &set["inverted"], &set["feather"], &set["opacity"], &set["expansion"]],
+        [&json!("Window 中文"), &json!(true), &json!(2.0), &json!(0.8), &json!(1.0)],
+        "{set}"
+    );
+    assert_eq!((set["mode"].clone(), set["trackMethod"].clone()), (json!("Subtract"), json!("Position, Scale & Rotation")));
+
+    // Vertices: one moved, one added, one deleted, one made smooth; then the whole mask moved.
+    let start = vertices(&mut doc, &clip, 0);
+    assert_eq!(start.len(), 4);
+    run(&mut doc, "mask.moveVertex", json!({ "clip": clip, "mask": 0, "vertex": 1, "to": [44, 12] }));
+    let moved = vertices(&mut doc, &clip, 0);
+    assert!(near(moved[1].0, 44.0) && near(moved[1].1, 12.0), "{moved:?}");
+    run(&mut doc, "mask.addVertex", json!({ "clip": clip, "mask": 0, "after": 1, "at": [46, 18] }));
+    let added = vertices(&mut doc, &clip, 0);
+    assert_eq!(added.len(), 5);
+    assert!(near(added[2].0, 46.0) && near(added[2].1, 18.0), "{added:?}");
+    run(&mut doc, "mask.removeVertex", json!({ "clip": clip, "mask": 0, "vertex": 0 }));
+    let removed = vertices(&mut doc, &clip, 0);
+    assert_eq!(removed, added[1..]);
+    run(&mut doc, "mask.toggleVertexSmooth", json!({ "clip": clip, "mask": 0, "vertex": 1 }));
+    let smooth = &mask_list(&mut doc, &clip, 0)[0]["path"]["vertices"][1];
+    assert!(smooth["tOut"] != json!([0.0, 0.0]), "the vertex has tangents: {smooth}");
+    run(&mut doc, "mask.translate", json!({ "clip": clip, "mask": 0, "delta": [2, 1] }));
+    let translated = vertices(&mut doc, &clip, 0);
+    for (before, after) in removed.iter().zip(&translated) {
+        assert!(near(after.0, before.0 + 2.0) && near(after.1, before.1 + 1.0), "{removed:?} {translated:?}");
+    }
+
+    // Delete Mask: the ellipse.
+    run(&mut doc, "mask.remove", json!({ "clip": clip, "mask": 1 }));
+    assert_eq!(effect_of(&doc, &clip, "opacity")["masks"], 1);
+
+    // Track Selected Mask over six frames forward from 0: the path gets keyframes.
+    let tracked = run(&mut doc, "mask.track", json!({ "clip": clip, "mask": 0, "direction": "forward", "frames": 6, "wait": true }));
+    assert!(tracked["frames"].is_number(), "{tracked}");
+    assert!(!mask_list(&mut doc, &clip, 0)[0]["pathKeyframes"].as_array().unwrap().is_empty(), "{tracked}");
+
+    // A read: List Masks answers the same.
+    let list = |doc: &mut FilmDocument| Value::Array(mask_list(doc, &clip, FRAME * 3));
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "List Masks", list);
+}
+
+#[test]
+fn color_looks_presets_sections_and_matches_survive_save_and_reopen() {
+    let s = SECOND;
+    let mut doc = project();
+    let bars = clips(&doc, "video", 0)[0]["clip"].clone();
+    let matte = new_matte(&mut doc, "#CC6633");
+    run(&mut doc, "timeline.place", json!({ "item": matte, "track": "V1", "time": 4 * s }));
+    let shot = clips(&doc, "video", 0)[1]["clip"].clone();
+
+    // Apply Color Preset, Input LUT and Creative Look from the built-in LUTs, and sections.
+    assert_eq!(run(&mut doc, "color.applyPreset", json!({ "clips": [bars], "name": "Neutral Mono" }))["clips"], 1);
+    let color = |doc: &FilmDocument, clip: &Value, param: &str| effect_of(doc, clip, "color")["params"][param]["value"].clone();
+    assert_eq!(color(&doc, &bars, "saturation"), 0.0);
+    let input = "builtin:slog3-sgamut3cine-to-rec709";
+    assert_eq!(run(&mut doc, "color.setInputLut", json!({ "clip": bars, "lut": input }))["lut"], input);
+    run(&mut doc, "color.setLook", json!({ "clip": bars, "lut": "builtin:look-teal-orange" }));
+    assert_eq!((color(&doc, &bars, "inputLut"), color(&doc, &bars, "lookLut")), (json!(input), json!("builtin:look-teal-orange")));
+    run(&mut doc, "color.setSection", json!({ "clip": bars, "section": "vignette", "on": true }));
+    run(&mut doc, "color.setSection", json!({ "clip": bars, "section": "basic", "on": false }));
+    assert_eq!((color(&doc, &bars, "vignetteOn"), color(&doc, &bars, "basicOn")), (json!(true), json!(false)));
+    assert_eq!(effect_names(&doc, &bars).iter().filter(|name| *name == "color").count(), 1, "one Color effect");
+
+    // Apply Match: the matte's shot matched to the bars at 1 s.
+    playhead(&mut doc, 5 * s);
+    let matched = run(&mut doc, "color.applyMatch", json!({ "clip": shot, "referenceTime": s, "faceDetection": false }));
+    assert!(matched["distanceAfter"].as_f64().unwrap() <= matched["distanceBefore"].as_f64().unwrap(), "{matched}");
+    assert_eq!(color(&doc, &shot, "wheelsOn"), true);
+
+    // Reads: colour spaces, presets, preset thumbnails, LUTs and the scopes answer the same.
+    let spaces = |doc: &mut FilmDocument| run(doc, "color.spaces", json!({}));
+    let presets = |doc: &mut FilmDocument| run(doc, "color.presets", json!({}));
+    let thumbnails = |doc: &mut FilmDocument| {
+        playhead(doc, s);
+        run(doc, "color.presetThumbnails", json!({ "folder": "Monochrome", "width": 32 }))
+    };
+    let luts = |doc: &mut FilmDocument| run(doc, "lut.list", json!({}));
+    let scopes = |doc: &mut FilmDocument| run(doc, "scope.read", json!({ "time": s, "scopes": ["waveform", "histogram", "vectorscopeYuv"] }));
+    assert!(spaces(&mut doc)["colorSpaces"].as_array().is_some_and(|spaces| !spaces.is_empty()));
+    assert!(presets(&mut doc)["presets"].to_string().contains("Neutral Mono"));
+    assert!(luts(&mut doc)["builtin"].to_string().contains(input));
+    assert!(scopes(&mut doc)["histogram"].is_object() || scopes(&mut doc)["histogram"].is_array());
+    assert!(thumbnails(&mut doc)["presets"].is_array());
+    playhead(&mut doc, 0);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "List Colour Spaces", spaces);
+    assert_read_round_trip(&mut doc, "List Color Presets", presets);
+    assert_read_round_trip(&mut doc, "Color Preset Thumbnails", thumbnails);
+    assert_read_round_trip(&mut doc, "List LUTs", luts);
+    assert_read_round_trip(&mut doc, "the scopes", scopes);
+}
+
+/// A 2 x 2 x 2 `.cube` LUT that scales red, green and blue by `gains`.
+fn cube(title: &str, gains: [f64; 3]) -> Vec<u8> {
+    let mut text = format!("TITLE \"{title}\"\nLUT_3D_SIZE 2\n");
+    for b in [0.0, 1.0] {
+        for g in [0.0, 1.0] {
+            for r in [0.0, 1.0] {
+                text.push_str(&format!("{} {} {}\n", r * gains[0], g * gains[1], b * gains[2]));
+            }
+        }
+    }
+    text.into_bytes()
+}
+
+#[test]
+fn lut_removals_survive_save_and_reopen() {
+    // A LUT lent from the workspace is imported into the project's library, then removed. What an
+    // import adds does not survive the reopen (its LUT text is not saved), so this compares only a
+    // library the removal has emptied.
+    let cool = cube("Cool", [0.5, 0.8, 1.0]);
+    let _lent = lend(&[("cool.cube", cool.as_slice())]);
+    let mut doc = project();
+    let imported = run(&mut doc, "lut.import", json!({ "path": "cool.cube", "name": "Cool 中文" }));
+    let luts = |doc: &mut FilmDocument| run(doc, "lut.list", json!({}));
+    let names = |doc: &mut FilmDocument| luts(doc)["library"].as_array().unwrap().iter().map(|lut| lut["name"].clone()).collect::<Vec<_>>();
+    assert_eq!(names(&mut doc), [json!("Cool 中文")]);
+    run(&mut doc, "lut.remove", json!({ "id": imported["id"] }));
+    assert!(names(&mut doc).is_empty());
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "List LUTs", luts);
+}
+
+/// The mixer strip `name` (`A1`, `S1`, `Mix`) as Inspect Mixer answers it.
+fn strip(doc: &mut FilmDocument, name: &str) -> Value {
+    run(doc, "mixer.inspect", json!({}))["strips"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|strip| strip["ref"] == name)
+        .cloned()
+        .unwrap_or_else(|| panic!("no strip {name}"))
+}
+
+#[test]
+fn mixer_submixes_sends_inserts_and_keyframes_survive_save_and_reopen() {
+    let (s, f) = (SECOND, FRAME);
+    let mut doc = project();
+
+    // Submixes: one added and kept, one added and deleted.
+    assert_eq!(run(&mut doc, "mixer.addSubmix", json!({ "name": "Dialogue 中文", "channels": "stereo" }))["ref"], "S1");
+    assert_eq!(run(&mut doc, "mixer.addSubmix", json!({ "name": "Gone" }))["ref"], "S2");
+    run(&mut doc, "mixer.deleteSubmix", json!({ "strip": "S2" }));
+    let names: Vec<Value> =
+        run(&mut doc, "mixer.inspect", json!({}))["strips"].as_array().unwrap().iter().map(|strip| strip["name"].clone()).collect();
+    assert!(names.contains(&json!("Dialogue 中文")) && !names.contains(&json!("Gone")), "{names:?}");
+
+    // Sends: A1 to S1, set; A2 to S1, removed.
+    assert_eq!(run(&mut doc, "mixer.addSend", json!({ "strip": "A1", "submix": "S1", "level": -6.0, "preFader": true }))["send"], 0);
+    run(&mut doc, "mixer.addSend", json!({ "strip": "A2", "submix": "S1" }));
+    run(&mut doc, "mixer.setSend", json!({ "strip": "A1", "send": 0, "level": -3.0, "pan": 0.25, "muted": true }));
+    run(&mut doc, "mixer.removeSend", json!({ "strip": "A2", "send": 0 }));
+    let send = strip(&mut doc, "A1")["sends"][0].clone();
+    assert_eq!([&send["level"], &send["pan"], &send["preFader"], &send["muted"]], [&json!(-3.0), &json!(0.25), &json!(true), &json!(true)], "{send}");
+    assert!(strip(&mut doc, "A2")["sends"].as_array().unwrap().is_empty());
+
+    // Track effects: on A1 (set), on S1, and on the Mix (removed).
+    assert_eq!(run(&mut doc, "mixer.addInsert", json!({ "strip": "A1", "effect": "dynamics", "postFader": true }))["slot"], 0);
+    run(&mut doc, "mixer.addInsert", json!({ "strip": "S1", "effect": "studioReverb" }));
+    run(&mut doc, "mixer.addInsert", json!({ "strip": "Mix", "effect": "highpass" }));
+    run(&mut doc, "mixer.setInsert", json!({ "strip": "A1", "slot": 0, "enabled": false, "params": { "threshold": -30.0 } }));
+    run(&mut doc, "mixer.removeInsert", json!({ "strip": "Mix", "slot": 0 }));
+    let insert = strip(&mut doc, "A1")["inserts"][0].clone();
+    assert_eq!(
+        [&insert["effect"], &insert["enabled"], &insert["postFader"], &insert["params"]["threshold"]],
+        [&json!("dynamics"), &json!(false), &json!(true), &json!(-30.0)],
+        "{insert}"
+    );
+    assert_eq!(strip(&mut doc, "S1")["inserts"][0]["effect"], "studioReverb");
+    assert!(strip(&mut doc, "Mix")["inserts"].as_array().unwrap().is_empty());
+
+    // Track keyframes on A1's volume: added, moved, deleted, and one more through Set Mixer Control.
+    for (time, value) in [(0, -6.0), (s, -12.0), (2 * s, 0.0)] {
+        run(&mut doc, "mixer.setKeyframe", json!({ "strip": "A1", "lane": "volume", "time": time, "value": value }));
+    }
+    run(&mut doc, "mixer.moveKeyframe", json!({ "strip": "A1", "lane": "volume", "time": s, "newTime": s + 12 * f, "value": -9.0 }));
+    run(&mut doc, "mixer.deleteKeyframe", json!({ "strip": "A1", "lane": "volume", "time": 2 * s }));
+    run(&mut doc, "mixer.setValue", json!({ "strip": "A1", "lane": "volume", "value": -3.0, "time": 3 * s }));
+    assert_eq!(strip(&mut doc, "A1")["lanes"]["volume"], json!([[0, -6.0], [s + 12 * f, -9.0], [3 * s, -3.0]]));
+
+    // Set Mixer Control without keyframes sets A2's pan; Clear Track Keyframes leaves A2's volume at its keyframe's value.
+    run(&mut doc, "mixer.setValue", json!({ "strip": "A2", "lane": "pan", "value": -0.5 }));
+    run(&mut doc, "mixer.setKeyframe", json!({ "strip": "A2", "lane": "volume", "time": s, "value": -20.0 }));
+    run(&mut doc, "mixer.clearLane", json!({ "strip": "A2", "lane": "volume" }));
+    let a2 = strip(&mut doc, "A2");
+    assert_eq!((a2["pan"].clone(), a2["volume"].clone(), a2["lanes"]["volume"].clone()), (json!(-0.5), json!(-20.0), Value::Null), "{a2}");
+
+    // Write Automation Points on S1's volume.
+    assert!(run(&mut doc, "mixer.writeAutomation", json!({ "strip": "S1", "lane": "volume", "points": [[0, -10.0], [2 * s, -10.0], [3 * s, -4.0]] }))["keyframes"].as_u64().unwrap() >= 2);
+    assert!(!strip(&mut doc, "S1")["lanes"]["volume"].as_array().unwrap().is_empty());
+
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+}
+
+#[test]
+fn mixer_automation_passes_survive_save_and_reopen() {
+    let (s, f) = (SECOND, FRAME);
+    let mut doc = project();
+    let sound = clips(&doc, "audio", 0)[0]["clip"].clone();
+
+    // Touch and release without a pass: the held value is set once.
+    assert_eq!(run(&mut doc, "mixer.touch", json!({ "strip": "A2", "lane": "volume", "value": -4.0, "time": 0 }))["recording"], false);
+    run(&mut doc, "mixer.release", json!({ "strip": "A2", "lane": "volume", "time": 0 }));
+    assert_eq!(strip(&mut doc, "A2")["volume"], -4.0);
+
+    // A pass in Latch on A1: the touched value holds from the touch to the stop.
+    run(&mut doc, "mixer.setStrip", json!({ "strip": "A1", "mode": "latch" }));
+    assert_eq!(run(&mut doc, "mixer.recordStart", json!({ "time": 0 }))["recording"], true);
+    assert_eq!(run(&mut doc, "mixer.touch", json!({ "strip": "A1", "lane": "volume", "value": -6.0, "time": 0 }))["recording"], true);
+    run(&mut doc, "mixer.release", json!({ "strip": "A1", "lane": "volume", "time": s }));
+    assert_eq!(run(&mut doc, "mixer.recordStop", json!({ "time": 2 * s }))["lanes"], 1);
+    let volume = strip(&mut doc, "A1")["lanes"]["volume"].clone();
+    let points = volume.as_array().unwrap();
+    assert_eq!((points.first().cloned(), points.last().cloned()), (Some(json!([0, -6.0])), Some(json!([2 * s, -6.0]))), "{volume}");
+
+    // A pass in Touch on A2's pan, with the Audio Clip Mixer in Touch on A1: clip keyframes.
+    run(&mut doc, "mixer.setStrip", json!({ "strip": "A2", "mode": "touch" }));
+    run(&mut doc, "clipMixer.setMode", json!({ "track": "A1", "mode": "touch" }));
+    run(&mut doc, "mixer.recordStart", json!({ "time": 0 }));
+    for time in [s, s + 12 * f] {
+        run(&mut doc, "mixer.touch", json!({ "strip": "A2", "lane": "pan", "value": 0.5, "time": time }));
+        run(&mut doc, "clipMixer.touch", json!({ "track": "A1", "lane": "clip.volume", "value": -8.0, "time": time }));
+    }
+    run(&mut doc, "mixer.release", json!({ "strip": "A2", "lane": "pan", "time": 2 * s }));
+    run(&mut doc, "clipMixer.release", json!({ "track": "A1", "lane": "clip.volume", "time": 2 * s }));
+    assert_eq!(run(&mut doc, "mixer.recordStop", json!({ "time": 3 * s }))["lanes"], 2);
+    assert!(!strip(&mut doc, "A2")["lanes"]["pan"].as_array().unwrap().is_empty());
+    assert!(!effect_of(&doc, &sound, "volume")["params"]["level"]["keyframes"].as_array().unwrap().is_empty(), "clip keyframes");
+    // The Audio Clip Mixer's mode belongs to the session, not the file: it goes back to Read.
+    run(&mut doc, "clipMixer.setMode", json!({ "track": "A1", "mode": "read" }));
+
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+}
+
+/// The clips' audio mixing as Inspect Audio Mixing answers it, without the presets (the user's
+/// preset library is a preference, not part of the project).
+fn audio_mixing(doc: &mut FilmDocument, clips: &[&Value]) -> Value {
+    run(doc, "audioMixing.inspect", json!({ "clips": clips }))["clips"].clone()
+}
+
+#[test]
+fn audio_mixing_types_presets_loudness_and_ducking_survive_save_and_reopen() {
+    let mut doc = project();
+    let bars = clips(&doc, "video", 0)[0]["item"].clone();
+    run(&mut doc, "timeline.place", json!({ "item": bars, "track": "V2", "audioTrack": "A2", "time": 0 }));
+    let (dialogue, music) = (clips(&doc, "audio", 0)[0]["clip"].clone(), clips(&doc, "audio", 1)[0]["clip"].clone());
+
+    // Dialogue: type, a preset, a repair setting, Auto-Match and a saved preset's name.
+    assert_eq!(run(&mut doc, "audioMixing.setType", json!({ "clips": [dialogue], "kind": "dialogue" }))["kind"], "dialogue");
+    run(&mut doc, "audioMixing.applyPreset", json!({ "clips": [dialogue], "preset": "Podcast Voice" }));
+    let names = effect_names(&doc, &dialogue);
+    for effect in ["highpass", "deesser", "dynamics", "parametricEq", "speechEnhance"] {
+        assert!(names.contains(&json!(effect)), "{effect}: {names:?}");
+    }
+    run(&mut doc, "audioMixing.set", json!({ "clips": [dialogue], "values": { "repair.noise.on": true, "repair.noise.amount": 4.0 } }));
+    let repair = audio_mixing(&mut doc, &[&dialogue])[0]["settings"]["repair"]["noise"].clone();
+    assert_eq!((repair["on"].clone(), repair["amount"].clone()), (json!(true), json!(4.0)), "{repair}");
+    let matched = run(&mut doc, "audioMixing.autoMatch", json!({ "clips": [dialogue] }))["clips"][0].clone();
+    assert_eq!(matched["target"].as_f64(), Some(-23.0), "{matched}");
+    assert!((find_clip(&doc, &dialogue)["gain"].as_f64().unwrap() - matched["gain"].as_f64().unwrap()).abs() < 1e-3, "{matched}");
+    assert_eq!(run(&mut doc, "audioMixing.savePreset", json!({ "clips": [dialogue], "name": "My Voice 中文" }))["kind"], "dialogue");
+    let mixed = audio_mixing(&mut doc, &[&dialogue])[0].clone();
+    assert_eq!(mixed["kind"], "dialogue");
+    assert_eq!(mixed["settings"]["preset"], "My Voice 中文", "{mixed}");
+
+    // Music: type, ducking settings, and Generate Ducking Keyframes under the dialogue.
+    run(&mut doc, "audioMixing.setType", json!({ "clips": [music], "kind": "music" }));
+    run(&mut doc, "audioMixing.set", json!({ "clips": [music], "values": { "ducking.enabled": true, "ducking.reduce": -15.0 } }));
+    let ducking = audio_mixing(&mut doc, &[&music])[0]["settings"]["ducking"].clone();
+    assert_eq!((ducking["enabled"].clone(), ducking["reduce"].clone()), (json!(true), json!(-15.0)), "{ducking}");
+    let ducked = run(&mut doc, "audioMixing.generateDucking", json!({ "clips": [music] }))["clips"][0].clone();
+    assert!(!ducked["keyframes"].as_array().unwrap().is_empty(), "{ducked}");
+    assert!(!effect_of(&doc, &music, "volume")["params"]["level"]["keyframes"].as_array().unwrap().is_empty());
+
+    let inspect = |doc: &mut FilmDocument| audio_mixing(doc, &[&dialogue, &music]);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+    assert_read_round_trip(&mut doc, "Inspect Audio Mixing", inspect);
+
+    // Clear Audio Type after a sound-effects preset.
+    let mut doc = project();
+    let sound = clips(&doc, "audio", 0)[0]["clip"].clone();
+    run(&mut doc, "audioMixing.setType", json!({ "clips": [sound], "kind": "sfx" }));
+    run(&mut doc, "audioMixing.applyPreset", json!({ "clips": [sound], "preset": "From the Left" }));
+    assert_eq!(audio_mixing(&mut doc, &[&sound])[0]["kind"], "sfx");
+    run(&mut doc, "audioMixing.clearType", json!({ "clips": [sound] }));
+    assert!(audio_mixing(&mut doc, &[&sound])[0]["kind"].is_null());
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+}
+
+#[test]
+fn voice_over_recordings_survive_save_and_reopen() {
+    let s = SECOND;
+    let mut doc = project();
+    // The kit records from its synthetic input: no microphone is needed.
+    let started = run(&mut doc, "audio.voiceover.start", json!({ "track": "A2", "time": s }));
+    assert_eq!(started["recording"], true);
+    let stopped = run(&mut doc, "audio.voiceover.stop", json!({ "time": 2 * s }));
+    assert_eq!(stopped["placed"], true, "{stopped}");
+    let placed = find_clip(&doc, &stopped["clip"]);
+    assert_eq!((placed["item"].clone(), placed["start"].clone(), placed["duration"].clone()), (stopped["item"].clone(), json!(s), json!(s)));
+    assert_eq!(clips(&doc, "audio", 1)[0]["clip"], stopped["clip"], "the recording is on A2");
+    // The host saves the recording the engine wrote into the workspace (`take_file`), where the
+    // reopened project reads it.
+    let path = stopped["path"].as_str().unwrap().to_owned();
+    let recording = doc.take_file(&path).unwrap();
+    let _lent = lend(&[(path.as_str(), recording.as_slice())]);
+    playhead(&mut doc, 0);
+    assert_round_trip(&mut doc);
+    assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
+}

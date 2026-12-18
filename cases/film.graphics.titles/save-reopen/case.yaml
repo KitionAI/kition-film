@@ -1,0 +1,24 @@
+format: 1
+id: film.graphics.titles/save-reopen
+feature: film.graphics.titles
+intent: >-
+  Graphic layers survive saving and reopening: shapes, vertical and paragraph text, layer order and
+  deletion, alignment and distribution, font size, leading, text alignment and nudge keys,
+  character styles, reset parameters and duration, roll and crawl, responsive design, source
+  graphics, captions upgraded to graphics and pictures from a file, each checked in the layer list
+  and then compared whole after the reopen; List Fonts and List Fonts Used answer the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (graphic_shapes_and_layer_order_survive_save_and_reopen, graphic_alignment_and_distribution_survive_save_and_reopen, graphic_text_styles_and_keys_survive_save_and_reopen, graphic_rolls_responsive_design_and_upgrades_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: graphic_shapes_and_layer_order_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: graphic_alignment_and_distribution_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: graphic_text_styles_and_keys_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: graphic_rolls_responsive_design_and_upgrades_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"
