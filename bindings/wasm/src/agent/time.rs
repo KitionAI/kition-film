@@ -69,7 +69,7 @@ pub fn on_frame(rate: FrameRate, tick: Tick) -> Tick {
 /// A frame rate as an agent reads and writes it: `kdm.FrameRate` `{num, den}`.
 pub fn rate_json(rate: FrameRate) -> Value {
     match (u32::try_from(rate.num), u32::try_from(rate.den)) {
-        (Ok(num), Ok(den)) => kition_kit::kdm::time::FrameRate { num, den }.to_value(),
+        (Ok(num), Ok(den)) => kition_kit::kdm::time::FrameRate { numerator: num, denominator: den }.to_value(),
         _ => json!({ "num": rate.num, "den": rate.den }),
     }
 }
@@ -78,7 +78,7 @@ pub fn rate_json(rate: FrameRate) -> Value {
 /// examples (the SDK's words).
 pub fn rate_of(value: &Value, member: &str) -> Result<FrameRate, String> {
     let rate = kition_kit::kdm::time::FrameRate::from_value(value).map_err(|why| format!("`{member}`: {why}"))?;
-    let rate = FrameRate::new(i64::from(rate.num), i64::from(rate.den));
+    let rate = FrameRate::new(i64::from(rate.numerator), i64::from(rate.denominator));
     if rate.frame_duration() <= Tick::ZERO {
         return Err(format!("`{member}` {}/{} is faster than the kit's ticks", rate.num, rate.den));
     }

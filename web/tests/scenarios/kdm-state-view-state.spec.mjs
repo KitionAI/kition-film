@@ -96,7 +96,7 @@ async function save(film, page) {
 
 test('UI-R1 a .kfilm changed outside merges into the stored KDM state as one import; its lineage and checkpoints stay', async ({ film, page }) => {
   test.setTimeout(120_000)
-  await film.open('&replica=1&checkpoints=1')
+  await film.open('&kdm-state=1&checkpoints=1')
   // The person's edit, saved: the host keeps the KDM state, and a checkpoint of that version.
   const { item } = await film.command('item.newColorMatte', { color: { rgb: '#00FF00' }, duration: ticks(2) })
   expect(typeof item).toBe('number')
@@ -147,7 +147,7 @@ test('UI-R1 a .kfilm changed outside merges into the stored KDM state as one imp
 
 test('7n the open sequence is the person\'s view state, kept by the host and put back on reopening, never in the file', async ({ film, page }) => {
   test.setTimeout(120_000)
-  await film.open('&replica=1')
+  await film.open('&kdm-state=1')
   const first = (await film.command('state.inspect')).activeSequence
   const { sequence } = await film.command('sequence.new', { name: 'Second' })
   expect(sequence).not.toBe(first)

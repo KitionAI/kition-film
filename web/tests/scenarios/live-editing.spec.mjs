@@ -1,6 +1,6 @@
 import { expect, test, ticks } from './fixtures.mjs'
 
-const room = '&replica=1&live=1&leases=1&presence=1'
+const room = '&kdm-state=1&live=1&leases=1&presence=1'
 const peer = { principal: 'film-peer', name: 'Ada', color: '#bd4776' }
 /** One frame of the opened project's 23.976 fps sequence (the dev host's Sample.kfilm), in ticks. */
 const FRAME = (254_016_000_000 * 1001) / 24000

@@ -1,5 +1,5 @@
 // An agent's draft and a restored version in the editor (Kit UI protocol sections 7d and 7m),
-// through the development host with `?replica=1&checkpoints=1`: node tests/drafts.mjs [chromium|webkit]
+// through the development host with `?kdm-state=1&checkpoints=1`: node tests/drafts.mjs [chromium|webkit]
 // - the person adds a marker (Markers ▸ Add Marker); an agent's draft adds a marker of its own; the
 //   draft's comparison lists it and the document does not show it; the person adds another marker
 //   meanwhile; the draft is accepted: the Markers panel lists all three;
@@ -67,7 +67,7 @@ let failures = 0
 let step = 'opening'
 
 try {
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=en-US&replica=1&checkpoints=1`)
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=en-US&kdm-state=1&checkpoints=1`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90_000 })
   await kit.getByTestId('film-clip-10').waitFor({ timeout: 60_000 })
   const start = await markers()
