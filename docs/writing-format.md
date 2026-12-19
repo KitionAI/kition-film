@@ -199,7 +199,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `resolved` boolean
   - `sequence` integer, Only threads on this sequence (its item id).
 - `comment.add` (writes): Opens a comment thread with its first comment, on clips or at a time of a sequence (`anchor`). Comments are not markers and change nothing of the edit; written as the caller.
-  - `anchor` object, Where the thread is: on clips of one sequence `{ids: ["clip:<clip id>", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: "sequence:<item id>", point: {x: seconds on the sequence}}`. The replica's object ids work too.
+  - `anchor` object, Where the thread is: on clips of one sequence `{ids: ["clip:<clip id>", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: "sequence:<item id>", point: {x: seconds on the sequence}}`. The KDM state's object ids work too.
   - `body` string, The comment's text.
   - `name` string, The writer's display name.
 - `comment.reply` (writes): Adds a comment to thread `id`, written as the caller.

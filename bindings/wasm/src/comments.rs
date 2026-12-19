@@ -20,7 +20,7 @@ fn anchor_schema() -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "description": "Where the thread is: on clips of one sequence `{ids: [\"clip:<clip id>\", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: \"sequence:<item id>\", point: {x: seconds on the sequence}}`. The replica's object ids work too.",
+        "description": "Where the thread is: on clips of one sequence `{ids: [\"clip:<clip id>\", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: \"sequence:<item id>\", point: {x: seconds on the sequence}}`. The KDM state's object ids work too.",
         "properties": {
             "ids": { "type": "array", "items": { "type": "string" }, "description": "The clips, one or more of one sequence: `clip:<clip id>`." },
             "page": { "type": "string", "description": "The sequence: `sequence:<item id>`; filled in from the clips." },
@@ -144,16 +144,16 @@ impl FilmDocument {
 }
 
 impl FilmDocument {
-    /// [`FilmDocument::open_with_replica`] told whether the file is unchanged since the replica
-    /// was stored (the frame's `fileUnchanged`, the fifth argument of `openWithReplica`). A
+    /// [`FilmDocument::open_with_kdm_state`] told whether the file is unchanged since the KDM state
+    /// was stored (the frame's `fileUnchanged`, the fifth argument of `openWithKdmState`). A
     /// `.kfilm` holds its comments: when the file is not unchanged its comment threads replace
-    /// the replica's (the file, changed elsewhere, wins), as `open_with_replica` does; when it is,
-    /// the replica's comments stay, a commenter's among them (they live in the replica alone: a
+    /// the KDM state's (the file, changed elsewhere, wins), as `open_with_kdm_state` does; when it is,
+    /// the KDM state's comments stay, a commenter's among them (they live in the KDM state alone: a
     /// read-only document's file is never written).
-    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
+    pub fn open_with_kdm_state_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         use kition_kit::KitDocument;
         if !file_unchanged || bytes.is_empty() {
-            return Self::open_with_replica(name, bytes, snapshot, blobs);
+            return Self::open_with_kdm_state(name, bytes, snapshot, blobs);
         }
         let services = std::sync::Arc::new(crate::KitServices::default());
         let restored = (|| -> Result<kition_film_engine::Session, String> {
@@ -161,7 +161,7 @@ impl FilmDocument {
                 return Err("a project's changes carry no blobs (a LUT's text is the host's asset); the bundle must be empty".into());
             }
             let mut session = kition_film_engine::Session::for_host(services.clone());
-            session.open_with_replica_keeping(bytes, snapshot, true).map_err(|error| error.to_string())?;
+            session.open_with_kdm_state_keeping(bytes, snapshot, true).map_err(|error| error.to_string())?;
             // The new project is the active one, as after `open`, and is saved to `name`.
             session.path = Some(name.to_owned());
             Ok(session)

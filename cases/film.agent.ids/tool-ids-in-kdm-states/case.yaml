@@ -1,10 +1,10 @@
 format: 1
-id: film.agent.ids/tool-ids-in-replicas
+id: film.agent.ids/tool-ids-in-kdm-states
 feature: film.agent.ids
 intent: >-
-  Each object's tool id field holds the engine's id, a replica reads every object with it, and the
+  Each object's tool id field holds the engine's id, a KDM state reads every object with it, and the
   repair after an import numbers an object a batch or a collaborator created without one, or two
-  that share one, the same on every replica of the one line of changes.
+  that share one, the same on every KDM state of the one line of changes.
 layer: gate
 source:
   kind: synthetic

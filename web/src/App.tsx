@@ -155,9 +155,9 @@ const SHARED_FILE_ROWS: ReadonlySet<string> = new Set(['file.saveCopy', 'file.ex
 /**
  * The session's options. The Film engine paints nothing that neither its revision nor `inspect()`
  * shows (a playhead is in `inspect()`), so an agent step that moves neither (`project.select`) need
- * not repaint the Program. The editor opens with the stored replica whatever the file's stamp (Kit
- * UI protocol UI-R1): the engine records a file changed outside Kition onto the replica as one
- * `import` change (`openWithReplica`), so the project keeps its identity and history. The person's
+ * not repaint the Program. The editor opens with the stored KDM state whatever the file's stamp (Kit
+ * UI protocol UI-R1): the engine records a file changed outside Kition onto the KDM state as one
+ * `import` change (`openWithKdmState`), so the project keeps its identity and history. The person's
  * view is kept by the host after each save (`viewState`, see `session/viewState.ts`).
  */
 // An agent's step takes the same leases as the person's command (`collab/leases.ts`).
@@ -789,7 +789,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const assetsUnavailable = useCallback(() => t('assetsUnavailable'), [t])
   const { session, focused, setFocused, focusedNow, filmState, labels, keys, earlyKeys, shortcuts, isReserved, job, cancelJob, projectView, checkPrefs } = useFilmSession(useLeasedSession(host, useAssetGate(host, assetStore, useKitSession(host, manifest, describe, options), assetsUnavailable), leaseUnknown), host.init.shortcuts, onEngineEvents, previewGate, prefsError, viewState)
   // Kept in the host's store once, and the engine handed the bytes it lacks, at open and after
-  // every change (a collaborator's LUT, a project opened from its replica).
+  // every change (a collaborator's LUT, a project opened from its KDM state).
   const assetDoc = session.doc
   const filmAssets = useMemo(
     () =>
@@ -1592,7 +1592,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   useEffect(() => previewContext.preview.subscribe(() => {
     if (!previewContext.preview.get().open) media.closePreview()
   }), [previewContext, media])
-  // Development builds: what the flow test reads of the preview and the replica (`tests/flow.mjs` `previewThenCancel`).
+  // Development builds: what the flow test reads of the preview and the KDM state (`tests/flow.mjs` `previewThenCancel`).
   useEffect(() => {
     if (!import.meta.env.DEV) return undefined
     const film = window as unknown as { filmPreview?: unknown }
@@ -1636,8 +1636,8 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       open: (spec: DialogSpec) => openSpec.current(spec),
       // A read-only query on the open preview's copy (`previewQuery`), its answer as the engine gives it.
       query: (command: string, params: Record<string, unknown>) => previewContext.preview.engine()?.invoke('previewQuery', command, JSON.stringify(params)).catch(() => null) ?? null,
-      replica: async () => {
-        const bytes = await docNow.current?.replicaVersion?.().catch(() => null)
+      kdmState: async () => {
+        const bytes = await docNow.current?.kdmStateVersion?.().catch(() => null)
         return bytes ? Array.from(new Uint8Array(bytes)).join(',') : null
       },
     }

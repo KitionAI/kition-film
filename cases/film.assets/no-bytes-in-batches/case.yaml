@@ -2,8 +2,8 @@ format: 1
 id: film.assets/no-bytes-in-batches
 feature: film.assets
 intent: >-
-  A LUT imported into a project is a kition-asset:<sha256> reference in the replica; its changes
-  and snapshots carry the reference and none of the LUT's text. A replica opened without the bytes
+  A LUT imported into a project is a kition-asset:<sha256> reference in the KDM state; its changes
+  and snapshots carry the reference and none of the LUT's text. A KDM state opened without the bytes
   reads the LUT as empty text and lists the reference as wanted until the bytes are handed over
   from the host's store (bytes that do not hash to the reference are refused), then reads the
   LUT; a rename made meanwhile keeps the reference. The project file holds the reference. An exported package carries the text in

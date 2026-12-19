@@ -54,7 +54,7 @@ fn move_takes_linked_partners_along() {
     assert_eq!(r["moved"], json!([v.id.0, a.id.0]));
     s.active_sequence().unwrap().check().unwrap();
     s.execute("edit.undo", json!({})).unwrap();
-    // `next_id` can differ across the KDM replica round trip (see `crate::ignoring_next_id`);
+    // `next_id` can differ across the KDM state round trip (see `crate::ignoring_next_id`);
     // everything else must come back exactly.
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before, "one undo step restores both clips");
     s.execute("edit.redo", json!({})).unwrap();
@@ -81,7 +81,7 @@ fn move_takes_linked_partners_along() {
     s.execute("timeline.move", json!({"moves": [{"clip": v.id.0, "track": "V1", "time": to.0}]})).unwrap();
     assert_eq!((state(&s, v.id), state(&s, a.id)), ((v_track, to), (a_track, a.start)));
     s.execute("edit.undo", json!({})).unwrap();
-    // `next_id` can differ across the KDM replica round trip (see `crate::ignoring_next_id`);
+    // `next_id` can differ across the KDM state round trip (see `crate::ignoring_next_id`);
     // everything else must come back exactly.
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
     // ...unless the command asks for it
@@ -190,7 +190,7 @@ fn hostile_times_are_refused_or_clamped_never_a_panic() {
         for time in [i64::MAX, i64::MAX - 1, Tick::MAX.0 + 1] {
             let e = s.execute("timeline.move", json!({"moves": [{"clip": v.id.0, "track": v_track.0, "time": time}], "linked": linked})).unwrap_err();
             assert!(matches!(&e, EngineError::BadParams { cmd, .. } if cmd == "timeline.move"), "{time} linked={linked}: {e:?}");
-            // `next_id` can differ across the KDM replica round trip an earlier undo in this test
+            // `next_id` can differ across the KDM state round trip an earlier undo in this test
             // took (see `crate::ignoring_next_id`); everything else must be exactly unchanged.
             assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before, "{time}: nothing moved");
         }

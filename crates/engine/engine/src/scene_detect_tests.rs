@@ -277,7 +277,7 @@ fn background_job_reports_progress_and_cancel_changes_nothing() {
 
 /// A background job's cuts are applied by `poll_persistence`, outside any command: they are
 /// replicated as their own step there, so undoing the next, unrelated command keeps them (it used
-/// to undo them too: they reached the replica only with that command's own diff).
+/// to undo them too: they reached the KDM state only with that command's own diff).
 #[test]
 fn cuts_applied_in_the_background_survive_the_next_commands_undo() {
     let path = kition_film_testkit::fixtures_dir("engine/scene-kdm").join("job.mov");
@@ -285,7 +285,7 @@ fn cuts_applied_in_the_background_survive_the_next_commands_undo() {
     let (mut s, _, _) = session_with(&[&path]);
     select_v1(&mut s);
     s.execute("sequence.addTracks", json!({})).unwrap();
-    assert!(s.kdm().is_some(), "replica-backed");
+    assert!(s.kdm().is_some(), "KDM-state-backed");
     s.execute("clip.sceneEditDetection", json!({})).unwrap();
     let t0 = std::time::Instant::now();
     while !s.scene_jobs.is_empty() {
@@ -448,7 +448,7 @@ fn the_documents_detection_runs_on_its_thread_and_never_steps() {
 /// A document whose host has no threads (`Session::step_jobs`, which the WebAssembly binding sets)
 /// steps its own Scene Edit Detection as upstream's thread runs it: the command returns at once,
 /// `pump_jobs` reads the frames, and `poll_persistence` applies the cut in one "Scene Edit
-/// Detection" history step that the replica records as its own (its version moves, and the next
+/// Detection" history step that the KDM state records as its own (its version moves, and the next
 /// command's undo keeps the cut). A cancel mid-job changes nothing.
 #[test]
 fn a_document_without_threads_steps_its_detection_and_replicates_the_one_step() {
@@ -460,7 +460,7 @@ fn a_document_without_threads_steps_its_detection_and_replicates_the_one_step() 
     s.step_jobs = true;
     select_v1(&mut s);
     s.execute("sequence.addTracks", json!({})).unwrap();
-    let version = s.kdm().expect("replica-backed").version();
+    let version = s.kdm().expect("KDM-state-backed").version();
     let steps = s.history.undo.len();
     let r = s.execute("clip.sceneEditDetection", json!({})).unwrap();
     assert_eq!(s.stepped.len(), 1, "a stepped job on the document");
@@ -476,7 +476,7 @@ fn a_document_without_threads_steps_its_detection_and_replicates_the_one_step() 
     assert_eq!(s.active_sequence().unwrap().video_tracks[0].items.len(), 2, "the cut applied");
     assert_eq!(s.history.undo.len(), steps + 1);
     assert_eq!(s.history.undo.last().unwrap().0, "Scene Edit Detection");
-    assert_ne!(s.kdm().unwrap().version(), version, "the replica records it");
+    assert_ne!(s.kdm().unwrap().version(), version, "the KDM state records it");
     s.execute("timeline.setTrack", json!({"track": "V1", "name": "Zed"})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.active_sequence().unwrap().video_tracks[0].items.len(), 2, "the next command's undo keeps the cut");

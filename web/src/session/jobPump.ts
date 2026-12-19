@@ -1,7 +1,7 @@
 // The document's background jobs on the web: the WebAssembly engine has no threads, so Scene Edit
 // Detection runs a step at a time (`Session::step_jobs`), and the editor advances it as upstream's
 // frame loop does (`jobsStep`: `pump_jobs`, then `poll_persistence`, which applies a finished
-// job's result as its own history step, recorded in the replica). React-free, so `node --test`
+// job's result as its own history step, recorded in the KDM state). React-free, so `node --test`
 // drives it. Imports carry `.ts` so `node --test` loads this module as it is.
 
 /** The newest unfinished job, as `job.list` shows one (upstream's status bar job). */

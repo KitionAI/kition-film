@@ -11,7 +11,7 @@ const container = page => JSON.stringify({ type: 'page', page })
 const setPeers = (page, presence, scopes) => page.evaluate(([presence, leases]) => {
   window.devHost.setPeers(presence, leases)
 }, [presence, scopes.map(scope => ({ scope, holder: { principalId: peer.principal, name: peer.name, color: peer.color, self: false } }))])
-const version = page => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+const version = page => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version())))
 
 async function twoTitles(film) {
   const { clip: first } = await film.command('graphics.newText', { text: 'Opening title', newClip: true, track: 0, time: 0, duration: ticks(1) })
@@ -22,7 +22,7 @@ async function twoTitles(film) {
 }
 
 async function titles(film) {
-  // Retain the dev host's open document and its agreed replica identity.
+  // Retain the dev host's open document and its agreed KDM state identity.
   await film.command('sequence.addTracks', { video: 1, audio: 0, videoAfter: 'first' })
   return twoTitles(film)
 }
@@ -141,10 +141,10 @@ async function startPeer(page, sequence) {
     await c.live.accept(1, pending.changes)
     await c.save()
     const name = 'films/Sample.kfilm'
-    const saved = host.history.replica(name)
+    const saved = host.history.kdmState(name)
     const { default: init, FilmDocument } = await import('/engine/kition_film_kit.js')
     await init()
-    const writer = FilmDocument.openWithReplica(name, new Uint8Array(host.files.get(name).bytes), new Uint8Array(saved.snapshot), new Uint8Array(saved.blobs))
+    const writer = FilmDocument.openWithKdmState(name, new Uint8Array(host.files.get(name).bytes), new Uint8Array(saved.snapshot), new Uint8Array(saved.blobs))
     writer.startLive(1n)
     writer.execute('sequence.open', JSON.stringify({ id: sequence }))
     let seq = 1
@@ -211,23 +211,23 @@ test('film.collab.live incoming clip edits preserve the drag and composed title 
 test('film.collab.live a saved checkpoint reopens without notifying another edit', async ({ film, page }) => {
   // Count before the editor module loads. A subscriber attached after open could miss the defect.
   await page.addInitScript(() => {
-    window.filmReplicaChanges = 0
+    window.filmKdmStateChanges = 0
     window.filmOpenInstance = crypto.randomUUID()
     const post = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function(message, ...args) {
-      if (message?.method === 'replica/changed') window.filmReplicaChanges++
+      if (message?.method === 'kdmState/changed') window.filmKdmStateChanges++
       return post.call(this, message, ...args)
     }
   })
   await film.open(room)
   await titles(film)
-  await expect.poll(() => film.frame().evaluate(() => window.filmReplicaChanges)).toBeGreaterThan(0)
+  await expect.poll(() => film.frame().evaluate(() => window.filmKdmStateChanges)).toBeGreaterThan(0)
   const saved = await page.evaluate(async () => {
     const c = window.devHost.connection()
     const batch = await c.live.export()
     await c.live.accept(1, batch.changes)
     await c.save()
-    return Array.from(new Uint8Array(await c.replica.version()))
+    return Array.from(new Uint8Array(await c.kdmState.version()))
   })
   const instance = await film.frame().evaluate(() => window.filmOpenInstance)
   await page.evaluate(() => window.devHost.reload())
@@ -235,5 +235,5 @@ test('film.collab.live a saved checkpoint reopens without notifying another edit
   await film.kit.getByTestId('film-program-zoom').waitFor()
   expect(await version(page)).toEqual(saved)
   expect(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength)).toBe(0)
-  expect(await film.frame().evaluate(() => window.filmReplicaChanges)).toBe(0)
+  expect(await film.frame().evaluate(() => window.filmKdmStateChanges)).toBe(0)
 })

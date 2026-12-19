@@ -1,6 +1,6 @@
 //! The user preferences as the web editor keeps them (upstream's preferences file): the engine
 //! owns them for its page, and the editor persists them in the kit store. These read-only extras
-//! and the one load never touch the document: no journal, no history step, no replica change,
+//! and the one load never touch the document: no journal, no history step, no KDM state change,
 //! and a preview's scratch copy keeps its own preferences.
 
 use kition_film_engine::autosave::Preferences;
@@ -101,7 +101,7 @@ mod tests {
         assert_eq!(answer["values"], doc.prefs_value()["values"], "it answers the preferences as the engine holds them");
         assert_eq!(templates(&doc), json!([{ "name": "Thirds", "guides": [{ "vertical": false, "position": 480.0 }] }]));
         assert_eq!(doc.execute("prefs.get", json!({ "key": "labels.colors.violet.name" })).unwrap(), json!("Purple"));
-        assert_eq!(doc.version().unwrap(), version, "the replica is unchanged");
+        assert_eq!(doc.version().unwrap(), version, "the KDM state is unchanged");
         assert_eq!(doc.execute("history.list", json!({})).unwrap(), history, "no history step");
         assert_eq!(doc.session.revision, revision, "no new revision");
         assert_eq!(doc.session.journal.len(), journal, "nothing journaled");

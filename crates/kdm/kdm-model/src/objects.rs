@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use kition_film_project::{Caption, CaptionTrack, EffectInstance, Marker, Param, ProjectLut, SearchBin, SourceGraphic, Transcript};
 use kition_kit::kdm::asset::AssetRef;
-use kition_kit::kdm::{KdmError, ObjectId, Replica, Tx};
+use kition_kit::kdm::{KdmError, KdmState, ObjectId, Tx};
 use kition_kit::session::BlobSource;
 use serde_json::{Map, Value, json};
 
@@ -293,11 +293,11 @@ pub(crate) fn update_effect(tx: &mut Tx<'_>, object: &ObjectId, before: &EffectI
 }
 
 /// Reads a `Param` object.
-fn read_param(replica: &Replica, def: Option<&kition_film_project::ParamDef>, object: &ObjectId) -> KdmResult<Param> {
+fn read_param(kdm_state: &KdmState, def: Option<&kition_film_project::ParamDef>, object: &ObjectId) -> KdmResult<Param> {
     let mut fields = Map::new();
-    let value = with_text(replica.get(object, "value")?, || replica.text(object, "text"))?;
+    let value = with_text(kdm_state.get(object, "value")?, || kdm_state.text(object, "text"))?;
     fields.insert("value".into(), value);
-    let keyframes = replica.get(object, "keyframes")?;
+    let keyframes = kdm_state.get(object, "keyframes")?;
     if !keyframes.is_null() {
         fields.insert("keyframes".into(), keyframes);
     }
@@ -305,42 +305,42 @@ fn read_param(replica: &Replica, def: Option<&kition_film_project::ParamDef>, ob
 }
 
 /// Reads an `Effect` object. A parameter that does not read as one is an error, never dropped.
-pub(crate) fn read_effect(replica: &Replica, object: &ObjectId) -> KdmResult<EffectInstance> {
-    let def = replica.get(object, "def")?.as_str().map(str::to_owned).ok_or_else(|| kdm_err("`def` is not a string"))?;
+pub(crate) fn read_effect(kdm_state: &KdmState, object: &ObjectId) -> KdmResult<EffectInstance> {
+    let def = kdm_state.get(object, "def")?.as_str().map(str::to_owned).ok_or_else(|| kdm_err("`def` is not a string"))?;
     let mut params = BTreeMap::new();
-    for (name, value) in replica.map_entries(object, "params")? {
+    for (name, value) in kdm_state.map_entries(object, "params")? {
         let Some(child) = value.as_str().map(ObjectId::from_string) else { return Err(kdm_err(format!("parameter `{name}` names no object"))) };
-        if !replica.exists(&child) {
+        if !kdm_state.exists(&child) {
             continue;
         }
-        let param = read_param(replica, kition_film_project::find_effect(&def).and_then(|d| d.param(&name)), &child)?;
+        let param = read_param(kdm_state, kition_film_project::find_effect(&def).and_then(|d| d.param(&name)), &child)?;
         params.insert(name, param);
     }
-    let masks = match replica.get(object, "masks")? {
+    let masks = match kdm_state.get(object, "masks")? {
         Value::Null => Vec::new(),
         value => crate::big::from_value(value)?,
     };
-    let layer = match replica.get(object, "layer")? {
+    let layer = match kdm_state.get(object, "layer")? {
         Value::Null => None,
         value => Some(crate::big::from_value(value)?),
     };
     Ok(EffectInstance {
         effect: def,
-        enabled: replica.get(object, "enabled")?.as_bool().unwrap_or(true),
+        enabled: kdm_state.get(object, "enabled")?.as_bool().unwrap_or(true),
         params,
         masks,
-        post_fader: replica.get(object, "postFader")?.as_bool().unwrap_or(false),
-        audio_mixing: replica.get(object, "audioMixing")?.as_bool().unwrap_or(false),
+        post_fader: kdm_state.get(object, "postFader")?.as_bool().unwrap_or(false),
+        audio_mixing: kdm_state.get(object, "audioMixing")?.as_bool().unwrap_or(false),
         layer,
     })
 }
 
 /// Reads the effects an object list names, skipping deleted ones.
-pub(crate) fn read_effects(replica: &Replica, owner: &ObjectId, field: &str) -> KdmResult<Vec<EffectInstance>> {
+pub(crate) fn read_effects(kdm_state: &KdmState, owner: &ObjectId, field: &str) -> KdmResult<Vec<EffectInstance>> {
     let mut effects = Vec::new();
-    for object in replica.list(owner, field)? {
-        if replica.exists(&object) {
-            effects.push(read_effect(replica, &object)?);
+    for object in kdm_state.list(owner, field)? {
+        if kdm_state.exists(&object) {
+            effects.push(read_effect(kdm_state, &object)?);
         }
     }
     Ok(effects)
@@ -411,25 +411,25 @@ pub(crate) fn diff_markers(tx: &mut Tx<'_>, owner: &ObjectId, field: &str, befor
 /// Reads the markers an object list names, in list order. A marker without an id (made by a
 /// batch, not yet numbered by the repair) reads with one from `fresh`.
 pub(crate) fn read_markers(
-    replica: &Replica,
+    kdm_state: &KdmState,
     owner: &ObjectId,
     field: &str,
     fresh: &mut dyn FnMut(&ObjectId, Option<u64>) -> u64,
 ) -> KdmResult<Vec<Marker>> {
     let mut markers = Vec::new();
-    for object in replica.list(owner, field)? {
-        if !replica.exists(&object) {
+    for object in kdm_state.list(owner, field)? {
+        if !kdm_state.exists(&object) {
             continue;
         }
-        let id = fresh(&object, replica.get(&object, "id")?.as_u64());
+        let id = fresh(&object, kdm_state.get(&object, "id")?.as_u64());
         markers.push(Marker {
             id: kition_film_project::MarkerId(id),
-            start: tick::from_value(&replica.get(&object, "start")?)?,
-            duration: tick::from_value(&replica.get(&object, "duration")?)?,
-            name: replica.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
-            comment: replica.text(&object, "comment")?,
-            kind: crate::big::from_value(replica.get(&object, "kind")?)?,
-            color: crate::big::from_value(replica.get(&object, "color")?)?,
+            start: tick::from_value(&kdm_state.get(&object, "start")?)?,
+            duration: tick::from_value(&kdm_state.get(&object, "duration")?)?,
+            name: kdm_state.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
+            comment: kdm_state.text(&object, "comment")?,
+            kind: crate::big::from_value(kdm_state.get(&object, "kind")?)?,
+            color: crate::big::from_value(kdm_state.get(&object, "color")?)?,
         });
     }
     Ok(markers)
@@ -600,51 +600,51 @@ fn diff_captions(tx: &mut Tx<'_>, sequence: &ObjectId, before: &[(u64, &Caption)
 }
 
 /// Reads a sequence's caption tracks and their captions. A track's captions are in time order
-/// (start, then id): the order the engine keeps them in, whatever order two replicas added them.
+/// (start, then id): the order the engine keeps them in, whatever order two KDM states added them.
 /// A caption whose track is gone (deleted by another person while this one added it) is not read.
 pub(crate) fn read_caption_tracks(
-    replica: &Replica,
+    kdm_state: &KdmState,
     sequence: &ObjectId,
     fresh: &mut dyn FnMut(&ObjectId, Option<u64>) -> u64,
 ) -> KdmResult<Vec<CaptionTrack>> {
     let mut tracks = Vec::new();
-    for object in replica.list(sequence, "captionTracks")? {
-        if !replica.exists(&object) {
+    for object in kdm_state.list(sequence, "captionTracks")? {
+        if !kdm_state.exists(&object) {
             continue;
         }
-        let id = fresh(&object, replica.get(&object, "id")?.as_u64());
-        let vtt_blocks = match replica.get(&object, "vttBlocks")? {
+        let id = fresh(&object, kdm_state.get(&object, "id")?.as_u64());
+        let vtt_blocks = match kdm_state.get(&object, "vttBlocks")? {
             Value::Null => Vec::new(),
             value => crate::big::from_value(value)?,
         };
         tracks.push(CaptionTrack {
             id: kition_film_project::TrackId(id),
-            name: replica.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
-            format: crate::big::from_value(replica.get(&object, "format")?)?,
-            language: replica.get(&object, "language")?.as_str().unwrap_or_default().to_owned(),
-            style: crate::big::from_value(replica.get(&object, "style")?)?,
-            enabled: replica.get(&object, "enabled")?.as_bool().unwrap_or(true),
-            locked: replica.get(&object, "locked")?.as_bool().unwrap_or(false),
-            sync_lock: replica.get(&object, "syncLock")?.as_bool().unwrap_or(true),
+            name: kdm_state.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
+            format: crate::big::from_value(kdm_state.get(&object, "format")?)?,
+            language: kdm_state.get(&object, "language")?.as_str().unwrap_or_default().to_owned(),
+            style: crate::big::from_value(kdm_state.get(&object, "style")?)?,
+            enabled: kdm_state.get(&object, "enabled")?.as_bool().unwrap_or(true),
+            locked: kdm_state.get(&object, "locked")?.as_bool().unwrap_or(false),
+            sync_lock: kdm_state.get(&object, "syncLock")?.as_bool().unwrap_or(true),
             captions: Vec::new(),
             vtt_blocks,
         });
     }
-    for object in replica.list(sequence, "captions")? {
-        if !replica.exists(&object) {
+    for object in kdm_state.list(sequence, "captions")? {
+        if !kdm_state.exists(&object) {
             continue;
         }
-        let Some(track) = replica.get(&object, "track")?.as_u64() else { continue };
+        let Some(track) = kdm_state.get(&object, "track")?.as_u64() else { continue };
         let Some(track) = tracks.iter_mut().find(|each| each.id.0 == track) else { continue };
-        let id = fresh(&object, replica.get(&object, "id")?.as_u64());
+        let id = fresh(&object, kdm_state.get(&object, "id")?.as_u64());
         track.captions.push(Caption {
             id: kition_film_project::ClipId(id),
-            start: tick::from_value(&replica.get(&object, "start")?)?,
-            duration: tick::from_value(&replica.get(&object, "duration")?)?,
-            text: replica.text(&object, "text")?,
-            speaker: replica.get(&object, "speaker")?.as_str().map(str::to_owned),
-            cue_id: replica.get(&object, "cueId")?.as_str().map(str::to_owned),
-            settings: replica.get(&object, "settings")?.as_str().unwrap_or_default().to_owned(),
+            start: tick::from_value(&kdm_state.get(&object, "start")?)?,
+            duration: tick::from_value(&kdm_state.get(&object, "duration")?)?,
+            text: kdm_state.text(&object, "text")?,
+            speaker: kdm_state.get(&object, "speaker")?.as_str().map(str::to_owned),
+            cue_id: kdm_state.get(&object, "cueId")?.as_str().map(str::to_owned),
+            settings: kdm_state.get(&object, "settings")?.as_str().unwrap_or_default().to_owned(),
         });
     }
     for track in &mut tracks {
@@ -692,16 +692,16 @@ pub(crate) fn diff_transcript(tx: &mut Tx<'_>, item: &ObjectId, before: Option<&
     }
 }
 
-pub(crate) fn read_transcript(replica: &Replica, item: &ObjectId) -> KdmResult<Option<Transcript>> {
-    let Some(object) = replica.get(item, "transcript")?.as_str().map(ObjectId::from_string) else { return Ok(None) };
-    if !replica.exists(&object) {
+pub(crate) fn read_transcript(kdm_state: &KdmState, item: &ObjectId) -> KdmResult<Option<Transcript>> {
+    let Some(object) = kdm_state.get(item, "transcript")?.as_str().map(ObjectId::from_string) else { return Ok(None) };
+    if !kdm_state.exists(&object) {
         return Ok(None);
     }
     Ok(Some(Transcript {
-        language: replica.get(&object, "language")?.as_str().unwrap_or_default().to_owned(),
-        source: replica.get(&object, "source")?.as_str().unwrap_or_default().to_owned(),
-        speakers: crate::big::from_value(replica.get(&object, "speakers")?)?,
-        words: crate::big::from_value(replica.get(&object, "words")?)?,
+        language: kdm_state.get(&object, "language")?.as_str().unwrap_or_default().to_owned(),
+        source: kdm_state.get(&object, "source")?.as_str().unwrap_or_default().to_owned(),
+        speakers: crate::big::from_value(kdm_state.get(&object, "speakers")?)?,
+        words: crate::big::from_value(kdm_state.get(&object, "words")?)?,
     }))
 }
 
@@ -756,16 +756,16 @@ pub(crate) fn diff_source_graphic(
     }
 }
 
-pub(crate) fn read_source_graphic(replica: &Replica, item: &ObjectId) -> KdmResult<Option<SourceGraphic>> {
-    let Some(object) = replica.get(item, "sourceGraphic")?.as_str().map(ObjectId::from_string) else { return Ok(None) };
-    if !replica.exists(&object) {
+pub(crate) fn read_source_graphic(kdm_state: &KdmState, item: &ObjectId) -> KdmResult<Option<SourceGraphic>> {
+    let Some(object) = kdm_state.get(item, "sourceGraphic")?.as_str().map(ObjectId::from_string) else { return Ok(None) };
+    if !kdm_state.exists(&object) {
         return Ok(None);
     }
-    let meta = match replica.get(&object, "meta")? {
+    let meta = match kdm_state.get(&object, "meta")? {
         Value::Null => None,
         value => Some(crate::big::from_value(value)?),
     };
-    Ok(Some(SourceGraphic { layers: read_effects(replica, &object, "layers")?, meta }))
+    Ok(Some(SourceGraphic { layers: read_effects(kdm_state, &object, "layers")?, meta }))
 }
 
 // --- the project's LUTs and search bins --------------------------------------------------------
@@ -817,23 +817,23 @@ pub(crate) fn diff_luts(tx: &mut Tx<'_>, project: &ObjectId, before: &[ProjectLu
 
 /// Reads the project's LUTs, each one's file text from `blobs` by the asset its reference names.
 /// A LUT whose text the session was not given yet (a collaborator's, a project opened from its
-/// replica) reads as empty text until the editor hands the bytes over from the host's asset
+/// KDM state) reads as empty text until the editor hands the bytes over from the host's asset
 /// store (`wanted_assets`, `add_asset`); its reference stays as it is.
-pub(crate) fn read_luts(replica: &Replica, project: &ObjectId, blobs: &dyn BlobSource) -> KdmResult<Vec<ProjectLut>> {
+pub(crate) fn read_luts(kdm_state: &KdmState, project: &ObjectId, blobs: &dyn BlobSource) -> KdmResult<Vec<ProjectLut>> {
     let mut luts = Vec::new();
-    for object in replica.list(project, "luts")? {
-        if !replica.exists(&object) {
+    for object in kdm_state.list(project, "luts")? {
+        if !kdm_state.exists(&object) {
             continue;
         }
-        let text = match lut_asset(replica, &object).and_then(|hash| blobs.get(&hash)) {
+        let text = match lut_asset(kdm_state, &object).and_then(|hash| blobs.get(&hash)) {
             Some(bytes) => std::str::from_utf8(&bytes).map_err(kdm_err)?.to_owned(),
             None => String::new(),
         };
         luts.push(ProjectLut {
-            id: replica.get(&object, "id")?.as_str().unwrap_or_default().to_owned(),
-            name: replica.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
-            source_path: replica.get(&object, "sourcePath")?.as_str().map(str::to_owned),
-            format: replica.get(&object, "format")?.as_str().unwrap_or_default().to_owned(),
+            id: kdm_state.get(&object, "id")?.as_str().unwrap_or_default().to_owned(),
+            name: kdm_state.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
+            source_path: kdm_state.get(&object, "sourcePath")?.as_str().map(str::to_owned),
+            format: kdm_state.get(&object, "format")?.as_str().unwrap_or_default().to_owned(),
             text: std::sync::Arc::from(text),
         });
     }
@@ -841,14 +841,14 @@ pub(crate) fn read_luts(replica: &Replica, project: &ObjectId, blobs: &dyn BlobS
 }
 
 /// The hash of the asset a `Lut` object names.
-fn lut_asset(replica: &Replica, object: &ObjectId) -> Option<String> {
-    let value = replica.get(object, "asset").ok()?;
+fn lut_asset(kdm_state: &KdmState, object: &ObjectId) -> Option<String> {
+    let value = kdm_state.get(object, "asset").ok()?;
     serde_json::from_value::<AssetRef>(value).ok()?.hash().map(str::to_owned)
 }
 
-/// The hashes of every LUT text a replica references, sorted, each once.
-pub(crate) fn lut_hashes(replica: &Replica) -> Vec<String> {
-    let mut hashes: Vec<String> = replica.objects_of_type("Lut").into_iter().filter_map(|object| lut_asset(replica, &object)).collect();
+/// The hashes of every LUT text a KDM state references, sorted, each once.
+pub(crate) fn lut_hashes(kdm_state: &KdmState) -> Vec<String> {
+    let mut hashes: Vec<String> = kdm_state.objects_of_type("Lut").into_iter().filter_map(|object| lut_asset(kdm_state, &object)).collect();
     hashes.sort();
     hashes.dedup();
     hashes
@@ -888,20 +888,20 @@ pub(crate) fn diff_search_bins(tx: &mut Tx<'_>, project: &ObjectId, before: &[Se
 }
 
 pub(crate) fn read_search_bins(
-    replica: &Replica,
+    kdm_state: &KdmState,
     project: &ObjectId,
     fresh: &mut dyn FnMut(&ObjectId, Option<u64>) -> u64,
 ) -> KdmResult<Vec<SearchBin>> {
     let mut bins = Vec::new();
-    for object in replica.list(project, "searchBins")? {
-        if !replica.exists(&object) {
+    for object in kdm_state.list(project, "searchBins")? {
+        if !kdm_state.exists(&object) {
             continue;
         }
-        let id = fresh(&object, replica.get(&object, "id")?.as_u64());
+        let id = fresh(&object, kdm_state.get(&object, "id")?.as_u64());
         bins.push(SearchBin {
             id: kition_film_project::BinId(id),
-            name: replica.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
-            query: crate::big::from_value(replica.get(&object, "query")?)?,
+            name: kdm_state.get(&object, "name")?.as_str().unwrap_or_default().to_owned(),
+            query: crate::big::from_value(kdm_state.get(&object, "query")?)?,
         });
     }
     Ok(bins)

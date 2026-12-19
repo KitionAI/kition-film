@@ -550,14 +550,14 @@ fn every_stored_value() -> (Project, ClipId) {
     (project, first)
 }
 
-/// What the conformance check reports of the replica a `.kfilm` holds, and whether it is clean:
+/// What the conformance check reports of the KDM state a `.kfilm` holds, and whether it is clean:
 /// the schema describes every value, every type it names resolves, and the content holds what it
 /// describes.
 fn conforms(file: &[u8]) -> (bool, String) {
     let mut blobs = kition_kit::session::MemoryBlobs::default();
     let actor = kition_kit::kdm::ActorId::from_u64(7).unwrap();
-    let replica = kdm_model::file::import_file(file, &mut blobs, actor).unwrap();
-    let report = kition_kit::kdm::testing::conformance(&replica).unwrap();
+    let kdm_state = kdm_model::file::import_file(file, &mut blobs, actor).unwrap();
+    let report = kition_kit::kdm::testing::conformance(&kdm_state).unwrap();
     (report.is_clean(), report.to_string())
 }
 
@@ -592,7 +592,7 @@ fn a_project_using_every_feature_conforms_to_the_schema() {
 }
 
 /// Every committed `.kfilm` (the conformance projects, the agent cases' inputs, the model's
-/// fixture and the editor's sample), read into a replica, conforms to the schema.
+/// fixture and the editor's sample), read into a KDM state, conforms to the schema.
 #[test]
 fn every_committed_project_conforms_to_the_schema() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

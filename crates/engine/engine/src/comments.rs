@@ -10,7 +10,7 @@
 //!   clip's length), and loses its place (`orphaned`) only when all of them are gone;
 //! - at a time of a sequence: `{ page: sequence, point: { x: seconds on the sequence, y: 0 }, label? }`.
 //!
-//! `ids` and `page` are the replica's object ids, so a thread keeps its place in every session.
+//! `ids` and `page` are the KDM state's object ids, so a thread keeps its place in every session.
 //! A caller may name them by the engine's ids instead: `clip:<clip id>` and `sequence:<item id>`.
 //! `comment.list` answers both.
 //!
@@ -81,7 +81,7 @@ impl Session {
         };
         let own = scope_of(&self.origin());
         self.use_scope(scope_of(origin));
-        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project replica yet and none could be made".into()))?;
+        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project KDM state yet and none could be made".into()))?;
         let result = kdm.write(origin, |tx| {
             write(tx, command, params, anchor.as_ref(), caller).map_err(|error| kdm_model::kition_kit::session::KitError::new(error.to_string()))
         });
@@ -120,7 +120,7 @@ impl Session {
         };
         self.flush_kdm();
         let Some(kdm) = self.kdm() else { return Ok(json!({ "threads": [] })) };
-        let threads = comment::threads(kdm.replica()).map_err(kdm_error)?;
+        let threads = comment::threads(kdm.kdm_state()).map_err(kdm_error)?;
         let ids = kdm.model().ids();
         let mut listed = Vec::new();
         for thread in &threads {
@@ -199,7 +199,7 @@ impl Session {
     }
 
     /// The anchor `value` names (see the module docs), checked against the project, in the
-    /// replica's ids.
+    /// KDM state's ids.
     fn anchor(&mut self, command: &str, value: Option<&Value>) -> Result<CommentAnchor> {
         let Some(Value::Object(fields)) = value else {
             return Err(invalid(command, "`anchor` must be { ids: [clip, ...], page?, point?, label? } or { page: sequence, point, label? }"));
@@ -251,10 +251,10 @@ impl Session {
         })
     }
 
-    /// The clips and the sequence an anchor names, by the replica's ids or the engine's
+    /// The clips and the sequence an anchor names, by the KDM state's ids or the engine's
     /// (`clip:<id>`, `sequence:<id>`): the clips all of one sequence, each once.
     fn place(&mut self, command: &str, clips: &[String], page: Option<&str>) -> Result<Place> {
-        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project replica yet and none could be made".into()))?;
+        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project KDM state yet and none could be made".into()))?;
         let ids = kdm.model().ids().clone();
         let engine_id = |text: &str, prefix: &str| text.strip_prefix(prefix).and_then(|id| id.parse::<u64>().ok());
         let mut named: Vec<(ObjectId, ClipId)> = Vec::new();

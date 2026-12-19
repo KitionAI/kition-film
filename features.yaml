@@ -70,7 +70,7 @@ features:
     status: has
     paths: [crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/read.rs, crates/kdm/kdm-model/src/write.rs, crates/kdm/kdm-model/src/validate.rs, kit.json, bindings/headless/tests/ids.rs, bindings/headless/tests/outside.rs, agent/guide.md]
     requirements: [AX13]
-    cases: [film.agent.ids/one-id-space, film.agent.ids/tool-ids-in-replicas, film.agent.ids/outside-file]
+    cases: [film.agent.ids/one-id-space, film.agent.ids/tool-ids-in-kdm-states, film.agent.ids/outside-file]
     since: "2026-11-17"
   - id: film.agent.places
     title: A write by time or track has as premise the clips under that place, and a clip's start and duration are its place, not its content
@@ -99,13 +99,13 @@ features:
     cases: [film.text.add-font/cjk-face, regressions/issue-11]
     since: "2026-11-17"
   - id: film.platform.engine-contract-2
-    title: Engine contract 2 with the KDM schema, served headless with the replica methods and the object model
+    title: Engine contract 2 with the KDM schema, served headless with the KDM state methods and the object model
     dimension: [collab, ai, platform]
     priority: P1
     status: has
     requirements: [E2, K3]
     paths: [kit.json, agent/guide.md, bindings/wasm/src/collab.rs, bindings/headless/src/main.rs, crates/kdm/kdm-model/model/schema.json]
-    cases: [film.platform.engine-contract-2/replica-room, regressions/issue-read-schema-version]
+    cases: [film.platform.engine-contract-2/kdm-state-room, regressions/issue-read-schema-version]
     since: "2026-11-17"
   - id: film.collab.drafts
     title: "Drafts merge in and earlier versions restore as one undo step; receipts, replies in tool ids and the object model come from the engine"
@@ -113,7 +113,7 @@ features:
     priority: P1
     status: partial
     paths: [bindings/wasm/src/drafts.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src/session.rs, crates/kdm/kdm-model/src/validate.rs, crates/kdm/kdm-model/tests/drafts.rs, crates/formats/format/src/lib.rs, web/package.json, web/tests/drafts.mjs]
-    target: "Kit UI protocol section 7 (replica/restore); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
+    target: "Kit UI protocol section 7 (kdmState/restore); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
     gap: "The browser case covers a draft accepted over the person's edits, its Undo and Redo, and a restored checkpoint's Undo; a refused (conflicting) draft and a reload after a save are covered by engine tests only."
     cases: [film.collab.drafts/engine-members, film.collab.drafts/in-the-editor, film.collab.drafts/merge-repairs-and-ids, regressions/issue-draft-sequence-length, regressions/issue-merge-changing-nothing]
     since: "2026-11-25"
@@ -145,12 +145,12 @@ features:
     cases: [film.platform.common/commands, film.platform.common/editor]
     since: "2026-12-01"
   - id: film.platform.document-identity
-    title: "A host asks the document id a .kfilm carries and forks a copied project (file.identity, file.fork; Kit Process Protocol 5.6): a .kfilm embeds its replica as its content, so a byte copy is the same document and a fork a new one"
+    title: "A host asks the document id a .kfilm carries and forks a copied project (file.identity, file.fork; Kit Process Protocol 5.6): a .kfilm embeds its KDM state as its content, so a byte copy is the same document and a fork a new one"
     dimension: [platform, data-safety]
     priority: P1
     status: has
     paths: [bindings/headless/src/main.rs, crates/kdm/kdm-model/src/file.rs, crates/formats/format/src/container.rs, kit.json]
-    cases: [film.platform.document-identity/no-replica, film.platform.document-identity/fork]
+    cases: [film.platform.document-identity/no-kdm-state, film.platform.document-identity/fork]
     since: "2026-11-20"
   - id: film.assets
     title: "The text of a LUT is a reference to the host's assets (kition-asset:<sha256>): changes carry no bytes, the editor keeps the bytes in the host's store and hands the engine those it lacks"

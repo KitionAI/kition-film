@@ -59,7 +59,7 @@ fn threads_on_a_clip_and_at_a_time_follow_the_edit_and_leave_it_unchanged() {
     assert_eq!((first["clip"].as_u64(), first["sequence"].as_u64()), (Some(clips[1]), Some(sequence)));
     // `time` in ticks; the tolerance is 1e-6 s, 254,016 ticks.
     assert!((first["time"].as_i64().unwrap() - 4 * 254_016_000_000 - 127_008_000_000).abs() < 254_016, "{first}");
-    assert!(!first["anchor"]["ids"][0].as_str().unwrap().starts_with("clip:"), "stored by the replica's ids: {first}");
+    assert!(!first["anchor"]["ids"][0].as_str().unwrap().starts_with("clip:"), "stored by the KDM state's ids: {first}");
     assert_eq!(first["comments"][0]["name"], "Ann");
     let second = listed.iter().find(|thread| thread["id"] == at_time["thread"]).unwrap();
     assert!(second.get("clip").is_none() && (second["time"].as_i64().unwrap() - 254_016_000_000 - 63_504_000_000).abs() < 254_016, "{second}");
@@ -162,7 +162,7 @@ fn a_thread_on_several_clips_stays_until_all_of_them_are_gone() {
     let ticks = |value: &Value| value.as_i64().unwrap();
     const SECOND: i64 = 254_016_000_000;
     let now = listed(&mut doc);
-    assert_eq!(now["anchor"]["ids"].as_array().unwrap().len(), 2, "both clips are kept, by the replica's ids: {now}");
+    assert_eq!(now["anchor"]["ids"].as_array().unwrap().len(), 2, "both clips are kept, by the KDM state's ids: {now}");
     assert!(now["anchor"]["page"].is_string(), "the sequence is filled in from the clips: {now}");
     assert_eq!(now["clips"], json!([clips[1], clips[0]]), "the clips still there, in the anchor's order: {now}");
     assert_eq!((now["clip"].as_u64(), now["sequence"].as_u64()), (Some(clips[1]), Some(sequence)));
@@ -205,23 +205,23 @@ fn bodies(doc: &mut FilmDocument) -> Vec<String> {
 }
 
 /// regressions/issue-changed-kfilm-brings-its-comments: a `.kfilm` holds its comments, so when
-/// the file changed since the host stored its replica (saved by another copy with other comments),
-/// the file's threads replace the replica's; while the file is unchanged, the replica's stay, a
-/// commenter's (which lives in the replica alone) among them.
+/// the file changed since the host stored its KDM state (saved by another copy with other comments),
+/// the file's threads replace the KDM state's; while the file is unchanged, the KDM state's stay, a
+/// commenter's (which lives in the KDM state alone) among them.
 #[test]
-fn a_changed_kfilm_brings_its_own_comments_and_an_unchanged_one_keeps_the_replicas() {
+fn a_changed_kfilm_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_states() {
     let (mut doc, _, sequence) = project();
     let page = format!("sequence:{sequence}");
     run(&mut doc, "comment.add", json!({ "anchor": { "page": page, "point": { "x": 1.0 } }, "body": "In the file" }));
     let saved = doc.save(None).unwrap();
     doc.mark_saved();
-    // A commenter's thread: written to the replica the host stores, never to the file.
+    // A commenter's thread: written to the KDM state the host stores, never to the file.
     run(&mut doc, "comment.add", json!({ "anchor": { "page": page, "point": { "x": 2.0 } }, "body": "From the commenter" }));
     let stored = doc.snapshot().unwrap();
 
-    // The file is the one the replica was stored with: the commenter's thread stays.
-    let mut same = FilmDocument::open_with_replica_keeping("Review.kfilm", &saved, &stored, &[], true).unwrap();
-    assert!(same.has_replica());
+    // The file is the one the KDM state was stored with: the commenter's thread stays.
+    let mut same = FilmDocument::open_with_kdm_state_keeping("Review.kfilm", &saved, &stored, &[], true).unwrap();
+    assert!(same.has_kdm_state());
     assert_eq!(bodies(&mut same), ["From the commenter", "In the file"]);
 
     // Another copy changed the file's comments and saved it.
@@ -231,10 +231,10 @@ fn a_changed_kfilm_brings_its_own_comments_and_an_unchanged_one_keeps_the_replic
     run(&mut other, "comment.add", json!({ "anchor": { "page": page, "point": { "x": 3.0 } }, "body": "Saved elsewhere" }));
     let changed = other.save(None).unwrap();
     for mut reopened in [
-        FilmDocument::open_with_replica_keeping("Review.kfilm", &changed, &stored, &[], false).unwrap(),
-        FilmDocument::open_with_replica("Review.kfilm", &changed, &stored, &[]).unwrap(),
+        FilmDocument::open_with_kdm_state_keeping("Review.kfilm", &changed, &stored, &[], false).unwrap(),
+        FilmDocument::open_with_kdm_state("Review.kfilm", &changed, &stored, &[]).unwrap(),
     ] {
-        assert!(reopened.has_replica());
+        assert!(reopened.has_kdm_state());
         assert_eq!(bodies(&mut reopened), ["Saved elsewhere"], "the changed file's comments win");
     }
 }

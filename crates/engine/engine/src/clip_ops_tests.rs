@@ -825,7 +825,7 @@ fn replace_from_bin_keeps_the_source_in_on_request() {
     assert_eq!((clip(&s, c.id.0).item, clip(&s, c.id.0).source_in), (dunes, Tick::ZERO));
     assert_eq!(r, json!({"clips": [c.id.0], "item": dunes.0, "short": []}));
     s.execute("edit.undo", json!({})).unwrap();
-    // `next_id` can differ across the KDM replica round trip (see `ignoring_next_id`); everything
+    // `next_id` can differ across the KDM state round trip (see `ignoring_next_id`); everything
     // else must come back exactly.
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
     // keepSourceIn: the same place in the new media, everything else as before
@@ -835,7 +835,7 @@ fn replace_from_bin_keeps_the_source_in_on_request() {
     assert_eq!(r, json!({"clips": [c.id.0], "item": dunes.0, "short": [], "sourceInClamped": []}));
     let after = s.project.clone();
     s.execute("edit.undo", json!({})).unwrap();
-    // `next_id` can differ across the KDM replica round trip (see `crate::ignoring_next_id`);
+    // `next_id` can differ across the KDM state round trip (see `crate::ignoring_next_id`);
     // everything else must come back exactly.
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
     s.execute("edit.redo", json!({})).unwrap();

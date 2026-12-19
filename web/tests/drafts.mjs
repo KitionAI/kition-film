@@ -114,7 +114,7 @@ try {
   const saved = await version()
   await kit.getByTestId('film-save').click()
   await until(async () => (await version()) > saved, 'saved')
-  await until(() => page.evaluate((name) => window.devHost.history.replica(name) !== null, path), 'the replica is stored with the save')
+  await until(() => page.evaluate((name) => window.devHost.history.kdmState(name) !== null, path), 'the KDM state is stored with the save')
   const checkpoint = await page.evaluate(() => window.devHost.recordCheckpoint({ origin: 'save' }))
   assert.ok(checkpoint?.id, 'a checkpoint is recorded')
   await addMarker(2)

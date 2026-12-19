@@ -1,5 +1,5 @@
 format: 1
-id: film.platform.document-identity/no-replica
+id: film.platform.document-identity/no-kdm-state
 feature: film.platform.document-identity
 intent: >-
   Through the real kition-film process, which lists the feature file.identity: an empty .kfilm

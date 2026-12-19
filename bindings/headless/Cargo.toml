@@ -12,7 +12,7 @@ workspace = true
 [dependencies]
 kition-film-kit = { path = "../wasm" }
 kition-headless = { workspace = true }
-# file.identity and file.fork: the replica a .kfilm embeds
+# file.identity and file.fork: the KDM state a .kfilm embeds
 kdm-model = { workspace = true }
 kition-kit = { workspace = true }
 kition-kit-server = { workspace = true }

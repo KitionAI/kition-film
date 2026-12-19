@@ -187,11 +187,11 @@ fn sequence_settings_scales_motion_with_the_frame_size_in_one_undo_step() {
     assert!((s1 - s0 * 2.0 / 3.0).abs() < 1e-11, "{s0} -> {s1}");
     let after = (*s.project).clone();
     s.execute("edit.undo", json!({})).unwrap();
-    // `next_id` can differ across the KDM replica round trip (see `ignoring_next_id`); everything
+    // `next_id` can differ across the KDM state round trip (see `ignoring_next_id`); everything
     // else must come back exactly.
     assert_eq!(ignoring_next_id((*s.project).clone(), &before), before, "size and Motion come back in one undo step");
     s.execute("edit.redo", json!({})).unwrap();
-    // `next_id` can differ across the KDM replica round trip (see `ignoring_next_id`); everything
+    // `next_id` can differ across the KDM state round trip (see `ignoring_next_id`); everything
     // else must come back exactly.
     assert_eq!(ignoring_next_id((*s.project).clone(), &after), after);
     // without the option the frame size changes alone (the command's default, as before)
@@ -717,10 +717,10 @@ fn dragging_an_effect_parameter_is_one_undo_step() {
 }
 
 #[test]
-fn a_scratch_session_edits_a_copy_without_a_replica_history_or_journal() {
+fn a_scratch_session_edits_a_copy_without_a_kdm_state_history_or_journal() {
     let mut s = demo();
     s.execute("sequence.addTracks", json!({})).unwrap();
-    assert!(s.kdm().is_some(), "the document's edit made its replica");
+    assert!(s.kdm().is_some(), "the document's edit made its KDM state");
     let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id;
     s.execute("timeline.select", json!({"clips": [clip.0]})).unwrap();
     let project = s.project.clone();
@@ -738,11 +738,11 @@ fn a_scratch_session_edits_a_copy_without_a_replica_history_or_journal() {
     scratch.execute("clip.speedDuration", json!({"speed": 0.5})).unwrap();
     scratch.execute("sequence.addTracks", json!({})).unwrap();
     scratch.poll_persistence();
-    assert!(scratch.kdm().is_none(), "a scratch session never makes a replica");
+    assert!(scratch.kdm().is_none(), "a scratch session never makes a KDM state");
     assert!(!Arc::ptr_eq(&scratch.project, &project), "the copy changed");
     assert!(Arc::ptr_eq(&s.project, &project), "the document did not");
     assert_eq!((s.revision, s.history.undo.len(), s.journal.len()), (revision, steps, journal));
-    assert_eq!(s.version().unwrap(), version, "the document's replica did not move");
+    assert_eq!(s.version().unwrap(), version, "the document's KDM state did not move");
 }
 
 #[test]
@@ -765,15 +765,15 @@ fn a_scratch_session_has_its_own_media_pool_over_the_same_decoded_sources() {
 }
 
 #[test]
-fn undo_and_redo_on_a_scratch_session_make_no_replica() {
+fn undo_and_redo_on_a_scratch_session_make_no_kdm_state() {
     let mut s = demo();
     s.execute("sequence.addTracks", json!({})).unwrap();
     let mut scratch = s.scratch();
     scratch.execute("sequence.addTracks", json!({})).unwrap();
     assert!(scratch.undo().is_some());
-    assert!(scratch.kdm().is_none(), "undo makes no replica");
+    assert!(scratch.kdm().is_none(), "undo makes no KDM state");
     assert!(scratch.redo().is_some());
-    assert!(scratch.kdm().is_none(), "redo makes no replica");
+    assert!(scratch.kdm().is_none(), "redo makes no KDM state");
 }
 
 #[test]

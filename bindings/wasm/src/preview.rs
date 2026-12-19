@@ -689,7 +689,7 @@ mod tests {
             let speed = |inspected: &Value| inspected["sequence"]["video"][0]["items"][0]["speed"].as_f64().unwrap();
             let copy = doc.with_preview(|scratch| Ok(inspect_session(scratch))).unwrap();
             assert_eq!((speed(&copy), speed(&before.inspect)), (0.5, 1.0), "the copy plays at half speed");
-            assert!(doc.with_preview(|scratch| Ok(scratch.kdm().is_none())).unwrap(), "the copy never makes a replica");
+            assert!(doc.with_preview(|scratch| Ok(scratch.kdm().is_none())).unwrap(), "the copy never makes a KDM state");
             assert_eq!(doc.take_events(), json!([]), "no event reaches the page");
             assert_eq!(untouched(&mut doc, Some(dir)), before);
             doc.preview_end();
@@ -842,7 +842,7 @@ mod tests {
                 match doc.preview_begin(command, dialog_defaults(command, &ids)) {
                     Ok(_) => {
                         doc.preview_settle(200).unwrap();
-                        assert!(doc.with_preview(|scratch| Ok(scratch.kdm().is_none())).unwrap(), "{command}: no replica");
+                        assert!(doc.with_preview(|scratch| Ok(scratch.kdm().is_none())).unwrap(), "{command}: no KDM state");
                         // drawing the preview opens, relinks, and marks offline in the copy's pool only
                         for seconds in [0.25, 1.0, 4.5] {
                             doc.preview_frame(seconds, 64).unwrap_or_else(|error| panic!("{command}: {error}"));
@@ -966,7 +966,7 @@ mod tests {
 
             // Link Media's Cancel and Offline All run `media.offlineAll` on the document, as
             // upstream's: it clears the open-time prompt only, with no history step, no revision,
-            // no replica change, and the same inspect().
+            // no KDM state change, and the same inspect().
             doc.session.offline.prompt = true;
             doc.execute("media.offlineAll", json!({})).unwrap();
             assert!(!doc.session.offline.prompt);
@@ -1089,7 +1089,7 @@ mod tests {
         let mut a = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         let bytes = a.save(None).unwrap();
         let snapshot = a.snapshot().unwrap();
-        let mut b = FilmDocument::open_with_replica("Edit.kfilm", &bytes, &snapshot, &[]).unwrap();
+        let mut b = FilmDocument::open_with_kdm_state("Edit.kfilm", &bytes, &snapshot, &[]).unwrap();
         let epoch = |doc: &FilmDocument| doc.inspect().unwrap()["project"]["epoch"].as_u64().unwrap();
         let start = epoch(&a);
         b.execute("bin.add", json!({ "name": "Peer" })).unwrap();
@@ -1107,7 +1107,7 @@ mod tests {
         a.execute("sequence.addTracks", json!({ "video": 1, "audio": 0 })).unwrap();
         let bytes = a.save(None).unwrap();
         let snapshot = a.snapshot().unwrap();
-        let mut b = FilmDocument::open_with_replica("Edit.kfilm", &bytes, &snapshot, &[]).unwrap();
+        let mut b = FilmDocument::open_with_kdm_state("Edit.kfilm", &bytes, &snapshot, &[]).unwrap();
         let red = clip_at(&a, 0, 0);
         let tracks =
             |doc: &FilmDocument| doc.with_preview(|scratch| Ok(inspect_session(scratch)["sequence"]["video"].as_array().unwrap().len())).unwrap();

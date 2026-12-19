@@ -195,9 +195,9 @@ EffectInstance
   Controls rows and the parameter docs agents see are all generated from it.
 - **Project files** (`.kfilm`) are a ZIP container: `mimetype`, `meta.json` (the format, the
   versions and the project's `docId`) and `content.json`, the project's KDM content (the
-  `kit.film` replica's state with its document id and object ids, no history); the file holds
+  `kit.film` KDM state's state with its document id and object ids, no history); the file holds
   no bytes (the text of an imported LUT is an asset the host keeps; a package carries it as an
-  `assets/<sha256>` entry), and entries this build does not know are written back. Opening a file opens its replica, so the document id and the ids survive a save; media
+  `assets/<sha256>` entry), and entries this build does not know are written back. Opening a file opens its KDM state, so the document id and the ids survive a save; media
   stay workspace-relative path references. The container is kition-sdk's `kition-container` (the
   Kition document file, `KitModel` M25 to M27); `kition-film-format` declares Film's format for it
   (`FILM`: media type, `not-a-film`, `newer-version`) and refuses the earlier JSON layout on top,
@@ -585,7 +585,7 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
   sequence show the working-space values (waveform in cd/m² on a PQ scale, BT.2020 vectorscope).
 - **LUTs.** The Color effect's Input LUT and Creative Look reference `lib:<id>` (the project's LUT library,
   `Project::luts`, the `.cube`/`.3dl` text) or `builtin:<id>` (code-generated camera
-  conversions and looks). In the replica a LUT's text is an asset the host keeps (`Lut.asset`,
+  conversions and looks). In the KDM state a LUT's text is an asset the host keeps (`Lut.asset`,
   an asset reference `{"asset":"kition-asset:<sha256>","mime":"text/plain","size":n}`, `KitModel`
   M30): a change carries the reference, never the
   bytes, and the blob bundles (`blobs`, `addBlobs`) are empty. The engine answers `assets`,
@@ -770,7 +770,7 @@ People discuss a project in comment threads (KitCommon CM-C): the shared `Commen
 `Comment` objects of the KDM, beside the project's content, never markers (a marker's comment is
 part of the edit). A thread is on clips (`{ ids: [clip, ...], page: sequence, point?: { x: seconds
 into the clip } }`, one or more clips of one sequence, following them) or at a time of a sequence
-(`{ page: sequence, point: { x: seconds } }`), stored by the replica's object ids; a caller may name
+(`{ page: sequence, point: { x: seconds } }`), stored by the KDM state's object ids; a caller may name
 them by the engine's (`clip:<id>`, `sequence:<id>`). A thread on clips shows at the earliest start of
 those still there (`comment.list` `clips`, `clip`, `time`) and loses its place (`orphaned`) only when
 all of them are gone; a moment stays at its time whatever happens to the clips around it. The
@@ -800,7 +800,7 @@ keyboard. Threads are kept in the `.kfilm` with the content.
 
 Several people edit one project at once when the host offers live editing (Kit UI protocol
 `live-editing`, leases and presence). The engine takes the host's ordered batches through the SDK's
-live ports (`replica/liveStart`, `liveExport`, `liveReceive`, `liveAccept`, `touchedObjects`), and
+live ports (`kdm_state/liveStart`, `liveExport`, `liveReceive`, `liveAccept`, `touchedObjects`), and
 the editor announces `live-editing` when its engine has them. Joining from the saved checkpoint
 changes nothing: a start or acknowledgement that damages nothing leaves the project alone
 (`kdm_bridge.rs`). Each person's Undo takes back only their own changes.

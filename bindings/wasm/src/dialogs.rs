@@ -496,7 +496,7 @@ mod tests {
     use kition_kit::KitDocument;
     use std::sync::PoisonError;
 
-    /// What a read must leave alone: the replica version, the history, the inspected state, and the revision.
+    /// What a read must leave alone: the KDM state version, the history, the inspected state, and the revision.
     fn state(doc: &mut FilmDocument) -> (Vec<u8>, Value, Value, u64) {
         let history = doc.session.execute("history.list", json!({})).unwrap();
         (doc.version().unwrap(), history, doc.inspect().unwrap(), doc.session.revision)

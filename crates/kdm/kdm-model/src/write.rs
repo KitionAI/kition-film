@@ -1,4 +1,4 @@
-//! `Project` -> replica: a full write (new project, `.kfilm` import) and an incremental diff (the
+//! `Project` -> KDM state: a full write (new project, `.kfilm` import) and an incremental diff (the
 //! engine command bridge) that writes only what changed.
 //!
 //! Three passes, each needing the one before it fully done (ids cannot forward-reference an
@@ -51,7 +51,7 @@ fn align_str(align: TransitionAlign) -> &'static str {
     }
 }
 
-/// Writes a whole project into a fresh replica's creating transaction (import, or any other bulk
+/// Writes a whole project into a fresh KDM state's creating transaction (import, or any other bulk
 /// build). Returns the `Project` object's id (always [`project_id`], but handed back so callers
 /// do not need to know that).
 pub fn write_document(tx: &mut Tx<'_>, project: &Project, ids: &mut Ids, nodes: &mut Nodes) -> KdmResult<ObjectId> {
@@ -66,17 +66,17 @@ pub fn write_document(tx: &mut Tx<'_>, project: &Project, ids: &mut Ids, nodes: 
     Ok(proj)
 }
 
-/// Writes `project` over everything an existing replica holds, in one transaction: every object
+/// Writes `project` over everything an existing KDM state holds, in one transaction: every object
 /// but the `Project` and its root `Bin` is deleted (a deleted bin's tree node, and its subtree,
 /// is skipped by every reader), and `project` is written in their place exactly as
-/// [`write_document`] would write it, under the replica's own `Project` and root bin. For a file
-/// that must win over a replica that does not hold it (the replica keeps its document identity
+/// [`write_document`] would write it, under the KDM state's own `Project` and root bin. For a file
+/// that must win over a KDM state that does not hold it (the KDM state keeps its document identity
 /// and history; collaborators get the new content as ordinary changes). `ids` is reset to the new
 /// objects; `nodes` must hold the root bin's node (any other entry is dropped).
 pub fn replace_document(tx: &mut Tx<'_>, project: &Project, ids: &mut Ids, nodes: &mut Nodes) -> KdmResult<()> {
     let proj = project_id();
     let root = root_bin_id();
-    let root_node = nodes.get(&root).cloned().ok_or_else(|| kdm_err("the replica's root bin has no tree node"))?;
+    let root_node = nodes.get(&root).cloned().ok_or_else(|| kdm_err("the KDM state's root bin has no tree node"))?;
     for ty in [
         "Transition",
         "Param",
@@ -1038,7 +1038,7 @@ fn diff_transition_fields(tx: &mut Tx<'_>, object: &ObjectId, before: &Transitio
 
 /// Diffs an ordered list field whose elements have no engine-given identity (`EffectInstance` is
 /// Vec-indexed in the engine): an insert, removal or reorder must still keep every surviving
-/// effect's own object, or a concurrent param edit on another replica (which names the object, not
+/// effect's own object, or a concurrent param edit on another KDM state (which names the object, not
 /// the index) targets one this edit just deleted and loses it. The common case — only
 /// params/enabled/masks changed, nothing inserted/removed/reordered — is diffed object by object
 /// in place (the fast path, unchanged). Any other shape is aligned, not rewritten: a pair matched

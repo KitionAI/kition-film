@@ -294,7 +294,7 @@ mod tests {
         assert_eq!(v.markers[0].start, cursor);
         assert_eq!(s.active_sequence().unwrap(), &qbefore);
         s.execute("edit.undo", json!({})).unwrap();
-        // `next_id` can differ across the KDM replica round trip (see `crate::ignoring_next_id`);
+        // `next_id` can differ across the KDM state round trip (see `crate::ignoring_next_id`);
         // everything else must come back exactly.
         assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before_project).to_json(), before);
         s.execute("edit.redo", json!({})).unwrap();

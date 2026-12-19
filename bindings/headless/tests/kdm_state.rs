@@ -1,5 +1,5 @@
 //! `kition-film` as an engine contract 2 kit (KHP E11 to E14a, manifest K10 to K14): `kit.json` names
-//! the KDM schema the engine's replica uses, the headless kit serves the replica methods
+//! the KDM schema the engine's KDM state uses, the headless kit serves the KDM state methods
 //! (`model.open`, `model.import`, `model.export`, `model.save`) and the object model, and an
 //! agent's call runs as the agent, so it undoes in the agent's scope and never in the person's
 //! (KHP A11, KitModel M12a).
@@ -16,7 +16,7 @@ const SCHEMA: &str = include_str!("../../../crates/kdm/kdm-model/model/schema.js
 const NAME: &str = "Edit.kfilm";
 
 fn kit() -> Headless<FilmDocument> {
-    Headless::with_replica_port(KitInfo::from_manifest(MANIFEST, &["file.import"], kition_film_kit::EDITOR_STATE).unwrap())
+    Headless::with_kdm_state_port(KitInfo::from_manifest(MANIFEST, &["file.import"], kition_film_kit::EDITOR_STATE).unwrap())
 }
 
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -107,7 +107,7 @@ fn opens_a_room_without_a_file_and_imports_exports_and_saves_it() {
         assert!(features.as_array().unwrap().iter().any(|listed| listed == feature), "{feature} in {features}");
     }
 
-    // The room's project, as a collaborator holds it: its replica conforms to the schema the
+    // The room's project, as a collaborator holds it: its KDM state conforms to the schema the
     // manifest names, or the kit could not open it.
     let mut peer = FilmDocument::create(NAME, 320, 180).unwrap();
     matte(&mut peer, "#ff0000");
@@ -172,9 +172,9 @@ fn describes_reads_and_writes_the_object_model() {
 }
 
 #[test]
-fn never_opens_an_empty_project_for_a_replica_it_cannot_read() {
+fn never_opens_an_empty_project_for_a_kdm_state_it_cannot_read() {
     let mut kit = kit();
-    for snapshot in [&b"not a replica"[..], &b""[..]] {
+    for snapshot in [&b"not a KDM state"[..], &b""[..]] {
         let error = kit.model("model.open", json!({ "name": NAME, "snapshot": encode(snapshot) })).unwrap_err();
         assert_eq!(error.code, ErrorReason::UnsupportedFormat.code(), "{error:?}");
     }
@@ -182,7 +182,7 @@ fn never_opens_an_empty_project_for_a_replica_it_cannot_read() {
 
 #[test]
 fn an_agents_edit_undoes_in_the_agents_scope_only() {
-    let root = std::env::temp_dir().join(format!("kition-film-replica-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("kition-film-kdm-state-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();

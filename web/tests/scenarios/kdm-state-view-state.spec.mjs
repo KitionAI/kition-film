@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs'
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib'
 import { test, expect, ticks } from './fixtures.mjs'
 
-// A project changed outside Kition keeps its replica (Kit UI protocol UI-R1, section 7: the
+// A project changed outside Kition keeps its KDM state (Kit UI protocol UI-R1, section 7: the
 // editor opens with the stored snapshot and records the file's difference as one `import`
 // change), and the person's view is their view state (section 7n),
-// never the file's. Through the development host with a stored replica, checkpoints and view state.
+// never the file's. Through the development host with a stored KDM state, checkpoints and view state.
 
 const PATH = 'films/Sample.kfilm'
 // The kit's schema, as Kition sends it with `ai/changes` (the engine does not describe its own).
@@ -94,24 +94,24 @@ async function save(film, page) {
   await expect.poll(() => version(page), { timeout: 30_000 }).toBeGreaterThan(before)
 }
 
-test('UI-R1 a .kfilm changed outside merges into the stored replica as one import; its lineage and checkpoints stay', async ({ film, page }) => {
+test('UI-R1 a .kfilm changed outside merges into the stored KDM state as one import; its lineage and checkpoints stay', async ({ film, page }) => {
   test.setTimeout(120_000)
   await film.open('&replica=1&checkpoints=1')
-  // The person's edit, saved: the host keeps the replica, and a checkpoint of that version.
+  // The person's edit, saved: the host keeps the KDM state, and a checkpoint of that version.
   const { item } = await film.command('item.newColorMatte', { color: { rgb: '#00FF00' }, duration: ticks(2) })
   expect(typeof item).toBe('number')
   await save(film, page)
-  expect(await page.evaluate(path => window.devHost.history.replica(path) != null, PATH), 'the save stored the replica').toBe(true)
+  expect(await page.evaluate(path => window.devHost.history.kdmState(path) != null, PATH), 'the save stored the KDM state').toBe(true)
   const checkpoint = await page.evaluate(() => window.devHost.recordCheckpoint({ origin: 'save' }))
   expect(checkpoint, 'a checkpoint of the saved version').toBeTruthy()
   const since = await page.evaluate(() => window.devHost.connection().ai.version())
-  const docId = () => page.evaluate(() => window.devHost.connection().replica.info())
+  const docId = () => page.evaluate(() => window.devHost.connection().kdmState.info())
   const changesSince = () => page.evaluate(([since, schema]) => window.devHost.connection().ai.changes(since, schema), [since, SCHEMA])
   const id = await docId()
-  expect(typeof id === 'string' && id.length > 0, `the document has a replica id: ${id}`).toBe(true)
+  expect(typeof id === 'string' && id.length > 0, `the document has a KDM state id: ${id}`).toBe(true)
   const root = JSON.stringify((await film.details()).project.root)
 
-  // Another program renames the sequence in the file (its content.json); the document reopens with the stored replica.
+  // Another program renames the sequence in the file (its content.json); the document reopens with the stored KDM state.
   const file = await bytes(page)
   const saved = contentText(file)
   expect(saved).toContain('"name":"Sequence 01"')
@@ -123,19 +123,19 @@ test('UI-R1 a .kfilm changed outside merges into the stored replica as one impor
   expect(after, 'the outside change shows').toContain('Changed outside')
   expect(after.replaceAll('Changed outside', 'Sequence 01'), 'and the rest is the project the person saved, their matte too').toEqual(root)
 
-  // The replica's lineage continued: it keeps its id, its history holds the version before the
+  // The KDM state's lineage continued: it keeps its id, its history holds the version before the
   // change, and the outside rename is recorded on it.
-  expect(await docId(), 'the document keeps its replica id').toBe(id)
+  expect(await docId(), 'the document keeps its KDM state id').toBe(id)
   const answer = await changesSince()
-  expect(answer.changes, `the replica still holds the earlier version: ${JSON.stringify(answer).slice(0, 400)}`).not.toBeNull()
+  expect(answer.changes, `the KDM state still holds the earlier version: ${JSON.stringify(answer).slice(0, 400)}`).not.toBeNull()
   expect(JSON.stringify(answer.changes)).toContain('Changed outside')
-  expect(await page.evaluate(path => window.devHost.history.replica(path) != null, PATH), 'the replica is still kept').toBe(true)
+  expect(await page.evaluate(path => window.devHost.history.kdmState(path) != null, PATH), 'the KDM state is still kept').toBe(true)
   await save(film, page)
   const kept = await page.evaluate(path => window.devHost.history.checkpoints(path), PATH)
   expect(kept.some(entry => entry.id === checkpoint.id), `the earlier checkpoint stays: ${JSON.stringify(kept)}`).toBe(true)
 
-  // The control: the same file opened alone (its replica dropped) is the same document, named by
-  // the docId the file holds, without the stored replica's earlier history.
+  // The control: the same file opened alone (its KDM state dropped) is the same document, named by
+  // the docId the file holds, without the stored KDM state's earlier history.
   const current = await bytes(page)
   await page.evaluate(([path, list]) => window.devHost.open(path, new Uint8Array(list).buffer), [PATH, current])
   await expect.poll(() => film.frame()?.evaluate(() => typeof window.filmPreview?.run === 'function').catch(() => false), { timeout: 45_000 }).toBe(true)

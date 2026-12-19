@@ -1,4 +1,4 @@
-//! lib.rs (undo to show_restored_sequence) restores the caller's own replica history; it never
+//! lib.rs (undo to show_restored_sequence) restores the caller's own KDM state history; it never
 //! resolves an edit from Program time. previews.rs (bar_json) deletes cached files;
 //! host sessions use PreviewStore::off_disk, whose file set stays empty.
 use super::direct_media_compare::program;

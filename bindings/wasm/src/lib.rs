@@ -423,7 +423,7 @@ impl FilmDocument {
     /// Advances the document's background jobs (Scene Edit Detection, which a host without threads
     /// runs a step at a time, and exports) for up to `budget_ms` (1 to 1,000), then applies what
     /// finished, as upstream's frame loop does (`Session::poll_persistence`: a job's result is its
-    /// own history step, recorded in the replica). Answers `{pending, revision, job}`: whether work
+    /// own history step, recorded in the KDM state). Answers `{pending, revision, job}`: whether work
     /// is left, the engine's revision now (the page refreshes when it moved), and the running job
     /// (`job.list`'s shape: id, label, progress, eta, …; the newest unfinished one, as
     /// upstream's status bar shows it) or null.
@@ -632,8 +632,8 @@ impl KitDocument for FilmDocument {
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&self.services.memory.lock().unwrap_or_else(PoisonError::into_inner));
         let mut session = self.session.scratch();
-        if let Some(replica) = self.session.kdm() {
-            let snapshot = replica.snapshot().map_err(|error| error.to_string())?;
+        if let Some(kdm_state) = self.session.kdm() {
+            let snapshot = kdm_state.snapshot().map_err(|error| error.to_string())?;
             session.open_snapshot(&snapshot).map_err(|error| error.to_string())?;
             session.restore_call_state(&self.session.call_state());
         }
@@ -647,7 +647,7 @@ impl KitDocument for FilmDocument {
         Ok(Self { session, name: self.name.clone(), services, context_named: Vec::new() })
     }
 
-    fn carry_replica_objects(&mut self, previous: &Self) -> Result<(), String> {
+    fn carry_kdm_state_objects(&mut self, previous: &Self) -> Result<(), String> {
         self.services.restoring_reread.store(true, Ordering::Relaxed);
         self.session.presets.user.clone_from(&previous.session.presets.user);
         self.session.export_presets.user.clone_from(&previous.session.export_presets.user);
@@ -1775,7 +1775,7 @@ pub mod web {
         }
 
         /// What changed since the version `since` (a receipt): `{"changes": StateDiff}`, or
-        /// `{"changes": null, "unavailable"}` when the replica's log does not hold it.
+        /// `{"changes": null, "unavailable"}` when the KDM state's log does not hold it.
         #[wasm_bindgen(js_name = changesSince)]
         pub fn changes_since(&self, since: &[u8]) -> String {
             self.0.changes_since(since).to_string()
@@ -1853,29 +1853,29 @@ pub mod web {
             self.0.kdm_resets()
         }
 
-        /// Opens a file with the replica a host stored for it (the Kit UI protocol's `replica`
-        /// capability); a replica that does not open is ignored and the file opens plainly.
-        /// `file_unchanged` is the frame's `fileUnchanged`: the file is the one the replica was
-        /// stored with, so the replica's comments stay; otherwise the file's comments win.
-        #[wasm_bindgen(js_name = openWithReplica)]
-        pub fn open_with_replica(
+        /// Opens a file with the KDM state a host stored for it (the Kit UI protocol's `kdm_state`
+        /// capability); a KDM state that does not open is ignored and the file opens plainly.
+        /// `file_unchanged` is the frame's `fileUnchanged`: the file is the one the KDM state was
+        /// stored with, so the KDM state's comments stay; otherwise the file's comments win.
+        #[wasm_bindgen(js_name = openWithKdmState)]
+        pub fn open_with_kdm_state(
             name: &str,
             bytes: &[u8],
             snapshot: &[u8],
             blobs: &[u8],
             file_unchanged: Option<bool>,
         ) -> Result<WebDocument, JsError> {
-            crate::FilmDocument::open_with_replica_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
+            crate::FilmDocument::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
         }
 
-        /// Whether the project has made its replica yet (it makes one on the first shared edit).
-        #[wasm_bindgen(getter, js_name = hasReplica)]
-        pub fn has_replica(&self) -> bool {
-            self.0.has_replica()
+        /// Whether the project has made its KDM state yet (it makes one on the first shared edit).
+        #[wasm_bindgen(getter, js_name = hasKdmState)]
+        pub fn has_kdm_state(&self) -> bool {
+            self.0.has_kdm_state()
         }
 
-        /// The replica's own document id, for the Kit UI protocol's `replica/info` message.
-        /// `undefined` before the project has made a replica yet.
+        /// The KDM state's own document id, for the Kit UI protocol's `kdm_state/info` message.
+        /// `undefined` before the project has made a KDM state yet.
         #[wasm_bindgen(getter, js_name = docId)]
         pub fn doc_id(&self) -> Option<String> {
             self.0.doc_id()
@@ -1884,7 +1884,7 @@ pub mod web {
 }
 
 impl FilmDocument {
-    /// A document over a scratch copy of `session` (no replica, no history, services of its own,
+    /// A document over a scratch copy of `session` (no KDM state, no history, services of its own,
     /// files kept off the disk) for asking what an engine command would rest on in it.
     pub(crate) fn scratch_for_premises(session: &Session) -> FilmDocument {
         let services = Arc::new(KitServices { files_only: AtomicBool::new(true), ..Default::default() });
@@ -2417,7 +2417,7 @@ pub(crate) mod tests {
     /// The web document's own Scene Edit Detection (a host without threads, `step_jobs`, which the
     /// WebAssembly build sets): the command returns before the analysis; `jobs_step` advances it
     /// and applies the result through `poll_persistence`, one "Scene Edit Detection" history step
-    /// that moves the replica's version; it answers the running job while there is one.
+    /// that moves the KDM state's version; it answers the running job while there is one.
     #[test]
     fn jobs_step_runs_the_documents_scene_detection_and_replicates_its_one_step() {
         let mut doc = FilmDocument::create("Edit.kfilm", 640, 360).unwrap();
@@ -2448,7 +2448,7 @@ pub(crate) mod tests {
         assert_eq!(answer["revision"], doc.session.revision);
         assert_eq!(doc.session.history.undo.len(), steps + 1);
         assert_eq!(doc.session.history.undo.last().unwrap().0, "Scene Edit Detection");
-        assert_ne!(doc.version().unwrap(), version, "the replica records the step");
+        assert_ne!(doc.version().unwrap(), version, "the KDM state records the step");
         let markers = doc.session.project.item(kition_film_engine::project::ItemId(leader)).unwrap().as_media().unwrap().markers.len();
         assert!(markers >= 3, "{markers}");
         // job.cancel mid-job: nothing changes.

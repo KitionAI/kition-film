@@ -632,7 +632,7 @@ struct Snapshot {
     project: Arc<Project>,
     revision: u64,
     path: Option<String>,
-    /// The project's document id (its replica's), which the files written from the snapshot keep.
+    /// The project's document id (its KDM state's), which the files written from the snapshot keep.
     doc_id: Option<String>,
 }
 

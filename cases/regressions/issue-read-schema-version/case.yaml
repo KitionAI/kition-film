@@ -7,7 +7,7 @@ dimension: platform
 source: { kind: synthetic, from: the agent premise tests, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-film, test: replica }
+  - cargo-test: { package: kition-film, test: kdm_state }
 expected:
   - { actual: out:exit, compare: exit, value: 0 }
 since: "2026-11-17"

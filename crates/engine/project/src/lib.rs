@@ -1481,7 +1481,7 @@ impl Project {
     /// as well so new allocations cannot silently join unrelated groups or reuse a marker.
     /// `None` means that a stored id has exhausted the counter's range.
     ///
-    /// Replica readers also use this floor before applying their actor's allocation slot. They
+    /// KDM state readers also use this floor before applying their actor's allocation slot. They
     /// must keep the maximum of this and the session's old counter: removed ids can still live
     /// in undo history.
     pub fn minimum_next_id(&self, inline: bool) -> Option<u64> {

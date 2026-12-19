@@ -1,9 +1,9 @@
-//! Replica -> `Project`: rebuilds the engine's project model from a committed replica.
+//! KDM state -> `Project`: rebuilds the engine's project model from a committed KDM state.
 
 use std::collections::HashSet;
 
 use kition_film_project::{Bin, BinEntry, BinId, ClipId, ItemId, ItemKind, Project, ProjectItem, Sequence, Track, TrackId, TransitionId};
-use kition_kit::kdm::{KdmError, ObjectId, Replica, TreeEntry};
+use kition_kit::kdm::{KdmError, KdmState, ObjectId, TreeEntry};
 use kition_kit::session::BlobSource;
 use serde_json::Value;
 
@@ -27,8 +27,8 @@ pub(crate) fn stored_id(value: &Value) -> Option<u64> {
 }
 
 /// Gives every object this crate tracks a local id: the id its tool id field holds (the file's
-/// id, so every replica reads an object with the id its tool id names), else the one a view gave
-/// it before (`known`), else a fresh one past every id the replica stores or the view knows, so
+/// id, so every KDM state reads an object with the id its tool id names), else the one a view gave
+/// it before (`known`), else a fresh one past every id the KDM state stores or the view knows, so
 /// a fresh id never takes one an object of any type has. An id is given once per type.
 #[derive(Default)]
 struct Mint {
@@ -71,11 +71,11 @@ fn mint<L: Copy + Eq + std::hash::Hash>(
 }
 
 impl Mint {
-    fn new(replica: &Replica, known: &Known) -> Self {
+    fn new(kdm_state: &KdmState, known: &Known) -> Self {
         let mut stored = std::collections::HashMap::new();
         for (ty, field) in ID_FIELDS {
-            for object in replica.objects_of_type(ty) {
-                if let Some(id) = replica.get(&object, field).ok().as_ref().and_then(stored_id) {
+            for object in kdm_state.objects_of_type(ty) {
+                if let Some(id) = kdm_state.get(&object, field).ok().as_ref().and_then(stored_id) {
                     stored.insert(object, id);
                 }
             }
@@ -110,7 +110,7 @@ impl Mint {
     }
     /// The id of an object that keeps an engine id as data (`stored`, its `id` field), or, when it
     /// has none yet (a batch made it and the repair has not numbered it), a fresh one past every
-    /// id the replica holds.
+    /// id the KDM state holds.
     fn data(&mut self, stored: Option<u64>) -> u64 {
         if let Some(id) = stored {
             self.data.insert(id);
@@ -125,90 +125,97 @@ impl Mint {
     }
 }
 
-/// Rebuilds the whole project from a committed replica, minting a fresh local id for every object.
+/// Rebuilds the whole project from a committed KDM state, minting a fresh local id for every object.
 /// The LUTs' file text is read from `blobs`.
-pub fn read_document(replica: &Replica, blobs: &dyn BlobSource) -> KdmResult<(Project, Ids, Nodes)> {
-    read_document_known(replica, &Known::default(), blobs)
+pub fn read_document(kdm_state: &KdmState, blobs: &dyn BlobSource) -> KdmResult<(Project, Ids, Nodes)> {
+    read_document_known(kdm_state, &Known::default(), blobs)
 }
 
 /// [`read_document`], but an object a view has already given a local id (`known`) keeps it, so a
 /// reload (after an undo, a redo or an import) does not change the ids a session's own state (the
 /// active sequence, a selection) names.
 ///
-/// A replica made on another schema version is refused, never read: there is no migration, so a
-/// project whose replica an earlier build made is opened again from its `.kfilm` file.
-pub fn read_document_known(replica: &Replica, known: &Known, blobs: &dyn BlobSource) -> KdmResult<(Project, Ids, Nodes)> {
-    let made = replica.min_schema_version();
-    let reads = replica.schema().schema_version;
+/// A KDM state made on another schema version is refused, never read: there is no migration, so a
+/// project whose KDM state an earlier build made is opened again from its `.kfilm` file.
+pub fn read_document_known(kdm_state: &KdmState, known: &Known, blobs: &dyn BlobSource) -> KdmResult<(Project, Ids, Nodes)> {
+    let made = kdm_state.min_schema_version();
+    let reads = kdm_state.schema().schema_version;
     if made != reads {
         return Err(kdm_err(format!(
-            "this replica was made on schema {made} by another version of the Film kit, which reads schema {reads} only: open the project's .kfilm file instead"
+            "this KDM state was made on schema {made} by another version of the Film kit, which reads schema {reads} only: open the project's .kfilm file instead"
         )));
     }
     let proj = project_id();
-    let name = as_str(&replica.get(&proj, "name")?, "name")?;
-    let settings: kition_film_project::ProjectSettings = crate::big::from_value(replica.get(&proj, "settings")?)?;
+    let name = as_str(&kdm_state.get(&proj, "name")?, "name")?;
+    let settings: kition_film_project::ProjectSettings = crate::big::from_value(kdm_state.get(&proj, "settings")?)?;
 
     let mut project = Project::new(&name);
     project.settings = settings;
 
     let mut ids = Ids::default();
     let mut nodes = Nodes::default();
-    let mut mint = Mint::new(replica, known);
+    let mut mint = Mint::new(kdm_state, known);
 
-    let (root, root_object) = read_bin_tree(replica, &proj, known, &mut mint, &mut ids, &mut nodes)?;
+    let (root, root_object) = read_bin_tree(kdm_state, &proj, known, &mut mint, &mut ids, &mut nodes)?;
     project.root = root;
 
-    read_items(replica, &mut project, known, &mut mint, &mut ids)?;
+    read_items(kdm_state, &mut project, known, &mut mint, &mut ids)?;
     for item in std::mem::take(&mut project.items).into_values() {
-        let mut resolved = resolve_item_props(replica, item, &ids)?;
+        let mut resolved = resolve_item_props(kdm_state, item, &ids)?;
         if let Some(object) = ids.items.object(resolved.id).cloned() {
             if let ItemKind::Media(media) = &mut resolved.kind {
-                media.markers = objects::read_markers(replica, &object, "markers", &mut |_, stored| mint.data(stored))?;
+                media.markers = objects::read_markers(kdm_state, &object, "markers", &mut |_, stored| mint.data(stored))?;
             }
-            if let Some(transcript) = objects::read_transcript(replica, &object)? {
+            if let Some(transcript) = objects::read_transcript(kdm_state, &object)? {
                 project.transcripts.insert(resolved.id, std::sync::Arc::new(transcript));
             }
-            if let Some(graphic) = objects::read_source_graphic(replica, &object)? {
+            if let Some(graphic) = objects::read_source_graphic(kdm_state, &object)? {
                 project.source_graphics.insert(resolved.id, graphic);
             }
         }
         project.items.insert(resolved.id, resolved);
     }
-    read_bin_entries(replica, &root_object, &mut project.root, &ids)?;
+    read_bin_entries(kdm_state, &root_object, &mut project.root, &ids)?;
 
     let item_objects: Vec<(ItemId, ObjectId)> =
         project.items.keys().copied().filter_map(|id| ids.items.object(id).map(|object| (id, object.clone()))).collect();
 
     for (id, object) in &item_objects {
-        let Value::String(seq_ref) = replica.get(object, "sequence")? else { continue };
+        let Value::String(seq_ref) = kdm_state.get(object, "sequence")? else { continue };
         let seq_object = ObjectId::from_string(seq_ref);
-        let sequence = read_sequence_tracks(replica, &seq_object, known, &mut mint, &mut ids)?;
+        let sequence = read_sequence_tracks(kdm_state, &seq_object, known, &mut mint, &mut ids)?;
         if let Some(item) = project.items.get_mut(id) {
             item.kind = ItemKind::Sequence(Box::new(sequence));
         }
     }
     for (id, object) in &item_objects {
-        let Value::String(seq_ref) = replica.get(object, "sequence")? else { continue };
+        let Value::String(seq_ref) = kdm_state.get(object, "sequence")? else { continue };
         let seq_object = ObjectId::from_string(seq_ref);
         let Some(ProjectItem { kind: ItemKind::Sequence(seq), .. }) = project.items.get_mut(id) else { continue };
-        read_sequence_transitions(replica, &seq_object, seq, known, &mut mint, &mut ids)?;
-        props::apply_sequence_settings(seq, replica.get(&seq_object, "settings")?, &ids)?;
-        apply_sequence_extras(replica, &seq_object, seq, &mut mint)?;
+        read_sequence_transitions(kdm_state, &seq_object, seq, known, &mut mint, &mut ids)?;
+        props::apply_sequence_settings(seq, kdm_state.get(&seq_object, "settings")?, &ids)?;
+        apply_sequence_extras(kdm_state, &seq_object, seq, &mut mint)?;
     }
 
-    project.luts = objects::read_luts(replica, &proj, blobs)?;
-    project.search_bins = objects::read_search_bins(replica, &proj, &mut |_, stored| mint.data(stored))?;
-    project.next_id = crate::session::next_id_hint(&project, crate::session::slot_base(replica.actor()));
+    project.luts = objects::read_luts(kdm_state, &proj, blobs)?;
+    project.search_bins = objects::read_search_bins(kdm_state, &proj, &mut |_, stored| mint.data(stored))?;
+    project.next_id = crate::session::next_id_hint(&project, crate::session::slot_base(kdm_state.actor()));
     Ok((project, ids, nodes))
 }
 
 /// Reads `Project.bins` and builds the `Bin` tree, minting a local `BinId` for every object.
-/// Returns the root bin and its object id. A replica this crate wrote always has exactly one
+/// Returns the root bin and its object id. A KDM state this crate wrote always has exactly one
 /// root, named [`root_bin_id`]; anything else (corrupt or foreign data) falls back to an empty
 /// root rather than crashing.
-fn read_bin_tree(replica: &Replica, proj: &ObjectId, known: &Known, mint: &mut Mint, ids: &mut Ids, nodes: &mut Nodes) -> KdmResult<(Bin, ObjectId)> {
-    let entries = replica.tree(proj, "bins")?;
+fn read_bin_tree(
+    kdm_state: &KdmState,
+    proj: &ObjectId,
+    known: &Known,
+    mint: &mut Mint,
+    ids: &mut Ids,
+    nodes: &mut Nodes,
+) -> KdmResult<(Bin, ObjectId)> {
+    let entries = kdm_state.tree(proj, "bins")?;
     let mut children_of: Vec<Vec<usize>> = vec![Vec::new(); entries.len()];
     let mut root_index = None;
     for (index, entry) in entries.iter().enumerate() {
@@ -235,7 +242,7 @@ fn read_bin_tree(replica: &Replica, proj: &ObjectId, known: &Known, mint: &mut M
         index: usize,
         entries: &[TreeEntry],
         children_of: &[Vec<usize>],
-        replica: &Replica,
+        kdm_state: &KdmState,
         known: &Known,
         mint: &mut Mint,
         ids: &mut Ids,
@@ -250,18 +257,18 @@ fn read_bin_tree(replica: &Replica, proj: &ObjectId, known: &Known, mint: &mut M
         let id = mint.bin(&object, known);
         ids.bins.insert(object.clone(), id);
         nodes.insert(object.clone(), entry.node.clone());
-        let name = as_str(&replica.get(&object, "name")?, "name")?;
+        let name = as_str(&kdm_state.get(&object, "name")?, "name")?;
         let mut children = Vec::new();
         for &child_index in &children_of[index] {
-            if !replica.exists(&entries[child_index].object) {
+            if !kdm_state.exists(&entries[child_index].object) {
                 continue;
             }
-            children.push(BinEntry::Bin(build(child_index, entries, children_of, replica, known, mint, ids, nodes, depth + 1)?));
+            children.push(BinEntry::Bin(build(child_index, entries, children_of, kdm_state, known, mint, ids, nodes, depth + 1)?));
         }
         Ok(Bin { id, name, children })
     }
 
-    let root = build(root_index, &entries, &children_of, replica, known, mint, ids, nodes, 0)?;
+    let root = build(root_index, &entries, &children_of, kdm_state, known, mint, ids, nodes, 0)?;
     let root_object = entries[root_index].object.clone();
     Ok((root, root_object))
 }
@@ -270,23 +277,23 @@ fn read_bin_tree(replica: &Replica, proj: &ObjectId, known: &Known, mint: &mut M
 /// [`read_bin_tree`]); the engine's single `BinEntry` list interleaves the two in whatever order a
 /// person dragged them, which this crate does not reproduce exactly — a deliberate, documented
 /// simplification (see the crate's implementation report), never a lost bin or item.
-fn read_bin_entries(replica: &Replica, bin_object: &ObjectId, bin: &mut Bin, ids: &Ids) -> KdmResult<()> {
+fn read_bin_entries(kdm_state: &KdmState, bin_object: &ObjectId, bin: &mut Bin, ids: &Ids) -> KdmResult<()> {
     let mut items = Vec::new();
-    for object in replica.list(bin_object, "entries")? {
-        if !replica.exists(&object) {
+    for object in kdm_state.list(bin_object, "entries")? {
+        if !kdm_state.exists(&object) {
             continue;
         }
         if let Some(id) = ids.items.local(&object) {
             items.push(BinEntry::Item(id));
         }
     }
-    // A bin's items, then its sub-bins: the replica keeps the two lists apart, not how they
+    // A bin's items, then its sub-bins: the KDM state keeps the two lists apart, not how they
     // interleave, and a bin a person adds goes after what the bin holds.
     bin.children.splice(0..0, items);
     for entry in &mut bin.children {
         if let BinEntry::Bin(child) = entry {
             let Some(child_object) = ids.bins.object(child.id).cloned() else { continue };
-            read_bin_entries(replica, &child_object, child, ids)?;
+            read_bin_entries(kdm_state, &child_object, child, ids)?;
         }
     }
     Ok(())
@@ -295,14 +302,14 @@ fn read_bin_entries(replica: &Replica, bin_object: &ObjectId, bin: &mut Bin, ids
 /// Mints every `Item` object a local id and a placeholder entry (kind-correct shape, common
 /// fields still default), so every `ItemId` exists before [`resolve_item_props`] resolves a
 /// subclip's `parent`.
-fn read_items(replica: &Replica, project: &mut Project, known: &Known, mint: &mut Mint, ids: &mut Ids) -> KdmResult<()> {
-    for object in replica.objects_of_type("Item") {
+fn read_items(kdm_state: &KdmState, project: &mut Project, known: &Known, mint: &mut Mint, ids: &mut Ids) -> KdmResult<()> {
+    for object in kdm_state.objects_of_type("Item") {
         let id = mint.item(&object, known);
         ids.items.insert(object.clone(), id);
-        let kind_str = as_str(&replica.get(&object, "kind")?, "kind")?;
+        let kind_str = as_str(&kdm_state.get(&object, "kind")?, "kind")?;
         let item = ProjectItem {
             id,
-            name: as_str(&replica.get(&object, "name")?, "name")?,
+            name: as_str(&kdm_state.get(&object, "name")?, "name")?,
             label: kition_film_project::Label::Iris,
             kind: placeholder_kind(&kind_str)?,
             metadata: Default::default(),
@@ -351,10 +358,10 @@ fn empty_sequence() -> Sequence {
 /// resolves keeps `ItemId(0)` (never an id `Project::alloc_id` gives out): `KitModel::validate`
 /// repairs it away; until then the item round-trips without a working parent rather than vanishing
 /// or panicking.
-fn resolve_item_props(replica: &Replica, mut item: ProjectItem, ids: &Ids) -> KdmResult<ProjectItem> {
+fn resolve_item_props(kdm_state: &KdmState, mut item: ProjectItem, ids: &Ids) -> KdmResult<ProjectItem> {
     let Some(object) = ids.items.object(item.id).cloned() else { return Ok(item) };
-    let kind_str = as_str(&replica.get(&object, "kind")?, "kind")?;
-    let props_value = replica.get(&object, "props")?;
+    let kind_str = as_str(&kdm_state.get(&object, "kind")?, "kind")?;
+    let props_value = kdm_state.get(&object, "props")?;
     match kind_str.as_str() {
         "media" => {
             let parsed: props::MediaProps = crate::big::from_value(props_value)?;
@@ -394,23 +401,23 @@ fn apply_common(item: &mut ProjectItem, common: props::ItemCommon) {
     item.split = common.split;
 }
 
-fn read_sequence_tracks(replica: &Replica, seq_object: &ObjectId, known: &Known, mint: &mut Mint, ids: &mut Ids) -> KdmResult<Sequence> {
+fn read_sequence_tracks(kdm_state: &KdmState, seq_object: &ObjectId, known: &Known, mint: &mut Mint, ids: &mut Ids) -> KdmResult<Sequence> {
     let mut seq = empty_sequence();
-    seq.video_tracks = read_tracks(replica, seq_object, "videoTracks", known, mint, ids)?;
-    seq.audio_tracks = read_tracks(replica, seq_object, "audioTracks", known, mint, ids)?;
-    seq.submix_tracks = read_tracks(replica, seq_object, "submixTracks", known, mint, ids)?;
+    seq.video_tracks = read_tracks(kdm_state, seq_object, "videoTracks", known, mint, ids)?;
+    seq.audio_tracks = read_tracks(kdm_state, seq_object, "audioTracks", known, mint, ids)?;
+    seq.submix_tracks = read_tracks(kdm_state, seq_object, "submixTracks", known, mint, ids)?;
     Ok(seq)
 }
 
-fn read_tracks(replica: &Replica, seq_object: &ObjectId, field: &str, known: &Known, mint: &mut Mint, ids: &mut Ids) -> KdmResult<Vec<Track>> {
+fn read_tracks(kdm_state: &KdmState, seq_object: &ObjectId, field: &str, known: &Known, mint: &mut Mint, ids: &mut Ids) -> KdmResult<Vec<Track>> {
     let mut tracks = Vec::new();
-    for object in replica.list(seq_object, field)? {
-        if !replica.exists(&object) {
+    for object in kdm_state.list(seq_object, field)? {
+        if !kdm_state.exists(&object) {
             continue;
         }
         let id = mint.track(&object, known);
         ids.tracks.insert(object.clone(), id);
-        let props_value = replica.get(&object, "props")?;
+        let props_value = kdm_state.get(&object, "props")?;
         let props: props::TrackProps = if props_value.is_null() { Default::default() } else { crate::big::from_value(props_value)? };
         let mut track = Track::new(id, props.kind, props.name);
         track.locked = props.locked;
@@ -419,15 +426,15 @@ fn read_tracks(replica: &Replica, seq_object: &ObjectId, field: &str, known: &Kn
         track.muted = props.muted;
         track.solo = props.solo;
         track.channels = props.channels;
-        track.volume = replica.get(&object, "volume")?.as_f64().unwrap_or(0.0);
-        track.pan = replica.get(&object, "pan")?.as_f64().unwrap_or(0.0);
+        track.volume = kdm_state.get(&object, "volume")?.as_f64().unwrap_or(0.0);
+        track.pan = kdm_state.get(&object, "pan")?.as_f64().unwrap_or(0.0);
         track.mixer = props.mixer;
-        track.effects = objects::read_effects(replica, &object, "effects")?;
-        for clip_object in replica.list(&object, "clips")? {
-            if !replica.exists(&clip_object) {
+        track.effects = objects::read_effects(kdm_state, &object, "effects")?;
+        for clip_object in kdm_state.list(&object, "clips")? {
+            if !kdm_state.exists(&clip_object) {
                 continue;
             }
-            track.items.push(read_clip(replica, &clip_object, known, mint, ids)?);
+            track.items.push(read_clip(kdm_state, &clip_object, known, mint, ids)?);
         }
         track.sort();
         tracks.push(track);
@@ -435,26 +442,26 @@ fn read_tracks(replica: &Replica, seq_object: &ObjectId, field: &str, known: &Kn
     Ok(tracks)
 }
 
-fn read_clip(replica: &Replica, object: &ObjectId, known: &Known, mint: &mut Mint, ids: &mut Ids) -> KdmResult<kition_film_project::TrackItem> {
+fn read_clip(kdm_state: &KdmState, object: &ObjectId, known: &Known, mint: &mut Mint, ids: &mut Ids) -> KdmResult<kition_film_project::TrackItem> {
     let id = mint.clip(object, known);
     ids.clips.insert(object.clone(), id);
-    let missing = replica.get(object, "missingItem")?.as_u64().map(ItemId).unwrap_or(ItemId(0));
-    let item = match replica.get(object, "item")? {
+    let missing = kdm_state.get(object, "missingItem")?.as_u64().map(ItemId).unwrap_or(ItemId(0));
+    let item = match kdm_state.get(object, "item")? {
         Value::String(item_object) => ids.items.local(&ObjectId::from_string(item_object)).unwrap_or(missing),
         _ => missing,
     };
-    let start = tick::from_value(&replica.get(object, "start")?)?;
-    let duration = tick::from_value(&replica.get(object, "duration")?)?;
-    let source_in = tick::from_value(&replica.get(object, "sourceIn")?)?;
-    let speed = replica.get(object, "speed")?.as_f64().unwrap_or(1.0);
-    let reverse = replica.get(object, "reverse")?.as_bool().unwrap_or(false);
-    let link = replica.get(object, "link")?.as_str().and_then(|s| s.parse::<u64>().ok());
-    let group = replica.get(object, "group")?.as_str().and_then(|s| s.parse::<u64>().ok());
-    let gain = replica.get(object, "gain")?.as_f64().unwrap_or(0.0);
-    let markers = objects::read_markers(replica, object, "markers", &mut |_, stored| mint.data(stored))?;
-    let props_value = replica.get(object, "props")?;
+    let start = tick::from_value(&kdm_state.get(object, "start")?)?;
+    let duration = tick::from_value(&kdm_state.get(object, "duration")?)?;
+    let source_in = tick::from_value(&kdm_state.get(object, "sourceIn")?)?;
+    let speed = kdm_state.get(object, "speed")?.as_f64().unwrap_or(1.0);
+    let reverse = kdm_state.get(object, "reverse")?.as_bool().unwrap_or(false);
+    let link = kdm_state.get(object, "link")?.as_str().and_then(|s| s.parse::<u64>().ok());
+    let group = kdm_state.get(object, "group")?.as_str().and_then(|s| s.parse::<u64>().ok());
+    let gain = kdm_state.get(object, "gain")?.as_f64().unwrap_or(0.0);
+    let markers = objects::read_markers(kdm_state, object, "markers", &mut |_, stored| mint.data(stored))?;
+    let props_value = kdm_state.get(object, "props")?;
     let props: Option<props::ClipProps> = if props_value.is_null() { None } else { Some(crate::big::from_value(props_value)?) };
-    let effects = objects::read_effects(replica, object, "effects")?;
+    let effects = objects::read_effects(kdm_state, object, "effects")?;
 
     Ok(kition_film_project::TrackItem {
         id,
@@ -486,7 +493,7 @@ fn read_clip(replica: &Replica, object: &ObjectId, known: &Known, mint: &mut Min
 }
 
 fn read_sequence_transitions(
-    replica: &Replica,
+    kdm_state: &KdmState,
     seq_object: &ObjectId,
     seq: &mut Sequence,
     known: &Known,
@@ -495,13 +502,13 @@ fn read_sequence_transitions(
 ) -> KdmResult<()> {
     for (field, tracks) in [("videoTracks", &mut seq.video_tracks), ("audioTracks", &mut seq.audio_tracks), ("submixTracks", &mut seq.submix_tracks)]
     {
-        let track_objects = replica.list(seq_object, field)?;
+        let track_objects = kdm_state.list(seq_object, field)?;
         for (track, track_object) in tracks.iter_mut().zip(track_objects.iter()) {
-            for object in replica.list(track_object, "transitions")? {
-                if !replica.exists(&object) {
+            for object in kdm_state.list(track_object, "transitions")? {
+                if !kdm_state.exists(&object) {
                     continue;
                 }
-                track.transitions.push(read_transition(replica, &object, known, mint, &mut *ids)?);
+                track.transitions.push(read_transition(kdm_state, &object, known, mint, &mut *ids)?);
             }
             track.sort();
         }
@@ -510,7 +517,7 @@ fn read_sequence_transitions(
 }
 
 fn read_transition(
-    replica: &Replica,
+    kdm_state: &KdmState,
     object: &ObjectId,
     known: &Known,
     mint: &mut Mint,
@@ -518,35 +525,35 @@ fn read_transition(
 ) -> KdmResult<kition_film_project::Transition> {
     let id = mint.transition(object, known);
     ids.transitions.insert(object.clone(), id);
-    let Value::String(effect_object) = replica.get(object, "effect")? else { return Err(kdm_err("transition has no effect object")) };
-    let effect = objects::read_effect(replica, &ObjectId::from_string(effect_object))?;
-    let start = tick::from_value(&replica.get(object, "start")?)?;
-    let duration = tick::from_value(&replica.get(object, "duration")?)?;
-    let from = match replica.get(object, "from")? {
+    let Value::String(effect_object) = kdm_state.get(object, "effect")? else { return Err(kdm_err("transition has no effect object")) };
+    let effect = objects::read_effect(kdm_state, &ObjectId::from_string(effect_object))?;
+    let start = tick::from_value(&kdm_state.get(object, "start")?)?;
+    let duration = tick::from_value(&kdm_state.get(object, "duration")?)?;
+    let from = match kdm_state.get(object, "from")? {
         Value::String(s) => ids.clips.local(&ObjectId::from_string(s)),
         _ => None,
     };
-    let to = match replica.get(object, "to")? {
+    let to = match kdm_state.get(object, "to")? {
         Value::String(s) => ids.clips.local(&ObjectId::from_string(s)),
         _ => None,
     };
-    let align = match replica.get(object, "align")?.as_str().unwrap_or_default() {
+    let align = match kdm_state.get(object, "align")?.as_str().unwrap_or_default() {
         "startAtCut" => kition_film_project::TransitionAlign::StartAtCut,
         "endAtCut" => kition_film_project::TransitionAlign::EndAtCut,
         _ => kition_film_project::TransitionAlign::CenterAtCut,
     };
-    let reverse = replica.get(object, "reverse")?.as_bool().unwrap_or(false);
+    let reverse = kdm_state.get(object, "reverse")?.as_bool().unwrap_or(false);
     Ok(kition_film_project::Transition { id, effect, start, duration, from, to, align, reverse })
 }
 
-fn apply_sequence_extras(replica: &Replica, seq_object: &ObjectId, seq: &mut Sequence, mint: &mut Mint) -> KdmResult<()> {
-    seq.master_volume = replica.get(seq_object, "masterVolume")?.as_f64().unwrap_or(0.0);
-    seq.master_effects = objects::read_effects(replica, seq_object, "masterEffects")?;
-    let mixer_value = replica.get(seq_object, "mixer")?;
+fn apply_sequence_extras(kdm_state: &KdmState, seq_object: &ObjectId, seq: &mut Sequence, mint: &mut Mint) -> KdmResult<()> {
+    seq.master_volume = kdm_state.get(seq_object, "masterVolume")?.as_f64().unwrap_or(0.0);
+    seq.master_effects = objects::read_effects(kdm_state, seq_object, "masterEffects")?;
+    let mixer_value = kdm_state.get(seq_object, "mixer")?;
     if !mixer_value.is_null() {
         seq.master_mixer = crate::big::from_value(mixer_value)?;
     }
-    seq.caption_tracks = objects::read_caption_tracks(replica, seq_object, &mut |_, stored| mint.data(stored))?;
-    seq.markers = objects::read_markers(replica, seq_object, "markers", &mut |_, stored| mint.data(stored))?;
+    seq.caption_tracks = objects::read_caption_tracks(kdm_state, seq_object, &mut |_, stored| mint.data(stored))?;
+    seq.markers = objects::read_markers(kdm_state, seq_object, "markers", &mut |_, stored| mint.data(stored))?;
     Ok(())
 }

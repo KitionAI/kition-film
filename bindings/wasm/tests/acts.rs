@@ -719,7 +719,7 @@ fn derived(ids: &[String]) -> BTreeMap<String, BTreeSet<&'static str>> {
             // interchange.rs:113-118 and sequence_extras.rs:497-512 only ask
             // whether the newly allocated sequence id is already an open tab.
             // No old tab can name it: format validation rejects counters that
-            // reuse live ids, and the replica reader keeps its allocation floor.
+            // reuse live ids, and the KDM state reader keeps its allocation floor.
             if (file == "interchange" && name == "import") || (file == "sequence_extras" && name == "simplify") {
                 direct.remove("active");
             }
@@ -1070,13 +1070,13 @@ fn scanner_audits_every_other_receiver_of_a_session_method_name() {
     let modules = files.iter().map(|file| file.name.clone()).collect();
     let bodies = bodies(&files, &modules);
     let methods: BTreeSet<_> = bodies.keys().filter_map(|name| name.strip_prefix('.')).collect();
-    // Pinned from receiver-type review, not from reads.json. ReplicaPort's local
-    // `kdm` is the replica, not Session (kdm_bridge.rs:175-189,420-435).
+    // Pinned from receiver-type review, not from reads.json. KdmStatePort's local
+    // `kdm` is the KDM state, not Session (kdm_bridge.rs:175-189,420-435).
     // lib.rs:798,835 bind p/w from Session.persistence (autosave::Worker).
     // shortcuts.rs:1169-1170 call the ShortcutMap field.
-    // kdm_bridge.rs:164-176: Session::blobs/add_blobs hand the replica's (FilmSession's) LUT
-    // blobs through; `ensure_kdm()?` and `kdm` are the replica there too.
-    // kdm_bridge.rs file_bytes / add_asset: `kdm` is the replica (FilmSession) there too;
+    // kdm_bridge.rs:164-176: Session::blobs/add_blobs hand the KDM state's (FilmSession's) LUT
+    // blobs through; `ensure_kdm()?` and `kdm` are the KDM state there too.
+    // kdm_bridge.rs file_bytes / add_asset: `kdm` is the KDM state (FilmSession) there too;
     // comments.rs: `thread` is the SDK's comment thread (reviewed 2026-12-04, owner delegated).
     let reviewed = BTreeSet::from([
         ("comments", "thread", "anchor"),
@@ -1115,10 +1115,10 @@ fn scanner_audits_every_other_receiver_of_a_session_method_name() {
                 continue;
             }
             let Some((_, receiver)) = ident_before(&file.code, dot) else {
-                // kdm_bridge.rs:152-167: ensure_kdm returns the replica; `?`
-                // unwraps its Result before calling the replica's method.
+                // kdm_bridge.rs:152-167: ensure_kdm returns the KDM state; `?`
+                // unwraps its Result before calling the KDM state's method.
                 if file.name == "kdm_bridge"
-                    && std::str::from_utf8(&file.code[..dot]).unwrap().trim_end().ends_with("self.ensure_kdm().ok_or_else(no_replica)?")
+                    && std::str::from_utf8(&file.code[..dot]).unwrap().trim_end().ends_with("self.ensure_kdm().ok_or_else(no_kdm_state)?")
                 {
                     actual.insert((file.name.as_str(), "ensure_kdm()?", name));
                     continue;

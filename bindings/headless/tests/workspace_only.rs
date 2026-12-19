@@ -178,7 +178,7 @@ fn act(root: &Path) -> Vec<String> {
 
     let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_film_kit::EDITOR_STATE).unwrap();
     let mut agent =
-        Agent { kit: Headless::<FilmDocument>::with_replica_port(info), folder: HostFolder::new(&workspace).unwrap(), answers: Vec::new() };
+        Agent { kit: Headless::<FilmDocument>::with_kdm_state_port(info), folder: HostFolder::new(&workspace).unwrap(), answers: Vec::new() };
     agent.kit.set_host(agent.folder.host());
     let id = agent.open(NAME);
 

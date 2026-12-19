@@ -364,11 +364,11 @@ try {
   // scratch session and leaves the document alone until OK.
   /** The preview as the editor holds it (`window.filmPreview`, development builds). */
   const previewState = () => kitFrame().evaluate(() => window.filmPreview.state())
-  /** What a preview must leave alone: the revision, history.list, the replica's version, and inspect(). */
+  /** What a preview must leave alone: the revision, history.list, the KDM state's version, and inspect(). */
   const documentNow = async () => {
-    const replica = await kitFrame().evaluate(() => window.filmPreview.replica())
+    const kdmState = await kitFrame().evaluate(() => window.filmPreview.kdmState())
     const state = await waitForEngine(page, () => true, { history: true })
-    return { revision: state.revision, history: JSON.stringify(state.history), replica, inspect: JSON.stringify(state.details) }
+    return { revision: state.revision, history: JSON.stringify(state.history), kdmState, inspect: JSON.stringify(state.details) }
   }
   const dialogShown = () => kit.getByTestId('film-dialog').count()
   /**
@@ -435,7 +435,7 @@ try {
    * Opens a dialog (`open`), makes a change (`change`; null for a dialog previewed as it opens),
    * waits for the engine's preview of it, runs
    * `expectPreview` (true when the preview shows the change), then Cancel (or, with `escape`, the
-   * Escape key in the field `escape` names, which also cancels): the revision, history, replica
+   * Escape key in the field `escape` names, which also cancels): the revision, history, KDM state
    * version (read, never null), and inspect() are as before, and the badge and ghosts are gone.
    * With `idle`, the dialog opens on what the document already is and previews nothing until the
    * change (Sequence Settings sends only what changed): no preview may open before it.
@@ -458,8 +458,8 @@ try {
     await paintFrames()
     const after = await documentNow()
     const ghosts = await previewGhosts()
-    const unchanged = ['revision', 'history', 'replica', 'inspect'].filter((key) => before[key] !== after[key])
-    return { ok: before.replica != null && begun && previewed && closed && unchanged.length === 0 && ghosts === 0, replica: before.replica != null, begun, previewed, closed, changed: unchanged, ghosts }
+    const unchanged = ['revision', 'history', 'kdmState', 'inspect'].filter((key) => before[key] !== after[key])
+    return { ok: before.kdmState != null && begun && previewed && closed && unchanged.length === 0 && ghosts === 0, kdmState: before.kdmState != null, begun, previewed, closed, changed: unchanged, ghosts }
   }
   /**
    * The same dialog with OK (`change` null for one previewed as it opens): `steps` new history steps (one, unless the dialog runs several
@@ -4324,7 +4324,7 @@ try {
         await paintFrames()
         const ended = await kitFrame().evaluate(async () => (await window.filmPreview.query('project.items', {})) == null)
         const after = await documentNow()
-        const unchanged = ['revision', 'history', 'replica', 'inspect'].filter((key) => before[key] !== after[key])
+        const unchanged = ['revision', 'history', 'kdmState', 'inspect'].filter((key) => before[key] !== after[key])
         const ghosts = await previewGhosts()
         step('Cancel while Scene Edit Detection\'s job runs ends it: no preview stays open on the engine, the document is unchanged, and no ghost is left', running && at > 0 && at < 1 && closed && ended && unchanged.length === 0 && ghosts === 0 && (await documentJobs()) === jobsBefore, JSON.stringify({ running, at, closed, ended, unchanged, ghosts }))
       }
@@ -4483,7 +4483,7 @@ try {
         await kit.getByTestId('film-dialog-cancel').click()
         await until(async () => (await dialogShown()) === 0, 50)
         const after = await documentNow()
-        const unchanged = ['revision', 'history', 'replica', 'inspect'].filter((key) => before[key] !== after[key])
+        const unchanged = ['revision', 'history', 'kdmState', 'inspect'].filter((key) => before[key] !== after[key])
         step('Update Metadata asks upstream\'s question with its count and its summary names the clip whose XMP it writes; no preview opens on the engine, and Cancel changes nothing', question === filled(zh('Write the metadata of the selected clip(s) ({n}) to XMP files next to their media?'), { n: 1 }) && /bars/.test(summary ?? '') && idle && unchanged.length === 0, JSON.stringify({ question, summary, idle, unchanged }))
 
         // Properties of the selection, then of a file the host picks (File…): upstream's lines, one Close.
@@ -4711,7 +4711,7 @@ try {
         const closed = await until(async () => (await dialogShown()) === 0 && !(await previewState()).open, 50)
         await paintFrames()
         const after = await documentNow()
-        const unchanged = ['revision', 'history', 'replica', 'inspect'].filter((key) => before[key] !== after[key])
+        const unchanged = ['revision', 'history', 'kdmState', 'inspect'].filter((key) => before[key] !== after[key])
         step("Locate… with a file that does not match the row shows the engine's reason in the strip and opens no preview; with the match options off the next preview relinks it, and Cancel (upstream's Offline All) leaves the document as it was", reasonShown && !refusedOpen && againPreviewed && reasonGone && closed && unchanged.length === 0, JSON.stringify({ reason, refusedOpen, other, againPreviewed, reasonGone, closed, unchanged }))
       }
 

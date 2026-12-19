@@ -1,8 +1,8 @@
-//! The `.kfilm` file as a replica: the file holds the project's **content** (`content.json`, the
-//! `kit.film` replica's state with its document id and object ids, kition-sdk data model 7.4), not
+//! The `.kfilm` file as a KDM state: the file holds the project's **content** (`content.json`, the
+//! `kit.film` KDM state's state with its document id and object ids, kition-sdk data model 7.4), not
 //! its history (rule M16b). [`open_file`] loads it as the same document (same docId, same object
-//! ids, the engine ids its tool id fields hold); [`save_file`] writes a replica's content. The
-//! history lives in the host's history store (`snapshot()` of the live replica), never in the file.
+//! ids, the engine ids its tool id fields hold); [`save_file`] writes a KDM state's content. The
+//! history lives in the host's history store (`snapshot()` of the live KDM state), never in the file.
 //!
 //! The file holds no bytes (`KitModel` M25, M30): media files (video, audio, pictures) are links to
 //! workspace files, and the text of a LUT imported into the project is an asset the host keeps,
@@ -18,7 +18,7 @@
 
 use kition_film_format::container::{self, Container, ContainerError, Meta};
 use kition_film_project::Project;
-use kition_kit::kdm::{ActorId, DocId, KDM_VERSION, KdmError, Replica};
+use kition_kit::kdm::{ActorId, DocId, KDM_VERSION, KdmError, KdmState};
 use kition_kit::session::{BlobSink, BlobSource, KitError, KitModel, MemoryBlobs, Result, sha256_hex};
 
 use crate::{FilmModel, FilmSession};
@@ -47,21 +47,21 @@ impl FileBase {
 
 /// A `.kfilm` file, opened.
 pub struct OpenedFile {
-    /// The project's replica, on a fresh actor.
+    /// The project's KDM state, on a fresh actor.
     pub session: FilmSession,
-    /// The project as the engine holds it: the replica's view, checked
+    /// The project as the engine holds it: the KDM state's view, checked
     /// (`kition_film_format::validate`), with the id counter the first id past every id it holds.
     pub project: Project,
     /// What the file holds besides the content.
     pub base: FileBase,
     /// The `kit.film` schema version of the content.
     pub schema_version: u32,
-    /// The checks repaired the project (an audio stream past the limit): the replica does not hold
+    /// The checks repaired the project (an audio stream past the limit): the KDM state does not hold
     /// that yet, and the next write to it does.
     pub repaired: bool,
 }
 
-/// A project read from a file, for a caller that keeps no replica of it.
+/// A project read from a file, for a caller that keeps no KDM state of it.
 #[derive(Debug)]
 pub struct Loaded {
     pub project: Project,
@@ -84,10 +84,10 @@ fn asset_hash(name: &str) -> Option<&str> {
     name.strip_prefix(ASSETS).filter(|hash| hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
 }
 
-/// A content snapshot loaded as a replica of `actor`: `newer-version: …`, `not-a-film: …` or
+/// A content snapshot loaded as a KDM state of `actor`: `newer-version: …`, `not-a-film: …` or
 /// `damaged: …` when it does not load.
-fn load(content: &[u8], actor: ActorId) -> Result<Replica> {
-    Replica::load(FilmModel::schema(), content, actor).map_err(|error| match error {
+fn load(content: &[u8], actor: ActorId) -> Result<KdmState> {
+    KdmState::load(FilmModel::schema(), content, actor).map_err(|error| match error {
         KdmError::NewerSchema { .. } => KitError::new(format!("newer-version: {error}")),
         KdmError::Schema(_) => KitError::new(format!("not-a-film: {error}")),
         other => damaged(other),
@@ -95,7 +95,7 @@ fn load(content: &[u8], actor: ActorId) -> Result<Replica> {
 }
 
 /// The container's parts, a package's byte entries apart, checked against `meta.json`.
-fn read(bytes: &[u8]) -> Result<(Container, MemoryBlobs, Replica)> {
+fn read(bytes: &[u8]) -> Result<(Container, MemoryBlobs, KdmState)> {
     let mut parts = container::read(bytes).map_err(container_error)?;
     let mut blobs = MemoryBlobs::default();
     let mut extra = Vec::new();
@@ -109,21 +109,21 @@ fn read(bytes: &[u8]) -> Result<(Container, MemoryBlobs, Replica)> {
         }
     }
     parts.extra = extra;
-    let replica = load(&parts.content, ActorId::random())?;
-    let doc_id = replica.doc_id().to_string();
+    let kdm_state = load(&parts.content, ActorId::random())?;
+    let doc_id = kdm_state.doc_id().to_string();
     if parts.meta.doc_id != doc_id {
         return Err(damaged(format!("meta.json names document {}, the content {doc_id}", parts.meta.doc_id)));
     }
-    Ok((parts, blobs, replica))
+    Ok((parts, blobs, kdm_state))
 }
 
 /// Opens a `.kfilm` file: the document it holds, with its docId and object ids, on a new line of
 /// changes. Answers `not-a-film: …`, `damaged: …` (a project in the earlier JSON layout too) or
 /// `newer-version: …` for files it does not open. Never writes, never repairs.
 pub fn open_file(bytes: &[u8]) -> Result<OpenedFile> {
-    let (parts, blobs, replica) = read(bytes)?;
+    let (parts, blobs, kdm_state) = read(bytes)?;
     let packed = !blobs.0.is_empty();
-    let schema_version = replica.schema().schema_version;
+    let schema_version = kdm_state.schema().schema_version;
     let session = FilmSession::open_snapshot(&parts.content, blobs)?;
     let mut read = session.project().clone();
     read.next_id = read.minimum_next_id(true).ok_or_else(|| damaged("project id space exhausted"))?;
@@ -133,7 +133,7 @@ pub fn open_file(bytes: &[u8]) -> Result<OpenedFile> {
     Ok(OpenedFile { session, project, base, schema_version, repaired })
 }
 
-/// The project a `.kfilm` file holds, for a caller that keeps no replica of it ([`open_file`]).
+/// The project a `.kfilm` file holds, for a caller that keeps no KDM state of it ([`open_file`]).
 pub fn decode(bytes: &[u8]) -> Result<Loaded> {
     let opened = open_file(bytes)?;
     Ok(Loaded { doc_id: opened.base.doc_id, project: opened.project, schema_version: opened.schema_version })
@@ -144,26 +144,26 @@ pub fn decode(bytes: &[u8]) -> Result<Loaded> {
 /// unchanged project saves to the same bytes. The file holds no asset bytes, unless it was opened
 /// from a package ([`save_package`]).
 pub fn save_file(session: &FilmSession, base: Option<&FileBase>) -> Result<Vec<u8>> {
-    save_replica(session.replica(), session.blob_source(), base)
+    save_kdm_state(session.kdm_state(), session.blob_source(), base)
 }
 
 /// `session` as a package: its file ([`save_file`]) with the text of every LUT it names that the
 /// session holds beside the content, as `assets/<sha256>` entries.
 pub fn save_package(session: &FilmSession, base: Option<&FileBase>) -> Result<Vec<u8>> {
-    write_parts(session.replica(), Some(session.blob_source()), base)
+    write_parts(session.kdm_state(), Some(session.blob_source()), base)
 }
 
-/// [`save_file`] for a replica and the blobs its LUTs' text is in.
-pub fn save_replica(replica: &Replica, source: &dyn BlobSource, base: Option<&FileBase>) -> Result<Vec<u8>> {
-    let same = base.filter(|base| base.doc_id == replica.doc_id().to_string());
-    write_parts(replica, same.filter(|base| base.packed).map(|_| source), base)
+/// [`save_file`] for a KDM state and the blobs its LUTs' text is in.
+pub fn save_kdm_state(kdm_state: &KdmState, source: &dyn BlobSource, base: Option<&FileBase>) -> Result<Vec<u8>> {
+    let same = base.filter(|base| base.doc_id == kdm_state.doc_id().to_string());
+    write_parts(kdm_state, same.filter(|base| base.packed).map(|_| source), base)
 }
 
-/// The file of `replica`, a package of the assets `packed` holds when it is given.
-fn write_parts(replica: &Replica, packed: Option<&dyn BlobSource>, base: Option<&FileBase>) -> Result<Vec<u8>> {
-    let doc_id = replica.doc_id().to_string();
+/// The file of `kdm_state`, a package of the assets `packed` holds when it is given.
+fn write_parts(kdm_state: &KdmState, packed: Option<&dyn BlobSource>, base: Option<&FileBase>) -> Result<Vec<u8>> {
+    let doc_id = kdm_state.doc_id().to_string();
     let mut blobs: Vec<(String, Vec<u8>)> = match packed {
-        Some(source) => crate::objects::lut_hashes(replica)
+        Some(source) => crate::objects::lut_hashes(kdm_state)
             .into_iter()
             .filter_map(|hash| source.get(&hash).map(|bytes| (format!("{ASSETS}{hash}"), bytes.to_vec())))
             .collect(),
@@ -173,21 +173,21 @@ fn write_parts(replica: &Replica, packed: Option<&dyn BlobSource>, base: Option<
     blobs.dedup_by(|a, b| a.0 == b.0);
     let kept = base.filter(|base| base.doc_id == doc_id).map(|base| base.extra.clone()).unwrap_or_default();
     let parts = Container {
-        meta: Meta { kit: KIT.to_owned(), kdm: KDM_VERSION, schema_version: replica.schema().schema_version, doc_id, ..Default::default() },
-        content: replica.content_snapshot()?,
+        meta: Meta { kit: KIT.to_owned(), kdm: KDM_VERSION, schema_version: kdm_state.schema().schema_version, doc_id, ..Default::default() },
+        content: kdm_state.content_snapshot()?,
         extra: blobs.into_iter().chain(kept).collect(),
     };
     container::write(&parts).map_err(container_error)
 }
 
-/// `project` as the file of a new document (a new docId), for a caller that keeps no replica of
+/// `project` as the file of a new document (a new docId), for a caller that keeps no KDM state of
 /// it (a project exported or copied to a file of its own).
 pub fn encode_project(project: &Project) -> Result<Vec<u8>> {
     encode_as(project, None)
 }
 
 /// [`encode_project`] under the document id `doc_id` (a new one when `None`): a backup of a
-/// project written apart from its replica (the engine's auto-save) keeps the project's identity.
+/// project written apart from its KDM state (the engine's auto-save) keeps the project's identity.
 pub fn encode_as(project: &Project, doc_id: Option<&str>) -> Result<Vec<u8>> {
     let doc = match doc_id {
         Some(id) => DocId::parse(id)?,
@@ -201,7 +201,7 @@ pub fn encode_as(project: &Project, doc_id: Option<&str>) -> Result<Vec<u8>> {
 /// `project` as the package of a document whose id and object ids follow from the content alone,
 /// so the same project always encodes to the same bytes: for tests, fixtures and for comparing two
 /// projects' content as their files hold it. A package ([`save_package`]), so the text of its LUTs
-/// reads back. Empty bytes (which no reader opens) for a project no replica can hold. A file a
+/// reads back. Empty bytes (which no reader opens) for a project no KDM state can hold. A file a
 /// person gets is written by [`save_file`] or [`encode_project`].
 pub fn encode(project: &Project) -> Vec<u8> {
     let mut project = project.clone();
@@ -222,7 +222,7 @@ pub fn encode(project: &Project) -> Vec<u8> {
         .unwrap_or_default()
 }
 
-/// `content` with each object id the replica minted (a UUID v7 of the clock) replaced by one
+/// `content` with each object id the KDM state minted (a UUID v7 of the clock) replaced by one
 /// counted from `hash` in the ids' own order, so [`encode`] writes the same bytes for the same
 /// project at any time. The ids keep their length and their order; fixed ids (`project`,
 /// `rootBin`) stay.
@@ -249,10 +249,10 @@ pub fn doc_id_of(bytes: &[u8]) -> Option<String> {
     container::read(bytes).ok().map(|parts| parts.meta.doc_id).filter(|id| !id.is_empty())
 }
 
-/// The replica a `.kfilm` file embeds (`file.identity`, KitModel M7a): its content, or `None` for
+/// The KDM state a `.kfilm` file embeds (`file.identity`, KitModel M7a): its content, or `None` for
 /// an empty file (one made for the kit before it saved a project there). Answers as
 /// [`open_file`] for other bytes; never writes.
-pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
+pub fn embedded_kdm_state(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
     if bytes.is_empty() {
         return Ok(None);
     }
@@ -263,17 +263,17 @@ pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
 /// `bytes` (a `.kfilm` file) holding the document `snapshot` instead of its own (`file.fork`,
 /// KitModel M7a): `content.json` is the snapshot's content and `meta.json`'s docId the snapshot's,
 /// so no earlier identity stays in the file. Every other entry is kept.
-pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
+pub fn replace_kdm_state(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     let mut parts = container::read(bytes).map_err(container_error)?;
-    let replica = load(snapshot, ActorId::random())?;
-    parts.meta.doc_id = replica.doc_id().to_string();
-    parts.content = replica.content_snapshot()?;
+    let kdm_state = load(snapshot, ActorId::random())?;
+    parts.meta.doc_id = kdm_state.doc_id().to_string();
+    parts.content = kdm_state.content_snapshot()?;
     container::write(&parts).map_err(container_error)
 }
 
-/// A `.kfilm` file as a replica of `actor` (`model.import`): the document the file holds, with its
+/// A `.kfilm` file as a KDM state of `actor` (`model.import`): the document the file holds, with its
 /// docId and object ids; the text of the LUTs a package carries goes to `sink`.
-pub fn import_file(bytes: &[u8], sink: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
+pub fn import_file(bytes: &[u8], sink: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
     let (parts, blobs, _) = read(bytes)?;
     for data in blobs.0.values() {
         sink.put(data, crate::objects::LUT_MIME);

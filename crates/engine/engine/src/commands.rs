@@ -4334,10 +4334,10 @@ fn write_project(s: &mut Session, path: &str, adopt: bool) -> Result<Value> {
         && s.project.name != name
     {
         name_project(std::sync::Arc::make_mut(&mut s.project), name);
-        // Bypassing the undo history means this never reaches the replica through the usual
+        // Bypassing the undo history means this never reaches the KDM state through the usual
         // per-command flush (`Session::sync_kdm_after_command`, which only runs for a command
         // that pushed one); an undo or redo before any further edit would otherwise replace the
-        // project wholesale with the replica's own (unrenamed) reconstruction and lose it.
+        // project wholesale with the KDM state's own (unrenamed) reconstruction and lose it.
         s.flush_kdm();
     }
     // the project's content only (`kdm_model::file`): what is open (sequence tabs, how each is
@@ -4355,7 +4355,7 @@ fn write_project(s: &mut Session, path: &str, adopt: bool) -> Result<Value> {
 }
 
 /// Make `proj` the session's project (fresh history, media pool and editor state), with the
-/// replica `file` holds when it comes from a `.kfilm` file (else a new document).
+/// KDM state `file` holds when it comes from a `.kfilm` file (else a new document).
 fn install_project(
     s: &mut Session,
     mut proj: kition_film_project::Project,

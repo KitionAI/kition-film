@@ -1,10 +1,10 @@
-//! The command bridge to the project's KDM replica.
+//! The command bridge to the project's KDM state.
 //!
-//! The session's replica ([`kdm_model::FilmSession`]) is the project's shared source of truth;
+//! The session's KDM state ([`kdm_model::FilmSession`]) is the project's shared source of truth;
 //! [`Session::project`] is the engine's own view of it. Commands run exactly as before on the
 //! in-memory [`kition_film_project::Project`] (through [`Session::edit`]/`edit_merged`/
 //! `edit_sequence`, which never change); [`Session::execute`] then writes what the *whole command*
-//! changed as one transaction, diffed against [`Session::synced`] (the project as the replica last
+//! changed as one transaction, diffed against [`Session::synced`] (the project as the KDM state last
 //! saw it), so a command that runs other commands or folds several edits into one history entry
 //! ([`crate::clip_ops::collapse_history`]) still
 //! replicates as one. A live, uncommitted gesture that mutates the project without pushing a
@@ -12,9 +12,9 @@
 //! always settles one first ([`Session::settle_trim_playback`]), so nothing is lost, and nothing
 //! half-finished ever reaches a collaborator.
 //!
-//! Undo is per person: each history entry remembers how many replica undo steps its own edit
+//! Undo is per person: each history entry remembers how many KDM state undo steps its own edit
 //! took ([`crate::History`]'s third field), and [`Session::undo`]/[`Session::redo`] step the
-//! replica that many times, then take the *replica's* resulting project (not the engine's own
+//! KDM state that many times, then take the *KDM state's* resulting project (not the engine's own
 //! snapshot) as current — folding in any collaborator's edits that arrived since, the same way
 //! `undo` on a shared document must. [`crate::EditorState`] is this person's own state: never
 //! written, and [`Session::fix_state`] repairs it (a selection or active sequence an undo, redo
@@ -22,7 +22,7 @@
 //!
 //! [`Session::edit_merged`]'s coalescing key becomes a KDM undo group ([`kdm_model::FilmSession`]
 //! counts a group's first transaction as the one undo step, the rest as none): a few separate
-//! `execute` calls of one continuous gesture (a fader drag) still undo on the replica as the one
+//! `execute` calls of one continuous gesture (a fader drag) still undo on the KDM state as the one
 //! step the engine's own history already made them.
 
 use std::collections::HashMap;
@@ -42,44 +42,44 @@ pub fn local_person() -> Origin {
 }
 
 pub(crate) fn kdm_error(error: impl std::fmt::Display) -> EngineError {
-    EngineError::Other(format!("project replica: {error}"))
+    EngineError::Other(format!("project KDM state: {error}"))
 }
 
-fn no_replica() -> EngineError {
-    EngineError::Other("no project replica yet and none could be made".into())
+fn no_kdm_state() -> EngineError {
+    EngineError::Other("no project KDM state yet and none could be made".into())
 }
 
 impl Session {
-    /// A clean outside reread changes the existing replica, without replacing session inputs.
+    /// A clean outside reread changes the existing KDM state, without replacing session inputs.
     pub fn reconcile_file(&mut self, project: &Project) -> Result<()> {
-        // Validate the transaction on an isolated replica before touching the live histories.
+        // Validate the transaction on an isolated KDM state before touching the live histories.
         let snapshot = self.snapshot()?;
         let blobs = self.kdm.as_ref().map(FilmSession::blobs).unwrap_or_default();
         let mut check = FilmSession::open_snapshot(&snapshot, blobs).map_err(kdm_error)?;
         check.reread(project).map_err(kdm_error)?;
-        self.kdm.as_mut().ok_or_else(no_replica)?.reread(project).map_err(kdm_error)?;
+        self.kdm.as_mut().ok_or_else(no_kdm_state)?.reread(project).map_err(kdm_error)?;
         self.follow_kdm();
         self.saved_revision = self.revision;
         Ok(())
     }
 
-    /// The project's replica, if it has made one yet (see [`Session::kdm_resets`]: `None` can
+    /// The project's KDM state, if it has made one yet (see [`Session::kdm_resets`]: `None` can
     /// also mean the last one was dropped and the next edit will make a fresh one).
     pub fn kdm(&self) -> Option<&FilmSession> {
         self.kdm.as_ref()
     }
 
-    /// How many times the project left its replica because the replica refused a write or an
+    /// How many times the project left its KDM state because the KDM state refused a write or an
     /// undo (a project it cannot hold, or a bug). The project keeps working, undoing from its own
-    /// history snapshots; the next edit makes a fresh replica, which is a new KDM document:
+    /// history snapshots; the next edit makes a fresh KDM state, which is a new KDM document:
     /// collaborators need its full [`Session::snapshot`] to join again. Hosts watch this.
     pub fn kdm_resets(&self) -> u64 {
         self.kdm_resets
     }
 
-    /// Drops the replica (a future edit makes a fresh one) and forgets any pending diff: for a
+    /// Drops the KDM state (a future edit makes a fresh one) and forgets any pending diff: for a
     /// command that replaces the whole project outright and wipes the history alongside it
-    /// (`file.newProject`, `file.openDemoProject`, opening a file…), so the next edit's replica
+    /// (`file.newProject`, `file.openDemoProject`, opening a file…), so the next edit's KDM state
     /// is baselined on the *new* project, not diffed against whatever the old one last synced.
     /// Such a command is otherwise invisible to [`Session::sync_kdm_after_command`] (it does not
     /// push a history entry to attribute a transaction to), so it must call this itself right
@@ -90,10 +90,10 @@ impl Session {
         self.synced = self.project.clone();
     }
 
-    /// Makes `opened` (a `.kfilm` file's replica, `kdm_model::file::open_file`) the project's
-    /// replica, after [`Session::project`] was set to its project: the file's document, with its
+    /// Makes `opened` (a `.kfilm` file's KDM state, `kdm_model::file::open_file`) the project's
+    /// KDM state, after [`Session::project`] was set to its project: the file's document, with its
     /// docId and object ids.
-    /// A project the checks repaired on open (`repaired`) differs from its replica: the replica's
+    /// A project the checks repaired on open (`repaired`) differs from its KDM state: the KDM state's
     /// own view is what it last saw, so the next write takes the repair in.
     pub(crate) fn adopt_file(&mut self, session: FilmSession, base: kdm_model::file::FileBase, repaired: bool) {
         self.synced = if repaired { Arc::new(session.project().clone()) } else { self.project.clone() };
@@ -101,10 +101,10 @@ impl Session {
         self.file_base = Some(base);
     }
 
-    /// The project as its `.kfilm` file holds it: the replica's content, its docId and object ids
+    /// The project as its `.kfilm` file holds it: the KDM state's content, its docId and object ids
     /// (`kdm_model::file::save_file`), with the entries this build does not know of the file it
-    /// was opened from. A change not written to the replica yet (a live trim gesture) is written
-    /// to a copy of it for the save. A project without a replica (one that refused a write) is
+    /// was opened from. A change not written to the KDM state yet (a live trim gesture) is written
+    /// to a copy of it for the save. A project without a KDM state (one that refused a write) is
     /// saved as a new document.
     pub fn file_bytes(&self) -> Result<Vec<u8>> {
         let base = self.file_base.as_ref();
@@ -136,7 +136,7 @@ impl Session {
 
     /// Makes `history` the one of `scope` (Kition platform KitModel 1.1 M12a: the person's and
     /// the agents' steps undo separately).
-    /// A coalescing gesture never spans two scopes: its open replica undo group ends here.
+    /// A coalescing gesture never spans two scopes: its open KDM state undo group ends here.
     pub(crate) fn use_scope(&mut self, scope: UndoScope) {
         if self.history_scope != scope {
             self.history.merge_key = None;
@@ -166,8 +166,8 @@ impl Session {
         done
     }
 
-    /// [`Session::execute`] as `origin` (a person, an agent): the replica records the edit as
-    /// theirs, and it undoes as that replica's own step.
+    /// [`Session::execute`] as `origin` (a person, an agent): the KDM state records the edit as
+    /// theirs, and it undoes as that KDM state's own step.
     pub fn execute_as(&mut self, id: &str, params: serde_json::Value, origin: &Origin) -> Result<serde_json::Value> {
         let previous = self.set_origin(Some(origin.clone()));
         let r = self.execute(id, params);
@@ -176,7 +176,7 @@ impl Session {
     }
 
     /// Runs `run` as one command of `origin` named `label`: the commands it executes are one undo
-    /// step and one transaction of the replica, and when it fails the project, the history and the
+    /// step and one transaction of the KDM state, and when it fails the project, the history and the
     /// editor's state are as they were before it (nothing of it is published). For a front end
     /// whose one call is several of the engine's commands (an agent's call, which names its objects
     /// by id and writes whole values).
@@ -197,7 +197,7 @@ impl Session {
         result
     }
 
-    /// The replica, made now from the current project if there is none yet (for a host that asks
+    /// The KDM state, made now from the current project if there is none yet (for a host that asks
     /// for [`Session::version`]/[`Session::snapshot`]/etc. before any edit).
     pub fn ensure_kdm(&mut self) -> Option<&mut FilmSession> {
         self.flush_kdm();
@@ -213,9 +213,9 @@ impl Session {
         self.kdm.as_mut()
     }
 
-    /// The text of every LUT the replica references, encoded for a peer's [`Session::add_blobs`].
+    /// The text of every LUT the KDM state references, encoded for a peer's [`Session::add_blobs`].
     pub fn blobs(&mut self) -> Result<Vec<u8>> {
-        Ok(kdm_model::encode_blobs(&self.ensure_kdm().ok_or_else(no_replica)?.blobs()))
+        Ok(kdm_model::encode_blobs(&self.ensure_kdm().ok_or_else(no_kdm_state)?.blobs()))
     }
 
     /// Keeps a peer's blobs ([`Session::blobs`]) for the changes and snapshots that reference
@@ -230,7 +230,7 @@ impl Session {
     }
 
     /// The hashes of the assets the project names (the text of its LUTs, `kition-asset:<sha256>`
-    /// in the replica), sorted.
+    /// in the KDM state), sorted.
     pub fn assets(&self) -> Vec<String> {
         self.kdm.as_ref().map(FilmSession::assets).unwrap_or_default()
     }
@@ -242,7 +242,7 @@ impl Session {
     }
 
     /// The hashes of the assets the project names whose bytes this session was not given (a LUT a
-    /// collaborator imported, a project opened from a replica): the editor reads them from the
+    /// collaborator imported, a project opened from a KDM state): the editor reads them from the
     /// host's store and hands them over ([`Session::add_asset`]).
     pub fn wanted_assets(&self) -> Vec<String> {
         self.kdm.as_ref().map(FilmSession::wanted_assets).unwrap_or_default()
@@ -253,7 +253,7 @@ impl Session {
     /// do not hash to `hash` are refused.
     pub fn add_asset(&mut self, hash: &str, bytes: &[u8]) -> Result<bool> {
         self.flush_kdm();
-        let kdm = self.kdm.as_mut().ok_or_else(no_replica)?;
+        let kdm = self.kdm.as_mut().ok_or_else(no_kdm_state)?;
         if !kdm.add_asset(hash, bytes).map_err(kdm_error)? {
             return Ok(false);
         }
@@ -265,36 +265,36 @@ impl Session {
         Ok(true)
     }
 
-    /// The replica's version (its own actor's and every peer's it has merged).
+    /// The KDM state's version (its own actor's and every peer's it has merged).
     pub fn version(&mut self) -> Result<Version> {
-        Ok(self.ensure_kdm().ok_or_else(no_replica)?.version())
+        Ok(self.ensure_kdm().ok_or_else(no_kdm_state)?.version())
     }
 
-    /// The replica as a snapshot, for a peer to [`Session::open_snapshot`].
+    /// The KDM state as a snapshot, for a peer to [`Session::open_snapshot`].
     pub fn snapshot(&mut self) -> Result<Vec<u8>> {
-        self.ensure_kdm().ok_or_else(no_replica)?.snapshot().map_err(kdm_error)
+        self.ensure_kdm().ok_or_else(no_kdm_state)?.snapshot().map_err(kdm_error)
     }
 
-    /// SHA-256 of the replicated state: equal on replicas that converged.
+    /// SHA-256 of the replicated state: equal on KDM states that converged.
     pub fn state_hash(&mut self) -> Result<String> {
-        self.ensure_kdm().ok_or_else(no_replica)?.state_hash().map_err(kdm_error)
+        self.ensure_kdm().ok_or_else(no_kdm_state)?.state_hash().map_err(kdm_error)
     }
 
-    /// The replica's changes since `since` (`Version::empty()` for all of them).
+    /// The KDM state's changes since `since` (`Version::empty()` for all of them).
     pub fn export_changes(&mut self, since: &Version) -> Result<Vec<u8>> {
-        self.ensure_kdm().ok_or_else(no_replica)?.export_changes(since).map_err(kdm_error)
+        self.ensure_kdm().ok_or_else(no_kdm_state)?.export_changes(since).map_err(kdm_error)
     }
 
-    /// Imports a collaborator's (or stored) changes into the replica. The project follows;
+    /// Imports a collaborator's (or stored) changes into the KDM state. The project follows;
     /// anything local not written yet is flushed first, so nothing of it is lost. An import that
     /// fails after its changes landed (the repair step after the merge refused) still follows the
-    /// replica when the view loaded from it, so the next local edit does not write the
+    /// KDM state when the view loaded from it, so the next local edit does not write the
     /// collaborator's changes back out; when even the view could not be loaded, the project
-    /// leaves the replica ([`Session::kdm_resets`]) rather than diff against one it no longer
+    /// leaves the KDM state ([`Session::kdm_resets`]) rather than diff against one it no longer
     /// matches.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage> {
         self.flush_kdm();
-        let kdm = self.ensure_kdm().ok_or_else(no_replica)?;
+        let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
         let before = kdm.version();
         match kdm.import_changes(bytes) {
             Ok(damage) => {
@@ -316,9 +316,9 @@ impl Session {
         }
     }
 
-    /// Opens another replica's snapshot (or a full change export) as this session's project: a
-    /// fresh KDM identity, with the project the replica holds and a clean history (undo starts
-    /// empty; the replica's own undo/redo is rebuilt fresh from a snapshot too, so there is
+    /// Opens another KDM state's snapshot (or a full change export) as this session's project: a
+    /// fresh KDM identity, with the project the KDM state holds and a clean history (undo starts
+    /// empty; the KDM state's own undo/redo is rebuilt fresh from a snapshot too, so there is
     /// nothing stale to undo into). [`Session::state`] resets to its usual defaults: the person's
     /// view (open sequences, timeline zoom…) is their view state, which the editor restores
     /// separately with [`Session::restore_project_view`].
@@ -337,7 +337,7 @@ impl Session {
         self.state = crate::EditorState { snapping: true, linked_selection: true, ..Default::default() };
         self.fix_state();
         self.revision += 1;
-        // A freshly opened replica is clean, the same as a freshly opened file
+        // A freshly opened KDM state is clean, the same as a freshly opened file
         // (`install_project`'s own `clean` case): nothing needs saving until an edit changes it.
         self.saved_revision = self.revision;
         self.events.push(Event::ProjectChanged { revision: self.revision });
@@ -346,39 +346,39 @@ impl Session {
 
     /// [`Session::open_snapshot`] for the `.kfilm` `kition_film_bytes`, opened on its first
     /// sequence (a file keeps no view; the editor restores the person's view state after). For a
-    /// host that keeps a document's KDM replica (with its history) apart from its saved project
-    /// file. The stored replica must be the file's document (the docId the file names); the host
+    /// host that keeps a document's KDM state (with its history) apart from its saved project
+    /// file. The stored KDM state must be the file's document (the docId the file names); the host
     /// vouches that the two were saved together, but the file is what the person saved: when the
-    /// replica does not hold the file's content (compared id-blind, [`FilmSession::holds`]) the
-    /// file wins — its content is recorded onto the replica as one `import` transaction (not an
+    /// KDM state does not hold the file's content (compared id-blind, [`FilmSession::holds`]) the
+    /// file wins — its content is recorded onto the KDM state as one `import` transaction (not an
     /// undo step), keeping the document's identity, so collaborators get it as ordinary changes.
-    /// A file that does not open, or a replica of another document, is an error (the host opens
+    /// A file that does not open, or a KDM state of another document, is an error (the host opens
     /// the file plainly).
     ///
     /// A `.kfilm` holds its comments, and the file wins: its comment threads replace the
-    /// replica's ([`Session::open_with_replica_keeping`] with `file_unchanged` false).
-    pub fn open_with_replica(&mut self, kition_film_bytes: &[u8], snapshot: &[u8]) -> Result<()> {
-        self.open_with_replica_keeping(kition_film_bytes, snapshot, false)
+    /// KDM state's ([`Session::open_with_kdm_state_keeping`] with `file_unchanged` false).
+    pub fn open_with_kdm_state(&mut self, kition_film_bytes: &[u8], snapshot: &[u8]) -> Result<()> {
+        self.open_with_kdm_state_keeping(kition_film_bytes, snapshot, false)
     }
 
-    /// [`Session::open_with_replica`] told whether the file is unchanged since the replica was
-    /// stored (the frame's `fileUnchanged`: the file's stamp is the stored replica's). When it is,
-    /// the replica's comments stay, a commenter's among them (they live in the replica alone: a
+    /// [`Session::open_with_kdm_state`] told whether the file is unchanged since the KDM state was
+    /// stored (the frame's `fileUnchanged`: the file's stamp is the stored KDM state's). When it is,
+    /// the KDM state's comments stay, a commenter's among them (they live in the KDM state alone: a
     /// read-only document's file is never written). When it is not, the file's comment threads
-    /// replace the replica's (the file, changed elsewhere, wins).
-    pub fn open_with_replica_keeping(&mut self, kition_film_bytes: &[u8], snapshot: &[u8], file_unchanged: bool) -> Result<()> {
+    /// replace the KDM state's (the file, changed elsewhere, wins).
+    pub fn open_with_kdm_state_keeping(&mut self, kition_film_bytes: &[u8], snapshot: &[u8], file_unchanged: bool) -> Result<()> {
         let opened = kdm_model::file::open_file(kition_film_bytes).map_err(|error| EngineError::Other(error.to_string()))?;
         let doc_id = opened.base.doc_id().to_owned();
         self.open_snapshot(snapshot)?;
-        let kdm = self.kdm.as_mut().ok_or_else(no_replica)?;
-        if kdm.replica().doc_id().to_string() != doc_id {
-            return Err(EngineError::Other(format!("the stored replica is not of the document {doc_id} the file names")));
+        let kdm = self.kdm.as_mut().ok_or_else(no_kdm_state)?;
+        if kdm.kdm_state().doc_id().to_string() != doc_id {
+            return Err(EngineError::Other(format!("the stored KDM state is not of the document {doc_id} the file names")));
         }
         if !file_unchanged {
-            kdm.take_comments(opened.session.replica()).map_err(kdm_error)?;
+            kdm.take_comments(opened.session.kdm_state()).map_err(kdm_error)?;
         }
         self.file_base = Some(opened.base);
-        let kdm = self.kdm.as_mut().ok_or_else(no_replica)?;
+        let kdm = self.kdm.as_mut().ok_or_else(no_kdm_state)?;
         if kdm.holds(&opened.project).map_err(kdm_error)? {
             self.open_first_sequence();
             return Ok(());
@@ -396,11 +396,11 @@ impl Session {
     }
 
     /// Writes whatever the project changed since [`Session::synced`] as one transaction (lazily
-    /// making the replica if there is none yet), for callers (the replica passthroughs above, and
+    /// making the KDM state if there is none yet), for callers (the KDM state passthroughs above, and
     /// `file.saveAs`'s rename, which bypasses the undo history: "not an edit") that need the
-    /// replica current before reading or writing it directly, outside of [`Session::execute`]'s
+    /// KDM state current before reading or writing it directly, outside of [`Session::execute`]'s
     /// own per-command flush. Without this, such a change would vanish the moment
-    /// [`Session::step_kdm`] next replaces the project wholesale with the replica's own
+    /// [`Session::step_kdm`] next replaces the project wholesale with the KDM state's own
     /// reconstruction (an undo/redo with nothing in between), instead of surviving folded
     /// (best-effort, uncounted as its own step) into whichever edit is on top of the undo stack.
     pub(crate) fn flush_kdm(&mut self) {
@@ -434,7 +434,7 @@ impl Session {
         let pushed = self.history.pushed_since(before);
         if pushed.is_empty() {
             // Whether this is a continuation of the open coalescing group (left open by the
-            // group's first call, below) is asked of the replica's own group, not of
+            // group's first call, below) is asked of the KDM state's own group, not of
             // `self.history.merge_key`: a command that ends the group itself (clearing the key
             // before returning, so the *next*, unrelated edit does not join it — multicam's
             // `record_stop`, among others) is still that same group's own last transaction, due
@@ -463,8 +463,8 @@ impl Session {
                 continue;
             }
             let is_last = i + 1 == end;
-            // The replica must exist before deciding the group: `begin_undo_group`'s first call
-            // on a lazily-made replica would otherwise be silently skipped (no replica yet to
+            // The KDM state must exist before deciding the group: `begin_undo_group`'s first call
+            // on a lazily-made KDM state would otherwise be silently skipped (no KDM state yet to
             // hold it), and `record_kdm`'s own lazy creation runs too late for that decision.
             self.ensure_kdm_baseline();
             self.open_or_close_kdm_group(is_last && merging);
@@ -475,7 +475,7 @@ impl Session {
         }
     }
 
-    /// Makes the replica now, baselined on [`Session::synced`], if there is none yet. A no-op
+    /// Makes the KDM state now, baselined on [`Session::synced`], if there is none yet. A no-op
     /// once one exists; a creation failure just leaves it `None` (the caller's own write attempt
     /// will report/handle that).
     fn ensure_kdm_baseline(&mut self) {
@@ -487,7 +487,7 @@ impl Session {
     }
 
     /// Begins a fresh coalescing undo group (ending any open one) when `open_new`, else just ends
-    /// whatever is open. A no-op before the replica exists: its first transaction needs no group
+    /// whatever is open. A no-op before the KDM state exists: its first transaction needs no group
     /// either way.
     fn open_or_close_kdm_group(&mut self, open_new: bool) {
         let Some(kdm) = self.kdm.as_mut() else { return };
@@ -498,11 +498,11 @@ impl Session {
         }
     }
 
-    /// Writes `after` as one transaction on top of the replica (made now, baselined on
+    /// Writes `after` as one transaction on top of the KDM state (made now, baselined on
     /// [`Session::synced`], if there is none), and answers the undo steps that took. A refused
-    /// write or creation leaves the project exactly as it is and drops the replica
+    /// write or creation leaves the project exactly as it is and drops the KDM state
     /// ([`Session::detach_kdm`]); the diff is not lost, it is simply not replicated this time
-    /// (the next edit's fresh replica is baselined on the project as it is by then, which already
+    /// (the next edit's fresh KDM state is baselined on the project as it is by then, which already
     /// holds it).
     fn record_kdm(&mut self, origin: &Origin, after: &Arc<Project>) -> u32 {
         if self.kdm.is_none()
@@ -526,10 +526,10 @@ impl Session {
         }
     }
 
-    /// The replica refused the project: leave it (see [`Session::kdm_resets`]).
+    /// The KDM state refused the project: leave it (see [`Session::kdm_resets`]).
     ///
-    /// Every history step's replica undo-step count is cleared with it: those steps were the
-    /// dropped replica's, and a fresh one never holds them (undoing them on it would undo its own
+    /// Every history step's KDM state undo-step count is cleared with it: those steps were the
+    /// dropped KDM state's, and a fresh one never holds them (undoing them on it would undo its own
     /// unrelated steps instead).
     fn detach_kdm(&mut self) {
         self.kdm = None;
@@ -540,26 +540,26 @@ impl Session {
         }
     }
 
-    /// Undoes (or redoes) `steps` replica transactions and makes the result (merged with any
+    /// Undoes (or redoes) `steps` KDM state transactions and makes the result (merged with any
     /// collaborator's edits that arrived since) the project, in place of the engine's own
-    /// snapshot [`Session::undo`]/[`Session::redo`] already set it to. No replica at all leaves
-    /// that snapshot as the project, exactly as before KDM. With a replica, `steps == 0` is a
-    /// step the replica holds nothing of to undo (one that changed nothing the replica keeps, or
-    /// one from before a reset): the project is the replica's current view, not the snapshot —
+    /// snapshot [`Session::undo`]/[`Session::redo`] already set it to. No KDM state at all leaves
+    /// that snapshot as the project, exactly as before KDM. With a KDM state, `steps == 0` is a
+    /// step the KDM state holds nothing of to undo (one that changed nothing the KDM state keeps, or
+    /// one from before a reset): the project is the KDM state's current view, not the snapshot —
     /// which predates any collaborator's edits imported since, and would silently drop them from
-    /// this project while the replica keeps them. A replica that refuses mid-way, or runs out, resets
+    /// this project while the KDM state keeps them. A KDM state that refuses mid-way, or runs out, resets
     /// it.
     ///
-    /// The engine's history stays in step with the replica's by what each replica call took off
-    /// its stack ([`kdm_model::kition_kit::kdm::UndoOutcome`]): a replica step with nothing left
+    /// The engine's history stays in step with the KDM state's by what each KDM state call took off
+    /// its stack ([`kdm_model::kition_kit::kdm::UndoOutcome`]): a KDM state step with nothing left
     /// to change (its objects deleted since, by an agent or an import) is passed over, and the
     /// call goes on to the step below it, which belongs to the history entry below this one. Such
-    /// entries leave the history with this one ([`take_steps_below`]): the replica brings them
-    /// back together, as the one step this entry now counts on the other stack. A replica whose
+    /// entries leave the history with this one ([`take_steps_below`]): the KDM state brings them
+    /// back together, as the one step this entry now counts on the other stack. A KDM state whose
     /// history no longer holds the entry's steps (it keeps fewer steps than the engine) is left,
     /// as before: the project is the entry's own snapshot.
     ///
-    /// `floor` is the project's `next_id` before the step: the replica's own reconstruction never
+    /// `floor` is the project's `next_id` before the step: the KDM state's own reconstruction never
     /// lowers it (see [`view_of`]).
     pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, floor: u64) {
         if steps == 0 {
@@ -587,9 +587,9 @@ impl Session {
             };
             let took = outcome.steps();
             if took == 0 {
-                // The replica's history no longer reaches the entry's steps (it keeps fewer steps
+                // The KDM state's history no longer reaches the entry's steps (it keeps fewer steps
                 // than the engine's): the project is the entry's own snapshot, and it leaves the
-                // replica, as a refused step does.
+                // KDM state, as a refused step does.
                 self.detach_kdm();
                 return;
             }
@@ -607,14 +607,14 @@ impl Session {
         self.synced = self.project.clone();
     }
 
-    /// Takes a draft's changes (made on a replica forked from this one, `mergeChanges`) into the
-    /// project as one undo step in the scope the replica recorded it in (the person's, also for
+    /// Takes a draft's changes (made on a KDM state forked from this one, `mergeChanges`) into the
+    /// project as one undo step in the scope the KDM state recorded it in (the person's, also for
     /// an agent's draft; none for a `system` or `import` origin, KitModel M12a), as a command's
     /// edit is: changes not written yet are written first, the project and the person's state
-    /// follow the replica, and one undo takes the whole draft back. Answers that scope and the
+    /// follow the KDM state, and one undo takes the whole draft back. Answers that scope and the
     /// damage. Add the draft's blobs first ([`Session::add_blobs`]). A refused merge changes
     /// nothing, and so does a merge the model's repair takes back entirely (a draft that only
-    /// moves an item into a bin while the person deleted the item): the replica records no step,
+    /// moves an item into a bin while the person deleted the item): the KDM state records no step,
     /// answers no scope, and the history gets no entry, so the person's next Undo is their own
     /// last step.
     ///
@@ -625,10 +625,10 @@ impl Session {
         self.take_in("Merge Draft", |kdm| kdm.merge_changes(bytes, origin))
     }
 
-    /// Writes the state a snapshot holds (a checkpoint of this project, `replica/restore`) over
+    /// Writes the state a snapshot holds (a checkpoint of this project, `kdm_state/restore`) over
     /// the project by object id, as one undo step of `origin`'s scope, taken in as a merged draft
     /// is ([`Session::merge_draft`]). Nothing changes when the states are equal, nor when the
-    /// model's repair takes back all the restore wrote: the replica then answers no damage and
+    /// model's repair takes back all the restore wrote: the KDM state then answers no damage and
     /// records no step, and the history gets no entry. Another document's snapshot is refused.
     /// Add the blobs it references first.
     pub fn restore_version(&mut self, snapshot: &[u8], origin: &Origin) -> Result<Damage> {
@@ -641,23 +641,23 @@ impl Session {
         .map(|(_, damage)| damage)
     }
 
-    /// One transaction `write` makes on the replica, taken into the project as a command's step:
-    /// the project follows the replica, and the history of the scope `write` answers (none for a
+    /// One transaction `write` makes on the KDM state, taken into the project as a command's step:
+    /// the project follows the KDM state, and the history of the scope `write` answers (none for a
     /// `system` or `import` origin, none for a write that changed nothing) gets an entry worth the
-    /// one replica undo step. A refused write changes nothing; one that failed after its
-    /// transaction landed leaves the replica.
+    /// one KDM state undo step. A refused write changes nothing; one that failed after its
+    /// transaction landed leaves the KDM state.
     fn take_in(
         &mut self,
         label: &str,
         write: impl FnOnce(&mut FilmSession) -> kdm_model::kition_kit::session::Result<(Option<UndoScope>, Damage)>,
     ) -> Result<(Option<UndoScope>, Damage)> {
-        let kdm = self.ensure_kdm().ok_or_else(no_replica)?;
+        let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
         kdm.end_undo_group();
         let before = kdm.version();
         let result = write(&mut *kdm);
         let changed = kdm.version() != before;
         match &result {
-            // A step the replica recorded (the scope it answers) is one entry of that scope's
+            // A step the KDM state recorded (the scope it answers) is one entry of that scope's
             // history; a write it recorded no step for (a `system` origin) still moves the
             // project, and one that changed nothing does neither.
             Ok((scope, _)) if changed || scope.is_some() => {
@@ -681,7 +681,7 @@ impl Session {
         result.map_err(kdm_error)
     }
 
-    /// After an import: the project follows the replica, and per-person state that named
+    /// After an import: the project follows the KDM state, and per-person state that named
     /// something an import removed (a selected clip, the active sequence) moves on, as
     /// [`Session::fix_state`] already does for undo/redo.
     fn follow_kdm(&mut self) {
@@ -695,10 +695,10 @@ impl Session {
     }
 }
 
-/// The replica's view as the session's project, with a `next_id` never below `floor` (the
-/// session's own counter before it took the view). The replica's reconstruction counts only the
-/// ids the replica still holds (`kdm_model`'s `next_id_hint`), but an id this session handed out
-/// may live on where the replica cannot see it — in an undo or redo step the reload replaced —
+/// The KDM state's view as the session's project, with a `next_id` never below `floor` (the
+/// session's own counter before it took the view). The KDM state's reconstruction counts only the
+/// ids the KDM state still holds (`kdm_model`'s `next_id_hint`), but an id this session handed out
+/// may live on where the KDM state cannot see it — in an undo or redo step the reload replaced —
 /// and must never be handed out again.
 fn view_of(kdm: &FilmSession, floor: u64) -> Arc<Project> {
     let mut project = kdm.project().clone();
@@ -707,11 +707,11 @@ fn view_of(kdm: &FilmSession, floor: u64) -> Arc<Project> {
 }
 
 /// [`view_of`] with each bin's items and sub-bins in the order `like` (the project this session
-/// shows, or the history entry an undo or redo goes to) has them. The replica keeps a bin's items
+/// shows, or the history entry an undo or redo goes to) has them. The KDM state keeps a bin's items
 /// and its sub-bins in two lists, not how a person interleaved them (`kdm_model` reads the items,
 /// then the sub-bins), so a view alone would move every sub-bin after the items on each undo,
 /// redo or received change. What `like` lacks (a bin or item someone else added) follows, in the
-/// replica's order.
+/// KDM state's order.
 fn arranged_view(kdm: &FilmSession, floor: u64, like: &Project) -> Arc<Project> {
     let mut project = view_of(kdm, floor);
     arrange_bin(&mut Arc::make_mut(&mut project).root, &like.root);
@@ -729,7 +729,7 @@ fn arrange_bin(bin: &mut Bin, like: &Bin) {
         BinEntry::Bin(child) => Key::Bin(child.id),
     };
     let order: HashMap<Key, usize> = like.children.iter().enumerate().map(|(at, entry)| (key(entry), at)).collect();
-    // Stable: entries `like` lacks keep the replica's order, after the ones it has.
+    // Stable: entries `like` lacks keep the KDM state's order, after the ones it has.
     bin.children.sort_by_key(|entry| order.get(&key(entry)).copied().unwrap_or(usize::MAX));
     for entry in &mut bin.children {
         let BinEntry::Bin(child) = entry else { continue };
@@ -739,10 +739,10 @@ fn arrange_bin(bin: &mut Bin, like: &Bin) {
     }
 }
 
-/// Takes `beyond` replica steps off the history entries on top of `stack` (the ones below the
-/// entry just undone or redone): the replica took them with that entry, passed over or taken back
-/// together with it. An entry left with none leaves the history; one the replica took only some
-/// steps of keeps the rest. An entry that holds no replica step stays where it is.
+/// Takes `beyond` KDM state steps off the history entries on top of `stack` (the ones below the
+/// entry just undone or redone): the KDM state took them with that entry, passed over or taken back
+/// together with it. An entry left with none leaves the history; one the KDM state took only some
+/// steps of keeps the rest. An entry that holds no KDM state step stays where it is.
 fn take_steps_below(stack: &mut Vec<(String, Arc<Project>, u32)>, mut beyond: usize) {
     let mut at = stack.len();
     while beyond > 0 && at > 0 {
