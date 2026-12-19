@@ -25,7 +25,7 @@
 //! `kdm.CommentMentions`, KitCommon CM-C13), checked against the body as the SDK checks them; an
 //! edit replaces them. `comment.list` gives them back.
 
-use kdm_model::kition_kit::comments::{Role, mentions_problem};
+use kdm_model::kition_kit::comments::{Restoration, Role, mentions_problem};
 use kdm_model::kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, CommentMention, NewComment};
 use kdm_model::kition_kit::kdm::{ObjectId, Origin, Tx};
 use kition_film_project::{ClipId, ItemId};
@@ -121,6 +121,13 @@ impl Session {
     /// (the first of them), `time` (ticks on the sequence), or `orphaned` when all its clips or its
     /// sequence are gone.
     fn comment_list(&mut self, params: &Value) -> Result<Value> {
+        self.flush_kdm();
+        self.listed_comments(params)
+    }
+
+    /// [`Session::comment_list`] as the KDM state reads now, without first bringing the project's
+    /// pending edits into it (they move no comment; only where a thread shows may lag).
+    pub fn listed_comments(&self, params: &Value) -> Result<Value> {
         let command = "comment.list";
         let resolved = match params.get("resolved") {
             None | Some(Value::Null) => None,
@@ -132,7 +139,6 @@ impl Session {
             None | Some(Value::Null) => None,
             Some(value) => Some(ItemId(value.as_u64().ok_or_else(|| invalid(command, "`sequence` must be a sequence's item id"))?)),
         };
-        self.flush_kdm();
         let Some(kdm) = self.kdm() else { return Ok(json!({ "threads": [] })) };
         let threads = comment::threads(kdm.kdm_state()).map_err(kdm_error)?;
         let ids = kdm.model().ids();
@@ -213,6 +219,37 @@ impl Session {
             listed.push(out);
         }
         Ok(json!({ "threads": listed }))
+    }
+
+    /// Gives back what a `mirror` comments part restores (`kition_kit::comments::reconcile_own`):
+    /// each comment's author's user id and its mentioned people's ids, as one `system` change
+    /// labelled `comments`, which no undo takes back. Each restoration names a comment by the id
+    /// `comment.list` gives it.
+    pub fn restore_comments(&mut self, restorations: &[Restoration]) -> Result<()> {
+        if restorations.is_empty() {
+            return Ok(());
+        }
+        self.flush_kdm();
+        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project KDM state yet and none could be made".into()))?;
+        let fail = |error: kdm_model::kition_kit::kdm::KdmError| kdm_model::kition_kit::session::KitError::new(error.to_string());
+        kdm.write(&Origin::system("comments"), |tx| {
+            for restored in restorations {
+                let id = ObjectId::from_string(&restored.id);
+                if tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_TYPE) {
+                    return Err(kdm_model::kition_kit::session::KitError::new(format!("{:?} is not a comment", restored.id)));
+                }
+                if let Some(author) = &restored.author {
+                    tx.set(&id, "author", json!(author)).map_err(fail)?;
+                }
+                if let Some(mentions) = &restored.mentions {
+                    comment::set_mentions(tx, &id, mentions).map_err(fail)?;
+                }
+            }
+            Ok(())
+        })
+        .map_err(|error| EngineError::Other(error.to_string()))?;
+        self.bump();
+        Ok(())
     }
 
     /// The anchor `value` names (see the module docs), checked against the project, in the
