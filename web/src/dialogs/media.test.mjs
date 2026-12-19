@@ -243,7 +243,7 @@ test('Link stays open on the rows left and its OK runs media.relink as its own w
   })
   assert.equal(gate.refusal('media.relink'), null)
   assert.equal(gate.refusal('media.makeOffline'), 'busy')
-  // The template goes through phrase() first, then its count (as the bodies' text does).
+  // The pattern goes through phrase() first, then its count (as the bodies' text does).
   const zh = readCatalog(new URL('../i18n/zh-hans.tsv', import.meta.url)).table
   const phrase = (text) => zh.get(text) ?? text
   const answer = {
@@ -253,7 +253,7 @@ test('Link stays open on the rows left and its OK runs media.relink as its own w
     ],
     remaining: [],
   }
-  assert.notEqual(zh.get('Linked {n} clip(s)'), undefined, 'the zh-CN catalog translates the template')
+  assert.notEqual(zh.get('Linked {n} clip(s)'), undefined, 'the zh-CN catalog translates the pattern')
   assert.equal(link.okStatus([answer], phrase), zh.get('Linked {n} clip(s)').replace('{n}', '2'))
 })
 

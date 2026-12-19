@@ -45,7 +45,6 @@ fn file_edit_clip_menu_order_and_shortcuts() {
             "file.closeAllOtherProjects",
             "file.save",
             "file.saveCopy",
-            "file.saveAsTemplate",
             "file.saveAll",
             "file.revert",
             "media.makeOffline",
@@ -181,28 +180,17 @@ fn find_and_find_next_in_the_project_and_timeline() {
 }
 
 #[test]
-fn close_commands_and_templates() {
+fn close_commands() {
     let mut s = demo();
     let seq = s.state.active_sequence.unwrap();
     s.execute("file.close", json!({})).unwrap();
     assert!(!s.state.open_sequences.contains(&seq));
     assert!(!s.is_enabled("file.closeAllOtherProjects"));
     assert!(s.execute("file.closeAllOtherProjects", json!({})).is_err());
-    // template round trip
-    let dir = tmp_dir("templates");
-    let path = dir.join("Doc Template.kfilm").to_string_lossy().to_string();
-    let r = s.execute("file.saveAsTemplate", json!({"path": path, "name": "Doc Template"})).unwrap();
-    assert_eq!(r["path"], path);
-    let n = s.project.items.len();
     s.execute("bin.add", json!({"name": "Unsaved"})).unwrap();
     assert!(s.execute("file.closeAllProjects", json!({})).is_err(), "dirty: needs force");
     s.execute("file.closeAllProjects", json!({"force": true})).unwrap();
     assert!(s.project.items.is_empty());
-    s.execute("file.newProjectFromTemplate", json!({"template": path, "name": "Ep 2"})).unwrap();
-    assert!(s.project.items.values().any(|i| i.name == "Main Edit"));
-    assert_eq!(s.project.items.len(), n);
-    assert_eq!(s.project.name, "Ep 2");
-    assert!(s.path.is_none() && !s.is_dirty());
 }
 
 #[test]
@@ -483,9 +471,9 @@ fn the_project_epoch_moves_only_when_the_project_is_replaced() {
     s.execute("file.save", json!({})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(epoch(&s), start, "edits, undo, and saves keep the project");
-    let template = dir.join("T.kfilm").to_string_lossy().to_string();
-    s.execute("file.saveAsTemplate", json!({"path": template, "name": "T"})).unwrap();
-    assert_eq!(epoch(&s), start, "writing a template keeps the project");
+    let copy = dir.join("T.kfilm").to_string_lossy().to_string();
+    s.execute("file.saveCopy", json!({"path": copy})).unwrap();
+    assert_eq!(epoch(&s), start, "writing a copy keeps the project");
     let mut steps = vec![];
     s.execute("file.newProject", json!({"name": "N"})).unwrap();
     steps.push(epoch(&s));
@@ -493,7 +481,7 @@ fn the_project_epoch_moves_only_when_the_project_is_replaced() {
     steps.push(epoch(&s));
     s.execute("file.openDemoProject", json!({})).unwrap();
     steps.push(epoch(&s));
-    s.execute("file.newProjectFromTemplate", json!({"template": template, "name": "From T", "force": true})).unwrap();
+    s.execute("file.open", json!({"path": copy})).unwrap();
     steps.push(epoch(&s));
     s.execute("file.closeProject", json!({"force": true})).unwrap();
     steps.push(epoch(&s));

@@ -119,7 +119,7 @@
   },
   "menu:File/file.saveAsTemplate": {
     "status": "hidden",
-    "reason": "Writes a project template to a local folder."
+    "reason": "Film keeps no project library of its own: the host keeps document templates."
   },
   "menu:File/file.saveAll": {
     "status": "hidden",
@@ -744,14 +744,15 @@
   },
   "menu:Graphics and Titles/graphics.template.export": {
     "status": "todo",
-    "reason": "Motion Graphics templates are not built."
+    "reason": "Graphics presets have no dialog yet."
   },
   "menu:File/Export/file.exportGraphicsTemplate": {
-    "status": "todo"
+    "status": "hidden",
+    "reason": "Graphics and Titles ▸ Export as Graphics Preset… is the one command that exports a graphics preset."
   },
   "menu:Graphics and Titles/graphics.template.install": {
     "status": "hidden",
-    "reason": "Installs a Motion Graphics template from a path no dialog asks for; templates are not in scope before the launch."
+    "reason": "Installs a graphics preset from a path no dialog asks for; presets are not in scope before the launch."
   },
   "menu:Graphics and Titles/graphics.upgradeCaption": {
     "status": "done"
@@ -997,7 +998,7 @@
     "status": "done",
     "note": "View ▸ Lock Guides (monitor_view.rs route, guides): a locked guide takes no drag (the picture under it takes the press); the rulers still drag out new guides, as upstream's",
     "followUps": [
-      "Greyed in the View menu while the monitor has no guides, as upstream's enabled: kit-editor's CatalogMenuBar greys a row only by the engine's enabled. The route runs it either way (Save Guides as Template… refuses with no guides, as upstream's route), and the wrench draws Lock Guides and Clear Guides only with guides"
+      "Greyed in the View menu while the monitor has no guides, as upstream's enabled: kit-editor's CatalogMenuBar greys a row only by the engine's enabled. The route runs it either way (Save Guides as Preset… refuses with no guides, as upstream's route), and the wrench draws Lock Guides and Clear Guides only with guides"
     ]
   },
   "menu:View/view.addGuide": {
@@ -1008,7 +1009,7 @@
     "status": "done",
     "note": "View ▸ Clear Guides (monitor_view.rs route clearGuides): the monitor's guides removed, answering how many",
     "followUps": [
-      "Greyed in the View menu while the monitor has no guides, as upstream's enabled: kit-editor's CatalogMenuBar greys a row only by the engine's enabled. The route runs it either way (Save Guides as Template… refuses with no guides, as upstream's route), and the wrench draws Lock Guides and Clear Guides only with guides"
+      "Greyed in the View menu while the monitor has no guides, as upstream's enabled: kit-editor's CatalogMenuBar greys a row only by the engine's enabled. The route runs it either way (Save Guides as Preset… refuses with no guides, as upstream's route), and the wrench draws Lock Guides and Clear Guides only with guides"
     ]
   },
   "menu:View/view.snapInProgramMonitor": {
@@ -1020,17 +1021,17 @@
   },
   "menu:View/Guide Templates/view.guideTemplates.save": {
     "status": "done",
-    "note": "View ▸ Guide Templates ▸ Save Guides as Template… (monitor_view.rs route, save_template, dialogs): with a name it saves the monitor's guides under it (trimmed, replacing one of that name, at the end) in the engine's preferences (prefs.guides.templates), set as upstream's save_template sets them (set_prefs, no command: the conditional loadPrefs, only while the preferences' revision is the one the list was read with); with none it opens the dialog named \"Guides\", refusing with no guides as upstream's route. Upstream's guide dialogs have no preview; Film previews without the engine (guides are UI state): the strip lists the template and each guide it saves. The templates outlast the session and reach every Film page with the rest of the preferences (session/prefsSync.ts: the engine owns them, the kit store kit:film:prefs keeps them, as upstream's preferences file)",
+    "note": "View ▸ Guide Presets ▸ Save Guides as Preset… (monitor_view.rs route, the save route, dialogs): with a name it saves the monitor's guides under it (trimmed, replacing one of that name, at the end) in the engine's preferences (prefs.guides.presets), set as upstream's the save route sets them (set_prefs, no command: the conditional loadPrefs, only while the preferences' revision is the one the list was read with); with none it opens the dialog named \"Guides\", refusing with no guides as upstream's route. Upstream's guide dialogs have no preview; Film previews without the engine (guides are UI state): the strip lists the preset and each guide it saves. The presets outlast the session and reach every Film page with the rest of the preferences (session/prefsSync.ts: the engine owns them, the kit store kit:film:prefs keeps them, as upstream's preferences file)",
     "followUps": [
-      "Greyed in the View menu while the monitor has no guides, as upstream's enabled: kit-editor's CatalogMenuBar greys a row only by the engine's enabled. The route runs it either way (Save Guides as Template… refuses with no guides, as upstream's route), and the wrench draws Lock Guides and Clear Guides only with guides",
-      "The kit store (kit:film:prefs) merges preferences by leaf and a list is one leaf, so two Film pages adding different guide templates at the same moment keep only the later page's list (one added at another time survives); a merge by list entry would keep both"
+      "Greyed in the View menu while the monitor has no guides, as upstream's enabled: kit-editor's CatalogMenuBar greys a row only by the engine's enabled. The route runs it either way (Save Guides as Preset… refuses with no guides, as upstream's route), and the wrench draws Lock Guides and Clear Guides only with guides",
+      "The kit store (kit:film:prefs) merges preferences by leaf and a list is one leaf, so two Film pages adding different guide presets at the same moment keep only the later page's list (one added at another time survives); a merge by list entry would keep both"
     ]
   },
   "menu:View/Guide Templates/view.guideTemplates.manage": {
     "status": "done",
-    "note": "View ▸ Guide Templates ▸ Manage Guides… (monitor_view.rs route, dialogs): the saved templates, Apply and Delete (no confirmation). Upstream runs each at once and Apply closes the dialog; here both are previewed and run on Close: Apply draws the template's guides on the monitor, dashed, in place of its own, Delete takes the template off the list, and the strip lists both; Cancel drops them. Templates another page or an agent changes meanwhile come into the list and drop the actions on them with a notice; Close reads them again first and refuses when one changed",
+    "note": "View ▸ Guide Presets ▸ Manage Guides… (monitor_view.rs route, dialogs): the saved presets, Apply and Delete (no confirmation). Upstream runs each at once and Apply closes the dialog; here both are previewed and run on Close: Apply draws the preset's guides on the monitor, dashed, in place of its own, Delete takes the preset off the list, and the strip lists both; Cancel drops them. Presets another page or an agent changes meanwhile come into the list and drop the actions on them with a notice; Close reads them again first and refuses when one changed",
     "followUps": [
-      "The kit store (kit:film:prefs) merges preferences by leaf and a list is one leaf, so two Film pages adding different guide templates at the same moment keep only the later page's list (one added at another time survives); a merge by list entry would keep both"
+      "The kit store (kit:film:prefs) merges preferences by leaf and a list is one leaf, so two Film pages adding different guide presets at the same moment keep only the later page's list (one added at another time survives); a merge by list entry would keep both"
     ]
   },
   "menu:View/view.dynamicAudioWaveforms": {
@@ -1065,7 +1066,7 @@
   },
   "menu:Window/Workspaces/window.workspace.captionsandgraphics": {
     "status": "hidden",
-    "reason": "Its panels (Text, Graphics Templates) are not drawn; without them it is Editing."
+    "reason": "Its panels (Text, Graphics Presets) are not drawn; without them it is Editing."
   },
   "menu:Window/Workspaces/window.workspace.color": {
     "status": "hidden",
@@ -1374,11 +1375,11 @@
   },
   "key:view.guideTemplates.apply": {
     "status": "done",
-    "note": "Apply Guide Template (monitor_view.rs route guideTemplates.apply): the monitor takes the named template's guides, shown; no such template is refused with upstream's message. Served by the monitor view route and registered with the shortcut set as upstream's UI commands are"
+    "note": "Apply Guide Preset (monitor_view.rs route guideTemplates.apply): the monitor takes the named preset's guides, shown; no such preset is refused with upstream's message. Served by the monitor view route and registered with the shortcut set as upstream's UI commands are"
   },
   "key:view.guideTemplates.delete": {
     "status": "done",
-    "note": "Delete Guide Template (monitor_view.rs route guideTemplates.delete): the named template leaves the preferences (and the kit store); no such template is refused with upstream's message. Served by the monitor view route and registered with the shortcut set"
+    "note": "Delete Guide Preset (monitor_view.rs route guideTemplates.delete): the named preset leaves the preferences (and the kit store); no such preset is refused with upstream's message. Served by the monitor view route and registered with the shortcut set"
   },
   "key:view.compare.setReference": {
     "status": "done",
@@ -2199,7 +2200,7 @@
   },
   "workspace:captionsandgraphics": {
     "status": "hidden",
-    "reason": "Its panels (Text, Graphics Templates) are not drawn; without them it is Editing."
+    "reason": "Its panels (Text, Graphics Presets) are not drawn; without them it is Editing."
   },
   "workspace:learning": {
     "status": "done"
@@ -4547,27 +4548,27 @@
   },
   "element:guides.save.name": {
     "status": "done",
-    "note": "Save Guides as Template's Name (control:dialog.guides.save.name), \"Guides\" at first. While it is empty (or only spaces) OK is greyed and the strip says to type a name: a deviation, as upstream's OK stays enabled and its route refuses with \"the template needs a name\" (which a call of view.guideTemplates.save with an empty name still answers)"
+    "note": "Save Guides as Preset's Name (control:dialog.guides.save.name), \"Guides\" at first. While it is empty (or only spaces) OK is greyed and the strip says to type a name: a deviation, as upstream's OK stays enabled and its route refuses for want of a name (as a call of view.guidePresets.save with an empty name still does: \"the preset needs a name\")"
   },
   "element:guides.save.cancel": {
     "status": "done",
-    "note": "Save Guides as Template's Cancel: the shared control:dialog.cancel"
+    "note": "Save Guides as Preset's Cancel: the shared control:dialog.cancel"
   },
   "element:guides.save.ok": {
     "status": "done",
-    "note": "Save Guides as Template's OK: the shared control:dialog.ok; it runs view.guideTemplates.save {monitor, name}. Greyed while the name is empty, where upstream's OK runs and refuses with \"the template needs a name\" (a deviation)"
+    "note": "Save Guides as Preset's OK: the shared control:dialog.ok; it runs view.guidePresets.save {monitor, name}. Greyed while the name is empty, where upstream's OK runs and refuses for want of a name (a deviation)"
   },
   "element:guides.manage.row.{}": {
     "status": "done",
-    "note": "Manage Guides' template rows (control:dialog.guides.manage.row), the deleted ones left out until Cancel"
+    "note": "Manage Guides' preset rows (control:dialog.guides.manage.row), the deleted ones left out until Cancel"
   },
   "element:guides.manage.apply": {
     "status": "done",
-    "note": "Manage Guides' Apply (control:dialog.guides.manage.apply): previews the chosen template's guides on the monitor until Close or Cancel (upstream applies at once and closes)"
+    "note": "Manage Guides' Apply (control:dialog.guides.manage.apply): previews the chosen preset's guides on the monitor until Close or Cancel (upstream applies at once and closes)"
   },
   "element:guides.manage.delete": {
     "status": "done",
-    "note": "Manage Guides' Delete (control:dialog.guides.manage.delete): no confirmation, as upstream's; the template leaves the list until Close deletes it from the preferences or Cancel keeps it"
+    "note": "Manage Guides' Delete (control:dialog.guides.manage.delete): no confirmation, as upstream's; the preset leaves the list until Close deletes it from the preferences or Cancel keeps it"
   },
   "element:guides.manage.close": {
     "status": "done",

@@ -23,7 +23,7 @@ pub mod comments;
 pub mod context;
 pub mod demo;
 pub mod export_tools;
-pub mod graphic_templates;
+pub mod graphic_presets;
 pub mod graphics;
 pub mod interchange;
 pub mod kdm_bridge;
@@ -392,7 +392,7 @@ pub struct Session {
     pub revision: u64,
     pub saved_revision: u64,
     /// Moves each time the project is replaced (`file.newProject`, `file.open`, Revert,
-    /// `file.openDemoProject`, Close Project, a new project from a template), and never for an
+    /// `file.openDemoProject`, Close Project), and never for an
     /// edit, a save, or a collaborator's imported changes: what a client compares to tell another
     /// project from an edit of this one (`inspect()`'s `project.epoch`).
     pub epoch: u64,
@@ -918,7 +918,7 @@ impl Session {
         if r.is_ok()
             && let Some(before) = graphics_before
         {
-            graphic_templates::sync_source_graphics(self, &before);
+            graphic_presets::sync_source_graphics(self, &before);
         }
         if self.exec_depth == 0 {
             if let Some(history_before) = history_before {

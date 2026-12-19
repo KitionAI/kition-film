@@ -31,7 +31,7 @@ fn is_zero(v: &u64) -> bool {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct LayerExtra {
-    /// Stable id of the layer within its clip (0 = not assigned yet). Pins and template controls
+    /// Stable id of the layer within its clip (0 = not assigned yet). Pins and preset controls
     /// refer to layers by it, so they survive reordering.
     #[serde(skip_serializing_if = "is_zero")]
     pub uid: u64,
@@ -431,9 +431,9 @@ pub struct GraphicMeta {
     pub design_in: Tick,
     /// Clip length (media time) when the intro / outro were set.
     pub design_duration: Tick,
-    /// The graphics template this graphic was made from, with its editable properties.
+    /// The graphics preset this graphic was made from, with its editable properties.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub template: Option<crate::gtemplate::TemplateLink>,
+    pub graphic_preset: Option<crate::graphic_preset::PresetLink>,
 }
 
 fn is_roll_off(r: &Roll) -> bool {

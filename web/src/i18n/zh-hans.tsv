@@ -12,7 +12,7 @@
 #   Source 源 · Program 节目 · Project 项目 · Bin 素材箱 · Sequence 序列 · Clip 剪辑 · Track 轨道
 #   Timeline 时间轴 · Playhead 播放指示器 · In/Out Point 入点/出点 · Marker 标记
 #   Effect Controls 效果控件 · Effects 效果 · Audio Clip Mixer 音频剪辑混合器
-#   Audio Track Mixer 音频轨道混合器 · Metadata 元数据 · Properties 属性 · Graphics Templates 图形模板
+#   Audio Track Mixer 音频轨道混合器 · Metadata 元数据 · Properties 属性 · Graphics Presets 图形预设
 #   Audio Mixing 音频混合 · Text 文本 · Media Browser 媒体浏览器 · Libraries 库 · Info 信息
 #   History 历史记录 · Tools 工具 · Audio Meters 音频仪表 · Color 颜色 · Scopes 示波器 · Mix 混合
 #   Workspaces: Editing 编辑 · Assembly 组件 · Color 颜色 · Audio 音频 · Captions and Graphics 字幕和图形
@@ -107,8 +107,8 @@
 	Apply Default Transitions to Selection	将默认过渡应用到所选项
 	Apply Default Video Transition	应用默认视频过渡
 	Apply Effect	应用效果
-	Apply Graphics Template	应用图形模板
-	Apply Guide Template	应用参考线模板
+	Apply Graphics Preset	应用图形预设
+	Apply Guide Preset	应用参考线预设
 	Apply Color Preset	应用颜色预设
 	Apply Match	应用匹配
 	Apply Preset	应用预设
@@ -359,7 +359,7 @@
 	Delete Captions	删除字幕
 	Delete Export Preset	删除导出预设
 	Delete Graphic Layer	删除图形图层
-	Delete Guide Template	删除参考线模板
+	Delete Guide Preset	删除参考线预设
 	Delete Keyframe	删除关键帧
 	Delete Mask	删除蒙版
 	Delete Mask Vertex	删除蒙版顶点
@@ -460,7 +460,7 @@
 	Enable Remix	启用重新混合
 	End:	结束：
 	Ends With	结尾为
-	Graphics Templates	图形模板
+	Graphics Presets	图形预设
 	Audio Mixing	音频混合
 	Audio Mixing Setting	音频混合设置
 	Events	事件
@@ -470,10 +470,9 @@
 	Expand All Tracks	展开所有轨道
 	Export	导出
 	Export Captions…	导出字幕…
-	Export Motion Graphics Template…	导出动态图形模板…
 	Export Selection as Kition Film Project…	将所选项导出为 Kition Film 项目…
-	Export As Motion Graphics Template	导出为动态图形模板
-	Export As Motion Graphics Template…	导出为动态图形模板…
+	Export as Graphics Preset	导出为图形预设
+	Export as Graphics Preset…	导出为图形预设…
 	Export Export Presets	导出导出预设
 	Export Frame	导出帧
 	Export Keyboard Shortcuts	导出键盘快捷键
@@ -597,15 +596,15 @@
 	Graphic layer	图形图层
 	Graphics	图形
 	Graphics and Titles	图形和标题
-	Graphics Template Thumbnail	图形模板缩览图
+	Graphics Preset Thumbnail	图形预设缩览图
 	Graphics…	图形…
 	Green	绿色
 	Grid spacing	网格间距
 	Grid spacing:	网格间距：
 	Group	编组
 	guide	参考线
-	Guide template	参考线模板
-	Guide Templates	参考线模板
+	Guide preset	参考线预设
+	Guide Presets	参考线预设
 	Guides	参考线
 	gutter	分隔条
 	Hand Tool	手形工具
@@ -673,8 +672,8 @@
 	Inspect Sequence	检查序列
 	Inspect Source Monitor	检查源监视器
 	Inspect Transcript	检查转录文本
-	Install Motion Graphics Template	安装动态图形模板
-	Install Motion Graphics Template…	安装动态图形模板…
+	Install Graphics Preset	安装图形预设
+	Install Graphics Preset…	安装图形预设…
 	Interpret Footage	解释素材
 	Interpret Footage…	解释素材…
 	Iris	鸢尾花色
@@ -735,7 +734,7 @@
 	List Fonts	列出字体
 	List Fonts Used	列出已用字体
 	List Graphic Layers	列出图形图层
-	List Graphics Templates	列出图形模板
+	List Graphics Presets	列出图形预设
 	List History	列出历史记录
 	List Jobs	列出作业
 	List Keyboard Shortcuts	列出键盘快捷键
@@ -744,11 +743,10 @@
 	List Masks	列出蒙版
 	List Project Columns	列出项目列
 	List Project Panel Rows	列出项目面板行
-	List Project Templates	列出项目模板
 	List Recoverable Sessions	列出可恢复的会话
 	List Search Bins	列出搜索素材箱
 	List Speech Models	列出语音模型
-	List Template Properties	列出模板属性
+	List Preset Properties	列出预设属性
 	List Through Edits	列出直通编辑点
 	List View	列表视图
 	List View Presets	列出视图预设
@@ -844,8 +842,6 @@
 	Monoscopic	单像
 	more tabs	更多选项卡
 	Motion	运动
-	Motion Graphics Template	动态图形模板
-	Motion Graphics Template…	动态图形模板…
 	Move	移动
 	Move All Audio Targets Down	将所有音频目标下移
 	Move All Audio Targets Up	将所有音频目标上移
@@ -906,7 +902,6 @@
 	New Item	新建项
 	New Layer	新建图层
 	New Offline File	新建脱机文件
-	New Project from Template	从模板新建项目
 	New Project Panel	新建项目面板
 	New Project Shortcut	新建项目快捷方式
 	New Search Bin	新建搜索素材箱
@@ -921,10 +916,10 @@
 	No contributor data was built into this copy.	此副本未内置贡献者数据。
 	No effects	无效果
 	No Fields (Progressive Scan)	无场（逐行扫描）
-	no guide template `{name}`	没有名为 `{name}` 的参考线模板
+	no guide preset `{name}`	没有名为 `{name}` 的参考线预设
 	No markers. Press M to add one.	无标记。按 M 添加标记。
 	No model credits were built into this copy.	此副本未内置模型致谢信息。
-	No saved guide templates.	没有已保存的参考线模板。
+	No saved guide presets.	没有已保存的参考线预设。
 	None	无
 	Normal	正常
 	Normalize All Peaks to:	标准化所有峰值为：
@@ -1099,7 +1094,7 @@
 	Remove Audio from AV Clip	从音视频剪辑中移除音频
 	Remove Effect	移除效果
 	Remove Filler Words	移除填充词
-	Remove Graphics Template	移除图形模板
+	Delete Graphics Preset	删除图形预设
 	Remove keyframe	移除关键帧
 	Remove LUT	移除 LUT
 	Remove Pauses	移除停顿
@@ -1184,12 +1179,11 @@
 	Save As	另存为
 	Save As New View Preset	另存为新视图预设
 	Save as New Workspace…	另存为新工作区…
-	Save as Template	另存为模板
 	Save Changes to this Workspace	保存对此工作区所做的更改
 	Save Current View Preset	保存当前视图预设
 	Save Export Preset	保存导出预设
-	Save Guides as Template	将参考线存储为模板
-	Save Guides as Template…	将参考线存储为模板…
+	Save Guides as Preset	将参考线存储为预设
+	Save Guides as Preset…	将参考线存储为预设…
 	Save Preset	保存预设
 	Save Preset…	保存预设…
 	Save Project	保存项目
@@ -1307,7 +1301,7 @@
 	Set Selected as Default Transition	将所选过渡设置为默认过渡
 	Set Source In/Out	设置源入点/出点
 	Set Source Playhead	设置源播放指示器
-	Set Template Property	设置模板属性
+	Set Preset Property	设置预设属性
 	Set the reference to the playhead	将参考设置为播放指示器
 	Set Time Interpolation	设置时间插值
 	Set Timecode:	设置时间码：
@@ -1459,7 +1453,7 @@
 	TextPanel	文本面板
 	the clip has no proxy attached	该剪辑未附加代理
 	the graphic has no text layer	该图形没有文本图层
-	the template needs a name	模板需要名称
+	the preset needs a name	预设需要名称
 	The text layer is not in the Program monitor at the playhead	播放指示器处的节目监视器中没有该文本图层
 	there are no guides to save	没有可保存的参考线
 	Through edit	直通编辑点

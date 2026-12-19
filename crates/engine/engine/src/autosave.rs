@@ -208,16 +208,16 @@ impl Default for Preferences {
     }
 }
 
-/// View ▸ Guide Templates: guide sets saved from the Program Monitor.
+/// View ▸ Guide Presets: guide sets saved from the Program Monitor.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct GuidePrefs {
-    pub templates: Vec<GuideTemplate>,
+    pub presets: Vec<GuidePreset>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct GuideTemplate {
+pub struct GuidePreset {
     pub name: String,
     pub guides: Vec<Guide>,
 }

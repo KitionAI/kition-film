@@ -442,7 +442,7 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
     };
     let png = kition_film_engine::export::encode_png(rgba, width, height).map_err(|error| error.to_string())?;
     Ok(json!({
-        "png": kition_film_engine::project::gtemplate::base64_encode(&png),
+        "png": kition_film_engine::project::graphic_preset::base64_encode(&png),
         "mimeType": "image/png",
         "width": width,
         "height": height,

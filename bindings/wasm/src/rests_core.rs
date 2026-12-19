@@ -555,7 +555,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     if command == "sequence.new" {
         return Some(new_sequence(session, params));
     }
-    if matches!(command, "file.newProject" | "file.openDemoProject" | "file.revert" | "file.saveAll" | "file.newProjectFromTemplate") {
+    if matches!(command, "file.newProject" | "file.openDemoProject" | "file.revert" | "file.saveAll") {
         return Some(Under { premises: vec![Premise::on(json!("project"))], ..Default::default() });
     }
     if command == "item.newOfflineFile" {

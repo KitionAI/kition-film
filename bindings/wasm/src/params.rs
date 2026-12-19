@@ -129,7 +129,6 @@ const EXTRA: &[(&str, &[(&str, Kind)])] = &[
     ("item.newBlackVideo", &[("height", Kind::Integer), ("name", Kind::String), ("width", Kind::Integer)]),
     ("item.newColorMatte", &[("height", Kind::Integer), ("name", Kind::String), ("width", Kind::Integer)]),
     ("item.newCountingLeader", &[("height", Kind::Integer), ("name", Kind::String), ("width", Kind::Integer)]),
-    ("file.newProjectFromTemplate", &[("force", Kind::Boolean)]),
     ("item.newTransparentVideo", &[("height", Kind::Integer), ("name", Kind::String), ("width", Kind::Integer)]),
     ("graphics.align", &[("layer", Kind::IndexOrName)]),
     ("graphics.distribute", &[("layer", Kind::IndexOrName)]),

@@ -1,12 +1,12 @@
-//! Graphics templates, responsive design, per-character styles, source graphics and font
+//! Graphics presets, responsive design, per-character styles, source graphics and font
 //! replacement.
 //!
-//! - **Templates** (`graphics.template.*`): Kition Film's own `.fcgt` format
-//!   ([`kition_film_project::gtemplate`]). Built-in templates are original designs in code; user
-//!   templates live in `<data dir>/Graphics Templates/*.fcgt`. Export As Motion Graphics Template
+//! - **Presets** (`graphics.preset.*`): Kition Film's own `.fcgt` format
+//!   ([`kition_film_project::graphic_preset`]). Built-in presets are original designs in code; user
+//!   presets live in `<data dir>/Graphics Presets/*.fcgt`. Export as Graphics Preset
 //!   makes one from a graphic clip with chosen editable properties; Install copies a `.fcgt` into
 //!   the user folder (Adobe `.mogrt` files are refused without being opened); Apply places a new
-//!   graphic clip; `graphics.template.set` edits a placed template's properties.
+//!   graphic clip; `graphics.preset.set` edits a placed preset's properties.
 //! - **Responsive design:** `graphics.setRoll` (roll / crawl options), `graphics.setResponsiveTime`
 //!   (protected intro / outro), `graphics.pin` (pin a layer's edges to another layer or the frame).
 //! - **Per-character styles:** `graphics.setCharStyle` styles a range of characters.
@@ -22,9 +22,9 @@ use kition_film_project::graphic::{self, layer_display_name, layer_indices};
 use kition_film_project::graphic_design::{
     CharStyle, GraphicMeta, LayerExtra, Pin, PinTarget, RollMode, SourceGraphic, apply_char_style, clear_char_style,
 };
-use kition_film_project::gtemplate::{
-    self, ControlKind, FontResource, GraphicsTemplate, TEMPLATE_EXTENSION, TemplateControl, base64_decode, base64_encode, builtin_templates,
-    ensure_uids, layer_uid,
+use kition_film_project::graphic_preset::{
+    self, ControlKind, FontResource, GraphicControl, GraphicPreset, PRESET_EXTENSION, base64_decode, base64_encode, builtin_presets, ensure_uids,
+    layer_uid,
 };
 use kition_film_project::{ClipId, EffectInstance, ItemId, ItemKind, Label, ParamValue, Project, TrackItem};
 use kition_film_render::graphic_clip::{item_layer_specs, layer_bounds};
@@ -62,36 +62,36 @@ fn has_captions(s: &Session) -> std::result::Result<(), String> {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Template library
+// Preset library
 // ------------------------------------------------------------------------------------------------
 
-/// Where user graphics templates live: `<data dir>/Graphics Templates` (None without a data
+/// Where user graphics presets live: `<data dir>/Graphics Presets` (None without a data
 /// directory).
-pub fn user_templates_dir(s: &Session) -> Option<std::path::PathBuf> {
-    s.prefs_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("Graphics Templates"))
+pub fn user_presets_dir(s: &Session) -> Option<std::path::PathBuf> {
+    s.prefs_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("Graphics Presets"))
 }
 
-/// A template from the library: built in, or a user file.
+/// A preset from the library: built in, or a user file.
 #[derive(Clone, Debug)]
 pub struct LibraryEntry {
-    pub template: GraphicsTemplate,
-    /// None for built-in templates.
+    pub preset: GraphicPreset,
+    /// None for built-in presets.
     pub path: Option<String>,
 }
 
-/// Built-in and user templates (user files that fail to read are skipped).
+/// Built-in and user presets (user files that fail to read are skipped).
 pub fn library(s: &Session) -> Vec<LibraryEntry> {
-    let mut v: Vec<LibraryEntry> = builtin_templates().into_iter().map(|t| LibraryEntry { template: t, path: None }).collect();
-    if let Some(dir) = user_templates_dir(s)
+    let mut v: Vec<LibraryEntry> = builtin_presets().into_iter().map(|t| LibraryEntry { preset: t, path: None }).collect();
+    if let Some(dir) = user_presets_dir(s)
         && let Some(Ok(mut names)) = s.services.list_dir(&dir.to_string_lossy())
     {
         names.sort();
-        for n in names.into_iter().filter(|n| n.to_ascii_lowercase().ends_with(&format!(".{TEMPLATE_EXTENSION}"))) {
+        for n in names.into_iter().filter(|n| n.to_ascii_lowercase().ends_with(&format!(".{PRESET_EXTENSION}"))) {
             let path = dir.join(&n).to_string_lossy().to_string();
             if let Ok(b) = s.services.read_file(&path)
-                && let Ok(t) = GraphicsTemplate::from_bytes(&b)
+                && let Ok(t) = GraphicPreset::from_bytes(&b)
             {
-                v.push(LibraryEntry { template: t, path: Some(path) });
+                v.push(LibraryEntry { preset: t, path: Some(path) });
             }
         }
     }
@@ -103,28 +103,28 @@ fn is_mogrt(path: &str) -> bool {
 }
 
 const MOGRT: &str =
-    "Kition Film does not open Adobe .mogrt files (or other applications' template packages); it reads only its own .fcgt graphics templates";
+    "Kition Film does not open Adobe .mogrt files (or other applications' graphics packages); it reads only its own .fcgt graphics presets";
 
-/// Find a template by id, name (case-insensitive) or `.fcgt` path.
-pub fn find_template(s: &Session, key: &str) -> Result<LibraryEntry> {
+/// Find a preset by id, name (case-insensitive) or `.fcgt` path.
+pub fn find_preset(s: &Session, key: &str) -> Result<LibraryEntry> {
     if is_mogrt(key) {
         return Err(EngineError::Other(MOGRT.into()));
     }
-    if key.to_ascii_lowercase().ends_with(&format!(".{TEMPLATE_EXTENSION}")) || key.contains('/') || key.contains('\\') {
+    if key.to_ascii_lowercase().ends_with(&format!(".{PRESET_EXTENSION}")) || key.contains('/') || key.contains('\\') {
         let b = s.services.read_file(key).map_err(|e| EngineError::Other(format!("{key}: {e}")))?;
-        let t = GraphicsTemplate::from_bytes(&b).map_err(|e| EngineError::Other(format!("{key}: {e}")))?;
-        return Ok(LibraryEntry { template: t, path: Some(key.to_string()) });
+        let t = GraphicPreset::from_bytes(&b).map_err(|e| EngineError::Other(format!("{key}: {e}")))?;
+        return Ok(LibraryEntry { preset: t, path: Some(key.to_string()) });
     }
     let lib = library(s);
     lib.iter()
-        .find(|e| e.template.id == key)
-        .or_else(|| lib.iter().find(|e| e.template.name.eq_ignore_ascii_case(key)))
+        .find(|e| e.preset.id == key)
+        .or_else(|| lib.iter().find(|e| e.preset.name.eq_ignore_ascii_case(key)))
         .cloned()
-        .ok_or_else(|| bad("graphics.template", format!("no graphics template `{key}`")))
+        .ok_or_else(|| bad("graphics.preset", format!("no graphics preset `{key}`")))
 }
 
-/// Register the fonts a template embeds (once per font file).
-fn register_fonts(t: &GraphicsTemplate) -> usize {
+/// Register the fonts a preset embeds (once per font file).
+fn register_fonts(t: &GraphicPreset) -> usize {
     static SEEN: OnceLock<Mutex<HashSet<u64>>> = OnceLock::new();
     let mut n = 0;
     for f in &t.resources.fonts {
@@ -138,12 +138,12 @@ fn register_fonts(t: &GraphicsTemplate) -> usize {
     n
 }
 
-fn control_json(c: &TemplateControl) -> Value {
+fn control_json(c: &GraphicControl) -> Value {
     json!({"id": c.id, "name": c.name, "kind": c.kind.name(), "layer": c.layer, "param": c.param, "min": c.min, "max": c.max})
 }
 
 fn entry_json(e: &LibraryEntry) -> Value {
-    let t = &e.template;
+    let t = &e.preset;
     json!({
         "id": t.id, "name": t.name, "category": t.category, "description": t.description, "author": t.author,
         "license": t.license, "tags": t.tags, "source": if e.path.is_some() { "user" } else { "builtin" }, "path": e.path,
@@ -153,9 +153,9 @@ fn entry_json(e: &LibraryEntry) -> Value {
     })
 }
 
-/// Render a template's thumbnail (static: rolls are shown at rest) as straight sRGB RGBA8,
-/// `w` pixels wide with the template's aspect ratio. Returns (width, height, pixels).
-pub fn thumbnail(t: &GraphicsTemplate, w: u32) -> (u32, u32, Vec<u8>) {
+/// Render a preset's thumbnail (static: rolls are shown at rest) as straight sRGB RGBA8,
+/// `w` pixels wide with the preset's aspect ratio. Returns (width, height, pixels).
+pub fn thumbnail(t: &GraphicPreset, w: u32) -> (u32, u32, Vec<u8>) {
     let w = w.clamp(16, 1920);
     let h = ((w as f64 * t.canvas[1] as f64 / t.canvas[0].max(1) as f64).round() as u32).max(1);
     register_fonts(t);
@@ -183,8 +183,8 @@ pub fn thumbnail(t: &GraphicsTemplate, w: u32) -> (u32, u32, Vec<u8>) {
     (w, h, img.to_rgba8())
 }
 
-/// Cached thumbnails by template id + content + width (the UI asks every frame).
-pub fn thumbnail_cached(t: &GraphicsTemplate, w: u32) -> Arc<(u32, u32, Vec<u8>)> {
+/// Cached thumbnails by preset id + content + width (the UI asks every frame).
+pub fn thumbnail_cached(t: &GraphicPreset, w: u32) -> Arc<(u32, u32, Vec<u8>)> {
     static CACHE: OnceLock<Mutex<std::collections::HashMap<(String, u64, u32), Arc<(u32, u32, Vec<u8>)>>>> = OnceLock::new();
     let json = t.to_json();
     let h = json.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
@@ -201,14 +201,14 @@ pub fn thumbnail_cached(t: &GraphicsTemplate, w: u32) -> Arc<(u32, u32, Vec<u8>)
     v
 }
 
-fn list_templates(s: &mut Session, p: &Value) -> Result<Value> {
+fn list_presets(s: &mut Session, p: &Value) -> Result<Value> {
     let q = str_p(p, "query").unwrap_or("").to_ascii_lowercase();
     let cat = str_p(p, "category").map(str::to_ascii_lowercase);
     let src = str_p(p, "source");
     let v: Vec<Value> = library(s)
         .iter()
         .filter(|e| {
-            let t = &e.template;
+            let t = &e.preset;
             (q.is_empty()
                 || t.name.to_ascii_lowercase().contains(&q)
                 || t.category.to_ascii_lowercase().contains(&q)
@@ -223,7 +223,7 @@ fn list_templates(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Value of a control on a placed graphic, as JSON.
-fn control_value(it: &TrackItem, c: &TemplateControl, mt: Tick) -> Value {
+fn control_value(it: &TrackItem, c: &GraphicControl, mt: Tick) -> Value {
     let Some(e) = it.effects.iter().find(|e| graphic::is_layer(e) && layer_uid(e) == c.layer) else { return Value::Null };
     if c.param == "enabled" {
         return json!(e.enabled);
@@ -257,15 +257,15 @@ fn mt_at_playhead(s: &Session, it: &TrackItem) -> Tick {
     it.source_time_at(s.playhead().clamp(it.start, it.end() - Tick(1)))
 }
 
-/// Set template controls `values` ({control id or name: value}) on `clip`, each as its own
+/// Set preset controls `values` ({control id or name: value}) on `clip`, each as its own
 /// property change (callers fold the undo steps).
 fn set_controls(s: &mut Session, clip: ClipId, values: &serde_json::Map<String, Value>) -> Result<usize> {
     let it = clip_item(s, clip)?;
     let link = it
         .graphic
         .as_ref()
-        .and_then(|m| m.template.clone())
-        .ok_or_else(|| bad("graphics.template.set", "the graphic was not made from a template"))?;
+        .and_then(|m| m.graphic_preset.clone())
+        .ok_or_else(|| bad("graphics.preset.set", "the graphic was not made from a preset"))?;
     let tl = s.playhead().clamp(it.start, it.end() - Tick(1));
     let mut n = 0;
     for (k, v) in values {
@@ -274,12 +274,12 @@ fn set_controls(s: &mut Session, clip: ClipId, values: &serde_json::Map<String, 
             .iter()
             .find(|c| c.id == *k)
             .or_else(|| link.controls.iter().find(|c| c.name.eq_ignore_ascii_case(k)))
-            .ok_or_else(|| bad("graphics.template.set", format!("the template has no property `{k}`")))?;
+            .ok_or_else(|| bad("graphics.preset.set", format!("the preset has no property `{k}`")))?;
         let ei = it
             .effects
             .iter()
             .position(|e| graphic::is_layer(e) && layer_uid(e) == c.layer)
-            .ok_or_else(|| bad("graphics.template.set", "the property's layer is gone"))?;
+            .ok_or_else(|| bad("graphics.preset.set", "the property's layer is gone"))?;
         let mut props = serde_json::Map::new();
         match (c.kind, v) {
             (ControlKind::Font, Value::Object(o)) => {
@@ -298,7 +298,7 @@ fn set_controls(s: &mut Session, clip: ClipId, values: &serde_json::Map<String, 
                 props.insert(c.param.clone(), v.clone());
             }
         }
-        set_props(s, clip, ei, &props, tl, "Change Template Property")?;
+        set_props(s, clip, ei, &props, tl, "Change Preset Property")?;
         n += 1;
     }
     Ok(n)
@@ -319,20 +319,20 @@ pub(crate) fn grouped_edit<T>(s: &mut Session, label: &str, edit: impl FnOnce(&m
     }
 }
 
-fn apply_template(s: &mut Session, p: &Value) -> Result<Value> {
-    let key = str_p(p, "template").ok_or_else(|| bad("graphics.template.apply", "need `template`: a template's id, name or path"))?;
-    let entry = find_template(s, key)?;
-    let t = entry.template;
+fn apply_preset(s: &mut Session, p: &Value) -> Result<Value> {
+    let key = str_p(p, "preset").ok_or_else(|| bad("graphics.preset.apply", "need `preset`: a preset's id, name or path"))?;
+    let entry = find_preset(s, key)?;
+    let t = entry.preset;
     register_fonts(&t);
     let (w, h) = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).ok_or(EngineError::NoSequence)?;
     let (layers, meta) = t.instantiate((w, h));
     let dur = t.duration;
-    let clip = place_video_clip(s, &t.name, p, "Apply Graphics Template", layers, move |pr, (w, h, rate)| {
+    let clip = place_video_clip(s, &t.name, p, "Apply Graphics Preset", layers, move |pr, (w, h, rate)| {
         let src = crate::graphics::graphic_source(pr, w, h, rate);
         (src, rate.snap_nearest(dur))
     })?;
     let meta2 = meta.clone();
-    s.edit_sequence("Apply Graphics Template", move |q, _, _| {
+    s.edit_sequence("Apply Graphics Preset", move |q, _, _| {
         let (_, it) = q.find_item_mut(clip).ok_or(kition_film_edit::EditError::NoItem(clip))?;
         it.graphic = Some(Box::new(meta2));
         Ok(())
@@ -342,15 +342,15 @@ fn apply_template(s: &mut Session, p: &Value) -> Result<Value> {
         set_controls(s, clip, &vals)?;
     }
     s.state.graphic_layers.clear();
-    Ok(json!({"clip": clip.0, "template": t.id, "name": t.name, "controls": t.controls.iter().map(control_json).collect::<Vec<_>>()}))
+    Ok(json!({"clip": clip.0, "preset": t.id, "name": t.name, "controls": t.controls.iter().map(control_json).collect::<Vec<_>>()}))
 }
 
-fn template_controls(s: &mut Session, p: &Value) -> Result<Value> {
-    let clip = target_clip(s, p).ok_or_else(|| bad("graphics.template.controls", "no graphic clip"))?;
+fn preset_controls(s: &mut Session, p: &Value) -> Result<Value> {
+    let clip = target_clip(s, p).ok_or_else(|| bad("graphics.preset.controls", "no graphic clip"))?;
     let it = clip_item(s, clip)?;
     let mt = mt_at_playhead(s, &it);
-    let Some(link) = it.graphic.as_ref().and_then(|m| m.template.as_ref()) else {
-        return Ok(json!({"clip": clip.0, "template": Value::Null, "controls": []}));
+    let Some(link) = it.graphic.as_ref().and_then(|m| m.graphic_preset.as_ref()) else {
+        return Ok(json!({"clip": clip.0, "preset": Value::Null, "controls": []}));
     };
     let controls: Vec<Value> = link
         .controls
@@ -361,20 +361,20 @@ fn template_controls(s: &mut Session, p: &Value) -> Result<Value> {
             j
         })
         .collect();
-    Ok(json!({"clip": clip.0, "template": link.id, "name": link.name, "controls": controls}))
+    Ok(json!({"clip": clip.0, "preset": link.id, "name": link.name, "controls": controls}))
 }
 
 /// Parse export `controls`: `[{layer: n|name, param, name?, kind?, min?, max?, id?}]`.
-fn export_controls(it: &TrackItem, layers: &[EffectInstance], p: &Value) -> Result<Vec<TemplateControl>> {
+fn export_controls(it: &TrackItem, layers: &[EffectInstance], p: &Value) -> Result<Vec<GraphicControl>> {
     let idx = layer_indices(&it.effects);
-    let mut out: Vec<TemplateControl> = Vec::new();
+    let mut out: Vec<GraphicControl> = Vec::new();
     let Some(arr) = p.get("controls").and_then(Value::as_array) else {
         // default: every text layer's text
         for (i, &ei) in idx.iter().enumerate() {
             let e = &it.effects[ei];
             if e.effect == graphic::TEXT_LAYER {
                 let name = layer_display_name(e, i);
-                out.push(TemplateControl {
+                out.push(GraphicControl {
                     id: format!("text{}", out.len() + 1),
                     name,
                     kind: ControlKind::Text,
@@ -392,19 +392,19 @@ fn export_controls(it: &TrackItem, layers: &[EffectInstance], p: &Value) -> Resu
             Some(Value::Number(x)) => x.as_u64().unwrap_or(0) as usize,
             Some(Value::String(name)) => (0..idx.len())
                 .find(|&i| layer_display_name(&it.effects[idx[i]], i).eq_ignore_ascii_case(name))
-                .ok_or_else(|| bad("graphics.template.export", format!("no layer named `{name}`")))?,
-            _ => return Err(bad("graphics.template.export", "each control needs `layer`")),
+                .ok_or_else(|| bad("graphics.preset.export", format!("no layer named `{name}`")))?,
+            _ => return Err(bad("graphics.preset.export", "each control needs `layer`")),
         };
-        let layer = layers.get(li).ok_or_else(|| bad("graphics.template.export", format!("no layer {li}")))?;
+        let layer = layers.get(li).ok_or_else(|| bad("graphics.preset.export", format!("no layer {li}")))?;
         let param = str_p(c, "param").unwrap_or("text").to_string();
         if param != "enabled" && !layer.params.contains_key(&param) {
-            return Err(bad("graphics.template.export", format!("layer {li} has no property `{param}`")));
+            return Err(bad("graphics.preset.export", format!("layer {li} has no property `{param}`")));
         }
         let kind = str_p(c, "kind").and_then(ControlKind::from_name).unwrap_or_else(|| ControlKind::for_param(&param));
         let name =
             str_p(c, "name").map(str::to_string).unwrap_or_else(|| format!("{} {}", layer_display_name(&it.effects[idx[li]], li), words(&param)));
         let id = str_p(c, "id").map(str::to_string).unwrap_or_else(|| {
-            let base = gtemplate::slug(&name).replace('-', "_");
+            let base = graphic_preset::slug(&name).replace('-', "_");
             if out.iter().any(|o| o.id == base) { format!("{base}_{n}") } else { base }
         });
         let (mut min, mut max) = (f64_p(c, "min"), f64_p(c, "max"));
@@ -415,13 +415,13 @@ fn export_controls(it: &TrackItem, layers: &[EffectInstance], p: &Value) -> Resu
                 max = max.or(Some(soft_max));
             }
         }
-        out.push(TemplateControl { id, name, kind, layer: layer_uid(layer), param, min, max });
+        out.push(GraphicControl { id, name, kind, layer: layer_uid(layer), param, min, max });
     }
     Ok(out)
 }
 
-fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
-    let clip = target_clip(s, p).ok_or_else(|| bad("graphics.template.export", "select a graphic clip"))?;
+fn export_preset(s: &mut Session, p: &Value) -> Result<Value> {
+    let clip = target_clip(s, p).ok_or_else(|| bad("graphics.preset.export", "select a graphic clip"))?;
     let it = clip_item(s, clip)?;
     let size = match s.project.item(it.item).map(|x| &x.kind) {
         Some(ItemKind::Graphic { width, height, .. }) => [*width, *height],
@@ -429,11 +429,11 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| it.name.clone());
     if name.trim().is_empty() {
-        return Err(bad("graphics.template.export", "need a `name`"));
+        return Err(bad("graphics.preset.export", "need a `name`"));
     }
     let idx = layer_indices(&it.effects);
     if idx.is_empty() {
-        return Err(bad("graphics.template.export", "the graphic has no layers"));
+        return Err(bad("graphics.preset.export", "the graphic has no layers"));
     }
     // layers with uids, keyframes made relative to the clip start
     let mut layers: Vec<EffectInstance> = idx.iter().map(|&i| it.effects[i].clone()).collect();
@@ -449,7 +449,7 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let controls = export_controls(&it, &layers, p)?;
     let mut meta = it.graphic.as_deref().cloned().unwrap_or_default();
-    meta.template = None;
+    meta.graphic_preset = None;
     if meta.has_responsive_time() {
         meta.design_in -= it.source_in;
     }
@@ -482,10 +482,10 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
     }
-    let t = GraphicsTemplate {
-        id: format!("user:{}", gtemplate::slug(&name)),
+    let t = GraphicPreset {
+        id: format!("user:{}", graphic_preset::slug(&name)),
         name: name.clone(),
-        category: str_p(p, "category").unwrap_or("My Templates").to_string(),
+        category: str_p(p, "category").unwrap_or("My Presets").to_string(),
         description: str_p(p, "description").unwrap_or("").to_string(),
         author: str_p(p, "author").unwrap_or("").to_string(),
         license: str_p(p, "license").unwrap_or("").to_string(),
@@ -495,21 +495,21 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
         layers,
         graphic: meta,
         controls,
-        resources: gtemplate::Resources { fonts },
+        resources: graphic_preset::Resources { fonts },
         ..Default::default()
     };
     t.validate().map_err(|e| EngineError::Other(e.to_string()))?;
     let path = match str_p(p, "path") {
         Some(x) => {
             if is_mogrt(x) {
-                return Err(bad("graphics.template.export", "graphics templates are saved as .fcgt"));
+                return Err(bad("graphics.preset.export", "graphics presets are saved as .fcgt"));
             }
             x.to_string()
         }
         None => {
-            let dir = user_templates_dir(s).ok_or_else(|| bad("graphics.template.export", "need `path` (no data directory for templates)"))?;
+            let dir = user_presets_dir(s).ok_or_else(|| bad("graphics.preset.export", "need `path` (no data directory for presets)"))?;
             let _ = std::fs::create_dir_all(&dir);
-            dir.join(format!("{}.{TEMPLATE_EXTENSION}", gtemplate::slug(&name))).to_string_lossy().to_string()
+            dir.join(format!("{}.{PRESET_EXTENSION}", graphic_preset::slug(&name))).to_string_lossy().to_string()
         }
     };
     s.services.write_file(&path, t.to_json().as_bytes()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
@@ -518,38 +518,38 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
     )
 }
 
-fn install_template(s: &mut Session, p: &Value) -> Result<Value> {
-    let path = str_p(p, "path").ok_or_else(|| bad("graphics.template.install", "need `path`"))?.to_string();
+fn install_preset(s: &mut Session, p: &Value) -> Result<Value> {
+    let path = str_p(p, "path").ok_or_else(|| bad("graphics.preset.install", "need `path`"))?.to_string();
     if is_mogrt(&path) {
         return Err(EngineError::Other(MOGRT.into()));
     }
     let b = s.services.read_file(&path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    let mut t = GraphicsTemplate::from_bytes(&b).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let mut t = GraphicPreset::from_bytes(&b).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     if !t.id.starts_with("user:") {
-        t.id = format!("user:{}", gtemplate::slug(&t.name));
+        t.id = format!("user:{}", graphic_preset::slug(&t.name));
     }
-    let dir = user_templates_dir(s).ok_or_else(|| bad("graphics.template.install", "no data directory for templates"))?;
+    let dir = user_presets_dir(s).ok_or_else(|| bad("graphics.preset.install", "no data directory for presets"))?;
     let _ = std::fs::create_dir_all(&dir);
-    let dest = dir.join(format!("{}.{TEMPLATE_EXTENSION}", gtemplate::slug(&t.name))).to_string_lossy().to_string();
+    let dest = dir.join(format!("{}.{PRESET_EXTENSION}", graphic_preset::slug(&t.name))).to_string_lossy().to_string();
     s.services.write_file(&dest, t.to_json().as_bytes()).map_err(|e| EngineError::Other(format!("{dest}: {e}")))?;
     let fonts = register_fonts(&t);
-    s.toast(format!("Installed graphics template \"{}\"", t.name));
+    s.toast(format!("Installed graphics preset \"{}\"", t.name));
     Ok(json!({"id": t.id, "name": t.name, "path": dest, "fontsRegistered": fonts}))
 }
 
-fn remove_template(s: &mut Session, p: &Value) -> Result<Value> {
-    let key = str_p(p, "template").ok_or_else(|| bad("graphics.template.remove", "need `template`"))?;
-    let e = find_template(s, key)?;
-    let path = e.path.ok_or_else(|| bad("graphics.template.remove", "built-in templates cannot be removed"))?;
-    s.need_file_system("graphics.template.remove (it deletes the template's file)")?;
+fn delete_preset(s: &mut Session, p: &Value) -> Result<Value> {
+    let key = str_p(p, "preset").ok_or_else(|| bad("graphics.preset.delete", "need `preset`"))?;
+    let e = find_preset(s, key)?;
+    let path = e.path.ok_or_else(|| bad("graphics.preset.delete", "built-in presets cannot be deleted"))?;
+    s.need_file_system("graphics.preset.delete (it deletes the preset's file)")?;
     std::fs::remove_file(&path).map_err(|x| EngineError::Other(format!("{path}: {x}")))?;
-    Ok(json!({"removed": e.template.id}))
+    Ok(json!({"removed": e.preset.id}))
 }
 
-fn template_thumbnail(s: &mut Session, p: &Value) -> Result<Value> {
-    let key = str_p(p, "template").ok_or_else(|| bad("graphics.template.thumbnail", "need `template`"))?;
-    let e = find_template(s, key)?;
-    let (w, h, rgba) = thumbnail(&e.template, u64_p(p, "width").unwrap_or(320) as u32);
+fn preset_thumbnail(s: &mut Session, p: &Value) -> Result<Value> {
+    let key = str_p(p, "preset").ok_or_else(|| bad("graphics.preset.thumbnail", "need `preset`"))?;
+    let e = find_preset(s, key)?;
+    let (w, h, rgba) = thumbnail(&e.preset, u64_p(p, "width").unwrap_or(320) as u32);
     let png = kition_film_export::encode_png(rgba, w, h).map_err(|x| EngineError::Other(x.to_string()))?;
     if let Some(path) = str_p(p, "path") {
         s.services.write_file(path, &png).map_err(|x| EngineError::Other(format!("{path}: {x}")))?;
@@ -1144,61 +1144,60 @@ fn list_fonts_used(s: &mut Session, _: &Value) -> Result<Value> {
     ))
 }
 
-/// `graphics.template.export` and its File › Export entry, `file.exportGraphicsTemplate`.
-const EXPORT_TEMPLATE: &str = r#"{"clip":id?,"name":str,"category":str="My Templates","description":str?,"controls":[{"layer":n|name,"param":"text|fillColor|fontSize|fontFamily|position|enabled|…","name":str?,"kind":"text|color|slider|checkbox|font|position"?,"min":f64?,"max":f64?,"id":str?}]? (default: each text layer's text),"path":str? (default: the user templates folder),"embedFonts":bool=false,"fontLicense":str?,"author":str?,"license":str?,"tags":[str]?}"#;
+/// `graphics.preset.export`.
+const EXPORT_PRESET: &str = r#"{"clip":id?,"name":str,"category":str="My Presets","description":str?,"controls":[{"layer":n|name,"param":"text|fillColor|fontSize|fontFamily|position|enabled|…","name":str?,"kind":"text|color|slider|checkbox|font|position"?,"min":f64?,"max":f64?,"id":str?}]? (default: each text layer's text),"path":str? (default: the user presets folder),"embedFonts":bool=false,"fontLicense":str?,"author":str?,"license":str?,"tags":[str]?}"#;
 
 pub fn commands() -> Vec<CommandSpec> {
     vec![
         query(
-            "graphics.template.list",
-            "List Graphics Templates",
+            "graphics.preset.list",
+            "List Graphics Presets",
             r#"{"query":str? (search names, categories, descriptions, tags),"category":str?,"source":"builtin|user"?}"#,
-            list_templates,
+            list_presets,
         ),
         spec(
-            "graphics.template.apply",
-            "Apply Graphics Template",
+            "graphics.preset.apply",
+            "Apply Graphics Preset",
             &[],
-            r#"{"template":id|name|path,"values":{control id or name: value}?,"time":ticks?,"frame":i64?,"timecode":str?,"track":index?}"#,
+            r#"{"preset":id|name|path,"values":{control id or name: value}?,"time":ticks?,"frame":i64?,"timecode":str?,"track":index?}"#,
             has_seq,
-            |s, p| grouped_edit(s, "Apply Graphics Template", |s| apply_template(s, p)),
+            |s, p| grouped_edit(s, "Apply Graphics Preset", |s| apply_preset(s, p)),
         ),
-        spec("graphics.template.export", "Export As Motion Graphics Template…", G, EXPORT_TEMPLATE, has_graphic, export_template),
-        spec("file.exportGraphicsTemplate", "Motion Graphics Template…", &["File", "Export"], EXPORT_TEMPLATE, has_graphic, export_template),
+        spec("graphics.preset.export", "Export as Graphics Preset…", G, EXPORT_PRESET, has_graphic, export_preset),
         spec(
-            "graphics.template.install",
-            "Install Motion Graphics Template…",
+            "graphics.preset.install",
+            "Install Graphics Preset…",
             G,
             r#"{"path":str (a .fcgt file; Adobe .mogrt files are refused)}"#,
             always,
-            install_template,
+            install_preset,
         ),
-        spec("graphics.template.remove", "Remove Graphics Template", &[], r#"{"template":id|name (a user template)}"#, always, remove_template),
+        spec("graphics.preset.delete", "Delete Graphics Preset", &[], r#"{"preset":id|name (a user preset)}"#, always, delete_preset),
         spec(
-            "graphics.template.set",
-            "Set Template Property",
+            "graphics.preset.set",
+            "Set Preset Property",
             &[],
             r#"{"clip":id?,"control":id|name,"value":any}|{"clip":id?,"values":{control: value}}"#,
             has_graphic,
             |s, p| {
-                let clip = target_clip(s, p).ok_or_else(|| bad("graphics.template.set", "no graphic clip"))?;
+                let clip = target_clip(s, p).ok_or_else(|| bad("graphics.preset.set", "no graphic clip"))?;
                 let mut vals = p.get("values").and_then(Value::as_object).cloned().unwrap_or_default();
                 if let Some(c) = str_p(p, "control") {
                     vals.insert(c.to_string(), p.get("value").cloned().unwrap_or(Value::Null));
                 }
                 if vals.is_empty() {
-                    return Err(bad("graphics.template.set", "need `control` and `value`, or `values`"));
+                    return Err(bad("graphics.preset.set", "need `control` and `value`, or `values`"));
                 }
-                let n = grouped_edit(s, "Change Template Property", |s| set_controls(s, clip, &vals))?;
+                let n = grouped_edit(s, "Change Preset Property", |s| set_controls(s, clip, &vals))?;
                 Ok(json!({"clip": clip.0, "set": n}))
             },
         ),
-        query("graphics.template.controls", "List Template Properties", r#"{"clip":id?}"#, template_controls),
+        query("graphics.preset.controls", "List Preset Properties", r#"{"clip":id?}"#, preset_controls),
         query(
-            "graphics.template.thumbnail",
-            "Graphics Template Thumbnail",
-            r#"{"template":id|name|path,"width":px=320,"path":str? (write a PNG there; else returned as pngBase64)}"#,
-            template_thumbnail,
+            "graphics.preset.thumbnail",
+            "Graphics Preset Thumbnail",
+            r#"{"preset":id|name|path,"width":px=320,"path":str? (write a PNG there; else returned as pngBase64)}"#,
+            preset_thumbnail,
         ),
         spec(
             "graphics.setRoll",
@@ -1254,7 +1253,7 @@ pub fn commands() -> Vec<CommandSpec> {
 }
 
 #[cfg(test)]
-#[path = "graphic_templates_tests.rs"]
+#[path = "graphic_presets_tests.rs"]
 mod tests;
 
 /// A parameter id as words for a control's default name (`fillColor` -> `fill color`).

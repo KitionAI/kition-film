@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Reusable graphics are graphics presets in every name: the commands `graphics.preset.*`
+  (`graphics.preset.delete` deletes a user preset), the parameter and readout member `preset`, the
+  stored `GraphicMeta.graphicPreset` with the type `GraphicControl` (format version still 1, no
+  reader for the earlier name), the preference `guides.presets` and the editor's
+  `view.guidePresets.*`. The kit's own project library is removed (the host keeps document
+  templates), and so is File ▸ Export's second entry for exporting a graphics preset.
+
 - Comments follow the one permission rule by the person's role (KitCommon CM-C12): the editor sets
   the role (`setCommentRole`); one who may edit deletes and moves any comment or thread, one who may
   only comment only their own comments and a thread whose every comment is theirs, one who may only

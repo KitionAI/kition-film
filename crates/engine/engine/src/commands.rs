@@ -734,7 +734,7 @@ pub fn audio_placement_specs(clips: &[Vec<u16>], streams: usize) -> Vec<AudioPla
 /// (channel format, volume, pan, inserts) without its clips, transitions, lock / mute / solo
 /// state or mixer routing. Returns the ids of all the sequence's audio tracks, in order.
 pub(crate) fn ensure_audio_tracks(p: &mut Project, seq_id: ItemId, first: usize, count: usize, label: &str) -> Result<Vec<TrackId>> {
-    let (have, template) = {
+    let (have, like) = {
         let q = p.sequence(seq_id).ok_or(EngineError::NoSequence)?;
         (q.audio_tracks.len(), q.audio_tracks.get(first).or(q.audio_tracks.last()).cloned())
     };
@@ -746,7 +746,7 @@ pub(crate) fn ensure_audio_tracks(p: &mut Project, seq_id: ItemId, first: usize,
         let ids: Vec<(usize, TrackId)> = (have..need).map(|k| (k, TrackId(p.alloc_id()))).collect();
         let q = p.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
         for (k, id) in ids {
-            let mut t = template.clone().unwrap_or_else(|| Track::new(id, TrackKind::Audio, String::new()));
+            let mut t = like.clone().unwrap_or_else(|| Track::new(id, TrackKind::Audio, String::new()));
             t.id = id;
             t.name = format!("Audio {}", k + 1);
             t.items.clear();
@@ -3211,7 +3211,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::audio_mixing::commands());
     v.extend(crate::color::commands());
     v.extend(crate::graphics::commands());
-    v.extend(crate::graphic_templates::commands());
+    v.extend(crate::graphic_presets::commands());
     v.extend(crate::shortcuts::commands());
     v.extend(crate::relink::commands());
     v.extend(crate::proxies::commands());
@@ -3430,8 +3430,8 @@ pub(crate) fn check_scale_width(e: &kition_film_project::EffectInstance, pid: &s
 
 /// [`json_to_param`] for a parameter with definition `def`: a choice is given by its option's word
 /// (`"screen"`, as reads give it); anything else is an error naming the words.
-pub(crate) fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_project::ParamDef>, v: &Value, cmd: &str) -> Result<ParamValue> {
-    if let (ParamValue::Choice(_), Some(def)) = (template, def) {
+pub(crate) fn json_to_param_of(like: &ParamValue, def: Option<&kition_film_project::ParamDef>, v: &Value, cmd: &str) -> Result<ParamValue> {
+    if let (ParamValue::Choice(_), Some(def)) = (like, def) {
         let words = def.kind.option_words().unwrap_or_default();
         return v
             .as_str()
@@ -3439,8 +3439,8 @@ pub(crate) fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_p
             .map(ParamValue::Choice)
             .ok_or_else(|| bad(cmd, format!("`value` of `{}` is one of {}, got {v}", def.id, words.join(", "))));
     }
-    json_to_param(template, v).ok_or_else(|| {
-        let form = match template {
+    json_to_param(like, v).ok_or_else(|| {
+        let form = match like {
             ParamValue::Color(_) => "a kdm.Color such as {\"rgb\": \"#336699\"}",
             ParamValue::Float(_) => "a number",
             ParamValue::Vec2(_) => "[x, y]",
@@ -3454,8 +3454,8 @@ pub(crate) fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_p
     })
 }
 
-pub(crate) fn json_to_param(template: &ParamValue, v: &Value) -> Option<ParamValue> {
-    Some(match template {
+pub(crate) fn json_to_param(like: &ParamValue, v: &Value) -> Option<ParamValue> {
+    Some(match like {
         ParamValue::Float(_) => ParamValue::Float(v.as_f64()?),
         ParamValue::Vec2(_) => {
             // An automatic coordinate is `null`, as `param_json` reads it.

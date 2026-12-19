@@ -18,8 +18,8 @@ default). Code: `web/src/monitors/monitorView.ts`.
 | `view.showRulers`, `view.showGuides`, `view.lockGuides`, `view.clearGuides` | View | toggles take `{"enabled": bool}` |
 | `view.addGuide` | View ▸ Add Guide… | dialog, or `{"orientation": "vertical\|horizontal", "position": px}` |
 | `view.snapInProgramMonitor` | View ▸ Snap in Program Monitor | graphic moves snap to the frame edges / centre and the guides (6 pt) |
-| `view.safeMargins` | Guide Templates ▸ Safe Margins | action- and title-safe boxes |
-| `view.guideTemplates.save`, `.manage`, `.apply`, `.delete` | Guide Templates ▸ Save Guides as Template… / Manage Guides… | templates are stored in the user preferences (`guides.templates`) |
+| `view.safeMargins` | Guide Presets ▸ Safe Margins | action- and title-safe boxes |
+| `view.guidePresets.save`, `.manage`, `.apply`, `.delete` | Guide Presets ▸ Save Guides as Preset… / Manage Guides… | presets are stored in the user preferences (`guides.presets`) |
 
 Guides are in frame pixels. Drag out of the top ruler for a horizontal guide or the left ruler for
 a vertical one; drag a guide to move it (unless locked) and drop it outside the picture to remove it.

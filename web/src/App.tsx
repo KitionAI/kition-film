@@ -68,8 +68,8 @@ import { PreviewContext, usePreviewController } from './dialogs/usePreview'
 import { relativePath } from './menus/kitMenus'
 import { relinkItem, relinkRefusal } from './dialogs/media'
 import { DEFAULT_VIEWS, GUIDE_ROUTE, applyGuides, monitorOf, monitorViewCommand, servesMonitorView, setMonitorView, type MonitorId, type MonitorViews } from './monitors/monitorView'
-import { addGuideDraft, createValueStore, deleteTemplates, saveTemplate, sameGeometry, type Guide, type GuideGeometry, type GuidePreview, type ValueStore } from './monitors/guideModel'
-import { createGuideTemplates } from './monitors/guideTemplates'
+import { addGuideDraft, createValueStore, deleteGuidePresets, saveGuidePreset, sameGeometry, type Guide, type GuideGeometry, type GuidePreview, type ValueStore } from './monitors/guideModel'
+import { createGuidePresets } from './monitors/guidePresets'
 import { GuideDialogs, type GuideDialogState } from './monitors/guideDialogs'
 import { ProgramMonitor } from './monitors/ProgramMonitor'
 import { createProxiesRead, useProxies, useSourceView, type ProxiesRead } from './monitors/useMonitorReads'
@@ -986,20 +986,20 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const [exportPresets, setExportPresets] = useState<ReadonlyArray<{ name: string; extension: string }>>([])
   const exportPresetsNow = useRef(exportPresets)
   exportPresetsNow.current = exportPresets
-  // Guide templates: in the engine's preferences (`prefs.guides.templates`, as upstream's), kept
+  // Guide presets: in the engine's preferences (`prefs.guides.presets`, as upstream's), kept
   // across reloads and pages with every preference (`session/prefsSync.ts`).
   // Read and written with the preferences' revision (`prefsValue`, the conditional `loadPrefs`), so
   // a write never lands over preferences another page's load brought in between.
-  const templateDoc = useRef(session.doc)
-  templateDoc.current = session.doc
-  const guideTemplates = useMemo(
+  const presetDoc = useRef(session.doc)
+  presetDoc.current = session.doc
+  const guidePresets = useMemo(
     () => {
       const doc = () => {
-        const open = templateDoc.current
+        const open = presetDoc.current
         if (!open) throw new Error(t('notAvailable'))
         return open
       }
-      return createGuideTemplates({
+      return createGuidePresets({
         read: async () => JSON.parse(await doc().invoke<string>('prefsValue')) as { version: number; values: Record<string, unknown> },
         write: async (values, expected) => JSON.parse(await doc().invoke<string>('loadPrefs', JSON.stringify(values), expected)) as { loaded: boolean; version: number; values: Record<string, unknown> },
         changed: () => checkPrefs(),
@@ -1008,11 +1008,11 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
-  useEffect(() => () => guideTemplates.dispose(), [guideTemplates])
+  useEffect(() => () => guidePresets.dispose(), [guidePresets])
   // A new session, another page's preferences, or a refresh with no revision (an agent's prefs.set) may have changed them.
   useEffect(() => {
-    if (session.doc) void guideTemplates.refresh().catch(() => undefined)
-  }, [session.doc, projectView, guideTemplates])
+    if (session.doc) void guidePresets.refresh().catch(() => undefined)
+  }, [session.doc, projectView, guidePresets])
   const docNow = useRef(session.doc)
   docNow.current = session.doc
   useEffect(() => {
@@ -1330,9 +1330,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   )
   /**
    * Upstream's guide routes (`monitor_view.rs` `route`), on the monitor `params.monitor` names, else
-   * the focused one: Add Guide… with no position and Save Guides as Template… with no name open
+   * the focused one: Add Guide… with no position and Save Guides as Preset… with no name open
    * their dialogs (Save refuses with no guides); Manage Guides… opens its own; Save with a name,
-   * Apply, and Delete read and write the templates in the engine's preferences.
+   * Apply, and Delete read and write the presets in the engine's preferences.
    */
   const guideRoute = useRef<(id: string, params: Record<string, unknown>) => Promise<unknown>>(async () => null)
   guideRoute.current = async (id, params) => {
@@ -1342,7 +1342,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       setGuideDialog({ ...dialog, serial: guideSerial.current })
     }
     const named = typeof params.name === 'string' ? params.name : ''
-    const missing = () => new Error(phrase('no guide template `{name}`').replace('{name}', named))
+    const missing = () => new Error(phrase('no guide preset `{name}`').replace('{name}', named))
     switch (id) {
       case 'view.addGuide': {
         const sequence = stateNow.current
@@ -1350,34 +1350,34 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         open({ kind: 'add', monitor, draft: addGuideDraft(frame), serial: 0 })
         return { dialog: 'addGuide' }
       }
-      case 'view.guideTemplates.save': {
+      case 'view.guidePresets.save': {
         const guides = viewsNow.current[monitor].guides
         if (typeof params.name !== 'string') {
           if (guides.length === 0) throw new Error(phrase('there are no guides to save'))
           open({ kind: 'save', monitor, name: phrase('Guides'), serial: 0 })
           return { dialog: 'saveGuides' }
         }
-        if (!named.trim()) throw new Error(phrase('the template needs a name'))
-        await guideTemplates.change((list) => saveTemplate(list, named, guides))
+        if (!named.trim()) throw new Error(phrase('the preset needs a name'))
+        await guidePresets.change((list) => saveGuidePreset(list, named, guides))
         return { saved: named.trim() }
       }
-      case 'view.guideTemplates.manage': {
-        const list = await guideTemplates.refresh().catch(() => guideTemplates.list())
+      case 'view.guidePresets.manage': {
+        const list = await guidePresets.refresh().catch(() => guidePresets.list())
         open({ kind: 'manage', monitor, serial: 0 })
-        return { dialog: 'manageGuides', templates: list.map((template) => template.name) }
+        return { dialog: 'manageGuides', presets: list.map((preset) => preset.name) }
       }
-      case 'view.guideTemplates.apply': {
-        const list = await guideTemplates.refresh().catch(() => guideTemplates.list())
-        const template = list.find((each) => each.name === named)
-        if (!template) throw missing()
-        viewsNow.current = applyGuides(viewsNow.current, monitor, template.guides)
+      case 'view.guidePresets.apply': {
+        const list = await guidePresets.refresh().catch(() => guidePresets.list())
+        const preset = list.find((each) => each.name === named)
+        if (!preset) throw missing()
+        viewsNow.current = applyGuides(viewsNow.current, monitor, preset.guides)
         setViews(viewsNow.current)
-        return { monitor, guides: template.guides.length }
+        return { monitor, guides: preset.guides.length }
       }
-      case 'view.guideTemplates.delete': {
-        await guideTemplates.change((list) => {
-          if (!list.some((template) => template.name === named)) throw missing()
-          return deleteTemplates(list, [named])
+      case 'view.guidePresets.delete': {
+        await guidePresets.change((list) => {
+          if (!list.some((preset) => preset.name === named)) throw missing()
+          return deleteGuidePresets(list, [named])
         })
         return { deleted: named }
       }
@@ -1442,7 +1442,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         timelineView: (id: string, params: Record<string, unknown>) => timelineView.command(id, params, stateNow.current?.playhead ?? 0),
         monitorView: Object.assign(
           (id: string, params: Record<string, unknown>) => {
-            // The guide routes that open a dialog or read the templates (Add Guide with a position runs here).
+            // The guide routes that open a dialog or read the presets (Add Guide with a position runs here).
             if (GUIDE_ROUTE.has(id) && !(id === 'view.addGuide' && typeof params.position === 'number')) return guideRoute.current(id, params)
             // Comparison and Set Comparison Reference take the program playhead as the monitor shows it.
             const playhead = Math.round((playback.programTime() ?? playback.restingProgram(stateNow.current?.playhead ?? 0)) * (stateNow.current?.ticksPerSecond ?? TICKS_PER_SECOND))
@@ -1947,7 +1947,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const onMenuInvoke = useCallback((command: string, params: Record<string, unknown> = {}) => void invoke(command, params), [invoke])
   const menuTabs = useFilmMenuTabs({ labels, shortcuts, workspaces: workspaces.names, state: { workspace: workspaces.current, views, focused }, timelineView, reserved: isReserved, onInvoke: onMenuInvoke, phrase })
   // The File menu (KitCommon CM-S1): Import…; Save a Copy…, Export…; Film's own rows (New, Export's
-  // Captions and templates, media and project settings) in their submenus; Properties…. Its shared
+  // Captions and presets, media and project settings) in their submenus; Properties…. Its shared
   // rows open the SDK's dialogs, the others run through `invoke` as the other menus' rows do.
   const runKitEditor = kitEditor.run
   const fileRunsShared = useCallback((command: string) => (SHARED_FILE_ROWS.has(command) ? void runKitEditor(command) : onMenuInvoke(command)), [runKitEditor, onMenuInvoke])
@@ -2044,7 +2044,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
             <GuideDialogs
               dialog={guideDialog}
               views={views}
-              templates={guideTemplates}
+              presets={guidePresets}
               preview={guidePreview}
               run={(id, params) => invoke(id, params, { throws: true })}
               applyGuides={(monitor, guides) => {

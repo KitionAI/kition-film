@@ -37,7 +37,7 @@ is traced or derived from Adobe artwork.
 | Asset | Where |
 |---|---|
 | Demo footage (ocean sunset, aurora, city night, dunes, forest, plasma), bars and tone, counting leader, colour matte | `kition-sdk/crates/media/source/src/generators.rs` |
-| Built-in graphics templates (Lower Third – Slab / Rule, Ticker – Crawl, Title – Centered / Boxed, End Credits – Roll, Callout – Pointer / Tag) and their placeholder text | `crates/engine/project/src/gtemplate.rs` (`builtin_templates`): original designs defined in code with the bundled Inter font; thumbnails are rendered at runtime, no template, image or font files |
+| Built-in graphics presets (Lower Third – Slab / Rule, Ticker – Crawl, Title – Centered / Boxed, End Credits – Roll, Callout – Pointer / Tag) and their placeholder text | `crates/engine/project/src/graphic_preset.rs` (`builtin_presets`): original designs defined in code with the bundled Inter font; thumbnails are rendered at runtime, no preset, image or font files |
 | Color effect "Look" presets (Teal & Orange, Warm Film, …) | `crates/render/render/src/effects.rs` (`apply_look`): procedural colour transforms, not LUT files |
 | Color Presets (Effects panel: Cinematic, Film Emulation, Monochrome, Technical) and their preview picture | `crates/render/render/src/color_presets.rs`: Color effect parameter values chosen by contributors, descriptive names, and a procedural preview picture (dusk sky, ridges, lake, grey ramp, colour chips) |
 

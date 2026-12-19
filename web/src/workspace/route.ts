@@ -1,5 +1,6 @@
 // Imports carry `.ts` and the JSON its import attribute so `node --test` loads this module as it is.
 import upstream from '../../parity/film-upstream.json' with { type: 'json' }
+import { filmLabel } from '../../parity/renames.ts'
 import type { WorkspaceNode } from '@kition/sdk/editor/workspaceTree'
 import { cyclePanel, panelFromName, showPanel, toggleMaximized } from './presets.ts'
 import { focusedPanel } from '../panels/projectModel.ts'
@@ -46,7 +47,7 @@ const WORKSPACE = 'window.workspace.'
 const PANEL = 'window.panel.'
 const IDS = new Set(['window.maximizeFrame', 'window.maximizeFrameUnderCursor', 'window.nextPanel', 'window.prevPanel', 'window.toggleMonitorFocus', 'window.openSearch', 'panel.selectFindBox', 'mode.edit'])
 
-const titleOf = (panel: string) => upstream.panels.find((item) => item.id === panel)?.title ?? panel
+const titleOf = (panel: string) => filmLabel(upstream.panels.find((item) => item.id === panel)?.title ?? panel)
 const slug = (name: string) => name.toLowerCase().replaceAll(' ', '')
 const text = (params: Params, key: string) => (typeof params[key] === 'string' ? (params[key] as string) : '')
 

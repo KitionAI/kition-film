@@ -67,7 +67,7 @@ fn refused(doc: &mut FilmDocument, params: Value) -> String {
 
 /// The answer's picture, decoded.
 fn picture(answer: &Value) -> image::RgbaImage {
-    let png = kition_film_engine::project::gtemplate::base64_decode(answer["png"].as_str().unwrap()).unwrap();
+    let png = kition_film_engine::project::graphic_preset::base64_decode(answer["png"].as_str().unwrap()).unwrap();
     image::load_from_memory(&png).unwrap().to_rgba8()
 }
 

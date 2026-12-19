@@ -1,4 +1,4 @@
-//! graphics.rs (graphic_source to place_video_clip, graphic_clips to select_layer_step); graphic_templates.rs (apply_template to template_controls,
+//! graphics.rs (graphic_source to place_video_clip, graphic_clips to select_layer_step); graphic_presets.rs (apply_preset to preset_controls,
 //! upgrade_caption to upgrade_to_source).
 //! Creation reads lane occupancy for the full new duration and reuses a
 //! non-shared Graphic source. Unedited source instances cannot propagate.
@@ -14,22 +14,22 @@ pub const PATHS: &[(&str, &str)] = &[
     ("graphics.newRectangle", "new clip placement"),
     ("graphics.newEllipse", "new clip placement"),
     ("graphics.newPolygon", "new clip placement"),
-    ("graphics.template.apply", "new clip placement"),
+    ("graphics.preset.apply", "new clip placement"),
     ("graphics.newPolygon", "sides supplied"),
     ("graphics.selectNextGraphic", "editor navigation"),
     ("graphics.selectPreviousGraphic", "editor navigation"),
-    ("graphics.template.apply", "named template and controls"),
+    ("graphics.preset.apply", "named preset and controls"),
     ("graphics.upgradeCaption", "selected IDs or point"),
     ("graphics.selectNextGraphic", "post-dispatch existing source graphics"),
     ("graphics.selectPreviousGraphic", "post-dispatch existing source graphics"),
-    ("graphics.template.apply", "post-dispatch existing source graphics"),
+    ("graphics.preset.apply", "post-dispatch existing source graphics"),
     ("graphics.upgradeCaption", "post-dispatch existing source graphics"),
 ];
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/graphics.rs")) == 0xe4013027b9e844f3
-        && hash(include_str!("../../../../crates/engine/engine/src/graphic_templates.rs")) == 0x570cbeaade36af0c
+        && hash(include_str!("../../../../crates/engine/engine/src/graphics.rs")) == 0x80de7a2b529a83cc
+        && hash(include_str!("../../../../crates/engine/engine/src/graphic_presets.rs")) == 0x98972b022d39618d
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     if command.contains("select") {

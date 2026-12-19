@@ -177,7 +177,7 @@ Version 0.2.5 · KHP 202612, conformance level `basic`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |
-| Razor cuts, trims, track settings, clip names and speed<br />Markers and In/Out points<br />Video and audio transitions<br />Titles with CJK text, fill, scale and rotation<br />Effects with keyframes and masks; clip gain, volume, track volume and pan | Trim mode, roll, slip and slide edits<br />Captions and transcripts<br />Color grading, LUTs and scopes<br />Multi-camera editing<br />Export presets and the export queue | H.265 export<br />Export Frame<br />Preferences<br />Voice-over recording<br />The color grading, graphics template and clip mixer panels |
+| Razor cuts, trims, track settings, clip names and speed<br />Markers and In/Out points<br />Video and audio transitions<br />Titles with CJK text, fill, scale and rotation<br />Effects with keyframes and masks; clip gain, volume, track volume and pan | Trim mode, roll, slip and slide edits<br />Captions and transcripts<br />Color grading, LUTs and scopes<br />Multi-camera editing<br />Export presets and the export queue | H.265 export<br />Export Frame<br />Preferences<br />Voice-over recording<br />The color grading, graphics preset and clip mixer panels |
 
 Known gaps: [docs/gaps.md](docs/gaps.md). What's next: [docs/roadmap.md](docs/roadmap.md).
 

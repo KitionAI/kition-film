@@ -15,7 +15,7 @@ pub mod effect;
 pub mod find;
 pub mod graphic;
 pub mod graphic_design;
-pub mod gtemplate;
+pub mod graphic_preset;
 pub mod keyframe;
 pub mod mask;
 pub mod mixer;
@@ -659,7 +659,7 @@ pub struct TrackItem {
     /// Audio stream within the media container (0 = the primary stream).
     #[serde(default, skip_serializing_if = "is_zero_stream")]
     pub audio_stream: usize,
-    /// Graphic clips: roll / crawl, responsive time and the template the graphic came from
+    /// Graphic clips: roll / crawl, responsive time and the graphics preset the graphic came from
     /// ([`GraphicMeta`]). Schema v12.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub graphic: Option<Box<GraphicMeta>>,

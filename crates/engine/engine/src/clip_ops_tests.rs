@@ -233,7 +233,7 @@ fn label_menu_order_and_shortcuts_are_the_registered_ones() {
     assert_eq!(pos("bin.addFromSelection"), pos("bin.add") + 1);
     // Close Project, Close All Projects, Close All Other Projects, Save
     assert_eq!(pos("file.closeProject") + 3, pos("file.save"));
-    assert_eq!(pos("file.saveAll"), pos("file.saveCopy") + 2, "Save a Copy, Save as Template, Save All");
+    assert_eq!(pos("file.saveAll"), pos("file.saveCopy") + 1, "Save a Copy, Save All");
     assert_eq!(menu_of("clip.timeInterpolation.opticalFlow"), ["Clip", "Video Options", "Time Interpolation"]);
     assert_eq!(menu_of("clip.audioGain"), ["Clip", "Audio Options"]);
     assert_eq!(menu_of("clip.replaceFromSourceMatchFrame"), ["Clip", "Replace With Clip"]);

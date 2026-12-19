@@ -1,5 +1,6 @@
 // Imports carry `.ts` and the JSON its import attribute so `node --test` loads this module as it is.
 import upstream from '../../parity/film-upstream.json' with { type: 'json' }
+import { kitCommand } from '../../parity/renames.ts'
 import { TICKS_PER_SECOND } from '../film.ts'
 import { targetsSource } from './target.ts'
 import { frameTicks, rateOf, snapTicks } from '../monitors/model.ts'
@@ -19,10 +20,10 @@ export type InvokeOptions = { refresh?: 'all' | 'repaint' | 'none'; direct?: boo
 /** Where `invoke` sends a command: the part of the editor that owns it, or the engine session. */
 export type InvokeRoute = 'tool' | 'workspace' | 'playback' | 'timelineView' | 'monitorView' | 'projectPanel' | 'program' | 'sourceStep' | 'dialog' | 'fileDialog' | 'unavailable' | 'session'
 
-/** Upstream's own UI commands (`menus.rs` `UI_COMMANDS`, `keyboard::COMMANDS`, the Window panel rows): never engine commands. */
+/** Upstream's own UI commands (`menus.rs` `UI_COMMANDS`, `keyboard::COMMANDS`, the Window panel rows), under the kit's ids: never engine commands. */
 export const UI_COMMANDS: ReadonlySet<string> = new Set([
-  ...upstream.menus.filter((row) => row.origin !== 'engine').map((row) => row.command),
-  ...upstream.keys.filter((key) => key.origin === 'ui').map((key) => key.command),
+  ...upstream.menus.filter((row) => row.origin !== 'engine').map((row) => kitCommand(row.command)),
+  ...upstream.keys.filter((key) => key.origin === 'ui').map((key) => kitCommand(key.command)),
 ])
 
 /** `Tool::from_name`'s folding: lower case, without spaces, `_`, `-`, or the word "tool". */
@@ -54,7 +55,7 @@ const TIMELINE_VIEW_IDS = new Set([
   'timeline.prevScreen',
   'view.dynamicAudioWaveforms',
 ])
-const MONITOR_VIEW_PREFIXES = ['view.playbackRes.', 'view.pausedRes.', 'view.programZoom', 'view.sourceZoom', 'view.display.', 'view.guideTemplates.']
+const MONITOR_VIEW_PREFIXES = ['view.playbackRes.', 'view.pausedRes.', 'view.programZoom', 'view.sourceZoom', 'view.display.', 'view.guidePresets.']
 const MONITOR_VIEW_IDS = new Set(['view.zoom', 'view.zoomToFit', 'view.highQualityPlayback', 'view.safeMargins', 'view.compare.setReference', 'view.showRulers', 'view.showGuides', 'view.lockGuides', 'view.clearGuides', 'view.addGuide', 'view.snapInProgramMonitor'])
 const SOURCE_STEPS = new Set(['playhead.stepBack', 'playhead.stepForward', 'playhead.stepBack5', 'playhead.stepForward5'])
 const SOURCE_MARK_EDITS = new Set(['marker.markIn', 'marker.markOut', 'marker.clearIn', 'marker.clearOut', 'marker.clearInOut'])

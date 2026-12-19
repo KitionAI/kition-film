@@ -645,9 +645,23 @@ Told apart by `kind`:
 - `demo`: `scene`: one of `aurora`, `oceanSunset`, `cityNight`, `dunes`, `plasma`, `forest`
 - `tone`: `hz`: number (≥ 0); `db`: number
 
+### `GraphicControl`
+
+One editable control of a graphics preset, bound to a layer’s parameter.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | string |  | required |  |
+| `name` | string |  | required |  |
+| `kind` | one of `text`, `color`, `slider`, `checkbox`, `font`, `position` |  | required |  |
+| `layer` | integer (≥ 0) |  | required | The layer’s `uid`. |
+| `param` | string |  | required | The parameter’s id. |
+| `min` | number |  |  | A slider’s lowest value, in the parameter’s unit. |
+| `max` | number |  |  | A slider’s highest value, in the parameter’s unit. |
+
 ### `GraphicMeta`
 
-A graphic’s timing and the template it came from.
+A graphic’s timing and the graphics preset it came from.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -656,15 +670,15 @@ A graphic’s timing and the template it came from.
 | `outro` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The length of the protected outro. |
 | `designIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 | `designDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
-| `template` | object: `id`, `name`, `controls` |  |  | The motion graphics template the graphic was made from. |
+| `graphicPreset` | object: `id`, `name`, `controls` |  |  | The graphics preset the graphic was made from. |
 
-`GraphicMeta.template` members:
+`GraphicMeta.graphicPreset` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `id` | string |  | required |  |
 | `name` | string |  | required |  |
-| `controls` | array of [`TemplateControl`](#templatecontrol) |  | required |  |
+| `controls` | array of [`GraphicControl`](#graphiccontrol) |  | required |  |
 
 ### `Interpretation`
 
@@ -736,7 +750,7 @@ What a graphic layer holds beside its parameters: its stable id, its text’s st
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `uid` | integer (≥ 1) |  |  | The layer’s stable id within its clip, which pins and template controls name. |
+| `uid` | integer (≥ 1) |  |  | The layer’s stable id within its clip, which pins and preset controls name. |
 | `runs` | array of [`CharStyle`](#charstyle) object: `start`, `end` with `start`, `end` |  |  | Per-character formatting of a text layer, each a range of characters `start..end`. |
 | `pin` | object: `to`, `left`, `top`, `right`, `bottom`, `offsets` |  |  | Responsive Design – Position: the layer’s edges pinned to the frame or to another layer. |
 
@@ -1019,20 +1033,6 @@ Split In and Out points (a J- or L-cut): each overrides the In or Out of one cha
 | `videoOut` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
 | `audioIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
 | `audioOut` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
-
-### `TemplateControl`
-
-One editable control of a motion graphics template, bound to a layer’s parameter.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `id` | string |  | required |  |
-| `name` | string |  | required |  |
-| `kind` | one of `text`, `color`, `slider`, `checkbox`, `font`, `position` |  | required |  |
-| `layer` | integer (≥ 0) |  | required | The layer’s `uid`. |
-| `param` | string |  | required | The parameter’s id. |
-| `min` | number |  |  | A slider’s lowest value, in the parameter’s unit. |
-| `max` | number |  |  | A slider’s highest value, in the parameter’s unit. |
 
 ### `TrackProps`
 

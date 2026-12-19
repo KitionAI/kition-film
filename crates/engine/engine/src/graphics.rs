@@ -216,8 +216,8 @@ fn add_layer(s: &mut Session, clip: ClipId, mut layer: kition_film_project::Effe
 }
 
 /// JSON value for a property; a choice is its option's word (`center`, `smallCaps`, `ellipse`).
-pub(crate) fn to_param(template: &ParamValue, id: &str, v: &Value) -> Option<ParamValue> {
-    if let (ParamValue::Choice(_), Value::String(word)) = (template, v) {
+pub(crate) fn to_param(like: &ParamValue, id: &str, v: &Value) -> Option<ParamValue> {
+    if let (ParamValue::Choice(_), Value::String(word)) = (like, v) {
         let opts: &[&str] = match id {
             "align" => graphic::ALIGN_OPTS,
             "caps" => graphic::CAPS_OPTS,
@@ -227,7 +227,7 @@ pub(crate) fn to_param(template: &ParamValue, id: &str, v: &Value) -> Option<Par
         };
         return kition_film_project::option_words(opts).iter().position(|w| w == word).map(|i| ParamValue::Choice(i as u32));
     }
-    crate::commands::json_to_param(template, v)
+    crate::commands::json_to_param(like, v)
 }
 
 /// Parameter `id` of a layer, created from the layer definition when the layer was saved before

@@ -83,7 +83,7 @@ pub const PREVIEW_COMMANDS: &[&str] = &[
     // Freeform View Options and Save Arrangement
     "project.freeform.options",
     "project.freeform.saveArrangement",
-    // Graphics Templates properties and Replace Fonts
+    // Graphics Presets properties and Replace Fonts
     "file.replaceFonts",
     "graphics.set",
     "graphics.setTextType",
@@ -106,14 +106,12 @@ pub const PREVIEW_EXTERNAL: &[&str] = &[
     "caption.export",
     "file.export",
     "file.exportFrame",
-    "file.exportGraphicsTemplate",
     "file.exportSelectionProject",
-    "graphics.template.export",
+    "graphics.preset.export",
     // saves and other projects
     "file.projectManager",
     "file.save",
     "file.saveAs",
-    "file.saveAsTemplate",
     "file.saveCopy",
     // the media cache's files
     "mediaCache.clean",
@@ -131,9 +129,9 @@ pub const PREVIEW_EXTERNAL: &[&str] = &[
     "audioMixing.deletePreset",
     "audioMixing.savePreset",
     "export.presets.export",
-    "graphics.template.install",
-    "graphics.template.remove",
-    "graphics.template.thumbnail",
+    "graphics.preset.install",
+    "graphics.preset.delete",
+    "graphics.preset.thumbnail",
     "color.presetThumbnails",
     "lut.export",
     "preset.export",
@@ -182,16 +180,8 @@ impl Services for ScratchServices {
 
 /// The commands that replace the document's project wholesale: the open preview is a copy of
 /// the old one, so the document ends it when one of them has run (`FilmDocument::settle`).
-pub const REPLACES_DOCUMENT: &[&str] = &[
-    "file.closeAllProjects",
-    "file.closeProject",
-    "file.newProject",
-    "file.newProjectFromTemplate",
-    "file.open",
-    "file.openDemoProject",
-    "file.recover",
-    "file.revert",
-];
+pub const REPLACES_DOCUMENT: &[&str] =
+    &["file.closeAllProjects", "file.closeProject", "file.newProject", "file.open", "file.openDemoProject", "file.recover", "file.revert"];
 
 /// Why `command` does not preview on a scratch copy, if it does not.
 fn refusal(command: &str) -> Option<String> {

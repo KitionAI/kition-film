@@ -1,11 +1,11 @@
-//! Graphics templates (`.fcgt`): Kition Film's own format for reusable graphics with editable
-//! properties, the counterpart of motion graphics templates in other editors.
+//! Graphics presets (`.fcgt`): Kition Film's own format for reusable graphics with editable
+//! properties.
 //!
-//! A template file is UTF-8 JSON ([`GraphicsTemplate`]):
+//! A preset file is UTF-8 JSON ([`GraphicPreset`]):
 //!
 //! ```json
 //! {
-//!   "format": "kition-film.graphicsTemplate",
+//!   "format": "kition-film.graphicPreset",
 //!   "version": 1,
 //!   "id": "user:my-lower-third",
 //!   "name": "My Lower Third",
@@ -22,18 +22,18 @@
 //!
 //! - `version` is the format version; readers refuse newer versions.
 //! - Layers are referenced by their [`LayerExtra::uid`](crate::graphic_design::LayerExtra); every
-//!   layer of a template has one.
-//! - `controls` are the properties a user of the template edits (Graphics Templates ▸ Edit):
+//!   layer of a preset has one.
+//! - `controls` are the properties a user of the preset edits (Graphics Presets ▸ Edit):
 //!   text, colour, slider (with `min` / `max`), checkbox, font and position, each bound to one
 //!   layer parameter (`enabled` = the layer's visibility).
-//! - `resources.fonts` optionally embeds font files (base64) that the template needs; installing
-//!   the template registers them. Only embed fonts whose licence allows redistribution.
+//! - `resources.fonts` optionally embeds font files (base64) that the preset needs; installing
+//!   the preset registers them. Only embed fonts whose licence allows redistribution.
 //!
-//! Kition Film never reads Adobe `.mogrt` files (or any other application's template format);
-//! [`GraphicsTemplate::from_bytes`] rejects ZIP archives with a message saying so.
+//! Kition Film never reads Adobe `.mogrt` files (or any other application's preset format);
+//! [`GraphicPreset::from_bytes`] rejects ZIP archives with a message saying so.
 //!
-//! The built-in templates ([`builtin_templates`]) are original designs made in code (no image,
-//! font or template files) by the contributors of the upstream project credited in NOTICE, under
+//! The built-in presets ([`builtin_presets`]) are original designs made in code (no image,
+//! font or preset files) by the contributors of the upstream project credited in NOTICE, under
 //! its MIT License.
 
 use kition_film_geom::Vec2;
@@ -45,11 +45,11 @@ use crate::graphic::{self, new_shape_layer, new_text_layer};
 use crate::graphic_design::{GraphicMeta, LayerExtra, Pin, PinTarget, Roll, RollMode};
 use crate::keyframe::{Param, ParamValue};
 
-pub const TEMPLATE_FORMAT: &str = "kition-film.graphicsTemplate";
-pub const TEMPLATE_VERSION: u32 = 1;
-pub const TEMPLATE_EXTENSION: &str = "fcgt";
+pub const PRESET_FORMAT: &str = "kition-film.graphicPreset";
+pub const PRESET_VERSION: u32 = 1;
+pub const PRESET_EXTENSION: &str = "fcgt";
 
-/// Kind of an editable template property.
+/// Kind of an editable preset property.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ControlKind {
@@ -105,11 +105,11 @@ impl ControlKind {
     }
 }
 
-/// One editable property of a template (Graphics Templates ▸ Edit).
+/// One editable property of a preset (Graphics Presets ▸ Edit).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct TemplateControl {
-    /// Stable id (`[a-z0-9_-]`), unique in the template.
+pub struct GraphicControl {
+    /// Stable id (`[a-z0-9_-]`), unique in the preset.
     pub id: String,
     /// Label shown to the user.
     pub name: String,
@@ -124,16 +124,16 @@ pub struct TemplateControl {
     pub max: Option<f64>,
 }
 
-/// The template a placed graphic came from (kept on the clip, `GraphicMeta::template`).
+/// The preset a placed graphic came from (kept on the clip, `GraphicMeta::graphic_preset`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct TemplateLink {
+pub struct PresetLink {
     pub id: String,
     pub name: String,
-    pub controls: Vec<TemplateControl>,
+    pub controls: Vec<GraphicControl>,
 }
 
-/// A font embedded in a template.
+/// A font embedded in a preset.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct FontResource {
@@ -160,10 +160,10 @@ impl Resources {
     }
 }
 
-/// A graphics template (`.fcgt`).
+/// A graphics preset (`.fcgt`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct GraphicsTemplate {
+pub struct GraphicPreset {
     pub format: String,
     pub version: u32,
     pub id: String,
@@ -173,26 +173,26 @@ pub struct GraphicsTemplate {
     pub author: String,
     pub license: String,
     pub tags: Vec<String>,
-    /// Frame size the template was designed for.
+    /// Frame size the preset was designed for.
     pub canvas: [u32; 2],
     /// Default clip duration.
     pub duration: Tick,
     pub layers: Vec<EffectInstance>,
-    /// Roll / responsive time settings (`template` is not stored here).
+    /// Roll / responsive time settings (`graphicPreset` is not stored here).
     pub graphic: GraphicMeta,
-    pub controls: Vec<TemplateControl>,
+    pub controls: Vec<GraphicControl>,
     #[serde(skip_serializing_if = "Resources::is_empty")]
     pub resources: Resources,
 }
 
-impl Default for GraphicsTemplate {
+impl Default for GraphicPreset {
     fn default() -> Self {
-        GraphicsTemplate {
-            format: TEMPLATE_FORMAT.into(),
-            version: TEMPLATE_VERSION,
+        GraphicPreset {
+            format: PRESET_FORMAT.into(),
+            version: PRESET_VERSION,
             id: String::new(),
             name: String::new(),
-            category: "My Templates".into(),
+            category: "My Presets".into(),
             description: String::new(),
             author: String::new(),
             license: String::new(),
@@ -207,18 +207,18 @@ impl Default for GraphicsTemplate {
     }
 }
 
-/// Problems reading or validating a template.
+/// Problems reading or validating a preset.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
-pub enum TemplateError {
+pub enum PresetError {
     #[error(
-        "this file is a ZIP archive (an Adobe .mogrt or another application's package?): Kition Film does not read motion graphics templates from other applications, only its own .fcgt graphics templates"
+        "this file is a ZIP archive (an Adobe .mogrt or another application's package?): Kition Film does not read graphics presets from other applications, only its own .fcgt graphics presets"
     )]
     ForeignPackage,
-    #[error("not a Kition Film graphics template: {0}")]
-    NotTemplate(String),
-    #[error("this graphics template was made by a newer Kition Film (format version {0}; this build reads up to {TEMPLATE_VERSION})")]
+    #[error("not a Kition Film graphics preset: {0}")]
+    NotPreset(String),
+    #[error("this graphics preset was made by a newer Kition Film (format version {0}; this build reads up to {PRESET_VERSION})")]
     TooNew(u32),
-    #[error("invalid graphics template: {0}")]
+    #[error("invalid graphics preset: {0}")]
     Invalid(String),
 }
 
@@ -233,48 +233,48 @@ pub fn slug(name: &str) -> String {
         }
     }
     let s = s.trim_end_matches('-').to_string();
-    if s.is_empty() { "template".into() } else { s }
+    if s.is_empty() { "preset".into() } else { s }
 }
 
-impl GraphicsTemplate {
+impl GraphicPreset {
     /// Serialize (pretty JSON).
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_default()
     }
 
-    /// Read a template file. ZIP archives (such as `.mogrt` packages) are refused without being
+    /// Read a preset file. ZIP archives (such as `.mogrt` packages) are refused without being
     /// inspected.
-    pub fn from_bytes(bytes: &[u8]) -> Result<GraphicsTemplate, TemplateError> {
+    pub fn from_bytes(bytes: &[u8]) -> Result<GraphicPreset, PresetError> {
         if bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x05\x06") {
-            return Err(TemplateError::ForeignPackage);
+            return Err(PresetError::ForeignPackage);
         }
-        let text = std::str::from_utf8(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes))
-            .map_err(|_| TemplateError::NotTemplate("not UTF-8 text".into()))?;
-        let v: serde_json::Value = serde_json::from_str(text).map_err(|e| TemplateError::NotTemplate(e.to_string()))?;
-        if v.get("format").and_then(|f| f.as_str()) != Some(TEMPLATE_FORMAT) {
-            return Err(TemplateError::NotTemplate(format!("`format` is not \"{TEMPLATE_FORMAT}\"")));
+        let text =
+            std::str::from_utf8(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes)).map_err(|_| PresetError::NotPreset("not UTF-8 text".into()))?;
+        let v: serde_json::Value = serde_json::from_str(text).map_err(|e| PresetError::NotPreset(e.to_string()))?;
+        if v.get("format").and_then(|f| f.as_str()) != Some(PRESET_FORMAT) {
+            return Err(PresetError::NotPreset(format!("`format` is not \"{PRESET_FORMAT}\"")));
         }
         let ver = v.get("version").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
-        if ver > TEMPLATE_VERSION {
-            return Err(TemplateError::TooNew(ver));
+        if ver > PRESET_VERSION {
+            return Err(PresetError::TooNew(ver));
         }
         if ver == 0 {
-            return Err(TemplateError::Invalid("missing `version`".into()));
+            return Err(PresetError::Invalid("missing `version`".into()));
         }
-        let t: GraphicsTemplate = serde_json::from_value(v).map_err(|e| TemplateError::Invalid(e.to_string()))?;
+        let t: GraphicPreset = serde_json::from_value(v).map_err(|e| PresetError::Invalid(e.to_string()))?;
         t.validate()?;
         Ok(t)
     }
 
-    /// Check the template's structure: layers are graphic layers with unique uids, controls
+    /// Check the preset's structure: layers are graphic layers with unique uids, controls
     /// point at existing layers and parameters, ids are unique.
-    pub fn validate(&self) -> Result<(), TemplateError> {
-        let bad = |m: String| Err(TemplateError::Invalid(m));
+    pub fn validate(&self) -> Result<(), PresetError> {
+        let bad = |m: String| Err(PresetError::Invalid(m));
         if self.name.trim().is_empty() {
-            return bad("the template has no name".into());
+            return bad("the preset has no name".into());
         }
         if self.layers.is_empty() {
-            return bad("the template has no layers".into());
+            return bad("the preset has no layers".into());
         }
         if self.canvas[0] == 0 || self.canvas[1] == 0 || self.canvas[0] > 16384 || self.canvas[1] > 16384 {
             return bad(format!("bad canvas size {:?}", self.canvas));
@@ -312,8 +312,8 @@ impl GraphicsTemplate {
     }
 
     /// The layers and settings for a graphic clip on a `canvas`-sized frame. When the frame size
-    /// differs from the template's, the layers are scaled uniformly (fit) and centred, and pin
-    /// distances scale with them. The result links back to the template.
+    /// differs from the preset's, the layers are scaled uniformly (fit) and centred, and pin
+    /// distances scale with them. The result links back to the preset.
     pub fn instantiate(&self, canvas: (u32, u32)) -> (Vec<EffectInstance>, GraphicMeta) {
         let (w, h) = (canvas.0 as f64, canvas.1 as f64);
         let (tw, th) = (self.canvas[0] as f64, self.canvas[1] as f64);
@@ -340,7 +340,7 @@ impl GraphicsTemplate {
             }
         }
         let mut meta = self.graphic.clone();
-        meta.template = Some(TemplateLink { id: self.id.clone(), name: self.name.clone(), controls: self.controls.clone() });
+        meta.graphic_preset = Some(PresetLink { id: self.id.clone(), name: self.name.clone(), controls: self.controls.clone() });
         (layers, meta)
     }
 }
@@ -403,7 +403,7 @@ pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Built-in templates (original designs)
+// Built-in presets (original designs)
 // ------------------------------------------------------------------------------------------------
 
 fn set(e: &mut EffectInstance, id: &str, v: ParamValue) {
@@ -444,12 +444,12 @@ fn pin(e: &mut EffectInstance, to: u64, edges: [bool; 4], offsets: [f64; 4]) {
     e.layer.get_or_insert_with(Default::default).pin = Some(p);
 }
 
-fn ctl(id: &str, name: &str, layer: u64, param: &str) -> TemplateControl {
-    TemplateControl { id: id.into(), name: name.into(), kind: ControlKind::for_param(param), layer, param: param.into(), min: None, max: None }
+fn ctl(id: &str, name: &str, layer: u64, param: &str) -> GraphicControl {
+    GraphicControl { id: id.into(), name: name.into(), kind: ControlKind::for_param(param), layer, param: param.into(), min: None, max: None }
 }
 
-fn slider(id: &str, name: &str, layer: u64, param: &str, min: f64, max: f64) -> TemplateControl {
-    TemplateControl { min: Some(min), max: Some(max), ..ctl(id, name, layer, param) }
+fn slider(id: &str, name: &str, layer: u64, param: &str, min: f64, max: f64) -> GraphicControl {
+    GraphicControl { min: Some(min), max: Some(max), ..ctl(id, name, layer, param) }
 }
 
 fn builtin(
@@ -459,9 +459,9 @@ fn builtin(
     description: &str,
     seconds: i64,
     layers: Vec<EffectInstance>,
-    controls: Vec<TemplateControl>,
-) -> GraphicsTemplate {
-    GraphicsTemplate {
+    controls: Vec<GraphicControl>,
+) -> GraphicPreset {
+    GraphicPreset {
         id: format!("builtin:{id}"),
         name: name.into(),
         category: category.into(),
@@ -476,9 +476,9 @@ fn builtin(
     }
 }
 
-/// The built-in templates: original designs from upstream (lower thirds, titles, end credits,
+/// The built-in presets: original designs from upstream (lower thirds, titles, end credits,
 /// callouts, a ticker), defined here in code. Designed at 1920×1080 with the bundled Inter font.
-pub fn builtin_templates() -> Vec<GraphicsTemplate> {
+pub fn builtin_presets() -> Vec<GraphicPreset> {
     let mut v = Vec::new();
 
     // Lower third: a slab that grows with the name, a small accent square and a role line.
@@ -725,7 +725,7 @@ mod tests {
 
     #[test]
     fn builtins_are_valid_and_round_trip() {
-        let all = builtin_templates();
+        let all = builtin_presets();
         assert!(all.len() >= 8);
         let mut ids: Vec<&str> = all.iter().map(|t| t.id.as_str()).collect();
         ids.dedup();
@@ -735,29 +735,29 @@ mod tests {
         }
         for t in all {
             t.validate().unwrap_or_else(|e| panic!("{}: {e}", t.name));
-            let back = GraphicsTemplate::from_bytes(t.to_json().as_bytes()).unwrap();
+            let back = GraphicPreset::from_bytes(t.to_json().as_bytes()).unwrap();
             assert_eq!(back, t);
         }
     }
 
     #[test]
     fn refuses_foreign_and_newer_files() {
-        assert_eq!(GraphicsTemplate::from_bytes(b"PK\x03\x04rest"), Err(TemplateError::ForeignPackage));
-        assert!(matches!(GraphicsTemplate::from_bytes(b"{\"format\":\"x\"}"), Err(TemplateError::NotTemplate(_))));
-        let mut t = builtin_templates().remove(0);
+        assert_eq!(GraphicPreset::from_bytes(b"PK\x03\x04rest"), Err(PresetError::ForeignPackage));
+        assert!(matches!(GraphicPreset::from_bytes(b"{\"format\":\"x\"}"), Err(PresetError::NotPreset(_))));
+        let mut t = builtin_presets().remove(0);
         t.version = 99;
-        assert_eq!(GraphicsTemplate::from_bytes(t.to_json().as_bytes()), Err(TemplateError::TooNew(99)));
-        let mut t = builtin_templates().remove(0);
+        assert_eq!(GraphicPreset::from_bytes(t.to_json().as_bytes()), Err(PresetError::TooNew(99)));
+        let mut t = builtin_presets().remove(0);
         t.controls[0].layer = 999;
-        assert!(matches!(t.validate(), Err(TemplateError::Invalid(_))));
+        assert!(matches!(t.validate(), Err(PresetError::Invalid(_))));
     }
 
     #[test]
     fn instantiates_on_other_frame_sizes() {
-        let t = builtin_templates().into_iter().find(|t| t.id == "builtin:title-centered").unwrap();
+        let t = builtin_presets().into_iter().find(|t| t.id == "builtin:title-centered").unwrap();
         let (same, meta) = t.instantiate((1920, 1080));
         assert_eq!(same, t.layers);
-        assert_eq!(meta.template.as_ref().unwrap().id, t.id);
+        assert_eq!(meta.graphic_preset.as_ref().unwrap().id, t.id);
         let (half, _) = t.instantiate((960, 540));
         assert_eq!(half[0].params["position"].value, ParamValue::Vec2(Vec2::new(480.0, 260.0)));
         assert_eq!(half[0].params["scale"].value, ParamValue::Float(0.5));

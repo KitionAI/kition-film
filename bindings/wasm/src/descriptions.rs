@@ -383,9 +383,6 @@ pub fn description(id: &str) -> &'static str {
         "file.exportFrame" => {
             "Writes one frame to an image file at `path` (`format` png|jpeg|tiff|bmp, `depth` 8 or 16) from the program (or Source monitor with target \"source\") at `time`; `import` adds it to the project."
         }
-        "file.exportGraphicsTemplate" => {
-            "Writes graphic `clip` as a Motion Graphics Template named `name` in `category`, exposing the listed `controls` (layer parameters) as editable fields."
-        }
         "file.exportSelectionProject" => "Writes the selected or listed project `items` (and what they use) as a new Kition Film project at `path`.",
         "file.import" => {
             "Imports media files at `paths` into the project (into `bin` when given); `imageSequence` treats numbered stills as one clip. Answers the new item ids."
@@ -418,7 +415,6 @@ pub fn description(id: &str) -> &'static str {
             "Creates an offline placeholder item with name, file and tape names, video/audio format, timecode and duration, to relink later."
         }
         "file.newProject" => "Replaces the current project with a new empty one named `name`; unsaved changes are not kept.",
-        "file.newProjectFromTemplate" => "Creates a new project from `template` (a saved template name or path) named `name`.",
         "bin.addSearch" => "Creates a search bin `name` that live-matches items by `column`/`operator`/`text` (or `rows` with `matchAll`).",
         "sequence.new" => {
             "Creates a sequence `name` (default 1920×1080, 23.976 fps, 48 kHz, 3 video and 3 audio tracks, or from `item`'s format) and opens it. Answers the new sequence id."
@@ -445,9 +441,7 @@ pub fn description(id: &str) -> &'static str {
         "file.save" => "Saves the project to its file (or `path`). Needs a path once; use file.saveAs for a new file.",
         "file.saveAll" => "Saves the project, as file.save.",
         "file.saveAs" => "Saves the project to `path` and makes that the project's file from now on.",
-        "file.saveAsTemplate" => "Saves the project as a reusable template `name` (or at `path`).",
         "file.saveCopy" => "Writes a copy of the project to `path`; the project keeps its own file.",
-        "file.templates" => "Lists the saved project templates.",
         "font.list" => "Lists the available font families and styles (bundled plus system fonts when `system`).",
         "graphics.align" => {
             "Aligns graphic `layers` (default selected) of a graphic clip by `horizontal` (left|center|right) and/or `vertical` (top|center|bottom), relative to the `frame`, their union (`group`) or the selection."
@@ -557,21 +551,19 @@ pub fn description(id: &str) -> &'static str {
         "graphics.setTextType" => {
             "Converts a text layer (`textKind`) to `point` text (scales with handles) or `paragraph` text (wraps in a resizable box)."
         }
-        "graphics.template.apply" => {
-            "Places a graphics template (`template` id, name or path) as a new graphic clip at the playhead or `time` on `track`, setting `values` of its controls."
+        "graphics.preset.apply" => {
+            "Places a graphics preset (`preset` id, name or path) as a new graphic clip at the playhead or `time` on `track`, setting `values` of its controls."
         }
-        "graphics.template.controls" => "Lists the editable controls of the template on graphic `clip`, with ids, kinds and current values.",
-        "graphics.template.export" => {
-            "Writes graphic `clip` as a reusable template named `name` exposing the listed `controls` (layer parameters) as editable fields."
+        "graphics.preset.controls" => "Lists the editable controls of the graphics preset on graphic `clip`, with ids, kinds and current values.",
+        "graphics.preset.export" => {
+            "Writes graphic `clip` as a reusable graphics preset named `name` exposing the listed `controls` (layer parameters) as editable fields."
         }
-        "graphics.template.install" => {
-            "Installs a graphics template file (.fcgt) at `path` into the user template library; .mogrt packages are refused."
-        }
-        "graphics.template.list" => "Lists built-in and user graphics templates, filtered by `query`, `category` or `source`.",
-        "graphics.template.remove" => "Removes a user graphics template by id or name from the library.",
-        "graphics.template.set" => "Sets a template control (`control` id or name to `value`, or several `values`) on graphic `clip`.",
-        "graphics.template.thumbnail" => {
-            "Renders a thumbnail PNG of graphics `template`, `width` px wide (default 320). Answers base64 PNG and size."
+        "graphics.preset.install" => "Installs a graphics preset file (.fcgt) at `path` into the user preset library; .mogrt packages are refused.",
+        "graphics.preset.list" => "Lists built-in and user graphics presets, filtered by `query`, `category` or `source`.",
+        "graphics.preset.delete" => "Deletes a user graphics preset by id or name from the library.",
+        "graphics.preset.set" => "Sets a graphics preset control (`control` id or name to `value`, or several `values`) on graphic `clip`.",
+        "graphics.preset.thumbnail" => {
+            "Renders a thumbnail PNG of graphics preset `preset`, `width` px wide (default 320). Answers base64 PNG and size."
         }
         "graphics.upgradeCaption" => {
             "Converts `captions` (default selected, else the one under the playhead) into graphic clips with the same text and timing."

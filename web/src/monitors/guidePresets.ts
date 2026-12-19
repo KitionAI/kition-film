@@ -1,9 +1,9 @@
 // Imports carry `.ts` so `node --test` loads this module as it is.
-import { parseTemplates, sameTemplates, type GuideTemplate } from './guideModel.ts'
+import { parseGuidePresets, sameGuidePresets, type GuidePreset } from './guideModel.ts'
 
 type Prefs = Record<string, unknown>
 
-export type GuideTemplateDeps = {
+export type GuidePresetDeps = {
   /** The engine's preferences and their revision (`prefsValue`). */
   read: () => Promise<{ version: number; values: Prefs }>
   /**
@@ -18,10 +18,10 @@ export type GuideTemplateDeps = {
 /** How many times a change reads again when the preferences keep moving under its write. */
 const TRIES = 5
 
-const templatesOf = (values: Prefs) => parseTemplates((values.guides as { templates?: unknown } | undefined)?.templates)
+const guidePresetsOf = (values: Prefs) => parseGuidePresets((values.guides as { presets?: unknown } | undefined)?.presets)
 
 /**
- * Guide templates, as upstream keeps them: in the engine's preferences (`prefs.guides.templates`),
+ * Guide presets, as upstream keeps them: in the engine's preferences (`prefs.guides.presets`),
  * which Save, Apply, Delete, and Manage read and write. A change reads the preferences and writes
  * them back with the new list in one conditional step: only while the revision is the one it read,
  * so another page's preferences loaded in between (`prefsSync.ts`) are never written over; it then
@@ -29,12 +29,12 @@ const templatesOf = (values: Prefs) => parseTemplates((values.guides as { templa
  * preference does; this keeps the list the dialogs show, read again when the preferences may have
  * changed (`refresh`). Changes run one at a time.
  */
-export function createGuideTemplates(deps: GuideTemplateDeps) {
-  let shown: GuideTemplate[] = []
+export function createGuidePresets(deps: GuidePresetDeps) {
+  let shown: GuidePreset[] = []
   const listeners = new Set<() => void>()
   let queue: Promise<unknown> = Promise.resolve()
-  const tell = (next: GuideTemplate[]) => {
-    if (sameTemplates(shown, next)) return
+  const tell = (next: GuidePreset[]) => {
+    if (sameGuidePresets(shown, next)) return
     shown = next
     for (const listener of [...listeners]) listener()
   }
@@ -45,31 +45,31 @@ export function createGuideTemplates(deps: GuideTemplateDeps) {
     return run
   }
   return {
-    /** The templates as last read. */
+    /** The presets as last read. */
     list: () => shown,
     subscribe(listener: () => void) {
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    /** Reads the engine's templates again (another page, an agent, or a new session may have changed them). */
+    /** Reads the engine's presets again (another page, an agent, or a new session may have changed them). */
     refresh: () =>
       serial(async () => {
-        const live = templatesOf((await deps.read()).values)
+        const live = guidePresetsOf((await deps.read()).values)
         tell(live)
         return live
       }),
-    /** Changes the templates: `change` gets the engine's as they are now; the result is set in the engine. */
-    change: (change: (templates: GuideTemplate[]) => GuideTemplate[]) =>
+    /** Changes the presets: `change` gets the engine's as they are now; the result is set in the engine. */
+    change: (change: (presets: GuidePreset[]) => GuidePreset[]) =>
       serial(async () => {
         let read = await deps.read()
         for (let attempt = 0; attempt < TRIES; attempt += 1) {
-          const current = templatesOf(read.values)
+          const current = guidePresetsOf(read.values)
           const next = change(current)
-          if (sameTemplates(current, next)) {
+          if (sameGuidePresets(current, next)) {
             tell(current)
             return current
           }
-          const values = { ...read.values, guides: { ...((read.values.guides as Prefs | undefined) ?? {}), templates: next } }
+          const values = { ...read.values, guides: { ...((read.values.guides as Prefs | undefined) ?? {}), presets: next } }
           const answer = await deps.write(values, read.version)
           if (answer.loaded) {
             tell(next)
@@ -86,4 +86,4 @@ export function createGuideTemplates(deps: GuideTemplateDeps) {
   }
 }
 
-export type GuideTemplates = ReturnType<typeof createGuideTemplates>
+export type GuidePresets = ReturnType<typeof createGuidePresets>

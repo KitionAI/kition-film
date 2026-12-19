@@ -1,7 +1,7 @@
 //! The host's export tool returns one file. Both a headless request and an editor
 //! request encode into the document's in-memory writer. Only the host knows the
 //! destination. Ordinary editing steps and KDM state batches keep their file gate.
-use kition_film_engine::project::gtemplate::base64_encode;
+use kition_film_engine::project::graphic_preset::base64_encode;
 use kition_kit::{KitCommand, KitDocument};
 use serde_json::{Value, json};
 

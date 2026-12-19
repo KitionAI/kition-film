@@ -1069,17 +1069,17 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
         dragView.set({ drop: null, snapX: null })
         const { x, y } = placeOf(event)
         // The drop's track and time, as a project item's drop would have them.
-        const template = placeCommand(scene, layoutNow(), x, y, { item: 0 }, modsOf(event))
+        const draft = placeCommand(scene, layoutNow(), x, y, { item: 0 }, modsOf(event))
         const files = Array.from(event.dataTransfer.files)
-        if (!template || !files.length) return
+        if (!draft || !files.length) return
         const generation = epoch.current
         void (async () => {
           const imported = await placeFiles(files)
-          let time = template.params.time as number
+          let time = draft.params.time as number
           // Each new item where the one before it ends: one Place Clip each, in the order dropped.
           for (const item of imported) {
             if (epoch.current !== generation) return
-            const placed = answerOf(await latest.current.invoke('timeline.place', { ...template.params, item, time }).catch(() => null))
+            const placed = answerOf(await latest.current.invoke('timeline.place', { ...draft.params, item, time }).catch(() => null))
             const clip = (placed?.clips as number[] | undefined)?.[0]
             const end = clip != null ? clipEnd(await latest.current.query?.('sequence.inspect').catch(() => null), clip) : null
             if (end == null) return

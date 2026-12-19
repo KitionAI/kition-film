@@ -232,8 +232,8 @@ async fn split_media_source_placement_is_refused_for_an_agent() {
             "track-name",
             "far-lock",
             "before-primary",
-            "template-volume",
-            "template-name",
+            "destination-volume",
+            "destination-name",
         ] {
             let mut doc = FilmDocument::open(FILE, &project(4)).unwrap();
             let source = doc
@@ -249,7 +249,7 @@ async fn split_media_source_placement_is_refused_for_an_agent() {
             rewrite(&f.file(), |p| {
                 let media = p.item_mut(ItemId(source)).unwrap().as_media_mut().unwrap();
                 media.info.audio_streams.push(media.info.audio_streams[0].clone());
-                if change.starts_with("template-") {
+                if change.starts_with("destination-") {
                     p.sequence_mut(qid).unwrap().audio_tracks.truncate(1);
                 }
             });
@@ -277,8 +277,8 @@ async fn split_media_source_placement_is_refused_for_an_agent() {
                     "track-name" => q.audio_tracks[1].name = "Uncopied lane name".into(),
                     "far-lock" => q.audio_tracks[2].locked = true,
                     "before-primary" => q.audio_tracks.insert(0, Track::new(allocated, TrackKind::Audio, "Before patched destination".into())),
-                    "template-volume" => q.audio_tracks[0].volume = -12.0,
-                    _ => q.audio_tracks[0].name = "Uncopied template name".into(),
+                    "destination-volume" => q.audio_tracks[0].volume = -12.0,
+                    _ => q.audio_tracks[0].name = "Uncopied destination name".into(),
                 }
             });
             assert_refused_to_an_agent(

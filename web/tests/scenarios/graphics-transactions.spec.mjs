@@ -1,6 +1,6 @@
 import { test, expect, clips, ticks } from './fixtures.mjs'
 
-const template = 'builtin:title-centered'
+const preset = 'builtin:title-centered'
 async function setup(film, edits) {
   await film.open()
   await film.command('file.newProject', { name: 'Graphics transactions' })
@@ -17,21 +17,21 @@ async function snapshot(film) {
   return { items: await film.command('project.items'), sequence: await film.sequence(), captions: await film.command('caption.list'), history: await film.history() }
 }
 async function values(film, clip) {
-  const result = await film.command('graphics.template.controls', { clip })
+  const result = await film.command('graphics.preset.controls', { clip })
   return Object.fromEntries(result.controls.map(control => [control.id, control.value]))
 }
 for (const edits of [0, 205]) {
-  test(`F78 template application and multiple property edits undo completely after ${edits} prior edits`, async ({ film }) => {
+  test(`F78 preset application and multiple property edits undo completely after ${edits} prior edits`, async ({ film }) => {
     await setup(film, edits)
     const items = await film.command('project.items')
-    const { clip } = await film.command('graphics.template.apply', { template, values: { title: 'First 标题', subtitle: 'Second' } })
+    const { clip } = await film.command('graphics.preset.apply', { preset, values: { title: 'First 标题', subtitle: 'Second' } })
     expect(await values(film, clip)).toMatchObject({ title: 'First 标题', subtitle: 'Second' })
     await film.command('edit.undo')
     expect(clips(await film.sequence())).toHaveLength(0)
     expect(await film.command('project.items')).toEqual(items)
     await film.command('edit.redo')
     expect(await values(film, clip)).toMatchObject({ title: 'First 标题', subtitle: 'Second' })
-    await film.command('graphics.template.set', { clip, values: { title: 'Changed', subtitle: 'Also changed' } })
+    await film.command('graphics.preset.set', { clip, values: { title: 'Changed', subtitle: 'Also changed' } })
     await film.command('edit.undo')
     expect(await values(film, clip)).toMatchObject({ title: 'First 标题', subtitle: 'Second' })
     await film.command('edit.redo')
@@ -40,20 +40,20 @@ for (const edits of [0, 205]) {
   })
 
   for (const operation of ['apply', 'set']) {
-    test(`F79 invalid template ${operation} preserves content and redo after ${edits} prior edits`, async ({ film }) => {
+    test(`F79 invalid preset ${operation} preserves content and redo after ${edits} prior edits`, async ({ film }) => {
       const item = await setup(film, edits)
-      const clip = operation === 'set' ? (await film.command('graphics.template.apply', { template })).clip : undefined
+      const clip = operation === 'set' ? (await film.command('graphics.preset.apply', { preset })).clip : undefined
       await film.command('clip.rename', { id: item, name: 'Redo survives' })
       await film.command('edit.undo')
       const before = await snapshot(film)
-      // Apply names the template and set the clip: a command refuses a parameter it does not take
+      // Apply names the preset and set the clip: a command refuses a parameter it does not take
       // (engine rule E7a), so each gets only its own, and the unknown property is what it refuses.
-      const target = operation === 'set' ? { clip } : { template }
-      expect(await refusal(film, `graphics.template.${operation}`, { ...target, values: { title: 'Must roll back', zz_unknown: 'invalid' } })).toContain('zz_unknown')
+      const target = operation === 'set' ? { clip } : { preset }
+      expect(await refusal(film, `graphics.preset.${operation}`, { ...target, values: { title: 'Must roll back', zz_unknown: 'invalid' } })).toContain('zz_unknown')
       expect(await snapshot(film)).toEqual(before)
       await film.command('edit.redo')
       expect((await film.command('project.items')).rows.find(row => row.item === item).name).toBe('Redo survives')
-      const result = await film.command(`graphics.template.${operation}`, { ...target, values: { title: 'Recovered' } })
+      const result = await film.command(`graphics.preset.${operation}`, { ...target, values: { title: 'Recovered' } })
       await film.saveReopen()
       expect(await values(film, result.clip)).toMatchObject({ title: 'Recovered' })
     })

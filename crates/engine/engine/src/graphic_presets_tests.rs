@@ -56,13 +56,13 @@ fn refusal_snapshot(s: &Session) -> Value {
 }
 
 #[test]
-fn n47_template_apply_and_multiple_properties_are_complete_history_steps_at_capacity() {
+fn n47_preset_apply_and_multiple_properties_are_complete_history_steps_at_capacity() {
     for edits in [0, 205] {
         let (mut s, _) = history_fixture(edits);
         let before = s.project.clone();
         let undo = s.history.undo.clone();
         let clip = clip_of(
-            &s.execute("graphics.template.apply", json!({"template": "builtin:title-centered", "values": {"title": "First", "subtitle": "Second"}}))
+            &s.execute("graphics.preset.apply", json!({"preset": "builtin:title-centered", "values": {"title": "First", "subtitle": "Second"}}))
                 .unwrap(),
         );
         assert_eq!(texts(&s, clip), vec!["First", "Second"]);
@@ -76,7 +76,7 @@ fn n47_template_apply_and_multiple_properties_are_complete_history_steps_at_capa
         assert_eq!(serde_json::to_value(crate::ignoring_next_id((*s.project).clone(), &before)).unwrap(), serde_json::to_value(&before).unwrap());
         s.execute("edit.redo", json!({})).unwrap();
         assert_eq!(serde_json::to_value(crate::ignoring_next_id((*s.project).clone(), &after)).unwrap(), serde_json::to_value(&after).unwrap());
-        s.execute("graphics.template.set", json!({"clip": clip.0, "values": {"title": "Changed", "subtitle": "Also changed"}})).unwrap();
+        s.execute("graphics.preset.set", json!({"clip": clip.0, "values": {"title": "Changed", "subtitle": "Also changed"}})).unwrap();
         assert_eq!(texts(&s, clip), vec!["Changed", "Also changed"]);
         s.execute("edit.undo", json!({})).unwrap();
         assert_eq!(serde_json::to_value(crate::ignoring_next_id((*s.project).clone(), &after)).unwrap(), serde_json::to_value(&after).unwrap());
@@ -86,23 +86,20 @@ fn n47_template_apply_and_multiple_properties_are_complete_history_steps_at_capa
 }
 
 #[test]
-fn n48_invalid_template_properties_restore_content_context_and_redo() {
+fn n48_invalid_preset_properties_restore_content_context_and_redo() {
     for edits in [0, 205] {
         for apply in [true, false] {
             let (mut s, matte) = history_fixture(edits);
-            let clip = if apply {
-                None
-            } else {
-                Some(clip_of(&s.execute("graphics.template.apply", json!({"template": "builtin:title-centered"})).unwrap()))
-            };
+            let clip =
+                if apply { None } else { Some(clip_of(&s.execute("graphics.preset.apply", json!({"preset": "builtin:title-centered"})).unwrap())) };
             s.execute("clip.rename", json!({"id": matte, "name": "Redo survives"})).unwrap();
             s.execute("edit.undo", json!({})).unwrap();
             let before = refusal_snapshot(&s);
-            let command = if apply { "graphics.template.apply" } else { "graphics.template.set" };
+            let command = if apply { "graphics.preset.apply" } else { "graphics.preset.set" };
             let error = s
                 .execute(
                     command,
-                    json!({"template": "builtin:title-centered", "clip": clip.map(|c| c.0), "values": {"title": "Must roll back", "zz_unknown": "invalid"}}),
+                    json!({"preset": "builtin:title-centered", "clip": clip.map(|c| c.0), "values": {"title": "Must roll back", "zz_unknown": "invalid"}}),
                 )
                 .unwrap_err();
             assert!(error.to_string().contains("zz_unknown"));
@@ -152,7 +149,7 @@ fn n50_locked_caption_upgrade_refuses_without_leaving_graphics_or_losing_redo() 
 }
 
 #[test]
-fn n51_export_template_preserves_project_and_history_with_or_without_redo() {
+fn n51_export_preset_preserves_project_and_history_with_or_without_redo() {
     for edits in [0, 205] {
         for redo in [false, true] {
             let (mut s, _) = history_fixture(0);
@@ -171,25 +168,25 @@ fn n51_export_template_preserves_project_and_history_with_or_without_redo() {
             let dir = tmp_dir("gt-export-history");
             let path = dir.join("snapshot.fcgt");
             let blocked = dir.join("missing").join("snapshot.fcgt");
-            assert!(s.execute("graphics.template.export", json!({"clip": clip.0, "name": "Snapshot", "path": blocked})).is_err());
+            assert!(s.execute("graphics.preset.export", json!({"clip": clip.0, "name": "Snapshot", "path": blocked})).is_err());
             assert!(!blocked.exists());
             assert!(refusal_snapshot(&s) == before, "failed export changes nothing");
             let params = json!({"clip": clip.0, "name": "Snapshot", "path": path});
-            s.execute("graphics.template.export", params.clone()).unwrap();
+            s.execute("graphics.preset.export", params.clone()).unwrap();
             assert!(refusal_snapshot(&s) == before, "export changed project/history after {edits} edits, redo={redo}");
             assert!(!s.is_dirty(), "export does not dirty a saved project");
             let bytes = std::fs::read(&path).unwrap();
-            let template = kition_film_project::gtemplate::GraphicsTemplate::from_bytes(&bytes).unwrap();
-            assert_eq!(template.controls.len(), 2);
-            assert!(template.controls.iter().all(|c| c.layer != 0));
-            assert_ne!(template.controls[0].layer, template.controls[1].layer);
-            s.execute("graphics.template.export", params).unwrap();
+            let preset = kition_film_project::graphic_preset::GraphicPreset::from_bytes(&bytes).unwrap();
+            assert_eq!(preset.controls.len(), 2);
+            assert!(preset.controls.iter().all(|c| c.layer != 0));
+            assert_ne!(preset.controls[0].layer, preset.controls[1].layer);
+            s.execute("graphics.preset.export", params).unwrap();
             assert_eq!(std::fs::read(&path).unwrap(), bytes, "repeat export is deterministic");
             assert!(refusal_snapshot(&s) == before);
             // The exported controls work without assigning their IDs back into the source clip.
-            let applied = clip_of(&s.execute("graphics.template.apply", json!({"template": path})).unwrap());
+            let applied = clip_of(&s.execute("graphics.preset.apply", json!({"preset": path})).unwrap());
             assert_eq!(texts(&s, applied), original_texts);
-            s.execute("graphics.template.set", json!({"clip": applied.0, "control": "text1", "value": "Independent copy"})).unwrap();
+            s.execute("graphics.preset.set", json!({"clip": applied.0, "control": "text1", "value": "Independent copy"})).unwrap();
             assert_eq!(texts(&s, applied)[0], "Independent copy");
             assert_eq!(texts(&s, clip), original_texts);
         }
@@ -197,7 +194,7 @@ fn n51_export_template_preserves_project_and_history_with_or_without_redo() {
 }
 
 #[test]
-fn template_export_install_apply_round_trip() {
+fn preset_export_install_apply_round_trip() {
     let mut s = demo("gt-export");
     let c = clip_of(&s.execute("graphics.newText", json!({"text": "Headline", "position": [200, 900]})).unwrap());
     s.execute("graphics.newText", json!({"text": "Subhead", "clip": c.0, "position": [200, 960], "fontSize": 40})).unwrap();
@@ -206,7 +203,7 @@ fn template_export_install_apply_round_trip() {
     s.execute("graphics.setRoll", json!({"clip": c.0, "mode": "crawlLeft", "startOffScreen": true})).unwrap();
     let r = s
         .execute(
-            "graphics.template.export",
+            "graphics.preset.export",
             json!({"clip": c.0, "name": "Show Lower Third", "category": "Lower Thirds", "controls": [
                 {"layer": 1, "param": "text", "name": "Headline"},
                 {"layer": "Subhead", "param": "text", "name": "Subhead"},
@@ -223,23 +220,23 @@ fn template_export_install_apply_round_trip() {
     assert_eq!(r["controls"][4]["kind"], "checkbox");
     // the file is our documented JSON format
     let file: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(file["format"], "kition-film.graphicsTemplate");
+    assert_eq!(file["format"], "kition-film.graphicPreset");
     assert_eq!(file["version"], 1);
     assert_eq!(file["graphic"]["roll"]["mode"], "crawlLeft");
 
     // install into another user's library
     let mut s2 = demo("gt-install");
-    let ins = s2.execute("graphics.template.install", json!({"path": path})).unwrap();
+    let ins = s2.execute("graphics.preset.install", json!({"path": path})).unwrap();
     assert_eq!(ins["id"], "user:show-lower-third");
-    let list = s2.execute("graphics.template.list", json!({"query": "lower third", "source": "user"})).unwrap();
+    let list = s2.execute("graphics.preset.list", json!({"query": "lower third", "source": "user"})).unwrap();
     assert_eq!(list.as_array().unwrap().len(), 1, "{list}");
-    let all = s2.execute("graphics.template.list", json!({})).unwrap();
-    assert!(all.as_array().unwrap().len() >= 9, "built-ins and the user template");
+    let all = s2.execute("graphics.preset.list", json!({})).unwrap();
+    assert!(all.as_array().unwrap().len() >= 9, "built-ins and the user preset");
     let undo_before = s2.history.undo.len();
     let a = s2
         .execute(
-            "graphics.template.apply",
-            json!({"template": "Show Lower Third", "values": {"Headline": "Breaking News", "Box Color": {"rgb": "#FF0000"}, "headline_size": 500}}),
+            "graphics.preset.apply",
+            json!({"preset": "Show Lower Third", "values": {"Headline": "Breaking News", "Box Color": {"rgb": "#FF0000"}, "headline_size": 500}}),
         )
         .unwrap();
     assert_eq!(s2.history.undo.len(), undo_before + 1, "one undo step");
@@ -247,22 +244,22 @@ fn template_export_install_apply_round_trip() {
     assert_eq!(texts(&s2, c2), vec!["Breaking News", "Subhead"]);
     let it = item(&s2, c2);
     assert_eq!(it.graphic.as_ref().unwrap().roll.mode, kition_film_project::RollMode::CrawlLeft);
-    let ctl = s2.execute("graphics.template.controls", json!({"clip": c2.0})).unwrap();
+    let ctl = s2.execute("graphics.preset.controls", json!({"clip": c2.0})).unwrap();
     assert_eq!(ctl["controls"][0]["value"], "Breaking News");
     assert_eq!(ctl["controls"][2]["value"], json!({"rgb": "#FF0000"}));
     assert_eq!(ctl["controls"][3]["value"], 200.0, "slider clamped to its range");
-    s2.execute("graphics.template.set", json!({"clip": c2.0, "control": "Show Subhead", "value": false})).unwrap();
-    let ctl = s2.execute("graphics.template.controls", json!({"clip": c2.0})).unwrap();
+    s2.execute("graphics.preset.set", json!({"clip": c2.0, "control": "Show Subhead", "value": false})).unwrap();
+    let ctl = s2.execute("graphics.preset.controls", json!({"clip": c2.0})).unwrap();
     assert_eq!(ctl["controls"][4]["value"], false);
     s2.execute("edit.undo", json!({})).unwrap();
     s2.execute("edit.undo", json!({})).unwrap();
-    assert!(s2.active_sequence().unwrap().find_item(c2).is_none(), "undo removes the applied template");
+    assert!(s2.active_sequence().unwrap().find_item(c2).is_none(), "undo removes the applied preset");
     // unknown property
-    assert!(s2.execute("graphics.template.apply", json!({"template": "Show Lower Third", "values": {"Nope": 1}})).is_err());
+    assert!(s2.execute("graphics.preset.apply", json!({"preset": "Show Lower Third", "values": {"Nope": 1}})).is_err());
     assert!(s2.active_sequence().unwrap().video_tracks.iter().all(|t| t.items.iter().all(|i| i.name != "Show Lower Third")));
     // remove
-    s2.execute("graphics.template.remove", json!({"template": "user:show-lower-third"})).unwrap();
-    assert!(s2.execute("graphics.template.list", json!({"source": "user"})).unwrap().as_array().unwrap().is_empty());
+    s2.execute("graphics.preset.delete", json!({"preset": "user:show-lower-third"})).unwrap();
+    assert!(s2.execute("graphics.preset.list", json!({"source": "user"})).unwrap().as_array().unwrap().is_empty());
 }
 
 #[test]
@@ -271,29 +268,29 @@ fn mogrt_files_are_never_read() {
     let d = tmp_dir("gt-mogrt-files");
     let m = d.join("fancy.mogrt");
     std::fs::write(&m, b"PK\x03\x04whatever").unwrap();
-    let e = s.execute("graphics.template.install", json!({"path": m.to_string_lossy()})).unwrap_err().to_string();
+    let e = s.execute("graphics.preset.install", json!({"path": m.to_string_lossy()})).unwrap_err().to_string();
     assert!(e.contains(".mogrt"), "{e}");
     // a ZIP renamed to .fcgt is refused too
     let z = d.join("renamed.fcgt");
     std::fs::write(&z, b"PK\x03\x04whatever").unwrap();
-    let e = s.execute("graphics.template.install", json!({"path": z.to_string_lossy()})).unwrap_err().to_string();
+    let e = s.execute("graphics.preset.install", json!({"path": z.to_string_lossy()})).unwrap_err().to_string();
     assert!(e.contains("does not read"), "{e}");
 }
 
 #[test]
-fn builtin_templates_apply_and_thumbnail() {
+fn builtin_presets_apply_and_thumbnail() {
     let mut s = demo("gt-builtin");
-    let list = s.execute("graphics.template.list", json!({"category": "Callouts"})).unwrap();
+    let list = s.execute("graphics.preset.list", json!({"category": "Callouts"})).unwrap();
     assert_eq!(list.as_array().unwrap().len(), 2);
-    for e in s.execute("graphics.template.list", json!({"source": "builtin"})).unwrap().as_array().unwrap().clone() {
+    for e in s.execute("graphics.preset.list", json!({"source": "builtin"})).unwrap().as_array().unwrap().clone() {
         let id = e["id"].as_str().unwrap();
-        let r = s.execute("graphics.template.apply", json!({"template": id})).unwrap();
+        let r = s.execute("graphics.preset.apply", json!({"preset": id})).unwrap();
         assert!(!texts(&s, clip_of(&r)).is_empty(), "{id}");
-        let th = s.execute("graphics.template.thumbnail", json!({"template": id, "width": 160})).unwrap();
+        let th = s.execute("graphics.preset.thumbnail", json!({"preset": id, "width": 160})).unwrap();
         assert_eq!((th["width"].as_u64(), th["height"].as_u64()), (Some(160), Some(90)));
-        let png = kition_film_project::gtemplate::base64_decode(th["pngBase64"].as_str().unwrap()).unwrap();
+        let png = kition_film_project::graphic_preset::base64_decode(th["pngBase64"].as_str().unwrap()).unwrap();
         assert!(png.starts_with(b"\x89PNG"));
-        let (_, _, rgba) = super::thumbnail(&super::find_template(&s, id).unwrap().template, 160);
+        let (_, _, rgba) = super::thumbnail(&super::find_preset(&s, id).unwrap().preset, 160);
         assert!(rgba.chunks(4).filter(|p| p[3] > 128).count() > 50, "{id}: the thumbnail shows something");
         s.execute("playhead.set", json!({"time": (600 + 20 * s.history.undo.len()) as i64 * 254_016_000_000})).unwrap();
     }

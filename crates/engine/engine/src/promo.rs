@@ -154,7 +154,7 @@ fn fades(q: &mut kition_film_project::Sequence, ctx: &mut edit::EditCtx, clips: 
 }
 
 /// Place one sound on the first audio track with room for it (a new track when none has), set its
-/// gain and fades. Answers where it went. Run inside a [`crate::graphic_templates::grouped_edit`]
+/// gain and fades. Answers where it went. Run inside a [`crate::graphic_presets::grouped_edit`]
 /// to make several sounds one undo step.
 pub(crate) fn place_sound(s: &mut Session, snd: &Sound, label: &str) -> Result<Value> {
     s.project.item(snd.item).ok_or_else(|| bad(label, format!("no item {}", snd.item.0)))?;
@@ -246,7 +246,7 @@ fn place_many(s: &mut Session, p: &Value) -> Result<Value> {
         snd.length = span_p(v, "duration", &format!("items[{k}].duration"), CMD)?;
         sounds.push(snd);
     }
-    let placed = crate::graphic_templates::grouped_edit(s, "Place Sounds", |s| {
+    let placed = crate::graphic_presets::grouped_edit(s, "Place Sounds", |s| {
         let mut out = Vec::with_capacity(sounds.len());
         for snd in &sounds {
             out.push(place_sound(s, snd, CMD)?);
@@ -331,7 +331,7 @@ fn phrase(s: &mut Session, p: &Value) -> Result<Value> {
         other => return Err(bad(CMD, format!("unknown preset `{other}` (closing, titleIn, sceneIn, click, hitRun)"))),
     }
     let label = format!("Sound Phrase ({preset})");
-    let placed = crate::graphic_templates::grouped_edit(s, &label, |s| {
+    let placed = crate::graphic_presets::grouped_edit(s, &label, |s| {
         let mut out = Vec::with_capacity(plan.len());
         for (item, t, vol, align) in &plan {
             out.push(place_sound(s, &Sound::new(*item, *t, db(*vol) + offset, *align), CMD)?);
@@ -478,7 +478,7 @@ fn beat_cut(s: &mut Session, p: &Value) -> Result<Value> {
     }
     cuts.sort_by_key(|c| (c.0, c.4.clone()));
     let label = "Beat Cut Transitions";
-    let out = crate::graphic_templates::grouped_edit(s, label, |s| {
+    let out = crate::graphic_presets::grouped_edit(s, label, |s| {
         let mut out = Vec::new();
         let mut frames_done: Vec<i64> = Vec::new();
         for (frame, track, from, to, name) in &cuts {
@@ -578,7 +578,7 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let at = when(s, p).unwrap_or(Tick::ZERO);
     let label = "Music Bed";
-    let (clips, ducked) = crate::graphic_templates::grouped_edit(s, label, |s| {
+    let (clips, ducked) = crate::graphic_presets::grouped_edit(s, label, |s| {
         let clips: Vec<ClipId> = match target {
             // a project item: placed from `at` to the end of the picture (or its own end)
             Ok(item) => {

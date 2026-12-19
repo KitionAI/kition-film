@@ -50,7 +50,7 @@ pub const PANELS: &[&str] = &[
     "Metadata",
     "Audio Track Mixer",
     "Audio Clip Mixer",
-    "Graphics Templates",
+    "Graphics Presets",
     "Text",
     "Properties",
     "Color",

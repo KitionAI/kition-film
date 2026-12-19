@@ -16,18 +16,16 @@ pub const PATHS: &[(&str, &str)] = &[
     ("color.setLook", "path import"),
     ("graphics.newFromFile", "new clip placement"),
     ("graphics.newFromFile", "import before placement"),
-    ("graphics.template.export", "external template export"),
-    ("file.exportGraphicsTemplate", "external template export"),
-    ("graphics.template.install", "external library install"),
-    ("graphics.template.remove", "external library delete"),
+    ("graphics.preset.export", "external preset export"),
+    ("graphics.preset.install", "external library install"),
+    ("graphics.preset.delete", "external library delete"),
     ("graphics.newFromFile", "post-dispatch existing source graphics"),
-    ("graphics.template.export", "post-dispatch existing source graphics"),
-    ("graphics.template.install", "post-dispatch existing source graphics"),
-    ("graphics.template.remove", "post-dispatch existing source graphics"),
+    ("graphics.preset.export", "post-dispatch existing source graphics"),
+    ("graphics.preset.install", "post-dispatch existing source graphics"),
+    ("graphics.preset.delete", "post-dispatch existing source graphics"),
     ("audio.voiceover.stop", "discard/no samples"),
     ("audio.voiceover.stop", "save/overwrite"),
     ("transcript.downloadModel", "external download"),
-    ("file.saveAsTemplate", "external file write"),
     ("file.importFromMediaBrowser", "delegate"),
     ("file.importImageSequence", "delegate"),
     ("file.exportSelectionProject", "external project write"),
@@ -61,7 +59,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../src/files.rs")) == 0x12c3dfb009da5390
+        && hash(include_str!("../../src/files.rs")) == 0x8c6696051dc7f931
         && hash(include_str!("../../../headless/src/main.rs")) == 0x039d79fe49e279ed
         && hash(include_str!("../../src/collab.rs")) == 0xf521cdca8ad8426e
 }

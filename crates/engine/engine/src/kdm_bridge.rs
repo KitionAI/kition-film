@@ -185,7 +185,7 @@ impl Session {
         let outermost = self.exec_depth == 0;
         let history_before = (outermost && !self.scratch).then(|| self.history.mark());
         self.exec_depth += 1;
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::graphic_templates::grouped_edit(self, label, run)))
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::graphic_presets::grouped_edit(self, label, run)))
             .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{label}`; the command did not complete"))));
         self.exec_depth -= 1;
         if outermost && let Some(history_before) = history_before {
@@ -443,8 +443,8 @@ impl Session {
             // Otherwise only a live, uncommitted trim-mode gesture (a `trim.tick`) is deferred to
             // its own commit, which will diff against this same `synced` and capture the whole
             // change. Anything else is added to the top entry: a command that pushes and pops
-            // again to fold its edit into the entry below (Edit Text's typing, a template
-            // export's bookkeeping) — deferring it would hand it to the next, unrelated command,
+            // again to fold its edit into the entry below (Edit Text's typing, a graphics
+            // preset export's bookkeeping) — deferring it would hand it to the next, unrelated command,
             // whose undo would then take it back too.
             if !self.kdm.as_ref().is_some_and(FilmSession::group_open) && self.trim_play.active() {
                 return;
@@ -781,14 +781,14 @@ pub mod front {
     use crate::Result;
 
     /// A parameter value as the editor's `effect.setParam` reads it: a choice by its option's
-    /// word, anything else as its template's kind; an error names the words.
-    pub fn param_of(template: &ParamValue, def: Option<&ParamDef>, value: &Value, command: &str) -> Result<ParamValue> {
-        crate::commands::json_to_param_of(template, def, value, command)
+    /// word, anything else as `like`'s kind; an error names the words.
+    pub fn param_of(like: &ParamValue, def: Option<&ParamDef>, value: &Value, command: &str) -> Result<ParamValue> {
+        crate::commands::json_to_param_of(like, def, value, command)
     }
 
     /// A title layer's property as the editor's `graphics.set` reads it.
-    pub fn layer_param_of(template: &ParamValue, id: &str, value: &Value) -> Option<ParamValue> {
-        crate::graphics::to_param(template, id, value)
+    pub fn layer_param_of(like: &ParamValue, id: &str, value: &Value) -> Option<ParamValue> {
+        crate::graphics::to_param(like, id, value)
     }
 
     /// The canvas item a new title of a `width` × `height` sequence at `rate` draws on, found or

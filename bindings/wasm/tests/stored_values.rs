@@ -376,13 +376,13 @@ fn a_clip_a_transition_a_parameter_a_marker_and_a_lut_are_written_as_the_file_ho
 
 /// [`everything_project`] with every other value the file stores: every generator, a media file
 /// read with every stream detail and interpreted, an item's metadata and split marks, a
-/// transcript, a graphic's source layers with style runs, a pin and a template, a search bin, a
+/// transcript, a graphic's source layers with style runs, a pin and a graphics preset, a search bin, a
 /// sequence's marks, work area, split marks and merged sources, the master strip's automation and
 /// sends, a track's output, a caption track's WebVTT blocks and a caption's speaker, cue and
 /// settings, and a clip's Audio Mixing, field options, frame interpolation, channels, graphic and
 /// links.
 fn every_stored_value() -> (Project, ClipId) {
-    use kition_film_engine::project::gtemplate::{ControlKind, TemplateControl, TemplateLink};
+    use kition_film_engine::project::graphic_preset::{ControlKind, GraphicControl, PresetLink};
     use kition_film_engine::project::{
         AudioChannelMap, AudioChannels, AudioMixing, AudioType, AutomationMode, BinId, CharStyle, FieldOptions, FieldProcessing, FindOp, FindQuery,
         FindRow, GraphicMeta, InputMap, Interpretation, LayerExtra, MediaClip, MergedClip, MixerStrip, Param, Pin, PinTarget, Roll, RollMode,
@@ -480,10 +480,10 @@ fn every_stored_value() -> (Project, ClipId) {
         outro: Tick::ZERO,
         design_in: Tick::ZERO,
         design_duration: Tick(508_032_000_000),
-        template: Some(TemplateLink {
+        graphic_preset: Some(PresetLink {
             id: "lower-third".into(),
             name: "Lower third".into(),
-            controls: vec![TemplateControl {
+            controls: vec![GraphicControl {
                 id: "size".into(),
                 name: "Size".into(),
                 kind: ControlKind::Slider,

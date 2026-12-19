@@ -263,7 +263,7 @@ features:
     dimension: [data-safety, function]
     priority: P1
     status: partial
-    commands: [file.newProject, file.openDemoProject, file.open, file.close, file.closeProject, file.closeAllProjects, file.closeAllOtherProjects, file.save, file.saveAs, file.saveCopy, file.saveAsTemplate, file.saveAll, file.revert, file.projectSettings.general, file.projectSettings.scratchDisks]
+    commands: [file.newProject, file.openDemoProject, file.open, file.close, file.closeProject, file.closeAllProjects, file.closeAllOtherProjects, file.save, file.saveAs, file.saveCopy, file.saveAll, file.revert, file.projectSettings.general, file.projectSettings.scratchDisks]
     paths: [crates/engine/engine/src/project_tools.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/lib.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -284,7 +284,7 @@ features:
     dimension: [function]
     priority: P1
     status: partial
-    commands: [sequence.new, sequence.newFromClip, bin.add, bin.addFromSelection, bin.addSearch, item.newOfflineFile, item.newAdjustmentLayer, item.newBarsAndTone, item.newBlackVideo, item.newColorMatte, item.newCountingLeader, item.newTransparentVideo, file.newProjectFromTemplate]
+    commands: [sequence.new, sequence.newFromClip, bin.add, bin.addFromSelection, bin.addSearch, item.newOfflineFile, item.newAdjustmentLayer, item.newBarsAndTone, item.newBlackVideo, item.newColorMatte, item.newCountingLeader, item.newTransparentVideo]
     paths: [crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -300,12 +300,12 @@ features:
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: film.export.media
-    title: "Export media and graphics templates; the export queue and background jobs"
+    title: "Export media; the export queue and background jobs"
     dimension: [conversion, function]
     priority: P1
     status: partial
-    commands: [file.export, job.list, job.cancel, file.exportGraphicsTemplate, export.formats, export.resolve, export.queue.add, export.queue.list, export.queue.start, export.queue.stop, export.queue.cancel, export.queue.retry, export.queue.remove, export.queue.move, export.queue.clear]
-    paths: [crates/engine/engine/src/export_tools.rs, bindings/wasm/src/files.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/graphic_templates.rs]
+    commands: [file.export, job.list, job.cancel, export.formats, export.resolve, export.queue.add, export.queue.list, export.queue.start, export.queue.stop, export.queue.cancel, export.queue.retry, export.queue.remove, export.queue.move, export.queue.clear]
+    paths: [crates/engine/engine/src/export_tools.rs, bindings/wasm/src/files.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/graphic_presets.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -314,7 +314,7 @@ features:
     dimension: [function]
     priority: P1
     status: partial
-    commands: [file.importDemoFootage, file.replaceFonts, file.importFromMediaBrowser, file.import, file.importImageSequence, file.mediaPropertiesFile, file.mediaProperties, file.projectManager, file.exportFrame, file.templates]
+    commands: [file.importDemoFootage, file.replaceFonts, file.importFromMediaBrowser, file.import, file.importImageSequence, file.mediaPropertiesFile, file.mediaProperties, file.projectManager, file.exportFrame]
     paths: [crates/engine/engine/src/project_tools.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/keyboard.rs, bindings/headless/src/main.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
@@ -443,13 +443,13 @@ features:
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
-  - id: film.graphics.template
-    title: "Motion graphics templates"
+  - id: film.graphics.preset
+    title: "Graphics presets"
     dimension: [function]
     priority: P1
     status: partial
-    commands: [graphics.template.list, graphics.template.apply, graphics.template.export, graphics.template.install, graphics.template.remove, graphics.template.set, graphics.template.controls, graphics.template.thumbnail]
-    paths: [crates/engine/engine/src/graphic_templates.rs, bindings/wasm/src/files.rs]
+    commands: [graphics.preset.list, graphics.preset.apply, graphics.preset.export, graphics.preset.install, graphics.preset.delete, graphics.preset.set, graphics.preset.controls, graphics.preset.thumbnail]
+    paths: [crates/engine/engine/src/graphic_presets.rs, bindings/wasm/src/files.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -459,7 +459,7 @@ features:
     priority: P1
     status: partial
     commands: [graphics.newShape, graphics.setTextType, graphics.selectLayer, graphics.deleteLayer, graphics.arrangeLayer, graphics.align, graphics.distribute, font.list, graphics.newVerticalText, graphics.newRectangle, graphics.newEllipse, graphics.newPolygon, graphics.newFromFile, graphics.alignFrame.left, graphics.alignFrame.hcenter, graphics.alignFrame.right, graphics.alignFrame.top, graphics.alignFrame.vcenter, graphics.alignFrame.bottom, graphics.alignGroup.left, graphics.alignGroup.hcenter, graphics.alignGroup.right, graphics.alignGroup.top, graphics.alignGroup.vcenter, graphics.alignGroup.bottom, graphics.alignSelection.left, graphics.alignSelection.hcenter, graphics.alignSelection.right, graphics.alignSelection.top, graphics.alignSelection.vcenter, graphics.alignSelection.bottom, graphics.distributeVertically, graphics.distributeSpaceVertically, graphics.distributeHorizontally, graphics.distributeSpaceHorizontally, graphics.bringToFront, graphics.bringForward, graphics.sendBackward, graphics.sendToBack, graphics.selectNextGraphic, graphics.selectPreviousGraphic, graphics.selectNextLayer, graphics.selectPreviousLayer, graphics.resetAllParameters, graphics.resetDuration, graphics.setRoll, graphics.setResponsiveTime, graphics.pin, graphics.setCharStyle, graphics.upgradeCaption, graphics.upgradeToSourceGraphic, graphics.fonts.used, graphics.fontSizeUp, graphics.fontSizeDown, graphics.fontSizeUp5, graphics.fontSizeDown5, graphics.leadingUp, graphics.leadingDown, graphics.leadingUp5, graphics.leadingDown5, graphics.alignTextLeft, graphics.alignTextCenter, graphics.alignTextRight, graphics.nudgeLeft, graphics.nudgeRight, graphics.nudgeUp, graphics.nudgeDown, graphics.nudgeLeft5, graphics.nudgeRight5, graphics.nudgeUp5, graphics.nudgeDown5]
-    paths: [crates/engine/engine/src/graphics.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/graphic_templates.rs, bindings/wasm/src/panels.rs]
+    paths: [crates/engine/engine/src/graphics.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/graphic_presets.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     cases: [regressions/issue-2, regressions/issue-3]

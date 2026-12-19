@@ -1152,7 +1152,7 @@ fn every_command_declares_the_editor_state_its_code_reads() {
     // - multicam.rs:502-649 -> settings_for:477-489 derives settings from source
     //   items and project selection, not the active sequence.
     // - graphics.rs:671-674,703-718 -> newShape:907-959 -> place_video_clip:
-    //   125 consumes time; graphic_templates.rs:1019-1045 has a local add
+    //   125 consumes time; graphic_presets.rs:1019-1045 has a local add
     //   closure and reads only project data. masks::add is a different function.
     // - shortcuts.rs:798-817 undoes ShortcutMap history, not Session history.
     // - relink.rs:134-164,401-548 works on source items/paths, not editor time.

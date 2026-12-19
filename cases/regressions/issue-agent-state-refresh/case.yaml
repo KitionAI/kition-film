@@ -9,7 +9,7 @@ intent: >-
 layer: gate
 source:
   kind: probe
-  from: kition-film web/tests/flow.mjs (project.columns.set, guide templates across pages, Update Metadata, Info after project.select)
+  from: kition-film web/tests/flow.mjs (project.columns.set, guide presets across pages, Update Metadata, Info after project.select)
   license: Apache-2.0
 input: []
 steps:
