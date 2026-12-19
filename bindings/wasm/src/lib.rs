@@ -998,6 +998,33 @@ impl KitDocument for FilmDocument {
         self.session.file_bytes().map_err(|error| error.to_string())
     }
 
+    /// A `.kfilm` as a new document (`KitTemplates 1.0` TI1): its KDM state copied under a new id
+    /// with no history, through the container functions the headless executable's
+    /// `file.identity` and `file.fork` use, so a page forks as headless does.
+    fn fork_file(bytes: &[u8], _format: &str) -> Result<Vec<u8>, String> {
+        kition_kit::session::fork_embedded(
+            bytes,
+            <kdm_model::FilmModel as kition_kit::session::KitModel>::schema(),
+            kdm_model::file::embedded_kdm_state,
+            kdm_model::file::replace_kdm_state,
+        )
+    }
+
+    /// A project made from a template (`KitTemplates 1.0` TI5): a `.kfilm` keeps its comment
+    /// threads in its KDM state, so they are left out unless the caller keeps them. The file has
+    /// no template format, no times, no revision and no properties: everything else stays.
+    fn instantiate_format(
+        bytes: &[u8],
+        format: &str,
+        params: &kition_kit::template::InstantiateFormatParams,
+    ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
+        let bytes = match params.comments {
+            kition_kit::template::TemplateComments::Keep => bytes.to_vec(),
+            kition_kit::template::TemplateComments::Drop => kdm_model::file::without_comments(bytes).map_err(|error| error.to_string())?,
+        };
+        Ok(kition_kit::template::InstantiatedFormat::unchanged(&bytes, format))
+    }
+
     fn mark_saved(&mut self) {
         self.session.saved_revision = self.session.revision;
         if self.session.path.is_none() {

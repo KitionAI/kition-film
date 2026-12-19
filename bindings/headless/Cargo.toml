@@ -29,3 +29,5 @@ kition-film-project = { workspace = true }
 kition-kit-host = { workspace = true }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tempfile = "3"
+# A sample template with an attachment object (tests/templates.rs).
+kition-package = { workspace = true }

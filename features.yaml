@@ -149,9 +149,17 @@ features:
     dimension: [platform, data-safety]
     priority: P1
     status: has
-    paths: [bindings/headless/src/main.rs, crates/kdm/kdm-model/src/file.rs, crates/formats/format/src/container.rs, kit.json]
+    paths: [bindings/headless/src/main.rs, bindings/headless/src/files.rs, crates/kdm/kdm-model/src/file.rs, crates/formats/format/src/container.rs, kit.json]
     cases: [film.platform.document-identity/no-kdm-state, film.platform.document-identity/fork]
     since: "2026-11-20"
+  - id: film.platform.templates
+    title: "A host makes a new project from a template (template.instantiate, KitTemplates 1.0): a .kfilm template becomes a new document with no history and without the template author's comment threads unless the caller keeps them; a template package brings the LUT text the project refers to; the page's forkFile and instantiateFormat run the same code as headless"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [kit.json, bindings/headless/src/files.rs, bindings/headless/tests/templates.rs, bindings/wasm/src/lib.rs, crates/kdm/kdm-model/src/file.rs]
+    cases: [film.platform.templates/conformance]
+    since: "2026-12-19"
   - id: film.assets
     title: "The text of a LUT is a reference to the host's assets (kition-asset:<sha256>): changes carry no bytes, the editor keeps the bytes in the host's store and hands the engine those it lacks"
     dimension: [collab, data-safety]
