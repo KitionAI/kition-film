@@ -2,8 +2,9 @@
 //! conformance check (`kition_headless::template_ready`) against the backend the executable serves:
 //! a `.kfilm` embeds its KDM state, so a project made from a template is a new document (TI1)
 //! with none of the template author's comment threads unless the caller keeps them (TI5), and a
-//! template package carries the LUT text the project refers to (TI3). The page's fork
-//! (`FilmDocument::fork_file`, the engine's static `forkFile`) runs the same code as headless.
+//! template package carries the LUT text the project refers to (TI3). The page's steps
+//! (`FilmDocument::fork_file` and `instantiate_format`, the engine's static `forkFile` and
+//! `instantiateFormat`) are checked on the same samples (`check_with_page`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -12,11 +13,9 @@ use std::sync::Arc;
 
 use kition_film_kit::FilmDocument;
 use kition_film_project::ProjectLut;
-use kition_headless::template_ready::{self, Template, TemplateProbe};
+use kition_headless::template_ready::{self, Object, Page, Template, TemplateProbe};
 use kition_headless::{FileIdentity, Headless, KitInfo};
 use kition_kit::KitDocument;
-use kition_kit::template::{InstantiateFormatParams, TemplateComments};
-use kition_package::Object;
 use serde_json::{Value, json};
 
 #[path = "../src/files.rs"]
@@ -68,7 +67,7 @@ fn graded() -> (Vec<u8>, String) {
     let bytes = kdm_model::file::encode_project(&project).unwrap();
     let hash = kition_kit::kdm::asset::sha256_hex(LUT.as_bytes());
     let mut referred = BTreeSet::new();
-    kition_package::scan_document(&bytes, &mut referred);
+    template_ready::scan_document(&bytes, &mut referred);
     assert_eq!(referred, BTreeSet::from([hash.clone()]), "the project refers to the LUT by its hash");
     (bytes, hash)
 }
@@ -80,26 +79,7 @@ fn film_projects_instantiate_from_templates_by_the_rules() {
         Template::new("review.kfilm", reviewed()).comments(1),
         Template::new("graded.kfilm", graded).objects([(hash, Object { bytes: LUT.as_bytes().to_vec(), mime: "text/plain".into() })]),
     ];
-    if let Err(failures) = template_ready::check(MANIFEST, &templates, &FilmProbe, backend) {
+    if let Err(failures) = template_ready::check_with_page(MANIFEST, &templates, &FilmProbe, Page::of::<FilmDocument>(), backend) {
         panic!("{failures:#?}");
     }
-}
-
-#[test]
-fn the_page_forks_and_instantiates_as_headless_does() {
-    let template = reviewed();
-    let identity = FileIdentity::Embedded(Arc::new(FilmFiles));
-    let id = |file: &[u8]| identity.identity(file).unwrap().map(|id| id.to_string());
-    let forked = FilmDocument::fork_file(&template, "film").unwrap();
-    assert!(id(&forked).is_some() && id(&forked) != id(&template), "the page's fork is a new document");
-    assert_eq!(template_ready::kdm_comments(&FilmFiles, &forked).unwrap(), 1, "a fork keeps the comments; instantiating decides");
-
-    let params = |comments| InstantiateFormatParams { comments, now: "2026-12-19T09:30:00Z".into(), ..InstantiateFormatParams::default() };
-    let dropped = FilmDocument::instantiate_format(&forked, "film", &params(TemplateComments::Drop)).unwrap();
-    assert_eq!((dropped.format.as_str(), dropped.lossy.len()), ("film", 0));
-    assert_eq!(template_ready::kdm_comments(&FilmFiles, &dropped.bytes).unwrap(), 0);
-    assert_eq!(id(&dropped.bytes), id(&forked), "leaving the comments out keeps the document");
-    FilmDocument::open("New.kfilm", &dropped.bytes).unwrap();
-    let kept = FilmDocument::instantiate_format(&forked, "film", &params(TemplateComments::Keep)).unwrap();
-    assert_eq!(kept.bytes, forked, "with keep the project is the fork");
 }

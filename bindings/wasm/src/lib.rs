@@ -1018,11 +1018,14 @@ impl KitDocument for FilmDocument {
         format: &str,
         params: &kition_kit::template::InstantiateFormatParams,
     ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
-        let bytes = match params.comments {
-            kition_kit::template::TemplateComments::Keep => bytes.to_vec(),
-            kition_kit::template::TemplateComments::Drop => kdm_model::file::without_comments(bytes).map_err(|error| error.to_string())?,
-        };
-        Ok(kition_kit::template::InstantiatedFormat::unchanged(&bytes, format))
+        kition_kit::session::instantiate_embedded(
+            bytes,
+            format,
+            params,
+            <kdm_model::FilmModel as kition_kit::session::KitModel>::schema(),
+            kdm_model::file::embedded_kdm_state,
+            kdm_model::file::replace_kdm_state,
+        )
     }
 
     fn mark_saved(&mut self) {
