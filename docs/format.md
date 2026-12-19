@@ -207,6 +207,7 @@ tool id `clip:` + `clipId`.
 | `author` | string |  |  |
 | `body` | text | plain text |  |
 | `created` | string |  |  |
+| `mentions` | json | [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions) | optional, The people the comment's text mentions, each where its body says `@` and their name; left out: none. |
 | `name` | string |  | optional |
 
 ### `CommentThread`
@@ -1123,6 +1124,7 @@ The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
+- [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions)
 - [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 - [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)

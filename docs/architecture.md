@@ -778,7 +778,12 @@ binding runs `comment.list`, `comment.add`, `comment.reply`, `comment.edit`, `co
 `comment.move` and `comment.delete` beside the engine's command table
 (`crates/engine/engine/src/comments.rs`, `bindings/wasm/src/comments.rs`): each write is one
 transaction of its caller and one undo step that takes back only the thread; a comment is written as
-its caller and only its author edits it. A new thread takes no lease; a thread's commands hold
+its caller and only its author edits its text. Deleting and moving follow the one permission rule by
+the person's role (KitCommon CM-C12; the editor sets it, `setCommentRole`): one who may edit deletes
+and moves any comment or thread, one who may only comment only their own comments and a thread
+whose every comment is theirs, one who may only view changes nothing (`read-only`). `comment.add`,
+`comment.reply` and `comment.edit` keep the people the text mentions (`mentions`,
+`kdm.CommentMentions`, CM-C13), checked against the body; `comment.list` gives them back. A new thread takes no lease; a thread's commands hold
 `thread:<id>` with the comment permission (`kit.json` `collaboration`); they are the
 `commentCommands` a person who may only comment runs on a read-only project (`web/src/engine.ts`).
 

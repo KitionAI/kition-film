@@ -54,7 +54,7 @@ impl FilmDocument {
         })();
         match restored {
             Ok(session) => {
-                let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
+                let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new(), comment_role: Default::default() };
                 doc.settle();
                 Ok(doc)
             }
@@ -346,7 +346,7 @@ impl kition_kit::session::model::KdmStatePort for FilmDocument {
         session.state.active_sequence = first;
         session.state.open_sequences = first.into_iter().collect();
         session.path = Some(name.to_owned());
-        let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
+        let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new(), comment_role: Default::default() };
         doc.settle();
         Ok(doc)
     }

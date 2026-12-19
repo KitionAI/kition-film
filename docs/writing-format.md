@@ -194,22 +194,25 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `level` number, Its level in dB.
   - `sequence` string, required, The sequence.
   - `start` number, seconds, Where it starts.
-- `comment.list` (reads): Lists the comment threads: each with its anchor, whether it is resolved, its comments (id, author, name, body, created) in order, and where it shows now (`sequence`; `clips`, those of its clips still there, and `clip`, the first; `time` on the sequence, the earliest start of its clips), or `orphaned` when all its clips or its sequence are gone. Changes nothing.
+- `comment.list` (reads): Lists the comment threads: each with its anchor, whether it is resolved, its comments (id, author, name, body, created, mentions) in order, and where it shows now (`sequence`; `clips`, those of its clips still there, and `clip`, the first; `time` on the sequence, the earliest start of its clips), or `orphaned` when all its clips or its sequence are gone. Changes nothing.
   - `author` string, Only threads with a comment by this principal.
   - `resolved` boolean
   - `sequence` integer, Only threads on this sequence (its item id).
 - `comment.add` (writes): Opens a comment thread with its first comment, on clips or at a time of a sequence (`anchor`). Comments are not markers and change nothing of the edit; written as the caller.
   - `anchor` object, Where the thread is: on clips of one sequence `{ids: ["clip:<clip id>", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: "sequence:<item id>", point: {x: seconds on the sequence}}`. The KDM state's object ids work too.
   - `body` string, The comment's text.
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
   - `name` string, The writer's display name.
 - `comment.reply` (writes): Adds a comment to thread `id`, written as the caller.
   - `body` string, The comment's text.
   - `id` string, The thread's id.
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
   - `name` string, The writer's display name.
-- `comment.edit` (writes): Changes the text of one of the caller's own comments.
+- `comment.edit` (writes): Changes the text of one of the caller's own comments; its mentions become `mentions` (none when left out).
   - `body` string, The new text.
   - `comment` string, The comment's id.
   - `id` string, The thread's id.
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
 - `comment.resolve` (writes): Marks thread `id` resolved (or open again with `resolved: false`).
   - `id` string, The thread's id.
   - `resolved` boolean

@@ -15,6 +15,17 @@ pub fn is_comment(command: &str) -> bool {
     COMMANDS.contains(&command) || kition_kit::comments::NAVIGATION.contains(&command)
 }
 
+/// The schema of `mentions` (`kdm.CommentMentions`, KitCommon CM-C13), as the SDK's shared
+/// comment commands declare it.
+fn mentions_schema() -> Value {
+    json!({ "type": "array", "x-khp-type": "kdm.CommentMentions", "description": "The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)", "items": { "type": "object", "additionalProperties": false, "properties": {
+        "person": { "type": "string", "required": true },
+        "name": { "type": "string", "required": true },
+        "start": { "type": "integer", "required": true },
+        "length": { "type": "integer", "required": true },
+    } } })
+}
+
 /// The anchor's schema: on a clip, or at a time of a sequence.
 fn anchor_schema() -> Value {
     json!({
@@ -52,32 +63,32 @@ pub fn commands() -> Vec<KitCommand> {
             "List Comments",
             false,
             "{resolved?: bool, author?: str, sequence?: item id} → {threads}",
-            "Lists the comment threads: each with its anchor, whether it is resolved, its comments (id, author, name, body, created) in order, and where it shows now (`sequence`; `clips`, those of its clips still there, and `clip`, the first; `time` on the sequence, the earliest start of its clips), or `orphaned` when all its clips or its sequence are gone. Changes nothing.",
+            "Lists the comment threads: each with its anchor, whether it is resolved, its comments (id, author, name, body, created, mentions) in order, and where it shows now (`sequence`; `clips`, those of its clips still there, and `clip`, the first; `time` on the sequence, the earliest start of its clips), or `orphaned` when all its clips or its sequence are gone. Changes nothing.",
             json!({ "resolved": { "type": "boolean" }, "author": text("Only threads with a comment by this principal."), "sequence": { "type": "integer", "description": "Only threads on this sequence (its item id)." } }),
         ),
         command(
             "comment.add",
             "New Comment",
             true,
-            "{anchor, body: str, name?: str} → {thread, comment}",
+            "{anchor, body: str, name?: str, mentions?} → {thread, comment}",
             "Opens a comment thread with its first comment, on clips or at a time of a sequence (`anchor`). Comments are not markers and change nothing of the edit; written as the caller.",
-            json!({ "anchor": anchor_schema(), "body": text("The comment's text."), "name": text("The writer's display name."), "author": text("The page's own person's principal."), "created": text("When, ISO 8601 UTC; now by default.") }),
+            json!({ "anchor": anchor_schema(), "body": text("The comment's text."), "name": text("The writer's display name."), "author": text("The page's own person's principal."), "created": text("When, ISO 8601 UTC; now by default."), "mentions": mentions_schema() }),
         ),
         command(
             "comment.reply",
             "Reply",
             true,
-            "{id: thread, body: str, name?: str} → {thread, comment}",
+            "{id: thread, body: str, name?: str, mentions?} → {thread, comment}",
             "Adds a comment to thread `id`, written as the caller.",
-            json!({ "id": text("The thread's id."), "body": text("The comment's text."), "name": text("The writer's display name."), "author": text("The page's own person's principal."), "created": text("When, ISO 8601 UTC; now by default.") }),
+            json!({ "id": text("The thread's id."), "body": text("The comment's text."), "name": text("The writer's display name."), "author": text("The page's own person's principal."), "created": text("When, ISO 8601 UTC; now by default."), "mentions": mentions_schema() }),
         ),
         command(
             "comment.edit",
             "Edit Comment",
             true,
-            "{id: thread, comment: id, body: str}",
-            "Changes the text of one of the caller's own comments.",
-            json!({ "id": text("The thread's id."), "comment": text("The comment's id."), "body": text("The new text."), "author": text("The page's own person's principal.") }),
+            "{id: thread, comment: id, body: str, mentions?}",
+            "Changes the text of one of the caller's own comments; its mentions become `mentions` (none when left out).",
+            json!({ "id": text("The thread's id."), "comment": text("The comment's id."), "body": text("The new text."), "author": text("The page's own person's principal."), "mentions": mentions_schema() }),
         ),
         command(
             "comment.resolve",
@@ -92,16 +103,16 @@ pub fn commands() -> Vec<KitCommand> {
             "Move Comment",
             true,
             "{id: thread, anchor}",
-            "Puts thread `id` on other clips or at another time.",
-            json!({ "id": text("The thread's id."), "anchor": anchor_schema() }),
+            "Puts thread `id` on other clips or at another time. One who may only comment moves only a thread whose every comment is theirs.",
+            json!({ "id": text("The thread's id."), "anchor": anchor_schema(), "author": text("The page's own person's principal.") }),
         ),
         command(
             "comment.delete",
             "Delete Comment",
             true,
             "{id: thread, comment?: id}",
-            "Deletes thread `id`, or only one of the caller's comments in it (`comment`).",
-            json!({ "id": text("The thread's id."), "comment": text("One comment of the thread.") }),
+            "Deletes thread `id`, or only one comment of it (`comment`). One who may edit deletes any; one who may only comment deletes only their own comments, and a thread only when its every comment is theirs.",
+            json!({ "id": text("The thread's id."), "comment": text("One comment of the thread."), "author": text("The page's own person's principal.") }),
         ),
     ]
     .into_iter()
@@ -134,7 +145,12 @@ impl FilmDocument {
             return kition_kit::comments::navigate(command, params, &listed).map_err(|error| error.to_string());
         }
         let now = kition_film_engine::comments::now();
-        let caller = Caller { principal: &origin.principal, local: *origin == kition_film_engine::kdm_bridge::local_person(), now: &now };
+        let caller = Caller {
+            principal: &origin.principal,
+            local: *origin == kition_film_engine::kdm_bridge::local_person(),
+            now: &now,
+            role: self.comment_role,
+        };
         let value = self.session.comment(command, params, origin, &caller).map_err(crate::command_failure)?;
         if command != "comment.list" {
             self.settle();
@@ -168,7 +184,7 @@ impl FilmDocument {
         })();
         match restored {
             Ok(session) => {
-                let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
+                let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new(), comment_role: Default::default() };
                 doc.settle();
                 Ok(doc)
             }
