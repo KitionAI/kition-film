@@ -25,7 +25,7 @@
 //! `kdm.CommentMentions`, KitCommon CM-C13), checked against the body as the SDK checks them; an
 //! edit replaces them. `comment.list` gives them back.
 
-use kdm_model::kition_kit::comments::{Restoration, Role, mentions_problem};
+use kdm_model::kition_kit::comments::{COMMENT, Restoration, Role, THREAD, comment_id, mentions_problem, thread_id};
 use kdm_model::kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, CommentMention, NewComment};
 use kdm_model::kition_kit::kdm::{ObjectId, Origin, Tx};
 use kition_film_project::{ClipId, ItemId};
@@ -190,7 +190,7 @@ impl Session {
                 .comments
                 .iter()
                 .map(|comment| {
-                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body });
+                    let mut out = json!({ "id": comment_id(&comment.id), "author": comment.author, "body": comment.body });
                     if let Some(fields) = out.as_object_mut() {
                         if let Some(created) = &comment.created {
                             fields.insert("created".into(), json!(created));
@@ -205,7 +205,7 @@ impl Session {
                     out
                 })
                 .collect();
-            let mut out = json!({ "id": thread.id.as_str(), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
+            let mut out = json!({ "id": thread_id(&thread.id), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
             if let Some(fields) = out.as_object_mut() {
                 match place {
                     Some((item, clips, time)) => {
@@ -239,7 +239,9 @@ impl Session {
         let fail = |error: kdm_model::kition_kit::kdm::KdmError| kdm_model::kition_kit::session::KitError::new(error.to_string());
         kdm.write(&Origin::system("comments"), |tx| {
             for restored in restorations {
-                let id = ObjectId::from_string(&restored.id);
+                let Some(id) = restored.id.strip_prefix(COMMENT).map(ObjectId::from_string) else {
+                    return Err(kdm_model::kition_kit::session::KitError::new(format!("{:?} is not a comment's id (comment:<id>)", restored.id)));
+                };
                 if tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_TYPE) {
                     return Err(kdm_model::kition_kit::session::KitError::new(format!("{:?} is not a comment", restored.id)));
                 }
@@ -364,7 +366,7 @@ fn write(tx: &mut Tx<'_>, command: &str, params: &Value, anchor: Option<&Comment
             if let Some(mentions) = mentions {
                 store_mentions(tx, command, &first, &mentions)?;
             }
-            Ok(json!({ "thread": thread.as_str(), "comment": first.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&first) }))
         }
         "comment.reply" => {
             let thread = thread(tx, command, params)?;
@@ -374,7 +376,7 @@ fn write(tx: &mut Tx<'_>, command: &str, params: &Value, anchor: Option<&Comment
             if let Some(mentions) = mentions {
                 store_mentions(tx, command, &id, &mentions)?;
             }
-            Ok(json!({ "thread": thread.as_str(), "comment": id.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&id) }))
         }
         "comment.edit" => {
             let thread = thread(tx, command, params)?;
@@ -391,7 +393,7 @@ fn write(tx: &mut Tx<'_>, command: &str, params: &Value, anchor: Option<&Comment
             tx.text_insert(&comment, "body", 0, &body).map_err(kdm)?;
             // The new text's mentions replace the old ones: none when left out.
             store_mentions(tx, command, &comment, &mentions.unwrap_or_default())?;
-            Ok(json!({ "thread": thread.as_str(), "comment": comment.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&comment) }))
         }
         "comment.resolve" => {
             let thread = thread(tx, command, params)?;
@@ -401,7 +403,7 @@ fn write(tx: &mut Tx<'_>, command: &str, params: &Value, anchor: Option<&Comment
                 Some(_) => return Err(invalid(command, "`resolved` must be true or false")),
             };
             comment::set_resolved(tx, &thread, resolved).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "resolved": resolved }))
+            Ok(json!({ "thread": thread_id(&thread), "resolved": resolved }))
         }
         "comment.move" => {
             let thread = thread(tx, command, params)?;
@@ -409,7 +411,7 @@ fn write(tx: &mut Tx<'_>, command: &str, params: &Value, anchor: Option<&Comment
             own_thread(tx, command, &thread, caller, &who, "moves")?;
             let anchor = anchor.ok_or_else(|| invalid(command, "`anchor` is required"))?;
             tx.set(&thread, "anchor", serde_json::to_value(anchor).map_err(|error| invalid(command, error.to_string()))?).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread) }))
         }
         "comment.delete" => {
             let thread = thread(tx, command, params)?;
@@ -427,27 +429,36 @@ fn write(tx: &mut Tx<'_>, command: &str, params: &Value, anchor: Option<&Comment
                     comment::delete_thread(tx, &thread).map_err(kdm)?;
                 }
             }
-            Ok(json!({ "thread": thread.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread) }))
         }
         other => Err(EngineError::UnknownCommand(other.to_owned())),
     }
 }
 
-/// The thread `id` names: a `CommentThread` of the project.
+/// The thread `id` names (`thread:<id>`, as `comment.list` gives it): a `CommentThread` of the
+/// project.
 fn thread(tx: &Tx<'_>, command: &str, params: &Value) -> Result<ObjectId> {
-    let id = ObjectId::from_string(opt_str(command, params, "id")?.ok_or_else(|| invalid(command, "`id` must be a comment thread's id"))?);
+    let named = opt_str(command, params, "id")?.ok_or_else(|| invalid(command, "`id` must be a comment thread's id (thread:<id>)"))?;
+    let id = ObjectId::from_string(
+        named
+            .strip_prefix(THREAD)
+            .ok_or_else(|| invalid(command, format!("`id` {named:?} is no thread's id: a thread's id is thread:<id>, as comment.list gives it")))?,
+    );
     if !tx.exists(&id) || tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_THREAD_TYPE) {
-        return Err(EngineError::Other(format!("not-found: no comment thread {}", id.as_str())));
+        return Err(EngineError::Other(format!("not-found: no comment thread {named}")));
     }
     Ok(id)
 }
 
 /// The comment `comment` names, one of `thread`'s.
 fn own_comment(tx: &Tx<'_>, command: &str, thread: &ObjectId, params: &Value) -> Result<ObjectId> {
-    let id = ObjectId::from_string(opt_str(command, params, "comment")?.ok_or_else(|| invalid(command, "`comment` must be a comment's id"))?);
+    let named = opt_str(command, params, "comment")?.ok_or_else(|| invalid(command, "`comment` must be a comment's id (comment:<id>)"))?;
+    let id = ObjectId::from_string(named.strip_prefix(COMMENT).ok_or_else(|| {
+        invalid(command, format!("`comment` {named:?} is no comment's id: a comment's id is comment:<id>, as comment.list gives it"))
+    })?);
     let listed = tx.list_items(thread, "comments").map_err(|error| invalid(command, error.to_string()))?;
     if !tx.exists(&id) || !listed.contains(&id) {
-        return Err(EngineError::Other(format!("not-found: no comment {} in thread {}", id.as_str(), thread.as_str())));
+        return Err(EngineError::Other(format!("not-found: no comment {named} in thread {}", thread_id(thread))));
     }
     Ok(id)
 }

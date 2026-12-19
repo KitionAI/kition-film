@@ -268,7 +268,8 @@ impl FilmDocument {
         // with the comment permission), never the project's content.
         if crate::comments::is_comment(command) {
             let on_thread = !matches!(command, "comment.list" | "comment.add") && !kition_kit::comments::NAVIGATION.contains(&command);
-            return Ok(params.get("id").and_then(Value::as_str).filter(|_| on_thread).map(|id| vec![format!("thread:{id}")]).unwrap_or_default());
+            // A thread's id is its lease's scope (`thread:<id>`, as comment.list gives it).
+            return Ok(params.get("id").and_then(Value::as_str).filter(|_| on_thread).map(|id| vec![id.to_owned()]).unwrap_or_default());
         }
         let text_only = match command {
             "graphics.setText" | "caption.setText" => true,
