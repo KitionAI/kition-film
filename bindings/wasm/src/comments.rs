@@ -142,3 +142,37 @@ impl FilmDocument {
         Ok(value)
     }
 }
+
+impl FilmDocument {
+    /// [`FilmDocument::open_with_replica`] told whether the file is unchanged since the replica
+    /// was stored (the frame's `fileUnchanged`, the fifth argument of `openWithReplica`). A
+    /// `.kfilm` holds its comments: when the file is not unchanged its comment threads replace
+    /// the replica's (the file, changed elsewhere, wins), as `open_with_replica` does; when it is,
+    /// the replica's comments stay, a commenter's among them (they live in the replica alone: a
+    /// read-only document's file is never written).
+    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
+        use kition_kit::KitDocument;
+        if !file_unchanged || bytes.is_empty() {
+            return Self::open_with_replica(name, bytes, snapshot, blobs);
+        }
+        let services = std::sync::Arc::new(crate::KitServices::default());
+        let restored = (|| -> Result<kition_film_engine::Session, String> {
+            if !blobs.is_empty() {
+                return Err("a project's changes carry no blobs (a LUT's text is the host's asset); the bundle must be empty".into());
+            }
+            let mut session = kition_film_engine::Session::for_host(services.clone());
+            session.open_with_replica_keeping(bytes, snapshot, true).map_err(|error| error.to_string())?;
+            // The new project is the active one, as after `open`, and is saved to `name`.
+            session.path = Some(name.to_owned());
+            Ok(session)
+        })();
+        match restored {
+            Ok(session) => {
+                let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
+                doc.settle();
+                Ok(doc)
+            }
+            Err(_) => Self::open(name, bytes),
+        }
+    }
+}
