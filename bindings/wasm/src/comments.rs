@@ -145,11 +145,13 @@ impl FilmDocument {
             return kition_kit::comments::navigate(command, params, &listed).map_err(|error| error.to_string());
         }
         let now = kition_film_engine::comments::now();
+        let local = *origin == kition_film_engine::kdm_bridge::local_person();
         let caller = Caller {
             principal: &origin.principal,
-            local: *origin == kition_film_engine::kdm_bridge::local_person(),
+            local,
             now: &now,
             role: self.comment_role,
+            name: if local { self.comment_name.as_deref() } else { None },
         };
         let value = self.session.comment(command, params, origin, &caller).map_err(crate::command_failure)?;
         if command != "comment.list" {
@@ -184,7 +186,14 @@ impl FilmDocument {
         })();
         match restored {
             Ok(session) => {
-                let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new(), comment_role: Default::default() };
+                let mut doc = Self {
+                    session,
+                    name: name.to_owned(),
+                    services,
+                    context_named: Vec::new(),
+                    comment_role: Default::default(),
+                    comment_name: None,
+                };
                 doc.settle();
                 Ok(doc)
             }
@@ -208,7 +217,7 @@ impl kition_kit::comments::OwnComments for FilmDocument {
     }
 }
 
-/// The comment members (`reconcileComments`, `setCommentRole`), exported by
+/// The comment members (`reconcileComments`, `setCommentRole`, `setCommentName`), exported by
 /// `kition_kit::export_comment_members!` beside `export_kit_document!`.
 impl kition_kit::comments::CommentMembers for FilmDocument {
     /// Gives the comments the user ids the comments part the host stored holds (Kit UI protocol
@@ -222,5 +231,11 @@ impl kition_kit::comments::CommentMembers for FilmDocument {
     /// What the person the editor serves may do with comments (KitCommon CM-C12).
     fn set_comment_role(&mut self, role: kition_kit::comments::Role) {
         self.comment_role = role;
+    }
+
+    /// The display name of the person the editor serves: a comment whose author is only that name
+    /// is theirs (KitCommon CM-C12, `kition_kit::comments::is_own`).
+    fn set_comment_name(&mut self, name: &str) {
+        self.comment_name = (!name.trim().is_empty()).then(|| name.to_owned());
     }
 }

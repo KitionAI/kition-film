@@ -237,6 +237,9 @@ pub struct FilmDocument {
     /// What the person the editor serves may do with comments (KitCommon CM-C12), as the host's
     /// permission says (`setCommentRole`); `edit` until it is set.
     comment_role: kition_kit::comments::Role,
+    /// The display name of the person the editor serves (`setCommentName`, KitCommon CM-C12): a
+    /// comment whose author is only a name is theirs when it is this name.
+    comment_name: Option<String>,
 }
 
 impl FilmDocument {
@@ -647,7 +650,7 @@ impl KitDocument for FilmDocument {
         session.trim_play = self.session.trim_play.clone();
         session.previews.live.copy_controls_from(&self.session.previews.live);
         session.services = services.clone();
-        Ok(Self { session, name: self.name.clone(), services, context_named: Vec::new(), comment_role: Default::default() })
+        Ok(Self { session, name: self.name.clone(), services, context_named: Vec::new(), comment_role: Default::default(), comment_name: None })
     }
 
     fn carry_kdm_state_objects(&mut self, previous: &Self) -> Result<(), String> {
@@ -678,7 +681,8 @@ impl KitDocument for FilmDocument {
         services.write_file(name, bytes).map_err(|error| error.to_string())?;
         let mut session = Session::for_host(services.clone());
         session.execute("file.open", json!({ "path": name })).map_err(|error| error.to_string())?;
-        let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new(), comment_role: Default::default() };
+        let mut doc =
+            Self { session, name: name.to_owned(), services, context_named: Vec::new(), comment_role: Default::default(), comment_name: None };
         doc.settle();
         Ok(doc)
     }
@@ -691,7 +695,8 @@ impl KitDocument for FilmDocument {
         session.execute("file.newProject", json!({ "name": title })).map_err(|error| error.to_string())?;
         session.execute("sequence.new", json!({ "name": "Sequence 01", "width": width, "height": height })).map_err(|error| error.to_string())?;
         session.saved_revision = session.revision;
-        let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new(), comment_role: Default::default() };
+        let mut doc =
+            Self { session, name: name.to_owned(), services, context_named: Vec::new(), comment_role: Default::default(), comment_name: None };
         doc.threadless();
         Ok(doc)
     }
@@ -1892,7 +1897,14 @@ impl FilmDocument {
     /// files kept off the disk) for asking what an engine command would rest on in it.
     pub(crate) fn scratch_for_premises(session: &Session) -> FilmDocument {
         let services = Arc::new(KitServices { files_only: AtomicBool::new(true), ..Default::default() });
-        FilmDocument { session: session.scratch(), name: String::new(), services, context_named: Vec::new(), comment_role: Default::default() }
+        FilmDocument {
+            session: session.scratch(),
+            name: String::new(),
+            services,
+            context_named: Vec::new(),
+            comment_role: Default::default(),
+            comment_name: None,
+        }
     }
 
     /// What an editor's call depends on: [`KitDocument::under`] for the editor's and a script's
