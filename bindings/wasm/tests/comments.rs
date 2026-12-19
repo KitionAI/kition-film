@@ -238,3 +238,23 @@ fn a_changed_kfilm_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_st
         assert_eq!(bodies(&mut reopened), ["Saved elsewhere"], "the changed file's comments win");
     }
 }
+
+/// A step the editor runs for its person (an agent origin labelled `ai/run`) writes the person's
+/// display name, never `ai/run`; any other agent writes its own name (document-data-1218 R6).
+#[test]
+fn a_step_the_editor_runs_writes_the_persons_name_and_an_agent_its_own() {
+    use kition_kit::comments::CommentMembers;
+    let (mut doc, clips, _) = project();
+    doc.set_comment_name("Robin");
+    let anchor = json!({ "ids": [format!("clip:{}", clips[0])] });
+    let run_step = Origin::agent("person:local").with_label(kition_kit::comments::RUN_LABEL);
+    doc.execute_as("comment.add", json!({ "anchor": anchor, "body": "From the page" }), &run_step).unwrap();
+    let named = Origin::agent("person:local").with_label("claude-code-x3k9");
+    doc.execute_as("comment.add", json!({ "anchor": anchor, "body": "From the agent" }), &named).unwrap();
+    let names: Vec<(String, Value)> = threads(&mut doc)
+        .iter()
+        .map(|thread| (thread["comments"][0]["body"].as_str().unwrap().to_owned(), thread["comments"][0]["name"].clone()))
+        .collect();
+    assert!(names.contains(&("From the page".to_owned(), json!("Robin"))), "{names:?}");
+    assert!(names.contains(&("From the agent".to_owned(), json!("claude-code-x3k9"))), "{names:?}");
+}

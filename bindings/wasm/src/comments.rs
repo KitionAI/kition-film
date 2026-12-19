@@ -146,13 +146,11 @@ impl FilmDocument {
         }
         let now = kition_film_engine::comments::now();
         let local = *origin == kition_film_engine::kdm_bridge::local_person();
-        let caller = Caller {
-            principal: &origin.principal,
-            local,
-            now: &now,
-            role: self.comment_role,
-            name: if local { self.comment_name.as_deref() } else { None },
-        };
+        // The person's name goes on their comments and on those of a step the editor runs for them
+        // (an `ai/run` origin); any other agent keeps its own name (`Caller::serving`).
+        let served = self.comment_name.as_deref().filter(|_| local || origin.kind == kition_kit::kdm::OriginKind::Agent);
+        let name = kition_kit::comments::Caller::serving(origin, self.comment_role, served).name;
+        let caller = Caller { principal: &origin.principal, local, now: &now, role: self.comment_role, name: name.as_deref() };
         let value = self.session.comment(command, params, origin, &caller).map_err(crate::command_failure)?;
         if command != "comment.list" {
             self.settle();

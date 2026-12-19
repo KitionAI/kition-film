@@ -53,8 +53,10 @@ pub struct Caller<'a> {
     /// What the person the session serves may do with comments (KitCommon CM-C12): the host's
     /// permission, `setCommentRole`.
     pub role: Role,
-    /// The page's person's display name (the host's `document.comments.name`, `setCommentName`),
-    /// by which a comment whose author is only a name is theirs (CM-C12); an agent has none.
+    /// The caller's display name, written on a comment given no `name` and by which a comment whose
+    /// author is only a name is theirs (CM-C12): the page's person's (the host's
+    /// `document.comments.name`, `setCommentName`), also for a step the editor runs for them, or an
+    /// agent's own (`kition_kit::comments::Caller::serving`).
     pub name: Option<&'a str>,
 }
 
@@ -544,7 +546,7 @@ fn new_comment(command: &str, params: &Value, caller: &Caller<'_>) -> Result<New
     let name = match opt_str(command, params, "name")? {
         Some(name) if name.chars().count() > MAX_LABEL => return Err(invalid(command, format!("`name` is longer than {MAX_LABEL} characters"))),
         Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
-        _ => None,
+        _ => caller.name.map(str::to_owned),
     };
     let created = Some(opt_str(command, params, "created")?.unwrap_or(caller.now).to_owned());
     Ok(NewComment { author, name, body, created })
