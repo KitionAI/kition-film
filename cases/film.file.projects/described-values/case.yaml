@@ -6,7 +6,7 @@ layer: gate
 dimension: data-safety
 source:
   kind: synthetic
-  from: kition-plan plans/2026-12-05-office-shared-types.md step 9
+  from: bindings/wasm/tests/stored_values.rs
   license: owned
 input: []
 steps:
