@@ -66,15 +66,15 @@ pub fn on_frame(rate: FrameRate, tick: Tick) -> Tick {
     rate.snap_nearest(tick)
 }
 
-/// A frame rate as an agent reads and writes it: `kdm.FrameRate` `{num, den}`.
+/// A frame rate as an agent reads and writes it: `kdm.FrameRate` `{numerator, denominator}`.
 pub fn rate_json(rate: FrameRate) -> Value {
     match (u32::try_from(rate.num), u32::try_from(rate.den)) {
         (Ok(num), Ok(den)) => kition_kit::kdm::time::FrameRate { numerator: num, denominator: den }.to_value(),
-        _ => json!({ "num": rate.num, "den": rate.den }),
+        _ => json!({ "numerator": rate.num, "denominator": rate.den }),
     }
 }
 
-/// `value`, a frame rate `kdm.FrameRate` `{num, den}`, refused otherwise with the two common
+/// `value`, a frame rate `kdm.FrameRate` `{numerator, denominator}`, refused otherwise with the two common
 /// examples (the SDK's words).
 pub fn rate_of(value: &Value, member: &str) -> Result<FrameRate, String> {
     let rate = kition_kit::kdm::time::FrameRate::from_value(value).map_err(|why| format!("`{member}`: {why}"))?;
@@ -105,8 +105,8 @@ mod tests {
 
     #[test]
     fn a_frame_rate_is_num_and_den() {
-        assert_eq!(rate_of(&json!({"num": 30000, "den": 1001}), "frameRate").unwrap(), FrameRate::FPS_29_97);
+        assert_eq!(rate_of(&json!({"numerator": 30000, "denominator": 1001}), "frameRate").unwrap(), FrameRate::FPS_29_97);
         assert!(rate_of(&json!(29.97), "frameRate").unwrap_err().contains("30000"));
-        assert_eq!(rate_json(FrameRate::FPS_23_976), json!({"num": 24000, "den": 1001}));
+        assert_eq!(rate_json(FrameRate::FPS_23_976), json!({"numerator": 24000, "denominator": 1001}));
     }
 }

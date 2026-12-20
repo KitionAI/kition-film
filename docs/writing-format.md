@@ -56,7 +56,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 ### File > New
 
 - `sequence.new` (writes): Makes a sequence (3 video and 3 audio tracks) and answers its id, `{id: "sequence:<n>"}`. Unset members take 1920 x 1080, 24000/1001 fps and 48000 Hz.
-  - `frameRate` object, The frame rate, {num, den}: {"num": 25, "den": 1} is 25 fps, {"num": 30000, "den": 1001} is 29.97 fps.
+  - `frameRate` object, The frame rate, {numerator, denominator}: {"numerator": 25, "denominator": 1} is 25 fps, {"numerator": 30000, "denominator": 1001} is 29.97 fps.
   - `height` integer, Frame height in pixels.
   - `name` string, Its name.
   - `sampleRate` integer, Audio samples a second (48000).
@@ -76,7 +76,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 ### Sequence
 
 - `sequence.settings` (writes): Changes a sequence's name, frame size, frame rate or sample rate; what it leaves out stays.
-  - `frameRate` object, The frame rate, {num, den}: {"num": 25, "den": 1} is 25 fps, {"num": 30000, "den": 1001} is 29.97 fps.
+  - `frameRate` object, The frame rate, {numerator, denominator}: {"numerator": 25, "denominator": 1} is 25 fps, {"numerator": 30000, "denominator": 1001} is 29.97 fps.
   - `height` integer, Frame height in pixels.
   - `id` string, required, The sequence.
   - `name` string, Its name.

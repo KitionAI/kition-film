@@ -34,11 +34,12 @@ fn text(required: bool, description: &str) -> Value {
     json!({ "type": "string", "required": required, "description": description })
 }
 
-const FRAME_RATE: &str = "{num, den}: {\"num\": 25, \"den\": 1} is 25 fps, {\"num\": 30000, \"den\": 1001} is 29.97 fps";
+const FRAME_RATE: &str =
+    "{numerator, denominator}: {\"numerator\": 25, \"denominator\": 1} is 25 fps, {\"numerator\": 30000, \"denominator\": 1001} is 29.97 fps";
 const LABELS: &str = "violet, iris, caribbean, lavender, cerulean, forest, rose, mango, purple, blue, teal, magenta, tan, green, brown, yellow";
 
 fn frame_rate(required: bool) -> Value {
-    json!({ "type": "object", "required": required, "description": format!("The frame rate, {FRAME_RATE}."), "properties": { "num": { "type": "integer", "required": true }, "den": { "type": "integer", "required": true } } })
+    json!({ "type": "object", "required": required, "description": format!("The frame rate, {FRAME_RATE}."), "properties": { "numerator": { "type": "integer", "required": true }, "denominator": { "type": "integer", "required": true } } })
 }
 
 /// A title's layers as written and read, back to front: each `{kind, enabled?, <parameter>: value

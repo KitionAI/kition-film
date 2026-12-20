@@ -339,7 +339,7 @@ async fn each_listed_member_is_taken_and_the_old_spellings_are_refused() {
     w.step(
         "p.kfilm",
         "sequence.new",
-        json!({ "name": "Square", "width": 640, "height": 640, "frameRate": { "num": 30000, "den": 1001 }, "sampleRate": 48000 }),
+        json!({ "name": "Square", "width": 640, "height": 640, "frameRate": { "numerator": 30000, "denominator": 1001 }, "sampleRate": 48000 }),
     )
     .await;
     // A step's `at` and `on` are refused: the command names its objects and times.
@@ -443,7 +443,7 @@ async fn what_is_read_is_written_back_unchanged() {
 async fn times_past_74_minutes_read_and_write_exactly() {
     let w = Workspace::new("long");
     w.ok("film_create", json!({ "path": "p.kfilm" })).await;
-    let made = w.step("p.kfilm", "sequence.new", json!({ "name": "Long", "frameRate": { "num": 30000, "den": 1001 } })).await;
+    let made = w.step("p.kfilm", "sequence.new", json!({ "name": "Long", "frameRate": { "numerator": 30000, "denominator": 1001 } })).await;
     let read = w.read("p.kfilm").await;
     let long = read["sequences"].as_array().unwrap().iter().find(|s| s["id"] == made["id"]).unwrap().clone();
     let v1 = long["tracks"].as_array().unwrap().iter().find(|t| t["label"] == "V1").unwrap()["id"].clone();

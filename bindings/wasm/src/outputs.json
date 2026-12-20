@@ -3701,10 +3701,10 @@
      "frameRate": {
       "additionalProperties": true,
       "properties": {
-       "den": {
+       "denominator": {
         "type": "integer"
        },
-       "num": {
+       "numerator": {
         "type": "integer"
        }
       },

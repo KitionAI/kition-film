@@ -82,7 +82,7 @@ What the definitions do not say:
 | Value | Unit |
 | --- | --- |
 | A time or a duration: `Clip.start`, `duration`, `sourceIn`, a transition's, a marker's and a caption's, `Sequence.duration`, and every `Tick` inside a `json` value (a keyframe's `time`, `markIn`, `markOut`, `frameHold`, a media item's `duration`, a transcript word's times, a graphic's timing) | ticks, 254,016,000,000 per second (`kition_media_time::TICKS_PER_SECOND`), exact for every frame and sample rate. The registers are decimal strings (`"508032000000"`); a tick inside a `json` value is a whole number up to ±2^53 (about 9.85 hours) and its decimal string beyond |
-| A frame rate | a fraction `{"num": 24000, "den": 1001}` |
+| A frame rate | a fraction `{"numerator": 24000, "denominator": 1001}` |
 | A frame's, an item's or a video stream's size, a mask's vertices, feather and expansion, a point parameter, a graphic's font size, baseline shift and pin offsets | pixels of the frame (of the clip, for a mask) |
 | A caption's font size and outline | pixels of a 1080-line frame, scaled with the frame height |
 | A pixel aspect ratio | a fraction `{"numerator": 10, "denominator": 11}` |

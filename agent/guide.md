@@ -69,7 +69,7 @@ settings, markers, captions or duration) is named by the sequence, `sequence:<n>
 - `project`: `{name, safeAreas: {title: {horizontal, vertical}, action: {horizontal, vertical}}}`
   (the safe areas in percent; read only).
 - `items`: `{id: "item:<n>", name, kind, duration, video?, audio?}`: media and generators.
-- `sequences`: `{id, name, width, height, frameRate: {num, den}, sampleRate, duration, tracks,
+- `sequences`: `{id, name, width, height, frameRate: {numerator, denominator}, sampleRate, duration, tracks,
   captionTracks, markers}`. `tracks` are listed top first: video tracks from the highest, then audio
   tracks from A1. A track is `{id, label, kind, name, locked, enabled, clips, transitions}` (audio
   also `muted`, `solo`, `volume` dB, `pan` -1 to 1).
@@ -82,7 +82,7 @@ settings, markers, captions or duration) is named by the sequence, `sequence:<n>
 - A marker: `{id, start, duration, name, comment, color, kind}`; a caption track
   `{id, label, kind: "caption", name, captions: [{id, start, duration, text, speaker?}]}`.
 
-Every time is seconds on the sequence (0 at its first frame); a frame rate is `{num, den}`.
+Every time is seconds on the sequence (0 at its first frame); a frame rate is `{numerator, denominator}`.
 
 ## Commands
 

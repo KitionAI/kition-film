@@ -241,7 +241,7 @@ Units:
 | Value | Unit |
 | --- | --- |
 | A time or a duration (`Clip.start`, `duration`, `sourceIn`, a transition's, a marker's, a caption's, `Sequence.duration`, a keyframe's `time`, `markIn`, `markOut`, `frameHold`, a media item's `duration`, a transcript word's times) | ticks, 254 016 000 000 per second (`kition_media_time::TICKS_PER_SECOND`), exact for every frame and sample rate. The registers above are decimal strings (`"508540032000"`) and a tick inside a `json` value is a JSON integer up to ±2^53 and its decimal string beyond: 2^53 ticks is about 9.85 hours, past which a JSON number is not exact in every reader |
-| A frame rate | a rational `{"num":24000,"den":1001}` |
+| A frame rate | a rational `{"numerator":24000,"denominator":1001}` |
 | A frame or an item's size, a mask's vertices, feather and expansion, a motion position | pixels of the frame (or the clip, for a mask) |
 | A pixel aspect ratio | `[num, den]` |
 | A sample rate | hertz |
