@@ -34,6 +34,8 @@ test('F37 Copy and Paste Insert duplicate linked sound/picture, ripple once, and
   // Selecting only the pasted picture and clearing removes its sound, but not the original.
   await film.command('timeline.select', { clips: [clips(after)[1].clip] })
   await film.menu('edit.delete')
+  // The menu's command reaches the engine after the click returns: wait for the delete as for the paste.
+  await expect.poll(async () => clips(await film.sequence()).length).toBe(2)
   const cleared = await film.sequence()
   for (const kind of ['video', 'audio']) expect(clips(cleared, kind)).toEqual([clips(after, kind)[0], clips(after, kind)[2]])
   await film.undo()
