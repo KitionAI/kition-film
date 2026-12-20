@@ -18,7 +18,7 @@
 
 use kition_film_format::container::{self, Container, ContainerError, Meta};
 use kition_film_project::Project;
-use kition_kit::kdm::{ActorId, DocId, KDM_VERSION, KdmError, KdmState};
+use kition_kit::kdm::{ActorId, DocId, KDM_VERSION, KdmError, KdmState, ObjectId};
 use kition_kit::session::{BlobSink, BlobSource, KitError, KitModel, MemoryBlobs, Result, sha256_hex};
 
 use crate::{FilmModel, FilmSession};
@@ -222,26 +222,29 @@ pub fn encode(project: &Project) -> Vec<u8> {
         .unwrap_or_default()
 }
 
-/// `content` with each object id the KDM state minted (a UUID v7 of the clock) replaced by one
-/// counted from `hash` in the ids' own order, so [`encode`] writes the same bytes for the same
-/// project at any time. The ids keep their length and their order; fixed ids (`project`,
-/// `rootBin`) stay.
+/// `content` with each object id the KDM state minted (a UUID v7 of the clock, in the compact form
+/// of 22 base-62 digits or, before SDK 0.2.10, a hyphenated UUID) replaced by one counted from
+/// `hash` in the ids' own order, so [`encode`] writes the same bytes for the same project at any
+/// time. The ids keep their form, their length and their order; fixed ids (`project`, `rootBin`)
+/// stay.
 fn counted_object_ids(content: &[u8], hash: &str) -> Vec<u8> {
     let Ok(text) = std::str::from_utf8(content) else { return content.to_vec() };
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else { return content.to_vec() };
     let Some(objects) = value.get("objects").and_then(serde_json::Value::as_object) else { return content.to_vec() };
-    let mut minted: Vec<&String> = objects.keys().filter(|id| uuid_shaped(id)).collect();
+    let mut minted: Vec<&String> = objects.keys().filter(|id| ObjectId::is_minted_form(id)).collect();
     minted.sort();
     let mut text = text.to_owned();
     for (index, id) in minted.into_iter().enumerate() {
-        let counted = format!("{}-{}-7{}-8{}-{index:012x}", &hash[32..40], &hash[40..44], &hash[44..47], &hash[47..50]);
+        let uuid = format!("{}-{}-7{}-8{}-{index:012x}", &hash[32..40], &hash[40..44], &hash[44..47], &hash[47..50]);
+        let counted = if id.len() == uuid.len() {
+            uuid
+        } else {
+            let value = u128::from_str_radix(&uuid.replace('-', ""), 16).unwrap_or_default();
+            ObjectId::from_u128(value).as_str().to_owned()
+        };
         text = text.replace(&format!("\"{id}\""), &format!("\"{counted}\""));
     }
     text.into_bytes()
-}
-
-fn uuid_shaped(id: &str) -> bool {
-    id.len() == 36 && id.char_indices().all(|(at, c)| if matches!(at, 8 | 13 | 18 | 23) { c == '-' } else { c.is_ascii_hexdigit() })
 }
 
 /// The `docId` a `.kfilm` file's `meta.json` names, without loading its content.
