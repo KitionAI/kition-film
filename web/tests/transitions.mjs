@@ -65,7 +65,7 @@ try {
   assert.ok(await until(async () => (await v1()).items.length === 2), 'the Razor cut V1 in two')
   const [left, right] = (await v1()).items
   const rate = (await sequence()).settings.frameRate
-  const frameTicks = (254_016_000_000 * rate.den) / rate.num
+  const frameTicks = (254_016_000_000 * rate.denominator) / rate.numerator
   const only = async () => (await v1()).transitions[0] ?? null
 
   await kit.getByTestId('film-workspace-tab-effects').click()

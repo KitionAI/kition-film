@@ -148,7 +148,7 @@ at 29.97, and audio and video line up to the sample.
 | Type | Use |
 |---|---|
 | `Tick` | timeline and media positions and durations |
-| `FrameRate { num, den }` | `frame_duration()`, `tick_of(frame)`, `frame_at(tick)`, `snap(tick)` |
+| `FrameRate { num, den }` (stored as `{numerator, denominator}`) | `frame_duration()`, `tick_of(frame)`, `frame_at(tick)`, `snap(tick)` |
 | `TimeRange` | half-open `start + duration` |
 | Timecode | display only (SMPTE NDF/DF, frames, feet+frames, samples); `parse_timecode` and `format_time` |
 

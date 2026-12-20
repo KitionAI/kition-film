@@ -69,7 +69,7 @@ try {
     polling = false
     await poll
     const rate = (await inspected()).settings.frameRate
-    const stepTicks = (254_016_000_000 * rate.den) / rate.num
+    const stepTicks = (254_016_000_000 * rate.denominator) / rate.numerator
     const frameNow = async () => Math.round((await inspected()).playhead / stepTicks)
     assert.ok(await until(async () => (await frameNow()) === taps), `${label}: ${taps} taps of Right are ${taps} frames: frame ${await frameNow()}`)
   }
