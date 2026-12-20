@@ -180,9 +180,12 @@ impl From<BinEntryForm> for crate::BinEntry {
 pub mod aspect_ratio {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+    /// Film 0.2.4 and earlier stored `{"num": n, "den": d}`, which still reads.
     #[derive(Serialize, Deserialize)]
     struct AspectRatio {
+        #[serde(alias = "num")]
         numerator: u32,
+        #[serde(alias = "den")]
         denominator: u32,
     }
 
@@ -212,7 +215,52 @@ pub mod aspect_ratio {
     }
 }
 
-/// A margin `(horizontal, vertical)` as stored: `{"horizontal": 0.1, "vertical": 0.1}`.
+/// A frame rate as stored: `kdm.FrameRate`, `{"numerator": 30000, "denominator": 1001}`. Film 0.2.5
+/// and earlier stored `{"num": 30000, "den": 1001}`, which still reads.
+pub mod frame_rate {
+    use kition_media_time::FrameRate;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    #[derive(Deserialize)]
+    struct Stored {
+        #[serde(alias = "num")]
+        numerator: i64,
+        #[serde(alias = "den")]
+        denominator: i64,
+    }
+
+    impl From<Stored> for FrameRate {
+        fn from(Stored { numerator, denominator }: Stored) -> Self {
+            FrameRate { num: numerator, den: denominator }
+        }
+    }
+
+    pub fn serialize<S: Serializer>(value: &FrameRate, s: S) -> Result<S::Ok, S::Error> {
+        value.serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<FrameRate, D::Error> {
+        Ok(Stored::deserialize(d)?.into())
+    }
+
+    /// The same for an optional value (left out when it is `None`).
+    pub mod optional {
+        use kition_media_time::FrameRate;
+        use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+        pub fn serialize<S: Serializer>(value: &Option<FrameRate>, s: S) -> Result<S::Ok, S::Error> {
+            value.serialize(s)
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<FrameRate>, D::Error> {
+            Ok(Option::<super::Stored>::deserialize(d)?.map(FrameRate::from))
+        }
+    }
+}
+
+/// A margin `(horizontal, vertical)` as stored: `{"horizontal": 0.1, "vertical": 0.1}`, each a ratio
+/// of the frame from 0 to 0.5. Film 0.2.4 and earlier stored percent (`{"horizontal": 10,
+/// "vertical": 10}`): a margin with a member above 0.5, which no ratio is, reads as percent.
 pub mod margin {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -228,7 +276,8 @@ pub mod margin {
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<(f64, f64), D::Error> {
         let Margin { horizontal, vertical } = Margin::deserialize(d)?;
-        Ok((horizontal, vertical))
+        let scale = if horizontal > 0.5 || vertical > 0.5 { 100.0 } else { 1.0 };
+        Ok((horizontal / scale, vertical / scale))
     }
 }
 
@@ -286,13 +335,19 @@ pub mod media_info {
         let mut value = Value::deserialize(d)?;
         if let Some(par) = par_mut(&mut value) {
             let pair = match par {
-                Value::Object(members) => match (members.get("numerator"), members.get("denominator"), members.len()) {
-                    (Some(numerator), Some(denominator), 2) => json!([numerator, denominator]),
-                    _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"numerator\": n, \"denominator\": d}")),
-                },
+                Value::Object(members) => {
+                    match (members.get("numerator").or(members.get("num")), members.get("denominator").or(members.get("den")), members.len()) {
+                        (Some(numerator), Some(denominator), 2) => json!([numerator, denominator]),
+                        _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"numerator\": n, \"denominator\": d}")),
+                    }
+                }
                 _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"numerator\": n, \"denominator\": d}")),
             };
             *par = pair;
+        }
+        if let Some(rate) = value.get_mut("video").and_then(|video| video.get_mut("frameRate")) {
+            let read = super::frame_rate::deserialize(rate.take()).map_err(serde::de::Error::custom)?;
+            *rate = serde_json::to_value(read).map_err(serde::de::Error::custom)?;
         }
         serde_json::from_value(value).map_err(serde::de::Error::custom)
     }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Files saved by Film 0.2.5 and earlier open again: a frame rate and a pixel aspect ratio stored as
+  `{num, den}`, an item's `created` (now `importOrder`), safe areas stored in percent (a margin
+  above 0.5 reads as percent) and a graphic's `template` (now `graphicPreset`) read; a file writes
+  the current names. Test: `previous_release` with a file Kition Desktop saved.
+
 ## 0.2.6
 
 - Reusable graphics are graphics presets in every name: the commands `graphics.preset.*`
