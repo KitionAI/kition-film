@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.6
+
 - Reusable graphics are graphics presets in every name: the commands `graphics.preset.*`
   (`graphics.preset.delete` deletes a user preset), the parameter and readout member `preset`, the
   stored `GraphicMeta.graphicPreset` with the type `GraphicControl` (format version still 1, no
