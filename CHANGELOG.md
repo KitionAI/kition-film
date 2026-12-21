@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.7
+
 - Files saved by Film 0.2.5 and earlier open again: a frame rate and a pixel aspect ratio stored as
   `{num, den}`, an item's `created` (now `importOrder`), safe areas stored in percent (a margin
   above 0.5 reads as percent) and a graphic's `template` (now `graphicPreset`) read; a file writes

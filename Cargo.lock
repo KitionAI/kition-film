@@ -1443,7 +1443,7 @@ dependencies = [
 
 [[package]]
 name = "kdm-model"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-film-format",
  "kition-film-project",
@@ -1480,7 +1480,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "image",
  "kdm-model",
@@ -1499,7 +1499,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-captions"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-film-project",
  "kition-film-text",
@@ -1512,11 +1512,11 @@ dependencies = [
 
 [[package]]
 name = "kition-film-cfb"
-version = "0.2.6"
+version = "0.2.7"
 
 [[package]]
 name = "kition-film-codecs"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "image",
  "kition-media-codecs",
@@ -1525,7 +1525,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-edit"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-film-geom",
  "kition-film-project",
@@ -1538,7 +1538,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-engine"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "image",
  "kdm-model",
@@ -1570,7 +1570,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-export"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "image",
  "kition-film-geom",
@@ -1600,7 +1600,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-format"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-container",
  "kition-film-project",
@@ -1613,7 +1613,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-geom"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "proptest",
  "serde",
@@ -1621,7 +1621,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-interchange"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-film-cfb",
  "kition-film-geom",
@@ -1638,7 +1638,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-kit"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "image",
  "kdm-model",
@@ -1658,7 +1658,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-project"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-film-geom",
  "kition-media-color",
@@ -1672,7 +1672,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-render"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "image",
  "kition-film-captions",
@@ -1692,7 +1692,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-scopes"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-media-color",
  "serde",
@@ -1701,7 +1701,7 @@ dependencies = [
 
 [[package]]
 name = "kition-film-speech"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "candle-core",
  "candle-nn",
@@ -1720,14 +1720,14 @@ dependencies = [
 
 [[package]]
 name = "kition-film-testkit"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "png 0.18.1",
 ]
 
 [[package]]
 name = "kition-film-text"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "harfrust",
  "skrifa",
@@ -4102,7 +4102,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "kition-film-testkit",
  "serde_json",
