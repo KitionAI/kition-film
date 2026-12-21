@@ -6,7 +6,7 @@
 //! a document becomes a project fragment with the ids the reader counted (from 1, as
 //! [`Project::new`] counts them).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use kition_film_geom::Vec2;
 use kition_film_project::effect::{self, ParamDef, ParamKind, find_effect_by_name, option_word};
@@ -307,6 +307,127 @@ fn fixed(ti: &TrackItem, effect: &str, param: &str) -> Option<Property> {
     ti.effect(effect).and_then(|e| e.param(param)).map(|p| property_out(pd, p))
 }
 
+/// The parameters of each fixed effect that are the clip's typed members (read from the effect's
+/// first instance on the clip).
+const FIXED: [(&str, &[&str]); 6] = [
+    ("motion", &["position", "scale", "scaleWidth", "uniformScale", "rotation", "origin", "antiFlicker"]),
+    ("opacity", &["opacity", "blend"]),
+    ("timeRemap", &["speed"]),
+    ("volume", &["level"]),
+    ("channelVolume", &["left", "right"]),
+    ("panner", &["balance"]),
+];
+
+/// Whether a property survives `property_in(property_out(..))` exactly: it holds no value the
+/// timeline cannot carry (a mask path).
+fn carried(pd: Option<&ParamDef>, p: &FilmParam) -> bool {
+    let out = property_out(pd, p);
+    out.value != Value::Other && out.keyframes.iter().all(|k| k.value != Value::Other)
+}
+
+/// Whether a fixed effect's parameter is carried exactly by the clip's typed member.
+fn fixed_carried(effect: &str, param: &str, p: &FilmParam) -> bool {
+    match (effect, param) {
+        ("opacity", "blend") => p.keyframes.is_empty() && matches!(p.value, ParamValue::Choice(i) if (i as usize) < BlendMode::ALL.len()),
+        ("motion", "uniformScale") => p.keyframes.is_empty() && matches!(p.value, ParamValue::Bool(_)),
+        _ => carried(find_effect(effect).and_then(|d| d.param(param)), p),
+    }
+}
+
+/// A clip's or a transition's film effects as stored in the timeline's extension, without the
+/// parameters the timeline carries typed: the first instance's fixed-effect members (the clip's
+/// typed properties) and the parameters of the other effects' descriptions.
+fn effects_residue(effects: &[EffectInstance]) -> Json {
+    let mut seen = HashSet::new();
+    let out: Vec<Json> = effects
+        .iter()
+        .map(|e| {
+            let mut j = to_json(e);
+            let fixed = FIXED.iter().find(|(id, _)| *id == e.effect).filter(|_| e.def().is_some_and(|d| d.intrinsic));
+            let strip: Vec<&str> = match fixed {
+                Some((id, members)) if seen.insert(*id) => {
+                    members.iter().copied().filter(|m| e.params.get(*m).is_some_and(|p| fixed_carried(id, m, p))).collect()
+                }
+                Some(_) => Vec::new(),
+                None if e.def().is_some_and(|d| d.intrinsic) => Vec::new(),
+                None => {
+                    let def = e.def();
+                    e.params.iter().filter(|(id, p)| carried(def.and_then(|d| d.param(id)), p)).map(|(id, _)| id.as_str()).collect()
+                }
+            };
+            if let Some(params) = j.get_mut("params").and_then(Json::as_object_mut) {
+                for id in strip {
+                    params.remove(id);
+                }
+            }
+            j
+        })
+        .collect();
+    Json::Array(out)
+}
+
+/// The value of a fixed effect's member that the clip carries typed.
+fn fixed_member(c: &Clip, effect: &str, param: &str) -> Option<FilmParam> {
+    let t = &c.transform;
+    let prop = match (effect, param) {
+        ("opacity", "blend") => {
+            return Some(FilmParam::new(ParamValue::Choice(BlendMode::ALL.iter().position(|b| *b == c.blend).unwrap_or(0) as u32)));
+        }
+        ("motion", "uniformScale") => return Some(FilmParam::new(ParamValue::Bool(t.uniform_scale))),
+        ("motion", "position") => &t.position,
+        ("motion", "scale") => &t.scale,
+        ("motion", "scaleWidth") => &t.scale_width,
+        ("motion", "rotation") => &t.rotation,
+        ("motion", "origin") => &t.origin,
+        ("motion", "antiFlicker") => &t.anti_flicker,
+        ("opacity", "opacity") => &c.opacity,
+        ("timeRemap", "speed") => &c.time_remap,
+        ("volume", "level") => &c.volume,
+        ("channelVolume", "left") => &c.channel_volume[0],
+        ("channelVolume", "right") => &c.channel_volume[1],
+        ("panner", "balance") => &c.pan,
+        _ => return None,
+    };
+    property_in(find_effect(effect).and_then(|d| d.param(param)), prop)
+}
+
+/// Fill the parameters `effects_residue` left out back in: from the clip's typed members (`clip`)
+/// and from the effects' descriptions, in order.
+fn restore_effects(effects: &mut [EffectInstance], clip: Option<&Clip>, described: &[Effect]) {
+    let mut seen = HashSet::new();
+    let mut described = described.iter();
+    for e in effects {
+        let intrinsic = e.def().is_some_and(|d| d.intrinsic);
+        match FIXED.iter().find(|(id, _)| *id == e.effect).filter(|_| intrinsic) {
+            Some((id, members)) => {
+                let Some(c) = clip.filter(|_| seen.insert(*id)) else { continue };
+                for m in *members {
+                    if !e.params.contains_key(*m)
+                        && let Some(v) = fixed_member(c, id, m)
+                    {
+                        e.params.insert(m.to_string(), v);
+                    }
+                }
+            }
+            None if intrinsic => {}
+            None => {
+                let Some(d) = described.next() else { continue };
+                let def = e.def();
+                for p in &d.params {
+                    if !e.params.contains_key(&p.id)
+                        && let Some(v) = property_in(def.and_then(|x| x.param(&p.id)), &p.value)
+                    {
+                        e.params.insert(p.id.clone(), v);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The members of film's sequence settings that the timeline's sequence carries typed.
+const TYPED_SETTINGS: [&str; 6] = ["width", "height", "frameRate", "par", "sampleRate", "dropFrame"];
+
 fn label_out(l: FilmLabel) -> Label {
     Label::from_name(l.name()).unwrap_or(Label::Iris)
 }
@@ -473,6 +594,12 @@ fn bin_out(b: &FilmBin, p: &Project) -> Bin {
 
 fn sequence_out(p: &Project, s: &FilmSequence) -> Sequence {
     let st = &s.settings;
+    let mut own = to_json(st);
+    if let Some(o) = own.as_object_mut() {
+        for k in TYPED_SETTINGS {
+            o.remove(k);
+        }
+    }
     Sequence {
         width: st.width,
         height: st.height,
@@ -486,7 +613,7 @@ fn sequence_out(p: &Project, s: &FilmSequence) -> Sequence {
         markers: s.markers.iter().map(marker_out).collect(),
         extent: Some(s.duration()),
         ext: Some(json!({
-            "settings": to_json(&s.settings),
+            "settings": own,
             "master_volume_db": s.master_volume,
             "master_effects": to_json(&s.master_effects),
         })),
@@ -522,7 +649,7 @@ fn transition_out(x: &FilmTransition) -> Transition {
         to: x.to.map(|c| c.0),
         align: align_out(x.align),
         reverse: x.reverse,
-        ext: Some(json!({"effect": to_json(&x.effect)})),
+        ext: Some(json!({"effect": effects_residue(std::slice::from_ref(&x.effect)).as_array().and_then(|a| a.first()).cloned()})),
     }
 }
 
@@ -571,7 +698,7 @@ fn clip_out(p: &Project, c: &TrackItem) -> Clip {
     out.markers = c.markers.iter().map(marker_out).collect();
     out.source_channels = c.source_channels.clone();
     out.scale_to_frame = c.scale_to_frame;
-    out.ext = Some(json!({"effects": to_json(&c.effects)}));
+    out.ext = Some(json!({"effects": effects_residue(&c.effects)}));
     out
 }
 
@@ -691,12 +818,20 @@ pub(crate) fn settings_for(rate: FrameRate, width: u32, height: u32, drop_frame:
 }
 
 fn sequence_in(s: Sequence) -> FilmSequence {
-    let settings = ext_get(&s.ext, "settings").and_then(|v| serde_json::from_value::<SequenceSettings>(v.clone()).ok()).unwrap_or_else(|| {
-        let mut st = settings_for(s.frame_rate, s.width, s.height, s.drop_frame);
-        st.sample_rate = s.sample_rate;
-        st.par = s.par;
-        st
-    });
+    let mut typed = settings_for(s.frame_rate, s.width, s.height, s.drop_frame);
+    typed.sample_rate = s.sample_rate;
+    typed.par = s.par;
+    // Film's own settings (preset, preview codec, colour pipeline…) over the typed ones.
+    let settings = match ext_get(&s.ext, "settings").and_then(Json::as_object) {
+        Some(own) => {
+            let mut all = to_json(&typed);
+            if let Some(o) = all.as_object_mut() {
+                o.extend(own.iter().map(|(k, v)| (k.clone(), v.clone())));
+            }
+            serde_json::from_value::<SequenceSettings>(all).unwrap_or(typed)
+        }
+        None => typed,
+    };
     FilmSequence {
         video_tracks: s.video_tracks.into_iter().map(track_in).collect(),
         audio_tracks: s.audio_tracks.into_iter().map(track_in).collect(),
@@ -742,7 +877,10 @@ fn transition_in(x: &Transition) -> FilmTransition {
         id: TransitionId(x.id),
         effect: ext_get(&x.ext, "effect")
             .and_then(|e| effects_from(Some(&json!([e]))))
-            .and_then(|mut v| v.pop())
+            .and_then(|mut v| {
+                restore_effects(&mut v, None, std::slice::from_ref(&x.effect));
+                v.pop()
+            })
             .unwrap_or_else(|| instance(&x.effect)),
         start: x.start,
         duration: x.duration,
@@ -814,7 +952,8 @@ fn clip_in(c: &Clip, kind: TrackKind) -> TrackItem {
         set_fixed(&mut effects, "panner", "balance", &c.pan);
     }
     effects.extend(c.effects.iter().map(instance));
-    if let Some(e) = effects_from(ext_get(&c.ext, "effects")) {
+    if let Some(mut e) = effects_from(ext_get(&c.ext, "effects")) {
+        restore_effects(&mut e, Some(c), &c.effects);
         effects = e;
     }
     TrackItem {

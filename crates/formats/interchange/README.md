@@ -14,9 +14,12 @@ I/O; media references are strings and audio essence is supplied by the engine.
   timeline read from a document becomes a project fragment with the ids the reader counted from 1.
   Subclips play their media. The fixed effects (Motion, Opacity, Time Remapping, Volume, Channel
   Volume, Panner) are the timeline's typed clip properties; other effects are described from their
-  definitions. What only film has (sequence settings, master volume and effects, track mixer
-  state, every effect instance with its masks) travels as the timeline's extension values, which
-  OTIO keeps under the `kition-film` metadata key.
+  definitions. What only film has travels as the timeline's extension values, which OTIO keeps
+  under `ext` in the `kition-film` metadata key: the sequence settings the timeline does not type
+  (preset, preview codec, colour pipeline…), master volume and effects, track mixer state, and
+  every effect instance with its masks, without the parameters the timeline already carries (the
+  fixed effects' members are the clip's typed properties, the other effects' parameters are in
+  their descriptions); an import puts those back from the timeline.
 - **Film's catalogue and producer** for the readers and writers: effects and transitions a document
   names are looked up among film's definitions; documents name Kition Film, the `kition-film` key and
   this crate's version.

@@ -211,9 +211,10 @@ reads (one value, one JSON form). The engine's Rust types carry it in their serd
 `kition_film_project::stored` holds the values whose JSON differs from their Rust shape. The
 interchange formats (EDL, FCP 7 XML, FCPXML, AAF, OMF, OTIO's own members) are written from the
 Kition SDK's timeline, which film's interchange crate maps from the Rust values, so their output
-does not follow from this JSON; what OTIO's `kition-film` metadata member holds beyond the
-timeline's typed members (sequence settings, master volume and effects, track and clip effects,
-transition effects) is this JSON.
+does not follow from this JSON; what OTIO's `kition-film` metadata member holds under `ext`,
+beyond the timeline's typed members (the sequence settings the timeline does not type, master
+volume and effects, track effects, clip and transition effects without the parameters the timeline
+types), is this JSON.
 
 - **Form.** Member names are lower camelCase (`frameRate`, `markIn`, `gain`, `sourceChannels`);
   words are lower camelCase (`"chapter"`, `"webLink"`, `"lavender"`, `"frameSampling"`; the
