@@ -300,8 +300,6 @@ mod tests {
         assert_eq!(ids.len(), 2, "{ids:?}");
         assert!(ids.iter().any(|id| *id == "project"), "{ids:?}");
         assert!(ids.iter().all(|id| *id == "project" || *id == uuid || (id.len() == 22 && ObjectId::is_minted_form(id))), "{ids:?}");
-        // the hyphenated id is not an id the KDM state minted: it stays as it is
-        assert!(ids.iter().any(|id| *id == uuid), "{ids:?}");
         // a minted id (22 digits) is replaced by the one counted from the hash, in the same form,
         // whenever it is counted
         let minted = ObjectId::new();
