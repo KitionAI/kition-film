@@ -206,8 +206,7 @@ pub(crate) fn color_clip(s: &mut Session, p: &Value, cmd: &str) -> Result<(ClipI
     Ok((clip, idx))
 }
 
-/// Set a Color effect parameter (inserting it when the instance lacks it, as an object-model write
-/// may leave it out).
+/// Set a Color effect parameter (inserting it when an older project's instance lacks it).
 pub(crate) fn set_color_param(s: &mut Session, clip: ClipId, idx: usize, param: &str, v: ParamValue, label: &str) -> Result<()> {
     let param = param.to_string();
     s.edit_sequence(label, |q, _, _| {

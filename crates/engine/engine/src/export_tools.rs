@@ -112,18 +112,8 @@ fn file_bytes(presets: &[ExportPreset], favorites: &[String]) -> Vec<u8> {
     serde_json::to_vec_pretty(&f).unwrap_or_default()
 }
 
-/// The first member of a full settings object that a stored preset's `settings` lacks: a preset
-/// file holds every setting, as [`file_bytes`] writes it.
-fn missing_setting(settings: &Value) -> Option<String> {
-    let full = serde_json::to_value(ExportSettings::default()).ok()?;
-    let (Value::Object(full), Some(held)) = (&full, settings.as_object()) else { return None };
-    full.keys().find(|key| !held.contains_key(*key)).cloned()
-}
-
 fn parse_file(bytes: &[u8]) -> std::result::Result<PresetFile, String> {
-    let raw: Value = serde_json::from_slice(bytes).map_err(|e| format!("not an export preset file: {e}"))?;
-    let stored = raw.get("presets").and_then(Value::as_array).cloned().unwrap_or_default();
-    let f: PresetFile = serde_json::from_value(raw).map_err(|e| format!("not an export preset file: {e}"))?;
+    let f: PresetFile = serde_json::from_slice(bytes).map_err(|e| format!("not an export preset file: {e}"))?;
     if f.format != FILE_FORMAT {
         return Err(format!("not an export preset file (format `{}`)", f.format));
     }
@@ -132,11 +122,6 @@ fn parse_file(bytes: &[u8]) -> std::result::Result<PresetFile, String> {
     }
     if let Some(p) = f.presets.iter().find(|p| p.name.trim().is_empty()) {
         return Err(format!("a preset has no name ({:?})", p.category));
-    }
-    for (preset, stored) in f.presets.iter().zip(&stored) {
-        if let Some(key) = stored.get("settings").and_then(missing_setting) {
-            return Err(format!("export preset `{}` has no setting `{key}`", preset.name));
-        }
     }
     Ok(f)
 }
