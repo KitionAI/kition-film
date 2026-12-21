@@ -466,7 +466,7 @@ fn index_items(project: &Project) -> HashMap<kition_film_project::ItemId, &Proje
 
 /// Diffs one item's own fields: `name`, `kind`, and `props`. Compares `item_kind_and_props`'s
 /// *output* rather than the whole `ProjectItem`, for two reasons: a sequence item's `props` holds
-/// only its common fields (name/label/metadata/created/split), not its tracks — comparing the
+/// only its common fields (name/label/metadata/importOrder/split), not its tracks — comparing the
 /// whole item would call every track/clip edit a change to the *item* too; and comparing the raw
 /// struct would also miss real no-ops (an effect's "auto" point is `f64::NAN`, which is never
 /// equal to itself under `==`, but always serializes to the same `null`).

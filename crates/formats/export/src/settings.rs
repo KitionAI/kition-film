@@ -158,7 +158,9 @@ pub enum AudioCodec {
 #[serde(rename_all = "camelCase")]
 pub struct AudioSettings {
     pub codec: AudioCodec,
-    /// Output sample rate (None = the sequence's).
+    /// Output sample rate (None = the sequence's). Written as `null` when unset, so a stored
+    /// section without it is refused like one without any other member.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub sample_rate: Option<u32>,
     /// 1 (mono), 2 (stereo) or 6 (5.1: L, R, C, LFE, Ls, Rs).
     pub channels: u32,

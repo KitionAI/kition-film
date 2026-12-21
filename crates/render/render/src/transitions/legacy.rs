@@ -1,5 +1,5 @@
-//! The original (pre-26) transition implementations, kept bit-for-bit for the Legacy folder and
-//! for the dissolves whose output the expected images pin (Cross Dissolve, Dip to
+//! The original (pre-26) transition implementations, kept bit-for-bit for the Legacy and Obsolete
+//! folders and for the dissolves whose output the expected images pin (Cross Dissolve, Dip to
 //! Black/White, Film/Additive Dissolve, Wipe).
 
 use kition_film_geom::Affine;
@@ -68,12 +68,19 @@ pub(super) fn apply(e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Option<
             | "wipe"
             | "clockWipeLegacy"
             | "radialWipeLegacy"
+            | "venetianBlinds"
+            | "checkerWipe"
+            | "gradientWipe"
             | "centerSplit"
             | "splitLegacy"
+            | "bandSlide"
             | "pushLegacy"
             | "whipLegacy"
             | "slideLegacy"
             | "crossZoomLegacy"
+            | "flipOver"
+            | "cubeSpin"
+            | "pageTurn"
     );
     if !known {
         return None;
@@ -126,6 +133,19 @@ fn legacy(id: &str, e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Image {
             let ang = ang.rem_euclid(1.0);
             1.0 - step(p, ang)
         }),
+        "venetianBlinds" => masked(a, b, |_, v| 1.0 - step(p, (v * 10.0).fract())),
+        "checkerWipe" => masked(a, b, |u, v| {
+            let cxv = (u * 8.0).floor() as i32 + (v * 8.0).floor() as i32;
+            let off = if cxv % 2 == 0 { 0.0 } else { 0.5 };
+            1.0 - step((p * 2.0 - off).clamp(0.0, 1.0), (u * 8.0).fract())
+        }),
+        "gradientWipe" => {
+            let soft = e.f64_at("softness", kition_media_time::Tick::ZERO) as f32 / 100.0 + 0.02;
+            masked(a, b, move |u, v| {
+                let g = (u * 0.7 + v * 0.3).clamp(0.0, 1.0);
+                ((p * (1.0 + soft) - g) / soft).clamp(0.0, 1.0)
+            })
+        }
         "centerSplit" => {
             let mut out = b.clone();
             let off_x = w * 0.5 * pd;
@@ -144,6 +164,17 @@ fn legacy(id: &str, e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Image {
             let right = masked(a, &Image::new(a.w, a.h), |u, _| if u >= 0.5 { 0.0 } else { 1.0 });
             over(&mut out, &shifted(&left, -w * 0.5 * pd, 0.0));
             over(&mut out, &shifted(&right, w * 0.5 * pd, 0.0));
+            out
+        }
+        "bandSlide" => {
+            let mut out = a.clone();
+            let bands = 6;
+            let bb = masked(&Image::new(a.w, a.h), b, |_, _| 1.0);
+            for i in 0..bands {
+                let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
+                let band = masked(&Image::new(a.w, a.h), &bb, move |_, v| if (v * bands as f32).floor() as i32 == i { 1.0 } else { 0.0 });
+                over(&mut out, &shifted(&band, sign * w * (1.0 - pd), 0.0));
+            }
             out
         }
         "push" | "whip" => {
@@ -184,6 +215,40 @@ fn legacy(id: &str, e: &EffectInstance, a: &Image, b: &Image, p: f32) -> Image {
             if blur > 0.3 {
                 crate::effects::gaussian(&mut out, blur, blur, true);
             }
+            out
+        }
+        "flipOver" | "cubeSpin" => {
+            // Horizontal squeeze approximating a 3D rotation (A shrinks, then B grows).
+            let (src, k) = if pd < 0.5 { (a, 1.0 - pd * 2.0) } else { (b, (pd - 0.5) * 2.0) };
+            let k = k.max(0.001);
+            let cxp = if id == "cubeSpin" { if pd < 0.5 { 0.0 } else { w } } else { w / 2.0 };
+            let m = Affine::translate(cxp, 0.0).then_apply(&Affine::scale(k, 1.0)).then_apply(&Affine::translate(-cxp, 0.0));
+            if id == "cubeSpin" {
+                let ma = Affine::scale(1.0 - pd, 1.0);
+                let mb = Affine::translate(w * (1.0 - pd), 0.0).then_apply(&Affine::scale(pd.max(0.001), 1.0));
+                let mut out = a.transformed(a.w, a.h, &ma);
+                over(&mut out, &b.transformed(a.w, a.h, &mb));
+                return out;
+            }
+            src.transformed(a.w, a.h, &m)
+        }
+        "pageTurn" => {
+            // Diagonal fold line sweeping from the bottom-right corner, with a shaded curl band.
+            let mut out = masked(a, b, |u, v| step(1.0 - p * 1.1, 1.0 - (u + v) * 0.5 + 0.0) * 0.0 + if (u + v) * 0.5 > 1.0 - p { 1.0 } else { 0.0 });
+            let w_ = a.w;
+            out.px.par_chunks_mut(w_ * 4).enumerate().for_each(|(y, row)| {
+                for x in 0..w_ {
+                    let u = x as f32 / a.w as f32;
+                    let v = y as f32 / a.h as f32;
+                    let d = (u + v) * 0.5 - (1.0 - p);
+                    if d < 0.0 && d > -0.06 {
+                        let shade = 0.75 + 0.25 * (-d / 0.06);
+                        for c in 0..3 {
+                            row[x * 4 + c] *= shade;
+                        }
+                    }
+                }
+            });
             out
         }
         _ => masked(a, b, |_, _| p),

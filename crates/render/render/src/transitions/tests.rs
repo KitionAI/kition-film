@@ -233,6 +233,22 @@ fn push_moves_frames_by_the_eased_distance() {
     }
 }
 
+/// Every video transition the catalogue holds (what `effect.list` lists and
+/// `sequence.applyVideoTransition` accepts) has its own renderer: none falls through to the
+/// linear blend, so a stored transition never renders as something else. The Obsolete folder's
+/// transitions are named because they are not shown in the Effects panel.
+#[test]
+fn every_listed_transition_has_a_renderer() {
+    let (a, b) = (frame_a(), frame_b());
+    let listed: Vec<&str> = transitions().map(|d| d.id).collect();
+    for id in ["bandSlide", "checkerWipe", "cubeSpin", "flipOver", "gradientWipe", "pageTurn", "venetianBlinds"] {
+        assert!(listed.contains(&id), "{id} is a listed transition");
+    }
+    for d in transitions() {
+        assert!(rendered(&d.instance(), &a, &b, 0.4, 1.0).is_some(), "{} has no renderer", d.id);
+    }
+}
+
 #[test]
 fn modern_and_legacy_ids_are_distinct_renders() {
     let (a, b) = (frame_a(), frame_b());

@@ -121,6 +121,11 @@ fn read(bytes: &[u8]) -> Result<(Container, MemoryBlobs, KdmState)> {
 /// changes. Answers `not-a-film: …`, `damaged: …` (a project in the earlier JSON layout too) or
 /// `newer-version: …` for files it does not open. Never writes, never repairs.
 pub fn open_file(bytes: &[u8]) -> Result<OpenedFile> {
+    opened(bytes).map(|(_, file)| file)
+}
+
+/// [`open_file`], with the content the file holds.
+fn opened(bytes: &[u8]) -> Result<(Vec<u8>, OpenedFile)> {
     let (parts, blobs, kdm_state) = read(bytes)?;
     let packed = !blobs.0.is_empty();
     let schema_version = kdm_state.schema().schema_version;
@@ -130,7 +135,7 @@ pub fn open_file(bytes: &[u8]) -> Result<OpenedFile> {
     let project = kition_film_format::validate(read.clone()).map_err(container_error)?;
     let repaired = project != read;
     let base = FileBase { doc_id: parts.meta.doc_id, extra: parts.extra, packed };
-    Ok(OpenedFile { session, project, base, schema_version, repaired })
+    Ok((parts.content, OpenedFile { session, project, base, schema_version, repaired }))
 }
 
 /// The project a `.kfilm` file holds, for a caller that keeps no KDM state of it ([`open_file`]).
@@ -246,15 +251,15 @@ pub fn doc_id_of(bytes: &[u8]) -> Option<String> {
     container::read(bytes).ok().map(|parts| parts.meta.doc_id).filter(|id| !id.is_empty())
 }
 
-/// The KDM state a `.kfilm` file embeds (`file.identity`, KitModel M7a): its content, or `None` for
-/// an empty file (one made for the kit before it saved a project there). Answers as
-/// [`open_file`] for other bytes; never writes.
+/// The KDM state a `.kfilm` file embeds (`file.identity` and `file.fork`, KitModel M7a): its
+/// content, or `None` for an empty file (one made for the kit before it saved a project there).
+/// The file is read as [`open_file`] reads it, so a file that does not open (a stored form the
+/// reader refuses too) is answered with the same error and is not forked; never writes.
 pub fn embedded_kdm_state(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
     if bytes.is_empty() {
         return Ok(None);
     }
-    let (parts, _, _) = read(bytes)?;
-    Ok(Some(parts.content))
+    opened(bytes).map(|(content, _)| Some(content))
 }
 
 /// `bytes` (a `.kfilm` file) holding the document `snapshot` instead of its own (`file.fork`,
@@ -295,5 +300,21 @@ mod tests {
         assert_eq!(ids.len(), 2, "{ids:?}");
         assert!(ids.iter().any(|id| *id == "project"), "{ids:?}");
         assert!(ids.iter().all(|id| *id == "project" || *id == uuid || (id.len() == 22 && ObjectId::is_minted_form(id))), "{ids:?}");
+        // the hyphenated id is not an id the KDM state minted: it stays as it is
+        assert!(ids.iter().any(|id| *id == uuid), "{ids:?}");
+        // a minted id (22 digits) is replaced by the one counted from the hash, in the same form,
+        // whenever it is counted
+        let minted = ObjectId::new();
+        let content = format!(r#"{{"objects":{{"{}":{{}},"project":{{}}}}}}"#, minted.as_str());
+        let once = counted_object_ids(content.as_bytes(), &hash);
+        assert_eq!(once, counted_object_ids(content.as_bytes(), &hash));
+        let counted: serde_json::Value = serde_json::from_slice(&once).unwrap();
+        let ids: Vec<&String> = counted["objects"].as_object().unwrap().keys().collect();
+        assert_eq!(ids.len(), 2, "{ids:?}");
+        let id = ids.into_iter().find(|id| *id != "project").unwrap();
+        assert_ne!(id, minted.as_str());
+        assert!(id.len() == 22 && ObjectId::is_minted_form(id), "{id}");
+        let want = u128::from_str_radix(&format!("{}{}7{}8{}{:012x}", &hash[32..40], &hash[40..44], &hash[44..47], &hash[47..50], 0), 16).unwrap();
+        assert_eq!(id, ObjectId::from_u128(want).as_str());
     }
 }

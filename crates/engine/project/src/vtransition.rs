@@ -19,6 +19,9 @@ pub const VIDEO_TRANSITION_FOLDERS: &[&str] =
 
 /// Category of the legacy transitions (`Legacy > Video Transitions`).
 pub const LEGACY_VIDEO_TRANSITIONS: &[&str] = &["Legacy", "Video Transitions"];
+/// Category of the Obsolete transitions: current transitions that `effect.list` lists and
+/// `sequence.applyVideoTransition` applies, but that the Effects panel does not show.
+pub const OBSOLETE_VIDEO_TRANSITIONS: &[&str] = &["Obsolete", "Video Transitions"];
 
 const ANIMATION: &[&str] = &["Video Transitions", "Animation"];
 const DISSOLVE: &[&str] = &["Video Transitions", "Dissolve"];
@@ -426,6 +429,20 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
         tr("splitLegacy", "Split (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
         tr("whipLegacy", "Whip (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![direction()]),
         tr("wipe", "Wipe", LEGACY_VIDEO_TRANSITIONS, AYuv, vec![direction()]),
+        // ---- Obsolete (listed and applied by command; not shown in the Effects panel) ----
+        tr("bandSlide", "Band Slide", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr("checkerWipe", "Checker Wipe", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr("cubeSpin", "Cube Spin", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr("flipOver", "Flip Over", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr(
+            "gradientWipe",
+            "Gradient Wipe",
+            OBSOLETE_VIDEO_TRANSITIONS,
+            A,
+            vec![fixed(crate::effect::f("softness", "Softness", 10.0, 0.0, 100.0, ""))],
+        ),
+        tr("pageTurn", "Page Turn", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
+        tr("venetianBlinds", "Venetian Blinds", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
     ]
 }
 
@@ -469,7 +486,8 @@ mod tests {
         for d in crate::effect::effect_defs().iter().filter(|d| d.kind == EffectKind::VideoTransition) {
             assert!(names.insert(d.name), "duplicate transition name {}", d.name);
             let ok = (d.category.len() == 2 && d.category[0] == "Video Transitions" && VIDEO_TRANSITION_FOLDERS.contains(&d.category[1]))
-                || d.category == LEGACY_VIDEO_TRANSITIONS;
+                || d.category == LEGACY_VIDEO_TRANSITIONS
+                || d.category == OBSOLETE_VIDEO_TRANSITIONS;
             assert!(ok, "{} in {:?}", d.id, d.category);
             assert!(d.params.iter().all(|p| !p.animatable), "{}: transition params are not animatable", d.id);
         }
@@ -480,24 +498,7 @@ mod tests {
         assert_eq!(at("crossZoom"), &["Video Transitions", "Lights & Blurs"]);
         assert_eq!(at("shapeDissolve"), &["Video Transitions", "Smart Tools"]);
         assert_eq!(at("irisRound"), LEGACY_VIDEO_TRANSITIONS);
-    }
-
-    /// The transitions that were hidden and kept only so earlier projects rendered are gone: no
-    /// id or name finds them.
-    #[test]
-    fn the_hidden_transitions_are_not_in_the_catalogue() {
-        for (id, name) in [
-            ("bandSlide", "Band Slide"),
-            ("checkerWipe", "Checker Wipe"),
-            ("cubeSpin", "Cube Spin"),
-            ("flipOver", "Flip Over"),
-            ("gradientWipe", "Gradient Wipe"),
-            ("pageTurn", "Page Turn"),
-            ("venetianBlinds", "Venetian Blinds"),
-        ] {
-            assert!(crate::effect::find_effect(id).is_none(), "{id}");
-            assert!(find_transition(name, EffectKind::VideoTransition).is_none(), "{name}");
-        }
+        assert_eq!(at("venetianBlinds"), OBSOLETE_VIDEO_TRANSITIONS);
     }
 
     #[test]

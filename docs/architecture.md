@@ -243,7 +243,7 @@ Units:
 | A time or a duration (`Clip.start`, `duration`, `sourceIn`, a transition's, a marker's, a caption's, `Sequence.duration`, a keyframe's `time`, `markIn`, `markOut`, `frameHold`, a media item's `duration`, a transcript word's times) | ticks, 254 016 000 000 per second (`kition_media_time::TICKS_PER_SECOND`), exact for every frame and sample rate. The registers above are decimal strings (`"508540032000"`) and a tick inside a `json` value is a JSON integer up to ±2^53 and its decimal string beyond: 2^53 ticks is about 9.85 hours, past which a JSON number is not exact in every reader |
 | A frame rate | a rational `{"numerator":24000,"denominator":1001}` |
 | A frame or an item's size, a mask's vertices, feather and expansion, a motion position | pixels of the frame (or the clip, for a mask) |
-| A pixel aspect ratio | `[num, den]` |
+| A pixel aspect ratio | a rational `{"numerator":10,"denominator":11}` |
 | A sample rate | hertz |
 | Clip gain (`Clip.gain`), track and master volume (`volume`, `masterVolume`), send levels, Audio Mixing levels | decibels |
 | Track and send pan | −100 (left) … 100 (right), the mixer's pan lane unit |
@@ -252,7 +252,7 @@ Units:
 | A caption style's colours (`color`, `backgroundColor`, `outlineColor`, `highlightColor`) | `[r, g, b, a]` in 8-bit channel values 0 … 255, the precision the caption formats carry |
 | A mask's opacity | a fraction 0 … 1, 1 being opaque, as `mask.set` takes it and `mask.list` and `inspect` answer it |
 | An effect's or a transition's parameter, an automation lane | the unit the parameter's definition declares (`ParamDef`'s `unit`: `%`, `px`, `°`, `dB`, …), the unit commands take and answer, Effect Controls shows, presets keep and the interchange formats map |
-| Title and action safe areas | percent of the frame, horizontal and vertical (`[10, 10]`), as `file.projectSettings.general` takes them |
+| Title and action safe areas | a fraction of the frame, 0 … 0.5, horizontal and vertical (`{"horizontal":0.1,"vertical":0.1}`), as `file.projectSettings.general` takes them |
 | A media identity's `size`, a LUT's `size` | bytes |
 
 ## 4. Command system (`kition-film-engine`)
@@ -382,8 +382,7 @@ Mix:  bus sum → pre-fader inserts → fader → meter → post-fader inserts �
   keyframes in sequence ticks: lanes `volume`, `pan`, `mute` (hold), `send.<i>.level` in
   `MixerStrip::lanes`, and insert parameters (`fx.<slot>.<param>`) in the effect's own keyframes.
   Up to 5 inserts (`EffectInstance::post_fader` picks the side) and 5 sends per strip. Submixes feed
-  the Mix or a submix after them (no feedback). All fields have serde defaults, so older projects
-  load unchanged.
+  the Mix or a submix after them (no feedback).
 - **Graph** (`render::mixer::mix_graph`). Lanes are evaluated per sample; effect parameters update
   on an absolute 64-sample grid, so the output does not depend on how callers cut the timeline into
   requests (export batches and device callbacks give identical samples). Inserts that report
@@ -684,7 +683,8 @@ OP-Atom). The encoders, as `ExportSettings.format` (presets, `export.queue.*`) n
   (`INTERLEAVE` in `crates/formats/export/src/job.rs`), each followed by its audio, and H.264 uses one slice
   per four macroblock rows instead of one per core. MXF files are the exception: their UMIDs and
   modification date come from the clock, as SMPTE ST 330 / ST 377 expect.
-- **Settings.** `ExportSettings` (serde, camelCase, every field optional) holds Video (frame size or
+- **Settings.** `ExportSettings` (serde, camelCase; a command's partial `settings` is merged over the preset's whole
+  settings, and a stored preset holds every member) holds Video (frame size or
   Match Source, frame rate, Scale to Fit / Fill / Stretch, pixel aspect, field order — progressive
   only, profile / level, bitrate encoding, target / maximum / adaptive bitrate, keyframe distance,
   maximum render quality), Audio (codec, sample rate, channels, AAC bitrate, PCM sample size),
