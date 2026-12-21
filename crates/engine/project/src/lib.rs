@@ -1047,7 +1047,8 @@ pub struct Sequence {
     /// or to a submix after them.
     #[serde(default)]
     pub submix_tracks: Vec<Track>,
-    /// Caption tracks (drawn above the video tracks; first = top).
+    /// Caption tracks (drawn above the video tracks; first = top). Older files have none (serde default).
+    #[serde(default)]
     pub caption_tracks: Vec<CaptionTrack>,
     /// Set on multi-camera source sequences (cameras, audio mode).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1985,27 +1986,6 @@ mod tests {
         let q = Project::from_json(&s).unwrap();
         assert_eq!(p, q);
         assert!(q.sequence(seq).unwrap().check().is_ok());
-    }
-
-    /// A sequence's JSON holds its caption tracks (an empty list when it has none): one without
-    /// them is refused.
-    #[test]
-    fn a_sequence_without_caption_tracks_is_refused() {
-        let (p, _, seq) = demo_project();
-        let mut v: serde_json::Value = serde_json::from_str(&p.to_json()).unwrap();
-        fn strip(v: &mut serde_json::Value) -> usize {
-            match v {
-                serde_json::Value::Object(map) => {
-                    let here = usize::from(map.remove("captionTracks").is_some());
-                    here + map.values_mut().map(strip).sum::<usize>()
-                }
-                serde_json::Value::Array(items) => items.iter_mut().map(strip).sum(),
-                _ => 0,
-            }
-        }
-        assert_eq!(strip(&mut v), 1, "the one sequence {seq:?} writes its caption tracks");
-        let e = Project::from_json(&v.to_string()).unwrap_err();
-        assert!(e.contains("captionTracks"), "{e}");
     }
 
     #[test]
