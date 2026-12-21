@@ -105,7 +105,7 @@ fn written_files_have_the_required_structure() {
     for small in [false, true] {
         let (bytes, _) = export(&p, s, &AafOptions { small_sectors: small, ..Default::default() }).unwrap();
         // compound file level
-        let cf = kition_film_cfb::CompoundFile::open(&bytes).unwrap();
+        let cf = kition_media_cfb::CompoundFile::open(&bytes).unwrap();
         assert_eq!(cf.version, if small { 3 } else { 4 });
         assert_eq!(cf.root().clsid, ids::ROOT);
         assert!(cf.read_path("referenced properties").is_ok());
@@ -267,12 +267,12 @@ fn store_round_trips_every_stored_form() {
         .with(0x0006, Value::Weak(path::DATA_DEFS.to_vec(), 0x1B01, vec![5; 16]))
         .with(0x0007, Value::WeakVec(path::DATA_DEFS.to_vec(), 0x1B01, vec![vec![4; 16], vec![5; 16]]))
         .with(0x0008, Value::Stream((0..10_000u32).map(|i| i as u8).collect()));
-    for v in [kition_film_cfb::Version::V3, kition_film_cfb::Version::V4] {
+    for v in [kition_media_cfb::Version::V3, kition_media_cfb::Version::V4] {
         let bytes = store::write(&root, v).unwrap();
         assert_eq!(store::read(&bytes).unwrap(), root);
     }
     // a data value longer than a property can hold is an error, not a panic
-    assert!(store::write(&Obj::new(ids::ROOT).data_prop(1, vec![0; 70_000]), kition_film_cfb::Version::V4).is_err());
+    assert!(store::write(&Obj::new(ids::ROOT).data_prop(1, vec![0; 70_000]), kition_media_cfb::Version::V4).is_err());
 }
 
 /// The property `p` of `o` as a list of objects, to change.
@@ -338,7 +338,7 @@ fn layered_slots_and_nested_compositions_are_read() {
         }
     }
     assert_eq!(compositions, 2);
-    let theirs = store::write(&root, kition_film_cfb::Version::V4).unwrap();
+    let theirs = store::write(&root, kition_media_cfb::Version::V4).unwrap();
     assert_ne!(theirs, ours);
 
     let opts = ImportOptions::default();

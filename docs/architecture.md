@@ -84,7 +84,7 @@ a panic path, and a crash is fixed before anything is built on top of it.
  L3  render · export
  L2  edit · interchange · captions · speech · codecs (integration tests)
  L1  project · text
- L0  geom · cfb · testkit (dev-dependency only)
+ L0  geom · testkit (dev-dependency only)
 ```
 
 Crates are named `kition-film-<dir>` (`crates/engine/project` is `kition-film-project`), except
@@ -94,14 +94,13 @@ kit's editor runs `bindings/wasm` compiled to WebAssembly.
 | Crate | Layer | Purpose |
 |---|---|---|
 | `geom` | L0 | `Vec2`, `Rect`, `Affine`, Motion-transform composition |
-| `cfb` | L0 | Compound File Binary ([MS-CFB] structured storage) reader and writer, the container of AAF ([README](../crates/formats/cfb/README.md)) |
 | `testkit` | L0 | test-only helpers, used only as a dev-dependency: ffmpeg/ffprobe discovery, fixture dirs, expected images ([testing/README.md](testing/README.md)) |
 | `project` | L1 | document model, effect definitions, keyframes |
 | `text` | L1 | text engine: font database (bundled OFL fonts + system fonts), shaping (harfrust), bidi, line breaking, paragraph layout, glyph/path rasteriser, strokes ([crates/support/text/README.md](../crates/support/text/README.md)) |
 | `codecs` | L2 | Integration tests for concurrent requests to the SDK’s decoder cache |
 | `edit` | L2 | pure edit algebra (insert, overwrite, razor, ripple, roll, slip, slide, rate stretch…; text-based editing: `edit::transcript`) |
 | `speech` | L2 | speech-to-text: `Transcriber` trait, Whisper model catalogue + verified downloader (feature `download`), pure-Rust Whisper inference on candle with word timestamps (feature `whisper`), speaker labelling ([features/transcripts.md](features/transcripts.md)) |
-| `interchange` | L2 | EDL, FCP7 XML, FCPXML, OTIO, AAF (on `cfb`) and OMF 2.0 import/export (no file I/O; the engine supplies rendered audio essence) ([README](../crates/formats/interchange/README.md)) |
+| `interchange` | L2 | Film's side of timeline interchange: a project as the Kition SDK's neutral timeline and back (every id kept), film's effect catalogue and producer for the SDK's EDL, FCP7 XML, FCPXML, OTIO, AAF and OMF readers and writers (`kition-media-interchange`); ALE; merging an imported fragment into the open project (no file I/O; the engine supplies rendered audio essence) ([README](../crates/formats/interchange/README.md)) |
 | `render` | L3 | sequence evaluation, CPU compositor, video effects (`effects`, `vfx`; effects needing other frames or tracks read them through `vfx::FxEnv`), transitions, audio mix |
 | `scopes` | L3 | video scope maths: waveform, parade, histogram, YUV / HLS vectorscopes, numeric summaries ([crates/engine/scopes/README.md](../crates/engine/scopes/README.md)) |
 | `export` | L3 | render → encode → mux pipeline, progress/cancel |
@@ -211,8 +210,10 @@ LR-S1, and it is the same JSON that commands take and answer, `inspect` reports 
 reads (one value, one JSON form). The engine's Rust types carry it in their serde attributes;
 `kition_film_project::stored` holds the values whose JSON differs from their Rust shape. The
 interchange formats (EDL, FCP 7 XML, FCPXML, AAF, OMF, OTIO's own members) are written from the
-Rust values, so their output does not follow from this JSON; OTIO's `kition-film` metadata member
-is this JSON.
+Kition SDK's timeline, which film's interchange crate maps from the Rust values, so their output
+does not follow from this JSON; what OTIO's `kition-film` metadata member holds beyond the
+timeline's typed members (sequence settings, master volume and effects, track and clip effects,
+transition effects) is this JSON.
 
 - **Form.** Member names are lower camelCase (`frameRate`, `markIn`, `gain`, `sourceChannels`);
   words are lower camelCase (`"chapter"`, `"webLink"`, `"lavender"`, `"frameSampling"`; the

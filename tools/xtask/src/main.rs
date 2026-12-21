@@ -23,7 +23,6 @@ use serde_json::Value;
 const LAYERS: &[(&str, u8)] = &[
     ("testkit", 0),
     ("geom", 0),
-    ("cfb", 0),
     ("project", 1),
     ("text", 1),
     ("edit", 2),

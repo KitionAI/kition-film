@@ -29,7 +29,7 @@ that was not there before.
 
 | Path | Contents |
 |---|---|
-| `crates/` | The engine, in groups: `media/` (SDK decoder integration tests), `engine/` (`project`, `edit`, `engine`, `captions`, `speech`, `scopes`), `render/` (the compositor, effects, transitions and audio mix), `formats/` (`format`, the `.kfilm` file; `export`, `interchange`, `cfb`), `support/` (`geom`, `text`, `testkit`) and `kdm/` (`kdm-model`) |
+| `crates/` | The engine, in groups: `media/` (SDK decoder integration tests), `engine/` (`project`, `edit`, `engine`, `captions`, `speech`, `scopes`), `render/` (the compositor, effects, transitions and audio mix), `formats/` (`format`, the `.kfilm` file; `export`, `interchange`), `support/` (`geom`, `text`, `testkit`) and `kdm/` (`kdm-model`) |
 | `bindings/` | `wasm`: `kition-film-kit`, the engine behind the Kition SDK's `KitDocument`, compiled to WebAssembly for the editor; `headless`: `kition-film`, the headless executable that Kition's agent drives |
 | `web/` | The editor (React, on `@kition/sdk/editor`); a host shows it in an iframe, and `web/dev.html` is a host for development |
 | `kit.json` | The kit manifest |
