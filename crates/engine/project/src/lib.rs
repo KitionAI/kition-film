@@ -227,7 +227,7 @@ pub enum MediaRef {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Interpretation {
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "stored::frame_rate::optional")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame_rate: Option<FrameRate>,
     #[serde(default, skip_serializing_if = "Option::is_none", with = "stored::aspect_ratio::optional")]
     pub par: Option<(u32, u32)>,
@@ -939,7 +939,6 @@ impl Track {
 pub struct SequenceSettings {
     pub width: u32,
     pub height: u32,
-    #[serde(with = "stored::frame_rate")]
     pub frame_rate: FrameRate,
     #[serde(with = "stored::aspect_ratio")]
     pub par: (u32, u32),

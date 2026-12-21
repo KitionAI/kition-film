@@ -25,8 +25,6 @@ type KdmResult<T> = Result<T, kition_kit::kdm::KdmError>;
 pub(crate) struct ItemCommon {
     pub label: Label,
     pub metadata: BTreeMap<String, String>,
-    /// Film 0.2.4 and earlier stored it as `created`.
-    #[serde(alias = "created")]
     pub import_order: u64,
     pub split: SplitMarks,
 }
@@ -65,7 +63,6 @@ pub(crate) struct AdjustmentProps {
     pub common: ItemCommon,
     pub width: u32,
     pub height: u32,
-    #[serde(with = "kition_film_project::stored::frame_rate")]
     pub rate: kition_media_time::FrameRate,
     pub duration: kition_media_time::Tick,
 }
@@ -76,7 +73,6 @@ pub(crate) struct GraphicProps {
     pub common: ItemCommon,
     pub width: u32,
     pub height: u32,
-    #[serde(with = "kition_film_project::stored::frame_rate")]
     pub rate: kition_media_time::FrameRate,
 }
 

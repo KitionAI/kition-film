@@ -432,8 +432,7 @@ pub struct GraphicMeta {
     /// Clip length (media time) when the intro / outro were set.
     pub design_duration: Tick,
     /// The graphics preset this graphic was made from, with its editable properties.
-    /// Film 0.2.5 and earlier stored it as `template`.
-    #[serde(skip_serializing_if = "Option::is_none", alias = "template")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub graphic_preset: Option<crate::graphic_preset::PresetLink>,
 }
 

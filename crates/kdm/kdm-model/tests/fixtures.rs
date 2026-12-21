@@ -198,3 +198,16 @@ fn every_committed_project_file_is_what_the_writer_writes() {
     }
     assert!(differ.is_empty(), "{}", differ.join("\n"));
 }
+
+/// A frame rate is stored as `kdm.FrameRate`, `{"numerator": n, "denominator": d}`: a file whose
+/// sequence stores it as `{"num": n, "den": d}` does not open, and the error names the member.
+#[test]
+fn a_frame_rate_stored_as_num_and_den_is_refused() {
+    let mut parts = kition_film_format::container::read(&fixture("edit.kfilm")).unwrap();
+    let content = String::from_utf8(parts.content.clone()).unwrap();
+    let current = "\"dropFrame\":false,\"frameRate\":{\"denominator\":1001,\"numerator\":24000}";
+    assert!(content.contains(current), "the fixture's sequence stores its frame rate in the current form");
+    parts.content = content.replacen(current, "\"dropFrame\":false,\"frameRate\":{\"den\":1001,\"num\":24000}", 1).into_bytes();
+    let error = open_file(&kition_film_format::container::write(&parts).unwrap()).err().expect("a frame rate {num, den} is refused");
+    assert!(error.to_string().contains("numerator"), "{error}");
+}
