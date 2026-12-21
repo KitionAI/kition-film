@@ -95,6 +95,36 @@ fn a_release_past_a_limit_stops_at_the_limit_the_drag_was_held_at() {
     }
 }
 
+/// A clip one tick longer than its media (its length is in sequence frames, its media's is not) is
+/// not shortened by a drag that would lengthen it.
+#[test]
+fn a_clip_past_the_end_of_its_media_is_left_alone_by_a_drag_outward() {
+    let mut s = demo();
+    let (left, right) = cut(&s);
+    let project = s.project.clone();
+    let length = crate::media_duration(&project, &s.media, item(&s, left).item).unwrap();
+    // Its source starts where only one tick less than it needs is left.
+    let over = length - item(&s, left).duration + Tick(1);
+    let edited = std::sync::Arc::make_mut(&mut s.project);
+    let sequence = s.state.active_sequence.unwrap();
+    edited.sequence_mut(sequence).unwrap().find_item_mut(left).unwrap().1.source_in = over;
+    let before = s.project.clone();
+    for (command, drag) in [
+        ("timeline.trim", json!({"kind": "trim", "clip": left.0, "edge": "out", "mode": "regular", "delta": FAR})),
+        ("timeline.trim", json!({"kind": "ripple", "clip": left.0, "edge": "out", "mode": "ripple", "delta": FAR})),
+        ("timeline.roll", json!({"kind": "roll", "left": left.0, "right": right.0, "delta": FAR})),
+        ("timeline.slide", json!({"kind": "slide", "clip": right.0, "delta": FAR})),
+        ("timeline.slip", json!({"kind": "slip", "clip": left.0, "delta": FAR})),
+    ] {
+        let clip = if command == "timeline.slide" { right } else { left };
+        assert_eq!(limits(&s, &drag, clip).1, Some(0), "{drag}");
+        let mut sent = drag.clone();
+        sent.as_object_mut().unwrap().remove("kind");
+        s.execute(command, sent).unwrap();
+        assert_eq!(item(&s, left), *before.sequence(sequence).unwrap().find_item(left).unwrap().1, "{drag}");
+    }
+}
+
 /// A trim of linked clips stops where the first of them must, and both report that one range.
 #[test]
 fn linked_clips_share_the_tighter_limit() {

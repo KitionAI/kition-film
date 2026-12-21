@@ -568,6 +568,14 @@ fn head(ctx: &EditCtx, item: &TrackItem) -> Tick {
     (item.source_in - (ctx.media_start)(item.item)).max(Tick::ZERO)
 }
 
+/// How much longer a clip can get at its Out before its media ends (None: no end). A clip may
+/// already run a little past it (its length is in sequence frames, its media's is not): it cannot
+/// grow, and an edit that would lengthen it leaves it as it is.
+fn tail(ctx: &EditCtx, item: &TrackItem) -> Option<Tick> {
+    let speed = item.speed.abs().max(1e-9);
+    media_len(ctx, item).map(|m| Tick(((m - item.source_out()).0 as f64 / speed).floor() as i64).max(Tick::ZERO))
+}
+
 fn src_of(dur: Tick, speed: f64) -> Tick {
     Tick((dur.0 as f64 * speed.abs()).round() as i64)
 }
@@ -585,7 +593,6 @@ pub fn clamp_trim(seq: &Sequence, clip: ClipId, edge: Edge, mode: TrimMode, delt
     let (tid, it) = seq.find_item(clip).ok_or(EditError::NoItem(clip))?;
     let tr = seq.track(tid).ok_or(EditError::NoTrack(tid))?;
     let (prev_end, next_start) = neighbours(tr, clip);
-    let media = media_len(ctx, it);
     let speed = it.speed.abs().max(1e-9);
     let mut d = delta;
     match edge {
@@ -599,8 +606,7 @@ pub fn clamp_trim(seq: &Sequence, clip: ClipId, edge: Edge, mode: TrimMode, delt
         Edge::Out => {
             let lo = -(it.duration - ctx.min_duration);
             let mut hi = if mode == TrimMode::Regular { next_start - it.end() } else { Tick::MAX };
-            if let Some(m) = media {
-                let remain = Tick(((m - it.source_out()).0 as f64 / speed).floor() as i64);
+            if let Some(remain) = tail(ctx, it) {
                 hi = hi.min(remain);
             }
             d = d.clamp(lo, hi.max(lo));
@@ -815,8 +821,8 @@ pub fn clamp_roll(seq: &Sequence, left: ClipId, right: ClipId, delta: Tick, ctx:
     let mut d = delta;
     // left out-point limits
     d = d.max(-(l.duration - ctx.min_duration)).min(r.duration - ctx.min_duration);
-    if let Some(m) = media_len(ctx, l) {
-        d = d.min(Tick(((m - l.source_out()).0 as f64 / l.speed.abs()).floor() as i64));
+    if let Some(remain) = tail(ctx, l) {
+        d = d.min(remain);
     }
     Ok(d.max(-Tick((head(ctx, r).0 as f64 / r.speed.abs()).floor() as i64)))
 }
@@ -848,7 +854,8 @@ pub fn roll(seq: &mut Sequence, left: ClipId, right: ClipId, delta: Tick, ctx: &
 pub fn clamp_slip(seq: &Sequence, clip: ClipId, delta_media: Tick, ctx: &EditCtx) -> Result<Tick> {
     let (_, it) = seq.find_item(clip).ok_or(EditError::NoItem(clip))?;
     let used = src_of(it.duration, it.speed);
-    let max_in = media_len(ctx, it).map(|m| m - used).unwrap_or(Tick::MAX);
+    // A clip that already runs past its media's end stays where it is rather than being pulled back.
+    let max_in = media_len(ctx, it).map(|m| (m - used).max(it.source_in)).unwrap_or(Tick::MAX);
     let lo = if it.frame_hold.is_some() { Tick::ZERO } else { (ctx.media_start)(it.item) };
     Ok((it.source_in + delta_media).clamp(lo, max_in.max(lo)) - it.source_in)
 }
@@ -879,8 +886,8 @@ pub fn clamp_slide(seq: &Sequence, clip: ClipId, delta: Tick, ctx: &EditCtx) -> 
     let mut d = delta;
     if let Some(p) = prev {
         d = d.max(-(p.duration - ctx.min_duration));
-        if let Some(m) = media_len(ctx, p) {
-            d = d.min(Tick(((m - p.source_out()).0 as f64 / p.speed.abs()).floor() as i64));
+        if let Some(remain) = tail(ctx, p) {
+            d = d.min(remain);
         }
     } else {
         d = d.max(-(it.start - neighbours(tr, clip).0));

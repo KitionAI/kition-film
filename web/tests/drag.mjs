@@ -59,7 +59,12 @@ try {
     return { x: clip.x + clip.width - 2, y: clip.y + clip.height * 0.6 }
   }
 
-  // ---- The clip uses its media to the last frame: its Out has nowhere to go.
+  // The Timeline has fitted the sequence: its zoom moves no more.
+  let width = 0
+  assert.ok(await until(async () => width === (width = (await box('film-clip-10')).width)), 'the zoom has settled')
+
+  // ---- The clip uses its media to the last frame (and runs two milliseconds past it, 48 frames at
+  // 23.976 a second of a two second file): its Out has nowhere to go.
   const whole = await box('film-clip-10')
   const full = (await video()).duration
   let steps = await undoSteps()
@@ -90,10 +95,11 @@ try {
   })
   assert.ok(near(held.width, whole.width), `it stops at the end of its media while the pointer goes on: ${held.width} for ${whole.width}`)
   assert.ok(near(heldSound.width, whole.width), `its linked sound with it: ${heldSound.width}`)
-  assert.ok(await until(async () => (await video()).duration === full), `and the release puts it there: ${(await video()).duration} for ${full} (${await message()})`)
+  const frameTicks = full / 48
+  assert.ok(await until(async () => full - (await video()).duration < frameTicks / 4), `and the release puts it there: ${(await video()).duration} for ${full} (${await message()})`)
   assert.equal(await undoSteps(), steps + 1, 'one undo step')
   await undo()
-  assert.ok(await until(async () => (await video()).duration < full), 'one undo takes it back')
+  assert.ok(await until(async () => full - (await video()).duration > frameTicks), 'one undo takes it back')
 
   assert.deepEqual(errors, [], 'no page errors')
   console.log(`drag ${which}: ok`)
