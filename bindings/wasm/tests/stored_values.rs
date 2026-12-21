@@ -592,7 +592,9 @@ fn a_project_using_every_feature_conforms_to_the_schema() {
 }
 
 /// Every committed `.kfilm` (the conformance projects, the agent cases' inputs, the model's
-/// fixture and the editor's sample), read into a KDM state, conforms to the schema.
+/// fixture and the editor's sample), read into a KDM state, conforms to the schema. The files an
+/// earlier release saved (`tests/fixtures/previous-release`) hold that release's names on purpose:
+/// the model's `previous_release` test opens them.
 #[test]
 fn every_committed_project_conforms_to_the_schema() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -603,7 +605,9 @@ fn every_committed_project_conforms_to_the_schema() {
         for entry in std::fs::read_dir(&folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display())) {
             let path = entry.unwrap().path();
             if path.is_dir() {
-                folders.push(path);
+                if !path.ends_with("previous-release") {
+                    folders.push(path);
+                }
             } else if path.extension().is_some_and(|ext| ext == "kfilm") {
                 files.push(path);
             }
