@@ -211,3 +211,41 @@ fn a_frame_rate_stored_as_num_and_den_is_refused() {
     let error = open_file(&kition_film_format::container::write(&parts).unwrap()).err().expect("a frame rate {num, den} is refused");
     assert!(error.to_string().contains("numerator"), "{error}");
 }
+
+/// The fixture with the first `current` text replaced by `earlier`, opened: the error, which it
+/// must give.
+fn refused(current: &str, earlier: &str) -> String {
+    let mut parts = kition_film_format::container::read(&fixture("edit.kfilm")).unwrap();
+    let content = String::from_utf8(parts.content.clone()).unwrap();
+    assert!(content.contains(current), "the fixture holds {current}");
+    parts.content = content.replacen(current, earlier, 1).into_bytes();
+    let bytes = kition_film_format::container::write(&parts).unwrap();
+    open_file(&bytes).err().unwrap_or_else(|| panic!("{earlier} is refused")).to_string()
+}
+
+/// Every value is read in the one form the writer writes; a file holding a form an earlier release
+/// wrote does not open, and the error names what is wrong.
+#[test]
+fn earlier_stored_forms_are_refused() {
+    // a media item's import order, once `created`
+    let e = refused("\"importOrder\":5", "\"created\":5");
+    assert!(e.contains("importOrder"), "{e}");
+    // a media file's video frame rate and pixel aspect ratio as {num, den}
+    let e =
+        refused("\"frameRate\":{\"denominator\":1001,\"numerator\":24000},\"hasAlpha\"", "\"frameRate\":{\"den\":1001,\"num\":24000},\"hasAlpha\"");
+    assert!(e.contains("numerator"), "{e}");
+    let e = refused("\"par\":{\"denominator\":1,\"numerator\":1}", "\"par\":{\"den\":1,\"num\":1}");
+    assert!(e.contains("numerator"), "{e}");
+    // an interpretation's frame rate as {num, den}
+    let e = refused("\"interpret\":{\"ignoreAlpha\":false", "\"interpret\":{\"frameRate\":{\"den\":1,\"num\":25},\"ignoreAlpha\":false");
+    assert!(e.contains("numerator"), "{e}");
+    // a safe-area margin as a percentage of the frame
+    let e = refused("\"titleSafe\":{\"horizontal\":0.2,\"vertical\":0.2}", "\"titleSafe\":{\"horizontal\":20,\"vertical\":20}");
+    assert!(e.contains("0.5"), "{e}");
+    // a pair or a margin as an array of its values
+    let e = refused("\"actionSafe\":{\"horizontal\":0.1,\"vertical\":0.1}", "\"actionSafe\":[0.1,0.1]");
+    assert!(e.contains("object"), "{e}");
+    // the audio streams as a single `audio`
+    let e = refused("\"info\":{\"audioStreams\":", "\"info\":{\"audio\":");
+    assert!(e.contains("audioStreams"), "{e}");
+}

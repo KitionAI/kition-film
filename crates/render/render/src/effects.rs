@@ -40,7 +40,8 @@ pub(crate) fn f(e: &EffectInstance, id: &str, cx: &FxCtx) -> f32 {
 pub(crate) fn b(e: &EffectInstance, id: &str) -> bool {
     e.param(id).and_then(|p| p.value.as_bool()).unwrap_or(false)
 }
-/// A section switch (missing in older projects = on).
+/// A section switch; one the instance lacks (an object-model write may leave it out) is on, its
+/// default.
 fn on(e: &EffectInstance, id: &str) -> bool {
     e.param(id).and_then(|p| p.value.as_bool()).unwrap_or(true)
 }

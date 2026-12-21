@@ -2928,7 +2928,8 @@ fn build() -> Vec<CommandSpec> {
                     if pq.get("mask").is_none() {
                         check_scale_width(e, &pid, "effect.setParam")?;
                     }
-                    // instances saved before a parameter existed get it from the definition
+                    // an instance without the parameter (an object-model write may leave one out)
+                    // gets it from the definition
                     if !e.params.contains_key(&pid)
                         && let Some(d) = e.def().and_then(|d| d.param(&pid))
                     {

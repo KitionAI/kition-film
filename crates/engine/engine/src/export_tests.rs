@@ -324,6 +324,35 @@ fn user_presets_persist_with_favourites_import_and_export() {
     assert!(s2.execute("export.presets.import", json!({"path": dir.path("missing.json")})).is_err());
 }
 
+/// A preset file holds every setting, each section whole: a preset whose settings lack a member,
+/// or hold a section without one of its members, is refused and names what is missing.
+#[test]
+fn a_preset_file_missing_a_setting_is_refused() {
+    let mut s = demo();
+    let dir = Scratch::new("preset-partial");
+    let file = dir.path("mine.json");
+    s.execute("export.presets.save", json!({"name": "Review 720p", "from": "YouTube 1080p Full HD", "width": 1280, "height": 720})).unwrap();
+    s.execute("export.presets.export", json!({"path": file, "names": ["Review 720p"]})).unwrap();
+    s.execute("export.presets.delete", json!({"name": "Review 720p"})).unwrap();
+    let whole: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    // the file as written imports
+    assert_eq!(s.execute("export.presets.import", json!({"path": file})).unwrap()["imported"], json!(["Review 720p"]));
+    s.execute("export.presets.delete", json!({"name": "Review 720p"})).unwrap();
+    // without the audio section
+    let mut missing = whole.clone();
+    missing["presets"][0]["settings"].as_object_mut().unwrap().remove("audio");
+    std::fs::write(&file, serde_json::to_vec(&missing).unwrap()).unwrap();
+    let e = s.execute("export.presets.import", json!({"path": file})).unwrap_err().to_string();
+    assert!(e.contains("audio"), "{e}");
+    // with an audio section that lacks its bit depth
+    let mut partial = whole;
+    partial["presets"][0]["settings"]["audio"].as_object_mut().unwrap().remove("bits");
+    std::fs::write(&file, serde_json::to_vec(&partial).unwrap()).unwrap();
+    let e = s.execute("export.presets.import", json!({"path": file})).unwrap_err().to_string();
+    assert!(e.contains("bits"), "{e}");
+    assert!(s.export_presets.find("Review 720p").is_none());
+}
+
 fn queue(s: &mut Session) -> Vec<Value> {
     s.execute("export.queue.list", json!({})).unwrap()["items"].as_array().unwrap().clone()
 }

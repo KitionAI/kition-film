@@ -230,8 +230,8 @@ pub(crate) fn to_param(like: &ParamValue, id: &str, v: &Value) -> Option<ParamVa
     crate::commands::json_to_param(like, v)
 }
 
-/// Parameter `id` of a layer, created from the layer definition when the layer was saved before
-/// the parameter existed.
+/// Parameter `id` of a layer, created from the layer definition when the layer lacks it (an
+/// object-model write may leave one out).
 fn param_entry<'a>(e: &'a mut EffectInstance, id: &str) -> Option<&'a mut Param> {
     if !e.params.contains_key(id) {
         let d = kition_film_project::find_effect(&e.effect)?.param(id)?.default.clone();

@@ -115,7 +115,7 @@ editor's monitors and for export.
   parameters, determinism, range, a known value each, temporal/track effects through the
   compositor).
 - **Video transitions** (`crates/render/render/src/transitions/tests.rs`) are checked for every transition
-  (84 modern, 21 Legacy, 7 hidden Obsolete): p = 0 is exactly the outgoing frame and p = 1 exactly
+  (84 modern, 21 Legacy): p = 0 is exactly the outgoing frame and p = 1 exactly
   the incoming one, near both ends the output is close to that frame (continuity), the midpoint differs
   from both, the output is finite and deterministic (also on 1×1 / odd sizes and NaN progress), every
   parameter visibly changes the picture, and every direction differs. Expected *fingerprints* (4×4 mean

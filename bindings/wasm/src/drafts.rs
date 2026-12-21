@@ -79,7 +79,7 @@ impl FilmDocument {
     ///
     /// The editor sends every `ai/inspect` reply through here, and film's replies name bins, items,
     /// tracks, clips and transitions by the engine's own ids, which are their tool ids: what is left
-    /// to name is an object id the KDM state made (22 base-62 digits, or a hyphenated UUID). A reply holding none comes back
+    /// to name is an object id the KDM state made (22 base-62 digits). A reply holding none comes back
     /// as it is, only checked to be JSON; otherwise only the objects it names are read
     /// (`KdmState::tool_ids_of`). The project's and other fixed objects' ids (`project`) are words
     /// a reply also uses as keys, so they are never taken for objects.
@@ -114,21 +114,19 @@ impl FilmDocument {
     }
 }
 
-/// Whether `text` is an object id the KDM state made: 22 base-62 digits, or (as it made them
-/// before SDK 0.2.10) a hyphenated, lower-case UUID (`ObjectId::is_minted_form`).
+/// Whether `text` is an object id the KDM state made: 22 base-62 digits
+/// (`ObjectId::is_minted_form`).
 fn is_object_id(text: &str) -> bool {
-    ObjectId::is_minted_form(text)
+    text.len() == ID_LEN && ObjectId::is_minted_form(text)
 }
 
-/// Whether `text` holds an object id the KDM state made anywhere, in either form.
+/// Whether `text` holds an object id the KDM state made anywhere.
 fn holds_object_id(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    [COMPACT_ID_LEN, UUID_LEN].into_iter().any(|len| bytes.windows(len).any(|window| std::str::from_utf8(window).is_ok_and(is_object_id)))
+    text.as_bytes().windows(ID_LEN).any(|window| std::str::from_utf8(window).is_ok_and(is_object_id))
 }
 
-/// The length of an object id in the compact form, and of one in the hyphenated UUID form.
-const COMPACT_ID_LEN: usize = 22;
-const UUID_LEN: usize = 36;
+/// The length of an object id: 22 base-62 digits.
+const ID_LEN: usize = 22;
 
 /// The objects of `kdm_state` that `value` names: a string, a key, or a `:`-separated part of a key
 /// that is an object id the KDM state made and holds.
@@ -583,5 +581,19 @@ mod tests {
         }
         let none = "{ \"project\" : { \"name\": \"Edit\" },\n  \"clips\": [10, 11] }";
         assert_eq!(doc.model_reply(none).unwrap(), none, "a reply naming no object comes back as it is");
+    }
+
+    /// An object id is 22 base-62 digits: a hyphenated UUID, the form ids once took, is not taken
+    /// for one, alone or inside a text, and a reply holding only such a UUID comes back as it is.
+    #[test]
+    fn a_hyphenated_uuid_is_not_an_object_id() {
+        let uuid = "0190a8c4-5b6e-7c3d-8e9f-0a1b2c3d4e5f";
+        let compact = ObjectId::from_u128(u128::from_str_radix(&uuid.replace('-', ""), 16).unwrap());
+        assert!(is_object_id(compact.as_str()) && holds_object_id(&format!("see {}.", compact.as_str())));
+        assert!(!is_object_id(uuid));
+        assert!(!holds_object_id(&format!("see {uuid}.")));
+        let doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let reply = json!({ "target": uuid }).to_string();
+        assert_eq!(doc.model_reply(&reply).unwrap(), reply);
     }
 }

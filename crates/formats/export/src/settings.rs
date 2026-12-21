@@ -1,7 +1,6 @@
 //! Export settings beyond the basics: the Video / Audio / Multiplexer / Effects / Metadata
-//! sections of Export mode, as plain serde data (every field has a default so older settings and
-//! presets keep loading), plus the derived values (output size, rate, bitrate) and the estimated
-//! file size.
+//! sections of Export mode, as plain serde data (each section is read whole: a stored preset holds
+//! every member), plus the derived values (output size, rate, bitrate) and the estimated file size.
 
 use kition_media_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
@@ -156,7 +155,7 @@ pub enum AudioCodec {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct AudioSettings {
     pub codec: AudioCodec,
     /// Output sample rate (None = the sequence's).
@@ -225,7 +224,7 @@ impl Placement {
 
 /// Export ▸ Effects ▸ Image Overlay.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct ImageOverlay {
     pub enabled: bool,
     /// PNG / JPEG file.
@@ -247,7 +246,7 @@ impl Default for ImageOverlay {
 
 /// Export ▸ Effects ▸ Name Overlay / Timecode Overlay.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct TextOverlay {
     pub enabled: bool,
     /// Name overlay: the text (prefix + suffix in one). Timecode overlay: an optional prefix.
@@ -275,7 +274,7 @@ impl Default for TextOverlay {
 
 /// Export ▸ Effects ▸ Video Limiter: keeps luma inside a legal range.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct VideoLimiter {
     pub enabled: bool,
     /// Luma floor and ceiling as ratios of the video range (0 = black, 1 = white).
@@ -291,7 +290,7 @@ impl Default for VideoLimiter {
 
 /// Export ▸ Effects ▸ Loudness Normalization (ITU-R BS.1770-4 integrated loudness).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct LoudnessNormalization {
     pub enabled: bool,
     /// Target integrated loudness (LUFS).
@@ -308,7 +307,7 @@ impl Default for LoudnessNormalization {
 
 /// Export ▸ Effects.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct ExportEffects {
     pub image_overlay: ImageOverlay,
     pub name_overlay: TextOverlay,
@@ -325,7 +324,7 @@ impl ExportEffects {
 
 /// Export ▸ Metadata (written to the MP4 / QuickTime `udta`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct ExportMetadata {
     pub title: String,
     pub creator: String,

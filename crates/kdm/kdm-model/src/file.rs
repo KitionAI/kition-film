@@ -222,11 +222,10 @@ pub fn encode(project: &Project) -> Vec<u8> {
         .unwrap_or_default()
 }
 
-/// `content` with each object id the KDM state minted (a UUID v7 of the clock, in the compact form
-/// of 22 base-62 digits or, before SDK 0.2.10, a hyphenated UUID) replaced by one counted from
-/// `hash` in the ids' own order, so [`encode`] writes the same bytes for the same project at any
-/// time. The ids keep their form, their length and their order; fixed ids (`project`, `rootBin`)
-/// stay.
+/// `content` with each object id the KDM state minted (a UUID v7 of the clock, as 22 base-62
+/// digits) replaced by one counted from `hash` in the ids' own order, so [`encode`] writes the same
+/// bytes for the same project at any time. The ids keep their order; fixed ids (`project`,
+/// `rootBin`) stay.
 fn counted_object_ids(content: &[u8], hash: &str) -> Vec<u8> {
     let Ok(text) = std::str::from_utf8(content) else { return content.to_vec() };
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else { return content.to_vec() };
@@ -235,14 +234,9 @@ fn counted_object_ids(content: &[u8], hash: &str) -> Vec<u8> {
     minted.sort();
     let mut text = text.to_owned();
     for (index, id) in minted.into_iter().enumerate() {
-        let uuid = format!("{}-{}-7{}-8{}-{index:012x}", &hash[32..40], &hash[40..44], &hash[44..47], &hash[47..50]);
-        let counted = if id.len() == uuid.len() {
-            uuid
-        } else {
-            let value = u128::from_str_radix(&uuid.replace('-', ""), 16).unwrap_or_default();
-            ObjectId::from_u128(value).as_str().to_owned()
-        };
-        text = text.replace(&format!("\"{id}\""), &format!("\"{counted}\""));
+        let value = u128::from_str_radix(&format!("{}{}7{}8{}{index:012x}", &hash[32..40], &hash[40..44], &hash[44..47], &hash[47..50]), 16);
+        let counted = ObjectId::from_u128(value.unwrap_or_default());
+        text = text.replace(&format!("\"{id}\""), &format!("\"{}\"", counted.as_str()));
     }
     text.into_bytes()
 }
@@ -282,4 +276,24 @@ pub fn import_file(bytes: &[u8], sink: &mut dyn BlobSink, actor: ActorId) -> Res
         sink.put(data, crate::objects::LUT_MIME);
     }
     load(&parts.content, actor)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    use super::*;
+
+    /// A counted object id is always 22 base-62 digits: no id is counted in the hyphenated UUID
+    /// form ids once took (an id in that form is not counted into a new one of its form).
+    #[test]
+    fn counted_object_ids_are_compact() {
+        let hash = "0123456789abcdef".repeat(4);
+        let uuid = "0190a8c4-5b6e-7c3d-8e9f-0a1b2c3d4e5f";
+        let content = format!(r#"{{"objects":{{"{uuid}":{{}},"project":{{}}}}}}"#);
+        let counted: serde_json::Value = serde_json::from_slice(&counted_object_ids(content.as_bytes(), &hash)).unwrap();
+        let ids: Vec<&String> = counted["objects"].as_object().unwrap().keys().collect();
+        assert_eq!(ids.len(), 2, "{ids:?}");
+        assert!(ids.iter().any(|id| *id == "project"), "{ids:?}");
+        assert!(ids.iter().all(|id| *id == "project" || *id == uuid || (id.len() == 22 && ObjectId::is_minted_form(id))), "{ids:?}");
+    }
 }

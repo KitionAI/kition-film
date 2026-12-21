@@ -832,7 +832,8 @@ fn set_insert(s: &mut Session, p: &Value) -> Result<Value> {
             }
             if let Some(obj) = p.get("params").and_then(Value::as_object) {
                 for (k, v) in obj {
-                    // instances saved before a parameter existed get it from the definition
+                    // an instance without the parameter (an object-model write may leave one out)
+                    // gets it from the definition
                     if e.param(k).is_none()
                         && let Some(d) = e.def().and_then(|d| d.param(k))
                     {
