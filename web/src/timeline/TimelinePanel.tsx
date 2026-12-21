@@ -38,7 +38,7 @@ import {
 } from './layout'
 import type { TimelineMedia } from './media'
 import { useTimelineView, type TimelineViewStore } from './view'
-import { editPointMarks, emptyDropCommand, type Row as GestureRow } from './gestures'
+import { editPointMarks, emptyDropCommand, withSource, type Row as GestureRow } from './gestures'
 import { FILM_DRAG_TYPE, endFilmDrag, filmDrag } from './drop'
 import { useDragView, type DragViewStore } from './dragView'
 import { ClipMenu } from './ClipMenu'
@@ -324,6 +324,7 @@ type HalfProps = {
 /** One half of the track area: its headers and lanes, clipped to it, the clips in view drawn on each lane's scrolling layer. */
 function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth, view, film, session, colors, items, revision, targeting, transitions, media, dpr, dragView, clipsById, editMarks, run, onResize, onToggleHeight, phrase, preview, previewing, pictures, pictureItems, previewOnly }: HalfProps) {
   const previews = useDragView(dragView, (shown) => shown.previews)
+  const sources = useDragView(dragView, (shown) => shown.sources)
   const resized = useDragView(dragView, (shown) => shown.transition)
   const chosenTransition = useLocalSelection((selection) => selection.transition)
   const chosenKey = useLocalSelection((selection) => selection.keyframe)
@@ -405,6 +406,7 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                   const sequenceItem = item?.kind === 'sequence'
                   const inRange = inOut != null && start < inOut.to && start + duration > inOut.from
                   const clipX = xOf(view, start)
+                  const edited = copy ? undefined : sources.get(clip.id)
                   const ownPictures = pictures && pictureItems.has(clip.item) ? pictures : undefined
                   // The waveform's window moves in 64 px steps, so scrolling redraws a waveform only every 64 px.
                   const from = Math.floor(-clipX / WAVE_STEP) * WAVE_STEP - WAVE_STEP
@@ -413,6 +415,7 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                     <ClipView
                       key={copy ? `copy-${clip.id}` : clip.id}
                       clip={clip}
+                      heard={edited && kind === 'audio' ? withSource(clip, edited, tps) : clip}
                       copy={copy}
                       kind={kind}
                       track={track.id}
@@ -711,7 +714,8 @@ export function TimelinePanel(props: TimelinePanelProps) {
 
   const gestureGeometry = useRef<GestureGeometry>({ headerWidth, contentWidth, rows: [], maxVideo: 0 })
   const geometryOf = useCallback(() => gestureGeometry.current, [])
-  const gestures = useGestures({ film, session, store, tool, invoke, scrub, rollRipple: prefs.rollRipple, still: prefs.still, transitionDurations: prefs.transitions, items, geometry: geometryOf, root, doc, previewClips: documentClips, dropFiles, query })
+  const dragLimits = useCallback((drag: Record<string, unknown>) => media.engine('dragLimits', JSON.stringify(drag)), [media])
+  const gestures = useGestures({ film, session, store, tool, invoke, scrub, rollRipple: prefs.rollRipple, still: prefs.still, transitionDurations: prefs.transitions, items, geometry: geometryOf, root, doc, previewClips: documentClips, dropFiles, query, dragLimits })
   const { scene } = gestures
   const editMarks = useMemo(() => {
     const byTrack = new Map<number, ReturnType<typeof editPointMarks>>()

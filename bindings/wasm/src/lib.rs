@@ -1620,6 +1620,14 @@ pub mod web {
             self.0.graphic_layers().map(|layers| layers.to_string()).map_err(error)
         }
 
+        /// How far a Timeline drag can go before its release would be cut short, as JSON (see
+        /// [`FilmDocument::drag_limits`]).
+        #[wasm_bindgen(js_name = dragLimits)]
+        pub fn drag_limits(&self, drag: &str) -> Result<String, JsError> {
+            let drag = kition_kit::parse_params(drag).map_err(error)?;
+            self.0.drag_limits(&drag).map(|limits| limits.to_string()).map_err(error)
+        }
+
         /// The engine's events since the last call (toasts, and the panels to show), as a JSON
         /// array (see [`FilmDocument::take_events`]).
         #[wasm_bindgen(js_name = takeEvents)]

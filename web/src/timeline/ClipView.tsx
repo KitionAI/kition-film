@@ -232,6 +232,8 @@ const VolumeLine = memo(function VolumeLine({ clip, start, duration, width, heig
 
 export type ClipViewProps = {
   clip: FilmClip
+  /** The clip with the media its waveform shows: itself, or what a drag of its edges or a Slip leaves it. */
+  heard: FilmClip
   kind: 'video' | 'audio'
   track: number
   /** Points per second. */
@@ -305,7 +307,7 @@ export type ClipViewProps = {
  * place on the track's layer, which scrolls by a transform: scrolling does not redraw it.
  */
 export const ClipView = memo(function ClipView(props: ClipViewProps) {
-  const { clip, kind, track, pps, fps, rowHeight, color, inRange, noHead, noTail, thumbnail, thumbnailWidth, waveform, dynamicWaveform, revision, stamp, from, to, animating, dpr, start, duration, carried, copy = false, media, preview, previewSelected, pictures, noPeaks, volume = null, selectedKey = null, fadeIn = null, fadeOut = null, fadeActive = null, fadeLabels, comments, commentPending = false, onComment } = props
+  const { clip, heard, kind, track, pps, fps, rowHeight, color, inRange, noHead, noTail, thumbnail, thumbnailWidth, waveform, dynamicWaveform, revision, stamp, from, to, animating, dpr, start, duration, carried, copy = false, media, preview, previewSelected, pictures, noPeaks, volume = null, selectedKey = null, fadeIn = null, fadeOut = null, fadeActive = null, fadeLabels, comments, commentPending = false, onComment } = props
   const left = start * pps
   const width = Math.max(1, duration * pps)
   const selected = clip.selected || Boolean(carried)
@@ -337,7 +339,7 @@ export const ClipView = memo(function ClipView(props: ClipViewProps) {
       ) : null}
       {/* An item only the preview has has no peaks of the document's to draw. */}
       {kind === 'audio' && waveform && !noPeaks && width > 3 ? (
-        <ClipWaveform media={media} clip={clip} revision={revision} bodyWidth={width} bodyHeight={height} from={Math.max(0, from)} to={Math.min(width, to)} color={inRange ? '#c7e9fa' : '#79c0f9'} animating={animating} dpr={dpr} dynamic={dynamicWaveform} />
+        <ClipWaveform media={media} clip={heard} revision={revision} bodyWidth={width} bodyHeight={height} from={Math.max(0, from)} to={Math.min(width, to)} color={inRange ? '#c7e9fa' : '#79c0f9'} animating={animating} dpr={dpr} dynamic={dynamicWaveform} />
       ) : null}
       {width > 24 ? (
         <span className="film-clip-name">

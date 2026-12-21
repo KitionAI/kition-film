@@ -22,6 +22,7 @@ pub mod commands;
 pub mod comments;
 pub mod context;
 pub mod demo;
+pub mod drag_limits;
 pub mod export_tools;
 pub mod graphic_presets;
 pub mod graphics;
@@ -1412,6 +1413,8 @@ mod autosave_tests;
 mod clip_ops_tests;
 #[cfg(test)]
 mod color_tests;
+#[cfg(test)]
+mod drag_limits_tests;
 #[cfg(test)]
 mod explicit_targets_tests;
 #[cfg(test)]

@@ -30,6 +30,8 @@ export function createTimelineMedia(doc: () => KitEngine | null, busy: () => boo
     queue,
     thumbnails,
     peaks,
+    /** An engine extra asked at once, past the queue: a drag's limits, which the pointer waits for. */
+    engine: invoke,
     /** Runs a read of the Timeline's own (render bar, mix level) through the same queue. */
     read(key: string, run: () => Promise<void>) {
       return queue.want(key, run, () => undefined)

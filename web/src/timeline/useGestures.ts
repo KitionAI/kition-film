@@ -4,7 +4,7 @@ import type { FilmClip, FilmInfo, FilmProjectItem, FilmTrack } from '../film'
 import type { FilmSessionState } from '../session/useFilmSession'
 import { scrollHalf, zoomAt } from './layout'
 import type { TimelineViewStore } from './view'
-import { CLICK_MS, EDGE_PX, begin, dropRow, findClip, hitAt, hitTest, isDrag, moveDrag, placeCommand, preview, release, sceneOf, snapAt, tickAt, xOf, type Command, type Drag, type Layout, type Mods, type Pressed, type Row, type Scene } from './gestures'
+import { CLICK_MS, EDGE_PX, begin, dropRow, findClip, hitAt, hitTest, isDrag, limitsRequest, moveDrag, placeCommand, preview, readLimits, release, sceneOf, snapAt, sourceEdits, tickAt, xOf, type Command, type Drag, type Layout, type Limits, type Mods, type Pressed, type Row, type Scene } from './gestures'
 import { createDragView, type Bracket } from './dragView'
 import { FILM_DRAG_TYPE, endFilmDrag, filmDrag } from './drop'
 import { previewCommands } from '../dialogs/previewViews'
@@ -72,6 +72,8 @@ type Options = {
   dropFiles?: (files: readonly File[]) => Promise<number[]>
   /** A read-only engine query, answered as parsed JSON (where a placed clip ends). */
   query?: (id: string, params?: Record<string, unknown>) => Promise<unknown>
+  /** The engine's `dragLimits`: how far a trim, a roll, a slip, a slide or a stretch can go. */
+  dragLimits?: (drag: Record<string, unknown>) => Promise<unknown>
 }
 
 /** Whether a drag carries files from the computer (the browser's `Files` type). */
@@ -109,6 +111,8 @@ type Gesture = {
   y: number
   frame: number
   timer: ReturnType<typeof setTimeout> | null
+  /** How far the drag can go: what was asked (of which scene), and the answer once it is here. */
+  limits?: { asked: string; scene: Scene; answer: Limits | undefined }
   transition?: { id: number; grab: TransitionGrab | null; frames: number; pressT: number; span: { start: number; duration: number } | null }
   /**
    * An audio clip's Volume line pressed (upstream `Grab::Volume`): the line (`key` null; a drag
@@ -169,7 +173,7 @@ function cursorFor(tool: string, grab: ReturnType<typeof hitTest>) {
  * the cursor and hover feedback, the clip menu, a double-click into a nested sequence, and drops
  * from the Project panel or the Source monitor.
  */
-export function useGestures({ film, session, store, tool, invoke, scrub, rollRipple, still, transitionDurations, items, geometry, root, doc, previewClips = null, dropFiles, query }: Options) {
+export function useGestures({ film, session, store, tool, invoke, scrub, rollRipple, still, transitionDurations, items, geometry, root, doc, previewClips = null, dropFiles, query, dragLimits }: Options) {
   const { store: uiStore } = useUi()
   // A viewer's document (UI-K7): the presses select and scroll, and nothing is dropped.
   const readOnly = useReadOnly()
@@ -180,8 +184,8 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   const scene = useMemo(() => (film ? sceneOf(film, session, rollRipple) : null), [film, session, rollRipple])
   // A person who may only comment (`readOnly` too) right-clicks for New Comment.
   const canComment = useFrameComments()?.canComment === true
-  const latest = useRef({ scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, readOnly, canComment })
-  latest.current = { scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, readOnly, canComment }
+  const latest = useRef({ scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, dragLimits, readOnly, canComment })
+  latest.current = { scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, dragLimits, readOnly, canComment }
   const gesture = useRef<Gesture | null>(null)
   // Commands go out one after another, in the order the gesture made them.
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -329,29 +333,56 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   )
 
   const show = useCallback(
-    (scene: Scene, drag: Drag, snapX: number | null) => {
+    (scene: Scene, drag: Drag, snapX: number | null, limits: Limits | undefined) => {
       const marquee = drag.kind === 'marquee' ? { left: Math.min(drag.x0, drag.x1), top: Math.min(drag.y0, drag.y1), width: Math.abs(drag.x1 - drag.x0), height: Math.abs(drag.y1 - drag.y0) } : null
       // An Option-drag copies: the pointer says so (a copy cursor).
       if (drag.kind === 'move' && root.current) root.current.style.cursor = drag.copying ? 'copy' : ''
-      dragView.set({ previews: preview(scene, drag), snapX, marquee, razor: null, brackets: [] })
+      dragView.set({ previews: preview(scene, drag, limits), sources: sourceEdits(scene, drag, limits), snapX, marquee, razor: null, brackets: [] })
     },
     [dragView, root],
   )
+
+  /**
+   * Asks how far `drag` can go, once per drag (and again when the document changes under it). Asked
+   * at the press, so the answer is usually here before the press has moved far enough to be a drag;
+   * until it is, the drag follows the pointer, and the release is cut short by the engine as ever.
+   */
+  const updateNow = useRef<() => void>(() => undefined)
+  const askLimits = useCallback((current: Gesture, scene: Scene, drag: Drag | null) => {
+    const request = limitsRequest(drag)
+    const read = latest.current.dragLimits
+    if (!request || !read) return
+    const asked = JSON.stringify(request)
+    if (current.limits?.asked === asked && current.limits.scene === scene) return
+    // The last answer stands in for the same drag's next one.
+    const limits: NonNullable<Gesture['limits']> = { asked, scene, answer: current.limits?.asked === asked ? current.limits.answer : undefined }
+    current.limits = limits
+    read(request).then(
+      (answer) => {
+        limits.answer = readLimits(answerOf(answer))
+        if (gesture.current === current && current.limits === limits) updateNow.current()
+      },
+      () => undefined,
+    )
+  }, [])
 
   /** The drag with the pointer where it is now; a Hand drag pans the view. */
   const update = useCallback(() => {
     const current = gesture.current
     const { scene } = latest.current
     if (!current?.drag || !scene) return
-    const moved = moveDrag(scene, layoutNow(), current.drag, current.x, current.y, current.mods)
+    askLimits(current, scene, current.drag)
+    const limits = current.limits?.answer
+    const moved = moveDrag(scene, layoutNow(), current.drag, current.x, current.y, current.mods, limits)
     current.drag = moved.drag
     if (moved.pan) {
       const view = store.get()
       const targetScroll = Math.max(0, view.targetScroll - moved.pan.dx / view.pps)
       store.set({ ...scrollHalf(view, 'video', moved.pan.dy, geometry().maxVideo), targetScroll, scroll: targetScroll })
     }
-    show(scene, moved.drag, moved.snapX)
-  }, [geometry, layoutNow, show, store])
+    show(scene, moved.drag, moved.snapX, limits)
+  }, [askLimits, geometry, layoutNow, show, store])
+  updateNow.current = update
 
   /** Upstream scrolls while a drag is held near the left or right edge, every frame. */
   const autoScroll = useCallback(() => {
@@ -744,8 +775,9 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       gesture.current = current
       hovered.current = null
       dragView.set({ razor: null, brackets: [], snapX: null })
+      if (!latest.current.readOnly && !latest.current.previewClips) askLimits(current, scene, begin(scene, layoutNow(), current.pressed, tool, mods, false).drag)
     },
-    [bandGrabAt, dragView, layoutNow, markPlayhead, onPlayheadLine, placeOf, startDrag, timeOfX, transitionGrabAt],
+    [askLimits, bandGrabAt, dragView, layoutNow, markPlayhead, onPlayheadLine, placeOf, startDrag, timeOfX, transitionGrabAt],
   )
 
   const onPointerMove = useCallback(

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { Previewed } from './gestures.ts'
+import type { Previewed, SourceEdit } from './gestures.ts'
 
 /** A bracket on a clip edge: what a press there would trim (upstream `paint_hover_bracket`). */
 export type Bracket = { x: number; top: number; height: number; out: boolean; ripple: boolean }
@@ -11,6 +11,8 @@ export type Bracket = { x: number; top: number; height: number; out: boolean; ri
  */
 export type DragView = {
   previews: ReadonlyMap<number, Previewed>
+  /** The clips whose media the drag changes (a trim, a roll, a slip): their waveforms are drawn from it. */
+  sources: ReadonlyMap<number, SourceEdit>
   snapX: number | null
   marquee: { left: number; top: number; width: number; height: number } | null
   razor: { x: number; top: number; height: number } | null
@@ -34,7 +36,10 @@ export type DragView = {
   tip: { x: number; y: number; text: string } | null
 }
 
-const EMPTY: DragView = { previews: new Map(), snapX: null, marquee: null, razor: null, brackets: [], drop: null, effectDrop: null, transition: null, volume: null, fade: null, tip: null }
+const EMPTY: DragView = { previews: new Map(), sources: new Map(), snapX: null, marquee: null, razor: null, brackets: [], drop: null, effectDrop: null, transition: null, volume: null, fade: null, tip: null }
+
+/** A value of the view to compare: a map by its entries, which JSON leaves out. */
+const shape = (value: unknown) => JSON.stringify(value instanceof Map ? [...value.entries()] : value)
 
 /** The store: a drag redraws the track halves and the overlay that read it, not the whole panel. */
 export function createDragView() {
@@ -48,7 +53,7 @@ export function createDragView() {
     },
     set(patch: Partial<DragView>) {
       const next = { ...view, ...patch }
-      if ((Object.keys(patch) as Array<keyof DragView>).every((key) => JSON.stringify(next[key] instanceof Map ? [...next[key].entries()] : next[key]) === JSON.stringify(view[key] instanceof Map ? [...(view[key] as Map<number, Previewed>).entries()] : view[key]))) return
+      if ((Object.keys(patch) as Array<keyof DragView>).every((key) => shape(next[key]) === shape(view[key]))) return
       view = next
       for (const listener of listeners) listener()
     },

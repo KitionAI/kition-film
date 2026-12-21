@@ -286,11 +286,59 @@ function shiftTrack(scene: Scene, track: number, delta: number) {
   return same[Math.min(same.length - 1, Math.max(0, at + delta))]?.id ?? track
 }
 
+/**
+ * How far a drag can go, by clip, in ticks of its delta (null: no limit): the engine's `dragLimits`,
+ * from the functions its commands clamp with, so what is drawn is what the release does.
+ */
+export type Limits = ReadonlyMap<number, { min: number | null; max: number | null }>
+const NO_LIMITS: Limits = new Map()
+
+/** What to ask the engine's `dragLimits` for `drag`, or null for a drag it does not limit. */
+export function limitsRequest(drag: Drag | null): Record<string, unknown> | null {
+  switch (drag?.kind) {
+    case 'trim':
+      return { kind: drag.mode === 'ripple' ? 'ripple' : 'trim', clip: drag.clip, edge: drag.edge }
+    case 'stretch':
+      return { kind: 'stretch', clip: drag.clip, edge: drag.edge }
+    case 'roll':
+      return { kind: 'roll', left: drag.left, right: drag.right }
+    case 'slip':
+    case 'slide':
+      return { kind: drag.kind, clip: drag.clip }
+    default:
+      return null
+  }
+}
+
+/** `dragLimits`' answer (`{clips: [{clip, min, max}]}`) by clip; no limits when it is anything else. */
+export function readLimits(answer: unknown): Limits {
+  const rows = (answer as { clips?: unknown } | null)?.clips
+  if (!Array.isArray(rows)) return NO_LIMITS
+  return new Map(rows.map((row: { clip: number; min: number | null; max: number | null }) => [row.clip, { min: row.min, max: row.max }]))
+}
+
+/** `delta` as `clip` takes it. */
+function within(limits: Limits, clip: number, delta: number) {
+  const limit = limits.get(clip)
+  if (!limit) return delta
+  return Math.min(limit.max ?? Infinity, Math.max(limit.min ?? -Infinity, delta))
+}
+
 /** One pointer move of a drag: the drag as it stands, the snap indicator's x, and a Hand drag's pan. */
 export type Moved = { drag: Drag; snapX: number | null; pan?: { dx: number; dy: number } }
 
 /** `interact`'s drag arm: where the drag stands with the pointer at `x`, `y` (snapped as upstream snaps each kind). */
-export function moveDrag(scene: Scene, layout: Layout, drag: Drag, x: number, y: number, mods: Mods): Moved {
+export function moveDrag(scene: Scene, layout: Layout, drag: Drag, x: number, y: number, mods: Mods, limits: Limits = NO_LIMITS): Moved {
+  const moved = followPointer(scene, layout, drag, x, y, mods)
+  const { drag: to } = moved
+  if (to.kind === 'move' || to.kind === 'pan' || to.kind === 'marquee' || to.kind === 'remix') return moved
+  const delta = within(limits, to.kind === 'roll' ? to.left : to.clip, to.delta)
+  // Held at a limit, the edge is not where it snapped.
+  return delta === to.delta ? moved : { drag: { ...to, delta }, snapX: null }
+}
+
+/** Where the pointer has the drag, before the media and the clips around it stop it. */
+function followPointer(scene: Scene, layout: Layout, drag: Drag, x: number, y: number, mods: Mods): Moved {
   const here = tickAt(scene, layout, x)
   let snapX: number | null = null
   const snap = (t: number, exclude: readonly number[]) => {
@@ -392,7 +440,7 @@ export function release(scene: Scene, layout: Layout, drag: Drag, x: number, y: 
 export type Previewed = { start: number; duration: number; track: number | null; copy?: boolean }
 
 /** `preview_drag`: the clips a drag moves or resizes, as drawn while it lasts. A Slip moves nothing on the timeline. */
-export function preview(scene: Scene, drag: Drag | null): Map<number, Previewed> {
+export function preview(scene: Scene, drag: Drag | null, limits: Limits = NO_LIMITS): Map<number, Previewed> {
   const out = new Map<number, Previewed>()
   if (!drag) return out
   const at = (id: number) => findClip(scene, id)
@@ -413,7 +461,8 @@ export function preview(scene: Scene, drag: Drag | null): Map<number, Previewed>
       for (const id of withLinks(scene, [drag.clip])) {
         const found = at(id)
         if (!found) continue
-        out.set(id, drag.edge === 'in' ? { start: found.clip.start + drag.delta, duration: found.clip.duration - drag.delta, track: null } : { start: found.clip.start, duration: found.clip.duration + drag.delta, track: null })
+        const delta = within(limits, id, drag.delta)
+        out.set(id, drag.edge === 'in' ? { start: found.clip.start + delta, duration: found.clip.duration - delta, track: null } : { start: found.clip.start, duration: found.clip.duration + delta, track: null })
       }
       break
     case 'roll': {
@@ -423,15 +472,71 @@ export function preview(scene: Scene, drag: Drag | null): Map<number, Previewed>
       if (right) out.set(drag.right, { start: right.clip.start + drag.delta, duration: right.clip.duration - drag.delta, track: null })
       break
     }
-    case 'slide': {
-      const found = at(drag.clip)
-      if (found) out.set(drag.clip, { start: found.clip.start + drag.delta, duration: found.clip.duration, track: null })
+    case 'slide':
+      for (const { clip, before, after } of slid(scene, drag.clip)) {
+        out.set(clip.id, { start: clip.start + drag.delta, duration: clip.duration, track: null })
+        if (before) out.set(before.id, { start: before.start, duration: before.duration + drag.delta, track: null })
+        if (after) out.set(after.id, { start: after.start + drag.delta, duration: after.duration - drag.delta, track: null })
+      }
       break
-    }
     default:
       break
   }
   return out
+}
+
+/** The clips a slide of `id` moves (its links with it), each with the clips touching it that the slide trims. */
+function slid(scene: Scene, id: number) {
+  return withLinks(scene, [id]).flatMap((each) => {
+    const found = findClip(scene, each)
+    if (!found) return []
+    const { track, clip } = found
+    return [{ clip, before: track.clips.find((other) => end(other) === clip.start), after: track.clips.find((other) => other.start === end(clip)) }]
+  })
+}
+
+/**
+ * What a drag changes of the media a clip shows: how much its head and its tail are cut (ticks of
+ * the timeline, negative where they grow), or how far a Slip moves its source (ticks of media).
+ */
+export type SourceEdit = { head: number; tail: number; slip: number }
+
+/** The clips whose media a drag changes, so their waveforms show the sound the release leaves them. */
+export function sourceEdits(scene: Scene, drag: Drag | null, limits: Limits = NO_LIMITS): Map<number, SourceEdit> {
+  const out = new Map<number, SourceEdit>()
+  const cut = (id: number, edit: Partial<SourceEdit>) => out.set(id, { head: 0, tail: 0, slip: 0, ...edit })
+  switch (drag?.kind) {
+    case 'trim':
+      for (const id of withLinks(scene, [drag.clip])) {
+        const delta = within(limits, id, drag.delta)
+        cut(id, drag.edge === 'in' ? { head: delta } : { tail: -delta })
+      }
+      break
+    case 'roll':
+      cut(drag.left, { tail: -drag.delta })
+      cut(drag.right, { head: drag.delta })
+      break
+    case 'slide':
+      for (const { before, after } of slid(scene, drag.clip)) {
+        if (before) cut(before.id, { tail: -drag.delta })
+        if (after) cut(after.id, { head: drag.delta })
+      }
+      break
+    case 'slip':
+      for (const id of withLinks(scene, [drag.clip])) cut(id, { slip: within(limits, id, drag.delta) })
+      break
+    default:
+      break
+  }
+  return out
+}
+
+/** `clip` (seconds) with the media a drag leaves it, `edit` in ticks. */
+export function withSource<T extends { start: number; duration: number; sourceIn: number; sourceOut: number; speed: number; reverse: boolean }>(clip: T, edit: SourceEdit, tps: number): T {
+  const [head, tail, slip] = [edit.head / tps, edit.tail / tps, edit.slip / tps]
+  // A reversed clip starts at the end of its media.
+  const [first, last] = clip.reverse ? [tail, head] : [head, tail]
+  return { ...clip, start: clip.start + head, duration: clip.duration - head - tail, sourceIn: clip.sourceIn + first * clip.speed + slip, sourceOut: clip.sourceOut - last * clip.speed + slip }
 }
 
 /**
