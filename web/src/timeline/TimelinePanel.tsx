@@ -844,7 +844,7 @@ export function TimelinePanel(props: TimelinePanelProps) {
       if (row && row.top + row.height > 0 && row.top < height) gestureRows.push({ track: track.id, kind: track.kind, index: row.index, top: top + row.top, height: row.height })
     })
   }
-  gestureGeometry.current = { headerWidth, contentWidth, rows: gestureRows, maxVideo: rows.maxVideoScroll }
+  gestureGeometry.current = { headerWidth, contentWidth, rows: gestureRows, maxVideo: rows.maxVideoScroll, area: { top: tracksTop, bottom: audioTop + audioHeight } }
   const halfProps = { headerWidth, contentWidth, view, film, session, colors, items, revision, targeting, transitions, media, dpr, dragView: gestures.dragView, clipsById, editMarks, run, onResize, onToggleHeight, phrase, preview, previewing: previewState.open, pictures, pictureItems, previewOnly }
   const showThroughEdits = session?.showThroughEdits ?? false
 
@@ -932,6 +932,9 @@ function GestureOverlay({ dragView, left, width, top, bottom, phrase }: { dragVi
   return (
     <div className="film-tl-gesture" style={{ left, width, top: 0, height: bottom }}>
       {shown.snapX != null && inside(shown.snapX) ? <span className="film-tl-snap" style={{ left: shown.snapX, top: top + RULER_H, height: Math.max(0, bottom - top - RULER_H) }} data-testid="film-timeline-snap-line" /> : null}
+      {shown.newTrack.map((place) => (
+        <span key={place.clip} className="film-tl-drop" style={{ left: place.x, width: Math.max(2, place.width), top: place.top + 1, height: Math.max(0, place.height - 2) }} data-testid={`film-timeline-new-track-${place.clip}`} />
+      ))}
       {shown.marquee ? <span className="film-tl-marquee" style={shown.marquee} data-testid="film-timeline-marquee" /> : null}
       {shown.razor && inside(shown.razor.x) ? <span className="film-tl-razor" style={{ left: shown.razor.x, top: shown.razor.top, height: shown.razor.height }} /> : null}
       {shown.brackets.map((bracket) => (

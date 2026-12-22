@@ -167,7 +167,7 @@ pub fn complete(id: &str, schema: &mut Value) {
             .and_then(|item| item.get_mut("properties"))
             .and_then(|fields| fields.get_mut("track"))
     {
-        *track = Kind::IndexOrName.node("destination track id or V1/A1 ordinal");
+        *track = Kind::IndexOrName.node("destination track id or V1/A1 ordinal, or new: a track added for it");
     }
     if id == "sound.phrase" {
         let fields = ["riser", "impact", "sparkle", "swoosh", "transition", "click", "hit", "hitAlt"]

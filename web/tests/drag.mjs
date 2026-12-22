@@ -2,7 +2,11 @@
 // - an edge dragged past the end of its media stays there while it is held, and the release changes
 //   nothing (before, the clip grew under the pointer and jumped back);
 // - an edge with media to spare follows the pointer and stops where the media stops, drawn and
-//   released alike, its linked sound with it, one undo step.
+//   released alike, its linked sound with it, one undo step;
+// - Escape drops a drag: nothing is sent, the release does nothing, and what the drag had already
+//   done (the playhead's place, an audio level) is put back;
+// - a clip dropped above the top video track goes on a new track, its sound on a new audio track,
+//   shown while it is held; one undo takes the move and the tracks back.
 // Each step asserts the engine's state and what is on screen.
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
@@ -100,6 +104,80 @@ try {
   assert.equal(await undoSteps(), steps + 1, 'one undo step')
   await undo()
   assert.ok(await until(async () => full - (await video()).duration > frameTicks), 'one undo takes it back')
+
+  // ---- Escape drops a move: the clip is drawn back in its place at once, and the release sends nothing.
+  const shape = async () => JSON.stringify([(await sequence()).video, (await sequence()).audio])
+  const middle = async () => {
+    const clip = await box('film-clip-10')
+    return { x: clip.x + clip.width * 0.5, y: clip.y + clip.height * 0.7 }
+  }
+  let before = await shape()
+  steps = await undoSteps()
+  let at = await middle()
+  const place = await box('film-clip-10')
+  await drag(at, { x: at.x + 120, y: at.y }, async () => {
+    assert.ok((await box('film-clip-10')).x > place.x + 60, 'the clip follows the pointer')
+    await page.keyboard.press('Escape')
+    assert.ok(await until(async () => near((await box('film-clip-10')).x, place.x)), 'Escape puts it back while the button is still down')
+    await page.mouse.move(at.x + 160, at.y)
+    assert.ok(near((await box('film-clip-10')).x, place.x), 'and the drag is over: it follows no more')
+  })
+  await page.waitForTimeout(300)
+  assert.equal(await shape(), before, 'the release moves nothing')
+  assert.equal(await undoSteps(), steps, 'no undo step')
+
+  // ---- Escape puts the playhead back where the drag of its line took it.
+  await kit.locator('.kui-app').focus()
+  await page.keyboard.press('Home')
+  assert.ok(await until(async () => (await sequence()).playhead === 0), 'the playhead is at the start')
+  const line = await box('film-playhead-line')
+  const lane = await box('film-track-Video 2')
+  at = { x: line.x + line.width / 2, y: lane.y + lane.height / 2 }
+  await drag(at, { x: at.x + 150, y: at.y }, async () => {
+    await page.keyboard.press('Escape')
+  })
+  await page.waitForTimeout(400)
+  assert.equal((await sequence()).playhead, 0, 'Escape puts the playhead back')
+
+  // ---- Escape takes back the level a Volume line drag had set.
+  await kit.getByTestId('film-timeline-settings').click()
+  await kit.getByTestId('film-timeline-expand-all').click()
+  await page.keyboard.press('Escape')
+  assert.ok(await until(async () => (await box('film-track-Audio 1')).height >= 60), 'the audio tracks are expanded')
+  const level = async () => (await sound()).effects.find((effect) => effect.effect === 'volume').params.level.value
+  const quiet = await level()
+  steps = await undoSteps()
+  const band = await kit.getByTestId(`film-clip-volume-${soundId}`).boundingBox()
+  const [, lineY] = (await kit.getByTestId(`film-clip-volume-${soundId}`).locator('.film-clip-volume-line').getAttribute('points')).split(' ')[0].split(',').map(Number)
+  at = { x: band.x + band.width * 0.4, y: band.y + lineY }
+  await drag(at, { x: at.x, y: at.y + 10 }, async () => {
+    assert.ok(await until(async () => (await level()) < quiet - 1), `the level follows the drag: ${await level()}`)
+    await page.keyboard.press('Escape')
+  })
+  assert.ok(await until(async () => (await level()) === quiet), `Escape puts the level back: ${await level()} for ${quiet} (${await message()})`)
+  assert.equal(await undoSteps(), steps, 'and leaves no undo step')
+
+  // ---- Dropped above the top video track: a new track for the clip and one for its sound, one undo step.
+  const tracks = async () => [(await sequence()).video.length, (await sequence()).audio.length]
+  const [videos, audios] = await tracks()
+  before = await shape()
+  steps = await undoSteps()
+  at = await middle()
+  const top = await box('film-timeline-video')
+  const topLane = await box(`film-track-Video ${videos}`)
+  const above = Math.min(topLane.y, top.y) - 12
+  let shown = 0
+  await drag(at, { x: at.x + 40, y: above }, async () => {
+    shown = (await kit.getByTestId('film-timeline-new-track-10').count()) + (await kit.getByTestId(`film-timeline-new-track-${soundId}`).count())
+  })
+  assert.equal(shown, 2, 'the new tracks are shown while the clip is held there')
+  assert.ok(await until(async () => (await tracks())[0] === videos + 1), `the drop adds a video track (${await message()})`)
+  assert.deepEqual(await tracks(), [videos + 1, audios + 1], 'and one for the sound')
+  assert.equal((await sequence()).video[videos].items[0]?.clip, 10, 'the clip is on the new top track')
+  assert.equal((await sequence()).audio[audios].items[0]?.clip, soundId, 'its sound on the new bottom one')
+  assert.equal(await undoSteps(), steps + 1, 'one undo step')
+  await undo()
+  assert.ok(await until(async () => (await shape()) === before), 'one undo takes the move and the tracks back')
 
   assert.deepEqual(errors, [], 'no page errors')
   console.log(`drag ${which}: ok`)

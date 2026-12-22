@@ -13,6 +13,8 @@ export type DragView = {
   previews: ReadonlyMap<number, Previewed>
   /** The clips whose media the drag changes (a trim, a roll, a slip): their waveforms are drawn from it. */
   sources: ReadonlyMap<number, SourceEdit>
+  /** Where a clip dragged past the last track would land, on the track its drop adds. */
+  newTrack: ReadonlyArray<{ clip: number; x: number; width: number; top: number; height: number }>
   snapX: number | null
   marquee: { left: number; top: number; width: number; height: number } | null
   razor: { x: number; top: number; height: number } | null
@@ -36,7 +38,7 @@ export type DragView = {
   tip: { x: number; y: number; text: string } | null
 }
 
-const EMPTY: DragView = { previews: new Map(), sources: new Map(), snapX: null, marquee: null, razor: null, brackets: [], drop: null, effectDrop: null, transition: null, volume: null, fade: null, tip: null }
+const EMPTY: DragView = { previews: new Map(), sources: new Map(), newTrack: [], snapX: null, marquee: null, razor: null, brackets: [], drop: null, effectDrop: null, transition: null, volume: null, fade: null, tip: null }
 
 /** A value of the view to compare: a map by its entries, which JSON leaves out. */
 const shape = (value: unknown) => JSON.stringify(value instanceof Map ? [...value.entries()] : value)

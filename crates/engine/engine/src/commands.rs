@@ -418,21 +418,39 @@ pub fn item_p(p: &Value, k: &str) -> Option<ItemId> {
 /// `overwritten` lists every clip the move covered without being asked to move it: its length
 /// before and after (ticks) and the clips what is left of it now lives on as (none = removed; a
 /// clip a moved clip lands inside is split in two). `snap` ([`crate::snap`]) lands the earliest
-/// listed clip on the nearest marker or beat and moves the others by as much.
+/// listed clip on the nearest marker or beat and moves the others by as much. The track `"new"` is
+/// one the move adds, in the same undo step: above the video tracks or below the audio tracks, one
+/// for each track the clips sent there come from (the answer's `tracks` names them).
 pub(crate) struct MovePlan {
     pub moves: Vec<(ClipId, TrackId, Tick)>,
     pub insert: bool,
     /// `copy`: the clips are copied there and the originals stay (Option-drag).
     pub copy: bool,
     pub snapped: Option<Value>,
+    /// The tracks to add, in order: what `moves` calls each (no track has that id), and its kind.
+    pub new_tracks: Vec<(TrackId, TrackKind)>,
 }
 
 /// Resolve exactly the placements executed by Move Clips and observed by its premise guard.
 pub(crate) fn move_plan(s: &Session, p: &Value) -> Result<MovePlan> {
     const CMD: &str = "timeline.move";
     let mut listed: Vec<(ClipId, TrackId, Tick)> = Vec::new();
+    // the source tracks of the clips sent to a new track, in the sequence's order: each gets one
+    let to_new = |m: &Value| m.get("track").and_then(Value::as_str) == Some("new");
+    let mut sources: Vec<(TrackId, TrackKind)> = Vec::new();
+    if let Some(q) = s.active_sequence() {
+        let sent: Vec<ClipId> =
+            p.get("moves").and_then(Value::as_array).into_iter().flatten().filter(|m| to_new(m)).filter_map(|m| clip_p(m, "clip")).collect();
+        sources.extend(q.all_tracks().filter(|t| t.items.iter().any(|i| sent.contains(&i.id))).map(|t| (t.id, t.kind)));
+    }
+    let new_tracks: Vec<(TrackId, TrackKind)> = sources.iter().zip(0..).map(|((_, kind), n)| (TrackId(u64::MAX - n), *kind)).collect();
+    let new_track = |m: &Value| -> Result<Option<TrackId>> {
+        let source = clip_p(m, "clip").and_then(|c| s.active_sequence()?.find_item(c)).map(|(t, _)| t);
+        let at = sources.iter().position(|(t, _)| Some(*t) == source).ok_or_else(|| bad(CMD, "no such clip to put on a new track"))?;
+        Ok(new_tracks.get(at).map(|(id, _)| *id))
+    };
     for m in p.get("moves").and_then(Value::as_array).into_iter().flatten() {
-        let track = track_p(s, m, "track", CMD)?;
+        let track = if to_new(m) { new_track(m)? } else { track_p(s, m, "track", CMD)? };
         if let (Some(clip), Some(track), Some(time)) = (clip_p(m, "clip"), track, m.get("time").and_then(Value::as_i64)) {
             listed.push((clip, track, Tick(time)));
         }
@@ -485,11 +503,35 @@ pub(crate) fn move_plan(s: &Session, p: &Value) -> Result<MovePlan> {
         None | Some(Value::Null) => false,
         Some(v) => v.as_bool().ok_or_else(|| bad(CMD, "`copy` is true or false"))?,
     };
-    Ok(MovePlan { moves, insert: bool_p(p, "insert").unwrap_or(false), copy, snapped: snap.is_some().then_some(snapped) })
+    Ok(MovePlan { moves, insert: bool_p(p, "insert").unwrap_or(false), copy, snapped: snap.is_some().then_some(snapped), new_tracks })
+}
+
+/// Adds the tracks a move puts clips on, and names them in `moves`; their ids.
+fn add_moved_tracks(
+    q: &mut Sequence,
+    moves: &mut [(ClipId, TrackId, Tick)],
+    new: &[(TrackId, TrackKind)],
+    ctx: &mut edit::EditCtx,
+) -> Result<Vec<u64>> {
+    let mut added = Vec::with_capacity(new.len());
+    for &(called, kind) in new {
+        let (tracks, word) = if kind == TrackKind::Video { (&mut q.video_tracks, "video") } else { (&mut q.audio_tracks, "audio") };
+        if tracks.len() >= crate::sequence_tools::MAX_TRACKS {
+            return Err(bad("timeline.move", format!("a sequence has at most {} {word} tracks", crate::sequence_tools::MAX_TRACKS)));
+        }
+        let id = TrackId(ctx.alloc());
+        let name = format!("{} {}", if kind == TrackKind::Video { "Video" } else { "Audio" }, tracks.len() + 1);
+        tracks.push(Track::new(id, kind, name));
+        for m in moves.iter_mut().filter(|m| m.1 == called) {
+            m.1 = id;
+        }
+        added.push(id.0);
+    }
+    Ok(added)
 }
 
 fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
-    let MovePlan { moves, insert: ins, copy, snapped } = move_plan(s, p)?;
+    let MovePlan { mut moves, insert: ins, copy, snapped, new_tracks } = move_plan(s, p)?;
     // every clip on the sequence now: id -> (track, start, end, project item)
     let spots = |s: &Session| -> Vec<(u64, TrackId, Tick, Tick, ItemId)> {
         let q = s.active_sequence();
@@ -498,12 +540,22 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     let before = spots(s);
     // `copy` (Option-drag): copies land where the clips would have and the originals stay, as
     // upstream's Copy; one undo step either way. The answer names the copies (the editor selects them).
-    let copied = if copy {
-        s.edit_sequence(if ins { "Copy (Insert)" } else { "Copy" }, |q, ctx, _| Ok(edit::copy_items(q, &moves, ins, ctx)?))?
-    } else {
-        s.edit_sequence(if ins { "Move (Insert)" } else { "Move" }, |q, ctx, _| Ok(edit::move_items(q, &moves, ins, ctx)?))?;
-        Vec::new()
+    let label = match (copy, ins) {
+        (true, true) => "Copy (Insert)",
+        (true, false) => "Copy",
+        (false, true) => "Move (Insert)",
+        (false, false) => "Move",
     };
+    let (copied, added) = s.edit_sequence(label, |q, ctx, _| {
+        let added = add_moved_tracks(q, &mut moves, &new_tracks, ctx)?;
+        let copied = if copy {
+            edit::copy_items(q, &moves, ins, ctx)?
+        } else {
+            edit::move_items(q, &moves, ins, ctx)?;
+            Vec::new()
+        };
+        Ok((copied, added))
+    })?;
     // An overwrite shortens, splits or removes whatever already sits where a clip lands, and a
     // shortened clip may live on under a new id: name each clip the move changed without being
     // asked to, with what is left of it, so the caller hears about it instead of finding out later.
@@ -528,6 +580,9 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     };
     if let Some(snapped) = snapped {
         out["snapped"] = snapped;
+    }
+    if !added.is_empty() {
+        out["tracks"] = json!(added);
     }
     Ok(out)
 }
@@ -2453,7 +2508,7 @@ fn build() -> Vec<CommandSpec> {
             "Move Clips",
             [],
             None,
-            r#"{"moves":[{"clip":id,"track":id|"V2","time":ticks}],"insert":bool,"linked":bool?,"copy":bool?,"snap":"markers"|"beats"|["markers","beats"]?,"tolerance":ticks?}"#,
+            r#"{"moves":[{"clip":id,"track":id|"V2"|"new","time":ticks}],"insert":bool,"linked":bool?,"copy":bool?,"snap":"markers"|"beats"|["markers","beats"]?,"tolerance":ticks?}"#,
             has_seq,
             move_clips
         ),

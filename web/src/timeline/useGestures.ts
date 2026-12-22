@@ -3,8 +3,9 @@ import { formatTimecode, isMac, useFrameComments, useReadOnly, useUi, type Conte
 import type { FilmClip, FilmInfo, FilmProjectItem, FilmTrack } from '../film'
 import type { FilmSessionState } from '../session/useFilmSession'
 import { scrollHalf, zoomAt } from './layout'
+import type { TimelineView } from './layout'
 import type { TimelineViewStore } from './view'
-import { CLICK_MS, EDGE_PX, begin, dropRow, findClip, hitAt, hitTest, isDrag, limitsRequest, moveDrag, placeCommand, preview, readLimits, release, sceneOf, snapAt, sourceEdits, tickAt, xOf, type Command, type Drag, type Layout, type Limits, type Mods, type Pressed, type Row, type Scene } from './gestures'
+import { CLICK_MS, EDGE_PX, begin, dropRow, findClip, hitAt, hitTest, isDrag, limitsRequest, moveDrag, newTrackPlaces, placeCommand, preview, readLimits, release, sceneOf, snapAt, sourceEdits, tickAt, xOf, type Command, type Drag, type Layout, type Limits, type Mods, type Pressed, type Row, type Scene } from './gestures'
 import { createDragView, type Bracket } from './dragView'
 import { FILM_DRAG_TYPE, endFilmDrag, filmDrag } from './drop'
 import { previewCommands } from '../dialogs/previewViews'
@@ -18,7 +19,7 @@ import { draggedFrames, fadeAt, fadeCommand, onHandle } from './fades'
 import { type DefaultDuration, ALIGNMENT_LABELS, alignedMaxFrames, alignmentAt, alignmentOf, boundsOf, cutOf, defaultDuration, dragEnd, dropAlignment, dropEdge, durationCommand, grabEnd, maxFrames, removeCommand, slideSpan, spanCommand, transitionSpan, type SpanClip, type TransitionGrab, type TransitionInfo } from './transitions'
 
 /** Where the track rows are this render: the header's width, the content's, the rows (y from the panel's top), and the video half's scroll range. */
-export type GestureGeometry = { headerWidth: number; contentWidth: number; rows: readonly Row[]; maxVideo: number }
+export type GestureGeometry = { headerWidth: number; contentWidth: number; rows: readonly Row[]; maxVideo: number; area?: Layout['area'] }
 
 /** Settings ▸ Timeline ▸ Still Image Default Duration, which a dropped still's preview spans. */
 export type StillDuration = DefaultDuration
@@ -111,6 +112,8 @@ type Gesture = {
   y: number
   frame: number
   timer: ReturnType<typeof setTimeout> | null
+  /** The view and the playhead (seconds) at the press, which Escape puts back. */
+  before: { view: Pick<TimelineView, 'scroll' | 'targetScroll' | 'vScroll' | 'aScroll'>; playhead: number }
   /** How far the drag can go: what was asked (of which scene), and the answer once it is here. */
   limits?: { asked: string; scene: Scene; answer: Limits | undefined }
   transition?: { id: number; grab: TransitionGrab | null; frames: number; pressT: number; span: { start: number; duration: number } | null }
@@ -128,6 +131,8 @@ type Gesture = {
   fade?: { clip: number; edge: 'in' | 'out'; kind: 'video' | 'audio'; existing: { id: number; duration: number } | null; frames: number }
 }
 
+const viewPlace = ({ scroll, targetScroll, vScroll, aScroll }: TimelineView) => ({ scroll, targetScroll, vScroll, aScroll })
+
 /** Where a clip is drawn on the tracks: its track and clip (seconds), its body's left (content x), top (panel y), width and height. */
 type Body = { track: FilmTrack; clip: FilmClip; left: number; top: number; width: number; height: number }
 
@@ -139,9 +144,10 @@ const takesBand = (tool: string) => tool === 'Selection' || tool === 'Pen'
 /**
  * A drag's own merge key: its levels are one undo step, a new drag another; `begun` once its first
  * level went out. `at`: a dragged keyframe's media time in the engine now (each move names where the
- * last one that went out left it; a move dropped for a newer one never got there).
+ * last one that went out left it; a move dropped for a newer one never got there). `landed`: the
+ * engine took one of them, so there is a step to undo.
  */
-type LiveToken = { merge: string; begun: boolean; at?: number }
+type LiveToken = { merge: string; begun: boolean; at?: number; landed?: boolean }
 let volumeDrags = 0
 const VOLUME = { effect: 'volume', param: 'level' }
 
@@ -237,6 +243,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
         // A keyframe's merge is the engine's own per keyframe (`merge: true`); `begin` starts the drag's step.
         if (keyframe) params.merge = true
         const moved = await latest.current.invoke(command.id, params).then(() => true, () => false)
+        if (moved) token.landed = true
         if (keyframe && moved && typeof params.to === 'number') token.at = params.to
       }
     }
@@ -251,8 +258,8 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   /** The gestures' layout now: the view's zoom and scroll, and this render's rows. */
   const layoutNow = useCallback((): Layout => {
     const { pps, scroll } = store.get()
-    const { contentWidth, rows } = geometry()
-    return { pps, scroll, width: contentWidth, rows, ruler: null }
+    const { contentWidth, rows, area } = geometry()
+    return { pps, scroll, width: contentWidth, rows, ruler: null, area }
   }, [store, geometry])
   /** A pointer event's place: x from the left of the track content, y from the panel's top. */
   const placeOf = useCallback(
@@ -337,9 +344,9 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       const marquee = drag.kind === 'marquee' ? { left: Math.min(drag.x0, drag.x1), top: Math.min(drag.y0, drag.y1), width: Math.abs(drag.x1 - drag.x0), height: Math.abs(drag.y1 - drag.y0) } : null
       // An Option-drag copies: the pointer says so (a copy cursor).
       if (drag.kind === 'move' && root.current) root.current.style.cursor = drag.copying ? 'copy' : ''
-      dragView.set({ previews: preview(scene, drag, limits), sources: sourceEdits(scene, drag, limits), snapX, marquee, razor: null, brackets: [] })
+      dragView.set({ previews: preview(scene, drag, limits), sources: sourceEdits(scene, drag, limits), newTrack: newTrackPlaces(scene, layoutNow(), drag), snapX, marquee, razor: null, brackets: [] })
     },
-    [dragView, root],
+    [dragView, layoutNow, root],
   )
 
   /**
@@ -417,11 +424,46 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
     dragView.clear()
   }, [dragView, layoutNow, root])
   useEffect(() => () => finish(), [finish])
+
+  /**
+   * Escape during a press or a drag: it ends with nothing sent, and its release does nothing. What
+   * it already did is put back: a Hand drag's scroll, the playhead's place, and the level a Volume
+   * line drag has set (its one undo step undone, once the last level sent has landed).
+   */
+  const cancel = useCallback(() => {
+    const current = gesture.current
+    if (!current) return false
+    const { drag, volume, playhead, before } = current
+    if (playhead) {
+      current.playhead = false
+      root.current?.querySelector('.film-tl-playhead')?.removeAttribute('data-dragging')
+      latest.current.scrub(before.playhead, 'end')
+    }
+    finish()
+    if (drag?.kind === 'pan') store.set(before.view)
+    if (volume?.token.begun) {
+      live.current.next = null
+      const generation = epoch.current
+      const undo = () => {
+        if (epoch.current !== generation) return
+        if (live.current.busy) setTimeout(undo, 15)
+        else if (volume.token.landed) void latest.current.invoke('edit.undo', {}).catch(() => undefined)
+      }
+      undo()
+    }
+    return true
+  }, [finish, root, store])
   // A press's modifiers follow the keys while it lasts, so a hold that turns into a drag with no
   // pointer move acts with the keys held then (upstream reads them on the frame the drag starts).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!gesture.current) return
+      if (event.type === 'keydown' && event.key === 'Escape' && !event.isComposing && cancel()) {
+        // Escape is the drag's alone: nothing else hears it.
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
       gesture.current.mods = modsOf(event)
       // Option pressed or let go during a move: the drag shows whether it copies.
       if (gesture.current.drag?.kind === 'move' && event.key === 'Alt') update()
@@ -432,7 +474,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('keyup', onKey, true)
     }
-  }, [update])
+  }, [cancel, update])
 
   /** The end of transition `id` a press at `x` takes (upstream `Hit::Transition`'s `edge`), or null in its middle. */
   const transitionGrabAt = useCallback(
@@ -731,7 +773,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       const { x, y } = placeOf(event)
       const mods = modsOf(event)
       event.currentTarget.setPointerCapture(event.pointerId)
-      const current: Gesture = { pointer: event.pointerId, pressed: { x, y, grab: hitTest(scene, layoutNow(), x, y, tool, mods) }, mods, started: false, drag: null, x, y, frame: 0, timer: null }
+      const current: Gesture = { pointer: event.pointerId, pressed: { x, y, grab: hitTest(scene, layoutNow(), x, y, tool, mods) }, mods, started: false, drag: null, x, y, frame: 0, timer: null, before: { view: viewPlace(store.get()), playhead: scene.playhead / scene.tps } }
       const grab = current.pressed.grab
       // The playhead's line on empty track space: scrubbed from the press, as the ruler does.
       if (onPlayheadLine(x, y, grab)) {
@@ -777,7 +819,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       dragView.set({ razor: null, brackets: [], snapX: null })
       if (!latest.current.readOnly && !latest.current.previewClips) askLimits(current, scene, begin(scene, layoutNow(), current.pressed, tool, mods, false).drag)
     },
-    [askLimits, bandGrabAt, dragView, layoutNow, markPlayhead, onPlayheadLine, placeOf, startDrag, timeOfX, transitionGrabAt],
+    [askLimits, bandGrabAt, dragView, layoutNow, markPlayhead, onPlayheadLine, placeOf, startDrag, store, timeOfX, transitionGrabAt],
   )
 
   const onPointerMove = useCallback(
