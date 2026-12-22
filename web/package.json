@@ -25,6 +25,7 @@
     "test:scrub": "node tests/scrub.mjs chromium && node tests/scrub.mjs webkit",
     "test:timeline": "node tests/timeline.mjs chromium && node tests/timeline.mjs webkit",
     "test:drag": "node tests/drag.mjs chromium && node tests/drag.mjs webkit",
+    "test:select": "node tests/select.mjs chromium && node tests/select.mjs webkit",
     "test:drafts": "node tests/drafts.mjs chromium && node tests/drafts.mjs webkit",
     "test:media": "node tests/media.mjs chromium && node tests/media.mjs webkit",
     "test:mixer": "node tests/mixer.mjs chromium && node tests/mixer.mjs webkit",

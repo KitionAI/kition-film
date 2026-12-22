@@ -12,6 +12,7 @@ import { previewCommands } from '../dialogs/previewViews'
 import { snapTo } from './snap'
 import { carriesEffect, effectDrag, endEffectDrag } from './effectDrag'
 import { fitsTrack, isTransition, type EffectPayload } from '../panels/effectsTree'
+import { selectionAfter, type ClipSelectionStore } from '../session/clipSelection'
 import { localSelection } from '../session/localSelection'
 import { viewerCommands } from '../session/viewer'
 import { FADER_MAX_DB, FADER_MIN_DB, bandHit, bandOf, dbText, draggedDb, draggedKey, keysAround, levelAt, type VolumeKey } from './volumeBand'
@@ -75,6 +76,8 @@ type Options = {
   query?: (id: string, params?: Record<string, unknown>) => Promise<unknown>
   /** The engine's `dragLimits`: how far a trim, a roll, a slip, a slide or a stretch can go. */
   dragLimits?: (drag: Record<string, unknown>) => Promise<unknown>
+  /** Where a select sent from here is shown until the engine has answered it. */
+  clipSelection: ClipSelectionStore
 }
 
 /** Whether a drag carries files from the computer (the browser's `Files` type). */
@@ -179,7 +182,7 @@ function cursorFor(tool: string, grab: ReturnType<typeof hitTest>) {
  * the cursor and hover feedback, the clip menu, a double-click into a nested sequence, and drops
  * from the Project panel or the Source monitor.
  */
-export function useGestures({ film, session, store, tool, invoke, scrub, rollRipple, still, transitionDurations, items, geometry, root, doc, previewClips = null, dropFiles, query, dragLimits }: Options) {
+export function useGestures({ film, session, store, tool, invoke, scrub, rollRipple, still, transitionDurations, items, geometry, root, doc, previewClips = null, dropFiles, query, dragLimits, clipSelection }: Options) {
   const { store: uiStore } = useUi()
   // A viewer's document (UI-K7): the presses select and scroll, and nothing is dropped.
   const readOnly = useReadOnly()
@@ -198,11 +201,27 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   const send = useCallback((commands: readonly Command[]) => {
     const generation = epoch.current
     for (const command of commands) {
-      queue.current = queue.current.catch(() => undefined).then(() => {
+      const { scene, previewClips } = latest.current
+      // A select shows now; the engine's answer, or its refusal, then says what is selected.
+      const answered =
+        command.id === 'timeline.select' && scene && !previewClips
+          ? clipSelection.sent(selectionAfter(scene.tracks.flatMap((track) => track.clips), scene.linkedSelection, clipSelection.get() ?? scene.selection, command.params))
+          : null
+      const sent = queue.current.catch(() => undefined).then(() => {
         if (epoch.current === generation) return latest.current.invoke(command.id, command.params)
       })
+      queue.current = sent
+      if (answered) {
+        sent.then(
+          (answer) => {
+            const selection = answerOf(answer)?.selection
+            answered(Array.isArray(selection) ? selection.filter((id): id is number => typeof id === 'number') : null)
+          },
+          () => answered(null),
+        )
+      }
     }
-  }, [])
+  }, [clipSelection])
 
   /** An Option-drag's copy (`timeline.move` with `copy`), in turn with the rest; the copies it answers are then selected, as upstream's Copy leaves them. */
   const sendCopy = useCallback((command: Command) => {

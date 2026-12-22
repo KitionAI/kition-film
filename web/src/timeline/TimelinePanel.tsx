@@ -38,6 +38,7 @@ import {
 } from './layout'
 import type { TimelineMedia } from './media'
 import { useTimelineView, type TimelineViewStore } from './view'
+import { createClipSelection, withSelection } from '../session/clipSelection'
 import { editPointMarks, emptyDropCommand, withSource, type Row as GestureRow } from './gestures'
 import { FILM_DRAG_TYPE, endFilmDrag, filmDrag } from './drop'
 import { useDragView, type DragViewStore } from './dragView'
@@ -561,7 +562,15 @@ export function TimelinePanel(props: TimelinePanelProps) {
     if (highlight) return previewTimeline(documentFilm, documentFilm, null, ['selection'], { highlight })
     return loaded ? previewTimeline(documentFilm, loaded.film, loaded.diff, loaded.kinds, { copies: loaded.copies, highlight: loaded.highlight }) : null
   }, [loaded, documentFilm, highlight])
-  const film = preview?.film ?? documentFilm
+  // The document's clips as they will be selected once the engine has answered the clicks sent to it.
+  const clipSelection = useMemo(createClipSelection, [])
+  const selecting = useSyncExternalStore(clipSelection.subscribe, clipSelection.get)
+  useLayoutEffect(() => clipSelection.reset(), [clipSelection, doc, documentFilm?.activeSequence])
+  useLayoutEffect(() => {
+    if (documentFilm) clipSelection.read(documentFilm.selection)
+  }, [clipSelection, documentFilm])
+  const selectedFilm = useMemo(() => (documentFilm ? withSelection(documentFilm, selecting) : null), [documentFilm, selecting])
+  const film = preview?.film ?? selectedFilm
   // What it draws: the shown sequence's tracks and clips (the strip lists those of other sequences
   // and the captions, drawn on their own), that sequence's own markers, and its clip selection.
   const shownSequence = preview?.sequence ?? documentFilm?.activeSequence ?? null
@@ -715,7 +724,7 @@ export function TimelinePanel(props: TimelinePanelProps) {
   const gestureGeometry = useRef<GestureGeometry>({ headerWidth, contentWidth, rows: [], maxVideo: 0 })
   const geometryOf = useCallback(() => gestureGeometry.current, [])
   const dragLimits = useCallback((drag: Record<string, unknown>) => media.engine('dragLimits', JSON.stringify(drag)), [media])
-  const gestures = useGestures({ film, session, store, tool, invoke, scrub, rollRipple: prefs.rollRipple, still: prefs.still, transitionDurations: prefs.transitions, items, geometry: geometryOf, root, doc, previewClips: documentClips, dropFiles, query, dragLimits })
+  const gestures = useGestures({ film, session, store, tool, invoke, scrub, rollRipple: prefs.rollRipple, still: prefs.still, transitionDurations: prefs.transitions, items, geometry: geometryOf, root, doc, previewClips: documentClips, dropFiles, query, dragLimits, clipSelection })
   const { scene } = gestures
   const editMarks = useMemo(() => {
     const byTrack = new Map<number, ReturnType<typeof editPointMarks>>()
