@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A sound file that says the music it was written with (its tempos, meters and sections, as Kition
+  writes them into a WAV file) is not analysed for beats: `audio.detectBeats` and snapping to beats
+  use the written beats exactly, and the command answers the `sections` too.
+- `clip.set {ids, item}` has clips play another item, for an agent as well: a new version of a song
+  takes the old one's place and the clips keep their places, lengths, levels and effects. The
+  answer's `short` names the clips the item is too short for.
+- `audio.detectBeats` answers the tempo a clip has at its speed: twice the speed is twice the tempo.
+  It was divided by the speed instead.
 - `film_inspect` with `preview: true` draws at the `scale` asked for up to 4096 pixels on the longer
   side; without `maxSize` it was cut down to 1024, so `scale: 2` was not twice `scale: 1`. The gaps
   of a contact sheet scale with it.

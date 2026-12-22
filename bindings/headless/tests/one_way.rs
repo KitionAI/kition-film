@@ -401,6 +401,90 @@ async fn each_listed_member_is_taken_and_the_old_spellings_are_refused() {
     w.close().await;
 }
 
+// Music.
+
+/// `seconds` of silence as a song at `bpm` with an intro of two bars and a verse of six.
+fn song_wav(seconds: usize, bpm: u32) -> Vec<u8> {
+    use kition_media_source::music::MusicTag;
+    let bar = 4 * 10_080;
+    let map = kition_kdm::music_map::MusicMap::from_value(&json!({
+        "tempos": [{ "start": 0, "bpm": bpm }],
+        "meters": [{ "start": 0, "numerator": 4, "denominator": 4 }],
+        "sections": [{ "name": "Intro", "start": 0, "duration": 2 * bar }, { "name": "Verse", "start": 2 * bar, "duration": 6 * bar }],
+    }))
+    .unwrap();
+    let silence = kition_media_source::pcm::write_wav_f32(&vec![0.0; seconds * 48_000 * 2], 2, 48_000);
+    MusicTag { map, origin: Default::default() }.write_into(silence, 48_000).unwrap()
+}
+
+/// A project with a song on A1, faded and quieter, cut in two; the song's item and its clips.
+async fn with_song(w: &Workspace) -> (Value, [Value; 2]) {
+    w.put("song.wav", &song_wav(16, 120));
+    w.ok("film_create", json!({ "path": "p.kfilm" })).await;
+    let a1 = track(&w.read("p.kfilm").await, "A1")["id"].clone();
+    let song = w.step("p.kfilm", "file.import", json!({ "path": "song.wav" })).await["id"].clone();
+    let placed = w.step("p.kfilm", "timeline.place", json!({ "item": song, "track": a1, "start": 0, "duration": 12.012 })).await["ids"][0].clone();
+    let keys = json!([{ "time": 0, "value": -20 }, { "time": 2.002, "value": -6 }]);
+    w.step("p.kfilm", "effect.setParam", json!({ "id": placed, "effect": 0, "param": "level", "keys": keys })).await;
+    let right = w.step("p.kfilm", "timeline.razor", json!({ "id": placed, "time": 6.006 })).await["ids"][0].clone();
+    (song, [placed, right])
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_written_song_answers_its_own_beats_and_sections() {
+    let w = Workspace::new("written-beats");
+    let (_, [clip, _]) = with_song(&w).await;
+    let answer = w.step("p.kfilm", "audio.detectBeats", json!({ "id": clip })).await;
+    let halves: Vec<Value> = (0..13).map(|n| if n % 2 == 0 { json!(n / 2) } else { json!(f64::from(n) / 2.0) }).collect();
+    assert_eq!(answer["times"], json!(halves), "each beat at its written time, not at a frame near it");
+    assert_eq!(answer["bpm"].as_f64(), Some(120.0));
+    assert_eq!(answer["sections"], json!([{ "name": "Intro", "start": 0, "duration": 4 }, { "name": "Verse", "start": 4, "duration": 2.006 }]));
+    w.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_version_of_a_song_takes_the_place_of_the_old_one() {
+    let w = Workspace::new("new-version");
+    let (_, clips) = with_song(&w).await;
+    w.put("song-2.wav", &song_wav(16, 90));
+    w.put("song-3.wav", &song_wav(10, 120));
+    let second = w.step("p.kfilm", "file.import", json!({ "path": "song-2.wav" })).await["id"].clone();
+    let short = w.step("p.kfilm", "file.import", json!({ "path": "song-3.wav" })).await["id"].clone();
+    let card = w.step("p.kfilm", "file.import", json!({ "path": "card.png" })).await["id"].clone();
+    let before = track(&w.read("p.kfilm").await, "A1")["clips"].clone();
+
+    let answer = w.step("p.kfilm", "clip.set", json!({ "ids": clips, "item": second, "label": "mango" })).await;
+    assert_eq!(answer, json!({ "short": [] }));
+    let after = track(&w.read("p.kfilm").await, "A1")["clips"].clone();
+    for (old, new) in before.as_array().unwrap().iter().zip(after.as_array().unwrap()) {
+        let mut expected = old.clone();
+        expected["item"] = second.clone();
+        expected["name"] = new["name"].clone();
+        expected["label"] = json!("mango");
+        assert_eq!(*new, expected, "only what the clip plays, its name and the label asked for change");
+        assert!(new["name"].as_str().unwrap().starts_with("song-2"), "{new}");
+    }
+    assert_eq!(after.as_array().unwrap().len(), 2);
+    let beats = w.step("p.kfilm", "audio.detectBeats", json!({ "id": clips[0] })).await;
+    assert_eq!(beats["bpm"].as_f64(), Some(90.0), "the clip plays the new song");
+
+    // Refused, and nothing changes: no sound to play, one clip of two that is not there.
+    let bytes = std::fs::read(w.path("p.kfilm")).unwrap();
+    let refused = w.refused_step("p.kfilm", "clip.set", json!({ "ids": clips, "item": card, "speed": 2 })).await;
+    assert!(refused.contains("no sound"), "{refused}");
+    w.refused_step("p.kfilm", "clip.set", json!({ "ids": [clips[0], "clip:999999"], "item": short })).await;
+    assert_eq!(std::fs::read(w.path("p.kfilm")).unwrap(), bytes, "a refused change leaves the file as it was");
+
+    // A shorter song: the clip it does not fill is named, with the length it leaves silent.
+    let answer = w.step("p.kfilm", "clip.set", json!({ "ids": clips, "item": short, "name": "Bed" })).await;
+    let listed = answer["short"].as_array().unwrap();
+    assert_eq!((listed.len(), &listed[0]["id"]), (1, &clips[1]), "{answer}");
+    let left = listed[0]["duration"].as_f64().unwrap();
+    assert!((2.012..2.1).contains(&left), "12.012 s are played of 10 s: {answer}");
+    assert_eq!(first_clip(&w.read("p.kfilm").await, "A1")["name"], "Bed", "a name asked for wins over the item's");
+    w.close().await;
+}
+
 // Read and write.
 
 #[tokio::test(flavor = "multi_thread")]

@@ -438,6 +438,9 @@ impl MediaSource for ProxySource {
     fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         self.audio_from.as_ref().unwrap_or(&self.proxy).audio_stream(stream, start, frames, sample_rate)
     }
+    fn music(&self) -> Option<&kition_media_source::music::MusicTag> {
+        self.audio_from.as_ref().unwrap_or(&self.proxy).music()
+    }
 }
 
 #[cfg(test)]

@@ -467,15 +467,48 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
         return Err(bad(C, format!("`speed` is a ratio from 0.01 to 100 (1 is normal speed), not {speed}")));
     }
     let reverse = bool_of(C, p, "reverse")?;
+    let new_item = p.get("item").filter(|v| !v.is_null()).map(|v| item(s, C, v, "item")).transpose()?;
     let mut by_sequence: Vec<(ItemId, Vec<ClipId>)> = Vec::new();
     for v in &ids {
-        let (seq, _, id, _) = clip(s, C, v, "ids")?;
+        let (seq, _, id, kind) = clip(s, C, v, "ids")?;
+        if let Some(new_item) = new_item {
+            can_play(s, kind, new_item).map_err(|why| bad(C, format!("{v} cannot play {}: {why}", p["item"])))?;
+        }
         match by_sequence.iter_mut().find(|(q, _)| *q == seq) {
             Some((_, list)) => list.push(id),
             None => by_sequence.push((seq, vec![id])),
         }
     }
+    let (mut short, mut clamped) = (Vec::new(), Vec::new());
     for (seq, clips) in by_sequence {
+        if speed.is_some() || reverse.is_some() {
+            focus(s, seq);
+            for id in &clips {
+                let it = clip_in(s, seq, *id).ok_or_else(|| bad(C, "no such clip"))?;
+                let engine =
+                    json!({ "clips": [id.0], "speed": speed.unwrap_or(it.speed), "reverse": reverse.unwrap_or(it.reverse), "ripple": false });
+                super::premises::inner(s, "clip.speedDuration", engine)?;
+            }
+        }
+        // After the speed, which says how much of the item the clip plays; before the name and the
+        // label, which an item brings its own of.
+        if let Some(new_item) = new_item {
+            focus(s, seq);
+            let linked = kition_film_engine::commands::with_links(s, &clips);
+            if linked.iter().any(|id| clip_in(s, seq, *id).is_some_and(kition_film_engine::render::remix::is_remixed)) {
+                return Err(bad(C, "a remixed clip keeps its item: its cuts are of the music it plays now"));
+            }
+            let clips: Vec<u64> = clips.iter().map(|id| id.0).collect();
+            let answer = super::premises::inner(s, "clip.replaceFromBin", json!({ "clips": clips, "item": new_item.0, "keepSourceIn": true }))?;
+            short.extend(
+                answer["short"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|clip| Some(json!({ "id": typed("clip", clip["clip"].as_u64()?), "duration": clip["shortBy"] }))),
+            );
+            clamped.extend(typed_clips(&numbers(&answer["sourceInClamped"])));
+        }
         let simple = name.is_some() || enabled.is_some() || label.is_some();
         if simple {
             // What the editor's Rename, Enable and Label rest on, for each clip (written below in one edit).
@@ -509,17 +542,27 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
                 Ok(())
             })?;
         }
-        if speed.is_some() || reverse.is_some() {
-            focus(s, seq);
-            for id in &clips {
-                let it = clip_in(s, seq, *id).ok_or_else(|| bad(C, "no such clip"))?;
-                let engine =
-                    json!({ "clips": [id.0], "speed": speed.unwrap_or(it.speed), "reverse": reverse.unwrap_or(it.reverse), "ripple": false });
-                super::premises::inner(s, "clip.speedDuration", engine)?;
-            }
-        }
     }
-    Ok(json!({}))
+    let mut out = json!({});
+    if new_item.is_some() {
+        out["short"] = json!(short);
+    }
+    if !clamped.is_empty() {
+        out["sourceInClamped"] = json!(clamped);
+    }
+    Ok(out)
+}
+
+/// Whether a clip on a track of `kind` can play `item`; else the reason.
+fn can_play(s: &Session, kind: TrackKind, item: ItemId) -> Result<(), &'static str> {
+    let streams = s.project.item(item).map_or((false, false), |i| (i.has_video(), i.has_audio()));
+    if kind == TrackKind::Video && !streams.0 {
+        return Err("the item has no picture");
+    }
+    if kind == TrackKind::Audio && !streams.1 {
+        return Err("the item has no sound");
+    }
+    Ok(())
 }
 
 fn delete(s: &mut Session, p: &Value) -> Res {
@@ -1125,9 +1168,14 @@ fn detect_beats(s: &mut Session, p: &Value) -> Res {
     let markers = bool_of(C, p, "markers")?.unwrap_or(false);
     focus(s, seq);
     let answer = super::premises::inner(s, C, json!({ "clip": id.0, "markers": markers }))?;
-    let rate = rate_of_sequence(s, seq);
-    let times: Vec<Value> = answer["frames"].as_array().into_iter().flatten().filter_map(Value::as_i64).map(|f| tick_json(rate.tick_of(f))).collect();
-    let mut out = json!({ "times": times });
+    // Written beats are exact, as their sections are; found ones are only as near as a frame.
+    let mut out = if let Some(sections) = answer.get("sections") {
+        json!({ "times": answer["beats"], "sections": sections })
+    } else {
+        let rate = rate_of_sequence(s, seq);
+        let times = answer["frames"].as_array().into_iter().flatten().filter_map(Value::as_i64).map(|f| tick_json(rate.tick_of(f)));
+        json!({ "times": times.collect::<Vec<_>>() })
+    };
     if let Some(bpm) = answer.get("bpm") {
         out["bpm"] = bpm.clone();
     }
@@ -1395,10 +1443,11 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "clip.set",
-        description: "Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. What it leaves out stays.",
+        description: "Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. `item` has them play another item from the same source In, as after a new version of a song: their places, lengths, effects and levels stay, clips linked to them follow, the item's name and label come with it, and the answer's `short` lists the clips ({id, duration}) whose last `duration` the item does not reach (`sourceInClamped`: the clips whose source In lay outside the subclip `item` and went to its nearest frame). What it leaves out stays.",
         schema: || {
             json!({
                 "ids": ids_of(&["clip"], "The clips."),
+                "item": id_of("item", false, "The item they play."),
                 "name": text(false, "Its name."),
                 "enabled": flag("Shown or heard."),
                 "label": words(false, &["violet", "iris", "caribbean", "lavender", "cerulean", "forest", "rose", "mango", "purple", "blue", "teal", "magenta", "tan", "green", "brown", "yellow"], "Its label colour."),
@@ -1597,7 +1646,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "audio.detectBeats",
-        description: "Recipe: finds the beats of a music clip and answers their `times` on the sequence (and `bpm`); `markers: true` also marks them on the sequence.",
+        description: "Recipe: finds the beats of a music clip and answers their `times` on the sequence (and `bpm`); a file that says the music it was written with answers its own exact beats and its `sections` ({name, start, duration}). `markers: true` also marks the beats on the sequence.",
         schema: || {
             json!({
                 "id": id_of("clip", true, "The music clip."),
@@ -1689,8 +1738,16 @@ pub(crate) fn output(id: &str) -> Option<Value> {
             json!({ "type": "object", "additionalProperties": true, "properties": { "starts": { "type": "array", "items": tick() } } })
         }
         "timeline.razor" => json!({ "type": "object", "additionalProperties": true, "properties": { "ids": ids(), "time": tick() } }),
+        "clip.set" => json!({ "type": "object", "additionalProperties": true, "properties": {
+            "short": { "type": "array", "items": { "type": "object", "additionalProperties": true, "properties": { "id": id_member(), "duration": tick() } } },
+            "sourceInClamped": ids(),
+        } }),
         "audio.detectBeats" => {
-            json!({ "type": "object", "additionalProperties": true, "properties": { "times": { "type": "array", "items": tick() }, "bpm": { "type": "number" } } })
+            json!({ "type": "object", "additionalProperties": true, "properties": {
+                "times": { "type": "array", "items": tick() },
+                "bpm": { "type": "number" },
+                "sections": { "type": "array", "items": span(with(&[("name", json!({ "type": "string" }))])) },
+            } })
         }
         _ => return None,
     })

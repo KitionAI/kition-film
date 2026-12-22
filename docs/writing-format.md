@@ -33,7 +33,6 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `align` | `center`, `start`, `end` | `transition.add`, `transition.set` |
 | `color` | `violet`, `iris`, `caribbean`, `lavender`, `cerulean`, `forest`, `rose`, `mango`, `purple`, `blue`, `teal`, `magenta`, `tan`, `green`, `brown`, `yellow` | `marker.add`, `marker.edit` |
 | `edge` | `in`, `out` | `timeline.trim` |
-| `effect` | `push`, `Push` | `effect.list` |
 | `kind` | `video`, `audio`, `videoTransition`, `audioTransition` | `effect.list` |
 | `kind` | `comment`, `chapter`, `segmentation`, `webLink`, `flashCue` | `marker.add`, `marker.edit` |
 | `kind` | `video`, `audio` | `sequence.addTracks` |
@@ -150,7 +149,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `file.properties` (reads): Reads the project's facts for File ▸ Properties: its name, how many sequences and media items it has, and the active sequence's frame size, rate, duration and tracks; a project has no metadata to change. No parameters.
 - `effect.list` (reads): Lists available effects and transitions (filter by `kind` Video, Audio, VideoTransition, AudioTransition, `folder`, or one `effect` by id or name, the exact id first) with ids; `detail` (implied by `effect`) adds `paramInfo`: each parameter's id, `kind`, default, min / max / unit, choice `options` ({value: the option's word, label}), and `accepts` (the values it takes, e.g. booleans for an amount, the option words of a choice). Read to find effect ids and transition `params`.
   - `detail` boolean
-  - `effect` string, one of `push` | `Push`
+  - `effect` string, an effect's id, like push, or its name
   - `folder` string, like Video Transitions/Wipe
   - `kind` string, one of `video` | `audio` | `videoTransition` | `audioTransition`
 - `graphics.set` (writes): Replaces a title's whole list of layers with `layers`, written as film_inspect reads them; a member left out of a layer is its default.
@@ -158,7 +157,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `layers` object[], its times in seconds, required, The title's layers, back to front.
 - `font.list` (reads): Lists the available font families and styles (bundled plus system fonts when `system`).
   - `system` boolean, default `true`, scan the system font folders
-- `audio.detectBeats` (reads): Recipe: finds the beats of a music clip and answers their `times` on the sequence (and `bpm`); `markers: true` also marks them on the sequence.
+- `audio.detectBeats` (reads): Recipe: finds the beats of a music clip and answers their `times` on the sequence (and `bpm`); a file that says the music it was written with answers its own exact beats and its `sections` ({name, start, duration}). `markers: true` also marks the beats on the sequence.
   - `id` string, required, The music clip.
   - `markers` boolean, Also add a marker on each beat.
 - `timeline.placeMany` (writes): Recipe: places sounds, each on the first audio track with room for it, never over another sound: [{item, start, level? dB, fadeIn?, fadeOut?, duration?, alignPeak?}]; `alignPeak` lands the sound's loudest moment on `start`. Answers the clips made; each one's loudness is its volume effect's `level`.
@@ -216,9 +215,10 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `comment.resolve` (writes): Marks thread `id` resolved (or open again with `resolved: false`).
   - `id` string, The thread's id.
   - `resolved` boolean
-- `clip.set` (writes): Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. What it leaves out stays.
+- `clip.set` (writes): Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. `item` has them play another item from the same source In, as after a new version of a song: their places, lengths, effects and levels stay, clips linked to them follow, the item's name and label come with it, and the answer's `short` lists the clips ({id, duration}) whose last `duration` the item does not reach (`sourceInClamped`: the clips whose source In lay outside the subclip `item` and went to its nearest frame). What it leaves out stays.
   - `enabled` boolean, Shown or heard.
   - `ids` string[], required, The clips.
+  - `item` string, The item they play.
   - `label` string, one of `violet` | `iris` | `caribbean` | `lavender` | `cerulean` | `forest` | `rose` | `mango` | `purple` | `blue` | `teal` | `magenta` | `tan` | `green` | `brown` | `yellow`, Its label colour.
   - `name` string, Its name.
   - `reverse` boolean, Played backwards.

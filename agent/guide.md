@@ -93,7 +93,7 @@ Every time is seconds on the sequence (0 at its first frame); a frame rate is `{
 | Media | `file.import {path}` → `{id}`; `item.newColorMatte {color, duration?}` → `{id}` |
 | Sequences | `sequence.new {name?, width?, height?, frameRate?, sampleRate?}` → `{id}`; `sequence.settings {id, …}` |
 | Tracks | `sequence.addTracks {sequence, kind, before?}` → `{id}`; `timeline.setTrack {ids, name?, locked?, enabled?, muted?, solo?, volume?, pan?}` |
-| Clips | `timeline.place {item, track, start, sourceIn?, duration?, insert?}` → `{ids}`; `timeline.move {moves: [{id, track?, start}], insert?}`; `timeline.trim {id, mode?, edge?, delta}`; `timeline.razor {id, time}`; `clip.set {ids, name?, enabled?, label?, speed?, reverse?}` |
+| Clips | `timeline.place {item, track, start, sourceIn?, duration?, insert?}` → `{ids}`; `timeline.move {moves: [{id, track?, start}], insert?}`; `timeline.trim {id, mode?, edge?, delta}`; `timeline.razor {id, time}`; `clip.set {ids, item?, name?, enabled?, label?, speed?, reverse?}` |
 | Transitions | `transition.add {from?, to?, kind, duration?, align?, …}` → `{id}`; `transition.set {id, …}` |
 | Effects | `effect.apply {id, effect: {kind, …}}`; `effect.setParam {id, effect, param, value \| keys}`; `effect.remove {id, effect}`; `effect.list` (the kinds and their parameters) |
 | Titles | `graphics.add {track, start, duration, layers}` → `{id}`; `graphics.set {id, layers}` |
@@ -121,6 +121,14 @@ to the nearest one, and the command answers the time it took (`timeline.place` �
 end), `ripple` also moves the clips after it, `roll` moves the cut at that edge with the clip against
 it, `slip` changes what the clip shows, `slide` moves it between its neighbours, `rate` changes its
 speed so the edge moves. `slip` and `slide` take no `edge`. A later edge is a positive `delta`.
+
+## Music and its new versions
+
+`audio.detectBeats {id}` answers a music clip's `times` and `bpm`. A file that says the music it was
+written with also answers its `sections` ({name, start, duration}), and its beats are exact: place
+cuts, titles and markers by them. When the song is written again, import the new file and
+`clip.set {ids, item}`: the clips keep their places, lengths, levels and effects and play the new
+file from the same source In. `short` in the answer lists the clips the new file is too short for.
 
 ## Loudness and keys
 

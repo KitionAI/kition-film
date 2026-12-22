@@ -21,12 +21,12 @@ features:
     cases: [film.agent.observe/gap-in-out, regressions/issue-10]
     since: "2026-11-17"
   - id: film.agent.act
-    title: An agent trims clips in frames
+    title: An agent trims clips in frames, places by a song's own beats and sections, and puts a new version of the song in its place
     dimension: [ai]
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [film.agent.act/trim-frames, regressions/issue-agent-state-refresh, regressions/issue-schema-additional-properties]
+    cases: [film.agent.act/trim-frames, film.agent.act/written-beats, film.agent.act/new-song-version, regressions/issue-beats-tempo-at-speed, regressions/issue-agent-state-refresh, regressions/issue-schema-additional-properties]
     since: "2026-11-17"
   - id: film.agent.recover
     title: An agent fixes what the check reports

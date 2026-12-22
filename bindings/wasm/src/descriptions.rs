@@ -7,7 +7,7 @@
 pub fn description(id: &str) -> &'static str {
     match id {
         "audio.detectBeats" => {
-            "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project item `id` (times from its start). Answers {bpm, confidence 0–1, timebase, beats (times in ticks), frames (with a sequence open)}; speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
+            "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project item `id` (times from its start). Answers {bpm, confidence 0–1, timebase, beats (times in ticks), frames (with a sequence open)}; a file that says the music it was written with answers its own beats exactly, `bpm` at the start, and `sections` [{name, start, duration}]. Speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
         }
         "audio.bed" => {
             "Lays music under the film as one undo step: an audio `clip`, or a project `item` placed from `time`/`frame` (0) to the end of the picture on the first free audio track. Sets clip gain `gain` (dB, −9.4, about 0.34 linear) and Constant Gain fades of `fadeIn` (1 second) and `fadeOut` (1.7 seconds); `duck` {against: dialogue (or sfx, ambience, a list), reduce, sensitivity, fade} makes it Music, sets its ducking and generates the ducking keyframes. Answers {clips, audioTrack, gain, frames [start, end], ducking regions}."
