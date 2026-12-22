@@ -64,8 +64,14 @@ fn layer_of(name: &str) -> Option<u8> {
     LAYERS.iter().find(|(n, _)| *n == short(name)).map(|(_, l)| *l)
 }
 
+/// The cargo this runs with: the one the environment names (Kition's kit CI sets its own), else the
+/// one on the path.
+fn cargo() -> Command {
+    Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+}
+
 fn metadata() -> Result<Value, String> {
-    let out = Command::new(env!("CARGO")).args(["metadata", "--format-version", "1", "--no-deps"]).output().map_err(|e| e.to_string())?;
+    let out = cargo().args(["metadata", "--format-version", "1", "--no-deps"]).output().map_err(|e| e.to_string())?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).into());
     }
@@ -201,7 +207,7 @@ const WEB_CRATES: &[&str] = &["kition-film-kit"];
 
 fn wasm() -> Result<(), String> {
     let md = metadata()?;
-    let mut cmd = Command::new(env!("CARGO"));
+    let mut cmd = cargo();
     cmd.args(["check", "--target", "wasm32-unknown-unknown"]);
     let mut n = 0;
     for (name, _) in workspace_crates(&md) {
@@ -247,7 +253,7 @@ fn fixtures(only: &[String]) -> Result<(), String> {
     for (krate, target) in FIXTURE_GENERATORS.iter().filter(|(c, _)| only.is_empty() || only.iter().any(|o| short(o) == *c)) {
         let pkg = format!("kition-media-{krate}");
         println!("\n== {pkg} ({target})");
-        let mut cmd = Command::new(env!("CARGO"));
+        let mut cmd = cargo();
         cmd.current_dir(&sdk).env("KITION_MEDIA_FFMPEG", &ff).env("KITION_MEDIA_FIXTURES_DIR", kition_film_testkit::fixtures::fixtures_root());
         cmd.args(["test", "--release", "-p", &pkg, "--test", target, "--", "--ignored", "--exact", "generate_fixtures", "--nocapture"]);
         cmd.stderr(std::process::Stdio::inherit());
@@ -276,13 +282,12 @@ fn ci() -> Result<(), String> {
     if std::env::var("GITHUB_ACTIONS").is_ok_and(|value| value == "true") {
         println!("ci: GITHUB_ACTIONS=true: fmt, clippy and test skipped (the kit CI's Rust job ran them as its own steps)");
     } else {
-        let cargo = env!("CARGO");
-        run(Command::new(cargo).args(["fmt", "--check"]))?;
+        run(cargo().args(["fmt", "--check"]))?;
         // The dev profile, as Kition's kit CI builds it before this runs (its codec crates at
         // opt-level 3): the release profile's build of the ~300 test binaries alone took longer than
         // the CI job may run.
-        run(Command::new(cargo).args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))?;
-        run(Command::new(cargo).args(["test", "--workspace"]))?;
+        run(cargo().args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))?;
+        run(cargo().args(["test", "--workspace"]))?;
     }
     layers()?;
     assets()?;
