@@ -398,3 +398,26 @@ fn a_nested_sequence_is_one_event_from_reel_ax() {
     let c = &q.video_tracks[0].items[0];
     assert_eq!((c.name.as_str(), c.start, c.duration, c.source_in), ("Nested Sequence 02", rate.tick_of(72), rate.tick_of(48), rate.tick_of(24)));
 }
+
+/// A clip of a subclip is an event of the subclip's media: its reel, in both reel modes that name
+/// one, and its source timecode are the media's; the clip keeps its own name.
+#[test]
+fn a_clip_of_a_subclip_is_an_event_of_its_media() {
+    let rate = FrameRate::FPS_24;
+    let mut p = kition_film_project::Project::new("P");
+    let a = media(&mut p, "/m/tower.mov", true, false, rate);
+    p.item_mut(a).unwrap().as_media_mut().unwrap().info.start_timecode = Some(86_400);
+    let range = kition_media_time::TimeRange::new(rate.tick_of(24), rate.tick_of(96));
+    let sub = p.add_item("Best Bit", kition_film_project::Label::Iris, ItemKind::Subclip { parent: a, range, restrict_trims: false }, None);
+    let s = sequence(&mut p, "S", rate, false);
+    clip(&mut p, s, TrackKind::Video, 0, sub, 0, 48, 24);
+    for (mode, reel) in [(ReelMode::FileName, "TOWER"), (ReelMode::ClipName, "TOWER_MO")] {
+        let mut o = ExportOptions::default();
+        o.edl.reel_mode = mode;
+        let (bytes, _) = export(&p, s, Format::Edl, &o).unwrap();
+        let text = String::from_utf8(bytes).unwrap();
+        let events: Vec<Vec<&str>> = text.lines().filter(|l| l.starts_with("00")).map(|l| l.split_whitespace().collect()).collect();
+        assert_eq!(events, [["001", reel, "V", "C", "01:00:01:00", "01:00:03:00", "00:00:00:00", "00:00:02:00"]], "{text}");
+        assert!(text.lines().any(|l| l == "* FROM CLIP NAME: Best Bit"), "{text}");
+    }
+}
