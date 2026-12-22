@@ -67,12 +67,14 @@ impl Found<'_> {
     }
 }
 
+/// The clip, or the sequence, by its id in `objectId` (KHP A24), and the path to it.
 fn on(sequence: u64, clip: Option<u64>) -> Target {
     let path = match clip {
         Some(clip) => format!("sequence:{sequence}/clip:{clip}"),
         None => format!("sequence:{sequence}"),
     };
-    Target { path: Some(path), ..Target::default() }
+    let object = clip.map_or_else(|| format!("sequence:{sequence}"), |clip| format!("clip:{clip}"));
+    Target { object_id: Some(object.into()), path: Some(path), ..Target::default() }
 }
 
 fn seconds(ticks: i64) -> f64 {

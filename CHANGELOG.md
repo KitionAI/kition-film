@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `film_inspect` with `preview: true` draws at the `scale` asked for up to 4096 pixels on the longer
+  side; without `maxSize` it was cut down to 1024, so `scale: 2` was not twice `scale: 1`. The gaps
+  of a contact sheet scale with it.
+- A diagnostic of `film_check` names its clip or sequence in `target.objectId` (`clip:<n>`,
+  `sequence:<n>`), beside `path`, and `file.render` takes that id.
 - A file is read in the current stored form only: a frame rate or a pixel aspect ratio stored as
   `{num, den}`, an item's `created`, safe areas in percent and a graphic's `template` are no longer
   read (a frame rate `{num, den}` is refused with an error naming `numerator`).

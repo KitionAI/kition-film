@@ -222,6 +222,19 @@ fn scale_and_max_size_size_the_picture() {
     }
 }
 
+/// Without `maxSize`, `scale` 2 is twice the sequence's size whatever the size (KHP A39): one frame
+/// of a sequence wider than 512 pixels was cut down to 1024.
+#[test]
+fn scale_two_is_twice_a_large_sequence() {
+    let mut doc = FilmDocument::create("Large.kfilm", 1280, 720).unwrap();
+    let size = |answer: &Value| (answer["width"].as_u64().unwrap(), answer["height"].as_u64().unwrap());
+    let at = |scale: u32| json!({ "target": { "time": 0 }, "scale": scale });
+    assert_eq!(size(&render(&mut doc, at(1))), (1280, 720));
+    assert_eq!(size(&render(&mut doc, at(2))), (2560, 1440));
+    let mut huge = FilmDocument::create("Huge.kfilm", 3840, 2160).unwrap();
+    assert_eq!(size(&render(&mut huge, at(2))), (4096, 2304), "at most 4096 on the longer side");
+}
+
 #[test]
 fn a_contact_sheet_shows_frames_over_a_range_with_their_times() {
     let mut doc = film();
@@ -286,6 +299,28 @@ fn without_a_target_it_shows_the_whole_sequence() {
     let empty = &mut FilmDocument::create("Empty.kfilm", 320, 180).unwrap();
     let black = render(empty, json!({}));
     assert_eq!(black["frames"].as_array().map(Vec::len), Some(1), "an empty sequence has its one black frame");
+}
+
+/// A diagnostic names its clip or sequence in `objectId` (KHP A24) beside the path to it, and the
+/// whole target draws what either member alone draws.
+#[test]
+fn a_checks_target_is_drawn_by_its_object_id() {
+    let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance"));
+    for (fixture, kind) in [("check-gap.kfilm", "clip:"), ("check-empty-sequence.kfilm", "sequence:")] {
+        let mut doc = FilmDocument::open(fixture, &std::fs::read(root.join(fixture)).unwrap()).unwrap();
+        let target = serde_json::to_value(&doc.check()[0].target).unwrap();
+        assert!(target["objectId"].as_str().is_some_and(|id| id.starts_with(kind)), "{fixture}: {target}");
+        let whole = render(&mut doc, json!({ "target": target }));
+        assert_eq!(whole, render(&mut doc, json!({ "target": { "objectId": target["objectId"] } })), "{fixture}");
+        assert_eq!(whole, render(&mut doc, json!({ "target": { "path": target["path"] } })), "{fixture}");
+    }
+    let mut doc = film();
+    let [sequence] = sequences(&doc)[..] else { panic!("one sequence") };
+    let blue = doc.inspect().unwrap()["sequence"]["video"][0]["items"][1]["clip"].as_u64().unwrap();
+    let error = refused(&mut doc, json!({ "target": { "objectId": format!("clip:{blue}"), "path": format!("sequence:{sequence}") } }));
+    assert!(error.contains("/target/objectId"), "{error}");
+    let error = refused(&mut doc, json!({ "target": { "objectId": "clip:999999" } }));
+    assert!(error.contains("/target/objectId"), "{error}");
 }
 
 #[test]
