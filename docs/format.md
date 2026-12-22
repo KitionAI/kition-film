@@ -16,7 +16,8 @@ ZIP whose entries are, in this order:
 | `content.json` | the project's objects (the KDM content encoding): the types below |
 
 A reader refuses a file that is not a Film project as `not-a-film`, one written by a newer format
-version as `newer-version`, and a broken one as `damaged`. Any other entry with a safe name is kept
+version as `newer-version`, and a broken one, or one whose `content.json` holds a
+`version` (a host's snapshot), as `damaged`. Any other entry with a safe name is kept
 byte for byte and written back.
 
 The file holds no media: a video, audio or picture file the project uses is a link to a workspace

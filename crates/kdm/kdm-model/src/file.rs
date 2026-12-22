@@ -84,14 +84,24 @@ fn asset_hash(name: &str) -> Option<&str> {
     name.strip_prefix(ASSETS).filter(|hash| hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
 }
 
-/// A content snapshot loaded as a KDM state of `actor`: `newer-version: …`, `not-a-film: …` or
-/// `damaged: …` when it does not load.
-fn load(content: &[u8], actor: ActorId) -> Result<KdmState> {
-    KdmState::load(FilmModel::schema(), content, actor).map_err(|error| match error {
+/// A document's snapshot loaded as a KDM state of a fresh actor, for `file.fork` ([`unreadable`]).
+fn load(snapshot: &[u8]) -> Result<KdmState> {
+    KdmState::load(FilmModel::schema(), snapshot, ActorId::random()).map_err(unreadable)
+}
+
+/// A file's content loaded as a KDM state of `actor` ([`unreadable`]). A host's snapshot (the
+/// content with its `version`) in the content's place is refused as `damaged`.
+fn load_content(content: &[u8], actor: ActorId) -> Result<KdmState> {
+    KdmState::load_content(FilmModel::schema(), content, actor).map_err(unreadable)
+}
+
+/// Why a KDM state does not load: `newer-version: …`, `not-a-film: …` or `damaged: …`.
+fn unreadable(error: KdmError) -> KitError {
+    match error {
         KdmError::NewerSchema { .. } => KitError::new(format!("newer-version: {error}")),
         KdmError::Schema(_) => KitError::new(format!("not-a-film: {error}")),
         other => damaged(other),
-    })
+    }
 }
 
 /// The container's parts, a package's byte entries apart, checked against `meta.json`.
@@ -109,7 +119,7 @@ fn read(bytes: &[u8]) -> Result<(Container, MemoryBlobs, KdmState)> {
         }
     }
     parts.extra = extra;
-    let kdm_state = load(&parts.content, ActorId::random())?;
+    let kdm_state = load_content(&parts.content, ActorId::random())?;
     let doc_id = kdm_state.doc_id().to_string();
     if parts.meta.doc_id != doc_id {
         return Err(damaged(format!("meta.json names document {}, the content {doc_id}", parts.meta.doc_id)));
@@ -267,7 +277,7 @@ pub fn embedded_kdm_state(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
 /// so no earlier identity stays in the file. Every other entry is kept.
 pub fn replace_kdm_state(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     let mut parts = container::read(bytes).map_err(container_error)?;
-    let kdm_state = load(snapshot, ActorId::random())?;
+    let kdm_state = load(snapshot)?;
     parts.meta.doc_id = kdm_state.doc_id().to_string();
     parts.content = kdm_state.content_snapshot()?;
     container::write(&parts).map_err(container_error)
@@ -280,7 +290,7 @@ pub fn import_file(bytes: &[u8], sink: &mut dyn BlobSink, actor: ActorId) -> Res
     for data in blobs.0.values() {
         sink.put(data, crate::objects::LUT_MIME);
     }
-    load(&parts.content, actor)
+    load_content(&parts.content, actor)
 }
 
 #[cfg(test)]

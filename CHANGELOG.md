@@ -7,6 +7,8 @@
   of a contact sheet scale with it.
 - A diagnostic of `film_check` names its clip or sequence in `target.objectId` (`clip:<n>`,
   `sequence:<n>`), beside `path`, and `file.render` takes that id.
+- A `.kfilm` whose `content.json` holds a host's snapshot (the content with its `version`) is
+  refused as `damaged`; it was taken for the file's content.
 - A file is read in the current stored form only: a frame rate or a pixel aspect ratio stored as
   `{num, den}`, an item's `created`, safe areas in percent and a graphic's `template` are no longer
   read (a frame rate `{num, den}` is refused with an error naming `numerator`).

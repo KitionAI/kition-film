@@ -151,7 +151,7 @@ features:
     priority: P1
     status: has
     paths: [bindings/headless/src/main.rs, bindings/headless/src/files.rs, crates/kdm/kdm-model/src/file.rs, crates/formats/format/src/container.rs, kit.json]
-    cases: [film.platform.document-identity/no-kdm-state, film.platform.document-identity/fork]
+    cases: [film.platform.document-identity/no-kdm-state, film.platform.document-identity/fork, film.platform.document-identity/host-snapshot-refused]
     since: "2026-11-20"
   - id: film.platform.templates
     title: "A host makes a new project from a template (template.instantiate, KitTemplates 1.0): a .kfilm template becomes a new document with no history and without the template author's comment threads unless the caller keeps them; a template package brings the LUT text the project refers to; the page's forkFile and instantiateFormat run the same code as headless"
