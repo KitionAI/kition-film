@@ -414,3 +414,40 @@ fn another_kits_document_keeps_its_picture_size_transforms_and_levels() {
     let level = s.audio_tracks[0].items[0].effect("volume").unwrap().param("level").unwrap().value.clone();
     assert_eq!(level, ParamValue::Float(-6.0));
 }
+
+/// Another kit reads which track is muted and which fixed effects are off from a film document, and
+/// film reads the same from another kit's.
+#[test]
+fn a_muted_track_and_switched_off_fixed_effects_pass_between_kits() {
+    let (mut p, s) = project();
+    let q = p.sequence_mut(s).unwrap();
+    q.audio_tracks[0].muted = true;
+    q.video_tracks[0].items[0].effect_mut("opacity").unwrap().enabled = false;
+    for effect in ["volume", "channelVolume", "panner"] {
+        q.audio_tracks[0].items[0].effect_mut(effect).unwrap().enabled = false;
+    }
+    let (bytes, _) = kition_film_interchange::export(&p, s, Format::Otio, &ExportOptions::default()).unwrap();
+    // Without film's own members, as another kit's document is.
+    fn drop_own(v: &mut serde_json::Value) {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.remove("kition-film");
+                o.values_mut().for_each(drop_own);
+            }
+            serde_json::Value::Array(a) => a.iter_mut().for_each(drop_own),
+            _ => {}
+        }
+    }
+    let mut v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    drop_own(&mut v);
+    for document in [bytes, v.to_string().into_bytes()] {
+        let (imp, _) = import(&document, Format::Otio, None).unwrap();
+        let q = imp.project.sequence(only_seq(&imp)).unwrap();
+        assert!(q.audio_tracks[0].muted && !q.audio_tracks[1].muted);
+        let on = |c: &kition_film_project::TrackItem, effect: &str| c.effect(effect).unwrap().enabled;
+        let (c, a) = (&q.video_tracks[0].items[0], &q.audio_tracks[0].items[0]);
+        assert_eq!((on(c, "opacity"), on(c, "timeRemap"), on(c, "motion")), (false, true, true));
+        assert_eq!(c.effect("opacity").unwrap().param("opacity").unwrap().keyframes.len(), 2, "what is off keeps its keyframes");
+        assert_eq!((on(a, "volume"), on(a, "channelVolume"), on(a, "panner")), (false, false, false));
+    }
+}

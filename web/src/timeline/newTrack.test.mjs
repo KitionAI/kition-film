@@ -79,3 +79,21 @@ test('a linked clip whose last track is scrolled out of view still shows where i
   const cut = layout({ area: { top: 130, bottom: 400 } })
   assert.deepEqual(newTrackPlaces(scene, cut, moveDrag(scene, cut, move([1], 1), 250, 80, NONE).drag), [{ clip: 1, x: 150, width: 200, top: 130, height: 12 }])
 })
+
+test('a linked clip on a locked track stays where it is, drawn and dropped alike', () => {
+  const l = layout()
+  const locked = { ...scene, tracks: scene.tracks.map((track) => (track.id === 3 ? { ...track, locked: true } : track)) }
+  for (const y of [80, 120]) {
+    const { drag } = moveDrag(locked, l, move([1, 11], 1), 250, y, NONE)
+    assert.deepEqual(release(locked, l, drag, 250, y, NONE).params.moves.map((each) => each.clip), [1])
+    assert.deepEqual([...preview(locked, drag).keys()], [1])
+    assert.deepEqual(newTrackPlaces(locked, l, drag).map((place) => place.clip), y === 80 ? [1] : [])
+  }
+  // Clips of locked tracks alone move nowhere; a copy leaves them, so it may take them.
+  const alone = moveDrag(locked, l, move([11], 3), 250, 250, NONE).drag
+  assert.equal(release(locked, l, alone, 250, 250, NONE), null)
+  const ALT = { ...NONE, alt: true }
+  const copied = moveDrag(locked, l, move([1, 11], 1), 250, 80, ALT).drag
+  assert.deepEqual(release(locked, l, copied, 250, 80, ALT).params.moves.map((each) => each.clip), [1, 11])
+  assert.deepEqual([...preview(locked, copied).keys()], [1, 11])
+})

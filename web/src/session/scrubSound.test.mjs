@@ -157,3 +157,38 @@ test("the Source monitor's scrub sounds its own item", async () => {
   await answer()
   sound.dispose()
 })
+
+test('a Source grain plays at its own 48 kHz, and the sequence at the rate it has now', async () => {
+  let rate = 44_100
+  const asked = []
+  const started = []
+  const param = { value: 1, setTargetAtTime() {} }
+  const sound = createScrubSound({
+    invoke: async (name, ...args) => {
+      if (name === 'audioRate') return rate
+      asked.push([name, ...args])
+      return new Float32Array(args.at(-1) * 2).fill(1)
+    },
+    enabled: async () => true,
+    playing: () => false,
+    context: () => ({
+      state: 'running', currentTime: 1, destination: {},
+      createGain: () => ({ gain: param, connect() {}, disconnect() {} }),
+      createBuffer: (channels, frames, hz) => ({ length: frames, rate: hz, getChannelData: () => new Float32Array(frames) }),
+      createBufferSource: () => ({ buffer: null, connect() {}, disconnect() {}, start() { started.push(this.buffer.rate) }, stop() {} }),
+      addEventListener() {}, resume: async () => undefined, suspend: async () => undefined, close: async () => undefined,
+    }),
+  })
+  const move = async (...args) => {
+    sound.move(...args)
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+  }
+  sound.begin()
+  await move(1)
+  await move(1, { kind: 'source', item: 7 })
+  rate = 96_000
+  await move(2)
+  assert.deepEqual(started, [44_100, 48_000, 96_000])
+  assert.deepEqual(asked.map((each) => each.at(-1)), [44_100, 48_000, 96_000].map((hz) => Math.round(GRAIN_SECONDS * hz)))
+  sound.dispose()
+})

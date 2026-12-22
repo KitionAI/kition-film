@@ -100,7 +100,10 @@ try {
   assert.ok(near(held.width, whole.width), `it stops at the end of its media while the pointer goes on: ${held.width} for ${whole.width}`)
   assert.ok(near(heldSound.width, whole.width), `its linked sound with it: ${heldSound.width}`)
   const frameTicks = full / 48
-  assert.ok(await until(async () => full - (await video()).duration < frameTicks / 4), `and the release puts it there: ${(await video()).duration} for ${full} (${await message()})`)
+  // To the media's own end, exactly: the media is two seconds long, two milliseconds short of the
+  // 48 frames the clip had.
+  const mediaEnd = 2 * ((await sequence()).ticksPerSecond ?? 254_016_000_000)
+  assert.ok(await until(async () => (await video()).duration === mediaEnd), `and the release puts it at the media's end: ${(await video()).duration} for ${mediaEnd} (${await message()})`)
   assert.equal(await undoSteps(), steps + 1, 'one undo step')
   await undo()
   assert.ok(await until(async () => full - (await video()).duration > frameTicks), 'one undo takes it back')

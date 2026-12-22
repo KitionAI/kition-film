@@ -5,6 +5,8 @@ import type { AudioContextLike } from '../audio.ts'
 export const GRAIN_SECONDS = 0.08
 export const FADE_SECONDS = 0.004
 const LINGER_SECONDS = 0.25
+/** The rate the engine's `itemAudio` answers in, whatever the sequence's. */
+const ITEM_RATE = 48_000
 
 /** Whose sound: the sequence's mix, or a project item's own (the Source monitor's). */
 export type ScrubFeed = { kind: 'program' } | { kind: 'source'; item: number }
@@ -45,7 +47,6 @@ export function fadeGrain(samples: Float32Array, rate: number, fade = FADE_SECON
  */
 export function createScrubSound(deps: ScrubSoundDeps) {
   let context: AudioContextLike | null = null
-  let rate: Promise<number> | null = null
   let wanted: { feed: ScrubFeed; seconds: number } | null = null
   let last: { key: string; seconds: number } | null = null
   let mixing = false
@@ -116,8 +117,8 @@ export function createScrubSound(deps: ScrubSoundDeps) {
         if (!(await deps.enabled().catch(() => false)) || mine !== generation || deps.playing()) continue
         // The pointer has gone on meanwhile: its new place is the one to hear.
         if (wanted) continue
-        rate ??= deps.invoke('audioRate').then(Number, () => 48_000)
-        const hz = await rate
+        // An item's own sound comes at 48 kHz; the mix at the rate of the sequence open now.
+        const hz = feed.kind === 'source' ? ITEM_RATE : await deps.invoke('audioRate').then(Number, () => ITEM_RATE)
         const frames = Math.max(1, Math.round(GRAIN_SECONDS * hz))
         const samples = (await (feed.kind === 'program' ? deps.invoke('audio', seconds, frames) : deps.invoke('itemAudio', feed.item, seconds, frames)).catch(() => null)) as Float32Array | null
         if (samples && mine === generation && !deps.playing()) play(samples, hz)

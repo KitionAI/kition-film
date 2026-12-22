@@ -10,7 +10,7 @@ import { snapTo, xOfTick, type SnapScene } from './snap.ts'
 export type Mods = { shift: boolean; alt: boolean; command: boolean }
 
 export type SceneClip = { id: number; item: number; start: number; duration: number; link: number | null }
-export type SceneTrack = { id: number; kind: 'video' | 'audio'; index: number; clips: readonly SceneClip[]; transitions: ReadonlyArray<{ id: number; start: number; duration: number }> }
+export type SceneTrack = { id: number; kind: 'video' | 'audio'; index: number; locked?: boolean; clips: readonly SceneClip[]; transitions: ReadonlyArray<{ id: number; start: number; duration: number }> }
 
 /** The active sequence as the gestures read it: tracks V1…Vn then A1…An (upstream's `all_tracks`). */
 export type Scene = Omit<SnapScene, 'tracks'> & {
@@ -99,6 +99,11 @@ export function withLinks(scene: Scene, clips: readonly number[]): number[] {
   const links = clips.map((id) => findClip(scene, id)?.clip.link).filter((link): link is number => link != null)
   for (const track of scene.tracks) for (const clip of track.clips) if (clip.link != null && links.includes(clip.link) && !out.includes(clip.id)) out.push(clip.id)
   return out
+}
+
+/** The clips a move takes: not one on a locked track, which stays where it is (a copy leaves the clips there, so it takes them all). */
+function carried(scene: Scene, drag: Extract<Drag, { kind: 'move' }>, copying: boolean): number[] {
+  return copying ? drag.clips : drag.clips.filter((id) => !findClip(scene, id)?.track.locked)
 }
 
 /** `selection_trim_kind`: Cmd+Shift rolls, Cmd ripples; with the Trim setting, right on a cut rolls and elsewhere ripples; else a regular trim. */
@@ -380,17 +385,19 @@ function followPointer(scene: Scene, layout: Layout, drag: Drag, x: number, y: n
       return { drag: { ...drag, x1: x, y1: y }, snapX }
     case 'move': {
       const raw = snapNearest(scene, here - drag.grabTick)
-      const clips = drag.clips.map((id) => findClip(scene, id)?.clip).filter((clip): clip is SceneClip => clip != null)
+      const copying = drag.copy || mods.alt
+      const ids = carried(scene, drag, copying)
+      const clips = ids.map((id) => findClip(scene, id)?.clip).filter((clip): clip is SceneClip => clip != null)
       const first = clips.length ? Math.min(...clips.map((clip) => clip.start)) : 0
       const last = clips.length ? Math.max(...clips.map(end)) : 0
-      const s1 = snap(first + raw, drag.clips) - first
-      const offset = Math.max(-first, s1 !== raw ? s1 : snap(last + raw, drag.clips) - last)
+      const s1 = snap(first + raw, ids) - first
+      const offset = Math.max(-first, s1 !== raw ? s1 : snap(last + raw, ids) - last)
       const current = rowAt(layout, y)
       const start = layout.rows.find((row) => row.track === drag.startTrack)
       const trackDelta = current && start && current.kind === start.kind ? current.index - start.index : 0
       const startKind = trackOf(scene, drag.startTrack)?.kind
       const { newTrack: _, ...rest } = drag
-      return { drag: { ...rest, offset, trackDelta, copying: drag.copy || mods.alt, ...(startKind && onNewTrack(scene, layout, startKind, y) ? { newTrack: true } : {}) }, snapX }
+      return { drag: { ...rest, offset, trackDelta, copying, ...(startKind && onNewTrack(scene, layout, startKind, y) ? { newTrack: true } : {}) }, snapX }
     }
     case 'trim':
     case 'stretch': {
@@ -424,12 +431,14 @@ export function release(scene: Scene, layout: Layout, drag: Drag, x: number, y: 
   switch (drag.kind) {
     case 'move': {
       if (drag.offset === 0 && drag.trackDelta === 0 && !drag.newTrack) return null
-      const moves = drag.clips.flatMap((id) => {
+      const copy = drag.copy || mods.alt
+      const moves = carried(scene, drag, copy).flatMap((id) => {
         const found = findClip(scene, id)
         return found ? [{ clip: id, track: drag.newTrack ? 'new' : shiftTrack(scene, found.track.id, drag.trackDelta), time: Math.max(0, found.clip.start + drag.offset) }] : []
       })
       // Option held at the press or the drop copies the clips there and leaves them (Option-drag)
-      if (drag.copy || mods.alt) return { id: 'timeline.move', params: { moves, insert: mods.command, linked: false, copy: true } }
+      if (!moves.length) return null
+      if (copy) return { id: 'timeline.move', params: { moves, insert: mods.command, linked: false, copy: true } }
       return { id: 'timeline.move', params: { moves, insert: mods.command, linked: false } }
     }
     case 'trim':
@@ -477,7 +486,7 @@ export function preview(scene: Scene, drag: Drag | null, limits: Limits = NO_LIM
   const at = (id: number) => findClip(scene, id)
   switch (drag.kind) {
     case 'move':
-      for (const id of drag.clips) {
+      for (const id of carried(scene, drag, drag.copying)) {
         const found = at(id)
         if (found) out.set(id, { start: Math.max(0, found.clip.start + drag.offset), duration: found.clip.duration, track: drag.newTrack ? NEW_TRACK : shiftTrack(scene, found.track.id, drag.trackDelta), ...(drag.copying ? { copy: true } : {}) })
       }
@@ -520,7 +529,8 @@ export function preview(scene: Scene, drag: Drag | null, limits: Limits = NO_LIM
 export function newTrackPlaces(scene: Scene, layout: Layout, drag: Drag | null): Array<{ clip: number; x: number; width: number; top: number; height: number }> {
   if (drag?.kind !== 'move' || !drag.newTrack) return []
   // One new track for each track the clips come from, in the tracks' order outwards.
-  const from = scene.tracks.filter((track) => track.clips.some((clip) => drag.clips.includes(clip.id)))
+  const ids = carried(scene, drag, drag.copying)
+  const from = scene.tracks.filter((track) => track.clips.some((clip) => ids.includes(clip.id)))
   return from.flatMap((track) => {
     const row = lastRow(scene, layout, track.kind)
     // The last track scrolled out of view, all of it (a linked clip's, in the other half) or its far
@@ -536,7 +546,7 @@ export function newTrackPlaces(scene: Scene, layout: Layout, drag: Drag | null):
     const past = Math.min(Math.max(0, free), nth * rowHeight + height)
     const top = track.kind === 'video' ? edge - past : edge + past - height
     return track.clips
-      .filter((clip) => drag.clips.includes(clip.id))
+      .filter((clip) => ids.includes(clip.id))
       .map((clip) => ({ clip: clip.id, x: xOf(scene, layout, Math.max(0, clip.start + drag.offset)), width: (clip.duration / scene.tps) * layout.pps, top, height }))
   })
 }
@@ -639,7 +649,7 @@ export function placeCommand(scene: Scene, layout: Layout, x: number, y: number,
 
 /** What `sceneOf` reads of the inspected sequence (`film.ts` `FilmInfo`, seconds). */
 type SceneSource = {
-  tracks: ReadonlyArray<{ id: number; kind: 'video' | 'audio'; clips: ReadonlyArray<{ id: number; item: number; start: number; duration: number; link: number | null }>; transitions: ReadonlyArray<{ id: number; start: number; duration: number }> }>
+  tracks: ReadonlyArray<{ id: number; kind: 'video' | 'audio'; locked?: boolean; clips: ReadonlyArray<{ id: number; item: number; start: number; duration: number; link: number | null }>; transitions: ReadonlyArray<{ id: number; start: number; duration: number }> }>
   selection: readonly number[]
   playhead: number
   markers: ReadonlyArray<{ start: number }>
@@ -664,6 +674,7 @@ export function sceneOf(film: SceneSource, session: { snapping: boolean; linkedS
     id: track.id,
     kind: track.kind,
     index: all.filter((each) => each.kind === track.kind).indexOf(track),
+    ...(track.locked ? { locked: true } : {}),
     clips: track.clips.map((clip) => ({ id: clip.id, item: clip.item, start: ticks(clip.start), duration: ticks(clip.duration), link: clip.link })),
     transitions: track.transitions.map((transition) => ({ id: transition.id, start: ticks(transition.start), duration: ticks(transition.duration) })),
   }))

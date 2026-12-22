@@ -5,6 +5,11 @@
 - A file is read in the current stored form only: a frame rate or a pixel aspect ratio stored as
   `{num, den}`, an item's `created`, safe areas in percent and a graphic's `template` are no longer
   read (a frame rate `{num, den}` is refused with an error naming `numerator`).
+- A clip on a locked track is not moved, alone or with the clips it is selected with; it can still
+  be copied. Escape during a drag undoes only what the drag changed.
+- OpenTimelineIO: another kit reads which tracks are muted and which of a clip's fixed effects are
+  off, and film reads the same from another kit's document. An effect that is off is no longer
+  written as one that applies in Final Cut Pro XML, AAF and OMF.
 
 ## 0.2.7
 

@@ -469,6 +469,25 @@ fn move_with_insert_and_overwrite() {
 }
 
 #[test]
+fn a_move_off_a_locked_track_or_of_one_clip_twice_is_refused() {
+    let mut fx = Fx::new();
+    let (v1, v2, a1) = (fx.v(0), fx.v(1), fx.a(0));
+    let v = fx.put(v1, 0, 10, 0);
+    let sound = fx.put(a1, 0, 10, 0);
+    fx.seq.track_mut(a1).unwrap().locked = true;
+    let before = fx.seq.clone();
+    let mut n = fx.next;
+    let a2 = fx.a(1);
+    for insert in [false, true] {
+        let moved = move_items(&mut fx.seq, &[(v, v2, f(5)), (sound, a2, f(5))], insert, &mut Fx::ctx(&mut n));
+        assert!(matches!(moved, Err(EditError::Locked)));
+        assert_eq!(fx.seq, before, "a refused move changes nothing");
+        assert!(move_items(&mut fx.seq, &[(v, v1, f(5)), (v, v2, f(40))], insert, &mut Fx::ctx(&mut n)).is_err());
+        assert_eq!(fx.seq, before, "a clip has one place");
+    }
+}
+
+#[test]
 fn copy_leaves_the_originals_and_links_copies_to_each_other() {
     let mut fx = Fx::new();
     let (v1, v2, a1) = (fx.v(0), fx.v(1), fx.a(0));

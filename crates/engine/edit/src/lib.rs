@@ -480,14 +480,18 @@ pub fn close_gap(seq: &mut Sequence, track: TrackId, t: Tick) -> Result<()> {
 }
 
 /// Move items by (track, time) offsets with overwrite (default drag) or insert (Cmd-drag) semantics.
-/// `moves`: (item, destination track, new start).
+/// `moves`: (item, destination track, new start), each item once. A locked track neither gives up
+/// an item nor takes one: such a move is refused whole.
 pub fn move_items(seq: &mut Sequence, moves: &[(ClipId, TrackId, Tick)], insert_mode: bool, ctx: &mut EditCtx) -> Result<()> {
     let mut work = seq.clone();
     let mut placed = Vec::new();
-    for (c, dest, start) in moves {
-        let (_, it) = work.find_item(*c).ok_or(EditError::NoItem(*c))?;
+    for (n, (c, dest, start)) in moves.iter().enumerate() {
+        let (from, it) = work.find_item(*c).ok_or(EditError::NoItem(*c))?;
         let mut it = it.clone();
-        if work.track(*dest).ok_or(EditError::NoTrack(*dest))?.locked {
+        if moves[..n].iter().any(|m| m.0 == *c) {
+            return Err(EditError::Other(format!("track item {} is moved twice", c.0)));
+        }
+        if work.track(from).is_some_and(|t| t.locked) || work.track(*dest).ok_or(EditError::NoTrack(*dest))?.locked {
             return Err(EditError::Locked);
         }
         it.start = (*start).max(Tick::ZERO);

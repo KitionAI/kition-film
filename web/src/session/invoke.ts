@@ -12,10 +12,10 @@ type Params = Record<string, unknown>
  * How `invoke` runs a command: what the editor refreshes after a session command (kit-editor's
  * `KitRunOptions`, all of it by default); `direct` runs a dialog's command at once even with no
  * params (the dialog's own OK); `throws` hands a failure to the caller (a dialog shows it) in place
- * of the status bar; `dialog` opens a dialog command's dialog with `params` as its starting values
- * (kit-editor's `ask`).
+ * of the status bar, or with `'said'` to both; `dialog` opens a dialog command's dialog with
+ * `params` as its starting values (kit-editor's `ask`).
  */
-export type InvokeOptions = { refresh?: 'all' | 'repaint' | 'none'; direct?: boolean; throws?: boolean; dialog?: boolean }
+export type InvokeOptions = { refresh?: 'all' | 'repaint' | 'none'; direct?: boolean; throws?: boolean | 'said'; dialog?: boolean }
 
 /** Where `invoke` sends a command: the part of the editor that owns it, or the engine session. */
 export type InvokeRoute = 'tool' | 'workspace' | 'playback' | 'timelineView' | 'monitorView' | 'projectPanel' | 'program' | 'sourceStep' | 'dialog' | 'fileDialog' | 'unavailable' | 'session'
@@ -296,8 +296,8 @@ export function createInvoke(handlers: InvokeHandlers) {
           return await serve(handlers[route], id, params)
       }
     } catch (error) {
+      if (options?.throws !== true) handlers.status(error instanceof Error ? error.message : String(error))
       if (options?.throws) throw error
-      handlers.status(error instanceof Error ? error.message : String(error))
       return null
     }
   }

@@ -19,9 +19,9 @@ use kition_film_project::{
 };
 use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
 use kition_media_timeline::{
-    AudioChannels, Bin, BinEntry, BlendMode, Catalog, Clip, Effect, EffectKind, Interpolation, Item, ItemKind, Keyframe, Label, Marker, MarkerKind,
-    Media, MediaSource, Param, Point, Producer, Property, Sequence, StandardTransition, Timeline, Track, TrackKind, Transform, Transition,
-    TransitionAlign, Uncarried, Value, WipeFrom,
+    AudioChannels, Bin, BinEntry, BlendMode, Catalog, Clip, Effect, EffectKind, FixedEnabled, Interpolation, Item, ItemKind, Keyframe, Label, Marker,
+    MarkerKind, Media, MediaSource, Param, Point, Producer, Property, Sequence, StandardTransition, Timeline, Track, TrackKind, Transform,
+    Transition, TransitionAlign, Uncarried, Value, WipeFrom,
 };
 use serde_json::{Value as Json, json};
 
@@ -629,10 +629,11 @@ fn track_out(p: &Project, t: &FilmTrack) -> Track {
         transitions: t.transitions.iter().map(transition_out).collect(),
         enabled: t.enabled,
         locked: t.locked,
+        muted: t.muted,
         channels: channels_out(t.channels),
         volume: t.volume,
         ext: Some(json!({
-            "sync_lock": t.sync_lock, "muted": t.muted, "solo": t.solo,
+            "sync_lock": t.sync_lock, "solo": t.solo,
             "pan": t.pan, "effects": to_json(&t.effects),
         })),
     }
@@ -693,6 +694,14 @@ fn clip_out(p: &Project, c: &TrackItem) -> Clip {
     if let Some(v) = fixed(c, "panner", "balance") {
         out.pan = v;
     }
+    let on = |effect: &str| c.effect(effect).is_none_or(|e| e.enabled);
+    out.fixed_enabled = FixedEnabled {
+        opacity: on("opacity"),
+        time_remap: on("timeRemap"),
+        volume: on("volume"),
+        channel_volume: on("channelVolume"),
+        pan: on("panner"),
+    };
     out.gain = c.gain;
     out.effects = c.effects.iter().filter(|e| !e.def().is_some_and(|d| d.intrinsic)).map(describe).collect();
     out.markers = c.markers.iter().map(marker_out).collect();
@@ -857,12 +866,12 @@ fn track_in(t: Track) -> FilmTrack {
     let mut out = FilmTrack::new(TrackId(t.id), kind, t.name.clone());
     out.enabled = t.enabled;
     out.locked = t.locked;
+    out.muted = t.muted;
     out.channels = channels_in(t.channels);
     out.volume = t.volume;
     if t.ext.is_some() {
         let b = |k: &str| ext_get(&t.ext, k).and_then(Json::as_bool);
         out.sync_lock = b("sync_lock").unwrap_or(true);
-        out.muted = b("muted").unwrap_or(false);
         out.solo = b("solo").unwrap_or(false);
         out.pan = ext_get(&t.ext, "pan").and_then(Json::as_f64).unwrap_or(0.0);
         out.effects = effects_from(ext_get(&t.ext, "effects")).unwrap_or_default();
@@ -950,6 +959,14 @@ fn clip_in(c: &Clip, kind: TrackKind) -> TrackItem {
     }
     if own(TrackKind::Audio) || c.pan != d.pan {
         set_fixed(&mut effects, "panner", "balance", &c.pan);
+    }
+    let on = c.fixed_enabled;
+    for (effect, on) in
+        [("opacity", on.opacity), ("timeRemap", on.time_remap), ("volume", on.volume), ("channelVolume", on.channel_volume), ("panner", on.pan)]
+    {
+        if let Some(e) = effects.iter_mut().find(|e| e.effect == effect) {
+            e.enabled = on;
+        }
     }
     effects.extend(c.effects.iter().map(instance));
     if let Some(mut e) = effects_from(ext_get(&c.ext, "effects")) {

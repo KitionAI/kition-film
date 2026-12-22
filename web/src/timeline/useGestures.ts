@@ -9,6 +9,8 @@ import { CLICK_MS, EDGE_PX, begin, dropRow, findClip, hitAt, hitTest, isDrag, li
 import { createDragView, type Bracket } from './dragView'
 import { FILM_DRAG_TYPE, endFilmDrag, filmDrag } from './drop'
 import { previewCommands } from '../dialogs/previewViews'
+import { createLiveDrag, type LiveToken } from './liveDrag'
+import type { InvokeOptions } from '../session/invoke'
 import { snapTo } from './snap'
 import { carriesEffect, effectDrag, endEffectDrag } from './effectDrag'
 import { fitsTrack, isTransition, type EffectPayload } from '../panels/effectsTree'
@@ -50,7 +52,7 @@ type Options = {
   session: FilmSessionState | null
   store: TimelineViewStore
   tool: string
-  invoke: (id: string, params?: Record<string, unknown>) => Promise<unknown>
+  invoke: (id: string, params?: Record<string, unknown>, options?: InvokeOptions) => Promise<unknown>
   /** Scrubs the program playhead (the ruler's scrub): a press on the playhead's line on empty track space drags it. */
   scrub: (seconds: number, phase: 'start' | 'move' | 'end') => void
   rollRipple: boolean
@@ -144,13 +146,6 @@ const PLAYHEAD_GRAB = 4
 
 /** The Selection and Pen tools take the Volume line and the fade handles (upstream `grab_at`). */
 const takesBand = (tool: string) => tool === 'Selection' || tool === 'Pen'
-/**
- * A drag's own merge key: its levels are one undo step, a new drag another; `begun` once its first
- * level went out. `at`: a dragged keyframe's media time in the engine now (each move names where the
- * last one that went out left it; a move dropped for a newer one never got there). `landed`: the
- * engine took one of them, so there is a step to undo.
- */
-type LiveToken = { merge: string; begun: boolean; at?: number; landed?: boolean }
 let volumeDrags = 0
 const VOLUME = { effect: 'volume', param: 'level' }
 
@@ -241,38 +236,11 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
     })
   }, [])
 
-  // A live drag's levels: the latest waits while one is on its way, older ones are dropped.
-  const live = useRef<{ busy: boolean; next: { token: LiveToken; commands: Command[] } | null }>({ busy: false, next: null })
-  const sendLive = useCallback((token: LiveToken, commands: Command[]) => {
-    const state = live.current
-    if (state.busy) {
-      state.next = { token, commands }
-      return
-    }
-    state.busy = true
-    const generation = epoch.current
-    const run = async () => {
-      for (const [index, command] of commands.entries()) {
-        if (epoch.current !== generation) return
-        // The drag's first level starts its undo step; the rest join it.
-        const params: Record<string, unknown> = { ...command.params, merge: token.merge, begin: index === 0 && !token.begun }
-        if (index === 0) token.begun = true
-        const keyframe = command.id === 'effect.moveKeyframe'
-        if (keyframe && token.at != null) params.mediaTime = token.at
-        // A keyframe's merge is the engine's own per keyframe (`merge: true`); `begin` starts the drag's step.
-        if (keyframe) params.merge = true
-        const moved = await latest.current.invoke(command.id, params).then(() => true, () => false)
-        if (moved) token.landed = true
-        if (keyframe && moved && typeof params.to === 'number') token.at = params.to
-      }
-    }
-    void run().finally(() => {
-      state.busy = false
-      const next = state.next
-      state.next = null
-      if (next) sendLive(next.token, next.commands)
-    })
-  }, [])
+  // A held drag's levels. A refused one is said in the status bar, and is no step for Escape to undo.
+  const live = useMemo(
+    () => createLiveDrag({ invoke: (id, params) => latest.current.invoke(id, params, { throws: 'said' }), epoch: () => epoch.current }),
+    [],
+  )
 
   /** The gestures' layout now: the view's zoom and scroll, and this render's rows. */
   const layoutNow = useCallback((): Layout => {
@@ -460,18 +428,9 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
     }
     finish()
     if (drag?.kind === 'pan') store.set(before.view)
-    if (volume?.token.begun) {
-      live.current.next = null
-      const generation = epoch.current
-      const undo = () => {
-        if (epoch.current !== generation) return
-        if (live.current.busy) setTimeout(undo, 15)
-        else if (volume.token.landed) void latest.current.invoke('edit.undo', {}).catch(() => undefined)
-      }
-      undo()
-    }
+    if (volume) live.takeBack(volume.token)
     return true
-  }, [finish, root, store])
+  }, [finish, live, root, store])
   // A press's modifiers follow the keys while it lasts, so a hold that turns into a drag with no
   // pointer move acts with the keys held then (upstream reads them on the frame the drag starts).
   useEffect(() => {
@@ -712,7 +671,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
         // Nothing changed yet (a press held still): no undo step.
         if (!held.token.begun && time === origin.time && db === origin.value) return
         const to = origin.mediaTime + Math.round((time - origin.time) * scene.tps)
-        sendLive(held.token, [{ id: 'effect.moveKeyframe', params: { clip: held.clip, ...VOLUME, mediaTime: origin.mediaTime, to, value: db } }])
+        live.send(held.token, [{ id: 'effect.moveKeyframe', params: { clip: held.clip, ...VOLUME, mediaTime: origin.mediaTime, to, value: db } }])
         return
       }
       const db = draggedDb(band, held.from, current.pressed.y, current.y)
@@ -726,10 +685,10 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       const commands: Command[] = held.around.length
         ? held.around.map((each) => ({ id: 'effect.setParam', params: { clip: held.clip, ...VOLUME, time: each.ticks, value: clamp(each.value + db - held.from) } }))
         : [{ id: 'effect.setParam', params: { clip: held.clip, ...VOLUME, value: db } }]
-      sendLive(held.token, commands)
+      live.send(held.token, commands)
       dragView.set({ volume: { clip: held.clip, line: held.key == null, key: held.key, keyTime: null }, tip })
     },
-    [bodyOf, dragView, layoutNow, sendLive],
+    [bodyOf, dragView, layoutNow, live],
   )
 
   /** A fade handle's drag where the pointer is now: the ramp it would give, and its length next to the pointer. */
@@ -912,7 +871,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
         if (origin && token.begun) {
           const chosen = () => {
             const at = token.at ?? origin.mediaTime
-            if (live.current.busy) setTimeout(chosen, 30)
+            if (live.busy()) setTimeout(chosen, 30)
             else localSelection.set({ keyframe: { clip, mediaTime: at } })
           }
           chosen()
