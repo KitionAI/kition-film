@@ -9,7 +9,8 @@
 //! - `fixtures [crate…]`: pre-generate the ffmpeg fixture matrix of the oracle tests (runs each
 //!   crate's ignored `generate_fixtures` test, i.e. the same generators the tests use) and print
 //!   what was made, reused or skipped.
-//! - `ci`: fmt check, clippy -D warnings, tests, layers, assets, wasm.
+//! - `ci`: fmt check, clippy -D warnings, tests, layers, assets, wasm. On GitHub Actions the first
+//!   three are left to the kit CI, which runs them as steps of their own.
 //! - `eval [options]`: the real-model layer, the eval cases (docs/quality.md), run
 //!   by kition-sdk's `tools/eval-cases.mjs` (KITION_SDK_DIR, or ../kition-sdk beside this
 //!   repository). Only a maintainer starts it; it asks at the terminal before calling any model.
@@ -269,13 +270,20 @@ fn fixtures(only: &[String]) -> Result<(), String> {
 }
 
 fn ci() -> Result<(), String> {
-    let cargo = env!("CARGO");
-    run(Command::new(cargo).args(["fmt", "--check"]))?;
-    // The dev profile, as Kition's kit CI builds it before this runs (its codec crates at
-    // opt-level 3): the release profile's build of the ~300 test binaries alone took longer than
-    // the CI job may run.
-    run(Command::new(cargo).args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))?;
-    run(Command::new(cargo).args(["test", "--workspace"]))?;
+    // On GitHub Actions the kit CI's Rust job has run fmt, clippy and `cargo test --workspace` as
+    // steps of their own just before this, and starts this only when they passed; running them again
+    // here took about 17 minutes a run.
+    if std::env::var("GITHUB_ACTIONS").is_ok_and(|value| value == "true") {
+        println!("ci: GITHUB_ACTIONS=true: fmt, clippy and test skipped (the kit CI's Rust job ran them as its own steps)");
+    } else {
+        let cargo = env!("CARGO");
+        run(Command::new(cargo).args(["fmt", "--check"]))?;
+        // The dev profile, as Kition's kit CI builds it before this runs (its codec crates at
+        // opt-level 3): the release profile's build of the ~300 test binaries alone took longer than
+        // the CI job may run.
+        run(Command::new(cargo).args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))?;
+        run(Command::new(cargo).args(["test", "--workspace"]))?;
+    }
     layers()?;
     assets()?;
     wasm()
