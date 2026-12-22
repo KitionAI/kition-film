@@ -607,6 +607,15 @@ features:
     gap: "Keyframes on a clip played at another speed or reversed are not dragged on the line (Effect Controls edits them). The line is drawn straight between keyframes whatever their interpolation. Fades are transitions at free clip ends only (a cut gets a transition from the Effects panel); video clips have no opacity line. Paste from the track menu pastes at the time right-clicked onto the tracks the clips were copied from, as Paste does at the playhead. An Option/Alt-drag copy takes no transition with it (a move leaves them behind too)."
     cases: [film.timeline.by-hand/tracks-playhead-volume-fades, film.timeline.by-hand/ruler-and-menus, film.timeline.by-hand/drag-shows-the-release, film.timeline.by-hand/escape-and-new-tracks, film.timeline.by-hand/selection-shown-first]
     since: "2026-11-24"
+  - id: film.timeline.thumbnails
+    title: "The pictures on video clips (Timeline Display Settings): the first frame, the first and the last, or a strip of frames along the clip, kept with the person's view; a zoom stretches the strip and a trim leaves its pictures with their media until it is over; they are read once every clip has its first frame and its waveform, and none while a play or a scrub runs"
+    dimension: [function, performance]
+    priority: P1
+    status: partial
+    paths: [web/src/timeline/thumbnailTiles.ts, web/src/timeline/thumbnails.ts, web/src/timeline/mediaQueue.ts, web/src/timeline/media.ts, web/src/timeline/ClipView.tsx, web/src/timeline/TimelinePanel.tsx, web/src/timeline/layout.ts, web/tests/thumbnails.mjs]
+    gap: "A nested sequence shows its first and last frame, not a strip: its pictures change with every edit. A picture being decoded when a play starts is finished first (up to about a quarter of a second for a frame far from a keyframe). An open preview's new clips show their first frame only."
+    cases: [film.timeline.thumbnails/modes]
+    since: "2026-12-21"
   - id: film.monitor.picture-by-hand
     title: "On the Program picture by hand: a click selects the top-most video clip there; the selected clip's Motion box moves, scales (also non-uniformly, Uniform Scale off), rotates and moves its anchor point, live and one undo step per drag (effect.setParam merged by the drag's key), Escape undoing it, at any magnification and resolution; a Chinese title typed with the Type tool draws real glyphs, and the Properties panel styles it (font, size, fill, alignment, faux bold and italic)"
     dimension: [function]
@@ -617,13 +626,13 @@ features:
     cases: [film.monitor.picture-by-hand/by-hand, film.monitor.picture-by-hand/two-parameter-drags, regressions/issue-undo-during-drag-release]
     since: "2026-11-24"
   - id: film.monitor.scrub
-    title: "Scrubbing the program playhead by hand (the ruler, the timecode, the Program monitor's scrub bar): the timecode and the playhead line follow the pointer at once; pictures land while the pointer moves, approximate (the nearest frame decoded on the way) when the frame is far from a keyframe and asked for again until exact while the pointer rests; the release shows the exact frame; a drag renders at the playback resolution"
+    title: "Scrubbing the program playhead by hand (the ruler, the timecode, the Program monitor's scrub bar): the timecode and the playhead line follow the pointer at once; pictures land while the pointer moves, approximate (the nearest frame decoded on the way) when the frame is far from a keyframe and asked for again until exact while the pointer rests; the release shows the exact frame; a drag renders at the playback resolution; it is heard as it moves, in short grains of the sequence's sound (the Source monitor's scrub in its clip's), while audio during scrubbing is on (Shift+S)"
     dimension: [function, performance]
     priority: P0
     status: partial
-    paths: [web/src/session/scrub.ts, web/src/session/playback.ts, web/src/App.tsx, web/src/monitors/ProgramMonitor.tsx, web/src/timeline/TimelinePanel.tsx, bindings/wasm/src/program.rs, crates/media/codecs/tests/intra.rs, .cargo/config.toml, web/tests/scrub.mjs]
-    gap: "Single-threaded WebAssembly decodes on the editor's worker: a frame seconds from a keyframe of 1080p H.264 still takes about a second to become exact (decoding in a worker pool or with the browser's WebCodecs would cut it). Playback is a seek and a render per frame, with no prefetch."
-    cases: [film.monitor.scrub/by-hand, regressions/issue-keys-before-state]
+    paths: [web/src/session/scrub.ts, web/src/session/scrubSound.ts, web/src/session/playback.ts, web/src/App.tsx, web/src/monitors/ProgramMonitor.tsx, web/src/timeline/TimelinePanel.tsx, bindings/wasm/src/program.rs, crates/media/codecs/tests/intra.rs, .cargo/config.toml, web/tests/scrub.mjs]
+    gap: "Single-threaded WebAssembly decodes on the editor's worker: a frame seconds from a keyframe of 1080p H.264 still takes about a second to become exact (decoding in a worker pool or with the browser's WebCodecs would cut it). Playback is a seek and a render per frame, with no prefetch. The grains are mixed on that worker too: while a frame far from a keyframe decodes, the next grain waits for it."
+    cases: [film.monitor.scrub/by-hand, film.monitor.scrub/heard, regressions/issue-keys-before-state]
     since: "2026-11-24"
   - id: film.media.in-out
     title: "Media in and film out by hand: File ▸ Export… and the frame's export button open the export dialog of KitCommon 1.0 with every format the kit writes, the sequence to export, the time span (the whole sequence, In to Out, the work area or a custom span), each format's options (codec and profile, frame size, rate, quality and bitrate, sound, captions, a preset) and the file it writes beside the project; its progress, Stop that stops the job, and the result or the failure in the person's language. The Project panel's Import… and a double-click on its empty space take several files at once and import them in one go, with one status message that names each file that did not come in and why; files dropped from the computer on the Project panel are written beside the project and imported, on the Timeline also placed where they landed; F2 renames the selected item in the Project panel"

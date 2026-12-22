@@ -18,6 +18,7 @@ import { GuideLayer } from './Guides'
 import { RULER, type Guide, type GuideGeometry, type GuidePreview, type ValueStore } from './guideModel'
 import { sourcePreviewMarkers } from '../dialogs/menu'
 import { useDrawsPreview, usePreviewState } from '../dialogs/usePreview'
+import { frameStart, type ScrubSound } from '../session/scrubSound'
 
 
 const AudioWaveform = TesseraIcons.AudioWaveformIcon
@@ -42,6 +43,8 @@ type Props = {
   name: string
   /** Pauses the Timeline's media queue while a scrub moves the source playhead. */
   setScrubbing: (scrubbing: boolean) => void
+  /** The sound of a scrub: the clip's own, where the source playhead has got to. */
+  scrubSound: ScrubSound
   onShowTransport: (show: boolean) => void
   /** Hears each frame drawn, for the frames-shown readout. */
   onDrawn?: () => void
@@ -83,11 +86,17 @@ export function SourceMonitor(props: Props) {
   )
   const onSeek = (ticks: number, final: boolean) => {
     props.setScrubbing(!final)
-    if (final) send.flush(ticks)
-    else send(ticks)
+    if (final) {
+      send.flush(ticks)
+      props.scrubSound.end()
+    } else {
+      send(ticks)
+      props.scrubSound.move(frameStart(ticks / TICKS_PER_SECOND, view.fps > 0 ? 1 / view.fps : 0), { kind: 'source', item: view.item })
+    }
   }
   const onCancelSeek = () => {
     send.cancel()
+    props.scrubSound.stop()
     props.setScrubbing(false)
   }
   // A dialog's markers preview of the clip shown (Scene Edit Detection's on its media): drawn on

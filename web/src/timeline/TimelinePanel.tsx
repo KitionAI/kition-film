@@ -409,6 +409,9 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                   const clipX = xOf(view, start)
                   const edited = copy ? undefined : sources.get(clip.id)
                   const ownPictures = pictures && pictureItems.has(clip.item) ? pictures : undefined
+                  // A nested sequence's pictures change with every edit: its first and last only, not a strip to read again each time.
+                  const thumbnailMode = sequenceItem && view.thumbnailMode === 'continuous' ? 'headAndTail' : view.thumbnailMode
+                  const strip = kind === 'video' && view.showThumbnails && thumbnailMode === 'continuous'
                   // The waveform's window moves in 64 px steps, so scrolling redraws a waveform only every 64 px.
                   const from = Math.floor(-clipX / WAVE_STEP) * WAVE_STEP - WAVE_STEP
                   const to = Math.ceil((contentWidth - clipX) / WAVE_STEP) * WAVE_STEP + WAVE_STEP
@@ -416,7 +419,7 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                     <ClipView
                       key={copy ? `copy-${clip.id}` : clip.id}
                       clip={clip}
-                      heard={edited && kind === 'audio' ? withSource(clip, edited, tps) : clip}
+                      heard={edited && (kind === 'audio' || strip) ? withSource(clip, edited, tps) : clip}
                       copy={copy}
                       kind={kind}
                       track={track.id}
@@ -429,12 +432,13 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                       noTail={item != null && item.duration > 0 && clip.sourceOut >= item.duration - film.frame}
                       thumbnail={kind === 'video' && view.showThumbnails}
                       thumbnailWidth={thumbnailWidth}
+                      thumbnailMode={thumbnailMode}
                       waveform={kind === 'audio' && view.showWaveforms}
                       dynamicWaveform={view.dynamicWaveforms}
                       revision={sequenceItem ? revision : null}
                       stamp={item?.stamp ?? null}
-                      from={kind === 'audio' ? from : 0}
-                      to={kind === 'audio' ? to : 0}
+                      from={kind === 'audio' || strip ? from : 0}
+                      to={kind === 'audio' || strip ? to : 0}
                       animating={animating}
                       dpr={dpr}
                       start={start}
@@ -979,6 +983,13 @@ function GestureOverlay({ dragView, left, width, top, bottom, phrase }: { dragVi
   )
 }
 
+/** Which pictures the video clips show, while they show any. */
+const THUMBNAIL_CHOICES = [
+  { mode: 'head', label: 'Video Head Thumbnails', uiId: 'control:timeline.settings.headThumbnails', testId: 'film-timeline-thumbnails-head' },
+  { mode: 'headAndTail', label: 'Video Head and Tail Thumbnails', uiId: 'control:timeline.settings.headAndTailThumbnails', testId: 'film-timeline-thumbnails-head-and-tail' },
+  { mode: 'continuous', label: 'Continuous Video Thumbnails', uiId: 'control:timeline.settings.continuousThumbnails', testId: 'film-timeline-thumbnails-continuous' },
+] as const
+
 /** The wrench (upstream's Timeline Display Settings): thumbnails, waveforms, through edits, and all tracks' heights. */
 function TimelineSettings({ view, store, showThroughEdits, run, phrase }: { view: TimelineView; store: TimelineViewStore; showThroughEdits: boolean; run: (command: string, params: Record<string, unknown>) => void; phrase: Phrases }) {
   const state = useUi().state('control:timeline.toggle.settings')
@@ -992,6 +1003,10 @@ function TimelineSettings({ view, store, showThroughEdits, run, phrase }: { view
       )}
     >
       <MenuItem label={phrase('Show Video Thumbnails')} checked={view.showThumbnails} onSelect={() => store.set({ showThumbnails: !view.showThumbnails })} uiId="control:timeline.settings.showVideoThumbnails" testId="film-timeline-show-thumbnails" />
+      {THUMBNAIL_CHOICES.map(({ mode, label, uiId, testId }) => (
+        <MenuItem key={mode} label={phrase(label)} checked={view.thumbnailMode === mode} disabled={!view.showThumbnails} onSelect={() => store.set({ thumbnailMode: mode })} uiId={uiId} testId={testId} />
+      ))}
+      <MenuSeparator />
       <MenuItem label={phrase('Show Audio Waveform')} checked={view.showWaveforms} onSelect={() => store.set({ showWaveforms: !view.showWaveforms })} uiId="control:timeline.settings.showAudioWaveform" testId="film-timeline-show-waveforms" />
       {readOnly ? null : (
         <>

@@ -398,6 +398,9 @@ const HISTORY_UNREGISTERED: readonly KitUiItem[] = [{ id: 'control:history.row',
  * ruler, a marker and empty track space.
  */
 const TIMELINE_BY_HAND: readonly KitUiItem[] = [
+  { id: 'control:timeline.settings.headThumbnails', label: 'Video Head Thumbnails' },
+  { id: 'control:timeline.settings.headAndTailThumbnails', label: 'Video Head and Tail Thumbnails' },
+  { id: 'control:timeline.settings.continuousThumbnails', label: 'Continuous Video Thumbnails' },
   { id: 'control:timeline.clip.volume', label: 'Volume' },
   { id: 'control:timeline.clip.volumeKey', label: 'Volume keyframe' },
   { id: 'control:timeline.clip.fadeIn', label: 'Fade In' },

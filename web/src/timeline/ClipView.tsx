@@ -3,6 +3,7 @@ import type { FilmClip } from '../film'
 import { CHUNK_SECONDS, PAIRS_PER_CHUNK, PEAK_RATE, PEAK_SAMPLES, sourceTimeAt, waveformBar, waveformDisplayGain } from './layout'
 import type { TimelineMedia } from './media'
 import { paintFrame, type Thumbnails } from './thumbnails'
+import { headCut, sourceFrame, thumbnailTiles, tileRequest, type ThumbnailMode } from './thumbnailTiles'
 import { bandOf, linePoints, yOfDb } from './volumeBand'
 import { handleX } from './fades'
 import { CommentMark } from '../CommentMark'
@@ -38,6 +39,11 @@ type ThumbnailProps = {
   width: number
   height: number
   dpr: number
+  /** Where it is drawn in the clip, and how much a zoom under way stretches it. */
+  left?: number
+  stretch?: number
+  /** Hears the picture's aspect (width ÷ height), which the clip's other pictures are laid out by. */
+  onAspect?: (aspect: number) => void
 }
 
 /**
@@ -45,7 +51,7 @@ type ThumbnailProps = {
  * squeezed) when the clip is narrower. A sequence item's last revision's frame shows while its new
  * one loads, as upstream keeps the old texture until the new one is ready.
  */
-const ClipThumbnail = memo(function ClipThumbnail({ thumbnails, item, revision, frame, seconds, request, width, height, dpr }: ThumbnailProps) {
+const ClipThumbnail = memo(function ClipThumbnail({ thumbnails, item, revision, frame, seconds, request, width, height, dpr, left = 0, stretch = 1, onAspect }: ThumbnailProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [, arrived] = useState(0)
   const shown = thumbnails.show({ item, revision, frame, width: request })
@@ -63,9 +69,76 @@ const ClipThumbnail = memo(function ClipThumbnail({ thumbnails, item, revision, 
     if (!target || !image || tw <= 0 || th <= 0) return
     paintFrame(target, image, tw, th, dpr, 'crop')
   }, [image, tw, th, dpr])
+  useLayoutEffect(() => {
+    if (aspect > 0) onAspect?.(aspect)
+  }, [aspect, onAspect])
   if (!image || tw <= 0) return null
-  return <canvas ref={canvas} className="film-clip-thumb" style={{ top: NAME_H, left: 1, width: tw, height: th }} data-testid="film-clip-thumbnail" />
+  return <canvas ref={canvas} className="film-clip-thumb" style={{ top: NAME_H, left: 1 + left, width: tw * stretch, height: th }} data-testid="film-clip-thumbnail" />
 })
+
+/**
+ * One of a clip's pictures after its first. The one it drew stays until its new one is here (the
+ * zoom settled, an edit moved the head), so a strip never blinks.
+ */
+const ClipTile = memo(function ClipTile({ thumbnails, item, revision, frame, seconds, request, width, height, dpr, left = 0 }: ThumbnailProps) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [, arrived] = useState(0)
+  const shown = thumbnails.show({ item, revision, frame, width: request })
+  const fresh = shown?.fresh ?? false
+  useEffect(() => {
+    if (fresh) return undefined
+    return thumbnails.request({ item, revision, frame, seconds, width: request }, () => arrived((count) => count + 1))
+  }, [thumbnails, item, revision, frame, seconds, request, fresh])
+  const image = shown?.image
+  useLayoutEffect(() => {
+    // Undefined while it loads: what is drawn stays. Null: there is no picture.
+    if (canvas.current && image !== undefined) paintFrame(canvas.current, image, width, height, dpr, 'crop')
+  }, [image, width, height, dpr])
+  return <canvas ref={canvas} className="film-clip-thumb" style={{ top: NAME_H, left: 1 + left, width, height }} data-testid="film-clip-tile" data-frame={frame} data-drawn={image ? true : undefined} />
+})
+
+type PicturesProps = {
+  media: TimelineMedia
+  /** The open preview's pictures, when the clip reads them: its head only. */
+  pictures: Thumbnails<HTMLCanvasElement> | undefined
+  clip: FilmClip
+  /** The clip with the media a drag under way leaves it. */
+  edited: FilmClip
+  mode: ThumbnailMode
+  revision: number | string | null
+  fps: number
+  pps: number
+  animating: boolean
+  request: number
+  width: number
+  height: number
+  from: number
+  to: number
+  dpr: number
+}
+
+/** A video clip's pictures: its head's, and by the mode its tail's or a strip along it (`thumbnailTiles`). */
+function ClipPictures({ media, pictures, clip, edited, mode, revision, fps, pps, animating, request, width, height, from, to, dpr }: PicturesProps) {
+  const [aspect, setAspect] = useState(0)
+  // The zoom the strip is laid out at: the one before a zoom under way began.
+  const settled = useRef(pps)
+  if (!animating) settled.current = pps
+  const tile = aspect * height
+  const continuous = mode === 'continuous'
+  const cut = continuous ? headCut(clip, edited) : 0
+  const tiles = pictures ? [] : thumbnailTiles({ mode, width, duration: clip.duration, tile, from, to, pps, settled: settled.current, cut })
+  const stretch = continuous ? pps / settled.current : 1
+  const head = sourceFrame(clip, 0, fps)
+  return (
+    <>
+      <ClipThumbnail thumbnails={pictures ?? media.thumbnails} item={clip.item} revision={pictures ? null : revision} frame={head} seconds={head / fps} request={request} width={continuous ? width / stretch + cut * settled.current : width} height={height} dpr={dpr} left={-cut * pps} stretch={stretch} onAspect={setAspect} />
+      {tiles.map(({ key, x, width: drawn, offset }) => {
+        const frame = sourceFrame(clip, offset, fps, key === 'tail')
+        return <ClipTile key={key} thumbnails={media.strip} item={clip.item} revision={revision} frame={frame} seconds={frame / fps} request={tileRequest(tile, dpr)} width={drawn} height={height} dpr={dpr} left={x} />
+      })}
+    </>
+  )
+}
 
 type WaveformProps = {
   media: TimelineMedia
@@ -250,6 +323,8 @@ export type ClipViewProps = {
   /** Whether the head thumbnail is drawn (video, thumbnails shown), and the width asked of the engine. */
   thumbnail: boolean
   thumbnailWidth: number
+  /** Which pictures it shows: its head's, its head's and tail's, or a strip. */
+  thumbnailMode: ThumbnailMode
   /** Whether the waveform is drawn (audio, waveforms shown). */
   waveform: boolean
   /** View ▸ Dynamic Audio Waveforms. */
@@ -258,7 +333,7 @@ export type ClipViewProps = {
   revision: number | null
   /** A media item's stamp (`FilmProjectItem.stamp`): its head thumbnail draws again when its media does (made offline, linked). */
   stamp?: string | null
-  /** The part of the clip body to draw the waveform for (body x, coarsened); [0, 0] for video. */
+  /** The part of the clip body to draw the waveform or the strip for (body x, coarsened); [0, 0] for a video clip without one. */
   from: number
   to: number
   /** The zoom is animating. */
@@ -307,7 +382,7 @@ export type ClipViewProps = {
  * place on the track's layer, which scrolls by a transform: scrolling does not redraw it.
  */
 export const ClipView = memo(function ClipView(props: ClipViewProps) {
-  const { clip, heard, kind, track, pps, fps, rowHeight, color, inRange, noHead, noTail, thumbnail, thumbnailWidth, waveform, dynamicWaveform, revision, stamp, from, to, animating, dpr, start, duration, carried, copy = false, media, preview, previewSelected, pictures, noPeaks, volume = null, selectedKey = null, fadeIn = null, fadeOut = null, fadeActive = null, fadeLabels, comments, commentPending = false, onComment } = props
+  const { clip, heard, kind, track, pps, fps, rowHeight, color, inRange, noHead, noTail, thumbnail, thumbnailWidth, thumbnailMode, waveform, dynamicWaveform, revision, stamp, from, to, animating, dpr, start, duration, carried, copy = false, media, preview, previewSelected, pictures, noPeaks, volume = null, selectedKey = null, fadeIn = null, fadeOut = null, fadeActive = null, fadeLabels, comments, commentPending = false, onComment } = props
   const left = start * pps
   const width = Math.max(1, duration * pps)
   const selected = clip.selected || Boolean(carried)
@@ -316,8 +391,6 @@ export const ClipView = memo(function ClipView(props: ClipViewProps) {
   const standard = clip.effects.some((effect) => !INTRINSIC.has(effect.effect))
   const modified = clip.effects.some((effect) => INTRINSIC.has(effect.effect) && (effect.keyframed.length > 0 || !effect.enabled))
   const speed = Math.abs(clip.speed - 1) > 1e-6 || clip.reverse ? ` [${Math.round((clip.reverse ? -1 : 1) * clip.speed * 100)}%]` : ''
-  // `rate.snap(it.source_in)`: the head frame at the sequence's rate.
-  const frame = Math.round(clip.sourceIn * fps)
   return (
     <div
       className="film-clip"
@@ -335,7 +408,7 @@ export const ClipView = memo(function ClipView(props: ClipViewProps) {
       data-kit-ui-id="control:timeline.clip"
     >
       {thumbnail && height > 28 && width > 20 && clip.enabled ? (
-        <ClipThumbnail thumbnails={pictures ?? media.thumbnails} item={clip.item} revision={pictures ? null : (revision ?? stamp ?? null)} frame={frame} seconds={frame / fps} request={thumbnailWidth} width={width - 2} height={height - NAME_H - 1} dpr={dpr} />
+        <ClipPictures media={media} pictures={pictures} clip={clip} edited={heard} mode={thumbnailMode} revision={revision ?? stamp ?? null} fps={fps} pps={pps} animating={animating} request={thumbnailWidth} width={width - 2} height={height - NAME_H - 1} from={from} to={to} dpr={dpr} />
       ) : null}
       {/* An item only the preview has has no peaks of the document's to draw. */}
       {kind === 'audio' && waveform && !noPeaks && width > 3 ? (

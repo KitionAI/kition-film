@@ -5,13 +5,21 @@
  * clip has scrolled out of view is dropped before it is sent. Pure, so `node --test` runs it.
  */
 
-/** A cache that keeps the `max` entries used last; `onEvict` hears each entry it lets go (and each one `clear` drops). */
-export function createLru<V>(max: number, onEvict?: (key: string, value: V) => void) {
+/**
+ * A cache that keeps the entries used last, up to `max` in all: `weigh` says what one counts for (1
+ * each without it). `onEvict` hears each entry it lets go (and each one `clear` drops).
+ */
+export function createLru<V>(max: number, onEvict?: (key: string, value: V) => void, weigh: (value: V) => number = () => 1) {
   const map = new Map<string, V>()
+  // Weighed as it is put in: a picture let go may have lost its size by then.
+  const weights = new Map<string, number>()
+  let total = 0
   const drop = (key: string) => {
     if (!map.has(key)) return
     const value = map.get(key) as V
     map.delete(key)
+    total -= weights.get(key) ?? 0
+    weights.delete(key)
     onEvict?.(key, value)
   }
   return {
@@ -28,7 +36,12 @@ export function createLru<V>(max: number, onEvict?: (key: string, value: V) => v
       if (map.has(key) && map.get(key) !== value) drop(key)
       map.delete(key)
       map.set(key, value)
-      while (map.size > max) drop(map.keys().next().value as string)
+      total -= weights.get(key) ?? 0
+      const weight = weigh(value)
+      weights.set(key, weight)
+      total += weight
+      // The newest stays, whatever it weighs.
+      while (total > max && map.size > 1) drop(map.keys().next().value as string)
     },
     delete: drop,
     keys: () => [...map.keys()],
@@ -50,7 +63,7 @@ export type Lru<V> = ReturnType<typeof createLru<V>>
 /** A cache entry's revision: the engine's (a number), a sequence's content stamp (a string), or null for media. */
 export type CacheRevision = number | string | null
 
-export function createRevisionCache<V>(max: number, onEvict?: (value: V) => void) {
+export function createRevisionCache<V>(max: number, onEvict?: (value: V) => void, weigh?: (value: V) => number) {
   const newest = new Map<string, string>()
   const baseOf = new Map<string, string>()
   const lru = createLru<V>(max, (key, value) => {
@@ -58,7 +71,7 @@ export function createRevisionCache<V>(max: number, onEvict?: (value: V) => void
     baseOf.delete(key)
     if (base != null && newest.get(base) === key) newest.delete(base)
     onEvict?.(value)
-  })
+  }, weigh)
   const full = (base: string, revision: CacheRevision) => `${base}@${revision ?? '-'}`
   return {
     key: full,
@@ -93,20 +106,23 @@ type Job = { run: (live: () => boolean) => Promise<void>; listeners: Set<() => v
  * Requests by key, sent one at a time in the order first asked (the clips in view ask as they are
  * drawn), only while `idle()`; call `pump` when it may have become idle. Asking for a key already
  * waiting or in flight joins it. `want` answers a cancel: a request nobody wants any more is never
- * sent (one in flight finishes, and its answer is kept). `clear` starts a new generation (another
+ * sent (one in flight finishes, and its answer is kept). A request that can wait (`later`) is sent
+ * once no other waits. `clear` starts a new generation (another
  * document): what waits is dropped, the request in flight is forgotten, and its `run` sees
  * `live()` turn false, so it writes nothing to a cache.
  */
 export function createMediaQueue({ idle }: { idle: () => boolean }) {
   const waiting = new Map<string, Job>()
+  const later = new Map<string, Job>()
   let running: { key: string; job: Job } | null = null
   let generation = 0
   const pump = () => {
     if (running || !idle()) return
-    const next = waiting.entries().next()
+    const from = waiting.size ? waiting : later
+    const next = from.entries().next()
     if (next.done) return
     const [key, job] = next.value
-    waiting.delete(key)
+    from.delete(key)
     running = { key, job }
     const live = () => job.generation === generation
     void (async () => {
@@ -122,24 +138,26 @@ export function createMediaQueue({ idle }: { idle: () => boolean }) {
     })()
   }
   return {
-    want(key: string, run: (live: () => boolean) => Promise<void>, listener: () => void): () => void {
-      const joined = running?.key === key && running.job.generation === generation ? running.job : waiting.get(key)
+    want(key: string, run: (live: () => boolean) => Promise<void>, listener: () => void, canWait = false): () => void {
+      const joined = running?.key === key && running.job.generation === generation ? running.job : (waiting.get(key) ?? later.get(key))
       const job = joined ?? { run, listeners: new Set<() => void>(), generation }
       job.listeners.add(listener)
-      if (!joined) waiting.set(key, job)
+      if (!joined) (canWait ? later : waiting).set(key, job)
       pump()
       return () => {
         job.listeners.delete(listener)
-        if (!job.listeners.size && waiting.get(key) === job) waiting.delete(key)
+        if (job.listeners.size) return
+        for (const from of [waiting, later]) if (from.get(key) === job) from.delete(key)
       }
     },
     pump,
     /** Requests waiting to be sent. */
-    pending: () => waiting.size,
+    pending: () => waiting.size + later.size,
     busy: () => running !== null,
     clear() {
       generation += 1
       waiting.clear()
+      later.clear()
       running = null
     },
   }

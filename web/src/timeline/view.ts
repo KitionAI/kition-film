@@ -4,7 +4,7 @@ import { DEFAULT_VIEW, applyViewCommand, stepView, storedView, validStoredView, 
 
 const STORE = 'timeline'
 
-const sameStored = (a: StoredView, b: StoredView) => a.split === b.split && a.headerWidth === b.headerWidth && a.showThumbnails === b.showThumbnails && a.showWaveforms === b.showWaveforms && a.follow === b.follow
+const sameStored = (a: StoredView, b: StoredView) => a.split === b.split && a.headerWidth === b.headerWidth && a.showThumbnails === b.showThumbnails && a.thumbnailMode === b.thumbnailMode && a.showWaveforms === b.showWaveforms && a.follow === b.follow
 
 function same(a: TimelineView, b: TimelineView) {
   for (const key of Object.keys(a) as Array<keyof TimelineView>) if (a[key] !== b[key]) return false

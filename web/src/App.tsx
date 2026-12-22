@@ -88,6 +88,7 @@ import { useFilmSession, type FilmLabels, type FilmSessionState } from './sessio
 import { createFilmViewState, type FilmViewStateKeeper } from './session/viewState'
 import { usePlayback, type Playback } from './session/playback'
 import { createScrub, type Scrub } from './session/scrub'
+import { createScrubSound, frameStart, type ScrubSound } from './session/scrubSound'
 import { targetsSource } from './session/target'
 import { SourceMonitor } from './monitors/SourceMonitor'
 import { Placeholder } from './panels/Placeholder'
@@ -247,6 +248,8 @@ type Live = {
   query: (id: string, params?: Record<string, unknown>) => Promise<unknown>
   /** Scrubs the program playhead (the ruler, the timecode, the Program monitor's scrub bar). */
   scrub: Scrub
+  /** What a scrub sounds like, for the Source monitor's own scrub too. */
+  scrubSound: ScrubSound
   /** A scrub drag is in progress: the Program monitor renders at its playback resolution. */
   scrubbing: boolean
   labels: FilmLabels | null
@@ -359,6 +362,7 @@ function SourcePanel() {
       name={projectItems(state.root).get(sourceView.item)?.name ?? ''}
       safeAreas={state.safeAreas}
       setScrubbing={live.media.setScrubbing}
+      scrubSound={live.scrubSound}
       onShowTransport={(show) => live.setShowTransport('source', show)}
       key={live.mediaGeneration}
       queue={live.media.queue}
@@ -1250,6 +1254,17 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // picture lands (a seek's refresh leaves the canvas's render in flight alone), and a drag renders
   // at the playback resolution until it ends.
   const [scrubbing, setScrubbing] = useState(false)
+  // Its sound (`session/scrubSound.ts`): short grains from the engine, while Settings ▸ Audio (Shift+S) has it on.
+  const scrubSound = useMemo(
+    () =>
+      createScrubSound({
+        invoke: (name, ...args) => docNow.current?.invoke(name, ...args) ?? Promise.reject(new Error('no document')),
+        enabled: async () => (await queryNow.current('prefs.get', { key: 'audio.scrubAudio' })) !== false,
+        playing: () => playback.state().program.playing || playback.state().source.playing,
+      }),
+    [playback],
+  )
+  useEffect(() => () => scrubSound.dispose(), [scrubSound])
   const scrub = useMemo(
     () =>
       createScrub({
@@ -1262,8 +1277,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           media.setScrubbing(on)
           setScrubbing(on)
         },
+        sound: { ...scrubSound, move: (seconds) => scrubSound.move(frameStart(seconds, stateNow.current?.frame ?? 0)) },
       }),
-    [runQuietly, playback, media],
+    [runQuietly, playback, media, scrubSound],
   )
   // The Project panel's icons and Preview Area: their own cache, asked through the Timeline's queue, so the engine worker serves one frame at a time.
   const projectThumbnails = useMemo<ProjectThumbnails>(
@@ -1918,6 +1934,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     gesture: invoke.gesture,
     query,
     scrub,
+    scrubSound,
     scrubbing,
     labels,
     revision: session.info?.revision ?? null,
