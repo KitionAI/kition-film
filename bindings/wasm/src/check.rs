@@ -13,21 +13,24 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use kition_film_edit::{Edge, EditCtx, TrimMode, clamp_trim};
+use kition_film_engine::MediaPool;
 use kition_film_engine::project::graphic::{LayerContent, eval_layer, layer_indices};
-use kition_film_engine::project::{ItemId, ItemKind, Project, Sequence, TrackItem, TrackKind};
+use kition_film_engine::project::{ItemId, ItemKind, Project, Sequence, Track, TrackItem, TrackKind};
+use kition_film_engine::time::Tick;
 use kition_kit::diagnostics::{Diagnostic, Severity, Target};
 use kition_media_source::MediaKind;
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// At most this many diagnostics of one code; the rest are counted in one `film.truncated`.
 pub const PER_CODE: usize = 100;
 
 /// Everything worth fixing in the project, errors first. `missing` are the media items whose file
-/// the host does not lend (`kition_film_engine::relink::scan`). `agent`: a fix is in the agent's
+/// the host does not lend (`kition_film_engine::relink::scan`), `media` the open ones. `agent`: a fix is in the agent's
 /// words (its commands, `clip:`/`sequence:` ids), as an agent reads the check (the headless
 /// `kition-film`, or `agent_check` through the person's editor); else the editor's.
-pub fn check(project: &Project, missing: &BTreeSet<ItemId>, agent: bool) -> Vec<Diagnostic> {
-    let mut found = Found { missing, agent, list: Vec::new(), counts: BTreeMap::new() };
+pub fn check(project: &Project, media: &MediaPool, missing: &BTreeSet<ItemId>, agent: bool) -> Vec<Diagnostic> {
+    let mut found = Found { media, missing, agent, list: Vec::new(), counts: BTreeMap::new() };
     for (id, item) in &project.items {
         if let ItemKind::Sequence(sequence) = &item.kind {
             sequence_check(project, id.0, &item.name, sequence, &mut found);
@@ -37,6 +40,7 @@ pub fn check(project: &Project, missing: &BTreeSet<ItemId>, agent: bool) -> Vec<
 }
 
 struct Found<'a> {
+    media: &'a MediaPool,
     missing: &'a BTreeSet<ItemId>,
     agent: bool,
     list: Vec<Diagnostic>,
@@ -113,39 +117,104 @@ fn sequence_check(project: &Project, id: u64, name: &str, sequence: &Sequence, f
             let [before, after] = pair else { continue };
             let (end, next) = (before.end().0, after.start.0);
             if next > end {
-                let gap = Diagnostic::new(
-                    "film.gap",
-                    Severity::Info,
-                    format!(
-                        "{} has {} s of black between \"{}\" and \"{}\" at {} s.",
-                        track.name,
-                        seconds(next - end),
-                        before.name,
-                        after.name,
-                        seconds(end)
-                    ),
-                )
-                .on(on(id, Some(after.id.0)));
-                // For an agent (`Found::agent`), the fix is in the
-                // agent's words: it moves every clip from the gap on up by its length (their linked
-                // sound with them), its times in ticks as `timeline.move` takes them (Kition gives
-                // the fix's parameters to the agent in seconds). For the person's editor, the
-                // editor's Close Gap.
-                let gap = if found.agent {
-                    gap.fix(
-                        "timeline.move",
-                        Some(json!({ "moves": items.iter().filter(|item| item.start.0 >= next).map(|item| json!({
-                            "id": format!("clip:{}", item.id.0),
-                            "start": crate::agent::time::tick_json(kition_media_time::Tick(item.start.0 - (next - end))),
-                        })).collect::<Vec<_>>() })),
-                    )
-                } else {
-                    gap.fix("sequence.closeGap", Some(json!({ "track": format!("V{}", index + 1), "time": end })))
+                let (text, fix) = gap_fix(project, sequence, (index, track), (before, after), &items, found);
+                let gap = Diagnostic::new("film.gap", Severity::Info, text).on(on(id, Some(after.id.0)));
+                let gap = match fix {
+                    Some((command, params)) => gap.fix(command, Some(params)),
+                    None => gap,
                 };
                 found.push(gap);
             }
         }
     }
+}
+
+/// What `film.gap` says of the gap between the clips `before` and `after` of the video track `track`
+/// (the `index`th; `items` are its clips in time order), and its fix.
+///
+/// A gap of a frame or two ([`SLIP_FRAMES`]) is where two clips written to touch were rounded to
+/// frames apart: the clip before it ends later, or, when it cannot, the one after it starts earlier,
+/// and no other cut moves, so a film cut to its music stays with it. When neither can, there is no
+/// fix. A longer gap is closed by moving what comes after it up, which moves every later cut.
+///
+/// For an agent (`Found::agent`) the fix is in the agent's words, its times in ticks as the agent's
+/// commands take them (Kition gives the fix's parameters to the agent in seconds); for the person's
+/// editor, the editor's commands.
+fn gap_fix(
+    project: &Project,
+    sequence: &Sequence,
+    (index, track): (usize, &Track),
+    (before, after): (&TrackItem, &TrackItem),
+    items: &[&TrackItem],
+    found: &Found,
+) -> (String, Option<(&'static str, Value)>) {
+    let gap = after.start - before.end();
+    let frame = sequence.settings.frame_rate.frame_duration().max(Tick(1));
+    let frames = gap.0.saturating_add(frame.0 - 1) / frame.0;
+    let length = seconds(gap.0);
+    let said = format!("{} has {length} s of black between \"{}\" and \"{}\" at {} s", track.name, before.name, after.name, seconds(before.end().0));
+    if frames > SLIP_FRAMES {
+        let later: Vec<&&TrackItem> = items.iter().filter(|item| item.start >= after.start).collect();
+        return if found.agent {
+            let moves: Vec<Value> = later
+                .iter()
+                .map(|item| json!({ "id": format!("clip:{}", item.id.0), "start": crate::agent::time::tick_json(item.start - gap) }))
+                .collect();
+            let text = format!(
+                "{said}. The fix moves the clips after it on this track ({}), with what is linked to them, {length} s earlier: every later cut \
+                 moves, and other tracks stay as they are.",
+                later.len()
+            );
+            (text, Some(("timeline.move", json!({ "moves": moves }))))
+        } else {
+            let text = format!("{said}. The fix moves everything after it {length} s earlier: every later cut moves.");
+            (text, Some(("sequence.closeGap", json!({ "track": format!("V{}", index + 1), "time": before.end().0 }))))
+        };
+    }
+    let slip = if frames == 1 { "1 frame".to_owned() } else { format!("{frames} frames") };
+    // The trim stops at the clip across the gap, so a gap that is no whole number of frames closes too.
+    let trim = |clip: &TrackItem, edge: &str, delta: i64| {
+        let mut params = json!({ "mode": "regular", "edge": edge, "delta": crate::agent::time::tick_json(Tick(delta)) });
+        if found.agent {
+            params["id"] = json!(format!("clip:{}", clip.id.0));
+        } else {
+            params["clip"] = json!(clip.id.0);
+        }
+        Some(("timeline.trim", params))
+    };
+    let delta = frame.0.saturating_mul(frames);
+    if trims(project, sequence, before, Edge::Out, gap, found) {
+        (format!("{said} ({slip}). The fix ends \"{}\" {slip} later: no other cut moves.", before.name), trim(before, "out", delta))
+    } else if trims(project, sequence, after, Edge::In, -gap, found) {
+        let text = format!(
+            "{said} ({slip}). The fix starts \"{}\" {slip} earlier, as \"{}\" cannot end later: no other cut moves.",
+            after.name, before.name
+        );
+        (text, trim(after, "in", -delta))
+    } else {
+        let text = format!(
+            "{said} ({slip}). Neither clip can cover it: its media, or the room for what is linked to it, ends there. Moving the later \
+             clips up would close it and move every later cut."
+        );
+        (text, None)
+    }
+}
+
+/// A gap of at most this many frames is taken for a slip of rounding, not for one that is meant.
+const SLIP_FRAMES: i64 = 2;
+
+/// Whether a regular trim can move `edge` of `clip` by `delta`: it and what is linked to it, which the
+/// trim carries, have the media and the room.
+fn trims(project: &Project, sequence: &Sequence, clip: &TrackItem, edge: Edge, delta: Tick, found: &Found) -> bool {
+    let ctx = EditCtx {
+        next_id: &mut 0,
+        media_duration: &|item| kition_film_engine::media_duration(project, found.media, item),
+        media_start: &|item| kition_film_engine::media_start(project, item),
+        min_duration: sequence.settings.frame_rate.frame_duration(),
+    };
+    let moves = |item: &&TrackItem| item.id == clip.id || (clip.link.is_some() && item.link == clip.link);
+    let mut moved = sequence.all_tracks().flat_map(|track| &track.items).filter(moves);
+    moved.all(|item| clamp_trim(sequence, item.id, edge, TrimMode::Regular, delta, &ctx) == Ok(delta))
 }
 
 /// Whether `family` (with `style`) resolves to no face of that family, so text in it draws in the

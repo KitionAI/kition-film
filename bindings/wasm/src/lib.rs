@@ -250,7 +250,7 @@ impl FilmDocument {
             .filter(|media| media.status == "missing")
             .map(|media| kition_film_engine::project::ItemId(media.item))
             .collect();
-        check::check(&self.session.project, &missing, agent)
+        check::check(&self.session.project, &self.session.media, &missing, agent)
     }
 
     /// Checks the public export quality range and refuses a parameter `command` does not take (a typo or a guessed name) before it runs,
@@ -1264,7 +1264,7 @@ fn agent_commands(commands: &mut Vec<KitCommand>) {
             schema: Some(schema),
             // Its answer's times are declared (`unit: tick`), so Kition gives the agent seconds.
             output_schema: agent::run::output(spec.id),
-            mutates: !matches!(spec.id, "audio.detectBeats"),
+            mutates: !matches!(spec.id, "audio.detectBeats" | "effect.list"),
             enabled: true,
             ..Default::default()
         };

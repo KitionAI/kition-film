@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-roll-moves-one-track
+feature: film.agent.act
+intent: >-
+  `timeline.trim` with `mode: "roll"` moves the cut on its own track alone, as the editor's Rolling
+  Edit does, and its description says so: the linked sound follows by the same roll between the
+  linked clips, or the cut is moved by two regular trims, which carry it.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (two shots with their linked sound)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_roll_leaves_the_linked_sound_and_the_ways_to_move_both_do"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

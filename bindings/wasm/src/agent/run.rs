@@ -2,7 +2,9 @@
 //! no command takes the value whole), its description and its parameters.
 
 use kition_film_engine::commands::with_links;
-use kition_film_engine::project::{ClipId, EffectInstance, ItemId, Label, MarkerKind, Track, TrackId, TrackItem, TrackKind, graphic};
+use kition_film_engine::project::{
+    ClipId, EffectInstance, EffectKind, ItemId, Label, MarkerKind, Project, Track, TrackId, TrackItem, TrackKind, graphic,
+};
 use kition_film_engine::time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use kition_film_engine::{EngineError, Session};
 use serde_json::{Map, Value, json};
@@ -66,19 +68,29 @@ fn words(required: bool, list: &[&str], description: &str) -> Value {
 
 // ---------- helpers ----------
 
-/// A time member on the frames of `rate`.
-fn frame_time(command: &str, params: &Value, member: &str, rate: FrameRate) -> Result<Option<Tick>, EngineError> {
-    match params.get(member).filter(|v| !v.is_null()) {
-        None => Ok(None),
-        Some(v) => Ok(Some(on_frame(rate, time_of(v, member).map_err(|why| bad(command, why))?))),
-    }
+/// A time member as it is written.
+fn written_time(command: &str, params: &Value, member: &str) -> Result<Option<Tick>, EngineError> {
+    params.get(member).filter(|v| !v.is_null()).map(|v| time_of(v, member).map_err(|why| bad(command, why))).transpose()
 }
 
-/// A length member on the frames of `rate`: at least one frame.
-fn frame_length(command: &str, params: &Value, member: &str, rate: FrameRate) -> Result<Option<Tick>, EngineError> {
+/// A time member on the frames of `rate`.
+fn frame_time(command: &str, params: &Value, member: &str, rate: FrameRate) -> Result<Option<Tick>, EngineError> {
+    Ok(written_time(command, params, member)?.map(|time| on_frame(rate, time)))
+}
+
+/// The length on the frames of `rate` of what is written to last `duration` from `start`: from the
+/// frame `start` lands on to the one its end lands on. The end is what is rounded, not the length:
+/// what starts, in seconds, where this ends starts there in frames too, with no frame between them
+/// and none in both.
+fn length_from(rate: FrameRate, start: Tick, duration: Tick) -> Tick {
+    on_frame(rate, start + duration) - on_frame(rate, start)
+}
+
+/// A length member of what is written to start at `start` ([`length_from`]): at least one frame.
+fn frame_length(command: &str, params: &Value, member: &str, rate: FrameRate, start: Tick) -> Result<Option<Tick>, EngineError> {
     match params.get(member).filter(|v| !v.is_null()) {
         None => Ok(None),
-        Some(v) => Ok(Some(on_frame(rate, duration_of(v, member).map_err(|why| bad(command, why))?).max(rate.frame_duration()))),
+        Some(v) => Ok(Some(length_from(rate, start, duration_of(v, member).map_err(|why| bad(command, why))?).max(rate.frame_duration()))),
     }
 }
 
@@ -317,12 +329,13 @@ fn place(s: &mut Session, p: &Value) -> Res {
     let (seq, tid, of) = track(s, C, need(C, p, "track")?, "track")?;
     let TrackOf::Media(kind) = of else { return Err(bad(C, "`track` is a video or audio track; a caption is caption.add")) };
     let rate = rate_of_sequence(s, seq);
-    let start = frame_time(C, p, "start", rate)?.ok_or_else(|| bad(C, "`start` is missing: seconds on the sequence"))?;
-    let mut engine = json!({ "item": it.0, "track": tid.0, "time": start.0, "insert": bool_of(C, p, "insert")?.unwrap_or(false) });
+    let start = written_time(C, p, "start")?.ok_or_else(|| bad(C, "`start` is missing: seconds on the sequence"))?;
+    let insert = bool_of(C, p, "insert")?.unwrap_or(false);
+    let mut engine = json!({ "item": it.0, "track": tid.0, "time": on_frame(rate, start).0, "insert": insert });
     if let Some(v) = p.get("sourceIn").filter(|v| !v.is_null()) {
         engine["sourceIn"] = json!(time_of(v, "sourceIn").map_err(|why| bad(C, why))?.0);
     }
-    if let Some(d) = frame_length(C, p, "duration", rate)? {
+    if let Some(d) = frame_length(C, p, "duration", rate, start)? {
         engine["duration"] = json!(d.0);
     }
     let (picture, sounds) = plays(&s.project, it).ok_or_else(|| bad(C, format!("the media {} is a part of is missing", p["item"])))?;
@@ -333,6 +346,7 @@ fn place(s: &mut Session, p: &Value) -> Res {
         engine["audioTrack"] = json!("auto");
     }
     focus(s, seq);
+    let before = insert.then(|| s.project.clone());
     let answer = super::premises::inner(s, C, engine)?;
     let ids = numbers(&answer["clips"]);
     let placed = ids.first().and_then(|n| clip_in(s, seq, ClipId(*n)));
@@ -341,7 +355,41 @@ fn place(s: &mut Session, p: &Value) -> Res {
         out["start"] = tick_json(placed.start);
         out["duration"] = tick_json(placed.duration);
     }
+    if let Some(before) = before {
+        out["cut"] = cut_by_insert(s, &before, seq, &ids);
+    }
     Ok(out)
+}
+
+/// What an insert cut in two on the tracks of `seq` that took none of the clips `placed` (their
+/// numbers): `[{id, rest, start, duration}]`, the clip or caption `id` that now ends at `start`, the
+/// one that goes on with the `rest` of it, and the `duration` of nothing the insert left between them.
+fn cut_by_insert(s: &Session, before: &Project, seq: ItemId, placed: &[u64]) -> Value {
+    let (Some(old), Some(new)) = (before.sequence(seq), s.project.sequence(seq)) else { return json!([]) };
+    let mut cut = Vec::new();
+    // A track's clips in time order, each its number, start and end, before and after.
+    let mut compare = |kind: &str, old: &[(u64, Tick, Tick)], new: &[(u64, Tick, Tick)]| {
+        for pair in new.windows(2) {
+            let [(left, _, end), (right, start, _)] = *pair else { continue };
+            let was = |id: u64| old.iter().find(|clip| clip.0 == id);
+            if was(right).is_none() && was(left).is_some_and(|left| left.2 > end) {
+                cut.push(json!({ "id": typed(kind, left), "rest": typed(kind, right), "start": tick_json(end), "duration": tick_json(start - end) }));
+            }
+        }
+    };
+    let clips = |track: &Track| track.items.iter().map(|it| (it.id.0, it.start, it.end())).collect::<Vec<_>>();
+    for track in new.all_tracks().filter(|track| !track.items.iter().any(|it| placed.contains(&it.id.0))) {
+        if let Some(old) = old.track(track.id) {
+            compare("clip", &clips(old), &clips(track));
+        }
+    }
+    for track in &new.caption_tracks {
+        if let Some(old) = old.caption_tracks.iter().find(|old| old.id == track.id) {
+            let captions = |list: &[kition_film_engine::project::Caption]| list.iter().map(|c| (c.id.0, c.start, c.end())).collect::<Vec<_>>();
+            compare("caption", &captions(&old.captions), &captions(&track.captions));
+        }
+    }
+    json!(cut)
 }
 
 fn move_clips(s: &mut Session, p: &Value) -> Res {
@@ -376,9 +424,15 @@ fn move_clips(s: &mut Session, p: &Value) -> Res {
     }
     let seq = seq.ok_or(EngineError::NoSequence)?;
     focus(s, seq);
-    super::premises::inner(s, C, json!({ "moves": engine_moves, "insert": bool_of(C, p, "insert")?.unwrap_or(false), "linked": true }))?;
+    let insert = bool_of(C, p, "insert")?.unwrap_or(false);
+    let before = insert.then(|| s.project.clone());
+    let answer = super::premises::inner(s, C, json!({ "moves": engine_moves, "insert": insert, "linked": true }))?;
     let starts: Vec<Value> = ids.iter().map(|id| clip_in(s, seq, *id).map_or(Value::Null, |it| tick_json(it.start))).collect();
-    Ok(json!({ "starts": starts }))
+    let mut out = json!({ "starts": starts });
+    if let Some(before) = before {
+        out["cut"] = cut_by_insert(s, &before, seq, &numbers(&answer["moved"]));
+    }
+    Ok(out)
 }
 
 fn trim(s: &mut Session, p: &Value) -> Res {
@@ -749,7 +803,8 @@ fn transition_add(s: &mut Session, p: &Value) -> Res {
     let video = kind == TrackKind::Video;
     let params = transition_params(C, p, kind_word, video)?;
     let rate = rate_of_sequence(s, seq);
-    let duration = frame_length(C, p, "duration", rate)?.unwrap_or_else(|| on_frame(rate, Tick(TICKS_PER_SECOND)));
+    // A transition is written about a cut, which is on a frame: its length alone is rounded.
+    let duration = frame_length(C, p, "duration", rate, Tick::ZERO)?.unwrap_or_else(|| on_frame(rate, Tick(TICKS_PER_SECOND)));
     let align = str_of(C, p, "align")?.unwrap_or("center");
     if !ALIGNS.contains(&align) {
         return Err(bad(C, format!("`align` is center, start or end, not {align:?}")));
@@ -780,7 +835,7 @@ fn transition_set(s: &mut Session, p: &Value) -> Res {
     if !params.is_empty() {
         engine["params"] = Value::Object(params);
     }
-    if let Some(d) = frame_length(C, p, "duration", rate)? {
+    if let Some(d) = frame_length(C, p, "duration", rate, Tick::ZERO)? {
         engine["duration"] = json!(d.0);
     }
     if let Some(align) = str_of(C, p, "align")? {
@@ -923,6 +978,47 @@ fn effect_remove(s: &mut Session, p: &Value) -> Res {
     Ok(json!({}))
 }
 
+/// The effects and transitions there are, as the editor's `effect.list` answers them. That command
+/// finds an `effect` only by its name or by an id in lower case, and answers an empty list for any
+/// other: the one asked for is picked here, by its id, then by its name, and refused when there is
+/// none.
+fn effect_list(s: &mut Session, p: &Value) -> Res {
+    const C: &str = "effect.list";
+    let mut engine = p.as_object().cloned().unwrap_or_default();
+    let Some(asked) = str_of(C, p, "effect")? else { return super::premises::inner(s, C, Value::Object(engine)) };
+    engine.remove("effect");
+    // Naming one effect implies its parameters.
+    engine.entry("detail").or_insert(json!(true));
+    let listed = super::premises::inner(s, C, Value::Object(engine))?;
+    let is_id = |effect: &&Value| effect["id"] == asked;
+    let is_name = |effect: &&Value| !is_id(effect) && effect["name"].as_str().is_some_and(|name| name.eq_ignore_ascii_case(asked));
+    let listed = listed.as_array().map(Vec::as_slice).unwrap_or_default();
+    let found: Vec<Value> = listed.iter().filter(is_id).chain(listed.iter().filter(is_name)).cloned().collect();
+    if !found.is_empty() {
+        return Ok(Value::Array(found));
+    }
+    if let Some(def) = kition_film_engine::project::effect::find_effect_by_name(asked).filter(|def| !graphic::is_layer_id(def.id)) {
+        return Err(bad(
+            C,
+            format!(
+                "`effect` {asked:?} is of kind {}, folder {:?}: the `kind` or `folder` given leaves it out",
+                def.kind.word(),
+                def.category.join("/")
+            ),
+        ));
+    }
+    let kind = str_of(C, p, "kind")?;
+    let there: Vec<String> = EffectKind::ALL
+        .into_iter()
+        .filter(|of| kind.is_none_or(|kind| kind == of.word()))
+        .map(|of| {
+            let defs = kition_film_engine::project::effect_defs().iter().filter(|def| def.kind == of && !graphic::is_layer_id(def.id));
+            format!("{}: {}", of.word(), defs.map(|def| def.id).collect::<Vec<_>>().join(", "))
+        })
+        .collect();
+    Err(bad(C, format!("`effect` {asked:?} is no effect or transition; the ids there are, by kind: {}", there.join("; "))))
+}
+
 // ---------- titles ----------
 
 /// The layers of a title as written: `[{kind: "text" | "shape", <parameter>: value | {keys}, …}]`.
@@ -965,8 +1061,9 @@ fn title_add(s: &mut Session, p: &Value) -> Res {
         return Err(bad(C, "`track` is a video track"));
     }
     let rate = rate_of_sequence(s, seq);
-    let start = frame_time(C, p, "start", rate)?.ok_or_else(|| bad(C, "`start` is missing"))?;
-    let duration = frame_length(C, p, "duration", rate)?.ok_or_else(|| bad(C, "`duration` is missing"))?;
+    let written = written_time(C, p, "start")?.ok_or_else(|| bad(C, "`start` is missing"))?;
+    let start = on_frame(rate, written);
+    let duration = frame_length(C, p, "duration", rate, written)?.ok_or_else(|| bad(C, "`duration` is missing"))?;
     let layers = need(C, p, "layers")?.clone();
     let name = str_of(C, p, "name")?.unwrap_or("Title").to_owned();
     let id = s.edit("New Title", move |project, _| {
@@ -1038,8 +1135,9 @@ fn caption_add(s: &mut Session, p: &Value) -> Res {
         return Err(bad(C, "`track` is a caption track (caption.newTrack makes one)"));
     }
     let rate = rate_of_sequence(s, seq);
-    let start = frame_time(C, p, "start", rate)?.ok_or_else(|| bad(C, "`start` is missing"))?;
-    let duration = frame_length(C, p, "duration", rate)?.ok_or_else(|| bad(C, "`duration` is missing"))?;
+    let written = written_time(C, p, "start")?.ok_or_else(|| bad(C, "`start` is missing"))?;
+    let start = on_frame(rate, written);
+    let duration = frame_length(C, p, "duration", rate, written)?.ok_or_else(|| bad(C, "`duration` is missing"))?;
     let words = str_of(C, p, "text")?.ok_or_else(|| bad(C, "`text` is missing"))?;
     focus(s, seq);
     let answer = super::premises::inner(s, C, json!({ "track": tid.0, "text": words, "time": start.0, "duration": duration.0 }))?;
@@ -1063,12 +1161,12 @@ fn caption_set(s: &mut Session, p: &Value) -> Res {
         }
         super::premises::inner(s, "caption.setText", engine)?;
     }
-    let start = frame_time(C, p, "start", rate)?;
-    let duration = frame_length(C, p, "duration", rate)?;
-    if start.is_some() || duration.is_some() {
-        let current =
-            s.project.sequence(seq).and_then(|q| q.find_caption(id)).map(|(_, c)| (c.start, c.duration)).ok_or_else(|| bad(C, "no such caption"))?;
-        let start = start.unwrap_or(current.0);
+    let written = written_time(C, p, "start")?;
+    let current =
+        s.project.sequence(seq).and_then(|q| q.find_caption(id)).map(|(_, c)| (c.start, c.duration)).ok_or_else(|| bad(C, "no such caption"))?;
+    let duration = frame_length(C, p, "duration", rate, written.unwrap_or(current.0))?;
+    if written.is_some() || duration.is_some() {
+        let start = written.map_or(current.0, |start| on_frame(rate, start));
         let end = start + duration.unwrap_or(current.1);
         super::premises::inner(s, "caption.setTimes", json!({ "caption": id.0, "start": start.0, "end": end.0 }))?;
     }
@@ -1100,11 +1198,9 @@ fn marker_add(s: &mut Session, p: &Value) -> Res {
     const C: &str = "marker.add";
     let seq = sequence(s, C, need(C, p, "sequence")?, "sequence")?;
     let rate = rate_of_sequence(s, seq);
-    let start = frame_time(C, p, "start", rate)?.ok_or_else(|| bad(C, "`start` is missing"))?;
-    let duration = match p.get("duration").filter(|v| !v.is_null()) {
-        None => Tick::ZERO,
-        Some(v) => on_frame(rate, time_of(v, "duration").map_err(|why| bad(C, why))?),
-    };
+    let written = written_time(C, p, "start")?.ok_or_else(|| bad(C, "`start` is missing"))?;
+    let start = on_frame(rate, written);
+    let duration = written_time(C, p, "duration")?.map_or(Tick::ZERO, |duration| length_from(rate, written, duration));
     let kind = marker_kind(C, p)?;
     let color = marker_color(C, p)?;
     let mut engine = json!({ "target": "program", "time": start.0, "duration": duration.0 });
@@ -1135,12 +1231,10 @@ fn marker_edit(s: &mut Session, p: &Value) -> Res {
     const C: &str = "marker.edit";
     let (seq, id) = marker(s, C, need(C, p, "id")?, "id")?;
     let rate = rate_of_sequence(s, seq);
-    let start = frame_time(C, p, "start", rate)?;
-    let duration = p
-        .get("duration")
-        .filter(|v| !v.is_null())
-        .map(|v| time_of(v, "duration").map(|d| on_frame(rate, d)).map_err(|why| bad(C, why)))
-        .transpose()?;
+    let written = written_time(C, p, "start")?;
+    let start = written.map(|start| on_frame(rate, start));
+    let current = s.project.sequence(seq).and_then(|q| q.markers.iter().find(|m| m.id == id)).map_or(Tick::ZERO, |m| m.start);
+    let duration = written_time(C, p, "duration")?.map(|duration| length_from(rate, written.unwrap_or(current), duration));
     let kind = marker_kind(C, p)?;
     let color = marker_color(C, p)?;
     let name = str_of(C, p, "name")?.map(str::to_owned);
@@ -1372,18 +1466,25 @@ fn place_many(s: &mut Session, p: &Value) -> Res {
             ));
         }
         let it = item(s, C, entry.get("item").unwrap_or(&Value::Null), "item")?;
-        let start = frame_time(C, entry, "start", rate)?.ok_or_else(|| bad(C, format!("items[{index}] has no `start`")))?;
-        let mut out = json!({ "item": it.0, "time": start.0 });
+        let start = written_time(C, entry, "start")?.ok_or_else(|| bad(C, format!("items[{index}] has no `start`")))?;
+        let mut out = json!({ "item": it.0, "time": on_frame(rate, start).0 });
         if let Some(level) = level_db(C, entry, "level")? {
             out["gain"] = json!(level);
         }
-        for member in ["fadeIn", "fadeOut", "duration"] {
+        for member in ["fadeIn", "fadeOut"] {
             if let Some(t) = length_ticks(C, entry, member)? {
                 out[member] = json!(t);
             }
         }
-        if let Some(align) = bool_of(C, entry, "alignPeak")? {
+        let align = bool_of(C, entry, "alignPeak")?;
+        if let Some(align) = align {
             out["alignPeak"] = json!(align);
+        }
+        // With `alignPeak`, `start` is where the sound is loudest: where it begins, and so ends, is
+        // not written.
+        let begins = if align == Some(true) { Tick::ZERO } else { start };
+        if let Some(d) = frame_length(C, entry, "duration", rate, begins)? {
+            out["duration"] = json!(d.0);
         }
         engine_items.push(out);
     }
@@ -1474,7 +1575,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "timeline.place",
-        description: "Places an item on a track at `start` and answers the new clips' ids (picture first) with the start and duration they took. On a video track, an item with sound puts its sound on the first audio track with room for it (a new one when none has); on an audio track it places the sound alone. `start` and `duration` land on the nearest frame of the sequence. Without `duration` the clip runs to the item's end (a still or a matte: 5 s). `insert` pushes later clips on the track along; else it overwrites what is there.",
+        description: "Places an item on a track at `start` and answers the new clips' ids (picture first) with the start and duration they took. On a video track, an item with sound puts its sound on the first audio track with room for it (a new one when none has); on an audio track it places the sound alone. The start lands on the nearest frame of the sequence and so does the end, `start` + `duration`: clips that touch in seconds touch in frames. Without `duration` the clip runs to the item's end (a still or a matte: 5 s). Without `insert` it overwrites what is there. `insert` opens its length at `start` on every track, not on this one alone: what is later moves along, and a clip that runs across `start`, the music too, is cut in two with nothing between; the answer's `cut` lists those of other tracks ({id, rest, start, duration}: the clip, the one that goes on with the rest, and the silence or black between them). To keep a track whole, place without `insert`, or lock it first (timeline.setTrack {ids, locked: true}).",
         schema: || {
             json!({
                 "item": id_of("item", true, "The item placed."),
@@ -1482,25 +1583,25 @@ pub(crate) const SPECS: &[Spec] = &[
                 "start": time_member(true, "Where the clip starts on the sequence."),
                 "sourceIn": time_member(false, "The item's own time the clip starts showing (0 by default)."),
                 "duration": time_member(false, "The clip's length."),
-                "insert": flag("Insert (push later clips along) instead of overwrite."),
+                "insert": flag("Open room at `start` on every track that is not locked, instead of overwriting."),
             })
         },
         run: place,
     },
     Spec {
         id: "timeline.move",
-        description: "Moves clips to new starts, and to another track of their kind with `track`; their linked sound or picture moves with them. Each `start` lands on the nearest frame; the answer gives the starts taken, in the order of `moves`. `insert` pushes the clips there along; else the move overwrites. All the clips are of one sequence.",
+        description: "Moves clips to new starts, and to another track of their kind with `track`; their linked sound or picture moves with them. Each `start` lands on the nearest frame; the answer gives the starts taken, in the order of `moves`. All the clips are of one sequence. Without `insert` the move overwrites what is there. `insert` opens room at the first new start on every track, as timeline.place does: a clip of another track that runs across it, the music too, is cut in two with nothing between, and the answer's `cut` lists them ({id, rest, start, duration}); move without `insert`, or lock that track first (timeline.setTrack {ids, locked: true}), to keep it whole.",
         schema: || {
             json!({
                 "moves": json!({ "type": "array", "required": true, "description": "[{id, track?, start}]: a clip, the track it moves to (its own by default) and its new start.", "items": { "type": "object", "additionalProperties": false, "properties": { "id": { "type": "string", "required": true }, "track": { "type": "string" }, "start": time_member(true, "Its new start on the sequence.") } } }),
-                "insert": flag("Insert instead of overwrite."),
+                "insert": flag("Open room there on every track that is not locked, instead of overwriting."),
             })
         },
         run: move_clips,
     },
     Spec {
         id: "timeline.trim",
-        description: "Trims a clip by `delta` seconds (a whole number of frames; it is rounded to the nearest), one `mode`: regular moves its `edge` (\"in\" its start, \"out\" its end) and leaves a gap or covers; ripple moves the edge and the clips after it with it; roll moves the cut at its `edge` with the clip against it; slip changes what it shows, not where it is; slide moves it between its neighbours; rate changes its speed so the `edge` moves. regular, ripple, roll and rate need `edge`; slip and slide take none. Answers the clip's start, duration, sourceIn and speed after.",
+        description: "Trims a clip by `delta` seconds (a whole number of frames; it is rounded to the nearest), one `mode`: regular moves its `edge` (\"in\" its start, \"out\" its end) and leaves a gap or covers; ripple moves the edge and the clips after it with it; roll moves the cut at its `edge` with the clip against it, on this track alone; slip changes what it shows, not where it is; slide moves it between its neighbours; rate changes its speed so the `edge` moves. Linked sound or picture is trimmed along in every mode but roll: after a roll, roll the cut between the linked clips by the same `delta`, or move the cut with two regular trims instead, first of the clip that gives way. regular, ripple, roll and rate need `edge`; slip and slide take none. Answers the clip's start, duration, sourceIn and speed after.",
         schema: || {
             json!({
                 "id": id_of("clip", true, "The clip."),
@@ -1603,6 +1704,19 @@ pub(crate) const SPECS: &[Spec] = &[
         run: effect_set,
     },
     Spec {
+        id: "effect.list",
+        description: "Lists the effects and transitions there are: all, those of one `kind`, those in one `folder`, or one `effect` by its id (gaussianBlur, the word effect.apply and transition.add take as `kind`) or its name. Each has its id, name, kind, folder path and the ids of its parameters; `detail` (implied by `effect`) adds `paramInfo`: each parameter's id, `kind`, default, min / max / unit, choice `options` ({value: the option's word, label}), and `accepts` (the values it takes). An `effect` that is none is refused with the ids there are.",
+        schema: || {
+            json!({
+                "kind": words(false, &["video", "audio", "videoTransition", "audioTransition"], "Only these."),
+                "folder": text(false, "Only those in this folder, like Video Transitions/Wipe."),
+                "effect": text(false, "Only this one: an effect's id, like push, or its name."),
+                "detail": flag("With each parameter's `paramInfo`."),
+            })
+        },
+        run: effect_list,
+    },
+    Spec {
         id: "effect.remove",
         description: "Removes an effect from a clip (`effect`: its place in the clip's `effects`, from 0). Motion, opacity, volume and the others every clip has stay.",
         schema: || {
@@ -1615,7 +1729,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "graphics.add",
-        description: "Makes a title on a video track from `start` for `duration` (on frames; the span must be free) with its whole list of `layers`, back to front: [{kind: \"text\" | \"shape\", <parameter>: value | {keys}}] (text: text, fontSize px, fontFamily, fillColor, position [x, y] px, align; shape: shape, width, height, fillColor, position). Answers the title's clip id.",
+        description: "Makes a title on a video track from `start` for `duration` (its start and its end on the nearest frames; the span must be free) with its whole list of `layers`, back to front: [{kind: \"text\" | \"shape\", <parameter>: value | {keys}}] (text: text, fontSize px, fontFamily, fillColor, position [x, y] px, align; shape: shape, width, height, fillColor, position). Answers the title's clip id.",
         schema: || {
             json!({
                 "track": id_of("track", true, "A video track."),
@@ -1652,7 +1766,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "caption.add",
-        description: "Adds a caption to a caption track from `start` for `duration` (on frames) and answers its id.",
+        description: "Adds a caption to a caption track from `start` for `duration` (its start and its end on the nearest frames) and answers its id.",
         schema: || {
             json!({
                 "track": id_of("track", true, "A caption track."),
@@ -1665,7 +1779,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "caption.set",
-        description: "Changes a caption's text, speaker, start or duration (on frames); what it leaves out stays. Answers its start and duration.",
+        description: "Changes a caption's text, speaker, start or duration (its start and its end on the nearest frames); what it leaves out stays. Answers its start and duration.",
         schema: || {
             json!({
                 "id": id_of("caption", true, "The caption."),
@@ -1808,15 +1922,17 @@ pub(crate) fn output(id: &str) -> Option<Value> {
         properties.extend(extra);
         json!({ "type": "object", "additionalProperties": true, "properties": properties })
     };
+    // The clips an insert cut in two ([`cut_by_insert`]).
+    let cut = || json!({ "type": "array", "items": span([("id", id_member()), ("rest", id_member())].into_iter().map(|(key, value)| (key.to_owned(), value)).collect()) });
     let with = |pairs: &[(&str, Value)]| pairs.iter().map(|(key, value)| ((*key).to_owned(), value.clone())).collect::<Map<String, Value>>();
     Some(match id {
-        "timeline.place" => span(with(&[("ids", ids())])),
+        "timeline.place" => span(with(&[("ids", ids()), ("cut", cut())])),
         "timeline.trim" => span(with(&[("sourceIn", tick()), ("speed", json!({ "type": "number" }))])),
         "transition.add" | "graphics.add" | "caption.add" | "marker.add" => span(with(&[("id", id_member())])),
         "transition.set" => span(with(&[("align", json!({ "type": "string" }))])),
         "caption.set" | "marker.edit" => span(Map::new()),
         "timeline.move" => {
-            json!({ "type": "object", "additionalProperties": true, "properties": { "starts": { "type": "array", "items": tick() } } })
+            json!({ "type": "object", "additionalProperties": true, "properties": { "starts": { "type": "array", "items": tick() }, "cut": cut() } })
         }
         "timeline.razor" => json!({ "type": "object", "additionalProperties": true, "properties": { "ids": ids(), "time": tick() } }),
         "clip.set" => json!({ "type": "object", "additionalProperties": true, "properties": {
@@ -1830,6 +1946,7 @@ pub(crate) fn output(id: &str) -> Option<Value> {
                 "sections": { "type": "array", "items": span(with(&[("name", json!({ "type": "string" }))])) },
             } })
         }
+        "effect.list" => return crate::output_schema(id, false),
         _ => return None,
     })
 }

@@ -17,6 +17,7 @@ kition-kit = { workspace = true, features = ["session"] }
 kdm-model = { workspace = true }
 kition-media-audio-dsp = { workspace = true }
 kition-media-color = { workspace = true }
+kition-film-edit = { workspace = true }
 kition-film-engine = { workspace = true }
 kition-film-format = { workspace = true }
 kition-media-frame = { workspace = true }

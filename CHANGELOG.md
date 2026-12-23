@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- What an agent writes with a start and a duration (`timeline.place`, `graphics.add`, `caption.add`,
+  `caption.set`, `marker.add`, `marker.edit`, `timeline.placeMany`) ends on the frame nearest its
+  end: shots placed from beat to beat touch in frames as they do in seconds. The length was rounded
+  on its own, which left a black frame between some of them or had one cover a frame of the last.
+- The fix of a `film.gap` of a frame or two ends the clip before it later, or starts the one after
+  it earlier when that has no more media, and leaves every other cut where it is; it moved all later
+  clips. A longer gap is still closed by moving them, and the finding says what its fix moves.
+- `timeline.place` and `timeline.move` with `insert: true` answer in `cut` the clips on other tracks
+  the insert cut in two, such as the music, and the silence it left, and their descriptions say how
+  to keep a track whole.
+- The description of `timeline.trim` says that a roll moves the cut on its own track alone and
+  leaves linked sound where it is, as the editor's Rolling Edit does.
+- A ripple refused because of a clip on another track tells an agent to lock that track, by its id,
+  and run it again; it named the track's sync lock, which an agent has no command for.
+- `effect.list {effect}` answers an agent the effect of that id (`gaussianBlur` answered an empty
+  list) and refuses one there is none of, naming the ids there are.
 - A sound file that says the music it was written with (its tempos, meters and sections, as Kition
   writes them into a WAV file) is not analysed for beats: `audio.detectBeats` and snapping to beats
   use the written beats exactly, and the command answers the `sections` too.

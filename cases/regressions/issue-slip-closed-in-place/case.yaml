@@ -1,0 +1,33 @@
+format: 1
+id: regressions/issue-slip-closed-in-place
+feature: film.agent.recover
+intent: >-
+  A gap of a frame or two is closed by the clip before it ending later or, when that has no more
+  media or no room, by the one after it starting earlier, with the linked sound, and no other cut
+  moves; when neither can, there is no fix. A longer gap is closed by moving the later clips up, and
+  the finding says that every later cut moves. Every gap was closed that way, so closing six slips
+  of a frame put the cuts of a film six frames off its music.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (shots a frame or two apart, some with no media left)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "closing_a_slip_of_a_frame_leaves_every_other_cut_where_it_is"
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_slip_no_clip_before_it_can_cover_starts_the_next_one_earlier"
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_slip_is_not_covered_over_the_sound_beside_it"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

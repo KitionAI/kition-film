@@ -1641,6 +1641,7 @@ version = "0.2.7"
 dependencies = [
  "image",
  "kdm-model",
+ "kition-film-edit",
  "kition-film-engine",
  "kition-film-format",
  "kition-film-scopes",

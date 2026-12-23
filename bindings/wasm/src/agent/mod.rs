@@ -16,6 +16,7 @@ pub(crate) mod run;
 pub(crate) mod time;
 pub(crate) mod tool_ids;
 
+use kition_film_edit::EditError;
 use kition_film_engine::project::{ClipId, ItemId, MarkerId, TrackId, TrackKind, TransitionId};
 use kition_film_engine::{EngineError, Origin, Session};
 use serde_json::{Value, json};
@@ -57,11 +58,26 @@ pub(crate) fn execute(session: &mut Session, command: &'static Spec, params: &Va
         (command.run)(s, params).map_err(|error| match error {
             // A refusal of a command run inside is the agent's command's.
             EngineError::BadParams { msg, .. } => EngineError::BadParams { cmd: label.into(), msg },
+            EngineError::Edit(EditError::SyncLockConflict(name)) => out_of_sync(s, &name),
             other => other,
         })
     });
     session.restore_call_state(&kept);
     result.map_err(crate::command_failure)
+}
+
+/// The refusal of a ripple that would move a clip of the track `name` (`A2`) away from what it goes
+/// with, in what an agent can do about it: the editor's own names the track's sync lock, which only a
+/// person takes off.
+fn out_of_sync(s: &Session, name: &str) -> EngineError {
+    let sequence = s.active_sequence();
+    let track = sequence.and_then(|q| q.all_tracks().find(|track| kition_film_edit::track_label(q, track.id) == name));
+    let id = track.map_or(Value::Null, |track| typed("track", track.id.0));
+    EngineError::Other(format!(
+        "nothing was changed: {name} ({id}) has a clip in the time this would close, and it would no longer go with what moves. To close \
+         the gap and leave {name} as it is, lock it, run this again and unlock it: timeline.setTrack {{ids: [{id}], locked: true}}. Else run \
+         this without rippling (edit.delete without `ripple`, timeline.trim with mode regular), which leaves a gap"
+    ))
 }
 
 /// Refuses a member `command` does not take, naming the members it takes.
@@ -204,7 +220,7 @@ pub(crate) fn focus(s: &mut Session, sequence: ItemId) {
 }
 
 /// The editor's commands an agent also runs, in the editor's own form: undo and redo (in the
-/// agent's own history), the file's properties, the effect and font catalogues, the picture of a
+/// agent's own history), the file's properties, the font catalogue, the picture of a
 /// time (`file.render`) and the comments. With [`run::SPECS`] this is everything an agent may
 /// call: any other id is refused before its parameters are read, so a command the editor gains
 /// later is the editor's until it is added here or to the agent's set.
@@ -212,7 +228,6 @@ pub(crate) const AGENT_SHARED: &[&str] = &[
     "edit.undo",
     "edit.redo",
     "file.properties",
-    "effect.list",
     "font.list",
     "file.render",
     "comment.list",

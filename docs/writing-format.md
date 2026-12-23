@@ -107,17 +107,17 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `kind` string, one of `comment` | `chapter` | `segmentation` | `webLink` | `flashCue`, Its kind.
   - `name` string, Its name.
   - `start` number, seconds, Where it is.
-- `timeline.place` (writes): Places an item on a track at `start` and answers the new clips' ids (picture first) with the start and duration they took. On a video track, an item with sound puts its sound on the first audio track with room for it (a new one when none has); on an audio track it places the sound alone. `start` and `duration` land on the nearest frame of the sequence. Without `duration` the clip runs to the item's end (a still or a matte: 5 s). `insert` pushes later clips on the track along; else it overwrites what is there.
+- `timeline.place` (writes): Places an item on a track at `start` and answers the new clips' ids (picture first) with the start and duration they took. On a video track, an item with sound puts its sound on the first audio track with room for it (a new one when none has); on an audio track it places the sound alone. The start lands on the nearest frame of the sequence and so does the end, `start` + `duration`: clips that touch in seconds touch in frames. Without `duration` the clip runs to the item's end (a still or a matte: 5 s). Without `insert` it overwrites what is there. `insert` opens its length at `start` on every track, not on this one alone: what is later moves along, and a clip that runs across `start`, the music too, is cut in two with nothing between; the answer's `cut` lists those of other tracks ({id, rest, start, duration}: the clip, the one that goes on with the rest, and the silence or black between them). To keep a track whole, place without `insert`, or lock it first (timeline.setTrack {ids, locked: true}).
   - `duration` number, seconds, The clip's length.
-  - `insert` boolean, Insert (push later clips along) instead of overwrite.
+  - `insert` boolean, Open room at `start` on every track that is not locked, instead of overwriting.
   - `item` string, required, The item placed.
   - `sourceIn` number, seconds, The item's own time the clip starts showing (0 by default).
   - `start` number, seconds, required, Where the clip starts on the sequence.
   - `track` string, required, The video or audio track.
-- `timeline.move` (writes): Moves clips to new starts, and to another track of their kind with `track`; their linked sound or picture moves with them. Each `start` lands on the nearest frame; the answer gives the starts taken, in the order of `moves`. `insert` pushes the clips there along; else the move overwrites. All the clips are of one sequence.
-  - `insert` boolean, Insert instead of overwrite.
+- `timeline.move` (writes): Moves clips to new starts, and to another track of their kind with `track`; their linked sound or picture moves with them. Each `start` lands on the nearest frame; the answer gives the starts taken, in the order of `moves`. All the clips are of one sequence. Without `insert` the move overwrites what is there. `insert` opens room at the first new start on every track, as timeline.place does: a clip of another track that runs across it, the music too, is cut in two with nothing between, and the answer's `cut` lists them ({id, rest, start, duration}); move without `insert`, or lock that track first (timeline.setTrack {ids, locked: true}), to keep it whole.
+  - `insert` boolean, Open room there on every track that is not locked, instead of overwriting.
   - `moves` object[], its times in seconds, required, [{id, track?, start}]: a clip, the track it moves to (its own by default) and its new start.
-- `timeline.trim` (writes): Trims a clip by `delta` seconds (a whole number of frames; it is rounded to the nearest), one `mode`: regular moves its `edge` ("in" its start, "out" its end) and leaves a gap or covers; ripple moves the edge and the clips after it with it; roll moves the cut at its `edge` with the clip against it; slip changes what it shows, not where it is; slide moves it between its neighbours; rate changes its speed so the `edge` moves. regular, ripple, roll and rate need `edge`; slip and slide take none. Answers the clip's start, duration, sourceIn and speed after.
+- `timeline.trim` (writes): Trims a clip by `delta` seconds (a whole number of frames; it is rounded to the nearest), one `mode`: regular moves its `edge` ("in" its start, "out" its end) and leaves a gap or covers; ripple moves the edge and the clips after it with it; roll moves the cut at its `edge` with the clip against it, on this track alone; slip changes what it shows, not where it is; slide moves it between its neighbours; rate changes its speed so the `edge` moves. Linked sound or picture is trimmed along in every mode but roll: after a roll, roll the cut between the linked clips by the same `delta`, or move the cut with two regular trims instead, first of the clip that gives way. regular, ripple, roll and rate need `edge`; slip and slide take none. Answers the clip's start, duration, sourceIn and speed after.
   - `delta` number, seconds, required, How far, in seconds: later is positive.
   - `edge` string, one of `in` | `out`, The clip's start (in) or end (out).
   - `id` string, required, The clip.
@@ -147,11 +147,11 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `param` string, required, The parameter's id, as the effect reads it (`level`, `opacity`, `scale`).
   - `value` json, One value: a number, [x, y], a kdm.Color, true or false, or an option word.
 - `file.properties` (reads): Reads the project's facts for File ▸ Properties: its name, how many sequences and media items it has, and the active sequence's frame size, rate, duration and tracks; a project has no metadata to change. No parameters.
-- `effect.list` (reads): Lists available effects and transitions (filter by `kind` Video, Audio, VideoTransition, AudioTransition, `folder`, or one `effect` by id or name, the exact id first) with ids; `detail` (implied by `effect`) adds `paramInfo`: each parameter's id, `kind`, default, min / max / unit, choice `options` ({value: the option's word, label}), and `accepts` (the values it takes, e.g. booleans for an amount, the option words of a choice). Read to find effect ids and transition `params`.
-  - `detail` boolean
-  - `effect` string, an effect's id, like push, or its name
-  - `folder` string, like Video Transitions/Wipe
-  - `kind` string, one of `video` | `audio` | `videoTransition` | `audioTransition`
+- `effect.list` (reads): Lists the effects and transitions there are: all, those of one `kind`, those in one `folder`, or one `effect` by its id (gaussianBlur, the word effect.apply and transition.add take as `kind`) or its name. Each has its id, name, kind, folder path and the ids of its parameters; `detail` (implied by `effect`) adds `paramInfo`: each parameter's id, `kind`, default, min / max / unit, choice `options` ({value: the option's word, label}), and `accepts` (the values it takes). An `effect` that is none is refused with the ids there are.
+  - `detail` boolean, With each parameter's `paramInfo`.
+  - `effect` string, Only this one: an effect's id, like push, or its name.
+  - `folder` string, Only those in this folder, like Video Transitions/Wipe.
+  - `kind` string, one of `video` | `audio` | `videoTransition` | `audioTransition`, Only these.
 - `graphics.set` (writes): Replaces a title's whole list of layers with `layers`, written as film_inspect reads them; a member left out of a layer is its default.
   - `id` string, required, The title's clip.
   - `layers` object[], its times in seconds, required, The title's layers, back to front.
@@ -235,13 +235,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `duration` number, seconds, Its length.
   - `id` string, required, The transition.
   - `reverse` boolean, Reversed.
-- `graphics.add` (writes): Makes a title on a video track from `start` for `duration` (on frames; the span must be free) with its whole list of `layers`, back to front: [{kind: "text" | "shape", <parameter>: value | {keys}}] (text: text, fontSize px, fontFamily, fillColor, position [x, y] px, align; shape: shape, width, height, fillColor, position). Answers the title's clip id.
+- `graphics.add` (writes): Makes a title on a video track from `start` for `duration` (its start and its end on the nearest frames; the span must be free) with its whole list of `layers`, back to front: [{kind: "text" | "shape", <parameter>: value | {keys}}] (text: text, fontSize px, fontFamily, fillColor, position [x, y] px, align; shape: shape, width, height, fillColor, position). Answers the title's clip id.
   - `duration` number, seconds, required, Its length.
   - `layers` object[], its times in seconds, required, The title's layers, back to front.
   - `name` string, The clip's name.
   - `start` number, seconds, required, Where it starts.
   - `track` string, required, A video track.
-- `caption.set` (writes): Changes a caption's text, speaker, start or duration (on frames); what it leaves out stays. Answers its start and duration.
+- `caption.set` (writes): Changes a caption's text, speaker, start or duration (its start and its end on the nearest frames); what it leaves out stays. Answers its start and duration.
   - `duration` number, seconds, Its length.
   - `id` string, required, The caption.
   - `speaker` string, Its speaker.
@@ -254,7 +254,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `language` string, A BCP-47 language tag, such as `en`.
   - `name` string, Its name.
   - `sequence` string, required, The sequence.
-- `caption.add` (writes): Adds a caption to a caption track from `start` for `duration` (on frames) and answers its id.
+- `caption.add` (writes): Adds a caption to a caption track from `start` for `duration` (its start and its end on the nearest frames) and answers its id.
   - `duration` number, seconds, required, Its length.
   - `start` number, seconds, required, Where it starts.
   - `text` string, required, Its text; lines separated by \n.
