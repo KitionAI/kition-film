@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.8
+
 - An agent's `comment.list` names a thread's place as every other command does: the clips of its
   `anchor` as `clip:<n>`, the sequence as `sequence:<n>` (in `anchor.page` and `sequence`, and as
   the `sequence` it takes), and `time` in seconds, so an anchor read is one `comment.add` takes. It
