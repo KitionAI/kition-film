@@ -61,8 +61,7 @@ async fn place(f: &Fixture, item: &Value, track: &str, start: f64, duration: f64
 /// The sequence in the file.
 fn sequence(f: &Fixture) -> Sequence {
     let project = kdm_model::file::open_file(&std::fs::read(f.file()).unwrap()).unwrap().project;
-    let sequence = project.sequences().next().unwrap().as_sequence().unwrap().clone();
-    sequence
+    project.sequences().next().unwrap().as_sequence().unwrap().clone()
 }
 
 /// The start and the end of each clip of `track`, in ticks.
