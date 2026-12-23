@@ -51,7 +51,6 @@ features:
     status: has
     commands: [file.render]
     paths: [bindings/wasm/src/render.rs, crates/render/render/src/label.rs, bindings/headless/src/main.rs, kit.json, agent/guide.md]
-    gap: "kit.json claims KHP level basic: conformance/expected/basic.png is one frame (640 x 360), and the preview of a whole sequence is a contact sheet (1924 x 722)."
     cases: [film.agent.preview/explicit-view, film.agent.preview/headless-agent-view, film.agent.preview/agent-ready, regressions/issue-preview-scale-two, regressions/issue-check-target-ids]
     since: "2026-11-17"
   - id: film.agent.context

@@ -1,11 +1,6 @@
 //! The KHP Agent-ready phases (KHP `spec/conformance.md`) through kition-sdk's shared check
 //! (`kition_headless::agent_ready`), against the backend `kition-film` serves over the Kit
 //! Protocol, on the fixtures in `conformance/`.
-//!
-//! kit.json still claims `basic`: `khp check` also compares the preview with
-//! `conformance/expected/basic.png`, which is one frame, 640 x 360, while the preview of a whole
-//! sequence is a contact sheet, 1924 x 722 here. Everything else of the tier is kept here, so the
-//! manifest is read as if it claimed the tier.
 #![allow(clippy::unwrap_used)]
 
 use std::path::Path;
@@ -30,10 +25,8 @@ fn kit() -> Headless<FilmDocument> {
 fn passes_the_shared_agent_ready_check() {
     kition_film_kit::no_system_fonts();
     kition_film_kit::serve_agents();
-    let mut claimed: serde_json::Value = serde_json::from_str(MANIFEST).unwrap();
-    claimed["level"] = "agent-ready".into();
     let repo = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
-    let mut failures = kition_headless::agent_ready::check(&claimed.to_string(), repo, kit).err().unwrap_or_default();
+    let mut failures = kition_headless::agent_ready::check(MANIFEST, repo, kit).err().unwrap_or_default();
     // Two things the shared check does otherwise than `film_export` and `film_inspect` do, both as
     // `khp check` sees them pass. It runs `agent.export.command` as an agent's command, and Film's
     // is a host's, which an agent's own call is refused (`agent.editorOnly`); and it looks at

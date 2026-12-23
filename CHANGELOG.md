@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `kit.json` claims conformance level `agent-ready`: the expected previews in `conformance/expected/` are
+  the ones `film_inspect` answers, contact sheets of the whole sequence.
+- `film_check` and `film_inspect` tell a stored value the schema does not allow (`film.invalid-value`), and
+  a tool call with an argument the tool does not have is refused.
 - When someone else deletes the title you are editing, you are always told. Nothing was said when
   your typing reached the engine after their delete, and the notice could come before the change it
   is about, where a host that shows one line lost it.

@@ -12,35 +12,35 @@ publish = false
 
 [workspace.dependencies]
 # kition-sdk, pinned by commit (one revision for every crate of it)
-kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
+kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
 # The Kition document file (mimetype, meta.json, content.json), the `.kfilm` container.
-kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
+kition-container = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
 # The shared time type `kdm.Tick` (`kition_kdm::tick`), whose form every stored and read time takes.
-kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
+kition-kdm = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
 # A host of kit processes (`HeadlessKit`), for the `file.identity` tests.
-kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
+kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
 # The kits' MCP server's tools (kition-kits-mcp), for the headless kit's end-to-end tests.
-kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
+kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
 
 # Shared media
-kition-media-aac = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-apv = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-audio-dsp = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-cfb = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-codecs = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-color = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-dnx = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-frame = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-h264enc = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-interchange = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-isobmff = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-mxf = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-prores = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-source = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-time = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
-kition-media-timeline = { git = "https://github.com/KitionAI/kition-sdk", rev = "81e586b7d5bd84557b863a5898f7d1365e416fdf" }
+kition-media-aac = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-apv = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-audio-dsp = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-cfb = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-codecs = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-color = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-dnx = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-frame = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-h264enc = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-interchange = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-isobmff = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-mxf = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-prores = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-source = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-time = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
+kition-media-timeline = { git = "https://github.com/KitionAI/kition-sdk", rev = "b0d015114b1be2ff09e9dfebf797071ba39ea16d" }
 
 # internal
 kition-film-geom = { path = "crates/support/geom" }
