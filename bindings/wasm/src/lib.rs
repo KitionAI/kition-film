@@ -930,7 +930,7 @@ impl KitDocument for FilmDocument {
             Some(under) => under.map(Some),
             None => self.editor_under(command, params),
         }?;
-        // Served to agents, every object is named by its tool id as the guard reads others'
+        // For an agent, every object is named by its tool id as the guard reads others'
         // changes (`clip:9`, the model's `toolId` prefix), the ids the call named giving the
         // kind of one gone since (`agent::tool_ids`).
         if !serving_agents() {
@@ -938,6 +938,15 @@ impl KitDocument for FilmDocument {
         }
         let hints = agent::premises::named_ids(params);
         Ok(under.map(|under| agent::tool_ids::typed_under(&self.session, &hints, under)))
+    }
+
+    /// What an agent's step depends on, asked of the person's editor (`ai/premise`): answered by the
+    /// tool ids ([`agent::tool_ids`]), as the headless `kition-film` answers it.
+    fn as_agent<T>(&self, read: impl FnOnce(&Self) -> T) -> T {
+        let before = CALL.replace(true);
+        let answer = read(self);
+        CALL.set(before);
+        answer
     }
 
     fn content_at(&self, ask: &kition_kit::ContentAsk, _history: &dyn kition_kit::HistoricalBlobs) -> Result<Option<bool>, String> {
@@ -1363,6 +1372,11 @@ kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "FilmDoc
 
 static SERVE_AGENTS: AtomicBool = AtomicBool::new(false);
 
+thread_local! {
+    /// On while the person's editor answers what an agent's step depends on ([`KitDocument::as_agent`]).
+    static CALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Says this process serves its documents to agents through the kits' tools (the headless
 /// `kition-film`): a document's command list then gives the agent's set in its one form
 /// ([`agent::run::SPECS`]) over the editor's commands. The person's editor (the page) never turns
@@ -1371,9 +1385,9 @@ pub fn serve_agents() {
     SERVE_AGENTS.store(true, Ordering::SeqCst);
 }
 
-/// Whether this process serves agents ([`serve_agents`]).
+/// Whether this process serves agents ([`serve_agents`]), or this call does ([`KitDocument::as_agent`]).
 pub(crate) fn serving_agents() -> bool {
-    SERVE_AGENTS.load(Ordering::SeqCst)
+    SERVE_AGENTS.load(Ordering::SeqCst) || CALL.get()
 }
 
 // The faces the editor gives its engine (`build.rs`).

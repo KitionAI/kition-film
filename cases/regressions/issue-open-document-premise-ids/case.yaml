@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-open-document-premise-ids
+feature: film.agent.premises
+intent: >-
+  A project open in the person's editor answers what an agent's step depends on by the tool ids
+  (`clip:9`, `sequence:7`), as the headless kit answers it for the same project: every command an agent
+  is offered, what lies where it names a place, and the derived values. The page answered in the
+  editor's bare numbers, so a run with `basis` on an open project was refused as an internal error.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/open_document_premises.rs (a film with one of each object an agent names)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: open_document_premises
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An agent's run with `basis` works on a project that is open in an editor. The editor's page answered
+  what a step depends on by the editor's own ids, and `sequence.settings`, `marker.add`,
+  `timeline.place` and others were refused as an internal error.
 - `audio.bed` with `duck` turns the music down under the voice in the exported sound. It ducked only
   under clips marked as dialogue, which an agent has no command for, so its music stayed at full
   level and the answer did not say so. Where no clip over the music is marked, it now ducks under
