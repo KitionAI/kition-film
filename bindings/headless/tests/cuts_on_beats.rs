@@ -972,6 +972,50 @@ async fn music_with_nothing_to_duck_under_is_refused_with_the_reason() {
     f.shutdown().await;
 }
 
+// What nothing here can decode.
+
+/// A WebM of ten pictures, 64 x 36 at 25 fps, whose track says it is `codec`; the pictures are no
+/// pictures.
+fn webm(codec: &str) -> Vec<u8> {
+    fn element(id: &[u8], content: &[u8]) -> Vec<u8> {
+        let mut size = (content.len() as u64).to_be_bytes();
+        size[0] = 1;
+        [id, &size, content].concat()
+    }
+    let head = element(&[0x1a, 0x45, 0xdf, 0xa3], &element(&[0x42, 0x82], b"webm"));
+    let info = element(
+        &[0x15, 0x49, 0xa9, 0x66],
+        &[element(&[0x2a, 0xd7, 0xb1], &1_000_000u32.to_be_bytes()), element(&[0x44, 0x89], &400.0f64.to_be_bytes())].concat(),
+    );
+    let picture = element(&[0xe0], &[element(&[0xb0], &[64]), element(&[0xba], &[36])].concat());
+    let track = [
+        element(&[0xd7], &[1]),
+        element(&[0x73, 0xc5], &[1]),
+        element(&[0x83], &[1]),
+        element(&[0x86], codec.as_bytes()),
+        element(&[0x23, 0xe3, 0x83], &40_000_000u32.to_be_bytes()),
+        picture,
+    ];
+    let tracks = element(&[0x16, 0x54, 0xae, 0x6b], &element(&[0xae], &track.concat()));
+    let blocks = (0u16..10).flat_map(|n| element(&[0xa3], &[&[0x81][..], &(n * 40).to_be_bytes(), &[0x80, 1, 2, 3]].concat()));
+    let cluster = element(&[0x1f, 0x43, 0xb6, 0x75], &[element(&[0xe7], &[0]), blocks.collect()].concat());
+    [head, element(&[0x18, 0x53, 0x80, 0x67], &[info, tracks, cluster].concat())].concat()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_video_nothing_here_decodes_is_not_imported_as_black() {
+    let f = film(24, 1).await;
+    for (name, codec) in [("vp8.webm", "V_VP8"), ("vp9.webm", "V_VP9")] {
+        std::fs::write(f.workspace.path().join(name), webm(codec)).unwrap();
+    }
+    let said = refused(&f, "file.import", json!({ "path": "vp8.webm" })).await;
+    assert!(said.contains("vp8.webm") && said.contains("its VP8 video cannot be decoded here") && said.contains("H.264"), "{said}");
+    // The same file but for the codec it names is taken.
+    let item = import(&f, "vp9.webm").await;
+    assert!(f.read().await.0["items"].as_array().unwrap().iter().any(|read| read["id"] == item));
+    f.shutdown().await;
+}
+
 // Effects.
 
 #[tokio::test(flavor = "multi_thread")]

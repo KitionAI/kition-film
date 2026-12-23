@@ -74,7 +74,7 @@ Every sample is built with Film's own commands. [See all of them](https://github
 | --- | --- | --- |
 | `.kfilm` | `.kfilm` | `.mp4` |
 
-A project can also start from an `.mp4`, `.mov` or `.webm` clip.
+A project can also start from an `.mp4`, `.mov` or `.webm` (VP9 or AV1) clip.
 
 ## Quick start
 

@@ -323,9 +323,10 @@ features:
     priority: P1
     status: partial
     commands: [file.importDemoFootage, file.replaceFonts, file.importFromMediaBrowser, file.import, file.importImageSequence, file.mediaPropertiesFile, file.mediaProperties, file.projectManager, file.exportFrame]
-    paths: [crates/engine/engine/src/project_tools.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/keyboard.rs, bindings/headless/src/main.rs]
+    paths: [crates/engine/engine/src/project_tools.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/keyboard.rs, bindings/headless/src/main.rs, crates/engine/engine/src/commands.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-vp8-import-refused]
     since: "2026-11-17"
   - id: film.edit.history
     title: "Undo, redo, history, cut, copy, paste, paste attributes, clear and ripple delete"

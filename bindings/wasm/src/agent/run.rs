@@ -1724,7 +1724,7 @@ fn place_many(s: &mut Session, p: &Value) -> Res {
 pub(crate) const SPECS: &[Spec] = &[
     Spec {
         id: "file.import",
-        description: "Imports one media file of the workspace (a video, a sound or a still) into the project and answers its item's id, `{id: \"item:<n>\"}`; after this the item is named by that id only.",
+        description: "Imports one media file of the workspace (a video, a sound or a still) into the project and answers its item's id, `{id: \"item:<n>\"}`; after this the item is named by that id only. A video nothing here can decode, such as VP8 in a WebM, is refused: its picture would be black.",
         schema: || json!({ "path": text(true, "The media file's path in the workspace, such as `footage/beach.mp4`.") }),
         run: import,
     },

@@ -263,7 +263,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### File
 
-- `file.import` (writes): Imports one media file of the workspace (a video, a sound or a still) into the project and answers its item's id, `{id: "item:<n>"}`; after this the item is named by that id only.
+- `file.import` (writes): Imports one media file of the workspace (a video, a sound or a still) into the project and answers its item's id, `{id: "item:<n>"}`; after this the item is named by that id only. A video nothing here can decode, such as VP8 in a WebM, is refused: its picture would be black.
   - `path` file, required, The media file's path in the workspace, such as `footage/beach.mp4`.
 
 ## Examples

@@ -385,7 +385,7 @@ pub fn description(id: &str) -> &'static str {
         }
         "file.exportSelectionProject" => "Writes the selected or listed project `items` (and what they use) as a new Kition Film project at `path`.",
         "file.import" => {
-            "Imports media files at `paths` into the project (into `bin` when given); `imageSequence` treats numbered stills as one clip. Answers the new item ids."
+            "Imports media files at `paths` into the project (into `bin` when given); `imageSequence` treats numbered stills as one clip. A video nothing here can decode (VP8) is refused. Answers the new item ids."
         }
         "file.importAaf" => "Imports an AAF (or OMF) file at `path` as new sequences with their media.",
         "file.importDemoFootage" => {

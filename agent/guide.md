@@ -90,7 +90,7 @@ Every time is seconds on the sequence (0 at its first frame); a frame rate is `{
 
 | Need | Command |
 |---|---|
-| Media | `file.import {path}` → `{id}`; `item.newColorMatte {color, duration?}` → `{id}` |
+| Media | `file.import {path}` → `{id}` (a video that cannot be decoded here, such as VP8, is refused); `item.newColorMatte {color, duration?}` → `{id}` |
 | Sequences | `sequence.new {name?, width?, height?, frameRate?, sampleRate?}` → `{id}`; `sequence.settings {id, …}` |
 | Tracks | `sequence.addTracks {sequence, kind, before?}` → `{id}`; `timeline.setTrack {ids, name?, locked?, enabled?, muted?, solo?, volume?, pan?}` |
 | Clips | `timeline.place {item, track, start, sourceIn?, duration?, insert?}` → `{ids, start, duration}`; `timeline.move {moves: [{id, track?, start}], insert?}`; `timeline.trim {id, mode?, edge?, delta}`; `timeline.razor {id, time}`; `clip.set {ids, item?, name?, enabled?, label?, speed?, reverse?}` |
