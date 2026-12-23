@@ -7,8 +7,8 @@
   level and the answer did not say so. Where no clip over the music is marked, it now ducks under
   every clip that sounds while it plays; the answer's `ducking` names what it dips `under` and the
   `times`, and with nothing to duck under the bed is refused with the reason.
-- A video nothing here can decode, such as VP8 in a WebM, is refused on import, naming the codec and
-  what to save it as. It was imported and its picture was black.
+- A video nothing here can decode, such as VP8 in a WebM, is refused on import and as the file an item
+  is linked to, naming the codec and what to save it as. It was imported and its picture was black.
 - An agent's `edit.delete` refuses a clip that is not there, and one that is on a locked track or
   linked to one there; both answered success and deleted nothing. With `ripple`, `open` in the answer
   lists the gaps that stay. `timeline.razor` refuses what is locked, and names in `uncut` a linked

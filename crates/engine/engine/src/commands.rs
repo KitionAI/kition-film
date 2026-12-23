@@ -663,26 +663,6 @@ fn detect_image_sequence(s: &Session, path: &str) -> bool {
         && crate::media_pool::image_sequence_frames(path, &*s.services).is_ok_and(|f| f.len() > 1)
 }
 
-/// Codecs a video is imported with without a try: there is a decoder for each.
-const DECODED: [&str; 4] = ["H.264", "HEVC", "VP9", "AV1"];
-
-/// Refuses a video whose picture nothing here decodes, as a VP8 WebM's: it would be black wherever it is
-/// placed, with no word of it.
-fn picture_decodes(src: &kition_media_source::SharedSource) -> Result<()> {
-    let info = src.info();
-    let Some(video) = info.video.as_ref().filter(|v| info.kind == kition_media_source::MediaKind::Movie && !DECODED.contains(&v.codec.as_str()))
-    else {
-        return Ok(());
-    };
-    match src.video_frame(kition_media_source::FrameRequest { time: Tick::ZERO, scale: 0.1 }) {
-        Err(kition_media_source::MediaError::Unsupported(_)) => Err(EngineError::Other(format!(
-            "its {} video cannot be decoded here, so its picture would be black: save it as H.264, HEVC, VP9 or AV1 first",
-            video.codec
-        ))),
-        _ => Ok(()),
-    }
-}
-
 fn import_source(
     s: &mut Session,
     path: &str,
@@ -691,7 +671,6 @@ fn import_source(
     identity: kition_film_project::MediaIdentity,
     bin: Option<kition_film_project::BinId>,
 ) -> Result<ItemId> {
-    picture_decodes(&src)?;
     let mut info = src.info().clone();
     // Settings ▸ Labels ▸ Label Defaults
     let label = s.prefs.labels.for_media(info.kind, info.has_video(), info.has_audio());
