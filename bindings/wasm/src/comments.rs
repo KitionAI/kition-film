@@ -194,14 +194,14 @@ const AGENT_LIST: &str = "Lists the comment threads: each with its anchor as com
 impl FilmDocument {
     /// Runs an agent's comment command: a sequence is named by its id (`sequence:<n>`), and the
     /// answer names clips and sequences the same way ([`Self::name_places`]).
-    pub(crate) fn comment_for_agent(&mut self, command: &str, mut params: Value, origin: &Origin) -> Result<Value, String> {
+    fn comment_for_agent(&mut self, command: &str, mut params: Value, origin: &Origin) -> Result<Value, String> {
         if command == "comment.list"
             && let Some(sequence) = params.get_mut("sequence").filter(|named| !named.is_null())
         {
             let item = crate::agent::sequence(&self.session, command, sequence, "sequence").map_err(crate::command_failure)?;
             *sequence = json!(item.0);
         }
-        let mut answer = self.comment(command, &params, origin)?;
+        let mut answer = self.run_comment(command, &params, origin)?;
         match command {
             "comment.list" => self.name_places(&mut answer),
             "comment.resolve" => answer = json!({}),
@@ -237,10 +237,19 @@ impl FilmDocument {
         }
     }
 
-    /// Runs comment command `command` as `origin`.
+    /// Runs comment command `command` as `origin`: an agent's by the ids an agent reads
+    /// ([`Self::comment_for_agent`]), any other's as the editor calls it.
     pub(crate) fn comment(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
+        if crate::agent::is_agent(origin) {
+            return self.comment_for_agent(command, params.clone(), origin);
+        }
+        self.run_comment(command, params, origin)
+    }
+
+    /// Runs comment command `command` written by `origin`, places by the project's own numbers.
+    fn run_comment(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
         if kition_kit::comments::NAVIGATION.contains(&command) {
-            let listed = self.comment("comment.list", &json!({}), origin)?;
+            let listed = self.run_comment("comment.list", &json!({}), origin)?;
             return kition_kit::comments::navigate(command, params, &listed).map_err(|error| error.to_string());
         }
         let now = kition_film_engine::comments::now();
