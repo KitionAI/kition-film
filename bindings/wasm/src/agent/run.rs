@@ -1,13 +1,14 @@
 //! The agent's commands: each a small function over the editor's commands (or the project, where
 //! no command takes the value whole), its description and its parameters.
 
+use kition_film_engine::commands::with_links;
 use kition_film_engine::project::{ClipId, EffectInstance, ItemId, Label, MarkerKind, Track, TrackId, TrackItem, TrackKind, graphic};
 use kition_film_engine::time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use kition_film_engine::{EngineError, Session};
 use serde_json::{Map, Value, json};
 
 use super::keys::{set_param, write_members};
-use super::read::layers_json;
+use super::read::{layers_json, plays};
 use super::time::{duration_of, on_frame, rate_of, text as time_text, tick_json, tick_member, ticks_of, time_of};
 use super::{Res, Spec, TrackOf, bad, caption, clip, focus, item, marker, need, number_of, sequence, track, transition, typed};
 
@@ -324,13 +325,11 @@ fn place(s: &mut Session, p: &Value) -> Res {
     if let Some(d) = frame_length(C, p, "duration", rate)? {
         engine["duration"] = json!(d.0);
     }
-    let found = s.project.item(it);
-    let has_audio = found.is_some_and(|i| i.has_audio());
-    let has_video = found.is_some_and(|i| i.has_video());
-    if kind == TrackKind::Video && !has_video {
+    let (picture, sounds) = plays(&s.project, it).ok_or_else(|| bad(C, format!("the media {} is a part of is missing", p["item"])))?;
+    if kind == TrackKind::Video && !picture {
         return Err(bad(C, format!("{} has no picture: place it on an audio track", p["item"])));
     }
-    if kind == TrackKind::Video && has_audio {
+    if kind == TrackKind::Video && sounds > 0 {
         engine["audioTrack"] = json!("auto");
     }
     focus(s, seq);
@@ -479,7 +478,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
     if let Some(new_item) = new_item {
         for (seq, clips) in &by_sequence {
             focus(s, *seq);
-            take_item(s, *seq, clips, new_item).map_err(|why| bad(C, why))?;
+            with_linked(s, |s| take_item(s, *seq, clips, new_item)).map_err(|why| bad(C, why))?;
         }
     }
     let (mut short, mut clamped) = (Vec::new(), Vec::new());
@@ -497,8 +496,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
         // label, which an item brings its own of.
         if let Some(new_item) = new_item {
             focus(s, seq);
-            let clips: Vec<u64> = clips.iter().map(|id| id.0).collect();
-            let answer = super::premises::inner(s, "clip.replaceFromBin", json!({ "clips": clips, "item": new_item.0, "keepSourceIn": true }))?;
+            let answer = with_linked(s, |s| put_item(s, seq, &clips, new_item))?;
             short.extend(
                 answer["short"]
                     .as_array()
@@ -552,16 +550,29 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
     Ok(out)
 }
 
+/// Runs `run` with linked clips following, whatever the editor's Linked Selection is: a picture
+/// whose sound stayed with the old item would be neither version.
+fn with_linked<T>(s: &mut Session, run: impl FnOnce(&mut Session) -> T) -> T {
+    let kept = std::mem::replace(&mut s.state.linked_selection, true);
+    let out = run(s);
+    s.state.linked_selection = kept;
+    out
+}
+
 /// Whether `clips` and the ones linked to them, which follow, can all play `item`; else what keeps
-/// one from it. A picture whose sound stayed with the old item would be neither version.
+/// one from it.
 fn take_item(s: &Session, seq: ItemId, clips: &[ClipId], item: ItemId) -> Result<(), String> {
     use kition_film_engine::render::remix;
-    for id in kition_film_engine::commands::with_links(s, clips) {
+    for id in with_links(s, clips) {
         let Some((track, clip)) = s.project.sequence(seq).and_then(|q| q.find_item(id).and_then(|(track, clip)| Some((q.track(track)?, clip))))
         else {
             continue;
         };
-        super::premises::hold_clip(id, &["effects", "props.audioStream"]);
+        if track.kind == TrackKind::Audio {
+            // Which effects it has, not what they are set to.
+            let effects = (0..=clip.effects.len()).map(|index| format!("effects.{index}.def"));
+            super::premises::hold_clip(id, effects.chain(["props.audioStream".to_owned()]));
+        }
         let own = typed("clip", id.0);
         let name = if clips.contains(&id) { own.to_string() } else { format!("{own}, which is linked to them,") };
         can_play(s, track.kind, clip, item).map_err(|why| format!("{name} cannot play {}: {why}", typed("item", item.0)))?;
@@ -576,17 +587,62 @@ fn take_item(s: &Session, seq: ItemId, clips: &[ClipId], item: ItemId) -> Result
 /// Whether `clip` on a track of `kind` can play `item`, or its parent's media when it is a subclip;
 /// else the reason.
 fn can_play(s: &Session, kind: TrackKind, clip: &TrackItem, item: ItemId) -> Result<(), String> {
-    let (has_picture, sounds) = match s.project.resolve_media(item) {
-        Some((_, media, _)) => (media.info.has_video(), media.info.audio_streams.len()),
-        None => s.project.item(item).map_or((false, 0), |i| (i.has_video(), usize::from(i.has_audio()))),
-    };
+    let (picture, sounds) = plays(&s.project, item).ok_or("the media it is a part of is missing")?;
     match kind {
-        TrackKind::Video if !has_picture => Err("the item has no picture".to_owned()),
+        TrackKind::Video if !picture => Err("the item has no picture".to_owned()),
         TrackKind::Audio if sounds == 0 => Err("the item has no sound".to_owned()),
         TrackKind::Audio if clip.audio_stream >= sounds => {
             Err(format!("the clip plays sound stream {} of its media, and the item has {sounds}", clip.audio_stream + 1))
         }
         _ => Ok(()),
+    }
+}
+
+/// Puts `item` in `clips` and the ones linked to them. The channels a clip plays stay its own while the
+/// item has them, and when its source In moves, into the subclip `item`, its keys move with it.
+fn put_item(s: &mut Session, seq: ItemId, clips: &[ClipId], item: ItemId) -> Res {
+    let before: Vec<TrackItem> = with_links(s, clips).into_iter().filter_map(|id| clip_in(s, seq, id).cloned()).collect();
+    let ids: Vec<u64> = clips.iter().map(|id| id.0).collect();
+    let answer = super::premises::inner(s, "clip.replaceFromBin", json!({ "clips": ids, "item": item.0, "keepSourceIn": true }))?;
+    let streams = s.project.resolve_media(item).map(|(_, media, _)| media.info.audio_streams.as_slice()).unwrap_or_default();
+    let mut kept = Vec::new();
+    for old in &before {
+        let Some(new) = clip_in(s, seq, old.id) else { continue };
+        let mut clip = new.clone();
+        let there = streams.get(old.audio_stream).map_or(0, |stream| stream.channels);
+        if !old.source_channels.is_empty() && old.source_channels.iter().all(|channel| u32::from(*channel) < there) {
+            clip.source_channels.clone_from(&old.source_channels);
+        } else if old.audio_stream > 0 {
+            // The item's own choice of channels is of its first stream.
+            clip.source_channels.clear();
+        }
+        let moved = new.source_in - old.source_in;
+        if moved != Tick::ZERO {
+            super::premises::hold_clip(old.id, ["effects".to_owned()]);
+            clip.effects.iter_mut().for_each(|effect| move_keys(effect, moved));
+        }
+        if clip != *new {
+            kept.push(clip);
+        }
+    }
+    if !kept.is_empty() {
+        s.edit("Set Clip", move |project, _| {
+            let q = project.sequence_mut(seq).ok_or(EngineError::NoSequence)?;
+            for clip in kept {
+                let (_, it) = q.find_item_mut(clip.id).ok_or_else(|| EngineError::Other("no such clip".into()))?;
+                *it = clip;
+            }
+            Ok(())
+        })?;
+    }
+    Ok(answer)
+}
+
+/// Moves every key of `effect` by `by`, in the time of the clip's media.
+fn move_keys(effect: &mut EffectInstance, by: Tick) {
+    let masks = effect.masks.iter_mut().flat_map(|mask| [&mut mask.path, &mut mask.feather, &mut mask.opacity, &mut mask.expansion]);
+    for key in effect.params.values_mut().chain(masks).flat_map(|param| &mut param.keyframes) {
+        key.time += by;
     }
 }
 

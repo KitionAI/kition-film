@@ -62,8 +62,11 @@ fn beats_of(s: &Session, item: ItemId, from: Tick, dur: Tick) -> Result<std::res
     let provider = s.media.provider(s.project.clone(), s.services.clone());
     let src = kition_film_render::SourceProvider::source(&provider, item).ok_or_else(|| EngineError::Other("the media is offline".into()))?;
     if let Some(music) = src.music() {
-        // The music is written on past the end of the file, where a clip that is longer is silent.
-        let end = crate::media_duration(&s.project, &s.media, item).map_or(from + dur, |end| end.min(from + dur));
+        // The music is written on past the end of the file, where a clip that is longer is silent, and
+        // so may be a subclip whose file was replaced by a shorter one.
+        let file = s.project.resolve_media(item).map(|(file, ..)| file);
+        let ends = [Some(item), file].into_iter().flatten().filter_map(|item| crate::media_duration(&s.project, &s.media, item));
+        let end = ends.fold(from + dur, Tick::min);
         if end <= from {
             return Ok(Err(RemixError::NoBeat));
         }
@@ -220,6 +223,11 @@ fn detect_beats(s: &mut Session, p: &Value) -> Result<Value> {
             Some(n) => Label::from_word(n).ok_or_else(|| bad(CMD, format!("`color` got `{n}`: one of {}", Label::words())))?,
             None => Label::Green,
         };
+        if times.is_empty() {
+            // Nothing to write, so nothing to undo.
+            out["markers"] = json!([]);
+            return Ok(out);
+        }
         let ids = s.edit_sequence("Add Beat Markers", |q, ctx, _| {
             let mut ids = Vec::with_capacity(times.len());
             for &t in &times {

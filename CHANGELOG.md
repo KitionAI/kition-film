@@ -11,6 +11,9 @@
   the clips the item is too short for.
 - `audio.detectBeats` answers the tempo a clip has at its speed: twice the speed is twice the tempo.
   It was divided by the speed instead.
+- An agent reads a subclip with the picture and the sound of its parent, and one it places on a video
+  track puts its sound on a free audio track. It was read as a picture alone, and its sound overwrote
+  what was on the first audio track.
 - `film_inspect` with `preview: true` draws at the `scale` asked for up to 4096 pixels on the longer
   side; without `maxSize` it was cut down to 1024, so `scale: 2` was not twice `scale: 1`. The gaps
   of a contact sheet scale with it.

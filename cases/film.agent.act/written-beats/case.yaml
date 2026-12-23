@@ -3,9 +3,10 @@ id: film.agent.act/written-beats
 feature: film.agent.act
 intent: >-
   A sound file that says the music it was written with answers its own beats, tempo and sections, to
-  the tick, whatever part of it a clip plays and at whatever speed, and edits snap to them. A clip
-  longer than the file has none after its end, one between two beats still has a tempo and a section,
-  and a file that says none is analysed as before.
+  the tick, whatever part of it a clip plays and at whatever speed, and edits snap to them. A clip or
+  a subclip longer than the file has none after its end, a clip between two beats still has a tempo
+  and a section, where there are none nothing is written to undo, and a file that says none is
+  analysed as before.
 layer: gate
 source:
   kind: synthetic
@@ -24,7 +25,13 @@ steps:
       filter: "beats::tests::a_clip_longer_than_its_file_has_no_beats_in_the_silence"
   - cargo-test:
       package: kition-film-engine
+      filter: "beats::tests::a_subclip_of_a_file_that_got_shorter_has_no_beats_after_its_end"
+  - cargo-test:
+      package: kition-film-engine
       filter: "beats::tests::a_clip_between_two_beats_still_has_a_tempo_and_a_section"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "beats::tests::no_beats_write_no_markers_and_leave_what_was_undone"
   - cargo-test:
       package: kition-film-engine
       filter: "beats::tests::edits_snap_to_the_beats_of_every_clip"

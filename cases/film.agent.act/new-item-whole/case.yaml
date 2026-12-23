@@ -2,10 +2,11 @@ format: 1
 id: film.agent.act/new-item-whole
 feature: film.agent.act
 intent: >-
-  `clip.set {ids, item}` changes the clips named and the ones linked to them, or nothing: an item
-  that one of them cannot play is refused by that clip's name, a subclip has the picture and sound
-  of its parent, a remixed clip keeps its item, and with a `basis` the change gives way to another's
-  remix.
+  `clip.set {ids, item}` changes the clips named and the ones linked to them, or nothing, whatever the
+  editor's Linked Selection is: an item that one of them cannot play is refused by that clip's name, a
+  subclip has the picture and sound of its parent, a remixed clip keeps its item, the channels and
+  the fades of a clip stay, and with a `basis` the change gives way to another's remix, not to a new
+  level.
 layer: gate
 source:
   kind: synthetic

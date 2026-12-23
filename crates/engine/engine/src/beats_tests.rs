@@ -113,13 +113,48 @@ fn a_clip_longer_than_its_file_has_no_beats_in_the_silence() {
 }
 
 #[test]
+fn a_subclip_of_a_file_that_got_shorter_has_no_beats_after_its_end() {
+    let (mut s, item) = session(song(12));
+    let subclip = s.execute("clip.makeSubclip", json!({"id": item, "start": 0, "end": 12 * SECOND})).unwrap()["item"].as_u64().unwrap();
+    let clip = place(&mut s, subclip, "A1", 0, 0, 12 * SECOND, 1.0);
+    // As its replacement by a shorter file leaves it: the subclip keeps its range.
+    s.edit("Shorter", |project, _| {
+        project.item_mut(kition_film_project::ItemId(item)).unwrap().as_media_mut().unwrap().info.duration = Tick(7 * SECOND);
+        Ok(())
+    })
+    .unwrap();
+    let expected: Vec<i64> = (0..40).map(beat).take_while(|t| *t < 7 * SECOND).collect();
+    for of in [json!({"id": subclip}), json!({"clip": clip.0})] {
+        let answer = s.execute("audio.detectBeats", of).unwrap();
+        assert_eq!(beats(&answer), expected);
+        let verse = &answer["sections"][1];
+        assert_eq!(verse["start"].as_i64().unwrap() + verse["duration"].as_i64().unwrap(), 7 * SECOND);
+    }
+    assert_eq!(super::sequence_beats(&s).iter().map(|t| t.0).collect::<Vec<_>>(), expected);
+}
+
+#[test]
 fn a_clip_between_two_beats_still_has_a_tempo_and_a_section() {
+    for (from, bpm, section) in [(SECOND / 10, 90.0, "Intro"), (SECOND * 54 / 10, 120.0, "Verse")] {
+        let (mut s, item) = session(song(12));
+        let clip = place(&mut s, item, "A1", 0, from, SECOND / 4, 1.0);
+        let answer = s.execute("audio.detectBeats", json!({"clip": clip.0})).unwrap();
+        assert_eq!((beats(&answer), answer["bpm"].as_f64()), (vec![], Some(bpm)));
+        assert_eq!((answer["sections"].as_array().unwrap().len(), &answer["sections"][0]["name"]), (1, &json!(section)));
+        assert!(super::sequence_beats(&s).is_empty());
+    }
+}
+
+#[test]
+fn no_beats_write_no_markers_and_leave_what_was_undone() {
     let (mut s, item) = session(song(12));
     let clip = place(&mut s, item, "A1", 0, SECOND / 10, SECOND / 4, 1.0);
-    let answer = s.execute("audio.detectBeats", json!({"clip": clip.0})).unwrap();
-    assert_eq!((beats(&answer), answer["bpm"].as_f64()), (vec![], Some(90.0)));
-    assert_eq!((answer["sections"].as_array().unwrap().len(), &answer["sections"][0]["name"]), (1, &json!("Intro")));
-    assert!(super::sequence_beats(&s).is_empty());
+    let kept = s.execute("audio.detectBeats", json!({"id": item, "markers": true})).unwrap()["markers"].as_array().unwrap().len();
+    s.execute("edit.undo", json!({})).unwrap();
+    let answer = s.execute("audio.detectBeats", json!({"clip": clip.0, "markers": true})).unwrap();
+    assert_eq!(answer["markers"], json!([]));
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().markers.len(), kept);
 }
 
 #[test]
