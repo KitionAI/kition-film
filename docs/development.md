@@ -152,7 +152,10 @@ the Package workflow and do not change the version.
 ### Building with kition-fonts
 
 Font assets live in [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts), never in this
-repo. It is an optional build input, not a Cargo dependency:
+repo. A native build of the kit has two of them built in, those the editor gives its engine (Droid Sans
+Fallback, NanumGothic), for the `kition-film` executable: `bindings/wasm/build.rs` reads them from the checkout
+beside this repository, or from `KITION_FONTS_DIR`, and fails without them. The others are an optional build
+input, not a Cargo dependency:
 
 ```sh
 git clone https://github.com/KitionAI/kition-fonts ../kition-fonts

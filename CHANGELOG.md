@@ -13,6 +13,9 @@
   linked to one there; both answered success and deleted nothing. With `ripple`, `open` in the answer
   lists the gaps that stay. `timeline.razor` refuses what is locked, and names in `uncut` a linked
   clip it left whole on a locked track.
+- A title in Korean is drawn in NanumGothic when its font has no Korean; it showed as boxes. The
+  executable has the two fonts the editor gives its engine, so what an agent exports or previews
+  draws Korean, Chinese and Japanese as the editor does.
 - `kit.json` claims conformance level `agent-ready`: the expected previews in `conformance/expected/` are
   the ones `film_inspect` answers, contact sheets of the whole sequence.
 - `film_check` and `film_inspect` tell a stored value the schema does not allow (`film.invalid-value`), and

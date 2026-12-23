@@ -11,9 +11,10 @@ export function engineManifest(): KitModuleManifest {
     // The commands that write only comment threads (kit.json `collaboration.comments.commands`): a
     // person who may only comment runs them on a read-only project.
     commentCommands: kit.collaboration.comments.commands,
-    // The web build embeds no CJK face, so Chinese titles drew as boxes: the engine is given this
-    // one (`addFont`) before a document opens (build-engine.sh copies it from kition-fonts). A
+    // The web build embeds no CJK face, so such titles drew as boxes: the engine is given these
+    // (`addFont`) before a document opens (build-engine.sh copies them from kition-fonts), Droid Sans
+    // Fallback for Chinese and Japanese, then NanumGothic for Korean, which it has no face for. A
     // missing file is skipped, and those characters stay boxes.
-    fonts: [new URL('./fonts/DroidSansFallbackFull.ttf', document.baseURI).href],
+    fonts: ['DroidSansFallbackFull.ttf', 'NanumGothic-Regular.ttf'].map((file) => new URL(`./fonts/${file}`, document.baseURI).href),
   }
 }

@@ -50,13 +50,19 @@ in that checkout's `fonts/manifest.txt`, unmodified; each file, its author, pinn
 and license text are listed in its
 [ATTRIBUTION.md](https://github.com/KitionAI/kition-fonts/blob/main/ATTRIBUTION.md). The web build
 embeds none of them (`crates/support/text/build.rs` keeps only BIZ UDPGothic Regular for the web,
-which kition-fonts does not hold), and Kition's published kit package does not build with the
-checkout.
+which kition-fonts does not hold), and Kition's published kit package does not build with
+`KITION_FONTS_DIR`.
+
+Two of its fonts are in every build, unmodified: `web/scripts/build-engine.sh` copies them to `web/public/fonts/`
+with their license texts, for the editor to give its engine, and `bindings/wasm/build.rs` builds them into the
+`kition-film` executable. Droid Sans Fallback (`DroidSansFallbackFull.ttf`) draws Chinese and Japanese text,
+NanumGothic (`NanumGothic-Regular.ttf`, Copyright (c) 2010 NHN Corporation, Reserved Font Names "Nanum" and
+"NanumGothic") Korean.
 
 | Font | License |
 |---|---|
 | Droid Sans Fallback | Apache-2.0 |
-| Inter, Lora, JetBrains Mono, Bricolage Grotesque, Carlito, Caladea, Tinos, Cousine, Arimo, Noto Color Emoji, Ma Shan Zheng | OFL-1.1 |
+| Inter, Lora, JetBrains Mono, Bricolage Grotesque, Carlito, Caladea, Tinos, Cousine, Arimo, Noto Color Emoji, Ma Shan Zheng, NanumGothic | OFL-1.1 |
 
 ## Interface translations
 

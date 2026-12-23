@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-korean-text-boxes
+feature: film.text.add-font
+intent: >-
+  A title in Korean, Chinese or Japanese in a family without those characters is drawn in the film
+  `film_export` writes: the executable has the faces the editor gives its engine, Droid Sans Fallback
+  and then NanumGothic for Korean. Korean showed as boxes everywhere, and Chinese and Japanese in an
+  export and a preview for an agent.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/shipped_fonts.rs (a title of one character, nine times)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: shipped_fonts
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

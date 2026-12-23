@@ -1376,11 +1376,25 @@ pub(crate) fn serving_agents() -> bool {
     SERVE_AGENTS.load(Ordering::SeqCst)
 }
 
+// The faces the editor gives its engine (`build.rs`).
+#[cfg(not(target_arch = "wasm32"))]
+include!(concat!(env!("OUT_DIR"), "/shipped_fonts.rs"));
+
 /// From now on, this process reads no font folder of the machine: only the bundled faces, the
-/// kition-fonts faces built in, and those [`add_font`] adds (what the page has). A kit served
-/// headless calls it at start (KHP A29: it reads only its workspace's files, through its host).
+/// kition-fonts faces built in, those the page is given for Chinese, Japanese and Korean, and those
+/// [`add_font`] adds (what the page has). A kit served headless calls it at start (KHP A29: it reads
+/// only its workspace's files, through its host).
 pub fn no_system_fonts() {
     kition_film_text::fonts::set_system_fonts(false);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        static SHIPPED: std::sync::Once = std::sync::Once::new();
+        SHIPPED.call_once(|| {
+            for font in SHIPPED_FONTS {
+                kition_film_text::fonts::add_font_data(font.to_vec());
+            }
+        });
+    }
     program::FONTS.fetch_add(1, Ordering::Relaxed);
 }
 

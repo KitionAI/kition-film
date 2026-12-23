@@ -11,10 +11,12 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}"
 cd "$repo"
 wasm-pack build bindings/wasm --target web --release --no-typescript --out-dir "$web/public/engine"
 rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
-# Chinese text in titles needs a CJK face the web build does not embed: the editor gives the
-# engine this one (from the kition-fonts checkout next to the repository, or KITION_FONTS_DIR)
-# before it opens a document (engine.ts `fonts`).
+# Chinese, Japanese and Korean text in titles needs faces the web build does not embed: the editor
+# gives the engine these two (from the kition-fonts checkout next to the repository, or
+# KITION_FONTS_DIR) before it opens a document (engine.ts `fonts`). bindings/wasm/build.rs
+# builds the same files into the executable.
 fonts="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts/droid-sans-fallback"
+korean="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts/nanum-gothic"
 rm -rf "$web/public/fonts"
 if [ -f "$fonts/DroidSansFallbackFull.ttf" ]; then
   mkdir -p "$web/public/fonts"
@@ -22,4 +24,11 @@ if [ -f "$fonts/DroidSansFallbackFull.ttf" ]; then
   cp "$fonts/NOTICE" "$web/public/fonts/DroidSansFallback-NOTICE.txt"
 else
   echo "warning: no kition-fonts checkout at $fonts; Chinese text will show as boxes" >&2
+fi
+if [ -f "$korean/NanumGothic-Regular.ttf" ]; then
+  mkdir -p "$web/public/fonts"
+  cp "$korean/NanumGothic-Regular.ttf" "$web/public/fonts/"
+  cp "$korean/OFL.txt" "$web/public/fonts/NanumGothic-OFL.txt"
+else
+  echo "warning: no kition-fonts checkout at $korean; Korean text will show as boxes" >&2
 fi

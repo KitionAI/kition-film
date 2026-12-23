@@ -95,8 +95,8 @@ features:
     dimension: [function]
     priority: P1
     status: has
-    paths: [bindings/wasm/src/lib.rs, crates/support/text/src/fonts.rs]
-    cases: [film.text.add-font/cjk-face, regressions/issue-11]
+    paths: [bindings/wasm/src/lib.rs, crates/support/text/src/fonts.rs, web/src/engine.ts, web/scripts/build-engine.sh, bindings/wasm/build.rs]
+    cases: [film.text.add-font/cjk-face, regressions/issue-11, regressions/issue-korean-text-boxes]
     since: "2026-11-17"
   - id: film.platform.engine-contract-2
     title: Engine contract 2 with the KDM schema, served headless with the KDM state methods and the object model
