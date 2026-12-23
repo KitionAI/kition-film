@@ -72,7 +72,7 @@ Every sample is built with Film's own commands. [See all of them](https://github
 
 | Opens | Creates | Exports |
 | --- | --- | --- |
-| `.kfilm` | `.kfilm` | `.mp4` |
+| `.kfilm` | `.kfilm` | Video: `.mp4`, `.mov`, `.mxf`, `.gif`<br />Pictures: `.png`, `.tif`, `.bmp`<br />Sound: `.wav`, `.aif`<br />The timeline for other programs: `.xml`, `.fcpxml`, `.edl`, `.otio`, `.aaf`, `.omf`, `.ale` |
 
 A project can also start from an `.mp4`, `.mov` or `.webm` (VP9 or AV1) clip.
 
