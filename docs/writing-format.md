@@ -215,7 +215,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `comment.resolve` (writes): Marks thread `id` resolved (or open again with `resolved: false`).
   - `id` string, The thread's id.
   - `resolved` boolean
-- `clip.set` (writes): Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. `item` has them play another item from the same source In, as after a new version of a song: their places, lengths, effects and levels stay, clips linked to them follow, the item's name and label come with it, and the answer's `short` lists the clips ({id, duration}) whose last `duration` the item does not reach (`sourceInClamped`: the clips whose source In lay outside the subclip `item` and went to its nearest frame). What it leaves out stays.
+- `clip.set` (writes): Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. `item` has them play another item from the same source In, as after a new version of a song: their places, lengths, effects and levels stay, clips linked to them follow (nothing changes when one of them cannot play it), the item's name and label come with it, and the answer's `short` lists the clips ({id, duration}) whose last `duration` the item does not reach (`sourceInClamped`: the clips whose source In lay outside the subclip `item` and went to its nearest frame). What it leaves out stays.
   - `enabled` boolean, Shown or heard.
   - `ids` string[], required, The clips.
   - `item` string, The item they play.

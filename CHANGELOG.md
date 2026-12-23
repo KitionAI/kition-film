@@ -6,8 +6,9 @@
   writes them into a WAV file) is not analysed for beats: `audio.detectBeats` and snapping to beats
   use the written beats exactly, and the command answers the `sections` too.
 - `clip.set {ids, item}` has clips play another item, for an agent as well: a new version of a song
-  takes the old one's place and the clips keep their places, lengths, levels and effects. The
-  answer's `short` names the clips the item is too short for.
+  takes the old one's place and the clips keep their places, lengths, levels and effects, with the
+  clips linked to them; when one of these cannot play it, nothing changes. The answer's `short` names
+  the clips the item is too short for.
 - `audio.detectBeats` answers the tempo a clip has at its speed: twice the speed is twice the tempo.
   It was divided by the speed instead.
 - `film_inspect` with `preview: true` draws at the `scale` asked for up to 4096 pixels on the longer

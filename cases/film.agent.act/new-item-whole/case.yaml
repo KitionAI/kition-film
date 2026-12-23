@@ -1,0 +1,23 @@
+format: 1
+id: film.agent.act/new-item-whole
+feature: film.agent.act
+intent: >-
+  `clip.set {ids, item}` changes the clips named and the ones linked to them, or nothing: an item
+  that one of them cannot play is refused by that clip's name, a subclip has the picture and sound
+  of its parent, a remixed clip keeps its item, and with a `basis` the change gives way to another's
+  remix.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/new_item.rs (bars and tone placed with its linked sound)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: new_item
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

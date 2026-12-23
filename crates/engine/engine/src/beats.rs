@@ -54,15 +54,22 @@ struct Section {
 }
 
 /// Beats of `[from, from + dur)` (media time) of `item`'s media: the ones its file was written
-/// with, or else the ones found in its sound.
+/// with, as far as the media goes, or else the ones found in its sound.
 fn beats_of(s: &Session, item: ItemId, from: Tick, dur: Tick) -> Result<std::result::Result<Found, RemixError>> {
     if dur.0 <= 0 {
         return Ok(Err(RemixError::NoBeat));
     }
     let provider = s.media.provider(s.project.clone(), s.services.clone());
     let src = kition_film_render::SourceProvider::source(&provider, item).ok_or_else(|| EngineError::Other("the media is offline".into()))?;
-    if let Some(found) = src.music().and_then(|music| written(music, from, dur)) {
-        return Ok(if found.beats.is_empty() { Err(RemixError::NoBeat) } else { Ok(found) });
+    if let Some(music) = src.music() {
+        // The music is written on past the end of the file, where a clip that is longer is silent.
+        let end = crate::media_duration(&s.project, &s.media, item).map_or(from + dur, |end| end.min(from + dur));
+        if end <= from {
+            return Ok(Err(RemixError::NoBeat));
+        }
+        if let Some(found) = written(music, from, end - from) {
+            return Ok(Ok(found));
+        }
     }
     Ok(detected(&src, from, dur)?.map(|b| Found {
         beats: b.beats.iter().map(|&x| Tick::from_units(x, RATE as i64)).collect(),
@@ -72,7 +79,8 @@ fn beats_of(s: &Session, item: ItemId, from: Tick, dur: Tick) -> Result<std::res
     }))
 }
 
-/// What `music` says of `[from, from + dur)`; the tempo is the one at `from`.
+/// What `music` says of `[from, from + dur)`; the tempo is the one at `from`. Between two beats
+/// there is none, and still a tempo and a section.
 fn written(music: &MusicTag, from: Tick, dur: Tick) -> Option<Found> {
     let at = |t: Tick| kition_kdm::tick::Tick::new(t.0).ok();
     let (start, end) = (at(from)?, at(from + dur)?);

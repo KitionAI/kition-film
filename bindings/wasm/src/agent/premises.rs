@@ -68,6 +68,15 @@ pub(crate) fn hold_named(s: &Session, command: &str, params: &Value) {
     }
 }
 
+/// While the call's premises are being found, records that it rests on `fields` of `clip`, which it
+/// read itself beside what an engine command it runs reads.
+pub(crate) fn hold_clip(clip: kition_film_engine::project::ClipId, fields: &[&str]) {
+    if RECORDING.with(|recording| recording.borrow().is_some()) {
+        let premise = Premise::on(json!(clip.0)).fields(fields.iter().map(|field| (*field).to_owned())).positions(Vec::<String>::new());
+        record(Ok(Some(Under { premises: vec![premise], ..Default::default() })));
+    }
+}
+
 fn record(answer: Result<Option<Under>, String>) {
     RECORDING.with(|recording| {
         if let Some(recorded) = recording.borrow_mut().as_mut() {

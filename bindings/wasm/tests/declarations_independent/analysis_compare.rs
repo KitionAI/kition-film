@@ -161,9 +161,16 @@ fn analyses_compare_item_routes_clip_owners_neighbours_replan_modes_and_linked_s
                 assert!(compared_path(command, path));
                 let spec = doc.commands().into_iter().find(|s| s.id == command).unwrap();
                 assert!(spec.mutates && spec.places.is_empty() && spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none());
-                for named in
-                    [json!({}), json!({"clip":clips[1]}), json!({"item":media}), json!({"item":sub}), json!({"clips":[]}), json!({"clips":clips})]
-                {
+                for named in [
+                    json!({}),
+                    json!({"clip":clips[1]}),
+                    json!({"item":media}),
+                    json!({"item":sub}),
+                    json!({"id":media}),
+                    json!({"id":sub}),
+                    json!({"clips":[]}),
+                    json!({"clips":clips}),
+                ] {
                     for extra in [
                         json!({}),
                         json!({"duration":254016000000_i64}),

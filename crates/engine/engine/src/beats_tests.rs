@@ -96,6 +96,33 @@ fn the_beats_of_a_trimmed_clip_follow_its_speed() {
 }
 
 #[test]
+fn a_clip_longer_than_its_file_has_no_beats_in_the_silence() {
+    for speed in [1.0, 2.0] {
+        let (mut s, item) = session(song(12));
+        let clip = place(&mut s, item, "A1", 0, 0, 12 * SECOND, speed);
+        let short = crate::commands::import_bytes(&mut s, "/short.wav", song(7).into(), None).unwrap().0;
+        s.execute("clip.replaceFromBin", json!({"clips": [clip.0], "item": short, "keepSourceIn": true})).unwrap();
+        let on = |t: i64| (t as f64 / speed).round() as i64;
+        let answer = s.execute("audio.detectBeats", json!({"clip": clip.0})).unwrap();
+        let expected: Vec<i64> = (0..40).map(beat).take_while(|t| *t < 7 * SECOND).map(on).collect();
+        assert_eq!(beats(&answer), expected, "the file ends after 7 of the 12 seconds");
+        let verse = &answer["sections"][1];
+        assert_eq!(verse["start"].as_i64().unwrap() + verse["duration"].as_i64().unwrap(), on(7 * SECOND), "a section ends with the file");
+        assert_eq!(super::sequence_beats(&s).iter().map(|t| t.0).collect::<Vec<_>>(), expected, "and nothing snaps to what is not there");
+    }
+}
+
+#[test]
+fn a_clip_between_two_beats_still_has_a_tempo_and_a_section() {
+    let (mut s, item) = session(song(12));
+    let clip = place(&mut s, item, "A1", 0, SECOND / 10, SECOND / 4, 1.0);
+    let answer = s.execute("audio.detectBeats", json!({"clip": clip.0})).unwrap();
+    assert_eq!((beats(&answer), answer["bpm"].as_f64()), (vec![], Some(90.0)));
+    assert_eq!((answer["sections"].as_array().unwrap().len(), &answer["sections"][0]["name"]), (1, &json!("Intro")));
+    assert!(super::sequence_beats(&s).is_empty());
+}
+
+#[test]
 fn edits_snap_to_the_beats_of_every_clip() {
     let (mut s, item) = session(song(12));
     place(&mut s, item, "A1", 0, 0, 3 * SECOND, 1.0);

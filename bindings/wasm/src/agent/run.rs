@@ -470,13 +470,16 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
     let new_item = p.get("item").filter(|v| !v.is_null()).map(|v| item(s, C, v, "item")).transpose()?;
     let mut by_sequence: Vec<(ItemId, Vec<ClipId>)> = Vec::new();
     for v in &ids {
-        let (seq, _, id, kind) = clip(s, C, v, "ids")?;
-        if let Some(new_item) = new_item {
-            can_play(s, kind, new_item).map_err(|why| bad(C, format!("{v} cannot play {}: {why}", p["item"])))?;
-        }
+        let (seq, _, id, _) = clip(s, C, v, "ids")?;
         match by_sequence.iter_mut().find(|(q, _)| *q == seq) {
             Some((_, list)) => list.push(id),
             None => by_sequence.push((seq, vec![id])),
+        }
+    }
+    if let Some(new_item) = new_item {
+        for (seq, clips) in &by_sequence {
+            focus(s, *seq);
+            take_item(s, *seq, clips, new_item).map_err(|why| bad(C, why))?;
         }
     }
     let (mut short, mut clamped) = (Vec::new(), Vec::new());
@@ -494,10 +497,6 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
         // label, which an item brings its own of.
         if let Some(new_item) = new_item {
             focus(s, seq);
-            let linked = kition_film_engine::commands::with_links(s, &clips);
-            if linked.iter().any(|id| clip_in(s, seq, *id).is_some_and(kition_film_engine::render::remix::is_remixed)) {
-                return Err(bad(C, "a remixed clip keeps its item: its cuts are of the music it plays now"));
-            }
             let clips: Vec<u64> = clips.iter().map(|id| id.0).collect();
             let answer = super::premises::inner(s, "clip.replaceFromBin", json!({ "clips": clips, "item": new_item.0, "keepSourceIn": true }))?;
             short.extend(
@@ -553,16 +552,42 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
     Ok(out)
 }
 
-/// Whether a clip on a track of `kind` can play `item`; else the reason.
-fn can_play(s: &Session, kind: TrackKind, item: ItemId) -> Result<(), &'static str> {
-    let streams = s.project.item(item).map_or((false, false), |i| (i.has_video(), i.has_audio()));
-    if kind == TrackKind::Video && !streams.0 {
-        return Err("the item has no picture");
-    }
-    if kind == TrackKind::Audio && !streams.1 {
-        return Err("the item has no sound");
+/// Whether `clips` and the ones linked to them, which follow, can all play `item`; else what keeps
+/// one from it. A picture whose sound stayed with the old item would be neither version.
+fn take_item(s: &Session, seq: ItemId, clips: &[ClipId], item: ItemId) -> Result<(), String> {
+    use kition_film_engine::render::remix;
+    for id in kition_film_engine::commands::with_links(s, clips) {
+        let Some((track, clip)) = s.project.sequence(seq).and_then(|q| q.find_item(id).and_then(|(track, clip)| Some((q.track(track)?, clip))))
+        else {
+            continue;
+        };
+        super::premises::hold_clip(id, &["effects", "props.audioStream"]);
+        let own = typed("clip", id.0);
+        let name = if clips.contains(&id) { own.to_string() } else { format!("{own}, which is linked to them,") };
+        can_play(s, track.kind, clip, item).map_err(|why| format!("{name} cannot play {}: {why}", typed("item", item.0)))?;
+        // Turned off, it would come back with the cuts of the other music.
+        if clip.effects.iter().any(|effect| effect.effect == remix::EFFECT) {
+            return Err(format!("{name} keeps its item: it is remixed, and its cuts are of the music it plays now"));
+        }
     }
     Ok(())
+}
+
+/// Whether `clip` on a track of `kind` can play `item`, or its parent's media when it is a subclip;
+/// else the reason.
+fn can_play(s: &Session, kind: TrackKind, clip: &TrackItem, item: ItemId) -> Result<(), String> {
+    let (has_picture, sounds) = match s.project.resolve_media(item) {
+        Some((_, media, _)) => (media.info.has_video(), media.info.audio_streams.len()),
+        None => s.project.item(item).map_or((false, 0), |i| (i.has_video(), usize::from(i.has_audio()))),
+    };
+    match kind {
+        TrackKind::Video if !has_picture => Err("the item has no picture".to_owned()),
+        TrackKind::Audio if sounds == 0 => Err("the item has no sound".to_owned()),
+        TrackKind::Audio if clip.audio_stream >= sounds => {
+            Err(format!("the clip plays sound stream {} of its media, and the item has {sounds}", clip.audio_stream + 1))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn delete(s: &mut Session, p: &Value) -> Res {
@@ -1443,7 +1468,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "clip.set",
-        description: "Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. `item` has them play another item from the same source In, as after a new version of a song: their places, lengths, effects and levels stay, clips linked to them follow, the item's name and label come with it, and the answer's `short` lists the clips ({id, duration}) whose last `duration` the item does not reach (`sourceInClamped`: the clips whose source In lay outside the subclip `item` and went to its nearest frame). What it leaves out stays.",
+        description: "Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. `item` has them play another item from the same source In, as after a new version of a song: their places, lengths, effects and levels stay, clips linked to them follow (nothing changes when one of them cannot play it), the item's name and label come with it, and the answer's `short` lists the clips ({id, duration}) whose last `duration` the item does not reach (`sourceInClamped`: the clips whose source In lay outside the subclip `item` and went to its nearest frame). What it leaves out stays.",
         schema: || {
             json!({
                 "ids": ids_of(&["clip"], "The clips."),
