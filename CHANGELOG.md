@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `audio.bed` with `duck` turns the music down under the voice in the exported sound. It ducked only
+  under clips marked as dialogue, which an agent has no command for, so its music stayed at full
+  level and the answer did not say so. Where no clip over the music is marked, it now ducks under
+  every clip that sounds while it plays; the answer's `ducking` names what it dips `under` and the
+  `times`, and with nothing to duck under the bed is refused with the reason.
 - An agent's `edit.delete` refuses a clip that is not there, and one that is on a locked track or
   linked to one there; both answered success and deleted nothing. With `ripple`, `open` in the answer
   lists the gaps that stay. `timeline.razor` refuses what is locked, and names in `uncut` a linked

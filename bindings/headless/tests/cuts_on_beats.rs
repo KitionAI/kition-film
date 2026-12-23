@@ -873,6 +873,105 @@ async fn a_cut_says_which_linked_clip_it_left_whole_and_cuts_no_locked_one() {
     f.shutdown().await;
 }
 
+// The music under the voice.
+
+/// A stereo sound of `seconds` at 48 kHz: a tone of `hertz` at `level`.
+fn tone(seconds: usize, hertz: f64, level: f64) -> Vec<u8> {
+    let wave = |n: usize| ((n / 2) as f64 / 48_000.0 * hertz * std::f64::consts::TAU).sin() * level;
+    kition_media_source::pcm::write_wav_f32(&(0..seconds * 48_000 * 2).map(|n| wave(n) as f32).collect::<Vec<_>>(), 2, 48_000)
+}
+
+/// How loud the tone of `hertz` is in the exported film from `start` to `end` seconds, in dB.
+fn loudness(mix: &kition_media_source::SharedSource, hertz: f64, start: f64, end: f64) -> f64 {
+    let (from, frames) = ((start * 48_000.0) as i64, ((end - start) * 48_000.0) as usize);
+    let left = mix.audio(from, frames, 48_000).unwrap().channels[0].clone();
+    let (mut re, mut im) = (0.0, 0.0);
+    for (n, x) in left.iter().enumerate() {
+        let angle = n as f64 / 48_000.0 * hertz * std::f64::consts::TAU;
+        (re, im) = (re + f64::from(*x) * angle.cos(), im + f64::from(*x) * angle.sin());
+    }
+    20.0 * (re.hypot(im) * 2.0 / frames as f64).max(1e-9).log10()
+}
+
+/// A film of twelve seconds with a voice from 4 to 6 s and another sound from 8 to 9 s, and the song.
+async fn spoken_film(voice: f64) -> (Fixture, [Value; 3]) {
+    let f = film(24, 1).await;
+    for (name, sound) in [("song.wav", tone(12, 220.0, 0.25)), ("voice.wav", tone(2, 1000.0, voice)), ("hit.wav", tone(1, 3000.0, 0.3))] {
+        std::fs::write(f.workspace.path().join(name), sound).unwrap();
+    }
+    let (v1, a1) = (f.track("V1").await, f.track("A1").await);
+    let (card, song) = (matte(&f).await, import(&f, "song.wav").await);
+    for start in [0.0, 4.0, 8.0] {
+        place(&f, &card, &v1, start, 4.0, 0.0).await;
+    }
+    let (voice, hit) = (import(&f, "voice.wav").await, import(&f, "hit.wav").await);
+    let voice = place(&f, &voice, &a1, 4.0, 2.0, 0.0).await;
+    let hit = place(&f, &hit, &a1, 8.0, 1.0, 0.0).await;
+    (f, [song, voice, hit])
+}
+
+async fn exported(f: &Fixture) -> kition_media_source::SharedSource {
+    f.ok("export", json!({ "to": "mix.wav" })).await;
+    let mix = f.workspace.path().join("mix.wav");
+    let bytes = std::fs::read(&mix).unwrap();
+    std::fs::remove_file(mix).unwrap();
+    kition_media_source::open_bytes("mix.wav", bytes.into(), &[]).unwrap()
+}
+
+/// The exported sound itself: 15 dB less music while someone speaks, and as much as before elsewhere.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_music_is_quieter_under_the_voice_in_the_exported_sound() {
+    for marked in [false, true] {
+        let (f, [song, voice, hit]) = spoken_film(0.3).await;
+        let sequence = f.read().await.0["sequences"][0]["id"].clone();
+        if marked {
+            // A person marked the voice in the editor: what is not marked is not a voice.
+            let id: u64 = voice.as_str().unwrap().strip_prefix("clip:").unwrap().parse().unwrap();
+            as_person(&f, "audioMixing.setType", json!({ "clips": [id], "kind": "dialogue" })).await;
+        }
+        let bed = step(&f, "audio.bed", json!({ "sequence": sequence, "item": song, "level": -6, "duck": { "against": "dialogue" } })).await;
+        let mix = exported(&f).await;
+        let open = loudness(&mix, 220.0, 1.5, 2.5);
+        assert!((open - 20.0 * 0.25_f64.log10() + 6.0).abs() < 0.3, "the level asked for: {open} dB");
+        let under = |from: f64, to: f64| loudness(&mix, 220.0, from, to) - open;
+        assert!((under(4.5, 5.5) + 15.0).abs() < 0.3, "under the voice: {} dB, {bed}", under(4.5, 5.5));
+        assert!((under(8.3, 8.7) - if marked { 0.0 } else { -15.0 }).abs() < 0.3, "under the other sound: {} dB, {bed}", under(8.3, 8.7));
+        assert!(loudness(&mix, 1000.0, 4.5, 5.5) > -12.0, "the voice is as it was");
+        // The answer says so.
+        let ducking = &bed["ducking"];
+        assert_eq!(ducking["under"], if marked { json!([voice]) } else { json!([voice, hit]) }, "{bed}");
+        let times: Vec<(f64, f64)> =
+            ducking["times"].as_array().unwrap().iter().map(|t| (t["start"].as_f64().unwrap(), t["duration"].as_f64().unwrap())).collect();
+        let expected = &[(4.0, 2.0), (8.0, 1.0)][..if marked { 1 } else { 2 }];
+        assert_eq!(times.len(), expected.len(), "{bed}");
+        for ((start, duration), (from, length)) in times.iter().zip(expected) {
+            assert!((start - from).abs() < 0.1 && (duration - length).abs() < 0.1, "{bed}");
+        }
+        f.shutdown().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn music_with_nothing_to_duck_under_is_refused_with_the_reason() {
+    let (f, [song, voice, hit]) = spoken_film(0.0005).await;
+    let sequence = f.read().await.0["sequences"][0]["id"].clone();
+    let bed = |duck: Value| json!({ "sequence": sequence, "item": song, "duck": duck });
+    step(&f, "edit.delete", json!({ "ids": [hit] })).await;
+    let said = refused(&f, "audio.bed", bed(json!({ "against": "dialogue" }))).await;
+    assert!(said.contains("nothing to duck under") && said.contains("sensitivity"), "a voice nobody hears: {said}");
+    for against in ["sfx", "dialogue"] {
+        let said = refused(&f, "audio.bed", bed(json!({ "against": against }))).await;
+        assert!(said.contains("nothing to duck under") && said.contains("Place the voice first") == (against == "sfx"), "{against}: {said}");
+    }
+    step(&f, "edit.delete", json!({ "ids": [voice] })).await;
+    let said = refused(&f, "audio.bed", bed(json!({}))).await;
+    assert!(said.contains("Place the voice first"), "no voice: {said}");
+    // Without `duck` the music is laid all the same, and nothing is said of a dip.
+    let laid = step(&f, "audio.bed", json!({ "sequence": sequence, "item": song })).await;
+    assert!(laid["ids"].as_array().is_some_and(|ids| ids.len() == 1) && laid.get("ducking").is_none(), "{laid}");
+    f.shutdown().await;
+}
+
 // Effects.
 
 #[tokio::test(flavor = "multi_thread")]

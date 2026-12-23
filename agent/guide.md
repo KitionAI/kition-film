@@ -157,6 +157,11 @@ file from the same source In. `short` in the answer lists the clips the new file
 `timeline.placeMany` puts a sound on each beat and answers in `placed` where each is and how long, in
 the order written; `short` lists the ones whose file ends before the `duration` written, by how much.
 
+`audio.bed {sequence, item, duck: {against: "dialogue"}}` lays music under the film and turns it down
+under the voice: under the clips a person marked as dialogue or, where there is none, under every clip
+with sound that plays over it. So place the voice first and sound effects after the bed. Its `ducking`
+answers the clips it dips `under` and the `times` it is down; with nothing to dip under it is refused.
+
 ## Loudness and keys
 
 A clip's loudness is its volume effect's `level` in dB (the recipes write it there too); a track's is

@@ -17,6 +17,7 @@
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use kition_film_edit as edit;
+use kition_film_project::audio_mixing::AudioType;
 use kition_film_project::{ClipId, EffectKind, ItemId, TrackKind, Transition, TransitionId};
 use kition_media_time::{Tick, TimeRange};
 use serde_json::{Value, json};
@@ -544,9 +545,9 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
             for a in &against {
                 let t = a
                     .as_str()
-                    .and_then(kition_film_project::audio_mixing::AudioType::parse)
+                    .and_then(AudioType::parse)
                     .ok_or_else(|| bad(CMD, "`duck.against` is dialogue, music, sfx or ambience (or a list)"))?;
-                types.push(serde_json::to_value(t).map_err(|e| bad(CMD, e.to_string()))?);
+                types.push(t);
             }
             let mut values = json!({"ducking.enabled": true, "ducking.against": types});
             for (k, key) in [("reduce", "ducking.reduce"), ("sensitivity", "ducking.sensitivity")] {
@@ -558,7 +559,7 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
                 let fade = crate::commands::tick_of(fade).map_err(|e| bad(CMD, format!("`duck.fade`: {e}")))?;
                 values["ducking.fade"] = json!(fade.0);
             }
-            Some(values)
+            Some((values, types))
         }
     };
     let rate = s.sequence_rate();
@@ -611,10 +612,15 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let ids: Vec<u64> = clips.iter().map(|c| c.0).collect();
         let mut ducked = Value::Null;
-        if let Some(values) = &duck {
+        if let Some((values, types)) = &duck {
+            let mut values = values.clone();
+            values["ducking.againstUntyped"] = json!(ducks_under_untyped(s, &clips, types));
             s.execute("audioMixing.setType", json!({"clips": ids, "kind": "music"}))?;
             s.execute("audioMixing.set", json!({"clips": ids, "values": values}))?;
             ducked = s.execute("audioMixing.generateDucking", json!({"clips": ids}))?;
+            if let Some(why) = no_dip(&ducked) {
+                return Err(bad(CMD, why));
+            }
             // the type's loudness match must not move the bed's gain
             s.edit_sequence(label, |q, _, _| {
                 for c in &clips {
@@ -638,10 +644,47 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
         "frames": first.map(|(a, b)| json!([rate.frame_at(a), rate.frame_at(b)])),
     });
     if !ducked.is_null() {
-        out["ducking"] =
-            json!(ducked["clips"].as_array().map(|c| c.iter().map(|x| json!({"clip": x["clip"], "regions": x["regions"]})).collect::<Vec<_>>()));
+        out["ducking"] = json!(
+            ducked["clips"]
+                .as_array()
+                .map(|c| { c.iter().map(|x| json!({"clip": x["clip"], "triggers": x["triggers"], "regions": x["regions"]})).collect::<Vec<_>>() })
+        );
     }
     Ok(out)
+}
+
+/// Whether a bed that ducks under `types` listens to the clips without an audio type as well: it
+/// ducks under dialogue, and no clip that plays over it has one of `types`. A voice nobody gave a
+/// type (an agent has no command for it) is dialogue then; where a person marked the dialogue,
+/// only that is.
+fn ducks_under_untyped(s: &Session, bed: &[ClipId], types: &[AudioType]) -> bool {
+    let Some(q) = s.active_sequence() else { return false };
+    let beds: Vec<TimeRange> = bed.iter().filter_map(|c| q.find_item(*c).map(|(_, it)| it.range())).collect();
+    let marked = q
+        .audio_tracks
+        .iter()
+        .flat_map(|t| &t.items)
+        .filter(|it| it.enabled && !bed.contains(&it.id) && beds.iter().any(|b| b.overlaps(&it.range())))
+        .any(|it| it.audio_mixing.as_ref().is_some_and(|m| !m.mute && types.contains(&m.kind)));
+    types.contains(&AudioType::Dialogue) && !marked
+}
+
+/// Why the bed dips nowhere, from what `audioMixing.generateDucking` found; `None` when it dips.
+fn no_dip(ducked: &Value) -> Option<&'static str> {
+    let none = |member: &str| ducked["clips"].as_array().into_iter().flatten().all(|c| c[member].as_array().is_none_or(Vec::is_empty));
+    if !none("regions") {
+        None
+    } else if none("triggers") {
+        Some(
+            "`duck` has nothing to duck under: no clip of the kind in `against` plays over the music (for dialogue, where no clip is marked \
+             as it, one without an audio type). Place the voice first, or leave `duck` out",
+        )
+    } else {
+        Some(
+            "`duck` has nothing to duck under: the clips over the music are silent or too quiet. A higher `sensitivity` (0 to 10, 6 by \
+             default) hears quieter ones; or leave `duck` out",
+        )
+    }
 }
 
 fn spec(id: &'static str, label: &'static str, params: &'static str, run: fn(&mut Session, &Value) -> Result<Value>) -> CommandSpec {

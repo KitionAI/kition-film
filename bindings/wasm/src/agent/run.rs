@@ -1530,9 +1530,19 @@ fn music_bed(s: &mut Session, p: &Value) -> Res {
     }
     let before = clip_ids(s, seq);
     focus(s, seq);
-    super::premises::inner(s, C, engine)?;
+    let answer = super::premises::inner(s, C, engine)?;
     let made = gain_to_level(s, seq, &before, "Music Bed")?;
-    Ok(json!({ "ids": typed_clips(&made) }))
+    let mut out = json!({ "ids": typed_clips(&made) });
+    // What the music dips under, and when it is down.
+    if let Some(ducked) = answer["ducking"].get(0) {
+        let time = |v: &Value| v.as_f64().map(Tick::from_seconds_f64).unwrap_or_default();
+        let times = ducked["regions"].as_array().into_iter().flatten().map(|r| (time(&r[0]), time(&r[1])));
+        out["ducking"] = json!({
+            "under": typed_clips(&numbers(&ducked["triggers"])),
+            "times": times.map(|(from, to)| json!({ "start": tick_json(from), "duration": tick_json(to - from) })).collect::<Vec<_>>(),
+        });
+    }
+    Ok(out)
 }
 
 fn detect_beats(s: &mut Session, p: &Value) -> Res {
@@ -2039,7 +2049,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "audio.bed",
-        description: "Recipe: lays a music item from `start` (0) to the end of the picture at `level` dB (-9.4) with a 1 s fade in and 1.7 s fade out; `duck` {against: \"dialogue\", reduce: -15 dB, sensitivity 0-10, fade s} dips it under speech. Do the picture first. Answers the clips made; each one's loudness is its volume effect's `level`.",
+        description: "Recipe: lays a music item from `start` (0) to the end of the picture at `level` dB (-9.4) with a 1 s fade in and 1.7 s fade out; `duck` {against: \"dialogue\", reduce: -15 dB, sensitivity 0-10, fade s} dips it under the voice: the clips a person marked as dialogue or, where none is marked, every clip that sounds while it plays, so place the voice before it and sound effects after it. With nothing to dip under it is refused. Do the picture first. Answers the clips made, each one's loudness its volume effect's `level`, and with `duck` `ducking`: the clips it dips `under` and the `times` it is down.",
         schema: || {
             json!({
                 "sequence": id_of("sequence", true, "The sequence."),
@@ -2166,6 +2176,13 @@ pub(crate) fn output(id: &str) -> Option<Value> {
             "ids": ids(),
             "placed": { "type": "array", "items": span(with(&[("id", id_member())])) },
             "short": short(),
+        } }),
+        "audio.bed" => json!({ "type": "object", "additionalProperties": true, "properties": {
+            "ids": ids(),
+            "ducking": { "type": "object", "additionalProperties": true, "properties": {
+                "under": ids(),
+                "times": { "type": "array", "items": span(Map::new()) },
+            } },
         } }),
         "audio.detectBeats" => {
             json!({ "type": "object", "additionalProperties": true, "properties": {

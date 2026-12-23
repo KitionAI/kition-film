@@ -186,7 +186,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `sfxLevel` number, The sounds' level (-6.9 dB).
   - `times` integer[], its times in seconds, The cuts it uses, seconds on the sequence.
   - `tolerance` number, seconds, How far off a beat a cut may be (1 frame).
-- `audio.bed` (writes): Recipe: lays a music item from `start` (0) to the end of the picture at `level` dB (-9.4) with a 1 s fade in and 1.7 s fade out; `duck` {against: "dialogue", reduce: -15 dB, sensitivity 0-10, fade s} dips it under speech. Do the picture first. Answers the clips made; each one's loudness is its volume effect's `level`.
+- `audio.bed` (writes): Recipe: lays a music item from `start` (0) to the end of the picture at `level` dB (-9.4) with a 1 s fade in and 1.7 s fade out; `duck` {against: "dialogue", reduce: -15 dB, sensitivity 0-10, fade s} dips it under the voice: the clips a person marked as dialogue or, where none is marked, every clip that sounds while it plays, so place the voice before it and sound effects after it. With nothing to dip under it is refused. Do the picture first. Answers the clips made, each one's loudness its volume effect's `level`, and with `duck` `ducking`: the clips it dips `under` and the `times` it is down.
   - `duck` object, its times in seconds, {against?, reduce? dB, sensitivity? 0-10, fade? seconds}
   - `fadeIn` number, seconds, Fade in length.
   - `fadeOut` number, seconds, Fade out length.
