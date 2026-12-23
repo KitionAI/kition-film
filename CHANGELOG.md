@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- An agent's `comment.list` names a thread's place as every other command does: the clips of its
+  `anchor` as `clip:<n>`, the sequence as `sequence:<n>` (in `anchor.page` and `sequence`, and as
+  the `sequence` it takes), and `time` in seconds, so an anchor read is one `comment.add` takes. It
+  gave the project's internal ids, a bare number and ticks (`clips` and `clip` still give the clips'
+  numbers). The comment commands mark what a call has to give (`anchor` and `body` of `comment.add`,
+  `id` of `comment.resolve` and the like), and `comment.resolve` answers `{}`.
 - An agent's run with `basis` works on a project that is open in an editor. The editor's page answered
   what a step depends on by the editor's own ids, and `sequence.settings`, `marker.add`,
   `timeline.place` and others were refused as an internal error.

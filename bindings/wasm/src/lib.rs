@@ -1282,6 +1282,7 @@ fn agent_commands(commands: &mut Vec<KitCommand>) {
             None => commands.push(command),
         }
     }
+    comments::offer(commands);
 }
 
 /// The titles of the commands only the agent's set has.

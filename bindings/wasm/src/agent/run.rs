@@ -18,7 +18,7 @@ use super::{Res, Spec, TrackOf, bad, caption, clip, focus, item, marker, need, n
 
 // ---------- schema pieces ----------
 
-fn id_of(kind: &str, required: bool, description: &str) -> Value {
+pub(crate) fn id_of(kind: &str, required: bool, description: &str) -> Value {
     json!({ "type": "string", "pattern": format!("^{kind}:[0-9]+$"), "required": required, "description": description })
 }
 

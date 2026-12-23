@@ -6,6 +6,7 @@
 use kition_film_engine::Origin;
 use kition_film_engine::comments::{COMMANDS, Caller};
 use kition_kit::KitCommand;
+use kition_kit::kdm::ObjectId;
 use serde_json::{Value, json};
 
 use crate::FilmDocument;
@@ -137,7 +138,105 @@ fn list_output() -> Value {
     })
 }
 
+/// The parameters an agent's call of a comment command has to give: the command has no default for
+/// them, and is refused without them. [`offer`] marks them.
+const REQUIRED: &[(&str, &[&str])] = &[
+    ("comment.add", &["anchor", "body"]),
+    ("comment.reply", &["id", "body"]),
+    ("comment.edit", &["id", "comment", "body"]),
+    ("comment.resolve", &["id"]),
+];
+
+/// Lists the comment commands as an agent runs them ([`FilmDocument::comment_for_agent`]): what a
+/// call has to give is marked, a clip and a sequence are named by the ids `film_inspect` reads, and
+/// the time a thread shows at is declared as one, so an agent reads it in seconds.
+pub(crate) fn offer(commands: &mut [KitCommand]) {
+    for command in commands {
+        let required = REQUIRED.iter().filter(|(id, _)| *id == command.id).flat_map(|(_, names)| *names);
+        if let Some(schema) = command.schema.as_mut() {
+            for name in required {
+                if let Some(node) = schema.get_mut(*name).and_then(Value::as_object_mut) {
+                    node.insert("required".into(), json!(true));
+                }
+            }
+        }
+        match command.id.as_str() {
+            "comment.add" => {
+                if let Some(anchor) = command.schema.as_mut().and_then(|schema| schema.get_mut("anchor")).and_then(Value::as_object_mut) {
+                    anchor.insert("description".into(), json!(AGENT_ANCHOR));
+                }
+            }
+            "comment.list" => {
+                command.params = Some("{resolved?: bool, author?: str, sequence?: sequence:<n>} → {threads}".to_owned());
+                command.description = AGENT_LIST.to_owned();
+                if let Some(schema) = command.schema.as_mut().and_then(Value::as_object_mut) {
+                    schema.insert("sequence".into(), crate::agent::run::id_of("sequence", false, "Only threads on this sequence."));
+                }
+                command.objects = &[];
+                command.object_types = &[];
+                command.output_schema = Some(json!({ "type": "object", "additionalProperties": true, "properties": {
+                    "threads": { "type": "array", "items": { "type": "object", "additionalProperties": true, "properties": {
+                        "time": { "type": "integer", "unit": "tick" },
+                    } } },
+                } }));
+            }
+            _ => {}
+        }
+    }
+}
+
+/// What `anchor` is for an agent, by the ids it reads.
+const AGENT_ANCHOR: &str = "Where the thread is: on clips of one sequence `{ids: [\"clip:<n>\", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: \"sequence:<n>\", point: {x: seconds on the sequence}}`.";
+
+/// What `comment.list` answers an agent.
+const AGENT_LIST: &str = "Lists the comment threads: each with its anchor as comment.add takes it (`ids`, those of its clips still there; `page`, its sequence; `point`), whether it is resolved, its comments (id, author, name, body, created, mentions) in order, and where it shows now (`sequence`, and `time` on it, the earliest start of its clips; `clips` and `clip`, the first, are the numbers of the ids in `anchor`), or `orphaned` when all its clips or its sequence are gone. Changes nothing.";
+
 impl FilmDocument {
+    /// Runs an agent's comment command: a sequence is named by its id (`sequence:<n>`), and the
+    /// answer names clips and sequences the same way ([`Self::name_places`]).
+    pub(crate) fn comment_for_agent(&mut self, command: &str, mut params: Value, origin: &Origin) -> Result<Value, String> {
+        if command == "comment.list"
+            && let Some(sequence) = params.get_mut("sequence").filter(|named| !named.is_null())
+        {
+            let item = crate::agent::sequence(&self.session, command, sequence, "sequence").map_err(crate::command_failure)?;
+            *sequence = json!(item.0);
+        }
+        let mut answer = self.comment(command, &params, origin)?;
+        match command {
+            "comment.list" => self.name_places(&mut answer),
+            "comment.resolve" => answer = json!({}),
+            _ => {}
+        }
+        Ok(answer)
+    }
+
+    /// The places of the threads `comment.list` answered, by the ids an agent reads and writes: the
+    /// anchor's clips still there and its sequence, which are stored by the KDM state's object ids, and
+    /// the sequence the thread shows on. A clip or a sequence that is gone has no id to give.
+    fn name_places(&self, answer: &mut Value) {
+        let Some(kdm) = self.session.kdm() else { return };
+        let ids = kdm.model().ids();
+        for thread in answer.get_mut("threads").and_then(Value::as_array_mut).into_iter().flatten() {
+            let present: Vec<Value> = (thread.get("clips").and_then(Value::as_array).into_iter().flatten())
+                .filter_map(|clip| Some(crate::agent::typed("clip", clip.as_u64()?)))
+                .collect();
+            if let Some(sequence) = thread.get_mut("sequence")
+                && let Some(item) = sequence.as_u64()
+            {
+                *sequence = crate::agent::typed("sequence", item);
+            }
+            let Some(anchor) = thread.get_mut("anchor").and_then(Value::as_object_mut) else { continue };
+            if let Some(clips) = anchor.get_mut("ids") {
+                *clips = Value::Array(present);
+            }
+            let page = anchor.get("page").and_then(Value::as_str).and_then(|page| ids.items.local(&ObjectId::from_string(page)));
+            match page.filter(|item| self.session.project.sequence(*item).is_some()) {
+                Some(item) => anchor.insert("page".into(), crate::agent::typed("sequence", item.0)),
+                None => anchor.remove("page"),
+            };
+        }
+    }
+
     /// Runs comment command `command` as `origin`.
     pub(crate) fn comment(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
         if kition_kit::comments::NAVIGATION.contains(&command) {

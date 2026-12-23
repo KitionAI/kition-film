@@ -206,7 +206,7 @@ impl FilmDocument {
             return crate::render::render(&self.session, &params);
         }
         if crate::comments::is_comment(command) {
-            return self.comment(command, &params, origin);
+            return self.comment_for_agent(command, params, origin);
         }
         let kept = self.session.call_state();
         let result = self.session.execute_as(command, params, origin).map_err(crate::command_failure);

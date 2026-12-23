@@ -655,3 +655,80 @@ async fn host_exports_a_movie_without_changing_the_project() {
     assert_eq!(std::fs::read(w.path(path)).unwrap(), saved);
     w.close().await;
 }
+
+// Comments.
+
+/// What `comment.list` answers names a thread's place the way every other command takes it: the clips and
+/// the sequence by their typed ids, the time in seconds. Its anchor is one `comment.add` takes as it is read.
+/// It gave the project's stored object ids and bare numbers, which no command takes, and ticks.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thread_names_its_clips_and_its_sequence_by_the_ids_every_command_takes() {
+    let w = Workspace::new("comments");
+    w.ok("film_create", json!({ "path": "p.kfilm" })).await;
+    let read = w.read("p.kfilm").await;
+    let (sequence, v1) = (read["sequences"][0]["id"].clone(), track(&read, "V1")["id"].clone());
+    let red = w.step("p.kfilm", "item.newColorMatte", json!({ "color": { "rgb": "#FF0000" } })).await["id"].clone();
+    let (mut clips, mut starts) = (Vec::new(), Vec::new());
+    for start in [1, 5] {
+        let placed = w.step("p.kfilm", "timeline.place", json!({ "item": red, "track": v1, "start": start, "duration": 2 })).await;
+        clips.push(placed["ids"][0].clone());
+        starts.push(placed["start"].as_f64().unwrap());
+    }
+    let at = |thread: &Value, seconds: f64| thread["time"].as_f64().is_some_and(|time| (time - seconds).abs() < 1e-6);
+    let on_clips = json!({ "ids": clips });
+    let at_time = json!({ "page": sequence, "point": { "x": 4 } });
+    w.step("p.kfilm", "comment.add", json!({ "anchor": on_clips, "body": "Both too dark?" })).await;
+    w.step("p.kfilm", "comment.add", json!({ "anchor": at_time, "body": "A beat here" })).await;
+
+    let listed = w.step("p.kfilm", "comment.list", json!({ "sequence": sequence })).await["threads"].clone();
+    let said = |text: &str| listed.as_array().unwrap().iter().find(|thread| thread["comments"][0]["body"] == text).unwrap().clone();
+    let (both, beat) = (said("Both too dark?"), said("A beat here"));
+    assert_eq!((&both["anchor"]["ids"], &both["anchor"]["page"]), (&json!(clips), &sequence), "{both}");
+    assert!(both["sequence"] == sequence && at(&both, starts[0]), "{both}");
+    assert_eq!((&beat["anchor"]["page"], &beat["sequence"]), (&sequence, &sequence), "{beat}");
+    assert!(at(&beat, 4.0), "{beat}");
+    assert!(beat["anchor"].get("ids").is_none_or(|ids| ids == &json!([])), "{beat}");
+    // Read, then written as it was read.
+    for thread in [&both, &beat] {
+        w.step("p.kfilm", "comment.add", json!({ "anchor": thread["anchor"], "body": "Again" })).await;
+    }
+
+    // A clip that is gone has no id to give; the thread stays on the other, then loses its place.
+    w.step("p.kfilm", "edit.delete", json!({ "ids": [clips[0]] })).await;
+    let thread = |listed: Value| listed["threads"].as_array().unwrap().iter().find(|thread| thread["id"] == both["id"]).unwrap().clone();
+    let one = thread(w.step("p.kfilm", "comment.list", json!({})).await);
+    assert!(one["anchor"]["ids"] == json!([clips[1]]) && at(&one, starts[1]), "{one}");
+    w.step("p.kfilm", "edit.delete", json!({ "ids": [clips[1]] })).await;
+    let gone = thread(w.step("p.kfilm", "comment.list", json!({})).await);
+    assert_eq!((&gone["orphaned"], &gone["anchor"]["ids"], &gone["anchor"]["page"]), (&json!(true), &json!([]), &sequence), "{gone}");
+
+    assert_eq!(w.step("p.kfilm", "comment.resolve", json!({ "id": both["id"] })).await, json!({}));
+    let refused = w.refused_step("p.kfilm", "comment.list", json!({ "sequence": 1 })).await;
+    assert!(refused.contains("sequence"), "{refused}");
+    w.close().await;
+}
+
+/// The comment commands mark what a call has to give, and a call without it is refused by its name.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_comment_commands_mark_what_a_call_has_to_give() {
+    let w = Workspace::new("comments-required");
+    w.ok("film_create", json!({ "path": "p.kfilm" })).await;
+    for (command, needs) in [
+        ("comment.add", &["anchor", "body"][..]),
+        ("comment.reply", &["id", "body"][..]),
+        ("comment.edit", &["id", "comment", "body"][..]),
+        ("comment.resolve", &["id"][..]),
+        ("comment.list", &[][..]),
+    ] {
+        let listed = w.ok("film_commands", json!({ "path": "p.kfilm", "query": command, "detail": true })).await;
+        let entry =
+            listed["commands"].as_array().unwrap().iter().find(|entry| entry["id"] == command).unwrap_or_else(|| panic!("{command}: {listed}"));
+        let marked: BTreeSet<&str> = entry["params"]["required"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        assert_eq!(marked, needs.iter().copied().collect(), "{command}: {entry}");
+        if let Some(first) = needs.first() {
+            let refused = w.refused_step("p.kfilm", command, json!({})).await;
+            assert!(needs.iter().any(|name| refused.contains(name)), "{command} without `{first}`: {refused}");
+        }
+    }
+    w.close().await;
+}
