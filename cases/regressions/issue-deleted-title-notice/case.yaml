@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-deleted-title-notice
+feature: film.collab.live
+intent: >-
+  When someone else deletes the title a person is editing, the text field closes and the person is
+  told, whatever is on its way at that moment. Typing that reached the engine after the delete
+  failed, and the revision it found, the other person's, was taken for the person's own: the field
+  closed without a word. And a delete found by a read already under way was told before the host
+  heard of the change, so a host that shows one line showed the change over the notice. Deleting the
+  title one is editing oneself still tells nothing. In chromium.
+layer: gate
+dimension: function
+source: { kind: probe, from: web/tests/scenarios/live-editing.spec.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [pnpm, --dir, web, exec, playwright, test, tests/scenarios/live-editing.spec.mjs, --project=chromium, -g, "a title deleted while its typing|a title found deleted before|deleting the title one is editing"] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+tags: [browser]
+requires: [chromium]
+timeout_s: 240
+since: "2026-12-22"

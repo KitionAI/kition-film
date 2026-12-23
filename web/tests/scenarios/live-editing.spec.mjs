@@ -208,6 +208,104 @@ test('film.collab.live incoming clip edits preserve the drag and composed title 
   await expect(page.locator('#status')).toContainText(/removed|deleted/i)
 })
 
+/**
+ * Fixes the order in which the kit's engine worker hears and answers, before the kit loads, and
+ * keeps the notices the editor sends its host. A request that `filmOrder.hold` picks waits until a
+ * peer's change is sent to the worker, and follows it at once. With `filmOrder.together` the answer
+ * to that change waits for the held request's, and the editor hears both in one task.
+ */
+const orderEngine = page => page.addInitScript(() => {
+  const order = window.filmOrder = { hold: null, held: 0, together: false, notices: [] }
+  const post = MessagePort.prototype.postMessage
+  MessagePort.prototype.postMessage = function(message, ...args) {
+    if (message?.method === 'host/notify') order.notices.push(message.params.title)
+    return post.call(this, message, ...args)
+  }
+  const waiting = []
+  const answers = new Map()
+  window.Worker = class extends window.Worker {
+    postMessage(message, ...rest) {
+      if (order.hold && message?.request && order.hold(message.request)) {
+        order.hold = null
+        order.held += 1
+        waiting.push([message, rest])
+        return
+      }
+      super.postMessage(message, ...rest)
+      if (message?.request?.method !== 'liveReceive' || !waiting.length) return
+      const [next, args] = waiting.shift()
+      if (order.together) answers.set(message.id, null).set(next.id, null)
+      super.postMessage(next, ...args)
+    }
+    set onmessage(listener) {
+      super.onmessage = event => {
+        if (!answers.has(event.data?.id)) return listener(event)
+        answers.set(event.data.id, event)
+        const events = [...answers.values()]
+        if (events.includes(null)) return
+        answers.clear()
+        for (const each of events) listener(each)
+      }
+    }
+  }
+})
+
+/** A peer and the person, whose text field is open on the first title; the peer's other title and the notices so far. */
+async function editingTitle(film, page) {
+  await orderEngine(page)
+  await film.open(room)
+  const { first, second, sequence } = await titles(film)
+  const send = await startPeer(page, sequence)
+  await film.command('playhead.set', { time: 6 * FRAME })
+  await film.command('timeline.select', { clips: [first] })
+  await film.focus()
+  await page.keyboard.press("ControlOrMeta+Alt+'")
+  const field = film.kit.getByTestId('film-program-text-edit')
+  await expect(field).toBeFocused()
+  const held = () => film.frame().evaluate(() => window.filmOrder.held)
+  const removed = () => film.frame().evaluate(() => window.filmOrder.notices.filter(title => /removed/.test(title)))
+  return { first, second, send, field, held, removed }
+}
+
+test('film.collab.live a title deleted while its typing is on the way is told as removed', async ({ film, page }) => {
+  const { first, send, field, held, removed } = await editingTitle(film, page)
+  await film.frame().evaluate(() => { window.filmOrder.hold = request => request.method === 'execute' && request.command === 'graphics.setText' })
+  await page.keyboard.type('x')
+  await expect.poll(held).toBe(1)
+  // The engine takes the peer's delete first, then the typing, which finds no title and changes nothing.
+  await send('edit.delete', { clips: [first] })
+  await expect(field).toHaveCount(0)
+  await expect(page.locator('#status')).toContainText('was removed by someone else')
+  expect(await removed()).toHaveLength(1)
+})
+
+test('film.collab.live a title found deleted before its change is shown is told after that change', async ({ film, page }) => {
+  const { first, second, send, field, held, removed } = await editingTitle(film, page)
+  await film.frame().evaluate(() => {
+    window.filmOrder.hold = request => request.method === 'invoke' && request.name === 'graphicLayers'
+    window.filmOrder.together = true
+  })
+  // The peer's typing in the other title has the picture's titles read again; that read reaches the
+  // engine right after the peer's delete, and its answer comes with the delete's.
+  await send('graphics.setText', { clip: second, text: 'End', layer: 0 })
+  await expect.poll(held).toBe(1)
+  await send('edit.delete', { clips: [first] })
+  await expect(field).toHaveCount(0)
+  // The host's status shows what it heard last: the change, then the notice about it.
+  await expect(page.locator('#status')).toContainText('was removed by someone else')
+  expect(await removed()).toHaveLength(1)
+})
+
+test('film.collab.live deleting the title one is editing tells nobody it was removed', async ({ film, page }) => {
+  const { first, field, removed } = await editingTitle(film, page)
+  await page.keyboard.type('x')
+  await expect(field).toHaveValue('x')
+  await film.command('edit.delete')
+  await expect(field).toHaveCount(0)
+  expect((await film.sequence()).video.flatMap(t => t.items).some(c => c.clip === first)).toBe(false)
+  expect(await removed()).toEqual([])
+})
+
 test('film.collab.live a saved checkpoint reopens without notifying another edit', async ({ film, page }) => {
   // Count before the editor module loads. A subscriber attached after open could miss the defect.
   await page.addInitScript(() => {

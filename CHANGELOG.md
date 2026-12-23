@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When someone else deletes the title you are editing, you are always told. Nothing was said when
+  your typing reached the engine after their delete, and the notice could come before the change it
+  is about, where a host that shows one line lost it.
 - What an agent writes with a start and a duration (`timeline.place`, `graphics.add`, `caption.add`,
   `caption.set`, `marker.add`, `marker.edit`, `timeline.placeMany`) ends on the frame nearest its
   end: shots placed from beat to beat touch in frames as they do in seconds. The length was rounded
