@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-added-caption-as-stored
+feature: film.agent.act
+intent: >-
+  `caption.add` answers the start and duration the caption has: it ends at the latest where the next
+  one of the track starts. It answered the duration written.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (a caption of a second, half a second before the next one)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "an_added_caption_is_answered_as_it_is_stored"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

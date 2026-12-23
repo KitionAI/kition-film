@@ -12,13 +12,28 @@
 - What an agent writes with a start and a duration (`timeline.place`, `graphics.add`, `caption.add`,
   `caption.set`, `marker.add`, `marker.edit`, `timeline.placeMany`) ends on the frame nearest its
   end: shots placed from beat to beat touch in frames as they do in seconds. The length was rounded
-  on its own, which left a black frame between some of them or had one cover a frame of the last.
-- The fix of a `film.gap` of a frame or two ends the clip before it later, or starts the one after
-  it earlier when that has no more media, and leaves every other cut where it is; it moved all later
-  clips. A longer gap is still closed by moving them, and the finding says what its fix moves.
+  on its own, which left a black frame between some of them or had one cover a frame of the last. A
+  time halfway between two frames is on the earlier one, and a length that covers no frame is
+  refused.
+- The fix an agent gets for a `film.gap` of a frame or two ends the clip before it later, or starts
+  the one after it earlier when that cannot, and leaves every other cut where it is; it moved all
+  later clips. A longer gap is still closed by moving them, and the finding says what its fix moves.
+  No fix changes a locked track: where only that would close the gap, the finding says which it is.
 - `timeline.place` and `timeline.move` with `insert: true` answer in `cut` the clips on other tracks
-  the insert cut in two, such as the music, and the silence it left, and their descriptions say how
-  to keep a track whole.
+  the insert cut in two, such as the music, and the time it opened in them, and their descriptions
+  say which tracks it opens and how to keep one whole. `unsynced` names the linked clips an insert or
+  a move took apart, as when the sound is on a locked track.
+- A clip an agent moves to another track at the time it has, with `insert: true`, keeps its linked
+  sound under it. The room the insert opened pushed the sound away.
+- An agent's `timeline.trim`, and `clip.set` with an item, a speed or `reverse`, change the linked
+  clips too whatever Linked Selection the person has set in the editor, and are refused when one of
+  them is on a locked track, which stays as it is. A name, a label or `enabled` changes the clip
+  named alone, and is not refused for what someone else did to the clip linked to it.
+- `edit.delete` with `ripple` closes up after all the clips it names at once: a picture and a sound
+  that are not linked can go together. The first was refused because the second was in its way.
+- `timeline.placeMany` answers in `placed` where each sound is and how long, and in `short` the ones
+  that end before the `duration` written; `caption.add` answers the length the caption has, which
+  ends where the next one starts.
 - The description of `timeline.trim` says that a roll moves the cut on its own track alone and
   leaves linked sound where it is, as the editor's Rolling Edit does.
 - A ripple refused because of a clip on another track tells an agent to lock that track, by its id,
@@ -29,9 +44,9 @@
   writes them into a WAV file) is not analysed for beats: `audio.detectBeats` and snapping to beats
   use the written beats exactly, and the command answers the `sections` too.
 - `clip.set {ids, item}` has clips play another item, for an agent as well: a new version of a song
-  takes the old one's place and the clips keep their places, lengths, levels and effects, with the
-  clips linked to them; when one of these cannot play it, nothing changes. The answer's `short` names
-  the clips the item is too short for.
+  takes the old one's place and the clips keep their places, lengths, levels, effects and the
+  channels they play, with the clips linked to them; when one of these cannot play it, nothing
+  changes. The answer's `short` names the clips the item is too short for.
 - `audio.detectBeats` answers the tempo a clip has at its speed: twice the speed is twice the tempo.
   It was divided by the speed instead.
 - An agent reads a subclip with the picture and the sound of its parent, and one it places on a video

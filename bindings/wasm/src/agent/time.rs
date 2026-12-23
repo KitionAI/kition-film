@@ -60,10 +60,15 @@ pub fn tick_member(required: bool, description: &str) -> Value {
     node
 }
 
-/// `tick` on the nearest frame of `rate` (a half frame goes to the later one): a written time of
-/// a thing that sits on frames (a clip's start, a cut, a marker).
+/// `tick` on the nearest frame of `rate`, a time halfway between two on the earlier one, as the SDK's
+/// `snap_nearest` rounds: a written time of a thing that sits on frames (a clip's start, a cut, a
+/// marker).
+///
+/// Kition gives the kit each written time on its nearest tick, so the end of what is written as a start
+/// and a length, their sum, may lie a tick past the same time written as a start. A tick past the half is
+/// taken for the half, so the two are on one frame.
 pub fn on_frame(rate: FrameRate, tick: Tick) -> Tick {
-    rate.snap_nearest(tick)
+    rate.snap_nearest(tick - Tick(1))
 }
 
 /// A frame rate as an agent reads and writes it: `kdm.FrameRate` `{numerator, denominator}`.
@@ -101,6 +106,21 @@ mod tests {
         assert_eq!(text(Tick(TICKS_PER_SECOND * 3)), "3 s");
         assert_eq!(text(Tick(TICKS_PER_SECOND / 2)), "0.5 s");
         assert_eq!(text(Tick(TICKS_PER_SECOND / 4)), "0.25 s");
+    }
+
+    #[test]
+    fn a_time_halfway_between_two_frames_is_on_the_earlier_one() {
+        for rate in [FrameRate::FPS_24, FrameRate::FPS_23_976, FrameRate::FPS_29_97] {
+            let half = rate.frame_duration().0 / 2;
+            for frame in [0, 1, 25, 107_892] {
+                let at = rate.tick_of(frame);
+                assert_eq!(rate.snap_nearest(at + Tick(half)), at, "the SDK's rule");
+                for near in [0, 1, half - 1, half, half + 1] {
+                    assert_eq!(on_frame(rate, at + Tick(near)), at, "{near} ticks after frame {frame}");
+                }
+                assert_eq!(on_frame(rate, at + Tick(half + 2)), rate.tick_of(frame + 1));
+            }
+        }
     }
 
     #[test]

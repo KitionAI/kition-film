@@ -1,9 +1,11 @@
 //! The agent's commands: each a small function over the editor's commands (or the project, where
 //! no command takes the value whole), its description and its parameters.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use kition_film_engine::commands::with_links;
 use kition_film_engine::project::{
-    ClipId, EffectInstance, EffectKind, ItemId, Label, MarkerKind, Project, Track, TrackId, TrackItem, TrackKind, graphic,
+    CaptionTrack, ClipId, EffectInstance, EffectKind, ItemId, Label, MarkerKind, Sequence, Track, TrackId, TrackItem, TrackKind, graphic,
 };
 use kition_film_engine::time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use kition_film_engine::{EngineError, Session};
@@ -86,12 +88,33 @@ fn length_from(rate: FrameRate, start: Tick, duration: Tick) -> Tick {
     on_frame(rate, start + duration) - on_frame(rate, start)
 }
 
-/// A length member of what is written to start at `start` ([`length_from`]): at least one frame.
+/// A length member of what is written to start at `start` ([`length_from`]). One that covers no frame,
+/// its start and its end on the same one, is refused: a frame of it would be over what starts there next.
 fn frame_length(command: &str, params: &Value, member: &str, rate: FrameRate, start: Tick) -> Result<Option<Tick>, EngineError> {
-    match params.get(member).filter(|v| !v.is_null()) {
-        None => Ok(None),
-        Some(v) => Ok(Some(length_from(rate, start, duration_of(v, member).map_err(|why| bad(command, why))?).max(rate.frame_duration()))),
+    let Some(v) = params.get(member).filter(|v| !v.is_null()) else { return Ok(None) };
+    let written = duration_of(v, member).map_err(|why| bad(command, why))?;
+    let length = length_from(rate, start, written);
+    if length <= Tick::ZERO {
+        return Err(bad(
+            command,
+            format!(
+                "`{member}` {} from {} covers no frame: it starts and ends on the frame at {} ({} a frame here). Give it at least a frame, \
+                 or leave it out",
+                time_text(written),
+                time_text(start),
+                time_text(on_frame(rate, start)),
+                time_text(rate.frame_duration())
+            ),
+        ));
     }
+    Ok(Some(length))
+}
+
+/// The length member of a transition, which is written about a cut on a frame: its length alone is
+/// rounded, to at least one frame.
+fn cut_length(command: &str, params: &Value, member: &str, rate: FrameRate) -> Result<Option<Tick>, EngineError> {
+    let written = params.get(member).filter(|v| !v.is_null()).map(|v| duration_of(v, member).map_err(|why| bad(command, why))).transpose()?;
+    Ok(written.map(|length| on_frame(rate, length).max(rate.frame_duration())))
 }
 
 fn rate_of_sequence(s: &Session, sequence: ItemId) -> FrameRate {
@@ -346,7 +369,7 @@ fn place(s: &mut Session, p: &Value) -> Res {
         engine["audioTrack"] = json!("auto");
     }
     focus(s, seq);
-    let before = insert.then(|| s.project.clone());
+    let before = insert.then(|| s.project.sequence(seq).cloned()).flatten();
     let answer = super::premises::inner(s, C, engine)?;
     let ids = numbers(&answer["clips"]);
     let placed = ids.first().and_then(|n| clip_in(s, seq, ClipId(*n)));
@@ -355,41 +378,95 @@ fn place(s: &mut Session, p: &Value) -> Res {
         out["start"] = tick_json(placed.start);
         out["duration"] = tick_json(placed.duration);
     }
-    if let Some(before) = before {
-        out["cut"] = cut_by_insert(s, &before, seq, &ids);
+    if let (Some(before), Some(after)) = (&before, s.project.sequence(seq)) {
+        told_of_insert(&mut out, before, after, &ids, &[tid]);
     }
     Ok(out)
 }
 
-/// What an insert cut in two on the tracks of `seq` that took none of the clips `placed` (their
-/// numbers): `[{id, rest, start, duration}]`, the clip or caption `id` that now ends at `start`, the
-/// one that goes on with the `rest` of it, and the `duration` of nothing the insert left between them.
-fn cut_by_insert(s: &Session, before: &Project, seq: ItemId, placed: &[u64]) -> Value {
-    let (Some(old), Some(new)) = (before.sequence(seq), s.project.sequence(seq)) else { return json!([]) };
-    let mut cut = Vec::new();
-    // A track's clips in time order, each its number, start and end, before and after.
-    let mut compare = |kind: &str, old: &[(u64, Tick, Tick)], new: &[(u64, Tick, Tick)]| {
-        for pair in new.windows(2) {
-            let [(left, _, end), (right, start, _)] = *pair else { continue };
-            let was = |id: u64| old.iter().find(|clip| clip.0 == id);
-            if was(right).is_none() && was(left).is_some_and(|left| left.2 > end) {
-                cut.push(json!({ "id": typed(kind, left), "rest": typed(kind, right), "start": tick_json(end), "duration": tick_json(start - end) }));
-            }
-        }
+/// What an insert opened: room of a length at a time, on its tracks.
+type Room = (Tick, Tick);
+
+/// Adds to the answer `out` of an insert into the sequence `before`, which is now `after`, what it did
+/// beside placing `placed` (their numbers): `cut` ([`cut_by_insert`]) of the tracks other than the ones
+/// `asked` for, and `unsynced` ([`told_unsynced`]).
+fn told_of_insert(out: &mut Value, before: &Sequence, after: &Sequence, placed: &[u64], asked: &[TrackId]) {
+    let spans: Vec<TimeRange> = after.all_tracks().flat_map(|t| &t.items).filter(|it| placed.contains(&it.id.0)).map(TrackItem::range).collect();
+    let room = spans.iter().map(|span| span.start).min().zip(spans.iter().map(|span| span.end()).max()).map(|(at, end)| (at, end - at));
+    out["cut"] = room.map_or_else(|| json!([]), |room| cut_by_insert(before, after, room, asked));
+    told_unsynced(out, before, after, room);
+}
+
+/// The clips and captions the `room` an insert opened cut in two, on the tracks other than the ones
+/// `asked` for: `[{id, rest, start, duration}]`, the clip `id` that now ends at `start`, the one that
+/// goes on with the `rest` of it, and the `duration` the insert opened between them.
+fn cut_by_insert(before: &Sequence, after: &Sequence, (at, length): Room, asked: &[TrackId]) -> Value {
+    // Each its number, start and end, before and after.
+    let cut_on = |kind: &str, old: &[(u64, Tick, Tick)], new: &[(u64, Tick, Tick)]| {
+        let across = old.iter().find(|clip| clip.1 < at && at < clip.2)?;
+        let rest = new.iter().find(|clip| clip.1 == at + length && !old.iter().any(|old| old.0 == clip.0))?;
+        let ends = new.iter().any(|clip| clip.0 == across.0 && clip.2 == at);
+        ends.then(|| json!({ "id": typed(kind, across.0), "rest": typed(kind, rest.0), "start": tick_json(at), "duration": tick_json(length) }))
     };
     let clips = |track: &Track| track.items.iter().map(|it| (it.id.0, it.start, it.end())).collect::<Vec<_>>();
-    for track in new.all_tracks().filter(|track| !track.items.iter().any(|it| placed.contains(&it.id.0))) {
-        if let Some(old) = old.track(track.id) {
-            compare("clip", &clips(old), &clips(track));
+    let captions = |track: &CaptionTrack| track.captions.iter().map(|c| (c.id.0, c.start, c.end())).collect::<Vec<_>>();
+    let tracks = after.all_tracks().filter(|track| !asked.contains(&track.id));
+    let of_clips = tracks.filter_map(|track| cut_on("clip", &clips(before.track(track.id)?), &clips(track)));
+    let of_captions = after.caption_tracks.iter().filter_map(|track| {
+        let old = before.caption_tracks.iter().find(|old| old.id == track.id)?;
+        cut_on("caption", &captions(old), &captions(track))
+    });
+    json!(of_clips.chain(of_captions).collect::<Vec<_>>())
+}
+
+/// Adds to the answer `out` of a move or an insert (which opened `room`) in the sequence `before`, which
+/// is now `after`, `unsynced`: the linked clips that played together and no longer do, because one of
+/// them moved and the other, on a track that is locked or not synced, did not. Two clips of one item that
+/// show the same moment of it at the same time play together, wherever they were. Without any, no member.
+fn told_unsynced(out: &mut Value, before: &Sequence, after: &Sequence, room: Option<Room>) {
+    let mut linked: BTreeMap<u64, Vec<&TrackItem>> = BTreeMap::new();
+    for clip in before.all_tracks().flat_map(|track| &track.items) {
+        if let Some(link) = clip.link {
+            linked.entry(link).or_default().push(clip);
         }
     }
-    for track in &new.caption_tracks {
-        if let Some(old) = old.caption_tracks.iter().find(|old| old.id == track.id) {
-            let captions = |list: &[kition_film_engine::project::Caption]| list.iter().map(|c| (c.id.0, c.start, c.end())).collect::<Vec<_>>();
-            compare("caption", &captions(&old.captions), &captions(&track.captions));
+    // The clip that shows what `clip` showed at `time`, and how far that moved.
+    let now = |clip: &TrackItem, time: Tick| {
+        let (track, same) = after.find_item(clip.id)?;
+        if time - clip.start < same.duration {
+            return Some((same.id, same.start - clip.start));
+        }
+        let rests = after.track(track)?.items.iter().filter(|rest| rest.item == clip.item && before.find_item(rest.id).is_none());
+        let moved = |rest: &TrackItem| [Tick::ZERO, room.map_or(Tick::ZERO, |room| room.1)].into_iter().find(|by| rest.range().contains(time + *by));
+        rests.filter_map(|rest| Some((rest.id, moved(rest)?))).next()
+    };
+    // How far apart `one` and `other` are in the media they both play, at `time`, once `by` has moved them
+    // apart: of two that play it alike.
+    let offset = |one: &TrackItem, other: &TrackItem, time: Tick, by: Tick| {
+        let shown = |clip: &TrackItem| clip.source_in.0 as f64 + (time - clip.start).0 as f64 * clip.speed.abs();
+        let alike = one.item == other.item && one.speed == other.speed && !one.reverse && !other.reverse;
+        alike.then(|| (shown(one) - shown(other) - by.0 as f64 * one.speed.abs()).abs())
+    };
+    let frame = before.settings.frame_rate.frame_duration().0 as f64;
+    let mut apart = BTreeSet::new();
+    for clips in linked.values() {
+        for (index, one) in clips.iter().enumerate() {
+            for other in &clips[index + 1..] {
+                let (first, last) = (one.start.max(other.start), one.end().min(other.end()) - Tick(1));
+                for time in [first, last].into_iter().filter(|_| first <= last) {
+                    if let (Some(a), Some(b)) = (now(one, time), now(other, time))
+                        && a.1 != b.1
+                        && offset(one, other, time, a.1 - b.1).is_none_or(|offset| offset >= frame)
+                    {
+                        apart.extend([a.0.0, b.0.0]);
+                    }
+                }
+            }
         }
     }
-    json!(cut)
+    if !apart.is_empty() {
+        out["unsynced"] = json!(typed_clips(&apart.into_iter().collect::<Vec<_>>()));
+    }
 }
 
 fn move_clips(s: &mut Session, p: &Value) -> Res {
@@ -425,14 +502,44 @@ fn move_clips(s: &mut Session, p: &Value) -> Res {
     let seq = seq.ok_or(EngineError::NoSequence)?;
     focus(s, seq);
     let insert = bool_of(C, p, "insert")?.unwrap_or(false);
-    let before = insert.then(|| s.project.clone());
+    let before = s.project.sequence(seq).cloned().ok_or(EngineError::NoSequence)?;
+    if insert {
+        // The engine leaves a linked clip that stays where it is (a move to another track alone) out of
+        // the move, and the room the insert opens then pushes it away from the one it is linked to.
+        let stay = linked_moves(&before, &engine_moves);
+        engine_moves.extend(stay);
+    }
+    let asked: Vec<TrackId> = engine_moves[..ids.len()].iter().filter_map(|m| m["track"].as_u64().map(TrackId)).collect();
     let answer = super::premises::inner(s, C, json!({ "moves": engine_moves, "insert": insert, "linked": true }))?;
     let starts: Vec<Value> = ids.iter().map(|id| clip_in(s, seq, *id).map_or(Value::Null, |it| tick_json(it.start))).collect();
     let mut out = json!({ "starts": starts });
-    if let Some(before) = before {
-        out["cut"] = cut_by_insert(s, &before, seq, &numbers(&answer["moved"]));
+    if let Some(after) = s.project.sequence(seq) {
+        if insert {
+            told_of_insert(&mut out, &before, after, &numbers(&answer["moved"]), &asked);
+        } else {
+            told_unsynced(&mut out, &before, after, None);
+        }
     }
     Ok(out)
+}
+
+/// The moves of the clips linked to the ones `moves` names and not named themselves, on unlocked tracks:
+/// each on its own track, by as much as the clip it is linked to.
+fn linked_moves(q: &Sequence, moves: &[Value]) -> Vec<Value> {
+    let named: Vec<u64> = moves.iter().filter_map(|m| m["clip"].as_u64()).collect();
+    let mut out: Vec<Value> = Vec::new();
+    for m in moves {
+        let (Some(clip), Some(start)) = (m["clip"].as_u64(), m["time"].as_i64()) else { continue };
+        let Some((_, clip)) = q.find_item(ClipId(clip)) else { continue };
+        for track in q.all_tracks().filter(|track| !track.locked) {
+            for other in track.items.iter().filter(|other| other.link.is_some() && other.link == clip.link) {
+                if !named.contains(&other.id.0) && !out.iter().any(|m| m["clip"] == other.id.0) {
+                    out.push(json!({ "clip": other.id.0, "track": track.id.0, "time": other.start.0 + start - clip.start.0 }));
+                }
+            }
+        }
+    }
+    out
 }
 
 fn trim(s: &mut Session, p: &Value) -> Res {
@@ -444,13 +551,16 @@ fn trim(s: &mut Session, p: &Value) -> Res {
     if delta == Tick::ZERO {
         return Err(bad(
             C,
-            format!("`delta` {} is less than half a frame here ({} a frame): nothing to trim", time_text(written), time_text(rate.frame_duration())),
+            format!("`delta` {} rounds to no frame here ({} a frame): nothing to trim", time_text(written), time_text(rate.frame_duration())),
         ));
     }
     let mode = str_of(C, p, "mode")?.unwrap_or("regular");
     let edge = str_of(C, p, "edge")?;
     let need_edge = || edge.filter(|e| matches!(*e, "in" | "out")).ok_or_else(|| bad(C, format!("`edge` is \"in\" or \"out\" for mode {mode}")));
     focus(s, seq);
+    // The engine trims a clip on a locked track, and one linked to it there, as it does for a person.
+    let changed = if mode == "roll" { vec![id] } else { with_links(s, &[id]) };
+    unlocked(s, C, seq, &changed)?;
     match mode {
         "regular" | "ripple" => {
             super::premises::inner(s, C, json!({ "clip": id.0, "edge": need_edge()?, "mode": mode, "delta": delta.0 }))?;
@@ -481,6 +591,31 @@ fn trim(s: &mut Session, p: &Value) -> Res {
     }
     let it = clip_in(s, seq, id).ok_or_else(|| bad(C, "the clip is gone"))?;
     Ok(json!({ "start": tick_json(it.start), "duration": tick_json(it.duration), "sourceIn": tick_json(it.source_in), "speed": it.speed }))
+}
+
+/// Refuses a change of `clips` of `seq` when one of them is on a locked track: locked, a track keeps its
+/// clips as they are, those linked to a clip elsewhere too.
+fn unlocked(s: &Session, command: &str, seq: ItemId, clips: &[ClipId]) -> Result<(), EngineError> {
+    let Some(q) = s.project.sequence(seq) else { return Ok(()) };
+    let mut locked = None;
+    for id in clips {
+        let Some(track) = q.find_item(*id).and_then(|(track, _)| q.track(track)) else { continue };
+        super::premises::hold_lock(track.id);
+        if track.locked && locked.is_none() {
+            locked = Some((id, track));
+        }
+    }
+    let Some((id, track)) = locked else { return Ok(()) };
+    let own = typed("clip", id.0);
+    let which = if clips.first() == Some(id) { own.to_string() } else { format!("{own}, which is linked to what this changes,") };
+    let (label, track) = (kition_film_edit::track_label(q, track.id), typed("track", track.id.0));
+    Err(bad(
+        command,
+        format!(
+            "nothing was changed: {which} is on {label} ({track}), which is locked. If it may change, unlock the track first: \
+             timeline.setTrack {{ids: [{track}], locked: false}}"
+        ),
+    ))
 }
 
 fn razor(s: &mut Session, p: &Value) -> Res {
@@ -529,10 +664,13 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
             None => by_sequence.push((seq, vec![id])),
         }
     }
-    if let Some(new_item) = new_item {
+    if new_item.is_some() || speed.is_some() || reverse.is_some() {
         for (seq, clips) in &by_sequence {
             focus(s, *seq);
-            with_linked(s, |s| take_item(s, *seq, clips, new_item)).map_err(|why| bad(C, why))?;
+            unlocked(s, C, *seq, &with_links(s, clips))?;
+            if let Some(new_item) = new_item {
+                take_item(s, *seq, clips, new_item).map_err(|why| bad(C, why))?;
+            }
         }
     }
     let (mut short, mut clamped) = (Vec::new(), Vec::new());
@@ -550,7 +688,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
         // label, which an item brings its own of.
         if let Some(new_item) = new_item {
             focus(s, seq);
-            let answer = with_linked(s, |s| put_item(s, seq, &clips, new_item))?;
+            let answer = put_item(s, seq, &clips, new_item)?;
             short.extend(
                 answer["short"]
                     .as_array()
@@ -604,15 +742,6 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
     Ok(out)
 }
 
-/// Runs `run` with linked clips following, whatever the editor's Linked Selection is: a picture
-/// whose sound stayed with the old item would be neither version.
-fn with_linked<T>(s: &mut Session, run: impl FnOnce(&mut Session) -> T) -> T {
-    let kept = std::mem::replace(&mut s.state.linked_selection, true);
-    let out = run(s);
-    s.state.linked_selection = kept;
-    out
-}
-
 /// Whether `clips` and the ones linked to them, which follow, can all play `item`; else what keeps
 /// one from it.
 fn take_item(s: &Session, seq: ItemId, clips: &[ClipId], item: ItemId) -> Result<(), String> {
@@ -653,18 +782,24 @@ fn can_play(s: &Session, kind: TrackKind, clip: &TrackItem, item: ItemId) -> Res
 }
 
 /// Puts `item` in `clips` and the ones linked to them. The channels a clip plays stay its own while the
-/// item has them, and when its source In moves, into the subclip `item`, its keys move with it.
+/// item has them: also the first two of several, which a clip without a choice of its own plays, when the
+/// item has a choice for the clips placed from it. When its source In moves, into the subclip `item`, its
+/// keys move with it.
 fn put_item(s: &mut Session, seq: ItemId, clips: &[ClipId], item: ItemId) -> Res {
     let before: Vec<TrackItem> = with_links(s, clips).into_iter().filter_map(|id| clip_in(s, seq, id).cloned()).collect();
+    // Whether a clip played channels of its own choice, or the first two of its media's.
+    let channels = |s: &Session, item: ItemId, stream: usize| {
+        s.project.resolve_media(item).and_then(|(_, media, _)| Some(media.info.audio_streams.get(stream)?.channels)).unwrap_or(0)
+    };
+    let chosen: Vec<bool> = before.iter().map(|old| !old.source_channels.is_empty() || channels(s, old.item, old.audio_stream) > 1).collect();
     let ids: Vec<u64> = clips.iter().map(|id| id.0).collect();
     let answer = super::premises::inner(s, "clip.replaceFromBin", json!({ "clips": ids, "item": item.0, "keepSourceIn": true }))?;
-    let streams = s.project.resolve_media(item).map(|(_, media, _)| media.info.audio_streams.as_slice()).unwrap_or_default();
     let mut kept = Vec::new();
-    for old in &before {
+    for (old, chosen) in before.iter().zip(chosen) {
         let Some(new) = clip_in(s, seq, old.id) else { continue };
         let mut clip = new.clone();
-        let there = streams.get(old.audio_stream).map_or(0, |stream| stream.channels);
-        if !old.source_channels.is_empty() && old.source_channels.iter().all(|channel| u32::from(*channel) < there) {
+        let there = channels(s, item, old.audio_stream);
+        if chosen && old.source_channels.iter().all(|channel| u32::from(*channel) < there) {
             clip.source_channels.clone_from(&old.source_channels);
         } else if old.audio_stream > 0 {
             // The item's own choice of channels is of its first stream.
@@ -704,13 +839,34 @@ fn delete(s: &mut Session, p: &Value) -> Res {
     const C: &str = "edit.delete";
     let ids = need(C, p, "ids")?.as_array().filter(|a| !a.is_empty()).ok_or_else(|| bad(C, "`ids` is a list of ids"))?.clone();
     let ripple = bool_of(C, p, "ripple")?.unwrap_or(false);
+    // What stands on a clip or a track goes before it, and the clips after the tracks and all at once: a
+    // clip that goes too is in the way of no gap that closes.
+    const KINDS: [&str; 6] = ["transition", "caption", "marker", "track", "clip", "item"];
+    let mut named = Vec::with_capacity(ids.len());
     for v in &ids {
         let (kind, _) = number_of(C, v, "ids", &["clip", "track", "transition", "marker", "caption", "item"])?;
+        named.push((KINDS.iter().position(|of| *of == kind), kind, v));
+    }
+    named.sort_by_key(|(rank, ..)| *rank);
+    let mut clips: Vec<(ItemId, Vec<u64>)> = Vec::new();
+    for (_, _, v) in named.iter().filter(|(_, kind, _)| kind == "clip") {
+        let Ok((seq, _, id, _)) = clip(s, C, v, "ids") else { continue };
+        match clips.iter_mut().find(|(of, _)| *of == seq) {
+            Some((_, list)) if list.contains(&id.0) => {}
+            Some((_, list)) => list.push(id.0),
+            None => clips.push((seq, vec![id.0])),
+        }
+    }
+    for (_, kind, v) in named {
         match kind.as_str() {
             "clip" => {
-                let Ok((seq, _, id, _)) = clip(s, C, v, "ids") else { continue };
-                focus(s, seq);
-                super::premises::inner(s, if ripple { "edit.rippleDelete" } else { "edit.delete" }, json!({ "clips": [id.0] }))?;
+                for (seq, mut list) in std::mem::take(&mut clips) {
+                    list.retain(|id| clip_in(s, seq, ClipId(*id)).is_some());
+                    if !list.is_empty() {
+                        focus(s, seq);
+                        super::premises::inner(s, if ripple { "edit.rippleDelete" } else { "edit.delete" }, json!({ "clips": list }))?;
+                    }
+                }
             }
             "track" => {
                 let (seq, id, of) = track(s, C, v, "ids")?;
@@ -803,8 +959,7 @@ fn transition_add(s: &mut Session, p: &Value) -> Res {
     let video = kind == TrackKind::Video;
     let params = transition_params(C, p, kind_word, video)?;
     let rate = rate_of_sequence(s, seq);
-    // A transition is written about a cut, which is on a frame: its length alone is rounded.
-    let duration = frame_length(C, p, "duration", rate, Tick::ZERO)?.unwrap_or_else(|| on_frame(rate, Tick(TICKS_PER_SECOND)));
+    let duration = cut_length(C, p, "duration", rate)?.unwrap_or_else(|| on_frame(rate, Tick(TICKS_PER_SECOND)));
     let align = str_of(C, p, "align")?.unwrap_or("center");
     if !ALIGNS.contains(&align) {
         return Err(bad(C, format!("`align` is center, start or end, not {align:?}")));
@@ -835,7 +990,7 @@ fn transition_set(s: &mut Session, p: &Value) -> Res {
     if !params.is_empty() {
         engine["params"] = Value::Object(params);
     }
-    if let Some(d) = frame_length(C, p, "duration", rate, Tick::ZERO)? {
+    if let Some(d) = cut_length(C, p, "duration", rate)? {
         engine["duration"] = json!(d.0);
     }
     if let Some(align) = str_of(C, p, "align")? {
@@ -1141,7 +1296,16 @@ fn caption_add(s: &mut Session, p: &Value) -> Res {
     let words = str_of(C, p, "text")?.ok_or_else(|| bad(C, "`text` is missing"))?;
     focus(s, seq);
     let answer = super::premises::inner(s, C, json!({ "track": tid.0, "text": words, "time": start.0, "duration": duration.0 }))?;
-    Ok(json!({ "id": typed("caption", answer["caption"].as_u64().unwrap_or_default()), "start": tick_json(start), "duration": tick_json(duration) }))
+    // A caption ends at the latest where the next one starts.
+    let id = answer["caption"].as_u64().map(ClipId).ok_or_else(|| bad(C, "the caption is gone"))?;
+    let (start, duration) = caption_times(s, C, seq, id)?;
+    Ok(json!({ "id": typed("caption", id.0), "start": tick_json(start), "duration": tick_json(duration) }))
+}
+
+/// Where the caption `id` of `seq` starts, and how long it is.
+fn caption_times(s: &Session, command: &str, seq: ItemId, id: ClipId) -> Result<(Tick, Tick), EngineError> {
+    let found = s.project.sequence(seq).and_then(|q| q.find_caption(id));
+    found.map(|(_, caption)| (caption.start, caption.duration)).ok_or_else(|| bad(command, "the caption is gone"))
 }
 
 fn caption_set(s: &mut Session, p: &Value) -> Res {
@@ -1162,16 +1326,14 @@ fn caption_set(s: &mut Session, p: &Value) -> Res {
         super::premises::inner(s, "caption.setText", engine)?;
     }
     let written = written_time(C, p, "start")?;
-    let current =
-        s.project.sequence(seq).and_then(|q| q.find_caption(id)).map(|(_, c)| (c.start, c.duration)).ok_or_else(|| bad(C, "no such caption"))?;
+    let current = caption_times(s, C, seq, id)?;
     let duration = frame_length(C, p, "duration", rate, written.unwrap_or(current.0))?;
     if written.is_some() || duration.is_some() {
         let start = written.map_or(current.0, |start| on_frame(rate, start));
         let end = start + duration.unwrap_or(current.1);
         super::premises::inner(s, "caption.setTimes", json!({ "caption": id.0, "start": start.0, "end": end.0 }))?;
     }
-    let (start, duration) =
-        s.project.sequence(seq).and_then(|q| q.find_caption(id)).map(|(_, c)| (c.start, c.duration)).ok_or_else(|| bad(C, "the caption is gone"))?;
+    let (start, duration) = caption_times(s, C, seq, id)?;
     Ok(json!({ "start": tick_json(start), "duration": tick_json(duration) }))
 }
 
@@ -1455,6 +1617,7 @@ fn place_many(s: &mut Session, p: &Value) -> Res {
     let rate = rate_of_sequence(s, seq);
     let list = need(C, p, "items")?.as_array().filter(|a| !a.is_empty()).ok_or_else(|| bad(C, "`items` is a list of {item, start, …}"))?.clone();
     let mut engine_items = Vec::new();
+    let mut lengths = Vec::new();
     for (index, entry) in list.iter().enumerate() {
         let members = entry.as_object().ok_or_else(|| bad(C, format!("items[{index}] is an object")))?;
         if let Some(other) =
@@ -1483,16 +1646,31 @@ fn place_many(s: &mut Session, p: &Value) -> Res {
         // With `alignPeak`, `start` is where the sound is loudest: where it begins, and so ends, is
         // not written.
         let begins = if align == Some(true) { Tick::ZERO } else { start };
-        if let Some(d) = frame_length(C, entry, "duration", rate, begins)? {
+        let length = frame_length(C, entry, "duration", rate, begins)?;
+        if let Some(d) = length {
             out["duration"] = json!(d.0);
         }
+        lengths.push(length);
         engine_items.push(out);
     }
     let before = clip_ids(s, seq);
     focus(s, seq);
-    super::premises::inner(s, C, json!({ "items": engine_items }))?;
-    let made = gain_to_level(s, seq, &before, "Place Sounds")?;
-    Ok(json!({ "ids": typed_clips(&made) }))
+    let answer = super::premises::inner(s, C, json!({ "items": engine_items }))?;
+    gain_to_level(s, seq, &before, "Place Sounds")?;
+    // Each sound where it is and as long as it is, in the order of `items`: one that ran out before the
+    // end written for it is `short` of that by what it leaves silent.
+    let (mut ids, mut placed, mut short) = (Vec::new(), Vec::new(), Vec::new());
+    for (sound, length) in answer["placed"].as_array().into_iter().flatten().zip(lengths) {
+        for id in numbers(&sound["clips"]) {
+            let Some(clip) = clip_in(s, seq, ClipId(id)) else { continue };
+            ids.push(id);
+            placed.push(json!({ "id": typed("clip", id), "start": tick_json(clip.start), "duration": tick_json(clip.duration) }));
+            if let Some(missing) = length.map(|length| length - clip.duration).filter(|missing| *missing > Tick::ZERO) {
+                short.push(json!({ "id": typed("clip", id), "duration": tick_json(missing) }));
+            }
+        }
+    }
+    Ok(json!({ "ids": typed_clips(&ids), "placed": placed, "short": short }))
 }
 
 // ---------- the set ----------
@@ -1575,7 +1753,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "timeline.place",
-        description: "Places an item on a track at `start` and answers the new clips' ids (picture first) with the start and duration they took. On a video track, an item with sound puts its sound on the first audio track with room for it (a new one when none has); on an audio track it places the sound alone. The start lands on the nearest frame of the sequence and so does the end, `start` + `duration`: clips that touch in seconds touch in frames. Without `duration` the clip runs to the item's end (a still or a matte: 5 s). Without `insert` it overwrites what is there. `insert` opens its length at `start` on every track, not on this one alone: what is later moves along, and a clip that runs across `start`, the music too, is cut in two with nothing between; the answer's `cut` lists those of other tracks ({id, rest, start, duration}: the clip, the one that goes on with the rest, and the silence or black between them). To keep a track whole, place without `insert`, or lock it first (timeline.setTrack {ids, locked: true}).",
+        description: "Places an item on a track at `start` and answers the new clips' ids (picture first) with the start and duration they took. On a video track, an item with sound puts its sound on the first audio track with room for it (a new one when none has); on an audio track it places the sound alone. The start lands on the nearest frame of the sequence (halfway between two, on the earlier) and so does the end, `start` + `duration`: clips that touch in seconds touch in frames, and a `duration` that covers no frame is refused. Without `duration` the clip runs to the item's end (a still or a matte: 5 s). Without `insert` it overwrites what is there. `insert` opens its length at `start` on this track and on every other one that is not locked and has its sync lock on (each has, unless a person took it off): what is later there moves along, and a clip that runs across `start`, the music too, is cut in two. The answer's `cut` lists those of the tracks other than this one ({id, rest, start, duration}: the clip, the one that goes on with the rest of it, and the time opened between them), and `unsynced`, when there are any, the linked clips that no longer play together, as only one of them moved. To keep a track whole, place without `insert`, or lock it first (timeline.setTrack {ids, locked: true}).",
         schema: || {
             json!({
                 "item": id_of("item", true, "The item placed."),
@@ -1583,25 +1761,25 @@ pub(crate) const SPECS: &[Spec] = &[
                 "start": time_member(true, "Where the clip starts on the sequence."),
                 "sourceIn": time_member(false, "The item's own time the clip starts showing (0 by default)."),
                 "duration": time_member(false, "The clip's length."),
-                "insert": flag("Open room at `start` on every track that is not locked, instead of overwriting."),
+                "insert": flag("Open room at `start`, on this track and every other one that is unlocked and synced, instead of overwriting."),
             })
         },
         run: place,
     },
     Spec {
         id: "timeline.move",
-        description: "Moves clips to new starts, and to another track of their kind with `track`; their linked sound or picture moves with them. Each `start` lands on the nearest frame; the answer gives the starts taken, in the order of `moves`. All the clips are of one sequence. Without `insert` the move overwrites what is there. `insert` opens room at the first new start on every track, as timeline.place does: a clip of another track that runs across it, the music too, is cut in two with nothing between, and the answer's `cut` lists them ({id, rest, start, duration}); move without `insert`, or lock that track first (timeline.setTrack {ids, locked: true}), to keep it whole.",
+        description: "Moves clips to new starts, and to another track of their kind with `track`; their linked sound or picture moves with them by as much, on its own track. Each `start` lands on the nearest frame; the answer gives the starts taken, in the order of `moves`, and in `unsynced`, when there are any, the linked clips that no longer play together, as the track of one is locked and it stayed. All the clips are of one sequence. Without `insert` the move overwrites what is there. `insert` opens room at the first new start as timeline.place does, on the tracks moved to and on every other one that is not locked and has its sync lock on: a clip that runs across it there, the music too, is cut in two, and the answer's `cut` lists those of the tracks other than the ones moved to ({id, rest, start, duration}); move without `insert`, or lock that track first (timeline.setTrack {ids, locked: true}), to keep it whole.",
         schema: || {
             json!({
                 "moves": json!({ "type": "array", "required": true, "description": "[{id, track?, start}]: a clip, the track it moves to (its own by default) and its new start.", "items": { "type": "object", "additionalProperties": false, "properties": { "id": { "type": "string", "required": true }, "track": { "type": "string" }, "start": time_member(true, "Its new start on the sequence.") } } }),
-                "insert": flag("Open room there on every track that is not locked, instead of overwriting."),
+                "insert": flag("Open room there, on the tracks moved to and every other one that is unlocked and synced, instead of overwriting."),
             })
         },
         run: move_clips,
     },
     Spec {
         id: "timeline.trim",
-        description: "Trims a clip by `delta` seconds (a whole number of frames; it is rounded to the nearest), one `mode`: regular moves its `edge` (\"in\" its start, \"out\" its end) and leaves a gap or covers; ripple moves the edge and the clips after it with it; roll moves the cut at its `edge` with the clip against it, on this track alone; slip changes what it shows, not where it is; slide moves it between its neighbours; rate changes its speed so the `edge` moves. Linked sound or picture is trimmed along in every mode but roll: after a roll, roll the cut between the linked clips by the same `delta`, or move the cut with two regular trims instead, first of the clip that gives way. regular, ripple, roll and rate need `edge`; slip and slide take none. Answers the clip's start, duration, sourceIn and speed after.",
+        description: "Trims a clip by `delta` seconds (a whole number of frames; it is rounded to the nearest), one `mode`: regular moves its `edge` (\"in\" its start, \"out\" its end) and leaves a gap or covers; ripple moves the edge and the clips after it with it; roll moves the cut at its `edge` with the clip against it, on this track alone; slip changes what it shows, not where it is; slide moves it between its neighbours; rate changes its speed so the `edge` moves. Linked sound or picture is trimmed along by the same `delta`, at its own edge, in every mode but roll, whatever Linked Selection a person has set; it is refused when one of them is on a locked track. After a roll, which leaves the linked clips' cut where it was (a J or an L cut), roll that cut by the same `delta` too, or move the cut with two regular trims instead, first of the clip that gives way. regular, ripple, roll and rate need `edge`; slip and slide take none. Answers the clip's start, duration, sourceIn and speed after.",
         schema: || {
             json!({
                 "id": id_of("clip", true, "The clip."),
@@ -1625,7 +1803,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "clip.set",
-        description: "Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. `item` has them play another item from the same source In, as after a new version of a song: their places, lengths, effects and levels stay, clips linked to them follow (nothing changes when one of them cannot play it), the item's name and label come with it, and the answer's `short` lists the clips ({id, duration}) whose last `duration` the item does not reach (`sourceInClamped`: the clips whose source In lay outside the subclip `item` and went to its nearest frame). What it leaves out stays.",
+        description: "Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. `item` has them play another item from the same source In, as after a new version of a song: their places, lengths, effects and levels stay, and the channels they play where the item has them, the item's name and label come with it, and the answer's `short` lists the clips ({id, duration}) whose last `duration` the item does not reach (`sourceInClamped`: the clips whose source In lay outside the subclip `item` and went to its nearest frame). `item`, speed and reverse change the clips linked to these too, whatever Linked Selection a person has set, and nothing changes when one of them is on a locked track or cannot play the item; name, enabled and label change the clips named alone. What it leaves out stays.",
         schema: || {
             json!({
                 "ids": ids_of(&["clip"], "The clips."),
@@ -1641,7 +1819,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "edit.delete",
-        description: "Deletes the objects named: clips (with `ripple`, the clips after them close the gap), tracks, transitions, markers, captions (`ripple` closes their gap too) and items.",
+        description: "Deletes the objects named: clips and what is linked to them (with `ripple`, the clips after them close the gaps, of all of them at once), tracks, transitions, markers, captions (`ripple` closes their gap too) and items.",
         schema: || {
             json!({
                 "ids": ids_of(&["clip", "track", "transition", "marker", "caption", "item"], "What is deleted."),
@@ -1766,7 +1944,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "caption.add",
-        description: "Adds a caption to a caption track from `start` for `duration` (its start and its end on the nearest frames) and answers its id.",
+        description: "Adds a caption to a caption track from `start` for `duration` (its start and its end on the nearest frames) and answers its id with the start and duration it has: it ends at the latest where the next caption of the track starts.",
         schema: || {
             json!({
                 "track": id_of("track", true, "A caption track."),
@@ -1890,7 +2068,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "timeline.placeMany",
-        description: "Recipe: places sounds, each on the first audio track with room for it, never over another sound: [{item, start, level? dB, fadeIn?, fadeOut?, duration?, alignPeak?}]; `alignPeak` lands the sound's loudest moment on `start`. Answers the clips made; each one's loudness is its volume effect's `level`.",
+        description: "Recipe: places sounds, each on the first audio track with room for it, never over another sound: [{item, start, level? dB, fadeIn?, fadeOut?, duration?, alignPeak?}]; `alignPeak` lands the sound's loudest moment on `start`. Answers the clips made (`ids`), where each is and how long (`placed`: [{id, start, duration}], in the order of `items`) and those shorter than the `duration` written (`short`: [{id, duration}], by how much); each one's loudness is its volume effect's `level`.",
         schema: || {
             json!({
                 "sequence": id_of("sequence", true, "The sequence."),
@@ -1924,20 +2102,31 @@ pub(crate) fn output(id: &str) -> Option<Value> {
     };
     // The clips an insert cut in two ([`cut_by_insert`]).
     let cut = || json!({ "type": "array", "items": span([("id", id_member()), ("rest", id_member())].into_iter().map(|(key, value)| (key.to_owned(), value)).collect()) });
+    // The clips whose media ends before they do, and by how much.
+    let short = || json!({ "type": "array", "items": { "type": "object", "additionalProperties": true, "properties": { "id": id_member(), "duration": tick() } } });
     let with = |pairs: &[(&str, Value)]| pairs.iter().map(|(key, value)| ((*key).to_owned(), value.clone())).collect::<Map<String, Value>>();
     Some(match id {
-        "timeline.place" => span(with(&[("ids", ids()), ("cut", cut())])),
+        "timeline.place" => span(with(&[("ids", ids()), ("cut", cut()), ("unsynced", ids())])),
         "timeline.trim" => span(with(&[("sourceIn", tick()), ("speed", json!({ "type": "number" }))])),
         "transition.add" | "graphics.add" | "caption.add" | "marker.add" => span(with(&[("id", id_member())])),
         "transition.set" => span(with(&[("align", json!({ "type": "string" }))])),
         "caption.set" | "marker.edit" => span(Map::new()),
         "timeline.move" => {
-            json!({ "type": "object", "additionalProperties": true, "properties": { "starts": { "type": "array", "items": tick() }, "cut": cut() } })
+            json!({ "type": "object", "additionalProperties": true, "properties": {
+                "starts": { "type": "array", "items": tick() },
+                "cut": cut(),
+                "unsynced": ids(),
+            } })
         }
         "timeline.razor" => json!({ "type": "object", "additionalProperties": true, "properties": { "ids": ids(), "time": tick() } }),
         "clip.set" => json!({ "type": "object", "additionalProperties": true, "properties": {
-            "short": { "type": "array", "items": { "type": "object", "additionalProperties": true, "properties": { "id": id_member(), "duration": tick() } } },
+            "short": short(),
             "sourceInClamped": ids(),
+        } }),
+        "timeline.placeMany" => json!({ "type": "object", "additionalProperties": true, "properties": {
+            "ids": ids(),
+            "placed": { "type": "array", "items": span(with(&[("id", id_member())])) },
+            "short": short(),
         } }),
         "audio.detectBeats" => {
             json!({ "type": "object", "additionalProperties": true, "properties": {

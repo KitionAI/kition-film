@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-clips-deleted-together
+feature: film.agent.act
+intent: >-
+  `edit.delete` with `ripple` deletes the clips it names as one: a picture and a sound that are not
+  linked, named together, close up together, and a refusal names a third track, never one they are
+  deleted from. The first of them was refused over the second, with the advice to lock the second
+  one's track.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (pictures and sounds that touch, a song on another track)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "clips_deleted_together_close_up_as_one"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

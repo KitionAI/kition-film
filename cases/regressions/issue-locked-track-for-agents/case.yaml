@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-locked-track-for-agents
+feature: film.agent.act
+intent: >-
+  `timeline.trim` and `clip.set` with an item, a speed or `reverse` are refused, and nothing
+  changes, when the clip or one linked to it is on a locked track; the refusal names the clip, the
+  track and how to unlock it. The sound on a locked track was trimmed along with its picture.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (a shot with its sound, the track of one of them locked)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_change_of_what_is_on_a_locked_track_is_refused"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

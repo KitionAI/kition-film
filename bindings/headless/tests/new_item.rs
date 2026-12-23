@@ -7,7 +7,7 @@ mod common;
 
 use common::*;
 use kition_film_kit::FilmDocument;
-use kition_film_project::{ClipId, EffectInstance, ItemId, Keyframe, Param, ParamValue, Project, TrackItem};
+use kition_film_project::{AudioChannelMap, AudioChannels, ClipId, EffectInstance, ItemId, Keyframe, Param, ParamValue, Project, TrackItem};
 use kition_kit::KitDocument;
 use kition_kits::tools::CallOptions;
 use serde_json::{Value, json};
@@ -169,6 +169,29 @@ async fn a_clip_keeps_the_channels_it_plays() {
         film.f.ok("run", json!({ "steps": replace(film.audio, &film.take) })).await;
         let [_, sound] = both_play(&film, &film.take);
         assert_eq!(sound.source_channels, kept, "of a sound with {channels}");
+        film.f.shutdown().await;
+    }
+}
+
+/// A clip without a choice of channels of its own plays the first two of its sound: with a new item that
+/// has a choice for the clips placed from it, it plays the first two still.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clip_keeps_the_channels_it_played_without_a_choice() {
+    // The channels of each sound of the old item and of the new one, the sound the clip plays, and the
+    // channels stored after: none for the first two, or the new item's choice for a clip that had one.
+    for (old, new, stream, kept) in [(&[2][..], &[2][..], 0, &[][..]), (&[6], &[2], 0, &[]), (&[2, 2], &[2, 2], 1, &[]), (&[1], &[2], 0, &[1])] {
+        let film = film();
+        sounds(&film.f, &item_id(clips(&film.f)[1].item.0), old);
+        sounds(&film.f, &film.take, new);
+        let take: u64 = film.take.trim_start_matches("item:").parse().unwrap();
+        rewrite(&film.f.file(), |project: &mut Project| {
+            let media = project.item_mut(ItemId(take)).unwrap().as_media_mut().unwrap();
+            media.interpret.audio_channels = Some(AudioChannelMap { format: AudioChannels::Mono, clips: vec![vec![1]] });
+        });
+        change(&film.f, film.audio, |clip| (clip.source_channels, clip.audio_stream) = (Vec::new(), stream));
+        film.f.ok("run", json!({ "steps": replace(film.video, &film.take) })).await;
+        let [_, sound] = both_play(&film, &film.take);
+        assert_eq!((&sound.source_channels[..], sound.audio_stream), (kept, stream), "from {old:?} to {new:?}");
         film.f.shutdown().await;
     }
 }

@@ -1,8 +1,9 @@
 //! A film cut to its music, through the kits' MCP server's tools on the `kition-film` executable, as
 //! an agent cuts it: what is written to touch in seconds touches in frames, closing a gap of a frame
 //! or two leaves every later cut on its beat, an insert names what it cut on the other tracks, a roll
-//! leaves the linked sound as its description says, a refused ripple says what an agent can do, and
-//! `effect.list` refuses an effect there is none of.
+//! leaves the linked sound as its description says, a refused ripple says what an agent can do, what is
+//! linked stays together and a locked track as it is, an answer says what was done, and `effect.list`
+//! refuses an effect there is none of.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
@@ -86,6 +87,41 @@ async fn fix(f: &Fixture, found: &Value) {
 
 fn message(found: &Value) -> &str {
     found["message"].as_str().unwrap()
+}
+
+fn has_fix(found: &Value) -> bool {
+    found.get("fix").is_some_and(|fix| !fix.is_null())
+}
+
+/// Places a part of `item`, a picture with sound, from its half second on: the ids of its picture and
+/// its sound.
+async fn shoot(f: &Fixture, item: &Value, track: &str, start: f64, duration: f64) -> [Value; 2] {
+    let params = json!({ "item": item, "track": track, "start": start, "duration": duration, "sourceIn": 0.5 });
+    let ids = step(f, "timeline.place", params).await["ids"].as_array().unwrap().clone();
+    ids.try_into().unwrap()
+}
+
+async fn lock(f: &Fixture, track: &str, locked: bool) {
+    step(f, "timeline.setTrack", json!({ "ids": [track], "locked": locked })).await;
+}
+
+/// The film as a person left it in the editor, where an agent has no command for `change`; the agent has
+/// read it since, and goes on from there.
+async fn arrange(f: &Fixture, change: impl FnOnce(&mut Sequence)) {
+    rewrite(&f.file(), |project| {
+        let id = project.sequences().next().unwrap().id;
+        change(project.sequence_mut(id).unwrap());
+    });
+    let (seen, basis) = f.read().await;
+    let settings = json!({ "id": seen["sequences"][0]["id"], "width": seen["sequences"][0]["width"] });
+    f.ok("run", json!({ "basis": basis, "steps": [{ "command": "sequence.settings", "params": settings }] })).await;
+}
+
+/// Runs a command of the editor as the person who has the film open there.
+async fn as_person(f: &Fixture, command: &str, params: Value) -> Value {
+    let person = kition_kits::Caller::User;
+    let view = f.kits.open(person, FILE).await.unwrap();
+    f.kits.execute(person, view.kit_id, &view.document_id, command, params.as_object().unwrap().clone()).await.unwrap().result.unwrap_or_default()
 }
 
 // Times.
@@ -184,6 +220,101 @@ async fn what_touches_in_seconds_touches_in_frames() {
     }
 }
 
+/// 1.0625 s is 25.5 frames: whether it is written as a start or as the end of a start and a length,
+/// rounded to ticks one by one, it is on the earlier frame, as everywhere in Kition.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_time_halfway_between_two_frames_is_one_frame_whoever_writes_it() {
+    let shots = [(0.2501220703125, 0.8123779296875), (1.0625, 1.0)];
+    for order in [[0, 1], [1, 0]] {
+        let f = film(24, 1).await;
+        let (v1, card) = (f.track("V1").await, matte(&f).await);
+        for (start, duration) in order.map(|n| shots[n]) {
+            place(&f, &card, &v1, start, duration, 0.0).await;
+        }
+        assert_eq!(frames(&spans(&sequence(&f).video_tracks[0])), [(6, 25), (25, 49)], "in the order {order:?}");
+        f.shutdown().await;
+    }
+}
+
+/// Two shots both shorter than a frame cannot touch and both be there: a length that covers no frame is
+/// refused, for each kind of thing that has one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_length_that_covers_no_frame_is_refused() {
+    let f = film(24, 1).await;
+    let (v1, card, song) = (f.track("V1").await, matte(&f).await, import(&f, "song.wav").await);
+    let sequence_id = f.read().await.0["sequences"][0]["id"].clone();
+    let captions = step(&f, "caption.newTrack", json!({ "sequence": sequence_id })).await["id"].clone();
+    let layers = json!([{ "kind": "text", "text": "Title" }]);
+    for start in [0.0, 0.01] {
+        for (command, params) in [
+            ("timeline.place", json!({ "item": card, "track": v1, "start": start, "duration": 0.01 })),
+            ("graphics.add", json!({ "track": v1, "start": start, "duration": 0.01, "layers": layers })),
+            ("caption.add", json!({ "track": captions, "text": "la", "start": start, "duration": 0.01 })),
+            ("timeline.placeMany", json!({ "sequence": sequence_id, "items": [{ "item": song, "start": start, "duration": 0.01 }] })),
+        ] {
+            let said = refused(&f, command, params).await;
+            assert!(said.contains("covers no frame"), "{command} at {start}: {said}");
+        }
+    }
+    // As short, over the middle of a frame: it has that frame.
+    place(&f, &card, &v1, 0.015, 0.01, 0.0).await;
+    assert_eq!(frames(&spans(&sequence(&f).video_tracks[0])), [(0, 1)]);
+    f.shutdown().await;
+}
+
+/// A sound file of one beat, on each beat for as long as the beat has frames: where the beat has a frame
+/// more, the file ends before it, and the answer says where each is and which are short.
+#[tokio::test(flavor = "multi_thread")]
+async fn placed_sounds_are_answered_as_they_are() {
+    let f = film(24, 1).await;
+    let beat = 60.0 / 140.0;
+    let samples = (beat * 48_000.0) as usize;
+    let kick = kition_media_source::pcm::write_wav_f32(&vec![0.0; samples * 2], 2, 48_000);
+    std::fs::write(f.workspace.path().join("kick.wav"), kick).unwrap();
+    let kick = import(&f, "kick.wav").await;
+    let sequence_id = f.read().await.0["sequences"][0]["id"].clone();
+    let items: Vec<Value> = (0..8).map(|n| json!({ "item": kick, "start": f64::from(n) * beat, "duration": beat })).collect();
+    let answer = step(&f, "timeline.placeMany", json!({ "sequence": sequence_id, "items": items })).await;
+
+    let q = sequence(&f);
+    let clips: Vec<_> = q.audio_tracks.iter().flat_map(|track| &track.items).collect();
+    let seconds = |ticks: i64| ticks as f64 / SECOND as f64;
+    let same = |answered: &Value, ticks: i64| (answered.as_f64().unwrap() - seconds(ticks)).abs() < 1e-6;
+    let placed = answer["placed"].as_array().unwrap_or_else(|| panic!("where each is: {answer}"));
+    assert_eq!((placed.len(), answer["ids"].as_array().unwrap().len()), (8, 8), "{answer}");
+    let mut short = 0;
+    for (n, placed) in placed.iter().enumerate() {
+        let clip = clips.iter().find(|clip| placed["id"] == clip_id(clip.id.0)).unwrap();
+        assert_eq!(answer["ids"][n], placed["id"]);
+        assert!(same(&placed["start"], clip.start.0) && same(&placed["duration"], clip.duration.0), "{placed} is {clip:?}");
+        let frame = |n: usize| (n as f64 * beat * 24.0).round() as i64 * FRAME_TICKS;
+        assert_eq!(clip.start.0, frame(n), "on its beat, in the order written");
+        let missing = frame(n + 1) - clip.end().0;
+        let said = answer["short"].as_array().unwrap().iter().find(|short| short["id"] == placed["id"]);
+        assert_eq!(said.is_some(), missing > 0, "beat {n}: {answer}");
+        if let Some(said) = said {
+            short += 1;
+            assert!(same(&said["duration"], missing), "beat {n}: {said}");
+        }
+    }
+    assert!((1..8).contains(&short), "beats of ten frames and of eleven: {answer}");
+    f.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_added_caption_is_answered_as_it_is_stored() {
+    let f = film(24, 1).await;
+    let sequence_id = f.read().await.0["sequences"][0]["id"].clone();
+    let track = step(&f, "caption.newTrack", json!({ "sequence": sequence_id })).await["id"].clone();
+    let caption = |start: f64| json!({ "track": track, "text": "la", "start": start, "duration": 1 });
+    step(&f, "caption.add", caption(1.0)).await;
+    let answer = step(&f, "caption.add", caption(0.5)).await;
+    let stored: Vec<(i64, i64)> = sequence(&f).caption_tracks[0].captions.iter().map(|c| (c.start.0, c.end().0)).collect();
+    assert_eq!(frames(&stored), [(12, 24), (24, 48)], "it ends where the next one starts");
+    assert_eq!((answer["start"].as_f64(), answer["duration"].as_f64()), (Some(0.5), Some(0.5)), "{answer}");
+    f.shutdown().await;
+}
+
 // Gaps.
 
 #[tokio::test(flavor = "multi_thread")]
@@ -213,15 +344,16 @@ async fn closing_a_slip_of_a_frame_leaves_every_other_cut_where_it_is() {
     assert_eq!(frames(&spans(&q.video_tracks[0])), [(0, 24), (24, 48), (48, 72), (72, 96), (96, 119)]);
     assert_eq!(frames(&spans(&q.audio_tracks[0])), [(0, 24)], "the linked sound ends with its picture");
 
-    // The person's check has the same fix, in the editor's words.
+    // A person's own check closes each gap, short or long, with the editor's Close Gap.
     let mut doc = FilmDocument::open(FILE, &person).unwrap();
     while let Some(found) = doc.check().into_iter().find(|found| found.code == "film.gap") {
         let fix = found.fix.unwrap();
-        assert_eq!(fix.command, "timeline.trim", "{}", found.message);
+        assert_eq!(fix.command, "sequence.closeGap", "{}", found.message);
+        assert_eq!(fix.params.as_ref().unwrap()["track"], "V1");
         doc.execute(&fix.command, fix.params.unwrap()).unwrap();
     }
     std::fs::write(f.file(), doc.save(None).unwrap()).unwrap();
-    assert_eq!(spans(&sequence(&f).video_tracks[0]), spans(&q.video_tracks[0]));
+    assert_eq!(frames(&spans(&sequence(&f).video_tracks[0])), [(0, 23), (23, 45), (45, 68), (68, 90), (90, 113)]);
     f.shutdown().await;
 }
 
@@ -274,7 +406,225 @@ async fn a_slip_is_not_covered_over_the_sound_beside_it() {
     f.shutdown().await;
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn no_fix_of_a_gap_changes_a_locked_track() {
+    let f = film(24, 1).await;
+    let (v1, a1) = (f.track("V1").await, f.track("A1").await);
+    let (bars, card) = (import(&f, "bars.mp4").await, matte(&f).await);
+    // A frame of black, which the shot before it can cover and the one after it cannot, and a second.
+    place(&f, &bars, &v1, 0.0, 1.0 - FRAME, 0.0).await;
+    place(&f, &bars, &v1, 1.0, 1.0, 0.0).await;
+    place(&f, &bars, &v1, 3.0, 1.0, 0.0).await;
+    for (track, label) in [(&a1, "A1"), (&v1, "V1")] {
+        lock(&f, track, true).await;
+        let found = gaps(&f).await;
+        assert_eq!(found.len(), 2, "{found:?}");
+        for found in &found {
+            assert!(!has_fix(found), "{label} is locked: {found}");
+            assert!(message(found).contains(&format!("{label}, which is locked")), "{}", message(found));
+        }
+        lock(&f, track, false).await;
+    }
+    let commands: Vec<Value> = gaps(&f).await.iter().map(|found| found["fix"]["command"].clone()).collect();
+    assert_eq!(commands, ["timeline.trim", "timeline.move"], "unlocked, both close");
+
+    // With media before it and nothing linked to it, the shot after covers the frame beside a locked sound.
+    place(&f, &card, &v1, 1.0, 1.0, 1.0).await;
+    lock(&f, &a1, true).await;
+    let sounds = spans(&sequence(&f).audio_tracks[0]);
+    let found = gaps(&f).await;
+    assert_eq!(found[0]["fix"]["params"]["edge"], "in", "{found:?}");
+    fix(&f, &found[0]).await;
+    let q = sequence(&f);
+    assert_eq!(frames(&spans(&q.video_tracks[0]))[..2], [(0, 23), (23, 48)]);
+    assert_eq!(spans(&q.audio_tracks[0]), sounds);
+    f.shutdown().await;
+}
+
+/// In a J or an L cut the sound ends elsewhere than its picture, and a trim of the two moves that cut as
+/// well: a fix that says no other cut moves is not one of these.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_split_edit_keeps_both_its_cuts() {
+    let f = film(24, 1).await;
+    let v1 = f.track("V1").await;
+    let (bars, card) = (import(&f, "bars.mp4").await, matte(&f).await);
+    place(&f, &bars, &v1, 0.0, 1.0 - FRAME, 0.0).await;
+    place(&f, &card, &v1, 1.0, 1.0, 0.0).await;
+    arrange(&f, |q| q.audio_tracks[0].items[0].duration.0 = SECOND * 3 / 2).await;
+    let found = gaps(&f).await;
+    assert!(!has_fix(&found[0]), "{found:?}");
+    assert!(message(&found[0]).contains("ends at 1.5 s, a cut a trim moves too"), "{}", message(&found[0]));
+    // The shot after it starts earlier when it can.
+    place(&f, &card, &v1, 1.0, 1.0, 1.0).await;
+    let found = gaps(&f).await;
+    assert_eq!(found[0]["fix"]["params"]["edge"], "in", "{found:?}");
+    fix(&f, &found[0]).await;
+    let q = sequence(&f);
+    assert_eq!((frames(&spans(&q.video_tracks[0])), frames(&spans(&q.audio_tracks[0]))), (vec![(0, 23), (23, 48)], vec![(0, 36)]));
+    f.shutdown().await;
+}
+
+// Linked clips and locked tracks.
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_of_what_is_on_a_locked_track_is_refused() {
+    let f = film(24, 1).await;
+    let (v1, a1) = (f.track("V1").await, f.track("A1").await);
+    let (bars, other, card) = (import(&f, "bars.mp4").await, import(&f, "bars.mp4").await, matte(&f).await);
+    place(&f, &card, &v1, 0.0, 1.0, 0.0).await;
+    let [shot, sound] = shoot(&f, &bars, &v1, 1.0, 1.0).await;
+    place(&f, &card, &v1, 2.0, 1.0, 1.0).await;
+    for (track, clip, on) in [(&a1, &sound, true), (&a1, &sound, false), (&v1, &shot, true), (&v1, &shot, false)] {
+        as_person(&f, "sequence.linkedSelection", json!({ "on": on })).await;
+        lock(&f, track, true).await;
+        for (command, params) in [
+            ("timeline.trim", json!({ "id": shot, "edge": "out", "delta": -FRAME })),
+            ("timeline.trim", json!({ "id": shot, "mode": "ripple", "edge": "out", "delta": -FRAME })),
+            ("timeline.trim", json!({ "id": shot, "mode": "rate", "edge": "out", "delta": -FRAME })),
+            ("timeline.trim", json!({ "id": shot, "mode": "slip", "delta": FRAME })),
+            ("timeline.trim", json!({ "id": shot, "mode": "slide", "delta": FRAME })),
+            ("clip.set", json!({ "ids": [shot], "speed": 2 })),
+            ("clip.set", json!({ "ids": [shot], "reverse": true })),
+            ("clip.set", json!({ "ids": [shot], "item": other })),
+        ] {
+            let said = refused(&f, command, params.clone()).await;
+            let unlock = format!("timeline.setTrack {{ids: [\"{track}\"], locked: false}}");
+            assert!(said.contains(&clip.to_string()) && said.contains(&unlock), "{command} {params}: {said}");
+        }
+        lock(&f, track, false).await;
+    }
+    // A roll moves the cut of the pictures alone, so a locked sound is not in its way.
+    lock(&f, &a1, true).await;
+    step(&f, "timeline.trim", json!({ "id": shot, "mode": "roll", "edge": "in", "delta": FRAME })).await;
+    let q = sequence(&f);
+    assert_eq!(frames(&spans(&q.video_tracks[0])), [(0, 25), (25, 48), (48, 72)]);
+    assert_eq!(frames(&spans(&q.audio_tracks[0])), [(24, 48)]);
+    f.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn linked_clips_follow_an_agent_whatever_a_person_has_set() {
+    for on in [true, false] {
+        let f = film(24, 1).await;
+        let v1 = f.track("V1").await;
+        let (bars, other) = (import(&f, "bars.mp4").await, import(&f, "bars.mp4").await);
+        let [shot, _] = shoot(&f, &bars, &v1, 0.0, 1.0).await;
+        let [next, _] = shoot(&f, &bars, &v1, 1.0, 1.0).await;
+        as_person(&f, "sequence.linkedSelection", json!({ "on": on })).await;
+        let both = |expected: &[(i64, i64)], done: &str| {
+            let q = sequence(&f);
+            for track in [&q.video_tracks[0], &q.audio_tracks[0]] {
+                assert_eq!(frames(&spans(track)), expected, "Linked Selection {on}, {done}");
+            }
+        };
+        // The way timeline.trim gives to move a cut and its sound's: two regular trims.
+        step(&f, "timeline.trim", json!({ "id": next, "edge": "in", "delta": FRAME })).await;
+        step(&f, "timeline.trim", json!({ "id": shot, "edge": "out", "delta": FRAME })).await;
+        both(&[(0, 25), (25, 48)], "trimmed");
+        step(&f, "clip.set", json!({ "ids": [next], "speed": 0.5, "item": other })).await;
+        both(&[(0, 25), (25, 71)], "slowed down");
+        let q = sequence(&f);
+        let items = [&q.video_tracks[0], &q.audio_tracks[0]].map(|track| item_id(track.items[1].item.0));
+        assert_eq!(items, [other.as_str().unwrap(), other.as_str().unwrap()], "Linked Selection {on}");
+        step(&f, "edit.delete", json!({ "ids": [shot], "ripple": true })).await;
+        both(&[(0, 46)], "deleted");
+        let now = as_person(&f, "sequence.linkedSelection", json!({})).await;
+        assert_eq!(now["linkedSelection"], !on, "what the person has set stays, and this turns it over: {now}");
+        f.shutdown().await;
+    }
+}
+
+/// What changes the named clip alone, its name, its label and whether it is shown, does not wait for what
+/// another did to the clip linked to it, whatever Linked Selection is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clip_changed_alone_does_not_rest_on_the_one_linked_to_it() {
+    for on in [true, false] {
+        let f = film(24, 1).await;
+        let v1 = f.track("V1").await;
+        let bars = import(&f, "bars.mp4").await;
+        let [shot, _] = shoot(&f, &bars, &v1, 0.0, 1.0).await;
+        as_person(&f, "sequence.linkedSelection", json!({ "on": on })).await;
+        let (_, basis) = f.read().await;
+        rewrite(&f.file(), |project| {
+            let id = project.sequences().next().unwrap().id;
+            project.sequence_mut(id).unwrap().audio_tracks[0].items[0].enabled = false;
+        });
+        let set = json!({ "ids": [shot], "name": "Opening", "label": "mango", "enabled": false });
+        f.ok("run", json!({ "basis": basis, "steps": [{ "command": "clip.set", "params": set }] })).await;
+        let q = sequence(&f);
+        let [picture, sound] = [&q.video_tracks[0].items[0], &q.audio_tracks[0].items[0]];
+        assert_eq!((picture.name.as_str(), picture.enabled, sound.enabled), ("Opening", false, false), "Linked Selection {on}");
+        assert_ne!((&picture.name, picture.label), (&sound.name, sound.label), "the picture alone");
+        f.shutdown().await;
+    }
+}
+
 // Inserts.
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_insert_on_another_track_keeps_the_sound_of_what_it_moves() {
+    for together in [false, true] {
+        let f = film(24, 1).await;
+        let (v1, v2, a2) = (f.track("V1").await, f.track("V2").await, f.track("A2").await);
+        let (bars, song) = (import(&f, "bars.mp4").await, import(&f, "song.wav").await);
+        let [first, _] = shoot(&f, &bars, &v1, 1.0, 1.0).await;
+        let [second, _] = shoot(&f, &bars, &v1, 3.0, 1.0).await;
+        let music = place(&f, &song, &a2, 0.0, 8.0, 0.0).await;
+        let sequence_id = f.read().await.0["sequences"][0]["id"].clone();
+        let captions = step(&f, "caption.newTrack", json!({ "sequence": sequence_id })).await["id"].clone();
+        let words = step(&f, "caption.add", json!({ "track": captions, "text": "la", "start": 0, "duration": 8 })).await["id"].clone();
+        let mut moves = vec![json!({ "id": first, "track": v2, "start": 1 })];
+        if together {
+            moves.push(json!({ "id": second, "track": v2, "start": 3 }));
+        }
+        let answer = step(&f, "timeline.move", json!({ "moves": moves, "insert": true })).await;
+        let q = sequence(&f);
+        let [below, above, sounds] = [&q.video_tracks[0], &q.video_tracks[1], &q.audio_tracks[0]].map(|track| frames(&spans(track)));
+        // The room it opened moved the second shot and its sound along, unless they were moved there too.
+        let (left, moved, kept): (&[_], &[_], &[_]) =
+            if together { (&[], &[(24, 48), (72, 96)], &[(24, 48), (72, 96)]) } else { (&[(96, 120)], &[(24, 48)], &[(24, 48), (96, 120)]) };
+        assert_eq!((&below[..], &above[..], &sounds[..]), (left, moved, kept), "each sound is under its picture");
+        assert!(answer.get("unsynced").is_none(), "{answer}");
+        let cut = answer["cut"].as_array().unwrap();
+        let named: Vec<_> = cut.iter().map(|cut| (&cut["id"], cut["start"].as_f64(), cut["duration"].as_f64())).collect();
+        let room = if together { 3.0 } else { 1.0 };
+        assert_eq!(named, [&music, &words].map(|id| (id, Some(1.0), Some(room))), "{answer}");
+        f.shutdown().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_insert_says_what_it_moved_away_from_its_sound() {
+    let f = film(24, 1).await;
+    let (v1, a1, a2) = (f.track("V1").await, f.track("A1").await, f.track("A2").await);
+    let (bars, card, song) = (import(&f, "bars.mp4").await, matte(&f).await, import(&f, "song.wav").await);
+    let [shot, sound] = shoot(&f, &bars, &v1, 2.0, 1.0).await;
+    place(&f, &song, &a2, 0.0, 8.0, 0.0).await;
+    // The person took the sync lock off the song's track: an insert leaves it as it is.
+    arrange(&f, |q| q.audio_tracks[1].sync_lock = false).await;
+    let insert = |start: f64| json!({ "item": card, "track": v1, "start": start, "duration": 1, "insert": true });
+    let answer = step(&f, "timeline.place", insert(1.0)).await;
+    assert_eq!((&answer["cut"], answer.get("unsynced")), (&json!([]), None), "{answer}");
+    let q = sequence(&f);
+    assert_eq!((frames(&spans(&q.audio_tracks[0])), frames(&spans(&q.audio_tracks[1]))), (vec![(72, 96)], vec![(0, 192)]));
+
+    // The sound's own track locked, it stays while its picture moves along.
+    lock(&f, &a1, true).await;
+    let answer = step(&f, "timeline.place", insert(1.0)).await;
+    assert_eq!(answer["unsynced"], json!([shot, sound]), "{answer}");
+    // Moved back over it, at last to where they play together, and away from it once more.
+    for (start, apart) in [(3.5, None), (3.0, None), (3.25, Some(json!([shot, sound]))), (3.0, None)] {
+        let answer = step(&f, "timeline.move", json!({ "moves": [{ "id": shot, "start": start }] })).await;
+        assert_eq!(answer.get("unsynced"), apart.as_ref(), "moved to {start}: {answer}");
+    }
+    // In the middle of the picture: the rest of it goes on without its sound.
+    let answer = step(&f, "timeline.place", insert(3.5)).await;
+    let rest = sequence(&f).video_tracks[0].items.iter().find(|clip| clip.start.0 == SECOND * 9 / 2).map(|clip| clip_id(clip.id.0)).unwrap();
+    assert_eq!(answer["unsynced"], json!([sound, rest]), "{answer}");
+    let described = f.ok("commands", json!({ "query": "timeline.place", "limit": 500 })).await.to_string();
+    assert!(described.contains("on every other one that is not locked and has its sync lock on"), "{described}");
+    f.shutdown().await;
+}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_insert_names_what_it_cut_on_the_other_tracks() {
@@ -388,6 +738,31 @@ async fn a_refused_ripple_says_what_an_agent_can_do() {
         assert_eq!(frames(&spans(&sequence(&f).audio_tracks[0])), [(0, 192)], "{command}");
     }
     assert_eq!(frames(&spans(&sequence(&f).video_tracks[0])), [(0, 24), (24, 72)]);
+    f.shutdown().await;
+}
+
+/// A picture and a sound that are not linked, named together, are in the way of nothing they leave.
+#[tokio::test(flavor = "multi_thread")]
+async fn clips_deleted_together_close_up_as_one() {
+    let f = film(24, 1).await;
+    let (v1, a1, a2) = (f.track("V1").await, f.track("A1").await, f.track("A2").await);
+    let (card, song) = (matte(&f).await, import(&f, "song.wav").await);
+    let (mut shots, mut sounds) = (Vec::new(), Vec::new());
+    for start in 0..4 {
+        shots.push(place(&f, &card, &v1, f64::from(start), 1.0, 0.0).await);
+        sounds.push(place(&f, &song, &a1, f64::from(start), 1.0, 0.0).await);
+    }
+    for (n, ids) in [[&shots[0], &sounds[0]], [&sounds[1], &shots[1]]].into_iter().enumerate() {
+        step(&f, "edit.delete", json!({ "ids": ids, "ripple": true })).await;
+        let q = sequence(&f);
+        for track in [&q.video_tracks[0], &q.audio_tracks[0]] {
+            assert_eq!(frames(&spans(track)), [(0, 24), (24, 48), (48, 72)][..3 - n]);
+        }
+    }
+    // Another track in the way is the one named, not the ones they are deleted from.
+    place(&f, &song, &a2, 0.0, 2.0, 0.0).await;
+    let said = refused(&f, "edit.delete", json!({ "ids": [shots[2], sounds[2]], "ripple": true })).await;
+    assert!(said.contains(&a2) && !said.contains(&a1) && !said.contains(&v1), "{said}");
     f.shutdown().await;
 }
 

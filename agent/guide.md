@@ -93,7 +93,7 @@ Every time is seconds on the sequence (0 at its first frame); a frame rate is `{
 | Media | `file.import {path}` → `{id}`; `item.newColorMatte {color, duration?}` → `{id}` |
 | Sequences | `sequence.new {name?, width?, height?, frameRate?, sampleRate?}` → `{id}`; `sequence.settings {id, …}` |
 | Tracks | `sequence.addTracks {sequence, kind, before?}` → `{id}`; `timeline.setTrack {ids, name?, locked?, enabled?, muted?, solo?, volume?, pan?}` |
-| Clips | `timeline.place {item, track, start, sourceIn?, duration?, insert?}` → `{ids}`; `timeline.move {moves: [{id, track?, start}], insert?}`; `timeline.trim {id, mode?, edge?, delta}`; `timeline.razor {id, time}`; `clip.set {ids, item?, name?, enabled?, label?, speed?, reverse?}` |
+| Clips | `timeline.place {item, track, start, sourceIn?, duration?, insert?}` → `{ids, start, duration}`; `timeline.move {moves: [{id, track?, start}], insert?}`; `timeline.trim {id, mode?, edge?, delta}`; `timeline.razor {id, time}`; `clip.set {ids, item?, name?, enabled?, label?, speed?, reverse?}` |
 | Transitions | `transition.add {from?, to?, kind, duration?, align?, …}` → `{id}`; `transition.set {id, …}` |
 | Effects | `effect.apply {id, effect: {kind, …}}`; `effect.setParam {id, effect, param, value \| keys}`; `effect.remove {id, effect}`; `effect.list {effect?, kind?}` (the kinds and their parameters) |
 | Titles | `graphics.add {track, start, duration, layers}` → `{id}`; `graphics.set {id, layers}` |
@@ -112,11 +112,11 @@ transcripts, or the editor's view and preferences.
 
 A time or a length is a JSON number of seconds (`2`, `1.5`, `4.004`). Clip starts and lengths, cuts,
 keys, markers, captions and transitions sit on the sequence's frames: a time between two frames goes
-to the nearest one, and the command answers the time it took (`timeline.place` → `start`,
-`duration`). What is written with a `start` and a `duration` ends on the frame nearest its end, so
-what touches in seconds touches in frames: place each shot from one beat to the next as the beats
-are written, and do not round them yourself. `timeline.trim`'s `delta` is rounded to whole frames
-too.
+to the nearest one (halfway, to the earlier), and the command answers the time it took
+(`timeline.place` → `start`, `duration`). What is written with a `start` and a `duration` ends on the
+frame nearest its end, so what touches in seconds touches in frames: place each shot from one beat to
+the next as the beats are written, and do not round them yourself. A `duration` so short that it
+covers no frame is refused. `timeline.trim`'s `delta` is rounded to whole frames too.
 
 ## Trim, move, cut
 
@@ -124,15 +124,24 @@ too.
 end), `ripple` also moves the clips after it, `roll` moves the cut at that edge with the clip against
 it, `slip` changes what the clip shows, `slide` moves it between its neighbours, `rate` changes its
 speed so the edge moves. `slip` and `slide` take no `edge`. A later edge is a positive `delta`.
-Linked sound or picture is trimmed along in every mode but `roll`: after a roll of the picture, roll
-the cut between the linked sounds by the same `delta`.
+Linked sound or picture is trimmed along by the same `delta` in every mode but `roll`, at its own
+edge: where the sound ends elsewhere than its picture (a J or an L cut), that cut moves too. After a
+roll of the picture, roll the cut between the linked sounds by the same `delta`. `clip.set` with
+`item`, `speed` or `reverse` and `edit.delete` take linked clips along as well.
 
-`insert: true` in `timeline.place` and `timeline.move` opens the film at `start` on every track, so
-it cuts the music there too and leaves silence for the length of what goes in; the answer's `cut`
-names each clip it cut on another track, the `rest` of it, and the `start` and `duration` of the
-silence. To keep the music whole, place without `insert`, or lock its track first
+A locked track keeps its clips as they are. `timeline.trim`, and `clip.set` with `item`, `speed` or
+`reverse`, are refused when the clip or one linked to it is on one, and the refusal says which; a move
+leaves a linked clip on a locked track behind and names the two in `unsynced`. A person locks a track
+to keep it: unlock it only when that is what they want.
+
+`insert: true` in `timeline.place` and `timeline.move` opens the film at `start` on the track it puts
+the clip on and on every other one that is not locked and has its sync lock on, which each has unless
+a person took it off. So it cuts the music there too and leaves silence for the length of what goes
+in; the answer's `cut` names each clip it cut on another track, the `rest` of it, and the `start` and
+`duration` of what it opened. To keep the music whole, place without `insert`, or lock its track first
 (`timeline.setTrack {ids, locked: true}`). A ripple refused over a track is done the same way: lock
-the track, run it, unlock it.
+the track, run it, unlock it. Clips that go together are deleted in one `edit.delete {ids, ripple:
+true}`, which closes up after all of them at once.
 
 ## Music and its new versions
 
@@ -141,6 +150,9 @@ written with also answers its `sections` ({name, start, duration}), and its beat
 cuts, titles and markers by them. When the song is written again, import the new file and
 `clip.set {ids, item}`: the clips keep their places, lengths, levels and effects and play the new
 file from the same source In. `short` in the answer lists the clips the new file is too short for.
+
+`timeline.placeMany` puts a sound on each beat and answers in `placed` where each is and how long, in
+the order written; `short` lists the ones whose file ends before the `duration` written, by how much.
 
 ## Loudness and keys
 
@@ -177,9 +189,11 @@ workspace), `film.missing-item`, `film.past-media-end`, `film.empty-sequence`, `
 only when it is what the person wants. Every code is on the [checks page](/kits/film/checks/).
 
 The `fix` of a `film.gap` of a frame or two is a `timeline.trim` of the clip before it, or of the
-one after it when that has no more media, and moves no other cut. The `fix` of a longer one is a
+one after it when that one cannot, and moves no other cut. The `fix` of a longer one is a
 `timeline.move` of the clips after it, which moves every later cut off the music and titles it was
-cut to: the finding says which it is.
+cut to: the finding says which it is. It has no `fix` when neither clip has the media or the room, or
+when it would move the cut of a linked sound that ends elsewhere or change a locked track, and says
+so.
 
 ## Comments
 

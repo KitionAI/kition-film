@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-gap-fix-leaves-locked-tracks
+feature: film.agent.recover
+intent: >-
+  The fix of a `film.gap` never changes a locked track, the clip's own or that of what is linked to
+  it: another clip closes the gap, or the finding has no fix and says which track is locked. It
+  offered a trim that made the sound on a locked track longer, and said that no other cut moves.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (a gap of a frame and one of a second beside a sound on a locked track)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "no_fix_of_a_gap_changes_a_locked_track"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

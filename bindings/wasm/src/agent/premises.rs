@@ -49,12 +49,14 @@ pub(crate) fn inner(s: &mut Session, command: &str, params: Value) -> Result<Val
 /// For an agent's command that edits the project directly with the effect of an editor's command
 /// (`clip.rename`, `clip.enable`, `edit.label`, `effect.setParam`): while the call's premises are
 /// being found, records what that editor command rests on, with `selection` as the selected clips
-/// for an editor command that acts on the selection. Runs nothing.
+/// for an editor command that acts on the selection. Such a command changes the clips it names alone, so
+/// it does not rest on the ones linked to them. Runs nothing.
 pub(crate) fn as_editor(s: &Session, command: &str, params: Value, selection: &[kition_film_engine::project::ClipId]) {
     if !RECORDING.with(|recording| recording.borrow().is_some()) {
         return;
     }
     let mut copy = FilmDocument::scratch_for_premises(s);
+    copy.session.state.linked_selection = false;
     if !selection.is_empty() {
         copy.session.state.selection = selection.to_vec();
     }
@@ -73,9 +75,18 @@ pub(crate) fn hold_named(s: &Session, command: &str, params: &Value) {
 /// While the call's premises are being found, records that it rests on `fields` of `clip`, which it
 /// read itself beside what an engine command it runs reads.
 pub(crate) fn hold_clip(clip: kition_film_engine::project::ClipId, fields: impl IntoIterator<Item = String>) {
+    hold(clip.0, fields);
+}
+
+/// [`hold_clip`] of whether `track` is locked.
+pub(crate) fn hold_lock(track: kition_film_engine::project::TrackId) {
+    hold(track.0, ["props.locked".to_owned()]);
+}
+
+fn hold(object: u64, fields: impl IntoIterator<Item = String>) {
     RECORDING.with(|recording| {
         if let Some(recorded) = recording.borrow_mut().as_mut() {
-            let premise = Premise::on(json!(clip.0)).fields(fields).positions(Vec::<String>::new());
+            let premise = Premise::on(json!(object)).fields(fields).positions(Vec::<String>::new());
             recorded.read.push(Under { premises: vec![premise], ..Default::default() });
         }
     });
@@ -119,7 +130,7 @@ pub(crate) fn under(doc: &FilmDocument, command: &str, params: &Value) -> Option
     }
     let mut scratch = doc.session.scratch();
     RECORDING.with(|recording| *recording.borrow_mut() = Some(Recorded::default()));
-    let ran = (spec.run)(&mut scratch, params);
+    let ran = super::run_linked(spec, &mut scratch, params);
     let recorded = RECORDING.with(|recording| recording.borrow_mut().take()).unwrap_or_default();
     if let Some(refused) = recorded.refused {
         return Some(Err(refused));

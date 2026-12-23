@@ -55,7 +55,7 @@ pub(crate) fn execute(session: &mut Session, command: &'static Spec, params: &Va
     let kept = session.call_state();
     let label = command.id;
     let result = session.execute_grouped_as(label, origin, |s| {
-        (command.run)(s, params).map_err(|error| match error {
+        run_linked(command, s, params).map_err(|error| match error {
             // A refusal of a command run inside is the agent's command's.
             EngineError::BadParams { msg, .. } => EngineError::BadParams { cmd: label.into(), msg },
             EngineError::Edit(EditError::SyncLockConflict(name)) => out_of_sync(s, &name),
@@ -66,9 +66,19 @@ pub(crate) fn execute(session: &mut Session, command: &'static Spec, params: &Va
     result.map_err(crate::command_failure)
 }
 
+/// Runs `command` with linked clips following the ones it names, whatever Linked Selection the person has
+/// set in the editor: a setting an agent neither reads nor sets decides nothing it does.
+pub(crate) fn run_linked(command: &Spec, s: &mut Session, params: &Value) -> Res {
+    let kept = std::mem::replace(&mut s.state.linked_selection, true);
+    let result = (command.run)(s, params);
+    s.state.linked_selection = kept;
+    result
+}
+
 /// The refusal of a ripple that would move a clip of the track `name` (`A2`) away from what it goes
 /// with, in what an agent can do about it: the editor's own names the track's sync lock, which only a
-/// person takes off.
+/// person takes off. It is never a track the call itself takes a clip from: clips deleted together ripple
+/// as one.
 fn out_of_sync(s: &Session, name: &str) -> EngineError {
     let sequence = s.active_sequence();
     let track = sequence.and_then(|q| q.all_tracks().find(|track| kition_film_edit::track_label(q, track.id) == name));
