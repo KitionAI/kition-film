@@ -129,10 +129,11 @@ edge: where the sound ends elsewhere than its picture (a J or an L cut), that cu
 roll of the picture, roll the cut between the linked sounds by the same `delta`. `clip.set` with
 `item`, `speed` or `reverse` and `edit.delete` take linked clips along as well.
 
-A locked track keeps its clips as they are. `timeline.trim`, and `clip.set` with `item`, `speed` or
-`reverse`, are refused when the clip or one linked to it is on one, and the refusal says which; a move
-leaves a linked clip on a locked track behind and names the two in `unsynced`. A person locks a track
-to keep it: unlock it only when that is what they want.
+A locked track keeps its clips as they are. `timeline.trim`, `edit.delete`, and `clip.set` with
+`item`, `speed` or `reverse`, are refused when the clip or one linked to it is on one, and the refusal
+says which; a move leaves a linked clip on a locked track behind and names the two in `unsynced`, and
+`timeline.razor` leaves it whole and names it in `uncut`. A person locks a track to keep it: unlock it
+only when that is what they want.
 
 `insert: true` in `timeline.place` and `timeline.move` opens the film at `start` on the track it puts
 the clip on and on every other one that is not locked and has its sync lock on, which each has unless
@@ -141,7 +142,9 @@ in; the answer's `cut` names each clip it cut on another track, the `rest` of it
 `duration` of what it opened. To keep the music whole, place without `insert`, or lock its track first
 (`timeline.setTrack {ids, locked: true}`). A ripple refused over a track is done the same way: lock
 the track, run it, unlock it. Clips that go together are deleted in one `edit.delete {ids, ripple:
-true}`, which closes up after all of them at once.
+true}`, which closes up after all of them at once. A gap it cannot close, because a clip that was not
+deleted plays through it on another of their tracks, stays: `open` in the answer lists each ({track,
+start, duration}).
 
 ## Music and its new versions
 

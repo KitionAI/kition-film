@@ -18,7 +18,8 @@ Changes are steps of `film_run`; each step is one command with its parameters as
 film_run { "path": "<file>", "steps": [{ "command": "<command id>", "params": { … } }] }
 ```
 
-A run is one step in the document's history. `film_commands` finds commands by words; the
+Each step is one undoable command: an undo takes back the last command, not the whole run. A run
+with a step that fails is taken back whole. `film_commands` finds commands by words; the
 lists below are the whole catalogue. A parameter marked required must be given; a parameter left out
 takes the engine's default (listed where the engine states one). Commands marked (reads) answer
 without changing the document.
@@ -68,7 +69,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `edit.undo` (writes): Undoes the last step in `scope` (person or agent; default the caller's own), so an agent's undo never takes back the person's edit. Answers {undone} with the step's label. No parameters.
 - `edit.redo` (writes): Redoes the last undone step in `scope` (person or agent; default the caller's own). Answers {redone} with the step's label. No parameters.
-- `edit.delete` (writes): Deletes the objects named: clips and what is linked to them (with `ripple`, the clips after them close the gaps, of all of them at once), tracks, transitions, markers, captions (`ripple` closes their gap too) and items.
+- `edit.delete` (writes): Deletes the objects named: clips and what is linked to them (with `ripple`, the clips after them close the gaps, of all of them at once, and the answer's `open` lists the gaps ({track, start, duration}) that stay, where a clip not deleted plays on another of these tracks), tracks, transitions, markers, captions (`ripple` closes their gap too) and items. An unknown id, or a clip that is on a locked track or linked to one there, is refused, and nothing is deleted.
   - `ids` string[], required, What is deleted.
   - `ripple` boolean, Clips and captions after a deleted one move up to close its gap.
 
@@ -122,7 +123,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `edge` string, one of `in` | `out`, The clip's start (in) or end (out).
   - `id` string, required, The clip.
   - `mode` string, one of `regular` | `ripple` | `roll` | `slip` | `slide` | `rate`, How it trims (regular by default).
-- `timeline.razor` (writes): Cuts at `time` (on the nearest frame): the clip `id` names, or every clip under that time on the track `id` names. Answers the clips that start at the cut.
+- `timeline.razor` (writes): Cuts at `time` (on the nearest frame): the clip `id` names, or every clip under that time on the track `id` names. A clip linked to the one named is cut too; on a locked track it stays whole and is named in `uncut`. What `id` names must not be locked. Answers the clips that start at the cut.
   - `id` string, required, A clip, or a video or audio track.
   - `time` number, seconds, required, Where it cuts, on the sequence.
 - `timeline.setTrack` (writes): Changes tracks: name, locked, enabled (shown or heard), and for an audio track muted, solo, volume (dB, -96 to 15) and pan (-1 left to 1 right). What it leaves out stays.

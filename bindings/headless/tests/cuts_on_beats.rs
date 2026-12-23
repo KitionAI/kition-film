@@ -2,8 +2,9 @@
 //! an agent cuts it: what is written to touch in seconds touches in frames, closing a gap of a frame
 //! or two leaves every later cut on its beat, an insert names what it cut on the other tracks, a roll
 //! leaves the linked sound as its description says, a refused ripple says what an agent can do, what is
-//! linked stays together and a locked track as it is, an answer says what was done, and `effect.list`
-//! refuses an effect there is none of.
+//! linked stays together and a locked track as it is, an answer says what was done and what was left (a gap
+//! that stays, a linked clip not cut), a delete that deletes nothing is refused, and `effect.list` refuses
+//! an effect there is none of.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
@@ -763,6 +764,112 @@ async fn clips_deleted_together_close_up_as_one() {
     place(&f, &song, &a2, 0.0, 2.0, 0.0).await;
     let said = refused(&f, "edit.delete", json!({ "ids": [shots[2], sounds[2]], "ripple": true })).await;
     assert!(said.contains(&a2) && !said.contains(&a1) && !said.contains(&v1), "{said}");
+    f.shutdown().await;
+}
+
+// What a delete or a cut left as it was.
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clip_on_a_locked_track_is_not_deleted_and_the_refusal_names_it() {
+    let f = film(24, 1).await;
+    let (v1, a1) = (f.track("V1").await, f.track("A1").await);
+    let (bars, card) = (import(&f, "bars.mp4").await, matte(&f).await);
+    let [shot, sound] = shoot(&f, &bars, &v1, 0.0, 1.0).await;
+    let next = place(&f, &card, &v1, 1.0, 1.0, 0.0).await;
+    let whole = sequence(&f);
+    for ripple in [false, true] {
+        // The clip named, alone or after one that may go; then the one linked to it.
+        for (locked, label, ids, at) in
+            [(&v1, "V1", json!([shot]), &shot), (&v1, "V1", json!([next, shot]), &next), (&a1, "A1", json!([shot]), &sound)]
+        {
+            lock(&f, locked, true).await;
+            let said = refused(&f, "edit.delete", json!({ "ids": ids, "ripple": ripple })).await;
+            assert!(said.contains("nothing was changed") && said.contains(&at.to_string()), "{said}");
+            assert!(said.contains(&format!("is on {label} (\"{}\"), which is locked", locked.as_str())), "{said}");
+            assert_eq!(said.contains("which is linked to what this changes"), at == &sound, "{said}");
+            lock(&f, locked, false).await;
+        }
+        let q = sequence(&f);
+        assert_eq!((&q.video_tracks[0].items, &q.audio_tracks[0].items), (&whole.video_tracks[0].items, &whole.audio_tracks[0].items));
+    }
+    // A clip elsewhere goes whatever is locked, and one goes with its locked track.
+    lock(&f, &a1, true).await;
+    step(&f, "edit.delete", json!({ "ids": [next] })).await;
+    step(&f, "edit.delete", json!({ "ids": [a1, sound, shot] })).await;
+    let q = sequence(&f);
+    assert!(q.video_tracks[0].items.is_empty() && q.audio_tracks.iter().all(|t| format!("track:{}", t.id.0) != a1), "{q:?}");
+    f.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_delete_of_a_clip_there_is_none_of_is_refused_and_deletes_nothing() {
+    let f = film(24, 1).await;
+    let v1 = f.track("V1").await;
+    let card = matte(&f).await;
+    let first = place(&f, &card, &v1, 0.0, 1.0, 0.0).await;
+    place(&f, &card, &v1, 1.0, 1.0, 0.0).await;
+    for ripple in [false, true] {
+        for ids in [json!(["clip:99999"]), json!([first, "clip:99999"])] {
+            let said = refused(&f, "edit.delete", json!({ "ids": ids, "ripple": ripple })).await;
+            assert!(said.contains("\"clip:99999\"") && said.contains("no sequence has such a clip"), "{said}");
+        }
+    }
+    // The same clip named twice is one clip.
+    step(&f, "edit.delete", json!({ "ids": [first, first], "ripple": true })).await;
+    assert_eq!(frames(&spans(&sequence(&f).video_tracks[0])), [(0, 24)]);
+    f.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_ripple_delete_names_the_gaps_that_stay() {
+    let f = film(24, 1).await;
+    let (v1, a1) = (f.track("V1").await, f.track("A1").await);
+    let (card, song) = (matte(&f).await, import(&f, "song.wav").await);
+    let mut shots = Vec::new();
+    for start in 0..6 {
+        shots.push(place(&f, &card, &v1, f64::from(start), 1.0, 0.0).await);
+    }
+    // A sound that goes, 0 to 1 s; one that stays, 2 to 3.5 s; one that goes, 5 to 5.5 s.
+    let gone = place(&f, &song, &a1, 0.0, 1.0, 0.0).await;
+    place(&f, &song, &a1, 2.0, 1.5, 0.0).await;
+    let last = place(&f, &song, &a1, 5.0, 0.5, 0.0).await;
+    // The first second closes. The third shot's is under the sound that stays, and so is the first half of the fourth's.
+    let answer = step(&f, "edit.delete", json!({ "ids": [shots[0], gone, shots[2], shots[3], last], "ripple": true })).await;
+    let open = answer["open"].as_array().unwrap_or_else(|| panic!("the gap: {answer}"));
+    assert_eq!((open.len(), &open[0]["track"]), (1, &json!(v1)), "{answer}");
+    assert_eq!((open[0]["start"].as_f64(), open[0]["duration"].as_f64()), (Some(1.0), Some(1.5)), "{answer}");
+    let q = sequence(&f);
+    // 1 to 2 s, then the gap, then 4 to 6 s, up by the first second and the half that closed.
+    assert_eq!(frames(&spans(&q.video_tracks[0])), [(0, 24), (60, 84), (84, 108)]);
+    assert_eq!(frames(&spans(&q.audio_tracks[0])), [(24, 60)]);
+    // Where every gap closes, and where none was to, the answer has nothing to say.
+    for (id, ripple) in [(&shots[1], true), (&shots[4], false)] {
+        let answer = step(&f, "edit.delete", json!({ "ids": [id], "ripple": ripple })).await;
+        assert!(answer.get("open").is_none(), "{answer}");
+    }
+    f.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cut_says_which_linked_clip_it_left_whole_and_cuts_no_locked_one() {
+    let f = film(24, 1).await;
+    let (v1, a1) = (f.track("V1").await, f.track("A1").await);
+    let bars = import(&f, "bars.mp4").await;
+    let [shot, sound] = shoot(&f, &bars, &v1, 0.0, 1.0).await;
+    lock(&f, &a1, true).await;
+    let answer = step(&f, "timeline.razor", json!({ "id": shot, "time": 0.5 })).await;
+    assert_eq!((answer["ids"].as_array().unwrap().len(), &answer["uncut"]), (1, &json!([sound])), "{answer}");
+    let q = sequence(&f);
+    assert_eq!(frames(&spans(&q.video_tracks[0])), [(0, 12), (12, 24)]);
+    assert_eq!(frames(&spans(&q.audio_tracks[0])), [(0, 24)]);
+    // What is named is cut or the cut is refused.
+    for id in [&json!(a1), &sound] {
+        let said = refused(&f, "timeline.razor", json!({ "id": id, "time": 0.5 })).await;
+        assert!(said.contains("nothing was changed") && said.contains(&format!("A1 (\"{a1}\"), which is locked")), "{said}");
+    }
+    lock(&f, &a1, false).await;
+    let answer = step(&f, "timeline.razor", json!({ "id": sound, "time": 0.25 })).await;
+    assert!(answer.get("uncut").is_none(), "{answer}");
     f.shutdown().await;
 }
 

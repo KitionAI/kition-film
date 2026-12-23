@@ -386,6 +386,30 @@ fn ripple_delete_spans(seq: &Sequence, items: &[ClipId]) -> Vec<TimeRange> {
     spans
 }
 
+/// What a ripple delete of `items` leaves open, by track: the time of a deleted item that a clip
+/// staying on another of the tracks they are on keeps from closing, where it lies once the rest
+/// has closed. Nothing is open where no clip of the track follows.
+pub fn ripple_delete_gaps(seq: &Sequence, items: &[ClipId]) -> Vec<(TrackId, TimeRange)> {
+    let closed = ripple_delete_spans(seq, items);
+    let mut out = Vec::new();
+    for tr in seq.all_tracks().filter(|t| !t.locked) {
+        let mut open = Vec::new();
+        for r in merged(tr.items.iter().filter(|i| items.contains(&i.id)).map(TrackItem::range).collect()) {
+            let mut at = r.start;
+            for c in closed.iter().filter(|c| c.overlaps(&r)) {
+                open.push((at, c.start));
+                at = c.end();
+            }
+            open.push((at, r.end()));
+        }
+        let up = |t: Tick| closed.iter().filter(|c| c.end() <= t).fold(t, |t, c| t - c.duration);
+        let left = open.into_iter().filter(|(from, to)| to > from).map(|(from, to)| TimeRange::new(up(from), to - from));
+        let last = tr.items.iter().filter(|i| !items.contains(&i.id)).map(|i| up(i.start)).max();
+        out.extend(merged(left.collect()).into_iter().filter(|r| last.is_some_and(|start| start >= r.end())).map(|r| (tr.id, r)));
+    }
+    out
+}
+
 /// How the UI names a track: `V1`, `A2` (by position), else its name.
 pub fn track_label(seq: &Sequence, id: TrackId) -> String {
     if let Some(i) = seq.video_tracks.iter().position(|t| t.id == id) {

@@ -560,7 +560,7 @@ fn trim(s: &mut Session, p: &Value) -> Res {
     focus(s, seq);
     // The engine trims a clip on a locked track, and one linked to it there, as it does for a person.
     let changed = if mode == "roll" { vec![id] } else { with_links(s, &[id]) };
-    unlocked(s, C, seq, &changed)?;
+    unlocked(s, C, seq, &[id], &changed)?;
     match mode {
         "regular" | "ripple" => {
             super::premises::inner(s, C, json!({ "clip": id.0, "edge": need_edge()?, "mode": mode, "delta": delta.0 }))?;
@@ -593,9 +593,9 @@ fn trim(s: &mut Session, p: &Value) -> Res {
     Ok(json!({ "start": tick_json(it.start), "duration": tick_json(it.duration), "sourceIn": tick_json(it.source_in), "speed": it.speed }))
 }
 
-/// Refuses a change of `clips` of `seq` when one of them is on a locked track: locked, a track keeps its
-/// clips as they are, those linked to a clip elsewhere too.
-fn unlocked(s: &Session, command: &str, seq: ItemId, clips: &[ClipId]) -> Result<(), EngineError> {
+/// Refuses a change of `clips` of `seq`, `named` among them, when one of them is on a locked track: locked,
+/// a track keeps its clips as they are, those linked to a clip elsewhere too.
+fn unlocked(s: &Session, command: &str, seq: ItemId, named: &[ClipId], clips: &[ClipId]) -> Result<(), EngineError> {
     let Some(q) = s.project.sequence(seq) else { return Ok(()) };
     let mut locked = None;
     for id in clips {
@@ -607,38 +607,65 @@ fn unlocked(s: &Session, command: &str, seq: ItemId, clips: &[ClipId]) -> Result
     }
     let Some((id, track)) = locked else { return Ok(()) };
     let own = typed("clip", id.0);
-    let which = if clips.first() == Some(id) { own.to_string() } else { format!("{own}, which is linked to what this changes,") };
-    let (label, track) = (kition_film_edit::track_label(q, track.id), typed("track", track.id.0));
-    Err(bad(
+    let which = if named.contains(id) { own.to_string() } else { format!("{own}, which is linked to what this changes,") };
+    Err(locked_track(command, q, track.id, &format!("{which} is on ")))
+}
+
+/// The refusal of a change of what `what` names on the locked `track`.
+fn locked_track(command: &str, q: &Sequence, track: TrackId, what: &str) -> EngineError {
+    let (label, track) = (kition_film_edit::track_label(q, track), typed("track", track.0));
+    bad(
         command,
         format!(
-            "nothing was changed: {which} is on {label} ({track}), which is locked. If it may change, unlock the track first: \
+            "nothing was changed: {what}{label} ({track}), which is locked. If it may change, unlock the track first: \
              timeline.setTrack {{ids: [{track}], locked: false}}"
         ),
-    ))
+    )
 }
 
 fn razor(s: &mut Session, p: &Value) -> Res {
     const C: &str = "timeline.razor";
     let v = need(C, p, "id")?;
     let (kind, _) = number_of(C, v, "id", &["clip", "track"])?;
-    let (seq, engine) = if kind == "clip" {
+    let (seq, named, engine) = if kind == "clip" {
         let (seq, _, id, _) = clip(s, C, v, "id")?;
-        (seq, json!({ "clip": id.0 }))
+        (seq, Some(id), json!({ "clip": id.0 }))
     } else {
         let (seq, id, of) = track(s, C, v, "id")?;
         if of == TrackOf::Captions {
             return Err(bad(C, "`id` is a clip or a video or audio track"));
         }
-        (seq, json!({ "track": id.0 }))
+        super::premises::hold_lock(id);
+        if let Some(q) = s.project.sequence(seq).filter(|q| q.track(id).is_some_and(|t| t.locked)) {
+            return Err(locked_track(C, q, id, "this cuts "));
+        }
+        (seq, None, json!({ "track": id.0 }))
     };
     let rate = rate_of_sequence(s, seq);
     let at = frame_time(C, p, "time", rate)?.ok_or_else(|| bad(C, "`time` is missing"))?;
     let mut engine = engine;
     engine["time"] = json!(at.0);
     focus(s, seq);
+    // A clip linked to the one named stays whole on a locked track: it is not cut, and the answer says so.
+    let mut uncut = Vec::new();
+    if let Some(id) = named {
+        unlocked(s, C, seq, &[id], &[id])?;
+        for linked in with_links(s, &[id]) {
+            let Some((track, clip)) = s.project.sequence(seq).and_then(|q| q.find_item(linked).and_then(|(t, it)| Some((q.track(t)?, it)))) else {
+                continue;
+            };
+            super::premises::hold_lock(track.id);
+            if track.locked && clip.start < at && at < clip.end() {
+                uncut.push(linked.0);
+            }
+        }
+    }
     let answer = super::premises::inner(s, C, engine)?;
-    Ok(json!({ "ids": typed_clips(&numbers(&answer["clips"])), "time": tick_json(at) }))
+    let mut out = json!({ "ids": typed_clips(&numbers(&answer["clips"])), "time": tick_json(at) });
+    if !uncut.is_empty() {
+        out["uncut"] = json!(typed_clips(&uncut));
+    }
+    Ok(out)
 }
 
 fn clip_set(s: &mut Session, p: &Value) -> Res {
@@ -667,7 +694,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
     if new_item.is_some() || speed.is_some() || reverse.is_some() {
         for (seq, clips) in &by_sequence {
             focus(s, *seq);
-            unlocked(s, C, *seq, &with_links(s, clips))?;
+            unlocked(s, C, *seq, clips, &with_links(s, clips))?;
             if let Some(new_item) = new_item {
                 take_item(s, *seq, clips, new_item).map_err(|why| bad(C, why))?;
             }
@@ -850,13 +877,14 @@ fn delete(s: &mut Session, p: &Value) -> Res {
     named.sort_by_key(|(rank, ..)| *rank);
     let mut clips: Vec<(ItemId, Vec<u64>)> = Vec::new();
     for (_, _, v) in named.iter().filter(|(_, kind, _)| kind == "clip") {
-        let Ok((seq, _, id, _)) = clip(s, C, v, "ids") else { continue };
+        let (seq, _, id, _) = clip(s, C, v, "ids")?;
         match clips.iter_mut().find(|(of, _)| *of == seq) {
             Some((_, list)) if list.contains(&id.0) => {}
             Some((_, list)) => list.push(id.0),
             None => clips.push((seq, vec![id.0])),
         }
     }
+    let mut open = Vec::new();
     for (_, kind, v) in named {
         match kind.as_str() {
             "clip" => {
@@ -864,6 +892,14 @@ fn delete(s: &mut Session, p: &Value) -> Res {
                     list.retain(|id| clip_in(s, seq, ClipId(*id)).is_some());
                     if !list.is_empty() {
                         focus(s, seq);
+                        let these: Vec<ClipId> = list.iter().copied().map(ClipId).collect();
+                        let deleted = with_links(s, &these);
+                        unlocked(s, C, seq, &these, &deleted)?;
+                        if let Some(q) = s.project.sequence(seq).filter(|_| ripple) {
+                            open.extend(kition_film_edit::ripple_delete_gaps(q, &deleted).into_iter().map(|(track, gap)| {
+                                json!({ "track": typed("track", track.0), "start": tick_json(gap.start), "duration": tick_json(gap.duration) })
+                            }));
+                        }
                         super::premises::inner(s, if ripple { "edit.rippleDelete" } else { "edit.delete" }, json!({ "clips": list }))?;
                     }
                 }
@@ -901,7 +937,7 @@ fn delete(s: &mut Session, p: &Value) -> Res {
             }
         }
     }
-    Ok(json!({}))
+    Ok(if open.is_empty() { json!({}) } else { json!({ "open": open }) })
 }
 
 // ---------- transitions ----------
@@ -1792,7 +1828,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "timeline.razor",
-        description: "Cuts at `time` (on the nearest frame): the clip `id` names, or every clip under that time on the track `id` names. Answers the clips that start at the cut.",
+        description: "Cuts at `time` (on the nearest frame): the clip `id` names, or every clip under that time on the track `id` names. A clip linked to the one named is cut too; on a locked track it stays whole and is named in `uncut`. What `id` names must not be locked. Answers the clips that start at the cut.",
         schema: || {
             json!({
                 "id": json!({ "type": "string", "pattern": "^(clip|track):[0-9]+$", "required": true, "description": "A clip, or a video or audio track." }),
@@ -1819,7 +1855,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "edit.delete",
-        description: "Deletes the objects named: clips and what is linked to them (with `ripple`, the clips after them close the gaps, of all of them at once), tracks, transitions, markers, captions (`ripple` closes their gap too) and items.",
+        description: "Deletes the objects named: clips and what is linked to them (with `ripple`, the clips after them close the gaps, of all of them at once, and the answer's `open` lists the gaps ({track, start, duration}) that stay, where a clip not deleted plays on another of these tracks), tracks, transitions, markers, captions (`ripple` closes their gap too) and items. An unknown id, or a clip that is on a locked track or linked to one there, is refused, and nothing is deleted.",
         schema: || {
             json!({
                 "ids": ids_of(&["clip", "track", "transition", "marker", "caption", "item"], "What is deleted."),
@@ -2118,7 +2154,10 @@ pub(crate) fn output(id: &str) -> Option<Value> {
                 "unsynced": ids(),
             } })
         }
-        "timeline.razor" => json!({ "type": "object", "additionalProperties": true, "properties": { "ids": ids(), "time": tick() } }),
+        "timeline.razor" => json!({ "type": "object", "additionalProperties": true, "properties": { "ids": ids(), "time": tick(), "uncut": ids() } }),
+        "edit.delete" => json!({ "type": "object", "additionalProperties": true, "properties": {
+            "open": { "type": "array", "items": span(with(&[("track", id_member())])) },
+        } }),
         "clip.set" => json!({ "type": "object", "additionalProperties": true, "properties": {
             "short": short(),
             "sourceInClamped": ids(),
