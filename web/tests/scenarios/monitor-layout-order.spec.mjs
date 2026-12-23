@@ -40,7 +40,8 @@ test('F83 fixed magnification survives a render before the first viewport layout
   })
   await film.command('sequence.settings', { width: 320, height: 180, scaleMotion: true })
   await expect.poll(() => film.frame().evaluate(() => monitorLayoutGate.state())).toMatchObject({ held: true })
-  await expect.poll(() => film.frame().evaluate(() => monitorLayoutGate.state().views)).toBeGreaterThan(0)
+  // The canvas reports no view before it is laid out, so nothing is magnified by a wrong size.
+  expect(await film.frame().evaluate(() => monitorLayoutGate.state().views)).toBe(0)
   await film.frame().evaluate(() => monitorLayoutGate.release())
   await expect.poll(zoom).toBe(2)
   await film.command('playhead.set', { frame: 12 })
