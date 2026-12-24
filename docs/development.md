@@ -152,8 +152,10 @@ the Package workflow and do not change the version.
 ### Building with kition-fonts
 
 Font assets live in [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts), never in this
-repo. A native build of the kit has two of them built in, those the editor gives its engine (Droid Sans
-Fallback, NanumGothic), for the `kition-film` executable: `bindings/wasm/build.rs` reads them from the checkout
+repo. The editor's package has two of them as files beside the kit's own (Droid Sans Fallback, NanumGothic):
+`pnpm engine` copies all of them into `web/public/fonts/`, and the page's engine reads the ones a project needs from
+there ([architecture.md](architecture.md#fonts)). A native build of the kit has the same two built in, for the
+`kition-film` executable: `bindings/wasm/build.rs` reads them from the checkout
 beside this repository, or from `KITION_FONTS_DIR`, and fails without them. The others are an optional build
 input, not a Cargo dependency:
 
@@ -165,7 +167,7 @@ KITION_FONTS_DIR="$PWD/../kition-fonts" cargo build -p kition-film-kit
 Use an absolute path: `build.rs` runs in `crates/support/text`, so a relative `KITION_FONTS_DIR` would
 resolve from there. `crates/support/text/build.rs` reads its `fonts/manifest.txt` and embeds the fonts as
 `kition_film_text::fonts::KITION_FONTS`. Without `KITION_FONTS_DIR`, `KITION_FONTS` is empty and the
-kit uses its bundled fonts and those the host adds. A `KITION_FONTS_DIR` that is not a checkout is a
+kit uses its bundled fonts and those the host lends. A `KITION_FONTS_DIR` that is not a checkout is a
 build warning, or an error with `KITION_FONTS_REQUIRED=1`. Tests on these fonts' glyphs skip when
 it is empty; when you touch fonts, run the gates both with and without it.
 

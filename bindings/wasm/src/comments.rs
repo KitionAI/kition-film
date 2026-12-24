@@ -292,14 +292,7 @@ impl FilmDocument {
         })();
         match restored {
             Ok(session) => {
-                let mut doc = Self {
-                    session,
-                    name: name.to_owned(),
-                    services,
-                    context_named: Vec::new(),
-                    comment_role: Default::default(),
-                    comment_name: None,
-                };
+                let mut doc = Self::on(session, name.to_owned(), services);
                 doc.settle();
                 Ok(doc)
             }

@@ -96,7 +96,7 @@ kit's editor runs `bindings/wasm` compiled to WebAssembly.
 | `geom` | L0 | `Vec2`, `Rect`, `Affine`, Motion-transform composition |
 | `testkit` | L0 | test-only helpers, used only as a dev-dependency: ffmpeg/ffprobe discovery, fixture dirs, expected images ([testing/README.md](testing/README.md)) |
 | `project` | L1 | document model, effect definitions, keyframes |
-| `text` | L1 | text engine: font database (bundled OFL fonts + system fonts), shaping (harfrust), bidi, line breaking, paragraph layout, glyph/path rasteriser, strokes ([crates/support/text/README.md](../crates/support/text/README.md)) |
+| `text` | L1 | text engine: font database (the kit's OFL fonts, those the host lends; see [Fonts](#fonts)), shaping (harfrust), bidi, line breaking, paragraph layout, glyph/path rasteriser, strokes ([crates/support/text/README.md](../crates/support/text/README.md)) |
 | `codecs` | L2 | Integration tests for concurrent requests to the SDK’s decoder cache |
 | `edit` | L2 | pure edit algebra (insert, overwrite, razor, ripple, roll, slip, slide, rate stretch…; text-based editing: `edit::transcript`) |
 | `speech` | L2 | speech-to-text: `Transcriber` trait, Whisper model catalogue + verified downloader (feature `download`), pure-Rust Whisper inference on candle with word timestamps (feature `whisper`), speaker labelling ([features/transcripts.md](features/transcripts.md)) |
@@ -651,6 +651,33 @@ multi-camera clip = nested source + TrackItem::multicam {enabled, angle}
   `multicam.recordStop`, which ends the last angle at the stop point. Through edits inside the
   recorded range are healed, so pressing the angle already showing adds no edit. Flatten replaces
   a clip by the clip(s) its angle shows (outer effects carried over; linked pairs stay linked).
+
+### Fonts
+
+A title, a caption and what an effect burns in get their faces from two sources: a font the host lends (engine
+contract E9b: `font_families`, `command_fonts`, `add_fonts`) and the kit's own. A lent font comes before one of the
+same name the kit has, and draws only the text that names it: a frame does not depend on the projects opened before it.
+The document never reads the computer's font folders: `kition-film` turns that off (`no_system_fonts`), and the page has
+none. What still does is the text engine used by itself, and `font.list` with `system`.
+
+The kit has nine font files: five Inter, JetBrains Mono and Noto Serif (`assets/fonts/`), and Droid Sans Fallback and
+NanumGothic from kition-fonts. A native build has them compiled in. The page's engine has none: they are files of the
+package's `fonts/` folder, read when a project needs them (E9c).
+
+- `text::shipped` describes each file (names, style, weight, characters), written by kition-sdk's `catalogue` example and
+  held to the files by its tests. From that a face is there before its file is: `resolve` and `fallback_for` find it as
+  they would the font itself, and ask for nothing. It keeps its id when the file comes.
+- What needs the file (shaping, metrics, an outline) notes it as wanted; `package_fonts()` of the kit answers what was
+  noted. When fonts came, `fonts::revision` moves: layouts, title pictures, slates and the Program picture drawn before
+  are made again.
+- Before the first frame, and once after each change, the project is looked through (`font_needs::want_fonts`): every
+  title and its styles, the captions, the effects that burn text in, and the slates of the media known to be offline. So
+  a frame is not drawn twice, and playing or exporting a sequence finds its fonts here and asks for none.
+- A command that makes a title, the names an export burns over its picture, a preset's thumbnail and a contact sheet's
+  labels say so before they run (`command_fonts`): a step after them can align the title, and where it goes is measured
+  with the fonts themselves.
+- Until a file came, a text takes its room and draws nothing: no box flashes up. A file that cannot be read leaves its
+  text to the next font that would do.
 
 ## 6. Export jobs (`kition-film-export`)
 

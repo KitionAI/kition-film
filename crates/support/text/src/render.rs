@@ -69,6 +69,9 @@ fn outline(face: FaceId, gid: u32) -> Option<Arc<Vec<Cmd>>> {
         g.draw(DrawSettings::unhinted(Size::unscaled(), f.location()), &mut rec).ok()?;
         Some(Arc::new(rec.0))
     });
+    if f.is_to_come() {
+        return v;
+    }
     let mut m = c.lock().unwrap_or_else(|e| e.into_inner());
     if m.len() > 20_000 {
         m.clear();
@@ -155,6 +158,9 @@ pub fn glyph_mask(g: &Glyph, px: f32, frac: f32) -> Option<Arc<GlyphMask>> {
         let h = (y1.ceil() as i32 - top).max(1) as usize;
         Arc::new(GlyphMask { mask: fill(&path, w, h, -left as f32, -top as f32), left, top })
     });
+    if fonts::face(g.face).is_to_come() {
+        return v;
+    }
     let mut m = glyph_cache().lock().unwrap_or_else(|e| e.into_inner());
     if m.len() > 16_384 {
         m.clear();

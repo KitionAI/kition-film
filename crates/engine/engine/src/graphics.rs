@@ -1199,7 +1199,14 @@ pub fn commands() -> Vec<CommandSpec> {
             if p.get("system").and_then(Value::as_bool).unwrap_or(true) {
                 kition_film_text::fonts::scan_system();
             }
-            Ok(json!(kition_film_text::families().into_iter().map(|(f, st)| json!({"fontFamily": f, "styles": st})).collect::<Vec<_>>()))
+            let mut families = kition_film_text::families();
+            // What the host can lend, whose styles are known once a title uses it.
+            for (family, _) in kition_film_text::fonts::lendable() {
+                if !families.iter().any(|(known, _)| known.eq_ignore_ascii_case(&family)) {
+                    families.push((family, Vec::new()));
+                }
+            }
+            Ok(json!(families.into_iter().map(|(f, st)| json!({"fontFamily": f, "styles": st})).collect::<Vec<_>>()))
         }),
     ];
     v.extend(menu_commands());

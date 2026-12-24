@@ -1,9 +1,11 @@
 //! The fonts an exported film has are the editor's: a title in Korean, Chinese or Japanese, in a
-//! family without those characters, is drawn in the faces the editor gives its engine, not as the
+//! family without those characters, is drawn in the faces of the editor's package, not as the
 //! box of a missing glyph.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
+
+use std::path::Path;
 
 use common::*;
 use serde_json::json;
@@ -47,13 +49,18 @@ fn the_executable_has_the_fonts_the_editor_gives_its_engine() {
     let quoted = |text: &str, quote: char| -> Vec<String> {
         text.split(quote).filter(|part| part.ends_with(".ttf")).map(|path| path.rsplit('/').next().unwrap().to_owned()).collect()
     };
-    let (_, served) = include_str!("../../../web/src/engine.ts").split_once("fonts: [").expect("engine.ts lists the fonts");
-    let served = quoted(served.split_once(']').unwrap().0, '\'');
+    assert!(include_str!("../../../web/src/engine.ts").contains("packageFonts:"), "engine.ts gives the engine its package's fonts");
+    // The kit's own fonts are built in with the text engine; the others come from kition-fonts.
+    let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+    let (own, served): (Vec<String>, Vec<String>) =
+        kition_film_text::shipped::FONTS.iter().map(|font| font.file.to_owned()).partition(|file| own.join(file).is_file());
+    assert_eq!(own.len(), 7);
     assert_eq!(served, ["DroidSansFallbackFull.ttf", "NanumGothic-Regular.ttf"], "the Korean face after the one with Chinese and Japanese");
     let (_, built_in) = include_str!("../../wasm/build.rs").split_once("const FONTS: &[&str] = &[").unwrap();
     assert_eq!(quoted(built_in.split_once(']').unwrap().0, '"'), served);
     let script = include_str!("../../../web/scripts/build-engine.sh");
     for file in served {
-        assert!(script.lines().any(|line| line.trim_start().starts_with("cp ") && line.contains(&file)), "build-engine.sh copies {file}");
+        assert!(script.lines().any(|line| line.trim_start().contains(&format!("/{file}:"))), "build-engine.sh copies {file}");
     }
+    assert!(script.lines().any(|line| line.trim_start().starts_with("cp ") && line.contains("/assets/fonts/*.ttf")), "and the kit's own");
 }

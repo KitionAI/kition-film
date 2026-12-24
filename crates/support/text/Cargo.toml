@@ -11,6 +11,8 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+# What the fonts of the package hold, before their files are here.
+kition-fontbook = { workspace = true }
 # Font tables, glyph outlines and metrics (Apache-2.0). Rasterisation is our own.
 skrifa = { version = "0.44", default-features = false, features = ["std"] }
 # OpenType shaping (HarfBuzz port on read-fonts, MIT); shares font parsing with skrifa.
@@ -21,3 +23,6 @@ unicode-bidi = "0.3.18"
 unicode-linebreak = "0.1.5"
 # UAX #29 extended grapheme clusters (Apache-2.0).
 unicode-segmentation = "1.13"
+
+[dev-dependencies]
+kition-fontbook = { workspace = true, features = ["testing"] }

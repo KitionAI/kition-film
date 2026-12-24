@@ -24,6 +24,7 @@ pub mod context;
 pub mod demo;
 pub mod drag_limits;
 pub mod export_tools;
+pub mod font_needs;
 pub mod graphic_presets;
 pub mod graphics;
 pub mod interchange;

@@ -56,12 +56,14 @@ mod sound;
 pub mod text;
 mod view_state;
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use export_files::{ExportFiles, ExportWriter};
-use kition_film_engine::{Services, Session, command_specs};
+use kition_film_engine::{Services, Session, command_specs, font_needs};
+use kition_film_text::fonts;
 use kition_kit::raster::{self, Frame};
 use kition_kit::{CallContext, KitCommand, KitDocument};
 use kition_media_source::reader::{ByteReader, SharedReader};
@@ -240,9 +242,41 @@ pub struct FilmDocument {
     /// The display name of the person the editor serves (`setCommentName`, KitCommon CM-C12): a
     /// comment whose author is only a name is theirs when it is this name.
     comment_name: Option<String>,
+    /// The project whose text was last looked through for fonts still to come, how many had come
+    /// ([`fonts::revision`]), and how many media were known to be offline.
+    fonts_sought: RefCell<Option<(Weak<kition_film_engine::project::Project>, usize, usize)>>,
+    /// The commands about to run, whose fonts were asked for.
+    next_commands: RefCell<Vec<(String, Value)>>,
 }
 
 impl FilmDocument {
+    /// A document as it opens: nothing named, and the person's rights over comments the host's to say.
+    fn on(session: Session, name: String, services: Arc<KitServices>) -> Self {
+        Self {
+            session,
+            name,
+            services,
+            context_named: Vec::new(),
+            comment_role: Default::default(),
+            comment_name: None,
+            fonts_sought: Default::default(),
+            next_commands: Default::default(),
+        }
+    }
+
+    /// Asks for the fonts of the package `command` draws text with while it runs, and answers the
+    /// families that text names.
+    fn want_command_fonts(&self, command: &str, params: &Value) -> Vec<String> {
+        if command == render::RENDER {
+            // A contact sheet's frame times; a single frame has none.
+            if params.pointer("/target/time").is_none_or(Value::is_null) {
+                kition_film_engine::render::label::want_font();
+            }
+            return Vec::new();
+        }
+        font_needs::command_fonts(&self.session, command, params)
+    }
+
     /// The project's diagnostics ([`check::check`]), fixes in the agent's words when `agent`.
     fn checked(&self, agent: bool) -> Vec<kition_kit::diagnostics::Diagnostic> {
         let missing = kition_film_engine::relink::scan(&self.session.project, &*self.session.services)
@@ -650,7 +684,7 @@ impl KitDocument for FilmDocument {
         session.trim_play = self.session.trim_play.clone();
         session.previews.live.copy_controls_from(&self.session.previews.live);
         session.services = services.clone();
-        Ok(Self { session, name: self.name.clone(), services, context_named: Vec::new(), comment_role: Default::default(), comment_name: None })
+        Ok(Self::on(session, self.name.clone(), services))
     }
 
     fn carry_kdm_state_objects(&mut self, previous: &Self) -> Result<(), String> {
@@ -681,8 +715,7 @@ impl KitDocument for FilmDocument {
         services.write_file(name, bytes).map_err(|error| error.to_string())?;
         let mut session = Session::for_host(services.clone());
         session.execute("file.open", json!({ "path": name })).map_err(|error| error.to_string())?;
-        let mut doc =
-            Self { session, name: name.to_owned(), services, context_named: Vec::new(), comment_role: Default::default(), comment_name: None };
+        let mut doc = Self::on(session, name.to_owned(), services);
         doc.settle();
         Ok(doc)
     }
@@ -695,8 +728,7 @@ impl KitDocument for FilmDocument {
         session.execute("file.newProject", json!({ "name": title })).map_err(|error| error.to_string())?;
         session.execute("sequence.new", json!({ "name": "Sequence 01", "width": width, "height": height })).map_err(|error| error.to_string())?;
         session.saved_revision = session.revision;
-        let mut doc =
-            Self { session, name: name.to_owned(), services, context_named: Vec::new(), comment_role: Default::default(), comment_name: None };
+        let mut doc = Self::on(session, name.to_owned(), services);
         doc.threadless();
         Ok(doc)
     }
@@ -735,6 +767,7 @@ impl KitDocument for FilmDocument {
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
         self.context_named.clear();
+        self.next_commands.get_mut().clear();
         self.refuse_unknown(command, &params)?;
         if files::AGENT_EXCLUDED.contains(&command) {
             files::refuse_for_agent(command)?;
@@ -985,6 +1018,59 @@ impl KitDocument for FilmDocument {
     /// What is wrong with the project (KHP A21): see [`check`]; its fixes in the agent's words in a
     /// process serving agents ([`serve_agents`]), else the editor's. Whether each media file is there
     /// is asked of the host (its lent files), never of the file system.
+    /// The font families the project's titles and captions use (engine contract E9b): what the host is
+    /// asked to lend. Any face of each, since a family's bold and italic come with it.
+    fn font_families(&self) -> Vec<kition_kit::fonts::FontUse> {
+        font_needs::font_families(&self.session.project).into_iter().map(kition_kit::fonts::FontUse::family).collect()
+    }
+
+    /// The families of the titles `command` makes, which a step after it can measure (E9b). The files
+    /// of the package they need are answered by the next `package_fonts`.
+    fn command_fonts(&self, command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
+        let families = self.want_command_fonts(command, params);
+        if fonts::is_package_to_come() {
+            self.next_commands.borrow_mut().push((command.to_owned(), params.clone()));
+        }
+        families.into_iter().map(kition_kit::fonts::FontUse::family).collect()
+    }
+
+    /// The files of the kit's own `fonts/` folder the project's text is drawn with (engine contract
+    /// E9c). The project is looked through once, and again when it, the fonts or the media known to
+    /// be offline changed: a frame that is played or exported finds them here.
+    fn package_fonts(&self) -> Vec<String> {
+        if !fonts::is_package_to_come() {
+            return Vec::new();
+        }
+        let sought = (Arc::downgrade(&self.session.project), fonts::revision(), self.session.media.offline_count());
+        let known = self
+            .fonts_sought
+            .borrow()
+            .as_ref()
+            .is_some_and(|(project, revision, offline)| project.ptr_eq(&sought.0) && (*revision, *offline) == (sought.1, sought.2));
+        if !known {
+            font_needs::want_fonts(&self.session);
+            for (command, params) in self.next_commands.borrow().iter() {
+                self.want_command_fonts(command, params);
+            }
+            *self.fonts_sought.borrow_mut() = Some(sought);
+        }
+        fonts::package_wants().into_iter().map(str::to_owned).collect()
+    }
+
+    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
+        fonts::add_package_font(file, bytes)
+    }
+
+    /// The font files the host lent, chosen before a face built in under the same name (E9b).
+    fn add_fonts(files: Vec<kition_kit::fonts::FontFile>) -> usize {
+        fonts::add_lent(files.into_iter().map(|file| (file.bytes, file.indices)).collect())
+    }
+
+    /// The families the host can lend: the font menu and `font.list` offer them (E9b).
+    fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
+        fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_name.clone())).collect());
+    }
+
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
         self.checked(serving_agents())
     }
@@ -1391,36 +1477,25 @@ pub(crate) fn serving_agents() -> bool {
     SERVE_AGENTS.load(Ordering::SeqCst) || CALL.get()
 }
 
-// The faces the editor gives its engine (`build.rs`).
+// The kition-fonts faces the page has beside the kit's own (`build.rs`).
 #[cfg(not(target_arch = "wasm32"))]
 include!(concat!(env!("OUT_DIR"), "/shipped_fonts.rs"));
 
 /// From now on, this process reads no font folder of the machine: only the bundled faces, the
-/// kition-fonts faces built in, those the page is given for Chinese, Japanese and Korean, and those
-/// [`add_font`] adds (what the page has). A kit served headless calls it at start (KHP A29: it reads
-/// only its workspace's files, through its host).
+/// kition-fonts faces built in, those the page has for Chinese, Japanese and Korean, and those the
+/// host lends. A kit served headless calls it at start (KHP A29: it reads only its workspace's files,
+/// through its host).
 pub fn no_system_fonts() {
-    kition_film_text::fonts::set_system_fonts(false);
+    fonts::set_system_fonts(false);
     #[cfg(not(target_arch = "wasm32"))]
     {
         static SHIPPED: std::sync::Once = std::sync::Once::new();
         SHIPPED.call_once(|| {
             for font in SHIPPED_FONTS {
-                kition_film_text::fonts::add_font_data(font.to_vec());
+                fonts::add_font_data(font.to_vec());
             }
         });
     }
-    program::FONTS.fetch_add(1, Ordering::Relaxed);
-}
-
-/// Adds a font file's faces for text the bundled faces do not cover, such as Chinese titles and
-/// captions in a web or headless build, which has no system fonts (standard E9): titles and
-/// burned-in captions then resolve the family by name and fall back to these faces. Returns the
-/// faces added.
-pub fn add_font(bytes: &[u8]) -> usize {
-    let added = kition_film_text::fonts::add_font_data(bytes.to_vec()).len();
-    program::FONTS.fetch_add(1, Ordering::Relaxed);
-    added
 }
 
 /// Film's own additions to the exported class: the sequence's audio, and exported files.
@@ -1430,12 +1505,6 @@ pub mod web {
     use serde_json::json;
 
     use crate::__kition_kit_export::WebDocument;
-
-    /// Adds a font file's faces for text the bundled faces do not cover; returns how many.
-    #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
-    pub fn add_font(bytes: &[u8]) -> u32 {
-        crate::add_font(bytes) as u32
-    }
 
     fn error(message: String) -> JsError {
         JsError::new(&message)
@@ -1964,14 +2033,7 @@ impl FilmDocument {
     /// files kept off the disk) for asking what an engine command would rest on in it.
     pub(crate) fn scratch_for_premises(session: &Session) -> FilmDocument {
         let services = Arc::new(KitServices { files_only: AtomicBool::new(true), ..Default::default() });
-        FilmDocument {
-            session: session.scratch(),
-            name: String::new(),
-            services,
-            context_named: Vec::new(),
-            comment_role: Default::default(),
-            comment_name: None,
-        }
+        Self::on(session.scratch(), String::new(), services)
     }
 
     /// What an editor's call depends on: [`KitDocument::under`] for the editor's and a script's
@@ -2308,6 +2370,7 @@ pub(crate) mod tests {
 
     #[test]
     fn takes_a_font_for_text_its_bundled_faces_do_not_cover() {
+        let add_font = |bytes: &[u8]| FilmDocument::add_fonts(vec![kition_kit::fonts::FontFile { bytes: bytes.to_vec(), indices: Vec::new() }]);
         assert_eq!(add_font(b"not a font"), 0);
         let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts/fonts/droid-sans-fallback/DroidSansFallbackFull.ttf");
         let Ok(bytes) = std::fs::read(font) else { return };

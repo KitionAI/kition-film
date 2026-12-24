@@ -115,12 +115,13 @@ pub fn find_preset(s: &Session, key: &str) -> Result<LibraryEntry> {
         let t = GraphicPreset::from_bytes(&b).map_err(|e| EngineError::Other(format!("{key}: {e}")))?;
         return Ok(LibraryEntry { preset: t, path: Some(key.to_string()) });
     }
+    preset_of_library(s, key).ok_or_else(|| bad("graphics.preset", format!("no graphics preset `{key}`")))
+}
+
+/// The preset of the library with this id or name (case-insensitive).
+pub(crate) fn preset_of_library(s: &Session, key: &str) -> Option<LibraryEntry> {
     let lib = library(s);
-    lib.iter()
-        .find(|e| e.preset.id == key)
-        .or_else(|| lib.iter().find(|e| e.preset.name.eq_ignore_ascii_case(key)))
-        .cloned()
-        .ok_or_else(|| bad("graphics.preset", format!("no graphics preset `{key}`")))
+    lib.iter().find(|e| e.preset.id == key).or_else(|| lib.iter().find(|e| e.preset.name.eq_ignore_ascii_case(key))).cloned()
 }
 
 /// Register the fonts a preset embeds (once per font file).
@@ -183,12 +184,12 @@ pub fn thumbnail(t: &GraphicPreset, w: u32) -> (u32, u32, Vec<u8>) {
     (w, h, img.to_rgba8())
 }
 
-/// Cached thumbnails by preset id + content + width (the UI asks every frame).
+/// Cached thumbnails by preset id + content + width + the fonts there are (the UI asks every frame).
 pub fn thumbnail_cached(t: &GraphicPreset, w: u32) -> Arc<(u32, u32, Vec<u8>)> {
-    static CACHE: OnceLock<Mutex<std::collections::HashMap<(String, u64, u32), Arc<(u32, u32, Vec<u8>)>>>> = OnceLock::new();
+    static CACHE: OnceLock<Mutex<std::collections::HashMap<(String, u64, u32, usize), Arc<(u32, u32, Vec<u8>)>>>> = OnceLock::new();
     let json = t.to_json();
     let h = json.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
-    let key = (t.id.clone(), h, w);
+    let key = (t.id.clone(), h, w, kition_film_text::fonts::revision());
     if let Some(v) = CACHE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         return v.clone();
     }
@@ -468,7 +469,7 @@ fn export_preset(s: &mut Session, p: &Value) -> Result<Value> {
             };
             let r = kition_film_text::resolve(&fam, &st);
             let face = kition_film_text::fonts::face(r.face);
-            if r.missing || face.info.origin == "bundled" || !seen.insert(r.face) {
+            if r.missing || face.info.origin == "bundled" || !face.embeddable() || !seen.insert(r.face) {
                 continue;
             }
             if let Some(data) = face.data() {
@@ -1051,8 +1052,7 @@ pub fn fonts_used(s: &Session) -> Vec<(String, String, usize)> {
         Some(x) => x.2 += 1,
         None => v.push((fam, st, 1)),
     };
-    let mut p = (*s.project).clone();
-    for_each_layer(&mut p, |e| {
+    crate::font_needs::each_text_layer(&s.project, &mut |e| {
         let (fam, st) = (text_of(e, "fontFamily"), text_of(e, "fontStyle"));
         add(if fam.is_empty() { "Inter".into() } else { fam.clone() }, if st.is_empty() { "Regular".into() } else { st.clone() });
         for r in e.layer.as_ref().map(|x| x.runs.clone()).unwrap_or_default() {

@@ -33,5 +33,6 @@ serde_json = { workspace = true }
 # (document id, actors, object ids) from KITION_REPRODUCIBLE_IDS, so every run writes the same bytes
 # (kition-kdm `reproducible-ids`, never in [dependencies]).
 kition-kit = { workspace = true, features = ["session", "reproducible-ids"] }
+kition-fontbook = { workspace = true, features = ["testing"] }
 # The tests read the pictures the kit renders; examples/showcase.rs writes thumbnails.
 image = { version = "0.25", default-features = false, features = ["png"] }

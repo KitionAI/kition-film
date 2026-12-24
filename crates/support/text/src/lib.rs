@@ -1,10 +1,10 @@
 //! Kition Film text engine (layer L1).
 //!
 //! - [`fonts`]: font database — bundled OFL fonts (Inter, JetBrains Mono, Noto Serif), the optional
-//!   kition-fonts ([`fonts::KITION_FONTS`], Japanese; empty unless built with `KITION_FONTS_DIR`) plus faces
-//!   discovered by [`fonts::FontSource`]s (system font folders on native platforms; nothing on the
-//!   web unless the host registers font data), family/style resolution with synthetic bold/italic
-//!   and per-character fallback.
+//!   kition-fonts ([`fonts::KITION_FONTS`]; empty unless built with `KITION_FONTS_DIR`), the fonts the
+//!   host lends, plus faces discovered by [`fonts::FontSource`]s (system font folders on native
+//!   platforms), family/style resolution with synthetic bold/italic and per-character fallback.
+//! - [`shipped`]: the fonts the page has as files, read when a text needs them.
 //! - [`layout`]: shaping (harfrust: kerning, ligatures, complex scripts), bidi, line breaking,
 //!   paragraph layout, per-character style runs, carets and hit testing; cached.
 //! - [`raster`]: our own anti-aliased path rasteriser (linear coverage, so compositing in linear
@@ -21,9 +21,10 @@ pub mod mask;
 pub mod raster;
 pub mod render;
 pub mod sfnt;
+pub mod shipped;
 
 pub use fonts::{FaceId, Resolved, families, resolve};
-pub use layout::{Align, Caps, Glyph, Layout, Line, ParagraphStyle, StyleRun, TextStyle, layout, layout_rich, measure};
+pub use layout::{Align, Caps, Glyph, Layout, Line, ParagraphStyle, StyleRun, TextStyle, layout, layout_rich, measure, want_fonts};
 pub use mask::StrokeKind;
 pub use raster::{Mask, Path, Xform};
 

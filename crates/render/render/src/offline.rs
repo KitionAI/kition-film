@@ -85,12 +85,24 @@ pub fn slate(w: usize, h: usize, file_name: &str, reason: OfflineReason) -> Imag
     if !file_name.is_empty() {
         text(&mut img, file_name, "Regular", Vec2::new(cx as f64, (ty0 + tri_h + s * 0.15) as f64), s * 0.036, [1.0, 0.80, 0.80, 1.0], pw * 0.94);
     }
-    let hint = match reason {
+    text(&mut img, hint(reason), "Regular", Vec2::new(cx as f64, (ty0 + tri_h + s * 0.205) as f64), s * 0.028, [0.85, 0.72, 0.72, 1.0], pw * 0.94);
+    img
+}
+
+/// The line under the file's name: what brings it back.
+fn hint(reason: OfflineReason) -> &'static str {
+    match reason {
         OfflineReason::MadeOffline => "Link Media… brings it back",
         _ => "File ▸ Link Media… reconnects it",
-    };
-    text(&mut img, hint, "Regular", Vec2::new(cx as f64, (ty0 + tri_h + s * 0.205) as f64), s * 0.028, [0.85, 0.72, 0.72, 1.0], pw * 0.94);
-    img
+    }
+}
+
+/// Asks for the fonts the slate of `file_name` is written in that are still to come
+/// ([`kition_film_text::fonts::package_wants`]).
+pub fn want_fonts(file_name: &str, reason: OfflineReason) {
+    for (line, style) in [(reason.headline(), "Bold"), (file_name, "Regular"), (hint(reason), "Regular")] {
+        kition_film_text::want_fonts(line, &text_style(style, 1.0), &[]);
+    }
 }
 
 /// The slate as straight sRGB RGBA8 (what offline sources hand to the compositor).
@@ -111,12 +123,16 @@ fn fill_path(img: &mut Image, p: &kition_film_text::Path, color: [f32; 4]) {
     paint_mask(img, &m, x0, y0, color, 1.0);
 }
 
+fn text_style(style: &str, px: f32) -> TextStyle {
+    TextStyle { family: kition_film_text::fonts::DEFAULT_FAMILY.into(), style: style.into(), size: px, ..Default::default() }
+}
+
 /// One line of text centred on `pos.x` with its baseline at `pos.y`, shrunk to fit `max_w`.
 fn text(img: &mut Image, s: &str, style: &str, pos: Vec2, px: f32, color: [f32; 4], max_w: f32) {
     if px < 3.0 {
         return;
     }
-    let mut st = TextStyle { family: kition_film_text::fonts::DEFAULT_FAMILY.into(), style: style.into(), size: px, ..Default::default() };
+    let mut st = text_style(style, px);
     let para = ParagraphStyle { align: Align::Center, ..Default::default() };
     let mut l = layout(s, &st, &para);
     let wid = l.bounds[2] - l.bounds[0];

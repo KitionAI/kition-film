@@ -1,14 +1,14 @@
-//! Builds the fonts the editor gives its engine into a native build of the kit, for the headless
-//! `kition-film` ([`no_system_fonts`] adds them): the faces the web build copies into the package
-//! (`web/scripts/build-engine.sh`), in the order of the engine manifest's `fonts` (`web/src/engine.ts`),
-//! from the same fonts folder: `KITION_FONTS_DIR`, else `kition-fonts` beside this repository. The
+//! Builds the kition-fonts faces of the editor's package into a native build of the kit, for the
+//! headless `kition-film` ([`no_system_fonts`] adds them): the ones the web build copies into the
+//! package (`web/scripts/build-engine.sh`), in the order the page looks through them
+//! (`crates/support/text/src/shipped.rs`), from the same fonts folder: `KITION_FONTS_DIR`, else `kition-fonts` beside this repository. The
 //! executable then draws a title in Chinese, Japanese or Korean as the editor does, wherever it runs.
 //! Without them a native build fails and says which file is missing. The web build embeds none.
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-/// The files, in a kition-fonts checkout (`tests/shipped_fonts.rs` checks that they are the editor's).
+/// The files, in a kition-fonts checkout (bindings/headless `tests/shipped_fonts.rs` checks that they are the editor's).
 const FONTS: &[&str] = &["fonts/droid-sans-fallback/DroidSansFallbackFull.ttf", "fonts/nanum-gothic/NanumGothic-Regular.ttf"];
 
 fn main() {
@@ -19,7 +19,7 @@ fn main() {
     println!("cargo::rerun-if-env-changed=KITION_FONTS_DIR");
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
     let dir = std::env::var_os("KITION_FONTS_DIR").map(PathBuf::from).unwrap_or_else(|| manifest.join("../../../kition-fonts"));
-    let mut src = String::from("/// The font files the editor gives its engine, built in.\nconst SHIPPED_FONTS: &[&[u8]] = &[\n");
+    let mut src = String::from("/// The kition-fonts files of the editor's package, built in.\nconst SHIPPED_FONTS: &[&[u8]] = &[\n");
     for font in FONTS {
         let path = dir.join(font);
         match std::fs::canonicalize(&path) {

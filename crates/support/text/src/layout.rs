@@ -324,8 +324,44 @@ fn uses_vertical_form(c: char) -> bool {
     matches!(c as u32, 0x2E80..=0x9FFF | 0xF900..=0xFAFF | 0xFE10..=0xFE1F | 0xFE30..=0xFE4F | 0xFF00..=0xFFEF | 0x20000..=0x3FFFF)
 }
 
+/// Room for the characters of a face whose file is still to come: an em for an ideograph, half an
+/// em for any other, and nothing to draw.
+fn guess_item(chars: &[(usize, char, char)], rtl: bool, face: FaceId, size: f32) -> Vec<ShapedGlyph> {
+    let adv = |c: char| if uses_vertical_form(c) { size } else { size * 0.5 };
+    let mut room: Vec<ShapedGlyph> =
+        chars.iter().map(|&(cluster, _, c)| ShapedGlyph { face, id: 0, cluster, adv: adv(c), dx: 0.0, dy: 0.0, size }).collect();
+    if rtl {
+        room.reverse();
+    }
+    room
+}
+
+/// Asks for the fonts [`layout_rich`] lays `text` out with that are still to come
+/// ([`fonts::package_wants`]), without laying it out.
+pub fn want_fonts(text: &str, style: &TextStyle, runs: &[StyleRun]) {
+    if !fonts::is_package_to_come() {
+        return;
+    }
+    let sty = Styles::new(text, style, runs);
+    // Their metrics set the lines, whatever those hold.
+    sty.prim.iter().for_each(|p| fonts::face(p.face).need_file());
+    let mut asked = std::collections::HashSet::new();
+    for (b, c) in text.char_indices().filter(|(_, c)| !c.is_whitespace()) {
+        let si = sty.at(b);
+        let c = if sty.list[si].caps == Caps::Normal { c } else { upper_single(c) };
+        let primary = sty.prim[si].face;
+        if asked.insert((primary, c)) {
+            fonts::face(fonts::fallback_for(c, primary)).need_file();
+        }
+    }
+}
+
 fn shape_item(text: &str, chars: &[(usize, char, char)], rtl: bool, face: FaceId, size: f32, style: &TextStyle, vertical: bool) -> Vec<ShapedGlyph> {
     let f = fonts::face(face);
+    if f.is_to_come() {
+        f.need_file();
+        return guess_item(chars, rtl, face, size);
+    }
     let (Some(font), Some(data)) = (f.font(), f.shaper_data()) else { return Vec::new() };
     // a variable font's named instance shapes (advances, kerning) at its own location
     let shaper = data.shaper(&font).instance(f.shaper_instance()).build();
@@ -801,6 +837,7 @@ pub fn layout_rich(text: &str, style: &TextStyle, runs: &[StyleRun], para: &Para
     style.hash(&mut h);
     para.hash(&mut h);
     runs.hash(&mut h);
+    fonts::revision().hash(&mut h);
     let key = h.finish();
     static CLOCK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let now = CLOCK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

@@ -188,7 +188,7 @@ pub struct LayerTransform {
     pub opacity: f32,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct TextProps {
     pub text: String,
     pub font: String,

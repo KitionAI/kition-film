@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The editor reads the fonts a project's titles and captions are set in and no others: a title in English loads
+  0.4 MB. Every project loaded 8.9 MB of them, Chinese and Korean included.
+- A title or a caption is drawn in a font installed on the computer when it names one: the kit asks its host for the
+  families a project uses, and the font menu offers what the host has. It was drawn in Inter.
 - An agent hides, locks and names a caption track with `timeline.setTrack` (`enabled`, `locked`, `name`), as it
   does any other track, and `film_inspect` says whether one is shown and locked. It was refused, so the only way
   to take a track's words out of the picture was to delete it. A caption on a locked track is refused with how to

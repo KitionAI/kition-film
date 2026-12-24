@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use kition_film_project::{ItemId, MediaClip, MediaRef, Project};
 use kition_film_render::offline::OfflineReason;
+use kition_film_text::fonts;
 use kition_media_frame::{AudioBuffer, VideoFrame};
 use kition_media_source::generators::GeneratorSource;
 use kition_media_source::{FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, Opener, SharedSource};
@@ -136,7 +137,7 @@ fn picture_decodes(src: SharedSource) -> Result<SharedSource, MediaError> {
     }
 }
 
-fn file_name(path: &str) -> String {
+pub(crate) fn file_name(path: &str) -> String {
     path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()
 }
 
@@ -208,6 +209,11 @@ impl MediaPool {
     /// Why an item last rendered offline (None = online or not opened yet).
     pub fn offline_status(&self, item: ItemId) -> Option<OfflineStatus> {
         self.offline.read().unwrap_or_else(|e| e.into_inner()).get(&item).cloned()
+    }
+
+    /// How many items last rendered offline.
+    pub fn offline_count(&self) -> usize {
+        self.offline.read().unwrap_or_else(|e| e.into_inner()).len()
     }
 
     /// Open a file through the registered openers. A video whose picture nothing here decodes is refused.
@@ -389,7 +395,8 @@ pub struct SlateSource {
     info: MediaInfo,
     name: String,
     reason: OfflineReason,
-    last: Mutex<Option<Arc<VideoFrame>>>,
+    /// The last slate drawn, with the fonts there were ([`fonts::revision`]).
+    last: Mutex<Option<(usize, Arc<VideoFrame>)>>,
 }
 
 impl SlateSource {
@@ -410,7 +417,9 @@ impl MediaSource for SlateSource {
         let s = req.scale.clamp(1.0 / 64.0, 1.0);
         let (w, h) = (((v.width as f32 * s).round() as u32).max(2), ((v.height as f32 * s).round() as u32).max(2));
         let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(f) = last.as_ref()
+        let fonts = fonts::revision();
+        if let Some((drawn, f)) = last.as_ref()
+            && *drawn == fonts
             && f.width == w
             && f.height == h
         {
@@ -418,7 +427,7 @@ impl MediaSource for SlateSource {
         }
         let px = kition_film_render::offline::slate_rgba8(w as usize, h as usize, &self.name, self.reason);
         let f = Arc::new(VideoFrame::rgba8(w, h, px));
-        *last = Some(f.clone());
+        *last = Some((fonts, f.clone()));
         Ok(Arc::new((*f).clone().with_pts(req.time)))
     }
     fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {

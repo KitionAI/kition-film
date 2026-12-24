@@ -485,12 +485,12 @@ pub fn apply(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
             });
         }
         "timecode" | "clipName" => {
-            let (text, family) =
-                if e.effect == "timecode" { (cx.timecode.to_string(), "JetBrains Mono") } else { (cx.clip_name.to_string(), "Inter") };
+            let text = if e.effect == "timecode" { cx.timecode } else { cx.clip_name };
+            let family = crate::burn_ins::family(e);
             let pos = point(e, "position", cx, img);
             let px = (f(e, "size", cx) / 100.0 * img.h as f32 * 0.5).max(6.0);
             let box_alpha = if e.effect == "timecode" { f(e, "opacity", cx).clamp(0.0, 1.0) * 0.8 } else { 0.8 };
-            crate::graphics::burn_text(img, &text, family, pos, px, box_alpha);
+            crate::graphics::burn_text(img, text, family, pos, px, box_alpha);
         }
         _ => {}
     }

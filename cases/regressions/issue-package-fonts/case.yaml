@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-package-fonts
+feature: film.text.add-font
+intent: >-
+  The editor's engine reads the files of its package a project's titles, captions, burned-in text and
+  slates are drawn with and no others (engine contract E9c; it held seven fonts for every project, and
+  loaded a Chinese and a Korean one more), and draws each frame as with every font in memory,
+  whichever files came first. They are found once per change, before a frame is drawn or a command
+  measures a title. A file that cannot be read leaves its text to the next font that would do. The
+  families a project names are the host's to lend (E9b), and one it lends comes before the kit's own.
+layer: gate
+source: { kind: synthetic, from: kition-sdk issue 16, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: package_fonts }
+  - cargo-test: { package: kition-film-text, test: package_fonts }
+  - cargo-test: { package: kition-film-text, filter: the_package_is_described_as_its_files_are }
+  - cargo-test: { package: kition-film-text, filter: a_font_to_come_has_the_characters_its_file_has }
+  - cargo-test: { package: kition-film-text, filter: the_page_is_built_with_the_whole_package }
+  - cargo-test: { package: kition-film-engine, filter: font_needs }
+  - cargo-test: { package: kition-film, test: lent_fonts }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-24"
+timeout_s: 120
