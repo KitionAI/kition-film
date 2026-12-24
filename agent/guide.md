@@ -80,7 +80,7 @@ settings, markers, captions or duration) is named by the sequence, `sequence:<n>
   `effect.setParam {keys}` animates (a title's layers take keys in `graphics.add` and `graphics.set`).
 - A transition: `{id, kind, from?, to?, start, duration, align, reverse, <parameter>: value}`.
 - A marker: `{id, start, duration, name, comment, color, kind}`; a caption track
-  `{id, label, kind: "caption", name, captions: [{id, start, duration, text, speaker?}]}`.
+  `{id, label, kind: "caption", name, locked, enabled, captions: [{id, start, duration, text, speaker?}]}`.
 
 Every time is seconds on the sequence (0 at its first frame); a frame rate is `{numerator, denominator}`.
 
@@ -92,7 +92,7 @@ Every time is seconds on the sequence (0 at its first frame); a frame rate is `{
 |---|---|
 | Media | `file.import {path}` → `{id}` (a video that cannot be decoded here, such as VP8, is refused); `item.newColorMatte {color, duration?}` → `{id}` |
 | Sequences | `sequence.new {name?, width?, height?, frameRate?, sampleRate?}` → `{id}`; `sequence.settings {id, …}` |
-| Tracks | `sequence.addTracks {sequence, kind, before?}` → `{id}`; `timeline.setTrack {ids, name?, locked?, enabled?, muted?, solo?, volume?, pan?}` |
+| Tracks | `sequence.addTracks {sequence, kind, before?}` → `{id}`; `timeline.setTrack {ids, name?, locked?, enabled?, muted?, solo?, volume?, pan?}` (a caption track takes `name`, `locked` and `enabled`: hidden, its words are in no picture and stay in the project) |
 | Clips | `timeline.place {item, track, start, sourceIn?, duration?, insert?}` → `{ids, start, duration}`; `timeline.move {moves: [{id, track?, start}], insert?}`; `timeline.trim {id, mode?, edge?, delta}`; `timeline.razor {id, time}`; `clip.set {ids, item?, name?, enabled?, label?, speed?, reverse?}` |
 | Transitions | `transition.add {from?, to?, kind, duration?, align?, …}` → `{id}`; `transition.set {id, …}` |
 | Effects | `effect.apply {id, effect: {kind, …}}`; `effect.setParam {id, effect, param, value \| keys}`; `effect.remove {id, effect}`; `effect.list {effect?, kind?}` (the kinds and their parameters) |

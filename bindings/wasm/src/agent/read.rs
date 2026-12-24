@@ -78,6 +78,8 @@ fn sequence_json(item: &ProjectItem, q: &Sequence) -> Value {
                 "label": format!("C{}", i + 1),
                 "kind": "caption",
                 "name": t.name,
+                "locked": t.locked,
+                "enabled": t.enabled,
                 "captions": t.captions.iter().map(|c| {
                     let mut caption = json!({ "id": typed("caption", c.id.0), "start": tick_json(c.start), "duration": tick_json(c.duration), "text": c.text });
                     if let Some(speaker) = &c.speaker {

@@ -311,7 +311,10 @@ fn set_track(s: &mut Session, p: &Value) -> Res {
     let ids = need(C, p, "ids")?.as_array().filter(|a| !a.is_empty()).ok_or_else(|| bad(C, "`ids` is a list of track ids"))?.clone();
     for v in &ids {
         let (seq, id, of) = track(s, C, v, "ids")?;
-        let TrackOf::Media(kind) = of else { return Err(bad(C, format!("{v} is a caption track: caption tracks take no track settings here"))) };
+        let TrackOf::Media(kind) = of else {
+            set_caption_track(s, p, v, seq, id)?;
+            continue;
+        };
         let mut engine = json!({ "track": id.0 });
         for member in ["locked", "enabled", "muted", "solo"] {
             if let Some(b) = bool_of(C, p, member)? {
@@ -342,6 +345,26 @@ fn set_track(s: &mut Session, p: &Value) -> Res {
         super::premises::inner(s, C, engine)?;
     }
     Ok(json!({}))
+}
+
+/// `timeline.setTrack` on the caption track `id` of `seq`, written `v`.
+fn set_caption_track(s: &mut Session, p: &Value, v: &Value, seq: ItemId, id: TrackId) -> Result<(), EngineError> {
+    const C: &str = "timeline.setTrack";
+    if let Some(member) = ["muted", "solo", "volume", "pan"].into_iter().find(|member| p.get(*member).is_some_and(|given| !given.is_null())) {
+        return Err(bad(C, format!("`{member}` is an audio track's; {v} is a caption track (`enabled` shows or hides it)")));
+    }
+    let mut engine = json!({ "track": id.0 });
+    for member in ["locked", "enabled"] {
+        if let Some(b) = bool_of(C, p, member)? {
+            engine[member] = json!(b);
+        }
+    }
+    if let Some(name) = str_of(C, p, "name")? {
+        engine["name"] = json!(name);
+    }
+    focus(s, seq);
+    super::premises::inner(s, "caption.setTrack", engine)?;
+    Ok(())
 }
 
 // ---------- clips ----------
@@ -609,6 +632,20 @@ fn unlocked(s: &Session, command: &str, seq: ItemId, named: &[ClipId], clips: &[
     let own = typed("clip", id.0);
     let which = if named.contains(id) { own.to_string() } else { format!("{own}, which is linked to what this changes,") };
     Err(locked_track(command, q, track.id, &format!("{which} is on ")))
+}
+
+/// Refuses `what` (the start of a sentence) on the caption track `track` of `seq` when it is locked.
+fn captions_unlocked(s: &Session, command: &str, seq: ItemId, track: TrackId, what: &str) -> Result<(), EngineError> {
+    match s.project.sequence(seq) {
+        Some(q) if q.caption_tracks.iter().any(|t| t.id == track && t.locked) => Err(locked_track(command, q, track, what)),
+        _ => Ok(()),
+    }
+}
+
+/// [`captions_unlocked`] for a change of the caption `id`.
+fn caption_unlocked(s: &Session, command: &str, seq: ItemId, id: ClipId) -> Result<(), EngineError> {
+    let track = s.project.sequence(seq).and_then(|q| q.find_caption(id)).map(|(track, _)| track);
+    track.map_or(Ok(()), |track| captions_unlocked(s, command, seq, track, &format!("{} is on ", typed("caption", id.0))))
 }
 
 /// The refusal of a change of what `what` names on the locked `track`.
@@ -928,6 +965,7 @@ fn delete(s: &mut Session, p: &Value) -> Res {
             }
             "caption" => {
                 let (seq, id) = caption(s, C, v, "ids")?;
+                caption_unlocked(s, C, seq, id)?;
                 focus(s, seq);
                 super::premises::inner(s, "caption.delete", json!({ "captions": [id.0], "ripple": ripple }))?;
             }
@@ -1325,6 +1363,7 @@ fn caption_add(s: &mut Session, p: &Value) -> Res {
     if of != TrackOf::Captions {
         return Err(bad(C, "`track` is a caption track (caption.newTrack makes one)"));
     }
+    captions_unlocked(s, C, seq, tid, "the caption is for ")?;
     let rate = rate_of_sequence(s, seq);
     let written = written_time(C, p, "start")?.ok_or_else(|| bad(C, "`start` is missing"))?;
     let start = on_frame(rate, written);
@@ -1347,6 +1386,7 @@ fn caption_times(s: &Session, command: &str, seq: ItemId, id: ClipId) -> Result<
 fn caption_set(s: &mut Session, p: &Value) -> Res {
     const C: &str = "caption.set";
     let (seq, id) = caption(s, C, need(C, p, "id")?, "id")?;
+    caption_unlocked(s, C, seq, id)?;
     let rate = rate_of_sequence(s, seq);
     focus(s, seq);
     let text_given = p.get("text").is_some_and(|v| !v.is_null());
@@ -1782,13 +1822,13 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "timeline.setTrack",
-        description: "Changes tracks: name, locked, enabled (shown or heard), and for an audio track muted, solo, volume (dB, -96 to 15) and pan (-1 left to 1 right). What it leaves out stays.",
+        description: "Changes tracks, caption tracks too: name, locked, enabled (shown or heard), and for an audio track muted, solo, volume (dB, -96 to 15) and pan (-1 left to 1 right). What it leaves out stays.",
         schema: || {
             json!({
                 "ids": ids_of(&["track"], "The tracks."),
                 "name": text(false, "Its name."),
                 "locked": flag("Locked: no edit changes it."),
-                "enabled": flag("Shown (video) or heard (audio)."),
+                "enabled": flag("Shown (video, captions) or heard (audio); what is not is in no export either."),
                 "muted": flag("Muted (audio)."),
                 "solo": flag("Solo (audio)."),
                 "volume": json!({ "type": "number", "unit": "dB", "required": false, "description": "The track's level in dB, -96 to 15 (audio)." }),

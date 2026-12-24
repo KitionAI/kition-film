@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- An agent hides, locks and names a caption track with `timeline.setTrack` (`enabled`, `locked`, `name`), as it
+  does any other track, and `film_inspect` says whether one is shown and locked. It was refused, so the only way
+  to take a track's words out of the picture was to delete it. A caption on a locked track is refused with how to
+  unlock it.
 - `film_export` finishes a movie larger than about 48 MB. The movie was one message of more than the Kit
   Protocol's 64 MiB, which the host drops unread, and the export never answered. Files of more than 32 MB are
   handed over in chunks (`file.takeOutput`).

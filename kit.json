@@ -714,7 +714,7 @@
       "state.inspect": "film_inspect (the project as items and sequences, in the agent's words) or film_query",
       "history.list": "film_inspect (the project as items and sequences, in the agent's words) or film_query",
       "caption.deleteTrack": "edit.delete {ids} with the caption or caption track ids",
-      "caption.setTrack": "nothing in the agent's set: caption.newTrack, caption.add and caption.set are what an agent writes of captions",
+      "caption.setTrack": "timeline.setTrack {ids, name, locked, enabled} with the caption track's id",
       "caption.setStyle": "nothing in the agent's set: caption.newTrack, caption.add and caption.set are what an agent writes of captions",
       "caption.split": "caption.set {id, text?, speaker?, start?, duration?}",
       "caption.merge": "caption.set {id, text?, speaker?, start?, duration?}",

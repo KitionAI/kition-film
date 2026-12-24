@@ -418,6 +418,9 @@ pub fn track_label(seq: &Sequence, id: TrackId) -> String {
     if let Some(i) = seq.audio_tracks.iter().position(|t| t.id == id) {
         return format!("A{}", i + 1);
     }
+    if let Some(i) = seq.caption_tracks.iter().position(|t| t.id == id) {
+        return format!("C{}", i + 1);
+    }
     seq.track(id).map(|t| t.name.clone()).unwrap_or_else(|| format!("track {}", id.0))
 }
 

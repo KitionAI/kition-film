@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-caption-track-for-agents
+feature: film.agent.act
+intent: >-
+  An agent's `timeline.setTrack` hides, locks and names a caption track: hidden, its words are in no
+  preview or exported picture and stay in the project; locked, its captions stay as they are and the refusal
+  says how to unlock it; `film_inspect` answers both. A caption track took no settings from an
+  agent, so its words could only be deleted.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/caption_tracks.rs (a caption over one colour, its track hidden and locked)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: caption_tracks }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-24"
