@@ -10,7 +10,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [film.agent.export/sequence-movie]
+    cases: [film.agent.export/sequence-movie, regressions/issue-large-export-never-answers]
     since: "2026-12-14"
   - id: film.agent.observe
     title: An agent reads the timeline and marks what it finds

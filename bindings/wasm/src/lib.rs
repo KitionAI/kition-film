@@ -2429,6 +2429,33 @@ pub(crate) mod tests {
         assert!(doc.export_step(9_999, 1).is_err());
     }
 
+    /// A movie of more than 48 MB was one message past the Kit Protocol's 64 MiB: the host dropped
+    /// it and `film_export` never answered. A larger file is handed over a chunk at a time, the same bytes.
+    #[test]
+    fn a_large_export_is_handed_over_in_chunks_to_the_agents_host() {
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let params = json!({ "format": "mp4", "width": 64, "height": 36 });
+        let whole = doc.host_export(params.clone()).unwrap();
+        assert!(whole.get("outputs").is_none(), "a small file is answered at once");
+        let size = whole["bytes"].as_u64().unwrap();
+        let answer = doc.host_export_within(params, 16).unwrap();
+        assert!(answer.get("data").is_none(), "{answer}");
+        assert_eq!((&answer["bytes"], &answer["extension"]), (&json!(size), &json!("mp4")));
+        let [output] = answer["outputs"].as_array().unwrap().as_slice() else { panic!("one file: {answer}") };
+        assert_eq!((output["size"].as_u64(), &output["mime"]), (Some(size), &json!("video/mp4")));
+        let id = output["id"].as_str().unwrap();
+        let mut bytes = Vec::new();
+        while (bytes.len() as u64) < size {
+            let chunk = doc.take_output(id, Some(1000)).unwrap();
+            assert!(!chunk.is_empty() && chunk.len() <= 1000);
+            bytes.extend(chunk);
+        }
+        assert_eq!(json!(kition_film_engine::project::graphic_preset::base64_encode(&bytes)), whole["data"], "the same file");
+        assert!(doc.take_output(id, None).is_err(), "a file is taken once");
+        let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+        assert!(manifest["headless"]["features"].as_array().unwrap().contains(&json!("file.takeOutput")), "the host reads it to take them");
+    }
+
     #[test]
     fn a_short_export_and_a_copy_answer_their_files() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();

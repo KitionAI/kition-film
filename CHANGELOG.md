@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `film_export` finishes a movie larger than about 48 MB. The movie was one message of more than the Kit
+  Protocol's 64 MiB, which the host drops unread, and the export never answered. Files of more than 32 MB are
+  handed over in chunks (`file.takeOutput`).
+
 ## 0.2.8
 
 - An agent's `comment.list` names a thread's place as every other command does: the clips of its
