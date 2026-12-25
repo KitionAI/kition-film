@@ -69,7 +69,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let graphics = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/graphics.rs"));
     let presets = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/graphic_presets.rs"));
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
-    hash(graphics) == 0x80de7a2b529a83cc && hash(presets) == 0x98972b022d39618d
+    hash(graphics) == 0xf8954b9fc133eb87 && hash(presets) == 0x4c9e74c5c8bd2293
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {

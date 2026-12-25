@@ -31,7 +31,9 @@ async fn search_bin_writes_are_refused_for_an_agent() {
             let error = f.refused("run", json!({"basis":basis,"steps":[{"command":command,"params":p}]})).await;
             assert_eq!(error["error"]["code"], "unknown-command", "{command}/{change}: {error}");
             assert!(
-                error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing: the Project panel's bins, views and items")),
+                error["error"]["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("For an agent there is nothing: the Project panel's bins, views and items")),
                 "{error}"
             );
             assert_eq!(std::fs::read(f.file()).unwrap(), before);

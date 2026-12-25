@@ -33,7 +33,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && path == if command.ends_with("selectAll") { if command.starts_with("project") { "all items" } else { "selection" } } else { "navigation" }
         && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2909b12d146ecb56
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0x528c531af93c4c37
-        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x317b9efc6bda14cd
+        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x6925c14bd5eb1ed2
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
 }
 

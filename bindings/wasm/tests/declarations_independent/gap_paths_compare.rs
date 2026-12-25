@@ -22,7 +22,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
         && hash(include_str!("../../../../crates/engine/edit/src/through.rs")) == 0xeb3152ba21c52f40
-        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x317b9efc6bda14cd
+        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x6925c14bd5eb1ed2
 }
 
 pub fn more(command: &str) -> Vec<&'static str> {

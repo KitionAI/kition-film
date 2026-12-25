@@ -60,8 +60,8 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../src/files.rs")) == 0x8c6696051dc7f931
-        && hash(include_str!("../../../headless/src/main.rs")) == 0xc52645111c347f1b
-        && hash(include_str!("../../src/collab.rs")) == 0xb349a6f7dbb434ed
+        && hash(include_str!("../../../headless/src/main.rs")) == 0x83ace5dd80f82fe2
+        && hash(include_str!("../../src/collab.rs")) == 0x78842a29e2c7ea2b
 }
 
 #[test]

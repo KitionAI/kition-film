@@ -22,7 +22,7 @@ async fn selection_steps_with_a_context_target_are_refused_for_an_agent() {
             assert!(
                 error["error"]["message"]
                     .as_str()
-                    .is_some_and(|message| message.contains("use nothing: the selection and track targets are the editor's")),
+                    .is_some_and(|message| message.contains("For an agent there is nothing: the selection and track targets are the editor's")),
                 "{error}"
             );
             assert_eq!(std::fs::read(f.file()).unwrap(), before);

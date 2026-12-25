@@ -26,7 +26,7 @@ async fn subclips_from_a_context_target_are_refused_for_an_agent() {
         let (_, basis) = f.inspect().await;
         f.colleague(&[("clip.rename", json!({"clip":if related {&first}else{&other},"name":"Changed default"}))]);
         let step = json!({"on":[first],"command":"clip.makeSubclip","params":{}});
-        assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use nothing in the agent's set: clip.set {ids").await;
+        assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "For an agent there is nothing in the agent's set: clip.set {ids").await;
         f.shutdown().await;
     }
 }
@@ -44,7 +44,8 @@ async fn unnamed_bins_from_a_selection_are_refused_for_an_agent() {
             f.colleague(&[("clip.rename", json!({"id":item,"name":"Unread name"}))]);
         }
         let step = json!({"command":"bin.addFromSelection","params":{"items":[item]}});
-        assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use nothing: the Project panel's bins, views and items").await;
+        assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "For an agent there is nothing: the Project panel's bins, views and items")
+            .await;
         f.shutdown().await;
     }
 }
