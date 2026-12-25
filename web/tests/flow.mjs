@@ -6313,6 +6313,8 @@ try {
     await page.evaluate(() => window.devHost.configure({ hide: ['action:save'], disable: [] }))
     await kitFrame().evaluate(() => window.filmInjectFault?.('shell'))
     const shellFaulted = await until(async () => (await kit.getByTestId('film-error-dismiss').count()) === 1 && (await kit.getByTestId('film-menu-File').count()) === 0, 40)
+    // The configuration reaches the editor as a message: wait until it is in force.
+    await until(async () => (await kit.getByTestId('film-error-save').count()) === 0, 40)
     const saveOffered = await kit.getByTestId('film-error-save').count()
     await checkIds()
     await kit.getByTestId('film-error-dismiss').click().catch(() => undefined)
