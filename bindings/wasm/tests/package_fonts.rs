@@ -3,12 +3,11 @@
 //! A test binary of its own, whose tests take turns: fonts are the process's.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
-use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use kition_film_kit::FilmDocument;
 use kition_film_text::fonts::{fonts_from_package, package_wants};
-use kition_film_text::shipped::FONTS;
+use kition_film_text::shipped::{FONTS, repository_file};
 use kition_fontbook::testing::TestFont;
 use kition_kit::KitDocument;
 use kition_kit::fonts::{FontFamilyEntry, FontFile};
@@ -43,13 +42,9 @@ fn turn() -> MutexGuard<'static, ()> {
     turn
 }
 
-/// The bytes of a file of the package, which `web/scripts/build-engine.sh` copies from the
-/// repository and from its kition-fonts checkout.
+/// The bytes of a font the kit brings.
 fn read(file: &str) -> Vec<u8> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let fonts = std::env::var_os("KITION_FONTS_DIR").map_or_else(|| root.join("../kition-fonts"), PathBuf::from).join("fonts");
-    let folders = std::fs::read_dir(fonts).unwrap().flatten().map(|entry| entry.path());
-    std::iter::once(root.join("assets/fonts")).chain(folders).find_map(|folder| std::fs::read(folder.join(file)).ok()).expect(file)
+    std::fs::read(repository_file(file)).unwrap()
 }
 
 /// Gives the engine what it asks for until it needs nothing new, as the editor does before it
@@ -108,7 +103,7 @@ fn a_project_loads_the_fonts_its_text_is_set_in_and_looks_as_with_all_of_them() 
     assert!(settle(&doc).is_empty(), "a project without text needs no font");
     title(&mut doc, "Northern Lights", "Inter", "Bold", [20, 60]);
     let files = settle(&doc);
-    assert_eq!(files, ["Inter-Bold.ttf"]);
+    assert_eq!(files, ["inter-static/Inter-Bold.ttf"]);
     assert!(size(&files) < 1 << 20, "{}", size(&files));
     let english = frame(&doc);
     assert!(doc.fonts_wanted().is_empty(), "drawing it needs nothing more");
@@ -117,7 +112,15 @@ fn a_project_loads_the_fonts_its_text_is_set_in_and_looks_as_with_all_of_them() 
     doc.execute("graphics.newText", json!({"text": "三件事", "fontFamily": "Noto Serif", "time": 20 * SECOND, "duration": SECOND})).unwrap();
     doc.execute("caption.newTrack", json!({"format": "subtitle"})).unwrap();
     doc.execute("caption.add", json!({"text": "a <i>slanted</i> <b>word</b>", "time": 0, "duration": 4 * SECOND})).unwrap();
-    assert_eq!(settle(&doc), ["DroidSansFallbackFull.ttf", "Inter-Italic.ttf", "Inter-SemiBold.ttf", "NotoSerif-Regular.ttf"]);
+    assert_eq!(
+        settle(&doc),
+        [
+            "droid-sans-fallback/DroidSansFallbackFull.ttf",
+            "inter-static/Inter-Italic.ttf",
+            "inter-static/Inter-SemiBold.ttf",
+            "noto-serif/NotoSerif-Regular.ttf"
+        ]
+    );
     let captioned = frame(&doc);
     assert!(captioned != english);
     doc.execute("playhead.set", json!({"time": 20 * SECOND + SECOND / 2})).unwrap();
@@ -146,7 +149,7 @@ fn text_burned_into_a_picture_asks_for_its_font() {
     let inspected = doc.inspect().unwrap();
     let clip = inspected["sequence"]["video"][0]["items"][0]["clip"].as_u64().unwrap_or_else(|| panic!("no clip in {inspected}"));
     doc.execute("playhead.set", json!({"time": SECOND})).unwrap();
-    for (effect, files) in [("timecode", ["JetBrainsMono-Regular.ttf"]), ("clipName", ["Inter-Regular.ttf"])] {
+    for (effect, files) in [("timecode", ["jetbrains-mono-static/JetBrainsMono-Regular.ttf"]), ("clipName", ["inter-static/Inter-Regular.ttf"])] {
         doc.execute("effect.apply", json!({"clips": [clip], "effect": effect})).unwrap();
         assert_eq!(settle(&doc), files, "{effect}");
         frame(&doc);
@@ -157,7 +160,7 @@ fn text_burned_into_a_picture_asks_for_its_font() {
     let lost = FilmDocument::open("check-missing-media.kfilm", include_bytes!("../../../conformance/check-missing-media.kfilm")).unwrap();
     let before = frame(&lost);
     // Inter has no \u{25b8}, which the slate's last line shows: JetBrains Mono does.
-    assert_eq!(settle(&lost), ["Inter-Bold.ttf", "Inter-Regular.ttf", "JetBrainsMono-Regular.ttf"]);
+    assert_eq!(settle(&lost), ["inter-static/Inter-Bold.ttf", "inter-static/Inter-Regular.ttf", "jetbrains-mono-static/JetBrainsMono-Regular.ttf"]);
     assert!(frame(&lost) != before, "the slate is drawn again with its words");
 }
 
@@ -167,7 +170,7 @@ fn a_frame_drawn_before_its_font_came_is_drawn_again() {
     let mut doc = project();
     title(&mut doc, "한국어", "Inter", "Regular", [40, 100]);
     let before = frame(&doc);
-    assert_eq!(settle(&doc), ["Inter-Regular.ttf", "NanumGothic-Regular.ttf"]);
+    assert_eq!(settle(&doc), ["inter-static/Inter-Regular.ttf", "nanum-gothic/NanumGothic-Regular.ttf"]);
     let after = frame(&doc);
     let lit = |frame: &[u8]| frame.as_chunks::<4>().0.iter().filter(|px| px[0] > 128).count();
     assert_eq!(lit(&before), 0, "no boxes while the font is on its way");
@@ -196,8 +199,13 @@ fn a_command_that_makes_a_title_asks_for_its_fonts_first() {
         (files, doc.save(None).unwrap())
     };
     let (files, project_file) = made(false);
-    let expected =
-        ["DroidSansFallbackFull.ttf", "NotoSerif-Regular.ttf", "NanumGothic-Regular.ttf", "Inter-SemiBold.ttf", "JetBrainsMono-Regular.ttf"];
+    let expected = [
+        "droid-sans-fallback/DroidSansFallbackFull.ttf",
+        "noto-serif/NotoSerif-Regular.ttf",
+        "nanum-gothic/NanumGothic-Regular.ttf",
+        "inter-static/Inter-SemiBold.ttf",
+        "jetbrains-mono-static/JetBrainsMono-Regular.ttf",
+    ];
     assert_eq!(files, expected);
     let (none, with_every_font) = made(true);
     assert!(none.is_empty());
@@ -217,12 +225,12 @@ fn a_command_that_makes_a_title_asks_for_its_fonts_first() {
     fonts_from_package();
     let doc = project();
     doc.command_fonts("file.export", &json!({"settings": {"effects": {"nameOverlay": {"enabled": true, "text": "三"}}}}));
-    assert_eq!(settle(&doc), ["DroidSansFallbackFull.ttf", "Inter-Regular.ttf"]);
+    assert_eq!(settle(&doc), ["droid-sans-fallback/DroidSansFallbackFull.ttf", "inter-static/Inter-Regular.ttf"]);
     doc.command_fonts("file.export", &json!({"settings": {"effects": {"nameOverlay": {"enabled": false, "text": "한"}}}}));
     assert!(settle(&doc).is_empty(), "an overlay that is off");
     let mut doc = FilmDocument::open("Fonts.kfilm", &project_file).unwrap();
     settle(&doc);
-    assert_eq!(run(&mut doc, "file.render", json!({})).0, ["Inter-Bold.ttf"]);
+    assert_eq!(run(&mut doc, "file.render", json!({})).0, ["inter-static/Inter-Bold.ttf"]);
     assert!(run(&mut doc, "file.render", json!({"target": {"time": 0}})).0.is_empty(), "a single frame has none");
 }
 
@@ -272,7 +280,7 @@ fn a_lent_font_comes_before_the_kits_own_and_is_offered() {
 #[test]
 fn takes_a_file_of_the_package_and_lists_its_family() {
     let _turn = turn();
-    let droid = "DroidSansFallbackFull.ttf";
+    let droid = "droid-sans-fallback/DroidSansFallbackFull.ttf";
     let listed = || {
         let families = project().execute("font.list", json!({ "system": false })).unwrap();
         families.as_array().unwrap().iter().any(|f| f["fontFamily"] == "Droid Sans Fallback")

@@ -37,7 +37,7 @@ that was not there before.
 | `conformance/` | The agent conformance fixtures (`.kfilm` projects) that cases and tests refer to |
 | `features.yaml`, `cases/` | The feature catalogue and its cases ([quality.md](quality.md)) |
 | `docs/` | These documents: the entry documents, `features/` (one document per feature), `parity/` (the comparison with the target application) and `testing/` (how the engine and the editor are tested, and the regression scenarios) |
-| `assets/` | The bundled Latin fonts (`assets/fonts/`) and the README's pictures (`assets/readme/`), each with its `.attribution` sidecar |
+| `assets/` | The README's pictures (`assets/readme/`), each with its `.attribution` sidecar |
 | `tools/` | `tools/xtask`: `cargo xtask layers`, `assets`, `wasm`, `fixtures`, `ci` and `ai` |
 
 Crates are named `kition-film-<dir>` (`crates/engine/project` is `kition-film-project`); the exception is
@@ -140,7 +140,7 @@ Every picture has its `.attribution` sidecar and a row in [attribution.md](attri
 
 ### Publish
 
-Kition Film is published on npm, as `@kition/film` (the editor, the engine and its fonts: the
+Kition Film is published on npm, as `@kition/film` (the editor and the engine: the
 `film-ui/` folder) and `@kition/film-<platform>` (`kit.json` and the headless executable
 `kition-film` for one platform). They are built on GitHub, never on a developer machine: the Package
 workflow (`.github/workflows/package.yml`, which calls Kition's reusable `kit-package.yml`) builds
@@ -149,27 +149,22 @@ publishes what npm lacks of the version in `kit.json`. A version on npm is never
 `version` in `kit.json` to publish a change. Releasing is the maintainers' step: agents do not start
 the Package workflow and do not change the version.
 
-### Building with kition-fonts
+### Fonts
 
-Font assets live in [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts), never in this
-repo. The editor's package has two of them as files beside the kit's own (Droid Sans Fallback, NanumGothic):
-`pnpm engine` copies all of them into `web/public/resources/fonts/`, and the page's engine reads the ones a project needs from
-there ([architecture.md](architecture.md#fonts)). A native build of the kit has the same two built in, for the
-`kition-film` executable: `bindings/wasm/build.rs` reads them from the checkout
-beside this repository, or from `KITION_FONTS_DIR`, and fails without them. The others are an optional build
-input, not a Cargo dependency:
+Neither the engine nor the executable holds a font. `kit.json` names the groups of
+[KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts) the kit draws with (`resources`), and
+`resources.lock.json` lists their files with their SHA-256, license and npm package. kition-sdk's
+`tools/resources.mjs lock --kit .` writes it from a kition-fonts checkout beside this repository (or
+`KITION_FONTS_DIR`):
 
 ```sh
 git clone https://github.com/KitionAI/kition-fonts ../kition-fonts
-KITION_FONTS_DIR="$PWD/../kition-fonts" cargo build -p kition-film-kit
 ```
 
-Use an absolute path: `build.rs` runs in `crates/support/text`, so a relative `KITION_FONTS_DIR` would
-resolve from there. `crates/support/text/build.rs` reads its `fonts/manifest.txt` and embeds the fonts as
-`kition_film_text::fonts::KITION_FONTS`. Without `KITION_FONTS_DIR`, `KITION_FONTS` is empty and the
-kit uses its bundled fonts and those the host lends. A `KITION_FONTS_DIR` that is not a checkout is a
-build warning, or an error with `KITION_FONTS_REQUIRED=1`. Tests on these fonts' glyphs skip when
-it is empty; when you touch fonts, run the gates both with and without it.
+`pnpm engine` copies the files into `web/public/resources/`, and `bindings/headless/build.rs` beside the
+executable it builds, each named by its SHA-256; the packages have the list and not the fonts, which the
+host lends ([architecture.md](architecture.md#fonts)). The tests that draw with no host read the same files
+from the checkout (feature `from-repository` of `kition-film-text`, in `[dev-dependencies]` alone).
 
 ## How to add…
 
@@ -308,12 +303,10 @@ In this kit the code-drawn assets are the procedural demo footage in `kition-med
 procedural looks in `crates/render/render`.
 
 **Fonts live in [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts), not here.** Don't
-commit new font files to this repository (the Latin UI fonts already in `assets/fonts/` stay): add the
-font to kition-fonts and use it through `kition_film_text::fonts::KITION_FONTS`, which is empty when
-`KITION_FONTS_DIR` is unset; code using it must work then. See
-[Building with kition-fonts](#building-with-kition-fonts).
+commit font files to this repository: add the font to kition-fonts, name its group in `kit.json` and its
+file in `crates/support/text/src/shipped.rs`, and write the lock again. See [Fonts](#fonts).
 
-`assets/fonts/Inter-Regular.ttf.attribution` is an example sidecar. For your own work, use
+`assets/readme/hero.png.attribution` is an example sidecar. For your own work, use
 `source: original work` and the project license (`Apache-2.0`). `cargo xtask assets` checks every
 tracked file with a media extension (images, fonts, LUTs, audio, video, PDF, project files…):
 

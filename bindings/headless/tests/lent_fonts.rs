@@ -50,7 +50,8 @@ fn object(value: Value) -> Map<String, Value> {
 /// asked its host for a font.
 #[test]
 fn a_title_is_drawn_in_the_installed_font_it_names() {
-    kition_film_kit::no_system_fonts();
+    kition_film_kit::fonts_from_package();
+    kition_headless::give_resources::<FilmDocument>(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))).unwrap();
     let fonts = std::env::var_os("KITION_FONTS_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
@@ -73,10 +74,8 @@ fn a_title_is_drawn_in_the_installed_font_it_names() {
     };
     let styles = |listed: &Value| listed.as_array().unwrap().iter().find(|row| row["fontFamily"] == "Lora").map(|row| row["styles"].clone());
 
-    // Built with kition-fonts, the kit has a Lora of its own.
-    let built_in = kition_film_text::fonts::families().iter().any(|(family, _)| family == "Lora");
     let offered = run("font.list", json!({ "system": false }));
-    assert!(styles(&offered).is_some_and(|styles| built_in || styles == json!([])), "{offered}");
+    assert!(styles(&offered).is_some_and(|styles| styles == json!([])), "{offered}");
     let title = json!({ "text": "Thank you", "fontFamily": "Lora", "fontSize": 60, "position": [20, 100], "duration": 254_016_000_000_i64 });
     run("graphics.newText", title);
     let face = kition_film_text::fonts::face(kition_film_text::resolve("Lora", "Regular").face);

@@ -3,8 +3,8 @@ id: regressions/issue-korean-text-boxes
 feature: film.text.add-font
 intent: >-
   A title in Korean, Chinese or Japanese in a family without those characters is drawn in the film
-  `film_export` writes: the executable has the faces the editor gives its engine, Droid Sans Fallback
-  and then NanumGothic for Korean. Korean showed as boxes everywhere, and Chinese and Japanese in an
+  `film_export` writes: the executable has the faces the editor gives its engine, files the kit brings,
+  Droid Sans Fallback and then NanumGothic for Korean, and holds none of them. Korean showed as boxes everywhere, and Chinese and Japanese in an
   export and a preview for an agent.
 layer: gate
 source:

@@ -1,6 +1,7 @@
 //! The fonts an exported film has are the editor's: a title in Korean, Chinese or Japanese, in a
-//! family without those characters, is drawn in the faces of the editor's package, not as the
-//! box of a missing glyph.
+//! family without those characters, is drawn in the faces the kit brings (KHP A39), not as the box of
+//! a missing glyph. They are files the kit's lock lists, beside the executable or in the machine's
+//! folder for all kits: the executable holds none.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
@@ -8,6 +9,7 @@ mod common;
 use std::path::Path;
 
 use common::*;
+use kition_resources::RepositoryFiles;
 use serde_json::json;
 
 const TEXT: [char; 9] = ['한', '국', '어', '中', '文', '字', 'か', 'な', '語'];
@@ -44,24 +46,37 @@ async fn korean_chinese_and_japanese_titles_are_drawn_in_an_exported_film() {
     f.shutdown().await;
 }
 
+/// The files the kit's lock lists, which the page's build and the executable's host both bring.
+fn files() -> RepositoryFiles {
+    RepositoryFiles::of(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
+}
+
 #[test]
 fn the_executable_has_the_fonts_the_editor_gives_its_engine() {
-    let quoted = |text: &str, quote: char| -> Vec<String> {
-        text.split(quote).filter(|part| part.ends_with(".ttf")).map(|path| path.rsplit('/').next().unwrap().to_owned()).collect()
-    };
     let build = include_str!("../../../web/scripts/build-engine.sh");
-    assert!(build.contains("$web/public/resources/fonts/"), "the engine's fonts are put into the editor's package");
-    // The kit's own fonts are built in with the text engine; the others come from kition-fonts.
-    let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
-    let (own, served): (Vec<String>, Vec<String>) =
-        kition_film_text::shipped::FONTS.iter().map(|font| font.file.to_owned()).partition(|file| own.join(file).is_file());
-    assert_eq!(own.len(), 7);
-    assert_eq!(served, ["DroidSansFallbackFull.ttf", "NanumGothic-Regular.ttf"], "the Korean face after the one with Chinese and Japanese");
-    let (_, built_in) = include_str!("../../wasm/build.rs").split_once("const FONTS: &[&str] = &[").unwrap();
-    assert_eq!(quoted(built_in.split_once(']').unwrap().0, '"'), served);
-    let script = include_str!("../../../web/scripts/build-engine.sh");
-    for file in served {
-        assert!(script.lines().any(|line| line.trim_start().contains(&format!("/{file}:"))), "build-engine.sh copies {file}");
+    assert!(
+        build.contains("tools/resources.mjs\" folder --kit \"$repo\" --out \"$web/public\""),
+        "the engine's fonts are put into the editor's package"
+    );
+    let asked: Vec<String> = kition_film_text::shipped::FONTS.iter().map(|font| format!("fonts/{}", font.file)).collect();
+    let files = files();
+    let mut brought: Vec<&str> = files.paths().collect();
+    let mut wanted: Vec<&str> = asked.iter().map(String::as_str).collect();
+    brought.sort_unstable();
+    wanted.sort_unstable();
+    assert_eq!(brought, wanted, "every font the engine may ask for, and no other file");
+    let served = ["fonts/droid-sans-fallback/DroidSansFallbackFull.ttf", "fonts/nanum-gothic/NanumGothic-Regular.ttf"];
+    assert_eq!(asked[7..], served, "the Korean face after the one with Chinese and Japanese");
+}
+
+#[test]
+fn the_executable_holds_no_font() {
+    let program = std::fs::read(env!("CARGO_BIN_EXE_kition-film")).unwrap();
+    let files = files();
+    for path in files.paths() {
+        let font = files.read(path).unwrap();
+        // A stretch from its middle, where outlines are: no other file has the same.
+        let part = &font[font.len() / 2..font.len() / 2 + 64];
+        assert!(!program.windows(part.len()).any(|window| window == part), "{path} is compiled in");
     }
-    assert!(script.lines().any(|line| line.trim_start().starts_with("cp ") && line.contains("/assets/fonts/*.ttf")), "and the kit's own");
 }

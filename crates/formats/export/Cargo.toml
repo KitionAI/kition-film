@@ -35,5 +35,7 @@ web-time = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "tiff", "bmp"] }
 
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-film-text = { workspace = true, features = ["from-repository"] }
 kition-film-testkit = { workspace = true }
 kition-media-codecs = { workspace = true }

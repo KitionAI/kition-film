@@ -64,6 +64,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use export_files::{ExportFiles, ExportWriter};
 use kition_film_engine::{Services, Session, command_specs, font_needs};
 use kition_film_text::fonts;
+pub use kition_film_text::fonts::fonts_from_package;
 use kition_kit::raster::{self, Frame};
 use kition_kit::{CallContext, KitCommand, KitDocument};
 use kition_media_source::reader::{ByteReader, SharedReader};
@@ -1025,7 +1026,7 @@ impl KitDocument for FilmDocument {
     }
 
     /// The families of the titles `command` makes, which a step after it can measure (E9b). The files
-    /// of the package they need are answered by the next `package_fonts`.
+    /// of the kit they need are answered by the next `package_resources`.
     fn command_fonts(&self, command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
         let families = self.want_command_fonts(command, params);
         if fonts::is_package_to_come() {
@@ -1034,7 +1035,7 @@ impl KitDocument for FilmDocument {
         families.into_iter().map(kition_kit::fonts::FontUse::family).collect()
     }
 
-    /// The files of the kit's own `resources/fonts/` folder the project's text is drawn with (engine contract
+    /// The fonts of the kit's `resources.lock.json` the project's text is drawn with (engine contract
     /// E9c). The project is looked through once, and again when it, the fonts or the media known to
     /// be offline changed: a frame that is played or exported finds them here.
     fn package_resources(&self) -> Vec<String> {
@@ -1061,7 +1062,7 @@ impl KitDocument for FilmDocument {
         kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| fonts::add_package_font(file, bytes) > 0)
     }
 
-    /// The font files the host lent, chosen before a face built in under the same name (E9b).
+    /// The font files the host lent, chosen before a face of the kit under the same name (E9b).
     fn add_fonts(files: Vec<kition_kit::fonts::FontFile>) -> usize {
         fonts::add_lent(files.into_iter().map(|file| (file.bytes, file.indices)).collect())
     }
@@ -1475,27 +1476,6 @@ pub fn serve_agents() {
 /// Whether this process serves agents ([`serve_agents`]), or this call does ([`KitDocument::as_agent`]).
 pub(crate) fn serving_agents() -> bool {
     SERVE_AGENTS.load(Ordering::SeqCst) || CALL.get()
-}
-
-// The kition-fonts faces the page has beside the kit's own (`build.rs`).
-#[cfg(not(target_arch = "wasm32"))]
-include!(concat!(env!("OUT_DIR"), "/shipped_fonts.rs"));
-
-/// From now on, this process reads no font folder of the machine: only the bundled faces, the
-/// kition-fonts faces built in, those the page has for Chinese, Japanese and Korean, and those the
-/// host lends. A kit served headless calls it at start (KHP A29: it reads only its workspace's files,
-/// through its host).
-pub fn no_system_fonts() {
-    fonts::set_system_fonts(false);
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        static SHIPPED: std::sync::Once = std::sync::Once::new();
-        SHIPPED.call_once(|| {
-            for font in SHIPPED_FONTS {
-                fonts::add_font_data(font.to_vec());
-            }
-        });
-    }
 }
 
 /// Film's own additions to the exported class: the sequence's audio, and exported files.

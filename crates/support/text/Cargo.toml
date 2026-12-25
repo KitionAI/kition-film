@@ -1,6 +1,6 @@
 [package]
 name = "kition-film-text"
-description = "Kition Film text engine: font database (bundled + system), shaping, bidi, line breaking, paragraph layout and anti-aliased glyph/path rasterisation"
+description = "Kition Film text engine: font database (the kit's, lent and system fonts), shaping, bidi, line breaking, paragraph layout and anti-aliased glyph/path rasterisation"
 version.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -24,5 +24,11 @@ unicode-linebreak = "0.1.5"
 # UAX #29 extended grapheme clusters (Apache-2.0).
 unicode-segmentation = "1.13"
 
+[features]
+# The kit's fonts read from where the repository has them, for the tests that draw without a host:
+# in [dev-dependencies] alone.
+from-repository = []
+
 [dev-dependencies]
+kition-film-text = { path = ".", features = ["from-repository"] }
 kition-fontbook = { workspace = true, features = ["testing"] }

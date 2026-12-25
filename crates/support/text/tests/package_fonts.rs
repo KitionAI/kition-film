@@ -3,13 +3,12 @@
 //! its own, whose tests take turns: fonts are the process's.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
-use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use kition_film_text::fonts::{
     add_lent, add_package_font, face, fallback_for, families, fonts_from_package, package_wants, resolve, revision, set_lendable,
 };
-use kition_film_text::shipped::FONTS;
+use kition_film_text::shipped::{FONTS, repository_file};
 use kition_film_text::{Caps, Layout, ParagraphStyle, TextStyle, layout, render};
 use kition_fontbook::testing::TestFont;
 
@@ -24,13 +23,9 @@ fn turn() -> MutexGuard<'static, ()> {
     TURN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The bytes of a file of the package, which `web/scripts/build-engine.sh` copies from the
-/// repository and from its kition-fonts checkout.
+/// The bytes of a font the kit brings.
 fn read(file: &str) -> Vec<u8> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let fonts = std::env::var_os("KITION_FONTS_DIR").map_or_else(|| root.join("../kition-fonts"), PathBuf::from).join("fonts");
-    let folders = std::fs::read_dir(fonts).unwrap().flatten().map(|entry| entry.path());
-    std::iter::once(root.join("assets/fonts")).chain(folders).find_map(|folder| std::fs::read(folder.join(file)).ok()).expect(file)
+    std::fs::read(repository_file(file)).unwrap()
 }
 
 fn name(face_of: kition_film_text::FaceId) -> String {
@@ -124,7 +119,7 @@ fn a_text_asks_for_what_it_is_drawn_with() {
     let _turn = turn();
     fonts_from_package();
     let english = title("Inter", "Bold", "Northern Lights");
-    assert_eq!(settle(std::slice::from_ref(&english)), ["Inter-Bold.ttf"]);
+    assert_eq!(settle(std::slice::from_ref(&english)), ["inter-static/Inter-Bold.ttf"]);
     let shown = english.drawn();
     assert!(package_wants().is_empty(), "drawing it needs nothing more");
     assert_eq!(settle(&[title("Inter", "Bold", "Another 123")]), Vec::<&str>::new());
@@ -132,15 +127,15 @@ fn a_text_asks_for_what_it_is_drawn_with() {
     // Capitals of small letters.
     let mut capitals = title("JetBrains Mono", "Regular", "caps");
     capitals.1.caps = Caps::Small;
-    assert_eq!(settle(std::slice::from_ref(&capitals)), ["JetBrainsMono-Regular.ttf"]);
+    assert_eq!(settle(std::slice::from_ref(&capitals)), ["jetbrains-mono-static/JetBrainsMono-Regular.ttf"]);
     capitals.drawn();
     assert!(package_wants().is_empty());
 
     // Chinese after a Latin face reads both, and Korean its own.
     let chinese = title("Inter", "Regular", "三件事");
-    assert_eq!(settle(std::slice::from_ref(&chinese)), ["Inter-Regular.ttf", "DroidSansFallbackFull.ttf"]);
+    assert_eq!(settle(std::slice::from_ref(&chinese)), ["inter-static/Inter-Regular.ttf", "droid-sans-fallback/DroidSansFallbackFull.ttf"]);
     let korean = title("Inter", "Regular", "한국어");
-    assert_eq!(settle(std::slice::from_ref(&korean)), ["NanumGothic-Regular.ttf"]);
+    assert_eq!(settle(std::slice::from_ref(&korean)), ["nanum-gothic/NanumGothic-Regular.ttf"]);
     let asian = (chinese.drawn(), korean.drawn());
     assert!(package_wants().is_empty());
 
@@ -162,8 +157,8 @@ fn text_takes_its_room_and_draws_nothing_until_its_font_came() {
     assert!(before.bounds[2] - before.bounds[0] > 100.0, "{:?}", before.bounds);
     assert_eq!(trip.ink(), 0.0, "no box flashes up");
     let kept = revision();
-    assert_eq!(package_wants(), ["NotoSerif-Regular.ttf", "DroidSansFallbackFull.ttf"]);
-    assert_eq!(settle(std::slice::from_ref(&trip)), ["NotoSerif-Regular.ttf", "DroidSansFallbackFull.ttf"]);
+    assert_eq!(package_wants(), ["noto-serif/NotoSerif-Regular.ttf", "droid-sans-fallback/DroidSansFallbackFull.ttf"]);
+    assert_eq!(settle(std::slice::from_ref(&trip)), ["noto-serif/NotoSerif-Regular.ttf", "droid-sans-fallback/DroidSansFallbackFull.ttf"]);
     assert!(revision() > kept, "what was laid out before is laid out again");
     assert!(trip.ink() > 100.0, "{}", trip.ink());
 }
@@ -174,15 +169,15 @@ fn a_file_that_cannot_be_read_is_done_without() {
     fonts_from_package();
     let drawn_by = |family: &str, c: char| name(fallback_for(c, resolve(family, "Regular").face));
     assert_eq!(drawn_by("Inter", '한'), "NanumGothic Regular (kition-fonts)");
-    assert_eq!(add_package_font("NanumGothic-Regular.ttf", Vec::new()), 0);
+    assert_eq!(add_package_font("nanum-gothic/NanumGothic-Regular.ttf", Vec::new()), 0);
     assert_eq!(drawn_by("Inter", '한'), "Inter Regular (bundled)", "nothing else has it");
-    assert_eq!(add_package_font("Inter-Bold.ttf", b"not a font".to_vec()), 0);
+    assert_eq!(add_package_font("inter-static/Inter-Bold.ttf", b"not a font".to_vec()), 0);
     assert_eq!(face(resolve("Inter", "Bold").face).info.style, "SemiBold", "the family's nearest face");
     assert!(package_wants().is_empty());
-    assert_eq!(add_package_font("Arial.ttf", read("Inter-Regular.ttf")), 0, "only a file of the package");
+    assert_eq!(add_package_font("Arial.ttf", read("inter-static/Inter-Regular.ttf")), 0, "only a file of the package");
     title("Inter", "Regular", "A").laid_out();
-    assert_eq!(add_package_font("Inter-Regular.ttf", read("Inter-Regular.ttf")), 1);
-    assert_eq!(add_package_font("Inter-Regular.ttf", read("Inter-Regular.ttf")), 0, "a file comes once");
+    assert_eq!(add_package_font("inter-static/Inter-Regular.ttf", read("inter-static/Inter-Regular.ttf")), 1);
+    assert_eq!(add_package_font("inter-static/Inter-Regular.ttf", read("inter-static/Inter-Regular.ttf")), 0, "a file comes once");
 }
 
 #[test]
@@ -190,7 +185,7 @@ fn a_font_the_host_lends_comes_first_and_fills_in_for_no_other() {
     let _turn = turn();
     fonts_from_package();
     title("Inter", "Regular", "ก A").want();
-    assert_eq!(package_wants(), ["Inter-Regular.ttf"]);
+    assert_eq!(package_wants(), ["inter-static/Inter-Regular.ttf"]);
     // Lent, it stands in no line for the kit's own: that is asked for no more.
     let lend = |font: TestFont| add_lent(vec![(font.build(), Vec::new())]);
     assert_eq!(lend(TestFont::new("Inter").chars("A")), 1);

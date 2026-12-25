@@ -95,7 +95,7 @@ features:
     dimension: [function]
     priority: P1
     status: has
-    paths: [bindings/wasm/src/lib.rs, crates/support/text/src/fonts.rs, crates/support/text/src/shipped.rs, crates/engine/engine/src/font_needs.rs, web/src/engine.ts, web/scripts/build-engine.sh, bindings/wasm/build.rs]
+    paths: [bindings/wasm/src/lib.rs, crates/support/text/src/fonts.rs, crates/support/text/src/shipped.rs, crates/engine/engine/src/font_needs.rs, web/src/engine.ts, web/scripts/build-engine.sh, bindings/headless/build.rs, resources.lock.json]
     cases: [film.text.add-font/cjk-face, regressions/issue-11, regressions/issue-korean-text-boxes, regressions/issue-package-fonts]
     since: "2026-11-17"
   - id: film.platform.engine-contract-2

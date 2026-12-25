@@ -1,10 +1,9 @@
 //! Kition Film text engine (layer L1).
 //!
-//! - [`fonts`]: font database — bundled OFL fonts (Inter, JetBrains Mono, Noto Serif), the optional
-//!   kition-fonts ([`fonts::KITION_FONTS`]; empty unless built with `KITION_FONTS_DIR`), the fonts the
-//!   host lends, plus faces discovered by [`fonts::FontSource`]s (system font folders on native
-//!   platforms), family/style resolution with synthetic bold/italic and per-character fallback.
-//! - [`shipped`]: the fonts the page has as files, read when a text needs them.
+//! - [`fonts`]: font database — the kit's own fonts, those the host lends, plus faces discovered by
+//!   [`fonts::FontSource`]s (system font folders, in tests alone), family/style resolution with
+//!   synthetic bold/italic and per-character fallback.
+//! - [`shipped`]: the fonts the kit brings as files, read when a text needs them.
 //! - [`layout`]: shaping (harfrust: kerning, ligatures, complex scripts), bidi, line breaking,
 //!   paragraph layout, per-character style runs, carets and hit testing; cached.
 //! - [`raster`]: our own anti-aliased path rasteriser (linear coverage, so compositing in linear

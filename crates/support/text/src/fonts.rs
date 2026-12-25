@@ -1,10 +1,11 @@
-//! The font database: the kit's own fonts, the optional [`KITION_FONTS`] (present when built with
-//! `KITION_FONTS_DIR`), the fonts the host lends ([`add_lent`], engine contract E9b) plus fonts
-//! discovered by [`FontSource`]s (system font folders on native platforms).
+//! The font database: the kit's own fonts, the ones the host lends ([`add_lent`], engine contract E9b)
+//! and those discovered by [`FontSource`]s (system font folders on native platforms).
 //!
-//! A native build has the kit's fonts compiled in. The page has them as files of its package
-//! ([`crate::shipped`], engine contract E9c): a face is chosen as if every file were here, and a file is
-//! asked for ([`package_wants`]) when a text is laid out with it, never by looking a family up.
+//! No font is compiled in. The kit's own are files it brings ([`crate::shipped`], engine contract E9c): a
+//! face is chosen as if every file were here, and a file is asked for ([`package_wants`]) when a
+//! text is laid out with it, never by looking a family up. Neither a page nor `kition-film` looks
+//! for the machine's fonts: the host lends those. The tests that draw with no host read the kit's
+//! files from where the repository has them, and the machine's folders (feature `from-repository`).
 //!
 //! Faces are addressed by [`FaceId`] (an index that never changes for the life of the process).
 //! [`resolve`] maps a family + style name (as stored in projects) to a face and the synthetic
@@ -23,42 +24,7 @@ use skrifa::{FontRef, MetadataProvider};
 use crate::sfnt::{FaceNames, read_faces, read_faces_bytes};
 use crate::shipped;
 
-// Bundled fonts (SIL OFL 1.1; see `assets/fonts/*.attribution` and docs/attribution.md). The web
-// build has them as files.
-#[cfg(not(target_arch = "wasm32"))]
-pub static INTER_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Regular.ttf");
-#[cfg(not(target_arch = "wasm32"))]
-pub static INTER_MEDIUM: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Medium.ttf");
-#[cfg(not(target_arch = "wasm32"))]
-pub static INTER_SEMIBOLD: &[u8] = include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf");
-#[cfg(not(target_arch = "wasm32"))]
-pub static INTER_BOLD: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Bold.ttf");
-#[cfg(not(target_arch = "wasm32"))]
-pub static INTER_ITALIC: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Italic.ttf");
-#[cfg(not(target_arch = "wasm32"))]
-pub static JETBRAINS_MONO_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/JetBrainsMono-Regular.ttf");
-#[cfg(not(target_arch = "wasm32"))]
-pub static NOTO_SERIF_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/NotoSerif-Regular.ttf");
-
-/// A font from the optional kition-fonts build input (empty unless built with `KITION_FONTS_DIR`; see
-/// `build.rs` and KitionAI/kition-fonts `docs/integration.md`).
-pub struct KitionFont {
-    pub family: &'static str,
-    pub style: &'static str,
-    /// ISO 15924 scripts the font is for, e.g. `"Jpan"`.
-    pub scripts: &'static [&'static str],
-    pub bytes: &'static [u8],
-}
-
-include!(concat!(env!("OUT_DIR"), "/kition_fonts.rs"));
-
-/// The kition-fonts entries for Japanese (`Jpan`), in [`KITION_FONTS`] order. Empty when the app was
-/// built without kition-fonts.
-pub fn kition_fonts_japanese() -> impl Iterator<Item = &'static KitionFont> {
-    KITION_FONTS.iter().filter(|f| f.scripts.contains(&"Jpan"))
-}
-
-/// Origin of faces registered from [`KITION_FONTS`].
+/// Origin of the kit's faces for Chinese, Japanese and Korean, looked through after the Latin ones.
 pub const KITION_FONTS_ORIGIN: &str = "kition-fonts";
 
 /// The default family for new text.
@@ -70,7 +36,6 @@ pub type FaceId = usize;
 /// Where a face's bytes come from.
 #[derive(Clone, Debug)]
 pub enum FaceData {
-    Static(&'static [u8]),
     Shared(Arc<Vec<u8>>),
     /// A file read on first use.
     File(PathBuf),
@@ -198,27 +163,12 @@ fn named_instances(base: &FaceInfo, bytes: &[u8]) -> Vec<FaceInfo> {
 pub struct Face {
     pub id: FaceId,
     pub info: FaceInfo,
-    bytes: OnceLock<Option<FaceBytes>>,
+    bytes: OnceLock<Option<Arc<Vec<u8>>>>,
     shaper: OnceLock<harfrust::ShaperData>,
     location: OnceLock<Location>,
     shaper_instance: OnceLock<Option<harfrust::ShaperInstance>>,
     /// The font of the package the face is, by its place in [`shipped::FONTS`].
     packaged: Option<usize>,
-}
-
-#[derive(Clone)]
-enum FaceBytes {
-    Static(&'static [u8]),
-    Shared(Arc<Vec<u8>>),
-}
-
-impl FaceBytes {
-    fn get(&self) -> &[u8] {
-        match self {
-            FaceBytes::Static(b) => b,
-            FaceBytes::Shared(b) => b,
-        }
-    }
 }
 
 /// Vertical metrics at a pixel size (all positive distances, y down from the baseline for the
@@ -243,13 +193,12 @@ impl Face {
         }
         self.bytes
             .get_or_init(|| match &self.info.data {
-                FaceData::Static(b) => Some(FaceBytes::Static(b)),
-                FaceData::Shared(b) => Some(FaceBytes::Shared(b.clone())),
-                FaceData::File(p) => std::fs::read(p).ok().map(|v| FaceBytes::Shared(Arc::new(v))),
+                FaceData::Shared(b) => Some(b.clone()),
+                FaceData::File(p) => std::fs::read(p).ok().map(Arc::new),
                 FaceData::ToCome(_) | FaceData::Unread => None,
             })
             .as_ref()
-            .map(FaceBytes::get)
+            .map(|bytes| bytes.as_slice())
     }
     /// A copy of the font file's bytes (None if it is missing or unreadable).
     pub fn data(&self) -> Option<Vec<u8>> {
@@ -268,6 +217,14 @@ impl Face {
     pub fn need_file(&self) {
         if let FaceData::ToCome(at) = self.info.data {
             db().write().unwrap_or_else(|e| e.into_inner()).package.want(at);
+        }
+    }
+    /// The room `c` takes in the face, in ems, while its file is still to come: the width the file
+    /// gives nearly all of its ideographs, kana and syllables, and half an em for any other.
+    pub(crate) fn room_for(&self, c: char) -> f32 {
+        match self.info.data {
+            FaceData::ToCome(at) if crate::layout::is_cjk(c) => shipped::room_for(at, c),
+            _ => 0.5,
         }
     }
     /// Whether the font may be written into another file: its `OS/2` fsType neither restricts it to
@@ -367,35 +324,30 @@ impl Face {
 
 struct Db {
     faces: Vec<Arc<Face>>,
+    /// Whether the machine's font folders are looked through at all: the tests' alone.
+    scans: bool,
     scanned: bool,
     /// The families the host can lend, each with its name in the font's own language.
     lendable: Vec<(String, Option<String>)>,
-    /// The kit's fonts as files of its package; none when they are compiled in.
+    /// The files of the package texts need ([`package_wants`]).
     package: kition_fontbook::Package,
 }
 
 impl Db {
-    #[cfg(not(target_arch = "wasm32"))]
-    fn compiled_in() -> Self {
-        let mut db = Self { faces: Vec::new(), scanned: false, lendable: Vec::new(), package: kition_fontbook::Package::default() };
-        for b in [INTER_REGULAR, INTER_MEDIUM, INTER_SEMIBOLD, INTER_BOLD, INTER_ITALIC, JETBRAINS_MONO_REGULAR, NOTO_SERIF_REGULAR] {
-            for n in read_faces_bytes(b) {
-                push_with_instances(&mut db, info_from(n, FaceData::Static(b), "bundled"), b);
-            }
-        }
-        // after the bundled faces, before anything a FontSource finds (a system copy of the same
-        // family + style is then skipped as a duplicate)
-        for f in KITION_FONTS {
-            for n in read_faces_bytes(f.bytes) {
-                push_with_instances(&mut db, info_from(n, FaceData::Static(f.bytes), KITION_FONTS_ORIGIN), f.bytes);
-            }
+    /// The kit's fonts where the repository has them, each read when a text is first drawn with it.
+    #[cfg(feature = "from-repository")]
+    fn from_repository() -> Self {
+        let mut db = Self { faces: Vec::new(), scans: true, scanned: false, lendable: Vec::new(), package: kition_fontbook::Package::default() };
+        for (at, font) in shipped::FONTS.iter().enumerate() {
+            push_face(&mut db, FaceInfo { data: FaceData::File(shipped::repository_file(font.file)), ..shipped::info(at) }, Some(at));
         }
         db
     }
 
-    /// The fonts of the package, their files still to come. A page has no system fonts to look for.
+    /// The fonts the kit brings, their files still to come. The machine's are the host's to lend.
     fn from_package() -> Self {
-        let mut db = Self { faces: Vec::new(), scanned: true, lendable: Vec::new(), package: kition_fontbook::Package::new(shipped::FONTS) };
+        let mut db =
+            Self { faces: Vec::new(), scans: false, scanned: true, lendable: Vec::new(), package: kition_fontbook::Package::new(shipped::FONTS) };
         for at in 0..shipped::FONTS.len() {
             push_face(&mut db, shipped::info(at), Some(at));
         }
@@ -406,22 +358,23 @@ impl Db {
 fn db() -> &'static RwLock<Db> {
     static DB: OnceLock<RwLock<Db>> = OnceLock::new();
     DB.get_or_init(|| {
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(feature = "from-repository")]
+        let db = Db::from_repository();
+        #[cfg(not(feature = "from-repository"))]
         let db = Db::from_package();
-        #[cfg(not(target_arch = "wasm32"))]
-        let db = Db::compiled_in();
         RwLock::new(db)
     })
 }
 
-/// Has the kit's own fonts as files of its package, given one by one ([`add_package_font`]), as
-/// the page has them: call it before anything else. The web build always does.
+/// Has the kit's own fonts as files still to come, given one by one ([`add_package_font`]): what
+/// a page and `kition-film` draw with. Call it before anything else; a build without the feature
+/// `from-repository` starts so.
 pub fn fonts_from_package() {
     *db().write().unwrap_or_else(|e| e.into_inner()) = Db::from_package();
     changed();
 }
 
-/// The files of the package's `resources/fonts/` folder that text was laid out with, or is to be
+/// The files the kit brings that text was laid out with, or is to be
 /// ([`crate::want_fonts`]), and that are not here (engine contract E9c).
 pub fn package_wants() -> Vec<&'static str> {
     db().read().unwrap_or_else(|e| e.into_inner()).package.wanted()
@@ -564,9 +517,9 @@ pub fn lendable() -> Vec<(String, Option<String>)> {
 /// environment.
 static SYSTEM_FONTS_OFF: AtomicBool = AtomicBool::new(false);
 
-/// Whether the machine's fonts may be read ([`scan_system`]). Turned off, only the built-in fonts,
-/// [`KITION_FONTS`] and fonts added at run time are used, so a render is the same on every machine;
-/// a family that is none of these is missing and draws the default family.
+/// Whether the machine's fonts may be read ([`scan_system`]). Turned off, only the kit's fonts and
+/// those added at run time are used, so a render is the same on every machine; a family that is
+/// none of these is missing and draws the default family.
 pub fn set_system_fonts(on: bool) {
     SYSTEM_FONTS_OFF.store(!on, Ordering::Relaxed);
 }
@@ -576,8 +529,8 @@ pub fn system_fonts() -> bool {
     !SYSTEM_FONTS_OFF.load(Ordering::Relaxed) && std::env::var_os("KITION_FILM_NO_SYSTEM_FONTS").is_none_or(|v| v.is_empty() || v == "0")
 }
 
-/// Scan the system font folders once (native only; a no-op on wasm). Returns the number of faces
-/// added by this call.
+/// Scan the system font folders once, where the kit's fonts are read from the repository: a kit
+/// that is given its files looks for none. Returns the number of faces added by this call.
 pub fn scan_system() -> usize {
     // Held for the whole scan: a concurrent caller waits for the complete list instead of
     // returning early and resolving against a half-filled database.
@@ -586,7 +539,8 @@ pub fn scan_system() -> usize {
     if system_scanned() || !system_fonts() {
         return 0;
     }
-    let n = if cfg!(target_arch = "wasm32") { 0 } else { add_source(&DirectorySource::system()) };
+    let scans = db().read().unwrap_or_else(|e| e.into_inner()).scans;
+    let n = if scans { add_source(&DirectorySource::system()) } else { 0 };
     db().write().unwrap_or_else(|e| e.into_inner()).scanned = true;
     n
 }
@@ -596,12 +550,12 @@ pub fn system_scanned() -> bool {
 }
 
 /// A face by id (unknown ids give the default face).
-// The kit's own faces are registered when the database is created, compiled in or as files to come,
-// so `faces` is never empty.
+// The kit's own faces are registered when the database is created, before their files are read, so
+// `faces` is never empty.
 #[allow(clippy::expect_used)]
 pub fn face(id: FaceId) -> Arc<Face> {
     let d = db().read().unwrap_or_else(|e| e.into_inner());
-    d.faces.get(id).or_else(|| d.faces.first()).cloned().expect("bundled fonts present")
+    d.faces.get(id).or_else(|| d.faces.first()).cloned().expect("the kit's fonts are listed")
 }
 
 /// All faces (bundled first).
@@ -711,8 +665,8 @@ fn is_serif(family: &str) -> bool {
     (f.contains("serif") && !f.contains("sans")) || f.contains("mincho")
 }
 
-/// A face that covers `c`, preferring `prefer`; bundled, kition-fonts, then loaded and run-time
-/// added faces are searched, in that order.
+/// A face that covers `c`, preferring `prefer`; the kit's Latin faces, those for Chinese, Japanese
+/// and Korean, then loaded and run-time added faces are searched, in that order.
 pub fn fallback_for(c: char, prefer: FaceId) -> FaceId {
     let p = face(prefer);
     if p.has_char(c) || c.is_control() {
@@ -725,7 +679,7 @@ pub fn fallback_for(c: char, prefer: FaceId) -> FaceId {
             return f.id;
         }
     }
-    // then the kition-fonts faces (Japanese): Mincho for serif text, Gothic otherwise, nearest weight
+    // then the faces for Chinese, Japanese and Korean: Mincho for serif text, Gothic otherwise, nearest weight
     let serif = is_serif(&p.info.family);
     let mut kition_fonts: Vec<&Arc<Face>> = faces.iter().filter(|f| f.info.origin == KITION_FONTS_ORIGIN).collect();
     kition_fonts.sort_by_key(|f| (is_serif(&f.info.family) != serif, f.info.italic != p.info.italic, f.info.weight.abs_diff(p.info.weight)));
@@ -780,26 +734,12 @@ mod tests {
         assert!(r.missing);
     }
 
-    /// A kition-fonts variable font (`KITION_FONTS`, else `KITION_FONTS_DIR` at test time), or
-    /// `None` (the test is skipped).
-    fn kition_variable_font(family: &str, file: &str) -> Option<Vec<u8>> {
-        KITION_FONTS
-            .iter()
-            .find(|f| f.family == family)
-            .map(|f| f.bytes.to_vec())
-            .or_else(|| std::env::var_os("KITION_FONTS_DIR").and_then(|dir| std::fs::read(PathBuf::from(dir).join(file)).ok()))
-    }
-
     /// A variable font's named instances (Lora's Medium, SemiBold, Bold, the italics…)
     /// are listed and resolved as real faces at their axis values, so Lora Bold draws the font's own
     /// bold instead of a faux bold of Regular.
     #[test]
     fn variable_font_lists_and_resolves_its_named_instances() {
-        let Some(bytes) = kition_variable_font("Lora", "fonts/lora/Lora-Variable.ttf") else {
-            eprintln!("skipped: no Lora variable font (build or run with KITION_FONTS_DIR)");
-            return;
-        };
-        add_font_data(bytes);
+        add_font_data(std::fs::read(shipped::repository_file("lora/Lora-Variable.ttf")).unwrap());
         let fams = families();
         let lora = fams.iter().find(|(f, _)| f == "Lora").expect("Lora");
         for s in ["Regular", "Medium", "SemiBold", "Bold"] {
@@ -839,16 +779,12 @@ mod tests {
         }
     }
 
-    /// The configured Japanese faces cover the requested text. The font manifest may ship
-    /// only a regular sans face; serif and bold preference are tested independently below.
+    /// The kit's faces after the Latin ones cover the requested text. They hold only a regular sans
+    /// face; serif and bold preference are tested independently below.
     #[test]
     fn japanese_falls_back_to_kition_fonts() {
-        if kition_fonts_japanese().next().is_none() {
-            eprintln!("SKIPPED: built without Japanese kition-fonts (set KITION_FONTS_DIR to run)");
-            return;
-        }
         let kition_fonts: Vec<_> = all_faces().into_iter().filter(|f| f.info.origin == KITION_FONTS_ORIGIN).collect();
-        assert!(kition_fonts.len() >= kition_fonts_japanese().count(), "{} faces", kition_fonts.len());
+        assert!(!kition_fonts.is_empty());
         let bundled = all_faces().iter().take_while(|f| f.info.origin == "bundled").count();
         assert!(kition_fonts.iter().all(|f| f.id >= bundled), "kition-fonts faces come after the bundled faces");
         for (family, style) in [("Inter", "Regular"), ("Noto Serif", "Regular"), ("Inter", "Bold")] {
@@ -864,7 +800,7 @@ mod tests {
         assert!(l.glyphs.iter().all(|g| g.id != 0), "{:?}", l.glyphs);
     }
 
-    /// Synthetic fonts isolate style preference from changes to the optional font manifest.
+    /// Synthetic fonts isolate style preference from the fonts the kit has.
     #[test]
     fn kition_fallback_prefers_serif_and_bold_when_available() {
         struct TestSource(Vec<FaceInfo>);

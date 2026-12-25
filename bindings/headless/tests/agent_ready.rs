@@ -23,9 +23,10 @@ fn kit() -> Headless<FilmDocument> {
 
 #[test]
 fn passes_the_shared_agent_ready_check() {
-    kition_film_kit::no_system_fonts();
-    kition_film_kit::serve_agents();
     let repo = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    kition_film_kit::fonts_from_package();
+    kition_headless::give_resources::<FilmDocument>(repo).unwrap();
+    kition_film_kit::serve_agents();
     let mut failures = kition_headless::agent_ready::check(MANIFEST, repo, kit).err().unwrap_or_default();
     // Two things the shared check does otherwise than `film_export` and `film_inspect` do, both as
     // `khp check` sees them pass. It runs `agent.export.command` as an agent's command, and Film's

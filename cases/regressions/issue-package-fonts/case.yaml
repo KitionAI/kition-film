@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-package-fonts
 feature: film.text.add-font
 intent: >-
-  The editor's engine reads the files of its package a project's titles, captions, burned-in text and
+  The engine reads the files the kit brings that a project's titles, captions, burned-in text and
   slates are drawn with and no others (engine contract E9c; it held seven fonts for every project, and
   loaded a Chinese and a Korean one more), and draws each frame as with every font in memory,
   whichever files came first. They are found once per change, before a frame is drawn or a command

@@ -324,10 +324,15 @@ fn uses_vertical_form(c: char) -> bool {
     matches!(c as u32, 0x2E80..=0x9FFF | 0xF900..=0xFAFF | 0xFE10..=0xFE1F | 0xFE30..=0xFE4F | 0xFF00..=0xFFEF | 0x20000..=0x3FFFF)
 }
 
-/// Room for the characters of a face whose file is still to come: an em for an ideograph, half an
-/// em for any other, and nothing to draw.
-fn guess_item(chars: &[(usize, char, char)], rtl: bool, face: FaceId, size: f32) -> Vec<ShapedGlyph> {
-    let adv = |c: char| if uses_vertical_form(c) { size } else { size * 0.5 };
+/// Whether `c` is an ideograph, a kana, a Hangul syllable or one of their full-width signs.
+pub(crate) fn is_cjk(c: char) -> bool {
+    uses_vertical_form(c) || matches!(c as u32, 0x1100..=0x11FF | 0xA960..=0xA97F | 0xAC00..=0xD7FF)
+}
+
+/// Room for the characters of a face whose file is still to come (`Face::room_for`), and nothing to draw.
+fn room_item(chars: &[(usize, char, char)], rtl: bool, face: FaceId, size: f32) -> Vec<ShapedGlyph> {
+    let of = fonts::face(face);
+    let adv = |c: char| size * of.room_for(c);
     let mut room: Vec<ShapedGlyph> =
         chars.iter().map(|&(cluster, _, c)| ShapedGlyph { face, id: 0, cluster, adv: adv(c), dx: 0.0, dy: 0.0, size }).collect();
     if rtl {
@@ -360,7 +365,7 @@ fn shape_item(text: &str, chars: &[(usize, char, char)], rtl: bool, face: FaceId
     let f = fonts::face(face);
     if f.is_to_come() {
         f.need_file();
-        return guess_item(chars, rtl, face, size);
+        return room_item(chars, rtl, face, size);
     }
     let (Some(font), Some(data)) = (f.font(), f.shaper_data()) else { return Vec::new() };
     // a variable font's named instance shapes (advances, kerning) at its own location
@@ -951,8 +956,7 @@ mod tests {
 
     #[test]
     fn japanese_vertical_titles_with_an_installed_font() {
-        // Japanese glyphs come from the kition-fonts (built with KITION_FONTS_DIR) or a system font:
-        // skip where neither is present.
+        // Japanese glyphs come from the kit's fonts or a system font: skip where neither is present.
         crate::fonts::scan_system();
         if !crate::fonts::all_faces().iter().any(|f| "日本語縦書き".chars().all(|c| f.has_char(c))) {
             eprintln!("SKIPPED: no Japanese font installed");

@@ -657,12 +657,11 @@ multi-camera clip = nested source + TrackItem::multicam {enabled, angle}
 A title, a caption and what an effect burns in get their faces from two sources: a font the host lends (engine
 contract E9b: `font_families`, `command_fonts`, `add_fonts`) and the kit's own. A lent font comes before one of the
 same name the kit has, and draws only the text that names it: a frame does not depend on the projects opened before it.
-The document never reads the computer's font folders: `kition-film` turns that off (`no_system_fonts`), and the page has
-none. What still does is the text engine used by itself, and `font.list` with `system`.
+Neither the page's engine nor `kition-film` reads the computer's font folders.
 
-The kit has nine font files: five Inter, JetBrains Mono and Noto Serif (`assets/fonts/`), and Droid Sans Fallback and
-NanumGothic from kition-fonts. A native build has them compiled in. The page's engine has none: they are files of the
-package's `resources/fonts/` folder, read when a project needs them (E9c).
+The kit has nine font files of kition-fonts: five Inter, JetBrains Mono, Noto Serif, Droid Sans Fallback and
+NanumGothic. The page's engine and `kition-film` hold none of them: they are files `resources.lock.json` lists, read
+when a project needs them (E9c), so both draw a project alike.
 
 - `text::shipped` describes each file (names, style, weight, characters), written by kition-sdk's `catalogue` example and
   held to the files by its tests. From that a face is there before its file is: `resolve` and `fallback_for` find it as

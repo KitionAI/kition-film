@@ -1,7 +1,7 @@
 import type { KitModuleManifest } from '@kition/sdk/editor'
 import kit from '../../kit.json'
 
-/** The engine, from this package's own folder. */
+/** The engine, from this package's own folder. Its fonts are files the kit brings (`resources.lock.json`), each read once a project's text needs it. */
 export function engineManifest(): KitModuleManifest {
   return {
     kitId: 'kit.film',
@@ -11,5 +11,6 @@ export function engineManifest(): KitModuleManifest {
     // The commands that write only comment threads (kit.json `collaboration.comments.commands`): a
     // person who may only comment runs them on a read-only project.
     commentCommands: kit.collaboration.comments.commands,
+    locked: true,
   }
 }
