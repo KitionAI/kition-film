@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026122601
+
 - The editor reads the fonts a project's titles and captions are set in and no others: a title in English loads
   0.4 MB. Every project loaded 8.9 MB of them, Chinese and Korean included.
 - A title or a caption is drawn in a font installed on the computer when it names one: the kit asks its host for the
