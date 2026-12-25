@@ -25,7 +25,7 @@ use crate::sfnt::{FaceNames, read_faces, read_faces_bytes};
 use crate::shipped;
 
 /// Origin of the kit's faces for Chinese, Japanese and Korean, looked through after the Latin ones.
-pub const KITION_FONTS_ORIGIN: &str = "kition-fonts";
+pub const KITION_FONTS_ORIGIN: &str = "kition-resources";
 
 /// The default family for new text.
 pub const DEFAULT_FAMILY: &str = "Inter";
@@ -786,7 +786,7 @@ mod tests {
         let kition_fonts: Vec<_> = all_faces().into_iter().filter(|f| f.info.origin == KITION_FONTS_ORIGIN).collect();
         assert!(!kition_fonts.is_empty());
         let bundled = all_faces().iter().take_while(|f| f.info.origin == "bundled").count();
-        assert!(kition_fonts.iter().all(|f| f.id >= bundled), "kition-fonts faces come after the bundled faces");
+        assert!(kition_fonts.iter().all(|f| f.id >= bundled), "kition-resources faces come after the bundled faces");
         for (family, style) in [("Inter", "Regular"), ("Noto Serif", "Regular"), ("Inter", "Bold")] {
             let preferred = resolve(family, style).face;
             for c in "日本語の文字".chars() {
@@ -842,7 +842,7 @@ mod tests {
     /// A font added at run time with [`add_font_data`] stands in for characters nothing else
     /// covers, before anything has loaded its bytes: its data is in memory already, so
     /// trying it is as cheap as trying a loaded face. Hermetic: the font is built in code and
-    /// covers one private-use character no bundled or kition-fonts face draws.
+    /// covers one private-use character no bundled or kition-resources face draws.
     #[test]
     fn a_font_added_at_run_time_is_a_fallback() {
         let c = '\u{e9a1}';

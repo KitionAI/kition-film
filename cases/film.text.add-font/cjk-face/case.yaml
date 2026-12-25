@@ -11,7 +11,7 @@ source:
   from: bindings/wasm/src/lib.rs
   license: Apache-2.0
   note: >-
-    The test reads Droid Sans Fallback (Apache-2.0) from a kition-fonts checkout beside this
+    The test reads Droid Sans Fallback (Apache-2.0) from a kition-resources checkout beside this
     repository when there is one; no font file is copied into the case.
 input: []
 steps:

@@ -168,7 +168,7 @@ fn a_file_that_cannot_be_read_is_done_without() {
     let _turn = turn();
     fonts_from_package();
     let drawn_by = |family: &str, c: char| name(fallback_for(c, resolve(family, "Regular").face));
-    assert_eq!(drawn_by("Inter", '한'), "NanumGothic Regular (kition-fonts)");
+    assert_eq!(drawn_by("Inter", '한'), "NanumGothic Regular (kition-resources)");
     assert_eq!(add_package_font("nanum-gothic/NanumGothic-Regular.ttf", Vec::new()), 0);
     assert_eq!(drawn_by("Inter", '한'), "Inter Regular (bundled)", "nothing else has it");
     assert_eq!(add_package_font("inter-static/Inter-Bold.ttf", b"not a font".to_vec()), 0);

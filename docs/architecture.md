@@ -659,7 +659,7 @@ contract E9b: `font_families`, `command_fonts`, `add_fonts`) and the kit's own. 
 same name the kit has, and draws only the text that names it: a frame does not depend on the projects opened before it.
 Neither the page's engine nor `kition-film` reads the computer's font folders.
 
-The kit has nine font files of kition-fonts: five Inter, JetBrains Mono, Noto Serif, Droid Sans Fallback and
+The kit has nine font files of kition-resources: five Inter, JetBrains Mono, Noto Serif, Droid Sans Fallback and
 NanumGothic. The page's engine and `kition-film` hold none of them: they are files `resources.lock.json` lists, read
 when a project needs them (E9c), so both draw a project alike.
 

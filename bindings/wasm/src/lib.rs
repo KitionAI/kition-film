@@ -2352,7 +2352,8 @@ pub(crate) mod tests {
     fn takes_a_font_for_text_its_bundled_faces_do_not_cover() {
         let add_font = |bytes: &[u8]| FilmDocument::add_fonts(vec![kition_kit::fonts::FontFile { bytes: bytes.to_vec(), indices: Vec::new() }]);
         assert_eq!(add_font(b"not a font"), 0);
-        let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts/fonts/droid-sans-fallback/DroidSansFallbackFull.ttf");
+        let font =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-resources/fonts/droid-sans-fallback/DroidSansFallbackFull.ttf");
         let Ok(bytes) = std::fs::read(font) else { return };
         assert!(add_font(&bytes) > 0);
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();

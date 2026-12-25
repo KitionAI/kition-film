@@ -152,13 +152,13 @@ the Package workflow and do not change the version.
 ### Fonts
 
 Neither the engine nor the executable holds a font. `kit.json` names the groups of
-[KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts) the kit draws with (`resources`), and
+[KitionAI/kition-resources](https://github.com/KitionAI/kition-resources) the kit draws with (`resources`), and
 `resources.lock.json` lists their files with their SHA-256, license and npm package. kition-sdk's
-`tools/resources.mjs lock --kit .` writes it from a kition-fonts checkout beside this repository (or
-`KITION_FONTS_DIR`):
+`tools/resources.mjs lock --kit .` writes it from a kition-resources checkout beside this repository (or
+`KITION_RESOURCES_DIR`):
 
 ```sh
-git clone https://github.com/KitionAI/kition-fonts ../kition-fonts
+git clone https://github.com/KitionAI/kition-resources ../kition-resources
 ```
 
 `pnpm engine` copies the files into `web/public/resources/`, and `bindings/headless/build.rs` beside the
@@ -302,8 +302,8 @@ reproduce an image (for example, point lists traced from someone else's icon).
 In this kit the code-drawn assets are the procedural demo footage in `kition-media-source` and the
 procedural looks in `crates/render/render`.
 
-**Fonts live in [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts), not here.** Don't
-commit font files to this repository: add the font to kition-fonts, name its group in `kit.json` and its
+**Fonts live in [KitionAI/kition-resources](https://github.com/KitionAI/kition-resources), not here.** Don't
+commit font files to this repository: add the font to kition-resources, name its group in `kit.json` and its
 file in `crates/support/text/src/shipped.rs`, and write the lock again. See [Fonts](#fonts).
 
 `assets/readme/hero.png.attribution` is an example sidecar. For your own work, use

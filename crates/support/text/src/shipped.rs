@@ -1,7 +1,7 @@
 //! The fonts the kit brings (engine contract E9c), known before any of them is read: which face a
 //! text gets is decided from this, and its file is read then.
 //!
-//! They are files of kition-fonts that `resources.lock.json` lists and the host brings, to a page and
+//! They are files of kition-resources that `resources.lock.json` lists and the host brings, to a page and
 //! to `kition-film` alike. The tests hold the descriptions to the files.
 
 use kition_fontbook::{PackagedFont, kition_fonts};
@@ -50,14 +50,14 @@ pub(crate) fn room_for(at: usize, c: char) -> f32 {
     FONTS.get(at).map_or(1.0, |font| f32::from(font.room_for(u32::from(c))) / 1000.0)
 }
 
-/// Where the repository has a font by its name in kition-fonts (`<group>/<file>`): in the checkout
-/// `KITION_FONTS_DIR` names, or the one beside the repository.
+/// Where the repository has a font by its name in kition-resources (`<group>/<file>`): in the checkout
+/// `KITION_RESOURCES_DIR` names, or the one beside the repository.
 #[cfg(feature = "from-repository")]
 pub fn repository_file(file: &str) -> std::path::PathBuf {
-    let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../kition-fonts");
-    let fonts = std::env::var_os("KITION_FONTS_DIR").filter(|dir| !dir.is_empty()).map_or_else(|| beside.into(), std::path::PathBuf::from);
+    let beside = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../kition-resources");
+    let fonts = std::env::var_os("KITION_RESOURCES_DIR").filter(|dir| !dir.is_empty()).map_or_else(|| beside.into(), std::path::PathBuf::from);
     let path = fonts.join("fonts").join(file);
-    assert!(path.is_file(), "no {} (KITION_FONTS_DIR, or a kition-fonts checkout beside the repository)", path.display());
+    assert!(path.is_file(), "no {} (KITION_RESOURCES_DIR, or a kition-resources checkout beside the repository)", path.display());
     path
 }
 

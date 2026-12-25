@@ -36,7 +36,7 @@ is traced or derived from Adobe artwork.
 
 ## Fonts (not in this repository)
 
-The fonts the kit draws text with come from [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts)
+The fonts the kit draws text with come from [KitionAI/kition-resources](https://github.com/KitionAI/kition-resources)
 (per-file author, source and SHA-256 in its ATTRIBUTION.md). Neither the WebAssembly module nor the
 `kition-film` executable has one compiled in, and neither package holds one: `resources.lock.json` lists
 them, each with its SHA-256, its license file and the npm package it comes in, and the host lends the

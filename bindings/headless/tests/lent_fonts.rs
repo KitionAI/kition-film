@@ -52,12 +52,12 @@ fn object(value: Value) -> Map<String, Value> {
 fn a_title_is_drawn_in_the_installed_font_it_names() {
     kition_film_kit::fonts_from_package();
     kition_headless::give_resources::<FilmDocument>(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))).unwrap();
-    let fonts = std::env::var_os("KITION_FONTS_DIR")
+    let fonts = std::env::var_os("KITION_RESOURCES_DIR")
         .filter(|dir| !dir.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-fonts")));
+        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../kition-resources")));
     let lora = fonts.join("fonts/lora/Lora-Variable.ttf");
-    assert!(lora.is_file(), "needs the kition-fonts checkout");
+    assert!(lora.is_file(), "needs the kition-resources checkout");
     let workspace = tempfile::tempdir().unwrap();
     let root = std::fs::canonicalize(workspace.path()).unwrap();
     std::fs::write(root.join(NAME), FilmDocument::create(NAME, 320, 180).unwrap().save(None).unwrap()).unwrap();
