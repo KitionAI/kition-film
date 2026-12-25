@@ -1,7 +1,7 @@
 //! The fonts the kit ships as files beside the page's engine (engine contract E9c), known before any of
 //! them is read: which face a text gets is decided from this, and its file is read then.
 //!
-//! `web/scripts/build-engine.sh` copies the files into the editor package's `fonts/`: the kit's own
+//! `web/scripts/build-engine.sh` copies the files into the editor package's `resources/fonts/`: the kit's own
 //! from `assets/fonts`, the others from kition-fonts. The tests hold the descriptions to the files.
 
 use kition_fontbook::{PackagedFont, kition_fonts};

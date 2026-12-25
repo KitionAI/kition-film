@@ -16,9 +16,9 @@ rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
 # to the repository, or KITION_FONTS_DIR, each with its licence. bindings/wasm/build.rs builds those
 # into the executable.
 shared="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts"
-rm -rf "$web/public/fonts"
-mkdir -p "$web/public/fonts"
-cp "$repo"/assets/fonts/*.ttf "$repo"/assets/fonts/OFL-*.txt "$web/public/fonts/"
+rm -rf "$web/public/resources/fonts"
+mkdir -p "$web/public/resources/fonts"
+cp "$repo"/assets/fonts/*.ttf "$repo"/assets/fonts/OFL-*.txt "$web/public/resources/fonts/"
 for entry in \
   droid-sans-fallback/DroidSansFallbackFull.ttf:NOTICE:DroidSansFallback-NOTICE.txt \
   nanum-gothic/NanumGothic-Regular.ttf:OFL.txt:NanumGothic-OFL.txt; do
@@ -28,6 +28,6 @@ for entry in \
     echo "error: no $file in $shared: set KITION_FONTS_DIR to a kition-fonts checkout" >&2
     exit 1
   fi
-  cp "$shared/$file" "$web/public/fonts/"
-  cp "$shared/${file%%/*}/${licences%%:*}" "$web/public/fonts/${licences#*:}"
+  cp "$shared/$file" "$web/public/resources/fonts/"
+  cp "$shared/${file%%/*}/${licences%%:*}" "$web/public/resources/fonts/${licences#*:}"
 done

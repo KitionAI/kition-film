@@ -421,7 +421,7 @@ pub fn fonts_from_package() {
     changed();
 }
 
-/// The files of the package's `fonts/` folder that text was laid out with, or is to be
+/// The files of the package's `resources/fonts/` folder that text was laid out with, or is to be
 /// ([`crate::want_fonts`]), and that are not here (engine contract E9c).
 pub fn package_wants() -> Vec<&'static str> {
     db().read().unwrap_or_else(|e| e.into_inner()).package.wanted()

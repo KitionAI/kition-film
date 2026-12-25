@@ -49,7 +49,8 @@ fn the_executable_has_the_fonts_the_editor_gives_its_engine() {
     let quoted = |text: &str, quote: char| -> Vec<String> {
         text.split(quote).filter(|part| part.ends_with(".ttf")).map(|path| path.rsplit('/').next().unwrap().to_owned()).collect()
     };
-    assert!(include_str!("../../../web/src/engine.ts").contains("packageFonts:"), "engine.ts gives the engine its package's fonts");
+    let build = include_str!("../../../web/scripts/build-engine.sh");
+    assert!(build.contains("$web/public/resources/fonts/"), "the engine's fonts are put into the editor's package");
     // The kit's own fonts are built in with the text engine; the others come from kition-fonts.
     let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
     let (own, served): (Vec<String>, Vec<String>) =

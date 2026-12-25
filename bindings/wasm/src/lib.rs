@@ -1034,10 +1034,10 @@ impl KitDocument for FilmDocument {
         families.into_iter().map(kition_kit::fonts::FontUse::family).collect()
     }
 
-    /// The files of the kit's own `fonts/` folder the project's text is drawn with (engine contract
+    /// The files of the kit's own `resources/fonts/` folder the project's text is drawn with (engine contract
     /// E9c). The project is looked through once, and again when it, the fonts or the media known to
     /// be offline changed: a frame that is played or exported finds them here.
-    fn package_fonts(&self) -> Vec<String> {
+    fn package_resources(&self) -> Vec<String> {
         if !fonts::is_package_to_come() {
             return Vec::new();
         }
@@ -1054,11 +1054,11 @@ impl KitDocument for FilmDocument {
             }
             *self.fonts_sought.borrow_mut() = Some(sought);
         }
-        fonts::package_wants().into_iter().map(str::to_owned).collect()
+        kition_kit::resources::paths(kition_kit::resources::FONTS, fonts::package_wants())
     }
 
-    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
-        fonts::add_package_font(file, bytes)
+    fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
+        kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| fonts::add_package_font(file, bytes) > 0)
     }
 
     /// The font files the host lent, chosen before a face built in under the same name (E9b).

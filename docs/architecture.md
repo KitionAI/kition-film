@@ -662,12 +662,12 @@ none. What still does is the text engine used by itself, and `font.list` with `s
 
 The kit has nine font files: five Inter, JetBrains Mono and Noto Serif (`assets/fonts/`), and Droid Sans Fallback and
 NanumGothic from kition-fonts. A native build has them compiled in. The page's engine has none: they are files of the
-package's `fonts/` folder, read when a project needs them (E9c).
+package's `resources/fonts/` folder, read when a project needs them (E9c).
 
 - `text::shipped` describes each file (names, style, weight, characters), written by kition-sdk's `catalogue` example and
   held to the files by its tests. From that a face is there before its file is: `resolve` and `fallback_for` find it as
   they would the font itself, and ask for nothing. It keeps its id when the file comes.
-- What needs the file (shaping, metrics, an outline) notes it as wanted; `package_fonts()` of the kit answers what was
+- What needs the file (shaping, metrics, an outline) notes it as wanted; `package_resources()` of the kit answers what was
   noted. When fonts came, `fonts::revision` moves: layouts, title pictures, slates and the Program picture drawn before
   are made again.
 - Before the first frame, and once after each change, the project is looked through (`font_needs::want_fonts`): every

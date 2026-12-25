@@ -153,7 +153,7 @@ the Package workflow and do not change the version.
 
 Font assets live in [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts), never in this
 repo. The editor's package has two of them as files beside the kit's own (Droid Sans Fallback, NanumGothic):
-`pnpm engine` copies all of them into `web/public/fonts/`, and the page's engine reads the ones a project needs from
+`pnpm engine` copies all of them into `web/public/resources/fonts/`, and the page's engine reads the ones a project needs from
 there ([architecture.md](architecture.md#fonts)). A native build of the kit has the same two built in, for the
 `kition-film` executable: `bindings/wasm/build.rs` reads them from the checkout
 beside this repository, or from `KITION_FONTS_DIR`, and fails without them. The others are an optional build

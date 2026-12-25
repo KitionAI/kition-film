@@ -16,6 +16,26 @@ use serde_json::{Value, json};
 
 const SECOND: i64 = 254_016_000_000;
 
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for FilmDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).expect("a font of the package").to_owned()).collect()
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    FilmDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
 fn turn() -> MutexGuard<'static, ()> {
     static TURN: Mutex<()> = Mutex::new(());
     let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
@@ -37,13 +57,13 @@ fn read(file: &str) -> Vec<u8> {
 fn settle(doc: &FilmDocument) -> Vec<String> {
     let mut given = Vec::new();
     loop {
-        let files = doc.package_fonts();
+        let files = doc.fonts_wanted();
         if files.is_empty() {
             given.sort();
             return given;
         }
         for file in files {
-            assert_eq!(FilmDocument::add_package_font(&file, read(&file)), 1, "{file}");
+            assert!(give_font(&file, read(&file)), "{file}");
             given.push(file);
         }
     }
@@ -76,7 +96,7 @@ fn frame(doc: &FilmDocument) -> Vec<u8> {
 
 fn all_here() {
     for font in FONTS {
-        FilmDocument::add_package_font(font.file, read(font.file));
+        give_font(font.file, read(font.file));
     }
 }
 
@@ -91,7 +111,7 @@ fn a_project_loads_the_fonts_its_text_is_set_in_and_looks_as_with_all_of_them() 
     assert_eq!(files, ["Inter-Bold.ttf"]);
     assert!(size(&files) < 1 << 20, "{}", size(&files));
     let english = frame(&doc);
-    assert!(doc.package_fonts().is_empty(), "drawing it needs nothing more");
+    assert!(doc.fonts_wanted().is_empty(), "drawing it needs nothing more");
 
     // A title elsewhere on the timeline is looked through as well, and captions with their styles.
     doc.execute("graphics.newText", json!({"text": "三件事", "fontFamily": "Noto Serif", "time": 20 * SECOND, "duration": SECOND})).unwrap();
@@ -102,14 +122,14 @@ fn a_project_loads_the_fonts_its_text_is_set_in_and_looks_as_with_all_of_them() 
     assert!(captioned != english);
     doc.execute("playhead.set", json!({"time": 20 * SECOND + SECOND / 2})).unwrap();
     let chinese = frame(&doc);
-    assert!(doc.package_fonts().is_empty(), "drawing either needs nothing more");
+    assert!(doc.fonts_wanted().is_empty(), "drawing either needs nothing more");
 
     // The same project with every font in memory.
     let file = doc.save(None).unwrap();
     fonts_from_package();
     all_here();
     let mut whole = FilmDocument::open("Fonts.kfilm", &file).unwrap();
-    assert!(whole.package_fonts().is_empty());
+    assert!(whole.fonts_wanted().is_empty());
     for (time, shown) in [(SECOND, captioned), (20 * SECOND + SECOND / 2, chinese)] {
         whole.execute("playhead.set", json!({"time": time})).unwrap();
         assert!(frame(&whole) == shown, "the same frame at {time}");
@@ -258,9 +278,9 @@ fn takes_a_file_of_the_package_and_lists_its_family() {
         families.as_array().unwrap().iter().any(|f| f["fontFamily"] == "Droid Sans Fallback")
     };
     assert!(listed(), "known before its file is read");
-    assert_eq!(FilmDocument::add_package_font(droid, b"not a font".to_vec()), 0);
+    assert!(!give_font(droid, b"not a font".to_vec()));
     assert!(!listed(), "done without");
     fonts_from_package();
-    assert_eq!(FilmDocument::add_package_font(droid, read(droid)), 1);
+    assert!(give_font(droid, read(droid)));
     assert!(listed());
 }

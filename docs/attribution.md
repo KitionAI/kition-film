@@ -51,7 +51,7 @@ and license text are listed in its
 [ATTRIBUTION.md](https://github.com/KitionAI/kition-fonts/blob/main/ATTRIBUTION.md). The web build
 embeds none of them, and Kition's published kit package does not build with `KITION_FONTS_DIR`.
 
-Two of its fonts are in every build, unmodified: `web/scripts/build-engine.sh` copies them to `web/public/fonts/`
+Two of its fonts are in every build, unmodified: `web/scripts/build-engine.sh` copies them to `web/public/resources/fonts/`
 with their license texts, for the editor to give its engine when a text needs them, and `bindings/wasm/build.rs` builds them into the
 `kition-film` executable. Droid Sans Fallback (`DroidSansFallbackFull.ttf`) draws Chinese and Japanese text,
 NanumGothic (`NanumGothic-Regular.ttf`, Copyright (c) 2010 NHN Corporation, Reserved Font Names "Nanum" and
