@@ -360,6 +360,61 @@ fn what_a_host_changes_in_a_bins_order_stays() {
     assert_eq!(s.kdm_resets(), 0);
 }
 
+/// A host's call that changes nothing, a read or one that is refused, leaves the trim the person plays
+/// as it was: it can still be given up, and what was undone before it redone. So does an agent's read.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn what_a_host_reads_or_is_refused_leaves_the_persons_trim_playing() {
+    let mut s = new_session();
+    let (agent, host) = (Origin::agent("test"), Origin::system("sync"));
+    let items = &s.active_sequence().unwrap().video_tracks[0].items;
+    let (c, end) = (items[0].id.0, items[0].end());
+    let scale = scale_of(&s, c);
+    set_motion(&mut s, c, "scale", 0.5, false, &Origin::person("person:local"));
+    assert!(s.undo().is_some());
+    let cut = |s: &Session| s.active_sequence().unwrap().video_tracks[0].items[0].end();
+    s.execute("trim.selectEditPoint", json!({"clip": c, "edge": "out", "kind": "roll"})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10000})).unwrap();
+    s.execute("trim.tick", json!({"clock": 10500})).unwrap();
+    let rolled = cut(&s);
+    assert_ne!(rolled, end);
+    let version = s.kdm().unwrap().version();
+
+    let list = |s: &mut Session| s.execute("effect.list", json!({}));
+    let refused = |s: &mut Session| -> Result<Value, kition_film_engine::EngineError> {
+        s.execute("timeline.setTrack", json!({"track": "V1", "name": "Host"}))?;
+        s.execute("timeline.setTrack", json!({"track": 987654, "name": "Nobody"}))
+    };
+    let nothing = json!({"clip": c, "effect": "motion", "param": "nothing", "value": 1.0});
+    let calls: [(&str, &dyn Fn(&mut Session) -> bool); 5] = [
+        ("a host's read of its own form", &|s| s.execute_grouped_as("effect.list", &host, list).is_ok()),
+        ("a host's read", &|s| s.execute_as("effect.list", json!({}), &host).is_ok()),
+        ("a host's call refused half way", &|s| s.execute_grouped_as("timeline.setTrack", &host, refused).is_err()),
+        ("a host's refused call", &|s| s.execute_as("effect.setParam", nothing.clone(), &host).is_err()),
+        ("an agent's read", &|s| s.execute_grouped_as("effect.list", &agent, list).is_ok()),
+    ];
+    for (call, run) in calls {
+        assert!(run(&mut s), "{call}");
+        assert!(s.trim_play.dynamic.is_some(), "{call} ended the trim");
+        assert_eq!((s.history.undo.len(), s.history.redo.len()), (0, 1), "{call}: the steps done and undone");
+        assert_eq!(cut(&s), rolled, "{call}");
+        assert_ne!(track_name(&s.project, 0).as_deref(), Some("Host"), "{call}");
+        assert_eq!(s.kdm().unwrap().version(), version, "{call} wrote the trim");
+    }
+    s.execute("trim.tick", json!({"clock": 11000})).unwrap();
+    assert_ne!(cut(&s), rolled, "it plays on");
+    s.execute("trim.cancelDynamic", json!({})).unwrap();
+    assert_eq!((cut(&s), scale_of(&s, c)), (end, scale));
+    assert!(s.redo().is_some(), "what was undone before the trim is still there");
+    assert_eq!(scale_of(&s, c), 0.5);
+
+    s.execute("trim.playAround", json!({"clock": 12000})).unwrap();
+    s.execute_grouped_as("effect.list", &host, list).unwrap();
+    assert!(s.trim_play.around.is_some(), "the loop goes on");
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
 /// The Motion parameters of `clip`, as JSON (an automatic point is `null`).
 fn motion_params(s: &Session, clip: u64) -> Value {
     serde_json::to_value(&s.active_sequence().unwrap().find_item(ClipId(clip)).unwrap().1.effect("motion").unwrap().params).unwrap()

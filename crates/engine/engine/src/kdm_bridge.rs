@@ -254,19 +254,71 @@ impl Session {
     /// ones they were, and taking them back on the KDM state keeps the change. A project the KDM
     /// state cannot hold is undone from its own snapshots, which would drop the change, so there it
     /// is a step like any other; and a command that opened another project leaves that one's history.
-    fn run_as<T>(&mut self, id: &str, origin: &Origin, edits: bool, run: impl FnOnce(&mut Session) -> T) -> T {
+    fn run_as<T>(&mut self, id: &str, origin: &Origin, edits: bool, run: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
         let stepless = edits && UndoScope::of(origin.kind).is_none() && self.exec_depth == 0 && !self.scratch;
-        if stepless {
-            // What the person did and is not written yet is theirs: a trim they are playing, first.
-            let mark = self.history.mark();
-            if self.settle_trim_playback(id).is_ok() && self.trim_play.dynamic.is_none() {
-                self.sync_kdm_after_command(mark);
-                self.flush_kdm();
-                self.ensure_kdm_baseline();
+        if !stepless {
+            let previous = self.set_origin(Some(origin.clone()));
+            let result = run(self);
+            self.set_origin(previous);
+            return result;
+        }
+        if self.trim_play.active() {
+            let playing = (self.history.clone(), self.trim_play.clone(), self.state.trim_shift);
+            let settled = self.settle_trim_playback(id).is_ok() && self.trim_play.dynamic.is_none();
+            if settled && !id.starts_with("trim.") {
+                return self.run_over_trim(origin, playing, run);
             }
         }
+        self.run_stepless(origin, run)
+    }
+
+    /// A host's call while the person plays a trim, committed for it (`playing`: the history, the
+    /// trim and its counters from before). A call that leaves the project as it is, a read or one
+    /// that is refused, leaves the trim playing and the steps, done and undone, as they were; one
+    /// that changes it comes after the trim, which is then the person's step.
+    fn run_over_trim<T>(
+        &mut self,
+        origin: &Origin,
+        playing: (crate::History, crate::trim::TrimPlayback, crate::trim::TrimShift),
+        run: impl FnOnce(&mut Session) -> Result<T>,
+    ) -> Result<T> {
+        let (project, settled, mark) = (self.project.clone(), self.history.clone(), self.history.mark());
+        let (epoch, sequence) = (self.epoch, self.state.active_sequence);
         let previous = self.set_origin(Some(origin.clone()));
-        let kept = (stepless && self.kdm.is_some()).then(|| (self.history.clone(), self.project.clone(), self.kdm_resets, self.epoch));
+        self.history.merge_key = None;
+        // As inside another command: nothing is written before it is known what the call does.
+        self.exec_depth += 1;
+        let result = run(self);
+        self.exec_depth -= 1;
+        if self.epoch != epoch {
+            self.sync_kdm_after_command(mark);
+            self.set_origin(previous);
+            return result;
+        }
+        self.set_origin(previous);
+        if Arc::ptr_eq(&project, &self.project) && self.state.active_sequence == sequence {
+            (self.history, self.trim_play, self.state.trim_shift) = playing;
+            return result;
+        }
+        let after = std::mem::replace(&mut self.project, project);
+        let ran = std::mem::replace(&mut self.history, settled);
+        self.run_stepless(origin, |s| {
+            let before = s.history.mark();
+            (s.project, s.history) = (after, ran);
+            s.sync_kdm_after_command(before);
+            result
+        })
+    }
+
+    /// [`Session::run_as`] for an origin without an undo scope.
+    fn run_stepless<T>(&mut self, origin: &Origin, run: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
+        if self.trim_play.dynamic.is_none() {
+            // What the person did and is not written yet is theirs, and written first.
+            self.flush_kdm();
+            self.ensure_kdm_baseline();
+        }
+        let previous = self.set_origin(Some(origin.clone()));
+        let kept = self.kdm.is_some().then(|| (self.history.clone(), self.project.clone(), self.kdm_resets, self.epoch));
         if kept.is_some() {
             // Nor does it join the gesture the person is in.
             self.history.merge_key = None;
