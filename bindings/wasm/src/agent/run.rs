@@ -742,6 +742,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
             None => by_sequence.push((seq, vec![id])),
         }
     }
+    let simple = name.is_some() || enabled.is_some() || label.is_some();
     if new_item.is_some() || speed.is_some() || reverse.is_some() {
         for (seq, clips) in &by_sequence {
             focus(s, *seq);
@@ -749,6 +750,11 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
             if let Some(new_item) = new_item {
                 take_item(s, *seq, clips, new_item).map_err(|why| bad(C, why))?;
             }
+        }
+    } else if simple {
+        // Rename, Enable and Label touch only the named clips, never their linked clips.
+        for (seq, clips) in &by_sequence {
+            unlocked(s, C, *seq, clips, clips)?;
         }
     }
     let (mut short, mut clamped) = (Vec::new(), Vec::new());
@@ -776,7 +782,6 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
             );
             clamped.extend(typed_clips(&numbers(&answer["sourceInClamped"])));
         }
-        let simple = name.is_some() || enabled.is_some() || label.is_some();
         if simple {
             // What the editor's Rename, Enable and Label rest on, for each clip (written below in one edit).
             focus(s, seq);
@@ -1340,6 +1345,7 @@ fn title_set(s: &mut Session, p: &Value) -> Res {
     const C: &str = "graphics.set";
     let (seq, _, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
     let layers = need(C, p, "layers")?.clone();
+    unlocked(s, C, seq, &[id], &[id])?;
     let frame = s.project.sequence(seq).map(|q| (q.settings.width, q.settings.height)).ok_or(EngineError::NoSequence)?;
     edit_clip(s, "Set Title", seq, id, |it, rate| {
         let first = it.effects.iter().position(graphic::is_layer).ok_or_else(|| bad(C, "the clip is no title: graphics.add makes one"))?;
