@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Disabling an audio track with `timeline.setTrack` now silences it in previews and exports,
+  including its pre-fader sends. A disabled track could still be heard in WAV and MP4 files.
+
 ## 0.2.2026122601
 
 - The editor reads the fonts a project's titles and captions are set in and no others: a title in English loads
