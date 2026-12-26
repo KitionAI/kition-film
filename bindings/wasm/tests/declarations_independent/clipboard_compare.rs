@@ -1,6 +1,6 @@
 //! commands.rs (build: edit.delete to edit.label, paste to nest); edit/lib.rs (overwrite to razor, delete_items to ripple_delete_items).
-//! Clipboard layout is ordinal. Copy consumes the frame rate and optional
-//! markers; paste consumes source existence, destination intervals and locks.
+//! Clipboard layout is ordinal. Copy consumes the frame rate, optional
+//! markers and the transitions whose every end is copied; paste consumes source existence, destination intervals and locks.
 use super::{attributes_replace_compare::operands, sync_compare::normalized};
 use kition_film_engine::project::{ItemId, Project};
 use kition_film_kit::FilmDocument;
@@ -125,6 +125,16 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], l
             } else if matches!(command, "edit.delete" | "edit.cut") && member && !track.locked {
                 want.premises.push(leaf(json!(track.id.0), ["transitions"]));
             }
+            // commands.rs (copy_selection): a transition goes along when no clip it joins stays behind.
+            // It is read off every track with a copied clip, a locked one too: only delete_items
+            // skips those, after the copy.
+            if copy && member {
+                want.premises.push(leaf(json!(track.id.0), ["transitions"]));
+                let taken = |end: Option<kition_film_engine::project::ClipId>| end.is_none_or(|clip| ids.contains(&clip.0));
+                for transition in track.transitions.iter().filter(|t| (t.from.is_some() || t.to.is_some()) && taken(t.from) && taken(t.to)) {
+                    want.premises.push(Premise::on(json!(transition.id.0)));
+                }
+            }
             for clip in &track.items {
                 if ids.contains(&clip.id.0) && (copy || !track.locked) {
                     want.premises.push(Premise::on(json!(clip.id.0)));
@@ -209,6 +219,77 @@ fn clipboard_paths_compare_links_locks_rates_track_ordinals_captions_and_markers
                     normalized(expected(&project, sequence, command, &[], linked, false, true, 0)),
                     "{command}/captions"
                 );
+            }
+        }
+    }
+}
+
+/// Three pictures that touch, each with its linked sound: a fade at the first one's start, a dissolve on
+/// each cut, and the same fade and first dissolve on the sound's track.
+#[test]
+fn clipboard_paths_compare_the_transitions_that_go_along_with_the_clips() {
+    const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+    for linked in [false, true] {
+        let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
+        let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+        let source = doc.execute("item.newBarsAndTone", json!({"duration":20 * SECOND})).unwrap()["item"].clone();
+        for (time, from) in [(0, 2), (2, 6), (4, 10)] {
+            let place = json!({"item":source,"track":"V1","audioTrack":"A1","time":time * SECOND,"sourceIn":from * SECOND,"duration":2 * SECOND});
+            doc.execute("timeline.place", place).unwrap();
+        }
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        let q = project.sequence(ItemId(sequence)).unwrap();
+        let [picture, sound] = [&q.video_tracks[0], &q.audio_tracks[0]].map(|track| track.items.iter().map(|clip| clip.id.0).collect::<Vec<_>>());
+        for (command, clip, edge) in [
+            ("sequence.applyVideoTransition", picture[0], "in"),
+            ("sequence.applyVideoTransition", picture[0], "out"),
+            ("sequence.applyVideoTransition", picture[2], "in"),
+            ("sequence.applyAudioTransition", sound[0], "in"),
+            ("sequence.applyAudioTransition", sound[0], "out"),
+        ] {
+            doc.execute(command, json!({"clip":clip,"edge":edge,"duration":SECOND / 2})).unwrap();
+        }
+        doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
+        doc.execute("marker.copyPasteIncludesSequenceMarkers", json!({"on":false})).unwrap();
+        doc.execute("marker.rippleSequenceMarkers", json!({"on":false})).unwrap();
+        // The sound is the picture's linked partner: locked, it is copied and not cut.
+        for locked in [false, true] {
+            doc.execute("timeline.setTrack", json!({"track":"A1","locked":locked})).unwrap();
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+            let q = project.sequence(ItemId(sequence)).unwrap();
+            let on = |track: &kition_film_engine::project::Track| track.transitions.iter().map(|x| x.id.0).collect::<Vec<_>>();
+            let (video, audio) = (on(&q.video_tracks[0]), on(&q.audio_tracks[0]));
+            assert_eq!((video.len(), audio.len()), (3, 2), "the fade and the dissolves");
+            // The selected pictures, and how many of each track's transitions go along: the fade is the
+            // first, the dissolves follow; one with an end that is not copied stays.
+            for (selected, along) in [(0..1, 0..1), (0..2, 0..2), (1..2, 0..0), (1..3, 2..3), (0..3, 0..3)] {
+                let base = picture[selected.clone()].to_vec();
+                doc.execute("timeline.select", json!({"clips":base,"linked":false})).unwrap();
+                doc.execute("edit.copy", json!({})).unwrap();
+                let copied = if linked { [&picture[selected.clone()], &sound[selected.clone()]].concat() } else { base.clone() };
+                let mut taken = video[along.clone()].to_vec();
+                if linked {
+                    taken.extend(&audio[along.start.min(audio.len())..along.end.min(audio.len())]);
+                }
+                taken.sort_unstable();
+                for &(command, path) in PATHS.iter().filter(|(_, path)| *path != "captions") {
+                    let params = if matches!(command, "edit.delete" | "edit.rippleDelete") { json!({"clips":base}) } else { json!({}) };
+                    for at in [0, 3 * SECOND, 10 * SECOND] {
+                        doc.execute("playhead.set", json!({"time":at})).unwrap();
+                        let held = normalized(doc.under(command, &params).unwrap().unwrap_or_default());
+                        let clips = if command.contains("paste") { &copied } else { &base };
+                        assert_eq!(
+                            held,
+                            normalized(expected(&project, sequence, command, clips, linked, false, false, at)),
+                            "{command}/{selected:?}/{locked}/{linked}/{at}"
+                        );
+                        if path == "copy" {
+                            let whole = |id: &u64| held.premises.contains(&Premise::on(json!(id)));
+                            let held: Vec<_> = video.iter().chain(&audio).copied().filter(whole).collect();
+                            assert_eq!(held, taken, "{command}/{selected:?}/{locked}/{linked}: the transitions copied");
+                        }
+                    }
+                }
             }
         }
     }

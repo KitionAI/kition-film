@@ -1307,6 +1307,21 @@ pub fn frame_span(rate: FrameRate, range: TimeRange) -> (i64, i64) {
     (f0, f1.max(f0))
 }
 
+/// The size of all the files a sequence of uncompressed pictures (BMP, TIFF) comes to: its pixels,
+/// each file's few header bytes aside. `None` for any other format.
+pub fn pictures_size(project: &Project, seq: ItemId, settings: &ExportSettings) -> Result<Option<u64>> {
+    let channels: u64 = match settings.format {
+        Format::BmpSequence => 3,
+        Format::TiffSequence => 3 + u64::from(settings.alpha_channel),
+        _ => return Ok(None),
+    };
+    let q = project.sequence(seq).ok_or(ExportError::NoSequence)?;
+    let r = settings.resolve(q.settings.width, q.settings.height, q.settings.frame_rate, q.settings.sample_rate);
+    let (f0, f1) = frame_span(r.rate, export_range(project, seq, settings)?);
+    let picture = u64::from(r.width) * u64::from(r.height) * channels;
+    Ok(Some(picture.saturating_mul(u64::try_from(f1 - f0).unwrap_or(0))))
+}
+
 /// An in-memory writer that stays reachable after the encoder that owns a clone is dropped.
 #[derive(Clone, Default)]
 struct SharedBuf(Arc<Mutex<Vec<u8>>>);

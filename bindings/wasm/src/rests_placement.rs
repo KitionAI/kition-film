@@ -169,19 +169,31 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         caption_inputs(q, seq.0, &mut answer);
     }
     let targets = placed.iter().map(|(owner, _)| *owner).collect::<BTreeSet<_>>();
+    // A sequence that would go as its clips and went as one clip (commands.rs, `free_tracks`): its clips
+    // had no room on any track, whichever tracks the one clip then took.
+    let as_one = commands::item_p(params, "item")
+        .filter(|id| session.state.sequences_as_clips && session.project.sequence(*id).is_some_and(|q| q.multicam.is_none()))
+        .is_some_and(|id| placed.iter().any(|(_, clip)| clip.item == id));
     for (key, tracks, order) in [("track", &q.video_tracks, "~videoTrackOrder"), ("audioTrack", &q.audio_tracks, "~audioTrackOrder")] {
         if params.get(key).and_then(Value::as_str) != Some("auto") {
             continue;
         }
         answer.premises.push(leaf(json!(seq.0), &[order]));
-        for track in tracks {
+        // The tracks looked at: down to the last one a clip goes on (a source of several sounds takes
+        // several), or all of them when one is added or the clips of a sequence found no room.
+        let last = tracks.iter().rposition(|track| targets.contains(&track.id)).filter(|_| !as_one);
+        for track in tracks.iter().take(last.map_or(tracks.len(), |last| last + 1)) {
             answer.premises.push(leaf(json!(track.id.0), &["props.locked", "~editEdges"]));
-            if targets.contains(&track.id) && !track.locked {
-                break;
-            }
         }
     }
     let after = preview.active_sequence();
+    // A new audio track is a copy (commands.rs, `ensure_audio_tracks`) of the one the first sound goes
+    // on, or of the last one when that is new too: what it keeps of it.
+    let adds_audio =
+        placed.iter().any(|(id, _)| q.track(*id).is_none() && after.and_then(|q| q.track(*id)).is_some_and(|t| t.kind == TrackKind::Audio));
+    if adds_audio && let Some(model) = q.audio_tracks.iter().find(|track| targets.contains(&track.id)).or(q.audio_tracks.last()) {
+        answer.premises.push(leaf(json!(model.id.0), &["props.channels", "props.enabled", "props.syncLock", "volume", "pan", "effects"]));
+    }
     for track in q.all_tracks() {
         let target = targets.contains(&track.id);
         // An insert's gap (edit/src/lib.rs:259-263, insert_track_gap) changes a lane only where it
@@ -234,10 +246,6 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 answer.objects.push(json!(clip.id.0));
                 answer.premises.push(Premise::on(json!(clip.id.0)).positions(["start", "clipId"]));
             }
-        }
-        // Newly created lanes inherit the first audio lane's mixer profile.
-        if target && track.kind == TrackKind::Audio && placed.iter().any(|(id, _)| q.track(*id).is_none()) {
-            answer.premises.push(leaf(json!(track.id.0), &["props.channels", "props.enabled", "volume", "pan", "effects"]));
         }
         let starts = after
             .and_then(|q| q.track(track.id))

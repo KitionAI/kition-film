@@ -34,6 +34,7 @@ export const ENGINE_REASONS: ReadonlyArray<{ reason: string }> = [
   { reason: 'select multi-camera clips to flatten' },
   { reason: "the clip's media is offline" },
   { reason: 'the media is offline' },
+  { reason: 'the exported pictures are larger together than the editor can hold: choose a shorter time span, a smaller size, or a movie format' },
   // Refusals the editor itself throws in English, shown the same way.
   { reason: 'select an item or bin to rename' },
   { reason: 'Open a Source clip first' },

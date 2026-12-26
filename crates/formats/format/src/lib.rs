@@ -98,6 +98,39 @@ mod tests {
         }
     }
 
+    /// An older version could make a generated picture larger than any frame. A project that has one
+    /// opens: what draws it bounds what is drawn.
+    #[test]
+    fn a_generated_picture_larger_than_a_frame_still_opens() {
+        use kition_film_project::{ItemKind, Label, MediaClip, MediaRef};
+        use kition_media_source::MediaSource;
+        use kition_media_source::generators::{Generator, GeneratorSource};
+        use kition_media_time::{FrameRate, Tick};
+        let project = |width: u32, height: u32| {
+            let mut p = Project::new("Mattes");
+            let media = Generator::ColorMatte { color: [1.0; 4] };
+            let info = GeneratorSource::new(media.clone(), width, height, FrameRate::FPS_24, Tick::from_units(5, 1)).info().clone();
+            let clip = MediaClip {
+                media: MediaRef::Generator(media),
+                info,
+                interpret: Default::default(),
+                mark_in: None,
+                mark_out: None,
+                markers: vec![],
+                offline: false,
+                proxy: None,
+                identity: None,
+            };
+            p.add_item("Matte", Label::Lavender, ItemKind::Media(clip), None);
+            p
+        };
+        for (width, height) in [(15360, 8640), (32_769, 2), (100_000, 100_000)] {
+            let opened = validate(project(width, height)).unwrap_or_else(|e| panic!("{width}x{height}: {e}"));
+            let matte = opened.items.keys().find_map(|id| opened.source_size(*id));
+            assert_eq!(matte, Some((width, height)), "the size is kept");
+        }
+    }
+
     /// Load-time validation refuses only overflowing values. A project that breaks a
     /// structural rule (overlapping or zero-length clips) still opens; and 16K sequences are not
     /// "too large".

@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-play-after-rate-change
+feature: film.audio.basics
+intent: >-
+  Each play is heard at the rate its sound is mixed at when it starts: the active sequence's
+  sample rate then, or 48 kHz for a project item's own sound. The player kept the rate of the
+  first play for as long as the editor was open, so after another sequence was opened, or the
+  sample rate changed, the sound was at the wrong pitch and chunks overlapped or left gaps.
+layer: gate
+source:
+  kind: synthetic
+  from: web/src/audio.test.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/src/audio.test.mjs] }
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-25"
