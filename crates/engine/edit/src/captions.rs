@@ -142,8 +142,14 @@ pub fn set_caption_times(seq: &mut Sequence, id: ClipId, start: Tick, end: Tick,
         return Err(EditError::Other("captions would overlap".into()));
     }
     let c = tr.caption_mut(id).ok_or(EditError::NoItem(id))?;
-    c.start = start;
-    c.duration = end - start;
+    // Moving both edges by the same amount carries the word times with the caption.
+    // A trim leaves the words at their original times in the sequence.
+    if start != c.start && end - start == c.duration {
+        c.shift(start - c.start);
+    } else {
+        c.start = start;
+        c.duration = end - start;
+    }
     tr.sort();
     Ok(())
 }
@@ -351,6 +357,27 @@ mod tests {
         // not adjacent
         let (mut seq, _) = seq_with(&[(0, 10, "a"), (20, 10, "b"), (40, 10, "c")]);
         assert!(merge_captions(&mut seq, &[ClipId(1000), ClipId(1002)]).is_err());
+    }
+
+    #[test]
+    fn set_times_moves_word_timestamps_only_when_moving_the_whole_caption() {
+        let ms = |n| Tick::from_units(n, 1000);
+        let words = "<00:00:01.000><i>one</i> <00:00:01.400>two<00:00:01.800>";
+        let (mut seq, _) = seq_with(&[(ms(1000).0, ms(800).0, words)]);
+        let id = ClipId(1000);
+        let mut next = 1;
+        let ctx = ctx(&mut next);
+
+        set_caption_times(&mut seq, id, ms(3000), ms(3800), &ctx).unwrap();
+        let moved = "<00:00:03.000><i>one</i> <00:00:03.400>two<00:00:03.800>";
+        assert_eq!(seq.find_caption(id).unwrap().1.text, moved, "moving both caption edges must shift the word timestamps");
+        set_caption_times(&mut seq, id, ms(1000), ms(1800), &ctx).unwrap();
+        assert_eq!(seq.find_caption(id).unwrap().1.text, words);
+
+        set_caption_times(&mut seq, id, ms(1080), ms(1800), &ctx).unwrap();
+        assert_eq!(seq.find_caption(id).unwrap().1.text, words, "trimming the In point must keep word times fixed");
+        set_caption_times(&mut seq, id, ms(1080), ms(1720), &ctx).unwrap();
+        assert_eq!(seq.find_caption(id).unwrap().1.text, words, "trimming the Out point must keep word times fixed");
     }
 
     #[test]

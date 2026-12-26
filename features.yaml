@@ -445,7 +445,7 @@ features:
     paths: [crates/engine/engine/src/captions.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_extras.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-8, regressions/issue-caption-file-range, regressions/issue-caption-cut-at-range]
+    cases: [regressions/issue-8, regressions/issue-caption-file-range, regressions/issue-caption-cut-at-range, regressions/issue-caption-word-times]
     since: "2026-11-17"
   - id: film.transcript.edit
     title: "Transcripts, text-based editing and captions from transcripts"
