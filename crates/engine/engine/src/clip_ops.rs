@@ -1802,10 +1802,9 @@ fn replace_with(s: &mut Session, p: &Value, how: Replace) -> Result<Value> {
     let keep_in = how == Replace::Bin && bool_p(p, "keepSourceIn").unwrap_or(false);
     // ...but a subclip that restricts trims has no media outside its range: a kept In stays on
     // one of its frames (first frame, last frame)
+    let rate = item_rate(&s.project, new_item);
     let keep_within = match &pi.kind {
-        ItemKind::Subclip { range, restrict_trims: true, .. } => {
-            Some((range.start, (range.end() - item_rate(&s.project, new_item).frame_duration()).max(range.start)))
-        }
+        ItemKind::Subclip { range, restrict_trims: true, .. } => Some((range.start, (range.end() - rate.frame_duration()).max(range.start))),
         _ => None,
     };
     let src_ph = s.state.source_playhead;
@@ -1827,8 +1826,13 @@ fn replace_with(s: &mut Session, p: &Value, how: Replace) -> Result<Value> {
             }
             let Some((_, it)) = q.find_item_mut(*c) else { continue };
             let src_in = match how {
-                // the Source monitor frame lines up with the sequence playhead
-                Replace::MatchFrame => src_ph - Tick(((ph - it.start).0 as f64 * it.speed.abs()).round() as i64),
+                Replace::MatchFrame => {
+                    // Replacement clears the old hold. A reversed clip samples one tick before
+                    // the mirrored boundary, so match the frame containing that tick. Its last
+                    // timeline frame at 1x can then match frame zero at the same frame rate.
+                    let offset = it.moving_source_time_at(ph) - it.source_in;
+                    if it.reverse { rate.tick_of(rate.frame_at(src_ph) - rate.frame_at(offset)) } else { src_ph - offset }
+                }
                 _ if keep_in => {
                     let kept = keep_within.map(|(first, last)| it.source_in.clamp(first, last)).unwrap_or(it.source_in);
                     if kept != it.source_in {
