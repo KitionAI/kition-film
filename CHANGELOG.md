@@ -10,6 +10,8 @@
   who plays it, as when they end it themselves; it could not be undone. A host that reads the project's version or
   its stored state meanwhile finds it as it was before the trim, which is written once, when it ends: a part that
   was read early was not undone with it. So it is when a colleague's change arrives: the trim goes on upon it.
+  When the change took a clip at the edit away, the trim ends, and where it leaves less room, the trim holds; a
+  message says how many frames it had been moved. A trim after a drag was undone together with the drag.
 - A drag stays one undo step when an agent reads or edits the project meanwhile, or a colleague's change arrives.
   Each cut it in two, so one Undo took back only its last part.
 - An AAF or OMF that is saved again while the sounds it carries are written comes in as it was when the import

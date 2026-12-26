@@ -202,10 +202,15 @@ impl Session {
     /// comment that cannot be taken back, or taken again, is an error with that reason
     /// ([`Session::lost_comment`]).
     pub fn step_in(&mut self, scope: Option<UndoScope>, undo: bool) -> Result<Option<String>> {
+        if self.exec_depth == 0 {
+            // A trim being played becomes the person's step first, as by the command.
+            self.settle_trim_playback("edit.undo")?;
+        }
+        if !self.scratch {
+            // What is not written yet is of the caller's scope, whichever is stepped.
+            self.flush_kdm();
+        }
         self.in_scope(scope, |s| {
-            if !s.scratch {
-                s.flush_kdm();
-            }
             let lost = s.lost_comment(undo);
             let done = if undo { s.undo() } else { s.redo() };
             lost.map_or(Ok(done), |why| Err(EngineError::Other(why.into())))
@@ -267,9 +272,11 @@ impl Session {
                 self.settle_trim_playback(id)?;
                 return self.run_over_trim(origin, playing, run);
             }
-            // An agent's undo or redo comes after the trim, which is no step of its own.
-            self.settle_trim_playback(id)?;
-            self.flush_kdm();
+            if matches!(id, "edit.undo" | "edit.redo") {
+                // It comes after the trim, which is no step of the agent's.
+                self.settle_trim_playback(id)?;
+                self.flush_kdm();
+            }
         }
         if !(edits && scope.is_none() && outermost) {
             let previous = self.set_origin(Some(origin.clone()));
@@ -426,6 +433,10 @@ impl Session {
     /// step, no change). Answers whether the project changed (it was waiting for them). Bytes that
     /// do not hash to `hash` are refused.
     pub fn add_asset(&mut self, hash: &str, bytes: &[u8]) -> Result<bool> {
+        self.without_trim(|s| s.keep_asset(hash, bytes))
+    }
+
+    fn keep_asset(&mut self, hash: &str, bytes: &[u8]) -> Result<bool> {
         self.flush_kdm();
         let kdm = self.kdm.as_mut().ok_or_else(no_kdm_state)?;
         if !kdm.add_asset(hash, bytes).map_err(kdm_error)? {
@@ -440,6 +451,18 @@ impl Session {
         self.fix_state();
         self.bump();
         Ok(true)
+    }
+
+    /// Runs `run`, which writes to the KDM state itself or takes the project from it, without the
+    /// trim a person plays ([`Session::ensure_kdm`]): it is taken off for that and goes on upon what
+    /// `run` leaves, also when that failed, still the one step it will be.
+    fn without_trim<T>(&mut self, run: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        let playing = crate::trim::lift(self);
+        let result = run(self);
+        if let Some(playing) = playing {
+            crate::trim::put_back(self, playing)?;
+        }
+        result
     }
 
     /// The KDM state's version (its own actor's and every peer's it has merged).
@@ -470,15 +493,9 @@ impl Session {
     /// leaves the KDM state ([`Session::kdm_resets`]) rather than diff against one it no longer
     /// matches.
     ///
-    /// The changes follow the state without the trim a person plays ([`Session::ensure_kdm`]), so
-    /// it is taken off for them and goes on upon them, still the one step it will be.
+    /// The changes follow the state without the trim a person plays, which goes on upon them.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage> {
-        let playing = crate::trim::lift(self);
-        let imported = self.import_written(bytes);
-        if let Some(playing) = playing {
-            crate::trim::put_back(self, playing)?;
-        }
-        imported
+        self.without_trim(|s| s.import_written(bytes))
     }
 
     fn import_written(&mut self, bytes: &[u8]) -> Result<Damage> {
@@ -628,6 +645,10 @@ impl Session {
         let merging = self.history.merge_key.is_some();
         let pushed = self.history.pushed_since(before);
         if pushed.is_empty() {
+            if self.trim_play.dynamic.is_some() {
+                // The trim a person plays is written when it ends, as one step of its own.
+                return;
+            }
             // Whether this is a continuation of the open coalescing group (left open by the
             // group's first call, below) is asked of the KDM state's own group, not of
             // `self.history.merge_key`: a command that ends the group itself (clearing the key
@@ -635,9 +656,7 @@ impl Session {
             // `record_stop`, among others) is still that same group's own last transaction, due
             // now, not a live gesture deferred to a commit that will never come.
             //
-            // Otherwise only a live, uncommitted trim-mode gesture (a `trim.tick`) is deferred to
-            // its own commit, which will diff against this same `synced` and capture the whole
-            // change. Anything else is added to the top entry: a command that pushes and pops
+            // Anything else is added to the top entry: a command that pushes and pops
             // again to fold its edit into the entry below (Edit Text's typing, a graphics
             // preset export's bookkeeping) — deferring it would hand it to the next, unrelated command,
             // whose undo would then take it back too.
@@ -684,6 +703,12 @@ impl Session {
             self.kdm = Some(kdm);
             self.left_kdm = None;
         }
+    }
+
+    /// Ends the gesture under way: what follows is no part of its step.
+    pub(crate) fn end_gesture(&mut self) {
+        self.history.merge_key = None;
+        self.open_or_close_kdm_group(false);
     }
 
     /// Begins a fresh coalescing undo group (ending any open one) when `open_new`, else just ends
@@ -905,7 +930,7 @@ impl Session {
     /// entries) runs inside the merge's step, the id counter is the session's and never replicated,
     /// and the person's state ([`Session::fix_state`]) is not replicated either.
     pub fn merge_draft(&mut self, bytes: &[u8], origin: &Origin) -> Result<(Option<UndoScope>, Damage)> {
-        self.take_in("Merge Draft", |kdm| kdm.merge_changes(bytes, origin))
+        self.without_trim(|s| s.take_in("Merge Draft", |kdm| kdm.merge_changes(bytes, origin)))
     }
 
     /// Writes the state a snapshot holds (a checkpoint of this project, `kdm_state/restore`) over
@@ -915,11 +940,13 @@ impl Session {
     /// records no step, and the history gets no entry. Another document's snapshot is refused.
     /// Add the blobs it references first.
     pub fn restore_version(&mut self, snapshot: &[u8], origin: &Origin) -> Result<Damage> {
-        self.take_in("Restore Version", |kdm| {
-            // The restore answers only its damage: `Damage::None` is a restore that wrote nothing
-            // (no change, no step); any other is one step of `origin`'s scope (none for a `system`
-            // or `import` origin).
-            kdm.restore_state(snapshot, origin).map(|damage| (if damage == Damage::None { None } else { UndoScope::of(origin.kind) }, damage))
+        self.without_trim(|s| {
+            s.take_in("Restore Version", |kdm| {
+                // The restore answers only its damage: `Damage::None` is a restore that wrote nothing
+                // (no change, no step); any other is one step of `origin`'s scope (none for a `system`
+                // or `import` origin).
+                kdm.restore_state(snapshot, origin).map(|damage| (if damage == Damage::None { None } else { UndoScope::of(origin.kind) }, damage))
+            })
         })
         .map(|(_, damage)| damage)
     }

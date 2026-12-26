@@ -6,7 +6,8 @@ intent: >-
   undo step and the edit the agent's, and each Undo takes only its own. An agent's Undo ends the
   trim as the person's step too. The trim was written as part of the agent's edit, so the
   agent's Undo took it back and the person's did nothing. A read or a refused call of an agent's
-  leaves the trim playing.
+  leaves the trim playing, whichever way the host runs it, and what was undone before can still
+  be done again.
 layer: gate
 source:
   kind: synthetic
@@ -22,6 +23,10 @@ steps:
       package: kition-film-engine
       test: kdm_bridge
       filter: what_a_host_reads_or_is_refused_leaves_the_persons_trim_playing
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: what_an_agent_asks_leaves_the_persons_trim_playing
 expected:
   - actual: out:cargo-test
     compare: exit

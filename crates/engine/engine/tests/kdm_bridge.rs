@@ -9,7 +9,7 @@
 use kdm_model::kition_kit::comments::Role;
 use kdm_model::kition_kit::kdm::live_port::LiveRequest;
 use kition_film_engine::comments::Caller;
-use kition_film_engine::{Origin, Session, UndoScope, Version};
+use kition_film_engine::{Event, Origin, Session, UndoScope, Version};
 use kition_film_project::ClipId;
 use kition_media_time::Tick;
 use serde_json::{Value, json};
@@ -692,6 +692,152 @@ fn a_colleagues_change_leaves_the_playing_trim_one_step() {
     assert_eq!((cut_of(&s), scale_of(&s, c)), (end, 0.25), "one Undo takes the whole trim back, and only it");
     assert_same_as_kdm_state(&mut s);
     assert_eq!(s.kdm_resets(), 0);
+}
+
+/// What an agent only asks, and what is refused to it, leaves the trim the person plays as it is,
+/// whichever way the host runs it: playing, unwritten, and with the steps that can be done again.
+// regressions/issue-agent-edit-in-persons-trim
+#[test]
+fn what_an_agent_asks_leaves_the_persons_trim_playing() {
+    let agent = Origin::agent("test");
+    let mut s = new_session();
+    let (person, c, end) = (Origin::person("person:local"), first_video_clip(&s).0, cut_of(&s));
+    set_motion(&mut s, c, "scale", 0.5, false, &person);
+    assert!(s.undo().is_some());
+    let version = s.version().unwrap();
+    let rolled = playing_a_trim(&mut s, c);
+    for (command, params, works) in [
+        ("font.list", json!({"system": false}), true),
+        ("file.properties", json!({}), true),
+        ("effect.list", json!({}), true),
+        ("effect.setParam", json!({"clip": c, "effect": "motion", "param": "nothing", "value": 1.0}), false),
+        ("no.suchCommand", json!({}), false),
+    ] {
+        assert_eq!(s.execute_as(command, params, &agent).is_ok(), works, "{command}");
+        assert!(s.trim_play.dynamic.is_some(), "{command} leaves the trim playing");
+        assert_eq!(cut_of(&s), rolled, "{command}");
+        assert_eq!(s.kdm().unwrap().version(), version, "{command}: the trim is not written");
+        assert_eq!(s.history.redo.len(), 1, "{command}: what was undone can be done again");
+    }
+    s.execute("trim.cancelDynamic", json!({})).unwrap();
+    assert_eq!(cut_of(&s), end);
+    assert!(s.redo().is_some());
+    assert_eq!(scale_of(&s, c), 0.5);
+    assert_same_as_kdm_state(&mut s);
+}
+
+/// What the host's own calls write or step while the person plays a trim: a step undone is the trim
+/// alone, not the one before it with it, and what the host is refused leaves the trim playing.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_hosts_own_call_leaves_the_playing_trim_one_step() {
+    let (person, host) = (Origin::person("person:local"), Origin::system("sync"));
+    let mut s = new_session();
+    let (c, end) = (first_video_clip(&s).0, cut_of(&s));
+    set_motion(&mut s, c, "scale", 0.5, false, &person);
+    let steps = s.history.undo.len();
+    let version = s.version().unwrap();
+    playing_a_trim(&mut s, c);
+    s.add_asset("no such hash", b"bytes").unwrap_err();
+    s.merge_draft(b"no changes", &host).unwrap_err();
+    s.restore_version(b"no snapshot", &host).unwrap_err();
+    assert!(s.trim_play.dynamic.is_some());
+    assert_eq!(s.kdm().unwrap().version(), version, "the trim is not written before it ends");
+
+    assert!(s.step_in(None, true).unwrap().is_some());
+    assert!(s.trim_play.dynamic.is_none());
+    assert_eq!((cut_of(&s), scale_of(&s, c), s.history.undo.len()), (end, 0.5, steps), "the trim alone is undone");
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.step_in(None, false).unwrap().is_some());
+    assert_ne!(cut_of(&s), end);
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// A trim played after a drag is no part of the drag's step, also when it is stopped where it is.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_trim_after_a_drag_is_a_step_of_its_own() {
+    for stop in [Origin::person("person:local"), Origin::system("sync")] {
+        let mut s = new_session();
+        let (person, c, end) = (Origin::person("person:local"), first_video_clip(&s).0, cut_of(&s));
+        let scale = scale_of(&s, c);
+        set_motion(&mut s, c, "scale", 0.9, true, &person);
+        set_motion(&mut s, c, "scale", 0.8, true, &person);
+        let steps = s.history.undo.len();
+        let rolled = playing_a_trim(&mut s, c);
+        s.execute_as("trim.shuttleStop", json!({"clock": 10500}), &stop).unwrap();
+        assert_eq!((cut_of(&s), s.history.undo.len()), (rolled, steps + 1));
+        assert_same_as_kdm_state(&mut s);
+        assert!(s.undo().is_some());
+        assert_eq!((cut_of(&s), scale_of(&s, c)), (end, 0.8), "Undo takes the trim back");
+        assert_same_as_kdm_state(&mut s);
+        assert!(s.undo().is_some());
+        assert_eq!(scale_of(&s, c), scale, "then the drag");
+        assert_same_as_kdm_state(&mut s);
+        assert_eq!(s.kdm_resets(), 0);
+    }
+}
+
+/// The errors the editor was told of since it was last asked.
+fn errors_of(s: &mut Session) -> Vec<String> {
+    let error = |event| if let Event::Toast { message, error: true } = event { Some(message) } else { None };
+    s.drain_events().into_iter().filter_map(error).collect()
+}
+
+/// A colleague removes a clip at the edit the person is trimming: the trim ends and trims no clip that
+/// came into its place, and the person is told how far they had moved it.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_trim_ends_when_a_colleague_takes_its_clip_away() {
+    let mut s = new_session();
+    let (person, c) = (Origin::person("person:local"), first_video_clip(&s).0);
+    let end = cut_of(&s);
+    let mut colleague = peer(&mut s);
+    let ends = |s: &Session| -> Vec<Tick> { s.active_sequence().unwrap().video_tracks[0].items.iter().map(|item| item.end()).collect() };
+    let theirs = colleague.active_sequence().unwrap().video_tracks[0].items[1].id;
+    let steps = s.history.undo.len();
+    playing_a_trim(&mut s, c);
+    errors_of(&mut s);
+    // A ripple shifts every sync-locked track: only this one is to move.
+    for name in ["V2", "V3", "A1", "A2", "A3"] {
+        let _ = colleague.execute("timeline.setTrack", json!({"track": name, "syncLock": false}));
+    }
+    colleague.execute_as("edit.rippleDelete", json!({"clips": [theirs.0]}), &person).unwrap();
+    send(&mut colleague, &mut s);
+    assert!(s.trim_play.dynamic.is_none());
+    assert_eq!(cut_of(&s), end);
+    assert_eq!(ends(&s), ends(&colleague), "no other clip is trimmed");
+    let told = errors_of(&mut s);
+    assert!(matches!(&told[..], [one] if one.contains("trim ended") && one.contains("frame")), "{told:?}");
+    assert_eq!(s.history.undo.len(), steps);
+    assert_same_as_kdm_state(&mut s);
+}
+
+/// A colleague shortens the clip the person's trim goes into: the trim holds as far as it still goes,
+/// and the person is told of the difference.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_trim_holds_where_a_colleagues_change_leaves_it_no_room() {
+    let mut s = new_session();
+    let (person, c, end) = (Origin::person("person:local"), first_video_clip(&s).0, cut_of(&s));
+    let mut colleague = peer(&mut s);
+    let next = colleague.active_sequence().unwrap().video_tracks[0].items[1].clone();
+    let shorter = colleague.sequence_rate().tick_of(5) - next.duration;
+    let rolled = playing_a_trim(&mut s, c);
+    errors_of(&mut s);
+    colleague.execute_as("timeline.trim", json!({"clip": next.id.0, "edge": "out", "mode": "regular", "delta": shorter.0}), &person).unwrap();
+    send(&mut colleague, &mut s);
+    let holds = cut_of(&s);
+    assert!(holds < rolled, "{holds:?} {rolled:?}");
+    assert!(s.trim_play.dynamic.as_ref().is_some_and(|trim| trim.at_limit), "it is still the trim being played");
+    let told = errors_of(&mut s);
+    assert!(matches!(&told[..], [one] if one.contains("trim holds") && one.contains("frame")), "{told:?}");
+    s.execute("trim.tick", json!({"clock": 20000})).unwrap();
+    assert_eq!(cut_of(&s), holds, "it does not run on");
+    s.execute("trim.cancelDynamic", json!({})).unwrap();
+    assert_eq!(cut_of(&s), end);
+    assert_same_as_kdm_state(&mut s);
 }
 
 /// The Motion parameters of `clip`, as JSON (an automatic point is `null`).
