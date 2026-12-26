@@ -1,7 +1,9 @@
 //! lib.rs (undo to show_restored_sequence) restores the caller's own KDM state history. A step the
 //! KDM state no longer holds is restored from the history's own snapshot of the project, and refused
 //! when that snapshot is older than a change somebody else made, or is a comment's step, which is in no
-//! snapshot (kdm_bridge.rs, step_in and lost_comment to step_kdm).
+//! snapshot (kdm_bridge.rs, step_in and lost_comment to step_kdm); the steps under such a comment can
+//! then be undone. A bin the step does not touch keeps the order it has when somebody else changed
+//! the project since (arranged_view).
 //! Neither resolves an edit from Program time. previews.rs (bar_json) deletes cached files;
 //! host sessions use PreviewStore::off_disk, whose file set stays empty.
 use super::direct_media_compare::program;
@@ -18,7 +20,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x7cc1a0d66f1713ad
+        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x841f0bfc7cb150a7
         && hash(include_str!("../../../../crates/engine/engine/src/previews.rs")) == 0x8191f10050a26155
 }
 pub fn more(command: &str) -> Vec<&'static str> {

@@ -145,7 +145,7 @@ pub const ROWS: &[Row] = &[
     Row {
         command: "file.import",
         path: "captions/interchange",
-        resolves: "detected host bytes",
+        resolves: "detected host bytes; an AAF/OMF whose sounds were just written, as it was read for them",
         reads: "caption active sequence settings and caption-track selection/locked/intervals; interchange media matching existing items",
         editor: "part,active,mode",
         writes: "import document content",
@@ -1036,7 +1036,7 @@ pub const ROWS: &[Row] = &[
         command: "timeline.place",
         path: "named/default",
         resolves: "item id; track Vn/An or id; audioTrack likewise; default targeting; audio track in track means audio-only",
-        reads: "source kind/info/interpret/name/label/duration/marks/split/sourceGraphics; subclip parents; sequence settings rate/size; dest locked; extra audio tracks copy model channels/volume/pan/effects/enabled/syncLock (the first sound's track); snap marker or beat data; insert sync tracks/caption locks",
+        reads: "source kind/info/interpret/name/label/duration/marks/split/sourceGraphics; subclip parents; sequence settings rate/size; dest locked; for each further sound locked and occupied spans of the tracks below the named one; extra audio tracks copy model channels/volume/pan/effects/enabled/syncLock (the first sound's track); snap marker or beat data; insert sync tracks/caption locks",
         editor: "part,time,active,mode",
         writes: "new clips/tracks; overwrite/split or ripple; marker shifts",
         proof: "crates/engine/engine/src/commands.rs (build: timeline.place); commands.rs (build: timeline.trim to timeline.slip);commands.rs (place_item to place_item_on)",
