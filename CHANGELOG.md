@@ -52,7 +52,8 @@
 - `audio.voiceover.start` is refused where there is no audio input. It recorded a made-up signal of clicks and a tone,
   put it on the timeline and answered success.
 - What a host changes in an open project is no undo step: Undo takes back the person's own last step and Redo stays,
-  and the host's change is kept. Undo took back the host's change, and what the person had undone was lost.
+  and the host's change is kept. Undo took back the host's change, and what the person had undone was lost. A
+  host's call that only reads, or is refused, leaves the trim the person is playing alone; it ended the trim.
 - An item someone else moved within its bin stays there when you undo something of your own. Undo put the bin back in
   the order it had before.
 - A project undone back to what was saved has nothing unsaved. It stayed unsaved, and after a run of an agent that

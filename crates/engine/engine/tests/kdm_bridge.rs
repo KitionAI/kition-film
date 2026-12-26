@@ -386,11 +386,13 @@ fn what_a_host_reads_or_is_refused_leaves_the_persons_trim_playing() {
         s.execute("timeline.setTrack", json!({"track": 987654, "name": "Nobody"}))
     };
     let nothing = json!({"clip": c, "effect": "motion", "param": "nothing", "value": 1.0});
-    let calls: [(&str, &dyn Fn(&mut Session) -> bool); 5] = [
+    let nowhere = json!({"clip": 987654, "edge": "out", "kind": "roll"});
+    let calls: [(&str, &dyn Fn(&mut Session) -> bool); 6] = [
         ("a host's read of its own form", &|s| s.execute_grouped_as("effect.list", &host, list).is_ok()),
         ("a host's read", &|s| s.execute_as("effect.list", json!({}), &host).is_ok()),
         ("a host's call refused half way", &|s| s.execute_grouped_as("timeline.setTrack", &host, refused).is_err()),
         ("a host's refused call", &|s| s.execute_as("effect.setParam", nothing.clone(), &host).is_err()),
+        ("a host's refused trim command", &|s| s.execute_as("trim.selectEditPoint", nowhere.clone(), &host).is_err()),
         ("an agent's read", &|s| s.execute_grouped_as("effect.list", &agent, list).is_ok()),
     ];
     for (call, run) in calls {
@@ -411,6 +413,16 @@ fn what_a_host_reads_or_is_refused_leaves_the_persons_trim_playing() {
     s.execute("trim.playAround", json!({"clock": 12000})).unwrap();
     s.execute_grouped_as("effect.list", &host, list).unwrap();
     assert!(s.trim_play.around.is_some(), "the loop goes on");
+
+    // One that chooses another edit point ends the trim, which is then the person's step.
+    let steps = s.history.undo.len();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 13000})).unwrap();
+    s.execute("trim.tick", json!({"clock": 13500})).unwrap();
+    s.execute_as("trim.selectEditPoint", json!({"clip": c, "edge": "in", "kind": "trim"}), &host).unwrap();
+    assert!(s.trim_play.dynamic.is_none());
+    assert_eq!((cut(&s), s.history.undo.len()), (rolled, steps + 1));
+    assert!(s.undo().is_some());
+    assert_eq!(cut(&s), end);
     assert_same_as_kdm_state(&mut s);
     assert_eq!(s.kdm_resets(), 0);
 }

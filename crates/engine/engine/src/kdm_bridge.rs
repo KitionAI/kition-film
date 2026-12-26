@@ -264,8 +264,9 @@ impl Session {
         }
         if self.trim_play.active() {
             let playing = (self.history.clone(), self.trim_play.clone(), self.state.trim_shift);
-            let settled = self.settle_trim_playback(id).is_ok() && self.trim_play.dynamic.is_none();
-            if settled && !id.starts_with("trim.") {
+            let plays = |trim: &crate::trim::TrimPlayback| (trim.dynamic.is_some(), trim.around.is_some());
+            // The controls of the playback itself go on with it: nothing is settled for them.
+            if self.settle_trim_playback(id).is_ok() && plays(&self.trim_play) != plays(&playing.1) {
                 return self.run_over_trim(origin, playing, run);
             }
         }
@@ -273,9 +274,9 @@ impl Session {
     }
 
     /// A host's call while the person plays a trim, committed for it (`playing`: the history, the
-    /// trim and its counters from before). A call that leaves the project as it is, a read or one
-    /// that is refused, leaves the trim playing and the steps, done and undone, as they were; one
-    /// that changes it comes after the trim, which is then the person's step.
+    /// trim and its counters from before). A call that leaves the project and the edit points as they
+    /// are, a read or one that is refused, leaves the trim playing and the steps, done and undone, as
+    /// they were; one that changes them comes after the trim, which is then the person's step.
     fn run_over_trim<T>(
         &mut self,
         origin: &Origin,
@@ -283,7 +284,7 @@ impl Session {
         run: impl FnOnce(&mut Session) -> Result<T>,
     ) -> Result<T> {
         let (project, settled, mark) = (self.project.clone(), self.history.clone(), self.history.mark());
-        let (epoch, sequence) = (self.epoch, self.state.active_sequence);
+        let (epoch, sequence, edits) = (self.epoch, self.state.active_sequence, self.state.edit_points.clone());
         let previous = self.set_origin(Some(origin.clone()));
         self.history.merge_key = None;
         // As inside another command: nothing is written before it is known what the call does.
@@ -296,7 +297,7 @@ impl Session {
             return result;
         }
         self.set_origin(previous);
-        if Arc::ptr_eq(&project, &self.project) && self.state.active_sequence == sequence {
+        if Arc::ptr_eq(&project, &self.project) && self.state.active_sequence == sequence && self.state.edit_points == edits {
             (self.history, self.trim_play, self.state.trim_shift) = playing;
             return result;
         }
