@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-muted-ducking-triggers
+feature: film.audio.mixing
+intent: >-
+  Muting a dialogue track removes it from the ducking triggers and allows the
+  bed to fall back to untyped clips on other tracks. With every cue muted
+  the bed reports no trigger. Unmuting restores the original trigger.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/audio_mixing_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: ducking_ignores_muted_tracks_when_choosing_triggers
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
