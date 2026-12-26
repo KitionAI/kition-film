@@ -142,10 +142,15 @@ pub trait Services: Send + Sync {
     fn export_in_memory(&self) -> bool {
         false
     }
-    /// Lets go of a file [`Services::write_file`] keeps in memory for the host to take, which nobody
-    /// will: a queued export's that failed, was cancelled or left the queue. A file that went to its
-    /// place stays there.
-    fn discard_file(&self, _path: &str) {}
+    /// Which of its writes the file is that [`Services::write_file`] keeps in memory at `path` for the
+    /// host to take, a number of its own; 0 where none is kept.
+    fn held_write(&self, _path: &str) -> u64 {
+        0
+    }
+    /// Lets go of the file `write` ([`Services::held_write`]) left at `path`, which nobody will take: a
+    /// queued export's that failed, was cancelled or left the queue. One written there since stays,
+    /// and so does a file that went to its place.
+    fn discard_file(&self, _path: &str, _write: u64) {}
     /// How many bytes of numbered pictures one export may leave here until it ends, where every
     /// file waits in memory till then. `None`: each goes to its place as it is made.
     fn export_room(&self) -> Option<u64> {

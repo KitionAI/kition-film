@@ -425,8 +425,9 @@ fn write_sidecar(s: &Session, project: &Project, seq: ItemId, settings: &ExportS
 pub const NO_EXPORT_ROOM: &str =
     "the exported pictures are larger together than the editor can hold: choose a shorter time span, a smaller size, or a movie format";
 
-/// The files an export handed to [`crate::Services::write_file`], as they were written.
-pub type Written = Arc<std::sync::Mutex<Vec<String>>>;
+/// The files an export handed to [`crate::Services::write_file`], as they were written, each with the
+/// write that made it ([`crate::Services::held_write`]).
+pub type Written = Arc<std::sync::Mutex<Vec<(String, u64)>>>;
 
 /// Run an export of `seq` in `project` as a background job (or now, with `wait`); returns the job id.
 /// What it hands to the host's [`crate::Services::write_file`] is listed in `written`.
@@ -460,7 +461,7 @@ pub fn spawn_export(
                 return Err(std::io::Error::other(NO_EXPORT_ROOM));
             }
             services.write_file(path, &data)?;
-            written.lock().unwrap_or_else(|e| e.into_inner()).push(path.to_owned());
+            written.lock().unwrap_or_else(|e| e.into_inner()).push((path.to_owned(), services.held_write(path)));
             Ok(())
         })));
     }
@@ -475,7 +476,8 @@ pub fn spawn_export(
     {
         return Err(EngineError::Other(NO_EXPORT_ROOM.into()));
     }
-    written.lock().unwrap_or_else(|e| e.into_inner()).extend(write_sidecar(s, &project, seq, &settings)?);
+    let sidecar = write_sidecar(s, &project, seq, &settings)?.map(|path| (path.clone(), s.services.held_write(&path)));
+    written.lock().unwrap_or_else(|e| e.into_inner()).extend(sidecar);
     let id = s.jobs.iter().map(|j| j.id).max().unwrap_or(0) + 1;
     let job = crate::Job { id, label, progress: Default::default(), result: Default::default() };
     // Export always renders full-resolution media, whatever the proxy toggle says.
@@ -870,10 +872,11 @@ pub struct QueueItem {
 
 impl QueueItem {
     /// Lets go of the files it left with the host: of an export that failed or was cancelled nobody
-    /// takes them, nor of one that is no longer in the queue.
+    /// takes them, nor of one that is no longer in the queue. What another export wrote over them
+    /// since is that one's.
     fn discard_files(&self, services: &dyn crate::Services) {
-        for path in std::mem::take(&mut *self.written.lock().unwrap_or_else(|e| e.into_inner())) {
-            services.discard_file(&path);
+        for (path, write) in std::mem::take(&mut *self.written.lock().unwrap_or_else(|e| e.into_inner())) {
+            services.discard_file(&path, write);
         }
     }
 }

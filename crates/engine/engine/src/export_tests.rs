@@ -661,6 +661,7 @@ fn ranges_resolve_and_sidecar_captions_are_written() {
 struct InMemory {
     room: u64,
     files: Mutex<BTreeMap<String, usize>>,
+    writes: Mutex<Vec<String>>,
 }
 
 impl Services for InMemory {
@@ -669,13 +670,19 @@ impl Services for InMemory {
     }
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
         self.files.lock().unwrap().insert(path.into(), data.len());
+        self.writes.lock().unwrap().push(path.into());
         Ok(())
     }
     fn export_in_memory(&self) -> bool {
         true
     }
-    fn discard_file(&self, path: &str) {
-        self.files.lock().unwrap().remove(path);
+    fn held_write(&self, path: &str) -> u64 {
+        self.writes.lock().unwrap().iter().rposition(|written| written == path).map_or(0, |at| at as u64 + 1)
+    }
+    fn discard_file(&self, path: &str, write: u64) {
+        if self.held_write(path) == write {
+            self.files.lock().unwrap().remove(path);
+        }
     }
     fn export_room(&self) -> Option<u64> {
         Some(self.room)
@@ -684,7 +691,7 @@ impl Services for InMemory {
 
 /// The demo project on such a host.
 fn demo_in_memory(room: u64) -> (Session, Arc<InMemory>) {
-    let host = Arc::new(InMemory { room, files: Mutex::default() });
+    let host = Arc::new(InMemory { room, files: Mutex::default(), writes: Mutex::default() });
     let mut s = Session::new(host.clone());
     s.execute("file.openDemoProject", json!({})).unwrap();
     (s, host)
@@ -763,6 +770,32 @@ fn a_queued_export_leaves_nothing_in_memory_that_nobody_takes() {
     let failed = run(&mut s);
     assert_eq!(failed["status"], "failed", "{failed}");
     assert_eq!(held(&host), 0, "the pictures made before it failed");
+}
+
+/// Two queued exports of one name: when the first leaves the queue, or is made again, what the second one
+/// wrote over its files still waits for the page, and goes with that one alone.
+#[test]
+fn an_export_that_leaves_the_queue_takes_no_files_of_another() {
+    let pictures = json!({"format": "png", "path": "p", "width": 64, "height": 36, "timeSpan": "custom", "start": 0, "end": HALF_SECOND});
+    let (mut s, host) = demo_in_memory(u64::MAX);
+    let held = || host.files.lock().unwrap().len();
+    let run = |s: &mut Session| {
+        s.execute("export.queue.add", pictures.clone()).unwrap();
+        s.execute("export.queue.start", json!({"wait": true})).unwrap();
+        queue(s).pop().unwrap()["id"].clone()
+    };
+    let first = run(&mut s);
+    let files = held();
+    // The page takes them.
+    host.files.lock().unwrap().clear();
+    let second = run(&mut s);
+    assert_eq!(held(), files);
+    s.execute("export.queue.retry", json!({"id": first})).unwrap();
+    assert_eq!(held(), files, "made again");
+    s.execute("export.queue.remove", json!({"id": first})).unwrap();
+    assert_eq!(held(), files, "removed");
+    s.execute("export.queue.remove", json!({"id": second})).unwrap();
+    assert_eq!(held(), 0);
 }
 
 /// A sound or a movie is one file, made in memory before it is kept: the captions written beside it

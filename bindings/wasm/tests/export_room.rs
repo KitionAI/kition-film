@@ -69,4 +69,12 @@ fn queued_pictures_leave_the_memory_with_their_export() {
     made(&mut doc);
     doc.execute("export.queue.clear", json!({})).unwrap();
     assert_eq!(taken(&doc), 0);
+
+    // Another export of that name made them anew: they are its own, and wait.
+    made(&mut doc);
+    assert_eq!(taken(&doc), 4);
+    made(&mut doc);
+    let first = doc.execute("export.queue.list", json!({})).unwrap()["items"][0]["id"].clone();
+    doc.execute("export.queue.remove", json!({ "id": first })).unwrap();
+    assert_eq!(taken(&doc), 4);
 }

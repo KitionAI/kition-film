@@ -58,7 +58,7 @@ mod view_state;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use export_files::{EXPORT_ROOM, ExportFiles, ExportWriter};
@@ -97,10 +97,19 @@ fn mime_of(extension: &str) -> &'static str {
     }
 }
 
+/// A file kept in memory, with the number of the write that left it there.
+#[derive(Clone)]
+struct Held {
+    write: u64,
+    bytes: Arc<[u8]>,
+}
+
 /// The project file lives in memory; everything else the project names is a lent file.
 struct KitServices {
     restoring_reread: AtomicBool,
-    memory: Mutex<HashMap<String, Arc<[u8]>>>,
+    memory: Mutex<HashMap<String, Held>>,
+    /// How many files were written there.
+    writes: AtomicU64,
     /// The Program monitor's render scale ([`FilmDocument::set_render_scale`]), as `f32` bits. It
     /// lives here, with the document's other per-instance state, so every way of making a
     /// [`FilmDocument`] starts at full resolution.
@@ -133,6 +142,7 @@ impl Default for KitServices {
         Self {
             restoring_reread: AtomicBool::new(false),
             memory: Mutex::default(),
+            writes: AtomicU64::new(0),
             render_scale: AtomicU32::new(1.0f32.to_bits()),
             preview: Mutex::default(),
             program: program::ProgramState::default(),
@@ -161,7 +171,7 @@ impl KitServices {
     }
 
     fn memory(&self, path: &str) -> Option<Arc<[u8]>> {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner).get(path).cloned()
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner).get(path).map(|held| held.bytes.clone())
     }
 }
 
@@ -174,7 +184,8 @@ impl Services for KitServices {
     }
 
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), Arc::from(data));
+        let held = Held { write: self.writes.fetch_add(1, Ordering::Relaxed).saturating_add(1), bytes: Arc::from(data) };
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), held);
         Ok(())
     }
 
@@ -207,8 +218,15 @@ impl Services for KitServices {
         true
     }
 
-    fn discard_file(&self, path: &str) {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner).remove(path);
+    fn held_write(&self, path: &str) -> u64 {
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner).get(path).map_or(0, |held| held.write)
+    }
+
+    fn discard_file(&self, path: &str, write: u64) {
+        let mut memory = self.memory.lock().unwrap_or_else(PoisonError::into_inner);
+        if memory.get(path).is_some_and(|held| held.write == write) {
+            memory.remove(path);
+        }
     }
 
     /// The export queue writes here, after the command that started it.
@@ -400,7 +418,7 @@ impl FilmDocument {
         if path == self.name {
             return None;
         }
-        self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).remove(path).map(|bytes| bytes.to_vec())
+        self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).remove(path).map(|held| held.bytes.to_vec())
     }
 
     /// Advances a background export (`file.export` of a media format without `path` answers its
