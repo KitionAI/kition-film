@@ -46,7 +46,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         id if id.starts_with("shortcut.") => (include_str!("../../../../crates/engine/engine/src/shortcuts.rs"), 0x46bc7ea19964974c),
         id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0xcf7d6c2eaf5920b4),
         "audio.toggleScrubbing" => (include_str!("../../../../crates/engine/engine/src/keyboard.rs"), 0x528c531af93c4c37),
-        "audio.voiceover.settings" => (include_str!("../../../../crates/engine/engine/src/voiceover.rs"), 0x4a64ecf8a92f2f57),
+        "audio.voiceover.settings" => (include_str!("../../../../crates/engine/engine/src/voiceover.rs"), 0x6fdf2a17895efc63),
         "audioMixing.deletePreset" => (include_str!("../../../../crates/engine/engine/src/audio_mixing.rs"), 0xb1baebaba7de2598),
         "multicam.gridLayout" => (include_str!("../../../../crates/engine/engine/src/multicam.rs"), 0x6a5956e9b1e56453),
         _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0xbe23ba5096b79c45),
