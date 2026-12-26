@@ -1842,7 +1842,8 @@ fn replace_with(s: &mut Session, p: &Value, how: Replace) -> Result<Value> {
                 }
                 _ => in_point,
             };
-            if src_in < Tick::ZERO {
+            // Clamping the In to a restricted subclip would change the matched frame.
+            if src_in < Tick::ZERO || (how == Replace::MatchFrame && keep_within.is_some_and(|(first, _)| src_in < first)) {
                 return Err(EngineError::Other("not enough media before the Source monitor playhead to match the frame".into()));
             }
             it.item = new_item;

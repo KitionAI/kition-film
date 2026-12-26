@@ -8,6 +8,7 @@
 - When an open project's file changes on disk and is read again, its comments come with it. The project kept
   the ones it had, and its next save took the new ones out of the file.
 - Replace With Clip from the Source monitor with Match Frame lines up the chosen frame on a reversed clip.
+  It refuses a match that would need media before a trim-restricted subclip starts.
   It counted from the wrong end and could refuse a match even at the last frame.
 - A recording with several sounds, or a sequence that edits in as its clips, placed without a track named goes
   where all of its tracks have room. Only the first track was looked at, and the others overwrote what was on
