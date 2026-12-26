@@ -6,9 +6,12 @@
 //! over keeps the history in step with it, and a KDM state the write depth limit refuses is left (a
 //! visible reset) and rebuilt by the next edit that fits.
 
+use kdm_model::kition_kit::comments::Role;
 use kdm_model::kition_kit::kdm::live_port::LiveRequest;
-use kition_film_engine::{Origin, Session, UndoScope};
+use kition_film_engine::comments::Caller;
+use kition_film_engine::{Origin, Session, UndoScope, Version};
 use kition_film_project::ClipId;
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 fn new_session() -> Session {
@@ -468,6 +471,100 @@ fn what_a_host_reads_or_is_refused_leaves_the_persons_trim_playing() {
     assert_eq!((cut(&s), s.history.undo.len()), (rolled, steps + 1));
     assert!(s.undo().is_some());
     assert_eq!(cut(&s), end);
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// The person plays a trim of the end of the first clip of V1: where it is by then.
+fn playing_a_trim(s: &mut Session, clip: u64) -> Tick {
+    let start = cut_of(s);
+    s.execute("trim.selectEditPoint", json!({"clip": clip, "edge": "out", "kind": "roll"})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10000})).unwrap();
+    s.execute("trim.tick", json!({"clock": 10500})).unwrap();
+    assert_ne!(cut_of(s), start);
+    cut_of(s)
+}
+
+/// The end of the first clip of V1.
+fn cut_of(s: &Session) -> Tick {
+    s.active_sequence().unwrap().video_tracks[0].items[0].end()
+}
+
+/// The transport commands a host sends to end the trim the person plays leave it the person's step, as
+/// their own do.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_host_that_ends_the_persons_trim_leaves_it_their_step() {
+    let host = Origin::system("sync");
+    for command in ["trim.shuttleStop", "trim.playAround"] {
+        let mut s = new_session();
+        let (c, end) = (first_video_clip(&s).0, cut_of(&s));
+        let steps = s.history.undo.len();
+        let rolled = playing_a_trim(&mut s, c);
+        s.execute_as(command, json!({"clock": 10500}), &host).unwrap();
+        assert!(s.trim_play.dynamic.is_none(), "{command}");
+        assert_eq!((cut_of(&s), s.history.undo.len()), (rolled, steps + 1), "{command}: the trim is a step");
+        assert_same_as_kdm_state(&mut s);
+        assert!(s.undo().is_some());
+        assert_eq!(cut_of(&s), end, "{command}: undone");
+        assert!(s.redo().is_some());
+        assert_eq!(cut_of(&s), rolled, "{command}: done again");
+        assert_same_as_kdm_state(&mut s);
+    }
+}
+
+/// A host that reads the project's stored state while the person plays a trim finds the one from before
+/// it: the trim is written once, as the one step it is, when it ends, and Undo takes all of it back.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn what_a_host_reads_of_the_state_leaves_the_playing_trim_unwritten() {
+    let mut s = new_session();
+    let (person, c, end) = (Origin::person("person:local"), first_video_clip(&s).0, cut_of(&s));
+    set_motion(&mut s, c, "scale", 0.5, false, &person);
+    let steps = s.history.undo.len();
+    let (version, state) = (s.version().unwrap(), s.state_hash().unwrap());
+    playing_a_trim(&mut s, c);
+    assert_eq!(s.version().unwrap(), version);
+    assert_eq!(s.state_hash().unwrap(), state);
+    assert!(!s.snapshot().unwrap().is_empty());
+    assert!(!s.export_changes(&Version::empty()).unwrap().is_empty());
+    let caller = Caller { principal: "person:local", local: true, now: "2026-12-26T00:00:00Z", role: Role::Edit, name: None };
+    s.comment("comment.list", &json!({}), &person, &caller).unwrap();
+    assert_eq!(s.kdm().unwrap().version(), version, "the trim is not written before it ends");
+
+    s.execute("trim.tick", json!({"clock": 11000})).unwrap();
+    s.execute("trim.shuttleStop", json!({"clock": 11000})).unwrap();
+    assert_eq!(s.history.undo.len(), steps + 1);
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some());
+    assert_eq!((cut_of(&s), scale_of(&s, c)), (end, 0.5), "one Undo takes the whole trim back, and only it");
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// A colleague's change that arrives while the person plays a trim follows the state without it, also
+/// on the clip that is trimmed: the trim goes on upon the change, is one step in the end, and Undo
+/// takes back all of it and nothing of the colleague's.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_colleagues_change_leaves_the_playing_trim_one_step() {
+    let mut s = new_session();
+    let (person, c, end) = (Origin::person("person:local"), first_video_clip(&s).0, cut_of(&s));
+    let mut colleague = peer(&mut s);
+    let steps = s.history.undo.len();
+    let rolled = playing_a_trim(&mut s, c);
+    let theirs = first_video_clip(&colleague).0;
+    set_motion(&mut colleague, theirs, "scale", 0.25, false, &person);
+    send(&mut colleague, &mut s);
+    assert_eq!((cut_of(&s), scale_of(&s, c)), (rolled, 0.25), "the trim is where it was, on the change");
+    assert_eq!(s.version().unwrap(), colleague.version().unwrap(), "nothing of the trim is written");
+    s.execute("trim.tick", json!({"clock": 11000})).unwrap();
+    s.execute("trim.shuttleStop", json!({"clock": 11000})).unwrap();
+    assert!(cut_of(&s) > rolled, "it went on");
+    assert_eq!(s.history.undo.len(), steps + 1);
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some());
+    assert_eq!((cut_of(&s), scale_of(&s, c)), (end, 0.25), "one Undo takes the whole trim back, and only it");
     assert_same_as_kdm_state(&mut s);
     assert_eq!(s.kdm_resets(), 0);
 }

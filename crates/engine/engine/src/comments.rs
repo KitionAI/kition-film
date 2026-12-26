@@ -95,7 +95,7 @@ impl Session {
         if caller.role == Role::View {
             return Err(EngineError::Other(format!("read-only: {command} changes comments, and this document is open to view only")));
         }
-        self.flush_kdm();
+        self.flush_but_trim();
         let anchor = match command {
             "comment.add" | "comment.move" => Some(self.anchor(command, params.get("anchor"))?),
             _ => None,
@@ -128,7 +128,7 @@ impl Session {
     /// (the first of them), `time` (ticks on the sequence), or `orphaned` when all its clips or its
     /// sequence are gone.
     fn comment_list(&mut self, params: &Value) -> Result<Value> {
-        self.flush_kdm();
+        self.flush_but_trim();
         self.listed_comments(params)
     }
 
@@ -236,7 +236,7 @@ impl Session {
         if restorations.is_empty() {
             return Ok(());
         }
-        self.flush_kdm();
+        self.flush_but_trim();
         let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project KDM state yet and none could be made".into()))?;
         let fail = |error: kdm_model::kition_kit::kdm::KdmError| kdm_model::kition_kit::session::KitError::new(error.to_string());
         kdm.write(&Origin::system("comments"), |tx| {

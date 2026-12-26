@@ -267,6 +267,10 @@ impl Session {
             self.set_origin(previous);
             return result;
         }
+        if self.trim_play.dynamic.is_some() && matches!(id, "trim.shuttleStop" | "trim.playAround") {
+            // They end the trim, which is the step of the person who plays it.
+            return run(self);
+        }
         if self.trim_play.active() {
             let playing = (self.history.clone(), self.trim_play.clone(), self.state.trim_shift);
             let plays = |trim: &crate::trim::TrimPlayback| (trim.dynamic.is_some(), trim.around.is_some());
@@ -346,20 +350,20 @@ impl Session {
     }
 
     /// The KDM state, made now from the current project if there is none yet (for a host that asks
-    /// for [`Session::version`]/[`Session::snapshot`]/etc. before any edit).
+    /// for [`Session::version`]/[`Session::snapshot`]/etc. before any edit), with everything written
+    /// to it but the trim a person plays: that is written once, as their step, when it ends. A half
+    /// of it written before would be no part of that step's undo.
     pub fn ensure_kdm(&mut self) -> Option<&mut FilmSession> {
-        self.flush_kdm();
-        if self.kdm.is_none() {
-            match self.new_kdm(&self.project) {
-                Ok(kdm) => {
-                    self.kdm = Some(kdm);
-                    self.left_kdm = None;
-                    self.synced = self.project.clone();
-                }
-                Err(_) => return None,
-            }
-        }
+        self.flush_but_trim();
+        self.ensure_kdm_baseline();
         self.kdm.as_mut()
+    }
+
+    /// [`Session::flush_kdm`] unless a trim is being played ([`Session::ensure_kdm`]).
+    pub(crate) fn flush_but_trim(&mut self) {
+        if self.trim_play.dynamic.is_none() {
+            self.flush_kdm();
+        }
     }
 
     /// The text of every LUT the KDM state references, encoded for a peer's [`Session::add_blobs`].
@@ -444,7 +448,19 @@ impl Session {
     /// collaborator's changes back out; when even the view could not be loaded, the project
     /// leaves the KDM state ([`Session::kdm_resets`]) rather than diff against one it no longer
     /// matches.
+    ///
+    /// The changes follow the state without the trim a person plays ([`Session::ensure_kdm`]), so
+    /// it is taken off for them and goes on upon them, still the one step it will be.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage> {
+        let playing = crate::trim::lift(self);
+        let imported = self.import_written(bytes);
+        if let Some(playing) = playing {
+            crate::trim::put_back(self, playing)?;
+        }
+        imported
+    }
+
+    fn import_written(&mut self, bytes: &[u8]) -> Result<Damage> {
         self.flush_kdm();
         let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
         let before = kdm.version();
@@ -892,6 +908,7 @@ impl Session {
         label: &str,
         write: impl FnOnce(&mut FilmSession) -> kdm_model::kition_kit::session::Result<(Option<UndoScope>, Damage)>,
     ) -> Result<(Option<UndoScope>, Damage)> {
+        self.flush_kdm();
         let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
         kdm.end_undo_group();
         let before = kdm.version();

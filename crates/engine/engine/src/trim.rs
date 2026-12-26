@@ -599,6 +599,36 @@ fn rebased_before(current: &Arc<Project>, dynamic: &DynamicTrim) -> Result<Arc<P
     Ok(Arc::new(project))
 }
 
+/// Takes the trim being played off the project, for changes that follow the state without it
+/// ([`Session::import_changes`]). Answers the project without it and with it, for [`put_back`];
+/// `None` when none is played, or what it trimmed was changed under it.
+pub(crate) fn lift(s: &mut Session) -> Option<(Arc<Project>, Arc<Project>)> {
+    let without = rebased_before(&s.project, s.trim_play.dynamic.as_ref()?).ok()?;
+    let with = std::mem::replace(&mut s.project, without.clone());
+    Some((without, with))
+}
+
+/// Puts the trim [`lift`] took off back: onto what the project has become meanwhile, as far as it
+/// goes there. It goes on from where it was.
+pub(crate) fn put_back(s: &mut Session, (without, with): (Arc<Project>, Arc<Project>)) -> Result<()> {
+    if Arc::ptr_eq(&s.project, &without) {
+        s.project = with;
+        return Ok(());
+    }
+    let Some(d) = s.trim_play.dynamic.as_mut() else { return Ok(()) };
+    let want = std::mem::replace(&mut d.offset, Tick::ZERO);
+    (d.before, d.applied) = (s.project.clone(), s.project.clone());
+    // As inside `trim.tick`: its edits are no commands of their own.
+    s.exec_depth += 1;
+    let got = apply_dynamic(s, want);
+    s.exec_depth -= 1;
+    if let Some(d) = s.trim_play.dynamic.as_mut() {
+        d.offset = got?;
+    }
+    s.bump();
+    Ok(())
+}
+
 /// `trim.shuttleStop {clock?}` (K in trim mode): stop dynamic trimming and commit it as one undo
 /// step, and stop loop playback.
 pub fn stop(s: &mut Session, p: &Value) -> Result<Value> {
