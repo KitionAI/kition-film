@@ -15,6 +15,8 @@
 - An agent's `timeline.place` without `sourceIn` starts at the item's own start. It started at the In point a
   person had marked on the item, which an agent does not see. Without `duration` it goes to the item's end,
   past a marked Out point too.
+- Reversed audio starts on the last selected sample. Slowing a clip keeps sound from outside the cut out
+  of the mix, and playback and export use the same samples even when they read in different block sizes.
 - The sounds an AAF or OMF carries are written beside the project when it is imported. They were kept in
   memory only, so the clips were offline once the project was opened again. Where they cannot be written, as
   for a script's `file.importAaf`, or are not the ones the document has by then, it is not imported and the
