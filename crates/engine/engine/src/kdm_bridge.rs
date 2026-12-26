@@ -28,7 +28,7 @@
 //! `execute` calls of one continuous gesture (a fader drag) still undo on the KDM state as the one
 //! step the engine's own history already made them.
 
-use std::collections::HashMap;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
 use kdm_model::FilmSession;
@@ -881,12 +881,12 @@ fn view_of(kdm: &FilmSession, floor: u64) -> Arc<Project> {
     Arc::new(project)
 }
 
-/// [`view_of`] with each bin's items and sub-bins in the order `like` (the project this session
-/// shows, or the history entry an undo or redo goes to) has them. The KDM state keeps a bin's items
-/// and its sub-bins in two lists, not how a person interleaved them (`kdm_model` reads the items,
-/// then the sub-bins), so a view alone would move every sub-bin after the items on each undo,
-/// redo or received change. What `like` lacks (a bin or item someone else added) follows, in the
-/// KDM state's order.
+/// [`view_of`] with each bin's sub-bins among its items as `like` (the project this session shows,
+/// or the history entry an undo or redo goes to) has them. The KDM state keeps a bin's items and
+/// its sub-bins in two lists, not how a person interleaved them (`kdm_model` reads the items, then
+/// the sub-bins), so a view alone would move every sub-bin after the items on each undo, redo or
+/// received change. The order within each list is the KDM state's: another's move of an item since
+/// `like` stays.
 fn arranged_view(kdm: &FilmSession, floor: u64, like: &Project) -> Arc<Project> {
     let mut project = view_of(kdm, floor);
     arrange_bin(&mut Arc::make_mut(&mut project).root, &like.root);
@@ -903,9 +903,22 @@ fn arrange_bin(bin: &mut Bin, like: &Bin) {
         BinEntry::Item(id) => Key::Item(*id),
         BinEntry::Bin(child) => Key::Bin(child.id),
     };
-    let order: HashMap<Key, usize> = like.children.iter().enumerate().map(|(at, entry)| (key(entry), at)).collect();
-    // Stable: entries `like` lacks keep the KDM state's order, after the ones it has.
-    bin.children.sort_by_key(|entry| order.get(&key(entry)).copied().unwrap_or(usize::MAX));
+    let known: HashSet<Key> = like.children.iter().map(key).collect();
+    let here: HashSet<Key> = bin.children.iter().map(key).collect();
+    let (mut bins, mut items): (VecDeque<_>, VecDeque<_>) =
+        std::mem::take(&mut bin.children).into_iter().partition(|entry| matches!(entry, BinEntry::Bin(_)));
+    for place in like.children.iter().filter(|entry| here.contains(&key(entry))) {
+        // The next entry of the place's kind that `like` has, after the ones it lacks.
+        let list = if matches!(place, BinEntry::Bin(_)) { &mut bins } else { &mut items };
+        while let Some(entry) = list.pop_front() {
+            let placed = known.contains(&key(&entry));
+            bin.children.push(entry);
+            if placed {
+                break;
+            }
+        }
+    }
+    bin.children.extend(items.into_iter().chain(bins));
     for entry in &mut bin.children {
         let BinEntry::Bin(child) = entry else { continue };
         if let Some(BinEntry::Bin(was)) = like.children.iter().find(|old| matches!(old, BinEntry::Bin(old) if old.id == child.id)) {

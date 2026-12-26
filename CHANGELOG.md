@@ -53,6 +53,8 @@
   put it on the timeline and answered success.
 - What a host changes in an open project is no undo step: Undo takes back the person's own last step and Redo stays,
   and the host's change is kept. Undo took back the host's change, and what the person had undone was lost.
+- An item someone else moved within its bin stays there when you undo something of your own. Undo put the bin back in
+  the order it had before.
 - A project undone back to what was saved has nothing unsaved. It stayed unsaved, and after a run of an agent that
   failed the project was read from its file again, which lost the undo steps of the runs before.
 - `NOTICE` names the sound decoders the kit is built with. It named two that were gone and left out three.

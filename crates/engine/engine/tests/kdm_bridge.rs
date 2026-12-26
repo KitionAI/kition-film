@@ -288,6 +288,49 @@ fn what_a_host_changes_stays_out_of_the_persons_gesture() {
     assert_eq!(s.kdm_resets(), 0);
 }
 
+/// A host's move of an item in its bin stays when the person undoes something else: the items are in
+/// the KDM state's order, in the editor as in the file, and the bin among them is where it was.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn what_a_host_changes_in_a_bins_order_stays() {
+    let mut s = new_session();
+    let duration = 508_032_000_000_i64;
+    let matte = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": duration})).unwrap()["item"].clone();
+    let bars = s.execute("item.newBarsAndTone", json!({"duration": duration})).unwrap()["item"].clone();
+    let bin = s.execute("bin.add", json!({"name": "Picks"})).unwrap()["bin"].clone();
+    s.execute("project.moveToBin", json!({"items": [matte], "bin": bin})).unwrap();
+    s.execute("bin.add", json!({"name": "Inner", "parent": bin})).unwrap();
+    s.execute("project.moveToBin", json!({"items": [bars], "bin": bin})).unwrap();
+    // What "Picks" lists, in order.
+    let listed = |p: &kition_film_project::Project| -> Vec<String> {
+        use kition_film_project::BinEntry;
+        let picks = p.root.children.iter().find_map(|entry| match entry {
+            BinEntry::Bin(bin) if bin.name == "Picks" => Some(bin.clone()),
+            _ => None,
+        });
+        let name = |entry: &BinEntry| match entry {
+            BinEntry::Item(id) => p.item(*id).unwrap().name.clone(),
+            BinEntry::Bin(bin) => bin.name.clone(),
+        };
+        picks.unwrap().children.iter().map(name).collect()
+    };
+    let before = listed(&s.project);
+    assert_eq!(before[1], "Inner", "between the two items: {before:?}");
+    s.execute("timeline.setTrack", json!({"track": "V1", "name": "Mine"})).unwrap();
+    s.execute_as("project.moveToBin", json!({"items": [matte], "bin": bin}), &Origin::system("sync")).unwrap();
+
+    let (matte, bars) = (before[0].as_str(), before[2].as_str());
+    for (step, shown) in [("undone", [bars, "Inner", matte]), ("redone", ["Inner", bars, matte])] {
+        assert!(if step == "undone" { s.undo() } else { s.redo() }.is_some());
+        assert_eq!(listed(&s.project), shown, "{step}");
+        assert_eq!(canonical(&s.project), canonical(&kdm_state_project(&mut s)), "{step}: as the KDM state has it");
+        let mut saved = listed(&kdm_model::file::decode(&s.file_bytes().unwrap()).unwrap().project);
+        saved.retain(|name| name != "Inner");
+        assert_eq!(saved, [bars, matte], "{step}: and the file");
+    }
+    assert_eq!(s.kdm_resets(), 0);
+}
+
 /// The Motion parameters of `clip`, as JSON (an automatic point is `null`).
 fn motion_params(s: &Session, clip: u64) -> Value {
     serde_json::to_value(&s.active_sequence().unwrap().find_item(ClipId(clip)).unwrap().1.effect("motion").unwrap().params).unwrap()
