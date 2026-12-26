@@ -376,6 +376,25 @@ fn paste_attributes_with_scaled_keyframes_and_remove_attributes() {
     assert_eq!(f64_param(&clip(&s, aud[3].id.0), "volume", "level"), -3.0);
 }
 
+/// Two offline files logged before their footage arrives have the default file name in common, and
+/// nothing else: each keeps its name, its tape and the clips that play it.
+#[test]
+fn offline_files_are_not_consolidated() {
+    let mut s = demo();
+    let shots: Vec<u64> = [("Interview", "A001"), ("Street", "A002")]
+        .map(|(name, tape)| {
+            s.execute("item.newOfflineFile", json!({"name": name, "tapeName": tape, "description": name})).unwrap()["item"].as_u64().unwrap()
+        })
+        .to_vec();
+    for (index, shot) in shots.iter().enumerate() {
+        s.execute("timeline.place", json!({"item": shot, "time": (index as i64 + 100) * 20 * 254_016_000_000})).unwrap();
+    }
+    let before = s.project.clone();
+    assert_eq!(s.execute("edit.consolidateDuplicates", json!({})).unwrap()["removed"], json!([]));
+    assert_eq!(s.project, before);
+    assert_eq!(s.project.item(ItemId(shots[1])).unwrap().metadata["tapeName"], "A002");
+}
+
 #[test]
 fn remove_unused_and_consolidate_duplicates() {
     let mut s = demo();

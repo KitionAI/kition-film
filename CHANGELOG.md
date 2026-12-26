@@ -23,6 +23,7 @@
 - The caption file beside an export of part of a sequence has no captions from after that part.
 - An AAF or OMF export carries the sound stream each clip plays; it always took the first of the file. With
   linked sound, which cannot name a stream, a clip on another one is refused with what to choose.
+- Consolidate Duplicates leaves offline files alone. Two of them with the default file name were made one.
 
 ## 0.2.2026122601
 

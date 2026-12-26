@@ -987,15 +987,19 @@ fn remove_unused(s: &mut Session, _: &Value) -> Result<Value> {
 }
 
 /// Media items that refer to the same file (or generator) with the same interpretation are
-/// duplicates; the oldest one is kept and every reference to the others moves to it.
+/// duplicates; the oldest one is kept and every reference to the others moves to it. An offline
+/// item is nobody's duplicate: its file name is what it waits for, and what tells it from another
+/// of the same name is the logging a person wrote on it.
 fn consolidate_duplicates(s: &mut Session, _: &Value) -> Result<Value> {
     let mut groups: BTreeMap<String, Vec<ItemId>> = BTreeMap::new();
     for it in s.project.items.values() {
-        if let ItemKind::Media(m) = &it.kind {
+        if let ItemKind::Media(m) = &it.kind
+            && !m.offline
+        {
             // The same generator can have different dimensions, rates and stream formats.
             // Repointing its clips without those matching changes their actual picture/sound.
             let shape = (m.info.kind, m.info.duration, &m.info.video, &m.info.audio_streams, m.info.start_timecode);
-            let key = serde_json::to_string(&(&m.media, &m.interpret, m.offline, shape)).unwrap_or_default();
+            let key = serde_json::to_string(&(&m.media, &m.interpret, shape)).unwrap_or_default();
             groups.entry(key).or_default().push(it.id);
         }
     }
