@@ -521,7 +521,7 @@ fn apply_dynamic(s: &mut Session, offset: Tick) -> Result<Tick> {
     let previous = s.project.clone();
     let previous_state = s.state.clone();
     let (undo_len, journal_len, limit) = (s.history.undo.len(), s.journal.len(), s.history.limit);
-    let redo = std::mem::take(&mut s.history.redo);
+    let (redo, outdated_redo) = (std::mem::take(&mut s.history.redo), s.history.outdated_redo);
     s.history.limit = usize::MAX;
     s.project = baseline.clone();
     let r = if offset == Tick::ZERO { Ok(vec![json!(0)]) } else { trim_all_raw(s, offset) };
@@ -536,7 +536,7 @@ fn apply_dynamic(s: &mut Session, offset: Tick) -> Result<Tick> {
     };
     s.history.undo.truncate(undo_len);
     s.history.limit = limit;
-    s.history.redo = redo;
+    (s.history.redo, s.history.outdated_redo) = (redo, outdated_redo);
     s.journal.truncate(journal_len);
     if let Some(dynamic) = s.trim_play.dynamic.as_mut() {
         dynamic.before = baseline;
@@ -625,7 +625,6 @@ pub fn commit(s: &mut Session) -> Result<Value> {
         _ => "Dynamic Trim",
     };
     s.history.push((label.to_string(), baseline, 0));
-    s.history.redo.clear();
     Ok(json!({"committed": true, "label": label, "offset": d.offset.0}))
 }
 

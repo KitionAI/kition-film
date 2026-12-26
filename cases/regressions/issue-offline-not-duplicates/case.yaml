@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-offline-not-duplicates
+feature: film.media.management
+intent: >-
+  Consolidate Duplicates leaves offline files alone. Two of them logged with the default file name
+  were taken for one file, and the clips of both then played one item.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/clip_ops_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "clip_ops_tests::offline_files_are_not_consolidated"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-25"

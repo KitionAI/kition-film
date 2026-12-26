@@ -1,0 +1,27 @@
+format: 1
+id: regressions/issue-damaged-channel-count
+feature: film.file.interchange
+intent: >-
+  An AAF or OMF export takes the number of channels of a sound from what decodes it, not from the
+  note in the project, and refuses a sound that claims more than 256. A damaged note of a second
+  sound stream made it take memory for four thousand million channels before anything was read.
+  Which stream each clip plays is looked up once for the whole export; a linked export of a long
+  edit compared every cut with all the others.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/aaf_omf_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "aaf_omf_tests::a_damaged_channel_count_takes_no_memory"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "aaf_omf_tests::a_linked_export_of_many_cuts_looks_at_each_once"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

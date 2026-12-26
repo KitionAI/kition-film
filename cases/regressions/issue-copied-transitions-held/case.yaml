@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-copied-transitions-held
+feature: film.agent.premises
+intent: >-
+  Copy and Cut rest on the transitions of every track with a copied clip, a locked one too, and on
+  the effect and timing of each transition that goes along: a fade, or a dissolve between two
+  copied clips. They were read into the clipboard and not declared by Copy, nor by Cut for a
+  locked track.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/declarations_independent/clipboard_compare.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "clipboard_compare::clipboard_paths_compare_the_transitions_that_go_along_with_the_clips"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
