@@ -44,6 +44,8 @@
   before, and it is drawn at a size that fits.
 - Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
   changed, the sound played at the wrong pitch until the editor was opened again.
+- Ripple Delete, Close Gap and ripple trims keep later captions and their word timestamps in
+  sync with the picture. A caption on a sync-locked track blocks closing time it occupies.
 
 ## 0.2.2026122601
 

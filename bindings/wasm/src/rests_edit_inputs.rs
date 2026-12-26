@@ -27,7 +27,8 @@ pub fn complete(session: &Session, command: &str, params: &Value, under: Option<
             }),
         _ => None,
     };
-    if !(range || gap || movement || transition_kind.is_some()) {
+    let ripple_trim = command == "timeline.trim" && params.get("mode").and_then(Value::as_str) == Some("ripple");
+    if !(range || gap || ripple_trim || movement || transition_kind.is_some()) {
         return under;
     }
     let Some(q) = session.active_sequence() else { return under };
@@ -56,6 +57,9 @@ pub fn complete(session: &Session, command: &str, params: &Value, under: Option<
                     .map(|track| leaf(track.0, &["transitions"])),
             );
         }
+    }
+    if gap || ripple_trim {
+        super::rests_placement::caption_inputs(q, sequence.0, &mut answer);
     }
     if gap {
         // Every lane's edges are held whole below; the place window at the time
