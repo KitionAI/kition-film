@@ -393,6 +393,26 @@ mod tests {
         assert!(!snap.is_empty());
     }
 
+    /// A shared project with a matte larger than a frame may be, as an older version could make it: it
+    /// opens from the snapshot, and what it is saved to opens again with the matte as it was. The file was
+    /// refused as damaged, after a save that said nothing.
+    #[test]
+    fn a_shared_project_with_a_matte_larger_than_a_frame_is_saved_to_a_file_that_opens() {
+        use kition_film_engine::project::{ItemId, ItemKind};
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let matte = ItemId(doc.execute("item.newColorMatte", json!({"color": {"rgb": "#0000FF"}})).unwrap()["item"].as_u64().unwrap());
+        let mut project = (*doc.session.project).clone();
+        let Some(ItemKind::Media(media)) = project.item_mut(matte).map(|item| &mut item.kind) else { panic!("a matte is media") };
+        let video = media.info.video.as_mut().unwrap();
+        (video.width, video.height) = (32_769, 2);
+        let mut old = FilmDocument::open("Old.kfilm", &kdm_model::file::encode(&project)).unwrap();
+        let mut shared = FilmDocument::open_with_kdm_state("Edit.kfilm", &[], &old.snapshot().unwrap(), &[]).unwrap();
+        shared.execute("bin.add", json!({"name": "Unrelated"})).unwrap();
+        let saved = shared.save(None).unwrap();
+        let again = FilmDocument::open("Edit.kfilm", &saved).unwrap();
+        assert_eq!(again.session.project.source_size(matte), Some((32_769, 2)));
+    }
+
     #[test]
     fn undo_redo_report_done_and_damage() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();

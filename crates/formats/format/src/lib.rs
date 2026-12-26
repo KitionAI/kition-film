@@ -50,19 +50,9 @@ pub fn validate(mut project: Project) -> Result<Project, ContainerError> {
         return Err(ContainerError::Damaged(format!("next_id {} would reuse an existing id (minimum {minimum})", project.next_id)));
     }
     repair_audio_streams(&mut project);
-    for item in project.items.values() {
-        match &item.kind {
-            kition_film_project::ItemKind::Sequence(sequence) => {
-                sequence.check_bounds().map_err(|e| ContainerError::Damaged(format!("sequence `{}`: {e}", item.name)))?;
-            }
-            // A generated picture is drawn at the size stored with it, whole.
-            kition_film_project::ItemKind::Media(media) if matches!(media.media, kition_film_project::MediaRef::Generator(_)) => {
-                if let Some(video) = &media.info.video {
-                    kition_film_project::validate_frame_size(video.width, video.height)
-                        .map_err(|e| ContainerError::Damaged(format!("item `{}`: {e}", item.name)))?;
-                }
-            }
-            _ => {}
+    for item in project.sequences() {
+        if let kition_film_project::ItemKind::Sequence(sequence) = &item.kind {
+            sequence.check_bounds().map_err(|e| ContainerError::Damaged(format!("sequence `{}`: {e}", item.name)))?;
         }
     }
     Ok(project)
@@ -108,10 +98,10 @@ mod tests {
         }
     }
 
-    /// A generated picture is drawn whole at its stored size, so that size is bounded as a
-    /// sequence's is; media in a file is bounded by what reads the file.
+    /// An older version could make a generated picture larger than any frame. A project that has one
+    /// opens: what draws it bounds what is drawn.
     #[test]
-    fn a_generated_picture_too_large_to_draw_is_refused() {
+    fn a_generated_picture_larger_than_a_frame_still_opens() {
         use kition_film_project::{ItemKind, Label, MediaClip, MediaRef};
         use kition_media_source::MediaSource;
         use kition_media_source::generators::{Generator, GeneratorSource};
@@ -134,9 +124,11 @@ mod tests {
             p.add_item("Matte", Label::Lavender, ItemKind::Media(clip), None);
             p
         };
-        assert!(validate(project(15360, 8640)).is_ok());
-        let refused = validate(project(100_000, 100_000)).unwrap_err().to_string();
-        assert!(refused.contains("`Matte`") && refused.contains("frame size"), "{refused}");
+        for (width, height) in [(15360, 8640), (32_769, 2), (100_000, 100_000)] {
+            let opened = validate(project(width, height)).unwrap_or_else(|e| panic!("{width}x{height}: {e}"));
+            let matte = opened.items.keys().find_map(|id| opened.source_size(*id));
+            assert_eq!(matte, Some((width, height)), "the size is kept");
+        }
     }
 
     /// Load-time validation refuses only overflowing values. A project that breaks a

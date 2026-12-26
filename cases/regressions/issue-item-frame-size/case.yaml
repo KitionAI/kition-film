@@ -2,9 +2,10 @@ format: 1
 id: regressions/issue-item-frame-size
 feature: film.file.new-items
 intent: >-
-  A matte, bars, black, transparent, leader or offline item has the frame size limits of a
-  sequence, when it is made and, for a generated picture, when a project is opened. Such an item
-  is drawn whole at its own size, so 100000 x 100000 pixels asked for 40 GB at the first frame.
+  A new matte, bars, black, transparent, leader or offline item has the frame size limits of a
+  sequence. Such an item was drawn whole at its own size, so 100000 x 100000 pixels asked for
+  40 GB at the first frame. A project that already has a larger one opens, from its file or from a
+  shared session, and is saved to a file that opens: the item is drawn at a size that fits.
 layer: gate
 source:
   kind: synthetic
@@ -16,8 +17,14 @@ steps:
       package: kition-film-engine
       filter: "clip_ops_tests::a_new_items_frame_has_the_limits_of_a_sequences"
   - cargo-test:
+      package: kition-film-engine
+      filter: "media_pool::tests::a_picture_larger_than_a_frame_is_drawn_at_a_size_that_fits"
+  - cargo-test:
       package: kition-film-format
-      filter: a_generated_picture_too_large_to_draw_is_refused
+      filter: a_generated_picture_larger_than_a_frame_still_opens
+  - cargo-test:
+      package: kition-film-kit
+      filter: a_shared_project_with_a_matte_larger_than_a_frame_is_saved_to_a_file_that_opens
 expected:
   - actual: out:cargo-test
     compare: exit
