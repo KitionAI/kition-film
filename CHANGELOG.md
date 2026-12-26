@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Ripple Delete, Close Gap and ripple trims keep later captions and their word timestamps in
+  sync with the picture. A caption on a sync-locked track blocks closing time it occupies.
+
 ## 0.2.2026122601
 
 - The editor reads the fonts a project's titles and captions are set in and no others: a title in English loads

@@ -32,6 +32,9 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     let selected = with_links(session, &base);
     let first = selected.iter().filter_map(|id| q.find_item(*id).map(|(_, clip)| clip.start)).min();
     let ripple = command == "edit.rippleDelete";
+    if ripple {
+        super::rests_placement::caption_inputs(q, seq, &mut answer);
+    }
     if copy {
         answer.premises.push(leaf(seq, &["sequence.settings.settings.frameRate"]));
     }

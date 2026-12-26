@@ -437,6 +437,31 @@ fn merged(mut ranges: Vec<TimeRange>) -> Vec<TimeRange> {
     out
 }
 
+/// Shift the captions on the working copy once per cut, regardless of how many media tracks
+/// move. As on a sync-locked audio track, closing time occupied by a cue would lose material.
+fn ripple_captions(seq: &mut Sequence, from: Tick, shift: Tick) -> Result<()> {
+    for (i, track) in seq.caption_tracks.iter_mut().enumerate() {
+        if track.locked || !track.sync_lock {
+            continue;
+        }
+        if shift < Tick::ZERO && track.captions.iter().any(|c| c.start < from && c.end() > from + shift) {
+            return Err(EditError::SyncLockConflict(format!("C{}", i + 1)));
+        }
+        captions::shift_from(track, from, shift);
+    }
+    Ok(())
+}
+
+/// A shorter head closes the time just after the old In. Extending it opens time at the In.
+/// The media shift skips the first tick to exclude the clip itself. Captions start at the cut.
+fn ripple_trim_captions(seq: &mut Sequence, edge: Edge, media_from: Tick, shift: Tick) -> Result<()> {
+    let from = match edge {
+        Edge::In => media_from - Tick(1) - shift.min(Tick::ZERO),
+        Edge::Out => media_from,
+    };
+    ripple_captions(seq, from, shift)
+}
+
 /// Ripple delete track items: remove them and close the resulting gaps. Returns the stretches
 /// that were closed, in time order. Refused when no gap can close (what stays on the items'
 /// tracks covers all of their time): that would be a plain delete.
@@ -473,6 +498,7 @@ pub fn ripple_delete_items(seq: &mut Sequence, items: &[ClipId]) -> Result<Vec<T
             }
             shift_track_from(tr, span.end(), -span.duration);
         }
+        ripple_captions(&mut work, span.end(), -span.duration)?;
     }
     *seq = work;
     Ok(spans)
@@ -502,6 +528,7 @@ pub fn close_gap(seq: &mut Sequence, track: TrackId, t: Tick) -> Result<()> {
         }
         shift_track_from(tr, gap.end(), -gap.duration);
     }
+    ripple_captions(&mut work, gap.end(), -gap.duration)?;
     *seq = work;
     Ok(())
 }
@@ -706,6 +733,7 @@ pub fn trim(seq: &mut Sequence, clip: ClipId, edge: Edge, mode: TrimMode, delta:
                 tr.sort();
             }
         }
+        ripple_trim_captions(&mut work, edge, at, shift)?;
         transitions_follow_cuts(seq, &mut work);
     }
     work.check().map_err(EditError::Other)?;
@@ -835,6 +863,7 @@ pub fn ripple_trim_group(seq: &mut Sequence, clips: &[ClipId], edge: Edge, delta
             return Err(EditError::SyncLockConflict(track_label(seq, tr.id)));
         }
     }
+    ripple_trim_captions(&mut work, edge, main_from, shift)?;
     transitions_follow_cuts(seq, &mut work);
     work.check().map_err(EditError::Other)?;
     *seq = work;

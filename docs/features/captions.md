@@ -54,9 +54,10 @@ Details of each format and the SCC encoder are in [`crates/engine/captions/READM
 | `caption.list` | (query) | `track` — tracks, styles and captions with timecodes |
 
 Tracks are addressed by id or `"C1"`, `"C2"`… (top first). Edits are limited by neighbouring
-captions and a one-frame minimum. Sync-locked caption tracks follow insert and extract edits on
-the media tracks (a caption across an insert point is split). `Add Edit to All Tracks` (⇧⌘K)
-also splits captions.
+captions and a one-frame minimum. Unlocked, sync-locked caption tracks follow insert and extract
+edits on the media tracks (a caption across an insert point is split). Ripple Delete, Close Gap
+and ripple trims also move later captions. If a caption occupies time that would close, the
+ripple edit is refused. `Add Edit to All Tracks` (⇧⌘K) also splits captions.
 
 ## Timeline and Text panel
 
