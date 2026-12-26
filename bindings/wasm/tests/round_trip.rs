@@ -1566,14 +1566,17 @@ fn new_sequences_bins_and_generated_media_survive_save_and_reopen() {
 
 #[test]
 fn projects_from_templates_survive_save_and_reopen() {
-    // A project saved as a template (the bytes stay in the document's own files), then a new
-    // project from it.
+    // The host forks a saved project and instantiates the copy before naming the new file.
     let mut doc = project();
     new_matte(&mut doc, "#3366CC");
-    doc.mark_saved();
-    run(&mut doc, "file.saveAsTemplate", json!({ "name": "Look", "path": "/Look.kfilm" }));
-    let made = run(&mut doc, "file.newProjectFromTemplate", json!({ "template": "/Look.kfilm", "name": "From Template 中文" }));
-    assert_eq!(made["items"], 4);
+    run(&mut doc, "file.saveAs", json!({ "path": "/Look.kfilm" }));
+    let fork = FilmDocument::fork_file(&doc.save(None).unwrap(), "film").unwrap();
+    let params = kition_kit::template::InstantiateFormatParams { now: "2026-12-26T00:00:00Z".into(), ..Default::default() };
+    let made = FilmDocument::instantiate_format(&fork, "film", &params).unwrap();
+    assert!(made.lossy.is_empty());
+    assert_eq!(kdm_model::file::decode(&made.bytes).unwrap().project.items.len(), 4);
+    let mut doc = FilmDocument::open("Look.kfilm", &made.bytes).unwrap();
+    run(&mut doc, "file.saveAs", json!({ "path": "/From Template 中文.kfilm" }));
     let opened = doc.inspect().unwrap()["project"].clone();
     assert_eq!((opened["name"].clone(), opened["root"]["name"].clone()), (json!("From Template 中文"), json!("From Template 中文")));
     let names: Vec<Value> = opened["root"]["children"].as_array().unwrap().iter().map(|entry| entry["name"].clone()).collect();
