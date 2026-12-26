@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-picture-export-past-memory
+feature: film.export.media
+intent: >-
+  An export of numbered pictures whose files would not fit in the editor's memory is refused
+  before the first picture, with a sentence that says how much it is and what to do instead. The
+  files wait in memory until the export ends, so a long sequence of uncompressed pictures took the
+  page down, with whatever was not saved.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/export_room.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: export_room
+  - cargo-test:
+      package: kition-film-kit
+      filter: "export_files::tests::finished_files_are_kept_up_to_the_room_there_is"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-25"

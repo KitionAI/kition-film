@@ -418,6 +418,10 @@ fn write_sidecar(s: &Session, project: &Project, seq: ItemId, settings: &ExportS
     Ok(Some(path))
 }
 
+/// Why an export of numbered pictures stops at [`crate::Services::export_room`].
+pub const NO_EXPORT_ROOM: &str =
+    "the exported pictures are larger together than the editor can hold: choose a shorter time span, a smaller size, or a movie format";
+
 /// Run an export of `seq` in `project` as a background job (or now, with `wait`); returns the job id.
 pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut settings: ExportSettings, label: String, wait: bool) -> Result<u64> {
     let format = settings.format;
@@ -435,6 +439,12 @@ pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut set
         Path::new(&settings.path).parent().filter(|d| !d.as_os_str().is_empty() && !s.services.export_in_memory() && !s.host_files_only)
     {
         let _ = std::fs::create_dir_all(dir);
+    }
+    // Uncompressed pictures say their size ahead: too many of them are refused before the first.
+    if let Some(room) = s.services.export_room()
+        && kition_film_export::pictures_size(&project, seq, &settings).map_err(|e| EngineError::Other(e.to_string()))?.is_some_and(|size| size > room)
+    {
+        return Err(EngineError::Other(NO_EXPORT_ROOM.into()));
     }
     write_sidecar(s, &project, seq, &settings)?;
     let id = s.jobs.iter().map(|j| j.id).max().unwrap_or(0) + 1;

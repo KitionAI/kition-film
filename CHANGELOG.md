@@ -16,6 +16,8 @@
 - An import counts captions files and cuts, and names what it had to leave out of them.
 - A file over 1 GB dropped on the editor is refused with a message that names File > Import, which reads the
   file where it is. A dropped file is passed on whole, and a long recording filled the page's memory.
+- An export of numbered pictures that would not fit in the editor's memory is refused, uncompressed ones
+  before the first is drawn, with what to choose instead. It took the page down.
 
 ## 0.2.2026122601
 

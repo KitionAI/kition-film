@@ -317,6 +317,7 @@ features:
     paths: [crates/engine/engine/src/export_tools.rs, bindings/wasm/src/files.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/graphic_presets.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-picture-export-past-memory]
     since: "2026-11-17"
   - id: film.file.import
     title: "Import, replace and other File menu commands"
