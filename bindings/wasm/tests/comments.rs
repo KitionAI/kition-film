@@ -326,6 +326,62 @@ fn undoing_past_the_kdm_states_steps_keeps_the_document() {
     }
 }
 
+/// A comment is in the KDM state alone, which keeps fewer undo steps than the history. Undoing a comment
+/// past them is refused with that reason: the step stays in the history, and the comment in the document
+/// and in its file. The undo answered that the comment was undone, and the next save had it.
+#[test]
+fn a_comment_that_cannot_be_taken_back_is_not_said_to_be_undone() {
+    let (mut doc, _, clip) = reviewed();
+    let rename = |doc: &mut FilmDocument, name: String| run(doc, "clip.rename", json!({ "clip": clip, "name": name }));
+    let comment = json!({ "anchor": { "ids": [format!("clip:{clip}")] }, "body": "Later", "author": "user:ann" });
+    run(&mut doc, "comment.add", comment);
+    for edit in 0..100 {
+        rename(&mut doc, format!("Take {edit}"));
+    }
+    for _ in 0..100 {
+        assert!(run(&mut doc, "edit.undo", json!({}))["undone"].is_string());
+    }
+    for _ in 0..2 {
+        let refused = doc.execute("edit.undo", json!({})).unwrap_err();
+        assert!(refused.contains("is a comment"), "{refused}");
+        assert_eq!(doc.undo().unwrap_err(), refused);
+        assert_eq!(run(&mut doc, "history.list", json!({}))["undo"], json!(["Comment"]), "the step is not used up");
+    }
+    assert_eq!(threads(&mut doc).len(), 2);
+    let saved = doc.save(None).unwrap();
+    assert_eq!(kept(&saved).1.len(), 2, "the file has what the panel lists");
+    for _ in 0..100 {
+        assert!(run(&mut doc, "edit.redo", json!({}))["redone"].is_string());
+    }
+    assert_eq!(threads(&mut doc).len(), 2);
+}
+
+/// The redo of a comment the KDM state no longer holds says so, and the edits made after the comment are
+/// still made again. It answered that the comment was made again, and there was none.
+#[test]
+fn a_comment_that_cannot_be_made_again_is_told_and_the_edits_after_it_are_redone() {
+    let (mut doc, _, clip) = reviewed();
+    let rename = |doc: &mut FilmDocument, name: String| run(doc, "clip.rename", json!({ "clip": clip, "name": name }));
+    for edit in 0..101 {
+        rename(&mut doc, format!("Take {edit}"));
+    }
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [format!("clip:{clip}")] }, "body": "Later", "author": "user:ann" }));
+    rename(&mut doc, "Last".into());
+    // The comment is taken back while the KDM state holds it, and the oldest edits by their snapshots.
+    for _ in 0..103 {
+        assert!(run(&mut doc, "edit.undo", json!({}))["undone"].is_string());
+    }
+    assert_eq!(threads(&mut doc).len(), 1);
+    for _ in 0..101 {
+        assert!(run(&mut doc, "edit.redo", json!({}))["redone"].is_string());
+    }
+    let refused = doc.execute("edit.redo", json!({})).unwrap_err();
+    assert!(refused.contains("was a comment"), "{refused}");
+    assert!(run(&mut doc, "edit.redo", json!({}))["redone"].is_string());
+    assert_eq!(doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["name"], "Last");
+    assert_eq!(threads(&mut doc).len(), 1);
+}
+
 /// A project the KDM state cannot hold (bins nested past its depth) leaves it, and is the same
 /// document when it can be held again: its id, its comment threads on their clips, and the entries
 /// its file had.

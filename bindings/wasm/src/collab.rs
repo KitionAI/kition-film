@@ -104,9 +104,9 @@ impl FilmDocument {
     }
 
     /// Undoes the project's last local step on its KDM state. `done` is `false`, not an error, when
-    /// there is nothing to undo.
+    /// there is nothing to undo; a comment that can no longer be taken back is an error.
     pub fn undo(&mut self) -> Result<(bool, Damage), String> {
-        let done = self.session.undo().is_some();
+        let done = self.session.step_in(None, true).map_err(|error| error.to_string())?.is_some();
         if done {
             self.settle();
         }
@@ -114,7 +114,7 @@ impl FilmDocument {
     }
 
     pub fn redo(&mut self) -> Result<(bool, Damage), String> {
-        let done = self.session.redo().is_some();
+        let done = self.session.step_in(None, false).map_err(|error| error.to_string())?.is_some();
         if done {
             self.settle();
         }

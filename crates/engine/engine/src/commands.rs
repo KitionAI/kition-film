@@ -1567,11 +1567,11 @@ fn build() -> Vec<CommandSpec> {
         // Engine rule E14a: in the scope `scope` names, else the caller's (KitModel 1.1 M12a).
         cmd!("edit.undo", "Undo", ["Edit"], Some("Cmd+Z"), r##"{"scope":"person|agent"?}"##, can_undo, |s, p| {
             let scope = undo_scope(p)?;
-            Ok(json!({"undone": s.undo_in(scope)}))
+            Ok(json!({"undone": s.step_in(scope, true)?}))
         }),
         cmd!("edit.redo", "Redo", ["Edit"], Some("Cmd+Shift+Z"), r##"{"scope":"person|agent"?}"##, can_redo, |s, p| {
             let scope = undo_scope(p)?;
-            Ok(json!({"redone": s.redo_in(scope)}))
+            Ok(json!({"redone": s.step_in(scope, false)?}))
         }),
         cmd!("edit.cut", "Cut", ["Edit"], Some("Cmd+X"), "{}", has_selection, |s, _| {
             copy_selection(s);

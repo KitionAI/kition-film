@@ -190,7 +190,21 @@ impl Session {
         self.in_scope(scope, Self::redo)
     }
 
-    fn in_scope(&mut self, scope: Option<UndoScope>, step: fn(&mut Self) -> Option<String>) -> Option<String> {
+    /// [`Session::undo_in`] (`undo`) or [`Session::redo_in`] for a caller who is told what happened: a
+    /// comment that cannot be taken back, or taken again, is an error with that reason
+    /// ([`Session::lost_comment`]).
+    pub fn step_in(&mut self, scope: Option<UndoScope>, undo: bool) -> Result<Option<String>> {
+        self.in_scope(scope, |s| {
+            if !s.scratch {
+                s.flush_kdm();
+            }
+            let lost = s.lost_comment(undo);
+            let done = if undo { s.undo() } else { s.redo() };
+            lost.map_or(Ok(done), |why| Err(EngineError::Other(why.into())))
+        })
+    }
+
+    fn in_scope<T>(&mut self, scope: Option<UndoScope>, step: impl FnOnce(&mut Self) -> T) -> T {
         let own = scope_of(&self.origin());
         self.use_scope(scope.unwrap_or(own));
         let done = step(self);
@@ -583,17 +597,48 @@ impl Session {
         }
     }
 
+    /// Whether the KDM state holds the history's step on top, to take back (`undo`) or to take again.
+    fn holds_top(&self, undo: bool) -> bool {
+        let Some(entry) = (if undo { self.history.undo.last() } else { self.history.redo.last() }) else { return false };
+        let steps = usize::try_from(entry.2).unwrap_or(usize::MAX);
+        self.kdm.as_ref().is_some_and(|kdm| steps <= kdm.steps_held(self.history_scope, undo))
+    }
+
+    /// Why the history's step on top cannot be taken back (`undo`) or taken again when it is a
+    /// comment's and the KDM state does not hold it. Comments are in the KDM state alone: the step's
+    /// own snapshot is the project with nothing of the comment in it.
+    fn lost_comment(&self, undo: bool) -> Option<&'static str> {
+        let entry = if undo { self.history.undo.last() } else { self.history.redo.last() }?;
+        if entry.0 != crate::comments::STEP || self.holds_top(undo) {
+            return None;
+        }
+        Some(if undo {
+            "the next step to undo is a comment, and too many steps were made since to take it back: delete or edit the comment itself"
+        } else {
+            "the next step to redo was a comment, and it can no longer be made again: write the comment itself. Redo goes on with the step after it"
+        })
+    }
+
     /// Whether the history's step on top can be taken back (`undo`) or taken again. One the KDM
     /// state does not hold goes by its own snapshot, and going back to a snapshot from before the
     /// other scope's or a collaborator's change would take that change too: then this step and the
-    /// ones beyond it leave the history.
+    /// ones beyond it leave the history. A comment has no snapshot to go by
+    /// ([`Session::lost_comment`]): its undo stays where it is, and its redo leaves the history, so
+    /// that the edits after it can still be made again.
     pub(crate) fn can_step(&mut self, undo: bool) -> bool {
-        let scope = self.history_scope;
+        if self.holds_top(undo) {
+            return true;
+        }
+        if self.lost_comment(undo).is_some() {
+            if !undo {
+                self.history.redo.pop();
+                self.history.outdated_redo = self.history.outdated_redo.min(self.history.redo.len());
+            }
+            return false;
+        }
         let (stack, outdated) =
             if undo { (&mut self.history.undo, &mut self.history.outdated_undo) } else { (&mut self.history.redo, &mut self.history.outdated_redo) };
-        let Some(entry) = stack.last() else { return false };
-        let steps = usize::try_from(entry.2).unwrap_or(usize::MAX);
-        if stack.len() > *outdated || self.kdm.as_ref().is_some_and(|kdm| steps <= kdm.steps_held(scope, undo)) {
+        if stack.len() > *outdated {
             return true;
         }
         stack.clear();
