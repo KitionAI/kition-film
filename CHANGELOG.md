@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Without a duration, an agent's `timeline.place` refuses a source In at or past the item's end,
+  or outside a subclip's range. An empty source range could overwrite a frame or insert one.
 - Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new
   document without them. An undo that could only go back past somebody else's later change is refused, and so
   is the undo of a comment once more than 100 steps came after it: the message says to delete the comment itself.
