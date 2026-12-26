@@ -260,8 +260,18 @@ impl Session {
     /// state cannot hold is undone from its own snapshots, which would drop the change, so there it
     /// is a step like any other; and a command that opened another project leaves that one's history.
     fn run_as<T>(&mut self, id: &str, origin: &Origin, edits: bool, run: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
-        let stepless = edits && UndoScope::of(origin.kind).is_none() && self.exec_depth == 0 && !self.scratch;
-        if !stepless {
+        let (scope, outermost) = (UndoScope::of(origin.kind), self.exec_depth == 0 && !self.scratch);
+        if scope == Some(UndoScope::Agent) && outermost && self.trim_play.dynamic.is_some() {
+            if edits {
+                let playing = (self.history.clone(), self.trim_play.clone(), self.state.trim_shift);
+                self.settle_trim_playback(id)?;
+                return self.run_over_trim(origin, playing, run);
+            }
+            // An agent's undo or redo comes after the trim, which is no step of its own.
+            self.settle_trim_playback(id)?;
+            self.flush_kdm();
+        }
+        if !(edits && scope.is_none() && outermost) {
             let previous = self.set_origin(Some(origin.clone()));
             let result = run(self);
             self.set_origin(previous);
@@ -282,19 +292,21 @@ impl Session {
         self.run_stepless(origin, run)
     }
 
-    /// A host's call while the person plays a trim, committed for it (`playing`: the history, the
-    /// trim and its counters from before). A call that leaves the project and the edit points as they
-    /// are, a read or one that is refused, leaves the trim playing and the steps, done and undone, as
-    /// they were; one that changes them comes after the trim, which is then the person's step.
+    /// A host's or an agent's call while the person plays a trim, committed for it (`playing`: the
+    /// person's history, the trim and its counters from before). A call that leaves the project and
+    /// the edit points as they are, a read or one that is refused, leaves the trim playing and the
+    /// steps, done and undone, as they were; one that changes them comes after the trim, which is
+    /// then the person's step.
     fn run_over_trim<T>(
         &mut self,
         origin: &Origin,
         playing: (crate::History, crate::trim::TrimPlayback, crate::trim::TrimShift),
         run: impl FnOnce(&mut Session) -> Result<T>,
     ) -> Result<T> {
-        let (project, settled, mark) = (self.project.clone(), self.history.clone(), self.history.mark());
+        let (project, settled) = (self.project.clone(), self.history.clone());
         let (epoch, sequence, edits) = (self.epoch, self.state.active_sequence, self.state.edit_points.clone());
         let previous = self.set_origin(Some(origin.clone()));
+        let mark = self.history.mark();
         self.history.merge_key = None;
         // As inside another command: nothing is written before it is known what the call does.
         self.exec_depth += 1;
@@ -312,6 +324,15 @@ impl Session {
         }
         let after = std::mem::replace(&mut self.project, project);
         let ran = std::mem::replace(&mut self.history, settled);
+        if UndoScope::of(origin.kind).is_some() {
+            // The trim is written as the person's, then what the call did as its own scope's step.
+            self.flush_kdm();
+            let previous = self.set_origin(Some(origin.clone()));
+            self.project = after;
+            self.sync_kdm_after_command(mark);
+            self.set_origin(previous);
+            return result;
+        }
         self.run_stepless(origin, |s| {
             let before = s.history.mark();
             (s.project, s.history) = (after, ran);

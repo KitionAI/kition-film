@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-agent-edit-in-persons-trim
+feature: film.collab.live
+intent: >-
+  An agent's edit while the person plays a trim comes after the trim: the trim is the person's
+  undo step and the edit the agent's, and each Undo takes only its own. An agent's Undo ends the
+  trim as the person's step too. The trim was written as part of the agent's edit, so the
+  agent's Undo took it back and the person's did nothing. A read or a refused call of an agent's
+  leaves the trim playing.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: an_agents_edit_comes_after_the_trim_the_person_plays
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: what_a_host_reads_or_is_refused_leaves_the_persons_trim_playing
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

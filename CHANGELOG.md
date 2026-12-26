@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A trim being played when an agent edits the project is an undo step of the person who plays it, and the agent's
+  edit one of its own. Both were the agent's step: its Undo took the trim back, and the person's could not.
 - A trim being played that a host ends with `trim.shuttleStop` or `trim.playAround` is an undo step of the person
   who plays it, as when they end it themselves; it could not be undone. A host that reads the project's version or
   its stored state meanwhile finds it as it was before the trim, which is written once, when it ends: a part that

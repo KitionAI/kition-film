@@ -542,6 +542,42 @@ fn what_a_host_reads_of_the_state_leaves_the_playing_trim_unwritten() {
     assert_eq!(s.kdm_resets(), 0);
 }
 
+/// An agent's edit while the person plays a trim comes after it: the trim is the person's step and
+/// the edit the agent's, each undone alone. Its Undo then takes nothing of the trim.
+// regressions/issue-agent-edit-in-persons-trim
+#[test]
+fn an_agents_edit_comes_after_the_trim_the_person_plays() {
+    let agent = Origin::agent("test");
+    let mut s = new_session();
+    let (c, d, end) = (first_video_clip(&s).0, s.active_sequence().unwrap().video_tracks[0].items[1].id.0, cut_of(&s));
+    let (scale, steps) = (scale_of(&s, d), s.history.undo.len());
+    let param = |value: f64| json!({"clip": d, "effect": "motion", "param": "scale", "value": value});
+    let edit = |s: &mut Session, value: f64| s.execute_grouped_as("clip.setMotion", &agent, |s| s.execute("effect.setParam", param(value)));
+
+    let rolled = playing_a_trim(&mut s, c);
+    edit(&mut s, 0.25).unwrap();
+    assert!(s.trim_play.dynamic.is_none());
+    assert_eq!((cut_of(&s), scale_of(&s, d), s.history.undo.len()), (rolled, 0.25, steps + 1), "the trim is the person's step");
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some());
+    assert_eq!((cut_of(&s), scale_of(&s, d)), (end, 0.25), "the person's Undo takes the trim");
+    assert!(s.redo().is_some());
+    s.execute_as("edit.undo", json!({}), &agent).unwrap();
+    assert_eq!((cut_of(&s), scale_of(&s, d)), (rolled, scale), "the agent's takes its edit");
+    assert_same_as_kdm_state(&mut s);
+
+    assert!(s.undo().is_some());
+    edit(&mut s, 0.5).unwrap();
+    let rolled = playing_a_trim(&mut s, c);
+    s.execute_as("edit.undo", json!({}), &agent).unwrap();
+    assert_eq!((cut_of(&s), scale_of(&s, d)), (rolled, scale), "the agent's Undo leaves the trim");
+    assert_eq!(s.history.undo.len(), steps + 1);
+    assert!(s.undo().is_some());
+    assert_eq!(cut_of(&s), end);
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
 /// A colleague's change that arrives while the person plays a trim follows the state without it, also
 /// on the clip that is trimmed: the trim goes on upon the change, is one step in the end, and Undo
 /// takes back all of it and nothing of the colleague's.
