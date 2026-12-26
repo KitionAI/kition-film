@@ -406,6 +406,61 @@ fn transitions_stay_on_their_cuts() {
     fx.seq.check().unwrap();
 }
 
+// The camera spans [10, 90). The selected angle shows [30, 54), cutting 20 frames
+// off the front and 36 off the back. The cut that moves the media In depends on direction.
+fn flatten_camera(reverse: bool, hold_filters: Option<bool>) -> (TrackItem, TrackItem, TrackItem) {
+    use kition_film_project::{ParamValue, find_effect};
+
+    let mut fx = Fx::new();
+    let mut outer = fx.item(200, 24, 30);
+    outer.multicam = Some(multicam::default_sel(0));
+    let mut camera = fx.item(10, 80, 100);
+    camera.speed = 1.5;
+    camera.reverse = reverse;
+    if let Some(hold) = hold_filters {
+        camera.frame_hold = Some(f(160));
+        camera.hold_filters = hold;
+    }
+    let mut motion = find_effect("motion").unwrap().instance();
+    let scale = motion.param_mut("scale").unwrap();
+    scale.put_keyframe(f(100), ParamValue::Float(1.0));
+    scale.put_keyframe(f(220), ParamValue::Float(2.0));
+    camera.effects.push(motion);
+    let track = &mut fx.seq.video_tracks[0];
+    track.items.push(camera.clone());
+    let mut pieces = multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).unwrap();
+    assert_eq!(pieces.len(), 1);
+    let piece = pieces.pop().unwrap();
+    assert_eq!(piece.range(), outer.range());
+    (outer, camera, piece)
+}
+
+#[test]
+fn flatten_retimed_camera_keeps_the_visible_frames() {
+    for reverse in [false, true] {
+        let (outer, camera, piece) = flatten_camera(reverse, None);
+        for t in [f(200), f(212), f(223)] {
+            let nested = outer.source_time_at(t);
+            assert_eq!(piece.source_time_at(t), camera.source_time_at(nested), "flatten changed the visible camera frame");
+            assert_eq!(piece.effect_time_at(t), camera.effect_time_at(nested));
+        }
+    }
+}
+
+#[test]
+fn flatten_retimed_camera_keeps_motion_during_a_hold() {
+    let scale = |clip: &TrackItem, t| clip.effect("motion").unwrap().f64_at("scale", clip.effect_time_at(t));
+    for reverse in [false, true] {
+        for hold in [true, false] {
+            let (outer, camera, piece) = flatten_camera(reverse, Some(hold));
+            for t in [f(200), f(212), f(223)] {
+                assert_eq!(piece.source_time_at(t), f(160));
+                assert_eq!(scale(&piece, t), scale(&camera, outer.source_time_at(t)), "flatten moved Motion keys during a frame hold");
+            }
+        }
+    }
+}
+
 #[test]
 fn rate_stretch_and_speed() {
     let mut fx = Fx::new();

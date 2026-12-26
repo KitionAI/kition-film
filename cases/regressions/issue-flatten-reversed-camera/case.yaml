@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-flatten-reversed-camera
+feature: film.multicam.edit
+intent: >-
+  Flatten a window that cuts different amounts from each end of a camera clip playing at
+  150% speed. The flattened clip must keep the same frames and Motion values in both
+  directions, including animation through a frame hold when Hold Filters is off.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs (24 fps camera with two scale keys)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-edit
+      filter: "flatten_retimed_camera_keeps_the_visible_frames"
+  - cargo-test:
+      package: kition-film-edit
+      filter: "flatten_retimed_camera_keeps_motion_during_a_hold"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"
