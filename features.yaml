@@ -286,7 +286,7 @@ features:
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/export_tools.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/aaf_omf.rs, crates/engine/engine/src/interchange.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-carried-sounds-written, regressions/issue-sound-stream-in-aaf]
+    cases: [regressions/issue-carried-sounds-written, regressions/issue-sound-stream-in-aaf, regressions/issue-damaged-channel-count]
     since: "2026-11-17"
   - id: film.file.new-items
     title: "New sequences, bins and synthetic media (bars and tone, mattes, leaders)"

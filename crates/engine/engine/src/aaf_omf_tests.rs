@@ -101,6 +101,83 @@ fn an_export_carries_the_sound_stream_each_clip_plays() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// How many channels a sound has is the decoder's to say. The number noted in the project can be
+/// anything in a damaged file, and memory was taken for as many before the file was read.
+#[test]
+fn a_damaged_channel_count_takes_no_memory() {
+    let (mut s, items, seq, dir) = setup("channels");
+    let path = path_of(&s, items[0]);
+    let mut p = (*s.project).clone();
+    let Some(ItemKind::Media(m)) = p.items.get_mut(&items[0]).map(|item| &mut item.kind) else { panic!("a media item") };
+    m.info.audio_streams = vec![m.info.audio_streams[0].clone(); 2];
+    let good = m.info.clone();
+    m.info.audio_streams[1].channels = u32::MAX;
+    let damaged = m.info.clone();
+    let q = p.sequence_mut(seq).unwrap();
+    q.audio_tracks[0].items.iter_mut().for_each(|clip| (clip.item, clip.audio_stream) = (items[0], 1));
+    s.project = Arc::new(p);
+
+    let file = dir.join("cut.aaf").to_string_lossy().into_owned();
+    let export = json!({"format": "aaf", "path": file, "audioMedia": "embedded", "trimAudio": true, "sequence": seq.0});
+    s.media.insert_file(items[0], &path, Arc::new(TwoSounds(good)));
+    s.execute("file.export", export.clone()).unwrap();
+    let r = s.execute("file.import", json!({"paths": [file]})).unwrap();
+    let clip = s.project.sequence(imported_seq(&r)).unwrap().audio_tracks[0].items[0].clone();
+    let sound = audio_of(&s, clip.item, clip.source_in.to_units_floor(48_000), 10);
+    assert_eq!((sound.len(), (sound[0][5] * 100.0).round() / 100.0), (2, LEVELS[1]), "the two channels the file has");
+
+    // A file that claims as many itself is refused, and nothing is written.
+    std::fs::remove_file(&file).unwrap();
+    s.media.insert_file(items[0], &path, Arc::new(TwoSounds(damaged)));
+    let refused = s.execute("file.export", export).unwrap_err().to_string();
+    assert!(refused.contains("a.mov") && refused.contains("4294967295 channels"), "{refused}");
+    assert!(!std::path::Path::new(&file).exists());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Linked sound that is not trimmed is only looked through, once, for a clip on another stream than the
+/// first. Every cut was looked up among all the others: five thousand million comparisons for these, which
+/// no machine does in the time allowed here, and one look at each is far below it.
+#[test]
+fn a_linked_export_of_many_cuts_looks_at_each_once() {
+    let (mut s, _, seq, dir) = setup("many-cuts");
+    let mut p = (*s.project).clone();
+    let track = &mut p.sequence_mut(seq).unwrap().audio_tracks[0];
+    let mut cut = track.items[0].clone();
+    cut.effects.clear();
+    track.items = (0..100_000_u64)
+        .map(|n| {
+            let mut clip = cut.clone();
+            (clip.id, clip.start) = (kition_film_project::ClipId(1_000_000 + n), kition_media_time::Tick(cut.duration.0 * n as i64));
+            clip
+        })
+        .collect();
+    s.project = Arc::new(p);
+    let plan = crate::aaf_omf::AudioPlan {
+        mode: crate::aaf_omf::AudioMode::Linked,
+        aiff: false,
+        mxf: false,
+        sample_rate: 48_000,
+        bits: 16,
+        trim: false,
+        handles: kition_media_time::Tick::ZERO,
+        render_effects: false,
+        breakout: false,
+        nests: kition_film_interchange::essence::NestNeeds::Inside,
+    };
+    let started = std::time::Instant::now();
+    let (essence, files) = crate::aaf_omf::prepare_audio(&s, seq, &plan, "").unwrap();
+    assert!(essence.is_empty() && files.is_empty());
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+    // The last of them on the second stream is found.
+    let mut p = (*s.project).clone();
+    p.sequence_mut(seq).unwrap().audio_tracks[0].items.last_mut().unwrap().audio_stream = 1;
+    s.project = Arc::new(p);
+    let refused = crate::aaf_omf::prepare_audio(&s, seq, &plan, "").unwrap_err().to_string();
+    assert!(refused.contains("a.mov"), "{refused}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 fn imported_seq(r: &serde_json::Value) -> ItemId {
     let docs = r["documents"].as_array().cloned().unwrap_or_default();
     let seq =
