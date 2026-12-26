@@ -228,7 +228,8 @@ pub fn clip_item_to(it: &TrackItem, range: TimeRange) -> Option<TrackItem> {
     let tail = it.end() - b;
     let speed = it.speed.abs();
     let src = |d: Tick| Tick((d.0 as f64 * speed).round() as i64);
-    if it.frame_hold.is_none() {
+    // A held picture still uses moving media time for effects unless Hold Filters is on.
+    if it.frame_hold.is_none() || !it.hold_filters {
         if it.reverse {
             c.source_in += src(tail);
         } else {
