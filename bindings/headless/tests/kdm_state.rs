@@ -204,3 +204,35 @@ fn an_agents_edit_undoes_in_the_agents_scope_only() {
     assert!(agent.changed, "{agent:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Bytes asked for alone (`model.save`), and the bytes of a save whose write failed, are in no file: an
+/// edit undone after them leaves the project what its file holds, with nothing unsaved.
+// regressions/issue-failed-run-drops-undo
+#[test]
+fn bytes_that_reach_no_file_leave_nothing_unsaved_once_undone() {
+    const OTHER: &str = "Other.kfilm";
+    let root = std::env::temp_dir().join(format!("kition-film-bytes-alone-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    for name in [NAME, OTHER] {
+        std::fs::write(root.join(name), FilmDocument::create(name, 320, 180).unwrap().save(None).unwrap()).unwrap();
+    }
+    let mut kit = kit();
+    let folder = HostFolder::new(&root).unwrap();
+    kit.set_host(folder.host());
+    let id = kit.open(OpenRequest { file: &folder.file(NAME).unwrap(), read_only: false, create: None }).unwrap().id;
+    let read_only = folder.read_only(OTHER).unwrap();
+    for failed in [false, true] {
+        let name = params(json!({ "track": "V1", "name": "Picture" }));
+        assert!(kit.execute(&id, "timeline.setTrack", name, Origin::User).unwrap().changed);
+        if failed {
+            kit.save(&id, Some(&read_only), None).unwrap_err();
+        } else {
+            kit.model("model.save", json!({ "documentId": id })).unwrap();
+        }
+        assert!(kit.document(&id).unwrap().dirty, "failed {failed}: no file holds the edit");
+        assert!(kit.execute(&id, "edit.undo", Map::new(), Origin::User).unwrap().changed);
+        assert!(!kit.document(&id).unwrap().dirty, "failed {failed}: the file holds the project as it is");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

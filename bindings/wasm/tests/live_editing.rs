@@ -116,6 +116,8 @@ fn a_comment_and_a_step_before_the_save_count() {
 #[test]
 fn an_edit_undone_while_it_is_being_saved_is_unsaved() {
     let (mut doc, _) = project();
+    // A page writes the bytes after it took them.
+    doc.set_writes_later();
     doc.mark_saved();
     name_track(&mut doc, "Second");
     let taken = doc.revision();

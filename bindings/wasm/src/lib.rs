@@ -257,9 +257,13 @@ pub struct FilmDocument {
     /// back to the save is compared with ([`FilmDocument::settle_after`]).
     on_file: Option<kition_kit::kdm::Version>,
     /// The project ([`Session::epoch`]) and its revision whose unsaved content was last taken to be
-    /// written ([`KitDocument::save`]), until a save is marked: the file may hold it, whatever is undone
-    /// meanwhile.
+    /// written ([`KitDocument::save`]) by a host that writes later, until a save is marked: the file may
+    /// hold it, whatever is undone meanwhile.
     writing: Cell<Option<(u64, u64)>>,
+    /// The host writes the bytes of a save after [`KitDocument::save`] returned them, while the person
+    /// goes on: a page's does. The headless host writes and marks a save within one call, so there
+    /// bytes that no mark followed were asked for alone, or their write failed: no file holds them.
+    writes_later: bool,
 }
 
 impl FilmDocument {
@@ -276,6 +280,7 @@ impl FilmDocument {
             next_commands: Default::default(),
             on_file: None,
             writing: Cell::new(None),
+            writes_later: cfg!(target_arch = "wasm32"),
         };
         doc.note_saved();
         doc
@@ -564,6 +569,12 @@ impl FilmDocument {
             self.preview_end();
         }
         self.note_saved();
+    }
+
+    /// Makes this document one whose host writes a save after taking its bytes, as a page's does.
+    #[doc(hidden)]
+    pub fn set_writes_later(&mut self) {
+        self.writes_later = true;
     }
 
     /// Notes the version of a project that has nothing unsaved.
@@ -1163,7 +1174,7 @@ impl KitDocument for FilmDocument {
     }
 
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
-        if self.session.is_dirty() {
+        if self.writes_later && self.session.is_dirty() {
             self.writing.set(Some((self.session.epoch, self.session.revision)));
         }
         // The project's content with its document id (`Session::file_bytes`): the person's view
