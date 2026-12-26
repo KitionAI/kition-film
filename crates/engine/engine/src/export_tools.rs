@@ -31,7 +31,7 @@ use kition_media_time::{FrameRate, Tick, TimeRange};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, time_p, u64_p};
+use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, time_at, u64_p};
 use crate::{EngineError, Event, Result, Session};
 
 pub const FILE_FORMAT: &str = "kition-film.export-presets";
@@ -289,14 +289,17 @@ pub fn sequence_param(s: &Session, p: &Value, cmd: &str) -> Result<ItemId> {
 
 /// Export ▸ Range, the `timeSpan` parameter: `entire` | `inOut` | `workArea` | `custom` (`start…` /
 /// `end…` times). None = the default (In/Out when set, else the whole sequence); bare `start…` /
-/// `end…` times without a `timeSpan` mean `custom`.
+/// `end…` times without a `timeSpan` mean `custom`. Frames and timecodes are those of `seq`, which
+/// need not be the active sequence.
 pub fn range_param(s: &Session, project: &Project, seq: ItemId, v: Option<&Value>, p: &Value, cmd: &str) -> Result<Option<TimeRange>> {
     let q = project.sequence(seq).ok_or(EngineError::NoSequence)?;
     q.check_bounds().map_err(|e| bad(cmd, e))?;
     let fd = q.settings.frame_rate.frame_duration();
     let whole = TimeRange::from_bounds(Tick::ZERO, q.duration().max(fd));
+    let playhead = s.state.playheads.get(&seq).copied().unwrap_or_default();
+    let time = |prefix: &str| time_at(p, prefix, q.settings.frame_rate, q.settings.drop_frame, playhead);
     let mode = match v {
-        None | Some(Value::Null) if time_p(s, p, "start").is_some() || time_p(s, p, "end").is_some() => "custom".to_string(),
+        None | Some(Value::Null) if time("start").is_some() || time("end").is_some() => "custom".to_string(),
         None | Some(Value::Null) => return Ok(None),
         Some(Value::String(m)) => m.to_ascii_lowercase().replace(['-', '_', ' ', '/'], ""),
         Some(o @ Value::Object(_)) => return range_param(s, project, seq, o.get("mode").or(Some(&json!("custom"))), o, cmd),
@@ -309,8 +312,8 @@ pub fn range_param(s: &Session, project: &Project, seq: ItemId, v: Option<&Value
         }
         "workarea" => q.work_area.ok_or_else(|| bad(cmd, "the sequence has no work area"))?,
         "custom" => {
-            let a = time_p(s, p, "start").ok_or_else(|| bad(cmd, "custom range: need `start` (ticks), `startFrame` or `startTimecode`"))?;
-            let b = time_p(s, p, "end").ok_or_else(|| bad(cmd, "custom range: need `end` (ticks), `endFrame` or `endTimecode`"))?;
+            let a = time("start").ok_or_else(|| bad(cmd, "custom range: need `start` (ticks), `startFrame` or `startTimecode`"))?;
+            let b = time("end").ok_or_else(|| bad(cmd, "custom range: need `end` (ticks), `endFrame` or `endTimecode`"))?;
             if b <= a {
                 return Err(bad(cmd, "custom range: end must be after start"));
             }
@@ -406,7 +409,9 @@ fn write_sidecar(s: &Session, project: &Project, seq: ItemId, settings: &ExportS
     let Some(track) = q.caption_tracks.first() else { return Ok(None) };
     let format = kition_film_captions::Format::from_name(kind).ok_or_else(|| bad("export", format!("caption sidecar `{kind}`: srt | vtt")))?;
     let range = kition_film_export::export_range(project, seq, settings).map_err(|e| EngineError::Other(e.to_string()))?;
-    let doc = kition_film_captions::document_from_track(track, range.start);
+    let mut doc = kition_film_captions::document_from_track(track, range.start);
+    // a caption said after the range is not in the export; one that crosses its end keeps its length
+    doc.cues.retain(|cue| cue.start < range.duration);
     let bytes = kition_film_captions::write(
         &doc,
         format,

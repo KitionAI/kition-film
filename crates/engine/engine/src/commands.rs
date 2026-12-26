@@ -281,7 +281,12 @@ pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &Value) -> Result<(
 /// prefix, `start` and `end` for those prefixes, `<prefix>Time` for others), or the sequence's
 /// `frame` or `timecode` there.
 pub fn time_p(s: &Session, p: &Value, prefix: &str) -> Option<Tick> {
-    let rate = s.sequence_rate();
+    let df = s.active_sequence().map(|q| q.settings.drop_frame).unwrap_or(false);
+    time_at(p, prefix, s.sequence_rate(), df, s.playhead())
+}
+
+/// [`time_p`] with the frames and timecodes of a sequence at `rate`, whose playhead is at `playhead`.
+pub(crate) fn time_at(p: &Value, prefix: &str, rate: FrameRate, drop_frame: bool, playhead: Tick) -> Option<Tick> {
     let k = |n: &str| if prefix.is_empty() { n.to_string() } else { format!("{prefix}{}{}", n[..1].to_uppercase(), &n[1..]) };
     if let Some(t) = p.get(time_key(prefix)).and_then(|t| tick_of(t).ok()) {
         return Some(t);
@@ -290,9 +295,8 @@ pub fn time_p(s: &Session, p: &Value, prefix: &str) -> Option<Tick> {
         return Some(rate.tick_of(f));
     }
     if let Some(tc) = p.get(k("timecode")).and_then(Value::as_str) {
-        let df = s.active_sequence().map(|q| q.settings.drop_frame).unwrap_or(false);
-        let cur = rate.frame_at(s.playhead());
-        return parse_timecode(tc, rate, df, cur).ok().map(|f| rate.tick_of(f));
+        let cur = rate.frame_at(playhead);
+        return parse_timecode(tc, rate, drop_frame, cur).ok().map(|f| rate.tick_of(f));
     }
     None
 }

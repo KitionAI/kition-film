@@ -18,6 +18,9 @@
   file where it is. A dropped file is passed on whole, and a long recording filled the page's memory.
 - An export of numbered pictures that would not fit in the editor's memory is refused, uncompressed ones
   before the first is drawn, with what to choose instead. It took the page down.
+- A custom export span in frames or timecodes is read at the rate and in the drop-frame counting of the
+  sequence that is exported. It was read at the open sequence's.
+- The caption file beside an export of part of a sequence has no captions from after that part.
 
 ## 0.2.2026122601
 

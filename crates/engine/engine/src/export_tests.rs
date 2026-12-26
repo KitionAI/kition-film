@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use kition_film_project::ItemId;
+use kition_media_time::FrameRate;
+
 use crate::Session;
 
 #[test]
@@ -650,6 +653,55 @@ fn ranges_resolve_and_sidecar_captions_are_written() {
     assert!(std::fs::read_to_string(dir.path("cap.vtt")).unwrap().starts_with("WEBVTT"));
     // a bad preset name is a clean error
     assert!(s.execute("file.export", json!({"format": "wav", "preset": "Nope", "path": out})).is_err());
+}
+
+/// A caption file beside an export holds the captions of its range: one that starts once the range
+/// is over belongs to a part that was not exported.
+#[test]
+fn a_caption_file_leaves_out_what_is_said_after_the_range() {
+    const SECOND: i64 = 254_016_000_000;
+    let mut s = demo();
+    let dir = Scratch::new("caption-range");
+    for (at, text) in [(SECOND / 4, "Inside"), (3 * SECOND, "Later")] {
+        s.execute("caption.add", json!({"time": at, "duration": SECOND / 2, "text": text})).unwrap();
+    }
+    for kind in ["srt", "vtt"] {
+        let span = json!({"format": "wav", "path": dir.path("cut.wav"), "timeSpan": "custom", "start": 0, "end": SECOND, "captionSidecar": kind, "wait": true});
+        s.execute("file.export", span).unwrap();
+        let written = std::fs::read_to_string(dir.path(&format!("cut.{kind}"))).unwrap();
+        assert!(written.contains("Inside") && !written.contains("Later"), "{written}");
+    }
+}
+
+/// A sequence is exported by its own frames and timecode, whichever sequence is active.
+#[test]
+fn a_custom_span_is_read_in_the_exported_sequences_frames() {
+    const SECOND: i64 = 254_016_000_000;
+    let mut s = Session::default();
+    s.execute("file.newProject", json!({})).unwrap();
+    let make = |s: &mut Session, name: &str, fps: f64, drop: bool| {
+        let id = s.execute("sequence.new", json!({"name": name, "width": 64, "height": 36, "fps": fps})).unwrap()["sequence"].as_u64().unwrap();
+        s.edit("Drop Frame", |p, _| {
+            p.sequence_mut(ItemId(id)).unwrap().settings.drop_frame = drop;
+            Ok(())
+        })
+        .unwrap();
+        id
+    };
+    let fast = make(&mut s, "Fast", 50.0, false);
+    let ntsc = make(&mut s, "NTSC", 29.97, true);
+    make(&mut s, "Active", 25.0, false);
+    let mut span = |params: Value| {
+        let mut full = json!({"preset": "PNG Sequence", "timeSpan": "custom"});
+        full.as_object_mut().unwrap().extend(params.as_object().unwrap().clone());
+        let seen = s.execute("export.resolve", full).unwrap();
+        (seen["range"]["start"].as_i64().unwrap(), seen["range"]["duration"].as_i64().unwrap())
+    };
+    assert_eq!(span(json!({"sequence": fast, "startFrame": 50, "endFrame": 100})), (SECOND, SECOND), "50 frames of a 50 fps sequence");
+    assert_eq!(span(json!({"sequence": fast, "startTimecode": "00:00:01:00", "endTimecode": "00:00:01:25"})), (SECOND, SECOND / 2));
+    // Drop-frame timecode has no frames 0 and 1 in a minute's first second: 00:01:00;02 is frame 1800.
+    let frame = FrameRate::FPS_29_97.tick_of(1800).0;
+    assert_eq!(span(json!({"sequence": ntsc, "startTimecode": "00:01:00;02", "endFrame": 1801})).0, frame);
 }
 
 /// Export mode asks for a default folder as soon as it opens. With no saved project and no

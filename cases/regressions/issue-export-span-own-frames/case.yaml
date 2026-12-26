@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-export-span-own-frames
+feature: film.export.media
+intent: >-
+  A custom export span given in frames or timecodes is read at the rate, and in the drop-frame
+  counting, of the sequence that is exported. It was read at the open sequence's, so exporting
+  another sequence by frames wrote a different part of it.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/export_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "export_tests::a_custom_span_is_read_in_the_exported_sequences_frames"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-25"
