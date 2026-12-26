@@ -44,6 +44,8 @@
   before, and it is drawn at a size that fits.
 - Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
   changed, the sound played at the wrong pitch until the editor was opened again.
+- A slowed clip using Frame Sampling repeats the last selected frame through the end of the cut.
+  Some MP4 files showed the first frame of the next shot in both preview and export.
 
 ## 0.2.2026122601
 

@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-slow-frame-sampling
+feature: film.clip.properties
+intent: >-
+  Frame Sampling at half and quarter speed repeats each selected source frame
+  twice and four times respectively. Neither the CPU renderer nor the frame plan
+  asks for the first frame after the cut, even with one timescale unit per frame.
+layer: gate
+dimension: function
+source:
+  kind: issue
+  from: https://github.com/KitionAI/kition-film/issues/10
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-render
+      filter: a_slow_clip_repeats_only_the_selected_source_frames
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
