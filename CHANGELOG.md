@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A slowed clip using Frame Sampling repeats the last selected frame through the end of the cut.
+  Some MP4 files showed the first frame of the next shot in both preview and export.
+
 ## 0.2.2026122601
 
 - The editor reads the fonts a project's titles and captions are set in and no others: a title in English loads
