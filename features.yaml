@@ -255,7 +255,7 @@ features:
     commands: [clip.audioGain, clipMixer.set, mixer.setStrip, mixer.inspect]
     paths: [bindings/wasm/tests/round_trip.rs]
     target: "Premiere Pro"
-    cases: [film.audio.basics/save-reopen]
+    cases: [film.audio.basics/save-reopen, regressions/issue-play-after-rate-change]
     since: "2026-11-17"
   - id: film.file.recovery
     title: "Auto-save and recovery of projects"
