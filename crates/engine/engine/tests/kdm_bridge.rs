@@ -216,6 +216,78 @@ fn an_agent_undo_under_the_persons_later_step_keeps_the_persons_edit() {
     assert_same_as_kdm_state(&mut s);
 }
 
+/// Sets a Motion parameter of `clip` as `origin`, `drag` a move of the person's fader.
+fn set_motion(s: &mut Session, clip: u64, param: &str, value: f64, drag: bool, origin: &Origin) {
+    s.execute_as("effect.setParam", json!({"clip": clip, "effect": "motion", "param": param, "value": value, "merge": drag}), origin).unwrap();
+}
+
+/// M12a: what a host changes (`system`) is no step. The person's steps, done and undone, are the
+/// ones they were, and undoing and redoing them keeps the host's change, as undoing an agent's does.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn what_a_host_changes_is_no_step_of_the_persons_undo() {
+    let mut s = new_session();
+    let (person, agent, host) = (Origin::person("person:local"), Origin::agent("test"), Origin::system("sync"));
+    let items = &s.active_sequence().unwrap().video_tracks[0].items;
+    let (c, d) = (items[0].id.0, items[1].id.0);
+    let (scale, rotation) = (scale_of(&s, c), rotation_of(&s, c));
+    set_motion(&mut s, c, "scale", 0.5, false, &person);
+    set_motion(&mut s, c, "rotation", 30.0, false, &person);
+    assert!(s.undo().is_some());
+    let steps = (s.history.undo.len(), s.history.redo.len());
+
+    set_motion(&mut s, d, "scale", 0.25, false, &host);
+    s.execute_as("effect.setParam", json!({"clip": d, "effect": "motion", "param": "nothing", "value": 1.0}), &host).unwrap_err();
+    assert_eq!((s.history.undo.len(), s.history.redo.len()), steps, "the person's steps, done and undone");
+    assert_same_as_kdm_state(&mut s);
+
+    assert!(s.redo().is_some(), "the step undone before the host's change comes back");
+    assert_eq!((rotation_of(&s, c), scale_of(&s, d)), (30.0, 0.25));
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some() && s.undo().is_some() && s.undo().is_none(), "the person's two steps and no more");
+    assert_eq!((scale_of(&s, c), rotation_of(&s, c)), (scale, rotation));
+    let _ = s.execute_as("edit.undo", json!({}), &agent);
+    assert_eq!(scale_of(&s, d), 0.25, "the host's change stays");
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// A host's change in the middle of what the person is doing: a fader drag goes on as a step of its
+/// own, and a trim being played becomes the person's step first.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn what_a_host_changes_stays_out_of_the_persons_gesture() {
+    let mut s = new_session();
+    let (person, host) = (Origin::person("person:local"), Origin::system("sync"));
+    let items = &s.active_sequence().unwrap().video_tracks[0].items;
+    let (c, d) = (items[0].id.0, items[1].id.0);
+    let (scale, end) = (scale_of(&s, c), items[0].end());
+    set_motion(&mut s, c, "scale", 0.9, true, &person);
+    set_motion(&mut s, c, "scale", 0.7, true, &person);
+    set_motion(&mut s, d, "scale", 0.25, true, &host);
+    set_motion(&mut s, c, "scale", 0.5, true, &person);
+    set_motion(&mut s, c, "scale", 0.3, true, &person);
+    assert_eq!(s.history.undo.len(), 2, "the drag before the host's change, and after it");
+    assert!(s.undo().is_some());
+    assert_eq!((scale_of(&s, c), scale_of(&s, d)), (0.7, 0.25));
+    assert!(s.undo().is_some());
+    assert_eq!((scale_of(&s, c), scale_of(&s, d)), (scale, 0.25));
+    assert_same_as_kdm_state(&mut s);
+
+    let cut = |s: &Session| s.active_sequence().unwrap().video_tracks[0].items[0].end();
+    s.execute("trim.selectEditPoint", json!({"clip": c, "edge": "out", "kind": "roll"})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10000})).unwrap();
+    s.execute("trim.tick", json!({"clock": 10500})).unwrap();
+    let rolled = cut(&s);
+    assert_ne!(rolled, end);
+    set_motion(&mut s, d, "rotation", 45.0, false, &host);
+    assert_eq!((cut(&s), s.history.undo.len()), (rolled, 1), "the trim is the person's step");
+    assert!(s.undo().is_some());
+    assert_eq!((cut(&s), rotation_of(&s, d)), (end, 45.0), "undone without the host's change");
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
 /// The Motion parameters of `clip`, as JSON (an automatic point is `null`).
 fn motion_params(s: &Session, clip: u64) -> Value {
     serde_json::to_value(&s.active_sequence().unwrap().find_item(ClipId(clip)).unwrap().1.effect("motion").unwrap().params).unwrap()

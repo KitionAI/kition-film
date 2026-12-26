@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-host-change-in-persons-undo
+feature: film.agent.draft
+intent: >-
+  A host's change (`origin: "system"`) is no one's undo step: the person's Undo after it takes back the
+  person's own last step, what the person had undone can still be redone, and what the host wrote stays
+  throughout. A drag or a trim the person is in the middle of stays the person's own step. Undo took
+  back the host's change, and Redo was lost.
+layer: gate
+dimension: data-safety
+source: { kind: issue, from: "a host writing into a project a person has open", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, test: kdm_bridge, filter: what_a_host_changes }
+  - cargo-test: { package: kition-film-kit, test: host_steps, filter: what_a_host_changes }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

@@ -42,7 +42,7 @@ features:
     priority: P1
     status: has
     requirements: [AX13]
-    cases: [film.agent.draft/red-matte, regressions/issue-undo-two-histories, regressions/issue-undo-passed-over-history]
+    cases: [film.agent.draft/red-matte, regressions/issue-undo-two-histories, regressions/issue-undo-passed-over-history, regressions/issue-host-change-in-persons-undo]
     since: "2026-11-17"
   - id: film.agent.preview
     title: An agent previews a sequence at a time, or a contact sheet over a range, whatever the editor shows

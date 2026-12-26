@@ -836,7 +836,8 @@ Several people edit one project at once when the host offers live editing (Kit U
 live ports (`kdm_state/liveStart`, `liveExport`, `liveReceive`, `liveAccept`, `touchedObjects`), and
 the editor announces `live-editing` when its engine has them. Joining from the saved checkpoint
 changes nothing: a start or acknowledgement that damages nothing leaves the project alone
-(`kdm_bridge.rs`). Each person's Undo takes back only their own changes.
+(`kdm_bridge.rs`). Each person's Undo takes back only their own changes; what a host writes (origin
+`system`) is no undo step.
 
 Text merges: a title's text (the `text` field of its `Param` object), a caption's text and a
 marker's comment are KDM text, and an edit writes only the characters that differ, so two people

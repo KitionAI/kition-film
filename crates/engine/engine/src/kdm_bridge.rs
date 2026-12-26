@@ -20,6 +20,9 @@
 //! written, and [`Session::fix_state`] repairs it (a selection or active sequence an undo, redo
 //! or import made dangling) exactly as it already did before KDM.
 //!
+//! What a host writes (origin `system`) or an import brings is no one's step (`Session::run_as`): the
+//! steps done and undone are the ones they were, and stepping through them on the KDM state keeps it.
+//!
 //! [`Session::edit_merged`]'s coalescing key becomes a KDM undo group ([`kdm_model::FilmSession`]
 //! counts a group's first transaction as the one undo step, the rest as none): a few separate
 //! `execute` calls of one continuous gesture (a fader drag) still undo on the KDM state as the one
@@ -213,12 +216,12 @@ impl Session {
     }
 
     /// [`Session::execute`] as `origin` (a person, an agent): the KDM state records the edit as
-    /// theirs, and it undoes as that KDM state's own step.
+    /// theirs, and it undoes as that KDM state's own step. A host's edit is no step
+    /// (`run_as`).
     pub fn execute_as(&mut self, id: &str, params: serde_json::Value, origin: &Origin) -> Result<serde_json::Value> {
-        let previous = self.set_origin(Some(origin.clone()));
-        let r = self.execute(id, params);
-        self.set_origin(previous);
-        r
+        // Undo and Redo step through the history itself.
+        let edits = !matches!(id, "edit.undo" | "edit.redo") && crate::commands::find(id).is_some_and(|spec| spec.journal);
+        self.run_as(id, origin, edits, |s| s.execute(id, params))
     }
 
     /// Runs `run` as one command of `origin` named `label`: the commands it executes are one undo
@@ -227,7 +230,10 @@ impl Session {
     /// whose one call is several of the engine's commands (an agent's call, which names its objects
     /// by id and writes whole values).
     pub fn execute_grouped_as<T>(&mut self, label: &str, origin: &Origin, run: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
-        let previous = self.set_origin(Some(origin.clone()));
+        self.run_as(label, origin, true, |s| s.execute_grouped(label, run))
+    }
+
+    fn execute_grouped<T>(&mut self, label: &str, run: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
         let outermost = self.exec_depth == 0;
         let history_before = (outermost && !self.scratch).then(|| self.history.mark());
         self.exec_depth += 1;
@@ -239,6 +245,42 @@ impl Session {
         }
         self.sync_persistence();
         self.previews.live.publish_project(self.project.clone());
+        result
+    }
+
+    /// Runs the command `id` as `origin`. What it changes when it is one that `edits` is a step of
+    /// the origin's undo scope; an origin without one, a host (`system`) or an import, makes no step
+    /// (Kition platform KitModel 1.1 M12a): the person's steps, done and undone, are afterwards the
+    /// ones they were, and taking them back on the KDM state keeps the change. A project the KDM
+    /// state cannot hold is undone from its own snapshots, which would drop the change, so there it
+    /// is a step like any other; and a command that opened another project leaves that one's history.
+    fn run_as<T>(&mut self, id: &str, origin: &Origin, edits: bool, run: impl FnOnce(&mut Session) -> T) -> T {
+        let stepless = edits && UndoScope::of(origin.kind).is_none() && self.exec_depth == 0 && !self.scratch;
+        if stepless {
+            // What the person did and is not written yet is theirs: a trim they are playing, first.
+            let mark = self.history.mark();
+            if self.settle_trim_playback(id).is_ok() && self.trim_play.dynamic.is_none() {
+                self.sync_kdm_after_command(mark);
+                self.flush_kdm();
+                self.ensure_kdm_baseline();
+            }
+        }
+        let previous = self.set_origin(Some(origin.clone()));
+        let kept = (stepless && self.kdm.is_some()).then(|| (self.history.clone(), self.project.clone(), self.kdm_resets, self.epoch));
+        if kept.is_some() {
+            // Nor does it join the gesture the person is in.
+            self.history.merge_key = None;
+        }
+        let result = run(self);
+        if let Some((history, project, resets, epoch)) = kept
+            && (resets, epoch) == (self.kdm_resets, self.epoch)
+        {
+            self.history = history;
+            if !Arc::ptr_eq(&project, &self.project) {
+                self.history.merge_key = None;
+                self.open_or_close_kdm_group(false);
+            }
+        }
         self.set_origin(previous);
         result
     }
