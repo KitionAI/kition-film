@@ -187,7 +187,9 @@ linear, `"hold"` holds, `[x1, 0, x2, 1]` eases (the project stores flat handles,
 from nothing); `{from, to}` names the cut between two clips; `{from}` fades out. `effect.list {kind:
 "videoTransition"}` lists the kinds. A title's `layers` are back to front: `{kind: "text", text,
 fontSize, fontFamily, fillColor, position: [x, y]}` or `{kind: "shape", shape, width, height,
-fillColor, position}`; `graphics.set` replaces the whole list.
+fillColor, position}`; `graphics.set` replaces the whole list. After a cut, a layer may still have
+animation keys outside the visible clip. To keep the animation, copy that parameter unchanged
+from `film_inspect` on the same layer. New or edited keys must lie within the clip.
 
 ## Checks
 

@@ -1143,7 +1143,7 @@ fn effect_apply(s: &mut Session, p: &Value) -> Res {
     let index = edit_clip(s, "Apply Effect", seq, id, |it, rate| {
         let at = it.effects.iter().rposition(|e| e.effect == kind_word).ok_or_else(|| EngineError::Other("the effect was not applied".into()))?;
         let snapshot = it.clone();
-        write_members(C, &snapshot, rate, &mut it.effects[at], &effect)?;
+        write_members(C, &snapshot, rate, &mut it.effects[at], &effect, None)?;
         Ok(it.effects[..at].iter().filter(|e| !graphic::is_layer(e)).count())
     })?;
     Ok(json!({ "effect": index }))
@@ -1257,6 +1257,7 @@ fn build_layers(command: &str, it: &TrackItem, rate: FrameRate, frame: (u32, u32
         .filter(|l| !l.is_empty())
         .ok_or_else(|| bad(command, "`layers` is the title's whole list of layers, back to front, at least one"))?;
     let mut out = Vec::new();
+    let mut existing = it.effects.iter().filter(|e| graphic::is_layer(e));
     for (index, layer) in list.iter().enumerate() {
         let members = layer.as_object().ok_or_else(|| bad(command, format!("layer {index} is an object {{kind, …}}")))?;
         let effect = match members.get("kind").and_then(Value::as_str) {
@@ -1273,7 +1274,8 @@ fn build_layers(command: &str, it: &TrackItem, rate: FrameRate, frame: (u32, u32
                 kition_film_engine::project::Param::new(kition_film_engine::project::ParamValue::Color([0.85, 0.2, 0.25, 1.0])),
             );
         }
-        write_members(command, it, rate, &mut e, members).map_err(|error| match error {
+        let previous = existing.next().filter(|old| old.effect == effect);
+        write_members(command, it, rate, &mut e, members, previous).map_err(|error| match error {
             EngineError::BadParams { cmd, msg } => EngineError::BadParams { cmd, msg: format!("layer {index}: {msg}") },
             other => other,
         })?;

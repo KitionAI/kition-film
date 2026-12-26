@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Editing the text on either half of a split title with `graphics.set` now preserves the
+  original animation when its keys are returned unchanged from `film_inspect`.
+
 ## 0.2.2026122601
 
 - The editor reads the fonts a project's titles and captions are set in and no others: a title in English loads
