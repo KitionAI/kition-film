@@ -22,7 +22,9 @@
   before the first is drawn, with what to choose instead. It took the page down.
 - A custom export span in frames or timecodes is read at the rate and in the drop-frame counting of the
   sequence that is exported. It was read at the open sequence's.
-- The caption file beside an export of part of a sequence has no captions from after that part.
+- The caption file beside an export of part of a sequence has no captions from after that part, and a caption
+  that crosses its start or its end is cut there. One that crossed the end lasted longer than the movie. The
+  word timestamps in a caption are moved with it; they kept the times of the whole sequence.
 - An AAF or OMF export carries the sound stream each clip plays; it always took the first of the file. With
   linked sound, which cannot name a stream, a clip on another one is refused with what to choose.
 - Consolidate Duplicates leaves offline files alone. Two of them with the default file name were made one.

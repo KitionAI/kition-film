@@ -646,8 +646,8 @@ fn ranges_resolve_and_sidecar_captions_are_written() {
     s.execute("file.export", json!({"format": "wav", "preset": "Waveform Audio 48 kHz 16-bit", "path": out, "captionSidecar": "srt", "wait": true}))
         .unwrap();
     let srt = std::fs::read_to_string(dir.path("cap.srt")).unwrap();
-    // timed from the start of the export range (In at 1 s; the caption starts on frame 35)
-    assert!(srt.contains("Hello sidecar") && srt.contains("00:00:00,460 --> 00:00:01,461"), "{srt}");
+    // timed from the start of the export range (In at 1 s; the caption starts on frame 35) and cut at its end
+    assert!(srt.contains("Hello sidecar") && srt.contains("00:00:00,460 --> 00:00:01,042"), "{srt}");
     s.execute("file.export", json!({"format": "wav", "preset": "Waveform Audio 48 kHz 16-bit", "path": out, "captionSidecar": "vtt", "wait": true}))
         .unwrap();
     assert!(std::fs::read_to_string(dir.path("cap.vtt")).unwrap().starts_with("WEBVTT"));
@@ -670,6 +670,85 @@ fn a_caption_file_leaves_out_what_is_said_after_the_range() {
         s.execute("file.export", span).unwrap();
         let written = std::fs::read_to_string(dir.path(&format!("cut.{kind}"))).unwrap();
         assert!(written.contains("Inside") && !written.contains("Later"), "{written}");
+    }
+}
+
+/// The caption file beside a sound export of `s` from `start` to `end` (ticks).
+fn caption_file(s: &mut Session, dir: &Scratch, kind: &str, start: i64, end: i64) -> String {
+    let span = json!({"format": "wav", "path": dir.path("part.wav"), "timeSpan": "custom", "start": start, "end": end, "captionSidecar": kind, "wait": true});
+    s.execute("file.export", span).unwrap();
+    std::fs::read_to_string(dir.path(&format!("part.{kind}"))).unwrap()
+}
+
+/// A caption that crosses a border of the exported range is cut there, at the start as at the end. One
+/// of which less than a millisecond is left, so that it would be written as ending when it starts, is
+/// not in the file.
+#[test]
+fn a_caption_that_crosses_a_border_of_the_range_is_cut_there() {
+    const TENTH_OF_MS: i64 = 254_016_000_000 / 10_000;
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 25})).unwrap();
+    for (start, end, text) in [(400, 1400, "One"), (1600, 2000, "Two"), (2200, 3400, "Three"), (3400, 4400, "Four")] {
+        let caption = json!({"time": start * 10 * TENTH_OF_MS, "duration": (end - start) * 10 * TENTH_OF_MS, "text": text});
+        s.execute("caption.add", caption).unwrap();
+    }
+    let dir = Scratch::new("caption-cut");
+    // The range in tenths of a millisecond; each caption's start and end in the file in milliseconds.
+    type Written = &'static [(i64, i64, &'static str)];
+    let parts: [(&str, i64, i64, Written); 7] = [
+        ("one crosses the start and one the end", 10_000, 30_000, &[(0, 400, "One"), (600, 1000, "Two"), (1200, 2000, "Three")]),
+        ("one spans the whole range", 24_000, 30_000, &[(0, 600, "Three")]),
+        ("one starts exactly at the end", 10_000, 34_000, &[(0, 400, "One"), (600, 1000, "Two"), (1200, 2400, "Three")]),
+        ("0.4 ms are left before the end", 10_000, 22_004, &[(0, 400, "One"), (600, 1000, "Two")]),
+        ("0.6 ms are left before the end", 10_000, 22_006, &[(0, 400, "One"), (600, 1000, "Two"), (1200, 1201, "Three")]),
+        ("0.4 ms are left after the start", 13_996, 20_000, &[(200, 600, "Two")]),
+        ("0.6 ms are left after the start", 13_994, 20_000, &[(0, 1, "One"), (201, 601, "Two")]),
+    ];
+    for (what, start, end, captions) in parts {
+        let clock = |ms: i64, sep: char| format!("00:00:{:02}{sep}{:03}", ms / 1000, ms % 1000);
+        let mut srt = String::new();
+        let mut vtt = String::from("WEBVTT\n\n");
+        for (n, (from, to, text)) in captions.iter().enumerate() {
+            srt.push_str(&format!("{}\n{} --> {}\n{text}\n\n", n + 1, clock(*from, ','), clock(*to, ',')));
+            vtt.push_str(&format!("{} --> {}\n{text}\n\n", clock(*from, '.'), clock(*to, '.')));
+        }
+        for (kind, wanted) in [("srt", srt), ("vtt", vtt)] {
+            assert_eq!(caption_file(&mut s, &dir, kind, start * TENTH_OF_MS, end * TENTH_OF_MS), wanted, "{what}: {kind}");
+        }
+    }
+}
+
+/// The word timestamps in a caption's text go with the caption, and those outside what is left of it
+/// are dropped: the words stay, without a time of their own.
+#[test]
+fn word_timestamps_go_with_their_caption_into_the_caption_file() {
+    const MS: i64 = 254_016_000_000 / 1000;
+    const FRAME: i64 = 254_016_000_000 / 24;
+    let sung = |fps: i64, words: &[(&str, i64, i64)]| {
+        let mut s = Session::default();
+        s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": fps})).unwrap();
+        let words: Vec<Value> = words.iter().map(|(text, start, end)| json!({"text": text, "start": start, "end": end})).collect();
+        s.execute("caption.add", json!({"words": words})).unwrap();
+        s
+    };
+    let dir = Scratch::new("caption-words");
+    let mut s =
+        sung(25, &[("one", 1000 * MS, 1400 * MS), ("two", 1400 * MS, 1800 * MS), ("three", 1800 * MS, 2200 * MS), ("four", 2200 * MS, 2600 * MS)]);
+    for (start, end, wanted) in [
+        (0, 3000, "00:00:01.000 --> 00:00:02.600\n<00:00:01.000>one <00:00:01.400>two <00:00:01.800>three <00:00:02.200>four<00:00:02.600>"),
+        (500, 3000, "00:00:00.500 --> 00:00:02.100\n<00:00:00.500>one <00:00:00.900>two <00:00:01.300>three <00:00:01.700>four<00:00:02.100>"),
+        (1400, 2000, "00:00:00.000 --> 00:00:00.600\none <00:00:00.000>two <00:00:00.400>three four"),
+    ] {
+        assert_eq!(caption_file(&mut s, &dir, "vtt", start * MS, end * MS), format!("WEBVTT\n\n{wanted}\n\n"), "{start} to {end}");
+    }
+    // A timestamp holds whole milliseconds and a frame of 24 a second starts between two: a word that
+    // starts with the range, or with its caption, keeps its time.
+    let mut s = sung(24, &[("one", 25 * FRAME, 37 * FRAME), ("two", 37 * FRAME, 49 * FRAME)]);
+    for (start, end, wanted) in [
+        (0, 72, "00:00:01.042 --> 00:00:02.042\n<00:00:01.042>one <00:00:01.541>two<00:00:02.041>"),
+        (25, 72, "00:00:00.000 --> 00:00:01.000\n<00:00:00.000>one <00:00:00.499>two<00:00:00.999>"),
+    ] {
+        assert_eq!(caption_file(&mut s, &dir, "vtt", start * FRAME, end * FRAME), format!("WEBVTT\n\n{wanted}\n\n"), "frame {start} to {end}");
     }
 }
 

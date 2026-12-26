@@ -409,9 +409,7 @@ fn write_sidecar(s: &Session, project: &Project, seq: ItemId, settings: &ExportS
     let Some(track) = q.caption_tracks.first() else { return Ok(None) };
     let format = kition_film_captions::Format::from_name(kind).ok_or_else(|| bad("export", format!("caption sidecar `{kind}`: srt | vtt")))?;
     let range = kition_film_export::export_range(project, seq, settings).map_err(|e| EngineError::Other(e.to_string()))?;
-    let mut doc = kition_film_captions::document_from_track(track, range.start);
-    // a caption said after the range is not in the export; one that crosses its end keeps its length
-    doc.cues.retain(|cue| cue.start < range.duration);
+    let doc = kition_film_captions::document_of_range(track, range);
     let bytes = kition_film_captions::write(
         &doc,
         format,
