@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A comment that can no longer be undone, as more than 100 steps came after it, is refused once: Undo then goes on
+  with the edits made before it. It stood in the way of every one of them.
 - Insert, Paste Insert, a drop or a move that inserts, and Automate to Sequence answer in `cut` which clips and
   captions they cut in two and which go on with the rest, and their descriptions say that an insert opens room on
   every unlocked track with its sync lock on. Only an agent's `timeline.place` and `timeline.move` said so.

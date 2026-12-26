@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-comment-undo-goes-on
+feature: film.review.comments
+intent: >-
+  A comment more than a hundred steps back that cannot be undone any more is refused once, with
+  what to do instead, and leaves the undo history when edits made before it can still be undone:
+  the next Undo takes the one before it. The comment stays in the document. It blocked every
+  step below it for as long as the project was open. With nothing below it to go on with it
+  stays the next step (regressions/issue-comment-undo-past-steps).
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: comments
+      filter: a_comment_that_cannot_be_taken_back_does_not_keep_the_edits_before_it
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

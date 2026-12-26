@@ -709,19 +709,27 @@ impl Session {
         if entry.0 != crate::comments::STEP || self.holds_top(undo) {
             return None;
         }
-        Some(if undo {
+        Some(if undo && self.undo_goes_on() {
+            "the next step to undo was a comment, and too many steps were made since to take it back: delete or edit the comment itself. Undo goes on with the step before it"
+        } else if undo {
             "the next step to undo is a comment, and too many steps were made since to take it back: delete or edit the comment itself"
         } else {
             "the next step to redo was a comment, and it can no longer be made again: write the comment itself. Redo goes on with the step after it"
         })
     }
 
+    /// Whether the steps under the one on top can still be taken back, by their own snapshots.
+    fn undo_goes_on(&self) -> bool {
+        self.history.undo.len() > self.history.outdated_undo.saturating_add(1)
+    }
+
     /// Whether the history's step on top can be taken back (`undo`) or taken again. One the KDM
     /// state does not hold goes by its own snapshot, and going back to a snapshot from before the
     /// other scope's, a host's or a collaborator's change would take that change too: then this step
     /// and the ones beyond it leave the history. A comment has no snapshot to go by
-    /// ([`Session::lost_comment`]): its undo stays where it is, and its redo leaves the history, so
-    /// that the edits after it can still be made again.
+    /// ([`Session::lost_comment`]): it leaves the history, so that the edits before it can still be
+    /// taken back, or those after it made again. The undo of one with nothing under it to go on with
+    /// stays where it is.
     pub(crate) fn can_step(&mut self, undo: bool) -> bool {
         if self.holds_top(undo) {
             return true;
@@ -729,8 +737,10 @@ impl Session {
         if self.lost_comment(undo).is_some() {
             if !undo {
                 self.history.redo.pop();
-                self.history.count_outdated();
+            } else if self.undo_goes_on() {
+                self.history.undo.pop();
             }
+            self.history.count_outdated();
             return false;
         }
         let (stack, outdated) =

@@ -356,6 +356,36 @@ fn a_comment_that_cannot_be_taken_back_is_not_said_to_be_undone() {
     assert_eq!(threads(&mut doc).len(), 2);
 }
 
+/// A comment that cannot be taken back is refused once and is no step any more: the edits made before it
+/// are undone next. It stood in their way for as long as the project was open.
+#[test]
+fn a_comment_that_cannot_be_taken_back_does_not_keep_the_edits_before_it() {
+    let (mut doc, _, clip) = reviewed();
+    let name = |doc: &mut FilmDocument| doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["name"].clone();
+    let rename = |doc: &mut FilmDocument, name: String| run(doc, "clip.rename", json!({ "clip": clip, "name": name }));
+    let own = name(&mut doc);
+    rename(&mut doc, "First".into());
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [format!("clip:{clip}")] }, "body": "Later", "author": "user:ann" }));
+    for edit in 0..100 {
+        rename(&mut doc, format!("Take {edit}"));
+    }
+    for _ in 0..100 {
+        assert!(run(&mut doc, "edit.undo", json!({}))["undone"].is_string());
+    }
+    assert_eq!(name(&mut doc), "First");
+    let refused = doc.execute("edit.undo", json!({})).unwrap_err();
+    assert!(refused.contains("was a comment") && refused.contains("Undo goes on"), "{refused}");
+    assert!(run(&mut doc, "edit.undo", json!({}))["undone"].is_string());
+    assert_eq!(name(&mut doc), own, "the edit before the comment is taken back");
+    assert_eq!(run(&mut doc, "history.list", json!({}))["undo"], json!([]));
+    assert_eq!(threads(&mut doc).len(), 2, "and the comment stays");
+    for _ in 0..101 {
+        assert!(run(&mut doc, "edit.redo", json!({}))["redone"].is_string());
+    }
+    assert_eq!(name(&mut doc), "Take 99");
+    assert_eq!(threads(&mut doc).len(), 2);
+}
+
 /// The redo of a comment the KDM state no longer holds says so, and the edits made after the comment are
 /// still made again. It answered that the comment was made again, and there was none.
 #[test]
