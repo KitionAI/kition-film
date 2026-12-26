@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Cross Dissolve and Morph Cut previews now fade out the first clip where the next clip is transparent
+  or covers only part of the frame. Lower tracks show through the transition inside a nest too.
 - Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new
   document without them. An undo that could only go back past somebody else's later change is refused, and so
   is the undo of a comment once more than 100 steps came after it: the message says to delete the comment itself.
