@@ -529,3 +529,58 @@ fn masks_are_placed_in_frame_pixels() {
         "{v2}"
     );
 }
+
+fn check_curved_mask_edge(after: usize, existing_key: bool) {
+    use kition_film_geom::Vec2;
+    use kition_film_project::mask::cubic;
+
+    let (mut s, clip) = demo();
+    let seq = s.active_sequence().unwrap();
+    let start = seq.find_item(clip).unwrap().1.start;
+    let edit = start + seq.settings.frame_rate.tick_of(10);
+    s.set_playhead(start);
+    s.execute("mask.add", json!({"shape": "ellipse", "center": [400, 400], "size": [200, 200]})).unwrap();
+    s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+    let path_at = |s: &mut Session, time: Tick| {
+        let list = s.execute("mask.list", json!({"clip": clip.0, "time": time.0})).unwrap();
+        crate::masks::path_from_json(&list["masks"][0]["path"]).unwrap()
+    };
+    let original = path_at(&mut s, start);
+    s.set_playhead(edit);
+    if existing_key {
+        s.execute("mask.translate", json!({"delta": [15, 0]})).unwrap();
+    }
+    let x = if after == 0 { 460.0 } else { 340.0 };
+    s.execute("mask.addVertex", json!({"after": after, "at": [x, 290]})).unwrap();
+    let edited = path_at(&mut s, edit);
+    assert_eq!(edited.len(), 5);
+    let corner = edited.vertices[after + 1];
+    assert!(corner.is_corner() && (corner.p - Vec2::new(x, 290.0)).length() < 1e-6);
+
+    // The two halves trace the same cubic at the untouched key. Check both handles and the midpoint.
+    let split = path_at(&mut s, start).segments();
+    assert_eq!(split.len(), 5);
+    let [a, b, c, d] = original.segments()[after];
+    for (half, [p, q, r, s]) in split[after..=after + 1].iter().copied().enumerate() {
+        for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            let want = cubic(a, b, c, d, (half as f64 + t) * 0.5);
+            let got = cubic(p, q, r, s, t);
+            assert!((got - want).length() < 1e-6, "earlier curve changed after vertex {after}: {got:?} != {want:?}");
+        }
+    }
+    s.undo().unwrap();
+    assert_eq!(path_at(&mut s, start), original);
+    s.redo().unwrap();
+    assert_eq!(path_at(&mut s, start).segments(), split);
+    assert_eq!(path_at(&mut s, edit), edited);
+}
+
+#[test]
+fn curved_mask_edge_when_creating_the_second_key() {
+    check_curved_mask_edge(0, false);
+}
+
+#[test]
+fn curved_mask_edge_closing_the_path_at_an_existing_key() {
+    check_curved_mask_edge(3, true);
+}
