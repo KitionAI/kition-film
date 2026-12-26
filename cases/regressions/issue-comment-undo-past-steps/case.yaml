@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-comment-undo-past-steps
+feature: film.review.comments
+intent: >-
+  Undoing a comment more than a hundred steps later is refused with that reason: the step stays in
+  the history, and the comment in the document and its file. The project holds nothing of a
+  comment to go back to, so the undo answered that the comment was undone while it was still
+  listed and saved. The redo of such a comment says so too, and the edits after it are still
+  redone.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: comments
+      filter: a_comment_that_cannot_be_taken_back_is_not_said_to_be_undone
+  - cargo-test:
+      package: kition-film-kit
+      test: comments
+      filter: a_comment_that_cannot_be_made_again_is_told_and_the_edits_after_it_are_redone
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

@@ -37,6 +37,8 @@ use crate::{EngineError, Result, Session};
 
 /// The comment commands, in the order `kit.json` lists the writing ones.
 pub const COMMANDS: [&str; 7] = ["comment.list", "comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"];
+/// The label of a comment command's step in the history.
+pub(crate) const STEP: &str = "Comment";
 /// The longest comment, in characters.
 pub const MAX_BODY: usize = 10_000;
 /// The longest anchor label and display name, in characters.
@@ -108,8 +110,7 @@ impl Session {
             Ok((value, steps)) => {
                 if steps > 0 {
                     self.history.merge_key = None;
-                    self.history.push(("Comment".to_owned(), self.project.clone(), steps));
-                    self.history.redo.clear();
+                    self.history.push((STEP.to_owned(), self.project.clone(), steps));
                 }
                 self.bump();
                 Ok(value)
@@ -144,7 +145,7 @@ impl Session {
             None | Some(Value::Null) => None,
             Some(value) => Some(ItemId(value.as_u64().ok_or_else(|| invalid(command, "`sequence` must be a sequence's item id"))?)),
         };
-        let Some(kdm) = self.kdm() else { return Ok(json!({ "threads": [] })) };
+        let Some(kdm) = self.held_kdm() else { return Ok(json!({ "threads": [] })) };
         let threads = comment::threads(kdm.kdm_state()).map_err(kdm_error)?;
         let ids = kdm.model().ids();
         let mut listed = Vec::new();
