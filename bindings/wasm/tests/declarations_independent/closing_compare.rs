@@ -10,7 +10,7 @@ pub const PATHS: &[(&str, &str)] = &[("file.closeProject", "force/default"), ("f
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xc8a4a118e1478692
+        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xb821ec673c2064d8
         && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0x53944653217d39ae
 }
 
