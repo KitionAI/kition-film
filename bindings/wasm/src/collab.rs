@@ -74,7 +74,7 @@ impl FilmDocument {
     /// `None` (`undefined` in JS, through [`crate::web`]) before the project has made a KDM state
     /// yet ([`FilmDocument::has_kdm_state`]).
     pub fn doc_id(&self) -> Option<String> {
-        self.session.kdm().map(|kdm| kdm.kdm_state().doc_id().to_string())
+        self.session.held_kdm().map(|kdm| kdm.kdm_state().doc_id().to_string())
     }
 
     /// The project's KDM state version (empty before it has made one).

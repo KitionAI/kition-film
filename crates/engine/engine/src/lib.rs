@@ -206,7 +206,8 @@ impl Services for FsServices {
 
 /// Undo history of whole-project snapshots. Each entry's third field is how many of the KDM
 /// KDM state's own undo steps this engine-level step is worth ([`kdm_bridge`]): 0 for a step taken
-/// while there was no KDM state to record it on (undone from the snapshot alone, as before KDM).
+/// that changed nothing the KDM state keeps, [`kdm_bridge::BY_SNAPSHOT`] for one it does not hold (no
+/// longer, or never did), undone from its own snapshot.
 #[derive(Clone, Default)]
 pub struct History {
     pub undo: Vec<(String, Arc<Project>, u32)>,
@@ -223,6 +224,11 @@ pub struct History {
     /// stack's length alone does not change.
     pub pushed: u64,
     pub dropped: u64,
+    /// How many of the oldest undo steps, and of the redo steps furthest on, were made before the
+    /// last change this history did not make (the other scope's, a collaborator's): their snapshots
+    /// lack it ([`kdm_bridge`]).
+    pub(crate) outdated_undo: usize,
+    pub(crate) outdated_redo: usize,
 }
 
 /// Where [`History`] stood before a command ran ([`History::mark`]), for the KDM bridge to find
@@ -238,12 +244,20 @@ impl History {
     /// Pushes an undo step (dropping the oldest ones past the limit). Every push of a new step
     /// goes through here, so [`History::pushed`]/[`History::dropped`] stay true.
     pub fn push(&mut self, entry: (String, Arc<Project>, u32)) {
+        self.outdated_undo = self.outdated_undo.min(self.undo.len());
         self.undo.push(entry);
         self.pushed = self.pushed.saturating_add(1);
         while self.undo.len() > self.limit && !self.undo.is_empty() {
             self.undo.remove(0);
+            self.outdated_undo = self.outdated_undo.saturating_sub(1);
             self.dropped = self.dropped.saturating_add(1);
         }
+    }
+
+    /// The project changed by something else than this history: no step's snapshot holds it.
+    pub(crate) fn outdate(&mut self) {
+        self.outdated_undo = self.undo.len();
+        self.outdated_redo = self.redo.len();
     }
 
     pub(crate) fn mark(&self) -> HistoryMark {
@@ -475,8 +489,11 @@ pub struct Session {
     pub(crate) synced: Arc<Project>,
     /// How many times the project left its KDM state because the KDM state refused a write or an
     /// undo. The project keeps working, undoing from its own history snapshots; the next edit
-    /// makes a fresh KDM state (a new KDM document). Hosts watch this.
+    /// makes a fresh KDM state of the same document. Hosts watch this.
     kdm_resets: u64,
+    /// The KDM state the project left, for the next one to go on from
+    /// ([`kdm_model::FilmSession::continued`]).
+    pub(crate) left_kdm: Option<kdm_model::FilmSession>,
     /// Who the next command (or the current one, mid-[`Session::execute`]) acts for; `None` is
     /// [`kdm_bridge::local_person`].
     origin: Option<kdm_model::kition_kit::kdm::Origin>,
@@ -614,6 +631,7 @@ impl Session {
             browser: Default::default(),
             exec_depth: 0,
             kdm: None,
+            left_kdm: None,
             file_base: None,
             peer_blobs: Default::default(),
             kdm_resets: 0,
@@ -677,6 +695,7 @@ impl Session {
             browser: Default::default(),
             exec_depth: 0,
             kdm: None,
+            left_kdm: None,
             file_base: None,
             // The LUT text a KDM state opened on it (a premise fork's) reads.
             peer_blobs: {
@@ -786,13 +805,14 @@ impl Session {
     /// channel send; serialization happens on the worker). Called after every command.
     pub fn sync_persistence(&mut self) {
         let dirty = self.is_dirty();
+        let doc = self.held_kdm().map(|kdm| kdm.kdm_state().doc_id());
         let Some(p) = self.persistence.as_mut() else { return };
         let cur = autosave::Sent { revision: self.revision, saved_revision: self.saved_revision, path: self.path.clone() };
         if p.last_sent.as_ref() == Some(&cur) {
             return;
         }
         if dirty {
-            p.send_dirty(self.project.clone(), self.revision, self.path.clone(), self.kdm.as_ref().map(|kdm| kdm.kdm_state().doc_id().to_string()));
+            p.send_dirty(self.project.clone(), self.revision, self.path.clone(), doc.map(|doc| doc.to_string()));
         } else {
             p.send_clean();
         }
@@ -1151,7 +1171,11 @@ impl Session {
         if !self.scratch {
             self.flush_kdm();
         }
+        if !self.can_step(true) {
+            return None;
+        }
         let (label, prev, steps) = self.history.undo.pop()?;
+        self.history.outdated_undo = self.history.outdated_undo.min(self.history.undo.len());
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, prev);
@@ -1170,7 +1194,11 @@ impl Session {
         if !self.scratch {
             self.flush_kdm();
         }
+        if !self.can_step(false) {
+            return None;
+        }
         let (label, next, steps) = self.history.redo.pop()?;
+        self.history.outdated_redo = self.history.outdated_redo.min(self.history.redo.len());
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, next);

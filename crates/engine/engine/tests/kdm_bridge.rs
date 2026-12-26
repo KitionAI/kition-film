@@ -845,3 +845,31 @@ fn steps_from_before_a_reset_never_step_the_fresh_kdm_state() {
     let held = kdm_state_project(&mut s);
     assert!(same_content(&s.project, &held), "the project is what its KDM state holds");
 }
+
+/// An agent's steps past the ones the KDM state keeps, under an edit the person made since: the
+/// step's own snapshot lacks the person's edit, so there is nothing more to undo, rather than their
+/// edit undone with it.
+#[test]
+fn an_agents_undo_past_the_kdm_states_steps_never_takes_the_persons_edit() {
+    let mut s = new_session();
+    let agent = Origin::agent("test");
+    for edit in 0..=100 {
+        s.execute_as("timeline.setTrack", json!({"track": "V1", "name": format!("Agent {edit}")}), &agent).unwrap();
+    }
+    s.execute("timeline.setTrack", json!({"track": "V2", "name": "Person"})).unwrap();
+    for _ in 0..100 {
+        assert!(s.undo_in(Some(UndoScope::Agent)).is_some());
+    }
+    assert_eq!(s.undo_in(Some(UndoScope::Agent)), None, "its last step is out of reach");
+    assert_eq!(track_name(&s.project, 0).as_deref(), Some("Agent 0"));
+    assert_eq!(track_name(&s.project, 1).as_deref(), Some("Person"));
+    assert_eq!(s.kdm_resets(), 0);
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some(), "the person's own step still undoes");
+    assert_ne!(track_name(&s.project, 1).as_deref(), Some("Person"));
+    for _ in 0..100 {
+        assert!(s.redo_in(Some(UndoScope::Agent)).is_some());
+    }
+    assert_eq!(track_name(&s.project, 0).as_deref(), Some("Agent 100"));
+    assert_same_as_kdm_state(&mut s);
+}

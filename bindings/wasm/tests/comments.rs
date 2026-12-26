@@ -259,3 +259,91 @@ fn a_step_the_editor_runs_writes_the_persons_name_and_an_agent_its_own() {
     assert!(names.contains(&("From the page".to_owned(), json!("Robin"))), "{names:?}");
     assert!(names.contains(&("From the agent".to_owned(), json!("claude-code-x3k9"))), "{names:?}");
 }
+
+/// What a saved project holds beside its content: its document id, its comments' texts, and its
+/// entries this build does not know.
+fn kept(bytes: &[u8]) -> (String, Vec<String>, Vec<(String, Vec<u8>)>) {
+    let mut reopened = FilmDocument::open("Review.kfilm", bytes).unwrap();
+    let texts = threads(&mut reopened)
+        .iter()
+        .inspect(|thread| assert!(thread["orphaned"].is_null(), "the thread is on its clip: {thread}"))
+        .flat_map(|thread| thread["comments"].as_array().unwrap().clone())
+        .map(|comment| comment["body"].as_str().unwrap().to_owned())
+        .collect();
+    let parts = kition_film_format::container::read(bytes).unwrap();
+    (parts.meta.doc_id, texts, parts.extra)
+}
+
+/// A project with a comment thread on its second clip and an entry this build does not know, as it
+/// opens from its file: the project, its bytes, the first clip and the sequence.
+fn reviewed() -> (FilmDocument, Vec<u8>, u64) {
+    let (mut doc, clips, _) = project();
+    let anchor = json!({ "ids": [format!("clip:{}", clips[1])] });
+    run(&mut doc, "comment.add", json!({ "anchor": anchor, "body": "Too long?", "author": "user:ann" }));
+    let mut parts = kition_film_format::container::read(&doc.save(None).unwrap()).unwrap();
+    parts.extra.push(("later/notes.json".into(), b"{\"kept\":true}".to_vec()));
+    let bytes = kition_film_format::container::write(&parts).unwrap();
+    (FilmDocument::open("Review.kfilm", &bytes).unwrap(), bytes, clips[0])
+}
+
+/// The KDM state keeps fewer undo steps than the history. Undoing past them goes on from the
+/// history's own snapshots and leaves the document what it is: its id, its comment threads and the
+/// entries its file had, in the person's scope and in an agent's; and the steps redo.
+#[test]
+fn undoing_past_the_kdm_states_steps_keeps_the_document() {
+    const EDITS: usize = 101;
+    for origin in [None, Some(Origin::agent("agent:test"))] {
+        let (mut doc, bytes, clip) = reviewed();
+        let before = kept(&bytes);
+        assert_eq!((before.1.len(), before.2.len()), (1, 1));
+        let name = |doc: &FilmDocument| doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["name"].clone();
+        let original = name(&doc);
+        let step = |doc: &mut FilmDocument, command: &str, params: Value| match &origin {
+            Some(origin) => doc.execute_as(command, params, origin).unwrap(),
+            None => run(doc, command, params),
+        };
+        for edit in 0..EDITS {
+            match &origin {
+                Some(_) => step(&mut doc, "clip.set", json!({ "ids": [format!("clip:{clip}")], "name": format!("Take {edit}") })),
+                None => step(&mut doc, "clip.rename", json!({ "clip": clip, "name": format!("Take {edit}") })),
+            };
+        }
+        for edit in (0..EDITS).rev() {
+            assert_eq!(name(&doc), format!("Take {edit}"));
+            step(&mut doc, "edit.undo", json!({}));
+        }
+        assert_eq!(name(&doc), original, "every edit is taken back");
+        assert_eq!(doc.kdm_resets(), 0, "the project never left its KDM state");
+        let saved = doc.save(None).unwrap();
+        assert_eq!(kept(&saved), before);
+        let project = |bytes: &[u8]| serde_json::to_value(kdm_model::normalize(&kdm_model::file::decode(bytes).unwrap().project)).unwrap();
+        assert_eq!(project(&saved), project(&bytes), "the project of before the first edit");
+        for _ in 0..EDITS {
+            step(&mut doc, "edit.redo", json!({}));
+        }
+        assert_eq!(name(&doc), format!("Take {}", EDITS - 1), "every edit is made again");
+        assert_eq!(kept(&doc.save(None).unwrap()), before);
+    }
+}
+
+/// A project the KDM state cannot hold (bins nested past its depth) leaves it, and is the same
+/// document when it can be held again: its id, its comment threads on their clips, and the entries
+/// its file had.
+#[test]
+fn a_project_that_left_its_kdm_state_stays_the_same_document() {
+    let (mut doc, bytes, _) = reviewed();
+    let before = kept(&bytes);
+    let mut parent = Value::Null;
+    for level in 0..70 {
+        parent = run(&mut doc, "bin.add", json!({ "name": format!("Level {level}"), "parent": parent }))["bin"].clone();
+    }
+    assert_eq!(doc.kdm_resets(), 1);
+    assert_eq!(threads(&mut doc).len(), 1, "the thread is listed meanwhile");
+    for _ in 0..70 {
+        run(&mut doc, "edit.undo", json!({}));
+    }
+    assert_eq!(kept(&doc.save(None).unwrap()), before, "saved before another edit");
+    run(&mut doc, "bin.add", json!({ "name": "Selects" }));
+    assert_eq!(kept(&doc.save(None).unwrap()), before, "and after one");
+    assert_eq!(doc.kdm_resets(), 1);
+}

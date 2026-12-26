@@ -144,7 +144,7 @@ impl Session {
             None | Some(Value::Null) => None,
             Some(value) => Some(ItemId(value.as_u64().ok_or_else(|| invalid(command, "`sequence` must be a sequence's item id"))?)),
         };
-        let Some(kdm) = self.kdm() else { return Ok(json!({ "threads": [] })) };
+        let Some(kdm) = self.held_kdm() else { return Ok(json!({ "threads": [] })) };
         let threads = comment::threads(kdm.kdm_state()).map_err(kdm_error)?;
         let ids = kdm.model().ids();
         let mut listed = Vec::new();

@@ -176,7 +176,7 @@ features:
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/engine/engine/src/comments.rs, bindings/wasm/src/comments.rs, crates/kdm/kdm-model/model/schema.json, web/src/comments.ts, web/src/CommentMark.tsx, web/src/timeline/Ruler.tsx, web/src/timeline/ClipView.tsx, web/src/timeline/ClipMenu.tsx, web/src/timeline/TimelineMenus.tsx, web/src/monitors/ProgramComments.tsx, web/src/engine.ts, web/src/App.tsx, kit.json]
-    cases: [film.review.comments/threads, regressions/issue-comment-navigation, film.review.comments/editor, film.review.comments/several-clips, film.review.comments/by-hand, regressions/issue-comment-list-ids]
+    cases: [film.review.comments/threads, regressions/issue-comment-navigation, film.review.comments/editor, film.review.comments/several-clips, film.review.comments/by-hand, regressions/issue-comment-list-ids, regressions/issue-reread-keeps-comments]
     since: "2026-12-04"
   - id: film.view.state
     title: "The person's view (the open sequence tabs, the active one, the nest toggle, each sequence's zoom and scroll) is their view state, kept by the host (Kit UI protocol 7n, capability view-state), never in the .kfilm: two sessions that open the same file and save without an edit write the same bytes"
@@ -337,6 +337,7 @@ features:
     paths: [bindings/wasm/src/dialogs.rs, crates/engine/engine/src/clip_ops.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-long-undo-keeps-document]
     since: "2026-11-17"
   - id: film.edit.labels
     title: "Label colours"

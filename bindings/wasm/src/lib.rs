@@ -704,8 +704,7 @@ impl KitDocument for FilmDocument {
     }
 
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
-        self.session.reconcile_file(&fresh.session.project).map_err(|error| error.to_string())?;
-        Ok(true)
+        self.session.reconcile_file(&fresh.session).map_err(|error| error.to_string())
     }
 
     fn batch_settler(&self) -> Option<kition_kit::BatchSettler> {

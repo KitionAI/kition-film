@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new
+  document without them. An undo that could only go back past somebody else's later change is refused.
+- When an open project's file changes on disk and is read again, its comments come with it. The project kept
+  the ones it had, and its next save took the new ones out of the file.
+
 ## 0.2.2026122601
 
 - The editor reads the fonts a project's titles and captions are set in and no others: a title in English loads
