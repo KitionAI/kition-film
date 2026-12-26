@@ -7,10 +7,10 @@
 pub fn description(id: &str) -> &'static str {
     match id {
         "audio.detectBeats" => {
-            "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project item `id` (times from its start). Answers {bpm, confidence 0–1, timebase, beats (times in ticks), frames (with a sequence open)}; speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
+            "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project item `id` (times from its start). Answers {bpm, confidence 0–1, timebase, beats (times in ticks), frames (with a sequence open)}; a file that says the music it was written with answers its own beats exactly, `bpm` at the start, and `sections` [{name, start, duration}]. Speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
         }
         "audio.bed" => {
-            "Lays music under the film as one undo step: an audio `clip`, or a project `item` placed from `time`/`frame` (0) to the end of the picture on the first free audio track. Sets clip gain `gain` (dB, −9.4, about 0.34 linear) and Constant Gain fades of `fadeIn` (1 second) and `fadeOut` (1.7 seconds); `duck` {against: dialogue (or sfx, ambience, a list), reduce, sensitivity, fade} makes it Music, sets its ducking and generates the ducking keyframes. Answers {clips, audioTrack, gain, frames [start, end], ducking regions}."
+            "Lays music under the film as one undo step: an audio `clip`, or a project `item` placed from `time`/`frame` (0) to the end of the picture on the first free audio track. Sets clip gain `gain` (dB, −9.4, about 0.34 linear) and Constant Gain fades of `fadeIn` (1 second) and `fadeOut` (1.7 seconds); `duck` {against: dialogue (or sfx, ambience, a list), reduce, sensitivity, fade} makes it Music, sets its ducking and generates the ducking keyframes: under the clips of that audio type or, for dialogue where no clip over the music is marked as it, under the clips without an audio type. With nothing to duck under it is refused. Answers {clips, audioTrack, gain, frames [start, end], ducking [{clip, triggers, regions}]}."
         }
         "audio.toggleScrubbing" => "Turns audio during scrubbing on or off (the audio.scrubAudio preference). Answers {scrubAudio}.",
         "audio.voiceover.settings" => {
@@ -383,12 +383,9 @@ pub fn description(id: &str) -> &'static str {
         "file.exportFrame" => {
             "Writes one frame to an image file at `path` (`format` png|jpeg|tiff|bmp, `depth` 8 or 16) from the program (or Source monitor with target \"source\") at `time`; `import` adds it to the project."
         }
-        "file.exportGraphicsTemplate" => {
-            "Writes graphic `clip` as a Motion Graphics Template named `name` in `category`, exposing the listed `controls` (layer parameters) as editable fields."
-        }
         "file.exportSelectionProject" => "Writes the selected or listed project `items` (and what they use) as a new Kition Film project at `path`.",
         "file.import" => {
-            "Imports media files at `paths` into the project (into `bin` when given); `imageSequence` treats numbered stills as one clip. Answers the new item ids."
+            "Imports media files at `paths` into the project (into `bin` when given); `imageSequence` treats numbered stills as one clip. A video nothing here can decode (VP8) is refused. Answers the new item ids."
         }
         "file.importAaf" => "Imports an AAF (or OMF) file at `path` as new sequences with their media.",
         "file.importDemoFootage" => {
@@ -418,7 +415,6 @@ pub fn description(id: &str) -> &'static str {
             "Creates an offline placeholder item with name, file and tape names, video/audio format, timecode and duration, to relink later."
         }
         "file.newProject" => "Replaces the current project with a new empty one named `name`; unsaved changes are not kept.",
-        "file.newProjectFromTemplate" => "Creates a new project from `template` (a saved template name or path) named `name`.",
         "bin.addSearch" => "Creates a search bin `name` that live-matches items by `column`/`operator`/`text` (or `rows` with `matchAll`).",
         "sequence.new" => {
             "Creates a sequence `name` (default 1920×1080, 23.976 fps, 48 kHz, 3 video and 3 audio tracks, or from `item`'s format) and opens it. Answers the new sequence id."
@@ -445,9 +441,7 @@ pub fn description(id: &str) -> &'static str {
         "file.save" => "Saves the project to its file (or `path`). Needs a path once; use file.saveAs for a new file.",
         "file.saveAll" => "Saves the project, as file.save.",
         "file.saveAs" => "Saves the project to `path` and makes that the project's file from now on.",
-        "file.saveAsTemplate" => "Saves the project as a reusable template `name` (or at `path`).",
         "file.saveCopy" => "Writes a copy of the project to `path`; the project keeps its own file.",
-        "file.templates" => "Lists the saved project templates.",
         "font.list" => "Lists the available font families and styles (bundled plus system fonts when `system`).",
         "graphics.align" => {
             "Aligns graphic `layers` (default selected) of a graphic clip by `horizontal` (left|center|right) and/or `vertical` (top|center|bottom), relative to the `frame`, their union (`group`) or the selection."
@@ -557,21 +551,19 @@ pub fn description(id: &str) -> &'static str {
         "graphics.setTextType" => {
             "Converts a text layer (`textKind`) to `point` text (scales with handles) or `paragraph` text (wraps in a resizable box)."
         }
-        "graphics.template.apply" => {
-            "Places a graphics template (`template` id, name or path) as a new graphic clip at the playhead or `time` on `track`, setting `values` of its controls."
+        "graphics.preset.apply" => {
+            "Places a graphics preset (`preset` id, name or path) as a new graphic clip at the playhead or `time` on `track`, setting `values` of its controls."
         }
-        "graphics.template.controls" => "Lists the editable controls of the template on graphic `clip`, with ids, kinds and current values.",
-        "graphics.template.export" => {
-            "Writes graphic `clip` as a reusable template named `name` exposing the listed `controls` (layer parameters) as editable fields."
+        "graphics.preset.controls" => "Lists the editable controls of the graphics preset on graphic `clip`, with ids, kinds and current values.",
+        "graphics.preset.export" => {
+            "Writes graphic `clip` as a reusable graphics preset named `name` exposing the listed `controls` (layer parameters) as editable fields."
         }
-        "graphics.template.install" => {
-            "Installs a graphics template file (.fcgt) at `path` into the user template library; .mogrt packages are refused."
-        }
-        "graphics.template.list" => "Lists built-in and user graphics templates, filtered by `query`, `category` or `source`.",
-        "graphics.template.remove" => "Removes a user graphics template by id or name from the library.",
-        "graphics.template.set" => "Sets a template control (`control` id or name to `value`, or several `values`) on graphic `clip`.",
-        "graphics.template.thumbnail" => {
-            "Renders a thumbnail PNG of graphics `template`, `width` px wide (default 320). Answers base64 PNG and size."
+        "graphics.preset.install" => "Installs a graphics preset file (.fcgt) at `path` into the user preset library; .mogrt packages are refused.",
+        "graphics.preset.list" => "Lists built-in and user graphics presets, filtered by `query`, `category` or `source`.",
+        "graphics.preset.delete" => "Deletes a user graphics preset by id or name from the library.",
+        "graphics.preset.set" => "Sets a graphics preset control (`control` id or name to `value`, or several `values`) on graphic `clip`.",
+        "graphics.preset.thumbnail" => {
+            "Renders a thumbnail PNG of graphics preset `preset`, `width` px wide (default 320). Answers base64 PNG and size."
         }
         "graphics.upgradeCaption" => {
             "Converts `captions` (default selected, else the one under the playhead) into graphic clips with the same text and timing."
@@ -1084,7 +1076,7 @@ pub fn description(id: &str) -> &'static str {
             "Reads the editor state: active sequence, playhead, selections (clips, captions, project items, edit points), targeting, In/Out and toggles like snapping and linked selection."
         }
         "timeline.move" => {
-            "Moves clips to new tracks and times in one step: `moves` lists {clip, track, time ticks}. `insert: true` pushes clips at the destination right; otherwise it overwrites. Linked partners follow unless `linked: false`. `copy: true` copies the clips there instead and leaves them where they are (the answer's `copied` names the copies). `snap` (\"markers\", \"beats\" or both) lands the earliest clip on the nearest sequence marker or music beat within `tolerance` (three frames by default) and moves the rest by as much; the answer's `snapped` says {from, to}."
+            "Moves clips to other tracks and times in one step: `moves` lists {clip, track, time ticks}; the track `\"new\"` adds one above the video tracks (below the audio tracks) for it, which the answer's `tracks` names. `insert: true` pushes clips at the destination right; otherwise it overwrites. Linked partners follow unless `linked: false`. `copy: true` copies the clips there instead and leaves them where they are (the answer's `copied` names the copies). `snap` (\"markers\", \"beats\" or both) lands the earliest clip on the nearest sequence marker or music beat within `tolerance` (three frames by default) and moves the rest by as much; the answer's `snapped` says {from, to}."
         }
         "timeline.moveAudioTargetsDown" => "Moves every audio track target down by one track.",
         "timeline.moveAudioTargetsUp" => "Moves every audio track target up by one track.",

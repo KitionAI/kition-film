@@ -4,7 +4,7 @@
 #![allow(dead_code)]
 
 use kition_film_project::{ItemId, Label, MediaClip, Project, SequenceSettings, TrackKind};
-use kition_kit::kdm::{ActorId, DocId, Origin, Replica};
+use kition_kit::kdm::{ActorId, DocId, KdmState, Origin};
 use kition_kit::session::{KitModel, KitSession, MemoryBlobs};
 use kition_media_source::{DemoScene, Generator, MediaSource, generators::GeneratorSource};
 use kition_media_time::{FrameRate, TimeRange};
@@ -74,15 +74,15 @@ pub fn person(name: &str) -> Origin {
     Origin::person(format!("user:{name}"))
 }
 
-/// A fresh replica + session holding `project`.
+/// A fresh KDM state + session holding `project`.
 pub fn first(project: &Project) -> Session {
     let mut ids = kdm_model::Ids::default();
     let mut nodes = kdm_model::Nodes::default();
-    let (replica, ()) = Replica::create_with(kdm_model::FilmModel::schema(), DocId::new(), actor(1), &Origin::system("create"), |tx| {
+    let (kdm_state, ()) = KdmState::create_with(kdm_model::FilmModel::schema(), DocId::new(), actor(1), &Origin::system("create"), |tx| {
         kdm_model::write_document(tx, project, &mut ids, &mut nodes).map(|_| ())
     })
     .unwrap_or_else(|error| panic!("create: {error}"));
-    KitSession::from_replica(replica, Box::new(MemoryBlobs::default())).unwrap_or_else(|error| panic!("attach: {error}"))
+    KitSession::from_kdm_state(kdm_state, Box::new(MemoryBlobs::default())).unwrap_or_else(|error| panic!("attach: {error}"))
 }
 
 /// A peer session starting from a snapshot of `of`, under a different actor.
@@ -91,8 +91,8 @@ pub fn peer(of: &Session, value: u64) -> Session {
     KitSession::open_snapshot(&snapshot, Box::new(MemoryBlobs::default()), actor(value)).unwrap_or_else(|error| panic!("open_snapshot: {error}"))
 }
 
-/// Exchanges changes both ways until both replicas are at one version (or panics after a generous
-/// number of rounds): the replica that wrote since the last exchange hands its changes over.
+/// Exchanges changes both ways until both KDM states are at one version (or panics after a generous
+/// number of rounds): the KDM state that wrote since the last exchange hands its changes over.
 pub fn sync(a: &mut Session, b: &mut Session) {
     for _ in 0..8 {
         a.import_changes(&b.export_changes(&a.version()).unwrap_or_else(|error| panic!("export: {error}")))
@@ -103,7 +103,7 @@ pub fn sync(a: &mut Session, b: &mut Session) {
             return;
         }
     }
-    panic!("the replicas did not reach one version");
+    panic!("the KDM states did not reach one version");
 }
 
 /// Asserts `a` and `b` hold the same content once ids are normalized (`kdm_model::normalize`),
@@ -131,7 +131,7 @@ pub fn record(session: &mut Session, origin: &Origin, after: &Project) {
     *session.model_mut() = kdm_model::FilmModel::from_parts(after.clone(), ids, nodes);
 }
 
-/// A draft of `doc`: a replica forked from it now, under actor `value` (so it mints ids in its own
+/// A draft of `doc`: a KDM state forked from it now, under actor `value` (so it mints ids in its own
 /// range, as a draft's engine does), and the version it forked at.
 pub fn draft(doc: &Session, value: u64) -> (Session, kition_kit::kdm::Version) {
     (peer(doc, value), doc.version())
@@ -160,18 +160,18 @@ pub fn merge_scope(
     base: &kition_kit::kdm::Version,
 ) -> Result<(Option<kition_kit::kdm::UndoScope>, kition_kit::session::Damage), kition_kit::session::KitError> {
     let changes = draft.export_changes(base).unwrap_or_else(|error| panic!("export: {error}"));
-    let changes = kdm_model::draft_changes(doc.replica(), &changes)?;
+    let changes = kdm_model::draft_changes(doc.kdm_state(), &changes)?;
     doc.merge_changes(&changes, &person("doc"))
 }
 
-/// [`try_merge`], which must apply; the document's view is then exactly what its replica holds.
+/// [`try_merge`], which must apply; the document's view is then exactly what its KDM state holds.
 pub fn merge(doc: &mut Session, draft: &Session, base: &kition_kit::kdm::Version) {
     try_merge(doc, draft, base).unwrap_or_else(|error| panic!("merge: {error}"));
-    assert_view_is_replica(doc);
+    assert_view_is_kdm_state(doc);
 }
 
-/// Asserts the session's view is what a fresh read of its replica gives.
-pub fn assert_view_is_replica(session: &Session) {
-    let (read, _, _) = kdm_model::read_document(session.replica(), &MemoryBlobs::default()).unwrap_or_else(|error| panic!("read: {error}"));
+/// Asserts the session's view is what a fresh read of its KDM state gives.
+pub fn assert_view_is_kdm_state(session: &Session) {
+    let (read, _, _) = kdm_model::read_document(session.kdm_state(), &MemoryBlobs::default()).unwrap_or_else(|error| panic!("read: {error}"));
     assert_same_content(&session.model().project, &read);
 }

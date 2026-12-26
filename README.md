@@ -72,9 +72,9 @@ Every sample is built with Film's own commands. [See all of them](https://github
 
 | Opens | Creates | Exports |
 | --- | --- | --- |
-| `.kfilm` | `.kfilm` | `.mp4` |
+| `.kfilm` | `.kfilm` | Video: `.mp4`, `.mov`, `.mxf`, `.gif`<br />Pictures: `.png`, `.tif`, `.bmp`<br />Sound: `.wav`, `.aif`<br />The timeline for other programs: `.xml`, `.fcpxml`, `.edl`, `.otio`, `.aaf`, `.omf`, `.ale` |
 
-A project can also start from an `.mp4`, `.mov` or `.webm` clip.
+A project can also start from an `.mp4`, `.mov` or `.webm` (VP9 or AV1) clip.
 
 ## Quick start
 
@@ -149,35 +149,37 @@ A real session on a copy of the showcase montage, abridged:
 ```text
 > film_inspect {"path":"recap.kfilm","preview":false}
 Opened `recap.kfilm`: 1280 × 720
-  Summer Recap, 7 markers
-  V1  60 Ocean_Sunset.mp4 @0f | 61 Desert_Dunes.mp4 @48f | 62 Misty_Forest.mp4 @96f | …
-  V2  68 ONE SUMMER @240f
-  A1  52 Ambient_Score.wav, gain 0 dB
+  sequence:60  Summer Recap, 12 s, 7 markers
+  V2 track:58  clip:77 ONE SUMMER at 10
+  V1 track:57  clip:69 Ocean_Sunset.mp4 at 0 | clip:70 Desert_Dunes.mp4 at 2 | clip:71 Misty_Forest.mp4 at 4 | …
+  A1 track:59  clip:61 Ambient_Score.wav, effects volume, channelVolume, panner
+  revision qqs0
 
-> film_run {"path":"recap.kfilm","steps":[
-    {"command":"sequence.applyVideoTransition","params":{"clip":61,"edge":"in","effect":"crossDissolve","duration":0.5}},
-    {"command":"sequence.applyAudioTransition","params":{"clip":52,"edge":"out","duration":1}},
-    {"command":"clip.audioGain","params":{"clips":[52],"mode":"set","gain":-6}}]}
+> film_run {"path":"recap.kfilm","basis":"qqs0","steps":[
+    {"command":"transition.add","params":{"from":"clip:69","to":"clip:70","kind":"crossDissolve","duration":0.5}},
+    {"command":"transition.add","params":{"from":"clip:61","kind":"constantPower","duration":1}},
+    {"command":"effect.setParam","params":{"id":"clip:61","effect":0,"param":"level","value":-6}}]}
 Ran 3 commands on `recap.kfilm` (saved): 1280 × 720 Changes: objects 2 created, 1 changed.
 
 > film_inspect {"path":"recap.kfilm","preview":false}
-  V1  transitions: 70 crossDissolve, 12 frames
-  A1  52 Ambient_Score.wav, gain -6 dB; transitions: 71 constantPower, 24 frames
+  V1 track:57  transition:78 crossDissolve at 1.75, 0.5 s, from clip:69 to clip:70
+  A1 track:59  clip:61 Ambient_Score.wav, volume level -6; transition:79 constantPower at 11, 1 s, from clip:61
 
 > film_check {"path":"recap.kfilm"}
 Checked `recap.kfilm`: the kit found nothing wrong.
 ```
 
-The track lines are trimmed from the JSON `film_inspect` answers (durations there are in ticks,
-254,016,000,000 a second). The agent's guide is [agent/guide.md](agent/guide.md).
+The track lines are trimmed from the JSON `film_inspect` answers; its times are seconds on the
+sequence. The agent put a dissolve on the first cut, faded the score out over the last second and
+set its level to -6 dB. The agent's guide is [agent/guide.md](agent/guide.md).
 
 ## Maturity
 
-Version 0.2.4 · KHP 202612, conformance level `basic`.
+Version 0.2.2026122601 · KHP 202612, conformance level `agent-ready`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |
-| Razor cuts, trims, track settings, clip names and speed<br />Markers and In/Out points<br />Video and audio transitions<br />Titles with CJK text, fill, scale and rotation<br />Effects with keyframes and masks; clip gain, volume, track volume and pan | Trim mode, roll, slip and slide edits<br />Captions and transcripts<br />Color grading, LUTs and scopes<br />Multi-camera editing<br />Export presets and the export queue | H.265 export<br />Export Frame<br />Preferences<br />Voice-over recording<br />The color grading, graphics template and clip mixer panels |
+| Razor cuts, trims, track settings, clip names and speed<br />Markers and In/Out points<br />Video and audio transitions<br />Titles with CJK text, fill, scale and rotation<br />Effects with keyframes and masks; clip gain, volume, track volume and pan | Trim mode, roll, slip and slide edits<br />Captions and transcripts<br />Color grading, LUTs and scopes<br />Multi-camera editing<br />Export presets and the export queue | H.265 export<br />Export Frame<br />Preferences<br />Voice-over recording<br />The color grading, graphics preset and clip mixer panels |
 
 Known gaps: [docs/gaps.md](docs/gaps.md). What's next: [docs/roadmap.md](docs/roadmap.md).
 
@@ -202,7 +204,7 @@ Kition is the open pro suite for AI: 16 kits, editors that people and AI agents 
 | Kit Harness Protocol (KHP) | The open protocol between a kit and its host | [GitHub](https://github.com/kitharness/kitharness) · [kitharness.org](https://kitharness.org) |
 | Kition Tessera | The design system for kits | [GitHub](https://github.com/KitionAI/kition-tessera) · [tessera.kition.ai](https://tessera.kition.ai) |
 | Kition Universe | A 3D map of the kits and what they make | [GitHub](https://github.com/KitionAI/kition-universe) · [universe.kition.ai](https://universe.kition.ai) |
-| Kition Fonts | The open fonts the editors use | [GitHub](https://github.com/KitionAI/kition-fonts) |
+| Kition Resources | The open fonts and the recordings of instruments the editors use | [GitHub](https://github.com/KitionAI/kition-resources) |
 
 | Product line | Kits |
 | --- | --- |

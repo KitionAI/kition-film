@@ -1,6 +1,6 @@
 //! References to assets the host keeps (the kit asset standard; Kit UI protocol section 7k,
 //! `asset.put` and `asset.get`): the text of a LUT imported into the project is named
-//! `kition-asset:<sha256>` in the replica, never held in it. The bytes are the host's (the
+//! `kition-asset:<sha256>` in the KDM state, never held in it. The bytes are the host's (the
 //! workspace's `.kition/objects/` on the person's machine, the object store on Kition One); the
 //! editor reads the ones the project needs through the host and hands them to the engine, which
 //! keeps them by hash for this session (the session's blob store), and a change carries

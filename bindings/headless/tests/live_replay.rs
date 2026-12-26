@@ -1,5 +1,5 @@
 //! A host's replay of a live room, as Kition One assembles a version when everyone leaves: the
-//! headless kit opens the checkpoint an editor saved (`model.open` with its replica snapshot and
+//! headless kit opens the checkpoint an editor saved (`model.open` with its KDM state snapshot and
 //! blobs), starts live mode at the checkpoint's sequence (`model.liveStart`), receives the
 //! ordered batches written after it by two people (`model.liveReceive`), and saves a file that is
 //! the editors' own file, byte for byte.
@@ -52,9 +52,9 @@ fn read(doc: &mut FilmDocument, request: LiveRequest) -> Vec<u8> {
     request.through(|ticket| doc.export_changes(ticket), |e| e.to_owned()).unwrap()
 }
 
-/// An editor joining the room from a checkpoint (its file and replica, saved together).
+/// An editor joining the room from a checkpoint (its file and KDM state, saved together).
 fn join(file: &[u8], snapshot: &[u8], blobs: &[u8], seq: u64) -> FilmDocument {
-    let mut doc = FilmDocument::open_with_replica(NAME, file, snapshot, blobs).unwrap();
+    let mut doc = FilmDocument::open_with_kdm_state(NAME, file, snapshot, blobs).unwrap();
     write(&mut doc, LiveRequest::Start(seq));
     doc
 }
@@ -108,7 +108,7 @@ fn live_replay_of_an_editor_checkpoint_saves_the_editors_file() {
 
     // Everyone left: the host replays the journal on the checkpoint, headless.
     let mut kit =
-        Headless::<FilmDocument>::with_replica_port(KitInfo::from_manifest(MANIFEST, &["file.import"], kition_film_kit::EDITOR_STATE).unwrap());
+        Headless::<FilmDocument>::with_kdm_state_port(KitInfo::from_manifest(MANIFEST, &["file.import"], kition_film_kit::EDITOR_STATE).unwrap());
     let opened = kit.model("model.open", json!({"name":NAME,"snapshot":encode(&checkpoint.0),"blobs":encode(&checkpoint.1)})).unwrap();
     let id = opened["documentId"].as_str().unwrap().to_owned();
     kit.model("model.liveStart", json!({"documentId":id,"seq":2})).unwrap_or_else(|e| panic!("model.liveStart on an editor's checkpoint: {e:?}"));
@@ -119,5 +119,5 @@ fn live_replay_of_an_editor_checkpoint_saves_the_editors_file() {
     let replayed = kit.model("model.save", json!({"documentId":id})).unwrap();
     assert!(decode(replayed["data"].as_str().unwrap()) == saved, "the replayed file is the editors' file, byte for byte");
     let exported = kit.model("model.export", json!({"documentId":id})).unwrap();
-    assert!(decode(exported["changes"].as_str().unwrap()) == editors[0].snapshot().unwrap(), "the replayed replica is the editors' replica");
+    assert!(decode(exported["changes"].as_str().unwrap()) == editors[0].snapshot().unwrap(), "the replayed KDM state is the editors' KDM state");
 }

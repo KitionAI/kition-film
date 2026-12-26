@@ -1,5 +1,5 @@
 {
   "steps": [
-    { "command": "item.newColorMatte", "params": { "color": "#c0392b", "seconds": 2 } }
+    { "command": "item.newColorMatte", "params": { "color": { "rgb": "#c0392b" }, "duration": 2 } }
   ]
 }

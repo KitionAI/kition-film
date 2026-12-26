@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-split-edit-is-no-slip
+feature: film.agent.recover
+intent: >-
+  The fix of a gap of a frame or two says that no other cut moves only where none does: a clip whose
+  linked sound ends elsewhere, as in a J or an L cut, is not trimmed for it. The trim moved the
+  sound's cut as well.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (a sound that runs on under the next shot, a frame of black between the pictures)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_split_edit_keeps_both_its_cuts"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

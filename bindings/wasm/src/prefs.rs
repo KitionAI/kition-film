@@ -1,6 +1,6 @@
 //! The user preferences as the web editor keeps them (upstream's preferences file): the engine
 //! owns them for its page, and the editor persists them in the kit store. These read-only extras
-//! and the one load never touch the document: no journal, no history step, no replica change,
+//! and the one load never touch the document: no journal, no history step, no KDM state change,
 //! and a preview's scratch copy keeps its own preferences.
 
 use kition_film_engine::autosave::Preferences;
@@ -47,8 +47,8 @@ mod tests {
     use crate::tests::fixture;
     use kition_kit::KitDocument;
 
-    fn templates(doc: &FilmDocument) -> Value {
-        doc.prefs_value()["values"]["guides"]["templates"].clone()
+    fn guide_presets(doc: &FilmDocument) -> Value {
+        doc.prefs_value()["values"]["guides"]["presets"].clone()
     }
 
     #[test]
@@ -57,14 +57,14 @@ mod tests {
         let start = doc.prefs_version();
         doc.execute(
             "prefs.set",
-            json!({ "key": "guides.templates", "value": [{ "name": "Thirds", "guides": [{ "vertical": true, "position": 640.0 }] }] }),
+            json!({ "key": "guides.presets", "value": [{ "name": "Thirds", "guides": [{ "vertical": true, "position": 640.0 }] }] }),
         )
         .unwrap();
         let set = doc.prefs_version();
         assert!(set > start, "prefs.set moves it");
         doc.execute(
             "prefs.set",
-            json!({ "key": "guides.templates", "value": [{ "name": "Thirds", "guides": [{ "vertical": true, "position": 640.0 }] }] }),
+            json!({ "key": "guides.presets", "value": [{ "name": "Thirds", "guides": [{ "vertical": true, "position": 640.0 }] }] }),
         )
         .unwrap();
         assert_eq!(doc.prefs_version(), set, "the same values again do not");
@@ -92,16 +92,16 @@ mod tests {
         let journal = doc.session.journal.len();
         let before = doc.prefs_version();
         let mut values = doc.prefs_value()["values"].clone();
-        values["guides"]["templates"] = json!([{ "name": "Thirds", "guides": [{ "vertical": false, "position": 480.0 }] }]);
+        values["guides"]["presets"] = json!([{ "name": "Thirds", "guides": [{ "vertical": false, "position": 480.0 }] }]);
         values["labels"]["colors"]["violet"]["name"] = json!("Purple");
         let answer = doc.load_prefs(&values.to_string(), before).unwrap();
         assert_eq!(answer["loaded"], json!(true));
         let loaded = answer["version"].as_u64().unwrap();
         assert!(loaded > before);
         assert_eq!(answer["values"], doc.prefs_value()["values"], "it answers the preferences as the engine holds them");
-        assert_eq!(templates(&doc), json!([{ "name": "Thirds", "guides": [{ "vertical": false, "position": 480.0 }] }]));
+        assert_eq!(guide_presets(&doc), json!([{ "name": "Thirds", "guides": [{ "vertical": false, "position": 480.0 }] }]));
         assert_eq!(doc.execute("prefs.get", json!({ "key": "labels.colors.violet.name" })).unwrap(), json!("Purple"));
-        assert_eq!(doc.version().unwrap(), version, "the replica is unchanged");
+        assert_eq!(doc.version().unwrap(), version, "the KDM state is unchanged");
         assert_eq!(doc.execute("history.list", json!({})).unwrap(), history, "no history step");
         assert_eq!(doc.session.revision, revision, "no new revision");
         assert_eq!(doc.session.journal.len(), journal, "nothing journaled");
@@ -124,13 +124,13 @@ mod tests {
         let version = doc.version().unwrap();
         let history = doc.execute("history.list", json!({})).unwrap();
         let mut values = read["values"].clone();
-        values["guides"]["templates"] = json!([{ "name": "Thirds", "guides": [] }]);
+        values["guides"]["presets"] = json!([{ "name": "Thirds", "guides": [] }]);
         let answer = doc.load_prefs(&values.to_string(), seen).unwrap();
         assert_eq!(answer["loaded"], json!(false), "refused: the command's change would be lost");
         assert_eq!(answer["version"], json!(moved));
         assert_eq!(answer["values"], doc.prefs_value()["values"], "it answers the preferences as they are, to merge again");
         assert_eq!(answer["values"]["projectPanel"]["view"]["mode"], json!("list"), "the command's change is kept");
-        assert_eq!(answer["values"]["guides"]["templates"], json!([]), "nothing was loaded");
+        assert_eq!(answer["values"]["guides"]["presets"], json!([]), "nothing was loaded");
         assert_eq!(doc.prefs_version(), moved);
         assert_eq!(doc.version().unwrap(), version);
         assert_eq!(doc.execute("history.list", json!({})).unwrap(), history);
@@ -151,12 +151,12 @@ mod tests {
         // Metadata Display previews its columns in the scratch copy's preferences.
         doc.preview_begin("project.columns.set", json!({ "columns": ["name", "mediaDuration"] })).unwrap();
         let mut values = doc.prefs_value()["values"].clone();
-        values["guides"]["templates"] = json!([{ "name": "Thirds", "guides": [] }]);
+        values["guides"]["presets"] = json!([{ "name": "Thirds", "guides": [] }]);
         let expected = doc.prefs_version();
         doc.load_prefs(&values.to_string(), expected).unwrap();
-        assert_eq!(templates(&doc), json!([{ "name": "Thirds", "guides": [] }]), "the document's engine takes the load");
+        assert_eq!(guide_presets(&doc), json!([{ "name": "Thirds", "guides": [] }]), "the document's engine takes the load");
         let scratch = doc.with_preview(|scratch| Ok(scratch.prefs.to_value())).expect("the preview stays open");
-        assert_eq!(scratch["guides"]["templates"], json!([]), "the scratch copy keeps its own");
+        assert_eq!(scratch["guides"]["presets"], json!([]), "the scratch copy keeps its own");
         let names = |columns: &Value| columns.as_array().unwrap().iter().map(|column| column["name"].clone()).collect::<Vec<_>>();
         assert_eq!(names(&scratch["projectPanel"]["view"]["columns"]), vec![json!("name"), json!("mediaDuration")], "and its previewed columns");
         assert_ne!(

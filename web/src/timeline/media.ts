@@ -1,7 +1,7 @@
 import type { KitEngine } from '@kition/sdk/editor'
 import { createMediaQueue } from './mediaQueue'
 import { createPeaks } from './peaks'
-import { createThumbnails, frameCanvas, releaseCanvas, type Thumbnails } from './thumbnails'
+import { STRIP_BYTES, createThumbnails, frameCanvas, releaseCanvas, type Thumbnails } from './thumbnails'
 
 /** What a preview's pictures are read from (`PreviewContext`'s preview): its engine while it is open, and whether `key` is still the open one. */
 export type PreviewPictureSource = { engine: () => { invoke: (name: string, ...args: unknown[]) => Promise<unknown> } | null; current: () => string | null }
@@ -24,12 +24,17 @@ export function createTimelineMedia(doc: () => KitEngine | null, busy: () => boo
     return engine.invoke(name, ...args)
   }
   const thumbnails = createThumbnails({ invoke, queue, decode: frameCanvas, release: releaseCanvas })
+  // The pictures after a clip's first: small and many, asked for once every clip has its first and its sound.
+  const strip = createThumbnails({ invoke, queue, max: STRIP_BYTES, weigh: (canvas) => canvas.width * canvas.height * 4, later: true, decode: frameCanvas, release: releaseCanvas, prefix: 'strip' })
   const peaks = createPeaks({ invoke, queue })
   let preview: { key: string; thumbnails: Thumbnails<HTMLCanvasElement> } | null = null
   return {
     queue,
     thumbnails,
+    strip,
     peaks,
+    /** An engine extra asked at once, past the queue: a drag's limits, which the pointer waits for. */
+    engine: invoke,
     /** Runs a read of the Timeline's own (render bar, mix level) through the same queue. */
     read(key: string, run: () => Promise<void>) {
       return queue.want(key, run, () => undefined)
@@ -68,6 +73,7 @@ export function createTimelineMedia(doc: () => KitEngine | null, busy: () => boo
     reset() {
       queue.clear()
       thumbnails.clear()
+      strip.clear()
       peaks.clear()
       preview?.thumbnails.clear()
       preview = null

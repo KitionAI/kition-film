@@ -16,9 +16,10 @@ use std::sync::{Arc, Mutex, RwLock};
 
 use kition_film_project::{ItemId, MediaClip, MediaRef, Project};
 use kition_film_render::offline::OfflineReason;
+use kition_film_text::fonts;
 use kition_media_frame::{AudioBuffer, VideoFrame};
 use kition_media_source::generators::GeneratorSource;
-use kition_media_source::{FrameRequest, MediaError, MediaInfo, MediaSource, Opener, SharedSource};
+use kition_media_source::{FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, Opener, SharedSource};
 
 use crate::Services;
 
@@ -118,7 +119,25 @@ pub fn image_sequence_frames(first: &str, services: &dyn Services) -> Result<Vec
     }
 }
 
-fn file_name(path: &str) -> String {
+/// Codecs a video is taken with without a try: there is a decoder for each.
+const DECODED: [&str; 4] = ["H.264", "HEVC", "VP9", "AV1"];
+
+/// Refuses a video whose picture nothing here decodes, as a VP8 WebM's: it would be black wherever it is
+/// placed, with no word of it.
+fn picture_decodes(src: SharedSource) -> Result<SharedSource, MediaError> {
+    let info = src.info();
+    let Some(codec) = info.video.as_ref().map(|v| v.codec.clone()).filter(|c| info.kind == MediaKind::Movie && !DECODED.contains(&c.as_str())) else {
+        return Ok(src);
+    };
+    match src.video_frame(FrameRequest { time: kition_media_time::Tick::ZERO, scale: 0.1 }) {
+        Err(MediaError::Unsupported(_)) => Err(MediaError::Unsupported(format!(
+            "its {codec} video cannot be decoded here, so its picture would be black: save it as H.264, HEVC, VP9 or AV1 first"
+        ))),
+        _ => Ok(src),
+    }
+}
+
+pub(crate) fn file_name(path: &str) -> String {
     path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()
 }
 
@@ -192,15 +211,31 @@ impl MediaPool {
         self.offline.read().unwrap_or_else(|e| e.into_inner()).get(&item).cloned()
     }
 
-    /// Open a file through the registered openers.
+    /// How many items last rendered offline.
+    pub fn offline_count(&self) -> usize {
+        self.offline.read().unwrap_or_else(|e| e.into_inner()).len()
+    }
+
+    /// Open a file through the registered openers. A video whose picture nothing here decodes is refused.
     pub fn open_bytes(&self, name: &str, bytes: Arc<[u8]>) -> Result<SharedSource, MediaError> {
+        self.read_bytes(name, bytes).and_then(picture_decodes)
+    }
+
+    /// Read and open a file through `services`, as [`Self::read_file`] does. A video whose picture nothing
+    /// here decodes is refused.
+    pub fn open_file(&self, path: &str, services: &dyn Services) -> Result<SharedSource, MediaError> {
+        self.read_file(path, services).and_then(picture_decodes)
+    }
+
+    fn read_bytes(&self, name: &str, bytes: Arc<[u8]>) -> Result<SharedSource, MediaError> {
         let openers = self.openers.read().unwrap_or_else(|e| e.into_inner()).clone();
         kition_media_source::open_bytes(name, bytes, &openers)
     }
 
     /// Read and open a file through `services` (through its random-access reader when the host
-    /// has one: containers then read only their index now and samples on demand).
-    pub fn open_file(&self, path: &str, services: &dyn Services) -> Result<SharedSource, MediaError> {
+    /// has one: containers then read only their index now and samples on demand). What a project already
+    /// holds is read this way, whatever its picture: its sound still plays.
+    fn read_file(&self, path: &str, services: &dyn Services) -> Result<SharedSource, MediaError> {
         let io = |e: std::io::Error| {
             if e.kind() == std::io::ErrorKind::NotFound { MediaError::Offline(e.to_string()) } else { MediaError::Io(e.to_string()) }
         };
@@ -209,14 +244,14 @@ impl MediaPool {
             return kition_media_source::reader::open_reader(&file_name(path), r.map_err(io)?, &kition_media_codecs::reader_openers(), &openers);
         }
         let bytes = services.read_file(path).map_err(io)?;
-        self.open_bytes(&file_name(path), bytes.into())
+        self.read_bytes(&file_name(path), bytes.into())
     }
 
     /// Open a file to look at it (Media Browser properties and thumbnails), not to import it: a
     /// format without a streaming reader is read whole only up to [`PROBE_WHOLE_FILE_MAX`] bytes.
-    /// Hosts without random-access readers open the file as [`Self::open_file`] does.
+    /// Hosts without random-access readers open the file as [`Self::read_file`] does.
     pub fn probe_file(&self, path: &str, services: &dyn Services) -> Result<SharedSource, MediaError> {
-        let Some(r) = services.reader(path) else { return self.open_file(path, services) };
+        let Some(r) = services.reader(path) else { return self.read_file(path, services) };
         let r =
             r.map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { MediaError::Offline(e.to_string()) } else { MediaError::Io(e.to_string()) })?;
         let openers = self.openers.read().unwrap_or_else(|e| e.into_inner()).clone();
@@ -262,7 +297,7 @@ impl MediaPool {
             MediaRef::File { path } => match if m.info.kind == kition_media_source::MediaKind::ImageSequence {
                 open_image_sequence(path, services, m.info.frame_rate(), &it.name)
             } else {
-                self.open_file(path, services)
+                self.read_file(path, services)
             } {
                 Ok(s) => {
                     self.offline.write().unwrap_or_else(|e| e.into_inner()).remove(&item);
@@ -298,7 +333,7 @@ impl MediaPool {
         {
             return Some(s.clone());
         }
-        match self.open_file(path, services) {
+        match self.read_file(path, services) {
             Ok(s) => {
                 // a proxy with fewer audio streams than the original (say one track of an OBS
                 // recording's seven) still stands in for the picture; the audio comes from the
@@ -306,7 +341,7 @@ impl MediaPool {
                 let audio_from = if s.info().audio_streams.len() < m.info.audio_streams.len() {
                     log::warn!("proxy has fewer audio streams than the original: {path}; audio from full-resolution media");
                     match &m.media {
-                        MediaRef::File { path: original } if !m.offline => self.open_file(original, services).ok(),
+                        MediaRef::File { path: original } if !m.offline => self.read_file(original, services).ok(),
                         _ => None,
                     }
                 } else {
@@ -360,7 +395,8 @@ pub struct SlateSource {
     info: MediaInfo,
     name: String,
     reason: OfflineReason,
-    last: Mutex<Option<Arc<VideoFrame>>>,
+    /// The last slate drawn, with the fonts there were ([`fonts::revision`]).
+    last: Mutex<Option<(usize, Arc<VideoFrame>)>>,
 }
 
 impl SlateSource {
@@ -381,7 +417,9 @@ impl MediaSource for SlateSource {
         let s = req.scale.clamp(1.0 / 64.0, 1.0);
         let (w, h) = (((v.width as f32 * s).round() as u32).max(2), ((v.height as f32 * s).round() as u32).max(2));
         let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(f) = last.as_ref()
+        let fonts = fonts::revision();
+        if let Some((drawn, f)) = last.as_ref()
+            && *drawn == fonts
             && f.width == w
             && f.height == h
         {
@@ -389,7 +427,7 @@ impl MediaSource for SlateSource {
         }
         let px = kition_film_render::offline::slate_rgba8(w as usize, h as usize, &self.name, self.reason);
         let f = Arc::new(VideoFrame::rgba8(w, h, px));
-        *last = Some(f.clone());
+        *last = Some((fonts, f.clone()));
         Ok(Arc::new((*f).clone().with_pts(req.time)))
     }
     fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
@@ -437,6 +475,9 @@ impl MediaSource for ProxySource {
     }
     fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         self.audio_from.as_ref().unwrap_or(&self.proxy).audio_stream(stream, start, frames, sample_rate)
+    }
+    fn music(&self) -> Option<&kition_media_source::music::MusicTag> {
+        self.audio_from.as_ref().unwrap_or(&self.proxy).music()
     }
 }
 

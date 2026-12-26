@@ -1,0 +1,27 @@
+format: 1
+id: film.timeline.by-hand/escape-and-new-tracks
+feature: film.timeline.by-hand
+intent: >-
+  Escape during a drag on the Timeline drops it: a clip being moved is drawn back in its place while
+  the button is still down, the release sends nothing and there is no undo step; the playhead whose
+  line was dragged goes back to where it was; the level an audio clip's Volume line drag had already
+  set is put back, with no undo step left. A clip dragged above the top video track is shown on the
+  track the drop adds, its linked sound on one below the audio tracks; the release adds both tracks
+  and moves both clips in one undo step, which one undo takes back whole.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/drag.mjs webkit
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/drag.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [webkit]
+timeout_s: 240
+since: "2026-12-21"

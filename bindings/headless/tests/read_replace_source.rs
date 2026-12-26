@@ -61,7 +61,9 @@ async fn replacements_after_a_source_or_target_change_are_refused_for_an_agent()
             let label = format!("{command}/{change}");
             assert_eq!(error["error"]["code"], "unknown-command", "{label}: {error}");
             assert!(
-                error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing in the agent's set: clip.set {ids")),
+                error["error"]["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("For an agent there is nothing in the agent's set: clip.set {ids")),
                 "{label}: {error}"
             );
             assert_eq!(std::fs::read(f.file()).unwrap(), before, "{label}");

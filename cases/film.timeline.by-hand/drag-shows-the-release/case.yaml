@@ -1,0 +1,26 @@
+format: 1
+id: film.timeline.by-hand/drag-shows-the-release
+feature: film.timeline.by-hand
+intent: >-
+  What a drag on the Timeline draws is what its release does. A clip that uses its media to the last
+  frame, its Out edge dragged 90 points further, is drawn as long as it is while the button is held,
+  and the release is no edit (before, it grew under the pointer and jumped back). Trimmed in and
+  dragged out again 200 points, far past the media, picture and linked sound stop at the end of the
+  media under the moving pointer, the release leaves them exactly there, and one undo takes it back.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/drag.mjs webkit
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/drag.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [webkit]
+timeout_s: 240
+since: "2026-12-21"

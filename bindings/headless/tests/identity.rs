@@ -1,5 +1,5 @@
 //! `file.identity` and `file.fork` (Kit Process Protocol section 5.6, KitModel M7a)
-//! through the real `kition-film` process: a `.kfilm` embeds its replica as the project's content
+//! through the real `kition-film` process: a `.kfilm` embeds its KDM state as the project's content
 //! (`content.json`, with `meta.json`'s copy of the docId), so a byte copy is the same document and
 //! a fork is a new one with the same objects and ids. An empty `.kfilm` (made for the kit before it
 //! saved a project there) carries no identity and forks into the same bytes; a project in the
@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ActorId, Replica};
+use kition_kit::kdm::{ActorId, KdmState};
 use kition_kit::session::KitModel;
 use kition_kit_host::{HeadlessKit, LaunchOptions};
 use serde_json::json;
@@ -55,7 +55,7 @@ async fn a_film_carries_no_identity_and_forks_into_the_same_bytes() {
     let kit = launch(&dir).await;
     assert!(kit.serves("file.identity"), "{}", kit.capabilities());
 
-    assert_eq!(kit.identity("New.kfilm", LIMIT).await.unwrap().doc_id, None, "an empty file embeds no replica");
+    assert_eq!(kit.identity("New.kfilm", LIMIT).await.unwrap().doc_id, None, "an empty file embeds no KDM state");
     let empty = kit.fork("New.kfilm", "NewCopy.kfilm", LIMIT).await.unwrap();
     assert_eq!(empty.doc_id, None);
     assert_eq!(std::fs::read(dir.join("NewCopy.kfilm")).unwrap(), b"");
@@ -100,7 +100,7 @@ async fn a_film_tells_its_identity_and_forks_into_a_new_document() {
     let forked = kition_film_format::container::read(&fork_bytes).unwrap();
     assert_eq!(forked.meta.doc_id, fork_id, "meta.json's copy of the docId is the fork's");
     let schema = <kdm_model::FilmModel as KitModel>::schema();
-    let content = Replica::load(schema, &forked.content, ActorId::random()).unwrap();
+    let content = KdmState::load(schema, &forked.content, ActorId::random()).unwrap();
     assert_eq!(content.doc_id().to_string(), fork_id, "the fork's content is the new document");
     assert_eq!(forked.extra, source.extra, "entries the kit does not know are kept");
     let (a, b) = (kdm_model::file::decode(&bytes).unwrap().project, kdm_model::file::decode(&fork_bytes).unwrap().project);

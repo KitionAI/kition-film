@@ -216,8 +216,8 @@ fn add_layer(s: &mut Session, clip: ClipId, mut layer: kition_film_project::Effe
 }
 
 /// JSON value for a property; a choice is its option's word (`center`, `smallCaps`, `ellipse`).
-pub(crate) fn to_param(template: &ParamValue, id: &str, v: &Value) -> Option<ParamValue> {
-    if let (ParamValue::Choice(_), Value::String(word)) = (template, v) {
+pub(crate) fn to_param(like: &ParamValue, id: &str, v: &Value) -> Option<ParamValue> {
+    if let (ParamValue::Choice(_), Value::String(word)) = (like, v) {
         let opts: &[&str] = match id {
             "align" => graphic::ALIGN_OPTS,
             "caps" => graphic::CAPS_OPTS,
@@ -227,7 +227,7 @@ pub(crate) fn to_param(template: &ParamValue, id: &str, v: &Value) -> Option<Par
         };
         return kition_film_project::option_words(opts).iter().position(|w| w == word).map(|i| ParamValue::Choice(i as u32));
     }
-    crate::commands::json_to_param(template, v)
+    crate::commands::json_to_param(like, v)
 }
 
 /// Parameter `id` of a layer, created from the layer definition when the layer was saved before
@@ -1199,7 +1199,14 @@ pub fn commands() -> Vec<CommandSpec> {
             if p.get("system").and_then(Value::as_bool).unwrap_or(true) {
                 kition_film_text::fonts::scan_system();
             }
-            Ok(json!(kition_film_text::families().into_iter().map(|(f, st)| json!({"fontFamily": f, "styles": st})).collect::<Vec<_>>()))
+            let mut families = kition_film_text::families();
+            // What the host can lend, whose styles are known once a title uses it.
+            for (family, _) in kition_film_text::fonts::lendable() {
+                if !families.iter().any(|(known, _)| known.eq_ignore_ascii_case(&family)) {
+                    families.push((family, Vec::new()));
+                }
+            }
+            Ok(json!(families.into_iter().map(|(f, st)| json!({"fontFamily": f, "styles": st})).collect::<Vec<_>>()))
         }),
     ];
     v.extend(menu_commands());

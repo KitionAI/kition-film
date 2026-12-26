@@ -3,14 +3,18 @@ import { formatTimecode, isMac, useFrameComments, useReadOnly, useUi, type Conte
 import type { FilmClip, FilmInfo, FilmProjectItem, FilmTrack } from '../film'
 import type { FilmSessionState } from '../session/useFilmSession'
 import { scrollHalf, zoomAt } from './layout'
+import type { TimelineView } from './layout'
 import type { TimelineViewStore } from './view'
-import { CLICK_MS, EDGE_PX, begin, dropRow, findClip, hitAt, hitTest, isDrag, moveDrag, placeCommand, preview, release, sceneOf, snapAt, tickAt, xOf, type Command, type Drag, type Layout, type Mods, type Pressed, type Row, type Scene } from './gestures'
+import { CLICK_MS, EDGE_PX, begin, dropRow, findClip, hitAt, hitTest, isDrag, limitsRequest, moveDrag, newTrackPlaces, placeCommand, preview, readLimits, release, sceneOf, snapAt, sourceEdits, tickAt, xOf, type Command, type Drag, type Layout, type Limits, type Mods, type Pressed, type Row, type Scene } from './gestures'
 import { createDragView, type Bracket } from './dragView'
 import { FILM_DRAG_TYPE, endFilmDrag, filmDrag } from './drop'
 import { previewCommands } from '../dialogs/previewViews'
+import { createLiveDrag, type LiveToken } from './liveDrag'
+import type { InvokeOptions } from '../session/invoke'
 import { snapTo } from './snap'
 import { carriesEffect, effectDrag, endEffectDrag } from './effectDrag'
 import { fitsTrack, isTransition, type EffectPayload } from '../panels/effectsTree'
+import { selectionAfter, type ClipSelectionStore } from '../session/clipSelection'
 import { localSelection } from '../session/localSelection'
 import { viewerCommands } from '../session/viewer'
 import { FADER_MAX_DB, FADER_MIN_DB, bandHit, bandOf, dbText, draggedDb, draggedKey, keysAround, levelAt, type VolumeKey } from './volumeBand'
@@ -18,7 +22,7 @@ import { draggedFrames, fadeAt, fadeCommand, onHandle } from './fades'
 import { type DefaultDuration, ALIGNMENT_LABELS, alignedMaxFrames, alignmentAt, alignmentOf, boundsOf, cutOf, defaultDuration, dragEnd, dropAlignment, dropEdge, durationCommand, grabEnd, maxFrames, removeCommand, slideSpan, spanCommand, transitionSpan, type SpanClip, type TransitionGrab, type TransitionInfo } from './transitions'
 
 /** Where the track rows are this render: the header's width, the content's, the rows (y from the panel's top), and the video half's scroll range. */
-export type GestureGeometry = { headerWidth: number; contentWidth: number; rows: readonly Row[]; maxVideo: number }
+export type GestureGeometry = { headerWidth: number; contentWidth: number; rows: readonly Row[]; maxVideo: number; area?: Layout['area'] }
 
 /** Settings ▸ Timeline ▸ Still Image Default Duration, which a dropped still's preview spans. */
 export type StillDuration = DefaultDuration
@@ -48,7 +52,7 @@ type Options = {
   session: FilmSessionState | null
   store: TimelineViewStore
   tool: string
-  invoke: (id: string, params?: Record<string, unknown>) => Promise<unknown>
+  invoke: (id: string, params?: Record<string, unknown>, options?: InvokeOptions) => Promise<unknown>
   /** Scrubs the program playhead (the ruler's scrub): a press on the playhead's line on empty track space drags it. */
   scrub: (seconds: number, phase: 'start' | 'move' | 'end') => void
   rollRipple: boolean
@@ -72,6 +76,10 @@ type Options = {
   dropFiles?: (files: readonly File[]) => Promise<number[]>
   /** A read-only engine query, answered as parsed JSON (where a placed clip ends). */
   query?: (id: string, params?: Record<string, unknown>) => Promise<unknown>
+  /** The engine's `dragLimits`: how far a trim, a roll, a slip, a slide or a stretch can go. */
+  dragLimits?: (drag: Record<string, unknown>) => Promise<unknown>
+  /** Where a select sent from here is shown until the engine has answered it. */
+  clipSelection: ClipSelectionStore
 }
 
 /** Whether a drag carries files from the computer (the browser's `Files` type). */
@@ -109,6 +117,10 @@ type Gesture = {
   y: number
   frame: number
   timer: ReturnType<typeof setTimeout> | null
+  /** The view and the playhead (seconds) at the press, which Escape puts back. */
+  before: { view: Pick<TimelineView, 'scroll' | 'targetScroll' | 'vScroll' | 'aScroll'>; playhead: number }
+  /** How far the drag can go: what was asked (of which scene), and the answer once it is here. */
+  limits?: { asked: string; scene: Scene; answer: Limits | undefined }
   transition?: { id: number; grab: TransitionGrab | null; frames: number; pressT: number; span: { start: number; duration: number } | null }
   /**
    * An audio clip's Volume line pressed (upstream `Grab::Volume`): the line (`key` null; a drag
@@ -124,6 +136,8 @@ type Gesture = {
   fade?: { clip: number; edge: 'in' | 'out'; kind: 'video' | 'audio'; existing: { id: number; duration: number } | null; frames: number }
 }
 
+const viewPlace = ({ scroll, targetScroll, vScroll, aScroll }: TimelineView) => ({ scroll, targetScroll, vScroll, aScroll })
+
 /** Where a clip is drawn on the tracks: its track and clip (seconds), its body's left (content x), top (panel y), width and height. */
 type Body = { track: FilmTrack; clip: FilmClip; left: number; top: number; width: number; height: number }
 
@@ -132,12 +146,6 @@ const PLAYHEAD_GRAB = 4
 
 /** The Selection and Pen tools take the Volume line and the fade handles (upstream `grab_at`). */
 const takesBand = (tool: string) => tool === 'Selection' || tool === 'Pen'
-/**
- * A drag's own merge key: its levels are one undo step, a new drag another; `begun` once its first
- * level went out. `at`: a dragged keyframe's media time in the engine now (each move names where the
- * last one that went out left it; a move dropped for a newer one never got there).
- */
-type LiveToken = { merge: string; begun: boolean; at?: number }
 let volumeDrags = 0
 const VOLUME = { effect: 'volume', param: 'level' }
 
@@ -169,7 +177,7 @@ function cursorFor(tool: string, grab: ReturnType<typeof hitTest>) {
  * the cursor and hover feedback, the clip menu, a double-click into a nested sequence, and drops
  * from the Project panel or the Source monitor.
  */
-export function useGestures({ film, session, store, tool, invoke, scrub, rollRipple, still, transitionDurations, items, geometry, root, doc, previewClips = null, dropFiles, query }: Options) {
+export function useGestures({ film, session, store, tool, invoke, scrub, rollRipple, still, transitionDurations, items, geometry, root, doc, previewClips = null, dropFiles, query, dragLimits, clipSelection }: Options) {
   const { store: uiStore } = useUi()
   // A viewer's document (UI-K7): the presses select and scroll, and nothing is dropped.
   const readOnly = useReadOnly()
@@ -180,19 +188,35 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   const scene = useMemo(() => (film ? sceneOf(film, session, rollRipple) : null), [film, session, rollRipple])
   // A person who may only comment (`readOnly` too) right-clicks for New Comment.
   const canComment = useFrameComments()?.canComment === true
-  const latest = useRef({ scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, readOnly, canComment })
-  latest.current = { scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, readOnly, canComment }
+  const latest = useRef({ scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, dragLimits, readOnly, canComment })
+  latest.current = { scene, tool, invoke, film, still, items, previewClips, transitionDurations, scrub, dropFiles, query, dragLimits, readOnly, canComment }
   const gesture = useRef<Gesture | null>(null)
   // Commands go out one after another, in the order the gesture made them.
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const send = useCallback((commands: readonly Command[]) => {
     const generation = epoch.current
     for (const command of commands) {
-      queue.current = queue.current.catch(() => undefined).then(() => {
+      const { scene, previewClips } = latest.current
+      // A select shows now; the engine's answer, or its refusal, then says what is selected.
+      const answered =
+        command.id === 'timeline.select' && scene && !previewClips
+          ? clipSelection.sent(selectionAfter(scene.tracks.flatMap((track) => track.clips), scene.linkedSelection, clipSelection.get() ?? scene.selection, command.params))
+          : null
+      const sent = queue.current.catch(() => undefined).then(() => {
         if (epoch.current === generation) return latest.current.invoke(command.id, command.params)
       })
+      queue.current = sent
+      if (answered) {
+        sent.then(
+          (answer) => {
+            const selection = answerOf(answer)?.selection
+            answered(Array.isArray(selection) ? selection.filter((id): id is number => typeof id === 'number') : null)
+          },
+          () => answered(null),
+        )
+      }
     }
-  }, [])
+  }, [clipSelection])
 
   /** An Option-drag's copy (`timeline.move` with `copy`), in turn with the rest; the copies it answers are then selected, as upstream's Copy leaves them. */
   const sendCopy = useCallback((command: Command) => {
@@ -212,43 +236,17 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
     })
   }, [])
 
-  // A live drag's levels: the latest waits while one is on its way, older ones are dropped.
-  const live = useRef<{ busy: boolean; next: { token: LiveToken; commands: Command[] } | null }>({ busy: false, next: null })
-  const sendLive = useCallback((token: LiveToken, commands: Command[]) => {
-    const state = live.current
-    if (state.busy) {
-      state.next = { token, commands }
-      return
-    }
-    state.busy = true
-    const generation = epoch.current
-    const run = async () => {
-      for (const [index, command] of commands.entries()) {
-        if (epoch.current !== generation) return
-        // The drag's first level starts its undo step; the rest join it.
-        const params: Record<string, unknown> = { ...command.params, merge: token.merge, begin: index === 0 && !token.begun }
-        if (index === 0) token.begun = true
-        const keyframe = command.id === 'effect.moveKeyframe'
-        if (keyframe && token.at != null) params.mediaTime = token.at
-        // A keyframe's merge is the engine's own per keyframe (`merge: true`); `begin` starts the drag's step.
-        if (keyframe) params.merge = true
-        const moved = await latest.current.invoke(command.id, params).then(() => true, () => false)
-        if (keyframe && moved && typeof params.to === 'number') token.at = params.to
-      }
-    }
-    void run().finally(() => {
-      state.busy = false
-      const next = state.next
-      state.next = null
-      if (next) sendLive(next.token, next.commands)
-    })
-  }, [])
+  // A held drag's levels. A refused one is said in the status bar, and is no step for Escape to undo.
+  const live = useMemo(
+    () => createLiveDrag({ invoke: (id, params) => latest.current.invoke(id, params, { throws: 'said' }), epoch: () => epoch.current }),
+    [],
+  )
 
   /** The gestures' layout now: the view's zoom and scroll, and this render's rows. */
   const layoutNow = useCallback((): Layout => {
     const { pps, scroll } = store.get()
-    const { contentWidth, rows } = geometry()
-    return { pps, scroll, width: contentWidth, rows, ruler: null }
+    const { contentWidth, rows, area } = geometry()
+    return { pps, scroll, width: contentWidth, rows, ruler: null, area }
   }, [store, geometry])
   /** A pointer event's place: x from the left of the track content, y from the panel's top. */
   const placeOf = useCallback(
@@ -329,29 +327,56 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
   )
 
   const show = useCallback(
-    (scene: Scene, drag: Drag, snapX: number | null) => {
+    (scene: Scene, drag: Drag, snapX: number | null, limits: Limits | undefined) => {
       const marquee = drag.kind === 'marquee' ? { left: Math.min(drag.x0, drag.x1), top: Math.min(drag.y0, drag.y1), width: Math.abs(drag.x1 - drag.x0), height: Math.abs(drag.y1 - drag.y0) } : null
       // An Option-drag copies: the pointer says so (a copy cursor).
       if (drag.kind === 'move' && root.current) root.current.style.cursor = drag.copying ? 'copy' : ''
-      dragView.set({ previews: preview(scene, drag), snapX, marquee, razor: null, brackets: [] })
+      dragView.set({ previews: preview(scene, drag, limits), sources: sourceEdits(scene, drag, limits), newTrack: newTrackPlaces(scene, layoutNow(), drag), snapX, marquee, razor: null, brackets: [] })
     },
-    [dragView, root],
+    [dragView, layoutNow, root],
   )
+
+  /**
+   * Asks how far `drag` can go, once per drag (and again when the document changes under it). Asked
+   * at the press, so the answer is usually here before the press has moved far enough to be a drag;
+   * until it is, the drag follows the pointer, and the release is cut short by the engine as ever.
+   */
+  const updateNow = useRef<() => void>(() => undefined)
+  const askLimits = useCallback((current: Gesture, scene: Scene, drag: Drag | null) => {
+    const request = limitsRequest(drag)
+    const read = latest.current.dragLimits
+    if (!request || !read) return
+    const asked = JSON.stringify(request)
+    if (current.limits?.asked === asked && current.limits.scene === scene) return
+    // The last answer stands in for the same drag's next one.
+    const limits: NonNullable<Gesture['limits']> = { asked, scene, answer: current.limits?.asked === asked ? current.limits.answer : undefined }
+    current.limits = limits
+    read(request).then(
+      (answer) => {
+        limits.answer = readLimits(answerOf(answer))
+        if (gesture.current === current && current.limits === limits) updateNow.current()
+      },
+      () => undefined,
+    )
+  }, [])
 
   /** The drag with the pointer where it is now; a Hand drag pans the view. */
   const update = useCallback(() => {
     const current = gesture.current
     const { scene } = latest.current
     if (!current?.drag || !scene) return
-    const moved = moveDrag(scene, layoutNow(), current.drag, current.x, current.y, current.mods)
+    askLimits(current, scene, current.drag)
+    const limits = current.limits?.answer
+    const moved = moveDrag(scene, layoutNow(), current.drag, current.x, current.y, current.mods, limits)
     current.drag = moved.drag
     if (moved.pan) {
       const view = store.get()
       const targetScroll = Math.max(0, view.targetScroll - moved.pan.dx / view.pps)
       store.set({ ...scrollHalf(view, 'video', moved.pan.dy, geometry().maxVideo), targetScroll, scroll: targetScroll })
     }
-    show(scene, moved.drag, moved.snapX)
-  }, [geometry, layoutNow, show, store])
+    show(scene, moved.drag, moved.snapX, limits)
+  }, [askLimits, geometry, layoutNow, show, store])
+  updateNow.current = update
 
   /** Upstream scrolls while a drag is held near the left or right edge, every frame. */
   const autoScroll = useCallback(() => {
@@ -386,11 +411,37 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
     dragView.clear()
   }, [dragView, layoutNow, root])
   useEffect(() => () => finish(), [finish])
+
+  /**
+   * Escape during a press or a drag: it ends with nothing sent, and its release does nothing. What
+   * it already did is put back: a Hand drag's scroll, the playhead's place, and the level a Volume
+   * line drag has set (its one undo step undone, once the last level sent has landed).
+   */
+  const cancel = useCallback(() => {
+    const current = gesture.current
+    if (!current) return false
+    const { drag, volume, playhead, before } = current
+    if (playhead) {
+      current.playhead = false
+      root.current?.querySelector('.film-tl-playhead')?.removeAttribute('data-dragging')
+      latest.current.scrub(before.playhead, 'end')
+    }
+    finish()
+    if (drag?.kind === 'pan') store.set(before.view)
+    if (volume) live.takeBack(volume.token)
+    return true
+  }, [finish, live, root, store])
   // A press's modifiers follow the keys while it lasts, so a hold that turns into a drag with no
   // pointer move acts with the keys held then (upstream reads them on the frame the drag starts).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!gesture.current) return
+      if (event.type === 'keydown' && event.key === 'Escape' && !event.isComposing && cancel()) {
+        // Escape is the drag's alone: nothing else hears it.
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
       gesture.current.mods = modsOf(event)
       // Option pressed or let go during a move: the drag shows whether it copies.
       if (gesture.current.drag?.kind === 'move' && event.key === 'Alt') update()
@@ -401,7 +452,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('keyup', onKey, true)
     }
-  }, [update])
+  }, [cancel, update])
 
   /** The end of transition `id` a press at `x` takes (upstream `Hit::Transition`'s `edge`), or null in its middle. */
   const transitionGrabAt = useCallback(
@@ -620,7 +671,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
         // Nothing changed yet (a press held still): no undo step.
         if (!held.token.begun && time === origin.time && db === origin.value) return
         const to = origin.mediaTime + Math.round((time - origin.time) * scene.tps)
-        sendLive(held.token, [{ id: 'effect.moveKeyframe', params: { clip: held.clip, ...VOLUME, mediaTime: origin.mediaTime, to, value: db } }])
+        live.send(held.token, [{ id: 'effect.moveKeyframe', params: { clip: held.clip, ...VOLUME, mediaTime: origin.mediaTime, to, value: db } }])
         return
       }
       const db = draggedDb(band, held.from, current.pressed.y, current.y)
@@ -634,10 +685,10 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       const commands: Command[] = held.around.length
         ? held.around.map((each) => ({ id: 'effect.setParam', params: { clip: held.clip, ...VOLUME, time: each.ticks, value: clamp(each.value + db - held.from) } }))
         : [{ id: 'effect.setParam', params: { clip: held.clip, ...VOLUME, value: db } }]
-      sendLive(held.token, commands)
+      live.send(held.token, commands)
       dragView.set({ volume: { clip: held.clip, line: held.key == null, key: held.key, keyTime: null }, tip })
     },
-    [bodyOf, dragView, layoutNow, sendLive],
+    [bodyOf, dragView, layoutNow, live],
   )
 
   /** A fade handle's drag where the pointer is now: the ramp it would give, and its length next to the pointer. */
@@ -700,7 +751,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       const { x, y } = placeOf(event)
       const mods = modsOf(event)
       event.currentTarget.setPointerCapture(event.pointerId)
-      const current: Gesture = { pointer: event.pointerId, pressed: { x, y, grab: hitTest(scene, layoutNow(), x, y, tool, mods) }, mods, started: false, drag: null, x, y, frame: 0, timer: null }
+      const current: Gesture = { pointer: event.pointerId, pressed: { x, y, grab: hitTest(scene, layoutNow(), x, y, tool, mods) }, mods, started: false, drag: null, x, y, frame: 0, timer: null, before: { view: viewPlace(store.get()), playhead: scene.playhead / scene.tps } }
       const grab = current.pressed.grab
       // The playhead's line on empty track space: scrubbed from the press, as the ruler does.
       if (onPlayheadLine(x, y, grab)) {
@@ -744,8 +795,9 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
       gesture.current = current
       hovered.current = null
       dragView.set({ razor: null, brackets: [], snapX: null })
+      if (!latest.current.readOnly && !latest.current.previewClips) askLimits(current, scene, begin(scene, layoutNow(), current.pressed, tool, mods, false).drag)
     },
-    [bandGrabAt, dragView, layoutNow, markPlayhead, onPlayheadLine, placeOf, startDrag, timeOfX, transitionGrabAt],
+    [askLimits, bandGrabAt, dragView, layoutNow, markPlayhead, onPlayheadLine, placeOf, startDrag, store, timeOfX, transitionGrabAt],
   )
 
   const onPointerMove = useCallback(
@@ -819,7 +871,7 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
         if (origin && token.begun) {
           const chosen = () => {
             const at = token.at ?? origin.mediaTime
-            if (live.current.busy) setTimeout(chosen, 30)
+            if (live.busy()) setTimeout(chosen, 30)
             else localSelection.set({ keyframe: { clip, mediaTime: at } })
           }
           chosen()
@@ -1069,17 +1121,17 @@ export function useGestures({ film, session, store, tool, invoke, scrub, rollRip
         dragView.set({ drop: null, snapX: null })
         const { x, y } = placeOf(event)
         // The drop's track and time, as a project item's drop would have them.
-        const template = placeCommand(scene, layoutNow(), x, y, { item: 0 }, modsOf(event))
+        const draft = placeCommand(scene, layoutNow(), x, y, { item: 0 }, modsOf(event))
         const files = Array.from(event.dataTransfer.files)
-        if (!template || !files.length) return
+        if (!draft || !files.length) return
         const generation = epoch.current
         void (async () => {
           const imported = await placeFiles(files)
-          let time = template.params.time as number
+          let time = draft.params.time as number
           // Each new item where the one before it ends: one Place Clip each, in the order dropped.
           for (const item of imported) {
             if (epoch.current !== generation) return
-            const placed = answerOf(await latest.current.invoke('timeline.place', { ...template.params, item, time }).catch(() => null))
+            const placed = answerOf(await latest.current.invoke('timeline.place', { ...draft.params, item, time }).catch(() => null))
             const clip = (placed?.clips as number[] | undefined)?.[0]
             const end = clip != null ? clipEnd(await latest.current.query?.('sequence.inspect').catch(() => null), clip) : null
             if (end == null) return

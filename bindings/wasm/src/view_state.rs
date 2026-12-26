@@ -1,9 +1,9 @@
 //! The person's view of the project (Kit UI protocol 7n, capability `view-state`): the open
 //! sequence tabs in order, the active one, the Timeline's nest toggle and how each sequence is
-//! shown (zoom, scroll, track heights). It is never written into the `.kfilm` or the replica: the
+//! shown (zoom, scroll, track heights). It is never written into the `.kfilm` or the KDM state: the
 //! editor asks [`FilmDocument::view_state`] and the host keeps it after each save, and gives it back
 //! with [`FilmDocument::restore_view`] when the document opens. Neither touches the document: no
-//! journal, no history step, no revision, no replica change.
+//! journal, no history step, no revision, no KDM state change.
 
 use kition_film_engine::project::ProjectView;
 use serde_json::{Value, json};

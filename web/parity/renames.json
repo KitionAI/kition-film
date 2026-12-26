@@ -133,5 +133,11 @@
   "file.exportOmf": "file.export",
   "file.exportMedia": "file.export",
   "edit.find": "project.find",
-  "edit.findNext": "project.findNext"
+  "edit.findNext": "project.findNext",
+  "graphics.template.install": "graphics.preset.install",
+  "graphics.template.export": "graphics.preset.export",
+  "view.guideTemplates.save": "view.guidePresets.save",
+  "view.guideTemplates.manage": "view.guidePresets.manage",
+  "view.guideTemplates.apply": "view.guidePresets.apply",
+  "view.guideTemplates.delete": "view.guidePresets.delete"
 }

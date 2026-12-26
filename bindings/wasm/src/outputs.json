@@ -895,12 +895,6 @@
   },
   "type": "array"
  },
- "file.templates": {
-  "items": {
-   "type": "json"
-  },
-  "type": "array"
- },
  "font.list": {
   "items": {
    "additionalProperties": true,
@@ -929,11 +923,11 @@
   "description": "The command's answer",
   "type": "json"
  },
- "graphics.template.controls": {
+ "graphics.preset.controls": {
   "description": "The command's answer",
   "type": "json"
  },
- "graphics.template.list": {
+ "graphics.preset.list": {
   "items": {
    "additionalProperties": true,
    "properties": {
@@ -1023,7 +1017,7 @@
   },
   "type": "array"
  },
- "graphics.template.thumbnail": {
+ "graphics.preset.thumbnail": {
   "description": "The command's answer",
   "type": "json"
  },
@@ -2138,7 +2132,7 @@
      "guides": {
       "additionalProperties": true,
       "properties": {
-       "templates": {
+       "presets": {
         "items": {
          "type": "json"
         },
@@ -2881,10 +2875,12 @@
       "additionalProperties": true,
       "properties": {
        "horizontal": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "vertical": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -2893,10 +2889,12 @@
       "additionalProperties": true,
       "properties": {
        "horizontal": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        },
        "vertical": {
-        "type": "number"
+        "type": "number",
+        "unit": "ratio"
        }
       },
       "type": "object"
@@ -3703,10 +3701,10 @@
      "frameRate": {
       "additionalProperties": true,
       "properties": {
-       "den": {
+       "denominator": {
         "type": "integer"
        },
-       "num": {
+       "numerator": {
         "type": "integer"
        }
       },
@@ -3724,10 +3722,10 @@
      "par": {
       "additionalProperties": true,
       "properties": {
-       "den": {
+       "denominator": {
         "type": "integer"
        },
-       "num": {
+       "numerator": {
         "type": "integer"
        }
       },

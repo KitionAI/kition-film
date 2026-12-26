@@ -31,7 +31,6 @@ registerCommandIcons({
   'file.importDemoFootage': I.FilmIcon,
   'file.exportSelectionProject': I.FileSymlinkIcon,
   'caption.export': I.CaptionsIcon,
-  'file.exportGraphicsTemplate': I.PackageIcon,
   'media.linkMedia': I.LinkIcon,
   'media.makeOffline': I.CloudOffIcon,
   'file.mediaPropertiesFile': I.FileIcon,
@@ -188,7 +187,7 @@ registerCommandIcons({
   'graphics.selectPreviousLayer': I.ChevronUpIcon,
   'graphics.resetAllParameters': I.RotateCcwIcon,
   'graphics.resetDuration': I.Clock3Icon,
-  'graphics.template.export': I.PackageIcon,
+  'graphics.preset.export': I.PackageIcon,
   'graphics.upgradeCaption': I.MessageSquareIcon,
   'graphics.upgradeToSourceGraphic': I.ImageUpIcon,
 
@@ -221,10 +220,10 @@ registerCommandIcons({
   'view.addGuide': I.SeparatorHorizontalIcon,
   'view.clearGuides': I.EraserIcon,
   'view.snapInProgramMonitor': I.MagnetIcon,
-  'View/Guide Templates': I.LayoutTemplateIcon,
+  'View/Guide Presets': I.LayoutTemplateIcon,
   'view.safeMargins': I.SquareSquareIcon,
-  'view.guideTemplates.save': I.SaveIcon,
-  'view.guideTemplates.manage': I.Settings2Icon,
+  'view.guidePresets.save': I.SaveIcon,
+  'view.guidePresets.manage': I.Settings2Icon,
   'view.dynamicAudioWaveforms': I.AudioWaveformIcon,
 
   // Window (the editor's own rows)

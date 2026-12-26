@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-touching-shots-touch-in-frames
+feature: film.agent.act
+intent: >-
+  What an agent writes as a start and a duration ends on the frame nearest its end, so shots,
+  titles, sounds, captions and markers that touch in seconds touch in frames, also where no cut is
+  on a frame. The start and the length were rounded each on its own, so shots placed on the beats of
+  a song had a frame of black between some of them, or the next one covered a frame of the last.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (sixteen beats at 24, 29.97 and 23.976 fps)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "what_touches_in_seconds_touches_in_frames"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

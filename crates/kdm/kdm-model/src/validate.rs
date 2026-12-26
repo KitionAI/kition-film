@@ -3,7 +3,7 @@
 //! edit the draft and the document made apart (one deleted a clip's media item or a transition's
 //! neighbour while the other placed the clip or the transition; both put clips in one place), and
 //! orphaned subclips, then de-overlapping each track. The repair depends on the state alone, so
-//! every replica that holds the state writes the same repair. `tests/drafts.rs` builds each
+//! every KDM state that holds the state writes the same repair. `tests/drafts.rs` builds each
 //! state through a draft's merge.
 
 use std::collections::BTreeSet;
@@ -76,7 +76,7 @@ pub(crate) fn validate(tx: &mut Tx<'_>, _changed: &BTreeSet<ObjectId>) -> KdmRes
     wrote |= number_data(tx)?;
     wrote |= sequence_lengths(tx)?;
 
-    // Tree nodes naming a deleted bin need no write here: `Replica::tree` (and this crate's own
+    // Tree nodes naming a deleted bin need no write here: `KdmState::tree` (and this crate's own
     // `read::read_bin_tree`) already skip a node whose object no longer exists, together with its
     // subtree, so they are already absent from every loaded view.
     Ok(wrote)
@@ -127,7 +127,7 @@ fn order_at_start(tx: &mut Tx<'_>, track: &ObjectId, field: &str) -> KdmResult<b
 /// A clip (or transition) moves between tracks as the same object, so a draft and the document
 /// that moved one clip to two different tracks leave it listed on both after the merge (each
 /// track's list was changed by one side only, rule D6). Keeps the first
-/// listing in track-object-id order (the same on every replica) and drops the others, so the clip
+/// listing in track-object-id order (the same on every KDM state) and drops the others, so the clip
 /// is never read twice.
 fn keep_one_listing(tx: &mut Tx<'_>, field: &str) -> KdmResult<bool> {
     let mut tracks = tx.objects_of_type("Track");
@@ -260,7 +260,7 @@ fn remove_bad_transitions(tx: &mut Tx<'_>, track: &ObjectId) -> KdmResult<bool> 
 /// The objects that keep an engine id as data in their `id` field.
 const DATA_TYPES: [&str; 4] = ["Marker", "CaptionTrack", "Caption", "SearchBin"];
 
-/// Gives every marker, caption track, caption and search bin without an id (one a batch made) one past every id the replica holds, in object-id order, so every replica
+/// Gives every marker, caption track, caption and search bin without an id (one a batch made) one past every id the KDM state holds, in object-id order, so every KDM state
 /// writes the same ids. Ids two objects share are left as they are, as the engine leaves them.
 fn number_data(tx: &mut Tx<'_>) -> KdmResult<bool> {
     let mut next = 0u64;
@@ -285,8 +285,8 @@ fn number_data(tx: &mut Tx<'_>) -> KdmResult<bool> {
 
 /// Gives every bin, item, track, clip and transition an id in its tool id field (KitObjectModel
 /// OM9) when it has none (an object a batch created) or shares one with another
-/// object (a batch or an outside replica gave one an id in use): past every id the replica
-/// holds, in object-id order, so every replica writes the same ids. The first object holding an
+/// object (a batch or an outside KDM state gave one an id in use): past every id the KDM state
+/// holds, in object-id order, so every KDM state writes the same ids. The first object holding an
 /// id, in that order, keeps it.
 fn number_objects(tx: &mut Tx<'_>) -> KdmResult<bool> {
     let mut objects: Vec<(ObjectId, &'static str, Option<u64>)> = Vec::new();

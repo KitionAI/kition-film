@@ -117,7 +117,7 @@ test("Save As New View Preset names the first empty slot, sends {name}, and prev
   assert.deepEqual(spec(id).summary(fullDraft, full, t, (text) => text), ['viewPreset.full{}'])
 })
 
-test("Save As New View Preset's default name is upstream's template through the page's catalog (tlf!)", async () => {
+test("Save As New View Preset's default name is upstream's pattern through the page's catalog (tlf!)", async () => {
   const id = 'projectPanel.saveViewPresetAs'
   const phrase = (text) => (text === 'Project View Preset {n}' ? 'Preset {n} (translated)' : text)
   const ctx = { ...context({ presets: slots({ 1: 'Mine' }) }), phrase }

@@ -453,6 +453,8 @@ export function useProgramGraphics(options: Options) {
   const asked = useRef(0)
   /** The document, revision, and playhead the layers were last read at: a hover reads them again only when one moved. */
   const readAt = useRef<ReadAt | null>(null)
+  /** The revision the editor shows: the engine's own runs ahead of it until a change is drawn. */
+  const shownRevision = useRef<number | null>(null)
   const read = useMemo(
     () =>
       oneInFlight(async () => {
@@ -470,9 +472,14 @@ export function useProgramGraphics(options: Options) {
         // The layer being edited is gone (undone, deleted, the playhead left it): the edit ends, as upstream's.
         const editedLayer = edit && edit.clip != null ? next.layers.find((each) => each.clip === edit.clip && each.layer === edit.layer) : undefined
         if (edit && edit.clip != null && generation > edit.since && !editedLayer) {
-          // Someone else deleted it: the field closes, what it held goes with it, and the person is told.
-          if (localEdits.isRemote(open.info.revision)) host.notify({ level: 'info', title: latest.current.phrase('The title you were editing was removed by someone else') })
-          endEditNow.current()
+          const theirs = localEdits.isRemote(open.info.revision)
+          // Their change may have landed during this read, before the editor shows it: the read its
+          // revision starts ends the edit, so the host hears of the change before the notice about it.
+          if (!theirs || open.info.revision === shownRevision.current) {
+            // Someone else deleted it: the field closes, what it held goes with it, and the person is told.
+            if (theirs) host.notify({ level: 'info', title: latest.current.phrase('The title you were editing was removed by someone else') })
+            endEditNow.current()
+          }
         } else {
           if (editedLayer) rebaseNow.current(editedLayer.text ?? '')
           placeField()
@@ -621,6 +628,7 @@ export function useProgramGraphics(options: Options) {
   const graphicsTool = GRAPHICS_TOOLS.has(tool)
   const live = editing != null || penDrawing || (graphicsTool && graphicSelected)
   useEffect(() => {
+    shownRevision.current = revision
     if (doc && live) void readNow()
   }, [doc, live, revision, playhead, readNow])
   useEffect(() => {

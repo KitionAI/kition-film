@@ -31,7 +31,7 @@ async fn new_sequence_from_media_is_refused_for_an_agent() {
                 "sample-rate" => project.item_mut(ItemId(parent)).unwrap().as_media_mut().unwrap().info.audio_streams[0].sample_rate = 44100,
                 "frame-rate" => {
                     project.item_mut(ItemId(parent)).unwrap().as_media_mut().unwrap().info.video.as_mut().unwrap().frame_rate =
-                        serde_json::from_value(json!({"num":25,"den":1})).unwrap()
+                        serde_json::from_value(json!({"numerator":25,"denominator":1})).unwrap()
                 }
                 "parent-name" => project.item_mut(ItemId(parent)).unwrap().name = "Renamed parent".into(),
                 "marks" => {
@@ -202,7 +202,7 @@ async fn sequence_from_clip_after_a_parent_change_is_refused_for_an_agent() {
                         "width" => item.as_media_mut().unwrap().info.video.as_mut().unwrap().width = 640,
                         "rate" => {
                             item.as_media_mut().unwrap().info.video.as_mut().unwrap().frame_rate =
-                                serde_json::from_value(json!({"num":25,"den":1})).unwrap()
+                                serde_json::from_value(json!({"numerator":25,"denominator":1})).unwrap()
                         }
                         _ => {
                             item.metadata.insert("note".into(), "Unrelated".into());

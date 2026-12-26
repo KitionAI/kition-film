@@ -9,7 +9,7 @@ type Props = {
   view: MonitorView
   /** Where the monitor draws its picture (`GuideGeometry`), set as it lays out; never per playback frame. */
   geometry: ValueStore<GuideGeometry>
-  /** An open guide dialog's preview (Add Guide's guide, Manage ▸ Apply's template). */
+  /** An open guide dialog's preview (Add Guide's guide, Manage ▸ Apply's preset). */
   preview: ValueStore<GuidePreview>
   /** The picture element the geometry is measured in. */
   root: RefObject<HTMLElement | null>

@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-vp8-import-refused
+feature: film.file.import
+intent: >-
+  A video in a codec nothing here decodes (VP8 in a WebM) is refused on import, naming the codec and
+  what to save it as; the same file in VP9 is imported. It was imported and drawn black in the film.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (WebM files written in the test)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_video_nothing_here_decodes_is_not_imported_as_black"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

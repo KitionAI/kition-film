@@ -5,18 +5,18 @@
 mod common;
 
 use common::{add_clip, demo_project};
-use kition_kit::kdm::{ActorId, DocId, Origin, Replica};
+use kition_kit::kdm::{ActorId, DocId, KdmState, Origin};
 use kition_kit::session::KitModel;
 
-fn new_replica(project: &kition_film_project::Project) -> (Replica, kdm_model::Ids, kdm_model::Nodes) {
+fn new_kdm_state(project: &kition_film_project::Project) -> (KdmState, kdm_model::Ids, kdm_model::Nodes) {
     let mut ids = kdm_model::Ids::default();
     let mut nodes = kdm_model::Nodes::default();
-    let (replica, ()) =
-        Replica::create_with(kdm_model::FilmModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
+    let (kdm_state, ()) =
+        KdmState::create_with(kdm_model::FilmModel::schema(), DocId::new(), ActorId::from_u64(1).unwrap(), &Origin::system("import"), |tx| {
             kdm_model::write_document(tx, project, &mut ids, &mut nodes).map(|_| ())
         })
         .unwrap_or_else(|error| panic!("create: {error}"));
-    (replica, ids, nodes)
+    (kdm_state, ids, nodes)
 }
 
 #[test]
@@ -26,8 +26,8 @@ fn trim_writes_only_that_clips_timing() {
     add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, rate.tick_of(24));
     add_clip(&mut project, sequence, media, rate.tick_of(24), rate.tick_of(24));
     let before = project.clone();
-    let (mut replica, mut ids, mut nodes) = new_replica(&project);
-    replica.take_changed();
+    let (mut kdm_state, mut ids, mut nodes) = new_kdm_state(&project);
+    kdm_state.take_changed();
 
     // Trim the first clip's duration (a handle drag), leaving the second clip untouched (no
     // ripple: its own start stays where it was).
@@ -37,17 +37,17 @@ fn trim_writes_only_that_clips_timing() {
     let first_clip_object = ids.clips.object(before.sequence(sequence).unwrap().video_tracks[0].items[0].id).unwrap().clone();
     let second_clip_object = ids.clips.object(before.sequence(sequence).unwrap().video_tracks[0].items[1].id).unwrap().clone();
 
-    let wrote = replica
+    let wrote = kdm_state
         .transact(&Origin::person("user:test"), |tx| kdm_model::write_changes(tx, &before, &after, &mut ids, &mut nodes))
         .unwrap_or_else(|error| panic!("write_changes: {error}"));
     assert!(wrote);
 
-    let changed = replica.take_changed();
+    let changed = kdm_state.take_changed();
     assert_eq!(changed, std::collections::BTreeSet::from([first_clip_object.clone()]), "only the trimmed clip's object changed");
 
-    assert_eq!(replica.get(&first_clip_object, "duration").unwrap(), serde_json::json!(rate.tick_of(12).0));
-    assert_eq!(replica.get(&second_clip_object, "start").unwrap(), serde_json::json!(rate.tick_of(24).0), "the second clip did not move");
-    assert_eq!(replica.get(&second_clip_object, "duration").unwrap(), serde_json::json!(rate.tick_of(24).0));
+    assert_eq!(kdm_state.get(&first_clip_object, "duration").unwrap(), serde_json::json!(rate.tick_of(12).0));
+    assert_eq!(kdm_state.get(&second_clip_object, "start").unwrap(), serde_json::json!(rate.tick_of(24).0), "the second clip did not move");
+    assert_eq!(kdm_state.get(&second_clip_object, "duration").unwrap(), serde_json::json!(rate.tick_of(24).0));
 }
 
 #[test]
@@ -60,8 +60,8 @@ fn ripple_delete_writes_the_shifted_starts() {
     add_clip(&mut project, sequence, media, ten, ten);
     add_clip(&mut project, sequence, media, ten + ten, ten);
     let before = project.clone();
-    let (mut replica, mut ids, mut nodes) = new_replica(&project);
-    replica.take_changed();
+    let (mut kdm_state, mut ids, mut nodes) = new_kdm_state(&project);
+    kdm_state.take_changed();
 
     let a_id = before.sequence(sequence).unwrap().video_tracks[0].items[0].id;
     let b_id = before.sequence(sequence).unwrap().video_tracks[0].items[1].id;
@@ -81,24 +81,24 @@ fn ripple_delete_writes_the_shifted_starts() {
         }
     }
 
-    let wrote = replica
+    let wrote = kdm_state
         .transact(&Origin::person("user:test"), |tx| kdm_model::write_changes(tx, &before, &after, &mut ids, &mut nodes))
         .unwrap_or_else(|error| panic!("write_changes: {error}"));
     assert!(wrote);
 
-    let changed = replica.take_changed();
+    let changed = kdm_state.take_changed();
     assert!(!changed.contains(&a_object), "the untouched first clip was not written");
     assert!(changed.contains(&c_object), "the shifted clip was written");
-    assert!(!replica.exists(&b_object), "the deleted clip is gone");
+    assert!(!kdm_state.exists(&b_object), "the deleted clip is gone");
 
-    assert_eq!(replica.get(&a_object, "start").unwrap(), serde_json::json!(0));
-    assert_eq!(replica.get(&a_object, "duration").unwrap(), serde_json::json!(ten.0));
-    assert_eq!(replica.get(&c_object, "start").unwrap(), serde_json::json!(ten.0), "the clip after the deletion shifted left exactly one duration");
+    assert_eq!(kdm_state.get(&a_object, "start").unwrap(), serde_json::json!(0));
+    assert_eq!(kdm_state.get(&a_object, "duration").unwrap(), serde_json::json!(ten.0));
+    assert_eq!(kdm_state.get(&c_object, "start").unwrap(), serde_json::json!(ten.0), "the clip after the deletion shifted left exactly one duration");
     let _ = frame;
 }
 
 /// A clip moved to another track and back keeps its one object (a move, not a delete and a
-/// create): the replica holds it on the track it is on after each move. Tracks are diffed in
+/// create): the KDM state holds it on the track it is on after each move. Tracks are diffed in
 /// `after`'s order, so the move back used to look like "a known clip that is not in this track's
 /// `before`" on V1 (skipped) and "a clip gone from its track" on V2 (deleted), losing it.
 #[test]
@@ -113,7 +113,7 @@ fn a_clip_moved_across_tracks_keeps_its_object() {
         kition_film_project::TrackKind::Video,
         "V2".into(),
     ));
-    let (mut replica, mut ids, mut nodes) = new_replica(&project);
+    let (mut kdm_state, mut ids, mut nodes) = new_kdm_state(&project);
     let moved = project.sequence(sequence).unwrap().video_tracks[0].items[0].id;
     let object = ids.clips.object(moved).unwrap().clone();
 
@@ -124,12 +124,12 @@ fn a_clip_moved_across_tracks_keeps_its_object() {
         let index = seq.video_tracks[from].items.iter().position(|c| c.id == moved).unwrap();
         let clip = seq.video_tracks[from].items.remove(index);
         seq.video_tracks[to].items.push(clip);
-        replica
+        kdm_state
             .transact(&Origin::person("user:test"), |tx| kdm_model::write_changes(tx, &before, &after, &mut ids, &mut nodes))
             .unwrap_or_else(|error| panic!("write_changes: {error}"));
-        let (read, _, _) = kdm_model::read_document(&replica, &kition_kit::session::MemoryBlobs::default()).unwrap();
+        let (read, _, _) = kdm_model::read_document(&kdm_state, &kition_kit::session::MemoryBlobs::default()).unwrap();
         common::assert_same_content(&read, &after);
-        assert!(replica.exists(&object), "V{} -> V{}: the moved clip keeps its object", from + 1, to + 1);
+        assert!(kdm_state.exists(&object), "V{} -> V{}: the moved clip keeps its object", from + 1, to + 1);
         assert_eq!(ids.clips.object(moved), Some(&object), "V{} -> V{}: and its id mapping", from + 1, to + 1);
         before = after;
     }
@@ -155,21 +155,21 @@ fn item_bins(project: &kition_film_project::Project) -> Vec<(String, String)> {
 /// A new bin made in the same edit that files items into it (New Bin From Selection, an import
 /// that brings its own bins) writes those items into it — also into a new bin inside the new bin.
 /// A new bin used to be diffed against itself, so its entries were never written: the items left
-/// their old bin and were in no bin at all in the replica.
+/// their old bin and were in no bin at all in the KDM state.
 #[test]
 fn a_new_bin_writes_the_items_filed_into_it() {
     let (project, media, sequence) = demo_project();
-    let (mut replica, mut ids, mut nodes) = new_replica(&project);
+    let (mut kdm_state, mut ids, mut nodes) = new_kdm_state(&project);
     let mut after = project.clone();
     let outer = after.add_bin("New", None);
     let inner = after.add_bin("Inner", Some(outer));
     after.move_to_bin(&[media], Some(outer)).unwrap();
     after.move_to_bin(&[sequence], Some(inner)).unwrap();
-    replica
+    kdm_state
         .transact(&Origin::person("user:test"), |tx| kdm_model::write_changes(tx, &project, &after, &mut ids, &mut nodes))
         .unwrap_or_else(|error| panic!("write_changes: {error}"));
-    let (read, _, _) = kdm_model::read_document(&replica, &kition_kit::session::MemoryBlobs::default()).unwrap();
-    assert_eq!(item_bins(&read), item_bins(&after), "every item is in its new bin in the replica");
+    let (read, _, _) = kdm_model::read_document(&kdm_state, &kition_kit::session::MemoryBlobs::default()).unwrap();
+    assert_eq!(item_bins(&read), item_bins(&after), "every item is in its new bin in the KDM state");
 }
 
 /// `read_document`'s `next_id` is past every id the project holds in the reading actor's own slot
@@ -257,9 +257,9 @@ fn next_id_after_a_read_is_past_ids_kept_as_data() {
         let rate = project.sequence(sequence).unwrap().settings.frame_rate;
         add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, rate.tick_of(24));
         edit(&mut project, media, sequence);
-        let (replica, _, _) = new_replica(&project);
+        let (kdm_state, _, _) = new_kdm_state(&project);
         let blobs = lut_blobs(&project);
-        let (read, _, _) = kdm_model::read_document(&replica, &blobs).unwrap();
+        let (read, _, _) = kdm_model::read_document(&kdm_state, &blobs).unwrap();
         assert!(read.next_id > base, "{what}: next_id {} is past the id it keeps", read.next_id);
     }
 }
@@ -275,8 +275,8 @@ fn next_id_after_a_read_stays_in_the_actors_own_slot() {
     let peer = kdm_model::slot_base(ActorId::from_u64(2).unwrap());
     assert_ne!(own, peer);
     project.sequence_mut(sequence).unwrap().video_tracks[0].items[0].link = Some(peer + 7);
-    let (replica, _, _) = new_replica(&project);
-    let (read, _, _) = kdm_model::read_document(&replica, &kition_kit::session::MemoryBlobs::default()).unwrap();
+    let (kdm_state, _, _) = new_kdm_state(&project);
+    let (read, _, _) = kdm_model::read_document(&kdm_state, &kition_kit::session::MemoryBlobs::default()).unwrap();
     assert_eq!(read.next_id, own, "the read starts at its own slot, not past the peer's link");
 }
 
@@ -299,26 +299,26 @@ fn removing_the_middle_effect_deletes_only_that_object() {
     let rate = project.sequence(sequence).unwrap().settings.frame_rate;
     add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, rate.tick_of(24));
     let before = project.clone();
-    let (mut replica, mut ids, mut nodes) = new_replica(&project);
+    let (mut kdm_state, mut ids, mut nodes) = new_kdm_state(&project);
 
     let clip_id = before.sequence(sequence).unwrap().video_tracks[0].items[0].id;
     let clip_object = ids.clips.object(clip_id).unwrap().clone();
-    let effects_before = replica.list(&clip_object, "effects").unwrap();
+    let effects_before = kdm_state.list(&clip_object, "effects").unwrap();
     assert_eq!(effects_before.len(), 3, "motion, opacity, timeRemap");
 
     let mut after = before.clone();
     after.sequence_mut(sequence).unwrap().video_tracks[0].items[0].effects.remove(1); // drop "opacity"
 
-    let wrote = replica
+    let wrote = kdm_state
         .transact(&Origin::person("user:test"), |tx| kdm_model::write_changes(tx, &before, &after, &mut ids, &mut nodes))
         .unwrap_or_else(|error| panic!("write_changes: {error}"));
     assert!(wrote);
 
-    let effects_after = replica.list(&clip_object, "effects").unwrap();
+    let effects_after = kdm_state.list(&clip_object, "effects").unwrap();
     assert_eq!(effects_after.len(), 2);
     assert_eq!(effects_after[0], effects_before[0], "motion kept its object");
     assert_eq!(effects_after[1], effects_before[2], "timeRemap kept its object");
-    assert!(!replica.exists(&effects_before[1]), "the removed opacity effect's object is gone");
+    assert!(!kdm_state.exists(&effects_before[1]), "the removed opacity effect's object is gone");
 }
 
 /// Reordering a clip's effects keeps every one of their objects (just moved), rather than
@@ -329,27 +329,27 @@ fn reordering_effects_keeps_all_their_ids() {
     let rate = project.sequence(sequence).unwrap().settings.frame_rate;
     add_clip(&mut project, sequence, media, kition_media_time::Tick::ZERO, rate.tick_of(24));
     let before = project.clone();
-    let (mut replica, mut ids, mut nodes) = new_replica(&project);
+    let (mut kdm_state, mut ids, mut nodes) = new_kdm_state(&project);
 
     let clip_id = before.sequence(sequence).unwrap().video_tracks[0].items[0].id;
     let clip_object = ids.clips.object(clip_id).unwrap().clone();
-    let effects_before = replica.list(&clip_object, "effects").unwrap();
+    let effects_before = kdm_state.list(&clip_object, "effects").unwrap();
     assert_eq!(effects_before.len(), 3);
 
     let mut after = before.clone();
     after.sequence_mut(sequence).unwrap().video_tracks[0].items[0].effects.reverse();
 
-    let wrote = replica
+    let wrote = kdm_state
         .transact(&Origin::person("user:test"), |tx| kdm_model::write_changes(tx, &before, &after, &mut ids, &mut nodes))
         .unwrap_or_else(|error| panic!("write_changes: {error}"));
     assert!(wrote);
 
-    let effects_after = replica.list(&clip_object, "effects").unwrap();
+    let effects_after = kdm_state.list(&clip_object, "effects").unwrap();
     assert_eq!(effects_after.len(), 3);
     let mut reversed = effects_before.clone();
     reversed.reverse();
     assert_eq!(effects_after, reversed, "same three objects, in reverse order");
     for object in &effects_before {
-        assert!(replica.exists(object), "every effect object survives a pure reorder");
+        assert!(kdm_state.exists(object), "every effect object survives a pure reorder");
     }
 }

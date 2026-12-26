@@ -219,9 +219,9 @@ fn segment(command: &str, easing: Easing) -> Result<Segment, EngineError> {
     Err(refuse())
 }
 
-/// The keyframes a written `keys` list stores on clip `it` for a parameter of definition-value
-/// `template`: times on the sequence's frames within the clip, values as the parameter takes
-/// them, and each segment's easing as the interpolation and influences that draw it.
+/// The keyframes a written `keys` list stores on clip `it` for a parameter: times on the
+/// sequence's frames within the clip, values as the parameter takes them, and each segment's
+/// easing as the interpolation and influences that draw it.
 pub(crate) fn keyframes(
     command: &str,
     it: &TrackItem,
@@ -327,12 +327,12 @@ pub(crate) fn keyframes(
 pub(crate) fn param_value(command: &str, e: &EffectInstance, id: &str, value: &Value) -> Result<ParamValue, EngineError> {
     let value = &word_in(command, &e.effect, id, value)?;
     let def = e.def().and_then(|d| d.param(id));
-    let template = e.params.get(id).map(|p| p.value.clone()).or_else(|| def.map(|d| d.default.clone())).ok_or_else(|| no_param(command, e, id))?;
+    let like = e.params.get(id).map(|p| p.value.clone()).or_else(|| def.map(|d| d.default.clone())).ok_or_else(|| no_param(command, e, id))?;
     let parsed = if kition_film_engine::project::graphic::is_layer(e) {
-        kition_film_engine::kdm_bridge::front::layer_param_of(&template, id, value)
+        kition_film_engine::kdm_bridge::front::layer_param_of(&like, id, value)
             .ok_or_else(|| bad(command, format!("`{id}` of a {} layer takes the form it reads as, not {value}", layer_word(&e.effect))))?
     } else {
-        kition_film_engine::kdm_bridge::front::param_of(&template, def, value, command).map_err(|error| match error {
+        kition_film_engine::kdm_bridge::front::param_of(&like, def, value, command).map_err(|error| match error {
             EngineError::BadParams { msg, .. } => bad(command, msg.replacen("`value`", &format!("`{id}`"), 1)),
             other => other,
         })?

@@ -11,6 +11,7 @@ import { KIT_TAKEOVERS, relativePath, shortcutList } from './kitMenus.ts'
 import { reservedKeys } from '../session/keys.ts'
 import { routeOf } from '../session/invoke.ts'
 import { DEFAULT_VIEWS } from '../monitors/monitorView.ts'
+import { kitCommand } from '../../parity/renames.ts'
 
 const upstream = JSON.parse(readFileSync(new URL('../../parity/film-upstream.json', import.meta.url), 'utf8'))
 const at = (command) => FILM_MENUS.filter((row) => row.command === command)
@@ -88,9 +89,9 @@ test('every kit: row has a route in invoke, and every engine row runs in the ses
   assert.equal(routeOf('clip.speedDuration', {}, 'timeline'), 'dialog')
 })
 
-test("upstream's UI rows become kit: rows, keeping their parity key's command", () => {
-  const ui = upstream.menus.filter((row) => row.origin !== 'engine' && !isHiddenOnWeb(row))
-  for (const row of ui) assert.equal(at(`kit:${row.command}`).length, 1, row.command)
+test("upstream's UI rows become kit: rows, their command under the kit's id", () => {
+  const ui = upstream.menus.filter((row) => row.origin !== 'engine' && !isHiddenOnWeb({ ...row, command: kitCommand(row.command) }))
+  for (const row of ui) assert.equal(at(`kit:${kitCommand(row.command)}`).length, 1, row.command)
   assert.deepEqual(at('kit:view.playbackRes.quarter')[0].path, ['View', 'Playback Resolution'])
   // Engine rows stay engine commands, where upstream draws them.
   assert.deepEqual(at('marker.markIn')[0].path, ['Markers'])
@@ -238,7 +239,7 @@ test('no drawn row opens a panel the editor does not draw, a Preferences page, a
     assert.ok(hiddenRowReason(row), row.label)
   }
   assert.deepEqual(drawn.filter((row) => row.path.join('/') === 'File/Export' && row.command.replace(/^kit:/, '') === 'file.export').map((row) => row.label), ['Media…'])
-  for (const command of ['mode.export', 'graphics.newFromFile', 'graphics.template.install', 'file.replaceFonts', 'clip.remix.enable', 'view.display.multicam', 'multicam.toggleView', 'help.systemCompatibilityReport', 'edit.editOriginal', 'clip.generateAudioWaveform']) {
+  for (const command of ['mode.export', 'graphics.newFromFile', 'graphics.preset.install', 'file.replaceFonts', 'clip.remix.enable', 'view.display.multicam', 'multicam.toggleView', 'help.systemCompatibilityReport', 'edit.editOriginal', 'clip.generateAudioWaveform']) {
     assert.equal(commands.includes(command), false, command)
     assert.ok(hiddenReason(command), command)
   }

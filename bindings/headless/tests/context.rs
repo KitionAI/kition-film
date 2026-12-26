@@ -24,7 +24,7 @@ fn kit() -> Headless<FilmDocument> {
     kition_film_kit::serve_agents();
     let info = KitInfo::from_manifest(include_str!("../../../kit.json"), kition_film_kit::files::AGENT_FILE_COMMANDS, kition_film_kit::EDITOR_STATE)
         .unwrap();
-    Headless::<FilmDocument>::with_replica_port(info)
+    Headless::<FilmDocument>::with_kdm_state_port(info)
 }
 
 /// A workspace holding `Edit.kfilm`: a 320 x 180 sequence with a red matte (0-2 s, its opacity

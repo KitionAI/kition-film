@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-music-bed-ducks
+feature: film.audio.mixing
+intent: >-
+  `audio.bed` with `duck` turns the music down in the exported sound while a voice plays, by the 15 dB
+  it says, whether or not a person marked the voice as dialogue; the answer names what it dips under
+  and when, and with nothing to dip under the bed is refused. An agent has no command that marks a
+  clip as dialogue, so its bed was at full level under the voice and the answer said nothing.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (a 220 Hz tone as the song, 1 kHz as the voice, measured in the WAV film_export writes)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "music"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

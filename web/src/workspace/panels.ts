@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from 'react'
 import type { Phrases, WorkspacePanel } from '@kition/sdk/editor'
 import upstream from '../../parity/film-upstream.json' with { type: 'json' }
+import { filmLabel } from '../../parity/renames.ts'
 import { Placeholder } from '../panels/Placeholder'
 import { hiddenPanelReason } from '../menus/hidden'
 
@@ -16,7 +17,7 @@ export type PanelParts = Omit<WorkspacePanel, 'id' | 'label' | 'compact'>
 export function filmPanels(phrase: Phrases, notAvailable: string, parts: Readonly<Record<string, PanelParts>>): WorkspacePanel[] {
   // A panel the editor does not draw is not offered at all (`hiddenPanelReason`).
   return upstream.panels.filter((panel) => hiddenPanelReason(panel.id) == null).map((panel) => {
-    const label = phrase(panel.title)
+    const label = phrase(filmLabel(panel.title))
     const own: PanelParts = parts[panel.id] ?? { render: (): ReactNode => createElement(Placeholder, { text: notAvailable, panel: panel.id, compact: panel.compact }) }
     return { ...own, id: panel.id, label, ...(panel.compact ? { compact: true } : {}) }
   })

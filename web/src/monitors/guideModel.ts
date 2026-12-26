@@ -1,14 +1,14 @@
 /**
- * Rulers, guides, guide templates, and Snap in Program Monitor, as upstream's
+ * Rulers, guides, guide presets, and Snap in Program Monitor, as upstream's
  * `panels/monitor_view.rs` (`snap_axis`, `snap_move`, `draw_snap_lines`, `rulers`, `nice_step`,
  * `guides`, and `dialogs`). Guides are UI state per monitor, in frame pixels (`MonitorView`, rule
- * 5); templates live in the engine's preferences (`prefs.guides.templates`). Screen geometry is in
+ * 5); presets live in the engine's preferences (`prefs.guides.presets`). Screen geometry is in
  * CSS pixels of the monitor's picture element. Pure, so `node --test` runs it.
  */
 
 /** A guide: a vertical line at x = `position`, or a horizontal one at y = `position` (frame pixels). */
 export type Guide = { vertical: boolean; position: number }
-export type GuideTemplate = { name: string; guides: Guide[] }
+export type GuidePreset = { name: string; guides: Guide[] }
 export type Rect = { x: number; y: number; width: number; height: number }
 export type Point = { x: number; y: number }
 export type FrameSize = { width: number; height: number }
@@ -151,7 +151,7 @@ export type GuideMonitor = 'program' | 'source'
 
 /**
  * A dialog's guides on a monitor while it is open (UI only, never the engine): Add Guide's typed
- * guide over the monitor's own, or Manage ▸ Apply's template in place of them (`replace`).
+ * guide over the monitor's own, or Manage ▸ Apply's preset in place of them (`replace`).
  */
 export type GuidePreview = { monitor: GuideMonitor; guides: readonly Guide[]; replace: boolean } | null
 
@@ -190,63 +190,63 @@ const isGuide = (value: unknown): value is Guide => {
   return typeof guide?.position === 'number' && Number.isFinite(guide.position) && (guide.vertical === undefined || typeof guide.vertical === 'boolean')
 }
 
-/** `prefs.get {key: "guides.templates"}`'s answer as templates; anything unreadable is dropped. */
-export function parseTemplates(raw: unknown): GuideTemplate[] {
+/** `prefs.get {key: "guides.presets"}`'s answer as presets; anything unreadable is dropped. */
+export function parseGuidePresets(raw: unknown): GuidePreset[] {
   if (!Array.isArray(raw)) return []
-  const out: GuideTemplate[] = []
+  const out: GuidePreset[] = []
   for (const item of raw) {
-    const template = item as { name?: unknown; guides?: unknown } | null
-    if (typeof template?.name !== 'string') continue
-    const guides = Array.isArray(template.guides) ? template.guides.filter(isGuide).map((guide) => ({ vertical: guide.vertical === true, position: guide.position })) : []
-    out.push({ name: template.name, guides })
+    const preset = item as { name?: unknown; guides?: unknown } | null
+    if (typeof preset?.name !== 'string') continue
+    const guides = Array.isArray(preset.guides) ? preset.guides.filter(isGuide).map((guide) => ({ vertical: guide.vertical === true, position: guide.position })) : []
+    out.push({ name: preset.name, guides })
   }
   return out
 }
 
-/** Upstream's `save_template`: the name trimmed and needed; a template of that name is replaced, at the end. */
-export function saveTemplate(list: readonly GuideTemplate[], name: string, guides: readonly Guide[]): GuideTemplate[] {
+/** Upstream's Save: the name trimmed and needed; a preset of that name is replaced, at the end. */
+export function saveGuidePreset(list: readonly GuidePreset[], name: string, guides: readonly Guide[]): GuidePreset[] {
   const trimmed = name.trim()
-  if (!trimmed) throw new Error('the template needs a name')
-  return [...list.filter((template) => template.name !== trimmed), { name: trimmed, guides: guides.map((guide) => ({ ...guide })) }]
+  if (!trimmed) throw new Error('the preset needs a name')
+  return [...list.filter((preset) => preset.name !== trimmed), { name: trimmed, guides: guides.map((guide) => ({ ...guide })) }]
 }
 
-/** The templates without `names` (upstream's `guideTemplates.delete`, one name at a time). */
-export const deleteTemplates = (list: readonly GuideTemplate[], names: readonly string[]): GuideTemplate[] => list.filter((template) => !names.includes(template.name))
+/** The presets without `names` (upstream's `guidePresets.delete`, one name at a time). */
+export const deleteGuidePresets = (list: readonly GuidePreset[], names: readonly string[]): GuidePreset[] => list.filter((preset) => !names.includes(preset.name))
 
 export const sameGuides = (a: readonly Guide[], b: readonly Guide[]) => a.length === b.length && a.every((guide, index) => guide.vertical === b[index].vertical && guide.position === b[index].position)
-export const sameTemplates = (a: readonly GuideTemplate[], b: readonly GuideTemplate[]) => a.length === b.length && a.every((template, index) => template.name === b[index].name && sameGuides(template.guides, b[index].guides))
+export const sameGuidePresets = (a: readonly GuidePreset[], b: readonly GuidePreset[]) => a.length === b.length && a.every((preset, index) => preset.name === b[index].name && sameGuides(preset.guides, b[index].guides))
 
 /**
- * Manage Guides' draft: the templates as last read, the row chosen, and the actions it previews
- * until Close (upstream runs each at once): the template applied (its
- * guides as they were when applied) and the templates deleted.
+ * Manage Guides' draft: the presets as last read, the row chosen, and the actions it previews
+ * until Close (upstream runs each at once): the preset applied (its
+ * guides as they were when applied) and the presets deleted.
  */
-export type ManageDraft = { templates: readonly GuideTemplate[]; selected: string | null; applied: GuideTemplate | null; deleted: readonly string[] }
+export type ManageDraft = { presets: readonly GuidePreset[]; selected: string | null; applied: GuidePreset | null; deleted: readonly string[] }
 
-/** Apply: the template's guides preview on the monitor until Close or Cancel. */
+/** Apply: the preset's guides preview on the monitor until Close or Cancel. */
 export function manageApply(draft: ManageDraft, name: string): ManageDraft {
-  const template = draft.templates.find((each) => each.name === name && !draft.deleted.includes(each.name))
-  return template ? { ...draft, applied: { name: template.name, guides: template.guides.map((guide) => ({ ...guide })) } } : draft
+  const preset = draft.presets.find((each) => each.name === name && !draft.deleted.includes(each.name))
+  return preset ? { ...draft, applied: { name: preset.name, guides: preset.guides.map((guide) => ({ ...guide })) } } : draft
 }
 
-/** Delete (no confirmation, as upstream's): the template leaves the list until Close runs it, and no row is chosen. */
+/** Delete (no confirmation, as upstream's): the preset leaves the list until Close runs it, and no row is chosen. */
 export function manageDelete(draft: ManageDraft, name: string): ManageDraft {
-  if (draft.deleted.includes(name) || !draft.templates.some((each) => each.name === name)) return draft
+  if (draft.deleted.includes(name) || !draft.presets.some((each) => each.name === name)) return draft
   return { ...draft, deleted: [...draft.deleted, name], selected: null }
 }
 
-/** The list Manage shows: the templates without those it deletes. */
-export const manageShown = (draft: ManageDraft) => draft.templates.filter((template) => !draft.deleted.includes(template.name))
+/** The list Manage shows: the presets without those it deletes. */
+export const manageShown = (draft: ManageDraft) => draft.presets.filter((preset) => !draft.deleted.includes(preset.name))
 
 /**
- * The draft on templates another page or an agent changed: the list follows; an applied template
+ * The draft on presets another page or an agent changed: the list follows; an applied preset
  * that changed or went, and a deleted one that changed or went, are dropped (counted, for the
- * notice); the chosen row goes when its template did.
+ * notice); the chosen row goes when its preset did.
  */
-export function manageRebase(draft: ManageDraft, fresh: readonly GuideTemplate[]): { draft: ManageDraft; dropped: number } {
-  if (sameTemplates(draft.templates, fresh)) return { draft, dropped: 0 }
-  const before = (name: string) => draft.templates.find((template) => template.name === name)
-  const now = (name: string) => fresh.find((template) => template.name === name)
+export function manageRebase(draft: ManageDraft, fresh: readonly GuidePreset[]): { draft: ManageDraft; dropped: number } {
+  if (sameGuidePresets(draft.presets, fresh)) return { draft, dropped: 0 }
+  const before = (name: string) => draft.presets.find((preset) => preset.name === name)
+  const now = (name: string) => fresh.find((preset) => preset.name === name)
   const kept = (name: string) => {
     const old = before(name)
     const live = now(name)
@@ -261,30 +261,30 @@ export function manageRebase(draft: ManageDraft, fresh: readonly GuideTemplate[]
   const deleted = draft.deleted.filter((name) => kept(name))
   dropped += draft.deleted.length - deleted.length
   const selected = draft.selected != null && now(draft.selected) ? draft.selected : null
-  return { draft: { templates: fresh, selected, applied, deleted }, dropped }
+  return { draft: { presets: fresh, selected, applied, deleted }, dropped }
 }
 
 /**
- * Close's deletes on the templates as they are now (`list`): a template goes only while it is the
+ * Close's deletes on the presets as they are now (`list`): a preset goes only while it is the
  * one the dialog showed; one another page or an agent changed since stays, counted in `dropped`
  * (one already gone is nothing to drop).
  */
-export function manageDeletes(list: readonly GuideTemplate[], draft: ManageDraft): { templates: GuideTemplate[]; dropped: number } {
+export function manageDeletes(list: readonly GuidePreset[], draft: ManageDraft): { presets: GuidePreset[]; dropped: number } {
   let dropped = 0
   const gone = new Set<string>()
   for (const name of draft.deleted) {
-    const shown = draft.templates.find((template) => template.name === name)
-    const now = list.find((template) => template.name === name)
+    const shown = draft.presets.find((preset) => preset.name === name)
+    const now = list.find((preset) => preset.name === name)
     if (!now) continue
     if (shown && sameGuides(shown.guides, now.guides)) gone.add(name)
     else dropped += 1
   }
-  return { templates: list.filter((template) => !gone.has(template.name)), dropped }
+  return { presets: list.filter((preset) => !gone.has(preset.name)), dropped }
 }
 
-/** Close: the templates to keep (`fresh` without the deleted ones) and the guides the monitor takes (null: none applied). */
-export function manageCommit(draft: ManageDraft, fresh: readonly GuideTemplate[]): { templates: GuideTemplate[]; guides: Guide[] | null } {
-  return { templates: deleteTemplates(fresh, draft.deleted), guides: draft.applied ? draft.applied.guides.map((guide) => ({ ...guide })) : null }
+/** Close: the presets to keep (`fresh` without the deleted ones) and the guides the monitor takes (null: none applied). */
+export function manageCommit(draft: ManageDraft, fresh: readonly GuidePreset[]): { presets: GuidePreset[]; guides: Guide[] | null } {
+  return { presets: deleteGuidePresets(fresh, draft.deleted), guides: draft.applied ? draft.applied.guides.map((guide) => ({ ...guide })) : null }
 }
 
 /** A value outside React that components follow (`useSyncExternalStore`); a `set` of the same value tells nobody. */
@@ -338,7 +338,7 @@ export const GUIDE_DIALOG_DECLARATIONS: ReadonlyArray<{ id: string; label: strin
   { id: GUIDE_DIALOG_IDS.horizontal, label: 'Horizontal', upstream: ['guides.add.horizontal'] },
   { id: GUIDE_DIALOG_IDS.position, label: 'Position', upstream: ['guides.add.position'] },
   { id: GUIDE_DIALOG_IDS.name, label: 'Name', upstream: ['guides.save.name'] },
-  { id: GUIDE_DIALOG_IDS.row, label: 'Guide template', upstream: ['guides.manage.row.{}'] },
+  { id: GUIDE_DIALOG_IDS.row, label: 'Guide preset', upstream: ['guides.manage.row.{}'] },
   { id: GUIDE_DIALOG_IDS.apply, label: 'Apply', upstream: ['guides.manage.apply'] },
   { id: GUIDE_DIALOG_IDS.delete, label: 'Delete', upstream: ['guides.manage.delete'] },
 ]

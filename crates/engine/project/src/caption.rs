@@ -73,7 +73,7 @@ pub enum CaptionAnchor {
     Bottom,
 }
 
-/// Track-level caption style (the caption track style / the Graphics Templates panel's text settings).
+/// Track-level caption style (the caption track style / the Graphics Presets panel's text settings).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CaptionStyle {

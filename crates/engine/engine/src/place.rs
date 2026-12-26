@@ -128,8 +128,7 @@ fn kind(id: &str) -> Kind {
         | "export.queue.add"
         | "export.resolve"
         | "file.exportFrame"
-        | "file.exportGraphicsTemplate"
-        | "graphics.template.export"
+        | "graphics.preset.export"
         | "preset.save"
         | "audioMixing.savePreset"
         | "trim.shuttle"
@@ -163,7 +162,7 @@ pub fn places(id: &str) -> &'static [&'static str] {
         "color.applyMatch" => &["referenceTime", "referenceFrame", "referenceTimecode"],
         "timeline.move" => &["moves"],
         "sequence.addTracks" => &["videoAfter", "audioAfter", "submixAfter"],
-        "timeline.razor" | "caption.add" | "graphics.template.apply" => TRACK_TIME,
+        "timeline.razor" | "caption.add" | "graphics.preset.apply" => TRACK_TIME,
         "graphics.newText" | "graphics.newShape" | "graphics.newVerticalText" | "graphics.newPolygon" | "graphics.newFromFile" => {
             &["track", "time", "timecode"]
         }

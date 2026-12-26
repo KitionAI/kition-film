@@ -56,12 +56,15 @@ mod sound;
 pub mod text;
 mod view_state;
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use export_files::{ExportFiles, ExportWriter};
-use kition_film_engine::{Services, Session, command_specs};
+use kition_film_engine::{Services, Session, command_specs, font_needs};
+use kition_film_text::fonts;
+pub use kition_film_text::fonts::fonts_from_package;
 use kition_kit::raster::{self, Frame};
 use kition_kit::{CallContext, KitCommand, KitDocument};
 use kition_media_source::reader::{ByteReader, SharedReader};
@@ -234,9 +237,47 @@ pub struct FilmDocument {
     /// What the last call context named (`on`, `part`, `time`): an agent's step names its objects
     /// and times in the command, so one that named them here is refused.
     context_named: Vec<&'static str>,
+    /// What the person the editor serves may do with comments (KitCommon CM-C12), as the host's
+    /// permission says (`setCommentRole`); `edit` until it is set.
+    comment_role: kition_kit::comments::Role,
+    /// The display name of the person the editor serves (`setCommentName`, KitCommon CM-C12): a
+    /// comment whose author is only a name is theirs when it is this name.
+    comment_name: Option<String>,
+    /// The project whose text was last looked through for fonts still to come, how many had come
+    /// ([`fonts::revision`]), and how many media were known to be offline.
+    fonts_sought: RefCell<Option<(Weak<kition_film_engine::project::Project>, usize, usize)>>,
+    /// The commands about to run, whose fonts were asked for.
+    next_commands: RefCell<Vec<(String, Value)>>,
 }
 
 impl FilmDocument {
+    /// A document as it opens: nothing named, and the person's rights over comments the host's to say.
+    fn on(session: Session, name: String, services: Arc<KitServices>) -> Self {
+        Self {
+            session,
+            name,
+            services,
+            context_named: Vec::new(),
+            comment_role: Default::default(),
+            comment_name: None,
+            fonts_sought: Default::default(),
+            next_commands: Default::default(),
+        }
+    }
+
+    /// Asks for the fonts of the package `command` draws text with while it runs, and answers the
+    /// families that text names.
+    fn want_command_fonts(&self, command: &str, params: &Value) -> Vec<String> {
+        if command == render::RENDER {
+            // A contact sheet's frame times; a single frame has none.
+            if params.pointer("/target/time").is_none_or(Value::is_null) {
+                kition_film_engine::render::label::want_font();
+            }
+            return Vec::new();
+        }
+        font_needs::command_fonts(&self.session, command, params)
+    }
+
     /// The project's diagnostics ([`check::check`]), fixes in the agent's words when `agent`.
     fn checked(&self, agent: bool) -> Vec<kition_kit::diagnostics::Diagnostic> {
         let missing = kition_film_engine::relink::scan(&self.session.project, &*self.session.services)
@@ -244,7 +285,7 @@ impl FilmDocument {
             .filter(|media| media.status == "missing")
             .map(|media| kition_film_engine::project::ItemId(media.item))
             .collect();
-        check::check(&self.session.project, &missing, agent)
+        check::check(&self.session.project, &self.session.media, &missing, agent)
     }
 
     /// Checks the public export quality range and refuses a parameter `command` does not take (a typo or a guessed name) before it runs,
@@ -423,7 +464,7 @@ impl FilmDocument {
     /// Advances the document's background jobs (Scene Edit Detection, which a host without threads
     /// runs a step at a time, and exports) for up to `budget_ms` (1 to 1,000), then applies what
     /// finished, as upstream's frame loop does (`Session::poll_persistence`: a job's result is its
-    /// own history step, recorded in the replica). Answers `{pending, revision, job}`: whether work
+    /// own history step, recorded in the KDM state). Answers `{pending, revision, job}`: whether work
     /// is left, the engine's revision now (the page refreshes when it moved), and the running job
     /// (`job.list`'s shape: id, label, progress, eta, …; the newest unfinished one, as
     /// upstream's status bar shows it) or null.
@@ -632,8 +673,8 @@ impl KitDocument for FilmDocument {
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&self.services.memory.lock().unwrap_or_else(PoisonError::into_inner));
         let mut session = self.session.scratch();
-        if let Some(replica) = self.session.kdm() {
-            let snapshot = replica.snapshot().map_err(|error| error.to_string())?;
+        if let Some(kdm_state) = self.session.kdm() {
+            let snapshot = kdm_state.snapshot().map_err(|error| error.to_string())?;
             session.open_snapshot(&snapshot).map_err(|error| error.to_string())?;
             session.restore_call_state(&self.session.call_state());
         }
@@ -644,10 +685,10 @@ impl KitDocument for FilmDocument {
         session.trim_play = self.session.trim_play.clone();
         session.previews.live.copy_controls_from(&self.session.previews.live);
         session.services = services.clone();
-        Ok(Self { session, name: self.name.clone(), services, context_named: Vec::new() })
+        Ok(Self::on(session, self.name.clone(), services))
     }
 
-    fn carry_replica_objects(&mut self, previous: &Self) -> Result<(), String> {
+    fn carry_kdm_state_objects(&mut self, previous: &Self) -> Result<(), String> {
         self.services.restoring_reread.store(true, Ordering::Relaxed);
         self.session.presets.user.clone_from(&previous.session.presets.user);
         self.session.export_presets.user.clone_from(&previous.session.export_presets.user);
@@ -675,7 +716,7 @@ impl KitDocument for FilmDocument {
         services.write_file(name, bytes).map_err(|error| error.to_string())?;
         let mut session = Session::for_host(services.clone());
         session.execute("file.open", json!({ "path": name })).map_err(|error| error.to_string())?;
-        let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
+        let mut doc = Self::on(session, name.to_owned(), services);
         doc.settle();
         Ok(doc)
     }
@@ -688,7 +729,7 @@ impl KitDocument for FilmDocument {
         session.execute("file.newProject", json!({ "name": title })).map_err(|error| error.to_string())?;
         session.execute("sequence.new", json!({ "name": "Sequence 01", "width": width, "height": height })).map_err(|error| error.to_string())?;
         session.saved_revision = session.revision;
-        let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
+        let mut doc = Self::on(session, name.to_owned(), services);
         doc.threadless();
         Ok(doc)
     }
@@ -727,6 +768,7 @@ impl KitDocument for FilmDocument {
 
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
         self.context_named.clear();
+        self.next_commands.get_mut().clear();
         self.refuse_unknown(command, &params)?;
         if files::AGENT_EXCLUDED.contains(&command) {
             files::refuse_for_agent(command)?;
@@ -922,7 +964,7 @@ impl KitDocument for FilmDocument {
             Some(under) => under.map(Some),
             None => self.editor_under(command, params),
         }?;
-        // Served to agents, every object is named by its tool id as the guard reads others'
+        // For an agent, every object is named by its tool id as the guard reads others'
         // changes (`clip:9`, the model's `toolId` prefix), the ids the call named giving the
         // kind of one gone since (`agent::tool_ids`).
         if !serving_agents() {
@@ -930,6 +972,15 @@ impl KitDocument for FilmDocument {
         }
         let hints = agent::premises::named_ids(params);
         Ok(under.map(|under| agent::tool_ids::typed_under(&self.session, &hints, under)))
+    }
+
+    /// What an agent's step depends on, asked of the person's editor (`ai/premise`): answered by the
+    /// tool ids ([`agent::tool_ids`]), as the headless `kition-film` answers it.
+    fn as_agent<T>(&self, read: impl FnOnce(&Self) -> T) -> T {
+        let before = CALL.replace(true);
+        let answer = read(self);
+        CALL.set(before);
+        answer
     }
 
     fn content_at(&self, ask: &kition_kit::ContentAsk, _history: &dyn kition_kit::HistoricalBlobs) -> Result<Option<bool>, String> {
@@ -968,6 +1019,59 @@ impl KitDocument for FilmDocument {
     /// What is wrong with the project (KHP A21): see [`check`]; its fixes in the agent's words in a
     /// process serving agents ([`serve_agents`]), else the editor's. Whether each media file is there
     /// is asked of the host (its lent files), never of the file system.
+    /// The font families the project's titles and captions use (engine contract E9b): what the host is
+    /// asked to lend. Any face of each, since a family's bold and italic come with it.
+    fn font_families(&self) -> Vec<kition_kit::fonts::FontUse> {
+        font_needs::font_families(&self.session.project).into_iter().map(kition_kit::fonts::FontUse::family).collect()
+    }
+
+    /// The families of the titles `command` makes, which a step after it can measure (E9b). The files
+    /// of the kit they need are answered by the next `package_resources`.
+    fn command_fonts(&self, command: &str, params: &Value) -> Vec<kition_kit::fonts::FontUse> {
+        let families = self.want_command_fonts(command, params);
+        if fonts::is_package_to_come() {
+            self.next_commands.borrow_mut().push((command.to_owned(), params.clone()));
+        }
+        families.into_iter().map(kition_kit::fonts::FontUse::family).collect()
+    }
+
+    /// The fonts of the kit's `resources.lock.json` the project's text is drawn with (engine contract
+    /// E9c). The project is looked through once, and again when it, the fonts or the media known to
+    /// be offline changed: a frame that is played or exported finds them here.
+    fn package_resources(&self) -> Vec<String> {
+        if !fonts::is_package_to_come() {
+            return Vec::new();
+        }
+        let sought = (Arc::downgrade(&self.session.project), fonts::revision(), self.session.media.offline_count());
+        let known = self
+            .fonts_sought
+            .borrow()
+            .as_ref()
+            .is_some_and(|(project, revision, offline)| project.ptr_eq(&sought.0) && (*revision, *offline) == (sought.1, sought.2));
+        if !known {
+            font_needs::want_fonts(&self.session);
+            for (command, params) in self.next_commands.borrow().iter() {
+                self.want_command_fonts(command, params);
+            }
+            *self.fonts_sought.borrow_mut() = Some(sought);
+        }
+        kition_kit::resources::paths(kition_kit::resources::FONTS, fonts::package_wants())
+    }
+
+    fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
+        kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| fonts::add_package_font(file, bytes) > 0)
+    }
+
+    /// The font files the host lent, chosen before a face of the kit under the same name (E9b).
+    fn add_fonts(files: Vec<kition_kit::fonts::FontFile>) -> usize {
+        fonts::add_lent(files.into_iter().map(|file| (file.bytes, file.indices)).collect())
+    }
+
+    /// The families the host can lend: the font menu and `font.list` offer them (E9b).
+    fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
+        fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_name.clone())).collect());
+    }
+
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
         self.checked(serving_agents())
     }
@@ -988,6 +1092,36 @@ impl KitDocument for FilmDocument {
         // The project's content with its document id (`Session::file_bytes`): the person's view
         // is their view state (`view_state.rs`), and the history is the host's.
         self.session.file_bytes().map_err(|error| error.to_string())
+    }
+
+    /// A `.kfilm` as a new document (`KitTemplates 1.0` TI1): its KDM state copied under a new id
+    /// with no history, through the container functions the headless executable's
+    /// `file.identity` and `file.fork` use, so a page forks as headless does.
+    fn fork_file(bytes: &[u8], _format: &str) -> Result<Vec<u8>, String> {
+        kition_kit::session::fork_embedded(
+            bytes,
+            <kdm_model::FilmModel as kition_kit::session::KitModel>::schema(),
+            kdm_model::file::embedded_kdm_state,
+            kdm_model::file::replace_kdm_state,
+        )
+    }
+
+    /// A project made from a template (`KitTemplates 1.0` TI5): a `.kfilm` keeps its comment
+    /// threads in its KDM state, so they are left out unless the caller keeps them. The file has
+    /// no template format, no times, no revision and no properties: everything else stays.
+    fn instantiate_format(
+        bytes: &[u8],
+        format: &str,
+        params: &kition_kit::template::InstantiateFormatParams,
+    ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
+        kition_kit::session::instantiate_embedded(
+            bytes,
+            format,
+            params,
+            <kdm_model::FilmModel as kition_kit::session::KitModel>::schema(),
+            kdm_model::file::embedded_kdm_state,
+            kdm_model::file::replace_kdm_state,
+        )
     }
 
     fn mark_saved(&mut self) {
@@ -1226,7 +1360,7 @@ fn agent_commands(commands: &mut Vec<KitCommand>) {
             schema: Some(schema),
             // Its answer's times are declared (`unit: tick`), so Kition gives the agent seconds.
             output_schema: agent::run::output(spec.id),
-            mutates: !matches!(spec.id, "audio.detectBeats"),
+            mutates: !matches!(spec.id, "audio.detectBeats" | "effect.list"),
             enabled: true,
             ..Default::default()
         };
@@ -1235,6 +1369,7 @@ fn agent_commands(commands: &mut Vec<KitCommand>) {
             None => commands.push(command),
         }
     }
+    comments::offer(commands);
 }
 
 /// The titles of the commands only the agent's set has.
@@ -1321,8 +1456,14 @@ fn output_schema(id: &str, mutates: bool) -> Option<serde_json::Value> {
 }
 
 kition_kit::export_kit_document!(FilmDocument as "FilmDocument");
+kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "FilmDocument");
 
 static SERVE_AGENTS: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    /// On while the person's editor answers what an agent's step depends on ([`KitDocument::as_agent`]).
+    static CALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// Says this process serves its documents to agents through the kits' tools (the headless
 /// `kition-film`): a document's command list then gives the agent's set in its one form
@@ -1332,27 +1473,9 @@ pub fn serve_agents() {
     SERVE_AGENTS.store(true, Ordering::SeqCst);
 }
 
-/// Whether this process serves agents ([`serve_agents`]).
+/// Whether this process serves agents ([`serve_agents`]), or this call does ([`KitDocument::as_agent`]).
 pub(crate) fn serving_agents() -> bool {
-    SERVE_AGENTS.load(Ordering::SeqCst)
-}
-
-/// From now on, this process reads no font folder of the machine: only the bundled faces, the
-/// kition-fonts faces built in, and those [`add_font`] adds (what the page has). A kit served
-/// headless calls it at start (KHP A29: it reads only its workspace's files, through its host).
-pub fn no_system_fonts() {
-    kition_film_text::fonts::set_system_fonts(false);
-    program::FONTS.fetch_add(1, Ordering::Relaxed);
-}
-
-/// Adds a font file's faces for text the bundled faces do not cover, such as Chinese titles and
-/// captions in a web or headless build, which has no system fonts (standard E9): titles and
-/// burned-in captions then resolve the family by name and fall back to these faces. Returns the
-/// faces added.
-pub fn add_font(bytes: &[u8]) -> usize {
-    let added = kition_film_text::fonts::add_font_data(bytes.to_vec()).len();
-    program::FONTS.fetch_add(1, Ordering::Relaxed);
-    added
+    SERVE_AGENTS.load(Ordering::SeqCst) || CALL.get()
 }
 
 /// Film's own additions to the exported class: the sequence's audio, and exported files.
@@ -1362,12 +1485,6 @@ pub mod web {
     use serde_json::json;
 
     use crate::__kition_kit_export::WebDocument;
-
-    /// Adds a font file's faces for text the bundled faces do not cover; returns how many.
-    #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
-    pub fn add_font(bytes: &[u8]) -> u32 {
-        crate::add_font(bytes) as u32
-    }
 
     fn error(message: String) -> JsError {
         JsError::new(&message)
@@ -1581,6 +1698,14 @@ pub mod web {
             self.0.graphic_layers().map(|layers| layers.to_string()).map_err(error)
         }
 
+        /// How far a Timeline drag can go before its release would be cut short, as JSON (see
+        /// [`FilmDocument::drag_limits`]).
+        #[wasm_bindgen(js_name = dragLimits)]
+        pub fn drag_limits(&self, drag: &str) -> Result<String, JsError> {
+            let drag = kition_kit::parse_params(drag).map_err(error)?;
+            self.0.drag_limits(&drag).map(|limits| limits.to_string()).map_err(error)
+        }
+
         /// The engine's events since the last call (toasts, and the panels to show), as a JSON
         /// array (see [`FilmDocument::take_events`]).
         #[wasm_bindgen(js_name = takeEvents)]
@@ -1775,7 +1900,7 @@ pub mod web {
         }
 
         /// What changed since the version `since` (a receipt): `{"changes": StateDiff}`, or
-        /// `{"changes": null, "unavailable"}` when the replica's log does not hold it.
+        /// `{"changes": null, "unavailable"}` when the KDM state's log does not hold it.
         #[wasm_bindgen(js_name = changesSince)]
         pub fn changes_since(&self, since: &[u8]) -> String {
             self.0.changes_since(since).to_string()
@@ -1853,21 +1978,29 @@ pub mod web {
             self.0.kdm_resets()
         }
 
-        /// Opens a file with the replica a host stored for it (the Kit UI protocol's `replica`
-        /// capability); a replica that does not open is ignored and the file opens plainly.
-        #[wasm_bindgen(js_name = openWithReplica)]
-        pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<WebDocument, JsError> {
-            crate::FilmDocument::open_with_replica(name, bytes, snapshot, blobs).map(Self).map_err(error)
+        /// Opens a file with the KDM state a host stored for it (the Kit UI protocol's `kdm_state`
+        /// capability); a KDM state that does not open is ignored and the file opens plainly.
+        /// `file_unchanged` is the frame's `fileUnchanged`: the file is the one the KDM state was
+        /// stored with, so the KDM state's comments stay; otherwise the file's comments win.
+        #[wasm_bindgen(js_name = openWithKdmState)]
+        pub fn open_with_kdm_state(
+            name: &str,
+            bytes: &[u8],
+            snapshot: &[u8],
+            blobs: &[u8],
+            file_unchanged: Option<bool>,
+        ) -> Result<WebDocument, JsError> {
+            crate::FilmDocument::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
         }
 
-        /// Whether the project has made its replica yet (it makes one on the first shared edit).
-        #[wasm_bindgen(getter, js_name = hasReplica)]
-        pub fn has_replica(&self) -> bool {
-            self.0.has_replica()
+        /// Whether the project has made its KDM state yet (it makes one on the first shared edit).
+        #[wasm_bindgen(getter, js_name = hasKdmState)]
+        pub fn has_kdm_state(&self) -> bool {
+            self.0.has_kdm_state()
         }
 
-        /// The replica's own document id, for the Kit UI protocol's `replica/info` message.
-        /// `undefined` before the project has made a replica yet.
+        /// The KDM state's own document id, for the Kit UI protocol's `kdm_state/info` message.
+        /// `undefined` before the project has made a KDM state yet.
         #[wasm_bindgen(getter, js_name = docId)]
         pub fn doc_id(&self) -> Option<String> {
             self.0.doc_id()
@@ -1876,11 +2009,11 @@ pub mod web {
 }
 
 impl FilmDocument {
-    /// A document over a scratch copy of `session` (no replica, no history, services of its own,
+    /// A document over a scratch copy of `session` (no KDM state, no history, services of its own,
     /// files kept off the disk) for asking what an engine command would rest on in it.
     pub(crate) fn scratch_for_premises(session: &Session) -> FilmDocument {
         let services = Arc::new(KitServices { files_only: AtomicBool::new(true), ..Default::default() });
-        FilmDocument { session: session.scratch(), name: String::new(), services, context_named: Vec::new() }
+        Self::on(session.scratch(), String::new(), services)
     }
 
     /// What an editor's call depends on: [`KitDocument::under`] for the editor's and a script's
@@ -2217,8 +2350,10 @@ pub(crate) mod tests {
 
     #[test]
     fn takes_a_font_for_text_its_bundled_faces_do_not_cover() {
+        let add_font = |bytes: &[u8]| FilmDocument::add_fonts(vec![kition_kit::fonts::FontFile { bytes: bytes.to_vec(), indices: Vec::new() }]);
         assert_eq!(add_font(b"not a font"), 0);
-        let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts/fonts/droid-sans-fallback/DroidSansFallbackFull.ttf");
+        let font =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-resources/fonts/droid-sans-fallback/DroidSansFallbackFull.ttf");
         let Ok(bytes) = std::fs::read(font) else { return };
         assert!(add_font(&bytes) > 0);
         let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
@@ -2338,6 +2473,33 @@ pub(crate) mod tests {
         assert!(doc.export_step(9_999, 1).is_err());
     }
 
+    /// A movie of more than 48 MB was one message past the Kit Protocol's 64 MiB: the host dropped
+    /// it and `film_export` never answered. A larger file is handed over a chunk at a time, the same bytes.
+    #[test]
+    fn a_large_export_is_handed_over_in_chunks_to_the_agents_host() {
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let params = json!({ "format": "mp4", "width": 64, "height": 36 });
+        let whole = doc.host_export(params.clone()).unwrap();
+        assert!(whole.get("outputs").is_none(), "a small file is answered at once");
+        let size = whole["bytes"].as_u64().unwrap();
+        let answer = doc.host_export_within(params, 16).unwrap();
+        assert!(answer.get("data").is_none(), "{answer}");
+        assert_eq!((&answer["bytes"], &answer["extension"]), (&json!(size), &json!("mp4")));
+        let [output] = answer["outputs"].as_array().unwrap().as_slice() else { panic!("one file: {answer}") };
+        assert_eq!((output["size"].as_u64(), &output["mime"]), (Some(size), &json!("video/mp4")));
+        let id = output["id"].as_str().unwrap();
+        let mut bytes = Vec::new();
+        while (bytes.len() as u64) < size {
+            let chunk = doc.take_output(id, Some(1000)).unwrap();
+            assert!(!chunk.is_empty() && chunk.len() <= 1000);
+            bytes.extend(chunk);
+        }
+        assert_eq!(json!(kition_film_engine::project::graphic_preset::base64_encode(&bytes)), whole["data"], "the same file");
+        assert!(doc.take_output(id, None).is_err(), "a file is taken once");
+        let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+        assert!(manifest["headless"]["features"].as_array().unwrap().contains(&json!("file.takeOutput")), "the host reads it to take them");
+    }
+
     #[test]
     fn a_short_export_and_a_copy_answer_their_files() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
@@ -2409,7 +2571,7 @@ pub(crate) mod tests {
     /// The web document's own Scene Edit Detection (a host without threads, `step_jobs`, which the
     /// WebAssembly build sets): the command returns before the analysis; `jobs_step` advances it
     /// and applies the result through `poll_persistence`, one "Scene Edit Detection" history step
-    /// that moves the replica's version; it answers the running job while there is one.
+    /// that moves the KDM state's version; it answers the running job while there is one.
     #[test]
     fn jobs_step_runs_the_documents_scene_detection_and_replicates_its_one_step() {
         let mut doc = FilmDocument::create("Edit.kfilm", 640, 360).unwrap();
@@ -2440,7 +2602,7 @@ pub(crate) mod tests {
         assert_eq!(answer["revision"], doc.session.revision);
         assert_eq!(doc.session.history.undo.len(), steps + 1);
         assert_eq!(doc.session.history.undo.last().unwrap().0, "Scene Edit Detection");
-        assert_ne!(doc.version().unwrap(), version, "the replica records the step");
+        assert_ne!(doc.version().unwrap(), version, "the KDM state records the step");
         let markers = doc.session.project.item(kition_film_engine::project::ItemId(leader)).unwrap().as_media().unwrap().markers.len();
         assert!(markers >= 3, "{markers}");
         // job.cancel mid-job: nothing changes.

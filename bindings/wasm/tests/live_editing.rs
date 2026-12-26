@@ -21,9 +21,9 @@ fn reopen(doc: &mut FilmDocument, seq: u64) -> FilmDocument {
     let file = doc.save(None).unwrap();
     let snapshot = doc.snapshot().unwrap();
     let version = doc.version().unwrap();
-    let mut joined = FilmDocument::open_with_replica("Cut.kfilm", &file, &snapshot, &doc.blobs().unwrap()).unwrap();
+    let mut joined = FilmDocument::open_with_kdm_state("Cut.kfilm", &file, &snapshot, &doc.blobs().unwrap()).unwrap();
     assert_eq!(joined.version().unwrap(), version);
-    assert!(joined.snapshot().unwrap() == snapshot, "the saved replica reopens exactly");
+    assert!(joined.snapshot().unwrap() == snapshot, "the saved KDM state reopens exactly");
     assert!(joined.save(None).unwrap() == file, "the saved file reopens exactly");
     assert!(!joined.dirty());
     write(&mut joined, LiveRequest::Start(seq));

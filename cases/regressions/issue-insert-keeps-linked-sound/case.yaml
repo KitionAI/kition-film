@@ -1,0 +1,28 @@
+format: 1
+id: regressions/issue-insert-keeps-linked-sound
+feature: film.agent.act
+intent: >-
+  A `timeline.move` with `insert` that takes a clip to another track at the time it has keeps its
+  linked sound under it, for one clip and for several; `unsynced` names the linked clips an insert
+  or a move took apart because the track of one is locked, and an insert leaves a track without sync
+  lock as it is. The room the insert opened pushed the sound away by its length.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (shots moved to the track above and put in beside a locked track and one without sync lock)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "an_insert_on_another_track_keeps_the_sound_of_what_it_moves"
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "an_insert_says_what_it_moved_away_from_its_sound"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

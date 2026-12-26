@@ -324,6 +324,80 @@ fn user_presets_persist_with_favourites_import_and_export() {
     assert!(s2.execute("export.presets.import", json!({"path": dir.path("missing.json")})).is_err());
 }
 
+/// A preset file holds every setting, each section whole: a preset whose settings lack a member,
+/// or hold a section without one of its members, is refused and names what is missing.
+#[test]
+fn a_preset_file_missing_a_setting_is_refused() {
+    let mut s = demo();
+    let dir = Scratch::new("preset-partial");
+    let file = dir.path("mine.json");
+    s.execute("export.presets.save", json!({"name": "Review 720p", "from": "YouTube 1080p Full HD", "width": 1280, "height": 720})).unwrap();
+    s.execute("export.presets.export", json!({"path": file, "names": ["Review 720p"]})).unwrap();
+    s.execute("export.presets.delete", json!({"name": "Review 720p"})).unwrap();
+    let whole: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    // the file as written imports
+    assert_eq!(s.execute("export.presets.import", json!({"path": file})).unwrap()["imported"], json!(["Review 720p"]));
+    s.execute("export.presets.delete", json!({"name": "Review 720p"})).unwrap();
+    // without the audio section
+    let mut missing = whole.clone();
+    missing["presets"][0]["settings"].as_object_mut().unwrap().remove("audio");
+    std::fs::write(&file, serde_json::to_vec(&missing).unwrap()).unwrap();
+    let e = s.execute("export.presets.import", json!({"path": file})).unwrap_err().to_string();
+    assert!(e.contains("audio"), "{e}");
+    // with an audio section that lacks its bit depth
+    let mut partial = whole.clone();
+    partial["presets"][0]["settings"]["audio"].as_object_mut().unwrap().remove("bits");
+    std::fs::write(&file, serde_json::to_vec(&partial).unwrap()).unwrap();
+    let e = s.execute("export.presets.import", json!({"path": file})).unwrap_err().to_string();
+    assert!(e.contains("bits"), "{e}");
+    assert!(s.export_presets.find("Review 720p").is_none());
+    // without any one member, at any depth: every setting and every member of every section
+    // (audio, the effects' overlays, limiter and loudness, metadata). A member the writer writes as
+    // `null` is an unset option and is not in this list.
+    fn members(value: &Value, path: &[String], out: &mut Vec<Vec<String>>) {
+        let Some(object) = value.as_object() else { return };
+        for (key, member) in object {
+            let at: Vec<String> = path.iter().cloned().chain([key.clone()]).collect();
+            if path.is_empty() || !member.is_null() {
+                out.push(at.clone());
+            }
+            members(member, &at, out);
+        }
+    }
+    let mut paths = Vec::new();
+    members(&whole["presets"][0]["settings"], &[], &mut paths);
+    for section in ["audio", "effects", "metadata"] {
+        assert!(paths.iter().any(|p| p.len() > 1 && p[0] == section), "{section} has members");
+    }
+    for section in ["imageOverlay", "nameOverlay", "timecodeOverlay", "videoLimiter", "loudness"] {
+        assert!(paths.iter().any(|p| p.len() > 2 && p[1] == section), "effects.{section} has members");
+    }
+    for path in &paths {
+        let mut lacking = whole.clone();
+        let (last, parents) = path.split_last().unwrap();
+        let mut at = &mut lacking["presets"][0]["settings"];
+        for key in parents {
+            at = &mut at[key.as_str()];
+        }
+        at.as_object_mut().unwrap().remove(last.as_str());
+        std::fs::write(&file, serde_json::to_vec(&lacking).unwrap()).unwrap();
+        let e =
+            s.execute("export.presets.import", json!({"path": file})).err().unwrap_or_else(|| panic!("{} is refused", path.join("."))).to_string();
+        assert!(e.contains(last.as_str()), "{}: {e}", path.join("."));
+    }
+    assert!(s.export_presets.find("Review 720p").is_none());
+    // the user library: a library file holding a preset that lacks a member loads no preset
+    let library = Scratch::new("preset-partial-library");
+    std::fs::write(library.0.join("export-presets.json"), serde_json::to_vec(&whole).unwrap()).unwrap();
+    let mut loaded = demo();
+    loaded.export_presets.set_dir(&library.0);
+    assert!(loaded.export_presets.find("Review 720p").is_some(), "the library as written loads");
+    std::fs::write(library.0.join("export-presets.json"), serde_json::to_vec(&missing).unwrap()).unwrap();
+    let mut refused = demo();
+    refused.export_presets.set_dir(&library.0);
+    assert!(refused.export_presets.find("Review 720p").is_none(), "a library preset without `audio` is refused");
+}
+
 fn queue(s: &mut Session) -> Vec<Value> {
     s.execute("export.queue.list", json!({})).unwrap()["items"].as_array().unwrap().clone()
 }

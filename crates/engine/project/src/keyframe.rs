@@ -85,8 +85,8 @@ impl ParamValue {
             _ => vec![],
         }
     }
-    fn from_components(template: &ParamValue, c: &[f64]) -> ParamValue {
-        match template {
+    fn from_components(like: &ParamValue, c: &[f64]) -> ParamValue {
+        match like {
             ParamValue::Float(_) => ParamValue::Float(c[0]),
             ParamValue::Vec2(_) => ParamValue::Vec2(Vec2::new(c[0], c[1])),
             ParamValue::Color(_) => ParamValue::Color([c[0] as f32, c[1] as f32, c[2] as f32, c[3] as f32]),

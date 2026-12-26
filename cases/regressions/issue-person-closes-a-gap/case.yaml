@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-person-closes-a-gap
+feature: film.agent.recover
+intent: >-
+  A person's own check closes every `film.gap`, short or long, with the editor's Close Gap; the trim
+  of a clip beside it is an agent's fix.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (shots a frame or two apart, checked in the editor's words)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "closing_a_slip_of_a_frame_leaves_every_other_cut_where_it_is"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

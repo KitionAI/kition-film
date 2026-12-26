@@ -1,9 +1,11 @@
 //! Audio ▸ Detect Beats: where the beats of a piece of music fall, for cutting picture on the beat
-//! (analysis in [`kition_media_audio_dsp::remix::detect`]).
+//! (analysis in [`kition_media_audio_dsp::remix::detect`]). A sound file that says the music it was
+//! written with ([`kition_media_source::music`]) is not analysed: its beats, tempo and sections are
+//! the written ones, exactly.
 //!
 //! | command | what it does |
 //! |---|---|
-//! | `audio.detectBeats` | reads the beats of an audio `clip` (in sequence time) or a project `item` (from its start); `markers: true` also adds a sequence marker on every beat, as one undo step |
+//! | `audio.detectBeats` | reads the beats of an audio `clip` (in sequence time) or a project `item` (from its start); `markers: true` also adds a sequence marker on every beat, as one undo step; for a file that says its music, also its `sections`, and `bpm` is the tempo at the start |
 //!
 //! Snapping programmatic edits to beats (`timeline.place` / `timeline.move` / `timeline.trim` with
 //! `snap: "beats"`, [`sequence_beats`]) uses the beats of the active sequence's audio clips, found
@@ -14,6 +16,8 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use kition_film_project::{ClipId, ItemId, Label, Marker, MarkerId, MarkerKind, TrackKind};
 use kition_media_audio_dsp::remix::{self as dsp, Beats, RemixError};
+use kition_media_source::SharedSource;
+use kition_media_source::music::MusicTag;
 use kition_media_time::Tick;
 use serde_json::{Value, json};
 
@@ -34,22 +38,77 @@ fn cache() -> &'static Mutex<Vec<Cached>> {
     C.get_or_init(Default::default)
 }
 
-/// Beats of `[from, from + dur)` (media time) of `item`'s media; the beat positions are samples
-/// at [`RATE`] from `from`. Cached.
-fn beats_of(s: &Session, item: ItemId, from: Tick, dur: Tick) -> Result<std::result::Result<Arc<Beats>, RemixError>> {
+/// The beats of a range of an item's media, every time from the range's start at normal speed.
+struct Found {
+    beats: Vec<Tick>,
+    bpm: f64,
+    confidence: f64,
+    /// The sections the file says it was written with: none when the beats were found by analysis.
+    written: Option<Vec<Section>>,
+}
+
+struct Section {
+    name: String,
+    start: Tick,
+    end: Tick,
+}
+
+/// Beats of `[from, from + dur)` (media time) of `item`'s media: the ones its file was written
+/// with, as far as the media goes, or else the ones found in its sound.
+fn beats_of(s: &Session, item: ItemId, from: Tick, dur: Tick) -> Result<std::result::Result<Found, RemixError>> {
     if dur.0 <= 0 {
         return Ok(Err(RemixError::NoBeat));
     }
+    let provider = s.media.provider(s.project.clone(), s.services.clone());
+    let src = kition_film_render::SourceProvider::source(&provider, item).ok_or_else(|| EngineError::Other("the media is offline".into()))?;
+    if let Some(music) = src.music() {
+        // The music is written on past the end of the file, where a clip that is longer is silent, and
+        // so may be a subclip whose file was replaced by a shorter one.
+        let file = s.project.resolve_media(item).map(|(file, ..)| file);
+        let ends = [Some(item), file].into_iter().flatten().filter_map(|item| crate::media_duration(&s.project, &s.media, item));
+        let end = ends.fold(from + dur, Tick::min);
+        if end <= from {
+            return Ok(Err(RemixError::NoBeat));
+        }
+        if let Some(found) = written(music, from, end - from) {
+            return Ok(Ok(found));
+        }
+    }
+    Ok(detected(&src, from, dur)?.map(|b| Found {
+        beats: b.beats.iter().map(|&x| Tick::from_units(x, RATE as i64)).collect(),
+        bpm: b.bpm,
+        confidence: b.confidence,
+        written: None,
+    }))
+}
+
+/// What `music` says of `[from, from + dur)`; the tempo is the one at `from`. Between two beats
+/// there is none, and still a tempo and a section.
+fn written(music: &MusicTag, from: Tick, dur: Tick) -> Option<Found> {
+    let at = |t: Tick| kition_kdm::tick::Tick::new(t.0).ok();
+    let (start, end) = (at(from)?, at(from + dur)?);
+    let local = |t: kition_kdm::tick::Tick| Tick(t.ticks()) - from;
+    Some(Found {
+        beats: music.beats(start, end).into_iter().map(local).collect(),
+        bpm: music.bpm_at(start),
+        confidence: 1.0,
+        written: Some(
+            music.parts(start, end).into_iter().map(|part| Section { start: local(part.start), end: local(part.end), name: part.name }).collect(),
+        ),
+    })
+}
+
+/// The beats found in the sound of `[from, from + dur)` of `src`; the positions are samples at
+/// [`RATE`] from `from`. Cached.
+fn detected(src: &SharedSource, from: Tick, dur: Tick) -> Result<std::result::Result<Arc<Beats>, RemixError>> {
     if dur > Tick::from_seconds_f64(MAX_SECONDS as f64) {
         return Err(EngineError::Other(format!("beat detection reads at most {} minutes of audio", MAX_SECONDS / 60)));
     }
     let m0 = from.to_units_floor(RATE as i64);
     let len = (from + dur).to_units_floor(RATE as i64) - m0;
-    let provider = s.media.provider(s.project.clone(), s.services.clone());
-    let src = kition_film_render::SourceProvider::source(&provider, item).ok_or_else(|| EngineError::Other("the media is offline".into()))?;
     // Cache against the opened source itself (ids and paths can be reused); the Weak keeps its
     // identity without keeping the media open.
-    let source = Arc::downgrade(&src);
+    let source = Arc::downgrade(src);
     let key = (m0, len);
     if let Some((_, _, b)) = cache().lock().unwrap_or_else(|e| e.into_inner()).iter().find(|(s, k, _)| s.ptr_eq(&source) && *k == key) {
         return Ok(b.clone());
@@ -94,6 +153,11 @@ pub(crate) fn item_span(s: &Session, item: ItemId, cmd: &str) -> Result<(Tick, T
     Ok(range.map_or((Tick::ZERO, media.duration()), |r| (r.start, r.duration)))
 }
 
+/// How long media that lasts `t` plays at `speed`.
+fn played(t: Tick, speed: f64) -> Tick {
+    Tick((t.0 as f64 / speed).round() as i64)
+}
+
 /// The beats of every audio clip of the active sequence that has a beat, in sequence time,
 /// sorted (for `snap: "beats"`). Clips without a beat (speech), offline media and clips that do not
 /// play their media straight are skipped.
@@ -104,7 +168,7 @@ pub(crate) fn sequence_beats(s: &Session) -> Vec<Tick> {
     for c in clips {
         let Ok((item, from, span, start, speed)) = clip_span(s, c, "snap") else { continue };
         let Ok(Ok(b)) = beats_of(s, item, from, span) else { continue };
-        out.extend(b.beats.iter().map(|&x| start + Tick((Tick::from_units(x, RATE as i64).0 as f64 / speed).round() as i64)));
+        out.extend(b.beats.iter().map(|&t| start + played(t, speed)));
     }
     out.sort();
     out.dedup();
@@ -132,16 +196,25 @@ fn detect_beats(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(EngineError::NoSequence);
     }
     let found = beats_of(s, item, from, span)?.map_err(|e| EngineError::Other(format!("{e}: speech, silence and noise have no beat")))?;
-    let times: Vec<Tick> = found.beats.iter().map(|&x| origin + Tick((Tick::from_units(x, RATE as i64).0 as f64 / speed).round() as i64)).collect();
+    let times: Vec<Tick> = found.beats.iter().map(|&t| origin + played(t, speed)).collect();
     let mut out = json!({
-        "bpm": found.bpm / speed,
+        "bpm": found.bpm * speed,
         "confidence": found.confidence,
         "timebase": timebase,
         "beats": times.iter().map(|t| t.0).collect::<Vec<_>>(),
     });
+    if let Some(sections) = &found.written {
+        let sections = sections.iter().map(|section| {
+            let start = origin + played(section.start, speed);
+            json!({ "name": section.name, "start": start.0, "duration": (origin + played(section.end, speed) - start).0 })
+        });
+        out["sections"] = sections.collect();
+    }
     if let Some(seq) = s.active_sequence() {
         let rate = seq.settings.frame_rate;
-        out["frames"] = json!(times.iter().map(|t| rate.frame_at(*t)).collect::<Vec<_>>());
+        // a written beat is on a frame or near one, on either side of it
+        let on = |t: Tick| if found.written.is_some() { rate.snap_nearest(t) } else { t };
+        out["frames"] = json!(times.iter().map(|t| rate.frame_at(on(*t))).collect::<Vec<_>>());
     }
     if markers {
         // one undo step, the marker.add way: comment markers, sorted by time
@@ -150,6 +223,11 @@ fn detect_beats(s: &mut Session, p: &Value) -> Result<Value> {
             Some(n) => Label::from_word(n).ok_or_else(|| bad(CMD, format!("`color` got `{n}`: one of {}", Label::words())))?,
             None => Label::Green,
         };
+        if times.is_empty() {
+            // Nothing to write, so nothing to undo.
+            out["markers"] = json!([]);
+            return Ok(out);
+        }
         let ids = s.edit_sequence("Add Beat Markers", |q, ctx, _| {
             let mut ids = Vec::with_capacity(times.len());
             for &t in &times {
@@ -185,3 +263,7 @@ pub fn commands() -> Vec<CommandSpec> {
         journal: true,
     }]
 }
+
+#[cfg(test)]
+#[path = "beats_tests.rs"]
+mod tests;

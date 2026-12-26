@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-ripple-gap-left-open
+feature: film.agent.act
+intent: >-
+  `edit.delete` with `ripple` answers in `open` the gaps it could not close, because a clip that was
+  not deleted plays through them on another of the tracks: the track, the start and the length of
+  each. It answered success and left them without a word.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (pictures and sounds that overlap)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_ripple_delete_names_the_gaps_that_stay"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

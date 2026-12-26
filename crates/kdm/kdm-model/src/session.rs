@@ -1,4 +1,4 @@
-//! [`FilmSession`]: one project's replica and its [`FilmModel`] view, for the engine's command
+//! [`FilmSession`]: one project's KDM state and its [`FilmModel`] view, for the engine's command
 //! bridge.
 //!
 //! It is [`kition_kit::session::KitSession<FilmModel>`]'s flow (transactions, per-actor undo, the
@@ -7,7 +7,7 @@
 //! diff-bridged `record` (the engine already holds the project it wants written; this writes only
 //! what changed since the view, the same way [`crate::write::write_changes`] is meant to be used)
 //! and counting how many of a `record`'s transactions landed inside an open undo group, so the
-//! engine's own per-command history can tell the caller how many replica undo steps one of its
+//! engine's own per-command history can tell the caller how many KDM state undo steps one of its
 //! own entries is worth.
 //!
 //! Media are referenced by path, never embedded; the only blobs are the text of the project's
@@ -19,12 +19,12 @@
 use std::sync::Arc;
 
 use kition_film_project::{BinEntry, ItemKind, Marker, Project};
-use kition_kit::kdm::{ActorId, DocId, Origin, Replica, UndoOutcome, UndoScope, Version};
+use kition_kit::kdm::{ActorId, DocId, KdmState, Origin, UndoOutcome, UndoScope, Version};
 use kition_kit::session::{BlobSink, Damage, KitError, KitModel, KitSession, MemoryBlobs};
 
 use crate::{FilmModel, Ids, Nodes, Result, normalize, objects, read_document, replace_document, write_changes, write_document};
 
-/// One open project as a KDM replica and the engine's view of it. See the module docs.
+/// One open project as a KDM state and the engine's view of it. See the module docs.
 pub struct FilmSession {
     inner: KitSession<FilmModel>,
     /// An undo group is open, and whether a transaction in it already made it an undo step
@@ -35,8 +35,8 @@ pub struct FilmSession {
 impl std::fmt::Debug for FilmSession {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FilmSession")
-            .field("doc", &self.inner.replica().doc_id())
-            .field("actor", &self.inner.replica().actor())
+            .field("doc", &self.inner.kdm_state().doc_id())
+            .field("actor", &self.inner.kdm_state().actor())
             .finish_non_exhaustive()
     }
 }
@@ -51,19 +51,19 @@ impl std::fmt::Debug for FilmSession {
 /// one id would leave the four linked once the draft merges, and no repair could tell them apart.
 ///
 /// The line of changes has one writer at a time; what mints beside the document is a draft, a
-/// replica forked from it (`@kition/sdk/editor` opens the draft's engine exactly as a reopened
-/// document, from the document's bytes and its replica, so neither can tell it is the other).
-/// Each opened replica takes a fresh actor, so the draft mints in another slot than the document
+/// KDM state forked from it (`@kition/sdk/editor` opens the draft's engine exactly as a reopened
+/// document, from the document's bytes and its KDM state, so neither can tell it is the other).
+/// Each opened KDM state takes a fresh actor, so the draft mints in another slot than the document
 /// while both edit, and its objects and ids-as-data merge in beside the document's.
 ///
 /// The slot is the session's, never the file's: `.kfilm` holds no id counter (a project opens with
 /// the first id past every id its content holds, `crate::file::open_file`), so opening a project,
-/// with or without its stored replica, writes nothing of the actor into what it saves.
+/// with or without its stored KDM state, writes nothing of the actor into what it saves.
 ///
 /// `(((actor as u64) % (2^20 − 1)) + 1) << 32`: 2^20 − 1 slots (two actors share one only by a
 /// one-in-a-million chance), each a contiguous 2^32-id range above the ids a file starts with
-/// (those stay with the replica that imported it: no actor mints below 2^32). The largest slot
-/// ends at 2^52, inside the ±2^53 a KDM integer (and a JSON number anywhere in a replica) holds.
+/// (those stay with the KDM state that imported it: no actor mints below 2^32). The largest slot
+/// ends at 2^52, inside the ±2^53 a KDM integer (and a JSON number anywhere in a KDM state) holds.
 pub fn slot_base(actor: ActorId) -> u64 {
     ((actor.get() % ((1u64 << 20) - 1)) + 1) << 32
 }
@@ -140,7 +140,7 @@ pub(crate) fn next_id_hint(project: &Project, floor: u64) -> u64 {
     max.map_or(floor, |max| max.saturating_add(1).max(floor))
 }
 
-/// Puts the text of every LUT of `project` in `blobs`, where a read of the replica finds it.
+/// Puts the text of every LUT of `project` in `blobs`, where a read of the KDM state finds it.
 /// A LUT read as empty text (its bytes not given yet) puts nothing.
 pub(crate) fn put_luts(project: &Project, blobs: &mut dyn BlobSink) {
     for lut in project.luts.iter().filter(|lut| !lut.text.is_empty()) {
@@ -183,9 +183,9 @@ pub fn decode_blobs(mut bytes: &[u8]) -> Result<MemoryBlobs> {
 }
 
 impl FilmSession {
-    /// A new replica holding `project`, written in its creating transaction (not an undo step).
-    /// `project.next_id` is raised to this replica's own actor's id slot ([`slot_base`]) if it
-    /// was not already past it, so every id minted on this replica from here on — including
+    /// A new KDM state holding `project`, written in its creating transaction (not an undo step).
+    /// `project.next_id` is raised to this KDM state's own actor's id slot ([`slot_base`]) if it
+    /// was not already past it, so every id minted on this KDM state from here on — including
     /// ones, like a marker, kept only as data — stays inside that actor's own range.
     pub fn create(project: &kition_film_project::Project) -> Result<Self> {
         Self::create_as(project, DocId::new(), ActorId::random())
@@ -195,32 +195,32 @@ impl FilmSession {
     pub fn create_as(project: &kition_film_project::Project, doc: DocId, actor: ActorId) -> Result<Self> {
         let mut ids = Ids::default();
         let mut nodes = Nodes::default();
-        let (replica, ()) = Replica::create_with(FilmModel::schema(), doc, actor, &Origin::system("create"), |tx| {
+        let (kdm_state, ()) = KdmState::create_with(FilmModel::schema(), doc, actor, &Origin::system("create"), |tx| {
             write_document(tx, project, &mut ids, &mut nodes).map(|_| ())
         })
         .map_err(KitError::from)?;
         let mut blobs = MemoryBlobs::default();
         put_luts(project, &mut blobs);
-        let mut inner: KitSession<FilmModel> = KitSession::from_replica(replica, Box::new(blobs))?;
-        // `from_replica` just loaded the view back with `FilmModel::load` (a fresh read, no
+        let mut inner: KitSession<FilmModel> = KitSession::from_kdm_state(kdm_state, Box::new(blobs))?;
+        // `from_kdm_state` just loaded the view back with `FilmModel::load` (a fresh read, no
         // continuity: it mints its own local ids from scratch). Put back the exact `project` and
         // the ids `write_document` already minted for it, so the caller's own engine-side ids
-        // (`ItemId`, `BinId`…) survive a replica's creation unchanged.
+        // (`ItemId`, `BinId`…) survive a KDM state's creation unchanged.
         let mut project = project.clone();
-        project.next_id = project.next_id.max(slot_base(inner.replica().actor()));
+        project.next_id = project.next_id.max(slot_base(inner.kdm_state().actor()));
         inner.model_mut().adopt(project, ids, nodes);
         Ok(Self { inner, group: None })
     }
 
-    /// Opens a snapshot (or a full change export) of another replica as a new replica of a fresh
+    /// Opens a snapshot (or a full change export) of another KDM state as a new KDM state of a fresh
     /// actor. The view's `next_id` is raised to this fresh actor's own id slot ([`slot_base`]) if
     /// it was not already past it, same as [`FilmSession::create`] (`FilmModel::load`'s own
     /// `read_document_known` already does this for every ordinary reload; this covers the one
     /// moment a session's project does not yet come from that path — right after opening).
-    /// `blobs` holds the text of the replica's LUTs ([`FilmSession::blobs`] of a peer).
+    /// `blobs` holds the text of the KDM state's LUTs ([`FilmSession::blobs`] of a peer).
     pub fn open_snapshot(bytes: &[u8], blobs: MemoryBlobs) -> Result<Self> {
         let mut inner: KitSession<FilmModel> = KitSession::open_snapshot(bytes, Box::new(blobs), ActorId::random())?;
-        let floor = slot_base(inner.replica().actor());
+        let floor = slot_base(inner.kdm_state().actor());
         if inner.model().project.next_id < floor {
             let mut project = inner.model().project.clone();
             project.next_id = floor;
@@ -276,28 +276,28 @@ impl FilmSession {
         Ok(())
     }
 
-    /// Whether the replica holds `project`'s content, compared as `read_document` reads both back
+    /// Whether the KDM state holds `project`'s content, compared as `read_document` reads both back
     /// (ids normalized, and in the reader's own canonical shape, so a difference only in what the
-    /// replica does not keep — the interleaving of a bin's sub-bins and items — is no
-    /// difference). Errs if `project` cannot be written to a replica at all.
+    /// KDM state does not keep — the interleaving of a bin's sub-bins and items — is no
+    /// difference). Errs if `project` cannot be written to a KDM state at all.
     pub fn holds(&self, project: &kition_film_project::Project) -> Result<bool> {
         let mut ids = Ids::default();
         let mut nodes = Nodes::default();
-        let (scratch, ()) = Replica::create_with(FilmModel::schema(), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
+        let (scratch, ()) = KdmState::create_with(FilmModel::schema(), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
             write_document(tx, project, &mut ids, &mut nodes).map(|_| ())
         })
         .map_err(KitError::from)?;
         let mut blobs = MemoryBlobs::default();
         put_luts(project, &mut blobs);
         let (theirs, _, _) = read_document(&scratch, &blobs).map_err(KitError::from)?;
-        let (mine, _, _) = read_document(self.inner.replica(), self.inner.blobs()).map_err(KitError::from)?;
+        let (mine, _, _) = read_document(self.inner.kdm_state(), self.inner.blobs()).map_err(KitError::from)?;
         let value = |p: &kition_film_project::Project| serde_json::to_value(normalize(p)).map_err(|error| KitError::new(error.to_string()));
         Ok(value(&theirs)? == value(&mine)?)
     }
 
-    /// Records `project` over the whole replica as one transaction of `origin` (see
-    /// [`crate::replace_document`]: the replica keeps its document identity), then makes it the
-    /// view. For a file that must win over a stored replica that does not hold it.
+    /// Records `project` over the whole KDM state as one transaction of `origin` (see
+    /// [`crate::replace_document`]: the KDM state keeps its document identity), then makes it the
+    /// view. For a file that must win over a stored KDM state that does not hold it.
     pub fn replace(&mut self, origin: &Origin, project: &kition_film_project::Project) -> Result<()> {
         self.end_undo_group();
         let mut ids = Ids::default();
@@ -306,6 +306,29 @@ impl FilmSession {
         self.inner.record(origin, |tx| replace_document(tx, project, &mut ids, &mut nodes).map_err(KitError::from))?;
         self.inner.model_mut().adopt(project.clone(), ids, nodes);
         Ok(())
+    }
+
+    /// Makes this KDM state's comment threads and comments those of `file` (a `.kfilm` file's
+    /// KDM state, of the same document): the threads `file` lacks are deleted, its own are written,
+    /// as one `system` transaction labelled `import` that is no undo step. The project is
+    /// untouched. What a host's reopen does when the file changed since the KDM state was stored: a
+    /// `.kfilm` holds its comments, and the file wins (data model 7.3). Answers whether anything
+    /// changed.
+    pub fn take_comments(&mut self, file: &KdmState) -> Result<bool> {
+        use kition_kit::session::{state, write_state};
+        let is_comment = |object: &serde_json::Value| {
+            kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default())
+        };
+        let before = state(self.inner.kdm_state())?;
+        let mut after = before.clone();
+        after.retain(|_, object| !is_comment(object));
+        after.extend(state(file)?.into_iter().filter(|(_, object)| is_comment(object)));
+        if before == after {
+            return Ok(false);
+        }
+        let schema = FilmModel::schema();
+        self.write(&Origin::system("import"), |tx| write_state(tx, &schema, &before, &after))?;
+        Ok(true)
     }
 
     /// Writes `f` as one transaction of `origin` that leaves the project as it is (a comment
@@ -340,7 +363,7 @@ impl FilmSession {
         self.group.is_some()
     }
 
-    /// Undoes this replica's last undo step in `scope` (never imports or repairs, and never the
+    /// Undoes this KDM state's last undo step in `scope` (never imports or repairs, and never the
     /// other scope's steps, Kition platform KitModel 1.1 M12a), repairs the result and patches the
     /// view. Answers which steps the undo took off the stack ([`UndoOutcome`]: a step with nothing
     /// left to change, its objects gone since, is passed over and the one below it taken back),
@@ -353,7 +376,7 @@ impl FilmSession {
         self.inner.undo_in_outcome(scope)
     }
 
-    /// Redoes this replica's last undone step in `scope`, answering as [`FilmSession::undo_in`].
+    /// Redoes this KDM state's last undone step in `scope`, answering as [`FilmSession::undo_in`].
     pub fn redo_in(&mut self, scope: UndoScope) -> Result<(UndoOutcome, Damage)> {
         self.group = None;
         if !self.inner.can_redo_in(scope) {
@@ -362,7 +385,7 @@ impl FilmSession {
         self.inner.redo_in_outcome(scope)
     }
 
-    /// Takes a draft's changes (made on a replica forked from this one) in as one transaction of
+    /// Takes a draft's changes (made on a KDM state forked from this one) in as one transaction of
     /// `origin` (`KitSession::merge_changes`): one undo step of the person unless `origin` is a
     /// `system` or `import` one, even when an agent made the draft, the model's repair inside the
     /// same step. Answers the scope the step went to and the damage. The draft's writes of a
@@ -371,7 +394,7 @@ impl FilmSession {
     /// ([`FilmSession::add_blobs`]). A refused merge changes nothing.
     pub fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> Result<(Option<UndoScope>, Damage)> {
         self.end_undo_group();
-        let bytes = crate::draft_changes(self.inner.replica(), bytes)?;
+        let bytes = crate::draft_changes(self.inner.kdm_state(), bytes)?;
         self.inner.merge_changes(&bytes, origin)
     }
 
@@ -380,12 +403,12 @@ impl FilmSession {
     /// (`KitSession::merged_state`, the merge and the repair on a copy), so a draft's preview is
     /// what accepting it gives (a sequence's length set from the merged clips).
     pub fn merged_state(&self, bytes: &[u8]) -> Result<serde_json::Value> {
-        let bytes = crate::draft_changes(self.inner.replica(), bytes)?;
+        let bytes = crate::draft_changes(self.inner.kdm_state(), bytes)?;
         self.inner.merged_state(&bytes)
     }
 
     /// Writes the state `snapshot` holds (a snapshot or content of this document, as a host's
-    /// checkpoint keeps it) over the replica as one transaction of `origin`, keyed by object id,
+    /// checkpoint keeps it) over the KDM state as one transaction of `origin`, keyed by object id,
     /// so every object the two share keeps its id: one undo step of `origin`'s scope unless it is a
     /// `system` or `import` one. Nothing changes when the states are equal; another document's
     /// snapshot is refused. Add the blobs it references first.
@@ -410,19 +433,19 @@ impl FilmSession {
     }
 
     /// Whether the view can be (and so, after any import, undo or redo, was) loaded from the
-    /// replica as it is now. An import whose repair step fails has still imported its changes
+    /// KDM state as it is now. An import whose repair step fails has still imported its changes
     /// and loaded the view from them; one whose view could not be loaded leaves the view behind
-    /// the replica (`KitSession` keeps the old one): a caller that keeps its own copy of the
+    /// the KDM state (`KitSession` keeps the old one): a caller that keeps its own copy of the
     /// project tells the two apart with this.
     pub fn view_loaded(&self) -> bool {
-        read_document(self.inner.replica(), self.inner.blobs()).is_ok()
+        read_document(self.inner.kdm_state(), self.inner.blobs()).is_ok()
     }
 
-    /// The text of every LUT the replica references, for a peer ([`FilmSession::add_blobs`]); a
+    /// The text of every LUT the KDM state references, for a peer ([`FilmSession::add_blobs`]); a
     /// LUT whose text this session does not hold is left out.
     pub fn blobs(&self) -> MemoryBlobs {
         let mut out = MemoryBlobs::default();
-        for hash in objects::lut_hashes(self.inner.replica()) {
+        for hash in objects::lut_hashes(self.inner.kdm_state()) {
             if let Some(bytes) = self.inner.blobs().get(&hash) {
                 out.0.insert(hash, bytes);
             }
@@ -430,13 +453,13 @@ impl FilmSession {
         out
     }
 
-    /// The hashes of the assets the replica names (the text of its LUTs), sorted.
+    /// The hashes of the assets the KDM state names (the text of its LUTs), sorted.
     pub fn assets(&self) -> Vec<String> {
-        objects::lut_hashes(self.inner.replica())
+        objects::lut_hashes(self.inner.kdm_state())
     }
 
-    /// The hashes of the assets the replica names whose bytes this session was not given (a LUT a
-    /// collaborator imported, a project opened from its replica): its view reads them as empty
+    /// The hashes of the assets the KDM state names whose bytes this session was not given (a LUT a
+    /// collaborator imported, a project opened from its KDM state): its view reads them as empty
     /// text until [`FilmSession::add_asset`].
     pub fn wanted_assets(&self) -> Vec<String> {
         self.assets().into_iter().filter(|hash| self.inner.blobs().get(hash).is_none()).collect()
@@ -444,7 +467,7 @@ impl FilmSession {
 
     /// Gives the session an asset's bytes (read from the host's store); not an edit. Bytes that do
     /// not hash to `hash` are refused. Answers whether the view changed (it was waiting for them):
-    /// then the view is read again from the replica, each object keeping its local id.
+    /// then the view is read again from the KDM state, each object keeping its local id.
     pub fn add_asset(&mut self, hash: &str, bytes: &[u8]) -> Result<bool> {
         if kition_kit::session::sha256_hex(bytes) != hash {
             return Err(KitError::new(format!("invalid-params: the bytes do not hash to {hash}")));
@@ -455,7 +478,7 @@ impl FilmSession {
             return Ok(false);
         }
         let (mut project, ids, nodes) =
-            crate::read::read_document_known(self.inner.replica(), self.inner.model().known(), self.inner.blobs()).map_err(KitError::from)?;
+            crate::read::read_document_known(self.inner.kdm_state(), self.inner.model().known(), self.inner.blobs()).map_err(KitError::from)?;
         project.next_id = project.next_id.max(self.inner.model().project.next_id);
         self.inner.model_mut().adopt(project, ids, nodes);
         Ok(true)
@@ -484,8 +507,8 @@ impl FilmSession {
         self.inner.state_hash()
     }
 
-    pub fn replica(&self) -> &Replica {
-        self.inner.replica()
+    pub fn kdm_state(&self) -> &KdmState {
+        self.inner.kdm_state()
     }
 
     /// The bytes the session keeps (the text of the project's LUTs), by hash.

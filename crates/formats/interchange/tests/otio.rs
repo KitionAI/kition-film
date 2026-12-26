@@ -363,3 +363,91 @@ proptest! {
         prop_assert_eq!(links(&imp.project, si), links(&p, s));
     }
 }
+
+/// Another kit's document keeps what the timeline types: the picture size, transforms, opacity,
+/// blend modes and levels. What that kit keeps of its own is not read.
+#[test]
+fn another_kits_document_keeps_its_picture_size_transforms_and_levels() {
+    use kition_media_timeline as tl;
+    let rate = FrameRate::FPS_25;
+    let mut t = tl::Timeline::new("Edit");
+    let file = |t: &mut tl::Timeline, name: &str, video: bool| {
+        let info = media_info(name, video, !video, rate, 20);
+        let media = tl::Media::new(tl::MediaSource::File { path: format!("/m/{name}") }, info);
+        t.add_item(name, tl::Label::Iris, tl::ItemKind::Media(media), None)
+    };
+    let (a, tone) = (file(&mut t, "a.mov", true), file(&mut t, "tone.wav", false));
+    let new_clip =
+        |t: &mut tl::Timeline, item: u64| tl::Clip::new(t.alloc_id(), item, "c", tl::Label::Iris, Tick::ZERO, rate.tick_of(50), Tick::ZERO);
+    let mut picture = new_clip(&mut t, a);
+    picture.transform.scale = tl::Property::number(0.5);
+    picture.transform.rotation = tl::Property::number(30.0);
+    picture.transform.position = tl::Property::new(tl::Value::Point(tl::Point::new(100.0, 200.0)));
+    picture.opacity = tl::Property::number(0.25);
+    picture.blend = tl::BlendMode::Multiply;
+    picture.ext = Some(serde_json::json!({"effects": [{"effect": "gaussianBlur", "enabled": true, "params": {}}]}));
+    let mut sound = new_clip(&mut t, tone);
+    sound.volume = tl::Property::number(-6.0);
+    let mut s = tl::Sequence::new(1080, 1350, rate, false);
+    let mut v1 = tl::Track::new(t.alloc_id(), tl::TrackKind::Video, "V1".into());
+    v1.clips.push(picture);
+    let mut a1 = tl::Track::new(t.alloc_id(), tl::TrackKind::Audio, "A1".into());
+    a1.clips.push(sound);
+    (s.video_tracks, s.audio_tracks) = (vec![v1], vec![a1]);
+    let main = t.add_item("Main", tl::Label::Iris, tl::ItemKind::Sequence(Box::new(s)), None);
+    let other = tl::Producer { name: "Other Kit".into(), namespace: "other-kit".into(), version: "1".into() };
+    let (bytes, _) = kition_media_interchange::export(&t, main, Format::Otio, &ExportOptions::default(), &other).unwrap();
+
+    let (imp, _) = import(&bytes, Format::Otio, None).unwrap();
+    let s = imp.project.sequence(only_seq(&imp)).unwrap();
+    assert_eq!((s.settings.width, s.settings.height), (1080, 1350));
+    let c = &s.video_tracks[0].items[0];
+    let value = |effect: &str, param: &str| c.effect(effect).unwrap().param(param).unwrap().value.clone();
+    assert_eq!(value("motion", "scale"), ParamValue::Float(0.5));
+    assert_eq!(value("motion", "rotation"), ParamValue::Float(30.0));
+    let at = value("motion", "position").as_vec2().unwrap();
+    assert_eq!((at.x, at.y), (100.0, 200.0));
+    assert_eq!(value("opacity", "opacity"), ParamValue::Float(0.25));
+    let multiply = tl::BlendMode::ALL.iter().position(|b| *b == tl::BlendMode::Multiply).unwrap();
+    assert_eq!(value("opacity", "blend"), ParamValue::Choice(multiply as u32));
+    assert!(c.effect("gaussianBlur").is_none(), "the other kit's own metadata is read");
+    let level = s.audio_tracks[0].items[0].effect("volume").unwrap().param("level").unwrap().value.clone();
+    assert_eq!(level, ParamValue::Float(-6.0));
+}
+
+/// Another kit reads which track is muted and which fixed effects are off from a film document, and
+/// film reads the same from another kit's.
+#[test]
+fn a_muted_track_and_switched_off_fixed_effects_pass_between_kits() {
+    let (mut p, s) = project();
+    let q = p.sequence_mut(s).unwrap();
+    q.audio_tracks[0].muted = true;
+    q.video_tracks[0].items[0].effect_mut("opacity").unwrap().enabled = false;
+    for effect in ["volume", "channelVolume", "panner"] {
+        q.audio_tracks[0].items[0].effect_mut(effect).unwrap().enabled = false;
+    }
+    let (bytes, _) = kition_film_interchange::export(&p, s, Format::Otio, &ExportOptions::default()).unwrap();
+    // Without film's own members, as another kit's document is.
+    fn drop_own(v: &mut serde_json::Value) {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.remove("kition-film");
+                o.values_mut().for_each(drop_own);
+            }
+            serde_json::Value::Array(a) => a.iter_mut().for_each(drop_own),
+            _ => {}
+        }
+    }
+    let mut v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    drop_own(&mut v);
+    for document in [bytes, v.to_string().into_bytes()] {
+        let (imp, _) = import(&document, Format::Otio, None).unwrap();
+        let q = imp.project.sequence(only_seq(&imp)).unwrap();
+        assert!(q.audio_tracks[0].muted && !q.audio_tracks[1].muted);
+        let on = |c: &kition_film_project::TrackItem, effect: &str| c.effect(effect).unwrap().enabled;
+        let (c, a) = (&q.video_tracks[0].items[0], &q.audio_tracks[0].items[0]);
+        assert_eq!((on(c, "opacity"), on(c, "timeRemap"), on(c, "motion")), (false, true, true));
+        assert_eq!(c.effect("opacity").unwrap().param("opacity").unwrap().keyframes.len(), 2, "what is off keeps its keyframes");
+        assert_eq!((on(a, "volume"), on(a, "channelVolume"), on(a, "panner")), (false, false, false));
+    }
+}

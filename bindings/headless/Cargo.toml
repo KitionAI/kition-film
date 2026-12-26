@@ -12,12 +12,18 @@ workspace = true
 [dependencies]
 kition-film-kit = { path = "../wasm" }
 kition-headless = { workspace = true }
-# file.identity and file.fork: the replica a .kfilm embeds
+# file.identity and file.fork: the KDM state a .kfilm embeds
 kdm-model = { workspace = true }
 kition-kit = { workspace = true }
 kition-kit-server = { workspace = true }
 
+[build-dependencies]
+kition-resources = { workspace = true }
+
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-film-text = { workspace = true, features = ["from-repository"] }
+kition-resources = { workspace = true }
 # workspace_only.rs reads the pictures the kit renders.
 image = { version = "0.25", default-features = false, features = ["png"] }
 serde_json = { workspace = true }
@@ -25,6 +31,9 @@ serde_json = { workspace = true }
 kition-kits = { workspace = true }
 kition-film-format = { workspace = true }
 kition-film-project = { workspace = true }
+# one_way.rs writes sound files that say their music.
+kition-kdm = { workspace = true }
+kition-media-source = { workspace = true }
 # file.identity and file.fork through the real process (tests/identity.rs).
 kition-kit-host = { workspace = true }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

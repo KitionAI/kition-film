@@ -1566,14 +1566,17 @@ fn new_sequences_bins_and_generated_media_survive_save_and_reopen() {
 
 #[test]
 fn projects_from_templates_survive_save_and_reopen() {
-    // A project saved as a template (the bytes stay in the document's own files), then a new
-    // project from it.
+    // The host forks a saved project and instantiates the copy before naming the new file.
     let mut doc = project();
     new_matte(&mut doc, "#3366CC");
-    doc.mark_saved();
-    run(&mut doc, "file.saveAsTemplate", json!({ "name": "Look", "path": "/Look.kfilm" }));
-    let made = run(&mut doc, "file.newProjectFromTemplate", json!({ "template": "/Look.kfilm", "name": "From Template 中文" }));
-    assert_eq!(made["items"], 4);
+    run(&mut doc, "file.saveAs", json!({ "path": "/Look.kfilm" }));
+    let fork = FilmDocument::fork_file(&doc.save(None).unwrap(), "film").unwrap();
+    let params = kition_kit::template::InstantiateFormatParams { now: "2026-12-26T00:00:00Z".into(), ..Default::default() };
+    let made = FilmDocument::instantiate_format(&fork, "film", &params).unwrap();
+    assert!(made.lossy.is_empty());
+    assert_eq!(kdm_model::file::decode(&made.bytes).unwrap().project.items.len(), 4);
+    let mut doc = FilmDocument::open("Look.kfilm", &made.bytes).unwrap();
+    run(&mut doc, "file.saveAs", json!({ "path": "/From Template 中文.kfilm" }));
     let opened = doc.inspect().unwrap()["project"].clone();
     assert_eq!((opened["name"].clone(), opened["root"]["name"].clone()), (json!("From Template 中文"), json!("From Template 中文")));
     let names: Vec<Value> = opened["root"]["children"].as_array().unwrap().iter().map(|entry| entry["name"].clone()).collect();
@@ -1977,10 +1980,10 @@ fn graphic_rolls_responsive_design_and_upgrades_survive_save_and_reopen() {
     assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
 }
 
-/// The control `id` of the template clip `clip`, with its value, as List Template Properties
+/// The control `id` of the preset clip `clip`, with its value, as List Preset Properties
 /// answers it.
-fn template_control(doc: &mut FilmDocument, clip: &Value, id: &str) -> Value {
-    run(doc, "graphics.template.controls", json!({ "clip": clip }))["controls"]
+fn preset_control(doc: &mut FilmDocument, clip: &Value, id: &str) -> Value {
+    run(doc, "graphics.preset.controls", json!({ "clip": clip }))["controls"]
         .as_array()
         .unwrap()
         .iter()
@@ -1990,46 +1993,46 @@ fn template_control(doc: &mut FilmDocument, clip: &Value, id: &str) -> Value {
 }
 
 #[test]
-fn graphics_templates_survive_save_and_reopen() {
+fn graphics_presets_survive_save_and_reopen() {
     let mut doc = project();
-    let list = |doc: &mut FilmDocument| run(doc, "graphics.template.list", json!({}));
+    let list = |doc: &mut FilmDocument| run(doc, "graphics.preset.list", json!({}));
     let listed = list(&mut doc);
-    assert!(listed.as_array().unwrap().iter().any(|template| template["id"] == "builtin:lower-third-rule"), "{listed}");
+    assert!(listed.as_array().unwrap().iter().any(|preset| preset["id"] == "builtin:lower-third-rule"), "{listed}");
 
-    // Apply a built-in template with values; set its properties one at a time and together.
+    // Apply a built-in preset with values; set its properties one at a time and together.
     let rule = run(
         &mut doc,
-        "graphics.template.apply",
-        json!({ "template": "builtin:lower-third-rule", "values": { "name": "Ann 中文", "role": "Host" }, "time": 0, "track": 1 }),
+        "graphics.preset.apply",
+        json!({ "preset": "builtin:lower-third-rule", "values": { "name": "Ann 中文", "role": "Host" }, "time": 0, "track": 1 }),
     )["clip"]
         .clone();
-    assert_eq!(template_control(&mut doc, &rule, "name")["value"], "Ann 中文");
-    assert_eq!(template_control(&mut doc, &rule, "role")["value"], "Host");
-    assert_eq!(run(&mut doc, "graphics.template.set", json!({ "clip": rule, "control": "role", "value": "Guest" }))["set"], 1);
-    run(&mut doc, "graphics.template.set", json!({ "clip": rule, "values": { "nameSize": 60 } }));
-    assert_eq!(template_control(&mut doc, &rule, "role")["value"], "Guest");
-    assert_eq!(template_control(&mut doc, &rule, "nameSize")["value"].as_f64(), Some(60.0));
+    assert_eq!(preset_control(&mut doc, &rule, "name")["value"], "Ann 中文");
+    assert_eq!(preset_control(&mut doc, &rule, "role")["value"], "Host");
+    assert_eq!(run(&mut doc, "graphics.preset.set", json!({ "clip": rule, "control": "role", "value": "Guest" }))["set"], 1);
+    run(&mut doc, "graphics.preset.set", json!({ "clip": rule, "values": { "nameSize": 60 } }));
+    assert_eq!(preset_control(&mut doc, &rule, "role")["value"], "Guest");
+    assert_eq!(preset_control(&mut doc, &rule, "nameSize")["value"].as_f64(), Some(60.0));
     assert!(run(&mut doc, "graphics.list", json!({ "clip": rule })).to_string().contains("Ann 中文"));
 
-    // Export As Motion Graphics Template into the document's own files, then apply that file.
-    let exported = run(&mut doc, "graphics.template.export", json!({ "clip": rule, "name": "Rule copy", "path": "/Rule.fcgt" }));
+    // Export as Graphics Preset into the document's own files, then apply that file.
+    let exported = run(&mut doc, "graphics.preset.export", json!({ "clip": rule, "name": "Rule copy", "path": "/Rule.fcgt" }));
     assert_eq!(exported["path"], "/Rule.fcgt");
-    let copy = run(&mut doc, "graphics.template.apply", json!({ "template": "/Rule.fcgt", "time": 0 }))["clip"].clone();
+    let copy = run(&mut doc, "graphics.preset.apply", json!({ "preset": "/Rule.fcgt", "time": 0 }))["clip"].clone();
     assert!(run(&mut doc, "graphics.list", json!({ "clip": copy })).to_string().contains("Ann 中文"));
     let first = exported["controls"][0]["id"].as_str().unwrap().to_owned();
-    run(&mut doc, "graphics.template.set", json!({ "clip": copy, "control": first, "value": "From file" }));
-    assert_eq!(template_control(&mut doc, &copy, &first)["value"], "From file");
+    run(&mut doc, "graphics.preset.set", json!({ "clip": copy, "control": first, "value": "From file" }));
+    assert_eq!(preset_control(&mut doc, &copy, &first)["value"], "From file");
 
-    // Reads: the template list, a clip's properties and a thumbnail answer the same.
-    let controls = |doc: &mut FilmDocument| run(doc, "graphics.template.controls", json!({ "clip": rule }));
-    let thumbnail = |doc: &mut FilmDocument| run(doc, "graphics.template.thumbnail", json!({ "template": "builtin:title-boxed", "width": 32 }));
+    // Reads: the preset list, a clip's properties and a thumbnail answer the same.
+    let controls = |doc: &mut FilmDocument| run(doc, "graphics.preset.controls", json!({ "clip": rule }));
+    let thumbnail = |doc: &mut FilmDocument| run(doc, "graphics.preset.thumbnail", json!({ "preset": "builtin:title-boxed", "width": 32 }));
     assert!(thumbnail(&mut doc)["pngBase64"].as_str().is_some_and(|png| !png.is_empty()));
     playhead(&mut doc, 0);
     assert_round_trip(&mut doc);
     assert_read_round_trip(&mut doc, "the saved project", |doc| stored(doc));
-    assert_read_round_trip(&mut doc, "List Graphics Templates", list);
-    assert_read_round_trip(&mut doc, "List Template Properties", controls);
-    assert_read_round_trip(&mut doc, "a template thumbnail", thumbnail);
+    assert_read_round_trip(&mut doc, "List Graphics Presets", list);
+    assert_read_round_trip(&mut doc, "List Preset Properties", controls);
+    assert_read_round_trip(&mut doc, "a preset thumbnail", thumbnail);
 }
 
 /// The effect `effect` of clip `clip`, as the inspected sequence shows it.

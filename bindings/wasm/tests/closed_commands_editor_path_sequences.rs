@@ -193,7 +193,7 @@ fn a_session_user_preset_survives_a_file_reread_and_wins_over_the_built_in_of_it
         } else {
             FilmDocument::open(FILE, &live.save(None).unwrap()).unwrap()
         };
-        fresh.carry_replica_objects(&live).unwrap();
+        fresh.carry_kdm_state_objects(&live).unwrap();
         fresh.restore_editor_state(&live.editor_state()).unwrap();
         let mut kept = if outside {
             assert!(live.reconcile_reread(&fresh).unwrap());

@@ -1,5 +1,6 @@
 import type { MenuRow } from '@kition/sdk/editor'
 import { isHiddenCommand } from './hidden.ts'
+import { filmLabel, kitCommand } from '../../parity/renames.ts'
 
 /**
  * Upstream's rows that Kition serves another way, in place, keeping upstream's label and key:
@@ -60,7 +61,7 @@ export function shortcutList(rows: readonly ShortcutListRow[], manifest: Shortcu
   for (const row of rows) for (const shortcut of row.shortcuts) add({ command: row.id, label: row.label ?? row.id, category: row.category ?? '', keys: shortcut.keys, panel: shortcut.panel ?? null })
   // A UI command the engine lists (registered with it) shows the engine's keys only.
   const listed = new Set(rows.map((row) => row.id))
-  for (const row of manifest.menus) if (row.origin !== 'engine' && row.shortcut && !listed.has(row.command)) add({ command: row.command, label: row.label, category: row.path[0] ?? '', keys: row.shortcut, panel: null })
-  for (const key of manifest.keys) if (key.origin !== 'engine' && !listed.has(key.command)) for (const binding of key.bindings) add({ command: key.command, label: key.label, category: '', keys: binding.keys, panel: binding.panel })
+  for (const row of manifest.menus) if (row.origin !== 'engine' && row.shortcut && !listed.has(kitCommand(row.command))) add({ command: kitCommand(row.command), label: filmLabel(row.label), category: row.path[0] ?? '', keys: row.shortcut, panel: null })
+  for (const key of manifest.keys) if (key.origin !== 'engine' && !listed.has(kitCommand(key.command))) for (const binding of key.bindings) add({ command: kitCommand(key.command), label: filmLabel(key.label), category: '', keys: binding.keys, panel: binding.panel })
   return out
 }

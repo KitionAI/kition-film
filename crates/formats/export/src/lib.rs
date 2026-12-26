@@ -28,7 +28,7 @@ pub use audio_out::LoudnessReport;
 pub use job::{Exporter, Step, stepped};
 pub use mxf_out::opatom_audio_paths;
 pub use pcm::{image_sequence_path, write_aiff, write_wav};
-pub use pipeline::limit_rgba8;
+pub use pipeline::{limit_rgba8, want_overlay_fonts};
 pub use presets::{ExportPreset, builtin_presets};
 pub use settings::*;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -217,7 +217,9 @@ pub enum H264Pass {
     Second(kition_media_h264enc::PassStats),
 }
 
-/// Every Export-mode setting. Serialized in camelCase; every field is optional on input.
+/// Every Export-mode setting, serialized in camelCase. Commands take a partial object and merge it
+/// over a whole one before deserialising it (the engine's `settings_from_params`); a stored preset
+/// holds every member ([`ExportPreset`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ExportSettings {

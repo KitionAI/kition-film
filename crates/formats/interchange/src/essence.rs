@@ -1,17 +1,18 @@
-//! Media options shared by the AAF and OMF exporters, and the audio essence the caller supplies.
+//! The audio an AAF or OMF export references, by Kition Film's ids (the SDK's
+//! `kition_media_interchange::essence`, whose keys are the timeline's ids, which are film's).
 //!
-//! This crate does no file I/O and decodes no media. An export that embeds audio, consolidates
-//! (trims) it into new files, renders clip effects or mixes the video down works in three steps:
+//! An export that embeds audio, consolidates (trims) it into new files, renders clip effects or
+//! mixes the video down works in three steps:
 //!
 //! 1. [`audio_needs`] lists the audio ranges the document will reference (with handles);
-//! 2. the caller (the engine) decodes / renders each range and writes or keeps the PCM;
-//! 3. the caller passes the results as [`AudioEssence`] in [`MediaOptions::essence`] (and a
+//! 2. the engine decodes / renders each range and writes or keeps the PCM;
+//! 3. the engine passes the results as [`AudioEssence`] in [`MediaOptions::essence`] (and a
 //!    rendered video file as [`MediaOptions::mixdown_video`]) to [`crate::aaf::export`] /
 //!    [`crate::omf::export`].
 
-use std::collections::{BTreeMap, BTreeSet};
-
-use kition_film_project::{ClipId, ItemId, ItemKind, MediaRef, Project, TrackKind};
+use kition_film_project::{ClipId, ItemId, Project};
+use kition_media_interchange::essence as sdk;
+pub use kition_media_interchange::essence::{EssenceData, MixdownVideo, NeedOptions, NestNeeds};
 use kition_media_time::Tick;
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +21,22 @@ use serde::{Deserialize, Serialize};
 pub enum EssenceKey {
     Media(ItemId),
     Clip(ClipId),
+}
+
+impl EssenceKey {
+    fn to_sdk(self) -> sdk::EssenceKey {
+        match self {
+            EssenceKey::Media(i) => sdk::EssenceKey::Media(i.0),
+            EssenceKey::Clip(c) => sdk::EssenceKey::Clip(c.0),
+        }
+    }
+
+    fn from_sdk(k: sdk::EssenceKey) -> EssenceKey {
+        match k {
+            sdk::EssenceKey::Media(i) => EssenceKey::Media(ItemId(i)),
+            sdk::EssenceKey::Clip(c) => EssenceKey::Clip(ClipId(c)),
+        }
+    }
 }
 
 /// One range of source audio an export references.
@@ -36,15 +53,6 @@ pub struct AudioNeed {
     /// Channels of the media's audio.
     pub channels: u32,
     pub sample_rate: u32,
-}
-
-/// Where the samples of an [`AudioEssence`] are.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub enum EssenceData {
-    /// Interleaved little-endian signed PCM (`bits` per sample), embedded in the document.
-    Embedded(Vec<u8>),
-    /// A media file the caller wrote (consolidated / trimmed / rendered), referenced by path.
-    File { path: String },
 }
 
 /// Audio essence supplied by the caller for one [`EssenceKey`] (and channel, when broken out to
@@ -67,17 +75,6 @@ pub struct AudioEssence {
     pub effects_rendered: bool,
 }
 
-/// A rendered video mixdown that replaces every video track with one clip.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct MixdownVideo {
-    pub path: String,
-    /// Timeline range the file covers (its first frame is at `start`).
-    pub start: Tick,
-    pub duration: Tick,
-    pub width: u32,
-    pub height: u32,
-}
-
 /// Options shared by the AAF and OMF exporters.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MediaOptions {
@@ -97,121 +94,43 @@ impl MediaOptions {
     pub fn essence_for(&self, key: EssenceKey, channel: Option<u32>) -> Option<&AudioEssence> {
         self.essence.iter().find(|e| e.key == key && (e.channel == channel || e.channel.is_none()))
     }
-}
 
-/// What [`audio_needs`] lists for a nested sequence on an audio track.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum NestNeeds {
-    /// Nothing.
-    #[default]
-    Skip,
-    /// The nested sequence's own sound over the range the clip uses, as one [`EssenceKey::Clip`]
-    /// range per clip (its `item` is the nested sequence) for the caller to mix. OMF: the sound of a
-    /// nested sequence is rendered into the document.
-    Render,
-    /// What the clips inside the nested sequence need, like those of the sequence itself. AAF: a
-    /// nested sequence is written as a composition of its own.
-    Inside,
-}
-
-/// How [`audio_needs`] groups ranges.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct NeedOptions {
-    /// Extra media before and after every used range.
-    pub handles: Tick,
-    /// One range per clip ([`EssenceKey::Clip`]; for rendering clip effects) instead of one range
-    /// per media item covering all its uses ([`EssenceKey::Media`]).
-    pub per_clip: bool,
-    /// Whole media instead of the used range (embedding / copying without trimming).
-    pub whole_media: bool,
-    /// Nested sequences on the audio tracks.
-    #[serde(default)]
-    pub nests: NestNeeds,
-}
-
-/// Nested sequences deeper than this are not followed.
-const MAX_NESTING: usize = 16;
-
-/// The audio ranges the audio tracks of `sequence` reference, in a stable order.
-pub fn audio_needs(project: &Project, sequence: ItemId, opts: &NeedOptions) -> Vec<AudioNeed> {
-    let mut by_item: BTreeMap<EssenceKey, AudioNeed> = BTreeMap::new();
-    collect_needs(project, sequence, opts, &mut Vec::new(), &mut BTreeSet::new(), &mut by_item);
-    by_item.into_values().collect()
-}
-
-fn collect_needs(
-    project: &Project,
-    sequence: ItemId,
-    opts: &NeedOptions,
-    open: &mut Vec<ItemId>,
-    done: &mut BTreeSet<ItemId>,
-    by_item: &mut BTreeMap<EssenceKey, AudioNeed>,
-) {
-    let Some(seq) = project.sequence(sequence) else { return };
-    // a nest's needs do not depend on the clip that uses it: each sequence is listed once, so a
-    // hostile project with many clips of the same nest on every level cannot multiply the work
-    // (a sequence cannot be inside itself, but a damaged project may claim so)
-    if open.contains(&sequence) || done.contains(&sequence) || open.len() >= MAX_NESTING {
-        return;
-    }
-    open.push(sequence);
-    for t in seq.tracks(TrackKind::Audio) {
-        for c in &t.items {
-            let item = crate::common::base_item(project, c.item);
-            let (lo, hi) = if c.speed < 0.0 || c.reverse { (c.source_out(), c.source_in) } else { (c.source_in, c.source_out()) };
-            let (lo, hi) = (lo.min(hi), lo.max(hi));
-            let (mut start, mut end) = ((lo - opts.handles).max(Tick::ZERO), hi + opts.handles);
-            match project.item(item).map(|i| &i.kind) {
-                Some(ItemKind::Media(m)) => {
-                    let Some(a) = m.info.audio() else { continue };
-                    let path = match &m.media {
-                        MediaRef::File { path } => Some(path.clone()),
-                        MediaRef::Generator(_) => None,
-                    };
-                    let dur = m.info.duration;
-                    if dur > Tick::ZERO {
-                        end = end.min(dur);
-                    }
-                    if opts.whole_media {
-                        start = Tick::ZERO;
-                        end = dur.max(end);
-                    }
-                    let key = if opts.per_clip { EssenceKey::Clip(c.id) } else { EssenceKey::Media(item) };
-                    let e = by_item.entry(key).or_insert_with(|| AudioNeed {
-                        key,
-                        item,
-                        path,
-                        start,
-                        end,
-                        channels: a.channels,
-                        sample_rate: a.sample_rate,
-                    });
-                    e.start = e.start.min(start);
-                    e.end = e.end.max(end);
-                }
-                Some(ItemKind::Sequence(nested)) => match opts.nests {
-                    NestNeeds::Skip => {}
-                    NestNeeds::Inside => collect_needs(project, item, opts, open, done, by_item),
-                    NestNeeds::Render => {
-                        // a clip longer than its sequence plays silence past the end: nothing to supply
-                        end = end.min(nested.duration());
-                        if end <= start {
-                            continue;
-                        }
-                        let channels = match t.channels {
-                            kition_film_project::AudioChannels::Mono => 1,
-                            kition_film_project::AudioChannels::Surround51 => 6,
-                            _ => 2,
-                        };
-                        let key = EssenceKey::Clip(c.id);
-                        by_item
-                            .insert(key, AudioNeed { key, item, path: None, start, end, channels, sample_rate: nested.settings.sample_rate.max(1) });
-                    }
-                },
-                _ => {}
-            }
+    pub(crate) fn to_sdk(&self) -> sdk::MediaOptions {
+        sdk::MediaOptions {
+            breakout_to_mono: self.breakout_to_mono,
+            audio_only: self.audio_only,
+            essence: self
+                .essence
+                .iter()
+                .map(|e| sdk::AudioEssence {
+                    key: e.key.to_sdk(),
+                    channel: e.channel,
+                    start: e.start,
+                    frames: e.frames,
+                    sample_rate: e.sample_rate,
+                    bits: e.bits,
+                    channels: e.channels,
+                    data: e.data.clone(),
+                    effects_rendered: e.effects_rendered,
+                })
+                .collect(),
+            mixdown_video: self.mixdown_video.clone(),
         }
     }
-    open.pop();
-    done.insert(sequence);
+}
+
+/// The audio `sequence` references, by media item (or by clip, see [`NeedOptions`]).
+pub fn audio_needs(project: &Project, sequence: ItemId, opts: &NeedOptions) -> Vec<AudioNeed> {
+    sdk::audio_needs(&crate::map::to_timeline(project), sequence.0, opts)
+        .into_iter()
+        .map(|n| AudioNeed {
+            key: EssenceKey::from_sdk(n.key),
+            item: ItemId(n.item),
+            path: n.path,
+            start: n.start,
+            end: n.end,
+            channels: n.channels,
+            sample_rate: n.sample_rate,
+        })
+        .collect()
 }

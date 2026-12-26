@@ -7,7 +7,7 @@ import { ticksOf, type FilmBin, type FilmInfo, type FilmMarker } from '../film.t
 import { engineDefaults } from './clip.ts'
 import type { DiffEntry, DiffPartName, PreviewCovers, PreviewDiff } from './preview.ts'
 import { dialogFps, type DialogContext, type DialogSpec, type DialogStep, type Draft, type FieldRow, type Params } from './registry.ts'
-import { ratioOf } from '../displayUnits.ts'
+import { percentOf, ratioOf } from '../displayUnits.ts'
 
 /** A draft's `info` field, as an object. */
 const infoOf = (draft: Draft) => (draft.info && typeof draft.info === 'object' ? (draft.info as Record<string, unknown>) : {})
@@ -283,17 +283,17 @@ const properties: DialogSpec = {
 
 // ---- Project Settings
 
-/** A safe area's margin as the engine reads and writes it, `{ horizontal, vertical }` percent, as a pair within 0 to 50. */
+/** A safe area's margin as the engine reads and writes it, `{ horizontal, vertical }` ratios of the frame, as a pair within 0 to 0.5. */
 const pair = (value: unknown): [number, number] => {
   const margin = value && typeof value === 'object' ? (value as { horizontal?: unknown; vertical?: unknown }) : {}
-  return [clamp(margin.horizontal, 0, 50, 0), clamp(margin.vertical, 0, 50, 0)]
+  return [clamp(margin.horizontal, 0, 0.5, 0), clamp(margin.vertical, 0, 0.5, 0)]
 }
 const margin = ([horizontal, vertical]: [number, number]) => ({ horizontal, vertical })
 type Ingest = { enabled?: boolean; action?: string; destination?: string | null; preset?: string }
 const ingestOf = (draft: Draft): Ingest => (draft.ingest && typeof draft.ingest === 'object' ? (draft.ingest as Ingest) : {})
 const listed = (value: unknown, fallback: readonly string[]) => (Array.isArray(value) && value.length ? value.map(String) : fallback).map((each) => [each, each] as const)
 
-/** One axis of a safe area: its percent box, `horizontal` or `vertical` after it (upstream's DragValue, 0 to 50 %). */
+/** One axis of a safe area: its percent box, `horizontal` or `vertical` after it (upstream's DragValue, 0 to 50 %); the draft holds the engine's ratio (0 to 0.5). */
 const safeAxis = (key: 'titleSafe' | 'actionSafe', axis: 0 | 1, area: string): FieldRow => {
   const name = axis === 0 ? 'horizontal' : 'vertical'
   return {
@@ -308,10 +308,10 @@ const safeAxis = (key: 'titleSafe' | 'actionSafe', axis: 0 | 1, area: string): F
     max: 50,
     step: 1,
     width: 150,
-    value: (draft) => pair(draft[key])[axis],
+    value: (draft) => percentOf(pair(draft[key])[axis]),
     change: (draft, value) => {
       const next = pair(draft[key])
-      next[axis] = clamp(value, 0, 50, next[axis])
+      next[axis] = ratioOf(clamp(value, 0, 50, percentOf(next[axis])))
       return { ...draft, [key]: margin(next) }
     },
   }
@@ -385,8 +385,8 @@ const SETTINGS_FALLBACK = {
   videoDisplay: 'Timecode',
   audioDisplay: 'Audio Samples',
   captureFormat: 'dv',
-  titleSafe: { horizontal: 20, vertical: 20 },
-  actionSafe: { horizontal: 10, vertical: 10 },
+  titleSafe: { horizontal: 0.2, vertical: 0.2 },
+  actionSafe: { horizontal: 0.1, vertical: 0.1 },
   ingest: { enabled: false, action: 'createProxies', destination: null, preset: '' },
 }
 

@@ -1,16 +1,16 @@
-//! commands.rs (build: file.recover to file.discardRecovery, write_project to recover) and project_tools.rs (new_from_template to closure):
-//! Revert and template replacement assign the entire root. Save All delegates
+//! commands.rs (build: file.recover to file.discardRecovery, write_project to recover) and project_tools.rs:
+//! Revert assigns the entire root. Save All delegates
 //! to Save, serializing the entire project and adopting the saved file's name.
 use kition_film_kit::FilmDocument;
 use kition_kit::{EditorState, KitDocument, Premise, Under};
 use serde_json::json;
 
-pub const PATHS: &[(&str, &str)] = &[("file.revert", "load"), ("file.saveAll", "save"), ("file.newProjectFromTemplate", "replace")];
+pub const PATHS: &[(&str, &str)] = &[("file.revert", "load"), ("file.saveAll", "save")];
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xb767724aa8bf8663
-        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0x808dac50d4d437be
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2909b12d146ecb56
+        && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0x53944653217d39ae
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     if command == "file.saveAll" { vec!["coarse-mode-state", "coarse-active-state"] } else { vec![] }
@@ -42,18 +42,11 @@ fn root_actions_hold_every_serialized_or_replaced_field_in_empty_and_populated_p
                     // Save All writes the project only (the open sequence is the person's view state, never the file's): it reads no editor state.
                     if command == "file.saveAll" { vec![] } else { vec![EditorState::Part] }
                 );
-                for force in [false, true] {
-                    let params = if command == "file.newProjectFromTemplate" {
-                        json!({"template":"Fixture.kfilm","force":force,"name":"Assigned"})
-                    } else {
-                        json!({})
-                    };
-                    assert_eq!(
-                        doc.under(command, &params).unwrap(),
-                        Some(Under { premises: vec![Premise::on(json!("project"))], ..Default::default() }),
-                        "{command}/{populated}/{at}/{force}"
-                    );
-                }
+                assert_eq!(
+                    doc.under(command, &json!({})).unwrap(),
+                    Some(Under { premises: vec![Premise::on(json!("project"))], ..Default::default() }),
+                    "{command}/{populated}/{at}"
+                );
             }
         }
     }

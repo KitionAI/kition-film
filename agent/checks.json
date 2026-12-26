@@ -32,7 +32,7 @@
   {
     "code": "film.gap",
     "severity": "info",
-    "summary": "The first video track has black between two clips; the fix closes the gap.",
+    "summary": "The first video track has black between two clips; the fix closes a gap of a frame or two by trimming a clip beside it, and a longer one by moving the later clips up.",
     "fixture": "check-gap.kfilm"
   },
   {

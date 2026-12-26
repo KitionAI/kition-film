@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-effect-list-unknown
+feature: film.agent.act
+intent: >-
+  `effect.list {effect}` answers the effect or transition of that id or name with its parameters,
+  and refuses one there is none of, naming the ids there are. It answered an empty list, also for
+  the ids it lists itself when they have a capital letter, such as `gaussianBlur`.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (ids, names and an unknown one)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "an_effect_is_listed_by_its_id_and_an_unknown_one_is_refused"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

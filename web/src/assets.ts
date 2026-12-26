@@ -1,7 +1,7 @@
 /**
  * The project's assets in the host's asset store (Kit UI protocol section 7k, `asset.put` and
  * `asset.get`; the kit asset standard). The text of a LUT imported into the project is named
- * `kition-asset:<sha256>` in the replica, and a change carries only that reference, never the
+ * `kition-asset:<sha256>` in the KDM state, and a change carries only that reference, never the
  * bytes: the host keeps the bytes (on the person's machine in the workspace's `.kition/objects/`, on
  * Kition One in its object store). Media files are workspace files the project references by path,
  * not assets.
@@ -9,7 +9,7 @@
  * - Every asset the project names is kept in the host's store once ([`FilmAssets.sync`]): a LUT
  *   imported here, and those a `.kfilm` brought when it was opened.
  * - The engine renders with a LUT's text itself, so it is handed the bytes of those it lacks (a
- *   collaborator's LUT, a project opened from its replica), read from the host (`wantedAssets`,
+ *   collaborator's LUT, a project opened from its KDM state), read from the host (`wantedAssets`,
  *   then `addAsset`; not an edit).
  * - Importing a LUT is refused with the person's notice where the host keeps no assets
  *   ([`refusesAsset`]): its text could reach nobody else.

@@ -345,7 +345,7 @@ mod tests {
         (doc, clip)
     }
 
-    /// What a read must leave alone: the replica version, the history, the inspected state, and
+    /// What a read must leave alone: the KDM state version, the history, the inspected state, and
     /// the session's revision.
     fn state(doc: &mut FilmDocument) -> (Vec<u8>, Value, Value, u64) {
         let history = doc.session.execute("history.list", json!({})).unwrap();

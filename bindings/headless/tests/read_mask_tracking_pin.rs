@@ -56,7 +56,7 @@ async fn mask_tracking_is_refused_for_an_agent() {
                     "size" => source.as_media_mut().unwrap().info.video.as_mut().unwrap().width = 640,
                     "rate" => {
                         source.as_media_mut().unwrap().info.video.as_mut().unwrap().frame_rate =
-                            serde_json::from_value(json!({"num":30,"den":1})).unwrap()
+                            serde_json::from_value(json!({"numerator":30,"denominator":1})).unwrap()
                     }
                     _ => source.name = "Independent".into(),
                 }

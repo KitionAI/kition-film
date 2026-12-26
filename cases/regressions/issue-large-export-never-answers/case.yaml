@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-large-export-never-answers
+feature: film.agent.export
+intent: >-
+  `film_export` answers a file too large for one message of the Kit Protocol (64 MiB, about 48 MB of
+  movie) under `outputs`, and its host takes it a chunk at a time, the same bytes. The whole movie
+  went out in one message, which the host skips unread: a 27-second film of 1440 by 1800 never
+  finished exporting, with no error.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: exporting a reference film cut into its shots
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, filter: a_large_export_is_handed_over_in_chunks_to_the_agents_host }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-24"

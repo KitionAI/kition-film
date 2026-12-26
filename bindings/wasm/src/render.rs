@@ -4,8 +4,8 @@
 //! it never reads or moves the playhead, never opens a sequence, never selects, and never makes
 //! the document dirty, so the same call answers the same picture whatever the editor is doing.
 //!
-//! Which sequence: `target.id` (`sequence:<n>`, or `clip:<n>` for that clip's sequence), or `sequence:<id>` in a diagnostic's
-//! `target.path`; without one, the project's main sequence, the only sequence no other sequence
+//! Which sequence: `target.id` (`sequence:<n>`, or `clip:<n>` for that clip's sequence), or a
+//! diagnostic's `target.objectId` and `target.path`; without one, the project's main sequence, the only sequence no other sequence
 //! holds (a nested sequence is part of the one it is in). A project with several such sequences
 //! has no main one, and the call must name it; the refusal lists them.
 
@@ -20,18 +20,18 @@ use serde_json::{Value, json};
 /// The command's id.
 pub const RENDER: &str = "file.render";
 
-/// The largest `scale` (picture pixels per sequence pixel), and `maxSize`'s range and default
-/// (pixels on the picture's longer side).
+/// The largest `scale` (picture pixels per sequence pixel), and `maxSize`'s range (pixels on the
+/// picture's longer side). Without `maxSize` the picture is as large as `scale` asks for, up to the
+/// largest (KHP A39).
 const MAX_SCALE: f64 = 2.0;
 const MIN_SIZE: u64 = 16;
 const MAX_SIZE: u64 = 4096;
-const DEFAULT_SIZE: u64 = 1024;
 /// How many frames a contact sheet holds, and how many a whole sequence's preview shows.
 const MIN_FRAMES: u64 = 2;
 const MAX_FRAMES: u64 = 12;
 const WHOLE_FRAMES: u64 = 6;
-/// Black pixels between a contact sheet's frames.
-const GAP: u32 = 2;
+/// Black sequence pixels between a contact sheet's frames, drawn at the picture's scale (at least 1).
+const GAP: f64 = 2.0;
 
 /// The command as the catalog lists it.
 pub fn command() -> KitCommand {
@@ -40,7 +40,7 @@ pub fn command() -> KitCommand {
         title: "Render Preview".to_owned(),
         description: "Renders what the Program monitor shows of a sequence at a time, as a PNG, without moving the playhead or opening the sequence: `target.id` names the sequence (`sequence:<n>`) or a clip (`clip:<n>`, its middle unless a time is given); `target.time` (seconds on the sequence) one frame, or `target.range` {start, duration} with `target.frames` (2 to 12) a contact sheet of frames laid out in a grid, each labelled with its time. Without `id`, the project's main sequence (the only one no other sequence holds); without a time, a contact sheet of the whole sequence. Changes nothing.".to_owned(),
         params: Some(
-            "{target?: {id?: \"sequence:<n>\" | \"clip:<n>\", time?: seconds, range?: {start, duration} seconds, frames?: 2-12, path?: a diagnostic's target}, scale?: >0-2 (default 1), maxSize?: 16-4096 (default 1024)} → {png (base64), mimeType, width, height, scale, sequence, frames: [{time, label}], columns, rows}".to_owned(),
+            "{target?: {id?: \"sequence:<n>\" | \"clip:<n>\", time?: seconds, range?: {start, duration} seconds, frames?: 2-12, objectId?, path?: a diagnostic's target}, scale?: >0-2 (default 1), maxSize?: 16-4096 (default 4096)} → {png (base64), mimeType, width, height, scale, sequence, frames: [{time, label}], columns, rows}".to_owned(),
         ),
         schema: Some(json!({
             "target": {
@@ -52,11 +52,12 @@ pub fn command() -> KitCommand {
                     "time": { "type": "integer", "unit": "tick", "description": "A time on the sequence, from 0 to before its end. The frame showing at that time is drawn." },
                     "range": { "type": "object", "additionalProperties": false, "description": "{start, duration}: a span of the sequence, within it. The frames are spread evenly from `start` to `start + duration`, both included; an end at the sequence's end shows its last frame.", "properties": { "start": { "type": "integer", "unit": "tick", "required": true }, "duration": { "type": "integer", "unit": "tick", "required": true } } },
                     "frames": { "type": "integer", "description": "How many frames the contact sheet of `range` shows, 2 to 12 (default 6)." },
+                    "objectId": { "type": "string", "description": "A diagnostic's object, `sequence:<n>` or `clip:<n>`, shown as `id` shows it." },
                     "path": { "type": "string", "description": "A diagnostic's target: `sequence:<id>` names the sequence, `sequence:<id>/clip:<id>` shows the middle of that clip unless `time` or `range` is given." },
                 },
             },
             "scale": { "type": "number", "description": "Picture pixels per sequence pixel, above 0 and at most 2 (default 1). A contact sheet's frames are each drawn at this scale. Reduced so the picture fits `maxSize`." },
-            "maxSize": { "type": "integer", "description": "The most pixels on the picture's longer side, 16 to 4096 (default 1024)." },
+            "maxSize": { "type": "integer", "description": "The most pixels on the picture's longer side, 16 to 4096 (default 4096)." },
         })),
         output_schema: Some(json!({
             "type": "object",
@@ -227,31 +228,42 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         Some(Value::Object(target)) => target.clone(),
         Some(other) => return Err(wrong("/target", format!("`target` is {other}: an object such as {{\"time\": 1.5}}"), "an object")),
     };
-    const KEYS: [&str; 5] = ["id", "time", "range", "frames", "path"];
+    const KEYS: [&str; 6] = ["id", "objectId", "time", "range", "frames", "path"];
     if let Some(key) = target.keys().find(|key| !KEYS.contains(&key.as_str())) {
         return Err(wrong(
             &format!("/target/{key}"),
-            format!("this kit draws a sequence's frames and takes no `target.{key}`: it takes `id`, `time`, `range`, `frames` and `path`"),
-            "id, time, range, frames or path",
+            format!(
+                "this kit draws a sequence's frames and takes no `target.{key}`: it takes `id`, `objectId`, `time`, `range`, `frames` and `path`"
+            ),
+            "id, objectId, time, range, frames or path",
         ));
     }
-    let (named, named_clip) = match target.get("id").filter(|v| !v.is_null()) {
-        None => (None, None),
-        Some(Value::String(id)) => match id.split_once(':').map(|(kind, n)| (kind, n.parse::<u64>())) {
-            Some(("sequence", Ok(n))) => (Some(ItemId(n)), None),
+    // An object by its typed id, as the agent names one (`id`) or as a diagnostic gives it (`objectId`).
+    let object = |key: &str| -> Result<Option<(ItemId, Option<ClipId>)>, String> {
+        let at = format!("/target/{key}");
+        let refuse = |given: &str| wrong(&at, format!("`target.{key}` is {given}: \"sequence:<n>\" or \"clip:<n>\""), "sequence:<n> or clip:<n>");
+        let id = match target.get(key).filter(|v| !v.is_null()) {
+            None => return Ok(None),
+            Some(Value::String(id)) => id,
+            Some(other) => return Err(refuse(&other.to_string())),
+        };
+        match id.split_once(':').map(|(kind, n)| (kind, n.parse::<u64>())) {
+            Some(("sequence", Ok(n))) => Ok(Some((ItemId(n), None))),
             Some(("clip", Ok(n))) => {
                 let owner = all_sequences(project)
                     .into_iter()
                     .find(|seq| project.sequence(*seq).is_some_and(|q| q.all_tracks().any(|t| t.items.iter().any(|i| i.id == ClipId(n)))));
-                let owner = owner.ok_or_else(|| wrong("/target/id", format!("no sequence has clip {n}"), "a clip film_inspect lists"))?;
-                (Some(owner), Some(ClipId(n)))
+                let owner = owner.ok_or_else(|| wrong(&at, format!("no sequence has clip {n}"), "a clip film_inspect lists"))?;
+                Ok(Some((owner, Some(ClipId(n)))))
             }
-            _ => return Err(wrong("/target/id", format!("`target.id` is {id:?}: \"sequence:<n>\" or \"clip:<n>\""), "sequence:<n> or clip:<n>")),
-        },
-        Some(other) => {
-            return Err(wrong("/target/id", format!("`target.id` is {other}: \"sequence:<n>\" or \"clip:<n>\""), "sequence:<n> or clip:<n>"));
+            _ => Err(refuse(&format!("{id:?}"))),
         }
     };
+    let (by_id, by_object) = (object("id")?, object("objectId")?);
+    if by_id.is_some() && by_object.is_some() {
+        return Err(wrong("/target/objectId", "give `id` or a diagnostic's `objectId`, not both".to_owned(), "id or objectId"));
+    }
+    let given_object = if by_object.is_some() { "/target/objectId" } else { "/target/id" };
     let (from_path, path_clip) = match target.get("path").filter(|v| !v.is_null()) {
         Some(Value::String(path)) => {
             let (sequence, clip) = parse_path(path)?;
@@ -262,12 +274,24 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         }
         None => (None, None),
     };
-    if named.is_some() && from_path.is_some() {
+    if by_id.is_some() && from_path.is_some() {
         return Err(wrong("/target/path", "give `id` or a diagnostic's `path`, not both".to_owned(), "id or path"));
     }
+    // A diagnostic gives both: its object, and the path to it.
+    if let (Some((_, clip)), Some(path)) = (by_object, from_path)
+        && by_object != Some((path, path_clip))
+    {
+        let object = clip.map_or("sequence", |_| "clip");
+        return Err(wrong(
+            "/target/objectId",
+            format!("`target.path` names another {object} than `target.objectId`: give one of them"),
+            "objectId or path",
+        ));
+    }
+    let (named, named_clip) = by_id.or(by_object).map_or((None, None), |(sequence, clip)| (Some(sequence), clip));
     let clip = named_clip.or(path_clip);
-    // A refusal names the member the call gave: `id`, or a diagnostic's `path`.
-    let given = if from_path.is_some() { "/target/path" } else { "/target/id" };
+    // A refusal names the member the call gave: `id`, or a diagnostic's `objectId` or `path`.
+    let given = if named.is_none() && from_path.is_some() { "/target/path" } else { given_object };
     let sequence = match named.or(from_path) {
         Some(id) => {
             if project.sequence(id).is_none() {
@@ -371,7 +395,7 @@ fn scale_of(params: &Value) -> Result<f64, String> {
 
 fn max_size_of(params: &Value) -> Result<u64, String> {
     match params.get("maxSize") {
-        None | Some(Value::Null) => Ok(DEFAULT_SIZE),
+        None | Some(Value::Null) => Ok(MAX_SIZE),
         Some(value) => value.as_u64().filter(|size| (MIN_SIZE..=MAX_SIZE).contains(size)).ok_or_else(|| {
             wrong("/maxSize", format!("`maxSize` is {value}: the most pixels on the picture's longer side, {MIN_SIZE} to {MAX_SIZE}"), "16 to 4096")
         }),
@@ -402,11 +426,13 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
     let columns = if view.sheet { (count as f64).sqrt().ceil().max(1.0) as usize } else { 1 };
     let rows = count.div_ceil(columns);
     // Room for the gaps, and a pixel per frame for rounding, within maxSize.
-    let room = |cells: usize| max_size - f64::from(GAP) * (cells.saturating_sub(1)) as f64 - if view.sheet { cells as f64 } else { 0.0 };
+    let gap_at = |scale: f64| (GAP * scale).round().max(1.0) as u32;
+    let room = |cells: usize| max_size - f64::from(gap_at(scale)) * (cells.saturating_sub(1)) as f64 - if view.sheet { cells as f64 } else { 0.0 };
     let fitted = scale.min(room(columns) / (columns as f64 * sw)).min(room(rows) / (rows as f64 * sh));
     if !(fitted.is_finite() && fitted > 0.0) {
         return Err(wrong("/maxSize", format!("`maxSize` {max_size} is too small for {count} frames: give a larger one"), "a larger maxSize"));
     }
+    let gap = gap_at(fitted);
     let frames: Vec<Value> = view
         .times
         .iter()
@@ -421,11 +447,11 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
             cells.push(frame(session, view.sequence, fitted, *t, info["label"].as_str())?);
         }
         let (cw, ch) = cells.first().map_or((1, 1), |(_, w, h)| (*w, *h));
-        let width = cw.saturating_mul(columns as u32).saturating_add(GAP.saturating_mul(columns as u32 - 1));
-        let height = ch.saturating_mul(rows as u32).saturating_add(GAP.saturating_mul(rows as u32 - 1));
+        let width = cw.saturating_mul(columns as u32).saturating_add(gap.saturating_mul(columns as u32 - 1));
+        let height = ch.saturating_mul(rows as u32).saturating_add(gap.saturating_mul(rows as u32 - 1));
         let mut sheet = [0u8, 0, 0, 255].repeat(width as usize * height as usize);
         for (index, (pixels, w, h)) in cells.iter().enumerate() {
-            let (x0, y0) = ((index % columns) as u32 * (cw + GAP), (index / columns) as u32 * (ch + GAP));
+            let (x0, y0) = ((index % columns) as u32 * (cw + gap), (index / columns) as u32 * (ch + gap));
             for y in 0..(*h).min(height.saturating_sub(y0)) {
                 let row = (y * w * 4) as usize;
                 let take = ((*w).min(width.saturating_sub(x0)) * 4) as usize;
@@ -442,7 +468,7 @@ pub fn render(session: &Session, params: &Value) -> Result<Value, String> {
     };
     let png = kition_film_engine::export::encode_png(rgba, width, height).map_err(|error| error.to_string())?;
     Ok(json!({
-        "png": kition_film_engine::project::gtemplate::base64_encode(&png),
+        "png": kition_film_engine::project::graphic_preset::base64_encode(&png),
         "mimeType": "image/png",
         "width": width,
         "height": height,

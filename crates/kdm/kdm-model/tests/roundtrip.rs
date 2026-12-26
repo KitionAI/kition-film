@@ -39,14 +39,14 @@ fn every_kition_film_fixture_round_trips_ignoring_ids() {
         let original = kdm_model::file::decode(&bytes).unwrap_or_else(|error| panic!("decoding {}: {error}", path.display())).project;
 
         let mut blobs = MemoryBlobs::default();
-        let replica =
+        let kdm_state =
             FilmModel::import(path.to_str().unwrap_or_default(), &bytes, &mut blobs, ActorId::from_u64(1).unwrap_or_else(|error| panic!("{error}")))
                 .unwrap_or_else(|error| panic!("import {}: {error}", path.display()));
 
-        let model = FilmModel::load(&replica, &blobs).unwrap_or_else(|error| panic!("load {}: {error}", path.display()));
+        let model = FilmModel::load(&kdm_state, &blobs).unwrap_or_else(|error| panic!("load {}: {error}", path.display()));
         assert_same_content(&original, &model.project, &format!("{}: the loaded project differs from the original (ignoring ids)", path.display()));
 
-        let exported = model.export(&replica, "roundtrip.kfilm", &blobs).unwrap_or_else(|error| panic!("export {}: {error}", path.display()));
+        let exported = model.export(&kdm_state, "roundtrip.kfilm", &blobs).unwrap_or_else(|error| panic!("export {}: {error}", path.display()));
         let reloaded = kdm_model::file::decode(&exported).unwrap_or_else(|error| panic!("decoding exported {}: {error}", path.display())).project;
         assert_same_content(&original, &reloaded, &format!("{}: the exported project differs from the original (ignoring ids)", path.display()));
     }

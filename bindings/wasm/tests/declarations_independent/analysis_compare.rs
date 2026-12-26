@@ -22,7 +22,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/beats.rs")) == 0x5bb8c6bb00058eb9
+        && hash(include_str!("../../../../crates/engine/engine/src/beats.rs")) == 0x1fd9392638834036
         && hash(include_str!("../../../../crates/engine/engine/src/remix.rs")) == 0x737af8ebb780262e
         && hash(include_str!("../../../../crates/engine/engine/src/scene_detect.rs")) == 0x4be82b9137ebd869
         && hash(include_str!("../../../../crates/engine/engine/src/analysis_input.rs")) == 0x14883c354f930336
@@ -161,9 +161,16 @@ fn analyses_compare_item_routes_clip_owners_neighbours_replan_modes_and_linked_s
                 assert!(compared_path(command, path));
                 let spec = doc.commands().into_iter().find(|s| s.id == command).unwrap();
                 assert!(spec.mutates && spec.places.is_empty() && spec.name_params.is_empty() && spec.name_field.is_none() && spec.index.is_none());
-                for named in
-                    [json!({}), json!({"clip":clips[1]}), json!({"item":media}), json!({"item":sub}), json!({"clips":[]}), json!({"clips":clips})]
-                {
+                for named in [
+                    json!({}),
+                    json!({"clip":clips[1]}),
+                    json!({"item":media}),
+                    json!({"item":sub}),
+                    json!({"id":media}),
+                    json!({"id":sub}),
+                    json!({"clips":[]}),
+                    json!({"clips":clips}),
+                ] {
                     for extra in [
                         json!({}),
                         json!({"duration":254016000000_i64}),

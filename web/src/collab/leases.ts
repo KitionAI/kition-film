@@ -198,12 +198,11 @@ export function useLeasedSession<S extends { doc: KitEngine | null; run: unknown
   const run = useCallback<Run>(async (command, params = {}, ...rest) => {
     const doc = latest.current.doc
     const plain = async () => {
-      try {
-        return await plainRun(command, params, ...rest)
-      } finally {
-        // What changes after this revision came from someone else (`textField.ts`).
-        localEdits.ran(latest.current.doc?.info.revision)
-      }
+      const answer = await plainRun(command, params, ...rest)
+      // What changes after this revision came from someone else (`textField.ts`). A command that
+      // failed changed nothing: the revision it finds may be the change of theirs that failed it.
+      localEdits.ran(latest.current.doc?.info.revision)
+      return answer
     }
     if (!doc || !host.init.capabilities.includes('lease') || !kitLeases(host).available) return plain()
     let key: string | null

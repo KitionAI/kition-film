@@ -13,7 +13,7 @@ fn trim_playback_is_checkpointed_and_survives_an_outside_reread() {
     assert_ne!(doc.editor_state()["mode"], before, "dynamic playback is a command input");
     let saved = doc.save(None).unwrap();
     let mut reread = FilmDocument::open("Edit.kfilm", &saved).unwrap();
-    reread.carry_replica_objects(&doc).unwrap();
+    reread.carry_kdm_state_objects(&doc).unwrap();
     reread.restore_editor_state(&doc.editor_state()).unwrap();
     assert!(doc.reconcile_reread(&reread).unwrap());
     assert_eq!(reread.editor_state()["mode"], doc.editor_state()["mode"]);

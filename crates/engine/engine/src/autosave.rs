@@ -208,16 +208,16 @@ impl Default for Preferences {
     }
 }
 
-/// View ▸ Guide Templates: guide sets saved from the Program Monitor.
+/// View ▸ Guide Presets: guide sets saved from the Program Monitor.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct GuidePrefs {
-    pub templates: Vec<GuideTemplate>,
+    pub presets: Vec<GuidePreset>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct GuideTemplate {
+pub struct GuidePreset {
     pub name: String,
     pub guides: Vec<Guide>,
 }
@@ -632,7 +632,7 @@ struct Snapshot {
     project: Arc<Project>,
     revision: u64,
     path: Option<String>,
-    /// The project's document id (its replica's), which the files written from the snapshot keep.
+    /// The project's document id (its KDM state's), which the files written from the snapshot keep.
     doc_id: Option<String>,
 }
 

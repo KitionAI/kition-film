@@ -1,7 +1,7 @@
 //! Text burn-ins: Simple Text and Metadata & Timecode Burn-in.
 
 use kition_film_project::EffectInstance;
-use kition_film_text::{Align, ParagraphStyle, TextStyle, layout, render};
+use kition_film_text::{Align, ParagraphStyle, layout, render};
 
 use super::*;
 use crate::graphics::paint_mask;
@@ -18,7 +18,7 @@ pub(crate) fn draw_text(img: &mut Image, text: &str, family: &str, pos: Vec2, px
         2 => Align::Right,
         _ => Align::Center,
     };
-    let st = TextStyle { family: family.into(), style: "Regular".into(), size: px, ..Default::default() };
+    let st = crate::graphics::burn_style(family, px);
     let l = layout(text, &st, &ParagraphStyle { align: al, ..Default::default() });
     let vm = kition_film_text::fonts::face(kition_film_text::resolve(family, "Regular").face).metrics(px);
     let (bx, by) = (pos.x as f32, pos.y as f32 + vm.cap_height / 2.0);
@@ -47,10 +47,9 @@ pub fn simple_text(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
     let text = tv(e, "text");
     let pos = pv(e, "position", cx, img);
     let size = (fv(e, "size", cx) * cx.px_scale).max(2.0);
-    let family = ["Inter", "JetBrains Mono"][chv(e, "font").min(1) as usize];
     let color = cv(e, "color", cx);
     let bg = fv(e, "backgroundOpacity", cx);
-    draw_text(img, &text, family, pos, size, chv(e, "alignment"), color, bg);
+    draw_text(img, &text, crate::burn_ins::family(e), pos, size, chv(e, "alignment"), color, bg);
 }
 
 /// The text a Metadata & Timecode Burn-in shows.
@@ -85,6 +84,5 @@ pub fn metadata_burnin(img: &mut Image, e: &EffectInstance, cx: &FxCtx) {
         5 => (Vec2::new(w - margin, margin), 2),
         _ => (pv(e, "position", cx, img), 1),
     };
-    let family = if matches!(chv(e, "source"), 0 | 1 | 4) { "JetBrains Mono" } else { "Inter" };
-    draw_text(img, &text, family, pos, size, align, cv(e, "color", cx), fv(e, "opacity", cx));
+    draw_text(img, &text, crate::burn_ins::family(e), pos, size, align, cv(e, "color", cx), fv(e, "opacity", cx));
 }

@@ -482,7 +482,7 @@ const STATES = [
       await page.waitForTimeout(300)
     },
   },
-  // Rulers, guides, and guide templates: rulers on both monitors with guides; the
+  // Rulers, guides, and guide presets: rulers on both monitors with guides; the
   // Program wrench with the guide rows; Add Guide… previewing a horizontal guide; Manage Guides
   // previewing "Thirds" applied; a Rectangle drag held where it snaps to a guide.
   { name: 'monitor-rulers-guides', show: rulersAndGuides },
@@ -511,12 +511,12 @@ const STATES = [
     name: 'dialog-manage-guides',
     show: async (page, kit) => {
       await rulersAndGuides(page, kit)
-      await viewRow(kit, 'view.guideTemplates.save', 'Guide Templates')
+      await viewRow(kit, 'view.guidePresets.save', 'Guide Presets')
       await kit.getByTestId('film-guide-save-name').fill('Thirds')
       await kit.locator('[data-testid="film-guide-dialog"] [data-kit-ui-id="control:dialog.ok"]').click()
       await kit.getByTestId('film-guide-dialog').waitFor({ state: 'detached' })
       await viewRow(kit, 'view.clearGuides')
-      await viewRow(kit, 'view.guideTemplates.manage', 'Guide Templates')
+      await viewRow(kit, 'view.guidePresets.manage', 'Guide Presets')
       await kit.getByTestId('film-guide-manage-row-Thirds').click()
       await kit.getByTestId('film-guide-manage-apply').click()
       await kit.getByTestId('film-program-guide-preview-1').waitFor()

@@ -18,6 +18,7 @@ whisper = ["kition-film-speech/whisper"]
 speech-download = ["kition-film-speech/download"]
 
 [dependencies]
+kition-kdm = { workspace = true }
 kition-media-time = { workspace = true }
 kition-film-geom = { workspace = true }
 kition-media-color = { workspace = true }
@@ -44,5 +45,7 @@ log = { workspace = true }
 web-time = "1"
 
 [dev-dependencies]
+# The tests draw with the kit's fonts, read from where the repository has them.
+kition-film-text = { workspace = true, features = ["from-repository"] }
 kition-film-testkit = { workspace = true }
 image = { version = "0.25", default-features = false, features = ["png"] }

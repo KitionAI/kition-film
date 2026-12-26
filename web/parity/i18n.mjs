@@ -19,7 +19,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { needsPhrase } from '../src/i18n/phrases.ts'
-import { kitCommand } from './renames.ts'
+import { filmLabel, kitCommand } from './renames.ts'
 import { parsePhrases } from '@kition/sdk/editor'
 
 /** Whether a label has words to translate (not a symbol, a number, or an id): the editor's own rule. */
@@ -218,17 +218,17 @@ export async function drawnLabels({ engineCommands = null, engineEffects = null 
   for (const row of manifest.menus) {
     // The manifest's id of the row's command, as the engine has it (renames.ts).
     if (isHiddenOnWeb({ ...row, command: kitCommand(row.command) })) continue
-    add(row.label, 'menu row')
-    for (const name of row.path) add(name, 'menu name')
+    add(filmLabel(row.label), 'menu row')
+    for (const name of row.path) add(filmLabel(name), 'menu name')
   }
-  for (const panel of manifest.panels) add(panel.title, 'panel title')
+  for (const panel of manifest.panels) add(filmLabel(panel.title), 'panel title')
   for (const tool of manifest.tools) add(tool.label, 'tool')
   // The manifest keeps the macOS wording; elsewhere upstream draws its Alt and Ctrl strings (`toolHint`).
   const { toolHint } = await import(new URL('../src/tools/hints.ts', import.meta.url).href)
   for (const hint of manifest.hints) for (const mac of [true, false]) add(toolHint(hint.tool, mac), 'tool hint')
   for (const workspace of manifest.workspaces) add(workspace.name, 'workspace')
   for (const element of manifest.elements) if (done(`element:${element.id}`)) add(element.label, 'done element')
-  for (const key of manifest.keys) if (done(`key:${key.command}`)) add(key.label, 'done key')
+  for (const key of manifest.keys) if (done(`key:${key.command}`)) add(filmLabel(key.label), 'done key')
   for (const label of dialogLabels(DIALOGS.specs)) add(label, 'dialog')
   // A declared label that is a key of the editor's strings (`exportMovie`) is read through t().
   const { CATALOGS } = await import(new URL('../src/strings.ts', import.meta.url).href)

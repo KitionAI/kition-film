@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-pin-graphic-metadata
 feature: film.agent.premises
-intent: Graphic metadata duration inputs retain the sequence rate when specified in frames, alongside template controls and shared graphic recipients.
+intent: Graphic metadata duration inputs retain the sequence rate when specified in frames, alongside preset controls and shared graphic recipients.
 layer: gate
 dimension: collab
 source:

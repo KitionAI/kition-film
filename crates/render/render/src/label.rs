@@ -10,6 +10,16 @@ use crate::image::Image;
 /// The box behind the text: black at this opacity.
 const BOX_ALPHA: f32 = 0.72;
 
+fn label_style(size: f32) -> TextStyle {
+    TextStyle { family: kition_film_text::fonts::DEFAULT_FAMILY.into(), style: "Bold".into(), size, ..Default::default() }
+}
+
+/// Asks for the font labels are drawn in, when it is still to come
+/// ([`kition_film_text::fonts::package_wants`]).
+pub fn want_font() {
+    kition_film_text::want_fonts("0", &label_style(9.0), &[]);
+}
+
 /// Burns `text` into `img`'s bottom-left corner. A frame too small for legible text (under 24
 /// pixels high) is left as it is.
 pub fn burn_label(img: &mut Image, text: &str) {
@@ -19,12 +29,7 @@ pub fn burn_label(img: &mut Image, text: &str) {
     let (w, h) = (img.w as f32, img.h as f32);
     let margin = (h * 0.04).max(2.0);
     let inner = (h * 0.03).max(2.0);
-    let mut style = TextStyle {
-        family: kition_film_text::fonts::DEFAULT_FAMILY.into(),
-        style: "Bold".into(),
-        size: (h * 0.12).clamp(9.0, 48.0),
-        ..Default::default()
-    };
+    let mut style = label_style((h * 0.12).clamp(9.0, 48.0));
     let para = ParagraphStyle { align: Align::Left, ..Default::default() };
     let mut lines = layout(text, &style, &para);
     let room = w - 2.0 * (margin + inner);

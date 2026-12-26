@@ -121,11 +121,11 @@
 	Ellipse	Elipse
 	Enable	Activar
 	Enable Remix	Activar remezcla
-	Graphics Templates	Plantillas de gráficos
+	Graphics Presets	Ajustes preestablecidos de gráficos
 	Audio Mixing	Mezcla de audio
 	Events	Eventos
 	Export	Exportar
-	Export As Motion Graphics Template…	Exportar como plantilla de animación…
+	Export as Graphics Preset…	Exportar como ajuste preestablecido de gráficos…
 	Extract	Extraer
 	Extract Audio	Extraer audio
 	Field Options…	Opciones de campo…
@@ -162,7 +162,7 @@
 	Graphics…	Gráficos…
 	Green	Verde
 	Group	Agrupar
-	Guide Templates	Plantillas de guías
+	Guide Presets	Ajustes preestablecidos de guías
 	Help	Ayuda
 	Hide All Caption Tracks	Ocultar todas las pistas de subtítulos
 	High Quality Playback	Reproducción de alta calidad
@@ -175,7 +175,7 @@
 	Ingest Settings…	Ajustes de ingesta…
 	Insert	Insertar
 	Insert Frame Hold Segment	Insertar segmento de fotograma congelado
-	Install Motion Graphics Template…	Instalar plantilla de animación…
+	Install Graphics Preset…	Instalar ajuste preestablecido de gráficos…
 	Interpret Footage…	Interpretar material…
 	Keyboard Shortcuts…	Atajos de teclado…
 	Label	Etiqueta
@@ -213,7 +213,6 @@
 	Merge Clips…	Combinar clips…
 	Metadata	Metadatos
 	Modify	Modificar
-	Motion Graphics Template…	Plantilla de animación…
 	Multi-Camera	Multicámara
 	Multi-Camera View	Vista multicámara
 	Nest…	Anidar…
@@ -283,9 +282,8 @@
 	Save	Guardar
 	Save All	Guardar todo
 	Save As…	Guardar como…
-	Save Guides as Template…	Guardar guías como plantilla…
+	Save Guides as Preset…	Guardar guías como ajuste preestablecido…
 	Save a Copy…	Guardar una copia…
-	Save as Template…	Guardar como plantilla…
 	Scale to Frame Size	Escalar al tamaño del fotograma
 	Scene Edit Detection…	Detección de cambios de escena…
 	Scratch Disks…	Discos de memoria virtual…
@@ -1030,16 +1028,15 @@
 	   Angle	   Ángulo
 	   Distance	   Distancia
 	   Blur	   Desenfoque
-	Search templates	Buscar plantillas
 	All Categories	Todas las categorías
 	Install…	Instalar…
-	Install Motion Graphics Template (.fcgt)	Instalar plantilla de animación (.fcgt)
-	No templates match.	Ninguna plantilla coincide.
-	{category} · My Template	{category} · Mi plantilla
+	Install Graphics Preset (.fcgt)	Instalar ajuste preestablecido de gráficos (.fcgt)
+	No presets match.	Ningún ajuste preestablecido coincide.
+	{category} · My Preset	{category} · Mi ajuste preestablecido
 	Apply	Aplicar
 	Remove	Quitar
 	{n} editable properties	{n} propiedades editables
-	   Template: {name}	   Plantilla: {name}
+	   Preset: {name}	   Ajuste preestablecido: {name}
 	Intro Duration	Duración de la entrada
 	Outro Duration	Duración de la salida
 	Roll	Desplazamiento
@@ -1050,18 +1047,18 @@
 	Video Frame	Fotograma de video
 	Pin To	Fijar a
 	Pinned Edges	Bordes fijados
-	Kition Film Graphics Template	Plantilla de gráficos de Kition Film
+	Kition Film Graphics Preset	Ajuste preestablecido de gráficos de Kition Film
 	{n} Font	{n} Fuente
 	{n} Size	{n} Tamaño
 	{n} Color	{n} Color
 	{n} Position	{n} Posición
 	Show {n}	Mostrar {n}
-	My Templates	Mis plantillas
-	Export As Motion Graphics Template	Exportar como plantilla de animación
+	My Presets	Mis ajustes preestablecidos
+	Export as Graphics Preset	Exportar como ajuste preestablecido de gráficos
 	Category:	Categoría:
 	Editable properties:	Propiedades editables:
-	Saved as a Kition Film graphics template (.fcgt) in your templates folder.	Se guarda como plantilla de gráficos de Kition Film (.fcgt) en tu carpeta de plantillas.
-	Exported graphics template to {path}	Plantilla de gráficos exportada a {path}
+	Saved as a Kition Film graphics preset (.fcgt) in your presets folder.	Se guarda como ajuste preestablecido de gráficos de Kition Film (.fcgt) en tu carpeta de ajustes preestablecidos.
+	Exported graphics preset to {path}	Ajuste preestablecido de gráficos exportado a {path}
 	Replace Fonts in Projects	Reemplazar fuentes en proyectos
 	Fonts used in the project:	Fuentes usadas en el proyecto:
 	{f} (missing)	{f} (no encontrada)
@@ -1133,13 +1130,13 @@
 	Reference: previous frame	Referencia: fotograma anterior
 	RGBA Channels	Canales RGBA
 	Add Guide	Añadir guía
-	Save Guides as Template	Guardar guías como plantilla
+	Save Guides as Preset	Guardar guías como ajuste preestablecido
 	Manage Guides	Gestionar guías
 	Orientation:	Orientación:
 	Vertical	Vertical
 	Horizontal	Horizontal
 	Position:	Posición:
-	No saved guide templates.	No hay plantillas de guías guardadas.
+	No saved guide presets.	No hay ajustes preestablecidos de guías guardados.
 	Project: {name}	Proyecto: {name}
 	Bin: {name}	Bandeja: {name}
 	Up one level	Subir un nivel
@@ -1202,6 +1199,9 @@
 	Caption track options	Opciones de pista de subtítulos
 	Timeline Display Settings	Ajustes de visualización de la línea de tiempo
 	Show Video Thumbnails	Mostrar miniaturas de video
+	Video Head Thumbnails	Miniaturas del inicio del video
+	Video Head and Tail Thumbnails	Miniaturas del inicio y el final del video
+	Continuous Video Thumbnails	Miniaturas de video continuas
 	Show Audio Waveform	Mostrar forma de onda de audio
 	Expand All Tracks	Expandir todas las pistas
 	Minimize All Tracks	Minimizar todas las pistas
@@ -2260,7 +2260,7 @@
 	Repeat Edge Pixels	Repetir píxeles del borde
 	Replace Color	Sustituir color
 	Replace With Clip From Source Monitor	Reemplazar con el clip del monitor de origen
-	Replicate	Replicar
+	Replicate	KdmStater
 	Responsive Design - Position	Diseño adaptable - posición
 	Responsive Design - Time	Diseño adaptable - tiempo
 	Restore open sequences when opening projects	Restaurar las secuencias abiertas al abrir proyectos
@@ -2495,7 +2495,7 @@
 	Teal & Orange	Verde azulado y naranja
 	Telephone	Teléfono
 	Teletext	Teletexto
-	Template Properties	Propiedades de la plantilla
+	Preset Properties	Propiedades del ajuste preestablecido
 	Text Animator	Animador de texto
 	Text Color	Color del texto
 	The media cache holds render previews of unsaved projects and other files Kition Film can recreate. Deleting them is always safe; Kition Film rebuilds them as needed.	La caché de medios guarda previsualizaciones procesadas de proyectos sin guardar y otros archivos que Kition Film puede volver a crear. Eliminarlos siempre es seguro; Kition Film los regenera cuando hace falta.
@@ -2703,7 +2703,6 @@
 	Simplify Sequence	Simplificar secuencia
 	Simplify	Simplificar
 	Transcribe Sequence	Transcribir secuencia
-	Save as Template	Guardar como plantilla
 	Flash Cue Marker	Marcador de referencia Flash
 	System Compatibility Report	Informe de compatibilidad del sistema
 	no GPU adapter: the CPU compositor is used	no hay adaptador de GPU: se usa el compositor de CPU
@@ -2791,14 +2790,14 @@
 	Audio on track {t}	Audio de la pista {t}
 	Audio analysis:	Análisis de audio:
 	Recognize when different speakers are talking	Reconocer cuándo hablan personas distintas
-	Template Name:	Nombre de la plantilla:
+	Preset Name:	Nombre del ajuste preestablecido:
 	Comments:	Comentarios:
 	 (unavailable)	 (no disponible)
 	Decoders	Descodificadores
 	Containers	Contenedores
 	Export formats	Formatos de exportación
 	Match {n} of {total}	Coincidencia {n} de {total}
-	Saved template {path}	Plantilla guardada en {path}
+	Saved preset {path}	Ajuste preestablecido guardado en {path}
 	Scene Edit Detection: analysing in the background (see Progress)	Detección de cambios de escena: analizando en segundo plano (ver Progreso)
 	Delete Search Bin	Eliminar bandeja de búsqueda
 	 (removed from {list})	 (quitado de {list})
@@ -2955,7 +2954,7 @@
 	Apple ProRes 422 LT	Apple ProRes 422 LT
 	Apple ProRes 422 Proxy	Apple ProRes 422 Proxy
 	Application	Aplicación
-	Apply Guide Template	Aplicar plantilla de guías
+	Apply Guide Preset	Aplicar ajuste preestablecido de guías
 	Auto Save Now	Guardar automáticamente ahora
 	Auto-Match Loudness	Igualar sonoridad automáticamente
 	Avid DNxHR	Avid DNxHR
@@ -3009,7 +3008,7 @@
 	Decrease Video Tracks Height	Reducir la altura de las pistas de video
 	Delete Captions	Eliminar subtítulos
 	Delete Graphic Layer	Eliminar capa de gráfico
-	Delete Guide Template	Eliminar plantilla de guías
+	Delete Guide Preset	Eliminar ajuste preestablecido de guías
 	Delete Media Cache Files	Eliminar archivos de caché de medios
 	Discard Unsaved Changes	Descartar cambios no guardados
 	Does Not Contain	No contiene

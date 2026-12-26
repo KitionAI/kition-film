@@ -1,5 +1,5 @@
-//! The text of a LUT is an asset the host keeps: the replica names it `kition-asset:<sha256>`, a
-//! change carries the reference and never the bytes, a replica without the bytes wants them and
+//! The text of a LUT is an asset the host keeps: the KDM state names it `kition-asset:<sha256>`, a
+//! change carries the reference and never the bytes, a KDM state without the bytes wants them and
 //! takes them from the host; the `.kfilm` file holds no bytes, and a package carries them.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
@@ -37,9 +37,9 @@ fn a_lut_is_a_reference_and_its_change_carries_no_bytes() {
     let changes = session.export_changes(&before).unwrap();
     assert!(holds(&changes, &format!("kition-asset:{hash}")), "the change names the asset");
     assert!(!holds(&changes, "LUT_1D_SIZE"), "and carries none of its text");
-    assert!(!holds(&session.snapshot().unwrap(), "LUT_1D_SIZE"), "nor does the replica");
+    assert!(!holds(&session.snapshot().unwrap(), "LUT_1D_SIZE"), "nor does the KDM state");
 
-    // A replica opened without the bytes reads the LUT as empty text and wants it.
+    // A KDM state opened without the bytes reads the LUT as empty text and wants it.
     let mut peer = FilmSession::open_snapshot(&session.snapshot().unwrap(), MemoryBlobs::default()).unwrap();
     assert_eq!(peer.wanted_assets(), vec![hash.clone()]);
     assert_eq!(&*peer.project().luts[0].text, "");

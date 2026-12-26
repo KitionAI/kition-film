@@ -11,7 +11,7 @@
  *   them into the stored copy, and stores it;
  * - a page opening (a reload, another document) and a page hearing another's write load the merged
  *   preferences into the engine by `loadPrefs`, which runs no command: no journal, history,
- *   replica, or preview gate, and a preview's scratch copy keeps its own.
+ *   KDM state, or preview gate, and a preview's scratch copy keeps its own.
  * Merging goes by preference (a leaf of the preferences: a value or a list), the newer stamp
  * winning, so two pages changing different preferences lose neither, and the last writer wins for
  * the same one. A page only ever writes what its own engine changed, so a page that missed

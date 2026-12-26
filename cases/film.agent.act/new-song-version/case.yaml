@@ -1,0 +1,23 @@
+format: 1
+id: film.agent.act/new-song-version
+feature: film.agent.act
+intent: >-
+  An agent puts a new version of a song in place of the old one with `clip.set {ids, item}`: every
+  clip keeps its id, place, length, source In, level keys and effects, the answer names the clips
+  the new file is too short for, and a refused change leaves the project file as it was.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs (a faded song cut in two, and two other versions of it)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: one_way
+      filter: "a_new_version_of_a_song_takes_the_place_of_the_old_one"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"
