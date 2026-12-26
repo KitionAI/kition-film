@@ -171,10 +171,15 @@ impl Session {
 
     /// Makes `history` the one of `scope` (Kition platform KitModel 1.1 M12a: the person's and
     /// the agents' steps undo separately).
-    /// A coalescing gesture never spans two scopes: its open KDM state undo group ends here.
+    /// A gesture of the person goes on as the one step it is after a call of an agent's, which
+    /// comes between two of its moves: only its open KDM state undo group ends here, and the next
+    /// move opens another for the same step ([`Session::sync_kdm_after_command`]). An agent's ends
+    /// with its call.
     pub(crate) fn use_scope(&mut self, scope: UndoScope) {
         if self.history_scope != scope {
-            self.history.merge_key = None;
+            if self.history_scope == UndoScope::Agent {
+                self.history.merge_key = None;
+            }
             if let Some(kdm) = self.kdm.as_mut() {
                 kdm.end_undo_group();
             }
@@ -596,8 +601,12 @@ impl Session {
             // again to fold its edit into the entry below (Edit Text's typing, a graphics
             // preset export's bookkeeping) — deferring it would hand it to the next, unrelated command,
             // whose undo would then take it back too.
-            if !self.kdm.as_ref().is_some_and(FilmSession::group_open) && self.trim_play.active() {
-                return;
+            if !self.kdm.as_ref().is_some_and(FilmSession::group_open) {
+                if self.trim_play.active() {
+                    return;
+                }
+                // A gesture whose group ended under it (an agent's call, a collaborator's change).
+                self.open_or_close_kdm_group(merging);
             }
             let after = self.project.clone();
             let steps = self.record_kdm(&origin, &after);

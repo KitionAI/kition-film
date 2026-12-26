@@ -6,6 +6,7 @@
 //! over keeps the history in step with it, and a KDM state the write depth limit refuses is left (a
 //! visible reset) and rebuilt by the next edit that fits.
 
+use kdm_model::kition_kit::kdm::live_port::LiveRequest;
 use kition_film_engine::{Origin, Session, UndoScope};
 use kition_film_project::ClipId;
 use serde_json::{Value, json};
@@ -286,6 +287,50 @@ fn what_a_host_changes_stays_out_of_the_persons_gesture() {
     assert_eq!((cut(&s), rotation_of(&s, d)), (end, 45.0), "undone without the host's change");
     assert_same_as_kdm_state(&mut s);
     assert_eq!(s.kdm_resets(), 0);
+}
+
+/// An agent's call in the middle of the person's fader drag, a read, one that is refused or an edit,
+/// leaves the drag the one step it is, in a project edited live too: one Undo takes all of it back and
+/// keeps what the agent did.
+// regressions/issue-agent-call-in-persons-drag
+#[test]
+fn what_an_agent_calls_leaves_the_persons_drag_one_step() {
+    for live in [false, true] {
+        let mut s = new_session();
+        let (person, agent) = (Origin::person("person:local"), Origin::agent("test"));
+        let items = &s.active_sequence().unwrap().video_tracks[0].items;
+        let (c, d) = (items[0].id.0, items[1].id.0);
+        let (scale, rotation) = (scale_of(&s, c), rotation_of(&s, d));
+        if live {
+            LiveRequest::Start(0).through(|ticket| s.import_changes(ticket).map_err(|e| e.to_string()), str::to_owned).unwrap();
+        }
+        set_motion(&mut s, d, "rotation", 10.0, false, &person);
+        let steps = s.history.undo.len();
+        set_motion(&mut s, c, "scale", 0.9, true, &person);
+        s.execute_as("effect.list", json!({}), &agent).unwrap();
+        set_motion(&mut s, c, "scale", 0.8, true, &person);
+        s.execute_as("effect.setParam", json!({"clip": d, "effect": "motion", "param": "nothing", "value": 1.0}), &agent).unwrap_err();
+        set_motion(&mut s, c, "scale", 0.7, true, &person);
+        set_motion(&mut s, d, "scale", 0.25, false, &agent);
+        // More moves than the KDM state keeps steps.
+        for step in 1..=130 {
+            set_motion(&mut s, c, "scale", 0.7 - f64::from(step) * 0.004, true, &person);
+        }
+        let end = scale_of(&s, c);
+        assert_eq!(s.history.undo.len(), steps + 1, "the drag is one step, live: {live}");
+        assert_same_as_kdm_state(&mut s);
+        assert!(s.undo().is_some());
+        assert_eq!((scale_of(&s, c), scale_of(&s, d)), (scale, 0.25), "live: {live}");
+        assert_same_as_kdm_state(&mut s);
+        assert!(s.redo().is_some());
+        assert_eq!((scale_of(&s, c), scale_of(&s, d)), (end, 0.25), "live: {live}");
+        assert!(s.undo().is_some() && s.undo().is_some());
+        assert_eq!((scale_of(&s, c), rotation_of(&s, d)), (scale, rotation), "the step under it is still its own");
+        s.execute_as("edit.undo", json!({}), &agent).unwrap();
+        assert_ne!(scale_of(&s, d), 0.25, "and so is the agent's");
+        assert_same_as_kdm_state(&mut s);
+        assert_eq!(s.kdm_resets(), 0);
+    }
 }
 
 /// The KDM state keeps fewer steps than the history. Past them a step from before the host's change has
