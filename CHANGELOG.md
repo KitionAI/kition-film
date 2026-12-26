@@ -44,6 +44,8 @@
   before, and it is drawn at a size that fits.
 - Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
   changed, the sound played at the wrong pitch until the editor was opened again.
+- Disabling an audio track with `timeline.setTrack` now silences it in previews and exports,
+  including its pre-fader sends. A disabled track could still be heard in WAV and MP4 files.
 
 ## 0.2.2026122601
 

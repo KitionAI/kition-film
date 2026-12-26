@@ -353,7 +353,7 @@ struct Strip<'a> {
     width: usize,
     pre: Vec<Insert<'a>>,
     post: Vec<Insert<'a>>,
-    /// Silent (solo-muted, or muted with nothing tapping before the mute).
+    /// Silent (disabled, solo-muted, or muted with nothing tapping before the mute).
     silent: bool,
 }
 
@@ -405,7 +405,8 @@ impl<'a> Plan<'a> {
                 width: width_of(t.channels),
                 pre: inserts(t, false),
                 post: inserts(t, true),
-                silent: false,
+                // Track output gates the entire strip, including sends before the mute control.
+                silent: !t.enabled,
             });
         }
         for t in &seq.submix_tracks {
