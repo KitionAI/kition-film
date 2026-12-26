@@ -4,7 +4,8 @@ feature: film.edit.history
 intent: >-
   Clips cut or copied and pasted keep the transitions between them and the fades at their free
   ends, joined to the pasted clips; a transition to a clip that was not copied stays behind. Paste
-  made bare clips, so moving a finished passage lost every dissolve in it.
+  made bare clips, so moving a finished passage lost every dissolve in it. Pasted at a slower frame
+  rate, a transition too short for a frame of it keeps one frame where its clips have room.
 layer: gate
 source:
   kind: synthetic
@@ -15,6 +16,9 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "clip_ops_tests::cut_and_paste_keep_the_transitions_of_the_clips"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "clip_ops_tests::a_short_transition_pasted_at_a_slower_frame_rate_keeps_a_frame"
 expected:
   - actual: out:cargo-test
     compare: exit

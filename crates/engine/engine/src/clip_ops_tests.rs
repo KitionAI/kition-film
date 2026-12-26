@@ -1467,6 +1467,59 @@ fn a_transition_pasted_at_another_frame_rate_lies_on_its_frames() {
     q.check().unwrap();
 }
 
+/// A transition of one frame of a fast sequence is less than half a frame of a slow one: it keeps
+/// one frame there, on its clips, where another transition does not have it.
+#[test]
+fn a_short_transition_pasted_at_a_slower_frame_rate_keeps_a_frame() {
+    let (fast, slow) = (kition_media_time::FrameRate::new(60, 1), kition_media_time::FrameRate::FPS_24);
+    // Clips of these lengths side by side, with one-frame transitions at these edges, copied.
+    let copied = |lengths: &[i64], edges: &[(usize, &str)]| {
+        let mut s = Session::default();
+        s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 60})).unwrap();
+        let item = s.execute("item.newBarsAndTone", json!({"duration": 20 * TICKS_PER_SECOND})).unwrap()["item"].clone();
+        let mut at = 0;
+        for (index, length) in lengths.iter().enumerate() {
+            let place = json!({"item": item, "track": "V1", "audioTrack": "A1", "time": fast.tick_of(at).0,
+                               "sourceIn": (2 + 5 * index as i64) * TICKS_PER_SECOND, "duration": fast.tick_of(*length).0});
+            s.execute("timeline.place", place).unwrap();
+            at += length;
+        }
+        let q = s.active_sequence().unwrap();
+        let ids = |track: &kition_film_project::Track| track.items.iter().map(|clip| clip.id.0).collect::<Vec<_>>();
+        let (video, audio) = (ids(&q.video_tracks[0]), ids(&q.audio_tracks[0]));
+        for (command, clips) in [("sequence.applyVideoTransition", &video), ("sequence.applyAudioTransition", &audio)] {
+            for (clip, edge) in edges {
+                let fade = json!({"clip": clips[*clip], "edge": edge, "align": "start", "duration": fast.tick_of(1).0});
+                s.execute(command, fade).unwrap();
+            }
+        }
+        s.execute("timeline.select", json!({"clips": [video, audio].concat()})).unwrap();
+        s.execute("edit.copy", json!({})).unwrap();
+        s
+    };
+    // The frames of each track's transitions once it is pasted at the slower rate.
+    let pasted = |s: &mut Session, command: &str| {
+        s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24})).unwrap();
+        s.execute("playhead.set", json!({"time": 0})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        let q = s.active_sequence().unwrap();
+        q.check().unwrap();
+        [&q.video_tracks[0], &q.audio_tracks[0]].map(|track| {
+            let on = |x: &kition_film_project::Transition| (slow.frame_at(x.start), slow.frame_at(x.end()), x.from.is_some(), x.to.is_some());
+            track.transitions.iter().map(on).collect::<Vec<_>>()
+        })
+    };
+    let edges = [(0, "in"), (0, "out"), (1, "out")];
+    let mut s = copied(&[60, 60], &edges);
+    for command in ["edit.paste", "edit.pasteInsert"] {
+        let frames = vec![(0, 1, false, true), (24, 25, true, true), (47, 48, true, false)];
+        assert_eq!(pasted(&mut s, command), [frames.clone(), frames], "{command}");
+    }
+    // Two frames become one, which the fade that still has a length holds.
+    let mut s = copied(&[2], &edges[..2]);
+    assert_eq!(pasted(&mut s, "edit.paste"), [vec![(0, 1, true, false)], vec![(0, 1, true, false)]]);
+}
+
 #[test]
 fn n44_cross_rate_paste_refuses_clips_that_cannot_occupy_a_destination_frame_atomically() {
     let mut s = Session::default();

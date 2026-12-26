@@ -3619,6 +3619,38 @@ fn copy_selection(s: &mut Session) {
     s.state.clipboard_markers = markers;
 }
 
+/// Puts copied transitions on the frames of `rate`, as their `clips` already are. One whose start
+/// and end round to the same frame keeps the frame beside its cut, on a clip it joins; only where
+/// another transition has that frame it is left without a length.
+fn snap_transitions(transitions: &mut [(TrackKind, usize, Transition)], clips: &[(TrackKind, usize, TrackItem)], rate: FrameRate) {
+    for (_, _, x) in transitions.iter_mut() {
+        let end = rate.snap_nearest(x.end());
+        x.start = rate.snap_nearest(x.start);
+        x.duration = end - x.start;
+    }
+    let frame = rate.frame_duration();
+    let spans: std::collections::HashMap<ClipId, (Tick, Tick)> = clips.iter().map(|(_, _, clip)| (clip.id, (clip.start, clip.end()))).collect();
+    let span = |clip: Option<ClipId>| clip.and_then(|clip| spans.get(&clip).copied());
+    for index in 0..transitions.len() {
+        let (kind, track, x) = &transitions[index];
+        if x.duration > Tick::ZERO {
+            continue;
+        }
+        let after = span(x.to).map(|(start, _)| start);
+        let before = span(x.from).map(|(_, end)| end - frame);
+        let places = if x.align == TransitionAlign::EndAtCut { [before, after] } else { [after, before] };
+        let free = |start: Tick| {
+            let on_track = transitions.iter().filter(|(k, t, _)| (k, t) == (kind, track));
+            on_track.map(|(_, _, x)| x).all(|x| x.duration <= Tick::ZERO || x.end() <= start || start + frame <= x.start)
+        };
+        let place = places.into_iter().flatten().find(|start| free(*start));
+        if let Some(start) = place {
+            let (_, _, x) = &mut transitions[index];
+            (x.start, x.duration) = (start, frame);
+        }
+    }
+}
+
 fn paste(s: &mut Session, insert: bool) -> Result<Value> {
     let at = s.playhead();
     let mut clip = s.state.clipboard.clone();
@@ -3654,11 +3686,7 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
             }
             ends.insert(key, item.end());
         }
-        for (_, _, transition) in &mut transitions {
-            let end = rate.snap_nearest(transition.end());
-            transition.start = rate.snap_nearest(transition.start);
-            transition.duration = end - transition.start;
-        }
+        snap_transitions(&mut transitions, &clip, rate);
         for marker in &mut markers {
             let end = rate.snap_nearest(marker.start + marker.duration);
             marker.start = rate.snap_nearest(marker.start);
