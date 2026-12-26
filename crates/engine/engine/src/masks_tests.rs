@@ -107,6 +107,46 @@ fn keyframed_mask_path_interpolates() {
 }
 
 #[test]
+fn adding_a_vertex_on_the_second_key_keeps_the_mask_interpolating() {
+    let (mut s, clip) = demo();
+    let seq = s.active_sequence().unwrap();
+    let start = seq.find_item(clip).unwrap().1.start;
+    let rate = seq.settings.frame_rate;
+    s.set_playhead(start);
+    s.execute("mask.add", json!({"shape": "rectangle", "center": [400, 400], "size": [200, 200]})).unwrap();
+    s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+    s.set_playhead(start + rate.tick_of(10));
+    let before = s.project.clone();
+    s.execute("mask.addVertex", json!({"after": 0, "at": [440, 220]})).unwrap();
+
+    // The top edge starts at y = 300. Its midpoint should travel halfway to the new corner by frame 5.
+    for (frame, x, y) in [(5, 420.0, 260.0), (0, 400.0, 300.0), (10, 440.0, 220.0)] {
+        let time = start + rate.tick_of(frame);
+        let list = s.execute("mask.list", json!({"clip": clip.0, "time": time.0})).unwrap();
+        let mask = &list["masks"][0];
+        assert_eq!(mask["pathKeyframes"].as_array().unwrap().len(), 2);
+        let vertices = mask["path"]["vertices"].as_array().unwrap();
+        assert_eq!(vertices.len(), 5, "the new corner is missing at frame {frame}");
+        let point = &vertices[1]["p"];
+        assert!((point[0].as_f64().unwrap() - x).abs() < 1e-6, "{point}");
+        assert!((point[1].as_f64().unwrap() - y).abs() < 1e-6, "{point}");
+    }
+
+    let edited = s.project.clone();
+    // Undo and redo keep the session's ID allocation floor. Reopening rebuilds it.
+    s.undo().unwrap();
+    assert!(s.project.next_id >= before.next_id);
+    assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
+    s.redo().unwrap();
+    assert!(s.project.next_id >= edited.next_id);
+    assert_eq!(crate::ignoring_next_id((*s.project).clone(), &edited), *edited);
+    let bytes = kdm_model::file::encode(&s.project);
+    let back = kdm_model::file::decode(&bytes).unwrap().project;
+    assert_eq!(back.next_id, edited.minimum_next_id(true).unwrap());
+    assert_eq!(crate::ignoring_next_id(back, &edited), *edited);
+}
+
+#[test]
 fn merged_drag_is_one_undo_step_and_project_round_trips() {
     let (mut s, _) = demo();
     s.execute("effect.apply", json!({"effect": "gaussianBlur"})).unwrap();
