@@ -297,7 +297,7 @@ features:
     paths: [crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-item-frame-size, regressions/issue-offline-sound-no-frame]
+    cases: [regressions/issue-item-frame-size, regressions/issue-offline-sound-no-frame, film.file.new-items/save-reopen]
     since: "2026-11-17"
   - id: film.export.presets
     title: "Export presets"
@@ -351,6 +351,7 @@ features:
     paths: [crates/engine/engine/src/clip_ops.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.edit.labels/save-reopen]
     since: "2026-11-17"
   - id: film.edit.select-find
     title: "Select, find, remove unused, consolidate duplicates and edit original"
@@ -371,7 +372,7 @@ features:
     paths: [crates/engine/engine/src/keyboard.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/panels.rs, crates/engine/engine/src/trim.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-place-several-sounds, regressions/issue-auto-place-keeps-clips]
+    cases: [regressions/issue-place-several-sounds, regressions/issue-auto-place-keeps-clips, film.timeline.edit/save-reopen]
     since: "2026-11-17"
   - id: film.trim.mode
     title: "Trim mode and edit points"
@@ -382,6 +383,7 @@ features:
     paths: [crates/engine/engine/src/lib.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/shortcuts.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.trim.mode/save-reopen]
     since: "2026-11-17"
   - id: film.sequence.manage
     title: "Sequences: tabs, settings, render, match frame, transitions, gaps, tracks, nesting and through edits"
@@ -392,7 +394,7 @@ features:
     paths: [crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/sequence_extras.rs, bindings/wasm/src/dialogs.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-14]
+    cases: [regressions/issue-14, film.sequence.manage/save-reopen]
     since: "2026-11-17"
   - id: film.source.playhead
     title: "Source monitor and playhead navigation"
@@ -414,6 +416,7 @@ features:
     paths: [crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/panels.rs, crates/engine/engine/src/project_tools.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.markers.in-out/save-reopen]
     since: "2026-11-17"
   - id: film.clip.properties
     title: "Clip properties, subclips, speed, frame hold, audio gain, linking, nesting and multicam clips"
@@ -424,6 +427,7 @@ features:
     paths: [crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/project_tools.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.clip.properties/save-reopen]
     since: "2026-11-17"
   - id: film.multicam.edit
     title: "Multi-camera editing"
@@ -434,7 +438,7 @@ features:
     paths: [crates/engine/engine/src/multicam.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-9]
+    cases: [regressions/issue-9, film.multicam.edit/save-reopen]
     since: "2026-11-17"
   - id: film.captions.edit
     title: "Caption tracks, captions, styles, import and export"
@@ -445,7 +449,7 @@ features:
     paths: [crates/engine/engine/src/captions.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_extras.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-8, regressions/issue-caption-file-range, regressions/issue-caption-cut-at-range]
+    cases: [regressions/issue-8, regressions/issue-caption-file-range, regressions/issue-caption-cut-at-range, film.captions.edit/save-reopen]
     since: "2026-11-17"
   - id: film.transcript.edit
     title: "Transcripts, text-based editing and captions from transcripts"
@@ -456,6 +460,7 @@ features:
     paths: [crates/engine/engine/src/transcript.rs, web/src/commandIcons.ts, crates/engine/engine/src/media_pool.rs, crates/engine/engine/src/sequence_extras.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.transcript.edit/save-reopen]
     since: "2026-11-17"
   - id: film.graphics.preset
     title: "Graphics presets"

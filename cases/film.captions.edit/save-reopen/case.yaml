@@ -1,0 +1,20 @@
+format: 1
+id: film.captions.edit/save-reopen
+feature: film.captions.edit
+intent: >-
+  Caption edits survive saving and reopening: caption tracks added, set, styled, shown, hidden
+  and deleted, captions added, split, merged, retexted, retimed, trimmed, moved and deleted, and
+  captions exported as SubRip and imported again, each checked in List Captions and then compared
+  whole after the reopen; List Captions and the exported file answer the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (caption_tracks_styles_and_captions_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: caption_tracks_styles_and_captions_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
