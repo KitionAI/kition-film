@@ -142,8 +142,14 @@ pub fn set_caption_times(seq: &mut Sequence, id: ClipId, start: Tick, end: Tick,
         return Err(EditError::Other("captions would overlap".into()));
     }
     let c = tr.caption_mut(id).ok_or(EditError::NoItem(id))?;
-    c.start = start;
-    c.duration = end - start;
+    // Moving both edges by the same amount carries the word times with the caption.
+    // A trim leaves the words at their original times in the sequence.
+    if start != c.start && end - start == c.duration {
+        c.shift(start - c.start);
+    } else {
+        c.start = start;
+        c.duration = end - start;
+    }
     tr.sort();
     Ok(())
 }
