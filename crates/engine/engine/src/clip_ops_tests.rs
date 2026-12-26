@@ -1493,7 +1493,8 @@ fn a_short_transition_pasted_at_a_slower_frame_rate_keeps_a_frame() {
                 s.execute(command, fade).unwrap();
             }
         }
-        s.execute("timeline.select", json!({"clips": [video, audio].concat()})).unwrap();
+        let both = [video, audio].concat();
+        s.execute("timeline.select", json!({"clips": both})).unwrap();
         s.execute("edit.copy", json!({})).unwrap();
         s
     };
