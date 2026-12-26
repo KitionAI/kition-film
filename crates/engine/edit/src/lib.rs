@@ -104,9 +104,10 @@ pub fn split_track_at(track: &mut Track, t: Tick, ctx: &mut EditCtx, links: &mut
     right.id = new_id;
     right.start = t;
     right.duration -= cut;
-    if !right.reverse && right.frame_hold.is_none() {
-        right.source_in += Tick((cut.0 as f64 * right.speed.abs()).round() as i64);
-    } else if right.reverse {
+    // A frame hold pins the picture separately. Keep the moving media clock for effects.
+    if !right.reverse {
+        right.source_in += src_of(cut, right.speed);
+    } else {
         // reversed: the left piece now shows the later media; keep content continuous
         let left_ref = &mut track.items[idx];
         let consumed = Tick((cut.0 as f64 * left_ref.speed.abs()).round() as i64);
@@ -594,7 +595,8 @@ fn media_len(ctx: &EditCtx, item: &TrackItem) -> Option<Tick> {
 /// Media available before a clip's source In (its head handle, media ticks).
 fn head(ctx: &EditCtx, item: &TrackItem) -> Tick {
     if item.frame_hold.is_some() {
-        return item.source_in;
+        // Extending a hold can put the moving clock before zero, leaving no head handle.
+        return item.source_in.max(Tick::ZERO);
     }
     (item.source_in - (ctx.media_start)(item.item)).max(Tick::ZERO)
 }
@@ -663,7 +665,7 @@ pub fn trim(seq: &mut Sequence, clip: ClipId, edge: Edge, mode: TrimMode, delta:
         let (_, it) = work.find_item_mut(clip).ok_or(EditError::NoItem(clip))?;
         match edge {
             Edge::In => {
-                if !it.reverse && it.frame_hold.is_none() {
+                if !it.reverse {
                     it.source_in += src_of(d, speed);
                 }
                 it.duration -= d;
@@ -742,7 +744,7 @@ pub fn ripple_trim_group(seq: &mut Sequence, clips: &[ClipId], edge: Edge, delta
         };
         match edge {
             Edge::In => {
-                if !it.reverse && it.frame_hold.is_none() {
+                if !it.reverse {
                     it.source_in += src_of(d, speed);
                 }
                 it.duration -= d;
@@ -887,7 +889,7 @@ pub fn clamp_slip(seq: &Sequence, clip: ClipId, delta_media: Tick, ctx: &EditCtx
     let used = src_of(it.duration, it.speed);
     // A clip that already runs past its media's end stays where it is rather than being pulled back.
     let max_in = media_len(ctx, it).map(|m| (m - used).max(it.source_in)).unwrap_or(Tick::MAX);
-    let lo = if it.frame_hold.is_some() { Tick::ZERO } else { (ctx.media_start)(it.item) };
+    let lo = if it.frame_hold.is_some() { it.source_in.min(Tick::ZERO) } else { (ctx.media_start)(it.item) };
     Ok((it.source_in + delta_media).clamp(lo, max_in.max(lo)) - it.source_in)
 }
 
