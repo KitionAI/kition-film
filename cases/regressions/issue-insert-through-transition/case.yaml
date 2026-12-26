@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-insert-through-transition
+feature: film.transitions.basics
+intent: >-
+  Inserting at a cut or within the span of a transition leaves the inserted
+  material and any sync-locked gap clear of the old transition. Other cuts
+  keep their transitions, including when the insert touches just the outer edge.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: insert_transition_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"
