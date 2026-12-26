@@ -573,7 +573,6 @@ pub(crate) fn collapse_history(s: &mut Session, before: HistoryGroup, label: &st
     if !std::sync::Arc::ptr_eq(&s.project, &before.project) {
         s.history = before.history;
         s.history.push((label.to_string(), before.project, 0));
-        s.history.redo.clear();
         s.history.merge_key = None;
     }
 }

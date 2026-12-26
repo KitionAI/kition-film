@@ -873,3 +873,28 @@ fn an_agents_undo_past_the_kdm_states_steps_never_takes_the_persons_edit() {
     assert_eq!(track_name(&s.project, 0).as_deref(), Some("Agent 100"));
     assert_same_as_kdm_state(&mut s);
 }
+
+/// Steps that were taken back before somebody else's change are counted, and that count goes with them
+/// when a new step ends what there is to redo. It stayed, and past the steps the KDM state keeps, the last
+/// of the new steps was taken for one of those before the change: it was dropped, not redone.
+#[test]
+fn every_new_step_is_redone_after_an_older_redo_was_given_up() {
+    let mut s = new_session();
+    s.execute("timeline.setTrack", json!({"track": "V1", "name": "Given up"})).unwrap();
+    assert!(s.undo().is_some());
+    s.execute_as("timeline.setTrack", json!({"track": "V2", "name": "Agent"}), &Origin::agent("test")).unwrap();
+    for edit in 0..=100 {
+        s.execute("timeline.setTrack", json!({"track": "V1", "name": format!("Person {edit}")})).unwrap();
+    }
+    for _ in 0..=100 {
+        assert!(s.undo().is_some());
+    }
+    assert_eq!(track_name(&s.project, 1).as_deref(), Some("Agent"));
+    for edit in 0..=100 {
+        assert!(s.redo().is_some(), "step {edit}");
+        assert_eq!(track_name(&s.project, 0), Some(format!("Person {edit}")));
+    }
+    assert_eq!(track_name(&s.project, 1).as_deref(), Some("Agent"), "the agent's edit stays");
+    assert!(s.redo().is_none());
+    assert_same_as_kdm_state(&mut s);
+}

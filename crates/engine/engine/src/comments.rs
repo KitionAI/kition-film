@@ -111,7 +111,6 @@ impl Session {
                 if steps > 0 {
                     self.history.merge_key = None;
                     self.history.push((STEP.to_owned(), self.project.clone(), steps));
-                    self.history.redo.clear();
                 }
                 self.bump();
                 Ok(value)

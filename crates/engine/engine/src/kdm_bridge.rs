@@ -632,7 +632,7 @@ impl Session {
         if self.lost_comment(undo).is_some() {
             if !undo {
                 self.history.redo.pop();
-                self.history.outdated_redo = self.history.outdated_redo.min(self.history.redo.len());
+                self.history.count_outdated();
             }
             return false;
         }
@@ -726,6 +726,7 @@ impl Session {
             entry.2 = made;
         }
         take_steps_below(below, beyond);
+        self.history.count_outdated();
         // The project is the history entry's snapshot here: its bins keep their order.
         self.project = arranged_view(kdm, floor, &self.project);
         self.synced = self.project.clone();
@@ -786,13 +787,12 @@ impl Session {
             // project, and one that changed nothing does neither.
             Ok((scope, _)) if changed || scope.is_some() => {
                 let previous = self.project.clone();
-                let outdated = self.history_of(*scope).map(|history| (history.outdated_undo, history.outdated_redo));
+                let outdated = self.history_of(*scope).map(|history| history.outdated_undo);
                 self.follow_kdm();
                 if let Some(history) = self.history_of(*scope) {
                     // The step is this history's own: the ones under it still lead up to it.
-                    (history.outdated_undo, history.outdated_redo) = outdated.unwrap_or_default();
+                    history.outdated_undo = outdated.unwrap_or_default();
                     history.push((label.to_owned(), previous, 1));
-                    history.redo.clear();
                 }
             }
             Err(_) if changed => {

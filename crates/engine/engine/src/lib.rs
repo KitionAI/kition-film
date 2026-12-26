@@ -246,10 +246,12 @@ pub(crate) struct HistoryMark {
 }
 
 impl History {
-    /// Pushes an undo step (dropping the oldest ones past the limit). Every push of a new step
-    /// goes through here, so [`History::pushed`]/[`History::dropped`] stay true.
+    /// Pushes a new undo step (dropping the oldest ones past the limit): there is nothing to redo
+    /// after it. Every push of a new step goes through here, so [`History::pushed`],
+    /// [`History::dropped`] and the counts of outdated steps stay true.
     pub fn push(&mut self, entry: (String, Arc<Project>, u32)) {
-        self.outdated_undo = self.outdated_undo.min(self.undo.len());
+        self.redo.clear();
+        self.count_outdated();
         self.undo.push(entry);
         self.pushed = self.pushed.saturating_add(1);
         while self.undo.len() > self.limit && !self.undo.is_empty() {
@@ -263,6 +265,12 @@ impl History {
     pub(crate) fn outdate(&mut self) {
         self.outdated_undo = self.undo.len();
         self.outdated_redo = self.redo.len();
+    }
+
+    /// Steps left the history: those that are gone are not counted as outdated any more.
+    pub(crate) fn count_outdated(&mut self) {
+        self.outdated_undo = self.outdated_undo.min(self.undo.len());
+        self.outdated_redo = self.outdated_redo.min(self.redo.len());
     }
 
     pub(crate) fn mark(&self) -> HistoryMark {
@@ -1103,7 +1111,6 @@ impl Session {
         self.refuse_self_nesting(&p)?;
         let old = std::mem::replace(&mut self.project, Arc::new(p));
         self.history.push((label.to_string(), old, 0));
-        self.history.redo.clear();
         self.history.merge_key = None;
         self.state = st;
         self.bump();
@@ -1189,7 +1196,7 @@ impl Session {
             return None;
         }
         let (label, prev, steps) = self.history.undo.pop()?;
-        self.history.outdated_undo = self.history.outdated_undo.min(self.history.undo.len());
+        self.history.count_outdated();
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, prev);
@@ -1212,7 +1219,7 @@ impl Session {
             return None;
         }
         let (label, next, steps) = self.history.redo.pop()?;
-        self.history.outdated_redo = self.history.outdated_redo.min(self.history.redo.len());
+        self.history.count_outdated();
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, next);
