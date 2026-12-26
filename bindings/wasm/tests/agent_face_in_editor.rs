@@ -108,3 +108,34 @@ fn an_agents_place_starts_at_the_items_own_start_not_at_a_persons_mark() {
     assert_eq!(place(&mut doc, &matte, json!({ "sourceIn": 3 * SECOND })), (3, 7), "from there to its end");
     assert_eq!(place(&mut doc, &sub, json!({})), (2, 2), "a subclip's range");
 }
+
+/// The item's end is exclusive. No part of the red clip on V1 should be replaced or
+/// shifted by the engine's minimum one-frame length when there is nothing left to place.
+#[test]
+fn an_empty_source_range_cannot_overwrite_or_insert_a_frame() {
+    const SECOND: i64 = 254_016_000_000;
+    let mut doc = film();
+    run(&mut doc, "sequence.settings", json!({ "fps": 24 }));
+    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": 10 * SECOND }))["item"].clone();
+    let sub = run(&mut doc, "clip.makeSubclip", json!({ "id": matte, "start": 2 * SECOND, "end": 4 * SECOND }))["item"].clone();
+    run(&mut doc, "project.setMarks", json!({ "id": matte, "markIn": 5 * SECOND, "markOut": 7 * SECOND }));
+    let seen = doc.agent_inspect().unwrap();
+    let track = &seen["sequences"][0]["tracks"].as_array().unwrap().iter().find(|t| t["label"] == "V1").unwrap()["id"];
+    let agent = Origin::agent("agent:test");
+    let history = run(&mut doc, "history.list", json!({}));
+    let saved = doc.save(None).unwrap();
+    for (item, from) in [(&sub, 4), (&sub, 5), (&sub, 1), (&matte, 10), (&matte, 11)] {
+        for insert in [false, true] {
+            let params = json!({ "item": format!("item:{item}"), "track": track, "start": 0, "sourceIn": from * SECOND, "insert": insert });
+            let why = doc.execute_as("timeline.place", params, &agent).expect_err("placed an empty source range");
+            assert!(why.contains("sourceIn"), "{why}");
+            assert_eq!(doc.agent_inspect().unwrap(), seen);
+            assert_eq!(run(&mut doc, "history.list", json!({})), history);
+            assert_eq!(doc.save(None).unwrap(), saved);
+        }
+    }
+
+    let params = json!({ "item": format!("item:{sub}"), "track": track, "start": 0, "sourceIn": 3 * SECOND });
+    let placed = doc.execute_as("timeline.place", params, &agent).unwrap();
+    assert_eq!(placed["duration"], SECOND, "one second remains in the subclip");
+}

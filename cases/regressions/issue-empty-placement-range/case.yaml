@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-empty-placement-range
+feature: film.agent.act
+intent: >-
+  Without a duration, an agent's timeline.place needs source material between sourceIn and
+  the item's end. A source In outside a subclip cannot silently overwrite or insert one
+  frame. A refusal leaves the saved file and edit history unchanged.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/agent_face_in_editor.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: agent_face_in_editor
+      filter: an_empty_source_range_cannot_overwrite_or_insert_a_frame
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
