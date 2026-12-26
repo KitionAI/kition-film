@@ -27,6 +27,8 @@
 - Cut and Paste, and Copy and Paste, keep the transitions between the clips and the fades at their free ends.
 - A matte, bars, leader or offline item has the frame size limits of a sequence. One of 100000 x 100000 pixels
   could be made, and the editor ran out of memory when it was drawn.
+- Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
+  changed, the sound played at the wrong pitch until the editor was opened again.
 
 ## 0.2.2026122601
 
