@@ -18,7 +18,7 @@
 use serde_json::{Value, json};
 
 use kition_film_project::audio_mixing::{self as es, AudioMixing, AudioType, Preset, Section};
-use kition_film_project::{ClipId, ParamValue, Project, TrackItem};
+use kition_film_project::{ClipId, ParamValue, Project, Sequence, TrackItem};
 use kition_film_render::SourceProvider;
 use kition_media_audio_dsp::LoudnessMeter;
 use kition_media_time::Tick;
@@ -392,19 +392,25 @@ fn trigger_envelope(triggers: &[&TrackItem], a0: i64, a1: i64, sr: u32, sources:
         .collect()
 }
 
+/// Possible triggers for both the bed's dialogue fallback and the ducking detector.
+/// The selected clips to edit may themselves sit on a muted track.
+pub fn ducking_sources(seq: &Sequence) -> impl Iterator<Item = &TrackItem> {
+    kition_film_render::mixer::active_audio_tracks(seq).flat_map(|track| &track.items)
+}
+
 fn generate_ducking(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "audioMixing.generateDucking";
     let clips = targets(s, p);
     let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
     let sr = seq.settings.sample_rate.max(1);
     let provider = s.media.provider(s.project.clone(), s.services.clone());
-    let all: Vec<&TrackItem> = seq.audio_tracks.iter().flat_map(|t| t.items.iter()).collect();
+    let sources: Vec<&TrackItem> = ducking_sources(seq).collect();
     let mut plans: Vec<(ClipId, Vec<(Tick, f64)>, f64)> = Vec::new();
     let mut report = Vec::new();
-    for it in all.iter().copied().filter(|i| clips.contains(&i.id)) {
+    for it in seq.audio_tracks.iter().flat_map(|t| &t.items).filter(|i| clips.contains(&i.id)) {
         let Some(st) = it.audio_mixing.as_ref().filter(|e| e.kind.has(Section::Ducking)) else { continue };
         let d = &st.ducking;
-        let triggers: Vec<&TrackItem> = all
+        let triggers: Vec<&TrackItem> = sources
             .iter()
             .copied()
             .filter(|o| o.id != it.id && o.enabled && o.range().overlaps(&it.range()))

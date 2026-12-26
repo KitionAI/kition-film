@@ -44,6 +44,8 @@
   before, and it is drawn at a size that fits.
 - Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
   changed, the sound played at the wrong pitch until the editor was opened again.
+- Muting a track now keeps its clips from triggering ducking when the mixer silences the track.
+  A muted dialogue track no longer stops `audio.bed` from finding an untyped voice on another track.
 
 ## 0.2.2026122601
 

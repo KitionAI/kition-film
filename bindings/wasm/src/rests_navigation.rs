@@ -386,6 +386,10 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<Derive
                     json!(q.map(|q| q.all_tracks().flat_map(|track| &track.items).map(|clip| clip.id.0).collect::<Vec<_>>())),
                 );
             }
+            if named("duckingSourceIds") {
+                let sources = q.map(|seq| kition_film_engine::audio_mixing::ducking_sources(seq).map(|clip| clip.id.0).collect::<Vec<_>>());
+                values.insert("duckingSourceIds".into(), json!(sources));
+            }
             if named("audioClipIds") {
                 values.insert(
                     "audioClipIds".into(),

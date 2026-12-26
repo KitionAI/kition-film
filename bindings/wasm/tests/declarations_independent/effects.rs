@@ -1909,7 +1909,7 @@ pub const ROWS: &[Row] = &[
         "audioMixing.generateDucking",
         "trigger discovery and measurement",
         "audio targets via clips/selection/links; all audio clips overlapping target of requested types",
-        "all candidates enabled,range,audio_mixing.kind/mute; target ducking settings; triggers full source audio signal/effects/media/channel mapping; sequence sampleRate; target volume keys max/static base; target source-time mapping; Music/Ambience eligibility",
+        "mixer strip eligibility for triggers; all candidates enabled,range,audio_mixing.kind/mute; target ducking settings; triggers full source audio signal/effects/media/channel mapping; sequence sampleRate; target volume keys max/static base; target source-time mapping; Music/Ambience eligibility",
         "part,selection,linkedSelection",
         "target audio_mixing.ducking.enabled; volume base and replace all keyframes",
         "engine/src/audio_mixing.rs (generate_ducking)",
