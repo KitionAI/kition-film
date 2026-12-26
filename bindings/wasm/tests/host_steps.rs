@@ -1,5 +1,6 @@
 //! A host's steps through the tools (`origin: "system"`) are in the form `film_commands` lists, as
-//! an agent's are, on a closed project and on an open one (agent-interface R16).
+//! an agent's are, on a closed project and on an open one (agent-interface R16), and the project is
+//! summed up by what is in it.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use kition_film_engine::Origin;
@@ -44,4 +45,19 @@ fn a_hosts_comment_names_clips_as_an_agents_does() {
         json!({ "command": "comment.list", "params": {} }),
     ]);
     check_host_steps(&Value::Array(steps), project, step).unwrap();
+}
+
+// regressions/issue-summary-is-a-size
+#[test]
+fn a_project_is_summed_up_by_what_is_in_it() {
+    let mut doc = project();
+    assert_eq!(doc.summary(), "empty");
+    let agent = Origin::agent("a1");
+    let matte = doc.execute_as("item.newColorMatte", json!({ "color": { "rgb": "#FF0000" }, "duration": 5 * SECOND }), &agent).unwrap();
+    assert_eq!(doc.summary(), "1 sequence, 0 clips, 0 s");
+    let place = json!({ "item": matte["id"], "track": "track:1", "start": 0, "duration": SECOND * 5 / 2 });
+    doc.execute_as("timeline.place", place, &agent).unwrap();
+    assert_eq!(doc.summary(), "1 sequence, 1 clip, 2.5 s");
+    doc.execute_as("sequence.new", json!({ "name": "Teaser" }), &agent).unwrap();
+    assert_eq!(doc.summary(), "2 sequences, 1 clip, 2.5 s");
 }

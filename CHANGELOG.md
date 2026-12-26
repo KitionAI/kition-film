@@ -47,6 +47,8 @@
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `film_commands` lists, on a file
   that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide
   shows, such as `timeline.place`.
+- The summary of a project says what is in it (`2 sequences, 14 clips, 32.5 s`, or `empty`). It was the size of the
+  picture.
 
 ## 0.2.2026122601
 

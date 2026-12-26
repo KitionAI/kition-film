@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-summary-is-a-size
+feature: film.agent.observe
+intent: >-
+  The one line `film_inspect` sums a project up with says what is in it (`2 sequences, 14 clips, 32.5 s`,
+  `empty` for a new one). It was the size of the picture (`1920 × 1080`).
+layer: gate
+dimension: ai
+source: { kind: issue, from: "an app that writes into open and closed files through the gateway", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: host_steps, filter: a_project_is_summed_up_by_what_is_in_it }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

@@ -761,6 +761,22 @@ impl KitDocument for FilmDocument {
         self.settings().map_or(0, |(_, h)| h)
     }
 
+    /// What is in the project: its sequences, the clips on their tracks and the length of the
+    /// longest sequence, `empty` with nothing on a track and nothing imported or made to place.
+    fn summary(&self) -> String {
+        let project = &self.session.project;
+        let sequences: Vec<_> = project.sequences().filter_map(|item| item.as_sequence()).collect();
+        let clips: usize = sequences.iter().flat_map(|s| s.video_tracks.iter().chain(&s.audio_tracks)).map(|track| track.items.len()).sum();
+        let longest = sequences.iter().map(|s| s.duration().seconds()).fold(0.0, f64::max);
+        if longest <= 0.0 && project.items.len() == sequences.len() {
+            return "empty".to_owned();
+        }
+        let count = |n: usize, one: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") };
+        // To a tenth of a second, without a trailing `.0`.
+        let seconds = (longest * 10.0).round() / 10.0;
+        format!("{}, {}, {seconds} s", count(sequences.len(), "sequence"), count(clips, "clip"))
+    }
+
     fn revision(&self) -> u64 {
         self.session.revision
     }
