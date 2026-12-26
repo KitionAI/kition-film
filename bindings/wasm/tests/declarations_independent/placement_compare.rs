@@ -194,12 +194,42 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
     } else {
         q.video_tracks.first()
     };
-    let a = q.audio_tracks.first();
+    // commands.rs (audio_placement_specs, free_track): a source's sounds go on consecutive tracks, one
+    // for each clip of its channel map and for each further stream. `auto` takes the first tracks with
+    // room for all of them; those it lacks below the last one are new, and all are when none has room.
+    let sounds = project.resolve_media(ItemId(ids[0])).map_or(1, |(_, media, _)| {
+        let mapped = media.interpret.audio_channels.as_ref().map_or(1, |map| map.clips.len().max(1));
+        mapped + media.info.audio_streams.len().saturating_sub(1)
+    });
+    let sound_auto = p["audioTrack"] == "auto";
+    let room = |t: &&kition_film_engine::project::Track| {
+        !t.locked && t.items.iter().all(|c| c.end().0 <= starts[0] || c.start.0 >= starts[0] + durations[0])
+    };
+    let first_sound = if sound_auto {
+        (0..q.audio_tracks.len()).find(|first| q.audio_tracks.iter().skip(*first).take(sounds).all(|t| room(&t)))
+    } else {
+        let named = p["audioTrack"].as_str().and_then(|name| name.strip_prefix('A')).and_then(|n| n.parse::<usize>().ok());
+        Some(named.unwrap_or(1) - 1)
+    };
+    let a = first_sound.map(|first| q.audio_tracks.iter().skip(first).take(sounds).collect::<Vec<_>>()).unwrap_or_default();
+    if sound_auto {
+        want.premises.push(leaf(json!(seq), &["~audioTrackOrder"]));
+        for track in q.audio_tracks.iter().take(first_sound.map_or(usize::MAX, |first| first + sounds)) {
+            want.premises.push(leaf(json!(track.id.0), &["props.locked", "~editEdges"]));
+        }
+    }
+    // commands.rs (ensure_audio_tracks): a new audio track is a copy of the first sound's track, else of
+    // the last one, without its name, clips, transitions, lock, mute, solo and mixer state.
+    if a.len() < sounds
+        && let Some(model) = a.first().copied().or(q.audio_tracks.last())
+    {
+        want.premises.push(leaf(json!(model.id.0), &["props.channels", "props.enabled", "props.syncLock", "volume", "pan", "effects"]));
+    }
     if p["track"] == "V1" {
         want.premises.push(leaf(json!(v.unwrap().id.0), &[]).positions(["sequence.videoTracks"]));
     }
-    if p["audioTrack"] == "A1" {
-        want.premises.push(leaf(json!(a.unwrap().id.0), &[]).positions(["sequence.audioTracks"]));
+    if p["audioTrack"].is_string() && !sound_auto {
+        want.premises.push(leaf(json!(a.first().unwrap().id.0), &[]).positions(["sequence.audioTracks"]));
     }
     if auto {
         for track in &q.video_tracks {
@@ -209,7 +239,7 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
             }
         }
     }
-    let targets = [v, a].into_iter().flatten().map(|t| t.id).collect::<Vec<_>>();
+    let targets = v.into_iter().chain(a).map(|t| t.id).collect::<Vec<_>>();
     for track in q.all_tracks() {
         let target = targets.contains(&track.id);
         // edit/src/lib.rs (insert): an insert's gap changes a lane only where it has material
@@ -299,5 +329,68 @@ fn placements_compare_named_default_auto_source_and_automation_layouts() {
                 }
             }
         }
+    }
+}
+
+/// `audioTrack: "auto"` with a source of one, two and three sounds, over every way three audio tracks can
+/// be taken where it goes: on tracks that are there, on some that are there and new ones below them, and
+/// on new ones alone. A named last track grows the sequence too.
+#[test]
+fn automatic_placement_compares_room_for_several_sounds_and_the_track_new_ones_copy() {
+    const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+    let mut seen = std::collections::BTreeSet::new();
+    for taken in 0..8 {
+        let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
+        let seq = doc.execute("sequence.new", json!({"width":64,"height":36,"fps":24,"video":1,"audio":3})).unwrap()["sequence"].as_u64().unwrap();
+        let music = doc.execute("item.newBarsAndTone", json!({"duration":SECOND})).unwrap()["item"].clone();
+        for n in (0..3).filter(|n| taken & (1 << n) != 0) {
+            doc.execute("timeline.place", json!({"item":music,"track":format!("A{}", n + 1),"time":SECOND / 2})).unwrap();
+        }
+        let sources: Vec<u64> = [json!([[0, 1]]), json!([[0], [1]]), json!([[0], [1], [0]])]
+            .into_iter()
+            .map(|clips| {
+                let item = doc.execute("item.newBarsAndTone", json!({"duration":SECOND})).unwrap()["item"].clone();
+                let format = if clips.as_array().unwrap().len() == 1 { "stereo" } else { "mono" };
+                doc.execute("clip.audioChannels", json!({"id":item,"format":format,"clips":clips})).unwrap();
+                item.as_u64().unwrap()
+            })
+            .collect();
+        for locked in [None, Some("A1"), Some("A3")] {
+            for n in 1..=3 {
+                let name = format!("A{n}");
+                doc.execute("timeline.setTrack", json!({"track":name,"locked":locked == Some(name.as_str())})).unwrap();
+            }
+            let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+            let tracks: Vec<_> = project.sequence(ItemId(seq)).unwrap().audio_tracks.iter().map(|track| track.id.0).collect();
+            for (n, &item) in sources.iter().enumerate() {
+                for (track, audio) in [("V1", "auto"), ("auto", "auto"), ("V1", "A3")] {
+                    for insert in [false, true] {
+                        for time in [0, 2 * SECOND] {
+                            let p = json!({"item":item,"track":track,"audioTrack":audio,"time":time,"insert":insert});
+                            let label = format!("{p}: {} sounds/{taken:03b}/{locked:?}", n + 1);
+                            let held = normalized(doc.under("timeline.place", &p).unwrap().unwrap());
+                            assert_eq!(held, normalized(expected(&project, seq, "timeline.place", &p, item, false)), "{label}");
+                            // The tracks held as models, and whether the sounds go on them.
+                            let models: Vec<_> = tracks
+                                .iter()
+                                .filter(|track| {
+                                    let fields = |need: &Premise| {
+                                        need.id == json!(track) && need.fields.as_ref().is_some_and(|f| f.iter().any(|f| f == "volume"))
+                                    };
+                                    held.premises.iter().any(fields)
+                                })
+                                .collect();
+                            assert!(models.len() <= 1, "{label}: {models:?}");
+                            let on = |track: &u64| held.within.iter().any(|window| window.parent == json!(track));
+                            seen.insert((audio, models.first().map(|model| on(model)), tracks.iter().any(on)));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // No track is new; some are, below the first sound's, which is the model; all are.
+    for all in [("auto", None, true), ("auto", Some(true), true), ("auto", Some(false), false), ("A3", None, true), ("A3", Some(true), true)] {
+        assert!(seen.contains(&all), "{all:?} in {seen:?}");
     }
 }

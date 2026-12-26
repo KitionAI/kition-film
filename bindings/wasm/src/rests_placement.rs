@@ -180,6 +180,13 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         }
     }
     let after = preview.active_sequence();
+    // A new audio track is a copy (commands.rs, `ensure_audio_tracks`) of the one the first sound goes
+    // on, or of the last one when that is new too: what it keeps of it.
+    let adds_audio =
+        placed.iter().any(|(id, _)| q.track(*id).is_none() && after.and_then(|q| q.track(*id)).is_some_and(|t| t.kind == TrackKind::Audio));
+    if adds_audio && let Some(model) = q.audio_tracks.iter().find(|track| targets.contains(&track.id)).or(q.audio_tracks.last()) {
+        answer.premises.push(leaf(json!(model.id.0), &["props.channels", "props.enabled", "props.syncLock", "volume", "pan", "effects"]));
+    }
     for track in q.all_tracks() {
         let target = targets.contains(&track.id);
         // An insert's gap (edit/src/lib.rs:259-263, insert_track_gap) changes a lane only where it
@@ -232,10 +239,6 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 answer.objects.push(json!(clip.id.0));
                 answer.premises.push(Premise::on(json!(clip.id.0)).positions(["start", "clipId"]));
             }
-        }
-        // Newly created lanes inherit the first audio lane's mixer profile.
-        if target && track.kind == TrackKind::Audio && placed.iter().any(|(id, _)| q.track(*id).is_none()) {
-            answer.premises.push(leaf(json!(track.id.0), &["props.channels", "props.enabled", "volume", "pan", "effects"]));
         }
         let starts = after
             .and_then(|q| q.track(track.id))

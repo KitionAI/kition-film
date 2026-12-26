@@ -333,6 +333,41 @@ async fn place_clip_after_a_change_of_its_project_item_is_refused() {
     f.shutdown().await;
 }
 
+/// A placed picture's sounds go on the first audio tracks with room for all of them; with none, on new
+/// tracks, which are copies of the last one. The colleague turned that track down: the agent's place is
+/// refused as `changed`, and the same place applies when the colleague turned down a track above it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_place_that_adds_sound_tracks_rests_on_the_track_they_copy() {
+    use kition_film_kit::FilmDocument;
+    use kition_kit::KitDocument;
+    let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
+    let tracks = doc.inspect().unwrap()["sequence"]["audio"].as_array().unwrap().len();
+    assert!(tracks > 1, "{tracks} audio tracks");
+    let music = doc.execute("item.newBarsAndTone", json!({ "duration": SECOND })).unwrap()["item"].clone();
+    for n in 1..=tracks {
+        doc.execute("timeline.place", json!({ "item": music, "track": format!("A{n}"), "time": 10 * SECOND })).unwrap();
+    }
+    let recording = doc.execute("item.newBarsAndTone", json!({ "duration": SECOND })).unwrap()["item"].clone();
+    doc.execute("clip.audioChannels", json!({ "id": recording, "format": "mono", "clips": [[0], [1]] })).unwrap();
+    let bytes = doc.save(None).unwrap();
+    for (theirs, refused) in [(tracks, true), (tracks - 1, false)] {
+        let f = Fixture::from_bytes(&bytes, Default::default());
+        let (_, basis) = f.inspect().await;
+        let (picture, model) = (f.track("V1").await, f.track(&format!("A{tracks}")).await);
+        f.colleague(&[("mixer.setStrip", json!({ "strip": format!("A{theirs}"), "volume": -9 }))]);
+        let step = json!({ "command": "timeline.place", "params": { "item": item_id(&recording), "track": picture, "start": 10 } });
+        let input = json!({ "basis": basis, "steps": [step] });
+        if refused {
+            assert_conflict(&f.refused("run", input).await, &model, "changed");
+        } else {
+            f.ok("run", input).await;
+            let seen = FilmDocument::open(FILE, &std::fs::read(f.file()).unwrap()).unwrap().inspect().unwrap();
+            assert_eq!(seen["sequence"]["audio"].as_array().unwrap().len(), tracks + 2, "a new track for each sound");
+        }
+        f.shutdown().await;
+    }
+}
+
 /// The start of `agent.editorOnly`'s kept way for `clip.automateToSequence`.
 const AUTOMATE_KEPT_WAY: &str = "nothing in the agent's set";
 

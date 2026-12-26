@@ -8,6 +8,8 @@
   the ones it had, and its next save took the new ones out of the file.
 - A recording with several sounds placed without a track named goes where all of them have room. Only the
   first audio track was looked at, and the other sounds overwrote what was on the tracks below.
+- An agent's `timeline.place` that needs new audio tracks is refused when somebody changed the track they copy
+  (its volume, pan, effects or channels) after the agent read the project. The new tracks took the change over.
 - An agent's `timeline.place` without `sourceIn` starts at the item's own start. It started at the In point a
   person had marked on the item, which an agent does not see.
 - The sounds an AAF or OMF carries are written beside the project when it is imported. They were kept in
