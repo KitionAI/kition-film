@@ -78,7 +78,7 @@ import { viewerRefuses } from './session/viewer'
 import { agentScope, useLeasedSession } from './collab/leases'
 import { FilmCollaboration } from './collab/Collaboration'
 import { personMessage } from './session/errors'
-import { importMessage, importReport, type ImportFailure, type ImportReport } from './session/imports'
+import { dropRefusal, importMessage, importReport, writeCarriedSounds, type ImportAnswer, type ImportFailure, type ImportReport } from './session/imports'
 import { closeGapTrack } from './timeline/closeGap'
 import { createPreviewGate, type PreviewGate } from './session/previewGate'
 import { applyEvents, type EngineEvent } from './session/events'
@@ -968,7 +968,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // The host's chooser of workspace files to link, several at once (`links/pick`, UI-N2).
   const canPickMany = host.init.capabilities.includes('links-pick')
   const dropFilesNow = useRef<(files: readonly File[], bin: number | null) => Promise<number[]>>(async () => [])
-  const importFilesNow = useRef<(paths: string[], bin: number | null) => Promise<{ result: { items?: number[]; errors?: string[] } | null; report: ImportReport }>>(async () => ({ result: null, report: { imported: 0, items: [], failures: [] } }))
+  const importFilesNow = useRef<(paths: string[], bin: number | null) => Promise<{ result: ImportAnswer | null; report: ImportReport }>>(async () => ({ result: null, report: { imported: 0, items: [], failures: [] } }))
   /** The project's folder, which picked files are named relative to (as File ▸ Import names them). */
   const projectFolder = () => host.init.document.path.split('/').filter(Boolean).slice(0, -1).join('/')
   // The tool (upstream's `app.ui.tool`, a manifest id), which the Tools panel, the timeline, and the status bar's hint read.
@@ -1711,8 +1711,19 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   /**
    * Imports `paths` (the project's names for them) into `bin` with one `file.import`, and says in
    * one status message how many came in and which did not, each with why (`session/imports.ts`).
+   * The sounds an AAF or OMF carries are written beside the project first, as a dropped file is.
    */
-  const importFiles = async (paths: string[], bin: number | null, unwritten: readonly ImportFailure[] = []) => {
+  const importFiles = async (asked: string[], bin: number | null, unwritten: readonly ImportFailure[] = []) => {
+    const doc = session.doc
+    const folder = projectFolder()
+    const { paths, failures: soundless } = doc
+      ? await writeCarriedSounds(asked, {
+          carried: async (path) => JSON.parse(await doc.invoke<string>('carriedSounds', path)) as Array<{ id: string; suggestedName: string }>,
+          take: (id) => doc.invoke<Uint8Array>('takeOutput', id),
+          write: async (name, bytes) => relativePath(folder, await host.exportFile(folder ? `${folder}/${name}` : name, bytes)),
+          written: (path, files) => doc.invoke('soundsWritten', path, files),
+        })
+      : { paths: asked, failures: [] }
     let answer: string | null = null
     let refusal: string | null = null
     if (paths.length) {
@@ -1722,9 +1733,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         refusal = error instanceof Error ? error.message : String(error)
       }
     }
-    const result = answer ? (JSON.parse(answer) as { items?: number[]; errors?: string[] }) : null
+    const result = answer ? (JSON.parse(answer) as ImportAnswer) : null
     const imported = importReport(paths, result, refusal)
-    const report = { ...imported, failures: [...unwritten, ...imported.failures] }
+    const report = { ...imported, failures: [...unwritten, ...soundless, ...imported.failures] }
     const said = importMessage(report, t)
     if (said.error) errorStatus(said.text)
     else status(said.text)
@@ -1736,7 +1747,8 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
    * Files dropped from the computer (`File` objects: bytes and a name, no path, KitPointer 1.0
    * section 9): files of a kind File ▸ Import takes are written beside the project through the
    * host (which keeps an existing file and numbers the new one), then imported in one go; a file
-   * of another kind, or one the host would not write, is named in the same message.
+   * of another kind, one too large to pass on (`DROP_LIMIT`), or one the host would not write, is
+   * named in the same message.
    */
   dropFilesNow.current = async (files, bin) => {
     if (!session.doc || !files.length) return []
@@ -1745,9 +1757,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     const unwritten: ImportFailure[] = []
     if (files.length > 1) status(t('import.copying', { count: files.length }))
     for (const file of files) {
-      const extension = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase() : ''
-      if (!(IMPORT_TYPES as readonly string[]).includes(extension)) {
-        unwritten.push({ name: file.name, reason: 'format' })
+      const refused = dropRefusal(file, IMPORT_TYPES)
+      if (refused) {
+        unwritten.push({ name: file.name, reason: refused })
         continue
       }
       try {

@@ -845,3 +845,56 @@ fn steps_from_before_a_reset_never_step_the_fresh_kdm_state() {
     let held = kdm_state_project(&mut s);
     assert!(same_content(&s.project, &held), "the project is what its KDM state holds");
 }
+
+/// An agent's steps past the ones the KDM state keeps, under an edit the person made since: the
+/// step's own snapshot lacks the person's edit, so there is nothing more to undo, rather than their
+/// edit undone with it.
+#[test]
+fn an_agents_undo_past_the_kdm_states_steps_never_takes_the_persons_edit() {
+    let mut s = new_session();
+    let agent = Origin::agent("test");
+    for edit in 0..=100 {
+        s.execute_as("timeline.setTrack", json!({"track": "V1", "name": format!("Agent {edit}")}), &agent).unwrap();
+    }
+    s.execute("timeline.setTrack", json!({"track": "V2", "name": "Person"})).unwrap();
+    for _ in 0..100 {
+        assert!(s.undo_in(Some(UndoScope::Agent)).is_some());
+    }
+    assert_eq!(s.undo_in(Some(UndoScope::Agent)), None, "its last step is out of reach");
+    assert_eq!(track_name(&s.project, 0).as_deref(), Some("Agent 0"));
+    assert_eq!(track_name(&s.project, 1).as_deref(), Some("Person"));
+    assert_eq!(s.kdm_resets(), 0);
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some(), "the person's own step still undoes");
+    assert_ne!(track_name(&s.project, 1).as_deref(), Some("Person"));
+    for _ in 0..100 {
+        assert!(s.redo_in(Some(UndoScope::Agent)).is_some());
+    }
+    assert_eq!(track_name(&s.project, 0).as_deref(), Some("Agent 100"));
+    assert_same_as_kdm_state(&mut s);
+}
+
+/// Steps that were taken back before somebody else's change are counted, and that count goes with them
+/// when a new step ends what there is to redo. It stayed, and past the steps the KDM state keeps, the last
+/// of the new steps was taken for one of those before the change: it was dropped, not redone.
+#[test]
+fn every_new_step_is_redone_after_an_older_redo_was_given_up() {
+    let mut s = new_session();
+    s.execute("timeline.setTrack", json!({"track": "V1", "name": "Given up"})).unwrap();
+    assert!(s.undo().is_some());
+    s.execute_as("timeline.setTrack", json!({"track": "V2", "name": "Agent"}), &Origin::agent("test")).unwrap();
+    for edit in 0..=100 {
+        s.execute("timeline.setTrack", json!({"track": "V1", "name": format!("Person {edit}")})).unwrap();
+    }
+    for _ in 0..=100 {
+        assert!(s.undo().is_some());
+    }
+    assert_eq!(track_name(&s.project, 1).as_deref(), Some("Agent"));
+    for edit in 0..=100 {
+        assert!(s.redo().is_some(), "step {edit}");
+        assert_eq!(track_name(&s.project, 0), Some(format!("Person {edit}")));
+    }
+    assert_eq!(track_name(&s.project, 1).as_deref(), Some("Agent"), "the agent's edit stays");
+    assert!(s.redo().is_none());
+    assert_same_as_kdm_state(&mut s);
+}

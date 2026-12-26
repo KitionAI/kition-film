@@ -22,7 +22,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use kition_film_export::presets::{DEFAULT_PRESET, preset_key};
 use kition_film_export::{ExportPreset, ExportSettings, Format, HardwareEncoding};
@@ -31,7 +31,7 @@ use kition_media_time::{FrameRate, Tick, TimeRange};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, time_p, u64_p};
+use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, time_at, u64_p};
 use crate::{EngineError, Event, Result, Session};
 
 pub const FILE_FORMAT: &str = "kition-film.export-presets";
@@ -289,14 +289,17 @@ pub fn sequence_param(s: &Session, p: &Value, cmd: &str) -> Result<ItemId> {
 
 /// Export ▸ Range, the `timeSpan` parameter: `entire` | `inOut` | `workArea` | `custom` (`start…` /
 /// `end…` times). None = the default (In/Out when set, else the whole sequence); bare `start…` /
-/// `end…` times without a `timeSpan` mean `custom`.
+/// `end…` times without a `timeSpan` mean `custom`. Frames and timecodes are those of `seq`, which
+/// need not be the active sequence.
 pub fn range_param(s: &Session, project: &Project, seq: ItemId, v: Option<&Value>, p: &Value, cmd: &str) -> Result<Option<TimeRange>> {
     let q = project.sequence(seq).ok_or(EngineError::NoSequence)?;
     q.check_bounds().map_err(|e| bad(cmd, e))?;
     let fd = q.settings.frame_rate.frame_duration();
     let whole = TimeRange::from_bounds(Tick::ZERO, q.duration().max(fd));
+    let playhead = s.state.playheads.get(&seq).copied().unwrap_or_default();
+    let time = |prefix: &str| time_at(p, prefix, q.settings.frame_rate, q.settings.drop_frame, playhead);
     let mode = match v {
-        None | Some(Value::Null) if time_p(s, p, "start").is_some() || time_p(s, p, "end").is_some() => "custom".to_string(),
+        None | Some(Value::Null) if time("start").is_some() || time("end").is_some() => "custom".to_string(),
         None | Some(Value::Null) => return Ok(None),
         Some(Value::String(m)) => m.to_ascii_lowercase().replace(['-', '_', ' ', '/'], ""),
         Some(o @ Value::Object(_)) => return range_param(s, project, seq, o.get("mode").or(Some(&json!("custom"))), o, cmd),
@@ -309,8 +312,8 @@ pub fn range_param(s: &Session, project: &Project, seq: ItemId, v: Option<&Value
         }
         "workarea" => q.work_area.ok_or_else(|| bad(cmd, "the sequence has no work area"))?,
         "custom" => {
-            let a = time_p(s, p, "start").ok_or_else(|| bad(cmd, "custom range: need `start` (ticks), `startFrame` or `startTimecode`"))?;
-            let b = time_p(s, p, "end").ok_or_else(|| bad(cmd, "custom range: need `end` (ticks), `endFrame` or `endTimecode`"))?;
+            let a = time("start").ok_or_else(|| bad(cmd, "custom range: need `start` (ticks), `startFrame` or `startTimecode`"))?;
+            let b = time("end").ok_or_else(|| bad(cmd, "custom range: need `end` (ticks), `endFrame` or `endTimecode`"))?;
             if b <= a {
                 return Err(bad(cmd, "custom range: end must be after start"));
             }
@@ -406,7 +409,7 @@ fn write_sidecar(s: &Session, project: &Project, seq: ItemId, settings: &ExportS
     let Some(track) = q.caption_tracks.first() else { return Ok(None) };
     let format = kition_film_captions::Format::from_name(kind).ok_or_else(|| bad("export", format!("caption sidecar `{kind}`: srt | vtt")))?;
     let range = kition_film_export::export_range(project, seq, settings).map_err(|e| EngineError::Other(e.to_string()))?;
-    let doc = kition_film_captions::document_from_track(track, range.start);
+    let doc = kition_film_captions::document_of_range(track, range);
     let bytes = kition_film_captions::write(
         &doc,
         format,
@@ -418,6 +421,10 @@ fn write_sidecar(s: &Session, project: &Project, seq: ItemId, settings: &ExportS
     Ok(Some(path))
 }
 
+/// Why an export of numbered pictures stops at [`crate::Services::export_room`].
+pub const NO_EXPORT_ROOM: &str =
+    "the exported pictures are larger together than the editor can hold: choose a shorter time span, a smaller size, or a movie format";
+
 /// Run an export of `seq` in `project` as a background job (or now, with `wait`); returns the job id.
 pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut settings: ExportSettings, label: String, wait: bool) -> Result<u64> {
     let format = settings.format;
@@ -427,14 +434,32 @@ pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut set
     if s.host_files_only && settings.effects.image_overlay.enabled && !settings.effects.image_overlay.path.is_empty() {
         return Err(crate::host_files_only_error("An export's image overlay (it reads a picture by path)"));
     }
+    // Numbered pictures wait together for the end of their export; any other export is one file,
+    // already made in memory when it gets here.
+    let room = s.services.export_room().filter(|_| settings.is_image_sequence());
     if s.services.export_in_memory() || s.host_files_only {
         let services = s.services.clone();
-        settings.sink = Some(kition_film_export::OutputSink(Arc::new(move |path: &str, data: Vec<u8>| services.write_file(path, &data))));
+        let made = AtomicU64::new(0);
+        settings.sink = Some(kition_film_export::OutputSink(Arc::new(move |path: &str, data: Vec<u8>| {
+            // A compressed picture says its size only now; the first is kept whatever its size.
+            let bytes = data.len() as u64;
+            let before = made.fetch_add(bytes, Ordering::Relaxed);
+            if before > 0 && room.is_some_and(|room| before.saturating_add(bytes) > room) {
+                return Err(std::io::Error::other(NO_EXPORT_ROOM));
+            }
+            services.write_file(path, &data)
+        })));
     }
     if let Some(dir) =
         Path::new(&settings.path).parent().filter(|d| !d.as_os_str().is_empty() && !s.services.export_in_memory() && !s.host_files_only)
     {
         let _ = std::fs::create_dir_all(dir);
+    }
+    // Uncompressed pictures say their size ahead: too many of them are refused before the first.
+    if let Some(room) = room
+        && kition_film_export::pictures_size(&project, seq, &settings).map_err(|e| EngineError::Other(e.to_string()))?.is_some_and(|size| size > room)
+    {
+        return Err(EngineError::Other(NO_EXPORT_ROOM.into()));
     }
     write_sidecar(s, &project, seq, &settings)?;
     let id = s.jobs.iter().map(|j| j.id).max().unwrap_or(0) + 1;

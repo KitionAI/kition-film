@@ -2,6 +2,7 @@
 use kition_film_engine::{
     Session,
     commands::{clips_p, with_links},
+    project::ClipId,
 };
 use kition_kit::{Premise, TimeSpan, Under, Within};
 use serde_json::{Value, json};
@@ -42,12 +43,17 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         for track in tracks {
             let member = track.items.iter().any(|clip| selected.contains(&clip.id));
             if copy && member {
-                answer.premises.push(leaf(track.id.0, &[]).positions([position]));
+                answer.premises.push(leaf(track.id.0, &["transitions"]).positions([position]));
+                // The transitions whose every end is copied go along (commands.rs, `copy_selection`),
+                // off a locked track too: Cut copies before it deletes, and only the deletion skips it.
+                let copied = |end: Option<ClipId>| end.is_none_or(|clip| selected.contains(&clip));
+                let along = track.transitions.iter().filter(|x| (x.from.is_some() || x.to.is_some()) && copied(x.from) && copied(x.to));
+                answer.premises.extend(along.map(|transition| Premise::on(json!(transition.id.0))));
             }
             if command != "edit.copy" && member || ripple {
                 answer.premises.push(leaf(track.id.0, if ripple { &["props.locked", "props.syncLock"] } else { &["props.locked"] }));
             }
-            if ripple || member && !track.locked && command != "edit.copy" {
+            if ripple || delete && member && !track.locked {
                 answer.premises.push(leaf(track.id.0, &["transitions"]));
             }
             if ripple {

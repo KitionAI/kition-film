@@ -5,6 +5,8 @@ import type { AudioFeed, AudioOutput } from './session/playback.ts'
 const CHUNK_SECONDS = 0.5
 const LOOKAHEAD_SECONDS = 1.2
 const START_DELAY_SECONDS = 0.08
+/** The rate the engine gives an item's own sound at (`itemAudio`), whatever the sequence's. */
+const ITEM_RATE = 48_000
 /** How far the context's clock must move after a play starts before it leads: a context without a working device can move one render quantum and stop. */
 const MOVING_SECONDS = 0.05
 /** Upstream's `AUDIO_STALL_S`: an audio clock that stands still this long hands over to wall time. */
@@ -34,6 +36,8 @@ type Chunk = { at: number; frames: number; rate: number; samples: Float32Array }
 /** One play's sound: chunks scheduled from `from` on the shared context. */
 type Stream = {
   feed: AudioFeed
+  /** The rate its chunks are mixed at: the sequence's when this play started, or an item's. */
+  rate: Promise<number>
   from: number
   /** Wall time (ms) at which `from` is heard while the wall clock leads. */
   wallOrigin: number
@@ -73,7 +77,6 @@ export class FilmAudioPlayer implements AudioOutput {
   private readonly now: () => number
   private readonly onError: (message: string) => void
   private stream: Stream | null = null
-  private sampleRate: Promise<number> | null = null
   private suspending: ReturnType<typeof setTimeout> | null = null
   /** Hears each chunk as it is scheduled: interleaved stereo samples at `rate`, the context time the first of them is heard, and whose sound it is. */
   onChunk: ((samples: Float32Array, when: number, rate: number, kind: AudioFeed['kind']) => void) | null = null
@@ -121,6 +124,8 @@ export class FilmAudioPlayer implements AudioOutput {
     const now = this.now()
     this.stream = {
       feed,
+      // Asked at each play: another sequence may be open, or its sample rate changed.
+      rate: feed.kind === 'source' ? Promise.resolve(ITEM_RATE) : (this.doc()?.invoke<number>('audioRate').catch(() => ITEM_RATE) ?? Promise.resolve(ITEM_RATE)),
       from,
       wallOrigin: now + START_DELAY_SECONDS * 1000,
       audioOrigin: null,
@@ -227,8 +232,7 @@ export class FilmAudioPlayer implements AudioOutput {
     if (stream.pumping || stream.stopped || stream.stalled) return
     stream.pumping = true
     try {
-      this.sampleRate ??= this.doc()?.invoke<number>('audioRate').catch(() => 48_000) ?? Promise.resolve(48_000)
-      const rate = await this.sampleRate
+      const rate = await stream.rate
       while (!stream.stopped && !stream.stalled && stream.next < stream.from + (this.elapsed() ?? 0) + LOOKAHEAD_SECONDS) {
         const frames = Math.round(CHUNK_SECONDS * rate)
         const at = stream.next

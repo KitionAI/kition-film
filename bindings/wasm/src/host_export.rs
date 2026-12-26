@@ -72,9 +72,10 @@ impl FilmDocument {
                 params["wait"] = json!(true);
                 if matches!(format.as_str(), "png" | "bmp" | "tif") {
                     // The editor writes numbered sequences. A single host destination
-                    // represents one still, so encode just the opening frame.
-                    params["startFrame"] = json!(0);
-                    params["endFrame"] = json!(1);
+                    // represents one still, so encode just the opening frame: the one the
+                    // first tick is in, at whatever rate the pictures are written.
+                    params["start"] = json!(0);
+                    params["end"] = json!(1);
                     params["timeSpan"] = json!("custom");
                 } else {
                     params["timeSpan"] = json!("entire");
