@@ -361,3 +361,50 @@ fn a_nest_that_is_not_plain_is_still_drawn_right() {
         assert!(w < 0.01, "{what}: plan and reference differ by {w}");
     }
 }
+
+#[test]
+fn dissolve_alpha_in_a_nest_reveals_the_lower_track() {
+    use kition_film_project::{Transition, TransitionId, find_effect};
+
+    let mut r = Rig::new();
+    let rate = FrameRate::FPS_24;
+    let red = r.matte(RED, 128, 72);
+    let green = r.matte([0.0, 1.0, 0.0, 1.0], 128, 72);
+    let blue = r.matte([0.0, 0.0, 1.0, 1.0], 128, 72);
+    let inner = r.seq("Dissolve", 128, 72, rate);
+    let a = r.put(inner, red, 24);
+    let b = r.put(inner, green, 24);
+    let incoming = r.clip(inner, b);
+    incoming.start = rate.tick_of(24);
+    incoming.effect_mut("opacity").unwrap().param_mut("opacity").unwrap().value = ParamValue::Float(0.5);
+    incoming.effect_mut("motion").unwrap().param_mut("scale").unwrap().value = ParamValue::Float(0.5);
+
+    let outer = r.seq("Edit", 128, 72, rate);
+    r.put(outer, inner, 48);
+    let nest = r.p.sequence_mut(outer).unwrap().video_tracks[0].items.remove(0);
+    r.p.sequence_mut(outer).unwrap().video_tracks[1].items.push(nest);
+    r.put(outer, blue, 48);
+    for (effect, reverse) in [("crossDissolve", false), ("morphCut", true)] {
+        r.p.sequence_mut(inner).unwrap().video_tracks[0].transitions = vec![Transition {
+            id: TransitionId(999),
+            effect: find_effect(effect).unwrap().instance(),
+            start: rate.tick_of(18),
+            duration: rate.tick_of(12),
+            from: Some(a),
+            to: Some(b),
+            align: Default::default(),
+            reverse,
+        }];
+        // Halfway through: half red everywhere, a quarter green in the centre and the rest blue.
+        let mid = r.frame(outer, rate.tick_of(24));
+        assert!(close(mid.get(64, 36), [0.5, 0.25, 0.25, 1.0]));
+        assert!(close(mid.get(4, 4), [0.5, 0.0, 0.5, 1.0]));
+        for frame in [24, 21, 29] {
+            let t = rate.tick_of(frame);
+            for seq in [inner, outer] {
+                let diff = worst(&r.planned(seq, t), &r.frame(seq, t));
+                assert!(diff < 0.01, "dissolve plan lost transparency for {effect} at {frame}, max difference {diff}");
+            }
+        }
+    }
+}
