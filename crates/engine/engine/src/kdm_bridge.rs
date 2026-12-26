@@ -28,7 +28,7 @@
 //! `execute` calls of one continuous gesture (a fader drag) still undo on the KDM state as the one
 //! step the engine's own history already made them.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use kdm_model::FilmSession;
@@ -622,12 +622,7 @@ impl Session {
         self.open_or_close_kdm_group(false);
         let origin = self.origin();
         let after = self.project.clone();
-        let steps = self.record_kdm(&origin, &after);
-        if steps > 0
-            && let Some(top) = self.history.undo.last_mut()
-        {
-            top.2 = top.2.saturating_add(steps);
-        }
+        self.record_in_top_step(&origin, &after);
     }
 
     /// After [`Session::execute`] runs one top-level command (or [`Session::poll_persistence`]
@@ -668,10 +663,7 @@ impl Session {
                 self.open_or_close_kdm_group(merging);
             }
             let after = self.project.clone();
-            let steps = self.record_kdm(&origin, &after);
-            if let Some(top) = self.history.undo.last_mut() {
-                top.2 = top.2.saturating_add(steps);
-            }
+            self.record_in_top_step(&origin, &after);
             return;
         }
         let end = pushed.end;
@@ -686,10 +678,21 @@ impl Session {
             // hold it), and `record_kdm`'s own lazy creation runs too late for that decision.
             self.ensure_kdm_baseline();
             self.open_or_close_kdm_group(is_last && merging);
+            let bins = changed_bins(&self.synced, &after);
             let steps = self.record_kdm(&origin, &after);
             if let Some(e) = self.history.undo.get_mut(i) {
-                e.2 = steps;
+                (e.2, e.3) = (steps, bins);
             }
+        }
+    }
+
+    /// [`Session::record_kdm`] of a change that belongs to the history's top step.
+    fn record_in_top_step(&mut self, origin: &Origin, after: &Arc<Project>) {
+        let bins = changed_bins(&self.synced, after);
+        let steps = self.record_kdm(origin, after);
+        if let Some(top) = self.history.undo.last_mut() {
+            top.2 = top.2.saturating_add(steps);
+            top.3.extend(bins);
         }
     }
 
@@ -861,12 +864,14 @@ impl Session {
     ///
     /// `floor` is the project's `next_id` before the step: the KDM state's own reconstruction never
     /// lowers it (see [`view_of`]). `now` is the project before the step when somebody else changed
-    /// it after the step was made: a bin the step does not touch stays as it is there.
-    pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, floor: u64, now: Option<Arc<Project>>) {
+    /// it after the step was made: a bin that is not one of `bins`, the ones the step changed, stays
+    /// as it is there.
+    pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, floor: u64, now: Option<Arc<Project>>, bins: &BTreeSet<BinId>) {
         self.other_history.outdate();
+        let now = now.as_deref().map(|now| (now, bins));
         if steps == 0 {
             if let Some(kdm) = self.kdm.as_ref() {
-                self.project = arranged_view(kdm, floor, &self.project, now.as_deref());
+                self.project = arranged_view(kdm, floor, &self.project, now);
             }
             self.synced = self.project.clone();
             return;
@@ -911,7 +916,7 @@ impl Session {
         take_steps_below(below, beyond);
         self.history.count_outdated();
         // The project is the history entry's snapshot here: its bins keep their order.
-        self.project = arranged_view(kdm, floor, &self.project, now.as_deref());
+        self.project = arranged_view(kdm, floor, &self.project, now);
         self.synced = self.project.clone();
     }
 
@@ -975,10 +980,14 @@ impl Session {
                 let previous = self.project.clone();
                 let outdated = self.history_of(*scope).map(|history| history.outdated_undo);
                 self.follow_kdm();
+                let bins = changed_bins(&previous, &self.project);
                 if let Some(history) = self.history_of(*scope) {
                     // The step is this history's own: the ones under it still lead up to it.
                     history.outdated_undo = outdated.unwrap_or_default();
                     history.push((label.to_owned(), previous, 1));
+                    if let Some(step) = history.undo.last_mut() {
+                        step.3 = bins;
+                    }
                 }
             }
             Err(_) if changed => {
@@ -1030,27 +1039,47 @@ fn view_of(kdm: &FilmSession, floor: u64) -> Arc<Project> {
 /// its sub-bins in two lists, not how a person interleaved them (`kdm_model` reads the items, then
 /// the sub-bins), so a view alone would move every sub-bin after the items on each undo, redo or
 /// received change. The order within each list is the KDM state's: another's move of an item since
-/// `like` stays, and a bin that holds what it holds in `now`, each list in the order it has there,
-/// is left as it is there.
-fn arranged_view(kdm: &FilmSession, floor: u64, like: &Project, now: Option<&Project>) -> Arc<Project> {
+/// `like` stays, and with `now`, the project as it is and the bins to be taken from `like`, every
+/// other bin is left as it is there.
+fn arranged_view(kdm: &FilmSession, floor: u64, like: &Project, now: Option<(&Project, &BTreeSet<BinId>)>) -> Arc<Project> {
     let mut project = view_of(kdm, floor);
-    arrange_bin(&mut Arc::make_mut(&mut project).root, Some(&like.root), now.map(|now| &now.root));
+    arrange_bin(&mut Arc::make_mut(&mut project).root, Some(&like.root), now.map(|(now, bins)| (&now.root, bins)));
     project
 }
 
-fn arrange_bin(bin: &mut Bin, like: Option<&Bin>, now: Option<&Bin>) {
-    #[derive(PartialEq, Eq, Hash)]
-    enum Key {
-        Item(ItemId),
-        Bin(BinId),
-    }
-    let key = |entry: &BinEntry| match entry {
+/// What a bin lists: an item or a sub-bin.
+#[derive(PartialEq, Eq, Hash)]
+enum Key {
+    Item(ItemId),
+    Bin(BinId),
+}
+
+fn key(entry: &BinEntry) -> Key {
+    match entry {
         BinEntry::Item(id) => Key::Item(*id),
         BinEntry::Bin(child) => Key::Bin(child.id),
-    };
-    let lists = |bin: &Bin| -> (Vec<Key>, Vec<Key>) { bin.children.iter().map(key).partition(|key| matches!(key, Key::Bin(_))) };
-    let mine = lists(bin);
-    if let Some(order) = now.filter(|now| lists(now) == mine).or(like) {
+    }
+}
+
+/// The bins that list something else, or in another order, in `after` than in `before`.
+fn changed_bins(before: &Project, after: &Project) -> BTreeSet<BinId> {
+    fn lists<'a>(bin: &'a Bin, out: &mut HashMap<BinId, &'a [BinEntry]>) {
+        out.insert(bin.id, &bin.children);
+        for entry in &bin.children {
+            if let BinEntry::Bin(child) = entry {
+                lists(child, out);
+            }
+        }
+    }
+    let (mut was, mut is) = (HashMap::new(), HashMap::new());
+    lists(&before.root, &mut was);
+    lists(&after.root, &mut is);
+    is.into_iter().filter(|(id, now)| was.get(id).is_none_or(|was| !was.iter().map(key).eq(now.iter().map(key)))).map(|(id, _)| id).collect()
+}
+
+fn arrange_bin(bin: &mut Bin, like: Option<&Bin>, now: Option<(&Bin, &BTreeSet<BinId>)>) {
+    let kept = now.filter(|(_, changed)| !changed.contains(&bin.id)).map(|(now, _)| now);
+    if let Some(order) = kept.or(like) {
         let known: HashSet<Key> = order.children.iter().map(key).collect();
         let here: HashSet<Key> = bin.children.iter().map(key).collect();
         let (mut bins, mut items): (VecDeque<_>, VecDeque<_>) =
@@ -1070,7 +1099,8 @@ fn arrange_bin(bin: &mut Bin, like: Option<&Bin>, now: Option<&Bin>) {
     }
     for entry in &mut bin.children {
         let BinEntry::Bin(child) = entry else { continue };
-        let (like, now) = (sub_bin(like, child.id), sub_bin(now, child.id));
+        let like = sub_bin(like, child.id);
+        let now = now.and_then(|(now, changed)| Some((sub_bin(Some(now), child.id)?, changed)));
         arrange_bin(child, like, now);
     }
 }
@@ -1087,7 +1117,7 @@ fn sub_bin(parent: Option<&Bin>, id: BinId) -> Option<&Bin> {
 /// entry just undone or redone): the KDM state took them with that entry, passed over or taken back
 /// together with it. An entry left with none leaves the history; one the KDM state took only some
 /// steps of keeps the rest. An entry that holds no KDM state step stays where it is.
-fn take_steps_below(stack: &mut Vec<(String, Arc<Project>, u32)>, mut beyond: usize) {
+fn take_steps_below(stack: &mut Vec<crate::HistoryStep>, mut beyond: usize) {
     let mut at = stack.len();
     while beyond > 0 && at > 0 {
         at -= 1;

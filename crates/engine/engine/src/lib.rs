@@ -222,11 +222,15 @@ impl Services for FsServices {
 /// Undo history of whole-project snapshots. Each entry's third field is how many of the KDM
 /// KDM state's own undo steps this engine-level step is worth ([`kdm_bridge`]): 0 for a step taken
 /// that changed nothing the KDM state keeps, [`kdm_bridge::BY_SNAPSHOT`] for one it does not hold (no
-/// longer, or never did), undone from its own snapshot.
+/// longer, or never did), undone from its own snapshot. The fourth names the bins whose list of items
+/// and sub-bins the step changed, in what they hold or in its order.
+pub type HistoryStep = (String, Arc<Project>, u32, std::collections::BTreeSet<kition_film_project::BinId>);
+
+/// The steps done and the steps undone ([`HistoryStep`]).
 #[derive(Clone, Default)]
 pub struct History {
-    pub undo: Vec<(String, Arc<Project>, u32)>,
-    pub redo: Vec<(String, Arc<Project>, u32)>,
+    pub undo: Vec<HistoryStep>,
+    pub redo: Vec<HistoryStep>,
     /// Labels of all applied states, oldest first (History panel).
     pub limit: usize,
     /// Key of the last [`Session::edit_merged`] step: a continuous gesture (a fader drag) with the
@@ -259,10 +263,10 @@ impl History {
     /// Pushes a new undo step (dropping the oldest ones past the limit): there is nothing to redo
     /// after it. Every push of a new step goes through here, so [`History::pushed`],
     /// [`History::dropped`] and the counts of outdated steps stay true.
-    pub fn push(&mut self, entry: (String, Arc<Project>, u32)) {
+    pub fn push(&mut self, (label, before, steps): (String, Arc<Project>, u32)) {
         self.redo.clear();
         self.count_outdated();
-        self.undo.push(entry);
+        self.undo.push((label, before, steps, Default::default()));
         self.pushed = self.pushed.saturating_add(1);
         while self.undo.len() > self.limit && !self.undo.is_empty() {
             self.undo.remove(0);
@@ -1216,13 +1220,13 @@ impl Session {
             return None;
         }
         let others = self.history.undo.len() <= self.history.outdated_undo;
-        let (label, prev, steps) = self.history.undo.pop()?;
+        let (label, prev, steps, bins) = self.history.undo.pop()?;
         self.history.count_outdated();
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, prev);
-        self.history.redo.push((label.clone(), cur.clone(), steps));
-        self.step_kdm(steps, true, floor, others.then(|| cur.clone()));
+        self.history.redo.push((label.clone(), cur.clone(), steps, bins.clone()));
+        self.step_kdm(steps, true, floor, others.then(|| cur.clone()), &bins);
         self.fix_state();
         self.show_restored_sequence(&cur);
         self.bump();
@@ -1240,13 +1244,13 @@ impl Session {
             return None;
         }
         let others = self.history.redo.len() <= self.history.outdated_redo;
-        let (label, next, steps) = self.history.redo.pop()?;
+        let (label, next, steps, bins) = self.history.redo.pop()?;
         self.history.count_outdated();
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, next);
-        self.history.undo.push((label.clone(), cur.clone(), steps));
-        self.step_kdm(steps, false, floor, others.then(|| cur.clone()));
+        self.history.undo.push((label.clone(), cur.clone(), steps, bins.clone()));
+        self.step_kdm(steps, false, floor, others.then(|| cur.clone()), &bins);
         self.fix_state();
         self.show_restored_sequence(&cur);
         self.bump();
