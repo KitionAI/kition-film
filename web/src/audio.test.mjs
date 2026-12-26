@@ -178,6 +178,31 @@ test('the Audio Meters hear each chunk with its rate and whose sound it is, and 
   assert.equal(silenced, before + 1)
 })
 
+test('each play is heard at the rate its sound is mixed at now', async () => {
+  const { context, doc, player, advance, settle } = setup()
+  const heard = []
+  player.onChunk = (samples, when, rate) => heard.push(rate)
+  let sequence = RATE
+  const mix = doc.invoke
+  doc.invoke = async (name, ...args) => (name === 'audioRate' ? sequence : mix(name, ...args))
+  const play = async (feed) => {
+    heard.length = 0
+    player.start(feed, 0)
+    await settle()
+    advance(180)
+    player.elapsed()
+    player.stop()
+    return heard[0]
+  }
+  context.currentTime = 1
+  assert.equal(await play({ kind: 'program' }), 48_000)
+  // Another sequence, or this one's sample rate changed, between two plays.
+  sequence = 44_100
+  assert.equal(await play({ kind: 'program' }), 44_100)
+  // An item's own sound comes at 48 kHz whatever the sequence.
+  assert.equal(await play({ kind: 'source', item: 4 }), 48_000)
+})
+
 test("the heard time is the context's clock less its output latency, where it has one", () => {
   const { context, player } = setup()
   context.currentTime = 3

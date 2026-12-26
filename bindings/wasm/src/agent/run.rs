@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kition_film_engine::commands::with_links;
 use kition_film_engine::project::{
-    CaptionTrack, ClipId, EffectInstance, EffectKind, ItemId, Label, MarkerKind, Sequence, Track, TrackId, TrackItem, TrackKind, graphic,
+    CaptionTrack, ClipId, EffectInstance, EffectKind, ItemId, ItemKind, Label, MarkerKind, Sequence, Track, TrackId, TrackItem, TrackKind, graphic,
 };
 use kition_film_engine::time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use kition_film_engine::{EngineError, Session};
@@ -377,10 +377,18 @@ fn place(s: &mut Session, p: &Value) -> Res {
     let rate = rate_of_sequence(s, seq);
     let start = written_time(C, p, "start")?.ok_or_else(|| bad(C, "`start` is missing: seconds on the sequence"))?;
     let insert = bool_of(C, p, "insert")?.unwrap_or(false);
-    let mut engine = json!({ "item": it.0, "track": tid.0, "time": on_frame(rate, start).0, "insert": insert });
-    if let Some(v) = p.get("sourceIn").filter(|v| !v.is_null()) {
-        engine["sourceIn"] = json!(time_of(v, "sourceIn").map_err(|why| bad(C, why))?.0);
-    }
+    // The In and Out points a person marked on the item are theirs, for what they place: here it plays
+    // from its own start (a subclip's in its media) to its own end.
+    let (own_start, marked) = match s.project.item(it).map(|item| &item.kind) {
+        Some(ItemKind::Subclip { range, .. }) => (range.start, false),
+        Some(ItemKind::Media(media)) => (Tick::ZERO, media.mark_out.is_some()),
+        _ => (Tick::ZERO, false),
+    };
+    let source_in = match p.get("sourceIn").filter(|v| !v.is_null()) {
+        Some(v) => time_of(v, "sourceIn").map_err(|why| bad(C, why))?,
+        None => own_start,
+    };
+    let mut engine = json!({ "item": it.0, "track": tid.0, "time": on_frame(rate, start).0, "insert": insert, "sourceIn": source_in.0 });
     if let Some(d) = frame_length(C, p, "duration", rate, start)? {
         engine["duration"] = json!(d.0);
     }
@@ -392,6 +400,12 @@ fn place(s: &mut Session, p: &Value) -> Res {
         engine["audioTrack"] = json!("auto");
     }
     focus(s, seq);
+    if marked
+        && engine.get("duration").is_none()
+        && let Some(item) = s.project.item(it)
+    {
+        engine["duration"] = json!((kition_film_engine::commands::item_length(s, item) - source_in).0);
+    }
     let before = insert.then(|| s.project.sequence(seq).cloned()).flatten();
     let answer = super::premises::inner(s, C, engine)?;
     let ids = numbers(&answer["clips"]);
@@ -1845,8 +1859,8 @@ pub(crate) const SPECS: &[Spec] = &[
                 "item": id_of("item", true, "The item placed."),
                 "track": id_of("track", true, "The video or audio track."),
                 "start": time_member(true, "Where the clip starts on the sequence."),
-                "sourceIn": time_member(false, "The item's own time the clip starts showing (0 by default)."),
-                "duration": time_member(false, "The clip's length."),
+                "sourceIn": time_member(false, "The item's own time the clip starts showing (its start by default)."),
+                "duration": time_member(false, "The clip's length. Without it the clip goes to the item's end, past an Out point a person marked on it."),
                 "insert": flag("Open room at `start`, on this track and every other one that is unlocked and synced, instead of overwriting."),
             })
         },

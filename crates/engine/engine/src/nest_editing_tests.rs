@@ -227,3 +227,65 @@ fn mark_in_and_out_in_the_source_monitor_mark_a_sequence_like_a_clip() {
     let q = s.project.sequence(source).unwrap();
     assert_eq!((q.mark_in, q.mark_out), (None, None));
 }
+
+const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+
+/// A new sequence of `video` video tracks and one audio track, which is left active.
+fn new_sequence(s: &mut Session, fps: u32, video: u32) -> ItemId {
+    let made = s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": fps, "video": video, "audio": 1})).unwrap();
+    ItemId(made["sequence"].as_u64().unwrap())
+}
+
+/// Placed on the first tracks with room, a sequence whose clips have none goes as one clip, on tracks
+/// with room for that one. Its picture had none, so it went as one clip, whose sound overwrote A1: the
+/// audio track of the source has no clip, so no audio track had been looked at.
+#[test]
+fn a_sequence_that_goes_as_one_clip_for_want_of_room_overwrites_nothing() {
+    let mut s = Session::default();
+    let bars = s.execute("item.newBarsAndTone", json!({"duration": SECOND})).unwrap()["item"].clone();
+    let source = new_sequence(&mut s, 24, 1);
+    s.execute("timeline.place", json!({"item": bars, "track": "V1", "audio": false, "time": 0})).unwrap();
+    new_sequence(&mut s, 24, 1);
+    s.execute("timeline.place", json!({"item": bars, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap();
+    let before = s.active_sequence().unwrap().clone();
+    s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+
+    let place = json!({"item": source.0, "track": "auto", "audioTrack": "auto", "time": 0});
+    let placed = s.execute("timeline.place", place.clone()).unwrap();
+    assert_eq!((&placed["track"], &placed["audioTrack"]), (&json!("V2"), &json!("A2")));
+    assert_eq!(clips(&s, TrackKind::Video, 0), before.video_tracks[0].items, "the picture that was there");
+    assert_eq!(clips(&s, TrackKind::Audio, 0), before.audio_tracks[0].items, "the sound that was there");
+    assert_eq!((clips(&s, TrackKind::Video, 1)[0].item, clips(&s, TrackKind::Audio, 1)[0].item), (source, source));
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap(), &before, "one undo step");
+
+    // With room for the picture it goes as its clips, and no audio track is taken or added.
+    s.execute("sequence.addTracks", json!({"video": 1})).unwrap();
+    let placed = s.execute("timeline.place", place).unwrap();
+    assert_eq!((&placed["track"], &placed["audioTrack"]), (&json!("V2"), &json!(null)));
+    assert_eq!(clips(&s, TrackKind::Video, 1)[0].item.0, bars);
+    let q = s.active_sequence().unwrap();
+    assert_eq!((q.audio_tracks.len(), &q.audio_tracks[0].items), (1, &before.audio_tracks[0].items));
+}
+
+/// The clips of a sequence keep their lengths, whole frames of its own rate, so that is the room they
+/// need: three frames of 60 fps are longer than the one frame of 24 fps they round to, and the end of
+/// them overwrote the start of the clip after that frame.
+#[test]
+fn the_clips_of_a_sequence_of_another_rate_go_where_all_of_each_has_room() {
+    let mut s = Session::default();
+    let matte = s.execute("item.newColorMatte", json!({"color": {"rgb": "#0000FF"}, "duration": SECOND})).unwrap()["item"].clone();
+    let source = new_sequence(&mut s, 60, 1);
+    let length = FrameRate::FPS_60.tick_of(3);
+    s.execute("timeline.place", json!({"item": matte, "track": "V1", "time": 0, "duration": length.0})).unwrap();
+    new_sequence(&mut s, 24, 2);
+    s.execute("timeline.place", json!({"item": matte, "track": "V1", "frame": 1})).unwrap();
+    let before = clips(&s, TrackKind::Video, 0);
+    s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+
+    let placed = s.execute("timeline.place", json!({"item": source.0, "track": "auto", "audio": false, "time": 0})).unwrap();
+    assert_eq!(clips(&s, TrackKind::Video, 0), before, "the clip that was there is whole");
+    assert_eq!(placed["track"], "V2");
+    let v2 = clips(&s, TrackKind::Video, 1);
+    assert_eq!((v2.len(), v2[0].start, v2[0].duration, json!(v2[0].item.0)), (1, Tick::ZERO, length, matte));
+}

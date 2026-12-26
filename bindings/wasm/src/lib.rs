@@ -61,7 +61,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use export_files::{ExportFiles, ExportWriter};
+use export_files::{EXPORT_ROOM, ExportFiles, ExportWriter};
 use kition_film_engine::{Services, Session, command_specs, font_needs};
 use kition_film_text::fonts;
 pub use kition_film_text::fonts::fonts_from_package;
@@ -205,6 +205,11 @@ impl Services for KitServices {
 
     fn export_in_memory(&self) -> bool {
         true
+    }
+
+    /// The export queue writes here, after the command that started it.
+    fn export_room(&self) -> Option<u64> {
+        Some(EXPORT_ROOM)
     }
 }
 
@@ -457,6 +462,21 @@ impl FilmDocument {
         Ok(answer)
     }
 
+    /// The sounds the AAF or OMF document at `path` carries, for the host to write beside the
+    /// project before `file.import` takes the document ([`FilmDocument::sounds_written`]); none for
+    /// any other file.
+    pub fn carried_sounds(&mut self, path: &str) -> Result<Vec<kition_kit::outputs::OutputInfo>, String> {
+        let bytes = self.services.read_file(path).map_err(|error| error.to_string())?;
+        let sounds = kition_film_engine::interchange::carried_sounds(path, &bytes).map_err(|error| error.to_string())?;
+        let mut outputs = self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(sounds.into_iter().map(|(name, wav)| outputs.keep(wav, &name, mime_of("wav"))).collect())
+    }
+
+    /// The project's names of the files the host wrote for them, in the same order.
+    pub fn sounds_written(&mut self, path: &str, files: Vec<String>) {
+        self.session.written_sounds.insert(path.to_owned(), files);
+    }
+
     fn keep_outputs(&self, files: &ExportFiles) -> Vec<kition_kit::outputs::OutputInfo> {
         files.take(&mut self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner))
     }
@@ -704,8 +724,7 @@ impl KitDocument for FilmDocument {
     }
 
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
-        self.session.reconcile_file(&fresh.session.project).map_err(|error| error.to_string())?;
-        Ok(true)
+        self.session.reconcile_file(&fresh.session).map_err(|error| error.to_string())
     }
 
     fn batch_settler(&self) -> Option<kition_kit::BatchSettler> {
@@ -891,7 +910,7 @@ impl KitDocument for FilmDocument {
                 }).collect::<Vec<_>>(),
                 "clipboard":{
                     "clips":self.session.state.clipboard,"rate":self.session.state.clipboard_rate,
-                    "markers":self.session.state.clipboard_markers
+                    "markers":self.session.state.clipboard_markers,"transitions":self.session.state.clipboard_transitions
                 },
                 "multicamRecording":{
                     "sequence":self.session.mcrec.seq,"start":self.session.mcrec.start.0,
@@ -1949,6 +1968,19 @@ pub mod web {
             self.0.links_of().to_string()
         }
 
+        /// The sounds the AAF or OMF document at `path` carries, JSON `[{"id", "suggestedName",
+        /// "mime", "size"}]`, each taken with `takeOutput`: written by the host before the import.
+        #[wasm_bindgen(js_name = carriedSounds)]
+        pub fn carried_sounds(&mut self, path: &str) -> Result<String, JsError> {
+            self.0.carried_sounds(path).map(|sounds| json!(sounds).to_string()).map_err(error)
+        }
+
+        /// The files the host wrote for them, in the same order.
+        #[wasm_bindgen(js_name = soundsWritten)]
+        pub fn sounds_written(&mut self, path: &str, files: Vec<String>) {
+            self.0.sounds_written(path, files);
+        }
+
         /// Every asset the project names, JSON `[{"ref", "mime"}]` (the text of its LUTs).
         pub fn assets(&self) -> String {
             self.0.assets().to_string()
@@ -2498,6 +2530,28 @@ pub(crate) mod tests {
         assert!(doc.take_output(id, None).is_err(), "a file is taken once");
         let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
         assert!(manifest["headless"]["features"].as_array().unwrap().contains(&json!("file.takeOutput")), "the host reads it to take them");
+    }
+
+    /// The host's one still is one picture, whatever the rates of the open sequence, of the one that is
+    /// exported and of the pictures. A frame of a 25 fps sequence written at 50 fps was two, and the export
+    /// was refused.
+    #[test]
+    fn a_still_for_the_host_is_one_picture_at_any_rate() {
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": { "rgb": "#0000FF" } })).unwrap()["item"].clone();
+        let exported = doc.execute("sequence.new", json!({ "width": 64, "height": 36, "fps": 25 })).unwrap()["sequence"].clone();
+        doc.execute("timeline.place", json!({ "item": matte, "track": "V1", "time": 0 })).unwrap();
+        doc.execute("sequence.new", json!({ "width": 64, "height": 36, "fps": 50 })).unwrap();
+        for format in ["png", "bmp", "tif"] {
+            for fps in [Value::Null, json!(10), json!(25), json!(50), json!(120)] {
+                let mut params = json!({ "format": format, "sequence": format!("sequence:{exported}") });
+                if !fps.is_null() {
+                    params["fps"] = fps.clone();
+                }
+                let answer = doc.host_export(params).unwrap_or_else(|e| panic!("{format} at {fps}: {e}"));
+                assert!(answer["bytes"].as_u64().is_some_and(|size| size > 0) && answer["extension"] == format, "{format} at {fps}: {answer}");
+            }
+        }
     }
 
     #[test]

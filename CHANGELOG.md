@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+- Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new
+  document without them. An undo that could only go back past somebody else's later change is refused, and so
+  is the undo of a comment once more than 100 steps came after it: the message says to delete the comment itself.
+- When an open project's file changes on disk and is read again, its comments come with it. The project kept
+  the ones it had, and its next save took the new ones out of the file.
+- A recording with several sounds, or a sequence that edits in as its clips, placed without a track named goes
+  where all of its tracks have room. Only the first track was looked at, and the others overwrote what was on
+  the tracks after it.
+- An agent's `timeline.place` that needs new audio tracks is refused when somebody changed the track they copy
+  (its volume, pan, effects or channels) after the agent read the project. The new tracks took the change over.
+- An agent's `timeline.place` without `sourceIn` starts at the item's own start. It started at the In point a
+  person had marked on the item, which an agent does not see. Without `duration` it goes to the item's end,
+  past a marked Out point too.
+- The sounds an AAF or OMF carries are written beside the project when it is imported. They were kept in
+  memory only, so the clips were offline once the project was opened again. Where they cannot be written, as
+  for a script's `file.importAaf`, or are not the ones the document has by then, it is not imported and the
+  message says why and what to do.
+- An import counts captions files and cuts, and names what it had to leave out of them.
+- A file over 1 GB dropped on the editor is refused with a message that names File > Import, which reads the
+  file where it is. A dropped file is passed on whole, and a long recording filled the page's memory.
+- An export of numbered pictures that would not fit in the editor's memory is refused, uncompressed ones
+  before the first is drawn, with what to choose instead, asked for at once or through the export queue. It
+  took the page down.
+- One picture exported as a file (`film_export`) at a higher frame rate than its sequence's is one picture. It
+  was two, and the export was refused.
+- A custom export span in frames or timecodes is read at the rate and in the drop-frame counting of the
+  sequence that is exported. It was read at the open sequence's.
+- The caption file beside an export of part of a sequence has no captions from after that part, and a caption
+  that crosses its start or its end is cut there. One that crossed the end lasted longer than the movie. A
+  caption whose start and end are then the same millisecond after rounding is left out. The word timestamps
+  in a caption are moved with it; they kept the times of the whole sequence.
+- An AAF or OMF export carries the sound stream each clip plays; it always took the first of the file. With
+  linked sound, which cannot name a stream, a clip on another one is refused with what to choose. A sound
+  with a damaged number of channels is refused before memory is taken for it.
+- Consolidate Duplicates leaves offline files alone. Two of them with the default file name were made one.
+- Cut and Paste, and Copy and Paste, keep the transitions between the clips and the fades at their free ends.
+  One too short for a frame of the sequence it is pasted into keeps one frame there.
+- A matte, bars, leader or offline picture has the frame size limits of a sequence. One of 100000 x 100000 pixels
+  could be made, and the editor ran out of memory when it was drawn. A project that has a larger one opens as
+  before, and it is drawn at a size that fits.
+- Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
+  changed, the sound played at the wrong pitch until the editor was opened again.
 - Disabling an audio track with `timeline.setTrack` now silences it in previews and exports,
   including its pre-fader sends. A disabled track could still be heard in WAV and MP4 files.
 
