@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-match-frame-reverse
+feature: film.clip.properties
+intent: >-
+  Replace With Clip from the Source monitor with Match Frame puts the chosen
+  source frame under the playhead on a reversed clip too. Its last timeline
+  frame can match source frame zero at normal speed. A match that would need
+  media before the source starts is refused without changing the clip.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/clip_ops_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "clip_ops_tests::replace_match_frame_on_a_reversed_clip"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

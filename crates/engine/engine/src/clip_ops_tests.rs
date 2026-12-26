@@ -866,6 +866,44 @@ fn replace_with_clip_from_source_match_frame_and_bin() {
     assert!(s.execute("clip.replaceFromBin", json!({"item": music.0})).is_err());
 }
 
+#[test]
+fn replace_match_frame_on_a_reversed_clip() {
+    // The demo clip spans 119 frames. At 2x it ends halfway through frame 59,
+    // so frame 57 is five source frames from the boundary. Reverse playback
+    // samples the tick just before it: source frame 4, or 7 with an In of 3.
+    for (speed, elapsed, source_frame, first) in [(1, 118, 0, 0), (2, 57, 7, 3)] {
+        let mut s = demo();
+        let rate = s.sequence_rate();
+        let id = v1(&s)[3].id.0;
+        let forest = item_named(&s, "Misty_Forest.mp4");
+        s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
+        select(&mut s, &[id]);
+        s.execute("clip.speedDuration", json!({"speed": speed, "reverse": true})).unwrap();
+        if speed == 2 {
+            s.execute("clip.frameHoldOptions", json!({"holdOn": "in"})).unwrap();
+        }
+        let before = clip(&s, id);
+        let ph = before.start + rate.tick_of(elapsed);
+        s.execute("playhead.set", json!({"time": ph.0})).unwrap();
+        assert_eq!(s.playhead(), ph);
+        s.execute("source.open", json!({"id": forest.0})).unwrap();
+        s.execute("source.setPlayhead", json!({"frame": source_frame})).unwrap();
+        let result = s.execute("clip.replaceFromSourceMatchFrame", json!({}));
+        assert!(result.is_ok(), "a reversed clip must match near its end: {result:?}");
+        let got = clip(&s, id);
+        assert_eq!((got.item, got.range(), got.source_in), (forest, before.range(), rate.tick_of(first)));
+        assert!(got.reverse && got.frame_hold.is_none());
+        assert_eq!(rate.frame_at(got.source_time_at(ph)), source_frame);
+
+        s.execute("edit.undo", json!({})).unwrap();
+        assert_eq!(clip(&s, id), before);
+        s.execute("playhead.set", json!({"time": before.start.0})).unwrap();
+        s.execute("source.setPlayhead", json!({"frame": 0})).unwrap();
+        assert!(s.execute("clip.replaceFromSourceMatchFrame", json!({})).is_err());
+        assert_eq!(clip(&s, id), before);
+    }
+}
+
 /// Replace With Clip ▸ From Bin restarts the clip at the new item's In point;
 /// `keepSourceIn` keeps the clip's place in the media instead.
 #[test]
