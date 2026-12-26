@@ -810,7 +810,8 @@ fn offline_file(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("item.newOfflineFile", "an offline file needs video or audio"));
     }
     let rate = f64_p(p, "fps").map(FrameRate::from_f64).unwrap_or(st.frame_rate);
-    let (width, height) = crate::commands::item_frame(p, &st, "item.newOfflineFile")?;
+    // Only a picture has a frame: without one the size is neither read nor checked.
+    let frame = if has_v { Some(crate::commands::item_frame(p, &st, "item.newOfflineFile")?) } else { None };
     let duration = rate.snap_nearest(crate::commands::tick_p(p, "duration").unwrap_or(Tick::from_units(10, 1))).max(rate.frame_duration());
     let start_tc = match str_p(p, "timecode") {
         Some(tc) => Some(parse_timecode(tc, rate, false, 0).map_err(|e| bad("item.newOfflineFile", format!("timecode: {e:?}")))?),
@@ -822,7 +823,7 @@ fn offline_file(s: &mut Session, p: &Value) -> Result<Value> {
         name: file_name.clone(),
         kind: if has_v { kition_media_source::MediaKind::Movie } else { kition_media_source::MediaKind::AudioOnly },
         duration,
-        video: has_v.then(|| kition_media_source::VideoStreamInfo {
+        video: frame.map(|(width, height)| kition_media_source::VideoStreamInfo {
             width,
             height,
             frame_rate: rate,

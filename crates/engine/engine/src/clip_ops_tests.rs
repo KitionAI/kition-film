@@ -764,6 +764,25 @@ fn a_new_items_frame_has_the_limits_of_a_sequences() {
     }
 }
 
+/// An offline file without a picture has no frame: its size is neither read from the call or the open
+/// sequence nor checked. With a picture the missing side is the sequence's, and the frame has its limits.
+#[test]
+fn an_offline_sound_has_no_frame_to_check() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 16_384, "fps": 24})).unwrap();
+    let before = s.project.items.len();
+    let error = s.execute("item.newOfflineFile", json!({"width": 32_768, "video": true})).unwrap_err().to_string();
+    assert!(error.contains("32768x16384") && error.contains("frame size must be"), "{error}");
+    assert_eq!(s.project.items.len(), before);
+    for size in [json!({"width": 32_768}), json!({"height": 0}), json!({"width": 100_000, "height": 100_000})] {
+        let mut params = json!({"video": false});
+        params.as_object_mut().unwrap().extend(size.as_object().unwrap().clone());
+        let item = ItemId(s.execute("item.newOfflineFile", params).unwrap()["item"].as_u64().unwrap());
+        let media = s.project.item(item).and_then(|item| item.as_media()).unwrap();
+        assert!(media.info.video.is_none() && media.info.audio_streams.len() == 1, "{size}");
+    }
+}
+
 #[test]
 fn fit_and_fill_frame() {
     let mut s = demo();

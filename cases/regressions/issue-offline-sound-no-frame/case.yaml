@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-offline-sound-no-frame
+feature: film.file.new-items
+intent: >-
+  An offline file without a picture has no frame: its width and height are neither read from the
+  call or the open sequence nor checked, so the height of the open sequence never decides whether
+  an offline sound can be made. With a picture the frame has the limits of a sequence's.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/clip_ops_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "clip_ops_tests::an_offline_sound_has_no_frame_to_check"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: generators_compare
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
