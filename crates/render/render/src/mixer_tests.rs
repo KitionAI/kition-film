@@ -195,6 +195,54 @@ fn audio_clips_from_one_container_mix_distinct_streams() {
     assert!(buffer.channels.iter().all(|c| c.iter().all(|&v| close(v, 0.125, 1e-6))));
 }
 
+/// A four-sample trim [4, 8) of a ramp, placed at timeline sample 11.
+fn trimmed_ramp(speed: f64, reverse: bool) -> Rig {
+    let mut rig = Rig::new(&[|sample, _| sample as f32 / 16.0]);
+    let clip = &mut rig.track(0).items[0];
+    clip.start = Tick::from_units(11, SR);
+    clip.source_in = Tick::from_units(4, SR);
+    clip.duration = Tick::from_units((4.0 / speed) as i64, SR);
+    clip.speed = speed;
+    clip.reverse = reverse;
+    rig
+}
+
+// Compare exact ramp amplitudes before the track panner applies its gain.
+fn trimmed_signal(rig: &Rig, start: i64, frames: usize) -> Vec<f32> {
+    let item = &rig.p.sequence(rig.seq).unwrap().audio_tracks[0].items[0];
+    let [left, _] = crate::audio::clip_signal(item, start, frames, SR as u32, &rig.map).unwrap();
+    left
+}
+
+#[test]
+fn retimed_audio_respects_both_cuts_in_reverse() {
+    let rig = trimmed_ramp(1.0, true);
+    let expected = [0.0, 7.0, 6.0, 5.0, 4.0, 0.0].map(|v| v / 16.0);
+    assert_eq!(trimmed_signal(&rig, 10, 6), expected, "reverse must start at the last selected sample and stop at the In");
+    assert_eq!(trimmed_signal(&trimmed_ramp(2.0, true), 11, 2), [7.0 / 16.0, 5.0 / 16.0]);
+    assert_eq!(trimmed_signal(&trimmed_ramp(2.0, false), 11, 2), [4.0 / 16.0, 6.0 / 16.0]);
+}
+
+#[test]
+fn retimed_audio_preserves_phase_across_reads() {
+    for reverse in [false, true] {
+        let rig = trimmed_ramp(0.5, reverse);
+        let whole = rig.mix(11, 8);
+        assert_eq!(rig.mix_cut(11, 8, &[3, 1, 4], None), whole, "splitting a read must keep the fractional source position");
+        assert_eq!(rig.mix(14, 3)[0], whole[0][3..6]);
+    }
+}
+
+#[test]
+fn retimed_audio_does_not_interpolate_across_a_cut() {
+    let forward = [4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.0];
+    let backward = [7.0, 6.5, 6.0, 5.5, 5.0, 4.5, 4.0, 4.0];
+    for (reverse, expected) in [(false, forward), (true, backward)] {
+        let samples = trimmed_signal(&trimmed_ramp(0.5, reverse), 11, 8);
+        assert_eq!(samples, expected.map(|v| v / 16.0), "slow playback must not blend sound from beyond the cut");
+    }
+}
+
 #[test]
 fn fader_gain_is_sample_exact() {
     let mut r = Rig::new(&[dc]);
