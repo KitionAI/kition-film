@@ -4,7 +4,8 @@ feature: film.agent.act
 intent: >-
   A clip an agent places without a `sourceIn` starts at the item's own start, whatever In point a
   person left on the item in the Source monitor: the agent cannot see that mark, and the same call
-  placed other seconds of the footage from one project to the next.
+  placed other seconds of the footage from one project to the next. Without a `duration` it goes to
+  the item's own end, past a marked Out point too, and the parameter says so.
 layer: gate
 source:
   kind: synthetic

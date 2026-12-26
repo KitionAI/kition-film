@@ -1860,7 +1860,7 @@ pub(crate) const SPECS: &[Spec] = &[
                 "track": id_of("track", true, "The video or audio track."),
                 "start": time_member(true, "Where the clip starts on the sequence."),
                 "sourceIn": time_member(false, "The item's own time the clip starts showing (its start by default)."),
-                "duration": time_member(false, "The clip's length."),
+                "duration": time_member(false, "The clip's length. Without it the clip goes to the item's end, past an Out point a person marked on it."),
                 "insert": flag("Open room at `start`, on this track and every other one that is unlocked and synced, instead of overwriting."),
             })
         },

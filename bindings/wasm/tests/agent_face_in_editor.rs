@@ -89,6 +89,10 @@ fn an_agents_place_starts_at_the_items_own_start_not_at_a_persons_mark() {
     let sub = run(&mut doc, "clip.makeSubclip", json!({ "id": matte, "start": 2 * SECOND, "end": 4 * SECOND }))["item"].clone();
     run(&mut doc, "project.setMarks", json!({ "id": matte, "markIn": 5 * SECOND, "markOut": 7 * SECOND }));
     let track = doc.agent_inspect().unwrap()["sequences"][0]["tracks"].as_array().unwrap().iter().find(|t| t["label"] == "V2").unwrap()["id"].clone();
+    // The agent cannot see the marks: the parameter says how long a clip without it is.
+    let offered = doc.agent_commands().into_iter().find(|command| command.id == "timeline.place").unwrap();
+    let schema = offered.schema.unwrap();
+    assert!(schema["duration"]["description"].as_str().unwrap().contains("Without it the clip goes to the item's end"), "{schema}");
     let place = |doc: &mut FilmDocument, item: &Value, more: Value| {
         let mut params = json!({ "item": format!("item:{item}"), "track": track, "start": 0 });
         params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
