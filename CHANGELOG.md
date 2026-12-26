@@ -19,6 +19,8 @@
   memory only, so the clips were offline once the project was opened again. Where they cannot be written, as
   for a script's `file.importAaf`, or are not the ones the document has by then, it is not imported and the
   message says why and what to do.
+- Trimming a reversed clip stops at the correct end of its media, including on a restricted subclip.
+  Rolling or sliding a cut keeps the surviving frames of reversed clips in place.
 - An import counts captions files and cuts, and names what it had to leave out of them.
 - A file over 1 GB dropped on the editor is refused with a message that names File > Import, which reads the
   file where it is. A dropped file is passed on whole, and a long recording filled the page's memory.

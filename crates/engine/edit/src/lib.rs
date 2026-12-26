@@ -599,12 +599,17 @@ fn head(ctx: &EditCtx, item: &TrackItem) -> Tick {
     (item.source_in - (ctx.media_start)(item.item)).max(Tick::ZERO)
 }
 
-/// How much longer a clip can get at its Out before its media ends (None: no end). A clip may
-/// already run a little past it (its length is in sequence frames, its media's is not): it cannot
-/// grow, and an edit that would lengthen it leaves it as it is.
-fn tail(ctx: &EditCtx, item: &TrackItem) -> Option<Tick> {
+/// Available extension in timeline ticks. Extending the In of a reversed clip consumes
+/// media after its source Out, and extending its Out consumes media before its source In.
+/// A held picture has its own fixed sample, independent of playback direction.
+fn extension(ctx: &EditCtx, item: &TrackItem, edge: Edge) -> Tick {
     let speed = item.speed.abs().max(1e-9);
-    media_len(ctx, item).map(|m| Tick(((m - item.source_out()).0 as f64 / speed).floor() as i64).max(Tick::ZERO))
+    let reversed = item.reverse && item.frame_hold.is_none();
+    if (edge == Edge::In) != reversed {
+        return Tick((head(ctx, item).0 as f64 / speed).floor() as i64);
+    }
+    // A clip rounded past its media end cannot grow, but need not shrink.
+    media_len(ctx, item).map_or(Tick::MAX, |end| Tick(((end - item.source_out()).0 as f64 / speed).floor() as i64).max(Tick::ZERO))
 }
 
 fn src_of(dur: Tick, speed: f64) -> Tick {
@@ -624,22 +629,17 @@ pub fn clamp_trim(seq: &Sequence, clip: ClipId, edge: Edge, mode: TrimMode, delt
     let (tid, it) = seq.find_item(clip).ok_or(EditError::NoItem(clip))?;
     let tr = seq.track(tid).ok_or(EditError::NoTrack(tid))?;
     let (prev_end, next_start) = neighbours(tr, clip);
-    let speed = it.speed.abs().max(1e-9);
+    let max_ext = extension(ctx, it, edge);
     let mut d = delta;
     match edge {
         Edge::In => {
-            // extending left (d<0) needs media before source_in; shortening needs min duration
-            let max_ext = Tick((head(ctx, it).0 as f64 / speed).floor() as i64);
             let lo = if mode == TrimMode::Regular { (-(it.start - prev_end)).max(-max_ext) } else { -max_ext };
             let hi = it.duration - ctx.min_duration;
             d = d.clamp(if it.frame_hold.is_some() { Tick::MIN } else { lo }, hi);
         }
         Edge::Out => {
             let lo = -(it.duration - ctx.min_duration);
-            let mut hi = if mode == TrimMode::Regular { next_start - it.end() } else { Tick::MAX };
-            if let Some(remain) = tail(ctx, it) {
-                hi = hi.min(remain);
-            }
+            let hi = if mode == TrimMode::Regular { (next_start - it.end()).min(max_ext) } else { max_ext };
             d = d.clamp(lo, hi.max(lo));
         }
     }
@@ -852,10 +852,26 @@ pub fn clamp_roll(seq: &Sequence, left: ClipId, right: ClipId, delta: Tick, ctx:
     let mut d = delta;
     // left out-point limits
     d = d.max(-(l.duration - ctx.min_duration)).min(r.duration - ctx.min_duration);
-    if let Some(remain) = tail(ctx, l) {
-        d = d.min(remain);
+    Ok(d.min(extension(ctx, l, Edge::Out)).max(-extension(ctx, r, Edge::In)))
+}
+
+/// Trim a neighbour during a roll or slide, keeping the media at its opposite edge fixed.
+fn trim_neighbour(item: &mut TrackItem, edge: Edge, d: Tick) {
+    match edge {
+        Edge::In => {
+            item.start += d;
+            item.duration -= d;
+            if !item.reverse {
+                item.source_in += src_of(d, item.speed);
+            }
+        }
+        Edge::Out => {
+            item.duration += d;
+            if item.reverse {
+                item.source_in -= src_of(d, item.speed);
+            }
+        }
     }
-    Ok(d.max(-Tick((head(ctx, r).0 as f64 / r.speed.abs()).floor() as i64)))
 }
 
 /// Rolling edit between two adjacent items on one track: moves the cut by `delta`.
@@ -864,19 +880,11 @@ pub fn roll(seq: &mut Sequence, left: ClipId, right: ClipId, delta: Tick, ctx: &
     if d == Tick::ZERO {
         return Ok(d);
     }
-    let (_, r) = seq.find_item(right).ok_or(EditError::NoItem(right))?;
-    let rs = r.speed.abs();
     let before = seq.clone();
-    {
-        let (_, l) = seq.find_item_mut(left).ok_or(EditError::NoItem(left))?;
-        l.duration += d;
-    }
-    {
-        let (_, r) = seq.find_item_mut(right).ok_or(EditError::NoItem(right))?;
-        r.start += d;
-        r.duration -= d;
-        r.source_in += src_of(d, rs);
-    }
+    let (_, l) = seq.find_item_mut(left).ok_or(EditError::NoItem(left))?;
+    trim_neighbour(l, Edge::Out, d);
+    let (_, r) = seq.find_item_mut(right).ok_or(EditError::NoItem(right))?;
+    trim_neighbour(r, Edge::In, d);
     transitions_follow_cuts(&before, seq);
     Ok(d)
 }
@@ -917,15 +925,13 @@ pub fn clamp_slide(seq: &Sequence, clip: ClipId, delta: Tick, ctx: &EditCtx) -> 
     let mut d = delta;
     if let Some(p) = prev {
         d = d.max(-(p.duration - ctx.min_duration));
-        if let Some(remain) = tail(ctx, p) {
-            d = d.min(remain);
-        }
+        d = d.min(extension(ctx, p, Edge::Out));
     } else {
         d = d.max(-(it.start - neighbours(tr, clip).0));
     }
     if let Some(n) = next {
         d = d.min(n.duration - ctx.min_duration);
-        d = d.max(-Tick((head(ctx, n).0 as f64 / n.speed.abs()).floor() as i64));
+        d = d.max(-extension(ctx, n, Edge::In));
     } else {
         d = d.min(neighbours(tr, clip).1 - it.end());
     }
@@ -945,13 +951,11 @@ pub fn slide(seq: &mut Sequence, clip: ClipId, delta: Tick, ctx: &mut EditCtx) -
     let t = seq.track_mut(tid).ok_or(EditError::NoTrack(tid))?;
     if let Some(p) = prev {
         let pi = t.item_mut(p.id).ok_or(EditError::NoItem(p.id))?;
-        pi.duration += d;
+        trim_neighbour(pi, Edge::Out, d);
     }
     if let Some(n) = next {
         let ni = t.item_mut(n.id).ok_or(EditError::NoItem(n.id))?;
-        ni.start += d;
-        ni.duration -= d;
-        ni.source_in += src_of(d, n.speed);
+        trim_neighbour(ni, Edge::In, d);
     }
     let me = t.item_mut(clip).ok_or(EditError::NoItem(clip))?;
     me.start += d;
