@@ -1,7 +1,9 @@
 //! Local-service paths from media.rs and effects.rs. These handlers consume
 //! preferences, shortcut state or captured queue entries, never Program clips.
 //! QueueItem.project is immutable after queue_add, so its queue identity pins
-//! that snapshot; queue operations do not consume the current document.
+//! that snapshot; queue operations do not consume the current document. A queue run also asks the
+//! host how much room it has for exported files (export_tools.rs, spawn_export), and writes its
+//! caption file from the snapshot.
 use kition_film_kit::FilmDocument;
 use kition_kit::{EditorState, KitDocument};
 use serde_json::json;
@@ -42,12 +44,12 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     }
     let (source, reviewed) = match command {
         id if id.starts_with("shortcut.") => (include_str!("../../../../crates/engine/engine/src/shortcuts.rs"), 0x46bc7ea19964974c),
-        id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0xd860fc61baac3ff2),
+        id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0xf422eed0e40cda96),
         "audio.toggleScrubbing" => (include_str!("../../../../crates/engine/engine/src/keyboard.rs"), 0x528c531af93c4c37),
         "audio.voiceover.settings" => (include_str!("../../../../crates/engine/engine/src/voiceover.rs"), 0x4a64ecf8a92f2f57),
         "audioMixing.deletePreset" => (include_str!("../../../../crates/engine/engine/src/audio_mixing.rs"), 0xb1baebaba7de2598),
         "multicam.gridLayout" => (include_str!("../../../../crates/engine/engine/src/multicam.rs"), 0x6a5956e9b1e56453),
-        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0x2909b12d146ecb56),
+        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0xff10e69201ddf5cb),
     };
     source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)) == reviewed
 }

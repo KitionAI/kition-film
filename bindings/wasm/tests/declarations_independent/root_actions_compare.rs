@@ -1,6 +1,8 @@
 //! commands.rs (build: file.recover to file.discardRecovery, write_project to recover) and project_tools.rs:
 //! Revert assigns the entire root. Save All delegates
-//! to Save, serializing the entire project and adopting the saved file's name.
+//! to Save, serializing the entire project and adopting the saved file's name. The file also takes
+//! the document id, the object ids and the comment threads of the project's KDM state, or of the one
+//! the project left (kdm_bridge.rs, file_bytes).
 use kition_film_kit::FilmDocument;
 use kition_kit::{EditorState, KitDocument, Premise, Under};
 use serde_json::json;
@@ -9,7 +11,7 @@ pub const PATHS: &[(&str, &str)] = &[("file.revert", "load"), ("file.saveAll", "
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x2909b12d146ecb56
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xff10e69201ddf5cb
         && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0x53944653217d39ae
 }
 pub fn more(command: &str) -> Vec<&'static str> {
