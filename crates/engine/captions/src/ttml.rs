@@ -418,7 +418,7 @@ pub fn parse(text: &str) -> Result<Document> {
     let Some(body) = root.children().find(|n| n.is_element() && n.tag_name().name() == "body") else {
         return Ok(doc);
     };
-    walk(body, Tick::ZERO, &tm, &styles, Fmt::default(), &mut doc);
+    walk(body, Tick::ZERO, None, &tm, &styles, Fmt::default(), &mut doc);
     doc.cues.sort_by_key(|c| (c.start, c.end));
     Ok(doc)
 }
@@ -442,20 +442,30 @@ fn times(n: roxmltree::Node, parent: Tick, tm: &Timing, doc: &mut Document) -> (
     (begin, end)
 }
 
-fn walk(n: roxmltree::Node, parent: Tick, tm: &Timing, styles: &std::collections::HashMap<String, Fmt>, fmt: Fmt, doc: &mut Document) {
+fn walk(
+    n: roxmltree::Node,
+    parent: Tick,
+    limit: Option<Tick>,
+    tm: &Timing,
+    styles: &std::collections::HashMap<String, Fmt>,
+    fmt: Fmt,
+    doc: &mut Document,
+) {
+    // Each body or div shifts its children's origin and may shorten their active interval.
+    let (begin, end) = times(n, parent, tm, doc);
+    let parent = begin.unwrap_or(parent);
+    let limit = end.into_iter().chain(limit).min();
     for c in n.children().filter(|c| c.is_element()) {
         let f = style_of(c, styles, fmt);
         match c.tag_name().name() {
-            "div" => {
-                let (b, _) = times(c, parent, tm, doc);
-                walk(c, b.unwrap_or(parent), tm, styles, f, doc);
-            }
+            "div" => walk(c, parent, limit, tm, styles, f, doc),
             "p" => {
                 let (b, e) = times(c, parent, tm, doc);
                 let speaker = attr(c, "agent").map(|a| a.trim().trim_start_matches('_').replace('_', " "));
                 let id = c.attributes().find(|a| a.name() == "id").map(|a| a.value().to_string());
                 match (b, e) {
                     (Some(b), Some(e)) => {
+                        let e = limit.map_or(e, |stop| e.min(stop));
                         let mut o = Out { s: String::new(), pending: false };
                         let tags: Vec<&str> = [(f.italic, "i"), (f.bold, "b"), (f.underline, "u")].into_iter().filter(|x| x.0).map(|x| x.1).collect();
                         for t in &tags {
@@ -476,6 +486,7 @@ fn walk(n: roxmltree::Node, parent: Tick, tm: &Timing, styles: &std::collections
                         for sp in c.children().filter(|x| x.is_element() && x.tag_name().name() == "span") {
                             let (sb, se) = times(sp, base, tm, doc);
                             if let (Some(sb), Some(se)) = (sb, se) {
+                                let se = limit.map_or(se, |stop| se.min(stop));
                                 let mut o = Out { s: String::new(), pending: false };
                                 collect(sp, styles, style_of(sp, styles, f), &mut o);
                                 let text = clean(&o.s);
