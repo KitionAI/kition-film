@@ -37,6 +37,8 @@
   linked sound, which cannot name a stream, a clip on another one is refused with what to choose. A sound
   with a damaged number of channels is refused before memory is taken for it.
 - Consolidate Duplicates leaves offline files alone. Two of them with the default file name were made one.
+- Flattening a multi-camera clip keeps the same frames from a reversed camera. It also keeps Motion
+  in time when the camera holds a frame with Hold Filters off.
 - Cut and Paste, and Copy and Paste, keep the transitions between the clips and the fades at their free ends.
   One too short for a frame of the sequence it is pasted into keeps one frame there.
 - A matte, bars, leader or offline picture has the frame size limits of a sequence. One of 100000 x 100000 pixels
