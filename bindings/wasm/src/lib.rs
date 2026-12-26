@@ -2527,6 +2527,28 @@ pub(crate) mod tests {
         assert!(manifest["headless"]["features"].as_array().unwrap().contains(&json!("file.takeOutput")), "the host reads it to take them");
     }
 
+    /// The host's one still is one picture, whatever the rates of the open sequence, of the one that is
+    /// exported and of the pictures. A frame of a 25 fps sequence written at 50 fps was two, and the export
+    /// was refused.
+    #[test]
+    fn a_still_for_the_host_is_one_picture_at_any_rate() {
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({ "color": { "rgb": "#0000FF" } })).unwrap()["item"].clone();
+        let exported = doc.execute("sequence.new", json!({ "width": 64, "height": 36, "fps": 25 })).unwrap()["sequence"].clone();
+        doc.execute("timeline.place", json!({ "item": matte, "track": "V1", "time": 0 })).unwrap();
+        doc.execute("sequence.new", json!({ "width": 64, "height": 36, "fps": 50 })).unwrap();
+        for format in ["png", "bmp", "tif"] {
+            for fps in [Value::Null, json!(10), json!(25), json!(50), json!(120)] {
+                let mut params = json!({ "format": format, "sequence": format!("sequence:{exported}") });
+                if !fps.is_null() {
+                    params["fps"] = fps.clone();
+                }
+                let answer = doc.host_export(params).unwrap_or_else(|e| panic!("{format} at {fps}: {e}"));
+                assert!(answer["bytes"].as_u64().is_some_and(|size| size > 0) && answer["extension"] == format, "{format} at {fps}: {answer}");
+            }
+        }
+    }
+
     #[test]
     fn a_short_export_and_a_copy_answer_their_files() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();

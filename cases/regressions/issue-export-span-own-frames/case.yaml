@@ -4,7 +4,8 @@ feature: film.export.media
 intent: >-
   A custom export span given in frames or timecodes is read at the rate, and in the drop-frame
   counting, of the sequence that is exported. It was read at the open sequence's, so exporting
-  another sequence by frames wrote a different part of it.
+  another sequence by frames wrote a different part of it. The one still a host asks for is the
+  first picture at the rate the pictures are written, whichever rates the sequences have.
 layer: gate
 source:
   kind: synthetic
@@ -15,6 +16,9 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "export_tests::a_custom_span_is_read_in_the_exported_sequences_frames"
+  - cargo-test:
+      package: kition-film-kit
+      filter: a_still_for_the_host_is_one_picture_at_any_rate
 expected:
   - actual: out:cargo-test
     compare: exit
