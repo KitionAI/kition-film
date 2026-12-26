@@ -42,6 +42,8 @@
 - A matte, bars, leader or offline picture has the frame size limits of a sequence. One of 100000 x 100000 pixels
   could be made, and the editor ran out of memory when it was drawn. A project that has a larger one opens as
   before, and it is drawn at a size that fits.
+- A razor cut or a trim at the start of a held picture keeps its effects in time. Motion used to
+  restart at the cut with Hold Filters off.
 - Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
   changed, the sound played at the wrong pitch until the editor was opened again.
 
