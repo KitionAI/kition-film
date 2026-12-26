@@ -660,10 +660,7 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
 fn ducks_under_untyped(s: &Session, bed: &[ClipId], types: &[AudioType]) -> bool {
     let Some(q) = s.active_sequence() else { return false };
     let beds: Vec<TimeRange> = bed.iter().filter_map(|c| q.find_item(*c).map(|(_, it)| it.range())).collect();
-    let marked = q
-        .audio_tracks
-        .iter()
-        .flat_map(|t| &t.items)
+    let marked = crate::audio_mixing::ducking_sources(q)
         .filter(|it| it.enabled && !bed.contains(&it.id) && beds.iter().any(|b| b.overlaps(&it.range())))
         .any(|it| it.audio_mixing.as_ref().is_some_and(|m| !m.mute && types.contains(&m.kind)));
     types.contains(&AudioType::Dialogue) && !marked

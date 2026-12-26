@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Muting a track now keeps its clips from triggering ducking when the mixer silences the track.
+  A muted dialogue track no longer stops `audio.bed` from finding an untyped voice on another track.
+
 ## 0.2.2026122601
 
 - The editor reads the fonts a project's titles and captions are set in and no others: a title in English loads

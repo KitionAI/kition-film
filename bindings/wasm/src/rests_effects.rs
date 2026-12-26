@@ -168,7 +168,7 @@ fn audio(session: &Session, command: &str, params: &Value) -> Option<Under> {
         under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.sampleRate"]));
     }
     if command == "audioMixing.generateDucking" {
-        under.premises.push(content(session.state.active_sequence?.0, &["~audioClipIds"]));
+        under.premises.push(content(session.state.active_sequence?.0, &["~audioClipIds", "~duckingSourceIds"]));
         // The trigger set is selected from every audio clip, not the clip targets.
         for track in &q.audio_tracks {
             for clip in &track.items {
