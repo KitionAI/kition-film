@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adding a vertex to make a second Mask Path keyframe moves it smoothly from the original edge.
+  The mask used to hold its first shape and jump to the new one at the second keyframe.
 - Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new
   document without them. An undo that could only go back past somebody else's later change is refused, and so
   is the undo of a comment once more than 100 steps came after it: the message says to delete the comment itself.
