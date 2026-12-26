@@ -28,6 +28,7 @@ fn expected(project: &Project, seq: u64, command: &str, markers: bool, p: &Value
     let q = project.sequence(ItemId(seq)).unwrap();
     let mut want = Under::default();
     if command == "sequence.closeGap" {
+        super::placement_compare::caption_inputs(q, seq, &mut want);
         want.premises.push(leaf(seq, &["~videoTrackOrder", "~audioTrackOrder", "~submixTrackOrder"]));
         if p.get("frame").is_some() {
             want.premises.push(leaf(seq, &["sequence.settings.settings.frameRate"]));

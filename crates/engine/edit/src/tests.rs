@@ -134,6 +134,76 @@ fn extract_and_lift() {
     assert_eq!(fx.spans(a1), vec![(0, 30), (30, 60)]);
 }
 
+fn add_cue(fx: &mut Fx, start: i64, duration: i64, text: &str) -> ClipId {
+    use kition_film_project::{CaptionFormat, CaptionTrack};
+
+    let track = TrackId(900);
+    fx.seq.caption_tracks.push(CaptionTrack::new(track, "Subtitle".into(), CaptionFormat::Subtitle));
+    let mut n = 20_000;
+    captions::add_caption(&mut fx.seq, track, f(start), f(duration), text, &mut Fx::ctx(&mut n)).unwrap()
+}
+
+#[test]
+fn ripple_caption_insert_delete_round_trip() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    fx.put(v, 0, 48, 0);
+    let cue = add_cue(&mut fx, 5, 19, "SEA <00:00:00.500>foam");
+    let before = fx.seq.caption_tracks.clone();
+    let lead = fx.item(0, 24, 0);
+    let mut n = fx.next;
+    let ids = insert(&mut fx.seq, vec![(v, lead)], &mut Fx::ctx(&mut n)).unwrap();
+    assert_eq!(fx.seq.find_caption(cue).unwrap().1.start, f(29));
+    assert_eq!(fx.spans(v), vec![(0, 24), (24, 48)]);
+
+    ripple_delete_items(&mut fx.seq, &ids).unwrap();
+    assert_eq!(fx.spans(v), vec![(0, 48)]);
+    assert_eq!(fx.seq.find_caption(cue).unwrap().1.start, f(5), "caption stayed behind after ripple delete");
+    assert_eq!(fx.seq.caption_tracks, before, "restore the word timestamp too");
+}
+
+#[test]
+fn ripple_caption_trim_and_gap_follow_only_sync_locked_tracks() {
+    for (locked, sync_lock) in [(false, true), (true, true), (false, false)] {
+        let mut fx = Fx::new();
+        let v = fx.v(0);
+        let lead = fx.put(v, 0, 24, 0);
+        fx.put(v, 24, 48, 0);
+        let cue = add_cue(&mut fx, 29, 19, "SEA");
+        fx.seq.caption_tracks[0].locked = locked;
+        fx.seq.caption_tracks[0].sync_lock = sync_lock;
+        let check = |fx: &Fx, start| {
+            let want = if !locked && sync_lock { start + 5 } else { 29 };
+            assert_eq!(fx.spans(v).last(), Some(&(start, 48)));
+            assert_eq!(fx.seq.find_caption(cue).unwrap().1.start, f(want));
+        };
+        let mut n = fx.next;
+        ripple_trim_group(&mut fx.seq, &[lead], Edge::Out, -f(14), &mut Fx::ctx(&mut n)).unwrap();
+        check(&fx, 10);
+        ripple_trim_group(&mut fx.seq, &[lead], Edge::Out, f(2), &mut Fx::ctx(&mut n)).unwrap();
+        check(&fx, 12);
+        trim(&mut fx.seq, lead, Edge::In, TrimMode::Ripple, f(4), &mut Fx::ctx(&mut n)).unwrap();
+        check(&fx, 8);
+        delete_items(&mut fx.seq, &[lead]);
+        check(&fx, 8);
+        close_gap(&mut fx.seq, v, f(3)).unwrap();
+        check(&fx, 0);
+        fx.seq.check().unwrap();
+    }
+}
+
+#[test]
+fn ripple_caption_conflict_leaves_the_whole_edit_untouched() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    let first = fx.put(v, 0, 24, 0);
+    let last = fx.put(v, 48, 24, 0);
+    add_cue(&mut fx, 12, 24, "crossing");
+    let before = fx.seq.clone();
+    assert_eq!(ripple_delete_items(&mut fx.seq, &[first, last]), Err(EditError::SyncLockConflict("C1".into())));
+    assert_eq!(fx.seq, before);
+}
+
 #[test]
 fn ripple_delete_and_conflict() {
     let mut fx = Fx::new();

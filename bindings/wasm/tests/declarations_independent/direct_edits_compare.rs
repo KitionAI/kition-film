@@ -120,6 +120,9 @@ fn expected(project: &Project, seq: u64, command: &str, selected: &[u64], linked
                 .map(|transition| Premise::on(json!(transition.id.0))),
         );
     }
+    if command == "timeline.trim" && ripple {
+        super::placement_compare::caption_inputs(q, seq, &mut want);
+    }
     if command == "timeline.trim" && markers {
         want.premises.push(leaf(seq, &["sequence.markers"]));
     }

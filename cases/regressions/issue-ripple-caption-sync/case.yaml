@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-ripple-caption-sync
+feature: film.captions.edit
+intent: >-
+  Ripple-deleting an inserted lead-in restores the picture, its caption and the word timestamp.
+  Ripple trims and closing a gap move captions on unlocked sync-locked tracks. A ripple that
+  would erase a caption is refused without changing the sequence.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: {package: kition-film-edit, filter: ripple_caption}
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"
