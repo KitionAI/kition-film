@@ -90,7 +90,9 @@ fn paste_inputs(session: &Session, insert: bool, answer: &mut Under) {
         if let Some(track) = q.tracks(*kind).get(*index) {
             destinations.insert(track.id);
         }
-        let end = if resnap { rate.snap_nearest(clip.end()).0 } else { clip.end().0 };
+        // As commands.rs (paste) lands it at another rate: on whole frames, and never on none.
+        let whole = || rate.snap_nearest(clip.end()).max(rate.snap_nearest(clip.start) + rate.frame_duration());
+        let end = if resnap { whole().0 } else { clip.end().0 };
         length = length.max(end);
     }
     let at = session.playhead().0;

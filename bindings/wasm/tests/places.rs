@@ -102,6 +102,29 @@ fn an_overwrite_names_every_clip_it_covers_and_an_insert_the_one_it_splits() {
     assert_eq!(objects, [json!(clips[1]), json!(clips[2])], "a one-second clip put at 1.5 s covers two");
 }
 
+/// A clip of one frame of a fast sequence is less than half a frame of a slower one. Pasted there it still
+/// takes a whole frame, and the paste names what is in that frame.
+#[test]
+fn a_paste_of_less_than_half_a_frame_names_the_frame_it_takes() {
+    let (mut doc, _, item) = project(1);
+    doc.execute("sequence.new", json!({ "width": 64, "height": 36, "fps": 60 })).unwrap();
+    let short = doc.execute("timeline.place", json!({ "item": item, "track": "V1", "time": 0, "duration": SECOND / 60 })).unwrap()["clips"].clone();
+    doc.execute("timeline.select", json!({ "clips": short })).unwrap();
+    doc.execute("edit.copy", json!({})).unwrap();
+    doc.execute("sequence.new", json!({ "width": 64, "height": 36, "fps": 24 })).unwrap();
+    let there = doc.execute("timeline.place", json!({ "item": item, "track": "V1", "time": 0 })).unwrap()["clips"][0].clone();
+    doc.execute("playhead.set", json!({ "time": 0 })).unwrap();
+    let (v1, _) = track_ids(&doc);
+    let found = doc.under("edit.paste", &json!({})).unwrap().unwrap();
+    let window = found.within.iter().find(|window| window.parent == json!(v1)).unwrap();
+    let time = window.time.as_ref().unwrap();
+    assert_eq!((window.from, window.to), (0, 1));
+    assert_eq!((&time.from, &time.to), (&json!("0"), &json!((SECOND / 24).to_string())));
+    assert!(found.premises.iter().any(|premise| premise.id == there), "the clip it cuts into");
+    doc.execute("edit.paste", json!({})).unwrap();
+    assert_eq!(doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["duration"], SECOND / 24);
+}
+
 #[test]
 fn a_marker_names_what_is_under_its_time_and_a_playhead_move_nothing() {
     let (mut doc, clips, _) = project(3);

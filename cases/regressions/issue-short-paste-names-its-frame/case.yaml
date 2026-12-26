@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-short-paste-names-its-frame
+feature: film.agent.premises
+intent: >-
+  A clip shorter than half a frame of the sequence it is pasted into takes one frame there, and
+  what the paste says it rests on covers that frame: the clip in it, so a change of that clip by
+  somebody else refuses the paste. The span it named had no length.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/places.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: places
+      filter: a_paste_of_less_than_half_a_frame_names_the_frame_it_takes
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
