@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An agent can remove an effect from a freshly inspected clip. If someone edits the effects
+  after inspection, the removal reports a conflict and preserves that edit.
+
 ## 0.2.2026122601
 
 - The editor reads the fonts a project's titles and captions are set in and no others: a title in English loads
