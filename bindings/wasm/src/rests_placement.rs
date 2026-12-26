@@ -167,14 +167,19 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         }
     }
     let targets = placed.iter().map(|(owner, _)| *owner).collect::<BTreeSet<_>>();
+    // A sequence that would go as its clips and went as one clip (commands.rs, `free_tracks`): its clips
+    // had no room on any track, whichever tracks the one clip then took.
+    let as_one = commands::item_p(params, "item")
+        .filter(|id| session.state.sequences_as_clips && session.project.sequence(*id).is_some_and(|q| q.multicam.is_none()))
+        .is_some_and(|id| placed.iter().any(|(_, clip)| clip.item == id));
     for (key, tracks, order) in [("track", &q.video_tracks, "~videoTrackOrder"), ("audioTrack", &q.audio_tracks, "~audioTrackOrder")] {
         if params.get(key).and_then(Value::as_str) != Some("auto") {
             continue;
         }
         answer.premises.push(leaf(json!(seq.0), &[order]));
         // The tracks looked at: down to the last one a clip goes on (a source of several sounds takes
-        // several), or all of them when one is added.
-        let last = tracks.iter().rposition(|track| targets.contains(&track.id));
+        // several), or all of them when one is added or the clips of a sequence found no room.
+        let last = tracks.iter().rposition(|track| targets.contains(&track.id)).filter(|_| !as_one);
         for track in tracks.iter().take(last.map_or(tracks.len(), |last| last + 1)) {
             answer.premises.push(leaf(json!(track.id.0), &["props.locked", "~editEdges"]));
         }

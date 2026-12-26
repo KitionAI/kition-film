@@ -849,19 +849,64 @@ pub(crate) fn place_item(
 pub(crate) struct NewTracks {
     pub video: bool,
     pub audio: bool,
+    /// A sequence goes as one clip, also while sequences edit in as their clips: only that takes one
+    /// new track of a kind.
+    pub nest: bool,
 }
 
-/// The first track of `kind` (from V1 up, or A1 down) with room at `at` for clips of `length` on it
-/// and on the `lanes - 1` tracks after it: none of them locked, nor with a clip in the frames such a
-/// clip takes ([`Project::make_track_item`] rounds its length to them). A track after the last one is
-/// added as the clips are placed, so it has room.
-pub(crate) fn free_track(s: &Session, kind: TrackKind, at: Tick, length: Tick, lanes: usize) -> Option<TrackId> {
-    let q = s.active_sequence()?;
-    let rate = q.settings.frame_rate;
-    let end = at + rate.snap_nearest(length).max(rate.frame_duration());
-    let room = |t: &Track| !t.locked && t.items.iter().all(|i| i.end() <= at || i.start >= end);
-    let tracks = q.tracks(kind);
-    (0..tracks.len()).find(|first| tracks.iter().skip(*first).take(lanes).all(room)).and_then(|first| tracks.get(first)).map(|t| t.id)
+/// The first track of `kind` (from V1 up, or A1 down) with room for `lanes`, the times of the clips
+/// that go on it and on each track after it: none of these tracks is locked, nor has a clip in the
+/// times of its lane. A track after the last one is added as the clips are placed, so it has room.
+pub(crate) fn free_track(s: &Session, kind: TrackKind, lanes: &[Vec<TimeRange>]) -> Option<TrackId> {
+    let tracks = s.active_sequence()?.tracks(kind);
+    let room = |(track, times): (&Track, &Vec<TimeRange>)| {
+        !track.locked
+            && times.iter().all(|time| {
+                let next = track.items.partition_point(|i| i.end() <= time.start);
+                track.items.get(next).is_none_or(|i| i.start >= time.end())
+            })
+    };
+    (0..tracks.len()).find(|first| tracks.iter().skip(*first).zip(lanes).all(room)).and_then(|first| tracks.get(first)).map(|t| t.id)
+}
+
+/// The [`free_track`] lanes of `item` placed at `at` for `length` as one clip of `kind`: the frames it
+/// takes ([`Project::make_track_item`] rounds its length to them), for sound on [`sound_lanes`] tracks.
+pub(crate) fn clip_lanes(s: &Session, item: ItemId, kind: TrackKind, at: Tick, length: Tick) -> Vec<Vec<TimeRange>> {
+    let rate = s.sequence_rate();
+    let time = TimeRange::new(at, rate.snap_nearest(length).max(rate.frame_duration()));
+    vec![vec![time]; if kind == TrackKind::Audio { sound_lanes(s, item) } else { 1 }]
+}
+
+/// The [`free_track`] lanes of `range` of the sequence `q` placed at `at` as its clips
+/// ([`crate::sequence_tools::place_sequence_clips`]): each of its tracks of `kind` with a clip in the
+/// range, and the times these clips keep, which need not be whole frames of the sequence they go in.
+fn sequence_lanes(q: &Sequence, kind: TrackKind, range: TimeRange, at: Tick) -> Vec<Vec<TimeRange>> {
+    let times = |t: &Track| -> Vec<TimeRange> {
+        let parts = t.items.iter().filter_map(|i| i.range().intersect(&range));
+        parts.map(|part| TimeRange::new(at + (part.start - range.start), part.duration)).collect()
+    };
+    q.tracks(kind).iter().map(times).filter(|lane| !lane.is_empty()).collect()
+}
+
+/// Where `range` of `item` goes at `at` when its picture, its sound or both (`video`, `audio`) look for
+/// tracks with room: the video and the audio track, and the tracks to add.
+///
+/// While sequences edit in as their clips, a sequence does so where its clips have room; a kind
+/// without a clip in the range takes no track. When a kind has no room for them the sequence goes as
+/// one clip, and every kind is looked up again for that clip: it takes other tracks and other times.
+fn free_tracks(s: &Session, item: ItemId, range: TimeRange, at: Tick, video: bool, audio: bool) -> (Option<TrackId>, Option<TrackId>, NewTracks) {
+    let kinds = [(TrackKind::Video, video), (TrackKind::Audio, audio)];
+    if let Some(q) = s.project.sequence(item).filter(|q| s.state.sequences_as_clips && q.multicam.is_none()) {
+        let found = kinds.map(|(kind, wanted)| match sequence_lanes(q, kind, range, at) {
+            lanes if !wanted || lanes.is_empty() => Some(None),
+            lanes => free_track(s, kind, &lanes).map(Some),
+        });
+        if let [Some(v), Some(a)] = found {
+            return (v, a, NewTracks::default());
+        }
+    }
+    let [v, a] = kinds.map(|(kind, wanted)| if wanted { free_track(s, kind, &clip_lanes(s, item, kind, at, range.duration)) } else { None });
+    (v, a, NewTracks { video: video && v.is_none(), audio: audio && a.is_none(), nest: true })
 }
 
 /// How many tracks the sound of `item` takes, from its destination down: one for each clip of it
@@ -870,17 +915,6 @@ pub(crate) fn sound_lanes(s: &Session, item: ItemId) -> usize {
     let Some((_, media, _)) = s.project.resolve_media(item) else { return 1 };
     let clips = media.interpret.audio_channels.as_ref().map_or(&[][..], |channels| &channels.clips);
     audio_placement_specs(clips, media.info.audio_streams.len()).len()
-}
-
-/// How many tracks of `kind` a placement of `range` of `item` takes: a sequence that edits in as its
-/// clips ([`crate::sequence_tools::place_sequence_clips`]) one for each of its tracks with a clip in
-/// the range, sound [`sound_lanes`], a picture one.
-fn lanes(s: &Session, item: ItemId, kind: TrackKind, range: TimeRange) -> usize {
-    match s.project.sequence(item).filter(|q| s.state.sequences_as_clips && q.multicam.is_none()) {
-        Some(q) => q.tracks(kind).iter().filter(|t| t.items.iter().any(|i| i.range().overlaps(&range))).count(),
-        None if kind == TrackKind::Audio => sound_lanes(s, item),
-        None => 1,
-    }
 }
 
 /// How long `item` plays when nothing says how long: a still, and a generator without a length of its
@@ -926,7 +960,7 @@ pub(crate) fn place_item_on(
 ) -> Result<Vec<ClipId>> {
     let pi = s.project.item(item).ok_or_else(|| bad(label, "no such item"))?.clone();
     // the nest toggle off: a sequence edits in as its clips (a multi-camera source stays one clip)
-    if s.state.sequences_as_clips && pi.as_sequence().is_some_and(|q| q.multicam.is_none()) && !new.video && !new.audio {
+    if s.state.sequences_as_clips && pi.as_sequence().is_some_and(|q| q.multicam.is_none()) && !new.nest {
         return crate::sequence_tools::place_sequence_clips(s, item, range, at, vdest, adest, insert, label, audio_split);
     }
     let (video, audio) = s.project.resolve_media(item).map_or((pi.has_video(), pi.has_audio()), |(_, m, _)| (m.info.has_video(), m.info.has_audio()));
@@ -2487,21 +2521,9 @@ fn build() -> Vec<CommandSpec> {
                 let sin = p.get("sourceIn").and_then(Value::as_i64).map(Tick).or(mi).unwrap_or_default();
                 let dur = p.get("duration").and_then(Value::as_i64).map(Tick).unwrap_or_else(|| mo.unwrap_or(full) - sin);
                 let source = TimeRange::new(sin, dur);
-                let mut new = NewTracks::default();
-                let v = if v_auto && video && has_video {
-                    let free = free_track(s, TrackKind::Video, at, dur, lanes(s, item, TrackKind::Video, source));
-                    new.video = free.is_none();
-                    free
-                } else {
-                    v
-                };
-                let a = if a_auto && audio && has_audio {
-                    let free = free_track(s, TrackKind::Audio, at, dur, lanes(s, item, TrackKind::Audio, source));
-                    new.audio = free.is_none();
-                    free
-                } else {
-                    a
-                };
+                let (find_v, find_a) = (v_auto && video && has_video, a_auto && audio && has_audio);
+                let (free_v, free_a, new) = free_tracks(s, item, source, at, find_v, find_a);
+                let (v, a) = (if find_v { free_v } else { v }, if find_a { free_a } else { a });
                 let ids = place_item_on(s, item, source, at, v, a, bool_p(p, "insert").unwrap_or(false), "Place Clip", None, new)?;
                 let mut out = json!({"clips": ids.iter().map(|c| c.0).collect::<Vec<_>>()});
                 if v_auto || a_auto {

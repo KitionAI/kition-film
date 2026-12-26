@@ -371,7 +371,7 @@ features:
     paths: [crates/engine/engine/src/keyboard.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/panels.rs, crates/engine/engine/src/trim.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-place-several-sounds]
+    cases: [regressions/issue-place-several-sounds, regressions/issue-auto-place-keeps-clips]
     since: "2026-11-17"
   - id: film.trim.mode
     title: "Trim mode and edit points"

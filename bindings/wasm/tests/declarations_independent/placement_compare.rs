@@ -394,3 +394,37 @@ fn automatic_placement_compares_room_for_several_sounds_and_the_track_new_ones_c
         assert!(seen.contains(&all), "{all:?} in {seen:?}");
     }
 }
+
+/// A sequence placed on the first tracks with room while sequences edit in as their clips (commands.rs,
+/// `free_tracks`): its clips go where there is room for all of them, and without such tracks it goes as
+/// one clip. That rests on every track, also when the one clip then finds room on the first.
+#[test]
+fn a_sequence_placed_as_one_clip_for_want_of_room_rests_on_every_track() {
+    const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+    let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
+    let matte = doc.execute("item.newColorMatte", json!({"color":{"rgb":"#0000FF"},"duration":SECOND})).unwrap()["item"].clone();
+    let mut sequence = |tracks: &[&str]| {
+        let made = doc.execute("sequence.new", json!({"width":64,"height":36,"fps":24,"video":2,"audio":1})).unwrap()["sequence"].clone();
+        for track in tracks {
+            doc.execute("timeline.place", json!({"item":matte,"track":track,"time":0})).unwrap();
+        }
+        made
+    };
+    // Pictures on two tracks, and a sequence where the upper one of its two tracks is taken.
+    let source = sequence(&["V1", "V2"]);
+    let seq = sequence(&["V2"]).as_u64().unwrap();
+    doc.execute("sequence.nestSequences", json!({"on":false})).unwrap();
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let q = project.sequence(ItemId(seq)).unwrap();
+    let p = json!({"item":source,"track":"auto","audio":false,"time":0});
+    let under = normalized(doc.under("timeline.place", &p).unwrap().unwrap());
+    for track in &q.video_tracks {
+        let looked_at = |need: &Premise| {
+            need.id == json!(track.id.0)
+                && need.fields.as_ref().is_some_and(|f| ["props.locked", "~editEdges"].iter().all(|name| f.iter().any(|f| f == name)))
+        };
+        assert!(under.premises.iter().any(looked_at), "{} is not held", track.name);
+    }
+    let placed = doc.execute("timeline.place", p).unwrap();
+    assert_eq!((&placed["track"], placed["clips"].as_array().unwrap().len()), (&json!("V1"), 1), "one clip, on the track with room for it");
+}
