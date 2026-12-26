@@ -904,6 +904,43 @@ fn replace_match_frame_on_a_reversed_clip() {
     }
 }
 
+#[test]
+fn match_frame_respects_a_restricted_subclip_in() {
+    for reverse in [true, false] {
+        let mut s = demo();
+        let rate = s.sequence_rate();
+        let id = v1(&s)[3].id.0;
+        let forest = item_named(&s, "Misty_Forest.mp4");
+        s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
+        select(&mut s, &[id]);
+        s.execute("clip.speedDuration", json!({"speed": 1, "reverse": reverse})).unwrap();
+        let before = clip(&s, id);
+        let ph = if reverse { before.end() - rate.tick_of(2) } else { before.start + rate.tick_of(1) };
+        s.execute("playhead.set", json!({"time": ph.0})).unwrap();
+
+        for restricted in [true, false] {
+            let params = json!({"id": forest.0, "start": rate.tick_of(10).0, "end": rate.tick_of(160).0, "restrictTrims": restricted});
+            let sub = s.execute("clip.makeSubclip", params).unwrap()["item"].clone();
+            s.execute("source.open", json!({"id": sub})).unwrap();
+            select(&mut s, &[id]);
+            s.execute("source.setPlayhead", json!({"frame": 10})).unwrap();
+            if restricted {
+                // Matching frame 10 would need frame 9, outside the permitted range.
+                let result = s.execute("clip.replaceFromSourceMatchFrame", json!({}));
+                assert!(result.is_err(), "Match Frame borrowed media before the subclip In");
+                assert_eq!(clip(&s, id), before);
+                s.execute("source.setPlayhead", json!({"frame": 11})).unwrap();
+            }
+            s.execute("clip.replaceFromSourceMatchFrame", json!({})).unwrap();
+            let got = clip(&s, id);
+            assert_eq!(got.source_in, rate.tick_of(if restricted { 10 } else { 9 }));
+            assert_eq!(rate.frame_at(got.source_time_at(ph)), if restricted { 11 } else { 10 });
+            s.execute("edit.undo", json!({})).unwrap();
+            assert_eq!(clip(&s, id), before);
+        }
+    }
+}
+
 /// Replace With Clip ▸ From Bin restarts the clip at the new item's In point;
 /// `keepSourceIn` keeps the clip's place in the media instead.
 #[test]
