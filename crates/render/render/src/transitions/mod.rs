@@ -57,8 +57,14 @@ pub fn apply_scaled(e: &EffectInstance, a: &Image, b: &Image, p: f32, scale: f32
     if p >= 1.0 {
         return b.clone();
     }
+    rendered(e, a, b, p, scale).unwrap_or_else(|| paint(a.w, a.h, |x, y| mix(a.sample_bilinear(x, y), b.sample_bilinear(x, y), p)))
+}
+
+/// The transition's own renderer at `0 < p < 1` on same-sized, non-empty layers; `None` when no
+/// module implements `e`'s id ([`apply_scaled`] then blends linearly).
+fn rendered(e: &EffectInstance, a: &Image, b: &Image, p: f32, scale: f32) -> Option<Image> {
     if let Some(img) = legacy::apply(e, a, b, p) {
-        return img;
+        return Some(img);
     }
     let t = Tx { e, a, b, p, w: a.w, h: a.h, wf: a.w as f32, hf: a.h as f32, scale: if scale.is_finite() && scale > 0.0 { scale } else { 1.0 } };
     let id = e.effect.as_str();
@@ -68,7 +74,6 @@ pub fn apply_scaled(e: &EffectInstance, a: &Image, b: &Image, p: f32, scale: f32
         .or_else(|| lights::apply(id, &t))
         .or_else(|| grunge::apply(id, &t))
         .or_else(|| special::apply(id, &t))
-        .unwrap_or_else(|| paint(t.w, t.h, |x, y| mix(t.sa(x, y), t.sb(x, y), p)))
 }
 
 /// Audio crossfade gains (out, in) for progress p.
@@ -162,14 +167,6 @@ impl Tx<'_> {
     /// Reference size for resolution-independent defaults (1 at 1080p height).
     pub fn unit(&self) -> f32 {
         self.hf / 1080.0
-    }
-    #[inline]
-    pub fn sa(&self, x: f32, y: f32) -> [f32; 4] {
-        self.a.sample_bilinear(x, y)
-    }
-    #[inline]
-    pub fn sb(&self, x: f32, y: f32) -> [f32; 4] {
-        self.b.sample_bilinear(x, y)
     }
     #[inline]
     pub fn sac(&self, x: f32, y: f32) -> [f32; 4] {

@@ -1,9 +1,9 @@
-//! The command bridge to the project's KDM replica: every mutating
+//! The command bridge to the project's KDM state: every mutating
 //! command replicates as one transaction, a second session that imports it reproduces the
 //! project, undo after a remote edit keeps the remote edit and reverts only the local one, a
 //! coalesced drag is one undo step, playhead and selection changes write nothing, two sessions
-//! that take turns editing one line of changes hold the same project, an undo the replica passes
-//! over keeps the history in step with it, and a replica the write depth limit refuses is left (a
+//! that take turns editing one line of changes hold the same project, an undo the KDM state passes
+//! over keeps the history in step with it, and a KDM state the write depth limit refuses is left (a
 //! visible reset) and rebuilt by the next edit that fits.
 
 use kition_film_engine::{Origin, Session, UndoScope};
@@ -16,7 +16,7 @@ fn new_session() -> Session {
     s
 }
 
-/// A second session holding a replica of `a`'s active project, open on the same sequence
+/// A second session holding a KDM state of `a`'s active project, open on the same sequence
 /// (`open_snapshot` resets per-person state, including which sequence is active, to its usual
 /// defaults: this picks one so the peer can run sequence-targeted commands too).
 fn peer(a: &mut Session) -> Session {
@@ -45,12 +45,12 @@ fn sync(a: &mut Session, b: &mut Session) {
             return;
         }
     }
-    panic!("the replicas did not converge");
+    panic!("the KDM states did not converge");
 }
 
 /// `a` and `b` hold the same replicated state and the same project content (ids aside).
 fn assert_same(a: &mut Session, b: &mut Session, what: &str) {
-    assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "{what}: replicas differ");
+    assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "{what}: KDM states differ");
     let left = serde_json::to_value(kdm_model::normalize(&a.project)).unwrap();
     let right = serde_json::to_value(kdm_model::normalize(&b.project)).unwrap();
     assert_eq!(left, right, "{what}: projects differ");
@@ -104,7 +104,7 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
         let version = a.version().unwrap();
         run(&mut a);
         assert_ne!(a.version().unwrap(), version, "{name}: wrote a change");
-        assert_eq!(a.history.undo.last().unwrap().2, 1, "{name}: exactly one replica undo step");
+        assert_eq!(a.history.undo.last().unwrap().2, 1, "{name}: exactly one KDM state undo step");
         send(&mut a, &mut b);
         assert_same(&mut a, &mut b, name);
     }
@@ -152,7 +152,7 @@ fn a_coalesced_drag_is_one_undo_step() {
         s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": v, "merge": true})).unwrap();
     }
     assert_eq!(s.history.undo.len(), past + 1, "one history step");
-    assert_eq!(s.history.undo.last().unwrap().2, 1, "one replica undo step for the whole drag");
+    assert_eq!(s.history.undo.last().unwrap().2, 1, "one KDM state undo step for the whole drag");
     assert!(s.undo().is_some());
     assert_eq!(scale_of(&s, c), before, "one undo takes the whole drag back");
     assert!(s.redo().is_some());
@@ -176,7 +176,7 @@ fn playhead_and_selection_changes_write_nothing() {
     assert_same(&mut a, &mut b, "after exporting (nothing to export)");
 }
 
-/// Kition platform KitModel 1.1 M12a: on one replica, the person's undo and an agent's undo each
+/// Kition platform KitModel 1.1 M12a: on one KDM state, the person's undo and an agent's undo each
 /// take back only their own steps and keep the other's.
 #[test]
 fn agent_edits_record_their_origin_and_undo_in_their_own_scope() {
@@ -191,7 +191,7 @@ fn agent_edits_record_their_origin_and_undo_in_their_own_scope() {
     assert_eq!(scale_of(&s, c), 0.55, "and the person's undo keeps the agent's edit");
     s.execute_as("edit.undo", json!({}), &agent).unwrap();
     assert_eq!(scale_of(&s, c), before, "the agent's undo takes it back");
-    assert_same_as_replica(&mut s);
+    assert_same_as_kdm_state(&mut s);
 }
 
 /// M12a: an agent's undo of a step under the person's later edit (of another clip: a later write
@@ -213,7 +213,7 @@ fn an_agent_undo_under_the_persons_later_step_keeps_the_persons_edit() {
     assert_eq!(scale_of(&s, c), 0.55, "the agent's redo brings its step back");
     assert_eq!(rotation_of(&s, d), 30.0);
     assert!(s.execute("edit.undo", json!({"scope": "other"})).is_err(), "an unknown scope is refused");
-    assert_same_as_replica(&mut s);
+    assert_same_as_kdm_state(&mut s);
 }
 
 /// The Motion parameters of `clip`, as JSON (an automatic point is `null`).
@@ -223,7 +223,7 @@ fn motion_params(s: &Session, clip: u64) -> Value {
 
 /// A drag that changes two Motion parameters (the anchor point, automatic until then, and the
 /// position, merged by the drag's key as the Program monitor sends them) is one undo step: one
-/// undo puts both back, on the project and on its replica, and one redo brings the drag's end back.
+/// undo puts both back, on the project and on its KDM state, and one redo brings the drag's end back.
 #[test]
 fn a_merged_drag_of_two_parameters_undoes_as_one_step() {
     let mut s = new_session();
@@ -244,14 +244,14 @@ fn a_merged_drag_of_two_parameters_undoes_as_one_step() {
     let after = motion_params(&s, c);
     assert_ne!(after, before);
     assert_eq!(s.history.undo.len(), past + 1, "one history step");
-    assert_eq!(s.history.undo.last().unwrap().2, 1, "one replica undo step");
-    assert_same_as_replica(&mut s);
+    assert_eq!(s.history.undo.last().unwrap().2, 1, "one KDM state undo step");
+    assert_same_as_kdm_state(&mut s);
     assert!(s.undo().is_some());
     assert_eq!(motion_params(&s, c), before, "one undo puts both parameters back");
-    assert_same_as_replica(&mut s);
+    assert_same_as_kdm_state(&mut s);
     assert!(s.redo().is_some());
     assert_eq!(motion_params(&s, c), after, "one redo brings the drag's end back");
-    assert_same_as_replica(&mut s);
+    assert_same_as_kdm_state(&mut s);
     assert_eq!(s.kdm_resets(), 0);
 }
 
@@ -261,7 +261,7 @@ fn effect_order(s: &Session, clip: u64) -> Vec<String> {
 }
 
 /// A standard effect moved before another (Effect Controls' drag) undoes to its place among the
-/// fixed effects, on the project and on its replica.
+/// fixed effects, on the project and on its KDM state.
 #[test]
 fn an_effect_moved_among_the_standard_ones_undoes_to_its_place() {
     let mut s = new_session();
@@ -276,13 +276,13 @@ fn an_effect_moved_among_the_standard_ones_undoes_to_its_place() {
     s.execute("effect.move", json!({"clip": c, "index": invert, "to": blur})).unwrap();
     let moved = effect_order(&s, c);
     assert_eq!(moved.iter().position(|effect| effect == "invert"), Some(blur), "{moved:?}");
-    assert_same_as_replica(&mut s);
+    assert_same_as_kdm_state(&mut s);
     assert!(s.undo().is_some());
     assert_eq!(effect_order(&s, c), before, "one undo puts the effect back where it was");
-    assert_same_as_replica(&mut s);
+    assert_same_as_kdm_state(&mut s);
     assert!(s.redo().is_some());
     assert_eq!(effect_order(&s, c), moved);
-    assert_same_as_replica(&mut s);
+    assert_same_as_kdm_state(&mut s);
     assert_eq!(s.kdm_resets(), 0);
 }
 
@@ -291,13 +291,13 @@ fn first_track_name(s: &Session) -> String {
     s.active_sequence().unwrap().video_tracks[0].name.clone()
 }
 
-/// The person renames V1, adds a track and renames it; an agent deletes that track. The replica
+/// The person renames V1, adds a track and renames it; an agent deletes that track. The KDM state
 /// has nothing left of the person's last two steps (their track is gone) and passes over them,
-/// taking back the step below: the engine's history takes the entries the replica took with it,
-/// so undoing to the end and redoing to the end never asks the replica for a step it no longer
-/// holds (which left the replica, a reset) and the project is what the replica holds throughout.
+/// taking back the step below: the engine's history takes the entries the KDM state took with it,
+/// so undoing to the end and redoing to the end never asks the KDM state for a step it no longer
+/// holds (which left the KDM state, a reset) and the project is what the KDM state holds throughout.
 #[test]
-fn undos_the_replica_passes_over_keep_the_history_in_step_with_it() {
+fn undos_the_kdm_state_passes_over_keep_the_history_in_step_with_it() {
     let mut s = new_session();
     let original = first_track_name(&s);
     let tracks = s.active_sequence().unwrap().video_tracks.len();
@@ -305,43 +305,43 @@ fn undos_the_replica_passes_over_keep_the_history_in_step_with_it() {
     s.execute("sequence.addTracks", json!({"video": 1, "audio": 0})).unwrap();
     let added = format!("V{}", tracks + 1);
     s.execute("timeline.setTrack", json!({"track": added, "name": "Mine"})).unwrap();
-    let doc = s.kdm().unwrap().replica().doc_id();
+    let doc = s.kdm().unwrap().kdm_state().doc_id();
     s.execute_as("sequence.deleteTrack", json!({"track": added}), &Origin::agent("test")).unwrap();
     assert_eq!(s.active_sequence().unwrap().video_tracks.len(), tracks, "the agent deleted the added track");
     let mut undos = 0;
     while s.undo().is_some() {
         undos += 1;
-        assert_eq!(s.kdm_resets(), 0, "undo {undos}: the replica stays");
-        assert_same_as_replica(&mut s);
+        assert_eq!(s.kdm_resets(), 0, "undo {undos}: the KDM state stays");
+        assert_same_as_kdm_state(&mut s);
         assert!(undos <= 3, "at most the person's three steps undo");
     }
-    assert!(undos < 3, "the replica took the passed-over steps with another: {undos} undos");
+    assert!(undos < 3, "the KDM state took the passed-over steps with another: {undos} undos");
     assert_eq!(first_track_name(&s), original, "every step of the person's is taken back");
-    assert!(!s.kdm().unwrap().can_undo_in(UndoScope::Person), "as in the replica's own history");
-    assert_eq!(s.kdm().unwrap().replica().doc_id(), doc, "the same document");
+    assert!(!s.kdm().unwrap().can_undo_in(UndoScope::Person), "as in the KDM state's own history");
+    assert_eq!(s.kdm().unwrap().kdm_state().doc_id(), doc, "the same document");
     assert_eq!(s.active_sequence().unwrap().video_tracks.len(), tracks, "the deleted track stays deleted");
     let mut redos = 0;
     while s.redo().is_some() {
         redos += 1;
-        assert_eq!(s.kdm_resets(), 0, "redo {redos}: the replica stays");
-        assert_same_as_replica(&mut s);
+        assert_eq!(s.kdm_resets(), 0, "redo {redos}: the KDM state stays");
+        assert_same_as_kdm_state(&mut s);
         assert!(redos <= undos, "no more redos than undos");
     }
     assert_eq!(first_track_name(&s), "Base", "the person's rename is back");
     s.execute("timeline.setTrack", json!({"track": "V2", "name": "After"})).unwrap();
     assert_eq!(s.kdm_resets(), 0);
-    assert_same_as_replica(&mut s);
+    assert_same_as_kdm_state(&mut s);
 }
 
 fn rotation_of(s: &Session, clip: u64) -> f64 {
     s.active_sequence().unwrap().find_item(ClipId(clip)).unwrap().1.effect("motion").unwrap().param("rotation").unwrap().value.as_f64().unwrap()
 }
 
-/// The session's project is the replica's: no undo detached it (a refused replica step resets it
+/// The session's project is the KDM state's: no undo detached it (a refused KDM state step resets it
 /// and leaves the engine's snapshot instead).
-fn assert_same_as_replica(s: &mut Session) {
-    let replica = replica_project(s);
-    assert!(same_content(&s.project, &replica), "the project is the replica's");
+fn assert_same_as_kdm_state(s: &mut Session) {
+    let kdm_state = kdm_state_project(s);
+    assert!(same_content(&s.project, &kdm_state), "the project is the KDM state's");
 }
 
 /// A tiny deterministic generator (no extra dependency).
@@ -360,41 +360,41 @@ impl Rng {
 }
 
 #[test]
-fn a_write_the_replica_refuses_resets_it_and_the_next_edit_rebuilds_it() {
+fn a_write_the_kdm_state_refuses_resets_it_and_the_next_edit_rebuilds_it() {
     let mut s = new_session();
     s.execute("sequence.addTracks", json!({})).unwrap();
     assert!(s.kdm().is_some());
     assert_eq!(s.kdm_resets(), 0);
 
-    // Bins nested past the replica's depth limit: the write is refused and the project leaves
-    // its replica (a reset hosts see), keeping the edits and their undo.
+    // Bins nested past the KDM state's depth limit: the write is refused and the project leaves
+    // its KDM state (a reset hosts see), keeping the edits and their undo.
     let mut parent: Option<u64> = None;
     for i in 0..70 {
         let r = s.execute("bin.add", json!({"name": format!("G{i}"), "parent": parent})).unwrap();
         parent = r["bin"].as_u64();
     }
-    assert!(s.kdm().is_none(), "the project left its replica");
+    assert!(s.kdm().is_none(), "the project left its KDM state");
     assert_eq!(s.kdm_resets(), 1);
 
     // Undo still works, from the engine's own history snapshots.
     for _ in 0..70 {
-        assert!(s.undo().is_some(), "undo works without a replica");
+        assert!(s.undo().is_some(), "undo works without a KDM state");
     }
-    assert!(s.kdm().is_none(), "still no replica: nothing has written to one since the reset");
+    assert!(s.kdm().is_none(), "still no KDM state: nothing has written to one since the reset");
 
-    // An edit that fits again makes a fresh replica (a new KDM document).
+    // An edit that fits again makes a fresh KDM state (a new KDM document).
     s.execute("sequence.addTracks", json!({})).unwrap();
-    assert!(s.kdm().is_some(), "a fresh replica");
+    assert!(s.kdm().is_some(), "a fresh KDM state");
     assert_eq!(s.kdm_resets(), 1, "exactly one reset, not one per refused write");
     let mut peer_of_fresh = peer(&mut s);
-    assert_same(&mut s, &mut peer_of_fresh, "a peer joins the fresh replica");
+    assert_same(&mut s, &mut peer_of_fresh, "a peer joins the fresh KDM state");
 }
 
-/// The project as read back fresh from the session's replica (not the session's own view of it),
+/// The project as read back fresh from the session's KDM state (not the session's own view of it),
 /// as it is: without flushing anything the session has not written yet (`ensure_kdm` would).
-fn replica_project(s: &mut Session) -> kition_film_project::Project {
-    let kdm = s.kdm().expect("an edit made the replica");
-    kdm_model::read_document(kdm.replica(), &kdm.blobs()).unwrap().0
+fn kdm_state_project(s: &mut Session) -> kition_film_project::Project {
+    let kdm = s.kdm().expect("an edit made the KDM state");
+    kdm_model::read_document(kdm.kdm_state(), &kdm.blobs()).unwrap().0
 }
 
 fn same_content(a: &kition_film_project::Project, b: &kition_film_project::Project) -> bool {
@@ -408,11 +408,11 @@ fn clip_count(p: &kition_film_project::Project) -> usize {
         .sum()
 }
 
-/// A clip moved to another track and back is still in the replica (it used to be deleted from
+/// A clip moved to another track and back is still in the KDM state (it used to be deleted from
 /// it by the move back), so it survives an unrelated edit's undo (which reloads the project from
-/// the replica) and reaches a peer.
+/// the KDM state) and reaches a peer.
 #[test]
-fn a_clip_moved_across_tracks_and_back_stays_in_the_replica() {
+fn a_clip_moved_across_tracks_and_back_stays_in_the_kdm_state() {
     let mut s = new_session();
     let q = s.active_sequence().unwrap().clone();
     let c = q.video_tracks[0].items[0].id.0;
@@ -420,9 +420,9 @@ fn a_clip_moved_across_tracks_and_back_stays_in_the_replica() {
     let clips = clip_count(&s.project);
     for track in ["V2", "V1", "V2", "V1"] {
         s.execute("timeline.move", json!({"moves": [{"clip": c, "track": track, "time": end.0}], "linked": false})).unwrap();
-        let r = replica_project(&mut s);
-        assert_eq!(clip_count(&r), clips, "moved to {track}: the replica keeps every clip");
-        assert!(same_content(&s.project, &r), "moved to {track}: the replica holds the project");
+        let r = kdm_state_project(&mut s);
+        assert_eq!(clip_count(&r), clips, "moved to {track}: the KDM state keeps every clip");
+        assert!(same_content(&s.project, &r), "moved to {track}: the KDM state holds the project");
     }
     s.execute("timeline.setTrack", json!({"track": "V3", "name": "Zed"})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
@@ -448,16 +448,16 @@ fn items_in_tree(p: &kition_film_project::Project) -> usize {
 }
 
 /// New Bin From Selection writes the moved items into the new bin, so they are still filed in
-/// the replica, after a reload (an unrelated edit's undo) and in a peer.
+/// the KDM state, after a reload (an unrelated edit's undo) and in a peer.
 #[test]
-fn new_bin_from_selection_files_its_items_in_the_replica() {
+fn new_bin_from_selection_files_its_items_in_the_kdm_state() {
     let mut s = new_session();
     let items: Vec<u64> = s.project.items.values().filter(|i| i.as_media().is_some()).take(2).map(|i| i.id.0).collect();
     s.execute("project.select", json!({"items": items})).unwrap();
     s.execute("bin.addFromSelection", json!({})).unwrap();
     let filed = items_in_tree(&s.project);
     assert_eq!(filed, s.project.items.len(), "every item is filed in the project");
-    assert_eq!(items_in_tree(&replica_project(&mut s)), filed, "and in the replica");
+    assert_eq!(items_in_tree(&kdm_state_project(&mut s)), filed, "and in the KDM state");
     s.execute("timeline.setTrack", json!({"track": "V3", "name": "Zed"})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(items_in_tree(&s.project), filed, "a reload keeps them filed");
@@ -479,8 +479,8 @@ fn every_command_replicates_at_the_history_limit() {
     s.history.limit = 3;
     for i in 0..6 {
         s.execute("timeline.setTrack", json!({"track": "V3", "name": format!("N{i}")})).unwrap();
-        assert_eq!(track_name(&replica_project(&mut s), 2).as_deref(), Some(format!("N{i}").as_str()), "edit {i} replicated");
-        assert_eq!(s.history.undo.last().unwrap().2, 1, "edit {i}: one replica undo step");
+        assert_eq!(track_name(&kdm_state_project(&mut s), 2).as_deref(), Some(format!("N{i}").as_str()), "edit {i} replicated");
+        assert_eq!(s.history.undo.last().unwrap().2, 1, "edit {i}: one KDM state undo step");
     }
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(track_name(&s.project, 2).as_deref(), Some("N4"), "undo reverts the last edit only");
@@ -489,11 +489,11 @@ fn every_command_replicates_at_the_history_limit() {
     let q = s.active_sequence().unwrap();
     assert_eq!(q.video_tracks[2].name, "N4", "undo/edit/undo keeps the earlier undo's result");
     assert_ne!(q.video_tracks[1].name, "X", "and reverts the new edit");
-    let r = replica_project(&mut s);
-    assert!(same_content(&s.project, &r), "the replica holds the project");
+    let r = kdm_state_project(&mut s);
+    assert!(same_content(&s.project, &r), "the KDM state holds the project");
 }
 
-/// An edit and its undo: the undo reloads the project from the replica.
+/// An edit and its undo: the undo reloads the project from the KDM state.
 fn reload(s: &mut Session, tag: &str) {
     s.execute("timeline.setTrack", json!({"track": "V3", "name": tag})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
@@ -512,8 +512,8 @@ fn link(s: &mut Session, clips: [u64; 2]) -> u64 {
     ids[0].unwrap()
 }
 
-/// Ids kept only as data inside the replica (a marker's, a link's) are never handed out again
-/// after a reload: the replica's own `next_id` hint did not count them, and a reload lowered the
+/// Ids kept only as data inside the KDM state (a marker's, a link's) are never handed out again
+/// after a reload: the KDM state's own `next_id` hint did not count them, and a reload lowered the
 /// counter to it, so two markers shared one id and a new link joined an unrelated linked pair.
 #[test]
 fn ids_kept_as_data_are_not_reused_after_a_reload() {
@@ -535,26 +535,26 @@ fn ids_kept_as_data_are_not_reused_after_a_reload() {
     assert_eq!(q.find_item(ClipId(v[0])).unwrap().1.link, Some(first), "the first pair keeps its own link");
 }
 
-/// A stored replica that does not hold what its `.kfilm` holds (the file was saved past it):
-/// the file wins. Its content is recorded onto the replica (one `import` transaction, the
-/// replica's own document identity kept), so the project, its replica and a peer that still holds
-/// the older replica all agree with the file.
+/// A stored KDM state that does not hold what its `.kfilm` holds (the file was saved past it):
+/// the file wins. Its content is recorded onto the KDM state (one `import` transaction, the
+/// KDM state's own document identity kept), so the project, its KDM state and a peer that still holds
+/// the older KDM state all agree with the file.
 #[test]
-fn a_file_newer_than_its_stored_replica_wins_on_open() {
+fn a_file_newer_than_its_stored_kdm_state_wins_on_open() {
     let mut a = new_session();
     a.execute("sequence.addTracks", json!({})).unwrap();
     let snapshot = a.snapshot().unwrap();
-    let doc = a.kdm().unwrap().replica().doc_id();
+    let doc = a.kdm().unwrap().kdm_state().doc_id();
     a.execute("timeline.setTrack", json!({"track": "V3", "name": "Newer"})).unwrap();
-    // The file `a` saves: the same document, past the stored replica.
+    // The file `a` saves: the same document, past the stored KDM state.
     let file = a.file_bytes().unwrap();
 
     let mut b = Session::default();
-    b.open_with_replica(&file, &snapshot).unwrap();
+    b.open_with_kdm_state(&file, &snapshot).unwrap();
     assert_eq!(track_name(&b.project, 2).as_deref(), Some("Newer"), "the file's content");
     assert!(same_content(&b.project, &a.project), "the whole file");
-    assert!(same_content(&replica_project(&mut b), &a.project), "recorded onto the replica");
-    assert_eq!(b.kdm().unwrap().replica().doc_id(), doc, "the replica's own identity");
+    assert!(same_content(&kdm_state_project(&mut b), &a.project), "recorded onto the KDM state");
+    assert_eq!(b.kdm().unwrap().kdm_state().doc_id(), doc, "the KDM state's own identity");
     assert!(!b.is_dirty(), "the project is the file's");
     let kdm = b.kdm().unwrap();
     assert!(!kdm.can_undo_in(UndoScope::Person) && !kdm.can_undo_in(UndoScope::Agent) && !b.history.can_undo(), "opening is not an undo step");
@@ -563,33 +563,33 @@ fn a_file_newer_than_its_stored_replica_wins_on_open() {
     let mut c = Session::default();
     c.open_snapshot(&snapshot).unwrap();
     send(&mut b, &mut c);
-    assert!(same_content(&c.project, &a.project), "a peer of the older replica gets the file's content");
+    assert!(same_content(&c.project, &a.project), "a peer of the older KDM state gets the file's content");
     assert_eq!(c.state_hash().unwrap(), b.state_hash().unwrap());
 
-    // A file its replica does hold opens as the replica, writing nothing.
+    // A file its KDM state does hold opens as the KDM state, writing nothing.
     let current = b.snapshot().unwrap();
     let version = b.version().unwrap();
     let mut d = Session::default();
-    d.open_with_replica(&file, &current).unwrap();
+    d.open_with_kdm_state(&file, &current).unwrap();
     assert_eq!(d.version().unwrap(), version, "nothing written");
 
-    // A stored replica of another document than the file names is refused (the host opens the
+    // A stored KDM state of another document than the file names is refused (the host opens the
     // file plainly).
     let other = kdm_model::file::encode(&a.project);
-    assert!(Session::default().open_with_replica(&other, &current).is_err(), "another document's replica");
+    assert!(Session::default().open_with_kdm_state(&other, &current).is_err(), "another document's KDM state");
 }
 
 /// A collaborator's changes that the repair after the import refuses (made here by hand, raw on
-/// a replica of `a`'s: a clip to the last tick with another starting inside it, which the repair
+/// a KDM state of `a`'s: a clip to the last tick with another starting inside it, which the repair
 /// cannot move apart, the first with `props` that are not a clip's props, a `json` field the
-/// replica takes as it is and the reader parses): a collaborator's rename of the
+/// KDM state takes as it is and the reader parses): a collaborator's rename of the
 /// project rides along. `listed` puts the bad clip on one of the sequence's own tracks (so the
 /// project cannot be read back either), otherwise on a track no sequence lists (the repair still
 /// visits it, the reader never does).
 fn changes_the_repair_refuses(a: &mut Session, listed: bool) -> Vec<u8> {
-    use kdm_model::kition_kit::kdm::{ActorId, ObjectId, Origin as KdmOrigin, Replica};
+    use kdm_model::kition_kit::kdm::{ActorId, KdmState, ObjectId, Origin as KdmOrigin};
     use kdm_model::kition_kit::session::KitModel;
-    let mut raw = Replica::load(kdm_model::FilmModel::schema(), &a.snapshot().unwrap(), ActorId::from_u64(77).unwrap()).unwrap();
+    let mut raw = KdmState::load(kdm_model::FilmModel::schema(), &a.snapshot().unwrap(), ActorId::from_u64(77).unwrap()).unwrap();
     let since = raw.version();
     raw.transact(&KdmOrigin::person("user:collaborator"), |tx| {
         tx.set(&ObjectId::from_string("project"), "name", json!("Collab"))?;
@@ -616,38 +616,38 @@ fn changes_the_repair_refuses(a: &mut Session, listed: bool) -> Vec<u8> {
 }
 
 /// An import whose repair step fails has still imported the changes, and the project's view
-/// was loaded from them: the project follows the replica anyway, so the next local edit does not
+/// was loaded from them: the project follows the KDM state anyway, so the next local edit does not
 /// write the collaborator's changes back out of it.
 #[test]
-fn a_failed_repair_after_an_import_still_follows_the_replica() {
+fn a_failed_repair_after_an_import_still_follows_the_kdm_state() {
     let mut a = new_session();
     a.execute("sequence.addTracks", json!({})).unwrap();
     let bytes = changes_the_repair_refuses(&mut a, false);
     assert!(a.import_changes(&bytes).is_err(), "the repair fails");
     assert_eq!(a.project.name, "Collab", "the project follows the imported changes");
     a.execute("timeline.setTrack", json!({"track": "V1", "name": "Local"})).unwrap();
-    assert_eq!(replica_project(&mut a).name, "Collab", "the next local edit keeps the collaborator's rename");
+    assert_eq!(kdm_state_project(&mut a).name, "Collab", "the next local edit keeps the collaborator's rename");
     assert_eq!(a.kdm_resets(), 0);
 }
 
-/// An import the project cannot even be read back from leaves the replica (a visible reset)
-/// rather than let the next local edit diff against a view the replica no longer matches.
+/// An import the project cannot even be read back from leaves the KDM state (a visible reset)
+/// rather than let the next local edit diff against a view the KDM state no longer matches.
 #[test]
-fn an_import_the_view_cannot_load_leaves_the_replica() {
+fn an_import_the_view_cannot_load_leaves_the_kdm_state() {
     let mut a = new_session();
     a.execute("sequence.addTracks", json!({})).unwrap();
     let name = a.project.name.clone();
     let bytes = changes_the_repair_refuses(&mut a, true);
     assert!(a.import_changes(&bytes).is_err());
-    assert!(a.kdm().is_none(), "the project left its replica");
+    assert!(a.kdm().is_none(), "the project left its KDM state");
     assert_eq!(a.kdm_resets(), 1);
     assert_eq!(a.project.name, name, "the project is as it was");
     a.execute("timeline.setTrack", json!({"track": "V1", "name": "Local"})).unwrap();
-    assert!(a.kdm().is_some(), "the next edit makes a fresh replica");
+    assert!(a.kdm().is_some(), "the next edit makes a fresh KDM state");
 }
 
-/// `p`'s content, id-blind, in the replica reader's own shape: each bin's sub-bins first, then
-/// its items (the replica does not keep how a person interleaved the two, by design).
+/// `p`'s content, id-blind, in the KDM state reader's own shape: each bin's sub-bins first, then
+/// its items (the KDM state does not keep how a person interleaved the two, by design).
 fn canonical(p: &kition_film_project::Project) -> Value {
     fn reorder(bin: &mut kition_film_project::Bin) {
         let (mut bins, items): (Vec<_>, Vec<_>) =
@@ -752,10 +752,10 @@ fn random_wide_command(s: &mut Session, rng: &mut Rng) -> String {
 /// Two sessions run 250 random commands between them (moves across tracks, new bins from the
 /// selection, undo and redo with a history limit small enough to wrap), taking turns on one line
 /// of changes: five commands of one, then the exchange, then five of the other. After every
-/// command the project is exactly what its own replica holds; after every exchange both sessions
+/// command the project is exactly what its own KDM state holds; after every exchange both sessions
 /// hold the same replicated state and the same project.
 #[test]
-fn random_wide_commands_keep_project_and_replica_equal_on_one_line() {
+fn random_wide_commands_keep_project_and_kdm_state_equal_on_one_line() {
     for seed in [3u64, 11, 2026] {
         let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
         let mut a = new_session();
@@ -779,33 +779,33 @@ fn random_wide_commands_keep_project_and_replica_equal_on_one_line() {
                 log.push(format!("{name}: {what}"));
                 let context = || format!("seed {seed}, step {step}, {name}; last commands:\n{}", log[log.len().saturating_sub(6)..].join("\n"));
                 assert_eq!(s.kdm_resets(), 0, "{}", context());
-                let Some(kdm) = s.kdm() else { panic!("no replica: {}", context()) };
-                let replica = kdm_model::read_document(kdm.replica(), &kdm.blobs()).unwrap_or_else(|e| panic!("read: {e}: {}", context())).0;
-                let (mine, held) = (canonical(&s.project), canonical(&replica));
-                assert!(mine == held, "the project is not what its replica holds: {}\n{:#?}", context(), differences(&mine, &held));
+                let Some(kdm) = s.kdm() else { panic!("no KDM state: {}", context()) };
+                let kdm_state = kdm_model::read_document(kdm.kdm_state(), &kdm.blobs()).unwrap_or_else(|e| panic!("read: {e}: {}", context())).0;
+                let (mine, held) = (canonical(&s.project), canonical(&kdm_state));
+                assert!(mine == held, "the project is not what its KDM state holds: {}\n{:#?}", context(), differences(&mine, &held));
                 if let Some(q) = s.active_sequence() {
                     q.check().unwrap_or_else(|e| panic!("overlap {e}: {}", context()));
                 }
             }
             if step % 5 == 4 {
                 sync(&mut a, &mut b);
-                assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "seed {seed}, step {step}: replicas differ");
+                assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "seed {seed}, step {step}: KDM states differ");
                 let (left, right) = (canonical(&a.project), canonical(&b.project));
                 assert!(left == right, "seed {seed}, step {step}: projects differ: {:#?}", differences(&left, &right));
             }
         }
         sync(&mut a, &mut b);
-        assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "seed {seed}: final replicas differ");
+        assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "seed {seed}: final KDM states differ");
         assert!(canonical(&a.project) == canonical(&b.project), "seed {seed}: final projects differ");
     }
 }
 
-/// A step that changed nothing the replica keeps (a rename to the same name) is worth no replica
+/// A step that changed nothing the KDM state keeps (a rename to the same name) is worth no KDM state
 /// undo step. Undoing it after a collaborator's edit arrived keeps that edit: the project is the
-/// replica's view, not the step's own snapshot (which predates the import, and silently dropped
-/// the collaborator's edit from this project while the replica kept it).
+/// KDM state's view, not the step's own snapshot (which predates the import, and silently dropped
+/// the collaborator's edit from this project while the KDM state kept it).
 #[test]
-fn undoing_a_step_the_replica_holds_nothing_of_keeps_imported_edits() {
+fn undoing_a_step_the_kdm_state_holds_nothing_of_keeps_imported_edits() {
     let mut a = new_session();
     let mut b = peer(&mut a);
     let same = track_name(&b.project, 2).unwrap();
@@ -815,17 +815,17 @@ fn undoing_a_step_the_replica_holds_nothing_of_keeps_imported_edits() {
     send(&mut a, &mut b);
     assert!(b.undo().is_some());
     assert_eq!(track_name(&b.project, 0).as_deref(), Some("Remote"), "the collaborator's edit survives the undo");
-    let held = replica_project(&mut b);
-    assert!(same_content(&b.project, &held), "the project is what its replica holds");
+    let held = kdm_state_project(&mut b);
+    assert!(same_content(&b.project, &held), "the project is what its KDM state holds");
     assert!(b.redo().is_some());
     assert_eq!(track_name(&b.project, 0).as_deref(), Some("Remote"));
 }
 
-/// After a reset, the steps taken before it were the dropped replica's: undoing them never steps
-/// the fresh replica (whose undo steps are its own), so it is neither reset again nor left
+/// After a reset, the steps taken before it were the dropped KDM state's: undoing them never steps
+/// the fresh KDM state (whose undo steps are its own), so it is neither reset again nor left
 /// holding something the project does not.
 #[test]
-fn steps_from_before_a_reset_never_step_the_fresh_replica() {
+fn steps_from_before_a_reset_never_step_the_fresh_kdm_state() {
     let mut s = new_session();
     s.execute("timeline.setTrack", json!({"track": "V3", "name": "Before"})).unwrap();
     let mut parent: Option<u64> = None;
@@ -838,10 +838,63 @@ fn steps_from_before_a_reset_never_step_the_fresh_replica() {
         assert!(s.undo().is_some());
     }
     s.execute("timeline.setTrack", json!({"track": "V2", "name": "After"})).unwrap();
-    assert!(s.kdm().is_some(), "a fresh replica");
-    assert!(s.undo().is_some(), "the fresh replica's own step");
+    assert!(s.kdm().is_some(), "a fresh KDM state");
+    assert!(s.undo().is_some(), "the fresh KDM state's own step");
     assert!(s.undo().is_some(), "a step from before the reset");
-    assert_eq!(s.kdm_resets(), 1, "the fresh replica was not stepped for it");
-    let held = replica_project(&mut s);
-    assert!(same_content(&s.project, &held), "the project is what its replica holds");
+    assert_eq!(s.kdm_resets(), 1, "the fresh KDM state was not stepped for it");
+    let held = kdm_state_project(&mut s);
+    assert!(same_content(&s.project, &held), "the project is what its KDM state holds");
+}
+
+/// An agent's steps past the ones the KDM state keeps, under an edit the person made since: the
+/// step's own snapshot lacks the person's edit, so there is nothing more to undo, rather than their
+/// edit undone with it.
+#[test]
+fn an_agents_undo_past_the_kdm_states_steps_never_takes_the_persons_edit() {
+    let mut s = new_session();
+    let agent = Origin::agent("test");
+    for edit in 0..=100 {
+        s.execute_as("timeline.setTrack", json!({"track": "V1", "name": format!("Agent {edit}")}), &agent).unwrap();
+    }
+    s.execute("timeline.setTrack", json!({"track": "V2", "name": "Person"})).unwrap();
+    for _ in 0..100 {
+        assert!(s.undo_in(Some(UndoScope::Agent)).is_some());
+    }
+    assert_eq!(s.undo_in(Some(UndoScope::Agent)), None, "its last step is out of reach");
+    assert_eq!(track_name(&s.project, 0).as_deref(), Some("Agent 0"));
+    assert_eq!(track_name(&s.project, 1).as_deref(), Some("Person"));
+    assert_eq!(s.kdm_resets(), 0);
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some(), "the person's own step still undoes");
+    assert_ne!(track_name(&s.project, 1).as_deref(), Some("Person"));
+    for _ in 0..100 {
+        assert!(s.redo_in(Some(UndoScope::Agent)).is_some());
+    }
+    assert_eq!(track_name(&s.project, 0).as_deref(), Some("Agent 100"));
+    assert_same_as_kdm_state(&mut s);
+}
+
+/// Steps that were taken back before somebody else's change are counted, and that count goes with them
+/// when a new step ends what there is to redo. It stayed, and past the steps the KDM state keeps, the last
+/// of the new steps was taken for one of those before the change: it was dropped, not redone.
+#[test]
+fn every_new_step_is_redone_after_an_older_redo_was_given_up() {
+    let mut s = new_session();
+    s.execute("timeline.setTrack", json!({"track": "V1", "name": "Given up"})).unwrap();
+    assert!(s.undo().is_some());
+    s.execute_as("timeline.setTrack", json!({"track": "V2", "name": "Agent"}), &Origin::agent("test")).unwrap();
+    for edit in 0..=100 {
+        s.execute("timeline.setTrack", json!({"track": "V1", "name": format!("Person {edit}")})).unwrap();
+    }
+    for _ in 0..=100 {
+        assert!(s.undo().is_some());
+    }
+    assert_eq!(track_name(&s.project, 1).as_deref(), Some("Agent"));
+    for edit in 0..=100 {
+        assert!(s.redo().is_some(), "step {edit}");
+        assert_eq!(track_name(&s.project, 0), Some(format!("Person {edit}")));
+    }
+    assert_eq!(track_name(&s.project, 1).as_deref(), Some("Agent"), "the agent's edit stays");
+    assert!(s.redo().is_none());
+    assert_same_as_kdm_state(&mut s);
 }

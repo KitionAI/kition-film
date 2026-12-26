@@ -4,7 +4,7 @@
 //! (`agent.details`), each time member `"unit": "tick"`.
 
 use kition_film_engine::Session;
-use kition_film_engine::project::{ItemKind, ProjectItem, Sequence, Track, TrackItem, TrackKind, TransitionAlign, graphic};
+use kition_film_engine::project::{ItemId, ItemKind, Project, ProjectItem, Sequence, Track, TrackItem, TrackKind, TransitionAlign, graphic};
 use serde_json::{Map, Value, json};
 
 use super::keys::{effect_json, layer_word};
@@ -15,15 +15,30 @@ use super::typed;
 pub(crate) fn project(s: &Session) -> Value {
     let mut ids = Vec::new();
     s.project.root.all_items(&mut ids);
-    let items: Vec<Value> = ids.iter().filter_map(|id| s.project.item(*id)).filter_map(item_json).collect();
+    let items: Vec<Value> = ids.iter().filter_map(|id| s.project.item(*id)).filter_map(|item| item_json(&s.project, item)).collect();
     let sequences: Vec<Value> =
         ids.iter().filter_map(|id| s.project.item(*id)).filter_map(|item| Some(sequence_json(item, item.as_sequence()?))).collect();
     json!({ "items": items, "sequences": sequences })
 }
 
+/// Whether an item has a picture, and how many streams of sound: a subclip has its parent's. `None`
+/// when the parent cannot be found (it is missing, or its own subclip).
+pub(crate) fn plays(project: &Project, item: ItemId) -> Option<(bool, usize)> {
+    let mut id = item;
+    for _ in 0..16 {
+        let found = project.item(id)?;
+        match &found.kind {
+            ItemKind::Subclip { parent, .. } => id = *parent,
+            ItemKind::Media(media) => return Some((media.info.has_video(), media.info.audio_streams.len())),
+            _ => return Some((found.has_video(), usize::from(found.has_audio()))),
+        }
+    }
+    None
+}
+
 /// A project item an agent places: media, a generator, a subclip (not a sequence, not the canvas
 /// a title is drawn on).
-fn item_json(item: &ProjectItem) -> Option<Value> {
+fn item_json(project: &Project, item: &ProjectItem) -> Option<Value> {
     if matches!(item.kind, ItemKind::Sequence(_) | ItemKind::Graphic { .. }) {
         return None;
     }
@@ -32,10 +47,11 @@ fn item_json(item: &ProjectItem) -> Option<Value> {
     if duration.0 > 0 {
         out["duration"] = tick_json(duration);
     }
-    if item.has_video() {
+    let (picture, sounds) = plays(project, item.id).unwrap_or_default();
+    if picture {
         out["video"] = json!(true);
     }
-    if item.has_audio() {
+    if sounds > 0 {
         out["audio"] = json!(true);
     }
     Some(out)
@@ -62,6 +78,8 @@ fn sequence_json(item: &ProjectItem, q: &Sequence) -> Value {
                 "label": format!("C{}", i + 1),
                 "kind": "caption",
                 "name": t.name,
+                "locked": t.locked,
+                "enabled": t.enabled,
                 "captions": t.captions.iter().map(|c| {
                     let mut caption = json!({ "id": typed("caption", c.id.0), "start": tick_json(c.start), "duration": tick_json(c.duration), "text": c.text });
                     if let Some(speaker) = &c.speaker {

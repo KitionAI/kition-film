@@ -27,6 +27,8 @@ export type ScrubDeps = {
   show: (seconds: number | null) => void
   /** A drag began (true) or the scrub ended (false): pictures render at the playback resolution meanwhile. */
   dragging: (on: boolean) => void
+  /** The sound of the scrub (`createScrubSound`): it begins with the press, follows each move, and ends or is dropped with it. */
+  sound?: { begin: () => void; move: (seconds: number) => void; end: () => void; stop: () => void }
 }
 
 /** At most this many pictures of one position while it is approximate (each decodes a little further). */
@@ -54,6 +56,7 @@ export function createScrub(deps: ScrubDeps) {
   const begin = () => {
     if (scrubbing) return
     scrubbing = true
+    deps.sound?.begin()
     void deps.motion('scrub').catch(() => undefined)
   }
   const finish = () => {
@@ -116,16 +119,20 @@ export function createScrub(deps: ScrubDeps) {
         deps.dragging(true)
       }
       go(seconds)
+      // After the seek: the picture goes first on the engine's worker.
+      deps.sound?.move(Math.max(0, seconds))
     },
     /** The release (or a typed time committed): the last position, then the scrub ends once the engine has it. */
     end(seconds: number) {
       ending = true
       go(seconds)
+      deps.sound?.end()
     },
     /** An interrupted scrub ends where the engine has the playhead, with no further seek. */
     cancel() {
       wanted = null
       ending = true
+      deps.sound?.stop()
       if (!running) finish()
     },
     /** Whether a scrub is in progress (between `start` and the engine having its `end`). */

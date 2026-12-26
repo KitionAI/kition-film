@@ -1,6 +1,6 @@
 [package]
 name = "kition-film-interchange"
-description = "Kition Film interchange: CMX 3600 EDL, Final Cut Pro 7 XML (xmeml), FCPXML and OpenTimelineIO import/export"
+description = "Kition Film interchange: projects as the Kition SDK's timeline for its EDL, Final Cut Pro 7 XML, FCPXML, OpenTimelineIO, AAF and OMF readers and writers; ALE; merging imported fragments"
 version.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -12,15 +12,14 @@ workspace = true
 
 [dependencies]
 kition-media-time = { workspace = true }
+kition-media-interchange = { workspace = true }
+kition-media-timeline = { workspace = true }
 kition-film-geom = { workspace = true }
-kition-media-color = { workspace = true }
-kition-media-source = { workspace = true }
 kition-film-project = { workspace = true }
-kition-film-cfb = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
-roxmltree = { workspace = true }
 
 [dev-dependencies]
+kition-media-cfb = { workspace = true }
 proptest = { workspace = true }
+kition-media-source = { workspace = true }

@@ -27,7 +27,9 @@ async fn a_forced_close_is_refused_for_an_agent_and_never_saves_over_the_colleag
             let error = f.refused("run", input).await;
             assert_eq!(error["error"]["code"], "unknown-command", "{command}/{tail}: {error}");
             assert!(
-                error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing: the host opens, saves and closes projects")),
+                error["error"]["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("For an agent there is nothing: the host opens, saves and closes projects")),
                 "{error}"
             );
             assert_eq!(std::fs::read(f.file()).unwrap(), bytes);
@@ -53,7 +55,7 @@ async fn literal_metadata_writes_are_refused_for_an_agent() {
             assert!(
                 error["error"]["message"]
                     .as_str()
-                    .is_some_and(|message| message.contains("use nothing: media files, proxies and links are the person's")),
+                    .is_some_and(|message| message.contains("For an agent there is nothing: media files, proxies and links are the person's")),
                 "{error}"
             );
             assert_eq!(std::fs::read(f.file()).unwrap(), bytes);

@@ -373,7 +373,7 @@ type InspectedDocument = { project?: { epoch?: number } } | null | undefined
 /**
  * Whether `next` (an `inspect()`) holds another project than `previous`, not an edit of it: the
  * engine's project epoch moved (`file.newProject`, `file.open`, Revert, `file.openDemoProject`,
- * Close Project, a new project from a template). A collaborator's imported changes, an edit, and
+ * Close Project). A collaborator's imported changes, an edit, and
  * a save (Save As gives a path) keep it.
  */
 export function documentReplaced(previous: unknown, next: unknown): boolean {

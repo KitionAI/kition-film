@@ -73,7 +73,7 @@ pub enum CaptionAnchor {
     Bottom,
 }
 
-/// Track-level caption style (the caption track style / the Graphics Templates panel's text settings).
+/// Track-level caption style (the caption track style / the Graphics Presets panel's text settings).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CaptionStyle {
@@ -217,6 +217,12 @@ pub fn format_timestamp(t: Tick) -> String {
 
 /// Move every karaoke timestamp of caption text by `delta`.
 pub fn shift_timestamps(text: &str, delta: Tick) -> String {
+    map_timestamps(text, |t| Some(format_timestamp(t + delta)))
+}
+
+/// Caption text with every karaoke timestamp written as `write` answers for its time, or left out where
+/// it answers `None`.
+pub fn map_timestamps(text: &str, mut write: impl FnMut(Tick) -> Option<String>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(i) = rest.find('<') {
@@ -225,17 +231,14 @@ pub fn shift_timestamps(text: &str, delta: Tick) -> String {
         match after.find('>') {
             Some(j) => {
                 let tag = &after[..j];
-                match parse_timestamp(tag) {
-                    Some(t) => {
-                        out.push('<');
-                        out.push_str(&format_timestamp(t + delta));
-                        out.push('>');
-                    }
-                    None => {
-                        out.push('<');
-                        out.push_str(tag);
-                        out.push('>');
-                    }
+                let tag = match parse_timestamp(tag) {
+                    Some(t) => write(t),
+                    None => Some(tag.to_string()),
+                };
+                if let Some(tag) = tag {
+                    out.push('<');
+                    out.push_str(&tag);
+                    out.push('>');
                 }
                 rest = &after[j + 1..];
             }

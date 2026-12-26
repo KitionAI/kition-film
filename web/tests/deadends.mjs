@@ -43,7 +43,7 @@ try {
   const details = async () => (await page.evaluate(() => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })())).details
   const v1 = async () => {
     const q = (await details()).sequence
-    const frame = (254_016_000_000 * q.settings.frameRate.den) / q.settings.frameRate.num
+    const frame = (254_016_000_000 * q.settings.frameRate.denominator) / q.settings.frameRate.numerator
     return q.video[0].items.map((item) => [item.start / frame, item.duration / frame])
   }
   const message = async () => ((await kit.getByTestId('film-message').textContent({ timeout: 300 }).catch(() => '')) ?? '').trim()

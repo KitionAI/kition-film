@@ -232,6 +232,12 @@ impl Pipeline {
     }
 }
 
+/// Asks for the fonts of the package the name and timecode overlays are written in that are still to
+/// come ([`kition_film_text::fonts::package_wants`]); `words` are those they name themselves.
+pub fn want_overlay_fonts(words: &str) {
+    kition_film_render::graphics::want_burn_fonts(&format!("{words}0123456789:;"), kition_film_text::fonts::DEFAULT_FAMILY);
+}
+
 /// Top-left of a `bw`×`bh` box placed in a `w`×`h` frame (3 % margin) plus `offset`.
 fn anchor(p: Placement, offset: (f32, f32), w: f32, h: f32, bw: f32, bh: f32) -> (f32, f32) {
     let (ax, ay) = p.anchor();

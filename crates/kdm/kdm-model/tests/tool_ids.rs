@@ -1,7 +1,7 @@
 //! Tool ids (KitObjectModel OM9): every bin, item, track, clip and transition
-//! holds the id the engine gave it (the `.kfilm` file's id) in a read-only field, a replica reads
+//! holds the id the engine gave it (the `.kfilm` file's id) in a read-only field, a KDM state reads
 //! each object with that id, and the repair after an import numbers an object that has none (one
-//! a batch or a collaborator created) or shares one with another, the same on every replica.
+//! a batch or a collaborator created) or shares one with another, the same on every KDM state.
 
 mod common;
 
@@ -41,10 +41,10 @@ fn every_id(project: &Project) -> Vec<u64> {
     out
 }
 
-/// A replica made from a project stores each object's id, and reading it gives the project's own
+/// A KDM state made from a project stores each object's id, and reading it gives the project's own
 /// ids back: none is minted on a read.
 #[test]
-fn a_replica_reads_every_object_with_the_id_its_project_gave_it() {
+fn a_kdm_state_reads_every_object_with_the_id_its_project_gave_it() {
     let (mut project, media, sequence) = demo_project();
     let rate = project.sequence(sequence).unwrap_or_else(|| panic!("sequence")).settings.frame_rate;
     add_clip(&mut project, sequence, media, Tick::ZERO, rate.tick_of(10));
@@ -55,13 +55,13 @@ fn a_replica_reads_every_object_with_the_id_its_project_gave_it() {
     wanted.sort_unstable();
     read.sort_unstable();
     assert_eq!(read, wanted);
-    let (read_again, _, _) = kdm_model::read_document(session.replica(), session.blobs()).unwrap_or_else(|error| panic!("read: {error}"));
+    let (read_again, _, _) = kdm_model::read_document(session.kdm_state(), session.blobs()).unwrap_or_else(|error| panic!("read: {error}"));
     assert_eq!(clip_ids(&read_again), clip_ids(&project));
 }
 
-/// A clip a collaborator's replica created without an id (as a batch creates one: the field is
-/// read-only) is given one past every id the project holds, written in the replica, and read with
-/// it on both replicas.
+/// A clip a collaborator's KDM state created without an id (as a batch creates one: the field is
+/// read-only) is given one past every id the project holds, written in the KDM state, and read with
+/// it on both KDM states.
 #[test]
 fn a_clip_created_without_an_id_is_numbered_past_every_other() {
     let (mut project, media, sequence) = demo_project();
@@ -70,16 +70,16 @@ fn a_clip_created_without_an_id_is_numbered_past_every_other() {
     let mut a = first(&project);
     let mut b = peer(&a, 2);
     let highest = every_id(&a.model().project).into_iter().max().unwrap_or(0);
-    let clip = a.replica().objects_of_type("Clip").into_iter().next().unwrap_or_else(|| panic!("a clip"));
+    let clip = a.kdm_state().objects_of_type("Clip").into_iter().next().unwrap_or_else(|| panic!("a clip"));
     let track = a
-        .replica()
+        .kdm_state()
         .objects_of_type("Track")
         .into_iter()
-        .find(|track| a.replica().list(track, "clips").is_ok_and(|clips| !clips.is_empty()))
+        .find(|track| a.kdm_state().list(track, "clips").is_ok_and(|clips| !clips.is_empty()))
         .unwrap_or_else(|| panic!("V1"));
     let mut values = serde_json::Map::new();
     for field in ["item", "duration", "sourceIn", "speed", "reverse", "props"] {
-        values.insert(field.to_owned(), a.replica().get(&clip, field).unwrap_or(Value::Null));
+        values.insert(field.to_owned(), a.kdm_state().get(&clip, field).unwrap_or(Value::Null));
     }
     values.insert("start".to_owned(), json!(rate.tick_of(20).0));
     b.record(&person("b"), |tx| {
@@ -89,17 +89,17 @@ fn a_clip_created_without_an_id_is_numbered_past_every_other() {
     })
     .unwrap_or_else(|error| panic!("b's clip: {error}"));
     sync(&mut a, &mut b);
-    let made: Vec<ObjectId> = a.replica().objects_of_type("Clip").into_iter().filter(|object| object != &clip).collect();
+    let made: Vec<ObjectId> = a.kdm_state().objects_of_type("Clip").into_iter().filter(|object| object != &clip).collect();
     let [made] = made.as_slice() else { panic!("one new clip: {made:?}") };
-    let stored = a.replica().get(made, "clipId").unwrap_or(Value::Null).as_u64().unwrap_or_else(|| panic!("the new clip is numbered"));
+    let stored = a.kdm_state().get(made, "clipId").unwrap_or(Value::Null).as_u64().unwrap_or_else(|| panic!("the new clip is numbered"));
     assert!(stored > highest, "{stored} is past {highest}");
-    assert_eq!(b.replica().get(made, "clipId").unwrap_or(Value::Null), json!(stored), "both replicas write the same id");
+    assert_eq!(b.kdm_state().get(made, "clipId").unwrap_or(Value::Null), json!(stored), "both KDM states write the same id");
     assert!(clip_ids(&a.model().project).contains(&stored), "{:?}", clip_ids(&a.model().project));
     assert!(clip_ids(&b.model().project).contains(&stored), "{:?}", clip_ids(&b.model().project));
 }
 
 /// Two clips given one id on one line of changes: `a` gives a new clip the id 9000, and once it
-/// reaches `b`, `b`'s replica creates another clip holding that id (as a batch or a collaborator
+/// reaches `b`, `b`'s KDM state creates another clip holding that id (as a batch or a collaborator
 /// writes it, not through `b`'s own view, which would take it for the first). Once that reaches
 /// `a`, the first clip in object-id order keeps the id and the other gets a new one, the same on
 /// both, so every id names one object.
@@ -124,24 +124,24 @@ fn two_clips_given_one_id_are_told_apart_after_an_exchange() {
     record(&mut a, &person("a"), &after);
     sync(&mut a, &mut b);
     let first_9000 = b
-        .replica()
+        .kdm_state()
         .objects_of_type("Clip")
         .into_iter()
-        .find(|clip| b.replica().get(clip, "clipId").is_ok_and(|id| id == json!(9_000)))
+        .find(|clip| b.kdm_state().get(clip, "clipId").is_ok_and(|id| id == json!(9_000)))
         .unwrap_or_else(|| panic!("b holds a's clip 9000"));
     let track = b
-        .replica()
+        .kdm_state()
         .objects_of_type("Track")
         .into_iter()
-        .find(|track| b.replica().list(track, "clips").is_ok_and(|clips| clips.contains(&first_9000)))
+        .find(|track| b.kdm_state().list(track, "clips").is_ok_and(|clips| clips.contains(&first_9000)))
         .unwrap_or_else(|| panic!("the track of clip 9000"));
     let mut values = serde_json::Map::new();
     for field in ["item", "duration", "sourceIn", "speed", "reverse", "props"] {
-        values.insert(field.to_owned(), b.replica().get(&first_9000, field).unwrap_or(Value::Null));
+        values.insert(field.to_owned(), b.kdm_state().get(&first_9000, field).unwrap_or(Value::Null));
     }
     values.insert("start".to_owned(), json!(rate.tick_of(40).0));
     values.insert("clipId".to_owned(), json!(9_000));
-    let at = b.replica().list(&track, "clips").map(|clips| clips.len()).unwrap_or_else(|error| panic!("clips: {error}"));
+    let at = b.kdm_state().list(&track, "clips").map(|clips| clips.len()).unwrap_or_else(|error| panic!("clips: {error}"));
     b.record(&person("b"), |tx| {
         let made = tx.create("Clip", values.clone())?;
         tx.list_insert(&track, "clips", at, &made)?;
@@ -157,5 +157,5 @@ fn two_clips_given_one_id_are_told_apart_after_an_exchange() {
     assert!(ids.contains(&9_000), "{ids:?}");
     let mut b_ids = clip_ids(&b.model().project);
     b_ids.sort_unstable();
-    assert_eq!(ids, b_ids, "both replicas read the same ids");
+    assert_eq!(ids, b_ids, "both KDM states read the same ids");
 }

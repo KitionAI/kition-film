@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPrefsSync, leafPaths, mergePrefs, reconcile } from './prefsSync.ts'
 
-const DEFAULTS = { labels: { violet: 'Violet', iris: 'Iris' }, guides: { templates: [] }, projectPanel: { view: { mode: 'icon' }, presets: [] }, trim: { offset: 5 } }
+const DEFAULTS = { labels: { violet: 'Violet', iris: 'Iris' }, guides: { presets: [] }, projectPanel: { view: { mode: 'icon' }, presets: [] }, trim: { offset: 5 } }
 const clone = (value) => structuredClone(value)
 
 /** `defaults` with `value` over it: what a preferences file read fills in. */
@@ -152,17 +152,17 @@ test('two pages changing different preferences at once lose neither, whichever w
   // Both change before either hears of the other: B even reads the store as it was before A wrote.
   store.hold()
   a.engine.change((values) => (values.labels.violet = 'Purple'))
-  b.engine.change((values) => (values.guides.templates = [{ name: 'Thirds', guides: [] }]))
+  b.engine.change((values) => (values.guides.presets = [{ name: 'Thirds', guides: [] }]))
   await a.sync.check()
   await b.sync.check()
   store.release()
   await settle()
   for (const each of [a, b]) {
     assert.equal(each.engine.state.values.labels.violet, 'Purple')
-    assert.deepEqual(each.engine.state.values.guides.templates, [{ name: 'Thirds', guides: [] }])
+    assert.deepEqual(each.engine.state.values.guides.presets, [{ name: 'Thirds', guides: [] }])
   }
   assert.equal(store.value().prefs.labels.violet, 'Purple')
-  assert.deepEqual(store.value().prefs.guides.templates, [{ name: 'Thirds', guides: [] }])
+  assert.deepEqual(store.value().prefs.guides.presets, [{ name: 'Thirds', guides: [] }])
 })
 
 test('the same preference changed on two pages: the last writer wins on both', async () => {
@@ -180,7 +180,7 @@ test('the same preference changed on two pages: the last writer wins on both', a
   assert.deepEqual([a.engine.state.values.projectPanel.view.mode, b.engine.state.values.projectPanel.view.mode, store.value().prefs.projectPanel.view.mode], ['freeform', 'freeform', 'freeform'])
 })
 
-test("the reviewer's case: a page whose load fails while it previews never pushes its stale templates over another page's", async () => {
+test("the reviewer's case: a page whose load fails while it previews never pushes its stale presets over another page's", async () => {
   const store = sharedStore()
   const errors = []
   const a = page('A', store, engine(), errors)
@@ -189,20 +189,20 @@ test("the reviewer's case: a page whose load fails while it previews never pushe
   await b.sync.open()
   // A previews a dialog; its engine refuses loads for now (more times than the retries).
   a.engine.state.failLoads = 10
-  b.engine.change((values) => (values.guides.templates = [{ name: 'Thirds', guides: [{ vertical: true, position: 640 }] }]))
+  b.engine.change((values) => (values.guides.presets = [{ name: 'Thirds', guides: [{ vertical: true, position: 640 }] }]))
   await b.sync.check()
   await settle()
   assert.ok(errors.length > 0 && /busy/.test(errors[0]), 'the failed load is reported, not swallowed')
   assert.ok(a.engine.state.loads >= 2, 'and retried first')
-  // A refreshes (its own commands, an outside refresh) and changes something else: B's template survives.
+  // A refreshes (its own commands, an outside refresh) and changes something else: B's preset survives.
   await a.sync.check()
   a.engine.state.failLoads = 0
   a.engine.change((values) => (values.trim.offset = 7))
   await a.sync.check()
   await settle()
-  assert.deepEqual(store.value().prefs.guides.templates, [{ name: 'Thirds', guides: [{ vertical: true, position: 640 }] }])
-  assert.deepEqual(a.engine.state.values.guides.templates, store.value().prefs.guides.templates, 'and reaches A once its engine takes loads')
-  assert.deepEqual(b.engine.state.values.guides.templates, store.value().prefs.guides.templates)
+  assert.deepEqual(store.value().prefs.guides.presets, [{ name: 'Thirds', guides: [{ vertical: true, position: 640 }] }])
+  assert.deepEqual(a.engine.state.values.guides.presets, store.value().prefs.guides.presets, 'and reaches A once its engine takes loads')
+  assert.deepEqual(b.engine.state.values.guides.presets, store.value().prefs.guides.presets)
   assert.equal(b.engine.state.values.trim.offset, 7)
 })
 
@@ -282,11 +282,11 @@ test("a command landing while another page's preferences load is never lost (the
     once = false
     a.engine.change((values) => (values.trim.offset = 42))
   }
-  b.engine.change((values) => (values.guides.templates = [{ name: 'Thirds', guides: [] }]))
+  b.engine.change((values) => (values.guides.presets = [{ name: 'Thirds', guides: [] }]))
   await b.sync.check()
   await settle()
   assert.equal(a.engine.state.values.trim.offset, 42, "A keeps its command's change")
-  assert.deepEqual(a.engine.state.values.guides.templates, [{ name: 'Thirds', guides: [] }], "and takes B's")
+  assert.deepEqual(a.engine.state.values.guides.presets, [{ name: 'Thirds', guides: [] }], "and takes B's")
   assert.equal(store.value().prefs.trim.offset, 42, 'and stores it')
   await settle()
   assert.equal(b.engine.state.values.trim.offset, 42, 'which reaches B')
@@ -353,7 +353,7 @@ test('the store takes what the engine fills in or repairs, so later syncs do not
   const store = sharedStore()
   // An older writer stored preferences without the trim section.
   const old = store.page()
-  old.write({ prefs: { labels: { violet: 'Lilac', iris: 'Iris' }, guides: { templates: [] }, projectPanel: { view: { mode: 'icon' }, presets: [] } }, stamps: {} })
+  old.write({ prefs: { labels: { violet: 'Lilac', iris: 'Iris' }, guides: { presets: [] }, projectPanel: { view: { mode: 'icon' }, presets: [] } }, stamps: {} })
   const a = page('A', store)
   await a.sync.open()
   assert.equal(a.engine.state.values.labels.violet, 'Lilac')

@@ -54,7 +54,7 @@ fn move_takes_linked_partners_along() {
     assert_eq!(r["moved"], json!([v.id.0, a.id.0]));
     s.active_sequence().unwrap().check().unwrap();
     s.execute("edit.undo", json!({})).unwrap();
-    // `next_id` can differ across the KDM replica round trip (see `crate::ignoring_next_id`);
+    // `next_id` can differ across the KDM state round trip (see `crate::ignoring_next_id`);
     // everything else must come back exactly.
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before, "one undo step restores both clips");
     s.execute("edit.redo", json!({})).unwrap();
@@ -81,7 +81,7 @@ fn move_takes_linked_partners_along() {
     s.execute("timeline.move", json!({"moves": [{"clip": v.id.0, "track": "V1", "time": to.0}]})).unwrap();
     assert_eq!((state(&s, v.id), state(&s, a.id)), ((v_track, to), (a_track, a.start)));
     s.execute("edit.undo", json!({})).unwrap();
-    // `next_id` can differ across the KDM replica round trip (see `crate::ignoring_next_id`);
+    // `next_id` can differ across the KDM state round trip (see `crate::ignoring_next_id`);
     // everything else must come back exactly.
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
     // ...unless the command asks for it
@@ -190,7 +190,7 @@ fn hostile_times_are_refused_or_clamped_never_a_panic() {
         for time in [i64::MAX, i64::MAX - 1, Tick::MAX.0 + 1] {
             let e = s.execute("timeline.move", json!({"moves": [{"clip": v.id.0, "track": v_track.0, "time": time}], "linked": linked})).unwrap_err();
             assert!(matches!(&e, EngineError::BadParams { cmd, .. } if cmd == "timeline.move"), "{time} linked={linked}: {e:?}");
-            // `next_id` can differ across the KDM replica round trip an earlier undo in this test
+            // `next_id` can differ across the KDM state round trip an earlier undo in this test
             // took (see `crate::ignoring_next_id`); everything else must be exactly unchanged.
             assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before, "{time}: nothing moved");
         }
@@ -266,4 +266,63 @@ fn a_move_that_lands_on_another_clip_reports_what_it_cut() {
         .execute("timeline.move", json!({"moves": [{"clip": a1.id.0, "track": a_track.0, "time": a2.start.0}], "insert": true, "linked": false}))
         .unwrap();
     assert_eq!(r["overwritten"], json!([]));
+}
+
+/// A clip and its linked sound dropped past the last tracks: a new track each, and the move, are
+/// one undo step.
+#[test]
+fn clips_sent_to_new_tracks_add_them_in_the_same_step() {
+    let mut s = Session::default();
+    s.execute("file.openDemoProject", json!({})).unwrap();
+    let (v_track, v, a_track, a) = pair_in_an_empty_sequence(&mut s, 1.0);
+    let before = s.project.clone();
+    let count = |s: &Session| {
+        let q = s.active_sequence().unwrap();
+        (q.video_tracks.len(), q.audio_tracks.len())
+    };
+    let (videos, audios) = count(&s);
+    let at = v.start + s.sequence_rate().tick_of(10);
+    let moves = json!([{"clip": v.id.0, "track": "new", "time": at.0}, {"clip": a.id.0, "track": "new", "time": at.0}]);
+    let r = s.execute("timeline.move", json!({"moves": moves, "linked": false})).unwrap();
+    assert_eq!(count(&s), (videos + 1, audios + 1));
+    let q = s.active_sequence().unwrap();
+    let (top, bottom) = (q.video_tracks.last().unwrap(), q.audio_tracks.last().unwrap());
+    assert_eq!(r["tracks"], json!([top.id.0, bottom.id.0]));
+    assert_eq!((top.name.as_str(), bottom.name.as_str()), ("Video 3", "Audio 3"));
+    assert_eq!((state(&s, v.id), state(&s, a.id)), ((top.id, at), (bottom.id, at)));
+    q.check().unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before, "one undo takes the move and the tracks back");
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(count(&s), (videos + 1, audios + 1));
+    s.execute("edit.undo", json!({})).unwrap();
+
+    // A copy goes there as well, the originals staying.
+    let r = s.execute("timeline.move", json!({"moves": moves, "linked": false, "copy": true})).unwrap();
+    assert_eq!((state(&s, v.id), state(&s, a.id)), ((v_track, v.start), (a_track, a.start)));
+    let copy = kition_film_project::ClipId(r["copied"][0].as_u64().unwrap());
+    assert_eq!(state(&s, copy).0.0, r["tracks"][0].as_u64().unwrap());
+    s.execute("edit.undo", json!({})).unwrap();
+
+    // Two clips of one track share its new track, and a move among the tracks there names none.
+    s.execute("timeline.razor", json!({"time": at.0, "clip": v.id.0})).unwrap();
+    let pieces: Vec<_> = s.active_sequence().unwrap().video_tracks[0].items.iter().map(|i| (i.id, i.start)).collect();
+    assert_eq!(pieces.len(), 2);
+    let moves: Vec<_> = pieces.iter().map(|(c, t)| json!({"clip": c.0, "track": "new", "time": t.0})).collect();
+    let r = s.execute("timeline.move", json!({"moves": moves, "linked": false})).unwrap();
+    assert_eq!(r["tracks"].as_array().unwrap().len(), 1, "{r}");
+    assert_eq!(count(&s).0, videos + 1);
+    let r = s.execute("timeline.move", json!({"moves": [{"clip": pieces[0].0.0, "track": "V1", "time": 0}], "linked": false})).unwrap();
+    assert!(r.get("tracks").is_none(), "{r}");
+}
+
+/// A move to a new track that cannot be made leaves no track behind.
+#[test]
+fn a_refused_move_adds_no_track() {
+    let mut s = demo();
+    let before = s.project.clone();
+    for moves in [json!([{"clip": 999_999, "track": "new", "time": 0}]), json!([{"clip": 999_999, "track": "New", "time": 0}])] {
+        assert!(s.execute("timeline.move", json!({"moves": moves})).is_err(), "{moves}");
+    }
+    assert_eq!((*s.project).clone(), *before);
 }

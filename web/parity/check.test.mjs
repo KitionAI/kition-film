@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { kitCommand } from './renames.ts'
+import { kitCommand, removedReason } from './renames.ts'
 
 const manifest = JSON.parse(readFileSync(new URL('./film-upstream.json', import.meta.url), 'utf8'))
 const status = JSON.parse(readFileSync(new URL('./film-status.json', import.meta.url), 'utf8'))
@@ -106,7 +106,8 @@ const engine = existsSync(new URL('kition_film_kit_bg.wasm', engineDir))
   : null
 
 test("engine rows sit under the engine's menu path", { skip: engine ? false : 'the web engine is not built' }, () => {
-  const rows = [...manifest.menus.filter((row) => row.origin === 'engine').map((row) => ({ ...row, command: kitCommand(row.command) })), ...(catalog ? catalog.FILM_MENUS.filter((row) => engine.has(row.command)) : [])]
+  // A command the kit removed (`removed.json`) has no engine row to compare.
+  const rows = [...manifest.menus.filter((row) => row.origin === 'engine' && !removedReason(row.command)).map((row) => ({ ...row, command: kitCommand(row.command) })), ...(catalog ? catalog.FILM_MENUS.filter((row) => engine.has(row.command)) : [])]
   const differ = rows.filter((row) => engine.get(row.command)?.menu?.join('/') !== row.path.join('/')).map((row) => `${row.command}: ${row.path.join('/')} vs ${engine.get(row.command)?.menu?.join('/')}`)
   assert.deepEqual(differ, [], 'rows whose path differs from the engine')
 })

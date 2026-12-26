@@ -376,13 +376,13 @@ fn a_clip_a_transition_a_parameter_a_marker_and_a_lut_are_written_as_the_file_ho
 
 /// [`everything_project`] with every other value the file stores: every generator, a media file
 /// read with every stream detail and interpreted, an item's metadata and split marks, a
-/// transcript, a graphic's source layers with style runs, a pin and a template, a search bin, a
+/// transcript, a graphic's source layers with style runs, a pin and a graphics preset, a search bin, a
 /// sequence's marks, work area, split marks and merged sources, the master strip's automation and
 /// sends, a track's output, a caption track's WebVTT blocks and a caption's speaker, cue and
 /// settings, and a clip's Audio Mixing, field options, frame interpolation, channels, graphic and
 /// links.
 fn every_stored_value() -> (Project, ClipId) {
-    use kition_film_engine::project::gtemplate::{ControlKind, TemplateControl, TemplateLink};
+    use kition_film_engine::project::graphic_preset::{ControlKind, GraphicControl, PresetLink};
     use kition_film_engine::project::{
         AudioChannelMap, AudioChannels, AudioMixing, AudioType, AutomationMode, BinId, CharStyle, FieldOptions, FieldProcessing, FindOp, FindQuery,
         FindRow, GraphicMeta, InputMap, Interpretation, LayerExtra, MediaClip, MergedClip, MixerStrip, Param, Pin, PinTarget, Roll, RollMode,
@@ -480,10 +480,10 @@ fn every_stored_value() -> (Project, ClipId) {
         outro: Tick::ZERO,
         design_in: Tick::ZERO,
         design_duration: Tick(508_032_000_000),
-        template: Some(TemplateLink {
+        graphic_preset: Some(PresetLink {
             id: "lower-third".into(),
             name: "Lower third".into(),
-            controls: vec![TemplateControl {
+            controls: vec![GraphicControl {
                 id: "size".into(),
                 name: "Size".into(),
                 kind: ControlKind::Slider,
@@ -550,14 +550,14 @@ fn every_stored_value() -> (Project, ClipId) {
     (project, first)
 }
 
-/// What the conformance check reports of the replica a `.kfilm` holds, and whether it is clean:
+/// What the conformance check reports of the KDM state a `.kfilm` holds, and whether it is clean:
 /// the schema describes every value, every type it names resolves, and the content holds what it
 /// describes.
 fn conforms(file: &[u8]) -> (bool, String) {
     let mut blobs = kition_kit::session::MemoryBlobs::default();
     let actor = kition_kit::kdm::ActorId::from_u64(7).unwrap();
-    let replica = kdm_model::file::import_file(file, &mut blobs, actor).unwrap();
-    let report = kition_kit::kdm::testing::conformance(&replica).unwrap();
+    let kdm_state = kdm_model::file::import_file(file, &mut blobs, actor).unwrap();
+    let report = kition_kit::kdm::testing::conformance(&kdm_state).unwrap();
     (report.is_clean(), report.to_string())
 }
 
@@ -592,7 +592,7 @@ fn a_project_using_every_feature_conforms_to_the_schema() {
 }
 
 /// Every committed `.kfilm` (the conformance projects, the agent cases' inputs, the model's
-/// fixture and the editor's sample), read into a replica, conforms to the schema.
+/// fixture and the editor's sample), read into a KDM state, conforms to the schema.
 #[test]
 fn every_committed_project_conforms_to_the_schema() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -663,4 +663,46 @@ fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
     assert!(stored == page, "docs/format.md's minimal file is not what the kit stores; the kit stores:\n{pretty}");
     let (clean, report) = conforms(&file);
     assert!(clean, "the minimal file:\n{report}");
+}
+
+/// The safe areas are stored as ratios of the frame (0 to 0.5), an item's import counter as
+/// `importOrder` and a pixel aspect ratio as `{numerator, denominator}`: written so, read back the
+/// same, and the old names (`created`, `num`, `den`) are not in the file.
+#[test]
+fn safe_areas_import_order_and_pixel_aspect_ratio_are_stored_by_their_names() {
+    let mut doc = FilmDocument::create("film.kfilm", 640, 360).unwrap();
+    run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#1F4E8C"}, "duration": 254016000000_i64 }));
+    let safe = json!({ "titleSafe": {"horizontal": 0.15, "vertical": 0.125}, "actionSafe": {"horizontal": 0.05, "vertical": 0.075} });
+    run(&mut doc, "file.projectSettings.general", safe.clone());
+    let file = doc.save(None).unwrap();
+    let content = content_of(&file);
+
+    let projects = objects(&content, "Project");
+    let (_, project) = projects.first().unwrap();
+    assert_eq!((&project["settings"]["titleSafe"], &project["settings"]["actionSafe"]), (&safe["titleSafe"], &safe["actionSafe"]));
+
+    let items = objects(&content, "Item");
+    assert!(!items.is_empty(), "{content}");
+    for (id, item) in &items {
+        let common = &item["props"]["common"];
+        assert!(common["importOrder"].is_u64(), "{id}: {common}");
+        assert!(common.get("created").is_none(), "{id}: {common}");
+    }
+
+    let sequences = objects(&content, "Sequence");
+    assert!(!sequences.is_empty(), "{content}");
+    for (id, sequence) in &sequences {
+        let par = sequence["settings"]["settings"]["par"].as_object().unwrap_or_else(|| panic!("{id}: {sequence:?}"));
+        let mut names: Vec<&str> = par.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["denominator", "numerator"], "{id}: {par:?}");
+        assert!(par.values().all(Value::is_u64), "{id}: {par:?}");
+    }
+
+    // Read back: the same safe areas, and the file it writes again holds the same content.
+    let mut reopened = FilmDocument::open("film.kfilm", &file).unwrap();
+    let general = run(&mut reopened, "file.projectSettings.general", json!({}));
+    assert_eq!((&general["titleSafe"], &general["actionSafe"]), (&safe["titleSafe"], &safe["actionSafe"]));
+    let again = content_of(&reopened.save(None).unwrap());
+    assert_eq!(objects(&again, "Project").first().map(|(_, project)| &project["settings"]), Some(&project["settings"]));
 }

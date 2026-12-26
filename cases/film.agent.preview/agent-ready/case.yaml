@@ -1,0 +1,21 @@
+format: 1
+id: film.agent.preview/agent-ready
+feature: film.agent.preview
+intent: >-
+  The kit passes kition-sdk's in-process Agent-ready phases on its conformance fixtures: edit.json
+  runs with the commands and parameters an agent is given, and every code of the check catalogue is
+  reported by its fixture.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (edit.json's item.newColorMatte had parameters of an earlier form)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: agent_ready }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

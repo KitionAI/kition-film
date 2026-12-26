@@ -1,6 +1,7 @@
 // Imports carry `.ts` and the JSON its import attribute so `node --test` loads this module as it is.
 import type { KitUiDeclaration, KitUiItem } from '@kition/sdk/editor'
 import upstream from '../parity/film-upstream.json' with { type: 'json' }
+import { filmLabel } from '../parity/renames.ts'
 import { FILM_TOOLS } from './tools/catalog.ts'
 import { FILM_MENUS } from './menus/catalog.ts'
 import { isHiddenField, isHiddenOnWeb } from './menus/hidden.ts'
@@ -397,6 +398,9 @@ const HISTORY_UNREGISTERED: readonly KitUiItem[] = [{ id: 'control:history.row',
  * ruler, a marker and empty track space.
  */
 const TIMELINE_BY_HAND: readonly KitUiItem[] = [
+  { id: 'control:timeline.settings.headThumbnails', label: 'Video Head Thumbnails' },
+  { id: 'control:timeline.settings.headAndTailThumbnails', label: 'Video Head and Tail Thumbnails' },
+  { id: 'control:timeline.settings.continuousThumbnails', label: 'Continuous Video Thumbnails' },
   { id: 'control:timeline.clip.volume', label: 'Volume' },
   { id: 'control:timeline.clip.volumeKey', label: 'Volume keyframe' },
   { id: 'control:timeline.clip.fadeIn', label: 'Fade In' },
@@ -448,7 +452,7 @@ export const KITION_ONLY: readonly KitUiItem[] = [{ id: 'control:status.message'
 export const FILM_UI: KitUiDeclaration & { tools: KitUiItem[]; panels: KitUiItem[] } = {
   tabs: [{ id: 'tab:home', label: 'homeTab' }],
   tools: FILM_TOOLS.map((tool) => ({ id: `tool:${tool.id}`, label: tool.label })),
-  panels: upstream.panels.map((panel) => ({ id: `panel:${panel.id}`, label: panel.title })),
+  panels: upstream.panels.map((panel) => ({ id: `panel:${panel.id}`, label: filmLabel(panel.title) })),
   controls: [...HEADER, ...WORKSPACE_DIALOGS, ...TIMELINE, ...TRACK, ...MONITOR, ...PROJECT, ...EFFECTS, ...METERS_AND_MARKERS, ...MIXER, ...STATUS, ...DIALOG_CONTROLS, ...KITION_ONLY],
   // The frame's comments button in the top bar (`command:view.comments`, KitCommon CM-C10) runs
   // the frame's own command, which no engine menu lists: declared under View, where the panel toggles.

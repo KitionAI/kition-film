@@ -137,7 +137,7 @@ try {
   const fileRows = (await fileMenu.locator(ROWS).allInnerTexts()).map((text) => text.split('\n')[0].trim())
   step('File has one Export submenu', fileRows.filter((text) => text === '导出').length === 1, JSON.stringify(fileRows))
   step('File › New Item ▸ and no second New', fileRows.includes('新建项') && !fileRows.includes('新建'), JSON.stringify(fileRows))
-  step('File › Export Captions… and Export Motion Graphics Template…', fileRows.includes('导出字幕…') && fileRows.includes('导出动态图形模板…'), JSON.stringify(fileRows))
+  step('File › Export Captions…, and no File row exports a graphics preset (Graphics and Titles does)', fileRows.includes('导出字幕…') && !fileRows.some((text) => text.includes('图形预设')), JSON.stringify(fileRows))
   await closeMenus()
 
   // F-UI7: an edit saves itself; the top bar says Saved again and offers no Save button.

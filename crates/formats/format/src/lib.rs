@@ -3,7 +3,7 @@
 //! A project file is the Kition document file of kition-sdk's `kition-container` ([`container`]): a stored `mimetype` entry first
 //! (`application/vnd.kition.film+zip`), `meta.json` (the format, the KDM and schema versions and
 //! the project's document id) and `content.json`, the project's KDM content (kition-sdk data model
-//! 7.4: the `kit.film` replica's state, with its document id and object ids, no history). Entries
+//! 7.4: the `kit.film` KDM state's state, with its document id and object ids, no history). Entries
 //! this build does not know are written back unchanged. `kdm_model::file` turns the content into
 //! the engine's [`Project`] and back; this crate knows the bytes.
 //!
@@ -95,6 +95,39 @@ mod tests {
             let settings = &mut p.sequence_mut(id).unwrap().settings;
             (settings.width, settings.height, settings.sample_rate) = (width, height, sample_rate);
             assert!(matches!(validate(p.clone()), Err(ContainerError::Damaged(_))));
+        }
+    }
+
+    /// An older version could make a generated picture larger than any frame. A project that has one
+    /// opens: what draws it bounds what is drawn.
+    #[test]
+    fn a_generated_picture_larger_than_a_frame_still_opens() {
+        use kition_film_project::{ItemKind, Label, MediaClip, MediaRef};
+        use kition_media_source::MediaSource;
+        use kition_media_source::generators::{Generator, GeneratorSource};
+        use kition_media_time::{FrameRate, Tick};
+        let project = |width: u32, height: u32| {
+            let mut p = Project::new("Mattes");
+            let media = Generator::ColorMatte { color: [1.0; 4] };
+            let info = GeneratorSource::new(media.clone(), width, height, FrameRate::FPS_24, Tick::from_units(5, 1)).info().clone();
+            let clip = MediaClip {
+                media: MediaRef::Generator(media),
+                info,
+                interpret: Default::default(),
+                mark_in: None,
+                mark_out: None,
+                markers: vec![],
+                offline: false,
+                proxy: None,
+                identity: None,
+            };
+            p.add_item("Matte", Label::Lavender, ItemKind::Media(clip), None);
+            p
+        };
+        for (width, height) in [(15360, 8640), (32_769, 2), (100_000, 100_000)] {
+            let opened = validate(project(width, height)).unwrap_or_else(|e| panic!("{width}x{height}: {e}"));
+            let matte = opened.items.keys().find_map(|id| opened.source_size(*id));
+            assert_eq!(matte, Some((width, height)), "the size is kept");
         }
     }
 

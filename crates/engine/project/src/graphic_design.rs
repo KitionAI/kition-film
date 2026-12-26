@@ -31,7 +31,7 @@ fn is_zero(v: &u64) -> bool {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct LayerExtra {
-    /// Stable id of the layer within its clip (0 = not assigned yet). Pins and template controls
+    /// Stable id of the layer within its clip (0 = not assigned yet). Pins and preset controls
     /// refer to layers by it, so they survive reordering.
     #[serde(skip_serializing_if = "is_zero")]
     pub uid: u64,
@@ -416,9 +416,10 @@ pub fn roll_offset(r: &Roll, u: Tick, d: Tick, canvas: (u32, u32), content: [f64
     }
 }
 
-/// Graphic-level settings of a graphic clip (`TrackItem::graphic`).
+/// Graphic-level settings of a graphic clip (`TrackItem::graphic`). A member it does not list is
+/// refused, never dropped.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct GraphicMeta {
     #[serde(skip_serializing_if = "is_roll_off")]
     pub roll: Roll,
@@ -431,9 +432,9 @@ pub struct GraphicMeta {
     pub design_in: Tick,
     /// Clip length (media time) when the intro / outro were set.
     pub design_duration: Tick,
-    /// The graphics template this graphic was made from, with its editable properties.
+    /// The graphics preset this graphic was made from, with its editable properties.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub template: Option<crate::gtemplate::TemplateLink>,
+    pub graphic_preset: Option<crate::graphic_preset::PresetLink>,
 }
 
 fn is_roll_off(r: &Roll) -> bool {
@@ -494,6 +495,22 @@ mod tests {
     }
     fn bold() -> CharStyle {
         CharStyle { faux_bold: Some(true), ..Default::default() }
+    }
+
+    /// A graphic's settings are read in the one form they are written: the preset link under an
+    /// earlier name (`template`) is refused, not dropped, and a pin's offsets as an array of four
+    /// numbers are refused.
+    #[test]
+    fn earlier_forms_of_a_graphic_are_refused() {
+        let e = serde_json::from_value::<GraphicMeta>(serde_json::json!({"template": {"name": "Lower Third"}})).unwrap_err();
+        assert!(e.to_string().contains("template"), "{e}");
+        let pin = |offsets: serde_json::Value| {
+            serde_json::from_value::<Pin>(
+                serde_json::json!({"to": {"kind": "frame"}, "left": true, "top": false, "right": false, "bottom": false, "offsets": offsets}),
+            )
+        };
+        assert!(pin(serde_json::json!({"left": 0, "top": 1, "right": 2, "bottom": 3})).is_ok());
+        assert!(pin(serde_json::json!([0, 1, 2, 3])).is_err());
     }
 
     #[test]

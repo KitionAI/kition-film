@@ -1,6 +1,6 @@
 [package]
 name = "kdm-model"
-description = "Bridges the Film engine's Project to a kit.film KDM replica (kition-sdk session)."
+description = "Bridges the Film engine's Project to a kit.film KDM state (kition-sdk session)."
 version.workspace = true
 edition.workspace = true
 license = "Apache-2.0"

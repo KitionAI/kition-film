@@ -31,16 +31,16 @@ const zh = (english) => {
 const zt = (key, values = {}) => (CATALOGS['zh-CN'][key] ?? CATALOGS['en-US'][key]).replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match))
 /** The editor's own string `key` in zh-CN, unfilled (for `pattern`). */
 const ztRaw = (key) => CATALOGS['zh-CN'][key] ?? CATALOGS['en-US'][key]
-/** A label template's placeholders filled in (upstream's `tlf!`), after `zh`. */
-const filled = (template, values) => Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, () => String(value)), template)
+/** A label pattern's placeholders filled in (upstream's `tlf!`), after `zh`. */
+const filled = (source, values) => Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, () => String(value)), source)
 /** `text` matched literally inside a RegExp: catalog text carries `(`, `.`, `+`, `?`. */
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /**
- * A RegExp of `template` (catalog text, escaped) with each `holes` placeholder a pattern: the
+ * A RegExp of `source` (catalog text, escaped) with each `holes` placeholder a pattern: the
  * editor's own string (`ztRaw`) or an upstream label (`zh`); `start` and `end` anchor it.
  */
-const pattern = (template, holes = {}, { start = false, end = false } = {}) =>
-  new RegExp(`${start ? '^' : ''}${Object.entries(holes).reduce((text, [name, hole]) => text.replaceAll(escapeRegExp(`{${name}}`), () => hole), escapeRegExp(template))}${end ? '$' : ''}`)
+const pattern = (source, holes = {}, { start = false, end = false } = {}) =>
+  new RegExp(`${start ? '^' : ''}${Object.entries(holes).reduce((text, [name, hole]) => text.replaceAll(escapeRegExp(`{${name}}`), () => hole), escapeRegExp(source))}${end ? '$' : ''}`)
 // The manifest with its commands under the engine's ids (`parity/renames.ts`).
 const manifest = kitManifest(JSON.parse(readFileSync(new URL('../parity/film-upstream.json', import.meta.url), 'utf8')))
 /**
@@ -364,11 +364,11 @@ try {
   // scratch session and leaves the document alone until OK.
   /** The preview as the editor holds it (`window.filmPreview`, development builds). */
   const previewState = () => kitFrame().evaluate(() => window.filmPreview.state())
-  /** What a preview must leave alone: the revision, history.list, the replica's version, and inspect(). */
+  /** What a preview must leave alone: the revision, history.list, the KDM state's version, and inspect(). */
   const documentNow = async () => {
-    const replica = await kitFrame().evaluate(() => window.filmPreview.replica())
+    const kdmState = await kitFrame().evaluate(() => window.filmPreview.kdmState())
     const state = await waitForEngine(page, () => true, { history: true })
-    return { revision: state.revision, history: JSON.stringify(state.history), replica, inspect: JSON.stringify(state.details) }
+    return { revision: state.revision, history: JSON.stringify(state.history), kdmState, inspect: JSON.stringify(state.details) }
   }
   const dialogShown = () => kit.getByTestId('film-dialog').count()
   /**
@@ -435,7 +435,7 @@ try {
    * Opens a dialog (`open`), makes a change (`change`; null for a dialog previewed as it opens),
    * waits for the engine's preview of it, runs
    * `expectPreview` (true when the preview shows the change), then Cancel (or, with `escape`, the
-   * Escape key in the field `escape` names, which also cancels): the revision, history, replica
+   * Escape key in the field `escape` names, which also cancels): the revision, history, KDM state
    * version (read, never null), and inspect() are as before, and the badge and ghosts are gone.
    * With `idle`, the dialog opens on what the document already is and previews nothing until the
    * change (Sequence Settings sends only what changed): no preview may open before it.
@@ -458,8 +458,8 @@ try {
     await paintFrames()
     const after = await documentNow()
     const ghosts = await previewGhosts()
-    const unchanged = ['revision', 'history', 'replica', 'inspect'].filter((key) => before[key] !== after[key])
-    return { ok: before.replica != null && begun && previewed && closed && unchanged.length === 0 && ghosts === 0, replica: before.replica != null, begun, previewed, closed, changed: unchanged, ghosts }
+    const unchanged = ['revision', 'history', 'kdmState', 'inspect'].filter((key) => before[key] !== after[key])
+    return { ok: before.kdmState != null && begun && previewed && closed && unchanged.length === 0 && ghosts === 0, kdmState: before.kdmState != null, begun, previewed, closed, changed: unchanged, ghosts }
   }
   /**
    * The same dialog with OK (`change` null for one previewed as it opens): `steps` new history steps (one, unless the dialog runs several
@@ -579,7 +579,7 @@ try {
   await page.keyboard.press('Shift+ArrowRight')
   await until(async () => (await details()).playhead > beforeMany.playhead)
   const rate = beforeMany.sequence.settings.frameRate
-  const stepped = Math.round((((await details()).playhead - beforeMany.playhead) * rate.num) / (254016000000 * rate.den))
+  const stepped = Math.round((((await details()).playhead - beforeMany.playhead) * rate.numerator) / (254016000000 * rate.denominator))
   step('Shift+Right steps five frames (playhead.stepForward5)', stepped === 5, `${stepped} frames`)
   await page.keyboard.press('i')
   await until(async () => (await details()).sequence.markIn != null)
@@ -1749,9 +1749,9 @@ try {
     const where = rectangle ? [Math.min(...rx), Math.min(...ry), Math.max(...rx), Math.max(...ry)].map(Math.round) : null
     const fits = where != null && [W * 0.6, H * 0.25, W * 0.8, H * 0.55].every((value, index) => Math.abs(where[index] - value) <= 4)
     step('a Rectangle drag on the Program picture draws its outline, then adds the shape where it was dragged', outlined && shaped && fits, JSON.stringify({ outlined, shaped, where }))
-    // ---- rulers, guides, and guide templates (upstream monitor_view.rs `route`,
+    // ---- rulers, guides, and guide presets (upstream monitor_view.rs `route`,
     // `rulers`, `guides`, `snap_move`, and `dialogs`). Guides are UI state, so each step reads the
-    // monitor's guides as drawn (`data-position`), and the templates from the engine's preferences.
+    // monitor's guides as drawn (`data-position`), and the presets from the engine's preferences.
     {
       const guide = (index) => kit.getByTestId(`film-program-guide-${index}`)
       const guidesShown = () => kit.getByTestId('film-program-guides')
@@ -1763,7 +1763,7 @@ try {
         if (submenu) await kit.locator(`[data-kit-ui-id="menu:View/${submenu}"]`).hover()
         await kit.getByTestId(`film-control-${command}`).click()
       }
-      const templatesInPrefs = async (on = page) => (await personRun([{ command: 'prefs.get', params: { key: 'guides.templates' } }], on)).completed[0].result ?? []
+      const presetsInPrefs = async (on = page) => (await personRun([{ command: 'prefs.get', params: { key: 'guides.presets' } }], on)).completed[0].result ?? []
       const guideDialog = kit.getByTestId('film-guide-dialog')
       // View ▸ Show Rulers (the Program monitor: no monitor has focus but the Program's view acts).
       const viewBefore = await kit.getByTestId('film-program').getAttribute('data-view')
@@ -1866,7 +1866,7 @@ try {
         Number(opensAt) === Math.floor(W / 2) && previewed && ownKept && (listed ?? '').includes(zt('guides.horizontal', { position: 540 })) && cancelled && restored,
         JSON.stringify({ opensAt, previewed, listed, ownKept, cancelled, restored, before, now: await guidePositions() }),
       )
-      // A second editor page, open before the template is saved, hears of it (the kit store carries the engine's preferences between pages).
+      // A second editor page, open before the preset is saved, hears of it (the kit store carries the engine's preferences between pages).
       const page2 = await context.newPage()
       page2.on('pageerror', (error) => errors.push(`page 2: ${error.message}`))
       await page2.goto(`${origin}/dev.html`)
@@ -1883,7 +1883,7 @@ try {
       await until(async () => (await previewPositions()).join() === 'h480')
       await kit.locator('[data-testid="film-guide-dialog"] [data-kit-ui-id="control:dialog.ok"]').click()
       const added = await until(async () => (await guideDialog.count()) === 0 && (await guidePositions()).join() === `v${movedX},h480`)
-      await viewRow('view.guideTemplates.save', 'Guide Templates')
+      await viewRow('view.guidePresets.save', 'Guide Presets')
       await guideDialog.waitFor({ timeout: 5000 })
       await checkIds()
       await kit.getByTestId('film-guide-save-name').fill('Thirds')
@@ -1892,17 +1892,17 @@ try {
       const saveLines = await kit.getByTestId('film-guide-dialog-lines').textContent()
       await kit.locator('[data-testid="film-guide-dialog"] [data-kit-ui-id="control:dialog.ok"]').click()
       const thirds = [{ vertical: true, position: movedX }, { vertical: false, position: 480 }]
-      const saved = await until(async () => JSON.stringify((await templatesInPrefs()).map((template) => [template.name, template.guides.map((each) => [each.vertical, each.position])])) === JSON.stringify([['Thirds', thirds.map((each) => [each.vertical, each.position])]]))
+      const saved = await until(async () => JSON.stringify((await presetsInPrefs()).map((preset) => [preset.name, preset.guides.map((each) => [each.vertical, each.position])])) === JSON.stringify([['Thirds', thirds.map((each) => [each.vertical, each.position])]]))
       step(
-        'Save Guides as Template… "Thirds" lists the guides it saves, and puts them in the preferences',
+        'Save Guides as Preset… "Thirds" lists the guides it saves, and puts them in the preferences',
         added && saved && (saveLines ?? '').includes(zt('guides.saves', { name: 'Thirds', count: 2 })) && pattern(ztRaw('guides.vertical'), { position: '\\d+' }).test(saveLines ?? '') && (saveLines ?? '').includes(zt('guides.horizontal', { position: 480 })),
-        JSON.stringify({ added, saved, saveLines, prefs: await templatesInPrefs() }),
+        JSON.stringify({ added, saved, saveLines, prefs: await presetsInPrefs() }),
       )
       // Clear Guides, then Manage ▸ Apply previews "Thirds" until Cancel, and Close applies it.
       await viewRow('view.clearGuides')
       const clearedAll = await until(async () => (await guidePositions()).length === 0)
       const openManage = async () => {
-        await viewRow('view.guideTemplates.manage', 'Guide Templates')
+        await viewRow('view.guidePresets.manage', 'Guide Presets')
         await guideDialog.waitFor({ timeout: 5000 })
         await kit.getByTestId('film-guide-manage-row-Thirds').click()
         await kit.getByTestId('film-guide-manage-apply').click()
@@ -1919,20 +1919,20 @@ try {
       step('Clear Guides, then Manage ▸ Apply "Thirds" previews its guides until Cancel, and Close restores them', clearedAll && applyPreviewed && applyCancelled && appliedOnClose, JSON.stringify({ clearedAll, applyPreviewed, applyCancelled, appliedOnClose, guides: await guidePositions() }))
       // The second page sees "Thirds": in its engine's preferences and in its own Manage Guides.
       await page2.bringToFront()
-      const inPage2 = await until(async () => (await templatesInPrefs(page2)).some((template) => template.name === 'Thirds'))
+      const inPage2 = await until(async () => (await presetsInPrefs(page2)).some((preset) => preset.name === 'Thirds'))
       await kit2.getByTestId('film-menu-View').click()
-      await kit2.locator('[data-kit-ui-id="menu:View/Guide Templates"]').hover()
-      await kit2.getByTestId('film-control-view.guideTemplates.manage').click()
+      await kit2.locator('[data-kit-ui-id="menu:View/Guide Presets"]').hover()
+      await kit2.getByTestId('film-control-view.guidePresets.manage').click()
       const listedOn2 = await kit2.getByTestId('film-guide-manage-row-Thirds').waitFor({ timeout: 5000 }).then(() => true, () => false)
       await kit2.locator('[data-testid="film-guide-dialog"] [data-kit-ui-id="control:dialog.cancel"]').click()
-      step('a second editor page sees the "Thirds" template, in its preferences and its Manage Guides', inPage2 && listedOn2, JSON.stringify({ inPage2, listedOn2, prefs2: await templatesInPrefs(page2) }))
+      step('a second editor page sees the "Thirds" preset, in its preferences and its Manage Guides', inPage2 && listedOn2, JSON.stringify({ inPage2, listedOn2, prefs2: await presetsInPrefs(page2) }))
       // Preferences (every one, as upstream's preferences file): page A previews Clip ▸ Speed/Duration…
-      // while page B saves another template; A takes it while previewing (a load runs no command, so
+      // while page B saves another preset; A takes it while previewing (a load runs no command, so
       // the preview gate does not refuse it), and A's next change of another preference keeps it.
       {
         const runOn = (on, steps) => personRun(steps, on)
         const prefOn = async (on, key) => (await runOn(on, [{ command: 'prefs.get', params: { key } }])).completed[0].result
-        const names = (list) => (list ?? []).map((template) => template.name).sort().join()
+        const names = (list) => (list ?? []).map((preset) => preset.name).sort().join()
         await page.bringToFront()
         const trimBefore = await prefOn(page, 'trim.largeTrimOffset')
         await person([{ command: 'timeline.select', params: { clips: [text.clip] } }])
@@ -1940,19 +1940,19 @@ try {
         await kit.getByTestId('film-cmd-clip.speedDuration').click()
         const previewing = await until(async () => (await previewState()).open, 50)
         const wide = { name: 'Wide', guides: [{ vertical: true, position: 100 }, { vertical: true, position: W - 100 }] }
-        await runOn(page2, [{ command: 'prefs.set', params: { key: 'guides.templates', value: [...(await prefOn(page2, 'guides.templates')), wide] } }])
-        const tookWhilePreviewing = await until(async () => names(await prefOn(page, 'guides.templates')) === 'Thirds,Wide' && (await previewState()).open, 50)
+        await runOn(page2, [{ command: 'prefs.set', params: { key: 'guides.presets', value: [...(await prefOn(page2, 'guides.presets')), wide] } }])
+        const tookWhilePreviewing = await until(async () => names(await prefOn(page, 'guides.presets')) === 'Thirds,Wide' && (await previewState()).open, 50)
         await kit.locator('[data-testid="film-dialog"] [data-kit-ui-id="control:dialog.cancel"]').click()
         await until(async () => (await dialogShown()) === 0 && !(await previewState()).open, 50)
-        // A refreshes and changes another preference: B's template survives on both pages.
+        // A refreshes and changes another preference: B's preset survives on both pages.
         await person([{ command: 'prefs.set', params: { key: 'trim.largeTrimOffset', value: trimBefore + 2 } }])
-        const survived = await until(async () => names(await prefOn(page, 'guides.templates')) === 'Thirds,Wide' && names(await prefOn(page2, 'guides.templates')) === 'Thirds,Wide' && (await prefOn(page2, 'trim.largeTrimOffset')) === trimBefore + 2, 50)
+        const survived = await until(async () => names(await prefOn(page, 'guides.presets')) === 'Thirds,Wide' && names(await prefOn(page2, 'guides.presets')) === 'Thirds,Wide' && (await prefOn(page2, 'trim.largeTrimOffset')) === trimBefore + 2, 50)
         step(
-          "page A previewing Speed/Duration… takes page B's new template, and A's next preference change keeps it on both pages",
+          "page A previewing Speed/Duration… takes page B's new preset, and A's next preference change keeps it on both pages",
           previewing && tookWhilePreviewing && survived,
-          JSON.stringify({ previewing, tookWhilePreviewing, survived, a: names(await prefOn(page, 'guides.templates')), b: names(await prefOn(page2, 'guides.templates')), trim: [trimBefore, await prefOn(page2, 'trim.largeTrimOffset')] }),
+          JSON.stringify({ previewing, tookWhilePreviewing, survived, a: names(await prefOn(page, 'guides.presets')), b: names(await prefOn(page2, 'guides.presets')), trim: [trimBefore, await prefOn(page2, 'trim.largeTrimOffset')] }),
         )
-        // A view preset and the templates outlast the session: a new page (as a reload or another document opens) starts with them.
+        // A view preset and the presets outlast the session: a new page (as a reload or another document opens) starts with them.
         await person([{ command: 'project.viewPreset.saveAs', params: { name: 'Kept' } }])
         const presetSlot = async (on) => ((await runOn(on, [{ command: 'project.viewPreset.list', params: {} }])).completed[0].result?.presets ?? []).find((preset) => preset.name === 'Kept')?.slot ?? null
         await until(async () => (await presetSlot(page2)) != null, 50)
@@ -1963,14 +1963,14 @@ try {
           await page3.goto(`${origin}/dev.html`)
           await page3.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
           await page3.frameLocator('#kit').getByTestId('film-program-zoom').waitFor({ timeout: 20000 })
-          reopened = { templates: names(await prefOn(page3, 'guides.templates')), preset: await presetSlot(page3), trim: await prefOn(page3, 'trim.largeTrimOffset') }
+          reopened = { presets: names(await prefOn(page3, 'guides.presets')), preset: await presetSlot(page3), trim: await prefOn(page3, 'trim.largeTrimOffset') }
         } catch (error) {
           reopened = { error: error.message.split('\n')[0] }
         } finally {
           await page3.close()
         }
         await page.bringToFront()
-        step('a view preset, the guide templates, and a preference outlast the session: a new page starts with them', reopened?.templates === 'Thirds,Wide' && reopened.preset != null && reopened.trim === trimBefore + 2, JSON.stringify(reopened))
+        step('a view preset, the guide presets, and a preference outlast the session: a new page starts with them', reopened?.presets === 'Thirds,Wide' && reopened.preset != null && reopened.trim === trimBefore + 2, JSON.stringify(reopened))
         // Leave the preferences as they were for the later steps.
         const slot = await presetSlot(page)
         await person([...(slot != null ? [{ command: 'project.viewPreset.delete', params: { slot } }] : []), { command: 'prefs.set', params: { key: 'trim.largeTrimOffset', value: trimBefore } }])
@@ -2430,7 +2430,7 @@ try {
       return find((await (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()).details.project?.root)
     })
     const rate = (await seq()).settings.frameRate
-    const frameTicks = (T * rate.den) / rate.num
+    const frameTicks = (T * rate.denominator) / rate.numerator
     const piece = Math.floor(media.duration / 4 / frameTicks) * frameTicks
     await person([
       { command: 'timeline.select', params: { clips: all } },
@@ -3451,7 +3451,7 @@ try {
         }
         const idle = await previewIdle((await previewState()).serial)
         await closeDialog()
-        const rate = `${was.frameRate.num}/${was.frameRate.den}`
+        const rate = `${was.frameRate.numerator}/${was.frameRate.denominator}`
         const gcd = (a, b) => (b ? gcd(b, a % b) : a)
         const ratio = `${was.width / gcd(was.width, was.height)}:${was.height / gcd(was.width, was.height)}`
         step("Sequence Settings… opens on the active sequence with its General, Color Management, and VR Properties tabs, the greyed fields drawn disabled with upstream's hint, and previews nothing until a change", tabs.general.ids > 20 && tabs.general.disabled >= 12 && tabs.color.ids >= 3 && tabs.color.disabled === 0 && tabs.vr.disabled === 4 && general.timebase === rate && general.aspect === ratio && general.hint === zh('Not supported in Kition Film yet') && general.greyed < 0.7 && general.button.title === general.hint && general.button.description === general.hint && idle, JSON.stringify({ tabs, general, rate, ratio, idle }))
@@ -4324,7 +4324,7 @@ try {
         await paintFrames()
         const ended = await kitFrame().evaluate(async () => (await window.filmPreview.query('project.items', {})) == null)
         const after = await documentNow()
-        const unchanged = ['revision', 'history', 'replica', 'inspect'].filter((key) => before[key] !== after[key])
+        const unchanged = ['revision', 'history', 'kdmState', 'inspect'].filter((key) => before[key] !== after[key])
         const ghosts = await previewGhosts()
         step('Cancel while Scene Edit Detection\'s job runs ends it: no preview stays open on the engine, the document is unchanged, and no ghost is left', running && at > 0 && at < 1 && closed && ended && unchanged.length === 0 && ghosts === 0 && (await documentJobs()) === jobsBefore, JSON.stringify({ running, at, closed, ended, unchanged, ghosts }))
       }
@@ -4483,7 +4483,7 @@ try {
         await kit.getByTestId('film-dialog-cancel').click()
         await until(async () => (await dialogShown()) === 0, 50)
         const after = await documentNow()
-        const unchanged = ['revision', 'history', 'replica', 'inspect'].filter((key) => before[key] !== after[key])
+        const unchanged = ['revision', 'history', 'kdmState', 'inspect'].filter((key) => before[key] !== after[key])
         step('Update Metadata asks upstream\'s question with its count and its summary names the clip whose XMP it writes; no preview opens on the engine, and Cancel changes nothing', question === filled(zh('Write the metadata of the selected clip(s) ({n}) to XMP files next to their media?'), { n: 1 }) && /bars/.test(summary ?? '') && idle && unchanged.length === 0, JSON.stringify({ question, summary, idle, unchanged }))
 
         // Properties of the selection, then of a file the host picks (File…): upstream's lines, one Close.
@@ -4711,7 +4711,7 @@ try {
         const closed = await until(async () => (await dialogShown()) === 0 && !(await previewState()).open, 50)
         await paintFrames()
         const after = await documentNow()
-        const unchanged = ['revision', 'history', 'replica', 'inspect'].filter((key) => before[key] !== after[key])
+        const unchanged = ['revision', 'history', 'kdmState', 'inspect'].filter((key) => before[key] !== after[key])
         step("Locate… with a file that does not match the row shows the engine's reason in the strip and opens no preview; with the match options off the next preview relinks it, and Cancel (upstream's Offline All) leaves the document as it was", reasonShown && !refusedOpen && againPreviewed && reasonGone && closed && unchanged.length === 0, JSON.stringify({ reason, refusedOpen, other, againPreviewed, reasonGone, closed, unchanged }))
       }
 
@@ -6126,8 +6126,8 @@ try {
     await playheadSettled(page4)
     const sequence4 = await details4()
     const rate4 = sequence4.sequence.settings.frameRate
-    const frames4 = Math.floor((sequence4.playhead * rate4.num) / (254016000000 * rate4.den) + 1e-6)
-    const base4 = Math.ceil(rate4.num / rate4.den - 1e-9)
+    const frames4 = Math.floor((sequence4.playhead * rate4.numerator) / (254016000000 * rate4.denominator) + 1e-6)
+    const base4 = Math.ceil(rate4.numerator / rate4.denominator - 1e-9)
     const pad = (value) => String(value).padStart(2, '0')
     const expected4 = `${pad(Math.floor(frames4 / base4 / 3600))}:${pad(Math.floor(frames4 / base4 / 60) % 60)}:${pad(Math.floor(frames4 / base4) % 60)}:${pad(frames4 % base4)}`
     const shown4 = await kit4.getByTestId('film-timecode').textContent()
@@ -6313,6 +6313,8 @@ try {
     await page.evaluate(() => window.devHost.configure({ hide: ['action:save'], disable: [] }))
     await kitFrame().evaluate(() => window.filmInjectFault?.('shell'))
     const shellFaulted = await until(async () => (await kit.getByTestId('film-error-dismiss').count()) === 1 && (await kit.getByTestId('film-menu-File').count()) === 0, 40)
+    // The configuration reaches the editor as a message: wait until it is in force.
+    await until(async () => (await kit.getByTestId('film-error-save').count()) === 0, 40)
     const saveOffered = await kit.getByTestId('film-error-save').count()
     await checkIds()
     await kit.getByTestId('film-error-dismiss').click().catch(() => undefined)

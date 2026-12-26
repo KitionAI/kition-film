@@ -68,8 +68,8 @@ import { PreviewContext, usePreviewController } from './dialogs/usePreview'
 import { relativePath } from './menus/kitMenus'
 import { relinkItem, relinkRefusal } from './dialogs/media'
 import { DEFAULT_VIEWS, GUIDE_ROUTE, applyGuides, monitorOf, monitorViewCommand, servesMonitorView, setMonitorView, type MonitorId, type MonitorViews } from './monitors/monitorView'
-import { addGuideDraft, createValueStore, deleteTemplates, saveTemplate, sameGeometry, type Guide, type GuideGeometry, type GuidePreview, type ValueStore } from './monitors/guideModel'
-import { createGuideTemplates } from './monitors/guideTemplates'
+import { addGuideDraft, createValueStore, deleteGuidePresets, saveGuidePreset, sameGeometry, type Guide, type GuideGeometry, type GuidePreview, type ValueStore } from './monitors/guideModel'
+import { createGuidePresets } from './monitors/guidePresets'
 import { GuideDialogs, type GuideDialogState } from './monitors/guideDialogs'
 import { ProgramMonitor } from './monitors/ProgramMonitor'
 import { createProxiesRead, useProxies, useSourceView, type ProxiesRead } from './monitors/useMonitorReads'
@@ -78,7 +78,7 @@ import { viewerRefuses } from './session/viewer'
 import { agentScope, useLeasedSession } from './collab/leases'
 import { FilmCollaboration } from './collab/Collaboration'
 import { personMessage } from './session/errors'
-import { importMessage, importReport, type ImportFailure, type ImportReport } from './session/imports'
+import { dropRefusal, importMessage, importReport, writeCarriedSounds, type ImportAnswer, type ImportFailure, type ImportReport } from './session/imports'
 import { closeGapTrack } from './timeline/closeGap'
 import { createPreviewGate, type PreviewGate } from './session/previewGate'
 import { applyEvents, type EngineEvent } from './session/events'
@@ -88,6 +88,7 @@ import { useFilmSession, type FilmLabels, type FilmSessionState } from './sessio
 import { createFilmViewState, type FilmViewStateKeeper } from './session/viewState'
 import { usePlayback, type Playback } from './session/playback'
 import { createScrub, type Scrub } from './session/scrub'
+import { createScrubSound, frameStart, type ScrubSound } from './session/scrubSound'
 import { targetsSource } from './session/target'
 import { SourceMonitor } from './monitors/SourceMonitor'
 import { Placeholder } from './panels/Placeholder'
@@ -155,9 +156,9 @@ const SHARED_FILE_ROWS: ReadonlySet<string> = new Set(['file.saveCopy', 'file.ex
 /**
  * The session's options. The Film engine paints nothing that neither its revision nor `inspect()`
  * shows (a playhead is in `inspect()`), so an agent step that moves neither (`project.select`) need
- * not repaint the Program. The editor opens with the stored replica whatever the file's stamp (Kit
- * UI protocol UI-R1): the engine records a file changed outside Kition onto the replica as one
- * `import` change (`openWithReplica`), so the project keeps its identity and history. The person's
+ * not repaint the Program. The editor opens with the stored KDM state whatever the file's stamp (Kit
+ * UI protocol UI-R1): the engine records a file changed outside Kition onto the KDM state as one
+ * `import` change (`openWithKdmState`), so the project keeps its identity and history. The person's
  * view is kept by the host after each save (`viewState`, see `session/viewState.ts`).
  */
 // An agent's step takes the same leases as the person's command (`collab/leases.ts`).
@@ -247,6 +248,8 @@ type Live = {
   query: (id: string, params?: Record<string, unknown>) => Promise<unknown>
   /** Scrubs the program playhead (the ruler, the timecode, the Program monitor's scrub bar). */
   scrub: Scrub
+  /** What a scrub sounds like, for the Source monitor's own scrub too. */
+  scrubSound: ScrubSound
   /** A scrub drag is in progress: the Program monitor renders at its playback resolution. */
   scrubbing: boolean
   labels: FilmLabels | null
@@ -359,6 +362,7 @@ function SourcePanel() {
       name={projectItems(state.root).get(sourceView.item)?.name ?? ''}
       safeAreas={state.safeAreas}
       setScrubbing={live.media.setScrubbing}
+      scrubSound={live.scrubSound}
       onShowTransport={(show) => live.setShowTransport('source', show)}
       key={live.mediaGeneration}
       queue={live.media.queue}
@@ -789,7 +793,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const assetsUnavailable = useCallback(() => t('assetsUnavailable'), [t])
   const { session, focused, setFocused, focusedNow, filmState, labels, keys, earlyKeys, shortcuts, isReserved, job, cancelJob, projectView, checkPrefs } = useFilmSession(useLeasedSession(host, useAssetGate(host, assetStore, useKitSession(host, manifest, describe, options), assetsUnavailable), leaseUnknown), host.init.shortcuts, onEngineEvents, previewGate, prefsError, viewState)
   // Kept in the host's store once, and the engine handed the bytes it lacks, at open and after
-  // every change (a collaborator's LUT, a project opened from its replica).
+  // every change (a collaborator's LUT, a project opened from its KDM state).
   const assetDoc = session.doc
   const filmAssets = useMemo(
     () =>
@@ -964,7 +968,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // The host's chooser of workspace files to link, several at once (`links/pick`, UI-N2).
   const canPickMany = host.init.capabilities.includes('links-pick')
   const dropFilesNow = useRef<(files: readonly File[], bin: number | null) => Promise<number[]>>(async () => [])
-  const importFilesNow = useRef<(paths: string[], bin: number | null) => Promise<{ result: { items?: number[]; errors?: string[] } | null; report: ImportReport }>>(async () => ({ result: null, report: { imported: 0, items: [], failures: [] } }))
+  const importFilesNow = useRef<(paths: string[], bin: number | null) => Promise<{ result: ImportAnswer | null; report: ImportReport }>>(async () => ({ result: null, report: { imported: 0, items: [], failures: [] } }))
   /** The project's folder, which picked files are named relative to (as File ▸ Import names them). */
   const projectFolder = () => host.init.document.path.split('/').filter(Boolean).slice(0, -1).join('/')
   // The tool (upstream's `app.ui.tool`, a manifest id), which the Tools panel, the timeline, and the status bar's hint read.
@@ -986,20 +990,20 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const [exportPresets, setExportPresets] = useState<ReadonlyArray<{ name: string; extension: string }>>([])
   const exportPresetsNow = useRef(exportPresets)
   exportPresetsNow.current = exportPresets
-  // Guide templates: in the engine's preferences (`prefs.guides.templates`, as upstream's), kept
+  // Guide presets: in the engine's preferences (`prefs.guides.presets`, as upstream's), kept
   // across reloads and pages with every preference (`session/prefsSync.ts`).
   // Read and written with the preferences' revision (`prefsValue`, the conditional `loadPrefs`), so
   // a write never lands over preferences another page's load brought in between.
-  const templateDoc = useRef(session.doc)
-  templateDoc.current = session.doc
-  const guideTemplates = useMemo(
+  const presetDoc = useRef(session.doc)
+  presetDoc.current = session.doc
+  const guidePresets = useMemo(
     () => {
       const doc = () => {
-        const open = templateDoc.current
+        const open = presetDoc.current
         if (!open) throw new Error(t('notAvailable'))
         return open
       }
-      return createGuideTemplates({
+      return createGuidePresets({
         read: async () => JSON.parse(await doc().invoke<string>('prefsValue')) as { version: number; values: Record<string, unknown> },
         write: async (values, expected) => JSON.parse(await doc().invoke<string>('loadPrefs', JSON.stringify(values), expected)) as { loaded: boolean; version: number; values: Record<string, unknown> },
         changed: () => checkPrefs(),
@@ -1008,11 +1012,11 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
-  useEffect(() => () => guideTemplates.dispose(), [guideTemplates])
+  useEffect(() => () => guidePresets.dispose(), [guidePresets])
   // A new session, another page's preferences, or a refresh with no revision (an agent's prefs.set) may have changed them.
   useEffect(() => {
-    if (session.doc) void guideTemplates.refresh().catch(() => undefined)
-  }, [session.doc, projectView, guideTemplates])
+    if (session.doc) void guidePresets.refresh().catch(() => undefined)
+  }, [session.doc, projectView, guidePresets])
   const docNow = useRef(session.doc)
   docNow.current = session.doc
   useEffect(() => {
@@ -1250,6 +1254,17 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // picture lands (a seek's refresh leaves the canvas's render in flight alone), and a drag renders
   // at the playback resolution until it ends.
   const [scrubbing, setScrubbing] = useState(false)
+  // Its sound (`session/scrubSound.ts`): short grains from the engine, while Settings ▸ Audio (Shift+S) has it on.
+  const scrubSound = useMemo(
+    () =>
+      createScrubSound({
+        invoke: (name, ...args) => docNow.current?.invoke(name, ...args) ?? Promise.reject(new Error('no document')),
+        enabled: async () => (await queryNow.current('prefs.get', { key: 'audio.scrubAudio' })) !== false,
+        playing: () => playback.state().program.playing || playback.state().source.playing,
+      }),
+    [playback],
+  )
+  useEffect(() => () => scrubSound.dispose(), [scrubSound])
   const scrub = useMemo(
     () =>
       createScrub({
@@ -1262,8 +1277,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
           media.setScrubbing(on)
           setScrubbing(on)
         },
+        sound: { ...scrubSound, move: (seconds) => scrubSound.move(frameStart(seconds, stateNow.current?.frame ?? 0)) },
       }),
-    [runQuietly, playback, media],
+    [runQuietly, playback, media, scrubSound],
   )
   // The Project panel's icons and Preview Area: their own cache, asked through the Timeline's queue, so the engine worker serves one frame at a time.
   const projectThumbnails = useMemo<ProjectThumbnails>(
@@ -1330,9 +1346,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   )
   /**
    * Upstream's guide routes (`monitor_view.rs` `route`), on the monitor `params.monitor` names, else
-   * the focused one: Add Guide… with no position and Save Guides as Template… with no name open
+   * the focused one: Add Guide… with no position and Save Guides as Preset… with no name open
    * their dialogs (Save refuses with no guides); Manage Guides… opens its own; Save with a name,
-   * Apply, and Delete read and write the templates in the engine's preferences.
+   * Apply, and Delete read and write the presets in the engine's preferences.
    */
   const guideRoute = useRef<(id: string, params: Record<string, unknown>) => Promise<unknown>>(async () => null)
   guideRoute.current = async (id, params) => {
@@ -1342,7 +1358,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       setGuideDialog({ ...dialog, serial: guideSerial.current })
     }
     const named = typeof params.name === 'string' ? params.name : ''
-    const missing = () => new Error(phrase('no guide template `{name}`').replace('{name}', named))
+    const missing = () => new Error(phrase('no guide preset `{name}`').replace('{name}', named))
     switch (id) {
       case 'view.addGuide': {
         const sequence = stateNow.current
@@ -1350,34 +1366,34 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         open({ kind: 'add', monitor, draft: addGuideDraft(frame), serial: 0 })
         return { dialog: 'addGuide' }
       }
-      case 'view.guideTemplates.save': {
+      case 'view.guidePresets.save': {
         const guides = viewsNow.current[monitor].guides
         if (typeof params.name !== 'string') {
           if (guides.length === 0) throw new Error(phrase('there are no guides to save'))
           open({ kind: 'save', monitor, name: phrase('Guides'), serial: 0 })
           return { dialog: 'saveGuides' }
         }
-        if (!named.trim()) throw new Error(phrase('the template needs a name'))
-        await guideTemplates.change((list) => saveTemplate(list, named, guides))
+        if (!named.trim()) throw new Error(phrase('the preset needs a name'))
+        await guidePresets.change((list) => saveGuidePreset(list, named, guides))
         return { saved: named.trim() }
       }
-      case 'view.guideTemplates.manage': {
-        const list = await guideTemplates.refresh().catch(() => guideTemplates.list())
+      case 'view.guidePresets.manage': {
+        const list = await guidePresets.refresh().catch(() => guidePresets.list())
         open({ kind: 'manage', monitor, serial: 0 })
-        return { dialog: 'manageGuides', templates: list.map((template) => template.name) }
+        return { dialog: 'manageGuides', presets: list.map((preset) => preset.name) }
       }
-      case 'view.guideTemplates.apply': {
-        const list = await guideTemplates.refresh().catch(() => guideTemplates.list())
-        const template = list.find((each) => each.name === named)
-        if (!template) throw missing()
-        viewsNow.current = applyGuides(viewsNow.current, monitor, template.guides)
+      case 'view.guidePresets.apply': {
+        const list = await guidePresets.refresh().catch(() => guidePresets.list())
+        const preset = list.find((each) => each.name === named)
+        if (!preset) throw missing()
+        viewsNow.current = applyGuides(viewsNow.current, monitor, preset.guides)
         setViews(viewsNow.current)
-        return { monitor, guides: template.guides.length }
+        return { monitor, guides: preset.guides.length }
       }
-      case 'view.guideTemplates.delete': {
-        await guideTemplates.change((list) => {
-          if (!list.some((template) => template.name === named)) throw missing()
-          return deleteTemplates(list, [named])
+      case 'view.guidePresets.delete': {
+        await guidePresets.change((list) => {
+          if (!list.some((preset) => preset.name === named)) throw missing()
+          return deleteGuidePresets(list, [named])
         })
         return { deleted: named }
       }
@@ -1442,7 +1458,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         timelineView: (id: string, params: Record<string, unknown>) => timelineView.command(id, params, stateNow.current?.playhead ?? 0),
         monitorView: Object.assign(
           (id: string, params: Record<string, unknown>) => {
-            // The guide routes that open a dialog or read the templates (Add Guide with a position runs here).
+            // The guide routes that open a dialog or read the presets (Add Guide with a position runs here).
             if (GUIDE_ROUTE.has(id) && !(id === 'view.addGuide' && typeof params.position === 'number')) return guideRoute.current(id, params)
             // Comparison and Set Comparison Reference take the program playhead as the monitor shows it.
             const playhead = Math.round((playback.programTime() ?? playback.restingProgram(stateNow.current?.playhead ?? 0)) * (stateNow.current?.ticksPerSecond ?? TICKS_PER_SECOND))
@@ -1592,7 +1608,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   useEffect(() => previewContext.preview.subscribe(() => {
     if (!previewContext.preview.get().open) media.closePreview()
   }), [previewContext, media])
-  // Development builds: what the flow test reads of the preview and the replica (`tests/flow.mjs` `previewThenCancel`).
+  // Development builds: what the flow test reads of the preview and the KDM state (`tests/flow.mjs` `previewThenCancel`).
   useEffect(() => {
     if (!import.meta.env.DEV) return undefined
     const film = window as unknown as { filmPreview?: unknown }
@@ -1636,8 +1652,8 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       open: (spec: DialogSpec) => openSpec.current(spec),
       // A read-only query on the open preview's copy (`previewQuery`), its answer as the engine gives it.
       query: (command: string, params: Record<string, unknown>) => previewContext.preview.engine()?.invoke('previewQuery', command, JSON.stringify(params)).catch(() => null) ?? null,
-      replica: async () => {
-        const bytes = await docNow.current?.replicaVersion?.().catch(() => null)
+      kdmState: async () => {
+        const bytes = await docNow.current?.kdmStateVersion?.().catch(() => null)
         return bytes ? Array.from(new Uint8Array(bytes)).join(',') : null
       },
     }
@@ -1695,8 +1711,19 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   /**
    * Imports `paths` (the project's names for them) into `bin` with one `file.import`, and says in
    * one status message how many came in and which did not, each with why (`session/imports.ts`).
+   * The sounds an AAF or OMF carries are written beside the project first, as a dropped file is.
    */
-  const importFiles = async (paths: string[], bin: number | null, unwritten: readonly ImportFailure[] = []) => {
+  const importFiles = async (asked: string[], bin: number | null, unwritten: readonly ImportFailure[] = []) => {
+    const doc = session.doc
+    const folder = projectFolder()
+    const { paths, failures: soundless } = doc
+      ? await writeCarriedSounds(asked, {
+          carried: async (path) => JSON.parse(await doc.invoke<string>('carriedSounds', path)) as Array<{ id: string; suggestedName: string }>,
+          take: (id) => doc.invoke<Uint8Array>('takeOutput', id),
+          write: async (name, bytes) => relativePath(folder, await host.exportFile(folder ? `${folder}/${name}` : name, bytes)),
+          written: (path, files) => doc.invoke('soundsWritten', path, files),
+        })
+      : { paths: asked, failures: [] }
     let answer: string | null = null
     let refusal: string | null = null
     if (paths.length) {
@@ -1706,9 +1733,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         refusal = error instanceof Error ? error.message : String(error)
       }
     }
-    const result = answer ? (JSON.parse(answer) as { items?: number[]; errors?: string[] }) : null
+    const result = answer ? (JSON.parse(answer) as ImportAnswer) : null
     const imported = importReport(paths, result, refusal)
-    const report = { ...imported, failures: [...unwritten, ...imported.failures] }
+    const report = { ...imported, failures: [...unwritten, ...soundless, ...imported.failures] }
     const said = importMessage(report, t)
     if (said.error) errorStatus(said.text)
     else status(said.text)
@@ -1720,7 +1747,8 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
    * Files dropped from the computer (`File` objects: bytes and a name, no path, KitPointer 1.0
    * section 9): files of a kind File ▸ Import takes are written beside the project through the
    * host (which keeps an existing file and numbers the new one), then imported in one go; a file
-   * of another kind, or one the host would not write, is named in the same message.
+   * of another kind, one too large to pass on (`DROP_LIMIT`), or one the host would not write, is
+   * named in the same message.
    */
   dropFilesNow.current = async (files, bin) => {
     if (!session.doc || !files.length) return []
@@ -1729,9 +1757,9 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     const unwritten: ImportFailure[] = []
     if (files.length > 1) status(t('import.copying', { count: files.length }))
     for (const file of files) {
-      const extension = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase() : ''
-      if (!(IMPORT_TYPES as readonly string[]).includes(extension)) {
-        unwritten.push({ name: file.name, reason: 'format' })
+      const refused = dropRefusal(file, IMPORT_TYPES)
+      if (refused) {
+        unwritten.push({ name: file.name, reason: refused })
         continue
       }
       try {
@@ -1918,6 +1946,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     gesture: invoke.gesture,
     query,
     scrub,
+    scrubSound,
     scrubbing,
     labels,
     revision: session.info?.revision ?? null,
@@ -1947,7 +1976,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   const onMenuInvoke = useCallback((command: string, params: Record<string, unknown> = {}) => void invoke(command, params), [invoke])
   const menuTabs = useFilmMenuTabs({ labels, shortcuts, workspaces: workspaces.names, state: { workspace: workspaces.current, views, focused }, timelineView, reserved: isReserved, onInvoke: onMenuInvoke, phrase })
   // The File menu (KitCommon CM-S1): Import…; Save a Copy…, Export…; Film's own rows (New, Export's
-  // Captions and templates, media and project settings) in their submenus; Properties…. Its shared
+  // Captions and presets, media and project settings) in their submenus; Properties…. Its shared
   // rows open the SDK's dialogs, the others run through `invoke` as the other menus' rows do.
   const runKitEditor = kitEditor.run
   const fileRunsShared = useCallback((command: string) => (SHARED_FILE_ROWS.has(command) ? void runKitEditor(command) : onMenuInvoke(command)), [runKitEditor, onMenuInvoke])
@@ -2044,7 +2073,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
             <GuideDialogs
               dialog={guideDialog}
               views={views}
-              templates={guideTemplates}
+              presets={guidePresets}
               preview={guidePreview}
               run={(id, params) => invoke(id, params, { throws: true })}
               applyGuides={(monitor, guides) => {

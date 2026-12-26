@@ -10,7 +10,7 @@ import { snapTo, xOfTick, type SnapScene } from './snap.ts'
 export type Mods = { shift: boolean; alt: boolean; command: boolean }
 
 export type SceneClip = { id: number; item: number; start: number; duration: number; link: number | null }
-export type SceneTrack = { id: number; kind: 'video' | 'audio'; index: number; clips: readonly SceneClip[]; transitions: ReadonlyArray<{ id: number; start: number; duration: number }> }
+export type SceneTrack = { id: number; kind: 'video' | 'audio'; index: number; locked?: boolean; clips: readonly SceneClip[]; transitions: ReadonlyArray<{ id: number; start: number; duration: number }> }
 
 /** The active sequence as the gestures read it: tracks V1…Vn then A1…An (upstream's `all_tracks`). */
 export type Scene = Omit<SnapScene, 'tracks'> & {
@@ -24,7 +24,15 @@ export type Scene = Omit<SnapScene, 'tracks'> & {
 }
 
 export type Row = { track: number; kind: 'video' | 'audio'; index: number; top: number; height: number }
-export type Layout = { pps: number; scroll: number; width: number; rows: readonly Row[]; ruler: { top: number; bottom: number } | null }
+export type Layout = {
+  pps: number
+  scroll: number
+  width: number
+  rows: readonly Row[]
+  ruler: { top: number; bottom: number } | null
+  /** Where the tracks' area starts (the video half's top) and ends (the audio half's bottom), for the place of a new track. */
+  area?: { top: number; bottom: number }
+}
 
 export type Edge = 'in' | 'out'
 export type TrimKind = 'trim' | 'ripple' | 'roll' | 'stretch' | 'remix'
@@ -91,6 +99,11 @@ export function withLinks(scene: Scene, clips: readonly number[]): number[] {
   const links = clips.map((id) => findClip(scene, id)?.clip.link).filter((link): link is number => link != null)
   for (const track of scene.tracks) for (const clip of track.clips) if (clip.link != null && links.includes(clip.link) && !out.includes(clip.id)) out.push(clip.id)
   return out
+}
+
+/** The clips a move takes: not one on a locked track, which stays where it is (a copy leaves the clips there, so it takes them all). */
+function carried(scene: Scene, drag: Extract<Drag, { kind: 'move' }>, copying: boolean): number[] {
+  return copying ? drag.clips : drag.clips.filter((id) => !findClip(scene, id)?.track.locked)
 }
 
 /** `selection_trim_kind`: Cmd+Shift rolls, Cmd ripples; with the Trim setting, right on a cut rolls and elsewhere ripples; else a regular trim. */
@@ -181,7 +194,8 @@ export function hitTest(scene: Scene, layout: Layout, x: number, y: number, tool
 /** A gesture in progress (upstream `Drag`): nothing of it reaches the engine until the release. */
 export type Drag =
   /** `copy`: Alt/Option was held at the press (upstream `Drag::Move`'s `copy`); `copying`: it was then or is now, so the drop copies. */
-  | { kind: 'move'; clips: number[]; grabTick: number; startTrack: number; offset: number; trackDelta: number; copy: boolean; copying: boolean }
+  /** `newTrack`: the pointer is past the last track of the clips' kind, so the drop adds tracks for them. */
+  | { kind: 'move'; clips: number[]; grabTick: number; startTrack: number; offset: number; trackDelta: number; copy: boolean; copying: boolean; newTrack?: boolean }
   | { kind: 'trim'; clip: number; edge: Edge; mode: 'regular' | 'ripple'; delta: number; from: number }
   | { kind: 'roll'; left: number; right: number; delta: number; from: number }
   | { kind: 'stretch'; clip: number; edge: Edge; delta: number; from: number }
@@ -286,11 +300,77 @@ function shiftTrack(scene: Scene, track: number, delta: number) {
   return same[Math.min(same.length - 1, Math.max(0, at + delta))]?.id ?? track
 }
 
+/**
+ * How far a drag can go, by clip, in ticks of its delta (null: no limit): the engine's `dragLimits`,
+ * from the functions its commands clamp with, so what is drawn is what the release does.
+ */
+export type Limits = ReadonlyMap<number, { min: number | null; max: number | null }>
+const NO_LIMITS: Limits = new Map()
+
+/** What to ask the engine's `dragLimits` for `drag`, or null for a drag it does not limit. */
+export function limitsRequest(drag: Drag | null): Record<string, unknown> | null {
+  switch (drag?.kind) {
+    case 'trim':
+      return { kind: drag.mode === 'ripple' ? 'ripple' : 'trim', clip: drag.clip, edge: drag.edge }
+    case 'stretch':
+      return { kind: 'stretch', clip: drag.clip, edge: drag.edge }
+    case 'roll':
+      return { kind: 'roll', left: drag.left, right: drag.right }
+    case 'slip':
+    case 'slide':
+      return { kind: drag.kind, clip: drag.clip }
+    default:
+      return null
+  }
+}
+
+/** `dragLimits`' answer (`{clips: [{clip, min, max}]}`) by clip; no limits when it is anything else. */
+export function readLimits(answer: unknown): Limits {
+  const rows = (answer as { clips?: unknown } | null)?.clips
+  if (!Array.isArray(rows)) return NO_LIMITS
+  return new Map(rows.map((row: { clip: number; min: number | null; max: number | null }) => [row.clip, { min: row.min, max: row.max }]))
+}
+
+/** `delta` as `clip` takes it. */
+function within(limits: Limits, clip: number, delta: number) {
+  const limit = limits.get(clip)
+  if (!limit) return delta
+  return Math.min(limit.max ?? Infinity, Math.max(limit.min ?? -Infinity, delta))
+}
+
+/** How far past the last track the pointer must be for the drop to add one: less is a hand that is not steady. */
+const NEW_TRACK_PX = 6
+/** The least height a new track's place is drawn at, over the last track's edge where there is no room past it. */
+const NEW_TRACK_MIN = 12
+
+/** The row of the last track of `kind` (the top video track, the bottom audio track), or undefined while it is scrolled away. */
+function lastRow(scene: Scene, layout: Layout, kind: 'video' | 'audio') {
+  const last = Math.max(...scene.tracks.filter((track) => track.kind === kind).map((track) => track.index))
+  return layout.rows.find((row) => row.kind === kind && row.index === last)
+}
+
+/** Whether a clip of `kind` dropped at `y` goes on a new track: above the top video track, or below the bottom audio track. */
+export function onNewTrack(scene: Scene, layout: Layout, kind: 'video' | 'audio', y: number) {
+  const row = lastRow(scene, layout, kind)
+  if (!row) return false
+  return kind === 'video' ? y < row.top - NEW_TRACK_PX : y > row.top + row.height + NEW_TRACK_PX
+}
+
 /** One pointer move of a drag: the drag as it stands, the snap indicator's x, and a Hand drag's pan. */
 export type Moved = { drag: Drag; snapX: number | null; pan?: { dx: number; dy: number } }
 
 /** `interact`'s drag arm: where the drag stands with the pointer at `x`, `y` (snapped as upstream snaps each kind). */
-export function moveDrag(scene: Scene, layout: Layout, drag: Drag, x: number, y: number, mods: Mods): Moved {
+export function moveDrag(scene: Scene, layout: Layout, drag: Drag, x: number, y: number, mods: Mods, limits: Limits = NO_LIMITS): Moved {
+  const moved = followPointer(scene, layout, drag, x, y, mods)
+  const { drag: to } = moved
+  if (to.kind === 'move' || to.kind === 'pan' || to.kind === 'marquee' || to.kind === 'remix') return moved
+  const delta = within(limits, to.kind === 'roll' ? to.left : to.clip, to.delta)
+  // Held at a limit, the edge is not where it snapped.
+  return delta === to.delta ? moved : { drag: { ...to, delta }, snapX: null }
+}
+
+/** Where the pointer has the drag, before the media and the clips around it stop it. */
+function followPointer(scene: Scene, layout: Layout, drag: Drag, x: number, y: number, mods: Mods): Moved {
   const here = tickAt(scene, layout, x)
   let snapX: number | null = null
   const snap = (t: number, exclude: readonly number[]) => {
@@ -305,15 +385,19 @@ export function moveDrag(scene: Scene, layout: Layout, drag: Drag, x: number, y:
       return { drag: { ...drag, x1: x, y1: y }, snapX }
     case 'move': {
       const raw = snapNearest(scene, here - drag.grabTick)
-      const clips = drag.clips.map((id) => findClip(scene, id)?.clip).filter((clip): clip is SceneClip => clip != null)
+      const copying = drag.copy || mods.alt
+      const ids = carried(scene, drag, copying)
+      const clips = ids.map((id) => findClip(scene, id)?.clip).filter((clip): clip is SceneClip => clip != null)
       const first = clips.length ? Math.min(...clips.map((clip) => clip.start)) : 0
       const last = clips.length ? Math.max(...clips.map(end)) : 0
-      const s1 = snap(first + raw, drag.clips) - first
-      const offset = Math.max(-first, s1 !== raw ? s1 : snap(last + raw, drag.clips) - last)
+      const s1 = snap(first + raw, ids) - first
+      const offset = Math.max(-first, s1 !== raw ? s1 : snap(last + raw, ids) - last)
       const current = rowAt(layout, y)
       const start = layout.rows.find((row) => row.track === drag.startTrack)
       const trackDelta = current && start && current.kind === start.kind ? current.index - start.index : 0
-      return { drag: { ...drag, offset, trackDelta, copying: drag.copy || mods.alt }, snapX }
+      const startKind = trackOf(scene, drag.startTrack)?.kind
+      const { newTrack: _, ...rest } = drag
+      return { drag: { ...rest, offset, trackDelta, copying, ...(startKind && onNewTrack(scene, layout, startKind, y) ? { newTrack: true } : {}) }, snapX }
     }
     case 'trim':
     case 'stretch': {
@@ -346,13 +430,15 @@ export function moveDrag(scene: Scene, layout: Layout, drag: Drag, x: number, y:
 export function release(scene: Scene, layout: Layout, drag: Drag, x: number, y: number, mods: Mods): Command | null {
   switch (drag.kind) {
     case 'move': {
-      if (drag.offset === 0 && drag.trackDelta === 0) return null
-      const moves = drag.clips.flatMap((id) => {
+      if (drag.offset === 0 && drag.trackDelta === 0 && !drag.newTrack) return null
+      const copy = drag.copy || mods.alt
+      const moves = carried(scene, drag, copy).flatMap((id) => {
         const found = findClip(scene, id)
-        return found ? [{ clip: id, track: shiftTrack(scene, found.track.id, drag.trackDelta), time: Math.max(0, found.clip.start + drag.offset) }] : []
+        return found ? [{ clip: id, track: drag.newTrack ? 'new' : shiftTrack(scene, found.track.id, drag.trackDelta), time: Math.max(0, found.clip.start + drag.offset) }] : []
       })
       // Option held at the press or the drop copies the clips there and leaves them (Option-drag)
-      if (drag.copy || mods.alt) return { id: 'timeline.move', params: { moves, insert: mods.command, linked: false, copy: true } }
+      if (!moves.length) return null
+      if (copy) return { id: 'timeline.move', params: { moves, insert: mods.command, linked: false, copy: true } }
       return { id: 'timeline.move', params: { moves, insert: mods.command, linked: false } }
     }
     case 'trim':
@@ -385,6 +471,8 @@ export function release(scene: Scene, layout: Layout, drag: Drag, x: number, y: 
   }
 }
 
+/** The track of a clip a drag carries to one that is not there yet: no lane draws it (`newTrackPlaces` does). */
+export const NEW_TRACK = -1
 /**
  * A clip as a drag shows it: its start and duration (ticks), and the track it is drawn on when it
  * moves to another; `copy`: the drag copies it, so it stays where it is and its copy is drawn there.
@@ -392,15 +480,15 @@ export function release(scene: Scene, layout: Layout, drag: Drag, x: number, y: 
 export type Previewed = { start: number; duration: number; track: number | null; copy?: boolean }
 
 /** `preview_drag`: the clips a drag moves or resizes, as drawn while it lasts. A Slip moves nothing on the timeline. */
-export function preview(scene: Scene, drag: Drag | null): Map<number, Previewed> {
+export function preview(scene: Scene, drag: Drag | null, limits: Limits = NO_LIMITS): Map<number, Previewed> {
   const out = new Map<number, Previewed>()
   if (!drag) return out
   const at = (id: number) => findClip(scene, id)
   switch (drag.kind) {
     case 'move':
-      for (const id of drag.clips) {
+      for (const id of carried(scene, drag, drag.copying)) {
         const found = at(id)
-        if (found) out.set(id, { start: Math.max(0, found.clip.start + drag.offset), duration: found.clip.duration, track: shiftTrack(scene, found.track.id, drag.trackDelta), ...(drag.copying ? { copy: true } : {}) })
+        if (found) out.set(id, { start: Math.max(0, found.clip.start + drag.offset), duration: found.clip.duration, track: drag.newTrack ? NEW_TRACK : shiftTrack(scene, found.track.id, drag.trackDelta), ...(drag.copying ? { copy: true } : {}) })
       }
       break
     case 'remix': {
@@ -413,7 +501,8 @@ export function preview(scene: Scene, drag: Drag | null): Map<number, Previewed>
       for (const id of withLinks(scene, [drag.clip])) {
         const found = at(id)
         if (!found) continue
-        out.set(id, drag.edge === 'in' ? { start: found.clip.start + drag.delta, duration: found.clip.duration - drag.delta, track: null } : { start: found.clip.start, duration: found.clip.duration + drag.delta, track: null })
+        const delta = within(limits, id, drag.delta)
+        out.set(id, drag.edge === 'in' ? { start: found.clip.start + delta, duration: found.clip.duration - delta, track: null } : { start: found.clip.start, duration: found.clip.duration + delta, track: null })
       }
       break
     case 'roll': {
@@ -423,15 +512,97 @@ export function preview(scene: Scene, drag: Drag | null): Map<number, Previewed>
       if (right) out.set(drag.right, { start: right.clip.start + drag.delta, duration: right.clip.duration - drag.delta, track: null })
       break
     }
-    case 'slide': {
-      const found = at(drag.clip)
-      if (found) out.set(drag.clip, { start: found.clip.start + drag.delta, duration: found.clip.duration, track: null })
+    case 'slide':
+      for (const { clip, before, after } of slid(scene, drag.clip)) {
+        out.set(clip.id, { start: clip.start + drag.delta, duration: clip.duration, track: null })
+        if (before) out.set(before.id, { start: before.start, duration: before.duration + drag.delta, track: null })
+        if (after) out.set(after.id, { start: after.start + drag.delta, duration: after.duration - drag.delta, track: null })
+      }
       break
-    }
     default:
       break
   }
   return out
+}
+
+/** Where a drag past the last track would put its clips: a box each on the track the drop adds (x from the content's left, y from the panel's top). */
+export function newTrackPlaces(scene: Scene, layout: Layout, drag: Drag | null): Array<{ clip: number; x: number; width: number; top: number; height: number }> {
+  if (drag?.kind !== 'move' || !drag.newTrack) return []
+  // One new track for each track the clips come from, in the tracks' order outwards.
+  const ids = carried(scene, drag, drag.copying)
+  const from = scene.tracks.filter((track) => track.clips.some((clip) => ids.includes(clip.id)))
+  return from.flatMap((track) => {
+    const row = lastRow(scene, layout, track.kind)
+    // The last track scrolled out of view, all of it (a linked clip's, in the other half) or its far
+    // edge: the new one is past the end of the tracks' area, so a strip at that end stands for it.
+    const end = track.kind === 'video' ? layout.area?.top : layout.area?.bottom
+    if (!row && end == null) return []
+    const nth = from.filter((other) => other.kind === track.kind).indexOf(track)
+    const rowHeight = row?.height ?? NEW_TRACK_MIN
+    const edge = track.kind === 'video' ? Math.max(row?.top ?? -Infinity, end ?? -Infinity) : Math.min(row ? row.top + row.height : Infinity, end ?? Infinity)
+    const free = track.kind === 'video' ? edge - (layout.area?.top ?? 0) : (layout.area?.bottom ?? Infinity) - edge
+    // The place past the edge, as much of it as there is room for; without any, a strip over the edge.
+    const height = Math.max(NEW_TRACK_MIN, Math.min(rowHeight, free - nth * rowHeight))
+    const past = Math.min(Math.max(0, free), nth * rowHeight + height)
+    const top = track.kind === 'video' ? edge - past : edge + past - height
+    return track.clips
+      .filter((clip) => ids.includes(clip.id))
+      .map((clip) => ({ clip: clip.id, x: xOf(scene, layout, Math.max(0, clip.start + drag.offset)), width: (clip.duration / scene.tps) * layout.pps, top, height }))
+  })
+}
+
+/** The clips a slide of `id` moves (its links with it), each with the clips touching it that the slide trims. */
+function slid(scene: Scene, id: number) {
+  return withLinks(scene, [id]).flatMap((each) => {
+    const found = findClip(scene, each)
+    if (!found) return []
+    const { track, clip } = found
+    return [{ clip, before: track.clips.find((other) => end(other) === clip.start), after: track.clips.find((other) => other.start === end(clip)) }]
+  })
+}
+
+/**
+ * What a drag changes of the media a clip shows: how much its head and its tail are cut (ticks of
+ * the timeline, negative where they grow), or how far a Slip moves its source (ticks of media).
+ */
+export type SourceEdit = { head: number; tail: number; slip: number }
+
+/** The clips whose media a drag changes, so their waveforms show the sound the release leaves them. */
+export function sourceEdits(scene: Scene, drag: Drag | null, limits: Limits = NO_LIMITS): Map<number, SourceEdit> {
+  const out = new Map<number, SourceEdit>()
+  const cut = (id: number, edit: Partial<SourceEdit>) => out.set(id, { head: 0, tail: 0, slip: 0, ...edit })
+  switch (drag?.kind) {
+    case 'trim':
+      for (const id of withLinks(scene, [drag.clip])) {
+        const delta = within(limits, id, drag.delta)
+        cut(id, drag.edge === 'in' ? { head: delta } : { tail: -delta })
+      }
+      break
+    case 'roll':
+      cut(drag.left, { tail: -drag.delta })
+      cut(drag.right, { head: drag.delta })
+      break
+    case 'slide':
+      for (const { before, after } of slid(scene, drag.clip)) {
+        if (before) cut(before.id, { tail: -drag.delta })
+        if (after) cut(after.id, { head: drag.delta })
+      }
+      break
+    case 'slip':
+      for (const id of withLinks(scene, [drag.clip])) cut(id, { slip: within(limits, id, drag.delta) })
+      break
+    default:
+      break
+  }
+  return out
+}
+
+/** `clip` (seconds) with the media a drag leaves it, `edit` in ticks. */
+export function withSource<T extends { start: number; duration: number; sourceIn: number; sourceOut: number; speed: number; reverse: boolean }>(clip: T, edit: SourceEdit, tps: number): T {
+  const [head, tail, slip] = [edit.head / tps, edit.tail / tps, edit.slip / tps]
+  // A reversed clip starts at the end of its media.
+  const [first, last] = clip.reverse ? [tail, head] : [head, tail]
+  return { ...clip, start: clip.start + head, duration: clip.duration - head - tail, sourceIn: clip.sourceIn + first * clip.speed + slip, sourceOut: clip.sourceOut - last * clip.speed + slip }
 }
 
 /**
@@ -478,7 +649,7 @@ export function placeCommand(scene: Scene, layout: Layout, x: number, y: number,
 
 /** What `sceneOf` reads of the inspected sequence (`film.ts` `FilmInfo`, seconds). */
 type SceneSource = {
-  tracks: ReadonlyArray<{ id: number; kind: 'video' | 'audio'; clips: ReadonlyArray<{ id: number; item: number; start: number; duration: number; link: number | null }>; transitions: ReadonlyArray<{ id: number; start: number; duration: number }> }>
+  tracks: ReadonlyArray<{ id: number; kind: 'video' | 'audio'; locked?: boolean; clips: ReadonlyArray<{ id: number; item: number; start: number; duration: number; link: number | null }>; transitions: ReadonlyArray<{ id: number; start: number; duration: number }> }>
   selection: readonly number[]
   playhead: number
   markers: ReadonlyArray<{ start: number }>
@@ -503,6 +674,7 @@ export function sceneOf(film: SceneSource, session: { snapping: boolean; linkedS
     id: track.id,
     kind: track.kind,
     index: all.filter((each) => each.kind === track.kind).indexOf(track),
+    ...(track.locked ? { locked: true } : {}),
     clips: track.clips.map((clip) => ({ id: clip.id, item: clip.item, start: ticks(clip.start), duration: ticks(clip.duration), link: clip.link })),
     transitions: track.transitions.map((transition) => ({ id: transition.id, start: ticks(transition.start), duration: ticks(transition.duration) })),
   }))

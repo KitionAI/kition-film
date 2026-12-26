@@ -46,7 +46,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         return false;
     }
     let (source, reviewed) = if command.starts_with("project.") {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/project_panel.rs")), 0x101d708a024c226d)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/project_panel.rs")), 0x2d260b6fdbd16aad)
     } else if command.starts_with("mediaBrowser.") {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/media_browser.rs")), 0x02b8d3fa178ef15f)
     } else if command.starts_with("preset.") {
@@ -56,7 +56,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     } else if command.starts_with("marker.") || command == "sequence.showThroughEdits" {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/sequence_tools.rs")), 0x77b66bc442158eee)
     } else {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")), 0xb767724aa8bf8663)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")), 0xbe23ba5096b79c45)
     };
     hash(source) == reviewed
 }

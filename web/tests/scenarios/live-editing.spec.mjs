@@ -1,6 +1,6 @@
 import { expect, test, ticks } from './fixtures.mjs'
 
-const room = '&replica=1&live=1&leases=1&presence=1'
+const room = '&kdm-state=1&live=1&leases=1&presence=1'
 const peer = { principal: 'film-peer', name: 'Ada', color: '#bd4776' }
 /** One frame of the opened project's 23.976 fps sequence (the dev host's Sample.kfilm), in ticks. */
 const FRAME = (254_016_000_000 * 1001) / 24000
@@ -11,7 +11,7 @@ const container = page => JSON.stringify({ type: 'page', page })
 const setPeers = (page, presence, scopes) => page.evaluate(([presence, leases]) => {
   window.devHost.setPeers(presence, leases)
 }, [presence, scopes.map(scope => ({ scope, holder: { principalId: peer.principal, name: peer.name, color: peer.color, self: false } }))])
-const version = page => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+const version = page => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version())))
 
 async function twoTitles(film) {
   const { clip: first } = await film.command('graphics.newText', { text: 'Opening title', newClip: true, track: 0, time: 0, duration: ticks(1) })
@@ -22,7 +22,7 @@ async function twoTitles(film) {
 }
 
 async function titles(film) {
-  // Retain the dev host's open document and its agreed replica identity.
+  // Retain the dev host's open document and its agreed KDM state identity.
   await film.command('sequence.addTracks', { video: 1, audio: 0, videoAfter: 'first' })
   return twoTitles(film)
 }
@@ -141,10 +141,10 @@ async function startPeer(page, sequence) {
     await c.live.accept(1, pending.changes)
     await c.save()
     const name = 'films/Sample.kfilm'
-    const saved = host.history.replica(name)
+    const saved = host.history.kdmState(name)
     const { default: init, FilmDocument } = await import('/engine/kition_film_kit.js')
     await init()
-    const writer = FilmDocument.openWithReplica(name, new Uint8Array(host.files.get(name).bytes), new Uint8Array(saved.snapshot), new Uint8Array(saved.blobs))
+    const writer = FilmDocument.openWithKdmState(name, new Uint8Array(host.files.get(name).bytes), new Uint8Array(saved.snapshot), new Uint8Array(saved.blobs))
     writer.startLive(1n)
     writer.execute('sequence.open', JSON.stringify({ id: sequence }))
     let seq = 1
@@ -208,26 +208,124 @@ test('film.collab.live incoming clip edits preserve the drag and composed title 
   await expect(page.locator('#status')).toContainText(/removed|deleted/i)
 })
 
+/**
+ * Fixes the order in which the kit's engine worker hears and answers, before the kit loads, and
+ * keeps the notices the editor sends its host. A request that `filmOrder.hold` picks waits until a
+ * peer's change is sent to the worker, and follows it at once. With `filmOrder.together` the answer
+ * to that change waits for the held request's, and the editor hears both in one task.
+ */
+const orderEngine = page => page.addInitScript(() => {
+  const order = window.filmOrder = { hold: null, held: 0, together: false, notices: [] }
+  const post = MessagePort.prototype.postMessage
+  MessagePort.prototype.postMessage = function(message, ...args) {
+    if (message?.method === 'host/notify') order.notices.push(message.params.title)
+    return post.call(this, message, ...args)
+  }
+  const waiting = []
+  const answers = new Map()
+  window.Worker = class extends window.Worker {
+    postMessage(message, ...rest) {
+      if (order.hold && message?.request && order.hold(message.request)) {
+        order.hold = null
+        order.held += 1
+        waiting.push([message, rest])
+        return
+      }
+      super.postMessage(message, ...rest)
+      if (message?.request?.method !== 'liveReceive' || !waiting.length) return
+      const [next, args] = waiting.shift()
+      if (order.together) answers.set(message.id, null).set(next.id, null)
+      super.postMessage(next, ...args)
+    }
+    set onmessage(listener) {
+      super.onmessage = event => {
+        if (!answers.has(event.data?.id)) return listener(event)
+        answers.set(event.data.id, event)
+        const events = [...answers.values()]
+        if (events.includes(null)) return
+        answers.clear()
+        for (const each of events) listener(each)
+      }
+    }
+  }
+})
+
+/** A peer and the person, whose text field is open on the first title; the peer's other title and the notices so far. */
+async function editingTitle(film, page) {
+  await orderEngine(page)
+  await film.open(room)
+  const { first, second, sequence } = await titles(film)
+  const send = await startPeer(page, sequence)
+  await film.command('playhead.set', { time: 6 * FRAME })
+  await film.command('timeline.select', { clips: [first] })
+  await film.focus()
+  await page.keyboard.press("ControlOrMeta+Alt+'")
+  const field = film.kit.getByTestId('film-program-text-edit')
+  await expect(field).toBeFocused()
+  const held = () => film.frame().evaluate(() => window.filmOrder.held)
+  const removed = () => film.frame().evaluate(() => window.filmOrder.notices.filter(title => /removed/.test(title)))
+  return { first, second, send, field, held, removed }
+}
+
+test('film.collab.live a title deleted while its typing is on the way is told as removed', async ({ film, page }) => {
+  const { first, send, field, held, removed } = await editingTitle(film, page)
+  await film.frame().evaluate(() => { window.filmOrder.hold = request => request.method === 'execute' && request.command === 'graphics.setText' })
+  await page.keyboard.type('x')
+  await expect.poll(held).toBe(1)
+  // The engine takes the peer's delete first, then the typing, which finds no title and changes nothing.
+  await send('edit.delete', { clips: [first] })
+  await expect(field).toHaveCount(0)
+  await expect(page.locator('#status')).toContainText('was removed by someone else')
+  expect(await removed()).toHaveLength(1)
+})
+
+test('film.collab.live a title found deleted before its change is shown is told after that change', async ({ film, page }) => {
+  const { first, second, send, field, held, removed } = await editingTitle(film, page)
+  await film.frame().evaluate(() => {
+    window.filmOrder.hold = request => request.method === 'invoke' && request.name === 'graphicLayers'
+    window.filmOrder.together = true
+  })
+  // The peer's typing in the other title has the picture's titles read again; that read reaches the
+  // engine right after the peer's delete, and its answer comes with the delete's.
+  await send('graphics.setText', { clip: second, text: 'End', layer: 0 })
+  await expect.poll(held).toBe(1)
+  await send('edit.delete', { clips: [first] })
+  await expect(field).toHaveCount(0)
+  // The host's status shows what it heard last: the change, then the notice about it.
+  await expect(page.locator('#status')).toContainText('was removed by someone else')
+  expect(await removed()).toHaveLength(1)
+})
+
+test('film.collab.live deleting the title one is editing tells nobody it was removed', async ({ film, page }) => {
+  const { first, field, removed } = await editingTitle(film, page)
+  await page.keyboard.type('x')
+  await expect(field).toHaveValue('x')
+  await film.command('edit.delete')
+  await expect(field).toHaveCount(0)
+  expect((await film.sequence()).video.flatMap(t => t.items).some(c => c.clip === first)).toBe(false)
+  expect(await removed()).toEqual([])
+})
+
 test('film.collab.live a saved checkpoint reopens without notifying another edit', async ({ film, page }) => {
   // Count before the editor module loads. A subscriber attached after open could miss the defect.
   await page.addInitScript(() => {
-    window.filmReplicaChanges = 0
+    window.filmKdmStateChanges = 0
     window.filmOpenInstance = crypto.randomUUID()
     const post = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function(message, ...args) {
-      if (message?.method === 'replica/changed') window.filmReplicaChanges++
+      if (message?.method === 'kdmState/changed') window.filmKdmStateChanges++
       return post.call(this, message, ...args)
     }
   })
   await film.open(room)
   await titles(film)
-  await expect.poll(() => film.frame().evaluate(() => window.filmReplicaChanges)).toBeGreaterThan(0)
+  await expect.poll(() => film.frame().evaluate(() => window.filmKdmStateChanges)).toBeGreaterThan(0)
   const saved = await page.evaluate(async () => {
     const c = window.devHost.connection()
     const batch = await c.live.export()
     await c.live.accept(1, batch.changes)
     await c.save()
-    return Array.from(new Uint8Array(await c.replica.version()))
+    return Array.from(new Uint8Array(await c.kdmState.version()))
   })
   const instance = await film.frame().evaluate(() => window.filmOpenInstance)
   await page.evaluate(() => window.devHost.reload())
@@ -235,5 +333,5 @@ test('film.collab.live a saved checkpoint reopens without notifying another edit
   await film.kit.getByTestId('film-program-zoom').waitFor()
   expect(await version(page)).toEqual(saved)
   expect(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength)).toBe(0)
-  expect(await film.frame().evaluate(() => window.filmReplicaChanges)).toBe(0)
+  expect(await film.frame().evaluate(() => window.filmKdmStateChanges)).toBe(0)
 })

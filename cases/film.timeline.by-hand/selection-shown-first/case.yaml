@@ -1,0 +1,25 @@
+format: 1
+id: film.timeline.by-hand/selection-shown-first
+feature: film.timeline.by-hand
+intent: >-
+  A click and a marquee on the Timeline are drawn before the engine has answered: with the page's
+  messages to the engine held back, a click draws the clip and its linked sound selected, a click on
+  empty track space draws nothing selected and a marquee draws the clips it caught; once the
+  messages go, the engine's selection is the one drawn. A selection is no undo step.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/select.mjs webkit
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/select.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [webkit]
+timeout_s: 240
+since: "2026-12-21"

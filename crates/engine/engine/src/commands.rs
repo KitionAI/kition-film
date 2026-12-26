@@ -281,7 +281,12 @@ pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &Value) -> Result<(
 /// prefix, `start` and `end` for those prefixes, `<prefix>Time` for others), or the sequence's
 /// `frame` or `timecode` there.
 pub fn time_p(s: &Session, p: &Value, prefix: &str) -> Option<Tick> {
-    let rate = s.sequence_rate();
+    let df = s.active_sequence().map(|q| q.settings.drop_frame).unwrap_or(false);
+    time_at(p, prefix, s.sequence_rate(), df, s.playhead())
+}
+
+/// [`time_p`] with the frames and timecodes of a sequence at `rate`, whose playhead is at `playhead`.
+pub(crate) fn time_at(p: &Value, prefix: &str, rate: FrameRate, drop_frame: bool, playhead: Tick) -> Option<Tick> {
     let k = |n: &str| if prefix.is_empty() { n.to_string() } else { format!("{prefix}{}{}", n[..1].to_uppercase(), &n[1..]) };
     if let Some(t) = p.get(time_key(prefix)).and_then(|t| tick_of(t).ok()) {
         return Some(t);
@@ -290,9 +295,8 @@ pub fn time_p(s: &Session, p: &Value, prefix: &str) -> Option<Tick> {
         return Some(rate.tick_of(f));
     }
     if let Some(tc) = p.get(k("timecode")).and_then(Value::as_str) {
-        let df = s.active_sequence().map(|q| q.settings.drop_frame).unwrap_or(false);
-        let cur = rate.frame_at(s.playhead());
-        return parse_timecode(tc, rate, df, cur).ok().map(|f| rate.tick_of(f));
+        let cur = rate.frame_at(playhead);
+        return parse_timecode(tc, rate, drop_frame, cur).ok().map(|f| rate.tick_of(f));
     }
     None
 }
@@ -418,21 +422,39 @@ pub fn item_p(p: &Value, k: &str) -> Option<ItemId> {
 /// `overwritten` lists every clip the move covered without being asked to move it: its length
 /// before and after (ticks) and the clips what is left of it now lives on as (none = removed; a
 /// clip a moved clip lands inside is split in two). `snap` ([`crate::snap`]) lands the earliest
-/// listed clip on the nearest marker or beat and moves the others by as much.
+/// listed clip on the nearest marker or beat and moves the others by as much. The track `"new"` is
+/// one the move adds, in the same undo step: above the video tracks or below the audio tracks, one
+/// for each track the clips sent there come from (the answer's `tracks` names them).
 pub(crate) struct MovePlan {
     pub moves: Vec<(ClipId, TrackId, Tick)>,
     pub insert: bool,
     /// `copy`: the clips are copied there and the originals stay (Option-drag).
     pub copy: bool,
     pub snapped: Option<Value>,
+    /// The tracks to add, in order: what `moves` calls each (no track has that id), and its kind.
+    pub new_tracks: Vec<(TrackId, TrackKind)>,
 }
 
 /// Resolve exactly the placements executed by Move Clips and observed by its premise guard.
 pub(crate) fn move_plan(s: &Session, p: &Value) -> Result<MovePlan> {
     const CMD: &str = "timeline.move";
     let mut listed: Vec<(ClipId, TrackId, Tick)> = Vec::new();
+    // the source tracks of the clips sent to a new track, in the sequence's order: each gets one
+    let to_new = |m: &Value| m.get("track").and_then(Value::as_str) == Some("new");
+    let mut sources: Vec<(TrackId, TrackKind)> = Vec::new();
+    if let Some(q) = s.active_sequence() {
+        let sent: Vec<ClipId> =
+            p.get("moves").and_then(Value::as_array).into_iter().flatten().filter(|m| to_new(m)).filter_map(|m| clip_p(m, "clip")).collect();
+        sources.extend(q.all_tracks().filter(|t| t.items.iter().any(|i| sent.contains(&i.id))).map(|t| (t.id, t.kind)));
+    }
+    let new_tracks: Vec<(TrackId, TrackKind)> = sources.iter().zip(0..).map(|((_, kind), n)| (TrackId(u64::MAX - n), *kind)).collect();
+    let new_track = |m: &Value| -> Result<Option<TrackId>> {
+        let source = clip_p(m, "clip").and_then(|c| s.active_sequence()?.find_item(c)).map(|(t, _)| t);
+        let at = sources.iter().position(|(t, _)| Some(*t) == source).ok_or_else(|| bad(CMD, "no such clip to put on a new track"))?;
+        Ok(new_tracks.get(at).map(|(id, _)| *id))
+    };
     for m in p.get("moves").and_then(Value::as_array).into_iter().flatten() {
-        let track = track_p(s, m, "track", CMD)?;
+        let track = if to_new(m) { new_track(m)? } else { track_p(s, m, "track", CMD)? };
         if let (Some(clip), Some(track), Some(time)) = (clip_p(m, "clip"), track, m.get("time").and_then(Value::as_i64)) {
             listed.push((clip, track, Tick(time)));
         }
@@ -485,11 +507,35 @@ pub(crate) fn move_plan(s: &Session, p: &Value) -> Result<MovePlan> {
         None | Some(Value::Null) => false,
         Some(v) => v.as_bool().ok_or_else(|| bad(CMD, "`copy` is true or false"))?,
     };
-    Ok(MovePlan { moves, insert: bool_p(p, "insert").unwrap_or(false), copy, snapped: snap.is_some().then_some(snapped) })
+    Ok(MovePlan { moves, insert: bool_p(p, "insert").unwrap_or(false), copy, snapped: snap.is_some().then_some(snapped), new_tracks })
+}
+
+/// Adds the tracks a move puts clips on, and names them in `moves`; their ids.
+fn add_moved_tracks(
+    q: &mut Sequence,
+    moves: &mut [(ClipId, TrackId, Tick)],
+    new: &[(TrackId, TrackKind)],
+    ctx: &mut edit::EditCtx,
+) -> Result<Vec<u64>> {
+    let mut added = Vec::with_capacity(new.len());
+    for &(called, kind) in new {
+        let (tracks, word) = if kind == TrackKind::Video { (&mut q.video_tracks, "video") } else { (&mut q.audio_tracks, "audio") };
+        if tracks.len() >= crate::sequence_tools::MAX_TRACKS {
+            return Err(bad("timeline.move", format!("a sequence has at most {} {word} tracks", crate::sequence_tools::MAX_TRACKS)));
+        }
+        let id = TrackId(ctx.alloc());
+        let name = format!("{} {}", if kind == TrackKind::Video { "Video" } else { "Audio" }, tracks.len() + 1);
+        tracks.push(Track::new(id, kind, name));
+        for m in moves.iter_mut().filter(|m| m.1 == called) {
+            m.1 = id;
+        }
+        added.push(id.0);
+    }
+    Ok(added)
 }
 
 fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
-    let MovePlan { moves, insert: ins, copy, snapped } = move_plan(s, p)?;
+    let MovePlan { mut moves, insert: ins, copy, snapped, new_tracks } = move_plan(s, p)?;
     // every clip on the sequence now: id -> (track, start, end, project item)
     let spots = |s: &Session| -> Vec<(u64, TrackId, Tick, Tick, ItemId)> {
         let q = s.active_sequence();
@@ -498,12 +544,22 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     let before = spots(s);
     // `copy` (Option-drag): copies land where the clips would have and the originals stay, as
     // upstream's Copy; one undo step either way. The answer names the copies (the editor selects them).
-    let copied = if copy {
-        s.edit_sequence(if ins { "Copy (Insert)" } else { "Copy" }, |q, ctx, _| Ok(edit::copy_items(q, &moves, ins, ctx)?))?
-    } else {
-        s.edit_sequence(if ins { "Move (Insert)" } else { "Move" }, |q, ctx, _| Ok(edit::move_items(q, &moves, ins, ctx)?))?;
-        Vec::new()
+    let label = match (copy, ins) {
+        (true, true) => "Copy (Insert)",
+        (true, false) => "Copy",
+        (false, true) => "Move (Insert)",
+        (false, false) => "Move",
     };
+    let (copied, added) = s.edit_sequence(label, |q, ctx, _| {
+        let added = add_moved_tracks(q, &mut moves, &new_tracks, ctx)?;
+        let copied = if copy {
+            edit::copy_items(q, &moves, ins, ctx)?
+        } else {
+            edit::move_items(q, &moves, ins, ctx)?;
+            Vec::new()
+        };
+        Ok((copied, added))
+    })?;
     // An overwrite shortens, splits or removes whatever already sits where a clip lands, and a
     // shortened clip may live on under a new id: name each clip the move changed without being
     // asked to, with what is left of it, so the caller hears about it instead of finding out later.
@@ -528,6 +584,9 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     };
     if let Some(snapped) = snapped {
         out["snapped"] = snapped;
+    }
+    if !added.is_empty() {
+        out["tracks"] = json!(added);
     }
     Ok(out)
 }
@@ -648,10 +707,18 @@ fn import_source(
     Ok(id)
 }
 
-fn new_generator(s: &mut Session, g: Generator, name: &str, label: Label, p: &Value) -> Result<Value> {
+/// The frame a new item is drawn in: `width` and `height`, each `settings`' when left out. A frame is
+/// held in memory whole, so an item's has the limits of a sequence's.
+pub(crate) fn item_frame(p: &Value, settings: &kition_film_project::SequenceSettings, cmd: &str) -> Result<(u32, u32)> {
+    let width = checked_u32_p(p, "width", cmd)?.unwrap_or(settings.width);
+    let height = checked_u32_p(p, "height", cmd)?.unwrap_or(settings.height);
+    kition_film_project::validate_frame_size(width, height).map_err(|why| bad(cmd, format!("{width}x{height}: {why}")))?;
+    Ok((width, height))
+}
+
+fn new_generator(s: &mut Session, cmd: &str, g: Generator, name: &str, label: Label, p: &Value) -> Result<Value> {
     let st = s.active_sequence().map(|q| q.settings.clone()).unwrap_or_default();
-    let w = u64_p(p, "width").map(|v| v as u32).unwrap_or(st.width);
-    let h = u64_p(p, "height").map(|v| v as u32).unwrap_or(st.height);
+    let (w, h) = item_frame(p, &st, cmd)?;
     let duration = tick_p(p, "duration").unwrap_or(Tick::from_units(5, 1));
     let name = str_p(p, "name").unwrap_or(name).to_string();
     let src = GeneratorSource::new(g, w, h, st.frame_rate, duration);
@@ -734,7 +801,7 @@ pub fn audio_placement_specs(clips: &[Vec<u16>], streams: usize) -> Vec<AudioPla
 /// (channel format, volume, pan, inserts) without its clips, transitions, lock / mute / solo
 /// state or mixer routing. Returns the ids of all the sequence's audio tracks, in order.
 pub(crate) fn ensure_audio_tracks(p: &mut Project, seq_id: ItemId, first: usize, count: usize, label: &str) -> Result<Vec<TrackId>> {
-    let (have, template) = {
+    let (have, like) = {
         let q = p.sequence(seq_id).ok_or(EngineError::NoSequence)?;
         (q.audio_tracks.len(), q.audio_tracks.get(first).or(q.audio_tracks.last()).cloned())
     };
@@ -746,7 +813,7 @@ pub(crate) fn ensure_audio_tracks(p: &mut Project, seq_id: ItemId, first: usize,
         let ids: Vec<(usize, TrackId)> = (have..need).map(|k| (k, TrackId(p.alloc_id()))).collect();
         let q = p.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
         for (k, id) in ids {
-            let mut t = template.clone().unwrap_or_else(|| Track::new(id, TrackKind::Audio, String::new()));
+            let mut t = like.clone().unwrap_or_else(|| Track::new(id, TrackKind::Audio, String::new()));
             t.id = id;
             t.name = format!("Audio {}", k + 1);
             t.items.clear();
@@ -782,13 +849,86 @@ pub(crate) fn place_item(
 pub(crate) struct NewTracks {
     pub video: bool,
     pub audio: bool,
+    /// A sequence goes as one clip, also while sequences edit in as their clips: only that takes one
+    /// new track of a kind.
+    pub nest: bool,
 }
 
-/// The first unlocked track of `kind` (from V1 up, or A1 down) with no clip in `span`.
-pub(crate) fn free_track(s: &Session, kind: TrackKind, span: TimeRange) -> Option<TrackId> {
-    let q = s.active_sequence()?;
-    let tracks = if kind == TrackKind::Video { &q.video_tracks } else { &q.audio_tracks };
-    tracks.iter().filter(|t| !t.locked).find(|t| t.items.iter().all(|i| i.end() <= span.start || i.start >= span.end())).map(|t| t.id)
+/// The first track of `kind` (from V1 up, or A1 down) with room for `lanes`, the times of the clips
+/// that go on it and on each track after it: none of these tracks is locked, nor has a clip in the
+/// times of its lane. A track after the last one is added as the clips are placed, so it has room.
+pub(crate) fn free_track(s: &Session, kind: TrackKind, lanes: &[Vec<TimeRange>]) -> Option<TrackId> {
+    let tracks = s.active_sequence()?.tracks(kind);
+    let room = |(track, times): (&Track, &Vec<TimeRange>)| {
+        !track.locked
+            && times.iter().all(|time| {
+                let next = track.items.partition_point(|i| i.end() <= time.start);
+                track.items.get(next).is_none_or(|i| i.start >= time.end())
+            })
+    };
+    (0..tracks.len()).find(|first| tracks.iter().skip(*first).zip(lanes).all(room)).and_then(|first| tracks.get(first)).map(|t| t.id)
+}
+
+/// The [`free_track`] lanes of `item` placed at `at` for `length` as one clip of `kind`: the frames it
+/// takes ([`Project::make_track_item`] rounds its length to them), for sound on [`sound_lanes`] tracks.
+pub(crate) fn clip_lanes(s: &Session, item: ItemId, kind: TrackKind, at: Tick, length: Tick) -> Vec<Vec<TimeRange>> {
+    let rate = s.sequence_rate();
+    let time = TimeRange::new(at, rate.snap_nearest(length).max(rate.frame_duration()));
+    vec![vec![time]; if kind == TrackKind::Audio { sound_lanes(s, item) } else { 1 }]
+}
+
+/// The [`free_track`] lanes of `range` of the sequence `q` placed at `at` as its clips
+/// ([`crate::sequence_tools::place_sequence_clips`]): each of its tracks of `kind` with a clip in the
+/// range, and the times these clips keep, which need not be whole frames of the sequence they go in.
+fn sequence_lanes(q: &Sequence, kind: TrackKind, range: TimeRange, at: Tick) -> Vec<Vec<TimeRange>> {
+    let times = |t: &Track| -> Vec<TimeRange> {
+        let parts = t.items.iter().filter_map(|i| i.range().intersect(&range));
+        parts.map(|part| TimeRange::new(at + (part.start - range.start), part.duration)).collect()
+    };
+    q.tracks(kind).iter().map(times).filter(|lane| !lane.is_empty()).collect()
+}
+
+/// Where `range` of `item` goes at `at` when its picture, its sound or both (`video`, `audio`) look for
+/// tracks with room: the video and the audio track, and the tracks to add.
+///
+/// While sequences edit in as their clips, a sequence does so where its clips have room; a kind
+/// without a clip in the range takes no track. When a kind has no room for them the sequence goes as
+/// one clip, and every kind is looked up again for that clip: it takes other tracks and other times.
+fn free_tracks(s: &Session, item: ItemId, range: TimeRange, at: Tick, video: bool, audio: bool) -> (Option<TrackId>, Option<TrackId>, NewTracks) {
+    let kinds = [(TrackKind::Video, video), (TrackKind::Audio, audio)];
+    if let Some(q) = s.project.sequence(item).filter(|q| s.state.sequences_as_clips && q.multicam.is_none()) {
+        let found = kinds.map(|(kind, wanted)| match sequence_lanes(q, kind, range, at) {
+            lanes if !wanted || lanes.is_empty() => Some(None),
+            lanes => free_track(s, kind, &lanes).map(Some),
+        });
+        if let [Some(v), Some(a)] = found {
+            return (v, a, NewTracks::default());
+        }
+    }
+    let [v, a] = kinds.map(|(kind, wanted)| if wanted { free_track(s, kind, &clip_lanes(s, item, kind, at, range.duration)) } else { None });
+    (v, a, NewTracks { video: video && v.is_none(), audio: audio && a.is_none(), nest: true })
+}
+
+/// How many tracks the sound of `item` takes, from its destination down: one for each clip of it
+/// ([`audio_placement_specs`]).
+pub(crate) fn sound_lanes(s: &Session, item: ItemId) -> usize {
+    let Some((_, media, _)) = s.project.resolve_media(item) else { return 1 };
+    let clips = media.interpret.audio_channels.as_ref().map_or(&[][..], |channels| &channels.clips);
+    audio_placement_specs(clips, media.info.audio_streams.len()).len()
+}
+
+/// How long `item` plays when nothing says how long: a still, and a generator without a length of its
+/// own, for Settings ▸ Timeline ▸ Still Image Default Duration.
+pub fn item_length(s: &Session, item: &kition_film_project::ProjectItem) -> Tick {
+    match &item.kind {
+        ItemKind::Media(m)
+            if matches!(m.info.kind, kition_media_source::MediaKind::Still)
+                || (matches!(m.info.kind, kition_media_source::MediaKind::Synthetic) && m.info.duration.0 <= 0) =>
+        {
+            s.prefs.timeline.still_duration(s.sequence_rate())
+        }
+        _ => item.duration(),
+    }
 }
 
 /// A new video track above the others of the sequence (named like its neighbours).
@@ -820,7 +960,7 @@ pub(crate) fn place_item_on(
 ) -> Result<Vec<ClipId>> {
     let pi = s.project.item(item).ok_or_else(|| bad(label, "no such item"))?.clone();
     // the nest toggle off: a sequence edits in as its clips (a multi-camera source stays one clip)
-    if s.state.sequences_as_clips && pi.as_sequence().is_some_and(|q| q.multicam.is_none()) && !new.video && !new.audio {
+    if s.state.sequences_as_clips && pi.as_sequence().is_some_and(|q| q.multicam.is_none()) && !new.nest {
         return crate::sequence_tools::place_sequence_clips(s, item, range, at, vdest, adest, insert, label, audio_split);
     }
     let (video, audio) = s.project.resolve_media(item).map_or((pi.has_video(), pi.has_audio()), |(_, m, _)| (m.info.has_video(), m.info.has_audio()));
@@ -1113,6 +1253,7 @@ fn build() -> Vec<CommandSpec> {
         }),
         cmd!("item.newBarsAndTone", "Bars and Tone…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
+            "item.newBarsAndTone",
             Generator::BarsAndTone,
             "Bars and Tone",
             Label::Lavender,
@@ -1120,6 +1261,7 @@ fn build() -> Vec<CommandSpec> {
         )),
         cmd!("item.newBlackVideo", "Black Video…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
+            "item.newBlackVideo",
             Generator::BlackVideo,
             "Black Video",
             Label::Lavender,
@@ -1131,11 +1273,12 @@ fn build() -> Vec<CommandSpec> {
                 Some(c) => kition_media_color::kdm::param(c)
                     .map_err(|why| bad("item.newColorMatte", format!("`color` is a kdm.Color such as {{\"rgb\": \"#336699\"}}, got {c}: {why}")))?,
             };
-            new_generator(s, Generator::ColorMatte { color: c }, "Color Matte", Label::Lavender, p)
+            new_generator(s, "item.newColorMatte", Generator::ColorMatte { color: c }, "Color Matte", Label::Lavender, p)
         }),
         cmd!("project.matteColor", "Color Matte Color…", [], None, r#"{"id":id?,"color":kdm.Color}"#, always, set_matte_color),
         cmd!("item.newCountingLeader", "Universal Counting Leader…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
+            "item.newCountingLeader",
             Generator::CountingLeader,
             "Universal Counting Leader",
             Label::Lavender,
@@ -1143,6 +1286,7 @@ fn build() -> Vec<CommandSpec> {
         )),
         cmd!("item.newTransparentVideo", "Transparent Video…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
+            "item.newTransparentVideo",
             Generator::TransparentVideo,
             "Transparent Video",
             Label::Lavender,
@@ -1423,11 +1567,11 @@ fn build() -> Vec<CommandSpec> {
         // Engine rule E14a: in the scope `scope` names, else the caller's (KitModel 1.1 M12a).
         cmd!("edit.undo", "Undo", ["Edit"], Some("Cmd+Z"), r##"{"scope":"person|agent"?}"##, can_undo, |s, p| {
             let scope = undo_scope(p)?;
-            Ok(json!({"undone": s.undo_in(scope)}))
+            Ok(json!({"undone": s.step_in(scope, true)?}))
         }),
         cmd!("edit.redo", "Redo", ["Edit"], Some("Cmd+Shift+Z"), r##"{"scope":"person|agent"?}"##, can_redo, |s, p| {
             let scope = undo_scope(p)?;
-            Ok(json!({"redone": s.redo_in(scope)}))
+            Ok(json!({"redone": s.step_in(scope, false)?}))
         }),
         cmd!("edit.cut", "Cut", ["Edit"], Some("Cmd+X"), "{}", has_selection, |s, _| {
             copy_selection(s);
@@ -2336,7 +2480,7 @@ fn build() -> Vec<CommandSpec> {
                 let (has_video, has_audio) =
                     s.project.resolve_media(item).map_or((pi.has_video(), pi.has_audio()), |(_, m, _)| (m.info.has_video(), m.info.has_audio()));
                 let is_audio = |t: TrackId| s.active_sequence().is_some_and(|q| q.audio_tracks.iter().any(|x| x.id == t));
-                // "auto": the first track with room for the clip (a new one when none has), instead
+                // "auto": the first tracks with room for the clips (new ones when none have), instead
                 // of overwriting what is on the destination track
                 let auto = |key: &str| p.get(key).and_then(Value::as_str) == Some("auto");
                 let (v_auto, a_auto) = (auto("track"), auto("audioTrack"));
@@ -2368,16 +2512,7 @@ fn build() -> Vec<CommandSpec> {
                 if p.get("audio").is_some() && audio && has_audio && a.is_none() && !a_auto {
                     return Err(bad("timeline.place", "no audio destination: add or enable an audio track"));
                 }
-                let full = match &pi.kind {
-                    // Settings ▸ Timeline ▸ Still Image Default Duration
-                    ItemKind::Media(m)
-                        if matches!(m.info.kind, kition_media_source::MediaKind::Still)
-                            || (matches!(m.info.kind, kition_media_source::MediaKind::Synthetic) && m.info.duration.0 <= 0) =>
-                    {
-                        s.prefs.timeline.still_duration(s.sequence_rate())
-                    }
-                    _ => pi.duration(),
-                };
+                let full = item_length(s, pi);
                 let (mi, mo) = match &pi.kind {
                     ItemKind::Media(m) => (m.mark_in, m.mark_out.map(|o| o + pi.frame_rate().frame_duration())),
                     ItemKind::Subclip { range, .. } => (Some(range.start), Some(range.end())),
@@ -2385,23 +2520,11 @@ fn build() -> Vec<CommandSpec> {
                 };
                 let sin = p.get("sourceIn").and_then(Value::as_i64).map(Tick).or(mi).unwrap_or_default();
                 let dur = p.get("duration").and_then(Value::as_i64).map(Tick).unwrap_or_else(|| mo.unwrap_or(full) - sin);
-                let span = TimeRange::new(at, dur);
-                let mut new = NewTracks::default();
-                let v = if v_auto && video && has_video {
-                    let free = free_track(s, TrackKind::Video, span);
-                    new.video = free.is_none();
-                    free
-                } else {
-                    v
-                };
-                let a = if a_auto && audio && has_audio {
-                    let free = free_track(s, TrackKind::Audio, span);
-                    new.audio = free.is_none();
-                    free
-                } else {
-                    a
-                };
-                let ids = place_item_on(s, item, TimeRange::new(sin, dur), at, v, a, bool_p(p, "insert").unwrap_or(false), "Place Clip", None, new)?;
+                let source = TimeRange::new(sin, dur);
+                let (find_v, find_a) = (v_auto && video && has_video, a_auto && audio && has_audio);
+                let (free_v, free_a, new) = free_tracks(s, item, source, at, find_v, find_a);
+                let (v, a) = (if find_v { free_v } else { v }, if find_a { free_a } else { a });
+                let ids = place_item_on(s, item, source, at, v, a, bool_p(p, "insert").unwrap_or(false), "Place Clip", None, new)?;
                 let mut out = json!({"clips": ids.iter().map(|c| c.0).collect::<Vec<_>>()});
                 if v_auto || a_auto {
                     // where "auto" put them: "V2", "A3"
@@ -2453,7 +2576,7 @@ fn build() -> Vec<CommandSpec> {
             "Move Clips",
             [],
             None,
-            r#"{"moves":[{"clip":id,"track":id|"V2","time":ticks}],"insert":bool,"linked":bool?,"copy":bool?,"snap":"markers"|"beats"|["markers","beats"]?,"tolerance":ticks?}"#,
+            r#"{"moves":[{"clip":id,"track":id|"V2"|"new","time":ticks}],"insert":bool,"linked":bool?,"copy":bool?,"snap":"markers"|"beats"|["markers","beats"]?,"tolerance":ticks?}"#,
             has_seq,
             move_clips
         ),
@@ -2491,13 +2614,7 @@ fn build() -> Vec<CommandSpec> {
                 let applied = s.edit_sequence(if mode == TrimMode::Ripple { "Ripple Trim" } else { "Trim" }, |q, ctx, st| {
                     let before = q.find_item(c).map(|(_, i)| i.range());
                     // clamp across all linked partners, then apply the common delta
-                    let mut dd = d;
-                    for c in &clips {
-                        let x = edit::clamp_trim(q, *c, edge, mode, dd, ctx)?;
-                        if x.abs() < dd.abs() {
-                            dd = x;
-                        }
-                    }
+                    let mut dd = crate::drag_limits::trim_delta(q, &clips, edge, mode, d, ctx)?;
                     if mode == TrimMode::Ripple {
                         // the clip and its linked partners ripple as one edit
                         let mut group = vec![c];
@@ -2650,13 +2767,7 @@ fn build() -> Vec<CommandSpec> {
             let clips = with_links(s, &[c]);
             s.edit_sequence("Slide", |q, ctx, _| {
                 // clamp across all linked partners, then slide them by the common delta
-                let mut dd = d;
-                for c in &clips {
-                    let x = edit::slide(&mut q.clone(), *c, dd, ctx)?;
-                    if x.abs() < dd.abs() {
-                        dd = x;
-                    }
-                }
+                let dd = crate::drag_limits::slide_delta(q, &clips, d, ctx)?;
                 for c in &clips {
                     edit::slide(q, *c, dd, ctx)?;
                 }
@@ -3211,7 +3322,7 @@ fn build() -> Vec<CommandSpec> {
     v.extend(crate::audio_mixing::commands());
     v.extend(crate::color::commands());
     v.extend(crate::graphics::commands());
-    v.extend(crate::graphic_templates::commands());
+    v.extend(crate::graphic_presets::commands());
     v.extend(crate::shortcuts::commands());
     v.extend(crate::relink::commands());
     v.extend(crate::proxies::commands());
@@ -3430,8 +3541,8 @@ pub(crate) fn check_scale_width(e: &kition_film_project::EffectInstance, pid: &s
 
 /// [`json_to_param`] for a parameter with definition `def`: a choice is given by its option's word
 /// (`"screen"`, as reads give it); anything else is an error naming the words.
-pub(crate) fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_project::ParamDef>, v: &Value, cmd: &str) -> Result<ParamValue> {
-    if let (ParamValue::Choice(_), Some(def)) = (template, def) {
+pub(crate) fn json_to_param_of(like: &ParamValue, def: Option<&kition_film_project::ParamDef>, v: &Value, cmd: &str) -> Result<ParamValue> {
+    if let (ParamValue::Choice(_), Some(def)) = (like, def) {
         let words = def.kind.option_words().unwrap_or_default();
         return v
             .as_str()
@@ -3439,8 +3550,8 @@ pub(crate) fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_p
             .map(ParamValue::Choice)
             .ok_or_else(|| bad(cmd, format!("`value` of `{}` is one of {}, got {v}", def.id, words.join(", "))));
     }
-    json_to_param(template, v).ok_or_else(|| {
-        let form = match template {
+    json_to_param(like, v).ok_or_else(|| {
+        let form = match like {
             ParamValue::Color(_) => "a kdm.Color such as {\"rgb\": \"#336699\"}",
             ParamValue::Float(_) => "a number",
             ParamValue::Vec2(_) => "[x, y]",
@@ -3454,8 +3565,8 @@ pub(crate) fn json_to_param_of(template: &ParamValue, def: Option<&kition_film_p
     })
 }
 
-pub(crate) fn json_to_param(template: &ParamValue, v: &Value) -> Option<ParamValue> {
-    Some(match template {
+pub(crate) fn json_to_param(like: &ParamValue, v: &Value) -> Option<ParamValue> {
+    Some(match like {
         ParamValue::Float(_) => ParamValue::Float(v.as_f64()?),
         ParamValue::Vec2(_) => {
             // An automatic coordinate is `null`, as `param_json` reads it.
@@ -3486,6 +3597,10 @@ fn copy_selection(s: &mut Session) {
         Vec::new()
     };
     let mut clip = Vec::new();
+    // a transition goes along when no clip it joins stays behind: a cross-dissolve inside the copied
+    // range, a fade at a copied clip's free end
+    let mut transitions = Vec::new();
+    let copied = |c: Option<ClipId>| c.is_none_or(|c| sel.contains(&c));
     for (kind, tracks) in [(TrackKind::Video, &q.video_tracks), (TrackKind::Audio, &q.audio_tracks)] {
         for (ti, t) in tracks.iter().enumerate() {
             for i in t.items.iter().filter(|i| sel.contains(&i.id)) {
@@ -3493,16 +3608,53 @@ fn copy_selection(s: &mut Session) {
                 c.start -= min;
                 clip.push((kind, ti, c));
             }
+            for x in t.transitions.iter().filter(|x| (x.from.is_some() || x.to.is_some()) && copied(x.from) && copied(x.to)) {
+                transitions.push((kind, ti, Transition { start: x.start - min, ..x.clone() }));
+            }
         }
     }
     s.state.clipboard = clip;
+    s.state.clipboard_transitions = transitions;
     s.state.clipboard_rate = Some(rate);
     s.state.clipboard_markers = markers;
+}
+
+/// Puts copied transitions on the frames of `rate`, as their `clips` already are. One whose start
+/// and end round to the same frame keeps the frame beside its cut, on a clip it joins; only where
+/// another transition has that frame it is left without a length.
+fn snap_transitions(transitions: &mut [(TrackKind, usize, Transition)], clips: &[(TrackKind, usize, TrackItem)], rate: FrameRate) {
+    for (_, _, x) in transitions.iter_mut() {
+        let end = rate.snap_nearest(x.end());
+        x.start = rate.snap_nearest(x.start);
+        x.duration = end - x.start;
+    }
+    let frame = rate.frame_duration();
+    let spans: std::collections::HashMap<ClipId, (Tick, Tick)> = clips.iter().map(|(_, _, clip)| (clip.id, (clip.start, clip.end()))).collect();
+    let span = |clip: Option<ClipId>| clip.and_then(|clip| spans.get(&clip).copied());
+    for index in 0..transitions.len() {
+        let (kind, track, x) = &transitions[index];
+        if x.duration > Tick::ZERO {
+            continue;
+        }
+        let after = span(x.to).map(|(start, _)| start);
+        let before = span(x.from).map(|(_, end)| end - frame);
+        let places = if x.align == TransitionAlign::EndAtCut { [before, after] } else { [after, before] };
+        let free = |start: Tick| {
+            let on_track = transitions.iter().filter(|(k, t, _)| (k, t) == (kind, track));
+            on_track.map(|(_, _, x)| x).all(|x| x.duration <= Tick::ZERO || x.end() <= start || start + frame <= x.start)
+        };
+        let place = places.into_iter().flatten().find(|start| free(*start));
+        if let Some(start) = place {
+            let (_, _, x) = &mut transitions[index];
+            (x.start, x.duration) = (start, frame);
+        }
+    }
 }
 
 fn paste(s: &mut Session, insert: bool) -> Result<Value> {
     let at = s.playhead();
     let mut clip = s.state.clipboard.clone();
+    let mut transitions = s.state.clipboard_transitions.clone();
     let command = if insert { "edit.pasteInsert" } else { "edit.paste" };
     let sequence = s.active_sequence().ok_or(EngineError::NoSequence)?;
     // The clipboard outlives sequence changes, source deletion and undo. Validate the whole
@@ -3534,6 +3686,7 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
             }
             ends.insert(key, item.end());
         }
+        snap_transitions(&mut transitions, &clip, rate);
         for marker in &mut markers {
             let end = rate.snap_nearest(marker.start + marker.duration);
             marker.start = rate.snap_nearest(marker.start);
@@ -3543,11 +3696,13 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
     let end = s.edit_sequence(if insert { "Paste Insert" } else { "Paste" }, |q, ctx, st| {
         let mut placements = Vec::new();
         let mut links = std::collections::HashMap::new();
+        let mut pasted = std::collections::HashMap::new();
         for (kind, ti, item) in clip {
             let tracks = q.tracks(kind);
             let t = tracks.get(ti).ok_or_else(|| bad(command, "a destination track is missing"))?;
             let mut it = item.clone();
             it.id = ClipId(ctx.alloc());
+            pasted.insert(item.id, it.id);
             it.start += at;
             if let Some(l) = it.link {
                 it.link = Some(*links.entry(l).or_insert_with(|| ctx.alloc()));
@@ -3556,6 +3711,21 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
         }
         let end = placements.iter().map(|p| p.1.end()).max().unwrap_or(at);
         let ids = if insert { edit::insert(q, placements, ctx)? } else { edit::overwrite(q, placements, ctx)? };
+        for (kind, ti, transition) in transitions {
+            let (start, end) = ((transition.start + at).max(Tick::ZERO), transition.end() + at);
+            let clip = |c: Option<ClipId>| c.and_then(|c| pasted.get(&c).copied());
+            if let Some(track) = q.tracks_mut(kind).get_mut(ti).filter(|_| end > start) {
+                track.transitions.push(Transition {
+                    id: TransitionId(ctx.alloc()),
+                    start,
+                    duration: end - start,
+                    from: clip(transition.from),
+                    to: clip(transition.to),
+                    ..transition
+                });
+                track.sort();
+            }
+        }
         if insert && st.ripple_sequence_markers {
             crate::sequence_tools::ripple_markers(&mut q.markers, at, end - at);
         }
@@ -4149,7 +4319,7 @@ pub fn inspect_project(s: &Session) -> Value {
         "root": bin(&p.root, s),
         "activeSequence": s.state.active_sequence.map(|i| i.0),
         "sourceItem": s.state.source_item.map(|i| i.0),
-        // Project Settings ▸ General ▸ Action and Title Safe Areas, (horizontal, vertical) percent
+        // Project Settings ▸ General ▸ Action and Title Safe Areas, (horizontal, vertical) ratios of the frame
         "safeAreas": {
             "title": {"horizontal": p.settings.title_safe.0, "vertical": p.settings.title_safe.1},
             "action": {"horizontal": p.settings.action_safe.0, "vertical": p.settings.action_safe.1},
@@ -4334,10 +4504,10 @@ fn write_project(s: &mut Session, path: &str, adopt: bool) -> Result<Value> {
         && s.project.name != name
     {
         name_project(std::sync::Arc::make_mut(&mut s.project), name);
-        // Bypassing the undo history means this never reaches the replica through the usual
+        // Bypassing the undo history means this never reaches the KDM state through the usual
         // per-command flush (`Session::sync_kdm_after_command`, which only runs for a command
         // that pushed one); an undo or redo before any further edit would otherwise replace the
-        // project wholesale with the replica's own (unrenamed) reconstruction and lose it.
+        // project wholesale with the KDM state's own (unrenamed) reconstruction and lose it.
         s.flush_kdm();
     }
     // the project's content only (`kdm_model::file`): what is open (sequence tabs, how each is
@@ -4355,7 +4525,7 @@ fn write_project(s: &mut Session, path: &str, adopt: bool) -> Result<Value> {
 }
 
 /// Make `proj` the session's project (fresh history, media pool and editor state), with the
-/// replica `file` holds when it comes from a `.kfilm` file (else a new document).
+/// KDM state `file` holds when it comes from a `.kfilm` file (else a new document).
 fn install_project(
     s: &mut Session,
     mut proj: kition_film_project::Project,

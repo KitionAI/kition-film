@@ -540,3 +540,56 @@ fn sub_frame_clips_keep_equal_source_and_record_spans() {
         assert_eq!(out_f - in_f, end_f - start_f, "start {start}, in {src}, duration {dur} (tenths of a second): {spans:?}");
     }
 }
+
+/// A document of one clip on a video and one on an audio track, each with the filter given.
+fn one_clip_each(on_video: &str, on_audio: &str) -> Project {
+    let track = |id: &str, filter: &str| {
+        format!(
+            r#"<track><clipitem id="{id}"><name>{id}</name>{RATE}<start>0</start><end>48</end><in>0</in><out>48</out>
+            <file id="file-{id}"><name>{id}</name><pathurl>file:///m/{id}.mov</pathurl></file><filter>{filter}</filter></clipitem></track>"#
+        )
+    };
+    let doc = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE xmeml><xmeml version="4"><sequence id="s"><name>S</name>{RATE}
+        <media><video>{}</video><audio>{}</audio></media></sequence></xmeml>"#,
+        track("picture", on_video),
+        track("sound", on_audio)
+    );
+    import(doc.as_bytes(), Format::Fcp7Xml, None).unwrap().0.project
+}
+
+/// A clip has the fixed effects of its track's kind. A document's effect of the other kind adds
+/// one only when it sets something away from its default.
+#[test]
+fn an_effect_of_the_other_kind_of_track_is_kept_only_when_it_changes_something() {
+    let motion = |rotation: &str| {
+        format!(
+            "<effect><name>Basic Motion</name><effectid>basic</effectid><effecttype>motion</effecttype><mediatype>video</mediatype>\
+             <parameter><parameterid>scale</parameterid><name>Scale</name><value>100</value></parameter>\
+             <parameter><parameterid>rotation</parameterid><name>Rotation</name><value>{rotation}</value></parameter></effect>"
+        )
+    };
+    let levels = |gain: &str| {
+        format!(
+            "<effect><name>Audio Levels</name><effectid>audiolevels</effectid><effecttype>audiolevels</effecttype><mediatype>audio</mediatype>\
+             <parameter><parameterid>level</parameterid><name>Level</name><value>{gain}</value></parameter></effect>"
+        )
+    };
+    let ids = |effects: &[kition_film_project::EffectInstance]| effects.iter().map(|e| e.effect.clone()).collect::<Vec<_>>();
+    let clips = |p: &Project| {
+        let s = p.items.values().find_map(|i| if let ItemKind::Sequence(s) = &i.kind { Some(s) } else { None }).unwrap();
+        (s.video_tracks[0].items[0].clone(), s.audio_tracks[0].items[0].clone())
+    };
+    let (fixed_video, fixed_audio) = (kition_film_project::effect::intrinsic_video(), kition_film_project::effect::intrinsic_audio());
+
+    let (v, a) = clips(&one_clip_each(&levels("1"), &motion("0")));
+    assert_eq!(ids(&v.effects), ids(&fixed_video));
+    assert_eq!(ids(&a.effects), ids(&fixed_audio));
+
+    let (v, a) = clips(&one_clip_each(&levels("0.5"), &motion("15")));
+    assert_eq!(ids(&v.effects), [ids(&fixed_video), vec!["volume".into()]].concat());
+    let level = v.effect("volume").unwrap().param("level").unwrap().value.as_f64().unwrap();
+    assert!((level - 20.0 * 0.5f64.log10()).abs() < 1e-6, "{level}");
+    assert_eq!(ids(&a.effects), [ids(&fixed_audio), vec!["motion".into()]].concat());
+    assert_eq!(a.effect("motion").unwrap().param("rotation").unwrap().value, ParamValue::Float(15.0));
+}

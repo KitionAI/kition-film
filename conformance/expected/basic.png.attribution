@@ -1,7 +1,7 @@
 asset:        basic.png
 title:        Expected preview of conformance/basic.kfilm (basic)
 author:       Kition contributors
-source:       Rendered by bindings/wasm/examples/checks.rs with this kit's own engine (a solid colour matte)
+source:       Rendered by bindings/wasm/examples/checks.rs with this kit's own engine (a contact sheet of a solid colour matte, each frame labelled with its time)
 license:      Apache-2.0
 license-file: LICENSE
 added:        2026-11-17 by Claude (agent)

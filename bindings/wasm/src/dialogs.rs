@@ -370,7 +370,7 @@ fn sequence_settings(s: &Session, new_sequence: bool) -> (Value, Value) {
         rates.iter().map(|r| json!({ "num": r.num, "den": r.den, "label": r.label(), "dropFrame": r.supports_drop_frame() })).collect();
     let info = json!({
         "current": settings_keys(&st, &current_name),
-        "par": { "num": st.par.0, "den": st.par.1 },
+        "par": { "numerator": st.par.0, "denominator": st.par.1 },
         "previewCodec": st.preview_codec,
         "maxBitDepth": st.max_bit_depth,
         "audioDisplaySamples": s.project.settings.audio_display_samples,
@@ -496,7 +496,7 @@ mod tests {
     use kition_kit::KitDocument;
     use std::sync::PoisonError;
 
-    /// What a read must leave alone: the replica version, the history, the inspected state, and the revision.
+    /// What a read must leave alone: the KDM state version, the history, the inspected state, and the revision.
     fn state(doc: &mut FilmDocument) -> (Vec<u8>, Value, Value, u64) {
         let history = doc.session.execute("history.list", json!({})).unwrap();
         (doc.version().unwrap(), history, doc.inspect().unwrap(), doc.session.revision)
@@ -763,7 +763,7 @@ mod tests {
             // What the greyed rows show: the pixel aspect, the codec, the bit depth, and the audio display.
             assert_eq!(
                 (info["par"].clone(), info["previewCodec"].clone(), info["maxBitDepth"].clone(), info["audioDisplaySamples"].clone()),
-                (json!({ "num": 1, "den": 1 }), json!("ProRes 422"), json!(false), json!(true))
+                (json!({ "numerator": 1, "denominator": 1 }), json!("ProRes 422"), json!(false), json!(true))
             );
             assert_eq!(info["workingSpaces"], json!([["rec709", "Rec. 709"], ["rec2100Pq", "Rec. 2100 PQ"], ["rec2100Hlg", "Rec. 2100 HLG"]]));
             // Upstream's 15 timebases, each with its label and whether it has drop-frame timecode.
@@ -966,7 +966,7 @@ mod tests {
             let ingest = json!({ "enabled": false, "action": "createProxies", "preset": "" });
             let general = json!({
                 "renderer": "Kition Film GPU Acceleration (wgpu)", "videoDisplay": "Timecode", "audioDisplay": "Audio Samples",
-                "captureFormat": "dv", "titleSafe": {"horizontal": 20.0, "vertical": 20.0}, "actionSafe": {"horizontal": 10.0, "vertical": 10.0},
+                "captureFormat": "dv", "titleSafe": {"horizontal": 0.2, "vertical": 0.2}, "actionSafe": {"horizontal": 0.1, "vertical": 0.1},
             });
             let mut params = general.clone();
             params["tab"] = json!("general");
@@ -984,14 +984,17 @@ mod tests {
             );
             // Ingest Settings… opens the same dialog on its Ingest tab, with the project's settings.
             doc.execute("project.ingestSettings", json!({ "enabled": true, "action": "copy" })).unwrap();
-            doc.execute("file.projectSettings.general", json!({ "audioDisplay": "milliseconds", "actionSafe": {"horizontal": 15, "vertical": 12} }))
-                .unwrap();
+            doc.execute(
+                "file.projectSettings.general",
+                json!({ "audioDisplay": "milliseconds", "actionSafe": {"horizontal": 0.15, "vertical": 0.12} }),
+            )
+            .unwrap();
             let shown = doc.dialog_defaults("project.ingestSettings").unwrap();
             assert_eq!(shown["params"]["tab"], "ingest");
             assert_eq!(shown["params"]["ingest"], json!({ "enabled": true, "action": "copy", "preset": "" }));
             assert_eq!(
                 (shown["params"]["audioDisplay"].clone(), shown["params"]["actionSafe"].clone()),
-                (json!("Milliseconds"), json!({"horizontal": 15.0, "vertical": 12.0}))
+                (json!("Milliseconds"), json!({"horizontal": 0.15, "vertical": 0.12}))
             );
         });
     }

@@ -16,7 +16,8 @@ ZIP whose entries are, in this order:
 | `content.json` | the project's objects (the KDM content encoding): the types below |
 
 A reader refuses a file that is not a Film project as `not-a-film`, one written by a newer format
-version as `newer-version`, and a broken one as `damaged`. Any other entry with a safe name is kept
+version as `newer-version`, and a broken one, or one whose `content.json` holds a
+`version` (a host's snapshot), as `damaged`. Any other entry with a safe name is kept
 byte for byte and written back.
 
 The file holds no media: a video, audio or picture file the project uses is a link to a workspace
@@ -82,10 +83,10 @@ What the definitions do not say:
 | Value | Unit |
 | --- | --- |
 | A time or a duration: `Clip.start`, `duration`, `sourceIn`, a transition's, a marker's and a caption's, `Sequence.duration`, and every `Tick` inside a `json` value (a keyframe's `time`, `markIn`, `markOut`, `frameHold`, a media item's `duration`, a transcript word's times, a graphic's timing) | ticks, 254,016,000,000 per second (`kition_media_time::TICKS_PER_SECOND`), exact for every frame and sample rate. The registers are decimal strings (`"508032000000"`); a tick inside a `json` value is a whole number up to ±2^53 (about 9.85 hours) and its decimal string beyond |
-| A frame rate | a fraction `{"num": 24000, "den": 1001}` |
+| A frame rate | a fraction `{"numerator": 24000, "denominator": 1001}` |
 | A frame's, an item's or a video stream's size, a mask's vertices, feather and expansion, a point parameter, a graphic's font size, baseline shift and pin offsets | pixels of the frame (of the clip, for a mask) |
 | A caption's font size and outline | pixels of a 1080-line frame, scaled with the frame height |
-| A pixel aspect ratio | `[num, den]` |
+| A pixel aspect ratio | a fraction `{"numerator": 10, "denominator": 11}` |
 | A sample rate, a tone, a hum filter | hertz |
 | Clip gain, track and master volume (`gain`, `volume`, `masterVolume`), send levels, Audio Mixing levels | decibels |
 | Track and send pan, Audio Mixing pan | −100 (left) to 100 (right) |
@@ -94,7 +95,7 @@ What the definitions do not say:
 | A caption style's colours | `[r, g, b, a]` in 8-bit channel values 0 to 255 |
 | A mask's opacity, a keyframe's influence, a transcript word's confidence, a caption's margin | a fraction, 1 being 100% |
 | An effect's or a transition's parameter, an automation lane | the unit the parameter's definition declares (`%`, `px`, `°`, `dB`, ...) |
-| Title and action safe areas | percent of the frame, horizontal and vertical (`[20, 20]`) |
+| Title and action safe areas | a fraction of the frame, 0 to 0.5, horizontal and vertical (`{"horizontal": 0.2, "vertical": 0.2}`) |
 | Audio Mixing ducking's fade (`fadeS`) | seconds |
 | Audio Mixing amounts, ducking sensitivity | the panel's scale, 0 to 10 |
 | A graphic's tracking | thousandths of an em |
@@ -207,6 +208,7 @@ tool id `clip:` + `clipId`.
 | `author` | string |  |  |
 | `body` | text | plain text |  |
 | `created` | string |  |  |
+| `mentions` | json | [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions) | optional, The people the comment's text mentions, each where its body says `@` and their name; left out: none. |
 | `name` | string |  | optional |
 
 ### `CommentThread`
@@ -405,12 +407,12 @@ The value shapes the schema defines once and names by `type` (KitModel M31):
 
 ### `AspectRatio`
 
-A pixel aspect ratio, `num / den`: a pixel's width over its height (`{"num": 1, "den": 1}` for square pixels).
+A pixel aspect ratio, `numerator / denominator`: a pixel's width over its height (`{"numerator": 1, "denominator": 1}` for square pixels).
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `num` | integer (≥ 0) |  | required |  |
-| `den` | integer (≥ 0) |  | required |  |
+| `numerator` | integer (≥ 0) |  | required |  |
+| `denominator` | integer (≥ 0) |  | required |  |
 
 ### `AudioMixing`
 
@@ -644,9 +646,23 @@ Told apart by `kind`:
 - `demo`: `scene`: one of `aurora`, `oceanSunset`, `cityNight`, `dunes`, `plasma`, `forest`
 - `tone`: `hz`: number (≥ 0); `db`: number
 
+### `GraphicControl`
+
+One editable control of a graphics preset, bound to a layer’s parameter.
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | string |  | required |  |
+| `name` | string |  | required |  |
+| `kind` | one of `text`, `color`, `slider`, `checkbox`, `font`, `position` |  | required |  |
+| `layer` | integer (≥ 0) |  | required | The layer’s `uid`. |
+| `param` | string |  | required | The parameter’s id. |
+| `min` | number |  |  | A slider’s lowest value, in the parameter’s unit. |
+| `max` | number |  |  | A slider’s highest value, in the parameter’s unit. |
+
 ### `GraphicMeta`
 
-A graphic’s timing and the template it came from.
+A graphic’s timing and the graphics preset it came from.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -655,15 +671,15 @@ A graphic’s timing and the template it came from.
 | `outro` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | The length of the protected outro. |
 | `designIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 | `designDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
-| `template` | object: `id`, `name`, `controls` |  |  | The motion graphics template the graphic was made from. |
+| `graphicPreset` | object: `id`, `name`, `controls` |  |  | The graphics preset the graphic was made from. |
 
-`GraphicMeta.template` members:
+`GraphicMeta.graphicPreset` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `id` | string |  | required |  |
 | `name` | string |  | required |  |
-| `controls` | array of [`TemplateControl`](#templatecontrol) |  | required |  |
+| `controls` | array of [`GraphicControl`](#graphiccontrol) |  | required |  |
 
 ### `Interpretation`
 
@@ -693,7 +709,7 @@ What every project item has beside its kind.
 | --- | --- | --- | --- | --- |
 | `label` | one of `violet`, `iris`, `caribbean`, `lavender`, `cerulean`, `forest`, `rose`, `mango`, `purple`, `blue`, `teal`, `magenta` and 4 more |  | required | The label colour. |
 | `metadata` | object of string |  | required | Metadata fields, each a text: the built-in log fields by their column key (`description`, `scene`, `shot`, `logNote`, `comment`, `tapeName`, `client`, `cameraAngle`, `good`), a field a person adds by its own name. |
-| `created` | integer (≥ 0) |  | required | The import counter when the item was added, for ordering by date created; not a clock time. |
+| `importOrder` | integer (≥ 0) |  | required | The import counter when the item was added, for ordering by date created; not a clock time. |
 | `split` | [`SplitMarks`](#splitmarks) |  | required |  |
 
 `ItemCommon.metadata` members:
@@ -735,7 +751,7 @@ What a graphic layer holds beside its parameters: its stable id, its text’s st
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `uid` | integer (≥ 1) |  |  | The layer’s stable id within its clip, which pins and template controls name. |
+| `uid` | integer (≥ 1) |  |  | The layer’s stable id within its clip, which pins and preset controls name. |
 | `runs` | array of [`CharStyle`](#charstyle) object: `start`, `end` with `start`, `end` |  |  | Per-character formatting of a text layer, each a range of characters `start..end`. |
 | `pin` | object: `to`, `left`, `top`, `right`, `bottom`, `offsets` |  |  | Responsive Design – Position: the layer’s edges pinned to the frame or to another layer. |
 
@@ -897,8 +913,8 @@ The project’s settings (Project Settings).
 | `defaultTransitionDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required | Put on the nearest frame of the sequence it is used in, at least one frame. |
 | `defaultAudioTransitionDuration` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  | required |  |
 | `ingest` | object: `enabled`, `action`, `destination`, `preset` |  | required | Ingest settings. |
-| `titleSafe` | object: `horizontal`, `vertical` |  | required | The title-safe margin, in percent of the frame, horizontal and vertical. |
-| `actionSafe` | object: `horizontal`, `vertical` |  | required | The action-safe margin, in percent of the frame, horizontal and vertical. |
+| `titleSafe` | object: `horizontal`, `vertical` |  | required | The title-safe margin, horizontal and vertical, each a ratio of the frame. |
+| `actionSafe` | object: `horizontal`, `vertical` |  | required | The action-safe margin, horizontal and vertical, each a ratio of the frame. |
 | `captureFormat` | one of `dv`, `hdv` |  | required | The capture format (informational: there is no tape capture). |
 | `scratch` | object: `captured`, `videoPreviews`, `audioPreviews`, `autoSave` |  | required | Scratch disks: each a folder path, left out for the folder of the project. |
 
@@ -915,15 +931,15 @@ The project’s settings (Project Settings).
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `horizontal` | number |  | required | Horizontal percent. |
-| `vertical` | number |  | required | Vertical percent. |
+| `horizontal` | number (≥ 0, ≤ 0.5) | fraction | required | The horizontal margin, a ratio of the frame's width. |
+| `vertical` | number (≥ 0, ≤ 0.5) | fraction | required | The vertical margin, a ratio of the frame's height. |
 
 `ProjectSettings.actionSafe` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `horizontal` | number |  | required | Horizontal percent. |
-| `vertical` | number |  | required | Vertical percent. |
+| `horizontal` | number (≥ 0, ≤ 0.5) | fraction | required | The horizontal margin, a ratio of the frame's width. |
+| `vertical` | number (≥ 0, ≤ 0.5) | fraction | required | The vertical margin, a ratio of the frame's height. |
 
 `ProjectSettings.scratch` members:
 
@@ -1019,20 +1035,6 @@ Split In and Out points (a J- or L-cut): each overrides the In or Out of one cha
 | `audioIn` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
 | `audioOut` | [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick) |  |  |  |
 
-### `TemplateControl`
-
-One editable control of a motion graphics template, bound to a layer’s parameter.
-
-| Member | Value | Unit | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `id` | string |  | required |  |
-| `name` | string |  | required |  |
-| `kind` | one of `text`, `color`, `slider`, `checkbox`, `font`, `position` |  | required |  |
-| `layer` | integer (≥ 0) |  | required | The layer’s `uid`. |
-| `param` | string |  | required | The parameter’s id. |
-| `min` | number |  |  | A slider’s lowest value, in the parameter’s unit. |
-| `max` | number |  |  | A slider’s highest value, in the parameter’s unit. |
-
 ### `TrackProps`
 
 A track’s values without a field of their own.
@@ -1123,6 +1125,7 @@ The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
+- [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions)
 - [`kdm.FrameRate`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmframerate)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 - [`kdm.Tick`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmtick)
@@ -1152,7 +1155,7 @@ what it stores, its ids aside):
       "name": "Minimal",
       "projectId": "project",
       "settings": {
-        "actionSafe": {"horizontal": 10, "vertical": 10},
+        "actionSafe": {"horizontal": 0.1, "vertical": 0.1},
         "audioDisplaySamples": true,
         "captureFormat": "dv",
         "defaultAudioTransitionDuration": 254016000000,
@@ -1161,7 +1164,7 @@ what it stores, its ids aside):
         "ingest": {"action": "createProxies", "enabled": false, "preset": ""},
         "renderer": "gpu",
         "scratch": {},
-        "titleSafe": {"horizontal": 20, "vertical": 20},
+        "titleSafe": {"horizontal": 0.2, "vertical": 0.2},
         "videoDisplay": "timecode"
       }
     },

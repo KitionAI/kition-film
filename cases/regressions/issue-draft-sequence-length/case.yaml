@@ -6,7 +6,7 @@ intent: >-
   end and the person who adds another clip at the end both lengthen the sequence; the merge was
   refused as a collision on the length (data model rule D3) although the clips merge. The draft's
   write of the length is left out of the merge and the repair inside the merge step sets it from
-  the merged clips: both clips are there and the length is the later clip's end, on the replica as
+  the merged clips: both clips are there and the length is the later clip's end, on the KDM state as
   on the view.
 layer: gate
 dimension: data-safety

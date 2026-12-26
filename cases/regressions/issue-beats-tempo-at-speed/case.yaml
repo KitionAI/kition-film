@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-beats-tempo-at-speed
+feature: film.agent.act
+intent: >-
+  The tempo answered for a clip follows its speed the way its beats do: a clip at twice the speed
+  has twice the tempo. It was divided by the speed, so 120 beats a minute at speed 2 were answered
+  as 60 while the beats lay a quarter of a second apart.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/beats_tests.rs (generated music at 120 beats a minute)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "beats::tests::a_file_that_says_no_music_is_analysed"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "beats::tests::the_beats_of_a_trimmed_clip_follow_its_speed"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

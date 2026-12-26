@@ -1,6 +1,6 @@
 [package]
 name = "kition-film-text"
-description = "Kition Film text engine: font database (bundled + system), shaping, bidi, line breaking, paragraph layout and anti-aliased glyph/path rasterisation"
+description = "Kition Film text engine: font database (the kit's, lent and system fonts), shaping, bidi, line breaking, paragraph layout and anti-aliased glyph/path rasterisation"
 version.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -11,6 +11,8 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+# What the fonts of the package hold, before their files are here.
+kition-fontbook = { workspace = true }
 # Font tables, glyph outlines and metrics (Apache-2.0). Rasterisation is our own.
 skrifa = { version = "0.44", default-features = false, features = ["std"] }
 # OpenType shaping (HarfBuzz port on read-fonts, MIT); shares font parsing with skrifa.
@@ -21,3 +23,12 @@ unicode-bidi = "0.3.18"
 unicode-linebreak = "0.1.5"
 # UAX #29 extended grapheme clusters (Apache-2.0).
 unicode-segmentation = "1.13"
+
+[features]
+# The kit's fonts read from where the repository has them, for the tests that draw without a host:
+# in [dev-dependencies] alone.
+from-repository = []
+
+[dev-dependencies]
+kition-film-text = { path = ".", features = ["from-repository"] }
+kition-fontbook = { workspace = true, features = ["testing"] }

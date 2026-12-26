@@ -293,26 +293,6 @@ pub const ROWS: &[Row] = &[
         blind: true,
     },
     Row {
-        command: "file.saveAsTemplate",
-        path: "external file write",
-        resolves: "path explicit else Templates dir/name from project.name",
-        reads: "entire project snapshot; project.name if omitted; preferences path",
-        editor: "",
-        writes: "host file project copy with name/root.name changed",
-        proof: "crates/engine/engine/src/project_tools.rs (templates_dir)",
-        blind: true,
-    },
-    Row {
-        command: "file.newProjectFromTemplate",
-        path: "replace",
-        resolves: "template name resolves prefs dir or explicit path",
-        reads: "decoded template; current dirty eligibility unless force",
-        editor: "mode(prefs)",
-        writes: "replace entire project/history/editor, clear media/path",
-        proof: "crates/engine/engine/src/project_tools.rs (list_templates)",
-        blind: true,
-    },
-    Row {
         command: "file.importFromMediaBrowser",
         path: "delegate",
         resolves: "paths else browser selection; delegates file.import",
@@ -1349,7 +1329,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {
@@ -1359,7 +1339,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {
@@ -1369,7 +1349,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {
@@ -1379,7 +1359,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {
@@ -1389,7 +1369,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {
@@ -1399,7 +1379,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {
@@ -1409,7 +1389,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {
@@ -1419,7 +1399,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {
@@ -1429,7 +1409,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {
@@ -1439,7 +1419,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {
@@ -1449,7 +1429,7 @@ pub const ROWS: &[Row] = &[
         reads: "active seq; source item Graphic kind; layers exist; selected effect indices/has text/param exists; clip source time from start,duration,source_in,speed,framehold; sampled parameter value/interpolation for relative size/leading; assigned align key/value for alignment; source-graphic synchronization all instances",
         editor: "part,selection,time,active(graphic layers)",
         writes: "selected text layer param at media time; source graphic and matching instances sync",
-        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_templates.rs:sync_source_graphics",
+        proof: "crates/engine/engine/src/keyboard.rs (text_layer_targets);graphics.rs (target_clip);graphic_presets.rs:sync_source_graphics",
         blind: true,
     },
     Row {

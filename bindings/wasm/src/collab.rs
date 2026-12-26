@@ -1,7 +1,7 @@
 //! Kition's collaboration members (engine contract 2): the project as a
-//! KDM replica.
+//! KDM state.
 //!
-//! The engine keeps its own `Session` (the command bridge to the replica,
+//! The engine keeps its own `Session` (the command bridge to the KDM state,
 //! `kition_film_engine::kdm_bridge`), not a `kition_kit::session::KitSession` directly, so
 //! `kition_kit::export_kit_session!` does not apply here; these members are added by hand with
 //! the exact JS names and shapes `kition-sdk`'s `session::web` gives
@@ -24,17 +24,17 @@ use serde_json::Value;
 use crate::{FilmDocument, KitServices};
 
 impl FilmDocument {
-    /// Opens a file with the replica a host stored for it (the Kit UI protocol's `replica`
-    /// capability: `.kfilm` cannot carry its own replica, the same as a PSD cannot): the project
-    /// is the replica's, so it keeps its KDM identity across saves. The host vouches that the
-    /// replica was saved with these bytes (their stamps match). A replica that does not open
+    /// Opens a file with the KDM state a host stored for it (the Kit UI protocol's `kdm_state`
+    /// capability: `.kfilm` cannot carry its own KDM state, the same as a PSD cannot): the project
+    /// is the KDM state's, so it keeps its KDM identity across saves. The host vouches that the
+    /// KDM state was saved with these bytes (their stamps match). A KDM state that does not open
     /// (damaged, a newer schema) is ignored and the file opens as [`FilmDocument::open`] opens
     /// it.
     ///
-    /// Empty `bytes` mean there is no file yet, only the replica (a host opening a shared
+    /// Empty `bytes` mean there is no file yet, only the KDM state (a host opening a shared
     /// project for the first time from its sync room's snapshot, to save it as a new file): the
-    /// project is the replica's alone, as `PhotoDocument::open_with_replica` already does.
-    pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+    /// project is the KDM state's alone, as `PhotoDocument::open_with_kdm_state` already does.
+    pub fn open_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         let services = Arc::new(KitServices::default());
         let restored = (|| -> Result<Session, String> {
             check_no_blobs(blobs)?;
@@ -46,7 +46,7 @@ impl FilmDocument {
                 session.state.active_sequence = first;
                 session.state.open_sequences = first.into_iter().collect();
             } else {
-                session.open_with_replica(bytes, snapshot).map_err(|error| error.to_string())?;
+                session.open_with_kdm_state(bytes, snapshot).map_err(|error| error.to_string())?;
             }
             // The new project is the active one, as after `open`, and is saved to `name`.
             session.path = Some(name.to_owned());
@@ -54,7 +54,7 @@ impl FilmDocument {
         })();
         match restored {
             Ok(session) => {
-                let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
+                let mut doc = Self::on(session, name.to_owned(), services);
                 doc.settle();
                 Ok(doc)
             }
@@ -62,22 +62,22 @@ impl FilmDocument {
         }
     }
 
-    /// Whether the project has made its replica yet: it makes one lazily, on the first shared
+    /// Whether the project has made its KDM state yet: it makes one lazily, on the first shared
     /// edit or when asked for it ([`FilmDocument::version`] and the rest).
-    pub fn has_replica(&self) -> bool {
+    pub fn has_kdm_state(&self) -> bool {
         self.session.kdm().is_some()
     }
 
-    /// The replica's own document id (a `kition-sdk` `DocId`, stable across saves and across
-    /// opening another replica of the same document — never Film's own `.kfilm` path/`name`):
-    /// Kit UI's generic runtime reads this for the Kit UI protocol's `replica/info` message.
-    /// `None` (`undefined` in JS, through [`crate::web`]) before the project has made a replica
-    /// yet ([`FilmDocument::has_replica`]).
+    /// The KDM state's own document id (a `kition-sdk` `DocId`, stable across saves and across
+    /// opening another KDM state of the same document — never Film's own `.kfilm` path/`name`):
+    /// Kit UI's generic runtime reads this for the Kit UI protocol's `kdm_state/info` message.
+    /// `None` (`undefined` in JS, through [`crate::web`]) before the project has made a KDM state
+    /// yet ([`FilmDocument::has_kdm_state`]).
     pub fn doc_id(&self) -> Option<String> {
-        self.session.kdm().map(|kdm| kdm.replica().doc_id().to_string())
+        self.session.held_kdm().map(|kdm| kdm.kdm_state().doc_id().to_string())
     }
 
-    /// The project's replica version (empty before it has made one).
+    /// The project's KDM state version (empty before it has made one).
     pub fn version(&mut self) -> Result<Vec<u8>, String> {
         Ok(self.session.version().map_err(|error| error.to_string())?.encode())
     }
@@ -89,24 +89,24 @@ impl FilmDocument {
     }
 
     /// Imports a peer's (or stored) changes. Answers what went stale on screen: always a full
-    /// repaint, the engine tracks no finer damage on its replica.
+    /// repaint, the engine tracks no finer damage on its KDM state.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
         let damage = self.session.import_changes(bytes).map_err(|error| error.to_string())?;
         self.settle();
         Ok(damage)
     }
 
-    /// The project's replica as a snapshot, for a peer to open as a new replica of the same
+    /// The project's KDM state as a snapshot, for a peer to open as a new KDM state of the same
     /// project ([`FilmDocument::open`]'ing the saved bytes does not: `.kfilm` carries no
-    /// replica).
+    /// KDM state).
     pub fn snapshot(&mut self) -> Result<Vec<u8>, String> {
         self.session.snapshot().map_err(|error| error.to_string())
     }
 
-    /// Undoes the project's last local step on its replica. `done` is `false`, not an error, when
-    /// there is nothing to undo.
+    /// Undoes the project's last local step on its KDM state. `done` is `false`, not an error, when
+    /// there is nothing to undo; a comment that can no longer be taken back is an error.
     pub fn undo(&mut self) -> Result<(bool, Damage), String> {
-        let done = self.session.undo().is_some();
+        let done = self.session.step_in(None, true).map_err(|error| error.to_string())?.is_some();
         if done {
             self.settle();
         }
@@ -114,7 +114,7 @@ impl FilmDocument {
     }
 
     pub fn redo(&mut self) -> Result<(bool, Damage), String> {
-        let done = self.session.redo().is_some();
+        let done = self.session.step_in(None, false).map_err(|error| error.to_string())?.is_some();
         if done {
             self.settle();
         }
@@ -129,8 +129,8 @@ impl FilmDocument {
         self.session.history.can_redo()
     }
 
-    /// Runs a command as `origin` (a person, an agent): the replica records it as theirs, and it
-    /// undoes as that replica's own step. Contract 1's [`FilmDocument::execute`](kition_kit::KitDocument::execute)
+    /// Runs a command as `origin` (a person, an agent): the KDM state records it as theirs, and it
+    /// undoes as that KDM state's own step. Contract 1's [`FilmDocument::execute`](kition_kit::KitDocument::execute)
     /// is this with the local person.
     ///
     /// An agent's origin goes only to [`FilmDocument::execute_for_agent`]: the agent's set and the
@@ -230,7 +230,7 @@ impl FilmDocument {
     }
 
     /// The blobs a change needs: none, an empty bundle. The text of a LUT is a reference to an
-    /// asset the host keeps, and every replica reads the bytes from the host
+    /// asset the host keeps, and every KDM state reads the bytes from the host
     /// ([`FilmDocument::add_asset`]).
     pub fn blobs(&mut self) -> Result<Vec<u8>, String> {
         Ok(Vec::new())
@@ -243,7 +243,7 @@ impl FilmDocument {
 
     /// Every asset the project names, `[{"ref", "mime"}]` sorted by reference: the text of its
     /// LUTs (`kition-asset:<sha256>`). The editor keeps each in the host's store (`asset.put`, with
-    /// [`FilmDocument::asset_bytes`]) so other replicas and later sessions read them from there.
+    /// [`FilmDocument::asset_bytes`]) so other KDM states and later sessions read them from there.
     pub fn assets(&self) -> Value {
         Value::Array(
             self.session
@@ -260,7 +260,7 @@ impl FilmDocument {
     }
 
     /// The references of the assets the project names whose bytes the engine was not given (a LUT
-    /// a collaborator imported, a project opened from its replica): the editor reads them from the
+    /// a collaborator imported, a project opened from its KDM state): the editor reads them from the
     /// host's store and hands them over ([`FilmDocument::add_asset`]).
     pub fn wanted_assets(&self) -> Vec<String> {
         self.session.wanted_assets().iter().map(|hash| kdm_model::asset::asset_ref(hash)).collect()
@@ -280,9 +280,9 @@ impl FilmDocument {
         Ok(took)
     }
 
-    /// How many times the project left its replica because it refused a write or an undo (a
+    /// How many times the project left its KDM state because it refused a write or an undo (a
     /// project it cannot hold, or a bug). The project keeps working, undoing from its own
-    /// history; the next shared edit makes a fresh replica, which collaborators must resync (its
+    /// history; the next shared edit makes a fresh KDM state, which collaborators must resync (its
     /// full [`FilmDocument::snapshot`]). Hosts watch this.
     pub fn kdm_resets(&self) -> u32 {
         u32::try_from(self.session.kdm_resets()).unwrap_or(u32::MAX)
@@ -291,9 +291,9 @@ impl FilmDocument {
 
 /// The object model (`KitObjectModel 1.0`) over the document's change exchange, for `kition-film`
 /// served headless: `model.describe` and `model.batch` through
-/// `kition_kit::session::model::Exchange`, the replica methods (`model.open`, `model.import`,
+/// `kition_kit::session::model::Exchange`, the KDM state methods (`model.open`, `model.import`,
 /// `model.export`), and an agent's call run as the agent (KHP A11).
-impl kition_kit::session::model::ReplicaPort for FilmDocument {
+impl kition_kit::session::model::KdmStatePort for FilmDocument {
     fn model_schema(&self) -> Arc<kition_kit::kdm::Schema> {
         <kdm_model::FilmModel as kition_kit::session::KitModel>::schema()
     }
@@ -304,18 +304,18 @@ impl kition_kit::session::model::ReplicaPort for FilmDocument {
 
     fn model_import(&mut self, bytes: &[u8]) -> Result<(), String> {
         // A live request (`model.liveStart`, `liveReceive`, `liveAccept`) arrives as the SDK's
-        // one-use ticket and must reach the project's own replica: importing it into the scratch
-        // replica below would spend the ticket there, and the real import would then read the
+        // one-use ticket and must reach the project's own KDM state: importing it into the scratch
+        // KDM state below would spend the ticket there, and the real import would then read the
         // ticket's bytes as changes.
         if let Some(request) = kition_kit::kdm::live_port::LiveRequest::from_import(bytes) {
             return request.through(|ticket| self.import_changes(ticket), str::to_owned).map(drop);
         }
         // Raw changes are imported into scratch first: a refusal must not leave rejected fields
-        // in the replica.
-        use kition_kit::kdm::{ActorId, Replica};
+        // in the KDM state.
+        use kition_kit::kdm::{ActorId, KdmState};
         let snapshot = self.snapshot()?;
-        let before = Replica::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
-        let mut after = Replica::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
+        let before = KdmState::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
+        let mut after = KdmState::load(self.model_schema(), &snapshot, ActorId::random()).map_err(|e| e.to_string())?;
         after.import_changes(bytes).map_err(|e| e.to_string())?;
         let blobs = kdm_model::decode_blobs(&self.session.blobs().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         kdm_model::check_model_edits(&before, &after, &blobs).map_err(|e| e.to_string())?;
@@ -331,12 +331,12 @@ impl kition_kit::session::model::ReplicaPort for FilmDocument {
     }
 
     /// A shared project with no file yet (a server's headless kit opening a sync room): the
-    /// replica alone, failing rather than falling back to an empty project as
-    /// [`FilmDocument::open_with_replica`] does. `blobs` is an empty bundle: the text of the
-    /// replica's LUTs comes from the host's asset store ([`FilmDocument::add_asset`]).
-    fn model_open_replica(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+    /// KDM state alone, failing rather than falling back to an empty project as
+    /// [`FilmDocument::open_with_kdm_state`] does. `blobs` is an empty bundle: the text of the
+    /// KDM state's LUTs comes from the host's asset store ([`FilmDocument::add_asset`]).
+    fn model_open_kdm_state(name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         if snapshot.is_empty() {
-            return Err("no replica to open".into());
+            return Err("no KDM state to open".into());
         }
         check_no_blobs(blobs)?;
         let services = Arc::new(KitServices::default());
@@ -346,7 +346,7 @@ impl kition_kit::session::model::ReplicaPort for FilmDocument {
         session.state.active_sequence = first;
         session.state.open_sequences = first.into_iter().collect();
         session.path = Some(name.to_owned());
-        let mut doc = Self { session, name: name.to_owned(), services, context_named: Vec::new() };
+        let mut doc = Self::on(session, name.to_owned(), services);
         doc.settle();
         Ok(doc)
     }
@@ -381,16 +381,36 @@ mod tests {
         doc.execute("timeline.place", json!({"item": matte["item"], "track": "V1", "time": 1016064000000_i64})).unwrap();
     }
 
-    /// A `.kfilm` holds its replica: the project opens with it.
+    /// A `.kfilm` holds its KDM state: the project opens with it.
     #[test]
-    fn version_and_snapshot_come_from_the_files_replica() {
+    fn version_and_snapshot_come_from_the_files_kdm_state() {
         let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
-        assert!(doc.has_replica(), "opening an .kfilm opens the replica it holds");
+        assert!(doc.has_kdm_state(), "opening an .kfilm opens the KDM state it holds");
         let version = doc.version().unwrap();
-        assert!(doc.has_replica());
-        assert_eq!(doc.version().unwrap(), version, "asking twice makes no further replica");
+        assert!(doc.has_kdm_state());
+        assert_eq!(doc.version().unwrap(), version, "asking twice makes no further KDM state");
         let snap = doc.snapshot().unwrap();
         assert!(!snap.is_empty());
+    }
+
+    /// A shared project with a matte larger than a frame may be, as an older version could make it: it
+    /// opens from the snapshot, and what it is saved to opens again with the matte as it was. The file was
+    /// refused as damaged, after a save that said nothing.
+    #[test]
+    fn a_shared_project_with_a_matte_larger_than_a_frame_is_saved_to_a_file_that_opens() {
+        use kition_film_engine::project::{ItemId, ItemKind};
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let matte = ItemId(doc.execute("item.newColorMatte", json!({"color": {"rgb": "#0000FF"}})).unwrap()["item"].as_u64().unwrap());
+        let mut project = (*doc.session.project).clone();
+        let Some(ItemKind::Media(media)) = project.item_mut(matte).map(|item| &mut item.kind) else { panic!("a matte is media") };
+        let video = media.info.video.as_mut().unwrap();
+        (video.width, video.height) = (32_769, 2);
+        let mut old = FilmDocument::open("Old.kfilm", &kdm_model::file::encode(&project)).unwrap();
+        let mut shared = FilmDocument::open_with_kdm_state("Edit.kfilm", &[], &old.snapshot().unwrap(), &[]).unwrap();
+        shared.execute("bin.add", json!({"name": "Unrelated"})).unwrap();
+        let saved = shared.save(None).unwrap();
+        let again = FilmDocument::open("Edit.kfilm", &saved).unwrap();
+        assert_eq!(again.session.project.source_size(matte), Some((32_769, 2)));
     }
 
     #[test]
@@ -463,38 +483,38 @@ mod tests {
     }
 
     /// `docId` is the id the file names (`meta.json`, and its content's), not the file's `name`,
-    /// and stable across a save/reopen with that same replica.
+    /// and stable across a save/reopen with that same KDM state.
     #[test]
     fn doc_id_is_the_files_and_stays_across_a_reopen() {
         let bytes = fixture();
         let mut doc = FilmDocument::open("Edit.kfilm", &bytes).unwrap();
         assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file's document");
         doc.version().unwrap();
-        let id = doc.doc_id().unwrap_or_else(|| panic!("doc_id should be set: the file holds a replica"));
+        let id = doc.doc_id().unwrap_or_else(|| panic!("doc_id should be set: the file holds a KDM state"));
         assert!(!id.is_empty());
         assert_eq!(doc.doc_id().as_deref(), Some(id.as_str()), "stable across further asks");
 
         let bytes = doc.save(None).unwrap();
         let snapshot = doc.snapshot().unwrap();
-        let reopened = FilmDocument::open_with_replica("Edit.kfilm", &bytes, &snapshot, &[]).unwrap();
-        assert_eq!(reopened.doc_id(), Some(id), "the reopened replica keeps the same document id");
+        let reopened = FilmDocument::open_with_kdm_state("Edit.kfilm", &bytes, &snapshot, &[]).unwrap();
+        assert_eq!(reopened.doc_id(), Some(id), "the reopened KDM state keeps the same document id");
     }
 
-    /// With no file yet (empty bytes), the replica alone opens: a peer's full change export
+    /// With no file yet (empty bytes), the KDM state alone opens: a peer's full change export
     /// becomes the same project, same identity and version, and it saves as a new `.kfilm`.
     #[test]
-    fn a_replica_opens_without_a_file() {
+    fn a_kdm_state_opens_without_a_file() {
         let mut a = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         extra_edit(&mut a);
         let changes = a.export_changes(&[]).unwrap();
-        let mut b = FilmDocument::open_with_replica("Shared.kfilm", &[], &changes, &[]).unwrap();
+        let mut b = FilmDocument::open_with_kdm_state("Shared.kfilm", &[], &changes, &[]).unwrap();
         assert_eq!(b.doc_id(), a.doc_id());
         assert_eq!(b.version().unwrap(), a.version().unwrap());
         assert_eq!(b.session.state_hash().unwrap(), a.session.state_hash().unwrap());
         assert!(!b.dirty());
         assert!(b.session.state.active_sequence.is_some(), "the project's sequence is open");
         assert!(kdm_model::file::decode(&b.save(None).unwrap()).is_ok());
-        assert!(FilmDocument::open_with_replica("Shared.kfilm", &[], b"not a replica", &[]).is_err());
+        assert!(FilmDocument::open_with_kdm_state("Shared.kfilm", &[], b"not a KDM state", &[]).is_err());
     }
 
     /// A project without LUTs has no blobs; blobs that are not what `blobs` encodes are refused.
@@ -506,18 +526,18 @@ mod tests {
         assert!(doc.add_blobs(&[1, 2, 3]).is_err(), "a truncated blob");
     }
 
-    /// An `.kfilm` saved with its replica reopens as that replica: same version, same state, the
+    /// An `.kfilm` saved with its KDM state reopens as that KDM state: same version, same state, the
     /// same frame, not dirty, and it takes new edits (which undo) at once.
     #[test]
-    fn a_project_reopens_with_its_stored_replica() {
+    fn a_project_reopens_with_its_stored_kdm_state() {
         let mut a = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
         extra_edit(&mut a);
         let bytes = a.save(None).unwrap();
         let (snapshot, blobs) = (a.snapshot().unwrap(), a.blobs().unwrap());
         let version = a.version().unwrap();
 
-        let mut b = FilmDocument::open_with_replica("Edit.kfilm", &bytes, &snapshot, &blobs).unwrap();
-        assert!(b.has_replica());
+        let mut b = FilmDocument::open_with_kdm_state("Edit.kfilm", &bytes, &snapshot, &blobs).unwrap();
+        assert!(b.has_kdm_state());
         assert_eq!(b.version().unwrap(), version);
         assert_eq!(b.session.state_hash().unwrap(), a.session.state_hash().unwrap());
         assert_eq!(b.render(0.0, 0.0, 1.0, 64, 36).unwrap(), a.render(0.0, 0.0, 1.0, 64, 36).unwrap());
@@ -531,18 +551,18 @@ mod tests {
         assert!(kdm_model::file::decode(&saved).is_ok(), "it still saves as an .kfilm");
     }
 
-    /// A damaged (or missing) stored replica never stops the file from opening: it opens with
-    /// the replica the file holds, never as a blank project.
+    /// A damaged (or missing) stored KDM state never stops the file from opening: it opens with
+    /// the KDM state the file holds, never as a blank project.
     #[test]
-    fn a_damaged_stored_replica_opens_the_file_plainly() {
+    fn a_damaged_stored_kdm_state_opens_the_file_plainly() {
         let bytes = fixture();
         let a = FilmDocument::open("Edit.kfilm", &bytes).unwrap();
         for snapshot in [&b"not a snapshot"[..], &[][..]] {
-            let doc = FilmDocument::open_with_replica("Edit.kfilm", &bytes, snapshot, &[]).unwrap();
+            let doc = FilmDocument::open_with_kdm_state("Edit.kfilm", &bytes, snapshot, &[]).unwrap();
             assert_eq!((doc.width(), doc.height()), (a.width(), a.height()));
-            assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file opened with its own replica");
+            assert_eq!(doc.doc_id(), kdm_model::file::doc_id_of(&bytes), "the file opened with its own KDM state");
         }
-        assert!(FilmDocument::open_with_replica("Edit.kfilm", b"not a project", b"not a snapshot", &[]).is_err());
+        assert!(FilmDocument::open_with_kdm_state("Edit.kfilm", b"not a project", b"not a snapshot", &[]).is_err());
     }
 
     /// Whether `kit.json` keeps `id` for the editor (`agent.editorOnly`: its own key, else a family
@@ -612,7 +632,7 @@ mod tests {
         assert_eq!(doc.session.state_hash().unwrap(), after_person, "the agent had no step to take back");
     }
 
-    /// `a` saves with its replica; `b` opens with it, so both start from the same replica
+    /// `a` saves with its KDM state; `b` opens with it, so both start from the same KDM state
     /// identity. `a` edits further;
     /// `b.importChanges(a.exportChanges(b.version()))` converges `b` to the same replicated
     /// state as `a`, through the public SDK surface alone.
@@ -623,8 +643,8 @@ mod tests {
         let bytes = a.save(None).unwrap();
         let snapshot = a.snapshot().unwrap();
 
-        let mut b = FilmDocument::open_with_replica("Edit.kfilm", &bytes, &snapshot, &[]).unwrap();
-        assert_eq!(b.version().unwrap(), a.version().unwrap(), "b starts from a's own replica");
+        let mut b = FilmDocument::open_with_kdm_state("Edit.kfilm", &bytes, &snapshot, &[]).unwrap();
+        assert_eq!(b.version().unwrap(), a.version().unwrap(), "b starts from a's own KDM state");
 
         a.execute("sequence.addTracks", json!({})).unwrap();
 

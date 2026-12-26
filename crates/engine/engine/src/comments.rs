@@ -10,15 +10,23 @@
 //!   clip's length), and loses its place (`orphaned`) only when all of them are gone;
 //! - at a time of a sequence: `{ page: sequence, point: { x: seconds on the sequence, y: 0 }, label? }`.
 //!
-//! `ids` and `page` are the replica's object ids, so a thread keeps its place in every session.
+//! `ids` and `page` are the KDM state's object ids, so a thread keeps its place in every session.
 //! A caller may name them by the engine's ids instead: `clip:<clip id>` and `sequence:<item id>`.
 //! `comment.list` answers both.
 //!
 //! Every write is one transaction of its caller: one undo step of whoever wrote it, which takes
 //! back only the thread (the project is unchanged). A comment is written as its caller; only its
-//! author changes its text.
+//! author changes its text. What else a caller may change follows the one permission rule by the
+//! person's role (KitCommon CM-C12, [`Role`]): one who may edit deletes and moves any comment or
+//! thread; one who may only comment deletes only their own comments, and deletes or moves a thread
+//! only when every comment in it is theirs; one who may only view changes nothing (`read-only`).
+//!
+//! `comment.add`, `comment.reply` and `comment.edit` take the people the text mentions (`mentions`,
+//! `kdm.CommentMentions`, KitCommon CM-C13), checked against the body as the SDK checks them; an
+//! edit replaces them. `comment.list` gives them back.
 
-use kdm_model::kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, NewComment};
+use kdm_model::kition_kit::comments::{COMMENT, Restoration, Role, THREAD, comment_id, mentions_problem, thread_id};
+use kdm_model::kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, CommentMention, NewComment};
 use kdm_model::kition_kit::kdm::{ObjectId, Origin, Tx};
 use kition_film_project::{ClipId, ItemId};
 use kition_media_time::{TICKS_PER_SECOND, Tick};
@@ -29,6 +37,8 @@ use crate::{EngineError, Result, Session};
 
 /// The comment commands, in the order `kit.json` lists the writing ones.
 pub const COMMANDS: [&str; 7] = ["comment.list", "comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"];
+/// The label of a comment command's step in the history.
+pub(crate) const STEP: &str = "Comment";
 /// The longest comment, in characters.
 pub const MAX_BODY: usize = 10_000;
 /// The longest anchor label and display name, in characters.
@@ -42,6 +52,14 @@ pub struct Caller<'a> {
     pub local: bool,
     /// Now, ISO 8601 UTC, for a comment written without `created`.
     pub now: &'a str,
+    /// What the person the session serves may do with comments (KitCommon CM-C12): the host's
+    /// permission, `setCommentRole`.
+    pub role: Role,
+    /// The caller's display name, written on a comment given no `name` and by which a comment whose
+    /// author is only a name is theirs (CM-C12): the page's person's (the host's
+    /// `document.comments.name`, `setCommentName`), also for a step the editor runs for them, or an
+    /// agent's own (`kition_kit::comments::Caller::serving`).
+    pub name: Option<&'a str>,
 }
 
 fn invalid(command: &str, message: impl Into<String>) -> EngineError {
@@ -74,6 +92,9 @@ impl Session {
         if !COMMANDS.contains(&command) {
             return Err(EngineError::UnknownCommand(command.to_owned()));
         }
+        if caller.role == Role::View {
+            return Err(EngineError::Other(format!("read-only: {command} changes comments, and this document is open to view only")));
+        }
         self.flush_kdm();
         let anchor = match command {
             "comment.add" | "comment.move" => Some(self.anchor(command, params.get("anchor"))?),
@@ -81,7 +102,7 @@ impl Session {
         };
         let own = scope_of(&self.origin());
         self.use_scope(scope_of(origin));
-        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project replica yet and none could be made".into()))?;
+        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project KDM state yet and none could be made".into()))?;
         let result = kdm.write(origin, |tx| {
             write(tx, command, params, anchor.as_ref(), caller).map_err(|error| kdm_model::kition_kit::session::KitError::new(error.to_string()))
         });
@@ -89,8 +110,7 @@ impl Session {
             Ok((value, steps)) => {
                 if steps > 0 {
                     self.history.merge_key = None;
-                    self.history.push(("Comment".to_owned(), self.project.clone(), steps));
-                    self.history.redo.clear();
+                    self.history.push((STEP.to_owned(), self.project.clone(), steps));
                 }
                 self.bump();
                 Ok(value)
@@ -107,6 +127,13 @@ impl Session {
     /// (the first of them), `time` (ticks on the sequence), or `orphaned` when all its clips or its
     /// sequence are gone.
     fn comment_list(&mut self, params: &Value) -> Result<Value> {
+        self.flush_kdm();
+        self.listed_comments(params)
+    }
+
+    /// [`Session::comment_list`] as the KDM state reads now, without first bringing the project's
+    /// pending edits into it (they move no comment; only where a thread shows may lag).
+    pub fn listed_comments(&self, params: &Value) -> Result<Value> {
         let command = "comment.list";
         let resolved = match params.get("resolved") {
             None | Some(Value::Null) => None,
@@ -118,9 +145,8 @@ impl Session {
             None | Some(Value::Null) => None,
             Some(value) => Some(ItemId(value.as_u64().ok_or_else(|| invalid(command, "`sequence` must be a sequence's item id"))?)),
         };
-        self.flush_kdm();
-        let Some(kdm) = self.kdm() else { return Ok(json!({ "threads": [] })) };
-        let threads = comment::threads(kdm.replica()).map_err(kdm_error)?;
+        let Some(kdm) = self.held_kdm() else { return Ok(json!({ "threads": [] })) };
+        let threads = comment::threads(kdm.kdm_state()).map_err(kdm_error)?;
         let ids = kdm.model().ids();
         let mut listed = Vec::new();
         for thread in &threads {
@@ -165,7 +191,7 @@ impl Session {
                 .comments
                 .iter()
                 .map(|comment| {
-                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body });
+                    let mut out = json!({ "id": comment_id(&comment.id), "author": comment.author, "body": comment.body });
                     if let Some(fields) = out.as_object_mut() {
                         if let Some(created) = &comment.created {
                             fields.insert("created".into(), json!(created));
@@ -173,11 +199,14 @@ impl Session {
                         if let Some(name) = &comment.name {
                             fields.insert("name".into(), json!(name));
                         }
+                        if !comment.mentions.is_empty() {
+                            fields.insert("mentions".into(), json!(comment.mentions));
+                        }
                     }
                     out
                 })
                 .collect();
-            let mut out = json!({ "id": thread.id.as_str(), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
+            let mut out = json!({ "id": thread_id(&thread.id), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
             if let Some(fields) = out.as_object_mut() {
                 match place {
                     Some((item, clips, time)) => {
@@ -198,8 +227,41 @@ impl Session {
         Ok(json!({ "threads": listed }))
     }
 
+    /// Gives back what a `mirror` comments part restores (`kition_kit::comments::reconcile_own`):
+    /// each comment's author's user id and its mentioned people's ids, as one `system` change
+    /// labelled `comments`, which no undo takes back. Each restoration names a comment by the id
+    /// `comment.list` gives it.
+    pub fn restore_comments(&mut self, restorations: &[Restoration]) -> Result<()> {
+        if restorations.is_empty() {
+            return Ok(());
+        }
+        self.flush_kdm();
+        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project KDM state yet and none could be made".into()))?;
+        let fail = |error: kdm_model::kition_kit::kdm::KdmError| kdm_model::kition_kit::session::KitError::new(error.to_string());
+        kdm.write(&Origin::system("comments"), |tx| {
+            for restored in restorations {
+                let Some(id) = restored.id.strip_prefix(COMMENT).map(ObjectId::from_string) else {
+                    return Err(kdm_model::kition_kit::session::KitError::new(format!("{:?} is not a comment's id (comment:<id>)", restored.id)));
+                };
+                if tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_TYPE) {
+                    return Err(kdm_model::kition_kit::session::KitError::new(format!("{:?} is not a comment", restored.id)));
+                }
+                if let Some(author) = &restored.author {
+                    tx.set(&id, "author", json!(author)).map_err(fail)?;
+                }
+                if let Some(mentions) = &restored.mentions {
+                    comment::set_mentions(tx, &id, mentions).map_err(fail)?;
+                }
+            }
+            Ok(())
+        })
+        .map_err(|error| EngineError::Other(error.to_string()))?;
+        self.bump();
+        Ok(())
+    }
+
     /// The anchor `value` names (see the module docs), checked against the project, in the
-    /// replica's ids.
+    /// KDM state's ids.
     fn anchor(&mut self, command: &str, value: Option<&Value>) -> Result<CommentAnchor> {
         let Some(Value::Object(fields)) = value else {
             return Err(invalid(command, "`anchor` must be { ids: [clip, ...], page?, point?, label? } or { page: sequence, point, label? }"));
@@ -251,10 +313,10 @@ impl Session {
         })
     }
 
-    /// The clips and the sequence an anchor names, by the replica's ids or the engine's
+    /// The clips and the sequence an anchor names, by the KDM state's ids or the engine's
     /// (`clip:<id>`, `sequence:<id>`): the clips all of one sequence, each once.
     fn place(&mut self, command: &str, clips: &[String], page: Option<&str>) -> Result<Place> {
-        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project replica yet and none could be made".into()))?;
+        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project KDM state yet and none could be made".into()))?;
         let ids = kdm.model().ids().clone();
         let engine_id = |text: &str, prefix: &str| text.strip_prefix(prefix).and_then(|id| id.parse::<u64>().ok());
         let mut named: Vec<(ObjectId, ClipId)> = Vec::new();
@@ -300,30 +362,39 @@ fn write(tx: &mut Tx<'_>, command: &str, params: &Value, anchor: Option<&Comment
         "comment.add" => {
             let anchor = anchor.ok_or_else(|| invalid(command, "`anchor` is required"))?;
             let comment = new_comment(command, params, caller)?;
+            let mentions = mentions(command, params)?;
             let (thread, first) = comment::add_thread(tx, anchor, &comment).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "comment": first.as_str() }))
+            if let Some(mentions) = mentions {
+                store_mentions(tx, command, &first, &mentions)?;
+            }
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&first) }))
         }
         "comment.reply" => {
             let thread = thread(tx, command, params)?;
             let comment = new_comment(command, params, caller)?;
+            let mentions = mentions(command, params)?;
             let id = comment::reply(tx, &thread, &comment).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "comment": id.as_str() }))
+            if let Some(mentions) = mentions {
+                store_mentions(tx, command, &id, &mentions)?;
+            }
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&id) }))
         }
         "comment.edit" => {
             let thread = thread(tx, command, params)?;
             let comment = own_comment(tx, command, &thread, params)?;
             let body = body(command, params)?;
             let who = author(command, params, caller)?;
-            let written = tx.get(&comment, "author").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default();
-            if written != who {
-                return Err(invalid(command, format!("the comment is {written:?}'s; only its author changes it")));
-            }
+            // Whoever may edit the document changes only their own comments' text, as does a commenter.
+            own(tx, command, &comment, caller, &who, "changes")?;
+            let mentions = mentions(command, params)?;
             let length = tx.text_len(&comment, "body").map_err(kdm)?;
             if length > 0 {
                 tx.text_delete(&comment, "body", 0, length).map_err(kdm)?;
             }
             tx.text_insert(&comment, "body", 0, &body).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "comment": comment.as_str() }))
+            // The new text's mentions replace the old ones: none when left out.
+            store_mentions(tx, command, &comment, &mentions.unwrap_or_default())?;
+            Ok(json!({ "thread": thread_id(&thread), "comment": comment_id(&comment) }))
         }
         "comment.resolve" => {
             let thread = thread(tx, command, params)?;
@@ -333,46 +404,128 @@ fn write(tx: &mut Tx<'_>, command: &str, params: &Value, anchor: Option<&Comment
                 Some(_) => return Err(invalid(command, "`resolved` must be true or false")),
             };
             comment::set_resolved(tx, &thread, resolved).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "resolved": resolved }))
+            Ok(json!({ "thread": thread_id(&thread), "resolved": resolved }))
         }
         "comment.move" => {
             let thread = thread(tx, command, params)?;
+            let who = author(command, params, caller)?;
+            own_thread(tx, command, &thread, caller, &who, "moves")?;
             let anchor = anchor.ok_or_else(|| invalid(command, "`anchor` is required"))?;
             tx.set(&thread, "anchor", serde_json::to_value(anchor).map_err(|error| invalid(command, error.to_string()))?).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread) }))
         }
         "comment.delete" => {
             let thread = thread(tx, command, params)?;
+            let who = author(command, params, caller)?;
             match opt_str(command, params, "comment")? {
                 Some(_) => {
                     let comment = own_comment(tx, command, &thread, params)?;
+                    if caller.role != Role::Edit {
+                        own(tx, command, &comment, caller, &who, "deletes")?;
+                    }
                     comment::delete_comment(tx, &thread, &comment).map_err(kdm)?;
                 }
-                None => comment::delete_thread(tx, &thread).map_err(kdm)?,
+                None => {
+                    own_thread(tx, command, &thread, caller, &who, "deletes")?;
+                    comment::delete_thread(tx, &thread).map_err(kdm)?;
+                }
             }
-            Ok(json!({ "thread": thread.as_str() }))
+            Ok(json!({ "thread": thread_id(&thread) }))
         }
         other => Err(EngineError::UnknownCommand(other.to_owned())),
     }
 }
 
-/// The thread `id` names: a `CommentThread` of the project.
+/// The thread `id` names (`thread:<id>`, as `comment.list` gives it): a `CommentThread` of the
+/// project.
 fn thread(tx: &Tx<'_>, command: &str, params: &Value) -> Result<ObjectId> {
-    let id = ObjectId::from_string(opt_str(command, params, "id")?.ok_or_else(|| invalid(command, "`id` must be a comment thread's id"))?);
+    let named = opt_str(command, params, "id")?.ok_or_else(|| invalid(command, "`id` must be a comment thread's id (thread:<id>)"))?;
+    let id = ObjectId::from_string(
+        named
+            .strip_prefix(THREAD)
+            .ok_or_else(|| invalid(command, format!("`id` {named:?} is no thread's id: a thread's id is thread:<id>, as comment.list gives it")))?,
+    );
     if !tx.exists(&id) || tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_THREAD_TYPE) {
-        return Err(EngineError::Other(format!("not-found: no comment thread {}", id.as_str())));
+        return Err(EngineError::Other(format!("not-found: no comment thread {named}")));
     }
     Ok(id)
 }
 
 /// The comment `comment` names, one of `thread`'s.
 fn own_comment(tx: &Tx<'_>, command: &str, thread: &ObjectId, params: &Value) -> Result<ObjectId> {
-    let id = ObjectId::from_string(opt_str(command, params, "comment")?.ok_or_else(|| invalid(command, "`comment` must be a comment's id"))?);
+    let named = opt_str(command, params, "comment")?.ok_or_else(|| invalid(command, "`comment` must be a comment's id (comment:<id>)"))?;
+    let id = ObjectId::from_string(named.strip_prefix(COMMENT).ok_or_else(|| {
+        invalid(command, format!("`comment` {named:?} is no comment's id: a comment's id is comment:<id>, as comment.list gives it"))
+    })?);
     let listed = tx.list_items(thread, "comments").map_err(|error| invalid(command, error.to_string()))?;
     if !tx.exists(&id) || !listed.contains(&id) {
-        return Err(EngineError::Other(format!("not-found: no comment {} in thread {}", id.as_str(), thread.as_str())));
+        return Err(EngineError::Other(format!("not-found: no comment {named} in thread {}", thread_id(thread))));
     }
     Ok(id)
+}
+
+/// The principal written as the author of `comment` (empty when none is).
+fn author_of(tx: &Tx<'_>, comment: &ObjectId) -> String {
+    tx.get(comment, "author").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default()
+}
+
+/// Whether `comment` is the own comment of `caller`, who writes as `who` (CM-C12): by id, or for an
+/// author that is only a name, by the person's display name (`kition_kit::comments::is_own`).
+fn owns(tx: &Tx<'_>, comment: &ObjectId, caller: &Caller<'_>, who: &str) -> bool {
+    let name = tx.get(comment, "name").ok().and_then(|value| value.as_str().map(str::to_owned));
+    kdm_model::kition_kit::comments::is_own(&author_of(tx, comment), name.as_deref(), who, caller.name)
+}
+
+/// Refuses `comment` to a caller who is not its author: `does` is what they tried (`changes`,
+/// `deletes`).
+fn own(tx: &Tx<'_>, command: &str, comment: &ObjectId, caller: &Caller<'_>, who: &str, does: &str) -> Result<()> {
+    let written = author_of(tx, comment);
+    if !owns(tx, comment, caller, who) {
+        return Err(invalid(command, format!("the comment is {written:?}'s; only its author {does} it")));
+    }
+    Ok(())
+}
+
+/// Refuses `thread` to a caller who may only comment, unless every comment in it is theirs: `does`
+/// is what they tried (`deletes`, `moves`).
+fn own_thread(tx: &Tx<'_>, command: &str, thread: &ObjectId, caller: &Caller<'_>, who: &str, does: &str) -> Result<()> {
+    if caller.role == Role::Edit {
+        return Ok(());
+    }
+    let listed = tx.list_items(thread, "comments").map_err(|error| invalid(command, error.to_string()))?;
+    for comment in listed.iter().filter(|comment| tx.exists(comment)) {
+        let written = author_of(tx, comment);
+        if !owns(tx, comment, caller, who) {
+            return Err(invalid(
+                command,
+                format!(
+                    "the thread holds a comment of {written:?}'s: one who may only comment {does} a thread only when its every comment is their own"
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// `params.mentions` (`kdm.CommentMentions`), or `None` when left out.
+fn mentions(command: &str, params: &Value) -> Result<Option<Vec<CommentMention>>> {
+    match params.get("mentions") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value @ Value::Array(_)) => serde_json::from_value(value.clone()).map(Some).map_err(|error| {
+            invalid(command, format!("`mentions` is a list of {{person, name, start, length}} (start and length in UTF-16 units of `body`): {error}"))
+        }),
+        Some(other) => Err(invalid(command, format!("`mentions` is {other}: a list of {{person, name, start, length}}"))),
+    }
+}
+
+/// Stores the people `comment`'s text mentions, checked against its body as the SDK checks them;
+/// an empty list takes them out.
+fn store_mentions(tx: &mut Tx<'_>, command: &str, comment: &ObjectId, mentions: &[CommentMention]) -> Result<()> {
+    let body = tx.text(comment, "body").map_err(|error| invalid(command, error.to_string()))?;
+    if let Some(problem) = mentions_problem(&body, mentions) {
+        return Err(invalid(command, format!("`mentions`: {problem}")));
+    }
+    comment::set_mentions(tx, comment, mentions).map_err(|error| invalid(command, format!("`mentions`: {error}")))
 }
 
 /// A comment's text: not blank, at most [`MAX_BODY`] characters.
@@ -405,7 +558,7 @@ fn new_comment(command: &str, params: &Value, caller: &Caller<'_>) -> Result<New
     let name = match opt_str(command, params, "name")? {
         Some(name) if name.chars().count() > MAX_LABEL => return Err(invalid(command, format!("`name` is longer than {MAX_LABEL} characters"))),
         Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
-        _ => None,
+        _ => caller.name.map(str::to_owned),
     };
     let created = Some(opt_str(command, params, "created")?.unwrap_or(caller.now).to_owned());
     Ok(NewComment { author, name, body, created })

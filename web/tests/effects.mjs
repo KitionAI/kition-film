@@ -284,7 +284,7 @@ try {
   await page.keyboard.press('Enter')
   await kit.getByTestId('film-transition-duration-ok').click()
   const rate = (await sequence()).settings.frameRate
-  const frameTicks = (254_016_000_000 * rate.den) / rate.num
+  const frameTicks = (254_016_000_000 * rate.denominator) / rate.numerator
   assert.ok(await until(async () => Math.abs((await v1()).transitions[0]?.duration - 10 * frameTicks) <= 1), `Set Transition Duration sets 10 frames: ${(await v1()).transitions[0]?.duration / frameTicks}`)
   await undo()
   assert.ok(await until(async () => (await v1()).transitions[0]?.duration === transition.duration), 'one undo restores it')

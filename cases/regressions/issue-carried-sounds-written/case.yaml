@@ -1,0 +1,30 @@
+format: 1
+id: regressions/issue-carried-sounds-written
+feature: film.file.interchange
+intent: >-
+  The sounds an AAF or OMF document carries are written beside the project through the host before
+  the document is imported, and its clips play those files, so they are heard after the project is
+  opened again. They were kept in the editor's memory only, and the saved project named files that
+  did not exist. Where the host will not write them the import is refused with the reason and adds
+  nothing; so it is for a command that has no place to keep them, with what to do instead, and for a
+  document that became another one while its sounds were written, whose clips would play the sounds
+  of the first.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/carried_sounds.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: carried_sounds
+  - exec: { cmd: [node, --test, web/src/session/imports.test.mjs] }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-25"

@@ -86,7 +86,7 @@ pub fn session_with(files: &[&Path]) -> (Session, Vec<ItemId>, ItemId) {
     }
     s.project = Arc::new(p);
     // This replaces the project outright, the same as opening a file: baseline the next edit's
-    // replica on it, not on whatever this session last synced before the swap (`install_project`
+    // KDM state on it, not on whatever this session last synced before the swap (`install_project`
     // does the same after `file.open`/`file.newProject`).
     s.reset_kdm();
     s.state.active_sequence = Some(seq);

@@ -1,7 +1,7 @@
 // Imports carry `.ts` and the JSON its import attribute so `node --test` loads these modules as they are.
 import type { FileMenuRow, MenuRow } from '@kition/sdk/editor'
 import upstream from '../../parity/film-upstream.json' with { type: 'json' }
-import { kitCommand } from '../../parity/renames.ts'
+import { filmLabel, kitCommand } from '../../parity/renames.ts'
 import { magnificationCommand, monitorViewChecked, type MonitorViews } from '../monitors/monitorView.ts'
 import { HELP_ROWS, KIT_TAKEOVERS } from './kitMenus.ts'
 import { isHiddenOnWeb } from './hidden.ts'
@@ -22,12 +22,12 @@ export const workspaceSlug = (name: string) => name.toLowerCase().replaceAll(' '
 /**
  * A row's command in the menus: an engine row runs its engine command (the manifest's id through
  * `parity/renames.ts`; or Kition's takeover), and
- * one of upstream's own UI rows becomes `kit:<id>`, which runs through `invoke`. Its parity key
- * keeps the upstream id.
+ * one of upstream's own UI rows becomes `kit:<id>` (its id through `parity/renames.ts` too), which
+ * runs through `invoke`. Its parity key keeps the upstream id.
  */
 function menuCommand(row: ManifestRow) {
   if (KIT_TAKEOVERS[row.command]) return KIT_TAKEOVERS[row.command]
-  return row.origin === 'engine' ? kitCommand(row.command) : `${KIT}${row.command}`
+  return row.origin === 'engine' ? kitCommand(row.command) : `${KIT}${kitCommand(row.command)}`
 }
 
 const isWorkspaceRow = (row: MenuRow) => row.path.length === 2 && row.path[0] === 'Window' && row.path[1] === 'Workspaces'
@@ -58,7 +58,7 @@ export function withWorkspaces(rows: readonly MenuRow[], names: readonly string[
  * bar skips them (`isHiddenOnWeb`).
  */
 export function buildMenus(rows: readonly ManifestRow[], workspaces: readonly string[]): MenuRow[] {
-  const menus = rows.map((row): MenuRow => ({ path: row.path, label: row.label, shortcut: row.shortcut, command: menuCommand(row) }))
+  const menus = rows.map((row): MenuRow => ({ path: row.path.map(filmLabel), label: filmLabel(row.label), shortcut: row.shortcut, command: menuCommand(row) }))
   const ordered = MENUS.flatMap((menu) => menus.filter((row) => row.path[0] === menu))
   return [...withWorkspaces(ordered, workspaces), ...HELP_ROWS]
 }
@@ -181,7 +181,6 @@ export function fileMenuRows(rows: readonly MenuRow[]): FileMenuRow[] {
 const OWN_EXPORTS: Readonly<Record<string, string>> = {
   'Selection as Kition Film Project…': 'Export Selection as Kition Film Project…',
   'Captions…': 'Export Captions…',
-  'Motion Graphics Template…': 'Export Motion Graphics Template…',
 }
 
 /** Film's own File submenus named apart from the host's rows: New ▸ makes project items, beside the host's New (a new file). */

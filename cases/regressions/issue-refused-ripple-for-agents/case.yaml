@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-refused-ripple-for-agents
+feature: film.agent.act
+intent: >-
+  A ripple that would move the film away from a clip on another track is refused with what an agent
+  can do: lock that track by its id with `timeline.setTrack`, run it again and unlock it, or run it
+  without rippling. The refusal named the track's sync lock, which an agent has no command for.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (a shot taken out and a shot made shorter over a song)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_refused_ripple_says_what_an_agent_can_do"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

@@ -161,7 +161,7 @@ fn a_partial_preferences_file_is_read_and_bad_values_are_repaired() {
         "playback": {"preroll": 1_016_064_000_000_i64, "postroll": 254_016_000_000_i64},
         "trim": {"largeTrimOffset": 12, "playheadDeterminesLoop": true},
         "media": {"enableProxies": true},
-        "guides": {"templates": [{"name": "T", "guides": [{"vertical": true, "position": 10.0}]}]}
+        "guides": {"presets": [{"name": "T", "guides": [{"vertical": true, "position": 10.0}]}]}
     });
     std::fs::write(&path, serde_json::to_vec(&v1).unwrap()).unwrap();
     let p = Preferences::load(&path);
@@ -173,7 +173,7 @@ fn a_partial_preferences_file_is_read_and_bad_values_are_repaired() {
     assert_eq!((p.trim.large_trim_offset, p.trim.playhead_determines_loop), (12, true));
     assert!(p.media.enable_proxies);
     assert_eq!(p.media.default_media_scaling, "none");
-    assert_eq!(p.guides.templates[0].name, "T");
+    assert_eq!(p.guides.presets[0].name, "T");
     assert_eq!(p.timeline, settings::TimelinePrefs::default());
     assert_eq!(p.labels.colors.len(), 16);
 

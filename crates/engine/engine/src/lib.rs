@@ -22,8 +22,10 @@ pub mod commands;
 pub mod comments;
 pub mod context;
 pub mod demo;
+pub mod drag_limits;
 pub mod export_tools;
-pub mod graphic_templates;
+pub mod font_needs;
+pub mod graphic_presets;
 pub mod graphics;
 pub mod interchange;
 pub mod kdm_bridge;
@@ -139,6 +141,11 @@ pub trait Services: Send + Sync {
     fn export_in_memory(&self) -> bool {
         false
     }
+    /// How many bytes of numbered pictures one export may leave here until it ends, where every
+    /// file waits in memory till then. `None`: each goes to its place as it is made.
+    fn export_room(&self) -> Option<u64> {
+        None
+    }
     /// Entries of a directory with their kind, size and date (the Media Browser). The default
     /// derives them from [`Services::list_dir`] (every name a file).
     fn list_entries(&self, dir: &str) -> Option<std::io::Result<Vec<media_browser::DirEntry>>> {
@@ -203,8 +210,9 @@ impl Services for FsServices {
 }
 
 /// Undo history of whole-project snapshots. Each entry's third field is how many of the KDM
-/// replica's own undo steps this engine-level step is worth ([`kdm_bridge`]): 0 for a step taken
-/// while there was no replica to record it on (undone from the snapshot alone, as before KDM).
+/// KDM state's own undo steps this engine-level step is worth ([`kdm_bridge`]): 0 for a step taken
+/// that changed nothing the KDM state keeps, [`kdm_bridge::BY_SNAPSHOT`] for one it does not hold (no
+/// longer, or never did), undone from its own snapshot.
 #[derive(Clone, Default)]
 pub struct History {
     pub undo: Vec<(String, Arc<Project>, u32)>,
@@ -221,6 +229,11 @@ pub struct History {
     /// stack's length alone does not change.
     pub pushed: u64,
     pub dropped: u64,
+    /// How many of the oldest undo steps, and of the redo steps furthest on, were made before the
+    /// last change this history did not make (the other scope's, a collaborator's): their snapshots
+    /// lack it ([`kdm_bridge`]).
+    pub(crate) outdated_undo: usize,
+    pub(crate) outdated_redo: usize,
 }
 
 /// Where [`History`] stood before a command ran ([`History::mark`]), for the KDM bridge to find
@@ -233,15 +246,31 @@ pub(crate) struct HistoryMark {
 }
 
 impl History {
-    /// Pushes an undo step (dropping the oldest ones past the limit). Every push of a new step
-    /// goes through here, so [`History::pushed`]/[`History::dropped`] stay true.
+    /// Pushes a new undo step (dropping the oldest ones past the limit): there is nothing to redo
+    /// after it. Every push of a new step goes through here, so [`History::pushed`],
+    /// [`History::dropped`] and the counts of outdated steps stay true.
     pub fn push(&mut self, entry: (String, Arc<Project>, u32)) {
+        self.redo.clear();
+        self.count_outdated();
         self.undo.push(entry);
         self.pushed = self.pushed.saturating_add(1);
         while self.undo.len() > self.limit && !self.undo.is_empty() {
             self.undo.remove(0);
+            self.outdated_undo = self.outdated_undo.saturating_sub(1);
             self.dropped = self.dropped.saturating_add(1);
         }
+    }
+
+    /// The project changed by something else than this history: no step's snapshot holds it.
+    pub(crate) fn outdate(&mut self) {
+        self.outdated_undo = self.undo.len();
+        self.outdated_redo = self.redo.len();
+    }
+
+    /// Steps left the history: those that are gone are not counted as outdated any more.
+    pub(crate) fn count_outdated(&mut self) {
+        self.outdated_undo = self.outdated_undo.min(self.undo.len());
+        self.outdated_redo = self.outdated_redo.min(self.redo.len());
     }
 
     pub(crate) fn mark(&self) -> HistoryMark {
@@ -309,6 +338,10 @@ pub struct EditorState {
     /// Timeline clipboard (serialized track items with their relative track index).
     #[serde(skip)]
     pub clipboard: Vec<(TrackKind, usize, kition_film_project::TrackItem)>,
+    /// The transitions between the clipboard's clips and at their free ends, with their relative
+    /// track index and their start relative to the copied range.
+    #[serde(skip)]
+    pub clipboard_transitions: Vec<(TrackKind, usize, kition_film_project::Transition)>,
     /// The source timeline grid, so cross-sequence paste can conform shared edit boundaries.
     #[serde(skip)]
     pub clipboard_rate: Option<FrameRate>,
@@ -392,7 +425,7 @@ pub struct Session {
     pub revision: u64,
     pub saved_revision: u64,
     /// Moves each time the project is replaced (`file.newProject`, `file.open`, Revert,
-    /// `file.openDemoProject`, Close Project, a new project from a template), and never for an
+    /// `file.openDemoProject`, Close Project), and never for an
     /// edit, a save, or a collaborator's imported changes: what a client compares to tell another
     /// project from an edit of this one (`inspect()`'s `project.epoch`).
     pub epoch: u64,
@@ -458,28 +491,31 @@ pub struct Session {
     pub browser: media_browser::BrowserState,
     /// Nesting depth of [`Session::execute`] (commands that run other commands).
     exec_depth: u32,
-    /// The project's KDM replica ([`kdm_bridge`]): the one its `.kfilm` file holds when the
+    /// The project's KDM state ([`kdm_bridge`]): the one its `.kfilm` file holds when the
     /// project was opened from one, else made with the project (`None` in a scratch copy, before
-    /// the first project, or after the replica refused a write).
+    /// the first project, or after the KDM state refused a write).
     pub(crate) kdm: Option<kdm_model::FilmSession>,
     /// What the project's file holds besides its content (the entries this build does not know,
     /// written back on save), when the project was opened from a file.
     pub(crate) file_base: Option<kdm_model::file::FileBase>,
     /// Blobs a host handed over from a peer ([`Session::add_blobs`]: the text of the project's
-    /// LUTs), for the next replica this session opens from a snapshot.
+    /// LUTs), for the next KDM state this session opens from a snapshot.
     pub(crate) peer_blobs: kdm_model::kition_kit::session::MemoryBlobs,
     /// The project as last written to (or read from) [`Session::kdm`]; a command's diff is
     /// computed against this, not against whatever the previous command happened to leave.
     pub(crate) synced: Arc<Project>,
-    /// How many times the project left its replica because the replica refused a write or an
+    /// How many times the project left its KDM state because the KDM state refused a write or an
     /// undo. The project keeps working, undoing from its own history snapshots; the next edit
-    /// makes a fresh replica (a new KDM document). Hosts watch this.
+    /// makes a fresh KDM state of the same document. Hosts watch this.
     kdm_resets: u64,
+    /// The KDM state the project left, for the next one to go on from
+    /// ([`kdm_model::FilmSession::continued`]).
+    pub(crate) left_kdm: Option<kdm_model::FilmSession>,
     /// Who the next command (or the current one, mid-[`Session::execute`]) acts for; `None` is
     /// [`kdm_bridge::local_person`].
     origin: Option<kdm_model::kition_kit::kdm::Origin>,
     /// A copy made by [`Session::scratch`] to preview a command: it never makes or writes a KDM
-    /// replica.
+    /// KDM state.
     scratch: bool,
     /// Every file belongs to the host ([`Session::for_host`]: the kit, in the page and headless;
     /// KHP A29): the engine reaches no file or folder by path. Media, imports and exports go
@@ -487,6 +523,9 @@ pub struct Session {
     /// ingest copies, the Project Manager, auto-save, and the data directory are unavailable, and
     /// preferences that name folders are refused and ignored.
     pub host_files_only: bool,
+    /// The files the host wrote for the sounds an AAF or OMF document carries, by the document's
+    /// path and in [`interchange::carried_sounds`]' order: its import takes them.
+    pub written_sounds: std::collections::HashMap<String, Vec<String>>,
 }
 
 /// A job advanced a step at a time on the host's thread ([`Session::pump_jobs`]).
@@ -612,12 +651,14 @@ impl Session {
             browser: Default::default(),
             exec_depth: 0,
             kdm: None,
+            left_kdm: None,
             file_base: None,
             peer_blobs: Default::default(),
             kdm_resets: 0,
             origin: None,
             scratch: false,
             host_files_only,
+            written_sounds: Default::default(),
         }
     }
 
@@ -627,7 +668,7 @@ impl Session {
     /// session state (selection, playheads, Source item, targeting, clipboard, a live trim), the preferences,
     /// and the user's effect and export presets. It has none of the rest: no undo history, journal,
     /// jobs, events, auto-save, or persisted preferences and presets, its own render-preview store,
-    /// and never a KDM replica, so a command run on it reaches neither this session nor a peer.
+    /// and never a KDM state, so a command run on it reaches neither this session nor a peer.
     pub fn scratch(&self) -> Session {
         let mut presets = presets::PresetLibrary::default();
         presets.user = self.presets.user.clone();
@@ -675,8 +716,9 @@ impl Session {
             browser: Default::default(),
             exec_depth: 0,
             kdm: None,
+            left_kdm: None,
             file_base: None,
-            // The LUT text a replica opened on it (a premise fork's) reads.
+            // The LUT text a KDM state opened on it (a premise fork's) reads.
             peer_blobs: {
                 let mut blobs = self.peer_blobs.clone();
                 blobs.0.extend(self.kdm.as_ref().map(kdm_model::FilmSession::blobs).unwrap_or_default().0);
@@ -686,6 +728,7 @@ impl Session {
             origin: None,
             scratch: true,
             host_files_only: self.host_files_only,
+            written_sounds: self.written_sounds.clone(),
         }
     }
 
@@ -784,13 +827,14 @@ impl Session {
     /// channel send; serialization happens on the worker). Called after every command.
     pub fn sync_persistence(&mut self) {
         let dirty = self.is_dirty();
+        let doc = self.held_kdm().map(|kdm| kdm.kdm_state().doc_id());
         let Some(p) = self.persistence.as_mut() else { return };
         let cur = autosave::Sent { revision: self.revision, saved_revision: self.saved_revision, path: self.path.clone() };
         if p.last_sent.as_ref() == Some(&cur) {
             return;
         }
         if dirty {
-            p.send_dirty(self.project.clone(), self.revision, self.path.clone(), self.kdm.as_ref().map(|kdm| kdm.replica().doc_id().to_string()));
+            p.send_dirty(self.project.clone(), self.revision, self.path.clone(), doc.map(|doc| doc.to_string()));
         } else {
             p.send_clean();
         }
@@ -918,7 +962,7 @@ impl Session {
         if r.is_ok()
             && let Some(before) = graphics_before
         {
-            graphic_templates::sync_source_graphics(self, &before);
+            graphic_presets::sync_source_graphics(self, &before);
         }
         if self.exec_depth == 0 {
             if let Some(history_before) = history_before {
@@ -1067,7 +1111,6 @@ impl Session {
         self.refuse_self_nesting(&p)?;
         let old = std::mem::replace(&mut self.project, Arc::new(p));
         self.history.push((label.to_string(), old, 0));
-        self.history.redo.clear();
         self.history.merge_key = None;
         self.state = st;
         self.bump();
@@ -1135,9 +1178,9 @@ impl Session {
         }
     }
 
-    /// Undoes the last step: a replica-backed one is undone on the replica too (merging in any
+    /// Undoes the last step: a KDM-state-backed one is undone on the KDM state too (merging in any
     /// remote edits that arrived since), so collaborators' changes survive the local undo; a step
-    /// taken while there was no replica (`steps == 0`) just pops the engine's own snapshot, as
+    /// taken while there was no KDM state (`steps == 0`) just pops the engine's own snapshot, as
     /// before KDM ([`kdm_bridge`]).
     pub fn undo(&mut self) -> Option<String> {
         if !self.history.can_undo() {
@@ -1149,7 +1192,11 @@ impl Session {
         if !self.scratch {
             self.flush_kdm();
         }
+        if !self.can_step(true) {
+            return None;
+        }
         let (label, prev, steps) = self.history.undo.pop()?;
+        self.history.count_outdated();
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, prev);
@@ -1168,7 +1215,11 @@ impl Session {
         if !self.scratch {
             self.flush_kdm();
         }
+        if !self.can_step(false) {
+            return None;
+        }
         let (label, next, steps) = self.history.redo.pop()?;
+        self.history.count_outdated();
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, next);
@@ -1386,9 +1437,9 @@ pub fn media_duration(p: &Project, _pool: &MediaPool, id: ItemId) -> Option<Tick
 const MAX_SUBCLIP_CHAIN: usize = 16;
 
 /// `a` with its id-minting counter set to `b`'s, for an exact-equality check across a KDM
-/// replica round trip (an undo, a redo or an import): the replica's own read rebuilds
+/// KDM state round trip (an undo, a redo or an import): the KDM state's own read rebuilds
 /// [`Project::next_id`] as "one past every id currently in use" rather than keeping the exact
-/// counter value an engine that never went through the replica would have kept (which only ever
+/// counter value an engine that never went through the KDM state would have kept (which only ever
 /// grows, even past ids that were later freed by a delete) — a difference with no visible effect
 /// (the field only bounds *future* id minting) that would otherwise fail these tests' exact
 /// `Project` equality checks.
@@ -1412,6 +1463,8 @@ mod autosave_tests;
 mod clip_ops_tests;
 #[cfg(test)]
 mod color_tests;
+#[cfg(test)]
+mod drag_limits_tests;
 #[cfg(test)]
 mod explicit_targets_tests;
 #[cfg(test)]

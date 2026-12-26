@@ -507,7 +507,7 @@ fn graphic_placement(session: &Session, command: &str, params: &Value) -> Option
     );
     let forced = matches!(command, "graphics.newText" | "graphics.newVerticalText") && params.get("newClip").and_then(Value::as_bool) == Some(true);
     if !navigation
-        && !matches!(command, "graphics.template.apply" | "graphics.upgradeCaption")
+        && !matches!(command, "graphics.preset.apply" | "graphics.upgradeCaption")
         && !(new_layer && (forced || kition_film_engine::graphics::target_clip(session, params).is_none()))
     {
         return None;
@@ -556,11 +556,11 @@ fn graphic(session: &Session, command: &str, params: &Value) -> Option<Under> {
             "graphics.selectNextGraphic"
                 | "graphics.selectPreviousGraphic"
                 | "graphics.upgradeCaption"
-                | "graphics.template.apply"
-                | "graphics.template.install"
-                | "graphics.template.remove"
-                | "graphics.template.list"
-                | "graphics.template.thumbnail"
+                | "graphics.preset.apply"
+                | "graphics.preset.install"
+                | "graphics.preset.delete"
+                | "graphics.preset.list"
+                | "graphics.preset.thumbnail"
         )
     {
         return None;

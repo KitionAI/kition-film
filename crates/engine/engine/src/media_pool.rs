@@ -14,11 +14,12 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
-use kition_film_project::{ItemId, MediaClip, MediaRef, Project};
+use kition_film_project::{ItemId, MAX_FRAME_PIXELS, MAX_FRAME_SIDE, MediaClip, MediaRef, Project};
 use kition_film_render::offline::OfflineReason;
+use kition_film_text::fonts;
 use kition_media_frame::{AudioBuffer, VideoFrame};
 use kition_media_source::generators::GeneratorSource;
-use kition_media_source::{FrameRequest, MediaError, MediaInfo, MediaSource, Opener, SharedSource};
+use kition_media_source::{FrameRequest, MediaError, MediaInfo, MediaKind, MediaSource, Opener, SharedSource};
 
 use crate::Services;
 
@@ -118,7 +119,25 @@ pub fn image_sequence_frames(first: &str, services: &dyn Services) -> Result<Vec
     }
 }
 
-fn file_name(path: &str) -> String {
+/// Codecs a video is taken with without a try: there is a decoder for each.
+const DECODED: [&str; 4] = ["H.264", "HEVC", "VP9", "AV1"];
+
+/// Refuses a video whose picture nothing here decodes, as a VP8 WebM's: it would be black wherever it is
+/// placed, with no word of it.
+fn picture_decodes(src: SharedSource) -> Result<SharedSource, MediaError> {
+    let info = src.info();
+    let Some(codec) = info.video.as_ref().map(|v| v.codec.clone()).filter(|c| info.kind == MediaKind::Movie && !DECODED.contains(&c.as_str())) else {
+        return Ok(src);
+    };
+    match src.video_frame(FrameRequest { time: kition_media_time::Tick::ZERO, scale: 0.1 }) {
+        Err(MediaError::Unsupported(_)) => Err(MediaError::Unsupported(format!(
+            "its {codec} video cannot be decoded here, so its picture would be black: save it as H.264, HEVC, VP9 or AV1 first"
+        ))),
+        _ => Ok(src),
+    }
+}
+
+pub(crate) fn file_name(path: &str) -> String {
     path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()
 }
 
@@ -192,15 +211,31 @@ impl MediaPool {
         self.offline.read().unwrap_or_else(|e| e.into_inner()).get(&item).cloned()
     }
 
-    /// Open a file through the registered openers.
+    /// How many items last rendered offline.
+    pub fn offline_count(&self) -> usize {
+        self.offline.read().unwrap_or_else(|e| e.into_inner()).len()
+    }
+
+    /// Open a file through the registered openers. A video whose picture nothing here decodes is refused.
     pub fn open_bytes(&self, name: &str, bytes: Arc<[u8]>) -> Result<SharedSource, MediaError> {
+        self.read_bytes(name, bytes).and_then(picture_decodes)
+    }
+
+    /// Read and open a file through `services`, as [`Self::read_file`] does. A video whose picture nothing
+    /// here decodes is refused.
+    pub fn open_file(&self, path: &str, services: &dyn Services) -> Result<SharedSource, MediaError> {
+        self.read_file(path, services).and_then(picture_decodes)
+    }
+
+    fn read_bytes(&self, name: &str, bytes: Arc<[u8]>) -> Result<SharedSource, MediaError> {
         let openers = self.openers.read().unwrap_or_else(|e| e.into_inner()).clone();
         kition_media_source::open_bytes(name, bytes, &openers)
     }
 
     /// Read and open a file through `services` (through its random-access reader when the host
-    /// has one: containers then read only their index now and samples on demand).
-    pub fn open_file(&self, path: &str, services: &dyn Services) -> Result<SharedSource, MediaError> {
+    /// has one: containers then read only their index now and samples on demand). What a project already
+    /// holds is read this way, whatever its picture: its sound still plays.
+    fn read_file(&self, path: &str, services: &dyn Services) -> Result<SharedSource, MediaError> {
         let io = |e: std::io::Error| {
             if e.kind() == std::io::ErrorKind::NotFound { MediaError::Offline(e.to_string()) } else { MediaError::Io(e.to_string()) }
         };
@@ -209,14 +244,14 @@ impl MediaPool {
             return kition_media_source::reader::open_reader(&file_name(path), r.map_err(io)?, &kition_media_codecs::reader_openers(), &openers);
         }
         let bytes = services.read_file(path).map_err(io)?;
-        self.open_bytes(&file_name(path), bytes.into())
+        self.read_bytes(&file_name(path), bytes.into())
     }
 
     /// Open a file to look at it (Media Browser properties and thumbnails), not to import it: a
     /// format without a streaming reader is read whole only up to [`PROBE_WHOLE_FILE_MAX`] bytes.
-    /// Hosts without random-access readers open the file as [`Self::open_file`] does.
+    /// Hosts without random-access readers open the file as [`Self::read_file`] does.
     pub fn probe_file(&self, path: &str, services: &dyn Services) -> Result<SharedSource, MediaError> {
-        let Some(r) = services.reader(path) else { return self.open_file(path, services) };
+        let Some(r) = services.reader(path) else { return self.read_file(path, services) };
         let r =
             r.map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { MediaError::Offline(e.to_string()) } else { MediaError::Io(e.to_string()) })?;
         let openers = self.openers.read().unwrap_or_else(|e| e.into_inner()).clone();
@@ -253,7 +288,14 @@ impl MediaPool {
             MediaRef::Generator(g) => {
                 let v = m.info.video.as_ref();
                 let (w, h, r) = v.map(|v| (v.width, v.height, v.frame_rate)).unwrap_or((1920, 1080, Default::default()));
-                Arc::new(GeneratorSource::new(g.clone(), w, h, r, m.info.duration).with_name(&it.name))
+                let sized = |w: u32, h: u32| GeneratorSource::new(g.clone(), w, h, r, m.info.duration).with_name(&it.name);
+                let part = drawn_part(w, h);
+                if part < 1.0 {
+                    let side = |full: u32| ((f64::from(full) * part) as u32).max(1);
+                    Arc::new(ReducedGenerator { picture: sized(side(w), side(h)), info: sized(w, h).info().clone(), part: part as f32 })
+                } else {
+                    Arc::new(sized(w, h))
+                }
             }
             MediaRef::File { path } if m.offline => {
                 self.set_offline(item, OfflineReason::MadeOffline, path, "made offline");
@@ -262,7 +304,7 @@ impl MediaPool {
             MediaRef::File { path } => match if m.info.kind == kition_media_source::MediaKind::ImageSequence {
                 open_image_sequence(path, services, m.info.frame_rate(), &it.name)
             } else {
-                self.open_file(path, services)
+                self.read_file(path, services)
             } {
                 Ok(s) => {
                     self.offline.write().unwrap_or_else(|e| e.into_inner()).remove(&item);
@@ -298,7 +340,7 @@ impl MediaPool {
         {
             return Some(s.clone());
         }
-        match self.open_file(path, services) {
+        match self.read_file(path, services) {
             Ok(s) => {
                 // a proxy with fewer audio streams than the original (say one track of an OBS
                 // recording's seven) still stands in for the picture; the audio comes from the
@@ -306,7 +348,7 @@ impl MediaPool {
                 let audio_from = if s.info().audio_streams.len() < m.info.audio_streams.len() {
                     log::warn!("proxy has fewer audio streams than the original: {path}; audio from full-resolution media");
                     match &m.media {
-                        MediaRef::File { path: original } if !m.offline => self.open_file(original, services).ok(),
+                        MediaRef::File { path: original } if !m.offline => self.read_file(original, services).ok(),
                         _ => None,
                     }
                 } else {
@@ -354,13 +396,43 @@ impl kition_film_render::SourceProvider for PoolProvider {
     }
 }
 
+/// The part of its size a picture made here is drawn at: the whole of it within the limits of a frame,
+/// else as much as gives an 8K picture. New items are within the limits; an older version could make
+/// larger ones, and a frame of 100000 x 100000 pixels takes 40 GB.
+fn drawn_part(width: u32, height: u32) -> f64 {
+    const PIXELS_8K: f64 = 7680.0 * 4320.0;
+    let (w, h, side) = (f64::from(width), f64::from(height), f64::from(MAX_FRAME_SIDE));
+    if w.max(h) <= side && w * h <= MAX_FRAME_PIXELS as f64 { 1.0 } else { (side / w.max(h)).min((PIXELS_8K / (w * h)).sqrt()) }
+}
+
+/// A generated picture larger than a frame may be: reports the item's size and hands out frames of
+/// [`drawn_part`] of it, as a [`ProxySource`] does.
+struct ReducedGenerator {
+    picture: GeneratorSource,
+    info: MediaInfo,
+    part: f32,
+}
+
+impl MediaSource for ReducedGenerator {
+    fn info(&self) -> &MediaInfo {
+        &self.info
+    }
+    fn video_frame(&self, req: FrameRequest) -> kition_media_source::Result<Arc<VideoFrame>> {
+        self.picture.video_frame(FrameRequest { time: req.time, scale: (req.scale / self.part).min(1.0) })
+    }
+    fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
+        self.picture.audio(start, frames, sample_rate)
+    }
+}
+
 /// The offline slate as a media source: video frames are the slate at the requested scale of the
-/// item's frame size; audio is silence.
+/// item's frame size ([`drawn_part`] of it at most); audio is silence.
 pub struct SlateSource {
     info: MediaInfo,
     name: String,
     reason: OfflineReason,
-    last: Mutex<Option<Arc<VideoFrame>>>,
+    /// The last slate drawn, with the fonts there were ([`fonts::revision`]).
+    last: Mutex<Option<(usize, Arc<VideoFrame>)>>,
 }
 
 impl SlateSource {
@@ -378,10 +450,12 @@ impl MediaSource for SlateSource {
     }
     fn video_frame(&self, req: FrameRequest) -> kition_media_source::Result<Arc<VideoFrame>> {
         let v = self.info.video.as_ref().ok_or(MediaError::NoStream("video"))?;
-        let s = req.scale.clamp(1.0 / 64.0, 1.0);
+        let s = req.scale.clamp(1.0 / 64.0, 1.0).min(drawn_part(v.width, v.height) as f32);
         let (w, h) = (((v.width as f32 * s).round() as u32).max(2), ((v.height as f32 * s).round() as u32).max(2));
         let mut last = self.last.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(f) = last.as_ref()
+        let fonts = fonts::revision();
+        if let Some((drawn, f)) = last.as_ref()
+            && *drawn == fonts
             && f.width == w
             && f.height == h
         {
@@ -389,7 +463,7 @@ impl MediaSource for SlateSource {
         }
         let px = kition_film_render::offline::slate_rgba8(w as usize, h as usize, &self.name, self.reason);
         let f = Arc::new(VideoFrame::rgba8(w, h, px));
-        *last = Some(f.clone());
+        *last = Some((fonts, f.clone()));
         Ok(Arc::new((*f).clone().with_pts(req.time)))
     }
     fn audio(&self, _start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
@@ -437,6 +511,9 @@ impl MediaSource for ProxySource {
     }
     fn audio_stream(&self, stream: usize, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<AudioBuffer> {
         self.audio_from.as_ref().unwrap_or(&self.proxy).audio_stream(stream, start, frames, sample_rate)
+    }
+    fn music(&self) -> Option<&kition_media_source::music::MusicTag> {
+        self.audio_from.as_ref().unwrap_or(&self.proxy).music()
     }
 }
 
@@ -531,6 +608,54 @@ mod tests {
         assert_eq!(pool.open_sources(), 1);
         fork.clear();
         assert!(Arc::ptr_eq(&pool.cached(kept).unwrap(), &source));
+    }
+
+    /// A matte, and an offline file, larger than any frame, as an older version could make them: they are
+    /// drawn at a size that fits in memory, and stand for the size they have. A frame was drawn whole at
+    /// the stored size, 40 GB of it for the first.
+    #[test]
+    fn a_picture_larger_than_a_frame_is_drawn_at_a_size_that_fits() {
+        use kition_media_source::Generator;
+        use kition_media_time::{FrameRate, Tick};
+        let mut project = Project::new("Mattes");
+        let pool = MediaPool::default();
+        let sizes = [
+            (100_000, 100_000, false),
+            (32_769, 2, false),
+            (200_000, 1000, false),
+            (3, 4_000_000_000, false),
+            (1920, 1080, false),
+            (200_000, 1000, true),
+            (1920, 1080, true),
+        ];
+        for (width, height, offline) in sizes {
+            let label = format!("{width}x{height} offline={offline}");
+            let red = Generator::ColorMatte { color: [1.0, 0.0, 0.0, 1.0] };
+            let info = GeneratorSource::new(red.clone(), width, height, FrameRate::FPS_24, Tick::from_units(5, 1)).info().clone();
+            let clip = MediaClip {
+                media: if offline { MediaRef::File { path: "gone.mov".into() } } else { MediaRef::Generator(red) },
+                info,
+                interpret: Default::default(),
+                mark_in: None,
+                mark_out: None,
+                markers: vec![],
+                offline,
+                proxy: None,
+                identity: None,
+            };
+            let item = project.add_item(&label, kition_film_project::Label::Iris, ItemKind::Media(clip), None);
+            let source = pool.source_for(&project, item, &crate::FsServices).unwrap();
+            let video = source.info().video.as_ref().unwrap();
+            assert_eq!((video.width, video.height), (width, height), "{label}: the size it stands for");
+            // The scale asked for is of that size: a small picture is as small as of any other item. (A
+            // generator draws at 64 scales.)
+            for scale in [1.0_f32, 0.05] {
+                let frame = source.video_frame(FrameRequest { time: Tick::ZERO, scale }).unwrap();
+                assert!(u64::from(frame.width) * u64::from(frame.height) <= 7680 * 4320, "{label}: {}x{}", frame.width, frame.height);
+                let drawn = (width as f32 * scale.min(drawn_part(width, height) as f32)).max(2.0);
+                assert!((frame.width as f32 - drawn).abs() <= drawn * 0.08 + 1.0, "{label} at {scale}: {} for {drawn}", frame.width);
+            }
+        }
     }
 
     #[test]

@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-changed-kfilm-brings-its-comments
+feature: film.review.comments
+intent: >-
+  A .kfilm file holds its comments. Opened with the KDM state a host stored for it, a file changed
+  since (saved by another copy with other comments) brings its own comment threads, which replace
+  the KDM state's; a file unchanged since keeps the KDM state's, a commenter's thread among them.
+  Before, the stored comments always stayed and a changed file's comments were ignored.
+layer: gate
+source: { kind: issue, from: bindings/wasm/tests/comments.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: comments, filter: a_changed_kfilm_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_states }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-18"
+timeout_s: 60

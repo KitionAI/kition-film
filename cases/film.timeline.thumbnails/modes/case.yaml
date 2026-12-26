@@ -1,0 +1,25 @@
+format: 1
+id: film.timeline.thumbnails/modes
+feature: film.timeline.thumbnails
+intent: >-
+  Timeline Display Settings changes which pictures a video clip shows: its first frame, then its last
+  one too at its end, then a strip of later and later frames along it. With the strip chosen while a
+  play runs, no picture and no waveform is asked of the engine until the play stops, the playhead
+  moves on, and then the strip fills.
+layer: gate
+source:
+  kind: probe
+  from: web/tests/thumbnails.mjs webkit
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/thumbnails.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [webkit]
+timeout_s: 240
+since: "2026-12-21"

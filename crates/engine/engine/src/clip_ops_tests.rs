@@ -233,7 +233,7 @@ fn label_menu_order_and_shortcuts_are_the_registered_ones() {
     assert_eq!(pos("bin.addFromSelection"), pos("bin.add") + 1);
     // Close Project, Close All Projects, Close All Other Projects, Save
     assert_eq!(pos("file.closeProject") + 3, pos("file.save"));
-    assert_eq!(pos("file.saveAll"), pos("file.saveCopy") + 2, "Save a Copy, Save as Template, Save All");
+    assert_eq!(pos("file.saveAll"), pos("file.saveCopy") + 1, "Save a Copy, Save All");
     assert_eq!(menu_of("clip.timeInterpolation.opticalFlow"), ["Clip", "Video Options", "Time Interpolation"]);
     assert_eq!(menu_of("clip.audioGain"), ["Clip", "Audio Options"]);
     assert_eq!(menu_of("clip.replaceFromSourceMatchFrame"), ["Clip", "Replace With Clip"]);
@@ -374,6 +374,25 @@ fn paste_attributes_with_scaled_keyframes_and_remove_attributes() {
     select(&mut s, &[aud[3].id.0]);
     s.execute("edit.pasteAttributes", json!({})).unwrap();
     assert_eq!(f64_param(&clip(&s, aud[3].id.0), "volume", "level"), -3.0);
+}
+
+/// Two offline files logged before their footage arrives have the default file name in common, and
+/// nothing else: each keeps its name, its tape and the clips that play it.
+#[test]
+fn offline_files_are_not_consolidated() {
+    let mut s = demo();
+    let shots: Vec<u64> = [("Interview", "A001"), ("Street", "A002")]
+        .map(|(name, tape)| {
+            s.execute("item.newOfflineFile", json!({"name": name, "tapeName": tape, "description": name})).unwrap()["item"].as_u64().unwrap()
+        })
+        .to_vec();
+    for (index, shot) in shots.iter().enumerate() {
+        s.execute("timeline.place", json!({"item": shot, "time": (index as i64 + 100) * 20 * 254_016_000_000})).unwrap();
+    }
+    let before = s.project.clone();
+    assert_eq!(s.execute("edit.consolidateDuplicates", json!({})).unwrap()["removed"], json!([]));
+    assert_eq!(s.project, before);
+    assert_eq!(s.project.item(ItemId(shots[1])).unwrap().metadata["tapeName"], "A002");
 }
 
 #[test]
@@ -717,6 +736,53 @@ fn frame_blending_renders_in_between_frames() {
     assert!(kition_film_render::interpolation_blend(&clip(&s, c.id.0), t, src_rate).is_none());
 }
 
+/// A generated picture and an offline file's slate are drawn whole, at the item's own size: a size
+/// no sequence may have is refused, and no item is added.
+#[test]
+fn a_new_items_frame_has_the_limits_of_a_sequences() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24})).unwrap();
+    let commands = [
+        "item.newColorMatte",
+        "item.newBlackVideo",
+        "item.newTransparentVideo",
+        "item.newBarsAndTone",
+        "item.newCountingLeader",
+        "item.newOfflineFile",
+    ];
+    let before = s.project.items.len();
+    for command in commands {
+        for (width, height) in [(100_000_u64, 100_000_u64), (32_768, 16_384), (0, 36), (4_294_967_360, 36)] {
+            let error = s.execute(command, json!({"width": width, "height": height})).unwrap_err().to_string();
+            assert!(error.contains("frame size must be") || error.contains("`width` must be"), "{command} {width}x{height}: {error}");
+        }
+        assert_eq!(s.project.items.len(), before, "{command}");
+    }
+    for command in commands {
+        let item = ItemId(s.execute(command, json!({"width": 7680, "height": 4320})).unwrap()["item"].as_u64().unwrap());
+        assert_eq!(s.project.source_size(item), Some((7680, 4320)), "{command}");
+    }
+}
+
+/// An offline file without a picture has no frame: its size is neither read from the call or the open
+/// sequence nor checked. With a picture the missing side is the sequence's, and the frame has its limits.
+#[test]
+fn an_offline_sound_has_no_frame_to_check() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 16_384, "fps": 24})).unwrap();
+    let before = s.project.items.len();
+    let error = s.execute("item.newOfflineFile", json!({"width": 32_768, "video": true})).unwrap_err().to_string();
+    assert!(error.contains("32768x16384") && error.contains("frame size must be"), "{error}");
+    assert_eq!(s.project.items.len(), before);
+    for size in [json!({"width": 32_768}), json!({"height": 0}), json!({"width": 100_000, "height": 100_000})] {
+        let mut params = json!({"video": false});
+        params.as_object_mut().unwrap().extend(size.as_object().unwrap().clone());
+        let item = ItemId(s.execute("item.newOfflineFile", params).unwrap()["item"].as_u64().unwrap());
+        let media = s.project.item(item).and_then(|item| item.as_media()).unwrap();
+        assert!(media.info.video.is_none() && media.info.audio_streams.len() == 1, "{size}");
+    }
+}
+
 #[test]
 fn fit_and_fill_frame() {
     let mut s = demo();
@@ -825,7 +891,7 @@ fn replace_from_bin_keeps_the_source_in_on_request() {
     assert_eq!((clip(&s, c.id.0).item, clip(&s, c.id.0).source_in), (dunes, Tick::ZERO));
     assert_eq!(r, json!({"clips": [c.id.0], "item": dunes.0, "short": []}));
     s.execute("edit.undo", json!({})).unwrap();
-    // `next_id` can differ across the KDM replica round trip (see `ignoring_next_id`); everything
+    // `next_id` can differ across the KDM state round trip (see `ignoring_next_id`); everything
     // else must come back exactly.
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
     // keepSourceIn: the same place in the new media, everything else as before
@@ -835,7 +901,7 @@ fn replace_from_bin_keeps_the_source_in_on_request() {
     assert_eq!(r, json!({"clips": [c.id.0], "item": dunes.0, "short": [], "sourceInClamped": []}));
     let after = s.project.clone();
     s.execute("edit.undo", json!({})).unwrap();
-    // `next_id` can differ across the KDM replica round trip (see `crate::ignoring_next_id`);
+    // `next_id` can differ across the KDM state round trip (see `crate::ignoring_next_id`);
     // everything else must come back exactly.
     assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
     s.execute("edit.redo", json!({})).unwrap();
@@ -1305,6 +1371,154 @@ fn n43_repeated_cross_rate_paste_does_not_trim_the_preceding_linked_copy() {
         s.execute("edit.redo", json!({})).unwrap();
         assert_eq!(s.active_sequence().unwrap().video_tracks[0].items.len(), 2);
     }
+}
+
+/// Cutting a finished passage and pasting it elsewhere keeps its transitions: the cross-dissolve
+/// between its clips and the fades at its two ends, joined to the pasted clips. A transition to a
+/// clip that was not copied stays behind.
+#[test]
+fn cut_and_paste_keep_the_transitions_of_the_clips() {
+    const SECOND: i64 = TICKS_PER_SECOND;
+    for command in ["edit.paste", "edit.pasteInsert"] {
+        let mut s = Session::default();
+        s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 2, "audio": 2})).unwrap();
+        let item = s.execute("item.newBarsAndTone", json!({"duration": 20 * SECOND})).unwrap()["item"].clone();
+        for (time, source) in [(0, 2), (2, 6), (4, 10)] {
+            let place =
+                json!({"item": item, "track": "V1", "audioTrack": "A1", "time": time * SECOND, "sourceIn": source * SECOND, "duration": 2 * SECOND});
+            s.execute("timeline.place", place).unwrap();
+        }
+        let clips = |s: &Session| s.active_sequence().unwrap().video_tracks[0].items.iter().map(|clip| clip.id).collect::<Vec<_>>();
+        let [a, b, c] = clips(&s)[..] else { panic!("three clips") };
+        for (clip, edge) in [(a, "in"), (a, "out"), (c, "in"), (c, "out")] {
+            s.execute("sequence.applyVideoTransition", json!({"clip": clip.0, "edge": edge, "duration": SECOND / 2})).unwrap();
+        }
+        s.execute(
+            "sequence.applyAudioTransition",
+            json!({"clip": s.active_sequence().unwrap().audio_tracks[0].items[0].id.0, "edge": "out", "duration": SECOND / 2}),
+        )
+        .unwrap();
+        // Each transition by where it is and by the places of the clips it joins.
+        let seen = |s: &Session, from: usize, audio: bool| {
+            let q = s.active_sequence().unwrap();
+            let track = if audio { &q.audio_tracks[0] } else { &q.video_tracks[0] };
+            let at = |id: Option<_>| id.map(|id| track.items.iter().position(|clip| clip.id == id).unwrap() as i64 - from as i64);
+            let base = track.items.get(from).map_or(0, |clip| clip.start.0);
+            let rows = track.transitions.iter().map(|x| (x.start.0 - base, x.duration.0, at(x.from), at(x.to)));
+            rows.filter(|row| row.2.unwrap_or(0) >= 0 && row.3.unwrap_or(0) >= 0).collect::<Vec<_>>()
+        };
+        let (whole, sound) = (seen(&s, 0, false), seen(&s, 0, true));
+        assert_eq!((whole.len(), sound.len()), (4, 1), "{whole:?} {sound:?}");
+
+        // The whole passage, moved ten seconds on.
+        s.execute("timeline.select", json!({"clips": [a.0, b.0, c.0]})).unwrap();
+        s.execute("edit.cut", json!({})).unwrap();
+        assert!(clips(&s).is_empty() && s.active_sequence().unwrap().video_tracks[0].transitions.is_empty());
+        s.execute("playhead.set", json!({"time": 10 * SECOND})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        assert_eq!(clips(&s).len(), 3);
+        assert_eq!((seen(&s, 0, false), seen(&s, 0, true)), (whole.clone(), sound.clone()), "{command}");
+        // Again: the first copy keeps its own, and no id is used twice.
+        s.execute(command, json!({})).unwrap();
+        assert_eq!(seen(&s, 3, false), whole, "{command}");
+        let ids: std::collections::BTreeSet<_> = s.active_sequence().unwrap().video_tracks[0].transitions.iter().map(|x| x.id).collect();
+        assert_eq!(ids.len(), 8);
+        s.active_sequence().unwrap().check().unwrap();
+
+        // The first two clips alone: the dissolve to the third is not theirs.
+        let two: Vec<_> = clips(&s)[..2].iter().map(|clip| clip.0).collect();
+        s.execute("timeline.select", json!({"clips": two})).unwrap();
+        s.execute("edit.copy", json!({})).unwrap();
+        s.execute("playhead.set", json!({"time": 40 * SECOND})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        assert_eq!(seen(&s, 6, false), whole[..2], "{command}");
+    }
+}
+
+/// Pasted into a sequence of another frame rate, a transition lies on that sequence's frames, still
+/// inside the clips it joins.
+#[test]
+fn a_transition_pasted_at_another_frame_rate_lies_on_its_frames() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24})).unwrap();
+    let item = s.execute("item.newBarsAndTone", json!({"duration": 10 * TICKS_PER_SECOND})).unwrap()["item"].clone();
+    let from = kition_media_time::FrameRate::FPS_24;
+    let place = |at, length| json!({"item": item, "track": "V1", "audioTrack": "A1", "time": from.tick_of(at).0, "sourceIn": TICKS_PER_SECOND, "duration": from.tick_of(length).0});
+    s.execute("timeline.place", place(0, 25)).unwrap();
+    s.execute("timeline.place", place(25, 31)).unwrap();
+    let clips: Vec<_> = s.active_sequence().unwrap().video_tracks[0].items.iter().map(|clip| clip.id.0).collect();
+    for (clip, edge) in [(0, "in"), (0, "out"), (1, "out")] {
+        s.execute("sequence.applyVideoTransition", json!({"clip": clips[clip], "edge": edge, "duration": from.tick_of(7).0})).unwrap();
+    }
+    s.execute("timeline.select", json!({"clips": clips})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    let rate = kition_media_time::FrameRate::new(50, 1);
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 50})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    let q = s.active_sequence().unwrap();
+    let track = &q.video_tracks[0];
+    assert_eq!((track.items.len(), track.transitions.len()), (2, 3));
+    for transition in &track.transitions {
+        assert_eq!((rate.snap_nearest(transition.start), rate.snap_nearest(transition.end())), (transition.start, transition.end()));
+        let joined = [transition.from, transition.to].into_iter().flatten().map(|id| track.item(id).unwrap());
+        let (start, end) = joined.fold((Tick::MAX, Tick::ZERO), |(start, end), clip| (start.min(clip.start), end.max(clip.end())));
+        assert!(start <= transition.start && transition.end() <= end, "{transition:?}");
+    }
+    q.check().unwrap();
+}
+
+/// A transition of one frame of a fast sequence is less than half a frame of a slow one: it keeps
+/// one frame there, on its clips, where another transition does not have it.
+#[test]
+fn a_short_transition_pasted_at_a_slower_frame_rate_keeps_a_frame() {
+    let (fast, slow) = (kition_media_time::FrameRate::new(60, 1), kition_media_time::FrameRate::FPS_24);
+    // Clips of these lengths side by side, with one-frame transitions at these edges, copied.
+    let copied = |lengths: &[i64], edges: &[(usize, &str)]| {
+        let mut s = Session::default();
+        s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 60})).unwrap();
+        let item = s.execute("item.newBarsAndTone", json!({"duration": 20 * TICKS_PER_SECOND})).unwrap()["item"].clone();
+        let mut at = 0;
+        for (index, length) in lengths.iter().enumerate() {
+            let place = json!({"item": item, "track": "V1", "audioTrack": "A1", "time": fast.tick_of(at).0,
+                               "sourceIn": (2 + 5 * index as i64) * TICKS_PER_SECOND, "duration": fast.tick_of(*length).0});
+            s.execute("timeline.place", place).unwrap();
+            at += length;
+        }
+        let q = s.active_sequence().unwrap();
+        let ids = |track: &kition_film_project::Track| track.items.iter().map(|clip| clip.id.0).collect::<Vec<_>>();
+        let (video, audio) = (ids(&q.video_tracks[0]), ids(&q.audio_tracks[0]));
+        for (command, clips) in [("sequence.applyVideoTransition", &video), ("sequence.applyAudioTransition", &audio)] {
+            for (clip, edge) in edges {
+                let fade = json!({"clip": clips[*clip], "edge": edge, "align": "start", "duration": fast.tick_of(1).0});
+                s.execute(command, fade).unwrap();
+            }
+        }
+        let both = [video, audio].concat();
+        s.execute("timeline.select", json!({"clips": both})).unwrap();
+        s.execute("edit.copy", json!({})).unwrap();
+        s
+    };
+    // The frames of each track's transitions once it is pasted at the slower rate.
+    let pasted = |s: &mut Session, command: &str| {
+        s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24})).unwrap();
+        s.execute("playhead.set", json!({"time": 0})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        let q = s.active_sequence().unwrap();
+        q.check().unwrap();
+        [&q.video_tracks[0], &q.audio_tracks[0]].map(|track| {
+            let on = |x: &kition_film_project::Transition| (slow.frame_at(x.start), slow.frame_at(x.end()), x.from.is_some(), x.to.is_some());
+            track.transitions.iter().map(on).collect::<Vec<_>>()
+        })
+    };
+    let edges = [(0, "in"), (0, "out"), (1, "out")];
+    let mut s = copied(&[60, 60], &edges);
+    for command in ["edit.paste", "edit.pasteInsert"] {
+        let frames = vec![(0, 1, false, true), (24, 25, true, true), (47, 48, true, false)];
+        assert_eq!(pasted(&mut s, command), [frames.clone(), frames], "{command}");
+    }
+    // Two frames become one, which the fade that still has a length holds.
+    let mut s = copied(&[2], &edges[..2]);
+    assert_eq!(pasted(&mut s, "edit.paste"), [vec![(0, 1, true, false)], vec![(0, 1, true, false)]]);
 }
 
 #[test]

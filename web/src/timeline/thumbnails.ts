@@ -21,17 +21,25 @@ export function thumbnailKey({ item, revision, frame, width }: Omit<ThumbnailSpe
 export const THUMBNAIL_BUDGET = 128
 
 /**
+ * How many bytes of pixels the pictures after a clip's first are kept in: a strip along every clip
+ * draws hundreds of small ones. The video half of a 2560 × 700 point Timeline full of them at device
+ * scale 2 takes about 30 to 60 MB, by how close the asked widths are to the drawn ones.
+ */
+export const STRIP_BYTES = 64 * 1024 * 1024
+
+/**
  * The Timeline's head thumbnails (upstream `app.thumbnail(…, 160)`): `itemFrame` at the asked width
  * (160 × device scale), through the shared one-in-flight queue, kept in an LRU of `max`. A sequence
  * item keeps only its newest revision's frame, shown while a newer one loads. A frame the engine
  * cannot give (no picture) is kept as null, so it is not asked again. `release` frees an evicted
  * picture's memory. Another cache on the same queue names itself (`prefix`), so its requests never
- * join this one's: their keys' frames may mean other times.
+ * join this one's: their keys' frames may mean other times. `weigh` says what a picture counts for
+ * against `max` (1 each without it); `later` sends its requests once no other waits.
  */
-export function createThumbnails<V>({ invoke, queue, max = THUMBNAIL_BUDGET, decode, release, prefix = '' }: { invoke: EngineInvoke; queue: MediaQueue; max?: number; decode: (bytes: Uint8Array) => V; release?: (value: V) => void; prefix?: string }) {
+export function createThumbnails<V>({ invoke, queue, max = THUMBNAIL_BUDGET, decode, release, weigh, later = false, prefix = '' }: { invoke: EngineInvoke; queue: MediaQueue; max?: number; decode: (bytes: Uint8Array) => V; release?: (value: V) => void; weigh?: (value: V) => number; later?: boolean; prefix?: string }) {
   const cache = createRevisionCache<V | null>(max, (value) => {
     if (value != null) release?.(value)
-  })
+  }, weigh ? (value) => (value == null ? 1 : weigh(value)) : undefined)
   return {
     /** The entry for exactly `key`'s revision (`thumbnailKey`), or undefined. */
     get(key: string) {
@@ -61,6 +69,7 @@ export function createThumbnails<V>({ invoke, queue, max = THUMBNAIL_BUDGET, dec
           else if (image != null) release?.(image)
         },
         onReady,
+        later,
       )
     },
     clear: () => cache.clear(),

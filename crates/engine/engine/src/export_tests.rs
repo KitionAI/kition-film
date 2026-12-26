@@ -3,11 +3,16 @@
 //! preset library; the export queue (order, cancel, retry, several sequences and time spans);
 //! presets through file.export; time spans and caption sidecars.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
-use crate::Session;
+use kition_film_project::ItemId;
+use kition_media_time::FrameRate;
+
+use crate::{Services, Session};
 
 #[test]
 fn hostile_export_ranges_are_rejected_without_panicking() {
@@ -324,6 +329,80 @@ fn user_presets_persist_with_favourites_import_and_export() {
     assert!(s2.execute("export.presets.import", json!({"path": dir.path("missing.json")})).is_err());
 }
 
+/// A preset file holds every setting, each section whole: a preset whose settings lack a member,
+/// or hold a section without one of its members, is refused and names what is missing.
+#[test]
+fn a_preset_file_missing_a_setting_is_refused() {
+    let mut s = demo();
+    let dir = Scratch::new("preset-partial");
+    let file = dir.path("mine.json");
+    s.execute("export.presets.save", json!({"name": "Review 720p", "from": "YouTube 1080p Full HD", "width": 1280, "height": 720})).unwrap();
+    s.execute("export.presets.export", json!({"path": file, "names": ["Review 720p"]})).unwrap();
+    s.execute("export.presets.delete", json!({"name": "Review 720p"})).unwrap();
+    let whole: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    // the file as written imports
+    assert_eq!(s.execute("export.presets.import", json!({"path": file})).unwrap()["imported"], json!(["Review 720p"]));
+    s.execute("export.presets.delete", json!({"name": "Review 720p"})).unwrap();
+    // without the audio section
+    let mut missing = whole.clone();
+    missing["presets"][0]["settings"].as_object_mut().unwrap().remove("audio");
+    std::fs::write(&file, serde_json::to_vec(&missing).unwrap()).unwrap();
+    let e = s.execute("export.presets.import", json!({"path": file})).unwrap_err().to_string();
+    assert!(e.contains("audio"), "{e}");
+    // with an audio section that lacks its bit depth
+    let mut partial = whole.clone();
+    partial["presets"][0]["settings"]["audio"].as_object_mut().unwrap().remove("bits");
+    std::fs::write(&file, serde_json::to_vec(&partial).unwrap()).unwrap();
+    let e = s.execute("export.presets.import", json!({"path": file})).unwrap_err().to_string();
+    assert!(e.contains("bits"), "{e}");
+    assert!(s.export_presets.find("Review 720p").is_none());
+    // without any one member, at any depth: every setting and every member of every section
+    // (audio, the effects' overlays, limiter and loudness, metadata). A member the writer writes as
+    // `null` is an unset option and is not in this list.
+    fn members(value: &Value, path: &[String], out: &mut Vec<Vec<String>>) {
+        let Some(object) = value.as_object() else { return };
+        for (key, member) in object {
+            let at: Vec<String> = path.iter().cloned().chain([key.clone()]).collect();
+            if path.is_empty() || !member.is_null() {
+                out.push(at.clone());
+            }
+            members(member, &at, out);
+        }
+    }
+    let mut paths = Vec::new();
+    members(&whole["presets"][0]["settings"], &[], &mut paths);
+    for section in ["audio", "effects", "metadata"] {
+        assert!(paths.iter().any(|p| p.len() > 1 && p[0] == section), "{section} has members");
+    }
+    for section in ["imageOverlay", "nameOverlay", "timecodeOverlay", "videoLimiter", "loudness"] {
+        assert!(paths.iter().any(|p| p.len() > 2 && p[1] == section), "effects.{section} has members");
+    }
+    for path in &paths {
+        let mut lacking = whole.clone();
+        let (last, parents) = path.split_last().unwrap();
+        let mut at = &mut lacking["presets"][0]["settings"];
+        for key in parents {
+            at = &mut at[key.as_str()];
+        }
+        at.as_object_mut().unwrap().remove(last.as_str());
+        std::fs::write(&file, serde_json::to_vec(&lacking).unwrap()).unwrap();
+        let e =
+            s.execute("export.presets.import", json!({"path": file})).err().unwrap_or_else(|| panic!("{} is refused", path.join("."))).to_string();
+        assert!(e.contains(last.as_str()), "{}: {e}", path.join("."));
+    }
+    assert!(s.export_presets.find("Review 720p").is_none());
+    // the user library: a library file holding a preset that lacks a member loads no preset
+    let library = Scratch::new("preset-partial-library");
+    std::fs::write(library.0.join("export-presets.json"), serde_json::to_vec(&whole).unwrap()).unwrap();
+    let mut loaded = demo();
+    loaded.export_presets.set_dir(&library.0);
+    assert!(loaded.export_presets.find("Review 720p").is_some(), "the library as written loads");
+    std::fs::write(library.0.join("export-presets.json"), serde_json::to_vec(&missing).unwrap()).unwrap();
+    let mut refused = demo();
+    refused.export_presets.set_dir(&library.0);
+    assert!(refused.export_presets.find("Review 720p").is_none(), "a library preset without `audio` is refused");
+}
+
 fn queue(s: &mut Session) -> Vec<Value> {
     s.execute("export.queue.list", json!({})).unwrap()["items"].as_array().unwrap().clone()
 }
@@ -569,13 +648,225 @@ fn ranges_resolve_and_sidecar_captions_are_written() {
     s.execute("file.export", json!({"format": "wav", "preset": "Waveform Audio 48 kHz 16-bit", "path": out, "captionSidecar": "srt", "wait": true}))
         .unwrap();
     let srt = std::fs::read_to_string(dir.path("cap.srt")).unwrap();
-    // timed from the start of the export range (In at 1 s; the caption starts on frame 35)
-    assert!(srt.contains("Hello sidecar") && srt.contains("00:00:00,460 --> 00:00:01,461"), "{srt}");
+    // timed from the start of the export range (In at 1 s; the caption starts on frame 35) and cut at its end
+    assert!(srt.contains("Hello sidecar") && srt.contains("00:00:00,460 --> 00:00:01,042"), "{srt}");
     s.execute("file.export", json!({"format": "wav", "preset": "Waveform Audio 48 kHz 16-bit", "path": out, "captionSidecar": "vtt", "wait": true}))
         .unwrap();
     assert!(std::fs::read_to_string(dir.path("cap.vtt")).unwrap().starts_with("WEBVTT"));
     // a bad preset name is a clean error
     assert!(s.execute("file.export", json!({"format": "wav", "preset": "Nope", "path": out})).is_err());
+}
+
+/// A host whose exports wait in memory, with room for `room` bytes of numbered pictures.
+struct InMemory {
+    room: u64,
+    files: Mutex<BTreeMap<String, usize>>,
+}
+
+impl Services for InMemory {
+    fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>> {
+        Err(std::io::Error::new(std::io::ErrorKind::NotFound, path.to_string()))
+    }
+    fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
+        self.files.lock().unwrap().insert(path.into(), data.len());
+        Ok(())
+    }
+    fn export_in_memory(&self) -> bool {
+        true
+    }
+    fn export_room(&self) -> Option<u64> {
+        Some(self.room)
+    }
+}
+
+/// The demo project on such a host.
+fn demo_in_memory(room: u64) -> (Session, Arc<InMemory>) {
+    let host = Arc::new(InMemory { room, files: Mutex::default() });
+    let mut s = Session::new(host.clone());
+    s.execute("file.openDemoProject", json!({})).unwrap();
+    (s, host)
+}
+
+const HALF_SECOND: i64 = 127_008_000_000;
+
+/// A compressed picture says its size only when it is made: the export ends at the first one there
+/// is no room for, asked for at once or through the queue, and the pictures of another export are
+/// not counted with its own.
+#[test]
+fn numbered_pictures_of_one_export_have_the_room_there_is() {
+    let pictures = |format: &str| json!({"format": format, "path": "p", "width": 64, "height": 36, "timeSpan": "custom", "start": 0, "end": HALF_SECOND, "wait": true});
+    let too_many = |error: &str| assert!(error.contains("larger together than the editor can hold"), "{error}");
+    let queued = |s: &mut Session| {
+        s.execute("export.queue.add", pictures("png")).unwrap();
+        s.execute("export.queue.start", json!({"wait": true})).unwrap();
+        queue(s).pop().unwrap()
+    };
+    let (mut s, host) = demo_in_memory(u64::MAX);
+    s.execute("file.export", pictures("png")).unwrap();
+    let sizes: Vec<usize> = host.files.lock().unwrap().values().copied().collect();
+    assert!(sizes.len() > 2, "{sizes:?}");
+    let together = sizes.iter().sum::<usize>() as u64;
+
+    let (mut s, host) = demo_in_memory(together - 1);
+    too_many(&s.execute("file.export", pictures("png")).unwrap_err().to_string());
+    assert_eq!(host.files.lock().unwrap().len(), sizes.len() - 1, "all but the last found room");
+    let item = queued(&mut s);
+    assert_eq!(item["status"], "failed", "{item}");
+    too_many(item["error"].as_str().unwrap());
+
+    // Enough for one export is enough for the next ones too.
+    let (mut s, _) = demo_in_memory(together);
+    s.execute("file.export", pictures("png")).unwrap();
+    s.execute("file.export", pictures("png")).unwrap();
+    let item = queued(&mut s);
+    assert_eq!(item["status"], "done", "{item}");
+
+    // Uncompressed pictures are refused before the first.
+    let (mut s, host) = demo_in_memory(1000);
+    too_many(&s.execute("file.export", pictures("bmp")).unwrap_err().to_string());
+    assert!(host.files.lock().unwrap().is_empty());
+}
+
+/// A sound or a movie is one file, made in memory before it is kept: the captions written beside it
+/// first do not make it the picture too many.
+#[test]
+fn a_movie_or_a_sound_with_a_caption_file_has_no_limit_of_numbered_pictures() {
+    let (mut s, host) = demo_in_memory(10);
+    s.execute("caption.add", json!({"time": 0, "duration": HALF_SECOND / 2, "text": "A caption longer than the room"})).unwrap();
+    for format in ["wav", "mov"] {
+        let export = json!({"format": format, "path": format!("{format}/a.{format}"), "timeSpan": "custom", "start": 0, "end": HALF_SECOND / 4,
+                            "captionSidecar": "srt", "wait": true});
+        s.execute("file.export", export).unwrap();
+        let files = host.files.lock().unwrap();
+        assert!(files[&format!("{format}/a.srt")] > 10 && files[&format!("{format}/a.{format}")] > 10, "{files:?}");
+    }
+}
+
+/// A caption file beside an export holds the captions of its range: one that starts once the range
+/// is over belongs to a part that was not exported.
+#[test]
+fn a_caption_file_leaves_out_what_is_said_after_the_range() {
+    const SECOND: i64 = 254_016_000_000;
+    let mut s = demo();
+    let dir = Scratch::new("caption-range");
+    for (at, text) in [(SECOND / 4, "Inside"), (3 * SECOND, "Later")] {
+        s.execute("caption.add", json!({"time": at, "duration": SECOND / 2, "text": text})).unwrap();
+    }
+    for kind in ["srt", "vtt"] {
+        let span = json!({"format": "wav", "path": dir.path("cut.wav"), "timeSpan": "custom", "start": 0, "end": SECOND, "captionSidecar": kind, "wait": true});
+        s.execute("file.export", span).unwrap();
+        let written = std::fs::read_to_string(dir.path(&format!("cut.{kind}"))).unwrap();
+        assert!(written.contains("Inside") && !written.contains("Later"), "{written}");
+    }
+}
+
+/// The caption file beside a sound export of `s` from `start` to `end` (ticks).
+fn caption_file(s: &mut Session, dir: &Scratch, kind: &str, start: i64, end: i64) -> String {
+    let span = json!({"format": "wav", "path": dir.path("part.wav"), "timeSpan": "custom", "start": start, "end": end, "captionSidecar": kind, "wait": true});
+    s.execute("file.export", span).unwrap();
+    std::fs::read_to_string(dir.path(&format!("part.{kind}"))).unwrap()
+}
+
+/// A caption that crosses a border of the exported range is cut there, at the start as at the end. One
+/// whose start and end are then the same millisecond after rounding is not in the file.
+#[test]
+fn a_caption_that_crosses_a_border_of_the_range_is_cut_there() {
+    const TENTH_OF_MS: i64 = 254_016_000_000 / 10_000;
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 25})).unwrap();
+    for (start, end, text) in [(400, 1400, "One"), (1600, 2000, "Two"), (2200, 3400, "Three"), (3400, 4400, "Four")] {
+        let caption = json!({"time": start * 10 * TENTH_OF_MS, "duration": (end - start) * 10 * TENTH_OF_MS, "text": text});
+        s.execute("caption.add", caption).unwrap();
+    }
+    let dir = Scratch::new("caption-cut");
+    // The range in tenths of a millisecond; each caption's start and end in the file in milliseconds.
+    type Written = &'static [(i64, i64, &'static str)];
+    let parts: [(&str, i64, i64, Written); 7] = [
+        ("one crosses the start and one the end", 10_000, 30_000, &[(0, 400, "One"), (600, 1000, "Two"), (1200, 2000, "Three")]),
+        ("one spans the whole range", 24_000, 30_000, &[(0, 600, "Three")]),
+        ("one starts exactly at the end", 10_000, 34_000, &[(0, 400, "One"), (600, 1000, "Two"), (1200, 2400, "Three")]),
+        ("0.4 ms are left before the end", 10_000, 22_004, &[(0, 400, "One"), (600, 1000, "Two")]),
+        ("0.6 ms are left before the end", 10_000, 22_006, &[(0, 400, "One"), (600, 1000, "Two"), (1200, 1201, "Three")]),
+        ("0.4 ms are left after the start", 13_996, 20_000, &[(200, 600, "Two")]),
+        ("0.6 ms are left after the start", 13_994, 20_000, &[(0, 1, "One"), (201, 601, "Two")]),
+    ];
+    for (what, start, end, captions) in parts {
+        let clock = |ms: i64, sep: char| format!("00:00:{:02}{sep}{:03}", ms / 1000, ms % 1000);
+        let mut srt = String::new();
+        let mut vtt = String::from("WEBVTT\n\n");
+        for (n, (from, to, text)) in captions.iter().enumerate() {
+            srt.push_str(&format!("{}\n{} --> {}\n{text}\n\n", n + 1, clock(*from, ','), clock(*to, ',')));
+            vtt.push_str(&format!("{} --> {}\n{text}\n\n", clock(*from, '.'), clock(*to, '.')));
+        }
+        for (kind, wanted) in [("srt", srt), ("vtt", vtt)] {
+            assert_eq!(caption_file(&mut s, &dir, kind, start * TENTH_OF_MS, end * TENTH_OF_MS), wanted, "{what}: {kind}");
+        }
+    }
+}
+
+/// The word timestamps in a caption's text go with the caption, and those outside what is left of it
+/// are dropped: the words stay, without a time of their own.
+#[test]
+fn word_timestamps_go_with_their_caption_into_the_caption_file() {
+    const MS: i64 = 254_016_000_000 / 1000;
+    const FRAME: i64 = 254_016_000_000 / 24;
+    let sung = |fps: i64, words: &[(&str, i64, i64)]| {
+        let mut s = Session::default();
+        s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": fps})).unwrap();
+        let words: Vec<Value> = words.iter().map(|(text, start, end)| json!({"text": text, "start": start, "end": end})).collect();
+        s.execute("caption.add", json!({"words": words})).unwrap();
+        s
+    };
+    let dir = Scratch::new("caption-words");
+    let mut s =
+        sung(25, &[("one", 1000 * MS, 1400 * MS), ("two", 1400 * MS, 1800 * MS), ("three", 1800 * MS, 2200 * MS), ("four", 2200 * MS, 2600 * MS)]);
+    for (start, end, wanted) in [
+        (0, 3000, "00:00:01.000 --> 00:00:02.600\n<00:00:01.000>one <00:00:01.400>two <00:00:01.800>three <00:00:02.200>four<00:00:02.600>"),
+        (500, 3000, "00:00:00.500 --> 00:00:02.100\n<00:00:00.500>one <00:00:00.900>two <00:00:01.300>three <00:00:01.700>four<00:00:02.100>"),
+        (1400, 2000, "00:00:00.000 --> 00:00:00.600\none <00:00:00.000>two <00:00:00.400>three four"),
+    ] {
+        assert_eq!(caption_file(&mut s, &dir, "vtt", start * MS, end * MS), format!("WEBVTT\n\n{wanted}\n\n"), "{start} to {end}");
+    }
+    // A timestamp holds whole milliseconds and a frame of 24 a second starts between two: a word that
+    // starts with the range, or with its caption, keeps its time.
+    let mut s = sung(24, &[("one", 25 * FRAME, 37 * FRAME), ("two", 37 * FRAME, 49 * FRAME)]);
+    for (start, end, wanted) in [
+        (0, 72, "00:00:01.042 --> 00:00:02.042\n<00:00:01.042>one <00:00:01.541>two<00:00:02.041>"),
+        (25, 72, "00:00:00.000 --> 00:00:01.000\n<00:00:00.000>one <00:00:00.499>two<00:00:00.999>"),
+    ] {
+        assert_eq!(caption_file(&mut s, &dir, "vtt", start * FRAME, end * FRAME), format!("WEBVTT\n\n{wanted}\n\n"), "frame {start} to {end}");
+    }
+}
+
+/// A sequence is exported by its own frames and timecode, whichever sequence is active.
+#[test]
+fn a_custom_span_is_read_in_the_exported_sequences_frames() {
+    const SECOND: i64 = 254_016_000_000;
+    let mut s = Session::default();
+    s.execute("file.newProject", json!({})).unwrap();
+    let make = |s: &mut Session, name: &str, fps: f64, drop: bool| {
+        let id = s.execute("sequence.new", json!({"name": name, "width": 64, "height": 36, "fps": fps})).unwrap()["sequence"].as_u64().unwrap();
+        s.edit("Drop Frame", |p, _| {
+            p.sequence_mut(ItemId(id)).unwrap().settings.drop_frame = drop;
+            Ok(())
+        })
+        .unwrap();
+        id
+    };
+    let fast = make(&mut s, "Fast", 50.0, false);
+    let ntsc = make(&mut s, "NTSC", 29.97, true);
+    make(&mut s, "Active", 25.0, false);
+    let mut span = |params: Value| {
+        let mut full = json!({"preset": "PNG Sequence", "timeSpan": "custom"});
+        full.as_object_mut().unwrap().extend(params.as_object().unwrap().clone());
+        let seen = s.execute("export.resolve", full).unwrap();
+        (seen["range"]["start"].as_i64().unwrap(), seen["range"]["duration"].as_i64().unwrap())
+    };
+    assert_eq!(span(json!({"sequence": fast, "startFrame": 50, "endFrame": 100})), (SECOND, SECOND), "50 frames of a 50 fps sequence");
+    assert_eq!(span(json!({"sequence": fast, "startTimecode": "00:00:01:00", "endTimecode": "00:00:01:25"})), (SECOND, SECOND / 2));
+    // Drop-frame timecode has no frames 0 and 1 in a minute's first second: 00:01:00;02 is frame 1800.
+    let frame = FrameRate::FPS_29_97.tick_of(1800).0;
+    assert_eq!(span(json!({"sequence": ntsc, "startTimecode": "00:01:00;02", "endFrame": 1801})).0, frame);
 }
 
 /// Export mode asks for a default folder as soon as it opens. With no saved project and no

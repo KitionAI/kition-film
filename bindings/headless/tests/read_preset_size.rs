@@ -32,7 +32,7 @@ async fn presets_after_a_source_or_effect_change_are_refused_for_an_agent() {
             assert!(
                 error["error"]["message"]
                     .as_str()
-                    .is_some_and(|message| message.contains("use nothing in the agent's set: effect.apply {id, effect")),
+                    .is_some_and(|message| message.contains("For an agent there is nothing in the agent's set: effect.apply {id, effect")),
                 "{label}: {error}"
             );
             assert_eq!(std::fs::read(f.file()).unwrap(), before, "{label}");

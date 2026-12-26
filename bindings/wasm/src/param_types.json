@@ -425,20 +425,20 @@
    ]
   }
  },
- "graphics.template.apply": {
-  "template": {
+ "graphics.preset.apply": {
+  "preset": {
    "description": "id|name|path",
    "type": "string"
   }
  },
- "graphics.template.remove": {
-  "template": {
-   "description": "id|name (a user template); a user template",
+ "graphics.preset.delete": {
+  "preset": {
+   "description": "id|name (a user preset); a user preset",
    "type": "string"
   }
  },
- "graphics.template.thumbnail": {
-  "template": {
+ "graphics.preset.thumbnail": {
+  "preset": {
    "description": "id|name|path",
    "type": "string"
   }

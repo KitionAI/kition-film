@@ -60,7 +60,7 @@ pub fn colleague(file: &Path, steps: &[(&str, Value)]) -> Vec<Value> {
 /// no session), changing the project with `change`.
 pub fn rewrite(file: &Path, change: impl FnOnce(&mut kition_film_project::Project)) {
     let at = std::fs::metadata(file).unwrap().modified().unwrap();
-    // Another program's edit of the same document: written onto the file's own replica, so the
+    // Another program's edit of the same document: written onto the file's own KDM state, so the
     // project keeps its document id and every object id it did not change.
     let opened = kdm_model::file::open_file(&std::fs::read(file).unwrap()).unwrap();
     let mut project = opened.project.clone();

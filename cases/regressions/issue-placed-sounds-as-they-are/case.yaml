@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-placed-sounds-as-they-are
+feature: film.agent.act
+intent: >-
+  `timeline.placeMany` answers in `placed` where each sound is and how long, in the order written,
+  and in `short` the ones that end before the `duration` written and by how much. A sound file a
+  little shorter than its beat left silence before the next one, and the answer named the clips
+  alone.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (a sound of one beat on eight beats of ten and eleven frames)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "placed_sounds_are_answered_as_they_are"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

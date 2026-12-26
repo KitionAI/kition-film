@@ -6,7 +6,6 @@
 //! | `bin.addSearch` | File ▸ New ▸ Search Bin (`project.searchBins`, `project.searchBinItems`, `project.editSearchBin`, `project.deleteSearchBin`) |
 //! | `file.close` | File ▸ Close (⌘W): closes the active sequence |
 //! | `file.closeAllProjects` / `file.closeAllOtherProjects` | File ▸ Close All Projects / Close All Other Projects |
-//! | `file.saveAsTemplate` | File ▸ Save as Template… (`file.templates`, `file.newProjectFromTemplate`) |
 //! | `file.importFromMediaBrowser` | File ▸ Import from Media Browser (⌥⌘I) |
 //! | `file.exportSelectionProject` | File ▸ Export ▸ Selection as Kition Film Project… |
 //! | `file.export {format: "ale"}` | an Avid Log Exchange of the selected or listed media (`export_ale`) |
@@ -94,17 +93,6 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         spec("file.closeAllOtherProjects", "Close All Other Projects", &["File"], None, "{}", only_one_project, |_, _| {
             Err(EngineError::Other("only one project is open".into()))
         }),
-        spec("file.saveAsTemplate", "Save as Template…", &["File"], None, r#"{"name":str?,"path":str?}"#, always, save_as_template),
-        query("file.templates", "List Project Templates", &[], None, "{}", always, list_templates),
-        spec(
-            "file.newProjectFromTemplate",
-            "New Project from Template",
-            &[],
-            None,
-            r#"{"template":name|path,"name":str?}"#,
-            always,
-            new_from_template,
-        ),
         spec(
             "file.importFromMediaBrowser",
             "Import from Media Browser",
@@ -167,7 +155,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "General…",
             &["File", "Project Settings"],
             None,
-            r#"{"renderer":"gpu|software"?,"videoDisplay":"timecode|feet35|feet16|frames"?,"audioDisplay":"samples|milliseconds"?,"captureFormat":"dv|hdv"?,"titleSafe":{"horizontal":percent,"vertical":percent}?,"actionSafe":{"horizontal":percent,"vertical":percent}?}"#,
+            r#"{"renderer":"gpu|software"?,"videoDisplay":"timecode|feet35|feet16|frames"?,"audioDisplay":"samples|milliseconds"?,"captureFormat":"dv|hdv"?,"titleSafe":{"horizontal":0..0.5,"vertical":0..0.5}?,"actionSafe":{"horizontal":0..0.5,"vertical":0..0.5}?}"#,
             always,
             project_settings_general,
         ),
@@ -247,7 +235,6 @@ pub(crate) fn apply_layout(v: &mut Vec<CommandSpec>) {
         (At::After("bin.addFromSelection"), vec!["bin.addSearch"]),
         (At::Before("file.closeProject"), vec!["file.close"]),
         (At::After("file.closeProject"), vec!["file.closeAllProjects", "file.closeAllOtherProjects"]),
-        (At::After("file.saveCopy"), vec!["file.saveAsTemplate"]),
         (At::After("file.export"), vec!["file.exportSelectionProject"]),
         (
             At::Before("file.projectManager"),
@@ -655,90 +642,6 @@ fn find_next(s: &mut Session, _: &Value) -> Result<Value> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// templates, closing
-// ---------------------------------------------------------------------------------------------
-
-/// Where project templates live: `<data dir>/Templates` (None without a data directory).
-pub fn templates_dir(s: &Session) -> Option<std::path::PathBuf> {
-    s.prefs_path.as_ref().and_then(|p| p.parent()).map(|d| d.join("Templates"))
-}
-
-fn save_as_template(s: &mut Session, p: &Value) -> Result<Value> {
-    let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| s.project.name.clone());
-    let path = match str_p(p, "path") {
-        Some(x) => x.to_string(),
-        None => {
-            let dir = templates_dir(s).ok_or_else(|| bad("file.saveAsTemplate", "need `path` (no data directory for templates)"))?;
-            let _ = std::fs::create_dir_all(&dir);
-            dir.join(format!("{}.kfilm", sanitize(&name))).to_string_lossy().to_string()
-        }
-    };
-    let mut proj = (*s.project).clone();
-    proj.name = name.clone();
-    proj.root.name = name.clone();
-    s.services
-        .write_file(&path, &kdm_model::file::encode_project(&proj).map_err(|e| EngineError::Other(format!("{path}: {e}")))?)
-        .map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    Ok(json!({"path": path, "name": name}))
-}
-
-fn sanitize(n: &str) -> String {
-    n.chars().map(|c| if c.is_alphanumeric() || " -_().".contains(c) { c } else { '_' }).collect::<String>().trim().to_string()
-}
-
-fn list_templates(s: &mut Session, _: &Value) -> Result<Value> {
-    let Some(dir) = templates_dir(s) else { return Ok(json!([])) };
-    let mut v: Vec<Value> = std::fs::read_dir(&dir)
-        .map(|rd| {
-            rd.flatten()
-                .filter(|e| e.path().extension().is_some_and(|x| x == "kfilm"))
-                .map(|e| json!({"name": e.path().file_stem().map(|x| x.to_string_lossy().to_string()), "path": e.path().to_string_lossy()}))
-                .collect()
-        })
-        .unwrap_or_default();
-    v.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
-    Ok(Value::Array(v))
-}
-
-fn new_from_template(s: &mut Session, p: &Value) -> Result<Value> {
-    let t = str_p(p, "template").ok_or_else(|| bad("file.newProjectFromTemplate", "need `template`"))?;
-    let path = if t.ends_with(".kfilm") || t.contains('/') || t.contains('\\') {
-        t.to_string()
-    } else {
-        templates_dir(s).map(|d| d.join(format!("{}.kfilm", sanitize(t))).to_string_lossy().to_string()).unwrap_or_else(|| t.to_string())
-    };
-    let bytes = s.services.read_file(&path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-    let mut proj = kdm_model::file::decode(&bytes).map_err(|e| EngineError::Other(e.to_string()))?.project;
-    proj.next_id = proj.next_id.max(proj.minimum_next_id(true).ok_or_else(|| EngineError::Other("project id space exhausted".into()))?);
-    if s.is_dirty() && !bool_p(p, "force").unwrap_or(false) {
-        return Err(EngineError::Other("the project has unsaved changes: save it first, or pass {\"force\": true} to discard them".into()));
-    }
-    let name = str_p(p, "name").unwrap_or("Untitled").to_string();
-    proj.name = name.clone();
-    proj.root.name = name;
-    s.project = std::sync::Arc::new(proj);
-    s.reset_kdm();
-    s.epoch += 1;
-    s.history = Default::default();
-    s.history.limit = 200;
-    s.other_history = s.history.clone();
-    s.state = crate::default_state();
-    s.state.active_sequence = s.project.sequences().next().map(|i| i.id);
-    s.state.open_sequences = s.state.active_sequence.into_iter().collect();
-    if s.path.take().is_some() {
-        s.previews.reset_temp();
-    }
-    s.media.clear();
-    s.revision += 1;
-    s.saved_revision = s.revision;
-    s.events.push(crate::Event::ProjectChanged { revision: s.revision });
-    if let Some(q) = s.state.active_sequence {
-        s.events.push(crate::Event::OpenSequence(q));
-    }
-    Ok(json!({"items": s.project.items.len()}))
-}
-
-// ---------------------------------------------------------------------------------------------
 // exports
 // ---------------------------------------------------------------------------------------------
 
@@ -883,12 +786,12 @@ fn media_properties_file(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(info_json(&name, Some(path), src.info()))
 }
 
-/// A safe-area margin `{"horizontal": h, "vertical": v}` in percent, each kept within 0 to 50 (the
-/// answer reads the stored values). Absent is no change; any other form (a list, a member missing,
-/// an unknown member, a value that is not a number) is refused before anything changes.
+/// A safe-area margin `{"horizontal": h, "vertical": v}`, each a ratio of the frame kept within 0 to
+/// 0.5 (the answer reads the stored values). Absent is no change; any other form (a list, a member
+/// missing, an unknown member, a value that is not a number) is refused before anything changes.
 fn margin_p(p: &Value, k: &str, cmd: &str) -> Result<Option<(f64, f64)>> {
     let Some(m) = p.get(k).filter(|v| !v.is_null()) else { return Ok(None) };
-    let form = r#"{"horizontal": percent, "vertical": percent}, each a number from 0 to 50"#;
+    let form = r#"{"horizontal": ratio, "vertical": ratio}, each a ratio of the frame from 0 to 0.5"#;
     let Some(members) = m.as_object() else {
         return Err(bad(cmd, format!("`{k}` got {m}: send {form}")));
     };
@@ -901,8 +804,8 @@ fn margin_p(p: &Value, k: &str, cmd: &str) -> Result<Option<(f64, f64)>> {
             Some(v) => v
                 .as_f64()
                 .filter(|f| f.is_finite())
-                .map(|f| f.clamp(0.0, 50.0))
-                .ok_or_else(|| bad(cmd, format!("`{k}.{name}` got {v}: a number of percent from 0 to 50"))),
+                .map(|f| f.clamp(0.0, 0.5))
+                .ok_or_else(|| bad(cmd, format!("`{k}.{name}` got {v}: a ratio of the frame from 0 to 0.5"))),
         }
     };
     Ok(Some((member("horizontal")?, member("vertical")?)))
@@ -914,8 +817,8 @@ pub fn renderer_labels() -> Vec<&'static str> {
 }
 
 /// Project Settings ▸ General as `file.projectSettings.general` answers it (and its dialog opens on):
-/// the renderer and display formats as the dialog shows them, the capture format as it is stored (a
-/// word) and the safe areas.
+/// the renderer and display formats as the dialog shows them, the capture format and the safe areas
+/// as they are stored (a word; ratios of the frame).
 pub fn general_json(st: &kition_film_project::ProjectSettings) -> Value {
     json!({
         "renderer": st.renderer.label(),

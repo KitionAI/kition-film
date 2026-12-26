@@ -242,7 +242,7 @@ export function useFilmSession<S extends Session>(session: S, hostShortcuts: rea
   // The document's background jobs (a host without threads steps Scene Edit Detection): advanced
   // each animation frame while work is left, after any command or refresh, as upstream's frame
   // loop polls them; the running job shows in the status bar, and a result that moved the
-  // revision refreshes the editor once (its replica step is the engine's, `poll_persistence`).
+  // revision refreshes the editor once (its KDM state step is the engine's, `poll_persistence`).
   const [job, setJob] = useState<RunningJob | null>(null)
   const shownJob = useRef('null')
   const baseRunNow = useRef(session.run)
@@ -266,7 +266,7 @@ export function useFilmSession<S extends Session>(session: S, hostShortcuts: rea
           shownJob.current = text
           setJob(running)
         },
-        // A query refreshes the editor's info (the revision, the replica's version for the host).
+        // A query refreshes the editor's info (the revision, the KDM state's version for the host).
         onChanged: () => void baseRunNow.current('job.list', {}).catch(() => undefined),
       }),
     [],

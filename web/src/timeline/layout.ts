@@ -5,6 +5,8 @@
  * runs it. Times are seconds; x is points from the left edge of the track content.
  */
 
+import { THUMBNAIL_MODES, type ThumbnailMode } from './thumbnailTiles.ts'
+
 /** Upstream's block heights: the timecode, toolbar, and ruler; the ruler; the zoom bar; the video/audio divider; the Mix row. */
 export const TOP_H = 58
 export const RULER_H = 44
@@ -51,6 +53,8 @@ export type TimelineView = {
   audioTrackHeight: number
   headerWidth: number
   showThumbnails: boolean
+  /** Which pictures a video clip shows. */
+  thumbnailMode: ThumbnailMode
   showWaveforms: boolean
   /** View ▸ Dynamic Audio Waveforms (upstream's `extras.dynamic_waveforms`, on by default and not kept). */
   dynamicWaveforms: boolean
@@ -80,6 +84,7 @@ export const DEFAULT_VIEW: TimelineView = {
   audioTrackHeight: 56,
   headerWidth: 204,
   showThumbnails: true,
+  thumbnailMode: 'head',
   showWaveforms: true,
   dynamicWaveforms: true,
   follow: true,
@@ -91,10 +96,10 @@ export const DEFAULT_VIEW: TimelineView = {
 }
 
 /** The fields kept in the kit store (`timeline`); zoom, scroll, and track heights follow the sequence shown, as upstream. */
-export type StoredView = Pick<TimelineView, 'split' | 'headerWidth' | 'showThumbnails' | 'showWaveforms' | 'follow'>
+export type StoredView = Pick<TimelineView, 'split' | 'headerWidth' | 'showThumbnails' | 'thumbnailMode' | 'showWaveforms' | 'follow'>
 
 export function storedView(view: TimelineView): StoredView {
-  return { split: view.split, headerWidth: view.headerWidth, showThumbnails: view.showThumbnails, showWaveforms: view.showWaveforms, follow: view.follow }
+  return { split: view.split, headerWidth: view.headerWidth, showThumbnails: view.showThumbnails, thumbnailMode: view.thumbnailMode, showWaveforms: view.showWaveforms, follow: view.follow }
 }
 
 /** A stored value as the view it keeps, or undefined when it is not one (corrupt, an older shape). */
@@ -106,10 +111,12 @@ export function validStoredView(raw: unknown): StoredView | undefined {
   const split = number('split')
   const headerWidth = number('headerWidth')
   const showThumbnails = flag('showThumbnails')
+  // Not in a view kept before there was a choice: the first frame, as it was then.
+  const thumbnailMode = THUMBNAIL_MODES.find((mode) => mode === value.thumbnailMode) ?? 'head'
   const showWaveforms = flag('showWaveforms')
   const follow = flag('follow')
   if (split === undefined || headerWidth === undefined || showThumbnails === undefined || showWaveforms === undefined || follow === undefined) return undefined
-  return { split: clampSplit(split), headerWidth: Math.min(MAX_HEADER_W, Math.max(MIN_HEADER_W, headerWidth)), showThumbnails, showWaveforms, follow }
+  return { split: clampSplit(split), headerWidth: Math.min(MAX_HEADER_W, Math.max(MIN_HEADER_W, headerWidth)), showThumbnails, thumbnailMode, showWaveforms, follow }
 }
 
 type At = { pps: number; scroll: number }

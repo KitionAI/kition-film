@@ -39,7 +39,7 @@ fn workspace(name: &str) -> (std::path::PathBuf, HostFolder) {
 /// The headless kit as the `kition-film` executable makes it.
 fn kit() -> Headless<FilmDocument> {
     let info = KitInfo::from_manifest(MANIFEST, kition_film_kit::files::AGENT_FILE_COMMANDS, kition_film_kit::EDITOR_STATE).unwrap();
-    Headless::<FilmDocument>::with_replica_port(info)
+    Headless::<FilmDocument>::with_kdm_state_port(info)
 }
 
 fn run(kit: &mut Headless<FilmDocument>, id: &str, command: &str, value: Value, origin: Origin) -> Value {

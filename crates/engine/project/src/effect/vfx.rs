@@ -1,6 +1,6 @@
 //! The video-effect catalogue beyond the original core set: definitions for
 //! every current folder (Adjust … Video), the Immersive Video (VR) set, the Legacy bin and the
-//! obsolete effects old projects still reference, plus the Effects-panel badge table.
+//! Obsolete folder, plus the Effects-panel badge table.
 //!
 //! Names, folders and parameter names follow the public effect list; parameter ranges/defaults are
 //! our own where the reference does not pin them. Pixel implementations live in
@@ -12,7 +12,7 @@ const IMMERSIVE: &[&str] = &["Video Effects", "Immersive Video"];
 pub(super) const LIGHTS: &[&str] = &["Video Effects", "Lights & Glows"];
 const TIME: &[&str] = &["Video Effects", "Time"];
 pub(super) const UTILITY: &[&str] = &["Video Effects", "Utility"];
-/// Hidden effects that old projects still render (kept so they round-trip and render).
+/// The Effects panel's Video Effects ▸ Obsolete folder (listed after the other folders).
 pub(super) const OBSOLETE: &[&str] = &["Video Effects", "Obsolete"];
 /// The Effects panel's Legacy bin.
 pub(super) const LEGACY: &[&str] = &["Legacy", "Video Effects"];
@@ -818,7 +818,7 @@ pub(super) fn defs() -> Vec<EffectDef> {
                 txt("prefix", "Prefix"),
             ],
         ),
-        // ---- Obsolete (still render in old projects) ----
+        // ---- Obsolete folder ----
         video(
             "echo",
             "Echo",

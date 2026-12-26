@@ -84,7 +84,7 @@ a panic path, and a crash is fixed before anything is built on top of it.
  L3  render · export
  L2  edit · interchange · captions · speech · codecs (integration tests)
  L1  project · text
- L0  geom · cfb · testkit (dev-dependency only)
+ L0  geom · testkit (dev-dependency only)
 ```
 
 Crates are named `kition-film-<dir>` (`crates/engine/project` is `kition-film-project`), except
@@ -94,14 +94,13 @@ kit's editor runs `bindings/wasm` compiled to WebAssembly.
 | Crate | Layer | Purpose |
 |---|---|---|
 | `geom` | L0 | `Vec2`, `Rect`, `Affine`, Motion-transform composition |
-| `cfb` | L0 | Compound File Binary ([MS-CFB] structured storage) reader and writer, the container of AAF ([README](../crates/formats/cfb/README.md)) |
 | `testkit` | L0 | test-only helpers, used only as a dev-dependency: ffmpeg/ffprobe discovery, fixture dirs, expected images ([testing/README.md](testing/README.md)) |
 | `project` | L1 | document model, effect definitions, keyframes |
-| `text` | L1 | text engine: font database (bundled OFL fonts + system fonts), shaping (harfrust), bidi, line breaking, paragraph layout, glyph/path rasteriser, strokes ([crates/support/text/README.md](../crates/support/text/README.md)) |
+| `text` | L1 | text engine: font database (the kit's OFL fonts, those the host lends; see [Fonts](#fonts)), shaping (harfrust), bidi, line breaking, paragraph layout, glyph/path rasteriser, strokes ([crates/support/text/README.md](../crates/support/text/README.md)) |
 | `codecs` | L2 | Integration tests for concurrent requests to the SDK’s decoder cache |
 | `edit` | L2 | pure edit algebra (insert, overwrite, razor, ripple, roll, slip, slide, rate stretch…; text-based editing: `edit::transcript`) |
 | `speech` | L2 | speech-to-text: `Transcriber` trait, Whisper model catalogue + verified downloader (feature `download`), pure-Rust Whisper inference on candle with word timestamps (feature `whisper`), speaker labelling ([features/transcripts.md](features/transcripts.md)) |
-| `interchange` | L2 | EDL, FCP7 XML, FCPXML, OTIO, AAF (on `cfb`) and OMF 2.0 import/export (no file I/O; the engine supplies rendered audio essence) ([README](../crates/formats/interchange/README.md)) |
+| `interchange` | L2 | Film's side of timeline interchange: a project as the Kition SDK's neutral timeline and back (every id kept), film's effect catalogue and producer for the SDK's EDL, FCP7 XML, FCPXML, OTIO, AAF and OMF readers and writers (`kition-media-interchange`); ALE; merging an imported fragment into the open project (no file I/O; the engine supplies rendered audio essence) ([README](../crates/formats/interchange/README.md)) |
 | `render` | L3 | sequence evaluation, CPU compositor, video effects (`effects`, `vfx`; effects needing other frames or tracks read them through `vfx::FxEnv`), transitions, audio mix |
 | `scopes` | L3 | video scope maths: waveform, parade, histogram, YUV / HLS vectorscopes, numeric summaries ([crates/engine/scopes/README.md](../crates/engine/scopes/README.md)) |
 | `export` | L3 | render → encode → mux pipeline, progress/cancel |
@@ -148,7 +147,7 @@ at 29.97, and audio and video line up to the sample.
 | Type | Use |
 |---|---|
 | `Tick` | timeline and media positions and durations |
-| `FrameRate { num, den }` | `frame_duration()`, `tick_of(frame)`, `frame_at(tick)`, `snap(tick)` |
+| `FrameRate { num, den }` (stored as `{numerator, denominator}`) | `frame_duration()`, `tick_of(frame)`, `frame_at(tick)`, `snap(tick)` |
 | `TimeRange` | half-open `start + duration` |
 | Timecode | display only (SMPTE NDF/DF, frames, feet+frames, samples); `parse_timecode` and `format_time` |
 
@@ -195,9 +194,9 @@ EffectInstance
   Controls rows and the parameter docs agents see are all generated from it.
 - **Project files** (`.kfilm`) are a ZIP container: `mimetype`, `meta.json` (the format, the
   versions and the project's `docId`) and `content.json`, the project's KDM content (the
-  `kit.film` replica's state with its document id and object ids, no history); the file holds
+  `kit.film` KDM state's state with its document id and object ids, no history); the file holds
   no bytes (the text of an imported LUT is an asset the host keeps; a package carries it as an
-  `assets/<sha256>` entry), and entries this build does not know are written back. Opening a file opens its replica, so the document id and the ids survive a save; media
+  `assets/<sha256>` entry), and entries this build does not know are written back. Opening a file opens its KDM state, so the document id and the ids survive a save; media
   stay workspace-relative path references. The container is kition-sdk's `kition-container` (the
   Kition document file, `KitModel` M25 to M27); `kition-film-format` declares Film's format for it
   (`FILM`: media type, `not-a-film`, `newer-version`) and refuses the earlier JSON layout on top,
@@ -211,8 +210,11 @@ LR-S1, and it is the same JSON that commands take and answer, `inspect` reports 
 reads (one value, one JSON form). The engine's Rust types carry it in their serde attributes;
 `kition_film_project::stored` holds the values whose JSON differs from their Rust shape. The
 interchange formats (EDL, FCP 7 XML, FCPXML, AAF, OMF, OTIO's own members) are written from the
-Rust values, so their output does not follow from this JSON; OTIO's `kition-film` metadata member
-is this JSON.
+Kition SDK's timeline, which film's interchange crate maps from the Rust values, so their output
+does not follow from this JSON; what OTIO's `kition-film` metadata member holds under `ext`,
+beyond the timeline's typed members (the sequence settings the timeline does not type, master
+volume and effects, track effects, clip and transition effects without the parameters the timeline
+types), is this JSON.
 
 - **Form.** Member names are lower camelCase (`frameRate`, `markIn`, `gain`, `sourceChannels`);
   words are lower camelCase (`"chapter"`, `"webLink"`, `"lavender"`, `"frameSampling"`; the
@@ -241,9 +243,9 @@ Units:
 | Value | Unit |
 | --- | --- |
 | A time or a duration (`Clip.start`, `duration`, `sourceIn`, a transition's, a marker's, a caption's, `Sequence.duration`, a keyframe's `time`, `markIn`, `markOut`, `frameHold`, a media item's `duration`, a transcript word's times) | ticks, 254 016 000 000 per second (`kition_media_time::TICKS_PER_SECOND`), exact for every frame and sample rate. The registers above are decimal strings (`"508540032000"`) and a tick inside a `json` value is a JSON integer up to ±2^53 and its decimal string beyond: 2^53 ticks is about 9.85 hours, past which a JSON number is not exact in every reader |
-| A frame rate | a rational `{"num":24000,"den":1001}` |
+| A frame rate | a rational `{"numerator":24000,"denominator":1001}` |
 | A frame or an item's size, a mask's vertices, feather and expansion, a motion position | pixels of the frame (or the clip, for a mask) |
-| A pixel aspect ratio | `[num, den]` |
+| A pixel aspect ratio | a rational `{"numerator":10,"denominator":11}` |
 | A sample rate | hertz |
 | Clip gain (`Clip.gain`), track and master volume (`volume`, `masterVolume`), send levels, Audio Mixing levels | decibels |
 | Track and send pan | −100 (left) … 100 (right), the mixer's pan lane unit |
@@ -252,7 +254,7 @@ Units:
 | A caption style's colours (`color`, `backgroundColor`, `outlineColor`, `highlightColor`) | `[r, g, b, a]` in 8-bit channel values 0 … 255, the precision the caption formats carry |
 | A mask's opacity | a fraction 0 … 1, 1 being opaque, as `mask.set` takes it and `mask.list` and `inspect` answer it |
 | An effect's or a transition's parameter, an automation lane | the unit the parameter's definition declares (`ParamDef`'s `unit`: `%`, `px`, `°`, `dB`, …), the unit commands take and answer, Effect Controls shows, presets keep and the interchange formats map |
-| Title and action safe areas | percent of the frame, horizontal and vertical (`[10, 10]`), as `file.projectSettings.general` takes them |
+| Title and action safe areas | a fraction of the frame, 0 … 0.5, horizontal and vertical (`{"horizontal":0.1,"vertical":0.1}`), as `file.projectSettings.general` takes them |
 | A media identity's `size`, a LUT's `size` | bytes |
 
 ## 4. Command system (`kition-film-engine`)
@@ -382,8 +384,7 @@ Mix:  bus sum → pre-fader inserts → fader → meter → post-fader inserts �
   keyframes in sequence ticks: lanes `volume`, `pan`, `mute` (hold), `send.<i>.level` in
   `MixerStrip::lanes`, and insert parameters (`fx.<slot>.<param>`) in the effect's own keyframes.
   Up to 5 inserts (`EffectInstance::post_fader` picks the side) and 5 sends per strip. Submixes feed
-  the Mix or a submix after them (no feedback). All fields have serde defaults, so older projects
-  load unchanged.
+  the Mix or a submix after them (no feedback).
 - **Graph** (`render::mixer::mix_graph`). Lanes are evaluated per sample; effect parameters update
   on an absolute 64-sample grid, so the output does not depend on how callers cut the timeline into
   requests (export batches and device callbacks give identical samples). Inserts that report
@@ -585,7 +586,7 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
   sequence show the working-space values (waveform in cd/m² on a PQ scale, BT.2020 vectorscope).
 - **LUTs.** The Color effect's Input LUT and Creative Look reference `lib:<id>` (the project's LUT library,
   `Project::luts`, the `.cube`/`.3dl` text) or `builtin:<id>` (code-generated camera
-  conversions and looks). In the replica a LUT's text is an asset the host keeps (`Lut.asset`,
+  conversions and looks). In the KDM state a LUT's text is an asset the host keeps (`Lut.asset`,
   an asset reference `{"asset":"kition-asset:<sha256>","mime":"text/plain","size":n}`, `KitModel`
   M30): a change carries the reference, never the
   bytes, and the blob bundles (`blobs`, `addBlobs`) are empty. The engine answers `assets`,
@@ -651,6 +652,32 @@ multi-camera clip = nested source + TrackItem::multicam {enabled, angle}
   recorded range are healed, so pressing the angle already showing adds no edit. Flatten replaces
   a clip by the clip(s) its angle shows (outer effects carried over; linked pairs stay linked).
 
+### Fonts
+
+A title, a caption and what an effect burns in get their faces from two sources: a font the host lends (engine
+contract E9b: `font_families`, `command_fonts`, `add_fonts`) and the kit's own. A lent font comes before one of the
+same name the kit has, and draws only the text that names it: a frame does not depend on the projects opened before it.
+Neither the page's engine nor `kition-film` reads the computer's font folders.
+
+The kit has nine font files of kition-resources: five Inter, JetBrains Mono, Noto Serif, Droid Sans Fallback and
+NanumGothic. The page's engine and `kition-film` hold none of them: they are files `resources.lock.json` lists, read
+when a project needs them (E9c), so both draw a project alike.
+
+- `text::shipped` describes each file (names, style, weight, characters), written by kition-sdk's `catalogue` example and
+  held to the files by its tests. From that a face is there before its file is: `resolve` and `fallback_for` find it as
+  they would the font itself, and ask for nothing. It keeps its id when the file comes.
+- What needs the file (shaping, metrics, an outline) notes it as wanted; `package_resources()` of the kit answers what was
+  noted. When fonts came, `fonts::revision` moves: layouts, title pictures, slates and the Program picture drawn before
+  are made again.
+- Before the first frame, and once after each change, the project is looked through (`font_needs::want_fonts`): every
+  title and its styles, the captions, the effects that burn text in, and the slates of the media known to be offline. So
+  a frame is not drawn twice, and playing or exporting a sequence finds its fonts here and asks for none.
+- A command that makes a title, the names an export burns over its picture, a preset's thumbnail and a contact sheet's
+  labels say so before they run (`command_fonts`): a step after them can align the title, and where it goes is measured
+  with the fonts themselves.
+- Until a file came, a text takes its room and draws nothing: no box flashes up. A file that cannot be read leaves its
+  text to the next font that would do.
+
 ## 6. Export jobs (`kition-film-export`)
 
 ```text
@@ -684,7 +711,8 @@ OP-Atom). The encoders, as `ExportSettings.format` (presets, `export.queue.*`) n
   (`INTERLEAVE` in `crates/formats/export/src/job.rs`), each followed by its audio, and H.264 uses one slice
   per four macroblock rows instead of one per core. MXF files are the exception: their UMIDs and
   modification date come from the clock, as SMPTE ST 330 / ST 377 expect.
-- **Settings.** `ExportSettings` (serde, camelCase, every field optional) holds Video (frame size or
+- **Settings.** `ExportSettings` (serde, camelCase; a command's partial `settings` is merged over the preset's whole
+  settings, and a stored preset holds every member) holds Video (frame size or
   Match Source, frame rate, Scale to Fit / Fill / Stretch, pixel aspect, field order — progressive
   only, profile / level, bitrate encoding, target / maximum / adaptive bitrate, keyframe distance,
   maximum render quality), Audio (codec, sample rate, channels, AAC bitrate, PCM sample size),
@@ -770,7 +798,7 @@ People discuss a project in comment threads (KitCommon CM-C): the shared `Commen
 `Comment` objects of the KDM, beside the project's content, never markers (a marker's comment is
 part of the edit). A thread is on clips (`{ ids: [clip, ...], page: sequence, point?: { x: seconds
 into the clip } }`, one or more clips of one sequence, following them) or at a time of a sequence
-(`{ page: sequence, point: { x: seconds } }`), stored by the replica's object ids; a caller may name
+(`{ page: sequence, point: { x: seconds } }`), stored by the KDM state's object ids; a caller may name
 them by the engine's (`clip:<id>`, `sequence:<id>`). A thread on clips shows at the earliest start of
 those still there (`comment.list` `clips`, `clip`, `time`) and loses its place (`orphaned`) only when
 all of them are gone; a moment stays at its time whatever happens to the clips around it. The
@@ -778,7 +806,12 @@ binding runs `comment.list`, `comment.add`, `comment.reply`, `comment.edit`, `co
 `comment.move` and `comment.delete` beside the engine's command table
 (`crates/engine/engine/src/comments.rs`, `bindings/wasm/src/comments.rs`): each write is one
 transaction of its caller and one undo step that takes back only the thread; a comment is written as
-its caller and only its author edits it. A new thread takes no lease; a thread's commands hold
+its caller and only its author edits its text. Deleting and moving follow the one permission rule by
+the person's role (KitCommon CM-C12; the editor sets it, `setCommentRole`): one who may edit deletes
+and moves any comment or thread, one who may only comment only their own comments and a thread
+whose every comment is theirs, one who may only view changes nothing (`read-only`). `comment.add`,
+`comment.reply` and `comment.edit` keep the people the text mentions (`mentions`,
+`kdm.CommentMentions`, CM-C13), checked against the body; `comment.list` gives them back. A new thread takes no lease; a thread's commands hold
 `thread:<id>` with the comment permission (`kit.json` `collaboration`); they are the
 `commentCommands` a person who may only comment runs on a read-only project (`web/src/engine.ts`).
 
@@ -800,7 +833,7 @@ keyboard. Threads are kept in the `.kfilm` with the content.
 
 Several people edit one project at once when the host offers live editing (Kit UI protocol
 `live-editing`, leases and presence). The engine takes the host's ordered batches through the SDK's
-live ports (`replica/liveStart`, `liveExport`, `liveReceive`, `liveAccept`, `touchedObjects`), and
+live ports (`kdm_state/liveStart`, `liveExport`, `liveReceive`, `liveAccept`, `touchedObjects`), and
 the editor announces `live-editing` when its engine has them. Joining from the saved checkpoint
 changes nothing: a start or acknowledgement that damages nothing leaves the project alone
 (`kdm_bridge.rs`). Each person's Undo takes back only their own changes.

@@ -101,7 +101,7 @@ type FieldBase = {
 }
 
 /**
- * One option, `[value, upstream's label]`; a label made from data is upstream's template
+ * One option, `[value, upstream's label]`; a label made from data is upstream's pattern
  * (`"After {name}"`, its `tlf!`) with the `values` that fill it once it is translated (`optionText`).
  */
 export type FieldOption = readonly [string, string] | readonly [string, string, Readonly<Record<string, string>>]
@@ -584,7 +584,7 @@ export const DIRECT_ROWS: ReadonlySet<string> = new Set(['item.newBarsAndTone', 
 /**
  * "…" rows that reach upstream's dialogs other than through the manifest's dialog list (its
  * `dialogs`: `invoke`'s own, `clip_dialogs` `meta`, `menu_dialogs` `dialog_command`, the media
- * and graphics template dialogs): another module's dialog, a file picker (the host's on the web),
+ * and graphics preset dialogs): another module's dialog, a file picker (the host's on the web),
  * or an inline field. By command, the upstream path.
  */
 export const OTHER_PATHS: Readonly<Record<string, string>> = {
@@ -593,8 +593,8 @@ export const OTHER_PATHS: Readonly<Record<string, string>> = {
   'clip.addMulticam': 'multicam.rs show_dialog',
   'clip.rename': "project.rs: the Project panel's inline rename",
   'view.addGuide': 'monitor_view.rs dialogs',
-  'view.guideTemplates.save': 'monitor_view.rs dialogs',
-  'view.guideTemplates.manage': 'monitor_view.rs dialogs',
+  'view.guidePresets.save': 'monitor_view.rs dialogs',
+  'view.guidePresets.manage': 'monitor_view.rs dialogs',
   'caption.newTrack': "text.rs: the Text panel's caption track formats",
   'caption.export': 'lib.rs file_dialog: a file picker',
   'file.mediaPropertiesFile': 'menu_dialogs.rs: a file picker, then Properties',

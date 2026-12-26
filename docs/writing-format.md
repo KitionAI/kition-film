@@ -18,7 +18,8 @@ Changes are steps of `film_run`; each step is one command with its parameters as
 film_run { "path": "<file>", "steps": [{ "command": "<command id>", "params": { … } }] }
 ```
 
-A run is one step in the document's history. `film_commands` finds commands by words; the
+Each step is one undoable command: an undo takes back the last command, not the whole run. A run
+with a step that fails is taken back whole. `film_commands` finds commands by words; the
 lists below are the whole catalogue. A parameter marked required must be given; a parameter left out
 takes the engine's default (listed where the engine states one). Commands marked (reads) answer
 without changing the document.
@@ -33,7 +34,6 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 | `align` | `center`, `start`, `end` | `transition.add`, `transition.set` |
 | `color` | `violet`, `iris`, `caribbean`, `lavender`, `cerulean`, `forest`, `rose`, `mango`, `purple`, `blue`, `teal`, `magenta`, `tan`, `green`, `brown`, `yellow` | `marker.add`, `marker.edit` |
 | `edge` | `in`, `out` | `timeline.trim` |
-| `effect` | `push`, `Push` | `effect.list` |
 | `kind` | `video`, `audio`, `videoTransition`, `audioTransition` | `effect.list` |
 | `kind` | `comment`, `chapter`, `segmentation`, `webLink`, `flashCue` | `marker.add`, `marker.edit` |
 | `kind` | `video`, `audio` | `sequence.addTracks` |
@@ -56,7 +56,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 ### File > New
 
 - `sequence.new` (writes): Makes a sequence (3 video and 3 audio tracks) and answers its id, `{id: "sequence:<n>"}`. Unset members take 1920 x 1080, 24000/1001 fps and 48000 Hz.
-  - `frameRate` object, The frame rate, {num, den}: {"num": 25, "den": 1} is 25 fps, {"num": 30000, "den": 1001} is 29.97 fps.
+  - `frameRate` object, The frame rate, {numerator, denominator}: {"numerator": 25, "denominator": 1} is 25 fps, {"numerator": 30000, "denominator": 1001} is 29.97 fps.
   - `height` integer, Frame height in pixels.
   - `name` string, Its name.
   - `sampleRate` integer, Audio samples a second (48000).
@@ -69,14 +69,14 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `edit.undo` (writes): Undoes the last step in `scope` (person or agent; default the caller's own), so an agent's undo never takes back the person's edit. Answers {undone} with the step's label. No parameters.
 - `edit.redo` (writes): Redoes the last undone step in `scope` (person or agent; default the caller's own). Answers {redone} with the step's label. No parameters.
-- `edit.delete` (writes): Deletes the objects named: clips (with `ripple`, the clips after them close the gap), tracks, transitions, markers, captions (`ripple` closes their gap too) and items.
+- `edit.delete` (writes): Deletes the objects named: clips and what is linked to them (with `ripple`, the clips after them close the gaps, of all of them at once, and the answer's `open` lists the gaps ({track, start, duration}) that stay, where a clip not deleted plays on another of these tracks), tracks, transitions, markers, captions (`ripple` closes their gap too) and items. An unknown id, or a clip that is on a locked track or linked to one there, is refused, and nothing is deleted.
   - `ids` string[], required, What is deleted.
   - `ripple` boolean, Clips and captions after a deleted one move up to close its gap.
 
 ### Sequence
 
 - `sequence.settings` (writes): Changes a sequence's name, frame size, frame rate or sample rate; what it leaves out stays.
-  - `frameRate` object, The frame rate, {num, den}: {"num": 25, "den": 1} is 25 fps, {"num": 30000, "den": 1001} is 29.97 fps.
+  - `frameRate` object, The frame rate, {numerator, denominator}: {"numerator": 25, "denominator": 1} is 25 fps, {"numerator": 30000, "denominator": 1001} is 29.97 fps.
   - `height` integer, Frame height in pixels.
   - `id` string, required, The sequence.
   - `name` string, Its name.
@@ -108,22 +108,22 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `kind` string, one of `comment` | `chapter` | `segmentation` | `webLink` | `flashCue`, Its kind.
   - `name` string, Its name.
   - `start` number, seconds, Where it is.
-- `timeline.place` (writes): Places an item on a track at `start` and answers the new clips' ids (picture first) with the start and duration they took. On a video track, an item with sound puts its sound on the first audio track with room for it (a new one when none has); on an audio track it places the sound alone. `start` and `duration` land on the nearest frame of the sequence. Without `duration` the clip runs to the item's end (a still or a matte: 5 s). `insert` pushes later clips on the track along; else it overwrites what is there.
-  - `duration` number, seconds, The clip's length.
-  - `insert` boolean, Insert (push later clips along) instead of overwrite.
+- `timeline.place` (writes): Places an item on a track at `start` and answers the new clips' ids (picture first) with the start and duration they took. On a video track, an item with sound puts its sound on the first audio track with room for it (a new one when none has); on an audio track it places the sound alone. The start lands on the nearest frame of the sequence (halfway between two, on the earlier) and so does the end, `start` + `duration`: clips that touch in seconds touch in frames, and a `duration` that covers no frame is refused. Without `duration` the clip runs to the item's end (a still or a matte: 5 s). Without `insert` it overwrites what is there. `insert` opens its length at `start` on this track and on every other one that is not locked and has its sync lock on (each has, unless a person took it off): what is later there moves along, and a clip that runs across `start`, the music too, is cut in two. The answer's `cut` lists those of the tracks other than this one ({id, rest, start, duration}: the clip, the one that goes on with the rest of it, and the time opened between them), and `unsynced`, when there are any, the linked clips that no longer play together, as only one of them moved. To keep a track whole, place without `insert`, or lock it first (timeline.setTrack {ids, locked: true}).
+  - `duration` number, seconds, The clip's length. Without it the clip goes to the item's end, past an Out point a person marked on it.
+  - `insert` boolean, Open room at `start`, on this track and every other one that is unlocked and synced, instead of overwriting.
   - `item` string, required, The item placed.
-  - `sourceIn` number, seconds, The item's own time the clip starts showing (0 by default).
+  - `sourceIn` number, seconds, The item's own time the clip starts showing (its start by default).
   - `start` number, seconds, required, Where the clip starts on the sequence.
   - `track` string, required, The video or audio track.
-- `timeline.move` (writes): Moves clips to new starts, and to another track of their kind with `track`; their linked sound or picture moves with them. Each `start` lands on the nearest frame; the answer gives the starts taken, in the order of `moves`. `insert` pushes the clips there along; else the move overwrites. All the clips are of one sequence.
-  - `insert` boolean, Insert instead of overwrite.
+- `timeline.move` (writes): Moves clips to new starts, and to another track of their kind with `track`; their linked sound or picture moves with them by as much, on its own track. Each `start` lands on the nearest frame; the answer gives the starts taken, in the order of `moves`, and in `unsynced`, when there are any, the linked clips that no longer play together, as the track of one is locked and it stayed. All the clips are of one sequence. Without `insert` the move overwrites what is there. `insert` opens room at the first new start as timeline.place does, on the tracks moved to and on every other one that is not locked and has its sync lock on: a clip that runs across it there, the music too, is cut in two, and the answer's `cut` lists those of the tracks other than the ones moved to ({id, rest, start, duration}); move without `insert`, or lock that track first (timeline.setTrack {ids, locked: true}), to keep it whole.
+  - `insert` boolean, Open room there, on the tracks moved to and every other one that is unlocked and synced, instead of overwriting.
   - `moves` object[], its times in seconds, required, [{id, track?, start}]: a clip, the track it moves to (its own by default) and its new start.
-- `timeline.trim` (writes): Trims a clip by `delta` seconds (a whole number of frames; it is rounded to the nearest), one `mode`: regular moves its `edge` ("in" its start, "out" its end) and leaves a gap or covers; ripple moves the edge and the clips after it with it; roll moves the cut at its `edge` with the clip against it; slip changes what it shows, not where it is; slide moves it between its neighbours; rate changes its speed so the `edge` moves. regular, ripple, roll and rate need `edge`; slip and slide take none. Answers the clip's start, duration, sourceIn and speed after.
+- `timeline.trim` (writes): Trims a clip by `delta` seconds (a whole number of frames; it is rounded to the nearest), one `mode`: regular moves its `edge` ("in" its start, "out" its end) and leaves a gap or covers; ripple moves the edge and the clips after it with it; roll moves the cut at its `edge` with the clip against it, on this track alone; slip changes what it shows, not where it is; slide moves it between its neighbours; rate changes its speed so the `edge` moves. Linked sound or picture is trimmed along by the same `delta`, at its own edge, in every mode but roll, whatever Linked Selection a person has set; it is refused when one of them is on a locked track. After a roll, which leaves the linked clips' cut where it was (a J or an L cut), roll that cut by the same `delta` too, or move the cut with two regular trims instead, first of the clip that gives way. regular, ripple, roll and rate need `edge`; slip and slide take none. Answers the clip's start, duration, sourceIn and speed after.
   - `delta` number, seconds, required, How far, in seconds: later is positive.
   - `edge` string, one of `in` | `out`, The clip's start (in) or end (out).
   - `id` string, required, The clip.
   - `mode` string, one of `regular` | `ripple` | `roll` | `slip` | `slide` | `rate`, How it trims (regular by default).
-- `timeline.razor` (writes): Cuts at `time` (on the nearest frame): the clip `id` names, or every clip under that time on the track `id` names. Answers the clips that start at the cut.
+- `timeline.razor` (writes): Cuts at `time` (on the nearest frame): the clip `id` names, or every clip under that time on the track `id` names. A clip linked to the one named is cut too; on a locked track it stays whole and is named in `uncut`. What `id` names must not be locked. Answers the clips that start at the cut.
   - `id` string, required, A clip, or a video or audio track.
   - `time` number, seconds, required, Where it cuts, on the sequence.
 - `timeline.setTrack` (writes): Changes tracks: name, locked, enabled (shown or heard), and for an audio track muted, solo, volume (dB, -96 to 15) and pan (-1 left to 1 right). What it leaves out stays.
@@ -148,20 +148,20 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `param` string, required, The parameter's id, as the effect reads it (`level`, `opacity`, `scale`).
   - `value` json, One value: a number, [x, y], a kdm.Color, true or false, or an option word.
 - `file.properties` (reads): Reads the project's facts for File ▸ Properties: its name, how many sequences and media items it has, and the active sequence's frame size, rate, duration and tracks; a project has no metadata to change. No parameters.
-- `effect.list` (reads): Lists available effects and transitions (filter by `kind` Video, Audio, VideoTransition, AudioTransition, `folder`, or one `effect` by id or name, the exact id first) with ids; `detail` (implied by `effect`) adds `paramInfo`: each parameter's id, `kind`, default, min / max / unit, choice `options` ({value: the option's word, label}), and `accepts` (the values it takes, e.g. booleans for an amount, the option words of a choice). Read to find effect ids and transition `params`.
-  - `detail` boolean
-  - `effect` string, one of `push` | `Push`
-  - `folder` string, like Video Transitions/Wipe
-  - `kind` string, one of `video` | `audio` | `videoTransition` | `audioTransition`
+- `effect.list` (reads): Lists the effects and transitions there are: all, those of one `kind`, those in one `folder`, or one `effect` by its id (gaussianBlur, the word effect.apply and transition.add take as `kind`) or its name. Each has its id, name, kind, folder path and the ids of its parameters; `detail` (implied by `effect`) adds `paramInfo`: each parameter's id, `kind`, default, min / max / unit, choice `options` ({value: the option's word, label}), and `accepts` (the values it takes). An `effect` that is none is refused with the ids there are.
+  - `detail` boolean, With each parameter's `paramInfo`.
+  - `effect` string, Only this one: an effect's id, like push, or its name.
+  - `folder` string, Only those in this folder, like Video Transitions/Wipe.
+  - `kind` string, one of `video` | `audio` | `videoTransition` | `audioTransition`, Only these.
 - `graphics.set` (writes): Replaces a title's whole list of layers with `layers`, written as film_inspect reads them; a member left out of a layer is its default.
   - `id` string, required, The title's clip.
   - `layers` object[], its times in seconds, required, The title's layers, back to front.
 - `font.list` (reads): Lists the available font families and styles (bundled plus system fonts when `system`).
   - `system` boolean, default `true`, scan the system font folders
-- `audio.detectBeats` (reads): Recipe: finds the beats of a music clip and answers their `times` on the sequence (and `bpm`); `markers: true` also marks them on the sequence.
+- `audio.detectBeats` (reads): Recipe: finds the beats of a music clip and answers their `times` on the sequence (and `bpm`); a file that says the music it was written with answers its own exact beats and its `sections` ({name, start, duration}). `markers: true` also marks the beats on the sequence.
   - `id` string, required, The music clip.
   - `markers` boolean, Also add a marker on each beat.
-- `timeline.placeMany` (writes): Recipe: places sounds, each on the first audio track with room for it, never over another sound: [{item, start, level? dB, fadeIn?, fadeOut?, duration?, alignPeak?}]; `alignPeak` lands the sound's loudest moment on `start`. Answers the clips made; each one's loudness is its volume effect's `level`.
+- `timeline.placeMany` (writes): Recipe: places sounds, each on the first audio track with room for it, never over another sound: [{item, start, level? dB, fadeIn?, fadeOut?, duration?, alignPeak?}]; `alignPeak` lands the sound's loudest moment on `start`. Answers the clips made (`ids`), where each is and how long (`placed`: [{id, start, duration}], in the order of `items`) and those shorter than the `duration` written (`short`: [{id, duration}], by how much); each one's loudness is its volume effect's `level`.
   - `items` object[], its times in seconds, required, [{item, start, level?, fadeIn?, fadeOut?, duration?, alignPeak?}]
   - `sequence` string, required, The sequence.
 - `sound.phrase` (writes): Recipe: places a stock sound phrase from `start`: closing (items riser, impact, sparkle; the impact `impactAfter` after the start, 35 frames, the sparkle `sparkleAfter` after it, 25 frames), titleIn (swoosh), sceneIn (transition), click (click), hitRun (hit, hitAlt?, swoosh?; `count` hits `spacing` apart, tightening to `endSpacing`). `level` (dB) shifts every sound's level. Answers the clips made.
@@ -186,7 +186,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `sfxLevel` number, The sounds' level (-6.9 dB).
   - `times` integer[], its times in seconds, The cuts it uses, seconds on the sequence.
   - `tolerance` number, seconds, How far off a beat a cut may be (1 frame).
-- `audio.bed` (writes): Recipe: lays a music item from `start` (0) to the end of the picture at `level` dB (-9.4) with a 1 s fade in and 1.7 s fade out; `duck` {against: "dialogue", reduce: -15 dB, sensitivity 0-10, fade s} dips it under speech. Do the picture first. Answers the clips made; each one's loudness is its volume effect's `level`.
+- `audio.bed` (writes): Recipe: lays a music item from `start` (0) to the end of the picture at `level` dB (-9.4) with a 1 s fade in and 1.7 s fade out; `duck` {against: "dialogue", reduce: -15 dB, sensitivity 0-10, fade s} dips it under the voice: the clips a person marked as dialogue or, where none is marked, every clip that sounds while it plays, so place the voice before it and sound effects after it. With nothing to dip under it is refused. Do the picture first. Answers the clips made, each one's loudness its volume effect's `level`, and with `duck` `ducking`: the clips it dips `under` and the `times` it is down.
   - `duck` object, its times in seconds, {against?, reduce? dB, sensitivity? 0-10, fade? seconds}
   - `fadeIn` number, seconds, Fade in length.
   - `fadeOut` number, seconds, Fade out length.
@@ -194,28 +194,32 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `level` number, Its level in dB.
   - `sequence` string, required, The sequence.
   - `start` number, seconds, Where it starts.
-- `comment.list` (reads): Lists the comment threads: each with its anchor, whether it is resolved, its comments (id, author, name, body, created) in order, and where it shows now (`sequence`; `clips`, those of its clips still there, and `clip`, the first; `time` on the sequence, the earliest start of its clips), or `orphaned` when all its clips or its sequence are gone. Changes nothing.
+- `comment.list` (reads): Lists the comment threads: each with its anchor as comment.add takes it (`ids`, those of its clips still there; `page`, its sequence; `point`), whether it is resolved, its comments (id, author, name, body, created, mentions) in order, and where it shows now (`sequence`, and `time` on it, the earliest start of its clips; `clips` and `clip`, the first, are the numbers of the ids in `anchor`), or `orphaned` when all its clips or its sequence are gone. Changes nothing.
   - `author` string, Only threads with a comment by this principal.
   - `resolved` boolean
-  - `sequence` integer, Only threads on this sequence (its item id).
+  - `sequence` string, Only threads on this sequence.
 - `comment.add` (writes): Opens a comment thread with its first comment, on clips or at a time of a sequence (`anchor`). Comments are not markers and change nothing of the edit; written as the caller.
-  - `anchor` object, Where the thread is: on clips of one sequence `{ids: ["clip:<clip id>", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: "sequence:<item id>", point: {x: seconds on the sequence}}`. The replica's object ids work too.
-  - `body` string, The comment's text.
+  - `anchor` object, required, Where the thread is: on clips of one sequence `{ids: ["clip:<n>", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: "sequence:<n>", point: {x: seconds on the sequence}}`.
+  - `body` string, required, The comment's text.
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
   - `name` string, The writer's display name.
 - `comment.reply` (writes): Adds a comment to thread `id`, written as the caller.
-  - `body` string, The comment's text.
-  - `id` string, The thread's id.
+  - `body` string, required, The comment's text.
+  - `id` string, required, The thread's id.
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
   - `name` string, The writer's display name.
-- `comment.edit` (writes): Changes the text of one of the caller's own comments.
-  - `body` string, The new text.
-  - `comment` string, The comment's id.
-  - `id` string, The thread's id.
+- `comment.edit` (writes): Changes the text of one of the caller's own comments; its mentions become `mentions` (none when left out).
+  - `body` string, required, The new text.
+  - `comment` string, required, The comment's id.
+  - `id` string, required, The thread's id.
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
 - `comment.resolve` (writes): Marks thread `id` resolved (or open again with `resolved: false`).
-  - `id` string, The thread's id.
+  - `id` string, required, The thread's id.
   - `resolved` boolean
-- `clip.set` (writes): Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. What it leaves out stays.
+- `clip.set` (writes): Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. `item` has them play another item from the same source In, as after a new version of a song: their places, lengths, effects and levels stay, and the channels they play where the item has them, the item's name and label come with it, and the answer's `short` lists the clips ({id, duration}) whose last `duration` the item does not reach (`sourceInClamped`: the clips whose source In lay outside the subclip `item` and went to its nearest frame). `item`, speed and reverse change the clips linked to these too, whatever Linked Selection a person has set, and nothing changes when one of them is on a locked track or cannot play the item; name, enabled and label change the clips named alone. What it leaves out stays.
   - `enabled` boolean, Shown or heard.
   - `ids` string[], required, The clips.
+  - `item` string, The item they play.
   - `label` string, one of `violet` | `iris` | `caribbean` | `lavender` | `cerulean` | `forest` | `rose` | `mango` | `purple` | `blue` | `teal` | `magenta` | `tan` | `green` | `brown` | `yellow`, Its label colour.
   - `name` string, Its name.
   - `reverse` boolean, Played backwards.
@@ -232,13 +236,13 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `duration` number, seconds, Its length.
   - `id` string, required, The transition.
   - `reverse` boolean, Reversed.
-- `graphics.add` (writes): Makes a title on a video track from `start` for `duration` (on frames; the span must be free) with its whole list of `layers`, back to front: [{kind: "text" | "shape", <parameter>: value | {keys}}] (text: text, fontSize px, fontFamily, fillColor, position [x, y] px, align; shape: shape, width, height, fillColor, position). Answers the title's clip id.
+- `graphics.add` (writes): Makes a title on a video track from `start` for `duration` (its start and its end on the nearest frames; the span must be free) with its whole list of `layers`, back to front: [{kind: "text" | "shape", <parameter>: value | {keys}}] (text: text, fontSize px, fontFamily, fillColor, position [x, y] px, align; shape: shape, width, height, fillColor, position). Answers the title's clip id.
   - `duration` number, seconds, required, Its length.
   - `layers` object[], its times in seconds, required, The title's layers, back to front.
   - `name` string, The clip's name.
   - `start` number, seconds, required, Where it starts.
   - `track` string, required, A video track.
-- `caption.set` (writes): Changes a caption's text, speaker, start or duration (on frames); what it leaves out stays. Answers its start and duration.
+- `caption.set` (writes): Changes a caption's text, speaker, start or duration (its start and its end on the nearest frames); what it leaves out stays. Answers its start and duration.
   - `duration` number, seconds, Its length.
   - `id` string, required, The caption.
   - `speaker` string, Its speaker.
@@ -251,7 +255,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `language` string, A BCP-47 language tag, such as `en`.
   - `name` string, Its name.
   - `sequence` string, required, The sequence.
-- `caption.add` (writes): Adds a caption to a caption track from `start` for `duration` (on frames) and answers its id.
+- `caption.add` (writes): Adds a caption to a caption track from `start` for `duration` (its start and its end on the nearest frames) and answers its id with the start and duration it has: it ends at the latest where the next caption of the track starts.
   - `duration` number, seconds, required, Its length.
   - `start` number, seconds, required, Where it starts.
   - `text` string, required, Its text; lines separated by \n.
@@ -259,7 +263,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ### File
 
-- `file.import` (writes): Imports one media file of the workspace (a video, a sound or a still) into the project and answers its item's id, `{id: "item:<n>"}`; after this the item is named by that id only.
+- `file.import` (writes): Imports one media file of the workspace (a video, a sound or a still) into the project and answers its item's id, `{id: "item:<n>"}`; after this the item is named by that id only. A video nothing here can decode, such as VP8 in a WebM, is refused: its picture would be black.
   - `path` file, required, The media file's path in the workspace, such as `footage/beach.mp4`.
 
 ## Examples

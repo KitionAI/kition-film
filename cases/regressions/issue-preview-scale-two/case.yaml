@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-preview-scale-two
+feature: film.agent.preview
+intent: >-
+  Without maxSize, a preview at scale 2 is twice the preview at scale 1, up to 4096 pixels on the
+  longer side. Before, it was cut down to 1024.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (scale 2 gave 1021 x 384, as scale 1 did)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: agent_render, filter: scale_two_is_twice_a_large_sequence }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

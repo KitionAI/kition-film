@@ -125,16 +125,16 @@ fn typing_coalesces_into_one_undo_step_and_props_set() {
 
 /// Typing folds every keystroke into the session's first Edit Text step (push, then pop the
 /// new step again): each keystroke is replicated into that step, so redo brings back the whole
-/// text, not just the first keystroke the replica had recorded.
+/// text, not just the first keystroke the KDM state had recorded.
 #[test]
-fn typing_redoes_every_keystroke_through_the_replica() {
+fn typing_redoes_every_keystroke_through_the_kdm_state() {
     let mut s = demo();
     let r = s.execute("graphics.newText", json!({"text": ""})).unwrap();
     let clip = ClipId(r["clip"].as_u64().unwrap());
     for (i, t) in ["T", "Ti", "Tit", "Titl", "Title"].iter().enumerate() {
         s.execute("graphics.setText", json!({"clip": clip.0, "layer": 0, "text": t, "merge": i > 0})).unwrap();
     }
-    assert!(s.kdm().is_some(), "replica-backed");
+    assert!(s.kdm().is_some(), "KDM-state-backed");
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(text_of(&layers(&s, clip)[0]), "");
     s.execute("edit.redo", json!({})).unwrap();

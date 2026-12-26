@@ -75,7 +75,7 @@ try {
   const tps = (await sequence()).ticksPerSecond ?? 254_016_000_000
   const clip10 = (await v1()).items[0]
   const rate = (await sequence()).settings.frameRate
-  const frameTicks = (254_016_000_000 * rate.den) / rate.num
+  const frameTicks = (254_016_000_000 * rate.denominator) / rate.numerator
 
   // ---- B8: a short Timeline shows all three video tracks below the ruler, each whole.
   const ruler = await box('film-ruler')

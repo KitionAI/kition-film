@@ -1,8 +1,8 @@
 //! Complete existing-graphic resolver and document-scope comparisons.
 //! Expected scopes follow graphics::{target_clip,layer_effect_index,layer_boxes},
-//! graphic_templates::{pin_layer,set_char_style,upgrade_to_source,sync_source_graphics}.
+//! graphic_presets::{pin_layer,set_char_style,upgrade_to_source,sync_source_graphics}.
 //! Whole-target and whole-layer profiles deliberately retain known MORE facts.
-//! ReviewCorrection: graphic_templates.rs (sync_source_graphics) now skips instances unchanged
+//! ReviewCorrection: graphic_presets.rs (sync_source_graphics) now skips instances unchanged
 //! by this dispatch; the historical blind post-dispatch rows retain the old
 //! global reconciliation reading. Only edited sources can propagate today.
 use std::collections::{BTreeMap, BTreeSet};
@@ -67,9 +67,9 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         return false;
     }
     let graphics = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/graphics.rs"));
-    let templates = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/graphic_templates.rs"));
+    let presets = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/graphic_presets.rs"));
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
-    hash(graphics) == 0xe4013027b9e844f3 && hash(templates) == 0x570cbeaade36af0c
+    hash(graphics) == 0xf8954b9fc133eb87 && hash(presets) == 0x4c9e74c5c8bd2293
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {

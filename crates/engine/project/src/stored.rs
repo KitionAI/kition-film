@@ -175,24 +175,33 @@ impl From<BinEntryForm> for crate::BinEntry {
     }
 }
 
-/// A pixel aspect ratio `(num, den)` as stored: `{"num": 10, "den": 11}`, a pixel's width over its
-/// height.
+/// A value stored as an object of named members, read as `T`: a value of another shape (the
+/// members' values in an array) is refused.
+fn members<'de, D: serde::Deserializer<'de>, T: serde::de::DeserializeOwned>(d: D) -> Result<T, D::Error> {
+    match serde_json::Value::deserialize(d)? {
+        value @ serde_json::Value::Object(_) => serde_json::from_value(value).map_err(serde::de::Error::custom),
+        other => Err(serde::de::Error::custom(format!("expected an object of named members, got {other}"))),
+    }
+}
+
+/// A pixel aspect ratio `(numerator, denominator)` as stored: `{"numerator": 10, "denominator": 11}`,
+/// a pixel's width over its height.
 pub mod aspect_ratio {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     #[derive(Serialize, Deserialize)]
     struct AspectRatio {
-        num: u32,
-        den: u32,
+        numerator: u32,
+        denominator: u32,
     }
 
     pub fn serialize<S: Serializer>(value: &(u32, u32), s: S) -> Result<S::Ok, S::Error> {
-        AspectRatio { num: value.0, den: value.1 }.serialize(s)
+        AspectRatio { numerator: value.0, denominator: value.1 }.serialize(s)
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<(u32, u32), D::Error> {
-        let AspectRatio { num, den } = AspectRatio::deserialize(d)?;
-        Ok((num, den))
+        let AspectRatio { numerator, denominator } = super::members(d)?;
+        Ok((numerator, denominator))
     }
 
     /// The same for an optional value (left out when it is `None`).
@@ -207,12 +216,15 @@ pub mod aspect_ratio {
         }
 
         pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<(u32, u32)>, D::Error> {
-            Ok(Option::<super::AspectRatio>::deserialize(d)?.map(|r| (r.num, r.den)))
+            match Option::<serde_json::Value>::deserialize(d)? {
+                None => Ok(None),
+                Some(value) => super::deserialize(value).map(Some).map_err(serde::de::Error::custom),
+            }
         }
     }
 }
 
-/// A margin `(horizontal, vertical)` as stored: `{"horizontal": 10.0, "vertical": 10.0}`.
+/// A margin `(horizontal, vertical)` as stored: `{"horizontal": 0.1, "vertical": 0.1}`.
 pub mod margin {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -226,8 +238,14 @@ pub mod margin {
         Margin { horizontal: value.0, vertical: value.1 }.serialize(s)
     }
 
+    /// Each margin is a ratio of the frame from 0 to 0.5.
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<(f64, f64), D::Error> {
-        let Margin { horizontal, vertical } = Margin::deserialize(d)?;
+        let Margin { horizontal, vertical } = super::members(d)?;
+        if ![horizontal, vertical].iter().all(|ratio| (0.0..=0.5).contains(ratio)) {
+            return Err(serde::de::Error::custom(format!(
+                "a safe-area margin is a ratio of the frame from 0 to 0.5, got {{\"horizontal\": {horizontal}, \"vertical\": {vertical}}}"
+            )));
+        }
         Ok((horizontal, vertical))
     }
 }
@@ -251,7 +269,7 @@ pub mod edges {
     }
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[f64; 4], D::Error> {
-        let Edges { left, top, right, bottom } = Edges::deserialize(d)?;
+        let Edges { left, top, right, bottom } = super::members(d)?;
         Ok([left, top, right, bottom])
     }
 }
@@ -271,9 +289,9 @@ pub mod media_info {
     pub fn to_json(info: &MediaInfo) -> Result<Value, serde_json::Error> {
         let mut value = serde_json::to_value(info)?;
         if let Some(par) = par_mut(&mut value)
-            && let Some([num, den]) = par.as_array().and_then(|pair| <&[Value; 2]>::try_from(pair.as_slice()).ok()).cloned()
+            && let Some([numerator, denominator]) = par.as_array().and_then(|pair| <&[Value; 2]>::try_from(pair.as_slice()).ok()).cloned()
         {
-            *par = json!({ "num": num, "den": den });
+            *par = json!({ "numerator": numerator, "denominator": denominator });
         }
         Ok(value)
     }
@@ -284,13 +302,18 @@ pub mod media_info {
 
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<MediaInfo, D::Error> {
         let mut value = Value::deserialize(d)?;
+        // The audio streams are a list, `audioStreams`: a single `audio` stream, the form one took
+        // before, is refused.
+        if value.get("audio").is_some() || value.get("audioStreams").is_some_and(|streams| !streams.is_array()) {
+            return Err(serde::de::Error::custom("a media file's audio streams are a list, `audioStreams`"));
+        }
         if let Some(par) = par_mut(&mut value) {
             let pair = match par {
-                Value::Object(members) => match (members.get("num"), members.get("den"), members.len()) {
-                    (Some(num), Some(den), 2) => json!([num, den]),
-                    _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"num\": n, \"den\": d}")),
+                Value::Object(members) => match (members.get("numerator"), members.get("denominator"), members.len()) {
+                    (Some(numerator), Some(denominator), 2) => json!([numerator, denominator]),
+                    _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"numerator\": n, \"denominator\": d}")),
                 },
-                _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"num\": n, \"den\": d}")),
+                _ => return Err(serde::de::Error::custom("a pixel aspect ratio is {\"numerator\": n, \"denominator\": d}")),
             };
             *par = pair;
         }

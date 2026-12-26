@@ -25,7 +25,9 @@ async fn preference_reset_is_refused_for_an_agent() {
         let error = f.refused("run", json!({"basis":basis,"steps":[{"command":"prefs.reset","params":params}]})).await;
         assert_eq!(error["error"]["code"], "unknown-command", "{error}");
         assert!(
-            error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing: the person's editor (preferences")),
+            error["error"]["message"]
+                .as_str()
+                .is_some_and(|message| message.contains("For an agent there is nothing: the person's editor (preferences")),
             "{error}"
         );
         assert_eq!(std::fs::read(f.file()).unwrap(), before);

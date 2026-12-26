@@ -1,0 +1,28 @@
+format: 1
+id: regressions/issue-half-frame-one-way
+feature: film.agent.act
+intent: >-
+  A time halfway between two frames is on the earlier one whether it is written as a start or as the
+  end of a start and a length, as everywhere in Kition, and a length that covers no frame is
+  refused. Two shots that touch at a half frame overlapped by a frame, and of two shots shorter than
+  a frame the second took the place of the first.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (two shots that touch at 25.5 frames, and lengths of a hundredth of a second)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_time_halfway_between_two_frames_is_one_frame_whoever_writes_it"
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_length_that_covers_no_frame_is_refused"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

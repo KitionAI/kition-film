@@ -219,7 +219,7 @@ fn lk(pa: &[Gray], pb: &[Gray], p: [f32; 2]) -> Option<[f32; 2]> {
         let s = (1u32 << lvl) as f32;
         let (a, b) = (&pa[lvl], &pb[lvl]);
         let (px, py) = (p[0] / s, p[1] / s);
-        // spatial gradient matrix and template over the window (bilinear at sub-pixel p)
+        // spatial gradient matrix and patch over the window (bilinear at sub-pixel p)
         let n = (2 * WIN + 1) as usize;
         let mut tpl = Vec::with_capacity(n * n);
         let mut grads = Vec::with_capacity(n * n);

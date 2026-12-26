@@ -1,0 +1,26 @@
+format: 1
+id: film.platform.templates/conformance
+feature: film.platform.templates
+intent: >-
+  The SDK's template conformance check (kition_headless::template_ready) passes on the backend the
+  kition-film executable serves, with a project holding one comment thread and a project whose LUT is an attachment: each new project is a new document whose id
+  differs from the template's and from the other new project's, holds no comment unless the
+  caller keeps them, a package's home comments part goes along only with keep, a template package
+  brings the LUT's object and the project still opens without the template, a missing object is
+  reported, and a file of no format, another kit's package and an existing target are refused
+  without writing. The page's fork (forkFile) gives a new document and instantiateFormat drops the
+  threads or keeps them as headless does.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/templates.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: templates }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-19"

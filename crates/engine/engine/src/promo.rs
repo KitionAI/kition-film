@@ -17,6 +17,7 @@
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use kition_film_edit as edit;
+use kition_film_project::audio_mixing::AudioType;
 use kition_film_project::{ClipId, EffectKind, ItemId, TrackKind, Transition, TransitionId};
 use kition_media_time::{Tick, TimeRange};
 use serde_json::{Value, json};
@@ -153,9 +154,10 @@ fn fades(q: &mut kition_film_project::Sequence, ctx: &mut edit::EditCtx, clips: 
     Ok(())
 }
 
-/// Place one sound on the first audio track with room for it (a new track when none has), set its
-/// gain and fades. Answers where it went. Run inside a [`crate::graphic_templates::grouped_edit`]
-/// to make several sounds one undo step.
+/// Place one sound on the first audio track with room for it (a new track when none has), or, when
+/// its file holds several, on the first tracks with room for them all, and set its gain and fades.
+/// Answers where it went. Run inside a [`crate::graphic_presets::grouped_edit`] to make several
+/// sounds one undo step.
 pub(crate) fn place_sound(s: &mut Session, snd: &Sound, label: &str) -> Result<Value> {
     s.project.item(snd.item).ok_or_else(|| bad(label, format!("no item {}", snd.item.0)))?;
     let (m_in, span) = crate::beats::item_span(s, snd.item, label)?;
@@ -174,8 +176,8 @@ pub(crate) fn place_sound(s: &mut Session, snd: &Sound, label: &str) -> Result<V
     if len.0 <= 0 {
         return Err(bad(label, "the sound ends before the sequence starts"));
     }
-    let free = crate::commands::free_track(s, TrackKind::Audio, TimeRange::new(start, len));
-    let new = NewTracks { video: false, audio: free.is_none() };
+    let free = crate::commands::free_track(s, TrackKind::Audio, &crate::commands::clip_lanes(s, snd.item, TrackKind::Audio, start, len));
+    let new = NewTracks { audio: free.is_none(), ..Default::default() };
     let ids = place_item_on(s, snd.item, TimeRange::new(src_in, len), start, None, free, false, label, None, new)?;
     let gain = snd.gain.clamp(-96.0, 96.0);
     let (fi, fo) = (snd.fade_in, snd.fade_out);
@@ -246,7 +248,7 @@ fn place_many(s: &mut Session, p: &Value) -> Result<Value> {
         snd.length = span_p(v, "duration", &format!("items[{k}].duration"), CMD)?;
         sounds.push(snd);
     }
-    let placed = crate::graphic_templates::grouped_edit(s, "Place Sounds", |s| {
+    let placed = crate::graphic_presets::grouped_edit(s, "Place Sounds", |s| {
         let mut out = Vec::with_capacity(sounds.len());
         for snd in &sounds {
             out.push(place_sound(s, snd, CMD)?);
@@ -331,7 +333,7 @@ fn phrase(s: &mut Session, p: &Value) -> Result<Value> {
         other => return Err(bad(CMD, format!("unknown preset `{other}` (closing, titleIn, sceneIn, click, hitRun)"))),
     }
     let label = format!("Sound Phrase ({preset})");
-    let placed = crate::graphic_templates::grouped_edit(s, &label, |s| {
+    let placed = crate::graphic_presets::grouped_edit(s, &label, |s| {
         let mut out = Vec::with_capacity(plan.len());
         for (item, t, vol, align) in &plan {
             out.push(place_sound(s, &Sound::new(*item, *t, db(*vol) + offset, *align), CMD)?);
@@ -478,7 +480,7 @@ fn beat_cut(s: &mut Session, p: &Value) -> Result<Value> {
     }
     cuts.sort_by_key(|c| (c.0, c.4.clone()));
     let label = "Beat Cut Transitions";
-    let out = crate::graphic_templates::grouped_edit(s, label, |s| {
+    let out = crate::graphic_presets::grouped_edit(s, label, |s| {
         let mut out = Vec::new();
         let mut frames_done: Vec<i64> = Vec::new();
         for (frame, track, from, to, name) in &cuts {
@@ -544,9 +546,9 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
             for a in &against {
                 let t = a
                     .as_str()
-                    .and_then(kition_film_project::audio_mixing::AudioType::parse)
+                    .and_then(AudioType::parse)
                     .ok_or_else(|| bad(CMD, "`duck.against` is dialogue, music, sfx or ambience (or a list)"))?;
-                types.push(serde_json::to_value(t).map_err(|e| bad(CMD, e.to_string()))?);
+                types.push(t);
             }
             let mut values = json!({"ducking.enabled": true, "ducking.against": types});
             for (k, key) in [("reduce", "ducking.reduce"), ("sensitivity", "ducking.sensitivity")] {
@@ -558,7 +560,7 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
                 let fade = crate::commands::tick_of(fade).map_err(|e| bad(CMD, format!("`duck.fade`: {e}")))?;
                 values["ducking.fade"] = json!(fade.0);
             }
-            Some(values)
+            Some((values, types))
         }
     };
     let rate = s.sequence_rate();
@@ -578,7 +580,7 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let at = when(s, p).unwrap_or(Tick::ZERO);
     let label = "Music Bed";
-    let (clips, ducked) = crate::graphic_templates::grouped_edit(s, label, |s| {
+    let (clips, ducked) = crate::graphic_presets::grouped_edit(s, label, |s| {
         let clips: Vec<ClipId> = match target {
             // a project item: placed from `at` to the end of the picture (or its own end)
             Ok(item) => {
@@ -611,10 +613,15 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let ids: Vec<u64> = clips.iter().map(|c| c.0).collect();
         let mut ducked = Value::Null;
-        if let Some(values) = &duck {
+        if let Some((values, types)) = &duck {
+            let mut values = values.clone();
+            values["ducking.againstUntyped"] = json!(ducks_under_untyped(s, &clips, types));
             s.execute("audioMixing.setType", json!({"clips": ids, "kind": "music"}))?;
             s.execute("audioMixing.set", json!({"clips": ids, "values": values}))?;
             ducked = s.execute("audioMixing.generateDucking", json!({"clips": ids}))?;
+            if let Some(why) = no_dip(&ducked) {
+                return Err(bad(CMD, why));
+            }
             // the type's loudness match must not move the bed's gain
             s.edit_sequence(label, |q, _, _| {
                 for c in &clips {
@@ -638,10 +645,47 @@ fn bed(s: &mut Session, p: &Value) -> Result<Value> {
         "frames": first.map(|(a, b)| json!([rate.frame_at(a), rate.frame_at(b)])),
     });
     if !ducked.is_null() {
-        out["ducking"] =
-            json!(ducked["clips"].as_array().map(|c| c.iter().map(|x| json!({"clip": x["clip"], "regions": x["regions"]})).collect::<Vec<_>>()));
+        out["ducking"] = json!(
+            ducked["clips"]
+                .as_array()
+                .map(|c| { c.iter().map(|x| json!({"clip": x["clip"], "triggers": x["triggers"], "regions": x["regions"]})).collect::<Vec<_>>() })
+        );
     }
     Ok(out)
+}
+
+/// Whether a bed that ducks under `types` listens to the clips without an audio type as well: it
+/// ducks under dialogue, and no clip that plays over it has one of `types`. A voice nobody gave a
+/// type (an agent has no command for it) is dialogue then; where a person marked the dialogue,
+/// only that is.
+fn ducks_under_untyped(s: &Session, bed: &[ClipId], types: &[AudioType]) -> bool {
+    let Some(q) = s.active_sequence() else { return false };
+    let beds: Vec<TimeRange> = bed.iter().filter_map(|c| q.find_item(*c).map(|(_, it)| it.range())).collect();
+    let marked = q
+        .audio_tracks
+        .iter()
+        .flat_map(|t| &t.items)
+        .filter(|it| it.enabled && !bed.contains(&it.id) && beds.iter().any(|b| b.overlaps(&it.range())))
+        .any(|it| it.audio_mixing.as_ref().is_some_and(|m| !m.mute && types.contains(&m.kind)));
+    types.contains(&AudioType::Dialogue) && !marked
+}
+
+/// Why the bed dips nowhere, from what `audioMixing.generateDucking` found; `None` when it dips.
+fn no_dip(ducked: &Value) -> Option<&'static str> {
+    let none = |member: &str| ducked["clips"].as_array().into_iter().flatten().all(|c| c[member].as_array().is_none_or(Vec::is_empty));
+    if !none("regions") {
+        None
+    } else if none("triggers") {
+        Some(
+            "`duck` has nothing to duck under: no clip of the kind in `against` plays over the music (for dialogue, where no clip is marked \
+             as it, one without an audio type). Place the voice first, or leave `duck` out",
+        )
+    } else {
+        Some(
+            "`duck` has nothing to duck under: the clips over the music are silent or too quiet. A higher `sensitivity` (0 to 10, 6 by \
+             default) hears quieter ones; or leave `duck` out",
+        )
+    }
 }
 
 fn spec(id: &'static str, label: &'static str, params: &'static str, run: fn(&mut Session, &Value) -> Result<Value>) -> CommandSpec {

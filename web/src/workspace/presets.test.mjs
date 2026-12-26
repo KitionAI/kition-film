@@ -55,7 +55,7 @@ test('showPanel opens a closed panel near its upstream neighbour', () => {
   // Effect Controls, Metadata, Text... go near Source.
   const withSource = row({ ratio: 0.5 }, tabs(['source']), tabs(['program']))
   assert.deepEqual(showPanel(withSource, 'effectControls'), row({ ratio: 0.5 }, tabs(['source', 'effectControls'], 1), tabs(['program'])))
-  // Properties, Color, Graphics Templates, Audio Mixing go near Program.
+  // Properties, Color, Graphics Presets, Audio Mixing go near Program.
   assert.deepEqual(showPanel(withSource, 'properties'), row({ ratio: 0.5 }, tabs(['source']), tabs(['program', 'properties'], 1)))
 })
 

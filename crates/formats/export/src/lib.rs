@@ -28,7 +28,7 @@ pub use audio_out::LoudnessReport;
 pub use job::{Exporter, Step, stepped};
 pub use mxf_out::opatom_audio_paths;
 pub use pcm::{image_sequence_path, write_aiff, write_wav};
-pub use pipeline::limit_rgba8;
+pub use pipeline::{limit_rgba8, want_overlay_fonts};
 pub use presets::{ExportPreset, builtin_presets};
 pub use settings::*;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -217,7 +217,9 @@ pub enum H264Pass {
     Second(kition_media_h264enc::PassStats),
 }
 
-/// Every Export-mode setting. Serialized in camelCase; every field is optional on input.
+/// Every Export-mode setting, serialized in camelCase. Commands take a partial object and merge it
+/// over a whole one before deserialising it (the engine's `settings_from_params`); a stored preset
+/// holds every member ([`ExportPreset`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ExportSettings {
@@ -1303,6 +1305,21 @@ pub fn frame_span(rate: FrameRate, range: TimeRange) -> (i64, i64) {
     let f0 = rate.frame_at(range.start);
     let f1 = rate.frame_at(range.end() - Tick(1)) + 1;
     (f0, f1.max(f0))
+}
+
+/// The size of all the files a sequence of uncompressed pictures (BMP, TIFF) comes to: its pixels,
+/// each file's few header bytes aside. `None` for any other format.
+pub fn pictures_size(project: &Project, seq: ItemId, settings: &ExportSettings) -> Result<Option<u64>> {
+    let channels: u64 = match settings.format {
+        Format::BmpSequence => 3,
+        Format::TiffSequence => 3 + u64::from(settings.alpha_channel),
+        _ => return Ok(None),
+    };
+    let q = project.sequence(seq).ok_or(ExportError::NoSequence)?;
+    let r = settings.resolve(q.settings.width, q.settings.height, q.settings.frame_rate, q.settings.sample_rate);
+    let (f0, f1) = frame_span(r.rate, export_range(project, seq, settings)?);
+    let picture = u64::from(r.width) * u64::from(r.height) * channels;
+    Ok(Some(picture.saturating_mul(u64::try_from(f1 - f0).unwrap_or(0))))
 }
 
 /// An in-memory writer that stays reachable after the encoder that owns a clone is dropped.

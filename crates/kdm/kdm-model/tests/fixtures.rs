@@ -40,8 +40,11 @@ fn the_fixture_loads() {
     assert_eq!(&again.project, p);
 }
 
+/// A media file's audio streams (`audioStreams`, a list) and an audio clip's stream (`audioStream`)
+/// read as stored and save back unchanged. (A single `audio` stream is refused:
+/// [`earlier_stored_forms_are_refused`].)
 #[test]
-fn legacy_audio_field_becomes_primary_stream_and_clip_defaults_to_zero() {
+fn media_audio_streams_and_a_clips_stream_read_back() {
     let p = decode(&fixture("edit.kfilm")).unwrap().project;
     let media = p.item(ItemId(5)).unwrap().as_media().unwrap();
     assert_eq!(media.info.audio_streams.len(), 1);
@@ -197,4 +200,86 @@ fn every_committed_project_file_is_what_the_writer_writes() {
         }
     }
     assert!(differ.is_empty(), "{}", differ.join("\n"));
+}
+
+/// A frame rate is stored as `kdm.FrameRate`, `{"numerator": n, "denominator": d}`: a file whose
+/// sequence stores it as `{"num": n, "den": d}` does not open, and the error names the member.
+#[test]
+fn a_frame_rate_stored_as_num_and_den_is_refused() {
+    let mut parts = kition_film_format::container::read(&fixture("edit.kfilm")).unwrap();
+    let content = String::from_utf8(parts.content.clone()).unwrap();
+    let current = "\"dropFrame\":false,\"frameRate\":{\"denominator\":1001,\"numerator\":24000}";
+    assert!(content.contains(current), "the fixture's sequence stores its frame rate in the current form");
+    parts.content = content.replacen(current, "\"dropFrame\":false,\"frameRate\":{\"den\":1001,\"num\":24000}", 1).into_bytes();
+    let error = open_file(&kition_film_format::container::write(&parts).unwrap()).err().expect("a frame rate {num, den} is refused");
+    assert!(error.to_string().contains("numerator"), "{error}");
+}
+
+/// `bytes` forked as the editor (`fork_file`) and the headless executable (`file.fork`) fork a
+/// `.kfilm`.
+fn fork(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    kition_kit::session::fork_embedded(
+        bytes,
+        <kdm_model::FilmModel as kition_kit::session::KitModel>::schema(),
+        kdm_model::file::embedded_kdm_state,
+        kdm_model::file::replace_kdm_state,
+    )
+}
+
+/// The fixture with the first `current` text replaced by `earlier`, opened: the error, which it
+/// must give. A fork of that file is refused too.
+fn refused(current: &str, earlier: &str) -> String {
+    let mut parts = kition_film_format::container::read(&fixture("edit.kfilm")).unwrap();
+    let content = String::from_utf8(parts.content.clone()).unwrap();
+    assert!(content.contains(current), "the fixture holds {current}");
+    parts.content = content.replacen(current, earlier, 1).into_bytes();
+    let bytes = kition_film_format::container::write(&parts).unwrap();
+    assert!(fork(&bytes).is_err(), "a fork of a file holding {earlier} is refused");
+    open_file(&bytes).err().unwrap_or_else(|| panic!("{earlier} is refused")).to_string()
+}
+
+/// A file in the current form forks; the fork opens.
+#[test]
+fn the_fixture_forks() {
+    let forked = fork(&fixture("edit.kfilm")).unwrap();
+    assert_eq!(open_file(&forked).unwrap().project.name, "Legacy Edit");
+}
+
+/// Every value is read in the one form the writer writes; a file holding a form an earlier release
+/// wrote does not open, and the error names what is wrong.
+#[test]
+fn earlier_stored_forms_are_refused() {
+    // a media item's import order, once `created`
+    let e = refused("\"importOrder\":5", "\"created\":5");
+    assert!(e.contains("importOrder"), "{e}");
+    // a media file's video frame rate and pixel aspect ratio as {num, den}
+    let e =
+        refused("\"frameRate\":{\"denominator\":1001,\"numerator\":24000},\"hasAlpha\"", "\"frameRate\":{\"den\":1001,\"num\":24000},\"hasAlpha\"");
+    assert!(e.contains("numerator"), "{e}");
+    let e = refused("\"par\":{\"denominator\":1,\"numerator\":1}", "\"par\":{\"den\":1,\"num\":1}");
+    assert!(e.contains("numerator"), "{e}");
+    // an interpretation's frame rate as {num, den}
+    let e = refused("\"interpret\":{\"ignoreAlpha\":false", "\"interpret\":{\"frameRate\":{\"den\":1,\"num\":25},\"ignoreAlpha\":false");
+    assert!(e.contains("numerator"), "{e}");
+    // a safe-area margin as a percentage of the frame
+    let e = refused("\"titleSafe\":{\"horizontal\":0.2,\"vertical\":0.2}", "\"titleSafe\":{\"horizontal\":20,\"vertical\":20}");
+    assert!(e.contains("0.5"), "{e}");
+    // a pair or a margin as an array of its values
+    let e = refused("\"actionSafe\":{\"horizontal\":0.1,\"vertical\":0.1}", "\"actionSafe\":[0.1,0.1]");
+    assert!(e.contains("object"), "{e}");
+    // a pixel aspect ratio as an array of its values (a media file's, a sequence's)
+    let e = refused("\"par\":{\"denominator\":1,\"numerator\":1},\"pixelFormat\"", "\"par\":[1,1],\"pixelFormat\"");
+    assert!(e.contains("numerator"), "{e}");
+    let e = refused("\"par\":{\"denominator\":1,\"numerator\":1},\"preset\"", "\"par\":[1,1],\"preset\"");
+    assert!(e.contains("object"), "{e}");
+    // the audio streams as a single `audio`
+    let e = refused("\"info\":{\"audioStreams\":", "\"info\":{\"audio\":");
+    assert!(e.contains("audioStreams"), "{e}");
+    // the audio stream as a single object, under `audio` or under `audioStreams`
+    let streams = "\"info\":{\"audioStreams\":[{\"bitsPerSample\":32,\"channels\":2,\"codec\":\"PCM (synthetic)\",\"sampleRate\":48000}]";
+    let stream = "{\"bitsPerSample\":32,\"channels\":2,\"codec\":\"PCM (synthetic)\",\"sampleRate\":48000}";
+    let e = refused(streams, &format!("\"info\":{{\"audio\":{stream}"));
+    assert!(e.contains("audioStreams"), "{e}");
+    let e = refused(streams, &format!("\"info\":{{\"audioStreams\":{stream}"));
+    assert!(e.contains("audioStreams"), "{e}");
 }
