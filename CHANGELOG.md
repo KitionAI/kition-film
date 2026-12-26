@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Insert, Paste Insert, a drop or a move that inserts, and Automate to Sequence answer in `cut` which clips and
+  captions they cut in two and which go on with the rest, and their descriptions say that an insert opens room on
+  every unlocked track with its sync lock on. Only an agent's `timeline.place` and `timeline.move` said so.
 - An auto-save, the copy kept for recovery and a project copied with the Project Manager have the project's
   comments. They were left out, and an auto-save set to save the project too took them out of its file.
 - A recording with several sounds placed on a track you choose overwrites that track only: its further sounds go

@@ -4,8 +4,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kition_film_engine::commands::with_links;
+use kition_film_engine::insert_cuts::{Cut, cut_by_insert};
 use kition_film_engine::project::{
-    CaptionTrack, ClipId, EffectInstance, EffectKind, ItemId, ItemKind, Label, MarkerKind, Sequence, Track, TrackId, TrackItem, TrackKind, graphic,
+    ClipId, EffectInstance, EffectKind, ItemId, ItemKind, Label, MarkerKind, Sequence, Track, TrackId, TrackItem, TrackKind, graphic,
 };
 use kition_film_engine::time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use kition_film_engine::{EngineError, Session};
@@ -425,35 +426,25 @@ fn place(s: &mut Session, p: &Value) -> Res {
 type Room = (Tick, Tick);
 
 /// Adds to the answer `out` of an insert into the sequence `before`, which is now `after`, what it did
-/// beside placing `placed` (their numbers): `cut` ([`cut_by_insert`]) of the tracks other than the ones
+/// beside placing `placed` (their numbers): `cut` ([`cut_json`]) of the tracks other than the ones
 /// `asked` for, and `unsynced` ([`told_unsynced`]).
 fn told_of_insert(out: &mut Value, before: &Sequence, after: &Sequence, placed: &[u64], asked: &[TrackId]) {
     let spans: Vec<TimeRange> = after.all_tracks().flat_map(|t| &t.items).filter(|it| placed.contains(&it.id.0)).map(TrackItem::range).collect();
     let room = spans.iter().map(|span| span.start).min().zip(spans.iter().map(|span| span.end()).max()).map(|(at, end)| (at, end - at));
-    out["cut"] = room.map_or_else(|| json!([]), |room| cut_by_insert(before, after, room, asked));
+    out["cut"] = room.map_or_else(|| json!([]), |room| cut_json(before, after, room, asked));
     told_unsynced(out, before, after, room);
 }
 
 /// The clips and captions the `room` an insert opened cut in two, on the tracks other than the ones
 /// `asked` for: `[{id, rest, start, duration}]`, the clip `id` that now ends at `start`, the one that
 /// goes on with the `rest` of it, and the `duration` the insert opened between them.
-fn cut_by_insert(before: &Sequence, after: &Sequence, (at, length): Room, asked: &[TrackId]) -> Value {
-    // Each its number, start and end, before and after.
-    let cut_on = |kind: &str, old: &[(u64, Tick, Tick)], new: &[(u64, Tick, Tick)]| {
-        let across = old.iter().find(|clip| clip.1 < at && at < clip.2)?;
-        let rest = new.iter().find(|clip| clip.1 == at + length && !old.iter().any(|old| old.0 == clip.0))?;
-        let ends = new.iter().any(|clip| clip.0 == across.0 && clip.2 == at);
-        ends.then(|| json!({ "id": typed(kind, across.0), "rest": typed(kind, rest.0), "start": tick_json(at), "duration": tick_json(length) }))
+fn cut_json(before: &Sequence, after: &Sequence, room: Room, asked: &[TrackId]) -> Value {
+    let cuts = cut_by_insert(before, after, room, asked);
+    let named = |cut: &Cut| {
+        let kind = if cut.caption { "caption" } else { "clip" };
+        json!({ "id": typed(kind, cut.id), "rest": typed(kind, cut.rest), "start": tick_json(cut.start), "duration": tick_json(cut.duration) })
     };
-    let clips = |track: &Track| track.items.iter().map(|it| (it.id.0, it.start, it.end())).collect::<Vec<_>>();
-    let captions = |track: &CaptionTrack| track.captions.iter().map(|c| (c.id.0, c.start, c.end())).collect::<Vec<_>>();
-    let tracks = after.all_tracks().filter(|track| !asked.contains(&track.id));
-    let of_clips = tracks.filter_map(|track| cut_on("clip", &clips(before.track(track.id)?), &clips(track)));
-    let of_captions = after.caption_tracks.iter().filter_map(|track| {
-        let old = before.caption_tracks.iter().find(|old| old.id == track.id)?;
-        cut_on("caption", &captions(old), &captions(track))
-    });
-    json!(of_clips.chain(of_captions).collect::<Vec<_>>())
+    json!(cuts.iter().map(named).collect::<Vec<_>>())
 }
 
 /// Adds to the answer `out` of a move or an insert (which opened `room`) in the sequence `before`, which
@@ -2200,7 +2191,7 @@ pub(crate) fn output(id: &str) -> Option<Value> {
         properties.extend(extra);
         json!({ "type": "object", "additionalProperties": true, "properties": properties })
     };
-    // The clips an insert cut in two ([`cut_by_insert`]).
+    // The clips an insert cut in two ([`cut_json`]).
     let cut = || json!({ "type": "array", "items": span([("id", id_member()), ("rest", id_member())].into_iter().map(|(key, value)| (key.to_owned(), value)).collect()) });
     // The clips whose media ends before they do, and by how much.
     let short = || json!({ "type": "array", "items": { "type": "object", "additionalProperties": true, "properties": { "id": id_member(), "duration": tick() } } });

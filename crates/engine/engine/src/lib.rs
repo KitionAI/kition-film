@@ -27,6 +27,7 @@ pub mod export_tools;
 pub mod font_needs;
 pub mod graphic_presets;
 pub mod graphics;
+pub mod insert_cuts;
 pub mod interchange;
 pub mod kdm_bridge;
 pub mod keyboard;

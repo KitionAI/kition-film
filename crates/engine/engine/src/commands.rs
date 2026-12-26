@@ -542,6 +542,7 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
         q.into_iter().flat_map(|q| q.all_tracks()).flat_map(|t| t.items.iter().map(move |i| (i.id.0, t.id, i.start, i.end(), i.item))).collect()
     };
     let before = spots(s);
+    let project = ins.then(|| s.project.clone());
     // `copy` (Option-drag): copies land where the clips would have and the originals stay, as
     // upstream's Copy; one undo step either way. The answer names the copies (the editor selects them).
     let label = match (copy, ins) {
@@ -582,6 +583,10 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         json!({"moved": moves.iter().map(|m| m.0.0).collect::<Vec<_>>(), "overwritten": overwritten})
     };
+    if let Some(project) = project {
+        let placed: Vec<ClipId> = if copy { copied } else { moves.iter().map(|m| m.0).collect() };
+        out["cut"] = json!(crate::insert_cuts::told(&project, s, &placed));
+    }
     if let Some(snapped) = snapped {
         out["snapped"] = snapped;
     }
@@ -1119,6 +1124,7 @@ fn edit_at_source(s: &mut Session, insert: bool) -> Result<Value> {
     let (vr, ar) = crate::sequence_tools::split_source_ranges(s, item, range);
     let base = vr.start.min(ar.start);
     let (vat, aat) = (at + (vr.start - base), at + (ar.start - base));
+    let before = insert.then(|| s.project.clone());
     let ids = if vr == ar {
         place_item(s, item, vr, at, tg.video_dest, tg.audio_dest, insert, label, None)?
     } else {
@@ -1130,7 +1136,11 @@ fn edit_at_source(s: &mut Session, insert: bool) -> Result<Value> {
         s.sequence_rate().snap_nearest((vat + vr.duration).max(aat + ar.duration))
     };
     s.set_playhead(end);
-    Ok(json!({"clips": ids.iter().map(|c| c.0).collect::<Vec<_>>()}))
+    let mut out = json!({"clips": ids.iter().map(|c| c.0).collect::<Vec<_>>()});
+    if let Some(before) = before {
+        out["cut"] = json!(crate::insert_cuts::told(&before, s, &ids));
+    }
+    Ok(out)
 }
 
 fn marker_list_mut(s: &mut Session) -> Result<(ItemId, Tick)> {
@@ -2557,8 +2567,13 @@ fn build() -> Vec<CommandSpec> {
                 let (find_v, find_a) = (v_auto && video && has_video, a_auto && audio && has_audio);
                 let (free_v, free_a, new) = free_tracks(s, item, source, at, find_v, find_a);
                 let (v, a) = (if find_v { free_v } else { v }, if find_a { free_a } else { a });
-                let ids = place_item_on(s, item, source, at, v, a, bool_p(p, "insert").unwrap_or(false), "Place Clip", None, new)?;
+                let insert = bool_p(p, "insert").unwrap_or(false);
+                let before = insert.then(|| s.project.clone());
+                let ids = place_item_on(s, item, source, at, v, a, insert, "Place Clip", None, new)?;
                 let mut out = json!({"clips": ids.iter().map(|c| c.0).collect::<Vec<_>>()});
+                if let Some(before) = before {
+                    out["cut"] = json!(crate::insert_cuts::told(&before, s, &ids));
+                }
                 if v_auto || a_auto {
                     // where "auto" put them: "V2", "A3"
                     let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
@@ -3726,7 +3741,8 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
             marker.duration = (end - marker.start).max(Tick::ZERO);
         }
     }
-    let end = s.edit_sequence(if insert { "Paste Insert" } else { "Paste" }, |q, ctx, st| {
+    let before = insert.then(|| s.project.clone());
+    let (ids, end) = s.edit_sequence(if insert { "Paste Insert" } else { "Paste" }, |q, ctx, st| {
         let mut placements = Vec::new();
         let mut links = std::collections::HashMap::new();
         let mut pasted = std::collections::HashMap::new();
@@ -3766,11 +3782,11 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
             q.markers.push(Marker { id: MarkerId(ctx.alloc()), start: m.start + at, ..m.clone() });
         }
         q.markers.sort_by_key(|m| m.start);
-        st.selection = ids;
-        Ok(end)
+        st.selection = ids.clone();
+        Ok((ids, end))
     })?;
     s.set_playhead(end);
-    Ok(Value::Null)
+    Ok(before.map_or(Value::Null, |before| json!({"cut": crate::insert_cuts::told(&before, s, &ids)})))
 }
 
 /// Select `item` in the Project panel and ask the UI to show it there.

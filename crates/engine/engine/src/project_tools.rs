@@ -1158,6 +1158,9 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
     let placement = str_p(p, "placement").unwrap_or("sequentially");
     let rate = s.sequence_rate();
     let history = crate::clip_ops::begin_history_group(s);
+    // What an insert cuts in two: where the row begins, or at each marker.
+    let row = (method == "insert" && placement == "sequentially").then(|| s.project.clone());
+    let mut cut = Vec::new();
     // insert: open room first (sync-locked / destination tracks ripple), then overwrite into it
     if method == "insert" && placement == "sequentially" {
         let first = starts.first().copied().ok_or_else(|| bad("clip.automateToSequence", "no placements"))?;
@@ -1181,8 +1184,12 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
         // A clip overlaps the one before it on every track they share.
         let own: Vec<_> = placed.iter().flat_map(|(_, ids): &(usize, Vec<kition_film_project::ClipId>)| ids.iter().copied()).collect();
         let new = crate::commands::NewTracks { own: &own, ..Default::default() };
+        let before = insert.then(|| s.project.clone());
         match crate::commands::place_item_on(s, *id, *r, *at, vdest, adest, insert, "Automate to Sequence", None, new) {
-            Ok(ids) => placed.push((k, ids)),
+            Ok(ids) => {
+                cut.extend(before.iter().flat_map(|before| crate::insert_cuts::told(before, s, &ids)));
+                placed.push((k, ids));
+            }
             Err(e) => {
                 result = Err(e);
                 break;
@@ -1220,8 +1227,17 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
     }
     crate::clip_ops::collapse_history(s, history, "Automate to Sequence");
     let clips: Vec<u64> = placed.iter().flat_map(|(_, ids)| ids.iter().map(|c| c.0)).collect();
-    s.state.selection = clips.iter().map(|c| kition_film_project::ClipId(*c)).collect();
-    Ok(json!({"placed": placed.len(), "clips": clips, "transitions": transitions, "starts": starts.iter().map(|t| t.0).collect::<Vec<_>>()}))
+    let ids: Vec<_> = clips.iter().map(|c| kition_film_project::ClipId(*c)).collect();
+    if let Some(before) = row {
+        cut = crate::insert_cuts::told(&before, s, &ids);
+    }
+    s.state.selection = ids;
+    let mut out =
+        json!({"placed": placed.len(), "clips": clips, "transitions": transitions, "starts": starts.iter().map(|t| t.0).collect::<Vec<_>>()});
+    if method == "insert" {
+        out["cut"] = json!(cut);
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------------------------------------
