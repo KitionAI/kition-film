@@ -354,6 +354,27 @@ mod tests {
     }
 
     #[test]
+    fn set_times_moves_word_timestamps_only_when_moving_the_whole_caption() {
+        let ms = |n| Tick::from_units(n, 1000);
+        let words = "<00:00:01.000><i>one</i> <00:00:01.400>two<00:00:01.800>";
+        let (mut seq, _) = seq_with(&[(ms(1000).0, ms(800).0, words)]);
+        let id = ClipId(1000);
+        let mut next = 1;
+        let ctx = ctx(&mut next);
+
+        set_caption_times(&mut seq, id, ms(3000), ms(3800), &ctx).unwrap();
+        let moved = "<00:00:03.000><i>one</i> <00:00:03.400>two<00:00:03.800>";
+        assert_eq!(seq.find_caption(id).unwrap().1.text, moved, "moving both caption edges must shift the word timestamps");
+        set_caption_times(&mut seq, id, ms(1000), ms(1800), &ctx).unwrap();
+        assert_eq!(seq.find_caption(id).unwrap().1.text, words);
+
+        set_caption_times(&mut seq, id, ms(1080), ms(1800), &ctx).unwrap();
+        assert_eq!(seq.find_caption(id).unwrap().1.text, words, "trimming the In point must keep word times fixed");
+        set_caption_times(&mut seq, id, ms(1080), ms(1720), &ctx).unwrap();
+        assert_eq!(seq.find_caption(id).unwrap().1.text, words, "trimming the Out point must keep word times fixed");
+    }
+
+    #[test]
     fn trim_and_move_clamp() {
         let (mut seq, tid) = seq_with(&[(0, 100, "a"), (150, 50, "b"), (300, 50, "c")]);
         let n = &mut 1;
