@@ -2,11 +2,12 @@ format: 1
 id: regressions/issue-agent-call-in-persons-drag
 feature: film.collab.live
 intent: >-
-  A drag of the person's is one undo step whatever an agent does meanwhile: a read, a call that
-  is refused or an edit of its own between two moves leaves it one, alone and in a project
-  edited live, and one Undo takes all of it back and keeps the agent's edit. The agent's undo
-  takes only its own. Each call cut the drag in two, and Undo took back only the part after the
-  last one.
+  A drag of the person's is one undo step whatever an agent or a colleague does meanwhile: a
+  read, a call that is refused or an edit of its own between two moves leaves it one, alone and
+  in a project edited live, also in a drag of more moves than the KDM state keeps steps, and one
+  Undo takes all of it back and keeps the agent's edit. The agent's undo takes only its own.
+  Each call cut the drag in two, and Undo took back only the part after the last one. A
+  colleague's change that arrives between two moves leaves it one step as well.
 layer: gate
 source:
   kind: synthetic
@@ -18,6 +19,10 @@ steps:
       package: kition-film-engine
       test: kdm_bridge
       filter: what_an_agent_calls_leaves_the_persons_drag_one_step
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: a_colleagues_change_leaves_the_persons_drag_one_step
 expected:
   - actual: out:cargo-test
     compare: exit

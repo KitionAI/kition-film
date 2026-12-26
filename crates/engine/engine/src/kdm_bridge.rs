@@ -172,16 +172,16 @@ impl Session {
     /// Makes `history` the one of `scope` (Kition platform KitModel 1.1 M12a: the person's and
     /// the agents' steps undo separately).
     /// A gesture of the person goes on as the one step it is after a call of an agent's, which
-    /// comes between two of its moves: only its open KDM state undo group ends here, and the next
-    /// move opens another for the same step ([`Session::sync_kdm_after_command`]). An agent's ends
-    /// with its call.
+    /// comes between two of its moves: only a change of the agent's ends its open KDM state undo
+    /// group, and the next move opens another for the same step
+    /// ([`Session::sync_kdm_after_command`]). An agent's ends with its call.
     pub(crate) fn use_scope(&mut self, scope: UndoScope) {
         if self.history_scope != scope {
             if self.history_scope == UndoScope::Agent {
                 self.history.merge_key = None;
-            }
-            if let Some(kdm) = self.kdm.as_mut() {
-                kdm.end_undo_group();
+                if self.grouped == Some(UndoScope::Agent) {
+                    self.open_or_close_kdm_group(false);
+                }
             }
             std::mem::swap(&mut self.history, &mut self.other_history);
             self.history_scope = scope;
@@ -488,7 +488,10 @@ impl Session {
         match kdm.import_changes(bytes) {
             Ok(damage) => {
                 if damage != Damage::None {
+                    // A gesture of the person goes on after it, still the one step it is.
+                    let gesture = self.history.merge_key.take();
                     self.follow_kdm();
+                    self.history.merge_key = gesture;
                 }
                 Ok(damage)
             }
@@ -638,7 +641,7 @@ impl Session {
             // again to fold its edit into the entry below (Edit Text's typing, a graphics
             // preset export's bookkeeping) — deferring it would hand it to the next, unrelated command,
             // whose undo would then take it back too.
-            if !self.kdm.as_ref().is_some_and(FilmSession::group_open) {
+            if !(self.kdm.as_ref().is_some_and(FilmSession::group_open) && self.grouped == Some(self.history_scope)) {
                 if self.trim_play.active() {
                     return;
                 }
@@ -687,6 +690,7 @@ impl Session {
     /// whatever is open. A no-op before the KDM state exists: its first transaction needs no group
     /// either way.
     fn open_or_close_kdm_group(&mut self, open_new: bool) {
+        self.grouped = open_new.then_some(self.history_scope);
         let Some(kdm) = self.kdm.as_mut() else { return };
         if open_new {
             let _ = kdm.begin_undo_group();

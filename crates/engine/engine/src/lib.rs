@@ -432,6 +432,8 @@ pub struct Session {
     /// The other scope's history, swapped with `history` when the origin changes scope.
     pub(crate) other_history: History,
     pub(crate) history_scope: UndoScope,
+    /// Whose gesture the KDM state's undo group was last opened for.
+    pub(crate) grouped: Option<UndoScope>,
     pub revision: u64,
     pub saved_revision: u64,
     /// Moves each time the project is replaced (`file.newProject`, `file.open`, Revert,
@@ -629,6 +631,7 @@ impl Session {
             history: History { limit: 200, ..Default::default() },
             other_history: History { limit: 200, ..Default::default() },
             history_scope: UndoScope::Person,
+            grouped: None,
             revision: 1,
             saved_revision: 1,
             epoch: 0,
@@ -694,6 +697,7 @@ impl Session {
             history: History { limit: self.history.limit, ..Default::default() },
             other_history: History { limit: self.history.limit, ..Default::default() },
             history_scope: self.history_scope,
+            grouped: None,
             revision: self.revision,
             saved_revision: self.saved_revision,
             epoch: self.epoch,

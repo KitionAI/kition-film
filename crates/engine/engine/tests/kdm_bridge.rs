@@ -314,10 +314,20 @@ fn what_an_agent_calls_leaves_the_persons_drag_one_step() {
         set_motion(&mut s, c, "scale", 0.8, true, &person);
         s.execute_as("effect.setParam", json!({"clip": d, "effect": "motion", "param": "nothing", "value": 1.0}), &agent).unwrap_err();
         set_motion(&mut s, c, "scale", 0.7, true, &person);
-        set_motion(&mut s, d, "scale", 0.25, false, &agent);
-        // More moves than the KDM state keeps steps.
+        // More moves than the KDM state keeps steps, with an agent's call after each: reads, refusals, and
+        // one that edits.
         for step in 1..=130 {
             set_motion(&mut s, c, "scale", 0.7 - f64::from(step) * 0.004, true, &person);
+            match step {
+                65 => set_motion(&mut s, d, "scale", 0.25, false, &agent),
+                _ if step % 10 == 0 => {
+                    let nothing = json!({"clip": d, "effect": "motion", "param": "nothing", "value": 1.0});
+                    s.execute_as("effect.setParam", nothing, &agent).unwrap_err();
+                }
+                _ => {
+                    s.execute_as("effect.list", json!({}), &agent).unwrap();
+                }
+            }
         }
         let end = scale_of(&s, c);
         assert_eq!(s.history.undo.len(), steps + 1, "the drag is one step, live: {live}");
@@ -334,6 +344,39 @@ fn what_an_agent_calls_leaves_the_persons_drag_one_step() {
         assert_same_as_kdm_state(&mut s);
         assert_eq!(s.kdm_resets(), 0);
     }
+}
+
+/// A colleague's change that arrives between two moves of the person's drag leaves the drag the one
+/// step it is: Undo takes all of it back, and nothing of the colleague's.
+// regressions/issue-agent-call-in-persons-drag
+#[test]
+fn a_colleagues_change_leaves_the_persons_drag_one_step() {
+    let mut s = new_session();
+    let person = Origin::person("person:local");
+    let items = &s.active_sequence().unwrap().video_tracks[0].items;
+    let (c, d) = (items[0].id.0, items[1].id.0);
+    let scale = scale_of(&s, c);
+    let mut colleague = peer(&mut s);
+    let theirs = colleague.active_sequence().unwrap().video_tracks[0].items[1].id.0;
+    set_motion(&mut s, d, "rotation", 10.0, false, &person);
+    let steps = s.history.undo.len();
+    set_motion(&mut s, c, "scale", 0.9, true, &person);
+    set_motion(&mut s, c, "scale", 0.8, true, &person);
+    sync(&mut s, &mut colleague);
+    set_motion(&mut colleague, theirs, "scale", 0.25, false, &person);
+    sync(&mut s, &mut colleague);
+    assert_eq!(scale_of(&s, d), 0.25);
+    set_motion(&mut s, c, "scale", 0.7, true, &person);
+    set_motion(&mut s, c, "scale", 0.6, true, &person);
+    assert_eq!(s.history.undo.len(), steps + 1, "the drag is one step");
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some());
+    assert_eq!((scale_of(&s, c), scale_of(&s, d), rotation_of(&s, d)), (scale, 0.25, 10.0));
+    assert!(s.redo().is_some());
+    assert_eq!((scale_of(&s, c), scale_of(&s, d)), (0.6, 0.25));
+    sync(&mut s, &mut colleague);
+    assert_same(&mut s, &mut colleague, "after the drag");
+    assert_eq!(s.kdm_resets(), 0);
 }
 
 /// The KDM state keeps fewer steps than the history. Past them a step from before the host's change has
