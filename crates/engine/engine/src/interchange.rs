@@ -1,11 +1,14 @@
 //! Interchange documents (CMX 3600 EDL, FCP7 XML, FCPXML, OTIO, AAF, OMF) ↔ the session's project.
 
+use std::hash::Hasher as _;
+
 use serde_json::{Value, json};
 
+use kdm_model::kition_kit::kdm::OriginKind;
 use kition_film_interchange::{ExportOptions, ExtractedMedia, Format, ImportOptions, Imported, Level, Report};
-use kition_film_project::{ItemId, ItemKind, MediaIdentity, MediaRef};
+use kition_film_project::{ItemId, ItemKind, MediaRef};
 
-use crate::{EngineError, Result, Session};
+use crate::{EngineError, Result, Services, Session};
 
 /// The interchange format of a file, if it is one (by content, with the extension as a hint).
 pub fn detect(path: &str, bytes: &[u8]) -> Option<Format> {
@@ -45,35 +48,78 @@ fn read(path: &str, bytes: &[u8], format: Format) -> Result<(Imported, Vec<Extra
     .map_err(|e| EngineError::Other(format!("{path}: {e}")))
 }
 
+/// How much of a long sound is read at once.
+const PART: usize = 8 << 20;
+
+/// A sound's length and a digest of every byte of it: two takes may begin and end alike.
+type Digest = (u64, u64);
+
+fn digest(bytes: &[u8]) -> Digest {
+    let mut hash = std::hash::DefaultHasher::new();
+    bytes.chunks(PART).for_each(|part| hash.write(part));
+    (bytes.len() as u64, hash.finish())
+}
+
+/// [`digest`] of the file at `path`, read in parts.
+fn digest_of(services: &dyn Services, path: &str) -> std::io::Result<Digest> {
+    let size = services.file_size(path)?;
+    let (mut hash, mut at) = (std::hash::DefaultHasher::new(), 0);
+    while at < size {
+        let part = services.read_range(path, at, PART)?;
+        if part.is_empty() {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
+        hash.write(&part);
+        at = at.saturating_add(part.len() as u64);
+    }
+    Ok((size, hash.finish()))
+}
+
 /// A document as it was read for the sounds it carries ([`carried_sounds`]). The import that takes
 /// the files written for them takes this reading: another edit saved under the same name meanwhile
-/// would refuse it, and leave those files beside the project for nothing.
+/// would refuse it, and leave those files beside the project for nothing. It is one import's: the
+/// next begins with [`carried_sounds`] again.
 pub struct CarriedDocument {
     /// Of the document's bytes.
-    hash: u64,
+    digest: Digest,
     format: Format,
     fragment: Imported,
     report: Report,
-    sounds: Vec<(ItemId, MediaIdentity)>,
+    sounds: Vec<(ItemId, Digest)>,
+}
+
+impl CarriedDocument {
+    /// Whether `files` hold the document's sounds, each its own.
+    fn sounds_in(&self, services: &dyn Services, files: &[String]) -> bool {
+        files.len() == self.sounds.len()
+            && self.sounds.iter().zip(files).all(|((_, sound), file)| digest_of(services, file).is_ok_and(|found| found == *sound))
+    }
+}
+
+/// Gives up the import that was begun for the document at `path` ([`carried_sounds`]).
+pub fn drop_carried(s: &mut Session, path: &str) {
+    s.carried_documents.remove(path);
+    s.written_sounds.remove(path);
 }
 
 /// The sounds the AAF or OMF document at `path` carries, each a name for its file and a whole WAV
 /// file, in the order [`Session::written_sounds`] names them; none for any other file, nor for a
-/// document whose sounds are written already and wait for its import.
+/// document whose sounds are written already, for an import that did not come through.
 pub fn carried_sounds(s: &mut Session, path: &str, bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
-    let Some(format) = detect(path, bytes).filter(|format| matches!(format, Format::Aaf | Format::Omf)) else { return Ok(Vec::new()) };
-    let mut hash = std::hash::DefaultHasher::new();
-    std::hash::Hasher::write(&mut hash, bytes);
-    let hash = std::hash::Hasher::finish(&hash);
-    if s.written_sounds.contains_key(path) && s.carried_documents.get(path).is_some_and(|document| document.hash == hash) {
+    let this = digest(bytes);
+    if let (Some(document), Some(files)) = (s.carried_documents.get(path), s.written_sounds.get(path))
+        && document.digest == this
+        && document.sounds_in(&*s.services, files)
+    {
         return Ok(Vec::new());
     }
-    s.written_sounds.remove(path);
+    drop_carried(s, path);
+    let Some(format) = detect(path, bytes).filter(|format| matches!(format, Format::Aaf | Format::Omf)) else { return Ok(Vec::new()) };
     let stem = std::path::Path::new(path).file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
     let (fragment, sounds, report) = read(path, bytes, format)?;
     if !sounds.is_empty() {
-        let identities = sounds.iter().map(|sound| (sound.item, crate::relink::identity_of_bytes(&sound.wav))).collect();
-        let document = CarriedDocument { hash, format, fragment, report, sounds: identities };
+        let digests = sounds.iter().map(|sound| (sound.item, digest(&sound.wav))).collect();
+        let document = CarriedDocument { digest: this, format, fragment, report, sounds: digests };
         s.carried_documents.insert(path.to_owned(), std::sync::Arc::new(document));
     }
     Ok(sounds
@@ -86,8 +132,7 @@ pub fn carried_sounds(s: &mut Session, path: &str, bytes: &[u8]) -> Result<Vec<(
 }
 
 /// Whether the file at `path` holds exactly `bytes`; it is read in parts, as it may be long.
-fn holds(services: &dyn crate::Services, path: &str, bytes: &[u8]) -> std::io::Result<bool> {
-    const PART: usize = 8 << 20;
+fn holds(services: &dyn Services, path: &str, bytes: &[u8]) -> std::io::Result<bool> {
     if services.file_size(path)? != bytes.len() as u64 {
         return Ok(false);
     }
@@ -114,20 +159,15 @@ fn plays(fragment: &mut Imported, item: ItemId, file: String) {
 }
 
 /// Imports the document at `path` as it was read for the sounds the host has written since
-/// ([`carried_sounds`], [`Session::written_sounds`]); `None` when no such import is under way.
+/// ([`carried_sounds`], [`Session::written_sounds`]); `None` when no such import is under way. It is
+/// the person's in the editor: another's command imports what the file holds.
 pub fn import_carried(s: &mut Session, path: &str) -> Option<Result<Value>> {
-    if !s.written_sounds.contains_key(path) {
+    if !s.written_sounds.contains_key(path) || s.origin().kind != OriginKind::Person {
         return None;
     }
     let document = s.carried_documents.remove(path)?;
     let files = s.written_sounds.remove(path)?;
-    let its_own = files.len() == document.sounds.len()
-        && document
-            .sounds
-            .iter()
-            .zip(&files)
-            .all(|((_, identity), file)| crate::relink::identity_of(&*s.services, file).is_ok_and(|found| found == *identity));
-    if !its_own {
+    if !document.sounds_in(&*s.services, &files) {
         return Some(Err(other_sounds()));
     }
     let mut fragment = document.fragment.clone();
@@ -146,6 +186,7 @@ pub fn import_carried(s: &mut Session, path: &str) -> Option<Result<Value>> {
 pub fn import_file(s: &mut Session, path: &str, bytes: &[u8], format: Format) -> Result<Value> {
     let (mut fragment, sounds, report) = read(path, bytes, format)?;
     let written = s.written_sounds.remove(path).filter(|files| !files.is_empty());
+    s.carried_documents.remove(path);
     if s.host_files_only && !sounds.is_empty() {
         let written = written.ok_or_else(|| {
             EngineError::Other(format!(

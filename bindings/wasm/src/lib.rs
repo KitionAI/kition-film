@@ -488,8 +488,9 @@ impl FilmDocument {
     /// does as it is read here; none for any other file, nor for a document whose sounds are
     /// written already, as its import did not come through.
     pub fn carried_sounds(&mut self, path: &str) -> Result<Vec<kition_kit::outputs::OutputInfo>, String> {
-        let bytes = self.services.read_file(path).map_err(|error| error.to_string())?;
-        let sounds = kition_film_engine::interchange::carried_sounds(&mut self.session, path, &bytes).map_err(|error| error.to_string())?;
+        use kition_film_engine::interchange::{carried_sounds, drop_carried};
+        let bytes = self.services.read_file(path).inspect_err(|_| drop_carried(&mut self.session, path)).map_err(|error| error.to_string())?;
+        let sounds = carried_sounds(&mut self.session, path, &bytes).map_err(|error| error.to_string())?;
         let mut outputs = self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(sounds.into_iter().map(|(name, wav)| outputs.keep(wav, &name, mime_of("wav"))).collect())
     }

@@ -6,11 +6,11 @@ use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
 use serde_json::json;
 
-/// One second of a tone of `hz`: 16-bit mono at 48 kHz.
-fn tone_wav(hz: f32) -> Vec<u8> {
+/// `seconds` of a tone of `hz`: 16-bit mono at 48 kHz.
+fn tone_wav(hz: f32, seconds: u32) -> Vec<u8> {
     let rate = 48_000u32;
     let data: Vec<u8> =
-        (0..rate).flat_map(|i| (((i as f32 * hz * std::f32::consts::TAU / rate as f32).sin() * 12_000.0) as i16).to_le_bytes()).collect();
+        (0..rate * seconds).flat_map(|i| (((i as f32 * hz * std::f32::consts::TAU / rate as f32).sin() * 12_000.0) as i16).to_le_bytes()).collect();
     let mut wav = b"RIFF".to_vec();
     wav.extend((36 + data.len() as u32).to_le_bytes());
     wav.extend(b"WAVEfmt ");
@@ -27,9 +27,14 @@ fn tone_wav(hz: f32) -> Vec<u8> {
     wav
 }
 
-/// An AAF document that carries that tone, played at the start of its sequence.
+/// An AAF document that carries one second of that tone, played at the start of its sequence.
 fn aaf_with_tone(dir: &std::path::Path, hz: f32) -> Vec<u8> {
-    std::fs::write(dir.join("tone.wav"), tone_wav(hz)).unwrap();
+    aaf_with(dir, &tone_wav(hz, 1))
+}
+
+/// An AAF document that carries the sound `wav`, played at the start of its sequence.
+fn aaf_with(dir: &std::path::Path, wav: &[u8]) -> Vec<u8> {
+    std::fs::write(dir.join("tone.wav"), wav).unwrap();
     let mut source = FilmDocument::create("Source.kfilm", 64, 36).unwrap();
     let tone = source.execute("file.import", json!({ "paths": ["tone.wav"] })).unwrap();
     source.execute("timeline.place", json!({ "item": tone["items"][0], "track": "A1", "time": 0 })).unwrap();
@@ -109,6 +114,7 @@ fn the_sounds_an_aaf_carries_are_files_beside_the_project() {
     let sounds = doc.carried_sounds("Cut.aaf").unwrap();
     std::fs::write(dir.join("Cut tone (5).wav"), doc.take_output(&sounds[0].id, None).unwrap()).unwrap();
     doc.sounds_written("Cut.aaf", vec!["Cut tone (5).wav".to_owned()]);
+    doc.execute("file.import", json!({ "paths": ["Cut.aaf"], "nowhere": 1 })).expect_err("no such parameter");
     assert!(doc.carried_sounds("Cut.aaf").unwrap().is_empty());
     doc.execute("file.import", json!({ "paths": ["Cut.aaf"] })).unwrap();
     assert!(doc.links_of().to_string().contains("Cut tone (5).wav"), "{}", doc.links_of());
@@ -117,6 +123,42 @@ fn the_sounds_an_aaf_carries_are_files_beside_the_project() {
     assert_eq!(sounds.len(), 1, "{sounds:?}");
     doc.sounds_written("Cut.aaf", vec!["Cut tone (4).wav".to_owned()]);
     doc.execute("file.import", json!({ "paths": ["Cut.aaf"] })).expect_err("the sound of another edit");
+
+    // What was read for an import belongs to that import. The document is gone when it is asked for
+    // again, or is another file by then: nothing of the one that was read comes in.
+    let begin = |doc: &mut FilmDocument, file: &str| {
+        std::fs::write(dir.join("Cut.aaf"), aaf_with_tone(&dir, 440.0)).unwrap();
+        let sounds = doc.carried_sounds("Cut.aaf").unwrap();
+        std::fs::write(dir.join(file), doc.take_output(&sounds[0].id, None).unwrap()).unwrap();
+        doc.sounds_written("Cut.aaf", vec![file.to_owned()]);
+    };
+    begin(&mut doc, "Cut tone (6).wav");
+    let before = doc.inspect().unwrap()["project"].clone();
+    std::fs::remove_file(dir.join("Cut.aaf")).unwrap();
+    doc.carried_sounds("Cut.aaf").expect_err("no such file");
+    doc.execute("file.import", json!({ "paths": ["Cut.aaf"] })).expect_err("no such file");
+    begin(&mut doc, "Cut tone (7).wav");
+    std::fs::write(dir.join("Cut.aaf"), "a note").unwrap();
+    assert!(doc.carried_sounds("Cut.aaf").unwrap().is_empty());
+    doc.execute("file.import", json!({ "paths": ["Cut.aaf"] })).expect_err("no document");
+    // Nor by a command that is not that import: it reads the file.
+    begin(&mut doc, "Cut tone (8).wav");
+    std::fs::remove_file(dir.join("Cut.aaf")).unwrap();
+    doc.execute("file.importAaf", json!({ "path": "Cut.aaf" })).expect_err("no such file");
+    assert_eq!(doc.inspect().unwrap()["project"], before);
+
+    // A take that begins and ends like the document's sound, and differs in between, is another one.
+    std::fs::write(dir.join("Cut.aaf"), aaf_with(&dir, &tone_wav(440.0, 30))).unwrap();
+    let sounds = doc.carried_sounds("Cut.aaf").unwrap();
+    let mut take = doc.take_output(&sounds[0].id, None).unwrap();
+    let middle = take.len() / 2;
+    assert!(middle > 1 << 20, "past what the ends of a file say of it");
+    take[middle] ^= 1;
+    std::fs::write(dir.join("Cut tone (9).wav"), &take).unwrap();
+    doc.sounds_written("Cut.aaf", vec!["Cut tone (9).wav".to_owned()]);
+    let refused = doc.execute("file.import", json!({ "paths": ["Cut.aaf"] })).expect_err("another take");
+    assert!(refused.contains("it changed while it was imported"), "{refused}");
+    assert_eq!(doc.inspect().unwrap()["project"], before);
 
     // Any other file carries none.
     assert!(doc.carried_sounds("tone.wav").unwrap().is_empty());

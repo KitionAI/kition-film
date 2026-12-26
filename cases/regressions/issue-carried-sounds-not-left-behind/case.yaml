@@ -6,7 +6,8 @@ intent: >-
   The document comes in as it was read when they were taken out of it, so another edit saved
   under its name meanwhile no longer refuses the import, and an import refused after they were
   written takes the same files when it is asked for again instead of having them written a
-  second time. A file that does not hold the document's sound is still refused.
+  second time. A file that does not hold the document's sound, every byte of it, is still
+  refused, and what was read for an import that was given up comes in with no other.
 layer: gate
 source:
   kind: synthetic

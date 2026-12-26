@@ -476,9 +476,6 @@ pub fn export_omf(s: &mut Session, p: &Value, path: String) -> Result<Value> {
 /// `file.importAaf` (and OMF): import a document as sequences.
 pub fn import_document(s: &mut Session, p: &Value, cmd: &str) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad(cmd, "need `path`"))?.to_string();
-    if let Some(imported) = crate::interchange::import_carried(s, &path) {
-        return imported;
-    }
     let bytes = s.services.read_file(&path).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let format = crate::interchange::detect(&path, &bytes)
         .filter(|f| matches!(f, kition_film_interchange::Format::Aaf | kition_film_interchange::Format::Omf));
