@@ -16,7 +16,11 @@ for (const interruption of ['replacement project', 'permissions', 'newer dialog'
       await film.configure({ disable: ['command:sequence.new'] })
       await film.configure({ disable: [] })
     } else {
+      const { name } = await film.sequence()
       await film.menu('sequence.settings')
+      // The newer dialog's field has the older one's id: typed before the newer one is shown (it reads
+      // the sequence first), the name went into the older one, and was gone with it.
+      await expect(film.kit.getByTestId('film-dialog-sequenceSettings-name')).toHaveValue(name)
       await film.kit.getByTestId('film-dialog-sequenceSettings-name').fill('Keep the newer settings draft')
     }
     const before = await film.details()
