@@ -77,3 +77,30 @@ fn an_agent_is_offered_only_its_own_commands_through_the_editor() {
     let refused = doc.execute_as("clip.rename", json!({ "clip": 1, "name": "X" }), &agent).unwrap_err();
     assert!(refused.contains("agent.editorOnly") && refused.contains("clip.set"), "{refused}");
 }
+
+/// The In and Out points a person marked on an item say what they place. An agent's place without
+/// `sourceIn` shows the item from its own start, a subclip from the start of its range, and without
+/// `duration` to its own end.
+#[test]
+fn an_agents_place_starts_at_the_items_own_start_not_at_a_persons_mark() {
+    const SECOND: i64 = 254_016_000_000;
+    let mut doc = film();
+    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#00FF00"}, "duration": 10 * SECOND }))["item"].clone();
+    let sub = run(&mut doc, "clip.makeSubclip", json!({ "id": matte, "start": 2 * SECOND, "end": 4 * SECOND }))["item"].clone();
+    run(&mut doc, "project.setMarks", json!({ "id": matte, "markIn": 5 * SECOND, "markOut": 7 * SECOND }));
+    let track = doc.agent_inspect().unwrap()["sequences"][0]["tracks"].as_array().unwrap().iter().find(|t| t["label"] == "V2").unwrap()["id"].clone();
+    let place = |doc: &mut FilmDocument, item: &Value, more: Value| {
+        let mut params = json!({ "item": format!("item:{item}"), "track": track, "start": 0 });
+        params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let placed = doc.execute_as("timeline.place", params, &Origin::agent("agent:test")).unwrap_or_else(|error| panic!("{error}"));
+        let id = placed["ids"][0].as_str().unwrap().strip_prefix("clip:").unwrap().parse::<u64>().unwrap();
+        let seen = doc.inspect().unwrap();
+        let tracks = seen["sequence"]["video"].as_array().unwrap().clone();
+        let clip = tracks.iter().flat_map(|t| t["items"].as_array().unwrap()).find(|clip| clip["clip"] == id).unwrap().clone();
+        (clip["sourceIn"].as_i64().unwrap() / SECOND, clip["duration"].as_i64().unwrap() / SECOND)
+    };
+    assert_eq!(place(&mut doc, &matte, json!({})), (0, 10), "the whole item");
+    assert_eq!(place(&mut doc, &matte, json!({ "duration": 2 * SECOND })), (0, 2));
+    assert_eq!(place(&mut doc, &matte, json!({ "sourceIn": 3 * SECOND })), (3, 7), "from there to its end");
+    assert_eq!(place(&mut doc, &sub, json!({})), (2, 2), "a subclip's range");
+}

@@ -112,7 +112,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `duration` number, seconds, The clip's length.
   - `insert` boolean, Open room at `start`, on this track and every other one that is unlocked and synced, instead of overwriting.
   - `item` string, required, The item placed.
-  - `sourceIn` number, seconds, The item's own time the clip starts showing (0 by default).
+  - `sourceIn` number, seconds, The item's own time the clip starts showing (its start by default).
   - `start` number, seconds, required, Where the clip starts on the sequence.
   - `track` string, required, The video or audio track.
 - `timeline.move` (writes): Moves clips to new starts, and to another track of their kind with `track`; their linked sound or picture moves with them by as much, on its own track. Each `start` lands on the nearest frame; the answer gives the starts taken, in the order of `moves`, and in `unsynced`, when there are any, the linked clips that no longer play together, as the track of one is locked and it stayed. All the clips are of one sequence. Without `insert` the move overwrites what is there. `insert` opens room at the first new start as timeline.place does, on the tracks moved to and on every other one that is not locked and has its sync lock on: a clip that runs across it there, the music too, is cut in two, and the answer's `cut` lists those of the tracks other than the ones moved to ({id, rest, start, duration}); move without `insert`, or lock that track first (timeline.setTrack {ids, locked: true}), to keep it whole.

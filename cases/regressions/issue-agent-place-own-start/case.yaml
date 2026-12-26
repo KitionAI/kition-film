@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-agent-place-own-start
+feature: film.agent.act
+intent: >-
+  A clip an agent places without a `sourceIn` starts at the item's own start, whatever In point a
+  person left on the item in the Source monitor: the agent cannot see that mark, and the same call
+  placed other seconds of the footage from one project to the next.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/agent_face_in_editor.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: agent_face_in_editor
+      filter: an_agents_place_starts_at_the_items_own_start_not_at_a_persons_mark
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-25"
