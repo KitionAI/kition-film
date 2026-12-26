@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A queued export that failed or was cancelled gives back the memory of the pictures it had made, and a finished
+  one when it leaves the queue. They stayed in the page's memory for as long as the project was open.
 - A clip shorter than half a frame of the sequence it is pasted into takes a whole frame there, and the paste is
   checked against other people's changes of what is in that frame. It was checked against nothing.
 - A comment that can no longer be undone, as more than 100 steps came after it, is refused once: Undo then goes on

@@ -674,6 +674,9 @@ impl Services for InMemory {
     fn export_in_memory(&self) -> bool {
         true
     }
+    fn discard_file(&self, path: &str) {
+        self.files.lock().unwrap().remove(path);
+    }
     fn export_room(&self) -> Option<u64> {
         Some(self.room)
     }
@@ -725,6 +728,41 @@ fn numbered_pictures_of_one_export_have_the_room_there_is() {
     let (mut s, host) = demo_in_memory(1000);
     too_many(&s.execute("file.export", pictures("bmp")).unwrap_err().to_string());
     assert!(host.files.lock().unwrap().is_empty());
+}
+
+/// What a queued export left in the host's memory goes when it failed or was cancelled, and with it when
+/// it leaves the queue or is made again. A finished one's files wait for the host till then.
+#[test]
+fn a_queued_export_leaves_nothing_in_memory_that_nobody_takes() {
+    let pictures = json!({"format": "png", "path": "p", "width": 64, "height": 36, "timeSpan": "custom", "start": 0, "end": HALF_SECOND,
+                          "captionSidecar": "srt"});
+    let held = |host: &InMemory| host.files.lock().unwrap().len();
+    let run = |s: &mut Session| {
+        s.execute("export.queue.add", pictures.clone()).unwrap();
+        s.execute("export.queue.start", json!({"wait": true})).unwrap();
+        queue(s).pop().unwrap()
+    };
+    let (mut s, host) = demo_in_memory(u64::MAX);
+    s.execute("caption.add", json!({"time": 0, "duration": HALF_SECOND, "text": "Said"})).unwrap();
+    let done = run(&mut s);
+    assert_eq!(done["status"], "done", "{done}");
+    let (files, together) = (held(&host), host.files.lock().unwrap().values().sum::<usize>() as u64);
+    assert!(files > 2, "the pictures and their captions wait: {files}");
+    s.execute("export.queue.retry", json!({"id": done["id"]})).unwrap();
+    assert_eq!(held(&host), 0, "made again");
+    s.execute("export.queue.start", json!({"wait": true})).unwrap();
+    assert_eq!(held(&host), files);
+    s.execute("export.queue.remove", json!({"id": done["id"]})).unwrap();
+    assert_eq!(held(&host), 0, "removed from the queue");
+    run(&mut s);
+    s.execute("export.queue.clear", json!({})).unwrap();
+    assert_eq!(held(&host), 0, "cleared from it");
+
+    let (mut s, host) = demo_in_memory(together / 2);
+    s.execute("caption.add", json!({"time": 0, "duration": HALF_SECOND, "text": "Said"})).unwrap();
+    let failed = run(&mut s);
+    assert_eq!(failed["status"], "failed", "{failed}");
+    assert_eq!(held(&host), 0, "the pictures made before it failed");
 }
 
 /// A sound or a movie is one file, made in memory before it is kept: the captions written beside it

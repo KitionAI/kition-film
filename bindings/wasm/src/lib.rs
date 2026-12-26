@@ -207,6 +207,10 @@ impl Services for KitServices {
         true
     }
 
+    fn discard_file(&self, path: &str) {
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner).remove(path);
+    }
+
     /// The export queue writes here, after the command that started it.
     fn export_room(&self) -> Option<u64> {
         Some(EXPORT_ROOM)
@@ -390,7 +394,8 @@ impl FilmDocument {
     }
 
     /// Takes a file the engine wrote, such as an export (`file.export`, at the `path` its result
-    /// names), out of memory; the host saves it to the workspace.
+    /// names), out of memory; the host saves it to the workspace. A queued export's files wait here
+    /// until it leaves the queue; those of one that failed or was cancelled are gone.
     pub fn take_file(&self, path: &str) -> Option<Vec<u8>> {
         if path == self.name {
             return None;
