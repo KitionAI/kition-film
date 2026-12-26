@@ -768,8 +768,7 @@ fn caption_file(s: &mut Session, dir: &Scratch, kind: &str, start: i64, end: i64
 }
 
 /// A caption that crosses a border of the exported range is cut there, at the start as at the end. One
-/// of which less than a millisecond is left, so that it would be written as ending when it starts, is
-/// not in the file.
+/// whose start and end are then the same millisecond after rounding is not in the file.
 #[test]
 fn a_caption_that_crosses_a_border_of_the_range_is_cut_there() {
     const TENTH_OF_MS: i64 = 254_016_000_000 / 10_000;

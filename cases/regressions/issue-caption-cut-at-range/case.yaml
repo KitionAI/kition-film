@@ -3,9 +3,9 @@ id: regressions/issue-caption-cut-at-range
 feature: film.captions.edit
 intent: >-
   In the caption file beside an export of part of a sequence, a caption that crosses the start or
-  the end of that part is cut there, with the word timestamps in its text, and one with less than
-  a millisecond left is not written. A caption that crossed the end lasted longer than the
-  exported movie, and word timestamps kept the times of the whole sequence.
+  the end of that part is cut there, with the word timestamps in its text, and one whose start and
+  end are then the same millisecond after rounding is not written. A caption that crossed the end
+  lasted longer than the exported movie, and word timestamps kept the times of the whole sequence.
 layer: gate
 source:
   kind: synthetic
