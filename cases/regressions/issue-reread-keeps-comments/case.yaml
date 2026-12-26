@@ -1,0 +1,28 @@
+format: 1
+id: regressions/issue-reread-keeps-comments
+feature: film.review.comments
+intent: >-
+  When the host reads the project file again because it changed on disk, the open project takes
+  the file's comment threads and the entries it keeps, not only its sequences and items: a reply
+  written into the file by someone else is there at once, and the next save does not take it out
+  again. A file that is another document is declined, and the host opens it plainly.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/reread_continuity.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: reread_continuity
+      filter: a_reread_takes_the_files_comments_and_entries
+  - cargo-test:
+      package: kition-film-kit
+      test: reread_continuity
+      filter: a_reread_of_another_document_is_declined
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-25"

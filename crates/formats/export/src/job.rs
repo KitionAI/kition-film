@@ -10,8 +10,10 @@
 //!
 //! When a source's bytes are not available yet (asynchronous web reads mark
 //! [`kition_media_source::pending`]), the video batch is rendered again on the next call: nothing is encoded
-//! from frames with missing media. Known, pre-existing web issue (TODO, separate fix): the audio pull
-//! has already advanced its position when it hits a pending source, so a retried group loses its audio.
+//! from frames with missing media. Only pictures are drawn again: the audio pull has passed the
+//! group by the time it meets a pending source, so a reader that answers later must have its sound
+//! ready before the export starts. No reader of the kit or the command line answers later: each
+//! read returns its bytes or fails, in the page as well (`kitionHost.readRange`).
 //!
 //! The file does not depend on how many frames a step renders (one per core natively, one on the
 //! web): packets go to the muxer in fixed groups of [`INTERLEAVE`] output frames, each followed by
@@ -588,7 +590,7 @@ impl Exporter {
         let end = f.saturating_add(i64::try_from(frames.len()).unwrap_or(0));
         // the audio of every interleave group that ends in this batch, mixed before encoding so a
         // pending source stops the step before any frame of the batch is encoded (the audio position has
-        // already moved though: known web issue, see the module docs)
+        // moved by then: see the module docs)
         let cuts: Vec<i64> = (f + 1..=end).filter(|&g| (g - self.f0) % INTERLEAVE == 0).collect();
         let mut mixed = Vec::with_capacity(cuts.len());
         if let Some(sr) = self.audio.as_ref().map(|a| a.sr) {

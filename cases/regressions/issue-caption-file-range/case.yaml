@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-caption-file-range
+feature: film.captions.edit
+intent: >-
+  The caption file written beside an export of part of a sequence holds the captions of that part:
+  none that starts at or after its end. Every caption after the range's end was in it too.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/export_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "export_tests::a_caption_file_leaves_out_what_is_said_after_the_range"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-25"

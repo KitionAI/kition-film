@@ -1,0 +1,28 @@
+format: 1
+id: regressions/issue-new-sound-tracks-copy-held
+feature: film.agent.premises
+intent: >-
+  A placement that adds audio tracks rests on the track they are copies of: the one the first
+  sound goes on, or the last one when all of them are new. When somebody else changed its volume,
+  pan, effects, channels, sync lock or on switch since, an agent's place with a basis is refused;
+  it took the change over unnoticed.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/premises.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "placement_compare::automatic_placement_compares_room_for_several_sounds_and_the_track_new_ones_copy"
+  - cargo-test:
+      package: kition-film
+      test: premises
+      filter: a_place_that_adds_sound_tracks_rests_on_the_track_they_copy
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
