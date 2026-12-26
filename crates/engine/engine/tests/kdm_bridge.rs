@@ -475,6 +475,52 @@ fn what_a_host_reads_or_is_refused_leaves_the_persons_trim_playing() {
     assert_eq!(s.kdm_resets(), 0);
 }
 
+/// Undoing a step that has nothing to do with a bin leaves it as it is by then, its sub-bins among its
+/// items too, when somebody else moved things in it since; a step that moved something in it takes it
+/// back to what it was.
+// regressions/issue-undo-keeps-sub-bin-place
+#[test]
+fn an_undo_leaves_the_sub_bins_of_a_bin_it_does_not_touch() {
+    use kition_film_project::BinEntry;
+    let mut s = new_session();
+    let duration = 508_032_000_000_i64;
+    let red = s.execute("item.newColorMatte", json!({"name": "Red", "color": {"rgb": "#FF0000"}, "duration": duration})).unwrap()["item"].clone();
+    let blue = s.execute("item.newColorMatte", json!({"name": "Blue", "color": {"rgb": "#0000FF"}, "duration": duration})).unwrap()["item"].clone();
+    let bin = s.execute("bin.add", json!({"name": "Picks"})).unwrap()["bin"].clone();
+    s.execute("project.moveToBin", json!({"items": [red], "bin": bin})).unwrap();
+    s.execute("bin.add", json!({"name": "Inner", "parent": bin})).unwrap();
+    s.execute("project.moveToBin", json!({"items": [blue], "bin": bin})).unwrap();
+    // What "Picks" lists, in order: an item by its id, "Inner" by nothing.
+    let listed = |s: &Session| -> Vec<Value> {
+        let picks = s.project.root.children.iter().find_map(|entry| match entry {
+            BinEntry::Bin(bin) if bin.name == "Picks" => Some(bin.clone()),
+            _ => None,
+        });
+        let entry = |entry: &BinEntry| if let BinEntry::Item(id) = entry { json!(id.0) } else { Value::Null };
+        picks.unwrap().children.iter().map(entry).collect()
+    };
+    assert_eq!(listed(&s), [red.clone(), Value::Null, blue.clone()]);
+    let agent = Origin::agent("test");
+    let name = |name: &str| json!({"track": "V1", "name": name});
+
+    s.execute("timeline.setTrack", name("Mine")).unwrap();
+    s.execute_as("project.moveToBin", json!({"items": [red], "bin": bin}), &agent).unwrap();
+    let moved = [Value::Null, blue.clone(), red.clone()];
+    assert_eq!(listed(&s), moved);
+    assert!(s.undo().is_some());
+    assert_eq!(listed(&s), moved, "undone");
+    assert!(s.redo().is_some());
+    assert_eq!(listed(&s), moved, "done again");
+
+    s.execute("project.moveToBin", json!({"items": [blue], "bin": bin})).unwrap();
+    s.execute_as("timeline.setTrack", name("Theirs"), &agent).unwrap();
+    assert_eq!(listed(&s), [Value::Null, red.clone(), blue.clone()]);
+    assert!(s.undo().is_some());
+    assert_eq!(listed(&s), moved, "the move in it is undone");
+    assert_eq!(canonical(&s.project), canonical(&kdm_state_project(&mut s)));
+    assert_eq!(s.kdm_resets(), 0);
+}
+
 /// The person plays a trim of the end of the first clip of V1: where it is by then.
 fn playing_a_trim(s: &mut Session, clip: u64) -> Tick {
     let start = cut_of(s);

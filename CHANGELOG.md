@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Undo leaves a sub-bin where it is among the items of a bin when the undone step has nothing to do with that bin.
+  After somebody else had moved something in the bin, the sub-bin went back to its old place.
 - A trim being played when an agent edits the project is an undo step of the person who plays it, and the agent's
   edit one of its own. Both were the agent's step: its Undo took the trim back, and the person's could not.
 - A trim being played that a host ends with `trim.shuttleStop` or `trim.playAround` is an undo step of the person

@@ -1206,13 +1206,14 @@ impl Session {
         if !self.can_step(true) {
             return None;
         }
+        let others = self.history.undo.len() <= self.history.outdated_undo;
         let (label, prev, steps) = self.history.undo.pop()?;
         self.history.count_outdated();
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, prev);
         self.history.redo.push((label.clone(), cur.clone(), steps));
-        self.step_kdm(steps, true, floor);
+        self.step_kdm(steps, true, floor, others.then(|| cur.clone()));
         self.fix_state();
         self.show_restored_sequence(&cur);
         self.bump();
@@ -1229,13 +1230,14 @@ impl Session {
         if !self.can_step(false) {
             return None;
         }
+        let others = self.history.redo.len() <= self.history.outdated_redo;
         let (label, next, steps) = self.history.redo.pop()?;
         self.history.count_outdated();
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, next);
         self.history.undo.push((label.clone(), cur.clone(), steps));
-        self.step_kdm(steps, false, floor);
+        self.step_kdm(steps, false, floor, others.then(|| cur.clone()));
         self.fix_state();
         self.show_restored_sequence(&cur);
         self.bump();

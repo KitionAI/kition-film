@@ -431,7 +431,7 @@ impl Session {
         if !kdm.add_asset(hash, bytes).map_err(kdm_error)? {
             return Ok(false);
         }
-        let project = arranged_view(kdm, self.project.next_id, &self.project);
+        let project = arranged_view(kdm, self.project.next_id, &self.project, None);
         self.project = project.clone();
         self.synced = project;
         // The steps' snapshots lack the text.
@@ -831,12 +831,13 @@ impl Session {
     /// ([`Session::step_to_snapshot`]).
     ///
     /// `floor` is the project's `next_id` before the step: the KDM state's own reconstruction never
-    /// lowers it (see [`view_of`]).
-    pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, floor: u64) {
+    /// lowers it (see [`view_of`]). `now` is the project before the step when somebody else changed
+    /// it after the step was made: a bin the step does not touch stays as it is there.
+    pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, floor: u64, now: Option<Arc<Project>>) {
         self.other_history.outdate();
         if steps == 0 {
             if let Some(kdm) = self.kdm.as_ref() {
-                self.project = arranged_view(kdm, floor, &self.project);
+                self.project = arranged_view(kdm, floor, &self.project, now.as_deref());
             }
             self.synced = self.project.clone();
             return;
@@ -881,7 +882,7 @@ impl Session {
         take_steps_below(below, beyond);
         self.history.count_outdated();
         // The project is the history entry's snapshot here: its bins keep their order.
-        self.project = arranged_view(kdm, floor, &self.project);
+        self.project = arranged_view(kdm, floor, &self.project, now.as_deref());
         self.synced = self.project.clone();
     }
 
@@ -971,7 +972,7 @@ impl Session {
     /// [`Session::fix_state`] already does for undo/redo.
     fn follow_kdm(&mut self) {
         let Some(kdm) = self.kdm.as_ref() else { return };
-        let project = arranged_view(kdm, self.project.next_id, &self.project);
+        let project = arranged_view(kdm, self.project.next_id, &self.project, None);
         self.project = project.clone();
         self.synced = project;
         self.history.outdate();
@@ -998,14 +999,15 @@ fn view_of(kdm: &FilmSession, floor: u64) -> Arc<Project> {
 /// its sub-bins in two lists, not how a person interleaved them (`kdm_model` reads the items, then
 /// the sub-bins), so a view alone would move every sub-bin after the items on each undo, redo or
 /// received change. The order within each list is the KDM state's: another's move of an item since
-/// `like` stays.
-fn arranged_view(kdm: &FilmSession, floor: u64, like: &Project) -> Arc<Project> {
+/// `like` stays, and a bin that holds what it holds in `now`, each list in the order it has there,
+/// is left as it is there.
+fn arranged_view(kdm: &FilmSession, floor: u64, like: &Project, now: Option<&Project>) -> Arc<Project> {
     let mut project = view_of(kdm, floor);
-    arrange_bin(&mut Arc::make_mut(&mut project).root, &like.root);
+    arrange_bin(&mut Arc::make_mut(&mut project).root, Some(&like.root), now.map(|now| &now.root));
     project
 }
 
-fn arrange_bin(bin: &mut Bin, like: &Bin) {
+fn arrange_bin(bin: &mut Bin, like: Option<&Bin>, now: Option<&Bin>) {
     #[derive(PartialEq, Eq, Hash)]
     enum Key {
         Item(ItemId),
@@ -1015,28 +1017,39 @@ fn arrange_bin(bin: &mut Bin, like: &Bin) {
         BinEntry::Item(id) => Key::Item(*id),
         BinEntry::Bin(child) => Key::Bin(child.id),
     };
-    let known: HashSet<Key> = like.children.iter().map(key).collect();
-    let here: HashSet<Key> = bin.children.iter().map(key).collect();
-    let (mut bins, mut items): (VecDeque<_>, VecDeque<_>) =
-        std::mem::take(&mut bin.children).into_iter().partition(|entry| matches!(entry, BinEntry::Bin(_)));
-    for place in like.children.iter().filter(|entry| here.contains(&key(entry))) {
-        // The next entry of the place's kind that `like` has, after the ones it lacks.
-        let list = if matches!(place, BinEntry::Bin(_)) { &mut bins } else { &mut items };
-        while let Some(entry) = list.pop_front() {
-            let placed = known.contains(&key(&entry));
-            bin.children.push(entry);
-            if placed {
-                break;
+    let lists = |bin: &Bin| -> (Vec<Key>, Vec<Key>) { bin.children.iter().map(key).partition(|key| matches!(key, Key::Bin(_))) };
+    let mine = lists(bin);
+    if let Some(order) = now.filter(|now| lists(now) == mine).or(like) {
+        let known: HashSet<Key> = order.children.iter().map(key).collect();
+        let here: HashSet<Key> = bin.children.iter().map(key).collect();
+        let (mut bins, mut items): (VecDeque<_>, VecDeque<_>) =
+            std::mem::take(&mut bin.children).into_iter().partition(|entry| matches!(entry, BinEntry::Bin(_)));
+        for place in order.children.iter().filter(|entry| here.contains(&key(entry))) {
+            // The next entry of the place's kind that `order` has, after the ones it lacks.
+            let list = if matches!(place, BinEntry::Bin(_)) { &mut bins } else { &mut items };
+            while let Some(entry) = list.pop_front() {
+                let placed = known.contains(&key(&entry));
+                bin.children.push(entry);
+                if placed {
+                    break;
+                }
             }
         }
+        bin.children.extend(items.into_iter().chain(bins));
     }
-    bin.children.extend(items.into_iter().chain(bins));
     for entry in &mut bin.children {
         let BinEntry::Bin(child) = entry else { continue };
-        if let Some(BinEntry::Bin(was)) = like.children.iter().find(|old| matches!(old, BinEntry::Bin(old) if old.id == child.id)) {
-            arrange_bin(child, was);
-        }
+        let (like, now) = (sub_bin(like, child.id), sub_bin(now, child.id));
+        arrange_bin(child, like, now);
     }
+}
+
+/// The bin `id` right in `parent`.
+fn sub_bin(parent: Option<&Bin>, id: BinId) -> Option<&Bin> {
+    parent?.children.iter().find_map(|entry| match entry {
+        BinEntry::Bin(bin) if bin.id == id => Some(bin),
+        _ => None,
+    })
 }
 
 /// Takes `beyond` KDM state steps off the history entries on top of `stack` (the ones below the
