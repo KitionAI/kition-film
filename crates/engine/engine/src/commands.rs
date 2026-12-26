@@ -707,10 +707,18 @@ fn import_source(
     Ok(id)
 }
 
-fn new_generator(s: &mut Session, g: Generator, name: &str, label: Label, p: &Value) -> Result<Value> {
+/// The frame a new item is drawn in: `width` and `height`, each `settings`' when left out. A frame is
+/// held in memory whole, so an item's has the limits of a sequence's.
+pub(crate) fn item_frame(p: &Value, settings: &kition_film_project::SequenceSettings, cmd: &str) -> Result<(u32, u32)> {
+    let width = checked_u32_p(p, "width", cmd)?.unwrap_or(settings.width);
+    let height = checked_u32_p(p, "height", cmd)?.unwrap_or(settings.height);
+    kition_film_project::validate_frame_size(width, height).map_err(|why| bad(cmd, format!("{width}x{height}: {why}")))?;
+    Ok((width, height))
+}
+
+fn new_generator(s: &mut Session, cmd: &str, g: Generator, name: &str, label: Label, p: &Value) -> Result<Value> {
     let st = s.active_sequence().map(|q| q.settings.clone()).unwrap_or_default();
-    let w = u64_p(p, "width").map(|v| v as u32).unwrap_or(st.width);
-    let h = u64_p(p, "height").map(|v| v as u32).unwrap_or(st.height);
+    let (w, h) = item_frame(p, &st, cmd)?;
     let duration = tick_p(p, "duration").unwrap_or(Tick::from_units(5, 1));
     let name = str_p(p, "name").unwrap_or(name).to_string();
     let src = GeneratorSource::new(g, w, h, st.frame_rate, duration);
@@ -1211,6 +1219,7 @@ fn build() -> Vec<CommandSpec> {
         }),
         cmd!("item.newBarsAndTone", "Bars and Tone…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
+            "item.newBarsAndTone",
             Generator::BarsAndTone,
             "Bars and Tone",
             Label::Lavender,
@@ -1218,6 +1227,7 @@ fn build() -> Vec<CommandSpec> {
         )),
         cmd!("item.newBlackVideo", "Black Video…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
+            "item.newBlackVideo",
             Generator::BlackVideo,
             "Black Video",
             Label::Lavender,
@@ -1229,11 +1239,12 @@ fn build() -> Vec<CommandSpec> {
                 Some(c) => kition_media_color::kdm::param(c)
                     .map_err(|why| bad("item.newColorMatte", format!("`color` is a kdm.Color such as {{\"rgb\": \"#336699\"}}, got {c}: {why}")))?,
             };
-            new_generator(s, Generator::ColorMatte { color: c }, "Color Matte", Label::Lavender, p)
+            new_generator(s, "item.newColorMatte", Generator::ColorMatte { color: c }, "Color Matte", Label::Lavender, p)
         }),
         cmd!("project.matteColor", "Color Matte Color…", [], None, r#"{"id":id?,"color":kdm.Color}"#, always, set_matte_color),
         cmd!("item.newCountingLeader", "Universal Counting Leader…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
+            "item.newCountingLeader",
             Generator::CountingLeader,
             "Universal Counting Leader",
             Label::Lavender,
@@ -1241,6 +1252,7 @@ fn build() -> Vec<CommandSpec> {
         )),
         cmd!("item.newTransparentVideo", "Transparent Video…", ["File", "New"], None, r#"{"duration":ticks?}"#, always, |s, p| new_generator(
             s,
+            "item.newTransparentVideo",
             Generator::TransparentVideo,
             "Transparent Video",
             Label::Lavender,

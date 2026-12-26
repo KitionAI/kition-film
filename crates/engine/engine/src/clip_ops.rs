@@ -810,8 +810,7 @@ fn offline_file(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("item.newOfflineFile", "an offline file needs video or audio"));
     }
     let rate = f64_p(p, "fps").map(FrameRate::from_f64).unwrap_or(st.frame_rate);
-    let width = u64_p(p, "width").map(|v| v as u32).unwrap_or(st.width);
-    let height = u64_p(p, "height").map(|v| v as u32).unwrap_or(st.height);
+    let (width, height) = crate::commands::item_frame(p, &st, "item.newOfflineFile")?;
     let duration = rate.snap_nearest(crate::commands::tick_p(p, "duration").unwrap_or(Tick::from_units(10, 1))).max(rate.frame_duration());
     let start_tc = match str_p(p, "timecode") {
         Some(tc) => Some(parse_timecode(tc, rate, false, 0).map_err(|e| bad("item.newOfflineFile", format!("timecode: {e:?}")))?),

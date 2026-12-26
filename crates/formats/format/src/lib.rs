@@ -50,9 +50,19 @@ pub fn validate(mut project: Project) -> Result<Project, ContainerError> {
         return Err(ContainerError::Damaged(format!("next_id {} would reuse an existing id (minimum {minimum})", project.next_id)));
     }
     repair_audio_streams(&mut project);
-    for item in project.sequences() {
-        if let kition_film_project::ItemKind::Sequence(sequence) = &item.kind {
-            sequence.check_bounds().map_err(|e| ContainerError::Damaged(format!("sequence `{}`: {e}", item.name)))?;
+    for item in project.items.values() {
+        match &item.kind {
+            kition_film_project::ItemKind::Sequence(sequence) => {
+                sequence.check_bounds().map_err(|e| ContainerError::Damaged(format!("sequence `{}`: {e}", item.name)))?;
+            }
+            // A generated picture is drawn at the size stored with it, whole.
+            kition_film_project::ItemKind::Media(media) if matches!(media.media, kition_film_project::MediaRef::Generator(_)) => {
+                if let Some(video) = &media.info.video {
+                    kition_film_project::validate_frame_size(video.width, video.height)
+                        .map_err(|e| ContainerError::Damaged(format!("item `{}`: {e}", item.name)))?;
+                }
+            }
+            _ => {}
         }
     }
     Ok(project)
@@ -96,6 +106,37 @@ mod tests {
             (settings.width, settings.height, settings.sample_rate) = (width, height, sample_rate);
             assert!(matches!(validate(p.clone()), Err(ContainerError::Damaged(_))));
         }
+    }
+
+    /// A generated picture is drawn whole at its stored size, so that size is bounded as a
+    /// sequence's is; media in a file is bounded by what reads the file.
+    #[test]
+    fn a_generated_picture_too_large_to_draw_is_refused() {
+        use kition_film_project::{ItemKind, Label, MediaClip, MediaRef};
+        use kition_media_source::MediaSource;
+        use kition_media_source::generators::{Generator, GeneratorSource};
+        use kition_media_time::{FrameRate, Tick};
+        let project = |width: u32, height: u32| {
+            let mut p = Project::new("Mattes");
+            let media = Generator::ColorMatte { color: [1.0; 4] };
+            let info = GeneratorSource::new(media.clone(), width, height, FrameRate::FPS_24, Tick::from_units(5, 1)).info().clone();
+            let clip = MediaClip {
+                media: MediaRef::Generator(media),
+                info,
+                interpret: Default::default(),
+                mark_in: None,
+                mark_out: None,
+                markers: vec![],
+                offline: false,
+                proxy: None,
+                identity: None,
+            };
+            p.add_item("Matte", Label::Lavender, ItemKind::Media(clip), None);
+            p
+        };
+        assert!(validate(project(15360, 8640)).is_ok());
+        let refused = validate(project(100_000, 100_000)).unwrap_err().to_string();
+        assert!(refused.contains("`Matte`") && refused.contains("frame size"), "{refused}");
     }
 
     /// Load-time validation refuses only overflowing values. A project that breaks a

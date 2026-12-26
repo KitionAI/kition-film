@@ -25,6 +25,8 @@
   linked sound, which cannot name a stream, a clip on another one is refused with what to choose.
 - Consolidate Duplicates leaves offline files alone. Two of them with the default file name were made one.
 - Cut and Paste, and Copy and Paste, keep the transitions between the clips and the fades at their free ends.
+- A matte, bars, leader or offline item has the frame size limits of a sequence. One of 100000 x 100000 pixels
+  could be made, and the editor ran out of memory when it was drawn.
 
 ## 0.2.2026122601
 

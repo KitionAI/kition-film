@@ -736,6 +736,34 @@ fn frame_blending_renders_in_between_frames() {
     assert!(kition_film_render::interpolation_blend(&clip(&s, c.id.0), t, src_rate).is_none());
 }
 
+/// A generated picture and an offline file's slate are drawn whole, at the item's own size: a size
+/// no sequence may have is refused, and no item is added.
+#[test]
+fn a_new_items_frame_has_the_limits_of_a_sequences() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24})).unwrap();
+    let commands = [
+        "item.newColorMatte",
+        "item.newBlackVideo",
+        "item.newTransparentVideo",
+        "item.newBarsAndTone",
+        "item.newCountingLeader",
+        "item.newOfflineFile",
+    ];
+    let before = s.project.items.len();
+    for command in commands {
+        for (width, height) in [(100_000_u64, 100_000_u64), (32_768, 16_384), (0, 36), (4_294_967_360, 36)] {
+            let error = s.execute(command, json!({"width": width, "height": height})).unwrap_err().to_string();
+            assert!(error.contains("frame size must be") || error.contains("`width` must be"), "{command} {width}x{height}: {error}");
+        }
+        assert_eq!(s.project.items.len(), before, "{command}");
+    }
+    for command in commands {
+        let item = ItemId(s.execute(command, json!({"width": 7680, "height": 4320})).unwrap()["item"].as_u64().unwrap());
+        assert_eq!(s.project.source_size(item), Some((7680, 4320)), "{command}");
+    }
+}
+
 #[test]
 fn fit_and_fill_frame() {
     let mut s = demo();
