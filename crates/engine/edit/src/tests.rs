@@ -120,6 +120,97 @@ fn razor_keeps_content_continuous() {
     assert_eq!(fx.spans(v1), vec![(10, 40), (50, 60)]);
 }
 
+// A 150% clip holds the picture halfway through a scale animation.
+fn held_picture(reverse: bool, hold_filters: bool) -> (Fx, TrackItem) {
+    use kition_film_project::{ParamValue, find_effect};
+
+    let mut fx = Fx::new();
+    let mut clip = fx.item(10, 80, 4);
+    // Fx::item assigns the current counter. EditCtx::alloc needs the next free ID.
+    fx.next += 1;
+    clip.speed = 1.5;
+    clip.reverse = reverse;
+    clip.frame_hold = Some(f(64));
+    clip.hold_filters = hold_filters;
+    let mut motion = find_effect("motion").unwrap().instance();
+    let scale = motion.param_mut("scale").unwrap();
+    scale.put_keyframe(f(4), ParamValue::Float(1.0));
+    scale.put_keyframe(f(124), ParamValue::Float(2.0));
+    clip.effects.push(motion);
+    fx.seq.video_tracks[0].items.push(clip.clone());
+    (fx, clip)
+}
+
+fn check_held_picture(before: &TrackItem, after: &TrackItem, shift: Tick, edit: &str) {
+    let scale = |clip: &TrackItem, t| clip.effect("motion").unwrap().f64_at("scale", clip.effect_time_at(t));
+    for t in [f(30), f(47), f(89)] {
+        assert_eq!(after.source_time_at(t + shift), f(64));
+        assert_eq!(scale(after, t + shift), scale(before, t), "{edit} shifted Motion on a held clip");
+        if before.hold_filters {
+            assert_eq!(scale(after, t + shift), 1.5);
+        }
+    }
+}
+
+#[test]
+fn held_motion_survives_a_razor_cut() {
+    for reverse in [false, true] {
+        for hold in [false, true] {
+            let (mut fx, before) = held_picture(reverse, hold);
+            let ids = razor(&mut fx.seq, &[], f(30), &mut Fx::ctx(&mut fx.next));
+            assert_eq!(ids.len(), 1);
+            assert_ne!(ids[0], before.id);
+            let right = fx.seq.find_item(ids[0]).unwrap().1;
+            assert_eq!(right.start, f(30));
+            check_held_picture(&before, right, Tick::ZERO, "razor");
+        }
+    }
+}
+
+#[test]
+fn held_motion_survives_regular_and_ripple_trims() {
+    for mode in [TrimMode::Regular, TrimMode::Ripple] {
+        for reverse in [false, true] {
+            for hold in [false, true] {
+                let (mut fx, before) = held_picture(reverse, hold);
+                let d = trim(&mut fx.seq, before.id, Edge::In, mode, f(20), &mut Fx::ctx(&mut fx.next)).unwrap();
+                assert_eq!(d, f(20));
+                let shift = if mode == TrimMode::Ripple { -d } else { Tick::ZERO };
+                check_held_picture(&before, fx.seq.find_item(before.id).unwrap().1, shift, "trim");
+            }
+        }
+    }
+}
+
+#[test]
+fn held_motion_follows_a_linked_ripple_trim() {
+    let (mut fx, before) = held_picture(false, false);
+    let sound = fx.put(fx.a(0), 10, 80, 4);
+    for id in [before.id, sound] {
+        fx.seq.find_item_mut(id).unwrap().1.link = Some(7);
+    }
+    let d = ripple_trim_group(&mut fx.seq, &[before.id, sound], Edge::In, f(20), &mut Fx::ctx(&mut fx.next)).unwrap();
+    assert_eq!(fx.seq.find_item(sound).unwrap().1.source_in, f(24));
+    check_held_picture(&before, fx.seq.find_item(before.id).unwrap().1, -d, "linked ripple");
+}
+
+#[test]
+fn held_motion_can_extend_past_the_media_start() {
+    let (mut fx, before) = held_picture(false, false);
+    let d = trim(&mut fx.seq, before.id, Edge::In, TrimMode::Regular, -f(8), &mut Fx::ctx(&mut fx.next)).unwrap();
+    assert_eq!(d, -f(8));
+    fx.seq.check().unwrap();
+    let after = fx.seq.find_item(before.id).unwrap().1;
+    assert_eq!(after.source_time_at(f(2)), f(64));
+    check_held_picture(&before, after, Tick::ZERO, "extension");
+
+    // The moving clock now starts before zero. This must not force a later edit to move.
+    let prev = fx.put(fx.v(0), 0, 2, 0);
+    let ctx = Fx::ctx(&mut fx.next);
+    assert_eq!(clamp_slip(&fx.seq, before.id, Tick::ZERO, &ctx).unwrap(), Tick::ZERO);
+    assert_eq!(clamp_roll(&fx.seq, prev, before.id, Tick::ZERO, &ctx).unwrap(), Tick::ZERO);
+}
+
 #[test]
 fn extract_and_lift() {
     let mut fx = Fx::new();
