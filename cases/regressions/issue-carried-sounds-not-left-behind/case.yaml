@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-carried-sounds-not-left-behind
+feature: film.file.interchange
+intent: >-
+  The sound files written beside the project for an AAF or OMF are the ones its import takes.
+  The document comes in as it was read when they were taken out of it, so another edit saved
+  under its name meanwhile no longer refuses the import, and an import refused after they were
+  written takes the same files when it is asked for again instead of having them written a
+  second time. A file that does not hold the document's sound is still refused.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/carried_sounds.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: carried_sounds
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

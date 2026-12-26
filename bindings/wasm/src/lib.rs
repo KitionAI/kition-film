@@ -484,11 +484,12 @@ impl FilmDocument {
     }
 
     /// The sounds the AAF or OMF document at `path` carries, for the host to write beside the
-    /// project before `file.import` takes the document ([`FilmDocument::sounds_written`]); none for
-    /// any other file.
+    /// project before `file.import` takes the document ([`FilmDocument::sounds_written`]), which it
+    /// does as it is read here; none for any other file, nor for a document whose sounds are
+    /// written already, as its import did not come through.
     pub fn carried_sounds(&mut self, path: &str) -> Result<Vec<kition_kit::outputs::OutputInfo>, String> {
         let bytes = self.services.read_file(path).map_err(|error| error.to_string())?;
-        let sounds = kition_film_engine::interchange::carried_sounds(path, &bytes).map_err(|error| error.to_string())?;
+        let sounds = kition_film_engine::interchange::carried_sounds(&mut self.session, path, &bytes).map_err(|error| error.to_string())?;
         let mut outputs = self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(sounds.into_iter().map(|(name, wav)| outputs.keep(wav, &name, mime_of("wav"))).collect())
     }

@@ -95,6 +95,29 @@ fn the_sounds_an_aaf_carries_are_files_beside_the_project() {
     doc.sounds_written("Cut.aaf", vec!["Cut tone (3).wav".to_owned()]);
     doc.execute("file.import", json!({ "paths": ["Cut.aaf"] })).unwrap();
 
+    // Another edit is saved under that name once the sound of this one is written: what comes in is
+    // the edit it was taken out of, so the file was not written for nothing.
+    let sounds = doc.carried_sounds("Cut.aaf").unwrap();
+    std::fs::write(dir.join("Cut tone (4).wav"), doc.take_output(&sounds[0].id, None).unwrap()).unwrap();
+    doc.sounds_written("Cut.aaf", vec!["Cut tone (4).wav".to_owned()]);
+    std::fs::write(dir.join("Cut.aaf"), aaf_with_tone(&dir, 440.0)).unwrap();
+    let answer = doc.execute("file.import", json!({ "paths": ["Cut.aaf"] })).unwrap();
+    assert_eq!(answer["documents"][0]["linkedMedia"], 1, "{answer}");
+    assert!(doc.links_of().to_string().contains("Cut tone (4).wav"), "{}", doc.links_of());
+
+    // An import that did not come through is asked again: the sound is written already.
+    let sounds = doc.carried_sounds("Cut.aaf").unwrap();
+    std::fs::write(dir.join("Cut tone (5).wav"), doc.take_output(&sounds[0].id, None).unwrap()).unwrap();
+    doc.sounds_written("Cut.aaf", vec!["Cut tone (5).wav".to_owned()]);
+    assert!(doc.carried_sounds("Cut.aaf").unwrap().is_empty());
+    doc.execute("file.import", json!({ "paths": ["Cut.aaf"] })).unwrap();
+    assert!(doc.links_of().to_string().contains("Cut tone (5).wav"), "{}", doc.links_of());
+    // Once it did, they are the document's again, and a file that is not its sound is refused.
+    let sounds = doc.carried_sounds("Cut.aaf").unwrap();
+    assert_eq!(sounds.len(), 1, "{sounds:?}");
+    doc.sounds_written("Cut.aaf", vec!["Cut tone (4).wav".to_owned()]);
+    doc.execute("file.import", json!({ "paths": ["Cut.aaf"] })).expect_err("the sound of another edit");
+
     // Any other file carries none.
     assert!(doc.carried_sounds("tone.wav").unwrap().is_empty());
     kition_kit::host::set_root(None);

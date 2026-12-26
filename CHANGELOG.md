@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An AAF or OMF that is saved again while the sounds it carries are written comes in as it was when the import
+  began, and an import refused after they were written takes the same files when it is asked for again. Both left
+  sound files beside the project that no clip plays.
 - A queued export that failed or was cancelled gives back the memory of the pictures it had made, and a finished
   one when it leaves the queue. They stayed in the page's memory for as long as the project was open.
 - A clip shorter than half a frame of the sequence it is pasted into takes a whole frame there, and the paste is
@@ -30,8 +33,7 @@
   past a marked Out point too.
 - The sounds an AAF or OMF carries are written beside the project when it is imported. They were kept in
   memory only, so the clips were offline once the project was opened again. Where they cannot be written, as
-  for a script's `file.importAaf`, or are not the ones the document has by then, it is not imported and the
-  message says why and what to do.
+  for a script's `file.importAaf`, it is not imported and the message says why and what to do.
 - An import counts captions files and cuts, and names what it had to leave out of them.
 - A file over 1 GB dropped on the editor is refused with a message that names File > Import, which reads the
   file where it is. A dropped file is passed on whole, and a long recording filled the page's memory.

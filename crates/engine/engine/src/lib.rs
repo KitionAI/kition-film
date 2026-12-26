@@ -531,6 +531,8 @@ pub struct Session {
     /// The files the host wrote for the sounds an AAF or OMF document carries, by the document's
     /// path and in [`interchange::carried_sounds`]' order: its import takes them.
     pub written_sounds: std::collections::HashMap<String, Vec<String>>,
+    /// Those documents, as they were read for their sounds.
+    pub carried_documents: std::collections::HashMap<String, Arc<interchange::CarriedDocument>>,
 }
 
 /// A job advanced a step at a time on the host's thread ([`Session::pump_jobs`]).
@@ -664,6 +666,7 @@ impl Session {
             scratch: false,
             host_files_only,
             written_sounds: Default::default(),
+            carried_documents: Default::default(),
         }
     }
 
@@ -734,6 +737,7 @@ impl Session {
             scratch: true,
             host_files_only: self.host_files_only,
             written_sounds: self.written_sounds.clone(),
+            carried_documents: self.carried_documents.clone(),
         }
     }
 
