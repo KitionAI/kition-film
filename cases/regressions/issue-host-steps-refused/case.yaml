@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-host-steps-refused
+feature: film.agent.act
+intent: >-
+  A host's steps through the tools (`origin: "system"`) are in the form `film_commands` lists, as an
+  agent's are: the guide's example and a comment run for both and answer the same typed ids
+  (`clip:<n>`, `item:<n>`), on a closed file and on an open one. Only an agent's call was read in that
+  form, so a host's was refused.
+layer: gate
+dimension: ai
+source: { kind: issue, from: "an app that writes into open and closed files through the gateway", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: host_steps, filter: a_hosts_ }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

@@ -134,14 +134,16 @@ impl FilmDocument {
     /// is this with the local person.
     ///
     /// An agent's origin goes only to [`FilmDocument::execute_for_agent`]: the agent's set and the
-    /// shared commands, nothing else. Any other origin but a person (a host's system write, a
-    /// script's `model.batch`) runs the editor's commands without the file commands an agent may
-    /// not run ([`crate::files::refuse_for_agent`]): the check is here, where every call arrives.
+    /// shared commands, nothing else; a host's step through the tools goes there for the commands
+    /// they list in a form of their own ([`crate::agent::listed`]). Any other call of an origin but a
+    /// person (a host's own write, a script's `model.batch`) runs the editor's commands without the
+    /// file commands an agent may not run ([`crate::files::refuse_for_agent`]): the check is here,
+    /// where every call arrives.
     /// (A batch may claim a person's origin: the engine's [`Session::host_files_only`] keeps those
     /// calls off the file system.)
     pub fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
         let named = std::mem::take(&mut self.context_named);
-        if crate::agent::is_agent(origin) {
+        if crate::agent::is_agent(origin) || crate::agent::listed(command, origin) {
             return self.execute_for_agent(command, params, origin, &named);
         }
         if origin.kind != kition_kit::kdm::OriginKind::Person || crate::files::AGENT_EXCLUDED.contains(&command) {

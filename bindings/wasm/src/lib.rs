@@ -1935,18 +1935,21 @@ pub mod web {
             self.0.can_redo()
         }
 
-        /// `origin` is the KDM's commit form, the JSON array `[kind, principal, label]`.
+        /// `origin` is the KDM's commit form, the JSON array `[kind, principal, label]`; `published`
+        /// says the parameters are in the form the kit's tools list (a host's step from the tools).
         #[wasm_bindgen(js_name = executeAs)]
-        pub fn execute_as(&mut self, command: &str, params: &str, origin: &str) -> Result<String, JsError> {
+        pub fn execute_as(&mut self, command: &str, params: &str, origin: &str, published: Option<bool>) -> Result<String, JsError> {
             let params = kition_kit::parse_params(params).map_err(error)?;
             let origin =
                 kition_film_engine::Origin::decode(origin).ok_or_else(|| error(format!("origin is not [kind, principal, label]: {origin}")))?;
             // A host export on the open document or its draft never names a file.
-            let result = if command == "file.export" && crate::agent::is_agent(&origin) {
-                self.0.host_export(params)
-            } else {
-                self.0.execute_as(command, params, &origin)
-            };
+            let result = kition_kit::dispatch::in_page(origin.kind, published.unwrap_or(false), || {
+                if command == "file.export" && kition_kit::dispatch::takes_listed_form(origin.kind) {
+                    self.0.host_export(params)
+                } else {
+                    self.0.execute_as(command, params, &origin)
+                }
+            });
             result.map(|value| value.to_string()).map_err(error)
         }
 

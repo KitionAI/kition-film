@@ -247,6 +247,15 @@ pub(crate) const AGENT_SHARED: &[&str] = &[
     "comment.resolve",
 ];
 
+/// Whether the call of `command` by `origin` is in the form `film_commands` lists where that is not
+/// the editor's: a command of the agent's set or a comment, called by an agent or by a host through
+/// the tools (`origin: "system"`), on a closed project and on an open one. The other
+/// [`AGENT_SHARED`] commands have one form for all, and the rest have the editor's alone.
+pub(crate) fn listed(command: &str, origin: &Origin) -> bool {
+    (find(command).is_some() || crate::comments::is_comment(command) && AGENT_SHARED.contains(&command))
+        && kition_kit::dispatch::takes_listed_form(origin.kind)
+}
+
 /// Refuses an agent's call of `command` that is neither of the agent's set nor [`AGENT_SHARED`]
 /// (naming what to use instead when the editor keeps it, `agent.editorOnly`), and an undo or redo
 /// whose `scope` reaches past the agent's own history.

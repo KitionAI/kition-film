@@ -44,6 +44,9 @@
   before, and it is drawn at a size that fits.
 - Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
   changed, the sound played at the wrong pitch until the editor was opened again.
+- A host's steps through the tools (`origin: "system"`) take the parameters and ids `film_commands` lists, on a file
+  that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide
+  shows, such as `timeline.place`.
 
 ## 0.2.2026122601
 

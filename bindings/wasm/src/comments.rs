@@ -237,10 +237,10 @@ impl FilmDocument {
         }
     }
 
-    /// Runs comment command `command` as `origin`: an agent's by the ids an agent reads
-    /// ([`Self::comment_for_agent`]), any other's as the editor calls it.
+    /// Runs comment command `command` as `origin`: an agent's, and a host's through the tools, by the
+    /// ids an agent reads ([`Self::comment_for_agent`]), any other's as the editor calls it.
     pub(crate) fn comment(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
-        if crate::agent::is_agent(origin) {
+        if crate::agent::listed(command, origin) {
             return self.comment_for_agent(command, params.clone(), origin);
         }
         self.run_comment(command, params, origin)
