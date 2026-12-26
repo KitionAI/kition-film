@@ -72,6 +72,21 @@ fn collect_files_copies_used_media_and_opens() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// The copy has the comments people wrote on the project, on the clips they are on.
+#[test]
+fn a_collected_project_keeps_its_comments() {
+    let root = tmp_dir("pm-comments");
+    let (mut s, _, _) = project(&root);
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
+    crate::comments::say(&mut s, clip, "Trim this");
+    let dest = root.join("Collected");
+    let r = s.execute("file.projectManager", json!({"destination": dest.to_string_lossy(), "wait": true})).unwrap();
+    let threads = opened(r["project"].as_str().unwrap()).listed_comments(&json!({})).unwrap()["threads"].clone();
+    assert_eq!(threads.as_array().unwrap().len(), 1, "{threads}");
+    assert_eq!((&threads[0]["comments"][0]["body"], &threads[0]["clips"]), (&json!("Trim this"), &json!([clip])));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn consolidate_trims_to_used_ranges_with_handles() {
     let root = tmp_dir("pm-consolidate");

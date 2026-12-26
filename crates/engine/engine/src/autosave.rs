@@ -634,11 +634,20 @@ struct Snapshot {
     path: Option<String>,
     /// The project's document id (its KDM state's), which the files written from the snapshot keep.
     doc_id: Option<String>,
+    /// Its comments, which the project does not hold ([`crate::comments`]).
+    comments: Option<kdm_model::Comments>,
+}
+
+impl Snapshot {
+    /// The project file of this state, as `file.save` writes it.
+    fn encode(&self) -> Result<Vec<u8>, String> {
+        kdm_model::file::encode_as(&self.project, self.doc_id.as_deref(), self.comments.as_ref()).map_err(|e| e.to_string())
+    }
 }
 
 enum Msg {
     /// The project has unsaved changes at this revision.
-    Dirty(Snapshot),
+    Dirty(Box<Snapshot>),
     /// Nothing unsaved (just saved / opened): drop the journal.
     Clean,
     Prefs(AutoSavePrefs),
@@ -755,8 +764,15 @@ impl Persistence {
         })
     }
 
-    pub(crate) fn send_dirty(&self, project: Arc<Project>, revision: u64, path: Option<String>, doc_id: Option<String>) {
-        let _ = self.tx.send(Msg::Dirty(Snapshot { project, revision, path, doc_id }));
+    pub(crate) fn send_dirty(
+        &self,
+        project: Arc<Project>,
+        revision: u64,
+        path: Option<String>,
+        doc_id: Option<String>,
+        comments: Option<kdm_model::Comments>,
+    ) {
+        let _ = self.tx.send(Msg::Dirty(Box::new(Snapshot { project, revision, path, doc_id, comments })));
     }
 
     pub(crate) fn send_clean(&self) {
@@ -921,7 +937,7 @@ impl Worker {
                     let now = Instant::now();
                     self.first_pending.get_or_insert(now);
                     self.last_change = now;
-                    self.latest = Some(s);
+                    self.latest = Some(*s);
                 }
                 Some(Msg::Clean) => {
                     self.latest = None;
@@ -973,7 +989,7 @@ impl Worker {
     fn write_journal(&mut self) {
         let Some(s) = &self.latest else { return };
         let t0 = Instant::now();
-        let bytes = match kdm_model::file::encode_as(&s.project, s.doc_id.as_deref()) {
+        let bytes = match s.encode() {
             Ok(bytes) => bytes,
             Err(e) => return self.error(format!("recovery journal: {e}")),
         };
@@ -1030,8 +1046,7 @@ impl Worker {
             None => (self.data_dir.join(names::AUTO_SAVE_DIR), s.project.name.clone()),
         };
         let t0 = Instant::now();
-        // A project file of the same document, as `file.save` writes it.
-        let bytes = kdm_model::file::encode_as(&s.project, s.doc_id.as_deref()).map_err(|e| e.to_string())?;
+        let bytes = s.encode()?;
         let serialize_ms = t0.elapsed().as_secs_f64() * 1000.0;
         let t1 = Instant::now();
         let unix = unix_now();

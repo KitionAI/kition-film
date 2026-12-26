@@ -826,15 +826,17 @@ impl Session {
     /// Tell the worker about the current project state if it changed (cheap: an `Arc` clone and a
     /// channel send; serialization happens on the worker). Called after every command.
     pub fn sync_persistence(&mut self) {
-        let dirty = self.is_dirty();
-        let doc = self.held_kdm().map(|kdm| kdm.kdm_state().doc_id());
-        let Some(p) = self.persistence.as_mut() else { return };
         let cur = autosave::Sent { revision: self.revision, saved_revision: self.saved_revision, path: self.path.clone() };
-        if p.last_sent.as_ref() == Some(&cur) {
+        if self.persistence.as_ref().is_none_or(|p| p.last_sent.as_ref() == Some(&cur)) {
             return;
         }
+        let dirty = self.is_dirty();
+        let kdm = self.held_kdm().filter(|_| dirty);
+        let doc = kdm.map(|kdm| kdm.kdm_state().doc_id().to_string());
+        let comments = kdm.and_then(|kdm| kdm.comments().inspect_err(|e| log::warn!("auto-save: the comments: {e}")).ok().flatten());
+        let Some(p) = self.persistence.as_mut() else { return };
         if dirty {
-            p.send_dirty(self.project.clone(), self.revision, self.path.clone(), doc.map(|doc| doc.to_string()));
+            p.send_dirty(self.project.clone(), self.revision, self.path.clone(), doc, comments);
         } else {
             p.send_clean();
         }

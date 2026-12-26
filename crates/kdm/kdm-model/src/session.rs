@@ -213,6 +213,15 @@ fn placed(mut comments: State, from: &Ids, to: &Ids) -> State {
     comments
 }
 
+/// A document's comment threads and comments apart from its KDM state, and the object ids of the clips
+/// and sequences they are on: what a copy of the project written without that state keeps of them
+/// ([`crate::file::encode_as`]).
+#[derive(Clone)]
+pub struct Comments {
+    objects: State,
+    ids: Ids,
+}
+
 impl FilmSession {
     /// A new KDM state holding `project`, written in its creating transaction (not an undo step).
     /// `project.next_id` is raised to this KDM state's own actor's id slot ([`slot_base`]) if it
@@ -389,8 +398,26 @@ impl FilmSession {
     /// apart from each other has another object id here than in the file. Answers whether anything
     /// changed.
     pub fn take_comments(&mut self, file: &FilmSession) -> Result<bool> {
+        self.put_comments(comments_of(file)?, file.model().ids())
+    }
+
+    /// The comments this KDM state holds; `None` when it holds no thread.
+    pub fn comments(&self) -> Result<Option<Comments>> {
+        if self.inner.kdm_state().objects_of_type(kition_kit::kdm::comment::COMMENT_THREAD_TYPE).is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(Comments { objects: comments_of(self)?, ids: self.model().ids().clone() }))
+    }
+
+    /// [`FilmSession::take_comments`] of comments kept apart ([`FilmSession::comments`]).
+    pub fn take_kept_comments(&mut self, comments: &Comments) -> Result<bool> {
+        self.put_comments(comments.objects.clone(), &comments.ids)
+    }
+
+    /// Makes this KDM state's comments `comments`, on what `ids` names there.
+    fn put_comments(&mut self, comments: State, ids: &Ids) -> Result<bool> {
         let before = comments_of(self)?;
-        let after = placed(comments_of(file)?, file.model().ids(), self.model().ids());
+        let after = placed(comments, ids, self.model().ids());
         if before == after {
             return Ok(false);
         }

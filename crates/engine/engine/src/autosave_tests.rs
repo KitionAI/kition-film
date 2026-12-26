@@ -180,6 +180,41 @@ fn auto_save_ring_rotates_and_can_save_the_project() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// A comment is in the project's file but not in the project: an auto-save, the recovery journal and
+/// the project file auto-save writes over all keep the comments, on the clips they are on.
+#[test]
+fn what_auto_save_writes_has_the_comments() {
+    let d = temp_dir("comments");
+    let proj = d.join("notes.kfilm").to_string_lossy().to_string();
+    let mut s = demo();
+    start(&mut s, &d);
+    s.execute("file.saveAs", json!({"path": proj})).unwrap();
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
+    comments::say(&mut s, clip, "Trim this");
+    let holds = |path: &str| {
+        let mut t = Session::default();
+        t.execute("file.open", json!({"path": path})).unwrap();
+        let threads = t.listed_comments(&json!({})).unwrap()["threads"].clone();
+        assert_eq!(threads.as_array().unwrap().len(), 1, "{path}: {threads}");
+        assert_eq!((&threads[0]["comments"][0]["body"], &threads[0]["clips"]), (&json!("Trim this"), &json!([clip])), "{path}");
+    };
+    let rev = s.revision;
+    wait_for("journal", || journaled(&mut s) == rev);
+    holds(&s.persistence.as_ref().unwrap().session_dir.join("snapshot.kfilm").to_string_lossy());
+    let saved = s.execute("file.autoSaveNow", json!({})).unwrap();
+    holds(saved["path"].as_str().unwrap());
+    s.execute("prefs.set", json!({"key": "autoSave.saveCurrentProject", "value": true})).unwrap();
+    s.execute("timeline.setTrack", json!({"track": "V1", "name": "Picture"})).unwrap();
+    s.execute("file.autoSaveNow", json!({})).unwrap();
+    wait_for("project saved", || {
+        s.poll_persistence();
+        !s.is_dirty()
+    });
+    holds(&proj);
+    s.shutdown();
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 #[test]
 fn portable_marker_keeps_data_next_to_the_executable() {
     // A portable install must not write to %APPDATA%.

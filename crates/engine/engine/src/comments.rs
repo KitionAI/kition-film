@@ -118,6 +118,7 @@ impl Session {
             Err(error) => Err(EngineError::Other(error.to_string())),
         };
         self.use_scope(own);
+        self.sync_persistence();
         outcome
     }
 
@@ -590,6 +591,15 @@ pub fn now() -> String {
     let millis =
         web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |elapsed| i64::try_from(elapsed.as_millis()).unwrap_or(0));
     iso(millis)
+}
+
+/// Writes `body` as a new thread on `clip` of the active sequence, for a test.
+#[cfg(test)]
+pub(crate) fn say(s: &mut Session, clip: u64, body: &str) {
+    let me = Origin::person("person:local");
+    let caller = Caller { principal: &me.principal, local: true, now: "2026-12-26T10:00:00Z", role: Role::Edit, name: None };
+    let params = json!({ "anchor": { "ids": [format!("clip:{clip}")] }, "body": body });
+    s.comment("comment.add", &params, &me, &caller).unwrap_or_else(|error| panic!("{error}"));
 }
 
 #[cfg(test)]

@@ -211,9 +211,10 @@ pub fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let (prog, res) = (job.progress.clone(), job.result.clone());
     let prev_dst = crate::previews::dir_for_project(&project_path);
     let services = s.services.clone();
+    let comments = s.held_kdm().map_or(Ok(None), |kdm| kdm.comments()).map_err(crate::kdm_bridge::kdm_error)?;
     let run = move || {
         let t0 = web_time::Instant::now();
-        let r = execute(proj, work, sources, previews.map(|d| (d, prev_dst)), &project_path, pr, &prog, &*services);
+        let r = execute(proj, comments, work, sources, previews.map(|d| (d, prev_dst)), &project_path, pr, &prog, &*services);
         let secs = t0.elapsed().as_secs_f64();
         let r = r.map(|bytes| kition_film_export::Report {
             path: project_path.clone(),
@@ -248,6 +249,7 @@ pub fn run(s: &mut Session, p: &Value) -> Result<Value> {
 #[allow(clippy::too_many_arguments)]
 fn execute(
     mut proj: Project,
+    comments: Option<kdm_model::Comments>,
     work: Vec<Work>,
     sources: BTreeMap<ItemId, kition_media_source::SharedSource>,
     previews: Option<(PathBuf, PathBuf)>,
@@ -308,7 +310,7 @@ fn execute(
     if let Some((from, to)) = previews {
         bytes += copy_dir(&from, &to).map_err(|e| format!("copying previews: {e}"))?;
     }
-    let data = kdm_model::file::encode_project(&proj).map_err(|e| format!("{project_path}: {e}"))?;
+    let data = kdm_model::file::encode_as(&proj, None, comments.as_ref()).map_err(|e| format!("{project_path}: {e}"))?;
     kition_film_format::atomic_write(Path::new(project_path), &data).map_err(|e| format!("{project_path}: {e}"))?;
     prog.done.fetch_add(1, Ordering::Relaxed);
     Ok(bytes + data.len() as u64)

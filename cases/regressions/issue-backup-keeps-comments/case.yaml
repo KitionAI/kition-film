@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-backup-keeps-comments
+feature: film.file.projects
+intent: >-
+  Every copy of a project Film writes on its own has the project's comments, on the clips they
+  are on: an auto-save, the journal kept for recovery, the project file auto-save writes over,
+  and the project the Project Manager copies with its media. Comments are in the project's file
+  but not in the project, so these copies were written without them.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/autosave_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "autosave_tests::what_auto_save_writes_has_the_comments"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "project_manager_tests::a_collected_project_keeps_its_comments"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
