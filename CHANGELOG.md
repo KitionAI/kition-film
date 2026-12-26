@@ -44,6 +44,8 @@
   before, and it is drawn at a size that fits.
 - Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
   changed, the sound played at the wrong pitch until the editor was opened again.
+- An agent can remove an effect from a freshly inspected clip. If someone edits the effects
+  after inspection, the removal reports a conflict and preserves that edit.
 
 ## 0.2.2026122601
 

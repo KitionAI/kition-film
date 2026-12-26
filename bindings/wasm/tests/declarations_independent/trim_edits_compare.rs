@@ -1,6 +1,7 @@
 //! trim.rs (nudge to to_playhead) delegates each edit point to timeline trim or roll.
 //! edit/lib.rs (clamp_trim to slip) consumes source bounds and neighbours; a ripple also
 //! reads lock/sync switches, linked groups and every shifted suffix position.
+//! The effect.remove premise only holds the effect stack. Trim still uses the same inputs.
 use super::sync_compare::normalized;
 use kition_film_engine::project::{ItemId, ItemKind, Project};
 use kition_film_kit::FilmDocument;
@@ -15,7 +16,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && KINDS.contains(&path)
         && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0xca8273bde90c5c29
         && hash(include_str!("../../../../crates/engine/engine/src/place.rs")) == 0x68b9b1bc9c6272b5
-        && hash(include_str!("../../../../crates/engine/engine/src/premise.rs")) == 0x8c54f8e8071d6f43
+        && hash(include_str!("../../../../crates/engine/engine/src/premise.rs")) == 0x7a3b6d54bda26bf1
 }
 pub fn more(path: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-active-state", "coarse-mode-state", "whole-trim-lane-order", "clip-owner-position"];

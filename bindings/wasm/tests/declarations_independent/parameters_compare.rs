@@ -40,7 +40,7 @@ pub fn more(command: &str) -> Vec<&'static str> {
     let mut classes = vec!["whole-effect-profile"];
     if command == "effect.apply" {
         classes.extend(["coarse-selection-state", "unused-transition-editor-inputs", "clip-owner-position"]);
-    } else if !matches!(command, "effect.setParam" | "effect.toggleEnabled") {
+    } else if !matches!(command, "effect.setParam" | "effect.toggleEnabled" | "effect.remove") {
         classes.push("whole-clip-default");
     }
     if matches!(command, "effect.deleteKeyframe" | "effect.moveKeyframe" | "effect.setInterpolation" | "effect.setKeyframe") {
@@ -330,7 +330,7 @@ fn effect_value_paths_compare_index_defaults_animation_mask_and_time_precedence(
                             }
                             params.as_object_mut().unwrap().extend(address.as_object().unwrap().clone());
                             let mut expected = Under::default();
-                            if command == "effect.toggleEnabled"
+                            if matches!(command, "effect.toggleEnabled" | "effect.remove")
                                 || (matches!(
                                     command,
                                     "effect.deleteKeyframe" | "effect.moveKeyframe" | "effect.setInterpolation" | "effect.setKeyframe"

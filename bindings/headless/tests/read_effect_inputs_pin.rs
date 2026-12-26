@@ -130,3 +130,58 @@ async fn effect_mask_paths_after_a_size_or_name_change_are_refused_for_an_agent(
         f.shutdown().await;
     }
 }
+
+fn first_matte(details: &Value) -> &Value {
+    let video = details["sequences"][0]["tracks"].as_array().unwrap().iter().find(|track| track["label"] == "V1").unwrap();
+    &video["clips"][0]
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn effect_removal_with_a_fresh_basis_keeps_the_intrinsic_stack() {
+    let f = Fixture::new(1);
+    let (original, _) = f.read().await;
+    let matte = first_matte(&original);
+    assert_eq!(matte["effects"].as_array().unwrap().len(), 3);
+    let effect = json!({"kind":"brightnessContrast","contrast":20});
+    let apply = json!({"command":"effect.apply","params":{"id":matte["id"],"effect":effect}});
+    f.ok("run", json!({"steps":[apply]})).await;
+
+    let (with_effect, basis) = f.read().await;
+    let added = &first_matte(&with_effect)["effects"][0];
+    assert_eq!(added["kind"], "brightnessContrast");
+    assert_eq!(added["contrast"].as_f64(), Some(20.0));
+    let remove = json!({"command":"effect.remove","params":{"id":matte["id"],"effect":0}});
+    f.ok("run", json!({"basis":basis,"steps":[remove]})).await;
+
+    let (reopened, _) = f.read().await;
+    assert_eq!(first_matte(&reopened), matte, "only the added effect should be removed");
+    f.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn effect_removal_checks_the_stack_but_allows_a_rename() {
+    for changed_stack in [true, false] {
+        let f = Fixture::new(1);
+        let (sequence, _) = f.inspect().await;
+        let clip = v1(&sequence)[0];
+        f.colleague(&[("effect.apply", json!({"clips":[clip],"effect":"gaussianBlur"}))]);
+        let (details, basis) = f.read().await;
+        assert_eq!(first_matte(&details)["effects"][0]["kind"], "gaussianBlur");
+        let step = json!({"command":"effect.remove","params":{"id":clip_id(clip),"effect":0}});
+        let run = json!({"basis":basis,"steps":[step]});
+        if changed_stack {
+            f.colleague(&[("effect.toggleEnabled", json!({"clip":clip,"index":0}))]);
+            let edited = std::fs::read(f.file()).unwrap();
+            let refusal = f.refused("run", run).await;
+            assert_eq!(refusal["error"]["code"], "conflict", "{refusal}");
+            assert_eq!(std::fs::read(f.file()).unwrap(), edited);
+        } else {
+            f.colleague(&[("clip.rename", json!({"clip":clip,"name":"Renamed"}))]);
+            f.ok("run", run).await;
+            let (after, _) = f.read().await;
+            assert_eq!(first_matte(&after)["name"], "Renamed");
+            assert_eq!(first_matte(&after)["effects"].as_array().unwrap().len(), 3);
+        }
+        f.shutdown().await;
+    }
+}
