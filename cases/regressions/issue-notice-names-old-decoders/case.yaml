@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-notice-names-old-decoders
+feature: film.audio.basics
+intent: >-
+  `NOTICE` names every sound decoder crate the kit is built with, as `Cargo.lock` has them: their licence,
+  MPL-2.0, asks for it. After an update of the decoders it named two that were gone and left out three.
+layer: gate
+dimension: platform
+source: { kind: issue, from: "the decoders' update to 0.6", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: notice, filter: the_notice_names_the_sound_decoders_the_kit_is_built_with }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900
