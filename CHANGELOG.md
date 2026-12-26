@@ -44,6 +44,8 @@
   before, and it is drawn at a size that fits.
 - Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
   changed, the sound played at the wrong pitch until the editor was opened again.
+- Editing the text on either half of a split title with `graphics.set` now preserves the
+  original animation when its keys are returned unchanged from `film_inspect`.
 
 ## 0.2.2026122601
 

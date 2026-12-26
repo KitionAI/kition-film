@@ -356,6 +356,20 @@ pub(crate) fn layer_word(effect: &str) -> &'static str {
     if effect == kition_film_engine::project::graphic::SHAPE_LAYER { "shape" } else { "text" }
 }
 
+/// A client can spell an inspected coordinate as 120 instead of 120.0. Compare without
+/// rounding large integer ticks or allowing any tolerance for a changed key.
+fn same_animation(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same_animation(x, y)),
+        (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().all(|(k, x)| b.get(k).is_some_and(|y| same_animation(x, y))),
+        (Value::Number(a), Value::Number(b)) if a.is_f64() != b.is_f64() => {
+            let integer = if a.is_f64() { b } else { a };
+            integer.as_i64().is_some_and(|n| n.unsigned_abs() <= 1 << 53) && a.as_f64() == b.as_f64()
+        }
+        _ => a == b,
+    }
+}
+
 /// Writes the members of a written effect (`{kind, enabled?, <parameter>: value | {keys}}`) onto
 /// `e` of clip `it`: each named parameter takes its value (and loses its keys) or its keys.
 pub(crate) fn write_members(
@@ -364,6 +378,7 @@ pub(crate) fn write_members(
     rate: FrameRate,
     e: &mut EffectInstance,
     members: &Map<String, Value>,
+    previous: Option<&EffectInstance>,
 ) -> Result<(), EngineError> {
     for (name, value) in members {
         match name.as_str() {
@@ -376,6 +391,16 @@ pub(crate) fn write_members(
         }
         if e.def().and_then(|d| d.param(name)).is_none() && !e.params.contains_key(name) {
             return Err(no_param(command, e, name));
+        }
+        // A trim or razor cut keeps the original source keys, including keys outside the
+        // visible range. Preserve the stored curve only when every inspected key matches.
+        if let Some(layer) = previous
+            && let Some(param) = layer.params.get(name)
+            && !param.keyframes.is_empty()
+            && same_animation(&param_json(it, layer, name, param), value)
+        {
+            e.params.insert(name.clone(), param.clone());
+            continue;
         }
         set_param(command, it, rate, e, name, value)?;
     }

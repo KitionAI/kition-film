@@ -476,7 +476,7 @@ features:
     paths: [crates/engine/engine/src/graphics.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/graphic_presets.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-2, regressions/issue-3]
+    cases: [regressions/issue-2, regressions/issue-3, regressions/issue-split-title-keys]
     since: "2026-11-17"
   - id: film.effects.keyframes
     title: "Effects, keyframes, transitions and masks"
