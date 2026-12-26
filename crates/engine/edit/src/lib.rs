@@ -169,6 +169,15 @@ pub fn shift_track_from(track: &mut Track, at: Tick, delta: Tick) {
 
 /// Open a gap of `dur` at `at` (splitting an item that spans `at`).
 pub fn insert_track_gap(track: &mut Track, at: Tick, dur: Tick, ctx: &mut EditCtx, links: &mut HashMap<u64, u64>) {
+    if dur > Tick::ZERO && !track.transitions.is_empty() {
+        // A transition would play the old clips over the insert. Even a transition
+        // starting or ending exactly at the cut loses its partner across the gap.
+        let incoming = track.item_at(at).filter(|i| i.start == at).map(|i| i.id);
+        track.transitions.retain(|tr| {
+            let separates = tr.from.is_some() && tr.to.is_some() && tr.to == incoming;
+            !(separates || tr.start < at && at < tr.end())
+        });
+    }
     split_track_at(track, at, ctx, links);
     shift_track_from(track, at, dur);
 }
