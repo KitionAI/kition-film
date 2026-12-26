@@ -205,6 +205,42 @@ fn opacity_and_effects_on_a_nest_apply_to_its_whole_picture() {
 }
 
 #[test]
+fn multicam_plan_keeps_the_outer_opacity_mask() {
+    use kition_film_project::{Mask, MaskPath, multicam::MulticamSel};
+
+    let mut r = Rig::new();
+    let rate = FrameRate::FPS_24;
+    let green = [0.0, 1.0, 0.0, 1.0];
+    let a = r.matte(RED, 128, 72);
+    let b = r.matte(green, 128, 72);
+    let inner = r.seq("angles", 128, 72, rate);
+    r.put(inner, a, 48);
+    let second = r.p.make_track_item(b, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(48)), rate).unwrap();
+    r.p.sequence_mut(inner).unwrap().video_tracks[1].items.push(second);
+    let outer = r.seq("edit", 128, 72, rate);
+    let nest = r.put(outer, inner, 48);
+    let t = rate.tick_of(12);
+    let mut mask = Mask::new("left", MaskPath::rect(0.0, 0.0, 64.0, 72.0));
+    mask.feather.value = ParamValue::Float(0.0);
+    r.clip(outer, nest).effect_mut("opacity").unwrap().masks.push(mask);
+
+    for (angle, color, inverted) in [(0, RED, false), (1, green, true)] {
+        let clip = r.clip(outer, nest);
+        clip.multicam = Some(MulticamSel { enabled: true, angle });
+        clip.effect_mut("opacity").unwrap().masks[0].inverted = inverted;
+        for scale in [1.0, 0.5] {
+            let opts = RenderOptions { scale, ..Default::default() };
+            let reference = render_sequence(&r.p, outer, t, opts, &r.map);
+            let planned = plan::execute_cpu(&plan::plan_frame(&r.p, outer, t, opts, &r.map));
+            let x = if inverted { 3 * reference.w / 4 } else { reference.w / 4 };
+            assert!(close(reference.get(x, reference.h / 2), color));
+            assert!(reference.get(reference.w - x, reference.h / 2)[3] < 0.01);
+            assert!(worst(&planned, &reference) < 0.01, "multicam plan ignored the opacity mask at angle {angle}, scale {scale}");
+        }
+    }
+}
+
+#[test]
 fn captions_inside_a_nest_are_part_of_its_picture() {
     // a nested sequence's captions are drawn in the sequence it is nested in
     let mut r = Rig::new();
