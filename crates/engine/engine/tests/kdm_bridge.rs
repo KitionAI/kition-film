@@ -288,6 +288,35 @@ fn what_a_host_changes_stays_out_of_the_persons_gesture() {
     assert_eq!(s.kdm_resets(), 0);
 }
 
+/// The KDM state keeps fewer steps than the history. Past them a step from before the host's change has
+/// only its own snapshot to go back to, which lacks that change: there is then nothing more to undo,
+/// rather than the host's change undone with it. The person's steps and an agent's alike.
+// regressions/issue-host-change-in-persons-undo
+#[test]
+fn what_a_host_changes_outlasts_the_steps_the_kdm_state_keeps() {
+    let host = Origin::system("sync");
+    for origin in [Origin::person("person:local"), Origin::agent("test")] {
+        let scope = UndoScope::of(origin.kind);
+        let mut s = new_session();
+        for edit in 0..=100 {
+            s.execute_as("timeline.setTrack", json!({"track": "V1", "name": format!("Edit {edit}")}), &origin).unwrap();
+        }
+        s.execute_as("timeline.setTrack", json!({"track": "V2", "name": "Host"}), &host).unwrap();
+        for _ in 0..100 {
+            assert!(s.undo_in(scope).is_some());
+        }
+        assert_eq!(s.undo_in(scope), None, "the first step is out of reach");
+        let names = |s: &Session| (track_name(&s.project, 0), track_name(&s.project, 1));
+        assert_eq!(names(&s), (Some("Edit 0".into()), Some("Host".into())));
+        for _ in 0..100 {
+            assert!(s.redo_in(scope).is_some());
+        }
+        assert_eq!(names(&s), (Some("Edit 100".into()), Some("Host".into())));
+        assert_eq!(s.kdm_resets(), 0);
+        assert_same_as_kdm_state(&mut s);
+    }
+}
+
 /// A host's move of an item in its bin stays when the person undoes something else: the items are in
 /// the KDM state's order, in the editor as in the file, and the bin among them is where it was.
 // regressions/issue-host-change-in-persons-undo

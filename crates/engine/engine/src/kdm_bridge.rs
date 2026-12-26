@@ -277,6 +277,8 @@ impl Session {
         {
             self.history = history;
             if !Arc::ptr_eq(&project, &self.project) {
+                // The steps' snapshots lack this change ([`Session::can_step`]).
+                self.history.outdate();
                 self.history.merge_key = None;
                 self.open_or_close_kdm_group(false);
             }
@@ -663,8 +665,8 @@ impl Session {
 
     /// Whether the history's step on top can be taken back (`undo`) or taken again. One the KDM
     /// state does not hold goes by its own snapshot, and going back to a snapshot from before the
-    /// other scope's or a collaborator's change would take that change too: then this step and the
-    /// ones beyond it leave the history. A comment has no snapshot to go by
+    /// other scope's, a host's or a collaborator's change would take that change too: then this step
+    /// and the ones beyond it leave the history. A comment has no snapshot to go by
     /// ([`Session::lost_comment`]): its undo stays where it is, and its redo leaves the history, so
     /// that the edits after it can still be made again.
     pub(crate) fn can_step(&mut self, undo: bool) -> bool {
