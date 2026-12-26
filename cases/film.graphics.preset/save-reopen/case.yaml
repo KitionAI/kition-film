@@ -1,0 +1,19 @@
+format: 1
+id: film.graphics.preset/save-reopen
+feature: film.graphics.preset
+intent: >-
+  Apply a built-in graphics preset, edit its controls, export it to a project file
+  and apply the exported preset. Verify both clips after reopening, including their
+  controls, the preset list and the thumbnail.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (graphics_presets_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: graphics_presets_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"

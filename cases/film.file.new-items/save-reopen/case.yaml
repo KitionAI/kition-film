@@ -1,0 +1,21 @@
+format: 1
+id: film.file.new-items/save-reopen
+feature: film.file.new-items
+intent: >-
+  New items survive saving and reopening: a new sequence, generated bars and tone, black video,
+  colour matte, counting leader and transparent video, an adjustment layer, an offline file,
+  Sequence From Clip, bins, Bin From Selection, a search bin and a new project from a template,
+  each checked in the Project panel or the saved file and then compared whole after the reopen.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (new_sequences_bins_and_generated_media_survive_save_and_reopen, projects_from_templates_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: new_sequences_bins_and_generated_media_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: projects_from_templates_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

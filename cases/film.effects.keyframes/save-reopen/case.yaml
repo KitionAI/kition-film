@@ -1,0 +1,22 @@
+format: 1
+id: film.effects.keyframes/save-reopen
+feature: film.effects.keyframes
+intent: >-
+  Effects, keyframes and masks survive saving and reopening: effects moved, switched off, reset and
+  removed, keyframes moved, deleted, given Hold and edited with influences, animation toggled, and
+  masks changed, reshaped vertex by vertex, moved, deleted and tracked, each checked in the
+  sequence or List Masks and then compared whole after the reopen; List Effects and List Masks
+  answer the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (effect_order_switches_and_keyframes_survive_save_and_reopen, masks_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: effect_order_switches_and_keyframes_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: masks_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-19"
