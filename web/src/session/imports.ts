@@ -10,7 +10,7 @@
 type Strings = (key: string, values?: Record<string, string | number>) => string
 
 /** Why a file did not come in, as a person can act on it. */
-export type ImportFailure = { name: string; reason: 'missing' | 'format' | 'damaged' | 'unwritten' | 'sounds' | 'large' }
+export type ImportFailure = { name: string; reason: 'missing' | 'format' | 'damaged' | 'unwritten' | 'sounds' | 'changed' | 'large' }
 /** `losses`: what the files that came in held and the project does not, in the engine's words; left out when there is nothing. */
 export type ImportReport = { imported: number; items: number[]; losses?: string[]; failures: ImportFailure[] }
 /** `file.import`'s answer: the media items it made, and what it did with each captions or interchange document. */
@@ -32,8 +32,9 @@ export function dropRefusal(file: { name: string; size: number }, types: readonl
   return file.size > DROP_LIMIT ? 'large' : null
 }
 
-/** The engine's reason, as one of those a person meets (`unwritten`: the host would not keep a dropped file; `sounds`: nor those a document carries). */
+/** The engine's reason, as one of those a person meets (`unwritten`: the host would not keep a dropped file; `sounds`: nor those a document carries; `changed`: it is not the file those were taken out of). */
 export function failureReason(text: string): Exclude<ImportFailure['reason'], 'unwritten' | 'large'> {
+  if (/changed while it was imported/i.test(text)) return 'changed'
   if (/sound file\(s\) it carries/i.test(text)) return 'sounds'
   if (/offline|not found|no such file|missing|not-allowed|not allowed|404|could not read the file|cannot be read from the host/i.test(text)) return 'missing'
   if (/unsupported|not supported|unknown (?:format|container|file)|not a (?:media|supported|recognized)|unrecognized|cannot import|no importable|no video or audio/i.test(text)) return 'format'

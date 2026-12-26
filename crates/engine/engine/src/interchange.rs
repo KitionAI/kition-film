@@ -60,22 +60,47 @@ pub fn carried_sounds(path: &str, bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>
         .collect())
 }
 
+/// Whether the file at `path` holds exactly `bytes`; it is read in parts, as it may be long.
+fn holds(services: &dyn crate::Services, path: &str, bytes: &[u8]) -> std::io::Result<bool> {
+    const PART: usize = 8 << 20;
+    if services.file_size(path)? != bytes.len() as u64 {
+        return Ok(false);
+    }
+    for (index, part) in bytes.chunks(PART).enumerate() {
+        if services.read_range(path, (index * PART) as u64, part.len())? != part {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Import a document: merge its bins, media and sequences into the project (one undo step), then
 /// link each media file that exists on disk. Returns the new sequences.
 ///
 /// The sounds a document carries become files its items name: written beside the document, or,
-/// where the host owns every file, those it wrote before ([`Session::written_sounds`]). Without
-/// them nothing is imported: the clips would have no sound once the project is open again.
+/// where the host owns every file, those it wrote before ([`Session::written_sounds`]), each
+/// compared with the sound it is for. Without them nothing is imported: the clips would have no
+/// sound, or another document's, once the project is open again.
 pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format) -> Result<Value> {
     let (mut fragment, sounds, report) = read(path, bytes, format)?;
+    let written = s.written_sounds.remove(path).filter(|files| !files.is_empty());
     if s.host_files_only && !sounds.is_empty() {
-        let written = s.written_sounds.remove(path).filter(|files| files.len() == sounds.len());
         let written = written.ok_or_else(|| {
             EngineError::Other(format!(
-                "the {} sound file(s) it carries were not written beside the project, so nothing of it was imported",
+                "the {} sound file(s) it carries were not written beside the project, so nothing of it was imported: import it with File > Import in the editor, which writes them there first, or save it again with its sound in separate files",
                 sounds.len()
             ))
         })?;
+        // The document may be another one than the sounds were taken out of, under the same name.
+        let mut its_own = written.len() == sounds.len();
+        for (sound, file) in sounds.iter().zip(&written) {
+            its_own = its_own && holds(&*s.services, file, &sound.wav).map_err(|e| EngineError::Other(format!("{file}: {e}")))?;
+        }
+        if !its_own {
+            return Err(EngineError::Other(
+                "the sound file(s) it carries are not those written beside the project: it changed while it was imported, so nothing of it was imported. Import it again".into(),
+            ));
+        }
         for (sound, file) in sounds.iter().zip(written) {
             if let Some(ItemKind::Media(media)) = fragment.project.items.get_mut(&sound.item).map(|item| &mut item.kind) {
                 media.media = MediaRef::File { path: file };

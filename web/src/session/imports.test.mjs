@@ -36,6 +36,7 @@ test('reasons and names', () => {
   assert.equal(failureReason('unsupported codec'), 'format')
   assert.equal(failureReason('moov box truncated'), 'damaged')
   assert.equal(failureReason('the 2 sound file(s) it carries were not written beside the project'), 'sounds')
+  assert.equal(failureReason('the sound file(s) it carries are not those written beside the project: it changed while it was imported'), 'changed')
   assert.equal(fileName('../clips/a b.mp4'), 'a b.mp4')
   assert.equal(fileName('c:\\\\media\\\\x.wav'), 'x.wav')
 })
