@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-voiceover-without-input
+feature: film.audio.mixing
+intent: >-
+  A voice-over is recorded from an audio input the host installs; without one `audio.voiceover.start`
+  is refused and the settings list no device. It recorded a made-up test signal, placed it on the
+  timeline and answered success.
+layer: gate
+dimension: function
+source: { kind: issue, from: "the kits' sound code read for a shared one", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: nothing_is_recorded_without_an_audio_input }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900

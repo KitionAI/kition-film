@@ -508,8 +508,8 @@ features:
     commands: [mixer.addSubmix, mixer.setValue, mixer.touch, mixer.release, mixer.recordStart, mixer.recordStop, clipMixer.setMode, clipMixer.touch, clipMixer.release, mixer.deleteSubmix, mixer.addInsert, mixer.removeInsert, mixer.setInsert, mixer.addSend, mixer.setSend, mixer.removeSend, mixer.setKeyframe, mixer.deleteKeyframe, mixer.moveKeyframe, mixer.clearLane, mixer.writeAutomation, audioMixing.inspect, audioMixing.setType, audioMixing.clearType, audioMixing.set, audioMixing.applyPreset, audioMixing.savePreset, audioMixing.deletePreset, audioMixing.autoMatch, audioMixing.generateDucking, audio.voiceover.settings, audio.voiceover.start, audio.voiceover.sync, audio.voiceover.stop, audio.toggleScrubbing]
     paths: [crates/engine/engine/src/mixer.rs, crates/engine/engine/src/audio_mixing.rs, crates/engine/engine/src/voiceover.rs, crates/engine/engine/src/promo.rs]
     target: "Premiere Pro"
-    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-music-bed-ducks]
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen. No host installs an audio input yet, so a voice-over cannot be recorded."
+    cases: [regressions/issue-music-bed-ducks, regressions/issue-voiceover-without-input]
     since: "2026-11-17"
   - id: film.project.panel
     title: "Project panel: bins, views, columns, freeform layout, metadata and the media browser"

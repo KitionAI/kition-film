@@ -49,6 +49,8 @@
   shows, such as `timeline.place`.
 - The summary of a project says what is in it (`2 sequences, 14 clips, 32.5 s`, or `empty`). It was the size of the
   picture.
+- `audio.voiceover.start` is refused where there is no audio input. It recorded a made-up signal of clicks and a tone,
+  put it on the timeline and answered success.
 
 ## 0.2.2026122601
 

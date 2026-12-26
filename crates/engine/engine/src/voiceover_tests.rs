@@ -15,10 +15,17 @@ fn tmp(name: &str) -> String {
     d.to_string_lossy().into_owned()
 }
 
+/// A session with an audio input to record from.
+fn session() -> Session {
+    let mut s = Session::default();
+    s.voiceover.input = Some(Box::new(SyntheticInput::clicks()));
+    s
+}
+
 /// The demo project plus an empty audio track (the record track, returned as `"A<n>"` with its
 /// index); every other audio track is muted so only the recording is heard.
 fn demo() -> (Session, String, usize) {
-    let mut s = Session::default();
+    let mut s = session();
     s.execute("file.openDemoProject", json!({})).unwrap();
     s.execute("sequence.addTracks", json!({"video": 0, "audio": 1})).unwrap();
     let n = s.active_sequence().unwrap().audio_tracks.len();
@@ -80,9 +87,29 @@ fn commands_are_registered_and_disabled_without_a_recording() {
     assert!(!s.is_enabled("audio.voiceover.stop"), "nothing recording");
 }
 
+/// Nothing installs an input by itself: without one a take is refused, the settings list no device,
+/// and the project stays as it was. A made-up signal was recorded and placed as if it were a voice.
+#[test]
+fn nothing_is_recorded_without_an_audio_input() {
+    let mut s = Session::default();
+    s.execute("file.newProject", json!({"name": "First"})).unwrap();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 0, "audio": 1})).unwrap();
+    let before = s.project.clone();
+    assert!(!s.is_enabled("audio.voiceover.start"));
+    let error = s.execute("audio.voiceover.start", json!({"track": "A1", "time": 0})).unwrap_err().to_string();
+    assert!(error.contains("no audio input"), "{error}");
+    assert!(!s.voiceover.recording());
+    assert!(s.execute("audio.voiceover.stop", json!({"time": sec(1.0)})).is_err());
+    let settings = s.execute("audio.voiceover.settings", json!({"name": "Narration"})).unwrap();
+    assert_eq!((&settings["devices"], &settings["channels"], &settings["settings"]["name"]), (&json!([]), &json!(0), &json!("Narration")));
+    assert!(std::sync::Arc::ptr_eq(&s.project, &before));
+    s.voiceover.input = Some(Box::new(SyntheticInput::clicks()));
+    s.execute("audio.voiceover.start", json!({"track": "A1", "time": 0})).unwrap();
+}
+
 #[test]
 fn settings_persist_in_preferences() {
-    let mut s = Session::default();
+    let mut s = session();
     let v = s.execute("audio.voiceover.settings", json!({})).unwrap();
     assert_eq!(v["settings"]["name"], "Voice-over");
     assert_eq!(v["devices"][0], SyntheticInput::DEVICE);
@@ -216,7 +243,7 @@ fn cue_times_count_down_whole_seconds() {
 #[test]
 fn n30_voiceover_cannot_write_into_a_replacement_project_with_reused_ids() {
     let root = crate::media_test_util::tmp_dir("voiceover-project-context");
-    let mut s = Session::default();
+    let mut s = session();
     s.execute("file.newProject", json!({"name": "First"})).unwrap();
     s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 0, "audio": 1})).unwrap();
     s.execute("audio.voiceover.start", json!({"track": "A1", "time": 0, "preroll": 0})).unwrap();

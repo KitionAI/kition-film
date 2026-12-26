@@ -13,9 +13,10 @@
 //! | `audio.voiceover.sync` | the host's playback actually started at `time`: restart the capture there |
 //! | `audio.voiceover.stop` | stop capturing; write, import and place the recording (one undo step) |
 //!
-//! Input goes through the [`AudioInput`] trait. A session without an installed input (headless
-//! sessions, tests) uses [`SyntheticInput`], a deterministic generated signal that produces
-//! exactly as many samples as the timeline asks for, so a recording lands sample-accurately.
+//! Input goes through the [`AudioInput`] trait. A session without an installed input
+//! ([`VoiceOver::input`]) records nothing: `audio.voiceover.start` is refused. Tests install
+//! [`SyntheticInput`], a deterministic generated signal that produces exactly as many samples as
+//! the timeline asks for, so a recording lands sample-accurately.
 //!
 //! Files are named `<Name> <n>.wav` (Voice-over Record Settings ▸ Name, default `Voice-over`, `n`
 //! the first number not used by a project item or an existing file) and saved in Project Settings ▸
@@ -41,7 +42,7 @@ pub struct InputFormat {
     pub channels: u16,
 }
 
-/// An audio input device ([`SyntheticInput`] unless one is installed).
+/// An audio input device.
 pub trait AudioInput: Send {
     /// Select the host for device discovery and the next take, preserving any active capture.
     fn configure_host(&mut self, _host: &str) {}
@@ -73,7 +74,7 @@ pub enum Synthetic {
     Buffer(Vec<Vec<f32>>),
 }
 
-/// A deterministic input for headless sessions and tests.
+/// A deterministic input for tests.
 pub struct SyntheticInput {
     pub signal: Synthetic,
     rate: u32,
@@ -185,10 +186,13 @@ pub struct Recording {
     pub channel: u32,
 }
 
+/// Why a session without an input records nothing.
+const NO_INPUT: &str = "there is no audio input to record from";
+
 /// Voice-over state of a session: the input device and the recording in progress.
 #[derive(Default)]
 pub struct VoiceOver {
-    /// Host input (None = a [`SyntheticInput`] is created on first use).
+    /// The device voice-overs are recorded from; `None` until the host installs one.
     pub input: Option<Box<dyn AudioInput>>,
     pub rec: Option<Recording>,
     /// Frames already read from the input in this recording (captured before stop).
@@ -201,8 +205,8 @@ impl VoiceOver {
     pub fn recording(&self) -> bool {
         self.rec.is_some()
     }
-    fn input(&mut self) -> &mut Box<dyn AudioInput> {
-        self.input.get_or_insert_with(|| Box::new(SyntheticInput::clicks()))
+    fn input(&mut self) -> Result<&mut Box<dyn AudioInput>> {
+        self.input.as_mut().ok_or_else(|| EngineError::Other(NO_INPUT.into()))
     }
 }
 
@@ -268,6 +272,9 @@ pub fn record_track(s: &Session, p: &Value) -> Result<TrackId> {
 
 fn can_start(s: &Session) -> std::result::Result<(), String> {
     has_seq(s)?;
+    if s.voiceover.input.is_none() {
+        return Err(NO_INPUT.into());
+    }
     if s.voiceover.recording() {
         return Err("a voice-over is already recording".into());
     }
@@ -281,12 +288,12 @@ fn is_recording(s: &Session) -> std::result::Result<(), String> {
     if s.voiceover.recording() { Ok(()) } else { Err("no voice-over is recording".into()) }
 }
 
-fn settings_json(s: &mut Session) -> Value {
+fn settings_json(s: &Session) -> Value {
     let vo = s.prefs.voice_over.clone();
     let source = if vo.source.is_empty() { s.prefs.audio_hardware.default_input.clone() } else { vo.source.clone() };
-    let input = s.voiceover.input();
-    let devices = input.devices();
-    let channels = input.channels(&source);
+    let input = s.voiceover.input.as_ref();
+    let devices = input.map(|input| input.devices()).unwrap_or_default();
+    let channels = input.map_or(0, |input| input.channels(&source));
     json!({
         "settings": vo,
         "devices": devices,
@@ -346,7 +353,7 @@ fn start(s: &mut Session, p: &Value) -> Result<Value> {
     let capture_start = (record_start - preroll).max(Tick::ZERO);
     let punch_out = if punch { mark_out } else { None };
     let device = if vo.source.is_empty() { s.prefs.audio_hardware.default_input.clone() } else { vo.source.clone() };
-    let format = s.voiceover.input().start(&device, sr).map_err(|e| EngineError::Other(format!("voice-over input: {e}")))?;
+    let format = s.voiceover.input()?.start(&device, sr).map_err(|e| EngineError::Other(format!("voice-over input: {e}")))?;
     let channel = vo.input_channel.min(format.channels.saturating_sub(1) as u32);
     s.voiceover.captured.clear();
     s.voiceover.pending_stop = None;
@@ -377,7 +384,7 @@ fn sync(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("audio.voiceover.sync", "the take belongs to a previous project; discard it before starting another recording"));
     }
     let t = time_p(s, p, "").unwrap_or(s.playhead());
-    s.voiceover.input().discard();
+    s.voiceover.input()?.discard();
     s.voiceover.captured.clear();
     s.voiceover.pending_stop = None;
     let Some(rec) = s.voiceover.rec.as_mut() else { return Err(bad("audio.voiceover.sync", "no voice-over is recording")) };
@@ -407,14 +414,14 @@ fn record_dir(s: &Session, p: &Value) -> String {
 fn stop(s: &mut Session, p: &Value) -> Result<Value> {
     let rec = s.voiceover.rec.clone().ok_or_else(|| bad("audio.voiceover.stop", "no voice-over is recording"))?;
     if bool_p(p, "discard").unwrap_or(false) {
-        s.voiceover.input().stop();
+        s.voiceover.input()?.stop();
         s.voiceover.rec = None;
         s.voiceover.pending_stop = None;
         s.voiceover.captured.clear();
         return Ok(json!({"recording": false, "placed": false}));
     }
     if rec.epoch != s.epoch {
-        s.voiceover.input().stop();
+        s.voiceover.input()?.stop();
         return Err(bad("audio.voiceover.stop", "the take belongs to a previous project; discard it before starting another recording"));
     }
     let t_stop = s.voiceover.pending_stop.unwrap_or_else(|| time_p(s, p, "").unwrap_or(s.playhead()));
@@ -433,7 +440,7 @@ fn stop(s: &mut Session, p: &Value) -> Result<Value> {
         .try_reserve(want.saturating_sub(have))
         .map_err(|e| bad("audio.voiceover.stop", format!("unable to allocate the recording: {e}")))?;
     s.voiceover.pending_stop = Some(t_stop);
-    let input = s.voiceover.input();
+    let input = s.voiceover.input()?;
     input.stop();
     let got = input.read(want.saturating_sub(have));
     let input_error = input.error();

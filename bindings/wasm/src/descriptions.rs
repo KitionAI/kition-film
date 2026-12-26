@@ -17,7 +17,7 @@ pub fn description(id: &str) -> &'static str {
             "Reads or changes the Voice-Over Record Settings preferences: source device, input channel, take `name`, countdown cues, `preroll` and `postroll` (times: ticks, up to a minute). Answers the settings and the input devices."
         }
         "audio.voiceover.start" => {
-            "Arms and starts a voice-over take at the playhead or `time` (the sequence In point when In/Out are set), on `track` or the record-armed/targeted audio track; `preroll` overrides the pre-roll. Answers the record, capture and punch-out times."
+            "Arms and starts a voice-over take at the playhead or `time` (the sequence In point when In/Out are set), on `track` or the record-armed/targeted audio track; `preroll` overrides the pre-roll. Refused where there is no audio input to record from. Answers the record, capture and punch-out times."
         }
         "audio.voiceover.stop" => {
             "Stops the voice-over take and, as one undo step, writes it to `<Name> n.wav` (in `dir` or the captured-media folder), imports it and places it on the record track at the record point. `discard: true` drops the take instead."
