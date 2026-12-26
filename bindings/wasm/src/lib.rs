@@ -1174,12 +1174,14 @@ impl KitDocument for FilmDocument {
     }
 
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
+        // The project's content with its document id (`Session::file_bytes`): the person's view
+        // is their view state (`view_state.rs`), and the history is the host's.
+        let bytes = self.session.file_bytes().map_err(|error| error.to_string())?;
+        // Only now: a save that failed here wrote nothing.
         if self.writes_later && self.session.is_dirty() {
             self.writing.set(Some((self.session.epoch, self.session.revision)));
         }
-        // The project's content with its document id (`Session::file_bytes`): the person's view
-        // is their view state (`view_state.rs`), and the history is the host's.
-        self.session.file_bytes().map_err(|error| error.to_string())
+        Ok(bytes)
     }
 
     /// A `.kfilm` as a new document (`KitTemplates 1.0` TI1): its KDM state copied under a new id
@@ -2452,6 +2454,26 @@ pub(crate) mod tests {
         let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": 1016064000000_i64 })).unwrap();
         doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": 0 })).unwrap();
         doc.save(None).unwrap()
+    }
+
+    /// A save that failed before it had the file's bytes wrote none: once the edit is undone nothing is
+    /// unsaved.
+    // regressions/issue-failed-run-drops-undo
+    #[test]
+    fn a_save_that_failed_leaves_nothing_unsaved_once_undone() {
+        use kition_film_engine::project::{Bin, BinEntry, BinId};
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        // A page writes the bytes after it took them.
+        doc.set_writes_later();
+        doc.execute("timeline.setTrack", json!({ "track": "V1", "name": "Second" })).unwrap();
+        // Bins nested deeper than a project file holds.
+        let edited = doc.session.project.clone();
+        let nest = |inner: Vec<BinEntry>, id: u64| vec![BinEntry::Bin(Bin { id: BinId(id), name: "Bin".into(), children: inner })];
+        Arc::make_mut(&mut doc.session.project).root.children.extend((1_000_000..1_000_100).fold(Vec::new(), nest));
+        assert!(doc.save(None).is_err());
+        doc.session.project = edited;
+        assert!(doc.undo().unwrap().0);
+        assert!(!doc.dirty());
     }
 
     #[test]

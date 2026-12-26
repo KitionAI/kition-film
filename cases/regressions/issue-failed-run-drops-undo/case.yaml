@@ -16,6 +16,7 @@ steps:
   - cargo-test: { package: kition-film-kit, test: live_editing, filter: an_edit_undone_ }
   - cargo-test: { package: kition-film-kit, test: live_editing, filter: a_comment_and_a_step_before_the_save_count }
   - cargo-test: { package: kition-film, test: kdm_state, filter: bytes_that_reach_no_file_leave_nothing_unsaved_once_undone }
+  - cargo-test: { package: kition-film-kit, filter: a_save_that_failed_leaves_nothing_unsaved_once_undone }
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-26"
