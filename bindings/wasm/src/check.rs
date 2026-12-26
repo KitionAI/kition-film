@@ -100,7 +100,7 @@ fn sequence_check(project: &Project, id: u64, name: &str, sequence: &Sequence, f
     }
     for track in tracks {
         for clip in &track.items {
-            clip_check(project, id, &track.name, clip, found);
+            clip_check(project, id, track, clip, found);
             font_check(project, sequence, id, clip, found);
         }
     }
@@ -295,22 +295,22 @@ fn font_check(project: &Project, sequence: &Sequence, id: u64, clip: &TrackItem,
     }
 }
 
-fn clip_check(project: &Project, sequence: u64, track: &str, clip: &TrackItem, found: &mut Found) {
+fn clip_check(project: &Project, sequence: u64, lane: &Track, clip: &TrackItem, found: &mut Found) {
+    let track = &lane.name;
     let target = on(sequence, Some(clip.id.0));
     if !clip.enabled {
-        found.push(
-            Diagnostic::new(
-                "film.disabled-clip",
-                Severity::Info,
-                format!("Clip \"{}\" on {track} is disabled: it neither shows nor plays.", clip.name),
-            )
-            .on(target.clone())
-            .fix(
-                // In the agent's words for an agent (`Found::agent`), else the editor's.
-                if found.agent { "clip.set" } else { "clip.enable" },
-                Some(if found.agent { json!({ "ids": [format!("clip:{}", clip.id.0)], "enabled": true }) } else { json!({ "clips": [clip.id.0] }) }),
-            ),
-        );
+        let mut message = format!("Clip \"{}\" on {track} is disabled: it neither shows nor plays.", clip.name);
+        if found.agent && lane.locked {
+            message.push_str(" The track is locked.");
+        }
+        let disabled = Diagnostic::new("film.disabled-clip", Severity::Info, message).on(target.clone());
+        found.push(if !found.agent {
+            disabled.fix("clip.enable", Some(json!({ "clips": [clip.id.0] })))
+        } else if lane.locked {
+            disabled
+        } else {
+            disabled.fix("clip.set", Some(json!({ "ids": [format!("clip:{}", clip.id.0)], "enabled": true })))
+        });
     }
     let Some(item) = project.items.get(&clip.item) else {
         found.push(
