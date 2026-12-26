@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-aac-track-duration
+feature: film.export.media
+intent: >-
+  The AAC track of an MP4 ends with the requested range, even when the encoder
+  pads its last packet. The priming edit stays in place and a full last packet
+  keeps its entire duration.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/formats/export/src/determinism_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-export
+      filter: aac_padding_does_not_extend_the_export
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"
