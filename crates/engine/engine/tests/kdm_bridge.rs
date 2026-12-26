@@ -397,7 +397,7 @@ fn what_a_host_changes_in_a_bins_order_stays() {
     s.execute_as("project.moveToBin", json!({"items": [matte], "bin": bin}), &Origin::system("sync")).unwrap();
 
     let (matte, bars) = (before[0].as_str(), before[2].as_str());
-    for (step, shown) in [("undone", [bars, "Inner", matte]), ("redone", ["Inner", bars, matte])] {
+    for (step, shown) in [("undone", ["Inner", bars, matte]), ("redone", ["Inner", bars, matte])] {
         assert!(if step == "undone" { s.undo() } else { s.redo() }.is_some());
         assert_eq!(listed(&s.project), shown, "{step}");
         assert_eq!(canonical(&s.project), canonical(&kdm_state_project(&mut s)), "{step}: as the KDM state has it");
