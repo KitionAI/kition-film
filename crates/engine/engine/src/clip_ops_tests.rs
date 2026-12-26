@@ -1326,6 +1326,100 @@ fn n43_repeated_cross_rate_paste_does_not_trim_the_preceding_linked_copy() {
     }
 }
 
+/// Cutting a finished passage and pasting it elsewhere keeps its transitions: the cross-dissolve
+/// between its clips and the fades at its two ends, joined to the pasted clips. A transition to a
+/// clip that was not copied stays behind.
+#[test]
+fn cut_and_paste_keep_the_transitions_of_the_clips() {
+    const SECOND: i64 = TICKS_PER_SECOND;
+    for command in ["edit.paste", "edit.pasteInsert"] {
+        let mut s = Session::default();
+        s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 2, "audio": 2})).unwrap();
+        let item = s.execute("item.newBarsAndTone", json!({"duration": 20 * SECOND})).unwrap()["item"].clone();
+        for (time, source) in [(0, 2), (2, 6), (4, 10)] {
+            let place =
+                json!({"item": item, "track": "V1", "audioTrack": "A1", "time": time * SECOND, "sourceIn": source * SECOND, "duration": 2 * SECOND});
+            s.execute("timeline.place", place).unwrap();
+        }
+        let clips = |s: &Session| s.active_sequence().unwrap().video_tracks[0].items.iter().map(|clip| clip.id).collect::<Vec<_>>();
+        let [a, b, c] = clips(&s)[..] else { panic!("three clips") };
+        for (clip, edge) in [(a, "in"), (a, "out"), (c, "in"), (c, "out")] {
+            s.execute("sequence.applyVideoTransition", json!({"clip": clip.0, "edge": edge, "duration": SECOND / 2})).unwrap();
+        }
+        s.execute(
+            "sequence.applyAudioTransition",
+            json!({"clip": s.active_sequence().unwrap().audio_tracks[0].items[0].id.0, "edge": "out", "duration": SECOND / 2}),
+        )
+        .unwrap();
+        // Each transition by where it is and by the places of the clips it joins.
+        let seen = |s: &Session, from: usize, audio: bool| {
+            let q = s.active_sequence().unwrap();
+            let track = if audio { &q.audio_tracks[0] } else { &q.video_tracks[0] };
+            let at = |id: Option<_>| id.map(|id| track.items.iter().position(|clip| clip.id == id).unwrap() as i64 - from as i64);
+            let base = track.items.get(from).map_or(0, |clip| clip.start.0);
+            let rows = track.transitions.iter().map(|x| (x.start.0 - base, x.duration.0, at(x.from), at(x.to)));
+            rows.filter(|row| row.2.unwrap_or(0) >= 0 && row.3.unwrap_or(0) >= 0).collect::<Vec<_>>()
+        };
+        let (whole, sound) = (seen(&s, 0, false), seen(&s, 0, true));
+        assert_eq!((whole.len(), sound.len()), (4, 1), "{whole:?} {sound:?}");
+
+        // The whole passage, moved ten seconds on.
+        s.execute("timeline.select", json!({"clips": [a.0, b.0, c.0]})).unwrap();
+        s.execute("edit.cut", json!({})).unwrap();
+        assert!(clips(&s).is_empty() && s.active_sequence().unwrap().video_tracks[0].transitions.is_empty());
+        s.execute("playhead.set", json!({"time": 10 * SECOND})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        assert_eq!(clips(&s).len(), 3);
+        assert_eq!((seen(&s, 0, false), seen(&s, 0, true)), (whole.clone(), sound.clone()), "{command}");
+        // Again: the first copy keeps its own, and no id is used twice.
+        s.execute(command, json!({})).unwrap();
+        assert_eq!(seen(&s, 3, false), whole, "{command}");
+        let ids: std::collections::BTreeSet<_> = s.active_sequence().unwrap().video_tracks[0].transitions.iter().map(|x| x.id).collect();
+        assert_eq!(ids.len(), 8);
+        s.active_sequence().unwrap().check().unwrap();
+
+        // The first two clips alone: the dissolve to the third is not theirs.
+        let two: Vec<_> = clips(&s)[..2].iter().map(|clip| clip.0).collect();
+        s.execute("timeline.select", json!({"clips": two})).unwrap();
+        s.execute("edit.copy", json!({})).unwrap();
+        s.execute("playhead.set", json!({"time": 40 * SECOND})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        assert_eq!(seen(&s, 6, false), whole[..2], "{command}");
+    }
+}
+
+/// Pasted into a sequence of another frame rate, a transition lies on that sequence's frames, still
+/// inside the clips it joins.
+#[test]
+fn a_transition_pasted_at_another_frame_rate_lies_on_its_frames() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24})).unwrap();
+    let item = s.execute("item.newBarsAndTone", json!({"duration": 10 * TICKS_PER_SECOND})).unwrap()["item"].clone();
+    let from = kition_media_time::FrameRate::FPS_24;
+    let place = |at, length| json!({"item": item, "track": "V1", "audioTrack": "A1", "time": from.tick_of(at).0, "sourceIn": TICKS_PER_SECOND, "duration": from.tick_of(length).0});
+    s.execute("timeline.place", place(0, 25)).unwrap();
+    s.execute("timeline.place", place(25, 31)).unwrap();
+    let clips: Vec<_> = s.active_sequence().unwrap().video_tracks[0].items.iter().map(|clip| clip.id.0).collect();
+    for (clip, edge) in [(0, "in"), (0, "out"), (1, "out")] {
+        s.execute("sequence.applyVideoTransition", json!({"clip": clips[clip], "edge": edge, "duration": from.tick_of(7).0})).unwrap();
+    }
+    s.execute("timeline.select", json!({"clips": clips})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    let rate = kition_media_time::FrameRate::new(50, 1);
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 50})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    let q = s.active_sequence().unwrap();
+    let track = &q.video_tracks[0];
+    assert_eq!((track.items.len(), track.transitions.len()), (2, 3));
+    for transition in &track.transitions {
+        assert_eq!((rate.snap_nearest(transition.start), rate.snap_nearest(transition.end())), (transition.start, transition.end()));
+        let joined = [transition.from, transition.to].into_iter().flatten().map(|id| track.item(id).unwrap());
+        let (start, end) = joined.fold((Tick::MAX, Tick::ZERO), |(start, end), clip| (start.min(clip.start), end.max(clip.end())));
+        assert!(start <= transition.start && transition.end() <= end, "{transition:?}");
+    }
+    q.check().unwrap();
+}
+
 #[test]
 fn n44_cross_rate_paste_refuses_clips_that_cannot_occupy_a_destination_frame_atomically() {
     let mut s = Session::default();

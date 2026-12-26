@@ -339,7 +339,7 @@ features:
     paths: [bindings/wasm/src/dialogs.rs, crates/engine/engine/src/clip_ops.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-long-undo-keeps-document]
+    cases: [regressions/issue-long-undo-keeps-document, regressions/issue-paste-keeps-transitions]
     since: "2026-11-17"
   - id: film.edit.labels
     title: "Label colours"

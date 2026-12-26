@@ -3563,6 +3563,10 @@ fn copy_selection(s: &mut Session) {
         Vec::new()
     };
     let mut clip = Vec::new();
+    // a transition goes along when no clip it joins stays behind: a cross-dissolve inside the copied
+    // range, a fade at a copied clip's free end
+    let mut transitions = Vec::new();
+    let copied = |c: Option<ClipId>| c.is_none_or(|c| sel.contains(&c));
     for (kind, tracks) in [(TrackKind::Video, &q.video_tracks), (TrackKind::Audio, &q.audio_tracks)] {
         for (ti, t) in tracks.iter().enumerate() {
             for i in t.items.iter().filter(|i| sel.contains(&i.id)) {
@@ -3570,9 +3574,13 @@ fn copy_selection(s: &mut Session) {
                 c.start -= min;
                 clip.push((kind, ti, c));
             }
+            for x in t.transitions.iter().filter(|x| (x.from.is_some() || x.to.is_some()) && copied(x.from) && copied(x.to)) {
+                transitions.push((kind, ti, Transition { start: x.start - min, ..x.clone() }));
+            }
         }
     }
     s.state.clipboard = clip;
+    s.state.clipboard_transitions = transitions;
     s.state.clipboard_rate = Some(rate);
     s.state.clipboard_markers = markers;
 }
@@ -3580,6 +3588,7 @@ fn copy_selection(s: &mut Session) {
 fn paste(s: &mut Session, insert: bool) -> Result<Value> {
     let at = s.playhead();
     let mut clip = s.state.clipboard.clone();
+    let mut transitions = s.state.clipboard_transitions.clone();
     let command = if insert { "edit.pasteInsert" } else { "edit.paste" };
     let sequence = s.active_sequence().ok_or(EngineError::NoSequence)?;
     // The clipboard outlives sequence changes, source deletion and undo. Validate the whole
@@ -3611,6 +3620,11 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
             }
             ends.insert(key, item.end());
         }
+        for (_, _, transition) in &mut transitions {
+            let end = rate.snap_nearest(transition.end());
+            transition.start = rate.snap_nearest(transition.start);
+            transition.duration = end - transition.start;
+        }
         for marker in &mut markers {
             let end = rate.snap_nearest(marker.start + marker.duration);
             marker.start = rate.snap_nearest(marker.start);
@@ -3620,11 +3634,13 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
     let end = s.edit_sequence(if insert { "Paste Insert" } else { "Paste" }, |q, ctx, st| {
         let mut placements = Vec::new();
         let mut links = std::collections::HashMap::new();
+        let mut pasted = std::collections::HashMap::new();
         for (kind, ti, item) in clip {
             let tracks = q.tracks(kind);
             let t = tracks.get(ti).ok_or_else(|| bad(command, "a destination track is missing"))?;
             let mut it = item.clone();
             it.id = ClipId(ctx.alloc());
+            pasted.insert(item.id, it.id);
             it.start += at;
             if let Some(l) = it.link {
                 it.link = Some(*links.entry(l).or_insert_with(|| ctx.alloc()));
@@ -3633,6 +3649,21 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
         }
         let end = placements.iter().map(|p| p.1.end()).max().unwrap_or(at);
         let ids = if insert { edit::insert(q, placements, ctx)? } else { edit::overwrite(q, placements, ctx)? };
+        for (kind, ti, transition) in transitions {
+            let (start, end) = ((transition.start + at).max(Tick::ZERO), transition.end() + at);
+            let clip = |c: Option<ClipId>| c.and_then(|c| pasted.get(&c).copied());
+            if let Some(track) = q.tracks_mut(kind).get_mut(ti).filter(|_| end > start) {
+                track.transitions.push(Transition {
+                    id: TransitionId(ctx.alloc()),
+                    start,
+                    duration: end - start,
+                    from: clip(transition.from),
+                    to: clip(transition.to),
+                    ..transition
+                });
+                track.sort();
+            }
+        }
         if insert && st.ripple_sequence_markers {
             crate::sequence_tools::ripple_markers(&mut q.markers, at, end - at);
         }

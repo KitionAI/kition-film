@@ -905,7 +905,7 @@ impl KitDocument for FilmDocument {
                 }).collect::<Vec<_>>(),
                 "clipboard":{
                     "clips":self.session.state.clipboard,"rate":self.session.state.clipboard_rate,
-                    "markers":self.session.state.clipboard_markers
+                    "markers":self.session.state.clipboard_markers,"transitions":self.session.state.clipboard_transitions
                 },
                 "multicamRecording":{
                     "sequence":self.session.mcrec.seq,"start":self.session.mcrec.start.0,

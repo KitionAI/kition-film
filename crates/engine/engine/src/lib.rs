@@ -330,6 +330,10 @@ pub struct EditorState {
     /// Timeline clipboard (serialized track items with their relative track index).
     #[serde(skip)]
     pub clipboard: Vec<(TrackKind, usize, kition_film_project::TrackItem)>,
+    /// The transitions between the clipboard's clips and at their free ends, with their relative
+    /// track index and their start relative to the copied range.
+    #[serde(skip)]
+    pub clipboard_transitions: Vec<(TrackKind, usize, kition_film_project::Transition)>,
     /// The source timeline grid, so cross-sequence paste can conform shared edit boundaries.
     #[serde(skip)]
     pub clipboard_rate: Option<FrameRate>,
