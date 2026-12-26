@@ -154,9 +154,10 @@ fn fades(q: &mut kition_film_project::Sequence, ctx: &mut edit::EditCtx, clips: 
     Ok(())
 }
 
-/// Place one sound on the first audio track with room for it (a new track when none has), set its
-/// gain and fades. Answers where it went. Run inside a [`crate::graphic_presets::grouped_edit`]
-/// to make several sounds one undo step.
+/// Place one sound on the first audio track with room for it (a new track when none has), or, when
+/// its file holds several, on the first tracks with room for them all, and set its gain and fades.
+/// Answers where it went. Run inside a [`crate::graphic_presets::grouped_edit`] to make several
+/// sounds one undo step.
 pub(crate) fn place_sound(s: &mut Session, snd: &Sound, label: &str) -> Result<Value> {
     s.project.item(snd.item).ok_or_else(|| bad(label, format!("no item {}", snd.item.0)))?;
     let (m_in, span) = crate::beats::item_span(s, snd.item, label)?;
@@ -175,7 +176,7 @@ pub(crate) fn place_sound(s: &mut Session, snd: &Sound, label: &str) -> Result<V
     if len.0 <= 0 {
         return Err(bad(label, "the sound ends before the sequence starts"));
     }
-    let free = crate::commands::free_track(s, TrackKind::Audio, TimeRange::new(start, len));
+    let free = crate::commands::free_track(s, TrackKind::Audio, start, len, crate::commands::sound_lanes(s, snd.item));
     let new = NewTracks { video: false, audio: free.is_none() };
     let ids = place_item_on(s, snd.item, TimeRange::new(src_in, len), start, None, free, false, label, None, new)?;
     let gain = snd.gain.clamp(-96.0, 96.0);

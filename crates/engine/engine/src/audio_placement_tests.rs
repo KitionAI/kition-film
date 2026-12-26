@@ -142,3 +142,71 @@ fn hostile_track_counts_are_an_error_not_a_crash() {
     assert!(ensure_audio_tracks(&mut p, seq, 0, 1_000_000, "test").is_err());
     assert!(ensure_audio_tracks(&mut p, ItemId(u64::MAX), 0, 1, "test").is_err());
 }
+
+/// A 24 fps sequence with a voice-over of a second on A2 (A1 is empty), and an item of `frames` frames
+/// whose file holds two sounds: the session, the voice-over's clip and the item.
+fn voiced(frames: f64) -> (Session, kition_film_project::ClipId, ItemId) {
+    let mut s = Session::default();
+    let rate = FrameRate::FPS_24;
+    s.execute("sequence.new", json!({"name": "Voiced", "fps": 24})).unwrap();
+    let mut p = (*s.project).clone();
+    let source = kition_media_source::generators::GeneratorSource::new(kition_media_source::Generator::BarsAndTone, 32, 32, rate, rate.tick_of(24));
+    let mut item = |name: &str, frames: f64, sounds: usize| {
+        let mut info = source.info().clone();
+        info.duration = Tick((rate.frame_duration().0 as f64 * frames) as i64);
+        info.audio_streams = vec![info.audio_streams[0].clone(); sounds];
+        let media = kition_film_project::MediaClip {
+            media: kition_film_project::MediaRef::Generator(kition_media_source::Generator::BarsAndTone),
+            info,
+            interpret: Default::default(),
+            mark_in: None,
+            mark_out: None,
+            markers: vec![],
+            offline: false,
+            proxy: None,
+            identity: None,
+        };
+        p.add_item(name, kition_film_project::Label::Iris, kition_film_project::ItemKind::Media(media), None)
+    };
+    let (voice, recording) = (item("voice", 24.0, 1), item("recording", frames, 2));
+    s.project = std::sync::Arc::new(p);
+    let placed = s.execute("timeline.place", json!({"item": voice.0, "track": "A2", "time": 0})).unwrap();
+    (s, kition_film_project::ClipId(placed["clips"][0].as_u64().unwrap()), recording)
+}
+
+/// The start of every clip on each audio track, in frames.
+fn sounds(s: &Session) -> Vec<Vec<i64>> {
+    let rate = FrameRate::FPS_24;
+    s.active_sequence().unwrap().audio_tracks.iter().map(|t| t.items.iter().map(|i| rate.frame_at(i.start)).collect()).collect()
+}
+
+/// A source of several sounds placed on the first tracks with room takes tracks with room for each of
+/// them: it never clears what is on the track below the first free one.
+#[test]
+fn a_source_of_several_sounds_is_placed_where_all_of_them_have_room() {
+    let rate = FrameRate::FPS_24;
+    let (mut s, voice, recording) = voiced(24.0);
+    let placed = s.execute("timeline.place", json!({"item": recording.0, "track": "V1", "audioTrack": "auto", "time": 0})).unwrap();
+    assert_eq!(placed["audioTrack"], "A3");
+    assert_eq!(sounds(&s), [vec![], vec![0], vec![0], vec![0]]);
+    let q = s.active_sequence().unwrap();
+    assert_eq!(q.find_item(voice).map(|(_, clip)| (clip.start, clip.duration)), Some((Tick::ZERO, rate.tick_of(24))));
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(sounds(&s), [vec![], vec![0], vec![]], "one undo step");
+
+    s.execute("timeline.placeMany", json!({"items": [{"item": recording.0, "time": 0}, {"item": recording.0, "time": rate.tick_of(24).0}]})).unwrap();
+    assert_eq!(sounds(&s), [vec![24], vec![0, 24], vec![0], vec![0]], "the second goes where the first tracks are free again");
+    assert!(s.active_sequence().unwrap().find_item(voice).is_some());
+}
+
+/// The room a clip needs is the whole frames it takes: a sound a little longer than the frames before
+/// the next clip still ends with them and goes against it.
+#[test]
+fn room_is_counted_in_the_frames_a_clip_takes() {
+    let (mut s, voice, recording) = voiced(24.3);
+    let rate = FrameRate::FPS_24;
+    s.execute("timeline.move", json!({"moves": [{"clip": voice.0, "track": "A1", "time": rate.tick_of(24).0}]})).unwrap();
+    s.execute("timeline.placeMany", json!({"items": [{"item": recording.0, "time": 0}]})).unwrap();
+    assert_eq!(sounds(&s), [vec![0, 24], vec![0], vec![]]);
+    assert_eq!(s.active_sequence().unwrap().find_item(voice).map(|(_, clip)| clip.duration), Some(rate.tick_of(24)));
+}

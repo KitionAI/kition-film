@@ -839,11 +839,50 @@ pub(crate) struct NewTracks {
     pub audio: bool,
 }
 
-/// The first unlocked track of `kind` (from V1 up, or A1 down) with no clip in `span`.
-pub(crate) fn free_track(s: &Session, kind: TrackKind, span: TimeRange) -> Option<TrackId> {
+/// The first track of `kind` (from V1 up, or A1 down) with room at `at` for clips of `length` on it
+/// and on the `lanes - 1` tracks after it: none of them locked, nor with a clip in the frames such a
+/// clip takes ([`Project::make_track_item`] rounds its length to them). A track after the last one is
+/// added as the clips are placed, so it has room.
+pub(crate) fn free_track(s: &Session, kind: TrackKind, at: Tick, length: Tick, lanes: usize) -> Option<TrackId> {
     let q = s.active_sequence()?;
-    let tracks = if kind == TrackKind::Video { &q.video_tracks } else { &q.audio_tracks };
-    tracks.iter().filter(|t| !t.locked).find(|t| t.items.iter().all(|i| i.end() <= span.start || i.start >= span.end())).map(|t| t.id)
+    let rate = q.settings.frame_rate;
+    let end = at + rate.snap_nearest(length).max(rate.frame_duration());
+    let room = |t: &Track| !t.locked && t.items.iter().all(|i| i.end() <= at || i.start >= end);
+    let tracks = q.tracks(kind);
+    (0..tracks.len()).find(|first| tracks.iter().skip(*first).take(lanes).all(room)).and_then(|first| tracks.get(first)).map(|t| t.id)
+}
+
+/// How many tracks the sound of `item` takes, from its destination down: one for each clip of it
+/// ([`audio_placement_specs`]).
+pub(crate) fn sound_lanes(s: &Session, item: ItemId) -> usize {
+    let Some((_, media, _)) = s.project.resolve_media(item) else { return 1 };
+    let clips = media.interpret.audio_channels.as_ref().map_or(&[][..], |channels| &channels.clips);
+    audio_placement_specs(clips, media.info.audio_streams.len()).len()
+}
+
+/// How many tracks of `kind` a placement of `range` of `item` takes: a sequence that edits in as its
+/// clips ([`crate::sequence_tools::place_sequence_clips`]) one for each of its tracks with a clip in
+/// the range, sound [`sound_lanes`], a picture one.
+fn lanes(s: &Session, item: ItemId, kind: TrackKind, range: TimeRange) -> usize {
+    match s.project.sequence(item).filter(|q| s.state.sequences_as_clips && q.multicam.is_none()) {
+        Some(q) => q.tracks(kind).iter().filter(|t| t.items.iter().any(|i| i.range().overlaps(&range))).count(),
+        None if kind == TrackKind::Audio => sound_lanes(s, item),
+        None => 1,
+    }
+}
+
+/// How long `item` plays when nothing says how long: a still, and a generator without a length of its
+/// own, for Settings ▸ Timeline ▸ Still Image Default Duration.
+pub fn item_length(s: &Session, item: &kition_film_project::ProjectItem) -> Tick {
+    match &item.kind {
+        ItemKind::Media(m)
+            if matches!(m.info.kind, kition_media_source::MediaKind::Still)
+                || (matches!(m.info.kind, kition_media_source::MediaKind::Synthetic) && m.info.duration.0 <= 0) =>
+        {
+            s.prefs.timeline.still_duration(s.sequence_rate())
+        }
+        _ => item.duration(),
+    }
 }
 
 /// A new video track above the others of the sequence (named like its neighbours).
@@ -2391,7 +2430,7 @@ fn build() -> Vec<CommandSpec> {
                 let (has_video, has_audio) =
                     s.project.resolve_media(item).map_or((pi.has_video(), pi.has_audio()), |(_, m, _)| (m.info.has_video(), m.info.has_audio()));
                 let is_audio = |t: TrackId| s.active_sequence().is_some_and(|q| q.audio_tracks.iter().any(|x| x.id == t));
-                // "auto": the first track with room for the clip (a new one when none has), instead
+                // "auto": the first tracks with room for the clips (new ones when none have), instead
                 // of overwriting what is on the destination track
                 let auto = |key: &str| p.get(key).and_then(Value::as_str) == Some("auto");
                 let (v_auto, a_auto) = (auto("track"), auto("audioTrack"));
@@ -2423,16 +2462,7 @@ fn build() -> Vec<CommandSpec> {
                 if p.get("audio").is_some() && audio && has_audio && a.is_none() && !a_auto {
                     return Err(bad("timeline.place", "no audio destination: add or enable an audio track"));
                 }
-                let full = match &pi.kind {
-                    // Settings ▸ Timeline ▸ Still Image Default Duration
-                    ItemKind::Media(m)
-                        if matches!(m.info.kind, kition_media_source::MediaKind::Still)
-                            || (matches!(m.info.kind, kition_media_source::MediaKind::Synthetic) && m.info.duration.0 <= 0) =>
-                    {
-                        s.prefs.timeline.still_duration(s.sequence_rate())
-                    }
-                    _ => pi.duration(),
-                };
+                let full = item_length(s, pi);
                 let (mi, mo) = match &pi.kind {
                     ItemKind::Media(m) => (m.mark_in, m.mark_out.map(|o| o + pi.frame_rate().frame_duration())),
                     ItemKind::Subclip { range, .. } => (Some(range.start), Some(range.end())),
@@ -2440,23 +2470,23 @@ fn build() -> Vec<CommandSpec> {
                 };
                 let sin = p.get("sourceIn").and_then(Value::as_i64).map(Tick).or(mi).unwrap_or_default();
                 let dur = p.get("duration").and_then(Value::as_i64).map(Tick).unwrap_or_else(|| mo.unwrap_or(full) - sin);
-                let span = TimeRange::new(at, dur);
+                let source = TimeRange::new(sin, dur);
                 let mut new = NewTracks::default();
                 let v = if v_auto && video && has_video {
-                    let free = free_track(s, TrackKind::Video, span);
+                    let free = free_track(s, TrackKind::Video, at, dur, lanes(s, item, TrackKind::Video, source));
                     new.video = free.is_none();
                     free
                 } else {
                     v
                 };
                 let a = if a_auto && audio && has_audio {
-                    let free = free_track(s, TrackKind::Audio, span);
+                    let free = free_track(s, TrackKind::Audio, at, dur, lanes(s, item, TrackKind::Audio, source));
                     new.audio = free.is_none();
                     free
                 } else {
                     a
                 };
-                let ids = place_item_on(s, item, TimeRange::new(sin, dur), at, v, a, bool_p(p, "insert").unwrap_or(false), "Place Clip", None, new)?;
+                let ids = place_item_on(s, item, source, at, v, a, bool_p(p, "insert").unwrap_or(false), "Place Clip", None, new)?;
                 let mut out = json!({"clips": ids.iter().map(|c| c.0).collect::<Vec<_>>()});
                 if v_auto || a_auto {
                     // where "auto" put them: "V2", "A3"

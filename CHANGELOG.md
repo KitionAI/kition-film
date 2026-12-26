@@ -6,6 +6,8 @@
   document without them. An undo that could only go back past somebody else's later change is refused.
 - When an open project's file changes on disk and is read again, its comments come with it. The project kept
   the ones it had, and its next save took the new ones out of the file.
+- A recording with several sounds placed without a track named goes where all of them have room. Only the
+  first audio track was looked at, and the other sounds overwrote what was on the tracks below.
 
 ## 0.2.2026122601
 

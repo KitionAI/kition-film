@@ -172,11 +172,11 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             continue;
         }
         answer.premises.push(leaf(json!(seq.0), &[order]));
-        for track in tracks {
+        // The tracks looked at: down to the last one a clip goes on (a source of several sounds takes
+        // several), or all of them when one is added.
+        let last = tracks.iter().rposition(|track| targets.contains(&track.id));
+        for track in tracks.iter().take(last.map_or(tracks.len(), |last| last + 1)) {
             answer.premises.push(leaf(json!(track.id.0), &["props.locked", "~editEdges"]));
-            if targets.contains(&track.id) && !track.locked {
-                break;
-            }
         }
     }
     let after = preview.active_sequence();

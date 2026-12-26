@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-place-several-sounds
+feature: film.timeline.edit
+intent: >-
+  A source with several sound streams is placed without a track named only where every audio track
+  its sounds take is free, counted in the whole frames the clip fills. The search looked at the
+  first audio track alone, so the other sounds of a camera or conference recording overwrote the
+  music and narration on the tracks below.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/audio_placement_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "audio_placement_tests::a_source_of_several_sounds_is_placed_where_all_of_them_have_room"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "audio_placement_tests::room_is_counted_in_the_frames_a_clip_takes"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-25"
