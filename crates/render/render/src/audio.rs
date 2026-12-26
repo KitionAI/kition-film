@@ -382,22 +382,33 @@ fn raw_channels(item: &TrackItem, src: SourceAudio, x0: i64, len: usize, sr: u32
     let n = (a1 - a0) as usize;
     let off = (a0 - x0) as usize;
     let speed = item.speed.abs().max(1e-6);
-    let src_start_ticks = item.source_time_at(Tick::from_units(a0, sr as i64));
     let remixed = crate::remix::read(item, &|m0, len| src(m0, len), a0 - item_s0, n, sr);
     let buf = if remixed.is_some() {
         remixed
     } else if (speed - 1.0).abs() < 1e-9 && !item.reverse {
+        let src_start_ticks = item.source_time_at(Tick::from_units(a0, sr as i64));
         src(src_start_ticks.to_units_floor(sr as i64), n)
     } else {
-        // varispeed: read a longer span and resample linearly
-        let span = ((n as f64) * speed).ceil() as usize + 2;
-        let s0 = if item.reverse { src_start_ticks.to_units_floor(sr as i64) - span as i64 } else { src_start_ticks.to_units_floor(sr as i64) };
-        src(s0, span).map(|raw| {
+        // Measure from the clip start so seeking and splitting a read preserve the
+        // interpolation phase. The last tick before the Out already selects the last
+        // sample to play in reverse. Hold either edge instead of mixing across the cut.
+        let first = item.source_in.to_units_floor(sr as i64);
+        let last = (item.source_out() - Tick(1)).to_units_floor(sr as i64);
+        let limit = (last - first).max(0) as f64;
+        let position = |i: usize| {
+            let offset = ((a0 - item_s0 + i as i64) as f64 * speed).min(limit);
+            if item.reverse { limit - offset } else { offset }
+        };
+        // Read just the samples needed for both interpolation neighbours.
+        let (start, end) = (position(0), position(n - 1));
+        let lo = start.min(end).floor();
+        let hi = start.max(end).ceil();
+        src(first + lo as i64, (hi - lo) as usize + 1).map(|raw| {
             let mut b = AudioBuffer::silence(sr, raw.channel_count(), n);
             for (c, ch) in raw.channels.iter().enumerate() {
                 for i in 0..n {
-                    let pos = if item.reverse { span as f64 - 1.0 - i as f64 * speed } else { i as f64 * speed };
-                    let i0 = pos.floor().max(0.0) as usize;
+                    let pos = position(i) - lo;
+                    let i0 = pos.floor() as usize;
                     let fr = (pos - i0 as f64) as f32;
                     let a = ch.get(i0).copied().unwrap_or(0.0);
                     let bb = ch.get(i0 + 1).copied().unwrap_or(a);
