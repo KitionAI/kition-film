@@ -21,6 +21,8 @@
 - A custom export span in frames or timecodes is read at the rate and in the drop-frame counting of the
   sequence that is exported. It was read at the open sequence's.
 - The caption file beside an export of part of a sequence has no captions from after that part.
+- An AAF or OMF export carries the sound stream each clip plays; it always took the first of the file. With
+  linked sound, which cannot name a stream, a clip on another one is refused with what to choose.
 
 ## 0.2.2026122601
 

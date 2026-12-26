@@ -97,8 +97,44 @@ fn plan_from(s: &Session, p: &Value, seq: ItemId, cmd: &str, omf: bool) -> Resul
     })
 }
 
-/// Decode a media range at `sample_rate` (planar).
-fn decode(s: &Session, need: &AudioNeed, sample_rate: u32) -> Result<Vec<Vec<f32>>> {
+/// The ranges an export supplies, each with the sound stream of its media it is read from. The
+/// clips of one media item share a range of the stream they play; where they play several, a clip
+/// of another stream than the first of them gets a range of its own, which its document plays.
+fn stream_needs(p: &Project, seq: ItemId, opts: &NeedOptions) -> Vec<(AudioNeed, usize)> {
+    let clips: Vec<(AudioNeed, usize)> = audio_needs(p, seq, &NeedOptions { per_clip: true, ..*opts })
+        .into_iter()
+        .map(|mut need| {
+            let stream = match need.key {
+                EssenceKey::Clip(clip) => audio_clip(p, seq, clip).map_or(0, |(_, _, clip)| clip.audio_stream),
+                EssenceKey::Media(_) => 0,
+            };
+            if let Some(info) = p.item(need.item).and_then(|item| item.as_media()).and_then(|media| media.info.audio_streams.get(stream)) {
+                need.channels = info.channels;
+            }
+            (need, stream)
+        })
+        .collect();
+    if opts.per_clip {
+        return clips;
+    }
+    let mut out = Vec::new();
+    for mut need in audio_needs(p, seq, opts) {
+        let of_item = || clips.iter().filter(|(clip, _)| clip.item == need.item);
+        let Some((first, stream)) = of_item().min_by_key(|(_, stream)| *stream) else { continue };
+        if matches!(need.key, EssenceKey::Clip(_)) {
+            out.push((need, 0)); // a nested sequence's sound, for one clip
+            continue;
+        }
+        let others: Vec<_> = of_item().filter(|(_, other)| other != stream).cloned().collect();
+        need.channels = first.channels;
+        out.push((need, *stream));
+        out.extend(others);
+    }
+    out
+}
+
+/// Decode a range of sound stream `stream` of a media item at `sample_rate` (planar).
+fn decode(s: &Session, need: &AudioNeed, stream: usize, sample_rate: u32) -> Result<Vec<Vec<f32>>> {
     let src = s
         .media
         .full_res_source(&s.project, need.item, &*s.services)
@@ -110,7 +146,7 @@ fn decode(s: &Session, need: &AudioNeed, sample_rate: u32) -> Result<Vec<Vec<f32
     let mut done = 0usize;
     while done < frames {
         let n = chunk.min(frames - done);
-        let b = src.audio(start + done as i64, n, sample_rate).map_err(|e| EngineError::Other(e.to_string()))?;
+        let b = src.audio_stream(stream, start + done as i64, n, sample_rate).map_err(|e| EngineError::Other(e.to_string()))?;
         for (c, o) in out.iter_mut().enumerate() {
             match b.channels.get(c).or(b.channels.first()) {
                 Some(x) => o.extend(x.iter().copied().chain(std::iter::repeat(0.0)).take(n)),
@@ -124,8 +160,8 @@ fn decode(s: &Session, need: &AudioNeed, sample_rate: u32) -> Result<Vec<Vec<f32
 
 /// Render one clip (with its effects, gain and volume) over a media range, through the export
 /// pipeline's audio mixer.
-fn render_clip(s: &Session, seq: ItemId, need: &AudioNeed, sample_rate: u32, bits: u16) -> Result<Vec<Vec<f32>>> {
-    let EssenceKey::Clip(clip_id) = need.key else { return decode(s, need, sample_rate) };
+fn render_clip(s: &Session, seq: ItemId, need: &AudioNeed, stream: usize, sample_rate: u32, bits: u16) -> Result<Vec<Vec<f32>>> {
+    let EssenceKey::Clip(clip_id) = need.key else { return decode(s, need, stream, sample_rate) };
     let (q, track, c) = audio_clip(&s.project, seq, clip_id).ok_or_else(|| EngineError::Other("clip not found".into()))?;
     let c = c.clone();
     let mut p: Project = (*s.project).clone();
@@ -200,22 +236,32 @@ fn ensure_dir(s: &Session, dir: &str) {
 
 /// Prepare the audio essence of an export; returns the essence and the files written.
 pub fn prepare_audio(s: &Session, seq: ItemId, plan: &AudioPlan, media_dir: &str) -> Result<(Vec<AudioEssence>, Vec<String>)> {
-    if plan.mode == AudioMode::Linked && !plan.trim && !plan.render_effects {
-        return Ok((Vec::new(), Vec::new()));
-    }
-    let needs = audio_needs(
+    let needs = stream_needs(
         &s.project,
         seq,
         &NeedOptions { handles: plan.handles, per_clip: plan.render_effects, whole_media: !plan.trim && !plan.render_effects, nests: plan.nests },
     );
+    if plan.mode == AudioMode::Linked && !plan.trim && !plan.render_effects {
+        // The document names the media files themselves, and such a name is of a file's first sound.
+        if let Some((need, _)) = needs.iter().find(|(_, stream)| *stream > 0) {
+            return Err(EngineError::Other(format!(
+                "a clip plays another sound than the first of {}, which linked sound media cannot say: choose embedded or separate files",
+                need.path.as_deref().unwrap_or("its media")
+            )));
+        }
+        return Ok((Vec::new(), Vec::new()));
+    }
     let mut essence = Vec::new();
     let mut files = Vec::new();
     let mut used = std::collections::HashSet::new();
-    for need in &needs {
+    for (need, stream) in &needs {
         // a nested sequence has no file to read: its sound is mixed, with what is on the clip
         let nest = s.project.sequence(need.item).is_some();
-        let planar =
-            if plan.render_effects || nest { render_clip(s, seq, need, plan.sample_rate, plan.bits)? } else { decode(s, need, plan.sample_rate)? };
+        let planar = if plan.render_effects || nest {
+            render_clip(s, seq, need, *stream, plan.sample_rate, plan.bits)?
+        } else {
+            decode(s, need, *stream, plan.sample_rate)?
+        };
         let frames = planar.first().map_or(0, Vec::len) as u64;
         let groups: Vec<(Option<u32>, Vec<&Vec<f32>>)> = if plan.breakout {
             planar.iter().enumerate().map(|(c, x)| (Some(c as u32), vec![x])).collect()

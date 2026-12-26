@@ -37,6 +37,70 @@ fn audio_of(s: &Session, item: ItemId, start: i64, n: usize) -> Vec<Vec<f32>> {
     src.audio(start, n, 48_000).unwrap().channels
 }
 
+/// A recording whose second sound stream is not its first: a level each.
+struct TwoSounds(kition_media_source::MediaInfo);
+
+impl kition_media_source::MediaSource for TwoSounds {
+    fn info(&self) -> &kition_media_source::MediaInfo {
+        &self.0
+    }
+    fn video_frame(&self, _: kition_media_source::FrameRequest) -> kition_media_source::Result<Arc<kition_media_frame::VideoFrame>> {
+        Err(kition_media_source::MediaError::NoStream("video"))
+    }
+    fn audio(&self, start: i64, frames: usize, rate: u32) -> kition_media_source::Result<kition_media_frame::AudioBuffer> {
+        self.audio_stream(0, start, frames, rate)
+    }
+    fn audio_stream(&self, stream: usize, _: i64, frames: usize, rate: u32) -> kition_media_source::Result<kition_media_frame::AudioBuffer> {
+        let mut sound = kition_media_frame::AudioBuffer::silence(rate, 2, frames);
+        sound.channels.iter_mut().flatten().for_each(|sample| *sample = LEVELS[stream]);
+        Ok(sound)
+    }
+}
+
+const LEVELS: [f32; 2] = [0.25, 0.5];
+
+/// AAF and OMF carry the sound stream a clip plays: the microphone of a recording whose first
+/// stream is the system's sound, alone or beside it. Linked media can name only a file's first
+/// sound, so that export is refused.
+#[test]
+fn an_export_carries_the_sound_stream_each_clip_plays() {
+    let (mut s, items, seq, dir) = setup("streams");
+    let path = path_of(&s, items[0]);
+    let mut p = (*s.project).clone();
+    let Some(ItemKind::Media(m)) = p.items.get_mut(&items[0]).map(|item| &mut item.kind) else { panic!("a media item") };
+    m.info.audio_streams = vec![m.info.audio_streams[0].clone(); 2];
+    let info = m.info.clone();
+    // The two cuts of V1/A1 both play the recording now: the first one its microphone.
+    let q = p.sequence_mut(seq).unwrap();
+    q.audio_tracks[0].items.iter_mut().for_each(|clip| clip.item = items[0]);
+    q.audio_tracks[0].items[0].audio_stream = 1;
+    s.project = Arc::new(p);
+    s.media.insert_file(items[0], &path, Arc::new(TwoSounds(info)));
+    let heard = |s: &mut Session, name: &str, params: serde_json::Value| {
+        let file = dir.join(name).to_string_lossy().into_owned();
+        let mut full = json!({"path": file, "sequence": seq.0});
+        full.as_object_mut().unwrap().extend(params.as_object().unwrap().clone());
+        s.execute("file.export", full).unwrap();
+        let r = s.execute("file.import", json!({"paths": [file]})).unwrap();
+        let clips = s.project.sequence(imported_seq(&r)).unwrap().audio_tracks[0].items.clone();
+        let level = |clip: &kition_film_project::TrackItem| audio_of(s, clip.item, clip.source_in.to_units_floor(48_000), 10)[0][5];
+        clips.iter().map(level).map(|level| (level * 100.0).round() / 100.0).collect::<Vec<_>>()
+    };
+    for (format, trim) in [("aaf", false), ("aaf", true), ("omf", true)] {
+        let params = json!({"format": format, "audioMedia": "embedded", "trimAudio": trim});
+        assert_eq!(heard(&mut s, &format!("both-{trim}.{format}"), params), [LEVELS[1], LEVELS[0]], "{format}, trimmed: {trim}");
+    }
+    let refused = s.execute("file.export", json!({"format": "aaf", "path": dir.join("linked.aaf"), "audioMedia": "linked", "sequence": seq.0}));
+    assert!(refused.unwrap_err().to_string().contains("choose embedded or separate files"));
+    assert!(!dir.join("linked.aaf").exists());
+    // The microphone alone: both cuts share one range of the second stream.
+    let mut p = (*s.project).clone();
+    p.sequence_mut(seq).unwrap().audio_tracks[0].items[1].audio_stream = 1;
+    s.project = Arc::new(p);
+    assert_eq!(heard(&mut s, "one.aaf", json!({"format": "aaf", "audioMedia": "embedded"})), [LEVELS[1], LEVELS[1]]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 fn imported_seq(r: &serde_json::Value) -> ItemId {
     let docs = r["documents"].as_array().cloned().unwrap_or_default();
     let seq =
