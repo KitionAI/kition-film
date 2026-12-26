@@ -205,7 +205,7 @@ features:
     paths: [bindings/wasm/tests/round_trip.rs]
     target: "Premiere Pro"
     gap: "The playhead is not saved: a reopened project starts at 0."
-    cases: [film.timeline.basics/save-reopen, regressions/issue-6]
+    cases: [film.timeline.basics/save-reopen, regressions/issue-6, regressions/issue-reversed-trim-handles]
     since: "2026-11-17"
   - id: film.markers.basics
     title: "Sequence markers with names, comments, colours and durations, and In/Out points survive saving and reopening"

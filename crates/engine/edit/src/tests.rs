@@ -341,6 +341,82 @@ fn ripple_trim_group_takes_a_split_edit_along() {
     assert!(fx.seq.track(a1).unwrap().transitions.is_empty());
 }
 
+fn restricted(next: &mut u64) -> EditCtx<'_> {
+    EditCtx { next_id: next, media_duration: &|_| Some(f(100)), media_start: &|_| f(10), min_duration: f(1) }
+}
+
+#[test]
+fn reversed_handles_use_the_opposite_media_ends() {
+    // [16, 88) at double speed leaves six timeline frames at the In and three at the Out.
+    for mode in [TrimMode::Regular, TrimMode::Ripple] {
+        for (edge, request, limit, bounds) in [(Edge::In, -9, -6, (16, 100)), (Edge::Out, 9, 3, (10, 88))] {
+            let mut fx = Fx::new();
+            let id = fx.put(fx.v(0), 20, 36, 16);
+            let clip = fx.seq.find_item_mut(id).unwrap().1;
+            clip.speed = 2.0;
+            clip.reverse = true;
+            let mut ctx = restricted(&mut fx.next);
+            let preview = clamp_trim(&fx.seq, id, edge, mode, f(request), &ctx).unwrap();
+            assert_eq!(preview, f(limit), "reverse trim used the wrong handle");
+            assert_eq!(trim(&mut fx.seq, id, edge, mode, f(request), &mut ctx).unwrap(), preview);
+            let after = fx.seq.find_item(id).unwrap().1;
+            assert_eq!((after.source_in, after.source_out()), (f(bounds.0), f(bounds.1)));
+        }
+    }
+}
+
+#[test]
+fn reversed_handles_limit_a_linked_ripple() {
+    let mut fx = Fx::new();
+    let video = fx.put(fx.v(0), 0, 40, 12);
+    let audio = fx.put(fx.a(0), 0, 40, 10);
+    for id in [video, audio] {
+        fx.seq.find_item_mut(id).unwrap().1.link = Some(7);
+    }
+    fx.seq.find_item_mut(video).unwrap().1.reverse = true;
+    let d = ripple_trim_group(&mut fx.seq, &[audio, video], Edge::Out, f(8), &mut restricted(&mut fx.next)).unwrap();
+    assert_eq!(d, f(2), "linked ripple crossed the subclip In");
+    assert_eq!(fx.seq.find_item(video).unwrap().1.source_in, f(10));
+    assert_eq!(fx.seq.find_item(audio).unwrap().1.duration, f(42));
+    fx.seq.check().unwrap();
+}
+
+fn check_reversed_neighbours(sliding: bool) {
+    for (request, limit) in [(8, 2), (-12, -10)] {
+        let mut fx = Fx::new();
+        let track = fx.v(0);
+        let left = fx.put(track, 0, 40, 12);
+        let middle = sliding.then(|| fx.put(track, 40, 10, 20));
+        let right = fx.put(track, if sliding { 50 } else { 40 }, 40, 50);
+        for id in [left, right] {
+            fx.seq.find_item_mut(id).unwrap().1.reverse = true;
+        }
+        let before = fx.seq.clone();
+        let mut ctx = restricted(&mut fx.next);
+        let d = if let Some(clip) = middle {
+            slide(&mut fx.seq, clip, f(request), &mut ctx).unwrap()
+        } else {
+            roll(&mut fx.seq, left, right, f(request), &mut ctx).unwrap()
+        };
+        assert_eq!(d, f(limit), "wrong reversed neighbour limit for sliding={sliding}");
+        for (id, t) in [(left, f(20)), (right, f(70))] {
+            let source = |seq: &Sequence| seq.find_item(id).unwrap().1.source_time_at(t);
+            assert_eq!(source(&fx.seq), source(&before));
+        }
+        fx.seq.check().unwrap();
+    }
+}
+
+#[test]
+fn reversed_handles_keep_roll_media_in_place() {
+    check_reversed_neighbours(false);
+}
+
+#[test]
+fn reversed_handles_keep_slide_media_in_place() {
+    check_reversed_neighbours(true);
+}
+
 #[test]
 fn roll_slip_slide() {
     let mut fx = Fx::new();
