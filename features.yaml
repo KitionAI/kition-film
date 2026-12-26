@@ -504,7 +504,7 @@ features:
     paths: [crates/engine/engine/src/mixer.rs, crates/engine/engine/src/audio_mixing.rs, crates/engine/engine/src/voiceover.rs, crates/engine/engine/src/promo.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-music-bed-ducks]
+    cases: [regressions/issue-music-bed-ducks, regressions/issue-kition-film-12]
     since: "2026-11-17"
   - id: film.project.panel
     title: "Project panel: bins, views, columns, freeform layout, metadata and the media browser"

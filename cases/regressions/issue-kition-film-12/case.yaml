@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-kition-film-12
+feature: film.audio.mixing
+intent: >-
+  Disabling an audio track removes its signal from the mix, including pre-fader sends,
+  and from audio previews. Enabling it again restores its signal and routing.
+layer: gate
+source:
+  kind: issue
+  from: https://github.com/KitionAI/kition-film/issues/12
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-render
+      filter: disabled_tracks_silence_output_and_sends
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

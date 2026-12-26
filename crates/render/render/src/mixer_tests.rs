@@ -355,6 +355,33 @@ fn solo_and_mute_logic() {
 }
 
 #[test]
+fn disabled_tracks_silence_output_and_sends() {
+    use crate::preview::audio_segments;
+
+    let mut r = Rig::new(&[dc1, dc2]);
+    let both = audio_segments(&r.p, r.seq);
+    assert!(close(level(&r), 0.3, 1e-6));
+    r.track(0).enabled = false;
+    assert!(close(level(&r), 0.2, 1e-6), "disabled track still in the mix");
+    assert_ne!(audio_segments(&r.p, r.seq), both);
+    r.track(1).enabled = false;
+    assert!(r.mix(0, 128).iter().flatten().all(|&s| s == 0.0));
+    assert!(audio_segments(&r.p, r.seq).is_empty());
+
+    // Mute leaves a pre-fader send audible. Disabling the track cuts it too.
+    let mut send = TrackSend::new(r.add_submix("Reverb"));
+    send.pre_fader = true;
+    send.level = 0.0;
+    r.track(0).mixer.sends.push(send);
+    r.track(0).muted = true;
+    assert_eq!(level(&r), 0.0);
+    r.track(0).enabled = true;
+    assert!(close(level(&r), 0.1, 1e-6));
+    r.track(0).muted = false;
+    assert!(close(level(&r), 0.2, 1e-6));
+}
+
+#[test]
 fn sends_route_to_submixes() {
     let mut r = Rig::new(&[dc]);
     let fx = r.add_submix("Reverb");
