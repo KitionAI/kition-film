@@ -1683,6 +1683,7 @@
 	select multi-camera clips to flatten	请先选择要拼合的多机位剪辑
 	the clip's media is offline	剪辑的媒体已脱机
 	the media is offline	媒体已脱机
+	the exported pictures are larger together than the editor can hold: choose a shorter time span, a smaller size, or a movie format	导出的图片加起来太大，编辑器放不下：请缩短时间范围、减小尺寸，或改用视频格式
 	select an item or bin to rename	请先在“项目”面板中选择要重命名的项目或素材箱
 	Open a Source clip first	请先在源监视器中打开一个剪辑
 	In to Out duration	入点到出点的时长

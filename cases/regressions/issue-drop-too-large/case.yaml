@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-drop-too-large
+feature: film.file.import
+intent: >-
+  A file over 1 GB dropped on the editor is refused before it is read, with a message that names
+  File > Import, which reads the file where it is. A dropped file is handed to the host whole, so
+  a long recording filled the page's memory twice over.
+layer: gate
+source:
+  kind: synthetic
+  from: web/src/session/imports.test.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/src/session/imports.test.mjs] }
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-25"

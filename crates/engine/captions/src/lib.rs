@@ -11,7 +11,7 @@
 //! - **Time:** cue times are exact [`Tick`]s. SRT/VTT milliseconds and SCC 29.97 fps timecodes
 //!   (drop-frame or not) convert exactly; [`Document::snap_to_frames`] snaps to a sequence's frames.
 //! - **Model:** [`track_from_document`] / [`document_from_track`] convert to and from the project's
-//!   [`CaptionTrack`].
+//!   [`CaptionTrack`]; [`document_of_range`] takes the part of a track an export of a range needs.
 //! - **Burn-in:** [`burn`] lays a caption out with the track style and draws it with the
 //!   `kition-film-text` engine (Inter SemiBold, shaped and kerned).
 
@@ -27,7 +27,7 @@ pub mod ttml;
 pub mod vtt;
 
 use kition_film_project::{Caption, CaptionFormat, CaptionTrack, ClipId, TrackId};
-use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick};
+use kition_media_time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 
 /// A caption file format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -309,9 +309,14 @@ pub fn parse_clock(s: &str) -> Option<Tick> {
     Some(Tick(ticks))
 }
 
+/// `t` to the nearest millisecond, as SubRip and WebVTT write it (a negative time is 0).
+fn clock_ms(t: Tick) -> i64 {
+    (t.0.max(0) + TICKS_PER_MS / 2) / TICKS_PER_MS
+}
+
 /// Format ticks as `HH:MM:SS<sep>mmm` (rounded to the nearest millisecond).
 pub fn format_clock(t: Tick, sep: char) -> String {
-    let ms = (t.0.max(0) + TICKS_PER_MS / 2) / TICKS_PER_MS;
+    let ms = clock_ms(t);
     let (h, m, s, f) = (ms / 3_600_000, (ms / 60_000) % 60, (ms / 1000) % 60, ms % 1000);
     format!("{h:02}:{m:02}:{s:02}{sep}{f:03}")
 }
@@ -338,7 +343,26 @@ pub fn track_from_document(doc: &Document, id: TrackId, name: &str, format: Capt
     t
 }
 
-/// The document for a caption track (for export). `offset` is subtracted from every time (export
+/// The document for the part of a caption track in `range` (the caption file beside an export of that
+/// part), timed from its start. A caption that crosses a border of the range is cut there, and one that
+/// would then be written as starting and ending in the same millisecond is left out. The word
+/// timestamps in its text go with it; those outside what is left of it are dropped.
+pub fn document_of_range(t: &CaptionTrack, range: TimeRange) -> Document {
+    let mut doc = document_from_track(t, range.start);
+    doc.cues.retain_mut(|cue| {
+        cue.end = cue.end.min(range.duration);
+        cue.text = kition_film_project::caption::map_timestamps(&cue.text, |time| {
+            // A timestamp is the whole millisecond its word starts in: a word that starts with the cue
+            // can have one a fraction of a millisecond before it.
+            let time = time - range.start;
+            (time + Tick(TICKS_PER_MS) > cue.start && time <= cue.end).then(|| format_clock(time.max(cue.start), '.'))
+        });
+        clock_ms(cue.start) < clock_ms(cue.end)
+    });
+    doc
+}
+
+/// The document for a caption track (for export). `offset` is subtracted from every cue's time (export
 /// of a range starting later than zero).
 pub fn document_from_track(t: &CaptionTrack, offset: Tick) -> Document {
     Document {

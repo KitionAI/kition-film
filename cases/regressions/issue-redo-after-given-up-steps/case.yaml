@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-redo-after-given-up-steps
+feature: film.edit.history
+intent: >-
+  Every step that was undone is redone, also when more than a hundred were made after a redo was
+  given up. How many redo steps are older than somebody else's change was counted, and the count
+  stayed when a new edit ended those steps, so the last of the new ones was taken for one of them
+  and dropped.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: every_new_step_is_redone_after_an_older_redo_was_given_up
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

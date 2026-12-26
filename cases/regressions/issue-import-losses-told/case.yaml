@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-import-losses-told
+feature: film.file.import
+intent: >-
+  An import says what it left out. A captions file whose cues overlap, or a cut with effects the
+  project does not hold, is imported with a message that counts the document and names what was
+  dropped; it was reported as nothing imported, or as a plain success.
+layer: gate
+source:
+  kind: synthetic
+  from: web/src/session/imports.test.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/src/session/imports.test.mjs] }
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-25"

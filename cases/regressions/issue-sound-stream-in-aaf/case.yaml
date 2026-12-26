@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-sound-stream-in-aaf
+feature: film.file.interchange
+intent: >-
+  An AAF or OMF export carries the sound stream each clip plays, in embedded, separate and
+  rendered sound alike. It always took the file's first stream, so a clip playing the second
+  microphone went out with the first. Where the export links the media files, which name no
+  stream, a clip on another stream is refused and named.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/aaf_omf_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "aaf_omf_tests::an_export_carries_the_sound_stream_each_clip_plays"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-25"

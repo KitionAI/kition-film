@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-caption-cut-at-range
+feature: film.captions.edit
+intent: >-
+  In the caption file beside an export of part of a sequence, a caption that crosses the start or
+  the end of that part is cut there, with the word timestamps in its text, and one whose start and
+  end are then the same millisecond after rounding is not written. A caption that crossed the end
+  lasted longer than the exported movie, and word timestamps kept the times of the whole sequence.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/export_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "export_tests::a_caption_that_crosses_a_border_of_the_range_is_cut_there"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "export_tests::word_timestamps_go_with_their_caption_into_the_caption_file"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "export_tests::ranges_resolve_and_sidecar_captions_are_written"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
