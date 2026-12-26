@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-ttml-nested-time
+feature: film.captions.edit
+intent: >-
+  Import TTML and DFXP captions with timed body and div elements. Paragraphs and timed spans
+  start relative to both elements and stop at the first enclosing end. Export to SRT preserves
+  the offset. Previously captions could start early or remain on screen past that end.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/captions/tests/roundtrip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-captions, test: roundtrip, filter: ttml_nested_ }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-27"
