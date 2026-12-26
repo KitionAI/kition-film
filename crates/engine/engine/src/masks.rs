@@ -440,6 +440,28 @@ fn translate(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
+/// Insert a matching vertex on an unedited key. At the end of the path the edge wraps to vertex zero.
+fn split_mask_edge(path: &mut MaskPath, index: usize) {
+    let next = index % path.vertices.len();
+    let a = path.vertices[index - 1];
+    let b = path.vertices[next];
+    if a.t_out == Vec2::ZERO && b.t_in == Vec2::ZERO {
+        path.vertices.insert(index, MaskVertex::corner(a.p.lerp(b.p, 0.5)));
+        return;
+    }
+
+    // De Casteljau subdivision at 1/2 preserves both halves of the original cubic.
+    let c1 = a.p + a.t_out;
+    let c2 = b.p + b.t_in;
+    let middle = c1.lerp(c2, 0.5);
+    let left = a.p.lerp(c1, 0.5).lerp(middle, 0.5);
+    let right = middle.lerp(c2.lerp(b.p, 0.5), 0.5);
+    let p = left.lerp(right, 0.5);
+    path.vertices[index - 1].t_out = a.t_out * 0.5;
+    path.vertices[next].t_in = b.t_in * 0.5;
+    path.vertices.insert(index, MaskVertex { p, t_in: left - p, t_out: right - p });
+}
+
 fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
     let after = u64_p(p, "after").ok_or_else(|| bad("mask.addVertex", "need `after`"))? as usize;
     let at = p.get("at").and_then(pt).ok_or_else(|| bad("mask.addVertex", "need `at`"))?;
@@ -457,10 +479,7 @@ fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
                 if k.time == t {
                     continue;
                 }
-                let i = after.saturating_add(1).min(len);
-                let a = other.vertices[after.min(len - 1)].p;
-                let b = other.vertices[i % len].p;
-                other.vertices.insert(i, MaskVertex::corner(a.lerp(b, 0.5)));
+                split_mask_edge(other, after.saturating_add(1).min(len));
             }
         }
         let i = after.saturating_add(1).min(path.vertices.len());
