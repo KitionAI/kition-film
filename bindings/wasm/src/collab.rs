@@ -108,7 +108,7 @@ impl FilmDocument {
     pub fn undo(&mut self) -> Result<(bool, Damage), String> {
         let done = self.session.step_in(None, true).map_err(|error| error.to_string())?.is_some();
         if done {
-            self.settle();
+            self.settle_after("edit.undo");
         }
         Ok((done, if done { Damage::Full } else { Damage::None }))
     }
@@ -116,7 +116,7 @@ impl FilmDocument {
     pub fn redo(&mut self) -> Result<(bool, Damage), String> {
         let done = self.session.step_in(None, false).map_err(|error| error.to_string())?.is_some();
         if done {
-            self.settle();
+            self.settle_after("edit.redo");
         }
         Ok((done, if done { Damage::Full } else { Damage::None }))
     }
@@ -170,7 +170,7 @@ impl FilmDocument {
             self.session.restore_call_state(&kept);
         }
         let result = result?;
-        self.settle();
+        self.settle_after(command);
         Ok(result)
     }
 
@@ -207,7 +207,7 @@ impl FilmDocument {
         let result = self.session.execute_as(command, params, origin).map_err(crate::command_failure);
         self.session.restore_call_state(&kept);
         let result = result?;
-        self.settle();
+        self.settle_after(command);
         Ok(result)
     }
 

@@ -196,6 +196,31 @@ async fn a_ripple_insert_creates_the_clip_at_its_place_in_time() {
     f.shutdown().await;
 }
 
+/// The name of V1 in the file.
+async fn first_track(f: &Fixture) -> Value {
+    f.inspect().await.0["video"][0]["name"].clone()
+}
+
+/// A run that fails part way takes back its own steps, and leaves the agent the steps of the runs
+/// before it to undo.
+// regressions/issue-failed-run-drops-undo
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_run_leaves_the_agent_its_undo_steps() {
+    let f = Fixture::new(1);
+    let was = first_track(&f).await;
+    let track = f.track("V1").await;
+    let clip = v1(&f.inspect().await.0)[0];
+    let name = |name: &str| json!({ "command": "timeline.setTrack", "params": { "ids": [track], "name": name } });
+    f.ok("run", json!({ "steps": [name("First")] })).await;
+    let nothing = json!({ "command": "effect.setParam", "params": { "id": clip_id(clip), "effect": 1, "param": "nosuch", "value": 1 } });
+    let refused = f.refused("run", json!({ "steps": [name("Second"), nothing] })).await;
+    assert_eq!(refused["rolledBack"].as_array().map(Vec::len), Some(1), "{refused}");
+    assert_eq!(first_track(&f).await, "First");
+    f.ok("run", json!({ "steps": [{ "command": "edit.undo", "params": {} }] })).await;
+    assert_eq!(first_track(&f).await, was, "the run before the failed one is undone");
+    f.shutdown().await;
+}
+
 /// A run's `target` naming a part (a sequence by its item id) puts the step in that part's context
 /// (`at.part`), a form closed to an agent: every command names its objects by id. The run is
 /// refused, saying so, and the file stays as it was. The step context is tested on the editor's

@@ -53,6 +53,8 @@
   put it on the timeline and answered success.
 - What a host changes in an open project is no undo step: Undo takes back the person's own last step and Redo stays,
   and the host's change is kept. Undo took back the host's change, and what the person had undone was lost.
+- A project undone back to what was saved has nothing unsaved. It stayed unsaved, and after a run of an agent that
+  failed the project was read from its file again, which lost the undo steps of the runs before.
 
 ## 0.2.2026122601
 

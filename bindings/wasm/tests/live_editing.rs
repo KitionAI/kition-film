@@ -56,6 +56,79 @@ fn project() -> (FilmDocument, Vec<Value>) {
     (doc, clips)
 }
 
+fn name_track(doc: &mut FilmDocument, name: &str) {
+    edit(doc, "timeline.setTrack", json!({"track":"V1","name":name}));
+}
+
+/// What is undone back to the save leaves nothing unsaved, live as alone: a failed run of an agent is
+/// taken back this way, and a document that still said "unsaved" was read again without its undo steps.
+// regressions/issue-failed-run-drops-undo
+#[test]
+fn an_edit_undone_to_the_save_leaves_nothing_unsaved() {
+    for live in [false, true] {
+        let (mut doc, _) = project();
+        name_track(&mut doc, "First");
+        // A save that reached no file is no save.
+        doc.save(None).unwrap();
+        assert!(doc.dirty());
+        if live {
+            doc = reopen(&mut doc, 0);
+        } else {
+            doc.mark_saved();
+        }
+        assert!(!doc.dirty());
+        name_track(&mut doc, "Second");
+        assert!(doc.dirty());
+        assert!(doc.undo().unwrap().0);
+        assert!(!doc.dirty(), "live {live}: undone to what was saved");
+        assert!(doc.redo().unwrap().0);
+        assert!(doc.dirty(), "live {live}: redone");
+        edit(&mut doc, "edit.undo", json!({}));
+        assert!(!doc.dirty(), "live {live}: undone by the command");
+        name_track(&mut doc, "Third");
+        assert!(doc.dirty(), "live {live}: edited again");
+    }
+}
+
+/// The save is reached from before it and past a comment, which is in the file beside the project.
+// regressions/issue-failed-run-drops-undo
+#[test]
+fn a_comment_and_a_step_before_the_save_count() {
+    let (mut doc, _) = project();
+    name_track(&mut doc, "First");
+    doc.mark_saved();
+    assert!(doc.undo().unwrap().0);
+    assert!(doc.dirty(), "undone past the save");
+    assert!(doc.redo().unwrap().0);
+    assert!(!doc.dirty(), "redone to it");
+    let page = format!("sequence:{}", doc.inspect().unwrap()["sequence"]["id"]);
+    edit(&mut doc, "comment.add", json!({"anchor":{"page":page,"point":{"x":1.0}},"body":"Longer?"}));
+    name_track(&mut doc, "Second");
+    assert!(doc.undo().unwrap().0);
+    assert!(doc.dirty(), "the comment is not in the file");
+    assert!(doc.undo().unwrap().0);
+    assert!(!doc.dirty());
+}
+
+/// An edit undone while a save writes it is unsaved, although the project is what was saved before: the
+/// host marks a save only when nothing changed since it took the bytes, and the file holds the edit.
+// regressions/issue-failed-run-drops-undo
+#[test]
+fn an_edit_undone_while_it_is_being_saved_is_unsaved() {
+    let (mut doc, _) = project();
+    doc.mark_saved();
+    name_track(&mut doc, "Second");
+    let taken = doc.revision();
+    doc.save(None).unwrap();
+    assert!(doc.undo().unwrap().0);
+    assert_ne!(doc.revision(), taken, "the save is not marked");
+    assert!(doc.dirty(), "the file holds the undone edit");
+    // The next save writes the project as it is.
+    doc.save(None).unwrap();
+    doc.mark_saved();
+    assert!(!doc.dirty());
+}
+
 #[test]
 fn live_editing_checkpoint_titles_and_personal_undo() {
     let (mut seed, clips) = project();

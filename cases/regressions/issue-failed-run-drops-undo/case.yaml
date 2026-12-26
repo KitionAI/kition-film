@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-failed-run-drops-undo
+feature: film.agent.draft
+intent: >-
+  A `film_run` that fails part way takes its own steps back and leaves the agent those of the runs before
+  it to undo. A project undone, or redone, to what was saved has nothing unsaved; a comment not saved yet
+  and an edit undone while a save writes it are still unsaved. Any undo left the project unsaved, and a
+  host reads an unsaved project from its file again after a failed run, which loses every undo step.
+layer: gate
+dimension: data-safety
+source: { kind: issue, from: "a failed run of an agent on a saved project", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: ids, filter: a_failed_run_leaves_the_agent_its_undo_steps }
+  - cargo-test: { package: kition-film-kit, test: live_editing, filter: an_edit_undone_ }
+  - cargo-test: { package: kition-film-kit, test: live_editing, filter: a_comment_and_a_step_before_the_save_count }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-26"
+timeout_s: 900
