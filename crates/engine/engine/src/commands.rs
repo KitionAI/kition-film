@@ -764,8 +764,9 @@ fn set_matte_color(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"item": item.0, "color": kition_media_color::kdm::json(color)}))
 }
 
-/// One audio clip of a placement: how many tracks below the destination it goes, and the source
-/// channels it plays (`None` = the clip's own default, used for the first one).
+/// One audio clip of a placement: which of the source's sounds it is, from the destination track down
+/// ([`sound_tracks`] says on which track), and the source channels it plays (`None` = the clip's own
+/// default, used for the first one).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AudioPlacementSpec {
     pub track_offset: usize,
@@ -846,12 +847,39 @@ pub(crate) fn place_item(
 /// Tracks [`place_item_on`] adds for the clips, in the same undo step: a video track above the
 /// others, an audio track below the others.
 #[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct NewTracks {
+pub(crate) struct NewTracks<'a> {
     pub video: bool,
     pub audio: bool,
     /// A sequence goes as one clip, also while sequences edit in as their clips: only that takes one
     /// new track of a kind.
     pub nest: bool,
+    /// Clips the same command placed before: they take no room from the further sounds of a source
+    /// ([`sound_tracks`]), which overlap them as the first sound does.
+    pub own: &'a [ClipId],
+}
+
+/// Whether a clip goes on `track` over `time` without clearing anything: it is not locked and has no
+/// clip there but those in `own`.
+fn has_room(track: &Track, time: &TimeRange, own: &[ClipId]) -> bool {
+    let next = track.items.partition_point(|i| i.end() <= time.start);
+    !track.locked && track.items.iter().skip(next).take_while(|i| i.start < time.end()).all(|i| own.contains(&i.id))
+}
+
+/// The audio tracks (as indexes) that the `count` sounds of a source go on from the one chosen for the
+/// first, `first`. Only that one was asked for, so each further sound goes on the next track below that
+/// has room for it over `time`, or on a new one: an index past the last track. An edit that opens a gap
+/// (`opens`) has room on the track it opens.
+pub(crate) fn sound_tracks(q: &Sequence, first: usize, count: usize, time: &TimeRange, own: &[ClipId], opens: impl Fn(&Track) -> bool) -> Vec<usize> {
+    let mut at = first;
+    let mut out = vec![at];
+    for _ in 1..count {
+        at = at.saturating_add(1);
+        while q.audio_tracks.get(at).is_some_and(|t| !opens(t) && !has_room(t, time, own)) {
+            at = at.saturating_add(1);
+        }
+        out.push(at);
+    }
+    out
 }
 
 /// The first track of `kind` (from V1 up, or A1 down) with room for `lanes`, the times of the clips
@@ -859,13 +887,7 @@ pub(crate) struct NewTracks {
 /// times of its lane. A track after the last one is added as the clips are placed, so it has room.
 pub(crate) fn free_track(s: &Session, kind: TrackKind, lanes: &[Vec<TimeRange>]) -> Option<TrackId> {
     let tracks = s.active_sequence()?.tracks(kind);
-    let room = |(track, times): (&Track, &Vec<TimeRange>)| {
-        !track.locked
-            && times.iter().all(|time| {
-                let next = track.items.partition_point(|i| i.end() <= time.start);
-                track.items.get(next).is_none_or(|i| i.start >= time.end())
-            })
-    };
+    let room = |(track, times): (&Track, &Vec<TimeRange>)| !track.locked && times.iter().all(|time| has_room(track, time, &[]));
     (0..tracks.len()).find(|first| tracks.iter().skip(*first).zip(lanes).all(room)).and_then(|first| tracks.get(first)).map(|t| t.id)
 }
 
@@ -894,7 +916,14 @@ fn sequence_lanes(q: &Sequence, kind: TrackKind, range: TimeRange, at: Tick) -> 
 /// While sequences edit in as their clips, a sequence does so where its clips have room; a kind
 /// without a clip in the range takes no track. When a kind has no room for them the sequence goes as
 /// one clip, and every kind is looked up again for that clip: it takes other tracks and other times.
-fn free_tracks(s: &Session, item: ItemId, range: TimeRange, at: Tick, video: bool, audio: bool) -> (Option<TrackId>, Option<TrackId>, NewTracks) {
+fn free_tracks(
+    s: &Session,
+    item: ItemId,
+    range: TimeRange,
+    at: Tick,
+    video: bool,
+    audio: bool,
+) -> (Option<TrackId>, Option<TrackId>, NewTracks<'static>) {
     let kinds = [(TrackKind::Video, video), (TrackKind::Audio, audio)];
     if let Some(q) = s.project.sequence(item).filter(|q| s.state.sequences_as_clips && q.multicam.is_none()) {
         let found = kinds.map(|(kind, wanted)| match sequence_lanes(q, kind, range, at) {
@@ -906,7 +935,7 @@ fn free_tracks(s: &Session, item: ItemId, range: TimeRange, at: Tick, video: boo
         }
     }
     let [v, a] = kinds.map(|(kind, wanted)| if wanted { free_track(s, kind, &clip_lanes(s, item, kind, at, range.duration)) } else { None });
-    (v, a, NewTracks { video: video && v.is_none(), audio: audio && a.is_none(), nest: true })
+    (v, a, NewTracks { video: video && v.is_none(), audio: audio && a.is_none(), nest: true, own: &[] })
 }
 
 /// How many tracks the sound of `item` takes, from its destination down: one for each clip of it
@@ -956,7 +985,7 @@ pub(crate) fn place_item_on(
     insert: bool,
     label: &str,
     audio_split: Option<(TimeRange, Tick)>,
-    new: NewTracks,
+    new: NewTracks<'_>,
 ) -> Result<Vec<ClipId>> {
     let pi = s.project.item(item).ok_or_else(|| bad(label, "no such item"))?.clone();
     // the nest toggle off: a sequence edits in as its clips (a multi-camera source stays one clip)
@@ -1006,14 +1035,18 @@ pub(crate) fn place_item_on(
                 p.resolve_media(item).and_then(|(_, m, _)| m.interpret.audio_channels.as_ref()).map(|m| m.clips.clone()).unwrap_or_default();
             let streams = p.resolve_media(item).map_or(1, |(_, m, _)| m.info.audio_streams.len());
             let specs = audio_placement_specs(&clips, streams);
-            let first = p.sequence(seq_id).and_then(|q| q.audio_tracks.iter().position(|t| t.id == adest)).unwrap_or(0);
+            // the further sounds go below the first, where they clear nothing; an insert opens its gap there
+            let q = p.sequence(seq_id).ok_or(EngineError::NoSequence)?;
+            let first = q.audio_tracks.iter().position(|t| t.id == adest).unwrap_or(0);
+            let lanes = sound_tracks(q, first, specs.len(), &a.range(), new.own, |_| insert);
             // too few audio tracks below the destination: grow the sequence from the destination track
-            let tracks = ensure_audio_tracks(p, seq_id, first, specs.len(), label)?;
+            let count = lanes.last().map_or(1, |last| last.saturating_sub(first).saturating_add(1));
+            let tracks = ensure_audio_tracks(p, seq_id, first, count, label)?;
             a.link = if link.is_none() && specs.len() > 1 { Some(p.alloc_id()) } else { link };
             for spec in specs {
                 let tid = match spec.track_offset {
                     0 => &adest,
-                    off => match first.checked_add(off).and_then(|i| tracks.get(i)) {
+                    off => match lanes.get(off).and_then(|lane| tracks.get(*lane)) {
                         Some(t) => t,
                         None => continue,
                     },

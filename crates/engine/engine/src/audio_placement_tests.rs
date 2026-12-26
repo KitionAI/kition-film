@@ -210,3 +210,49 @@ fn room_is_counted_in_the_frames_a_clip_takes() {
     assert_eq!(sounds(&s), [vec![0, 24], vec![0], vec![]]);
     assert_eq!(s.active_sequence().unwrap().find_item(voice).map(|(_, clip)| clip.duration), Some(rate.tick_of(24)));
 }
+
+/// The sounds of a source placed on a chosen track: the first goes there, over what is there, as asked;
+/// each further one goes on the next track below with room for it, or a new one, and clears nothing.
+#[test]
+fn further_sounds_of_a_source_on_a_chosen_track_clear_nothing_below_it() {
+    let rate = FrameRate::FPS_24;
+    let (mut s, voice, recording) = voiced(24.0);
+    let whole = |s: &Session| {
+        let q = s.active_sequence().unwrap();
+        q.find_item(voice).map(|(_, clip)| (clip.start, clip.duration)) == Some((Tick::ZERO, rate.tick_of(24)))
+    };
+    let place = |s: &mut Session, frame: i64| {
+        s.execute("timeline.place", json!({"item": recording.0, "track": "V1", "audioTrack": "A1", "time": rate.tick_of(frame).0})).unwrap()
+    };
+    place(&mut s, 0);
+    assert_eq!(sounds(&s), [vec![0], vec![0], vec![0]], "past the voice-over on A2");
+    assert!(whole(&s));
+    s.execute("edit.undo", json!({})).unwrap();
+    place(&mut s, 24);
+    assert_eq!(sounds(&s), [vec![24], vec![0, 24], vec![]], "on A2 where it has room");
+    s.execute("edit.undo", json!({})).unwrap();
+
+    s.execute("timeline.setTrack", json!({"track": "A3", "locked": true})).unwrap();
+    place(&mut s, 12);
+    assert_eq!(sounds(&s), [vec![12], vec![0], vec![], vec![12]], "on a new track when none below has room");
+    assert!(whole(&s));
+    place(&mut s, 0);
+    assert_eq!(sounds(&s)[0], [0, 24], "over what the chosen track holds");
+    assert!(whole(&s));
+}
+
+/// Clips set in a row by Automate to Sequence overlap for their transitions: the further sounds of each
+/// stay on the track of those before it, as the first ones do.
+#[test]
+fn sources_of_several_sounds_in_a_row_keep_to_their_tracks() {
+    let rate = FrameRate::FPS_24;
+    for method in ["insert", "overwrite"] {
+        let (mut s, voice, recording) = voiced(24.0);
+        s.execute("timeline.move", json!({"moves": [{"clip": voice.0, "track": "A3", "time": 0}]})).unwrap();
+        let row = json!({"items": [recording.0, recording.0], "ordering": "selection", "method": method, "overlap": rate.tick_of(6).0});
+        s.execute("playhead.set", json!({"time": 0})).unwrap();
+        s.execute("clip.automateToSequence", row).unwrap();
+        let after = if method == "insert" { 42 } else { 0 };
+        assert_eq!(sounds(&s), [vec![0, 18], vec![0, 18], vec![after]], "{method}");
+    }
+}

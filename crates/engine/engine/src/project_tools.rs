@@ -1178,7 +1178,10 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
     let mut result: Result<()> = Ok(());
     for (k, ((id, r), at)) in plan.iter().zip(&starts).enumerate() {
         let insert = method == "insert" && placement == "unnumberedMarkers";
-        match crate::commands::place_item(s, *id, *r, *at, vdest, adest, insert, "Automate to Sequence", None) {
+        // A clip overlaps the one before it on every track they share.
+        let own: Vec<_> = placed.iter().flat_map(|(_, ids): &(usize, Vec<kition_film_project::ClipId>)| ids.iter().copied()).collect();
+        let new = crate::commands::NewTracks { own: &own, ..Default::default() };
+        match crate::commands::place_item_on(s, *id, *r, *at, vdest, adest, insert, "Automate to Sequence", None, new) {
             Ok(ids) => placed.push((k, ids)),
             Err(e) => {
                 result = Err(e);
