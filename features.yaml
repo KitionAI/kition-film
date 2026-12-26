@@ -286,6 +286,7 @@ features:
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/export_tools.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/aaf_omf.rs, crates/engine/engine/src/interchange.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-carried-sounds-written]
     since: "2026-11-17"
   - id: film.file.new-items
     title: "New sequences, bins and synthetic media (bars and tone, mattes, leaders)"
@@ -326,7 +327,7 @@ features:
     paths: [crates/engine/engine/src/project_tools.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/keyboard.rs, bindings/headless/src/main.rs, crates/engine/engine/src/media_pool.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-vp8-import-refused]
+    cases: [regressions/issue-vp8-import-refused, regressions/issue-import-losses-told, regressions/issue-drop-too-large]
     since: "2026-11-17"
   - id: film.edit.history
     title: "Undo, redo, history, cut, copy, paste, paste attributes, clear and ripple delete"

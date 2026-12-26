@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use kition_film_interchange::{ExportOptions, Format, ImportOptions};
+use kition_film_interchange::{ExportOptions, ExtractedMedia, Format, ImportOptions, Imported, Level, Report};
 use kition_film_project::{ItemId, ItemKind, MediaRef};
 
 use crate::{EngineError, Result, Session};
@@ -16,44 +16,81 @@ pub fn detect(path: &str, bytes: &[u8]) -> Option<Format> {
     kition_film_interchange::detect(bytes, ext.as_deref())
 }
 
-fn report_json(r: &kition_film_interchange::Report) -> Vec<String> {
+fn report_json(r: &Report) -> Vec<String> {
     r.entries.iter().map(|e| if e.count > 1 { format!("{} (×{})", e.message, e.count) } else { e.message.clone() }).collect()
+}
+
+/// What a document held that its import dropped or changed.
+fn warnings(r: &Report) -> Vec<String> {
+    r.entries.iter().filter(|e| e.level == Level::Warning).map(|e| e.message.clone()).collect()
 }
 
 fn is_file_media(item: &kition_film_project::ProjectItem) -> bool {
     matches!(&item.kind, ItemKind::Media(m) if matches!(m.media, MediaRef::File { .. }))
 }
 
-/// Import a document: merge its bins, media and sequences into the project (one undo step), then
-/// link each media file that exists on disk. Returns the new sequences.
-pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format) -> Result<Value> {
+/// A document read, with the sounds it carries (AAF and OMF may), and what its import could not keep.
+fn read(path: &str, bytes: &[u8], format: Format) -> Result<(Imported, Vec<ExtractedMedia>, Report)> {
     let p = std::path::Path::new(path);
     let opts = ImportOptions {
         base_dir: p.parent().map(|d| d.to_string_lossy().to_string()),
         name: p.file_stem().map(|n| n.to_string_lossy().to_string()),
         ..Default::default()
     };
-    let (fragment, report) = match format {
-        // AAF / OMF may embed audio: write it next to the document (the media items point there)
-        Format::Aaf | Format::Omf => {
-            let r = if format == Format::Aaf {
-                kition_film_interchange::aaf::import(bytes, &opts)
-            } else {
-                kition_film_interchange::omf::import(bytes, &opts)
-            };
-            let (fragment, extracted, report) = r.map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
-            for m in extracted {
-                if let Some(dir) = std::path::Path::new(&m.path).parent().filter(|_| !s.services.export_in_memory() && !s.host_files_only) {
-                    let _ = std::fs::create_dir_all(dir);
-                }
-                s.services.write_file(&m.path, &m.wav).map_err(|e| EngineError::Other(format!("{}: {e}", m.path)))?;
+    match format {
+        Format::Aaf => kition_film_interchange::aaf::import(bytes, &opts),
+        Format::Omf => kition_film_interchange::omf::import(bytes, &opts),
+        _ => kition_film_interchange::import_with(bytes, format, &opts).map(|(fragment, report)| (fragment, Vec::new(), report)),
+    }
+    .map_err(|e| EngineError::Other(format!("{path}: {e}")))
+}
+
+/// The sounds the AAF or OMF document at `path` carries, each a name for its file and a whole WAV
+/// file, in the order [`Session::written_sounds`] names them; none for any other file.
+pub fn carried_sounds(path: &str, bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
+    let Some(format) = detect(path, bytes).filter(|format| matches!(format, Format::Aaf | Format::Omf)) else { return Ok(Vec::new()) };
+    let stem = std::path::Path::new(path).file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
+    let (_, sounds, _) = read(path, bytes, format)?;
+    Ok(sounds
+        .into_iter()
+        .map(|sound| {
+            let file = std::path::Path::new(&sound.path).file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+            (format!("{stem} {file}"), sound.wav)
+        })
+        .collect())
+}
+
+/// Import a document: merge its bins, media and sequences into the project (one undo step), then
+/// link each media file that exists on disk. Returns the new sequences.
+///
+/// The sounds a document carries become files its items name: written beside the document, or,
+/// where the host owns every file, those it wrote before ([`Session::written_sounds`]). Without
+/// them nothing is imported: the clips would have no sound once the project is open again.
+pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format) -> Result<Value> {
+    let (mut fragment, sounds, report) = read(path, bytes, format)?;
+    if s.host_files_only && !sounds.is_empty() {
+        let written = s.written_sounds.remove(path).filter(|files| files.len() == sounds.len());
+        let written = written.ok_or_else(|| {
+            EngineError::Other(format!(
+                "the {} sound file(s) it carries were not written beside the project, so nothing of it was imported",
+                sounds.len()
+            ))
+        })?;
+        for (sound, file) in sounds.iter().zip(written) {
+            if let Some(ItemKind::Media(media)) = fragment.project.items.get_mut(&sound.item).map(|item| &mut item.kind) {
+                media.media = MediaRef::File { path: file };
             }
-            (fragment, report)
         }
-        _ => kition_film_interchange::import_with(bytes, format, &opts).map_err(|e| EngineError::Other(format!("{path}: {e}")))?,
-    };
+    } else {
+        for m in sounds {
+            if let Some(dir) = std::path::Path::new(&m.path).parent().filter(|_| !s.services.export_in_memory()) {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            s.services.write_file(&m.path, &m.wav).map_err(|e| EngineError::Other(format!("{}: {e}", m.path)))?;
+        }
+    }
     let before: std::collections::HashSet<ItemId> = s.project.items.keys().copied().collect();
-    let name = opts.name.clone().unwrap_or_else(|| format.name().to_string());
+    let name = std::path::Path::new(path).file_stem().map_or_else(|| format.name().to_string(), |n| n.to_string_lossy().to_string());
     let seqs = s.edit(&format!("Import {name}"), |proj, _| {
         let seqs = kition_film_interchange::merge_into(proj, fragment, None);
         // A document that sets only some Motion parameters leaves the others at their "auto"
@@ -123,6 +160,7 @@ pub fn import(s: &mut Session, path: &str, bytes: &[u8], format: Format) -> Resu
         "linkedMedia": linked,
         "offlineMedia": offline,
         "report": report_json(&report),
+        "warnings": warnings(&report),
     }))
 }
 

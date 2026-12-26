@@ -10,6 +10,12 @@
   first audio track was looked at, and the other sounds overwrote what was on the tracks below.
 - An agent's `timeline.place` without `sourceIn` starts at the item's own start. It started at the In point a
   person had marked on the item, which an agent does not see.
+- The sounds an AAF or OMF carries are written beside the project when it is imported. They were kept in
+  memory only, so the clips were offline once the project was opened again. Where they cannot be written, the
+  document is not imported and the message says why.
+- An import counts captions files and cuts, and names what it had to leave out of them.
+- A file over 1 GB dropped on the editor is refused with a message that names File > Import, which reads the
+  file where it is. A dropped file is passed on whole, and a long recording filled the page's memory.
 
 ## 0.2.2026122601
 

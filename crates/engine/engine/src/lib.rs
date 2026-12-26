@@ -506,6 +506,9 @@ pub struct Session {
     /// ingest copies, the Project Manager, auto-save, and the data directory are unavailable, and
     /// preferences that name folders are refused and ignored.
     pub host_files_only: bool,
+    /// The files the host wrote for the sounds an AAF or OMF document carries, by the document's
+    /// path and in [`interchange::carried_sounds`]' order: its import takes them.
+    pub written_sounds: std::collections::HashMap<String, Vec<String>>,
 }
 
 /// A job advanced a step at a time on the host's thread ([`Session::pump_jobs`]).
@@ -638,6 +641,7 @@ impl Session {
             origin: None,
             scratch: false,
             host_files_only,
+            written_sounds: Default::default(),
         }
     }
 
@@ -707,6 +711,7 @@ impl Session {
             origin: None,
             scratch: true,
             host_files_only: self.host_files_only,
+            written_sounds: self.written_sounds.clone(),
         }
     }
 

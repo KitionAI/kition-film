@@ -457,6 +457,21 @@ impl FilmDocument {
         Ok(answer)
     }
 
+    /// The sounds the AAF or OMF document at `path` carries, for the host to write beside the
+    /// project before `file.import` takes the document ([`FilmDocument::sounds_written`]); none for
+    /// any other file.
+    pub fn carried_sounds(&mut self, path: &str) -> Result<Vec<kition_kit::outputs::OutputInfo>, String> {
+        let bytes = self.services.read_file(path).map_err(|error| error.to_string())?;
+        let sounds = kition_film_engine::interchange::carried_sounds(path, &bytes).map_err(|error| error.to_string())?;
+        let mut outputs = self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner);
+        Ok(sounds.into_iter().map(|(name, wav)| outputs.keep(wav, &name, mime_of("wav"))).collect())
+    }
+
+    /// The project's names of the files the host wrote for them, in the same order.
+    pub fn sounds_written(&mut self, path: &str, files: Vec<String>) {
+        self.session.written_sounds.insert(path.to_owned(), files);
+    }
+
     fn keep_outputs(&self, files: &ExportFiles) -> Vec<kition_kit::outputs::OutputInfo> {
         files.take(&mut self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner))
     }
@@ -1946,6 +1961,19 @@ pub mod web {
         #[wasm_bindgen(js_name = linksOf)]
         pub fn links_of(&self) -> String {
             self.0.links_of().to_string()
+        }
+
+        /// The sounds the AAF or OMF document at `path` carries, JSON `[{"id", "suggestedName",
+        /// "mime", "size"}]`, each taken with `takeOutput`: written by the host before the import.
+        #[wasm_bindgen(js_name = carriedSounds)]
+        pub fn carried_sounds(&mut self, path: &str) -> Result<String, JsError> {
+            self.0.carried_sounds(path).map(|sounds| json!(sounds).to_string()).map_err(error)
+        }
+
+        /// The files the host wrote for them, in the same order.
+        #[wasm_bindgen(js_name = soundsWritten)]
+        pub fn sounds_written(&mut self, path: &str, files: Vec<String>) {
+            self.0.sounds_written(path, files);
         }
 
         /// Every asset the project names, JSON `[{"ref", "mime"}]` (the text of its LUTs).
