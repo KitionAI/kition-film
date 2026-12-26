@@ -11,13 +11,6 @@ iconography, images or other Adobe assets; open licenses only; every asset attri
 |---|---|---|---|
 | `conformance/expected/basic.png` | Kition contributors | rendered by `bindings/wasm/examples/checks.rs` with this kit's engine | Apache-2.0 |
 | `conformance/expected/basic-scale-2.png` | Kition contributors | rendered by `bindings/wasm/examples/checks.rs` with this kit's engine | Apache-2.0 |
-| `assets/fonts/Inter-Regular.ttf` | The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) |
-| `assets/fonts/Inter-Medium.ttf` | The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) |
-| `assets/fonts/Inter-SemiBold.ttf` | The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) |
-| `assets/fonts/Inter-Bold.ttf` | The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) |
-| `assets/fonts/Inter-Italic.ttf` | The Inter Project Authors | https://github.com/rsms/inter | OFL-1.1 (`assets/fonts/OFL-Inter.txt`) |
-| `assets/fonts/NotoSerif-Regular.ttf` | The Noto Project Authors | https://github.com/notofonts/latin-greek-cyrillic | OFL-1.1 (`assets/fonts/OFL-NotoSerif.txt`) |
-| `assets/fonts/JetBrainsMono-Regular.ttf` | The JetBrains Mono Project Authors | https://github.com/JetBrains/JetBrainsMono | OFL-1.1 (`assets/fonts/OFL-JetBrainsMono.txt`) |
 | `web/public/sample/clips/bars.mp4` | the Kition authors | Original work: procedurally generated colour bars and tone, bundled as a sample clip | Apache-2.0 |
 | `assets/readme/hero.png` | the Kition authors | Screenshot of Kition Film's editor on the showcase sample six-places-beat-montage (`web/scripts/readme-shots.mjs`) | Apache-2.0 |
 | `assets/readme/see-1.png` | the Kition authors | Screenshot of Kition Film's editor: the Timeline and the Markers panel (six-places-beat-montage) | Apache-2.0 |
@@ -37,26 +30,24 @@ is traced or derived from Adobe artwork.
 | Asset | Where |
 |---|---|
 | Demo footage (ocean sunset, aurora, city night, dunes, forest, plasma), bars and tone, counting leader, colour matte | `kition-sdk/crates/media/source/src/generators.rs` |
-| Built-in graphics templates (Lower Third – Slab / Rule, Ticker – Crawl, Title – Centered / Boxed, End Credits – Roll, Callout – Pointer / Tag) and their placeholder text | `crates/engine/project/src/gtemplate.rs` (`builtin_templates`): original designs defined in code with the bundled Inter font; thumbnails are rendered at runtime, no template, image or font files |
+| Built-in graphics presets (Lower Third – Slab / Rule, Ticker – Crawl, Title – Centered / Boxed, End Credits – Roll, Callout – Pointer / Tag) and their placeholder text | `crates/engine/project/src/graphic_preset.rs` (`builtin_presets`): original designs defined in code with Inter; thumbnails are rendered at runtime, no preset, image or font files |
 | Color effect "Look" presets (Teal & Orange, Warm Film, …) | `crates/render/render/src/effects.rs` (`apply_look`): procedural colour transforms, not LUT files |
 | Color Presets (Effects panel: Cinematic, Film Emulation, Monochrome, Technical) and their preview picture | `crates/render/render/src/color_presets.rs`: Color effect parameter values chosen by contributors, descriptive names, and a procedural preview picture (dusk sky, ridges, lake, grey ramp, colour chips) |
 
-## Optional build input: kition-fonts
+## Fonts (not in this repository)
 
-These fonts are **not files in this repository**. A native build made with the optional build
-input `KITION_FONTS_DIR` (a local [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts)
-checkout; see [docs/development.md](development.md#building-with-kition-fonts)) embeds every font
-in that checkout's `fonts/manifest.txt`, unmodified; each file, its author, pinned upstream source
-and license text are listed in its
-[ATTRIBUTION.md](https://github.com/KitionAI/kition-fonts/blob/main/ATTRIBUTION.md). The web build
-embeds none of them (`crates/support/text/build.rs` keeps only BIZ UDPGothic Regular for the web,
-which kition-fonts does not hold), and Kition's published kit package does not build with the
-checkout.
+The fonts the kit draws text with come from [KitionAI/kition-resources](https://github.com/KitionAI/kition-resources)
+(per-file author, source and SHA-256 in its ATTRIBUTION.md). Neither the WebAssembly module nor the
+`kition-film` executable has one compiled in, and neither package holds one: `resources.lock.json` lists
+them, each with its SHA-256, its license file and the npm package it comes in, and the host lends the
+ones a project's text needs. [NOTICE](../NOTICE) carries their copyright lines and the OFL text.
 
-| Font | License |
-|---|---|
-| Droid Sans Fallback | Apache-2.0 |
-| Inter, Lora, JetBrains Mono, Bricolage Grotesque, Carlito, Caladea, Tinos, Cousine, Arimo, Noto Color Emoji, Ma Shan Zheng | OFL-1.1 |
+| Font | License | Use |
+|---|---|---|
+| Inter (`Inter-Regular.ttf`, `Inter-Medium.ttf`, `Inter-SemiBold.ttf`, `Inter-Bold.ttf`, `Inter-Italic.ttf`) | OFL-1.1 | New titles and captions, and any text whose font is missing |
+| JetBrains Mono (`JetBrainsMono-Regular.ttf`), Noto Serif (`NotoSerif-Regular.ttf`) | OFL-1.1 | Text that names them, the Timecode effect, and the characters Inter lacks |
+| Droid Sans Fallback (`DroidSansFallbackFull.ttf`) | Apache-2.0 | Chinese and Japanese text |
+| NanumGothic (`NanumGothic-Regular.ttf`) | OFL-1.1 | Korean text |
 
 ## Interface translations
 

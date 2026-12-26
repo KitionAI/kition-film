@@ -473,7 +473,7 @@ test("a replaced document is told apart from an edit by the engine's project epo
   // A first save or Save As gives the path, and keeps the project.
   assert.equal(documentReplaced(doc(0, null, [7]), doc(0, 'films/New.kfilm', [7])), false, 'a first save')
   assert.equal(documentReplaced(doc(0, 'a', [7], true), doc(0, 'a', [7, 9], true)), false, 'an edit')
-  // file.newProject, file.open, Revert, the demo project, a template: the epoch moves.
+  // file.newProject, file.open, Revert, the demo project: the epoch moves.
   assert.equal(documentReplaced(doc(0, 'a', [7, 8]), doc(1, null, [])), true, 'file.newProject')
   assert.equal(documentReplaced(doc(1, null, []), doc(2, null, [5, 6])), true, 'file.openDemoProject')
   assert.equal(documentReplaced(doc(2, 'a', [7], true), doc(3, 'a', [7])), true, 'Revert')

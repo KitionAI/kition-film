@@ -19,10 +19,27 @@ pub struct ExportPreset {
     pub category: String,
     #[serde(default)]
     pub description: String,
+    /// Every setting, each section whole, as a preset is written: a stored preset lacking one is
+    /// refused (see [`whole_settings`]).
+    #[serde(deserialize_with = "whole_settings")]
     pub settings: ExportSettings,
     /// Built in (not saved, cannot be deleted).
     #[serde(skip)]
     pub builtin: bool,
+}
+
+/// A stored preset's settings: refused when they lack a member a full settings object has.
+/// (Command parameters merge a partial settings object over a whole one; a stored preset is never
+/// partial.)
+fn whole_settings<'de, D: serde::Deserializer<'de>>(d: D) -> Result<ExportSettings, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    let full = serde_json::to_value(ExportSettings::default()).map_err(serde::de::Error::custom)?;
+    if let (Some(full), Some(held)) = (full.as_object(), value.as_object())
+        && let Some(key) = full.keys().find(|key| !held.contains_key(*key))
+    {
+        return Err(serde::de::Error::custom(format!("a stored preset has every setting: `{key}` is missing")));
+    }
+    serde_json::from_value(value).map_err(serde::de::Error::custom)
 }
 
 /// Name comparison key: case- and punctuation-insensitive (so `Match Source - Adaptive High

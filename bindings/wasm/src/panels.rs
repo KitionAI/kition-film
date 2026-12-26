@@ -284,6 +284,13 @@ impl FilmDocument {
         }))
     }
 
+    /// How far a Timeline drag can go before its release would be cut short: `{"clips": [{"clip",
+    /// "min", "max"}]}` in ticks (null: no limit), from the functions the commands clamp with (see
+    /// [`kition_film_engine::drag_limits`]). The editor asks once per drag and holds it there.
+    pub fn drag_limits(&self, drag: &Value) -> Result<Value, String> {
+        kition_film_engine::drag_limits::drag_limits(&self.session, drag).map_err(|error| error.to_string())
+    }
+
     /// The graphic layers in the Program monitor's picture at the playhead, as upstream's
     /// `graphics.rs` `visible_layers` and `canvas_target` find them for the graphics tools. Each
     /// layer, front-most first, has its `clip`, `layer` index, `kind` (`"text"` or `"shape"`), and

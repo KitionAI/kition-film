@@ -1,0 +1,28 @@
+format: 1
+id: regressions/issue-linked-clips-follow-agents
+feature: film.agent.act
+intent: >-
+  What an agent trims, slows down or deletes takes the clips linked to it along whatever Linked
+  Selection the person has set in the editor, and that setting stays. With it off, the two trims
+  that move a cut and its sound's moved the picture alone. A clip's name, label and `enabled` are
+  changed alone and do not wait for what another did to the clip linked to it.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (two shots with sound, Linked Selection on and off)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "linked_clips_follow_an_agent_whatever_a_person_has_set"
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_clip_changed_alone_does_not_rest_on_the_one_linked_to_it"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

@@ -2,6 +2,137 @@
 
 ## Unreleased
 
+## 0.2.2026122601
+
+- The editor reads the fonts a project's titles and captions are set in and no others: a title in English loads
+  0.4 MB. Every project loaded 8.9 MB of them, Chinese and Korean included.
+- A title or a caption is drawn in a font installed on the computer when it names one: the kit asks its host for the
+  families a project uses, and the font menu offers what the host has. It was drawn in Inter.
+- An agent hides, locks and names a caption track with `timeline.setTrack` (`enabled`, `locked`, `name`), as it
+  does any other track, and `film_inspect` says whether one is shown and locked. It was refused, so the only way
+  to take a track's words out of the picture was to delete it. A caption on a locked track is refused with how to
+  unlock it.
+- `film_export` finishes a movie larger than about 48 MB. The movie was one message of more than the Kit
+  Protocol's 64 MiB, which the host drops unread, and the export never answered. Files of more than 32 MB are
+  handed over in chunks (`file.takeOutput`).
+
+## 0.2.8
+
+- An agent's `comment.list` names a thread's place as every other command does: the clips of its
+  `anchor` as `clip:<n>`, the sequence as `sequence:<n>` (in `anchor.page` and `sequence`, and as
+  the `sequence` it takes), and `time` in seconds, so an anchor read is one `comment.add` takes. It
+  gave the project's internal ids, a bare number and ticks (`clips` and `clip` still give the clips'
+  numbers). The comment commands mark what a call has to give (`anchor` and `body` of `comment.add`,
+  `id` of `comment.resolve` and the like), and `comment.resolve` answers `{}`.
+- An agent's run with `basis` works on a project that is open in an editor. The editor's page answered
+  what a step depends on by the editor's own ids, and `sequence.settings`, `marker.add`,
+  `timeline.place` and others were refused as an internal error.
+- `audio.bed` with `duck` turns the music down under the voice in the exported sound. It ducked only
+  under clips marked as dialogue, which an agent has no command for, so its music stayed at full
+  level and the answer did not say so. Where no clip over the music is marked, it now ducks under
+  every clip that sounds while it plays; the answer's `ducking` names what it dips `under` and the
+  `times`, and with nothing to duck under the bed is refused with the reason.
+- A video nothing here can decode, such as VP8 in a WebM, is refused on import and as the file an item
+  is linked to, naming the codec and what to save it as. It was imported and its picture was black.
+- An agent's `edit.delete` refuses a clip that is not there, and one that is on a locked track or
+  linked to one there; both answered success and deleted nothing. With `ripple`, `open` in the answer
+  lists the gaps that stay. `timeline.razor` refuses what is locked, and names in `uncut` a linked
+  clip it left whole on a locked track.
+- A title in Korean is drawn in NanumGothic when its font has no Korean; it showed as boxes. The
+  executable has the two fonts the editor gives its engine, so what an agent exports or previews
+  draws Korean, Chinese and Japanese as the editor does.
+- `kit.json` claims conformance level `agent-ready`: the expected previews in `conformance/expected/` are
+  the ones `film_inspect` answers, contact sheets of the whole sequence.
+- `film_check` and `film_inspect` tell a stored value the schema does not allow (`film.invalid-value`), and
+  a tool call with an argument the tool does not have is refused.
+- When someone else deletes the title you are editing, you are always told. Nothing was said when
+  your typing reached the engine after their delete, and the notice could come before the change it
+  is about, where a host that shows one line lost it.
+- What an agent writes with a start and a duration (`timeline.place`, `graphics.add`, `caption.add`,
+  `caption.set`, `marker.add`, `marker.edit`, `timeline.placeMany`) ends on the frame nearest its
+  end: shots placed from beat to beat touch in frames as they do in seconds. The length was rounded
+  on its own, which left a black frame between some of them or had one cover a frame of the last. A
+  time halfway between two frames is on the earlier one, and a length that covers no frame is
+  refused.
+- The fix an agent gets for a `film.gap` of a frame or two ends the clip before it later, or starts
+  the one after it earlier when that cannot, and leaves every other cut where it is; it moved all
+  later clips. A longer gap is still closed by moving them, and the finding says what its fix moves.
+  No fix changes a locked track: where only that would close the gap, the finding says which it is.
+- `timeline.place` and `timeline.move` with `insert: true` answer in `cut` the clips on other tracks
+  the insert cut in two, such as the music, and the time it opened in them, and their descriptions
+  say which tracks it opens and how to keep one whole. `unsynced` names the linked clips an insert or
+  a move took apart, as when the sound is on a locked track.
+- A clip an agent moves to another track at the time it has, with `insert: true`, keeps its linked
+  sound under it. The room the insert opened pushed the sound away.
+- An agent's `timeline.trim`, and `clip.set` with an item, a speed or `reverse`, change the linked
+  clips too whatever Linked Selection the person has set in the editor, and are refused when one of
+  them is on a locked track, which stays as it is. A name, a label or `enabled` changes the clip
+  named alone, and is not refused for what someone else did to the clip linked to it.
+- `edit.delete` with `ripple` closes up after all the clips it names at once: a picture and a sound
+  that are not linked can go together. The first was refused because the second was in its way.
+- `timeline.placeMany` answers in `placed` where each sound is and how long, and in `short` the ones
+  that end before the `duration` written; `caption.add` answers the length the caption has, which
+  ends where the next one starts.
+- The description of `timeline.trim` says that a roll moves the cut on its own track alone and
+  leaves linked sound where it is, as the editor's Rolling Edit does.
+- A ripple refused because of a clip on another track tells an agent to lock that track, by its id,
+  and run it again; it named the track's sync lock, which an agent has no command for.
+- `effect.list {effect}` answers an agent the effect of that id (`gaussianBlur` answered an empty
+  list) and refuses one there is none of, naming the ids there are.
+- A sound file that says the music it was written with (its tempos, meters and sections, as Kition
+  writes them into a WAV file) is not analysed for beats: `audio.detectBeats` and snapping to beats
+  use the written beats exactly, and the command answers the `sections` too.
+- `clip.set {ids, item}` has clips play another item, for an agent as well: a new version of a song
+  takes the old one's place and the clips keep their places, lengths, levels, effects and the
+  channels they play, with the clips linked to them; when one of these cannot play it, nothing
+  changes. The answer's `short` names the clips the item is too short for.
+- `audio.detectBeats` answers the tempo a clip has at its speed: twice the speed is twice the tempo.
+  It was divided by the speed instead.
+- An agent reads a subclip with the picture and the sound of its parent, and one it places on a video
+  track puts its sound on a free audio track. It was read as a picture alone, and its sound overwrote
+  what was on the first audio track.
+- `film_inspect` with `preview: true` draws at the `scale` asked for up to 4096 pixels on the longer
+  side; without `maxSize` it was cut down to 1024, so `scale: 2` was not twice `scale: 1`. The gaps
+  of a contact sheet scale with it.
+- A diagnostic of `film_check` names its clip or sequence in `target.objectId` (`clip:<n>`,
+  `sequence:<n>`), beside `path`, and `file.render` takes that id.
+- A `.kfilm` whose `content.json` holds a host's snapshot (the content with its `version`) is
+  refused as `damaged`; it was taken for the file's content.
+- A file is read in the current stored form only: a frame rate or a pixel aspect ratio stored as
+  `{num, den}`, an item's `created`, safe areas in percent and a graphic's `template` are no longer
+  read (a frame rate `{num, den}` is refused with an error naming `numerator`).
+- A clip on a locked track is not moved, alone or with the clips it is selected with; it can still
+  be copied. Escape during a drag undoes only what the drag changed.
+- OpenTimelineIO: another kit reads which tracks are muted and which of a clip's fixed effects are
+  off, and film reads the same from another kit's document. An effect that is off is no longer
+  written as one that applies in Final Cut Pro XML, AAF and OMF.
+
+## 0.2.7
+
+## 0.2.6
+
+- Reusable graphics are graphics presets in every name: the commands `graphics.preset.*`
+  (`graphics.preset.delete` deletes a user preset), the parameter and readout member `preset`, the
+  stored `GraphicMeta.graphicPreset` with the type `GraphicControl` (format version still 1, no
+  reader for the earlier name), the preference `guides.presets` and the editor's
+  `view.guidePresets.*`. The kit's own project library is removed (the host keeps document
+  templates), and so is File ▸ Export's second entry for exporting a graphics preset.
+
+- Comments follow the one permission rule by the person's role (KitCommon CM-C12): the editor sets
+  the role (`setCommentRole`); one who may edit deletes and moves any comment or thread, one who may
+  only comment only their own comments and a thread whose every comment is theirs, one who may only
+  view changes nothing. `comment.move` and `comment.delete` take `author` like `comment.edit`.
+- A comment keeps the people its text mentions (`mentions`, `kdm.CommentMentions`, KitCommon
+  CM-C13): `comment.add`, `comment.reply` and `comment.edit` take and check them, `comment.list`
+  gives them back, and the `Comment` type declares the field.
+- The engine reconciles the comments part the host stored (`reconcileComments`, Kit UI protocol
+  UI-R8): a `.kfilm` holds its comments, so the part is a mirror and only gives back the authors'
+  and mentioned people's user ids, by comment id, as one `system` change labelled `comments`.
+
+## 0.2.5
+
+- Changes since 0.2.4.
+
 ## 0.2.4
 
 - Changes since 0.2.3.

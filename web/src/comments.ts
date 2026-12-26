@@ -5,7 +5,7 @@
  *
  * A Film anchor is on clips (`{ ids: ['clip:<id>', ...], page: 'sequence:<id>' }`, the pin at the
  * earliest clip's start, following the clips) or at a time of a sequence (`{ page, point: { x:
- * seconds } }`). The engine stores the replica's ids and answers where each thread shows now
+ * seconds } }`). The engine stores the KDM state's ids and answers where each thread shows now
  * (`comment.list`: `sequence`, `clips` and `clip`, `time` in ticks, or `orphaned`). Comments are
  * not markers. Its marks: a pin on the Timeline's ruler, a pin on each of its clips, and a pin on
  * the Program monitor while the playhead is at its place.

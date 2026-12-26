@@ -1,7 +1,7 @@
 //! A draft's merge (data model 6.6, rules D1 to D9), through `KitSession<FilmModel>`: an agent's
 //! draft forked from the document at version v, the document edited meanwhile, the draft's changes
-//! taken in as one step of the person. These are the states the two-replica tests built by
-//! merging (`replicas.rs`, `collections.rs` and `actor_id_ranges.rs`, gone with the move to one
+//! taken in as one step of the person. These are the states the two-KDM-state tests built by
+//! merging (`kdm_states.rs`, `collections.rs` and `actor_id_ranges.rs`, gone with the move to one
 //! line of changes), built through the entry that still produces them: the edits that merge keep
 //! both sides', the repairs run on what the merge leaves (a clip whose media item the other side
 //! deleted, a transition whose neighbour it deleted, clips put in one place, one clip on two
@@ -15,7 +15,7 @@
 mod common;
 
 use common::{
-    add_clip, assert_same_content, assert_view_is_replica, demo_project, draft, first, media_id, merge, merge_scope, person, record, sequence_id,
+    add_clip, assert_same_content, assert_view_is_kdm_state, demo_project, draft, first, media_id, merge, merge_scope, person, record, sequence_id,
     try_merge,
 };
 use kition_film_project::caption::{Caption, CaptionTrack};
@@ -131,13 +131,13 @@ fn clips_put_in_one_place_are_repaired_without_overlap_and_the_merge_undoes() {
     assert_eq!(durations, [rate.tick_of(5), rate.tick_of(7)]);
     assert!(doc.undo_in(UndoScope::Person).unwrap().0);
     assert_same_content(&doc.model().project, &before);
-    assert_view_is_replica(&doc);
+    assert_view_is_kdm_state(&doc);
 }
 
 /// The length of a sequence (`Sequence.duration`) follows from its clips: a draft that adds a
 /// clip at the end and the document that adds another at the end both lengthen the sequence, and
 /// they merge (the draft's write of the length is left out, the repair inside the merge step sets
-/// it from the merged clips), the length the later clip's end, on the replica as on the view.
+/// it from the merged clips), the length the later clip's end, on the KDM state as on the view.
 #[test]
 fn clips_added_at_the_end_on_both_sides_merge_and_the_length_follows() {
     let (mut project, media, sequence) = demo_project();
@@ -156,19 +156,20 @@ fn clips_added_at_the_end_on_both_sides_merge_and_the_length_follows() {
     // The draft's preview (`FilmSession::merged_state`, `compareChanges`), before accepting it: the
     // repair runs on its copy, so its length is the merged one, not the person's 15 frames.
     let changes = agent.export_changes(&base).unwrap_or_else(|error| panic!("export: {error}"));
-    let changes = kdm_model::draft_changes(doc.replica(), &changes).unwrap_or_else(|error| panic!("draft changes: {error}"));
+    let changes = kdm_model::draft_changes(doc.kdm_state(), &changes).unwrap_or_else(|error| panic!("draft changes: {error}"));
     let preview = doc.merged_state(&changes).unwrap_or_else(|error| panic!("preview: {error}"));
-    let unrepaired = doc.replica().merged_state(&changes).unwrap_or_else(|error| panic!("merged state: {error}"));
+    let unrepaired = doc.kdm_state().merged_state(&changes).unwrap_or_else(|error| panic!("merged state: {error}"));
     assert_ne!(preview, unrepaired, "without the repair the preview's length would be stale");
     merge(&mut doc, &agent, &base);
     let starts: Vec<Tick> = v1(&doc).iter().map(|clip| clip.start).collect();
     assert_eq!(starts, [Tick::ZERO, rate.tick_of(10), rate.tick_of(30)], "both clips are there");
     let project = &doc.model().project;
     assert_eq!(project.sequence(sequence_id(project)).unwrap().duration(), rate.tick_of(40));
-    let replica = doc.replica();
-    let lengths: Vec<serde_json::Value> = replica.objects_of_type("Sequence").iter().map(|object| replica.get(object, "duration").unwrap()).collect();
-    assert_eq!(lengths, [serde_json::json!(rate.tick_of(40).0)], "the replica holds the merged length");
-    assert_eq!(preview, replica.state_json().unwrap(), "the draft's preview is the state accepting it gave, the merged length included");
+    let kdm_state = doc.kdm_state();
+    let lengths: Vec<serde_json::Value> =
+        kdm_state.objects_of_type("Sequence").iter().map(|object| kdm_state.get(object, "duration").unwrap()).collect();
+    assert_eq!(lengths, [serde_json::json!(rate.tick_of(40).0)], "the KDM state holds the merged length");
+    assert_eq!(preview, kdm_state.state_json().unwrap(), "the draft's preview is the state accepting it gave, the merged length included");
 }
 
 #[test]
@@ -262,16 +263,16 @@ fn one_clip_moved_to_two_tracks_keeps_one_copy() {
     // The repair keeps the clip on the track first by object id. When that is the document's,
     // the merge leaves the document as it was and records nothing (no change, no step, the
     // version stays); otherwise it is one step of the person.
-    let (hash, version, depth) = (doc.state_hash().unwrap(), doc.version(), doc.replica().undo_depth(UndoScope::Person));
+    let (hash, version, depth) = (doc.state_hash().unwrap(), doc.version(), doc.kdm_state().undo_depth(UndoScope::Person));
     let (scope, _) = merge_scope(&mut doc, &agent, &base).unwrap_or_else(|error| panic!("merge: {error}"));
-    assert_view_is_replica(&doc);
+    assert_view_is_kdm_state(&doc);
     if doc.state_hash().unwrap() == hash {
         assert_eq!(scope, None, "a merge that changes nothing records no step");
         assert_eq!(doc.version(), version, "and keeps the version");
-        assert_eq!(doc.replica().undo_depth(UndoScope::Person), depth);
+        assert_eq!(doc.kdm_state().undo_depth(UndoScope::Person), depth);
     } else {
         assert_eq!(scope, Some(UndoScope::Person), "a merged draft is a step of the person");
-        assert_eq!(doc.replica().undo_depth(UndoScope::Person), depth + 1);
+        assert_eq!(doc.kdm_state().undo_depth(UndoScope::Person), depth + 1);
     }
     let project = &doc.model().project;
     let seq = project.sequence(sequence_id(project)).unwrap();
@@ -283,7 +284,7 @@ fn one_clip_moved_to_two_tracks_keeps_one_copy() {
 // --- repairs after the other side deleted what an object refers to ------------------------------
 
 /// The draft deletes a clip's right neighbour while the document puts a transition between the
-/// two: the transition names a clip that is gone, and the repair removes it. (The two-replica
+/// two: the transition names a clip that is gone, and the repair removes it. (The two-KDM-state
 /// form, one side deleting a clip the other edits, is refused: rule D8.)
 #[test]
 fn a_transition_whose_neighbour_the_draft_deleted_is_removed() {
@@ -431,7 +432,7 @@ fn markers_added_on_both_sides_and_a_comment_edit_all_survive() {
 }
 
 /// Both sides typing in one text (a caption's, a marker's comment) is a collision (rule D5): the
-/// merge is refused and changes nothing. (The two-replica tests merged such typing by character;
+/// merge is refused and changes nothing. (The two-KDM-state tests merged such typing by character;
 /// that state cannot arise any more.)
 #[test]
 fn typing_in_one_text_on_both_sides_is_refused() {
@@ -646,7 +647,7 @@ fn luts_from_both_sides_are_both_kept_with_their_text() {
     let mut texts: Vec<&str> = doc.project().luts.iter().map(|lut| &*lut.text).collect();
     texts.sort_unstable();
     assert_eq!(texts, ["LUT_3D_SIZE 2\n# a", "LUT_3D_SIZE 2\n# b"]);
-    // Without the text, a replica opens and wants it from the host's asset store; the reference
+    // Without the text, a KDM state opens and wants it from the host's asset store; the reference
     // is kept, so nothing of the LUT is lost.
     let blind = kdm_model::FilmSession::open_snapshot(&doc.snapshot().unwrap(), Default::default()).unwrap();
     assert_eq!(blind.wanted_assets().len(), 2);

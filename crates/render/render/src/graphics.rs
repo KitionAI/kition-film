@@ -47,13 +47,24 @@ pub fn paint_mask(img: &mut Image, m: &Mask, x0: i32, y0: i32, color: [f32; 4], 
     });
 }
 
+/// The face text is burned in with: `family`'s Regular.
+pub(crate) fn burn_style(family: &str, px: f32) -> TextStyle {
+    TextStyle { family: family.into(), style: "Regular".into(), size: px, ..Default::default() }
+}
+
+/// Asks for the fonts [`burn_text`] draws `text` with that are still to come
+/// ([`kition_film_text::fonts::package_wants`]).
+pub fn want_burn_fonts(text: &str, family: &str) {
+    kition_film_text::want_fonts(text, &burn_style(family, 1.0), &[]);
+}
+
 /// Draw `text` centred on `pos` (layer pixels) at `px` pixels in white over a black box of
 /// `box_alpha` (the Timecode and Clip Name effects).
 pub fn burn_text(img: &mut Image, text: &str, family: &str, pos: Vec2, px: f32, box_alpha: f32) {
     if text.is_empty() || pos.x.is_nan() {
         return;
     }
-    let st = TextStyle { family: family.into(), style: "Regular".into(), size: px, ..Default::default() };
+    let st = burn_style(family, px);
     let l = layout(text, &st, &ParagraphStyle { align: Align::Center, ..Default::default() });
     let vm = kition_film_text::fonts::face(kition_film_text::resolve(family, "Regular").face).metrics(px);
     // centre the cap height on pos

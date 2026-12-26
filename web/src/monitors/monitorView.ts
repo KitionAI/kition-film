@@ -161,10 +161,10 @@ const SET_REFERENCE = 'view.compare.setReference'
 const SNAP = 'view.snapInProgramMonitor'
 /**
  * The guide commands the editor's route runs around this module: Add Guide… with no position and
- * Save Guides as Template… with no name open their dialogs, Manage Guides… opens its own, and the
- * templates (in the engine's preferences) are read and written for Save, Apply, and Delete.
+ * Save Guides as Preset… with no name open their dialogs, Manage Guides… opens its own, and the
+ * presets (in the engine's preferences) are read and written for Save, Apply, and Delete.
  */
-export const GUIDE_ROUTE: ReadonlySet<string> = new Set(['view.addGuide', 'view.guideTemplates.save', 'view.guideTemplates.manage', 'view.guideTemplates.apply', 'view.guideTemplates.delete'])
+export const GUIDE_ROUTE: ReadonlySet<string> = new Set(['view.addGuide', 'view.guidePresets.save', 'view.guidePresets.manage', 'view.guidePresets.apply', 'view.guidePresets.delete'])
 
 /** Whether this module (or the editor's guide route, `GUIDE_ROUTE`) runs `id` (not Multi-Camera). */
 export function servesMonitorView(id: string) {
@@ -231,7 +231,7 @@ export function monitorViewChecked(views: MonitorViews, id: string, focused: str
   return undefined
 }
 
-/** Upstream's `guideTemplates.apply`: the monitor takes the template's guides, shown. */
+/** Upstream's `guidePresets.apply`: the monitor takes the preset's guides, shown. */
 export function applyGuides(views: MonitorViews, monitor: MonitorId, guides: readonly Guide[]): MonitorViews {
   return { ...views, [monitor]: { ...views[monitor], guides: guides.map((guide) => ({ ...guide })), showGuides: true } }
 }

@@ -57,7 +57,9 @@ async fn preset_apply_after_a_file_refresh_is_refused_for_an_agent() {
             f.refused("run", json!({"basis":basis,"steps":[{"command":"preset.apply","params":{"clips":[clip.0],"preset":"Fade In"}}]})).await;
         assert_eq!(error["error"]["code"], "unknown-command", "{change}: {error}");
         assert!(
-            error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing in the agent's set: effect.apply")),
+            error["error"]["message"]
+                .as_str()
+                .is_some_and(|message| message.contains("For an agent there is nothing in the agent's set: effect.apply")),
             "{error}"
         );
         assert_eq!(std::fs::read(f.file()).unwrap(), before);

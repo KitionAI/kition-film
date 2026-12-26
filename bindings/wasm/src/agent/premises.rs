@@ -29,6 +29,8 @@ thread_local! {
 #[derive(Default)]
 struct Recorded {
     unders: Vec<Under>,
+    /// What the call read itself ([`hold_clip`]): it rests on this when it is refused too.
+    read: Vec<Under>,
     ran: usize,
     refused: Option<String>,
 }
@@ -47,12 +49,14 @@ pub(crate) fn inner(s: &mut Session, command: &str, params: Value) -> Result<Val
 /// For an agent's command that edits the project directly with the effect of an editor's command
 /// (`clip.rename`, `clip.enable`, `edit.label`, `effect.setParam`): while the call's premises are
 /// being found, records what that editor command rests on, with `selection` as the selected clips
-/// for an editor command that acts on the selection. Runs nothing.
+/// for an editor command that acts on the selection. Such a command changes the clips it names alone, so
+/// it does not rest on the ones linked to them. Runs nothing.
 pub(crate) fn as_editor(s: &Session, command: &str, params: Value, selection: &[kition_film_engine::project::ClipId]) {
     if !RECORDING.with(|recording| recording.borrow().is_some()) {
         return;
     }
     let mut copy = FilmDocument::scratch_for_premises(s);
+    copy.session.state.linked_selection = false;
     if !selection.is_empty() {
         copy.session.state.selection = selection.to_vec();
     }
@@ -66,6 +70,26 @@ pub(crate) fn hold_named(s: &Session, command: &str, params: &Value) {
     if RECORDING.with(|recording| recording.borrow().is_some()) {
         record(Ok(Some(named(s, command, params))));
     }
+}
+
+/// While the call's premises are being found, records that it rests on `fields` of `clip`, which it
+/// read itself beside what an engine command it runs reads.
+pub(crate) fn hold_clip(clip: kition_film_engine::project::ClipId, fields: impl IntoIterator<Item = String>) {
+    hold(clip.0, fields);
+}
+
+/// [`hold_clip`] of whether `track` is locked.
+pub(crate) fn hold_lock(track: kition_film_engine::project::TrackId) {
+    hold(track.0, ["props.locked".to_owned()]);
+}
+
+fn hold(object: u64, fields: impl IntoIterator<Item = String>) {
+    RECORDING.with(|recording| {
+        if let Some(recorded) = recording.borrow_mut().as_mut() {
+            let premise = Premise::on(json!(object)).fields(fields).positions(Vec::<String>::new());
+            recorded.read.push(Under { premises: vec![premise], ..Default::default() });
+        }
+    });
 }
 
 fn record(answer: Result<Option<Under>, String>) {
@@ -106,18 +130,18 @@ pub(crate) fn under(doc: &FilmDocument, command: &str, params: &Value) -> Option
     }
     let mut scratch = doc.session.scratch();
     RECORDING.with(|recording| *recording.borrow_mut() = Some(Recorded::default()));
-    let ran = (spec.run)(&mut scratch, params);
+    let ran = super::run_linked(spec, &mut scratch, params);
     let recorded = RECORDING.with(|recording| recording.borrow_mut().take()).unwrap_or_default();
     if let Some(refused) = recorded.refused {
         return Some(Err(refused));
     }
     if ran.is_ok() && recorded.ran > 0 {
-        return Some(Ok(merged(recorded.unders)));
+        return Some(Ok(merged(recorded.unders.into_iter().chain(recorded.read))));
     }
     // A call that runs no engine command (it edits the project directly): the objects it names.
     // One that fails on the copy (an object it names is gone, or what it needs around it moved
-    // away): those objects and the tracks their clips are on, so another's change there is a
-    // conflict rather than a refusal of the agent's call.
+    // away): those objects, the tracks their clips are on and what the call read itself, so
+    // another's change there is a conflict rather than a refusal of the agent's call.
     let mut under = named(&doc.session, command, params);
     if ran.is_err() {
         let mut ids = Vec::new();
@@ -133,11 +157,11 @@ pub(crate) fn under(doc: &FilmDocument, command: &str, params: &Value) -> Option
             }
         }
     }
-    Some(Ok(under))
+    Some(Ok(merged(std::iter::once(under).chain(recorded.read))))
 }
 
 /// One answer holding what each of `unders` holds.
-fn merged(unders: Vec<Under>) -> Under {
+fn merged(unders: impl IntoIterator<Item = Under>) -> Under {
     let mut out = Under::default();
     for under in unders {
         out.objects.extend(under.objects);

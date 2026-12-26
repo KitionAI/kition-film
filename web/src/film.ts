@@ -1,4 +1,5 @@
 import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
+import { percentOf } from './displayUnits.ts'
 
 /** An effect on a clip, as `inspect()` summarizes it (Effect Controls reads the full list with `clipEffects`). */
 export type FilmEffectSummary = { effect: string; enabled: boolean; masks: number; keyframed: string[] }
@@ -147,7 +148,8 @@ function areaOf(raw: unknown, fallback: [number, number]): [number, number] {
   if (!raw || typeof raw !== 'object') return fallback
   const { horizontal, vertical } = raw as { horizontal?: unknown; vertical?: unknown }
   const [h, v] = [Number(horizontal), Number(vertical)]
-  return Number.isFinite(h) && Number.isFinite(v) ? [h, v] : fallback
+  // The engine answers ratios of the frame; the monitors draw percent.
+  return Number.isFinite(h) && Number.isFinite(v) ? [percentOf(h), percentOf(v)] : fallback
 }
 
 type InspectedItem = {
@@ -189,7 +191,7 @@ type Inspected = {
   project?: { name?: string; root?: InspectedBin; activeSequence?: number | null; sourceItem?: number | null; safeAreas?: { title?: unknown; action?: unknown } }
   sequence?: {
     name?: string
-    settings?: { width?: number; height?: number; frameRate?: { num?: number; den?: number }; dropFrame?: boolean; sampleRate?: number }
+    settings?: { width?: number; height?: number; frameRate?: { numerator?: number; denominator?: number }; dropFrame?: boolean; sampleRate?: number }
     duration?: number
     video?: InspectedTrack[]
     audio?: InspectedTrack[]
@@ -248,7 +250,7 @@ export function describe(info: KitEngineInfo): FilmInfo {
   const seconds = (ticks: number | null | undefined) => (ticks == null ? null : ticks / tps)
   const sequence = inspected.sequence ?? null
   const rate = sequence?.settings?.frameRate
-  const fps = rate?.num && rate.den ? rate.num / rate.den : 30
+  const fps = rate?.numerator && rate.denominator ? rate.numerator / rate.denominator : 30
   const selection = sequence?.selection ?? []
   const tracks = (kind: 'video' | 'audio', list: InspectedTrack[] | undefined): FilmTrack[] => (list ?? []).map((track) => ({
     id: track.id ?? 0,

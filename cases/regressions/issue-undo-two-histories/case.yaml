@@ -3,7 +3,7 @@ id: regressions/issue-undo-two-histories
 feature: film.agent.draft
 intent: >-
   The person and the agent undo their own steps (KitModel 1.1 M12a), and undoing one origin's step
-  after the other edited the same bin leaves each project item listed once: the replica's bin
+  after the other edited the same bin leaves each project item listed once: the KDM state's bin
   entries were rewritten whole (remove all, insert all), so an undo put every entry back beside
   the other origin's and the Project panel listed bars.mp4 and Sequence 01 twice.
 layer: gate

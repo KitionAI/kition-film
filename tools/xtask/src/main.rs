@@ -9,7 +9,8 @@
 //! - `fixtures [crate…]`: pre-generate the ffmpeg fixture matrix of the oracle tests (runs each
 //!   crate's ignored `generate_fixtures` test, i.e. the same generators the tests use) and print
 //!   what was made, reused or skipped.
-//! - `ci`: fmt check, clippy -D warnings, tests, layers, assets, wasm.
+//! - `ci`: fmt check, clippy -D warnings, tests, layers, assets, wasm. On GitHub Actions the first
+//!   three are left to the kit CI, which runs them as steps of their own.
 //! - `eval [options]`: the real-model layer, the eval cases (docs/quality.md), run
 //!   by kition-sdk's `tools/eval-cases.mjs` (KITION_SDK_DIR, or ../kition-sdk beside this
 //!   repository). Only a maintainer starts it; it asks at the terminal before calling any model.
@@ -23,7 +24,6 @@ use serde_json::Value;
 const LAYERS: &[(&str, u8)] = &[
     ("testkit", 0),
     ("geom", 0),
-    ("cfb", 0),
     ("project", 1),
     ("text", 1),
     ("edit", 2),
@@ -64,8 +64,14 @@ fn layer_of(name: &str) -> Option<u8> {
     LAYERS.iter().find(|(n, _)| *n == short(name)).map(|(_, l)| *l)
 }
 
+/// The cargo this runs with: the one the environment names (Kition's kit CI sets its own), else the
+/// one on the path.
+fn cargo() -> Command {
+    Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+}
+
 fn metadata() -> Result<Value, String> {
-    let out = Command::new(env!("CARGO")).args(["metadata", "--format-version", "1", "--no-deps"]).output().map_err(|e| e.to_string())?;
+    let out = cargo().args(["metadata", "--format-version", "1", "--no-deps"]).output().map_err(|e| e.to_string())?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).into());
     }
@@ -201,7 +207,7 @@ const WEB_CRATES: &[&str] = &["kition-film-kit"];
 
 fn wasm() -> Result<(), String> {
     let md = metadata()?;
-    let mut cmd = Command::new(env!("CARGO"));
+    let mut cmd = cargo();
     cmd.args(["check", "--target", "wasm32-unknown-unknown"]);
     let mut n = 0;
     for (name, _) in workspace_crates(&md) {
@@ -247,7 +253,7 @@ fn fixtures(only: &[String]) -> Result<(), String> {
     for (krate, target) in FIXTURE_GENERATORS.iter().filter(|(c, _)| only.is_empty() || only.iter().any(|o| short(o) == *c)) {
         let pkg = format!("kition-media-{krate}");
         println!("\n== {pkg} ({target})");
-        let mut cmd = Command::new(env!("CARGO"));
+        let mut cmd = cargo();
         cmd.current_dir(&sdk).env("KITION_MEDIA_FFMPEG", &ff).env("KITION_MEDIA_FIXTURES_DIR", kition_film_testkit::fixtures::fixtures_root());
         cmd.args(["test", "--release", "-p", &pkg, "--test", target, "--", "--ignored", "--exact", "generate_fixtures", "--nocapture"]);
         cmd.stderr(std::process::Stdio::inherit());
@@ -270,13 +276,19 @@ fn fixtures(only: &[String]) -> Result<(), String> {
 }
 
 fn ci() -> Result<(), String> {
-    let cargo = env!("CARGO");
-    run(Command::new(cargo).args(["fmt", "--check"]))?;
-    // The dev profile, as Kition's kit CI builds it before this runs (its codec crates at
-    // opt-level 3): the release profile's build of the ~300 test binaries alone took longer than
-    // the CI job may run.
-    run(Command::new(cargo).args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))?;
-    run(Command::new(cargo).args(["test", "--workspace"]))?;
+    // On GitHub Actions the kit CI's Rust job has run fmt, clippy and `cargo test --workspace` as
+    // steps of their own just before this, and starts this only when they passed; running them again
+    // here took about 17 minutes a run.
+    if std::env::var("GITHUB_ACTIONS").is_ok_and(|value| value == "true") {
+        println!("ci: GITHUB_ACTIONS=true: fmt, clippy and test skipped (the kit CI's Rust job ran them as its own steps)");
+    } else {
+        run(cargo().args(["fmt", "--check"]))?;
+        // The dev profile, as Kition's kit CI builds it before this runs (its codec crates at
+        // opt-level 3): the release profile's build of the ~300 test binaries alone took longer than
+        // the CI job may run.
+        run(cargo().args(["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))?;
+        run(cargo().args(["test", "--workspace"]))?;
+    }
     layers()?;
     assets()?;
     wasm()

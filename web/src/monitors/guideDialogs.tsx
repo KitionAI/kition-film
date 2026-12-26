@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { Button, NumberField, PreviewDialog, TextInput, useKitStore, type Phrases } from '@kition/sdk/editor'
 import { ListBox, Radio } from '@kition/tessera/ui'
 import { chooseCorner, createLifter } from '../dialogs/placement'
-import type { GuideTemplates } from './guideTemplates'
+import type { GuidePresets } from './guidePresets'
 import {
   GUIDE_DIALOG_IDS,
   addGuideParams,
@@ -24,7 +24,7 @@ import type { MonitorId, MonitorViews } from './monitorView'
 
 type T = (key: string, values?: Record<string, string | number>) => string
 
-/** An open guide dialog (upstream's `app.ui.guide_dialog`): Add Guide…, Save Guides as Template…, or Manage Guides…, for one monitor. */
+/** An open guide dialog (upstream's `app.ui.guide_dialog`): Add Guide…, Save Guides as Preset…, or Manage Guides…, for one monitor. */
 export type GuideDialogState =
   | { kind: 'add'; monitor: MonitorId; draft: AddGuideDraft; serial: number }
   | { kind: 'save'; monitor: MonitorId; name: string; serial: number }
@@ -82,12 +82,12 @@ function usePlace(monitor: MonitorId) {
 type Props = {
   dialog: GuideDialogState
   views: MonitorViews
-  templates: GuideTemplates
+  presets: GuidePresets
   /** The guides an open dialog previews on its monitor (UI only, never the engine). */
   preview: ValueStore<GuidePreview>
   /** Runs a command through the editor's `invoke`, its failure thrown (the dialog shows it). */
   run: (id: string, params: Record<string, unknown>) => Promise<unknown>
-  /** Upstream's `guideTemplates.apply`: the monitor takes the guides, shown. */
+  /** Upstream's `guidePresets.apply`: the monitor takes the guides, shown. */
   applyGuides: (monitor: MonitorId, guides: readonly Guide[]) => void
   onClose: () => void
   t: T
@@ -98,17 +98,17 @@ type Props = {
 const monitorName = (monitor: MonitorId, t: T) => t(monitor === 'program' ? 'guides.programMonitor' : 'guides.sourceMonitor')
 
 /**
- * Upstream's guide dialogs (`monitor_view.rs` `dialogs`): Add Guide…, Save Guides as Template…,
+ * Upstream's guide dialogs (`monitor_view.rs` `dialogs`): Add Guide…, Save Guides as Preset…,
  * and Manage Guides…, each acting on the monitor it opened for. Upstream's have no preview; these
  * preview without the engine (guides are UI state): Add Guide draws its guide on the monitor,
- * Manage ▸ Apply draws the template's guides there until Close or Cancel, and Save lists the
+ * Manage ▸ Apply draws the preset's guides there until Close or Cancel, and Save lists the
  * guides it saves. The strip always lists them too, so a hidden or off-screen monitor still shows
  * the preview. Cancel ends the preview and changes nothing.
  */
 export function GuideDialogs(props: Props) {
   const { dialog } = props
   if (dialog.kind === 'add') return <AddGuide key={dialog.serial} {...props} dialog={dialog} />
-  if (dialog.kind === 'save') return <SaveTemplate key={dialog.serial} {...props} dialog={dialog} />
+  if (dialog.kind === 'save') return <SaveGuidePreset key={dialog.serial} {...props} dialog={dialog} />
   return <ManageGuides key={dialog.serial} {...props} dialog={dialog} />
 }
 
@@ -176,24 +176,24 @@ function AddGuide({ dialog, preview, run, onClose, t, phrase }: Props & { dialog
   )
 }
 
-/** Save Guides as Template…: Name; OK runs `view.guideTemplates.save {name}` with the monitor's guides. */
-function SaveTemplate({ dialog, views, templates, run, onClose, t, phrase }: Props & { dialog: Extract<GuideDialogState, { kind: 'save' }> }) {
+/** Save Guides as Preset…: Name; OK runs `view.guidePresets.save {name}` with the monitor's guides. */
+function SaveGuidePreset({ dialog, views, presets, run, onClose, t, phrase }: Props & { dialog: Extract<GuideDialogState, { kind: 'save' }> }) {
   const { monitor } = dialog
   const [name, setName] = useState(dialog.name)
   const nameNow = useRef(name)
   nameNow.current = name
   const place = usePlace(monitor)
-  const list = useSyncExternalStore(templates.subscribe, templates.list)
+  const list = useSyncExternalStore(presets.subscribe, presets.list)
   // What OK saves: the monitor's guides as they are (a guide dragged meanwhile included).
   const guides = views[monitor].guides
   const trimmed = name.trim()
   const lines = trimmed
-    ? [t(list.some((template) => template.name === trimmed) ? 'guides.replaces' : 'guides.saves', { name: trimmed, count: guides.length }), ...guideLines(guides, t)]
+    ? [t(list.some((preset) => preset.name === trimmed) ? 'guides.replaces' : 'guides.saves', { name: trimmed, count: guides.length }), ...guideLines(guides, t)]
     : [t('guides.needsName')]
   const nothing = useCallback(() => undefined, [])
   return (
     <PreviewDialog
-      title={phrase('Save Guides as Template')}
+      title={phrase('Save Guides as Preset')}
       preview={{ begin: nothing, update: nothing, end: nothing, draft: { name, guides }, strip: <Lines lines={lines} testId="film-guide-dialog-lines" /> }}
       modal={false}
       position={place.position}
@@ -202,7 +202,7 @@ function SaveTemplate({ dialog, views, templates, run, onClose, t, phrase }: Pro
       ids={BUTTONS}
       testId="film-guide-dialog"
       onOk={async () => {
-        await run('view.guideTemplates.save', { monitor, name: nameNow.current })
+        await run('view.guidePresets.save', { monitor, name: nameNow.current })
         onClose()
       }}
       onCancel={onClose}
@@ -219,16 +219,16 @@ function SaveTemplate({ dialog, views, templates, run, onClose, t, phrase }: Pro
 }
 
 /**
- * Manage Guides…: the saved templates, Apply and Delete (no confirmation, as upstream's). Upstream
- * runs each at once and Apply closes the dialog; here Apply draws the template's guides on the
- * monitor and Delete takes the template off the list, both until Close runs them (maintainer
- * decision 3) or Cancel drops them. Templates another page or an agent changes meanwhile come into
+ * Manage Guides…: the saved presets, Apply and Delete (no confirmation, as upstream's). Upstream
+ * runs each at once and Apply closes the dialog; here Apply draws the preset's guides on the
+ * monitor and Delete takes the preset off the list, both until Close runs them (maintainer
+ * decision 3) or Cancel drops them. Presets another page or an agent changes meanwhile come into
  * the list, and the actions on them are dropped with a notice; Close reads them again first.
  */
-function ManageGuides({ dialog, templates, preview, applyGuides, onClose, t, phrase }: Props & { dialog: Extract<GuideDialogState, { kind: 'manage' }> }) {
+function ManageGuides({ dialog, presets, preview, applyGuides, onClose, t, phrase }: Props & { dialog: Extract<GuideDialogState, { kind: 'manage' }> }) {
   const { monitor } = dialog
-  const list = useSyncExternalStore(templates.subscribe, templates.list)
-  const [draft, setDraftState] = useState<ManageDraft>(() => ({ templates: list, selected: null, applied: null, deleted: [] }))
+  const list = useSyncExternalStore(presets.subscribe, presets.list)
+  const [draft, setDraftState] = useState<ManageDraft>(() => ({ presets: list, selected: null, applied: null, deleted: [] }))
   const draftNow = useRef(draft)
   const setDraft = useCallback((next: ManageDraft) => {
     draftNow.current = next
@@ -239,8 +239,8 @@ function ManageGuides({ dialog, templates, preview, applyGuides, onClose, t, phr
   // Close in flight owns the draft: its own write changes the list, which is not another's change.
   const closing = useRef(false)
   useEffect(() => {
-    void templates.refresh().catch(() => undefined)
-  }, [templates])
+    void presets.refresh().catch(() => undefined)
+  }, [presets])
   useEffect(() => {
     if (closing.current) return
     const rebased = manageRebase(draftNow.current, list)
@@ -255,7 +255,7 @@ function ManageGuides({ dialog, templates, preview, applyGuides, onClose, t, phr
   const end = useCallback(() => preview.set(null), [preview])
   useEffect(() => () => preview.set(null), [preview])
   const shown = manageShown(draft)
-  const selected = draft.selected != null && shown.some((template) => template.name === draft.selected) ? draft.selected : null
+  const selected = draft.selected != null && shown.some((preset) => preset.name === draft.selected) ? draft.selected : null
   const lines = [
     ...(draft.applied ? [t('guides.applies', { name: draft.applied.name, monitor: monitorName(monitor, t), count: draft.applied.guides.length }), ...guideLines(draft.applied.guides, t)] : []),
     ...draft.deleted.map((name) => t('guides.deletes', { name })),
@@ -284,7 +284,7 @@ function ManageGuides({ dialog, templates, preview, applyGuides, onClose, t, phr
       onOk={async () => {
         closing.current = true
         try {
-          const fresh = await templates.refresh()
+          const fresh = await presets.refresh()
           const rebased = manageRebase(draftNow.current, fresh)
           if (rebased.dropped) {
             setDraft(rebased.draft)
@@ -292,17 +292,17 @@ function ManageGuides({ dialog, templates, preview, applyGuides, onClose, t, phr
             throw new Error(t('guides.changedBeforeClose', { count: rebased.dropped }))
           }
           const { guides } = manageCommit(rebased.draft, fresh)
-          // Deleted only while each is the template the dialog showed: one another page or an
+          // Deleted only while each is the preset the dialog showed: one another page or an
           // agent changed between the read above and the write is kept, and Close is refused.
           let dropped = 0
           if (rebased.draft.deleted.length)
-            await templates.change((now) => {
+            await presets.change((now) => {
               const done = manageDeletes(now, rebased.draft)
               dropped = done.dropped
-              return dropped ? now : done.templates
+              return dropped ? now : done.presets
             })
           if (dropped) {
-            setDraft(manageRebase(rebased.draft, await templates.refresh()).draft)
+            setDraft(manageRebase(rebased.draft, await presets.refresh()).draft)
             setNotice(null)
             throw new Error(t('guides.changedBeforeClose', { count: dropped }))
           }
@@ -320,11 +320,11 @@ function ManageGuides({ dialog, templates, preview, applyGuides, onClose, t, phr
             {notice}
           </p>
         ) : null}
-        {shown.length === 0 ? <p className="film-dialog-empty kui-muted">{phrase('No saved guide templates.')}</p> : null}
+        {shown.length === 0 ? <p className="film-dialog-empty kui-muted">{phrase('No saved guide presets.')}</p> : null}
         <ListBox
           className="film-presets-list"
           label={phrase('Manage Guides')}
-          rows={shown.map((template) => ({ key: template.name, label: template.name, className: 'film-presets-row', data: { applied: draft.applied?.name === template.name || undefined }, uiId: GUIDE_DIALOG_IDS.row, testId: `film-guide-manage-row-${template.name}` }))}
+          rows={shown.map((preset) => ({ key: preset.name, label: preset.name, className: 'film-presets-row', data: { applied: draft.applied?.name === preset.name || undefined }, uiId: GUIDE_DIALOG_IDS.row, testId: `film-guide-manage-row-${preset.name}` }))}
           selected={selected != null ? [selected] : []}
           onSelect={(_, { key }) => key != null && setDraft({ ...draftNow.current, selected: key })}
           onActivate={(key) => setDraft({ ...draftNow.current, selected: key })}

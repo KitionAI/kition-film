@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.mjs'
 
 for (const edits of [0, 205]) {
   for (const redo of [false, true]) {
-    test(`F82 exporting a graphics template preserves history after ${edits} edits, redo=${redo}`, async ({ film }) => {
+    test(`F82 exporting a graphics preset preserves history after ${edits} edits, redo=${redo}`, async ({ film }) => {
       await film.open()
       await film.command('file.newProject', { name: 'Export history' })
       await film.command('sequence.new', { width: 64, height: 36, fps: 24 })
@@ -16,11 +16,11 @@ for (const edits of [0, 205]) {
       }
       const before = { history: await film.history(), layers: await film.command('graphics.list', { clip }) }
       const params = { clip, name: 'Snapshot', path: 'Snapshot.fcgt' }
-      const exported = await film.command('graphics.template.export', params)
+      const exported = await film.command('graphics.preset.export', params)
       expect(exported.controls.map(control => control.layer)).toEqual([1, 2])
       expect(await film.history()).toEqual(before.history)
       expect(await film.command('graphics.list', { clip })).toEqual(before.layers)
-      await film.command('graphics.template.export', params)
+      await film.command('graphics.preset.export', params)
       expect(await film.history()).toEqual(before.history)
       if (redo) {
         await film.command('edit.redo')

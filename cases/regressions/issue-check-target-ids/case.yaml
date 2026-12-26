@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-check-target-ids
+feature: film.agent.preview
+intent: >-
+  A diagnostic names its clip or its sequence by id in target.objectId beside the path to it;
+  file.render draws the whole target as either member alone, and refuses two that disagree.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (a diagnostic named its clip in path alone)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: agent_render, filter: a_checks_target_is_drawn_by_its_object_id }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

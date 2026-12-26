@@ -13,7 +13,7 @@ use both.
 | --- | --- | --- |
 | `mimetype` | stored, first | `application/vnd.kition.film+zip` |
 | `meta.json` | deflate | `format` (`kition.film`), `formatVersion` (1), `kit` (`kit.film`), `kdm`, `schemaVersion` (1), `docId` |
-| `content.json` | deflate | the project's KDM content (kition-sdk data model 7.4): the `kit.film` replica's state with its document id and object ids, no history |
+| `content.json` | deflate | the project's KDM content (kition-sdk data model 7.4): the `kit.film` KDM state's state with its document id and object ids, no history |
 
 - The file holds no bytes: the text of a LUT imported into the project is an asset the host keeps,
   named by an asset reference (`KitModel` M30). A **package** is the file with the bytes of the
@@ -24,7 +24,7 @@ use both.
 
 - The file carries the project's identity: `meta.json`'s `docId` is the content's. A byte copy is
   the same document; `file.fork` (headless) writes a new document with the same content and ids.
-  Opening a file opens its replica, so the docId and every object id survive a save.
+  Opening a file opens its KDM state, so the docId and every object id survive a save.
 - The engine's ids (items, bins, tracks, clips, transitions) are the objects' tool id fields, so a
   project reopens with the same ids. The id counter is not stored: a project opens with the first
   id past every id it holds.

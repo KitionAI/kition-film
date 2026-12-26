@@ -60,25 +60,30 @@ pub fn tick_member(required: bool, description: &str) -> Value {
     node
 }
 
-/// `tick` on the nearest frame of `rate` (a half frame goes to the later one): a written time of
-/// a thing that sits on frames (a clip's start, a cut, a marker).
+/// `tick` on the nearest frame of `rate`, a time halfway between two on the earlier one, as the SDK's
+/// `snap_nearest` rounds: a written time of a thing that sits on frames (a clip's start, a cut, a
+/// marker).
+///
+/// Kition gives the kit each written time on its nearest tick, so the end of what is written as a start
+/// and a length, their sum, may lie a tick past the same time written as a start. A tick past the half is
+/// taken for the half, so the two are on one frame.
 pub fn on_frame(rate: FrameRate, tick: Tick) -> Tick {
-    rate.snap_nearest(tick)
+    rate.snap_nearest(tick - Tick(1))
 }
 
-/// A frame rate as an agent reads and writes it: `kdm.FrameRate` `{num, den}`.
+/// A frame rate as an agent reads and writes it: `kdm.FrameRate` `{numerator, denominator}`.
 pub fn rate_json(rate: FrameRate) -> Value {
     match (u32::try_from(rate.num), u32::try_from(rate.den)) {
-        (Ok(num), Ok(den)) => kition_kit::kdm::time::FrameRate { num, den }.to_value(),
-        _ => json!({ "num": rate.num, "den": rate.den }),
+        (Ok(num), Ok(den)) => kition_kit::kdm::time::FrameRate { numerator: num, denominator: den }.to_value(),
+        _ => json!({ "numerator": rate.num, "denominator": rate.den }),
     }
 }
 
-/// `value`, a frame rate `kdm.FrameRate` `{num, den}`, refused otherwise with the two common
+/// `value`, a frame rate `kdm.FrameRate` `{numerator, denominator}`, refused otherwise with the two common
 /// examples (the SDK's words).
 pub fn rate_of(value: &Value, member: &str) -> Result<FrameRate, String> {
     let rate = kition_kit::kdm::time::FrameRate::from_value(value).map_err(|why| format!("`{member}`: {why}"))?;
-    let rate = FrameRate::new(i64::from(rate.num), i64::from(rate.den));
+    let rate = FrameRate::new(i64::from(rate.numerator), i64::from(rate.denominator));
     if rate.frame_duration() <= Tick::ZERO {
         return Err(format!("`{member}` {}/{} is faster than the kit's ticks", rate.num, rate.den));
     }
@@ -104,9 +109,24 @@ mod tests {
     }
 
     #[test]
+    fn a_time_halfway_between_two_frames_is_on_the_earlier_one() {
+        for rate in [FrameRate::FPS_24, FrameRate::FPS_23_976, FrameRate::FPS_29_97] {
+            let half = rate.frame_duration().0 / 2;
+            for frame in [0, 1, 25, 107_892] {
+                let at = rate.tick_of(frame);
+                assert_eq!(rate.snap_nearest(at + Tick(half)), at, "the SDK's rule");
+                for near in [0, 1, half - 1, half, half + 1] {
+                    assert_eq!(on_frame(rate, at + Tick(near)), at, "{near} ticks after frame {frame}");
+                }
+                assert_eq!(on_frame(rate, at + Tick(half + 2)), rate.tick_of(frame + 1));
+            }
+        }
+    }
+
+    #[test]
     fn a_frame_rate_is_num_and_den() {
-        assert_eq!(rate_of(&json!({"num": 30000, "den": 1001}), "frameRate").unwrap(), FrameRate::FPS_29_97);
+        assert_eq!(rate_of(&json!({"numerator": 30000, "denominator": 1001}), "frameRate").unwrap(), FrameRate::FPS_29_97);
         assert!(rate_of(&json!(29.97), "frameRate").unwrap_err().contains("30000"));
-        assert_eq!(rate_json(FrameRate::FPS_23_976), json!({"num": 24000, "den": 1001}));
+        assert_eq!(rate_json(FrameRate::FPS_23_976), json!({"numerator": 24000, "denominator": 1001}));
     }
 }

@@ -1,5 +1,5 @@
 //! Replace Fonts selects recipients throughout the project by family/style.
-//! graphic_templates.rs::for_each_layer and replace_fonts read these facts;
+//! graphic_presets.rs::for_each_layer and replace_fonts read these facts;
 //! graphic text, geometry, clip timing and project metadata are independent.
 use kition_film_engine::{
     Session,

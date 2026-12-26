@@ -446,7 +446,7 @@ pub fn cell(p: &Project, it: &ProjectItem, column: &str) -> (String, SortKey) {
             Some(b) => (format_bytes(b), SortKey::Num(b as f64)),
             None => (String::new(), SortKey::Num(-1.0)),
         },
-        "dateCreated" => (it.created.to_string(), SortKey::Num(it.created as f64)),
+        "dateCreated" => (it.import_order.to_string(), SortKey::Num(it.import_order as f64)),
         _ => text(it.metadata.get(column).cloned().unwrap_or_default()),
     }
 }

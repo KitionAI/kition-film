@@ -28,7 +28,7 @@ fn saved_file_is_versioned_and_save_copy_keeps_state() {
     assert_eq!((parts.meta.kit.as_str(), parts.meta.schema_version), ("kit.film", 1));
     assert_eq!(
         Some(parts.meta.doc_id.as_str()),
-        s.kdm().map(|kdm| kdm.replica().doc_id().to_string()).as_deref(),
+        s.kdm().map(|kdm| kdm.kdm_state().doc_id().to_string()).as_deref(),
         "the file names the project's document"
     );
     s.execute("sequence.addEdit", json!({"time": 254016000000_i64})).unwrap();
@@ -41,7 +41,7 @@ fn saved_file_is_versioned_and_save_copy_keeps_state() {
     t.execute("file.open", json!({"path": copy})).unwrap();
     // The copy holds the whole project and its id counter as the file states it, the first id
     // past every id the project holds (`kdm_model::file::open_file`); the session's own counter (which may run
-    // ahead, or in its replica's id range) is the session's and not saved.
+    // ahead, or in its KDM state's id range) is the session's and not saved.
     let content = crate::file_tests::as_saved(&s.project);
     assert!(s.project.next_id >= content.next_id, "the session never hands out an id the copy holds");
     assert_eq!(*t.project, content);
@@ -102,7 +102,7 @@ fn project_is_named_after_its_file() {
 }
 
 /// `project` as its file holds it (`kdm_model::file::open_file`): its id counter is the first
-/// id past every id it holds, not the session's own (which may run ahead, or in its replica's id
+/// id past every id it holds, not the session's own (which may run ahead, or in its KDM state's id
 /// range). What a project saved and opened again equals. (Here, not in `lib.rs`, whose source the
 /// declarations' comparisons pin.)
 pub(crate) fn as_saved(project: &kition_film_project::Project) -> kition_film_project::Project {

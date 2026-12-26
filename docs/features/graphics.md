@@ -1,6 +1,6 @@
 # Graphics
 
-Kition Film's graphics work like the graphics templates of other video editors: a **graphic clip** on a video track
+In Kition Film a **graphic clip** on a video track
 holds **text** and **shape** layers. Text is set by the text engine in `crates/support/text`
 ([README](../../crates/support/text/README.md)): bundled OFL fonts plus system fonts, OpenType shaping with
 kerning and ligatures, bidi, line breaking, all drawn as vectors in linear light.
@@ -126,9 +126,9 @@ Automation ids: `program.layer.<clip>.<layer>`, `program.layer.<clip>.<layer>.ha
 `program.layer.<clip>.<layer>.anchor`,
 `program.textEdit` (while editing).
 
-## Properties / Graphics Templates panels
+## Properties / Graphics Presets panels
 
-With a graphic clip selected, the Properties panel (and Graphics Templates) shows: **Layers**
+With a graphic clip selected, the Properties panel (and Graphics Presets) shows: **Layers**
 (front first; new text / rectangle / ellipse, bring forward / send backward, delete, visibility),
 **Align and Transform** (six align buttons, two distribute buttons, position, anchor, scale,
 rotation, opacity), **Text** (Source Text field, font family and style, size, paragraph alignment,
@@ -178,14 +178,14 @@ the postroll, with linear acceleration over Ease In and deceleration over Ease O
 
 These settings are `TrackItem::graphic` (`GraphicMeta`).
 
-## Graphics templates (`.fcgt`)
+## Graphics presets (`.fcgt`)
 
-Kition Film's equivalent of motion graphics templates is its **own** format: a `.fcgt` file is
-documented, versioned JSON (`kition_film_project::gtemplate`):
+A graphics preset is Kition Film's **own** format: a `.fcgt` file is
+documented, versioned JSON (`kition_film_project::graphic_preset`):
 
 | Field | Meaning |
 |---|---|
-| `format`, `version` | `"kition-film.graphicsTemplate"`, `1` (newer versions are refused) |
+| `format`, `version` | `"kition-film.graphicPreset"`, `1` (newer versions are refused) |
 | `id`, `name`, `category`, `description`, `author`, `license`, `tags` | library information |
 | `canvas`, `duration` | frame size it was designed for, default clip length (ticks) |
 | `layers` | the graphic's layers, exactly as in a project file, each with a `uid` |
@@ -193,38 +193,37 @@ documented, versioned JSON (`kition_film_project::gtemplate`):
 | `controls` | editable properties: `{id, name, kind: text\|color\|slider\|checkbox\|font\|position, layer: uid, param, min, max}`; `param: "enabled"` is the layer's visibility |
 | `resources.fonts` | optional embedded font files (base64) with their license; registered on install |
 
-Placing a template on a sequence of another size scales and centres its layers (pin distances
+Placing a preset on a sequence of another size scales and centres its layers (pin distances
 scale too).
 
-**Kition Film never reads or imports Adobe `.mogrt` files** (or any other application's template
+**Kition Film never reads or imports Adobe `.mogrt` files** (or any other application's preset
 packages): Install refuses `.mogrt` paths without opening them, and the reader rejects ZIP
-archives. Built-in templates are original designs made for Kition Film in code (no image, font or
-template files): lower thirds (Slab, Rule, Ticker crawl), titles (Centered, Boxed), end credits
+archives. Built-in presets are original designs made for Kition Film in code (no image, font or
+preset files): lower thirds (Slab, Rule, Ticker crawl), titles (Centered, Boxed), end credits
 (Roll) and callouts (Pointer, Tag), with the bundled Inter font. Thumbnails are rendered by the
 engine at runtime.
 
 | Command | Menu | Params |
 |---|---|---|
-| `graphics.template.list` | (query) | `query`, `category`, `source` (builtin / user) |
-| `graphics.template.apply` | Browse tab: drag or double-click | `template` (id, name or `.fcgt` path), `values` {control: value}, `time`, `track` |
-| `graphics.template.export` | Graphics and Titles ▸ Export As Motion Graphics Template… | `clip`, `name`, `category`, `description`, `controls` [{`layer`, `param`, `name`, `kind`, `min`, `max`}], `path` (default: the user folder), `embedFonts` |
-| `file.exportGraphicsTemplate` | File ▸ Export ▸ Motion Graphics Template… | as above |
-| `graphics.template.install` | Graphics and Titles ▸ Install Motion Graphics Template… | `path` (a `.fcgt`) |
-| `graphics.template.remove` | Browse tab | `template` (user templates) |
-| `graphics.template.set` / `graphics.template.controls` | Graphics Templates ▸ Edit | `clip`, `control`, `value` / `values` |
-| `graphics.template.thumbnail` | (query) | `template`, `width`, `path` (PNG) |
+| `graphics.preset.list` | (query) | `query`, `category`, `source` (builtin / user) |
+| `graphics.preset.apply` | Browse tab: drag or double-click | `preset` (id, name or `.fcgt` path), `values` {control: value}, `time`, `track` |
+| `graphics.preset.export` | Graphics and Titles ▸ Export as Graphics Preset… | `clip`, `name`, `category`, `description`, `controls` [{`layer`, `param`, `name`, `kind`, `min`, `max`}], `path` (default: the user folder), `embedFonts` |
+| `graphics.preset.install` | Graphics and Titles ▸ Install Graphics Preset… | `path` (a `.fcgt`) |
+| `graphics.preset.delete` | Browse tab | `preset` (user presets) |
+| `graphics.preset.set` / `graphics.preset.controls` | Graphics Presets ▸ Edit | `clip`, `control`, `value` / `values` |
+| `graphics.preset.thumbnail` | (query) | `preset`, `width`, `path` (PNG) |
 
-User templates live in `<data dir>/Graphics Templates/`.
+User presets live in `<data dir>/Graphics Presets/`.
 
-**Graphics Templates panel.** *Browse* lists the built-in and user templates as cards with
+**Graphics Presets panel.** *Browse* lists the built-in and user presets as cards with
 engine-rendered thumbnails, a search field and a category filter; click selects, double-click or
-Apply places the template at the playhead, dragging a card onto a video track places it there,
-Install… picks a `.fcgt`, Remove deletes a user template. *Edit* is the graphic editor; for a graphic
-made from a template it starts with **Template Properties** (one editor per control). With no layer
+Apply places the preset at the playhead, dragging a card onto a video track places it there,
+Install… picks a `.fcgt`, Delete deletes a user preset. *Edit* is the graphic editor; for a graphic
+made from a preset it starts with **Preset Properties** (one editor per control). With no layer
 selected it shows **Responsive Design – Time** (intro / outro, Roll with its options); with a layer
 selected, **Responsive Design – Position** (Pin To and the pinned edges). With characters selected
-by the Type tool, the Text section's controls style just those characters. Export As Motion
-Graphics Template… opens a dialog (name, category, description and a checklist of properties to
+by the Type tool, the Text section's controls style just those characters. Export as
+Graphics Preset… opens a dialog (name, category, description and a checklist of properties to
 expose); Replace Fonts in Projects… lists the fonts in use (missing ones flagged) and replaces one.
 
 ## Captions, source graphics and fonts
@@ -239,4 +238,4 @@ expose); Replace Fonts in Projects… lists the fonts in use (missing ones flagg
 ## Not yet
 
 Mask-with-text, gradient fills, per-layer blend modes, Bézier curves in the pen tool (paths are
-polygons), media layers inside graphics, and template controls grouped into folders.
+polygons), media layers inside graphics, and preset controls grouped into folders.

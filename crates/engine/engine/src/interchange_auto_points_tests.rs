@@ -204,7 +204,7 @@ fn relinking_later_resolves_the_anchor_that_waited_for_the_real_size() {
     // one undo step takes the link and the anchor back together
     let linked = t.project.clone();
     t.execute("edit.undo", json!({})).unwrap();
-    // The replica keeps its actor's ID allocation floor after undo; it is not editable
+    // The KDM state keeps its actor's ID allocation floor after undo; it is not editable
     // project content (see `ignoring_next_id`). Encode to compare unresolved NaN anchors.
     assert!(t.project.next_id >= linked.next_id, "undo never reuses allocated IDs");
     let restored = crate::ignoring_next_id((*t.project).clone(), &waiting);

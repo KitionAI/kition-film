@@ -25,7 +25,7 @@ test('every Simplified Chinese locale tag (zh-CN, zh-SG, zh-Hans, zh) loads the 
   assert.equal((await loadPhrases(LOADERS, 'en-US'))('Project'), 'Project')
 })
 
-test("an option's values fill its translated template as they are: `$&` and `$$` in a name are text", () => {
+test("an option's values fill its translated pattern as they are: `$&` and `$$` in a name are text", () => {
   const phrase = (text) => (text === 'After {name}' ? '[after] {name}' : text)
   assert.equal(optionText(['1', 'After {name}', { name: 'V$&' }], phrase), '[after] V$&')
   assert.equal(optionText(['1', 'After {name}', { name: "A$$B$'" }], phrase), "[after] A$$B$'")

@@ -1,4 +1,4 @@
-//! The reread hook keeps the live replica, histories, and exact observed editor identities.
+//! The reread hook keeps the live KDM state, histories, and exact observed editor identities.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use kition_film_kit::FilmDocument;
 use kition_kit::{KitDocument, kdm::Origin};
@@ -24,7 +24,7 @@ fn file_difference_retains_agent_undo_and_the_colleagues_other_clip() {
     let editor = live.editor_state();
     let mut fresh = FilmDocument::open("Edit.kfilm", &live.save(None).unwrap()).unwrap();
     fresh.execute("clip.rename", json!({"clip":clips[1],"name":"Colleague"})).unwrap();
-    fresh.carry_replica_objects(&live).unwrap();
+    fresh.carry_kdm_state_objects(&live).unwrap();
     fresh.restore_editor_state(&editor).unwrap();
     assert!(live.reconcile_reread(&fresh).unwrap());
     assert_eq!(live.editor_state(), editor);
@@ -44,14 +44,14 @@ fn deleted_selection_refuses_restoration_and_keeps_the_live_document() {
     let bytes = live.save(None).unwrap();
     let mut fresh = FilmDocument::open("Edit.kfilm", &bytes).unwrap();
     fresh.execute("edit.delete", json!({"clips":[clips[0]]})).unwrap();
-    fresh.carry_replica_objects(&live).unwrap();
+    fresh.carry_kdm_state_objects(&live).unwrap();
     assert!(fresh.restore_editor_state(&saved).unwrap_err().contains("deleted selected target"));
     assert_eq!(live.save(None).unwrap(), bytes);
     assert_eq!(live.editor_state(), saved);
 }
 
 #[test]
-fn planning_fork_keeps_replica_identity_and_isolates_writes() {
+fn planning_fork_keeps_kdm_state_identity_and_isolates_writes() {
     let (mut live, _) = fixture();
     let _ = live.snapshot().unwrap();
     let bytes = live.save(None).unwrap();

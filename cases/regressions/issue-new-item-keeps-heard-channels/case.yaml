@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-new-item-keeps-heard-channels
+feature: film.agent.act
+intent: >-
+  A clip given another item with `clip.set {ids, item}` keeps the channels it was heard with, also
+  when it had no choice of its own and the new item has one for the clips placed from it. It took
+  the new item's choice, one channel of two.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/new_item.rs (a sound of two channels, of six and a second stream, with a new version whose clips play the second channel)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: new_item
+      filter: "a_clip_keeps_the_channels_it_played_without_a_choice"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

@@ -26,7 +26,7 @@ fn stored_inline_ids_are_reserved_before_editing_without_changing_the_decoded_co
 }
 
 // The container keeps no id counter (owner approved 2026-12-04: the three tests that planted a bad
-// counter through the file are replaced by this one): new ids come from the document's replica,
+// counter through the file are replaced by this one): new ids come from the document's KDM state,
 // past every id the file holds, so creation never takes an existing object's id.
 #[test]
 fn creation_after_open_never_reuses_an_id_the_file_holds() {

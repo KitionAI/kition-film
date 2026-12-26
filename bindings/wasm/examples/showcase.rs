@@ -25,10 +25,6 @@ use kition_film_kit::FilmDocument as Doc;
 use kition_kit::KitDocument;
 use serde_json::{Map, Value, json};
 
-fn add_font(bytes: &[u8]) -> usize {
-    kition_film_kit::add_font(bytes)
-}
-
 fn resolve(value: &Value, results: &Map<String, Value>) -> Result<Value, String> {
     Ok(match value {
         Value::String(text) if text.starts_with("$$") => Value::String(text[1..].to_owned()),
@@ -101,7 +97,7 @@ fn build(request: &Value) -> Result<Value, String> {
     for font in request["fonts"].as_array().map(Vec::as_slice).unwrap_or_default() {
         let path = font.as_str().ok_or("fonts: a path")?;
         let bytes = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;
-        add_font(&bytes);
+        kition_film_text::fonts::add_font_data(bytes);
     }
     let mut doc = if let Some(path) = request["open"].as_str() {
         let bytes = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;

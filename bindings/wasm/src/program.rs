@@ -6,7 +6,7 @@
 //! scopes never do, and a picture at rest is always exact: a scrub's approximate pictures are
 //! asked for by the editor alone (`setProgramMotion("scrub")`), and its end renders the exact one.
 
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -58,9 +58,6 @@ pub(crate) const SCRUB_BUDGET: Duration = Duration::from_millis(25);
 /// frame on screen.
 const CATCH_UP_SECONDS: f64 = 2.0;
 
-/// Moves with every font the page gives the engine: titles may draw differently after it.
-pub(crate) static FONTS: AtomicU64 = AtomicU64::new(0);
-
 /// What a Program picture is a function of (`Session::try_render_sequence_at`: the project, the
 /// sequence and the time, at the render scale), with what else may draw it differently: the
 /// revision, the preferences and the fonts.
@@ -72,7 +69,7 @@ struct Key {
     playhead: Tick,
     scale: u32,
     prefs: u64,
-    fonts: u64,
+    fonts: usize,
 }
 
 /// A rendered Program picture: sRGB RGBA8 over black, its width and height.
@@ -132,7 +129,7 @@ impl FilmDocument {
             playhead: self.session.playhead(),
             scale: scale.to_bits(),
             prefs: self.session.prefs_revision,
-            fonts: FONTS.load(Ordering::Relaxed),
+            fonts: kition_film_text::fonts::revision(),
         }
     }
 

@@ -41,7 +41,7 @@ async fn nest_and_flatten_with_changed_or_unrelated_destinations_are_refused_for
                 assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use sequence.new then timeline.place {item, track, start}").await;
             } else {
                 let step = json!({"command":command,"params":{"clips":[clips[0]]}});
-                assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use nothing: multi-camera switching").await;
+                assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "For an agent there is nothing: multi-camera switching").await;
             }
             f.shutdown().await;
         }
@@ -63,6 +63,6 @@ async fn flatten_after_a_camera_track_reorder_is_refused_for_an_agent() {
     let (_, basis) = f.inspect().await;
     rewrite(&f.file(), |project| project.sequence_mut(ItemId(source)).unwrap().video_tracks.swap(0, 1));
     let step = json!({"command":"clip.multicamFlatten","params":{"clips":[clips[0]]}});
-    assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "use nothing: multi-camera switching").await;
+    assert_refused_for_an_agent(&f, &basis, step, "unknown-command", "For an agent there is nothing: multi-camera switching").await;
     f.shutdown().await;
 }

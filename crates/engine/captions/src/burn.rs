@@ -207,6 +207,17 @@ fn seg_style(font: &str, px: f32, bold: bool, italic: bool) -> TextStyle {
     st
 }
 
+/// Asks for the fonts `caption` is drawn with in `style` that are still to come
+/// ([`kition_film_text::fonts::package_wants`]), without laying it out.
+pub fn want_fonts(caption: &Caption, style: &CaptionStyle) {
+    for span in caption.styled_lines().iter().flatten().filter(|span| !span.text.trim().is_empty()) {
+        // Lines are broken, and their height set, by the plain face.
+        for face in [caption_style(&style.font, 1.0), seg_style(&style.font, 1.0, span.bold, span.italic)] {
+            kition_film_text::want_fonts(&span.text, &face, &[]);
+        }
+    }
+}
+
 /// Split a caption line's styled runs into wrapped lines of segments. `hot` is the karaoke
 /// timestamp in effect at the drawn time.
 fn styled_wrap(spans: &[CaptionSpan], hot: Option<Tick>, font: &str, px: f32, max_w: f32) -> Vec<Vec<Seg>> {

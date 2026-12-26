@@ -90,22 +90,22 @@ fn a_target_that_names_nothing_drawable_is_refused_naming_path() {
 fn a_safe_area_in_another_form_is_refused_and_changes_nothing() {
     let mut doc = film();
     for (params, named) in [
-        (json!({ "titleSafe": [30, 25] }), "`titleSafe`"),
-        (json!({ "titleSafe": { "horizontal": 30 } }), "`titleSafe.vertical`"),
-        (json!({ "titleSafe": { "horizontal": "30", "vertical": "25" } }), "`titleSafe.horizontal`"),
-        (json!({ "actionSafe": { "h": 9, "v": 9 } }), "`actionSafe.h`"),
-        (json!({ "actionSafe": { "horizontal": 9, "vertical": 9, "unit": "percent" } }), "`actionSafe.unit`"),
+        (json!({ "titleSafe": [0.3, 0.25] }), "`titleSafe`"),
+        (json!({ "titleSafe": { "horizontal": 0.3 } }), "`titleSafe.vertical`"),
+        (json!({ "titleSafe": { "horizontal": "0.3", "vertical": "0.25" } }), "`titleSafe.horizontal`"),
+        (json!({ "actionSafe": { "h": 0.09, "v": 0.09 } }), "`actionSafe.h`"),
+        (json!({ "actionSafe": { "horizontal": 0.09, "vertical": 0.09, "unit": "percent" } }), "`actionSafe.unit`"),
         (json!({ "renderer": 1 }), "`renderer`"),
     ] {
         let error = refused(&mut doc, "file.projectSettings.general", params.clone(), named);
         if params.get("renderer").is_none() {
-            assert!(error.contains("0 to 50"), "the form to send: {error}");
+            assert!(error.contains("0 to 0.5"), "the form to send: {error}");
         }
     }
-    // The declared form works, and a value past the documented 0-50 % is kept within it, as the
+    // The declared form works, and a value past the documented 0-0.5 ratio is kept within it, as the
     // answer reports.
-    let answer = doc.execute("file.projectSettings.general", json!({ "titleSafe": { "horizontal": 70, "vertical": 12.5 } })).unwrap();
-    assert_eq!(answer["titleSafe"], json!({ "horizontal": 50.0, "vertical": 12.5 }), "{answer}");
+    let answer = doc.execute("file.projectSettings.general", json!({ "titleSafe": { "horizontal": 0.7, "vertical": 0.125 } })).unwrap();
+    assert_eq!(answer["titleSafe"], json!({ "horizontal": 0.5, "vertical": 0.125 }), "{answer}");
 }
 
 #[test]
@@ -176,7 +176,7 @@ fn the_editor_s_forms_pass_the_declared_parameters() {
         ("caption.newTrack", json!({ "format": "cea608", "name": "Line 21", "language": "en" })),
         ("graphics.pin", json!({ "to": "frame", "edges": ["left", "top"] })),
         ("graphics.pin", json!({ "to": "frame", "edges": "all" })),
-        ("file.projectSettings.general", json!({ "renderer": "software", "titleSafe": { "horizontal": 15, "vertical": 12 } })),
+        ("file.projectSettings.general", json!({ "renderer": "software", "titleSafe": { "horizontal": 0.15, "vertical": 0.12 } })),
     ] {
         if let Err(error) = kition_kit::schema::check_params(&schema(id), params.as_object().unwrap()) {
             failures.push(format!("{id} {params}: {error}"));

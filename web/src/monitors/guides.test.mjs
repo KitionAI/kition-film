@@ -1,4 +1,4 @@
-// Rulers, guides, guide templates, and Snap in Program Monitor, against upstream's
+// Rulers, guides, guide presets, and Snap in Program Monitor, against upstream's
 // `panels/monitor_view.rs` (`route`, `snap_axis`, `snap_move`, `rulers`, `nice_step`, `guides`,
 // and `dialogs`).
 import test from 'node:test'
@@ -10,7 +10,7 @@ import {
   addGuideDraft,
   addGuidePreview,
   addGuideParams,
-  deleteTemplates,
+  deleteGuidePresets,
   dragGuides,
   endGuideDrag,
   guideLines,
@@ -21,9 +21,9 @@ import {
   manageRebase,
   manageShown,
   niceStep,
-  parseTemplates,
+  parseGuidePresets,
   rulerTicks,
-  saveTemplate,
+  saveGuidePreset,
   shownGuides,
   snapAxis,
   snapMove,
@@ -190,7 +190,7 @@ test("route: Show Rulers, Show Guides, Lock Guides, Snap, Clear Guides, and Add 
   assert.deepEqual(second.views.program.guides[1], { vertical: true, position: 12.5 })
   const cleared = monitorViewCommand(second.views, 'view.clearGuides', {}, 'program')
   assert.deepEqual([cleared.result, cleared.views.program.guides], [{ monitor: 'program', cleared: 2 }, []])
-  for (const id of ['view.showRulers', 'view.showGuides', 'view.lockGuides', 'view.snapInProgramMonitor', 'view.clearGuides', 'view.addGuide', 'view.guideTemplates.save', 'view.guideTemplates.manage', 'view.guideTemplates.apply', 'view.guideTemplates.delete']) assert.equal(servesMonitorView(id), true, id)
+  for (const id of ['view.showRulers', 'view.showGuides', 'view.lockGuides', 'view.snapInProgramMonitor', 'view.clearGuides', 'view.addGuide', 'view.guidePresets.save', 'view.guidePresets.manage', 'view.guidePresets.apply', 'view.guidePresets.delete']) assert.equal(servesMonitorView(id), true, id)
   // The check marks: the focused monitor's, Snap the Program's.
   assert.equal(monitorViewChecked(rulers.views, 'view.showRulers', 'timeline'), true)
   assert.equal(monitorViewChecked(rulers.views, 'view.showRulers', 'source'), false)
@@ -199,49 +199,49 @@ test("route: Show Rulers, Show Guides, Lock Guides, Snap, Clear Guides, and Add 
   assert.equal(monitorViewChecked(DEFAULT_VIEWS, 'view.addGuide', 'program'), undefined)
 })
 
-test('templates: Save keeps one per name at the end, trimmed; Delete removes by name; anything unreadable is no template', () => {
+test('presets: Save keeps one per name at the end, trimmed; Delete removes by name; anything unreadable is no preset', () => {
   const guides = [{ vertical: true, position: 640 }]
-  const one = saveTemplate([], ' Thirds ', guides)
+  const one = saveGuidePreset([], ' Thirds ', guides)
   assert.deepEqual(one, [{ name: 'Thirds', guides }])
-  const two = saveTemplate([...one, { name: 'Centre', guides: [] }], 'Thirds', [{ vertical: false, position: 1 }])
-  assert.deepEqual(two.map((template) => template.name), ['Centre', 'Thirds'])
-  assert.throws(() => saveTemplate(one, '  ', guides), /the template needs a name/)
-  assert.deepEqual(deleteTemplates(two, ['Centre']), [{ name: 'Thirds', guides: [{ vertical: false, position: 1 }] }])
-  assert.deepEqual(parseTemplates([{ name: 'A', guides: [{ vertical: true, position: 3 }, { position: 'x' }] }, { guides: [] }, 7]), [{ name: 'A', guides: [{ vertical: true, position: 3 }] }])
-  assert.deepEqual(parseTemplates(null), [])
+  const two = saveGuidePreset([...one, { name: 'Centre', guides: [] }], 'Thirds', [{ vertical: false, position: 1 }])
+  assert.deepEqual(two.map((preset) => preset.name), ['Centre', 'Thirds'])
+  assert.throws(() => saveGuidePreset(one, '  ', guides), /the preset needs a name/)
+  assert.deepEqual(deleteGuidePresets(two, ['Centre']), [{ name: 'Thirds', guides: [{ vertical: false, position: 1 }] }])
+  assert.deepEqual(parseGuidePresets([{ name: 'A', guides: [{ vertical: true, position: 3 }, { position: 'x' }] }, { guides: [] }, 7]), [{ name: 'A', guides: [{ vertical: true, position: 3 }] }])
+  assert.deepEqual(parseGuidePresets(null), [])
 })
 
-test('Manage: Apply and Delete are previewed and run on Close; another change to their templates drops them', () => {
+test('Manage: Apply and Delete are previewed and run on Close; another change to their presets drops them', () => {
   const thirds = { name: 'Thirds', guides: [{ vertical: true, position: 640 }, { vertical: true, position: 1280 }] }
   const centre = { name: 'Centre', guides: [{ vertical: false, position: 540 }] }
-  let draft = { templates: [thirds, centre], selected: 'Thirds', applied: null, deleted: [] }
+  let draft = { presets: [thirds, centre], selected: 'Thirds', applied: null, deleted: [] }
   draft = manageApply(draft, 'Thirds')
   assert.deepEqual(draft.applied, thirds)
   draft = manageDelete(draft, 'Centre')
   assert.deepEqual([draft.deleted, draft.selected], [['Centre'], null])
-  assert.deepEqual(manageShown(draft).map((template) => template.name), ['Thirds'])
-  // Close: the templates without the deleted one, and the applied template's guides for the monitor.
-  assert.deepEqual(manageCommit(draft, [thirds, centre]), { templates: [thirds], guides: thirds.guides })
+  assert.deepEqual(manageShown(draft).map((preset) => preset.name), ['Thirds'])
+  // Close: the presets without the deleted one, and the applied preset's guides for the monitor.
+  assert.deepEqual(manageCommit(draft, [thirds, centre]), { presets: [thirds], guides: thirds.guides })
   // Unchanged elsewhere: nothing dropped.
   assert.deepEqual(manageRebase(draft, [thirds, centre]), { draft, dropped: 0 })
   // Another page changed Thirds and deleted Centre: both actions go, and the list follows.
   const changed = { ...thirds, guides: [{ vertical: false, position: 10 }] }
   const rebased = manageRebase(draft, [changed])
   assert.equal(rebased.dropped, 2)
-  assert.deepEqual([rebased.draft.templates, rebased.draft.applied, rebased.draft.deleted], [[changed], null, []])
-  // A new template elsewhere keeps the queued actions.
+  assert.deepEqual([rebased.draft.presets, rebased.draft.applied, rebased.draft.deleted], [[changed], null, []])
+  // A new preset elsewhere keeps the queued actions.
   const added = manageRebase(draft, [thirds, centre, { name: 'New', guides: [] }])
   assert.deepEqual([added.dropped, added.draft.applied, added.draft.deleted], [0, thirds, ['Centre']])
 })
 
-test("Manage's Close deletes a template only while it is the one the dialog showed; one changed meanwhile is kept, counted", () => {
+test("Manage's Close deletes a preset only while it is the one the dialog showed; one changed meanwhile is kept, counted", () => {
   const thirds = { name: 'Thirds', guides: [{ vertical: true, position: 640 }] }
   const centre = { name: 'Centre', guides: [{ vertical: false, position: 540 }] }
-  const draft = { templates: [thirds, centre], selected: null, applied: null, deleted: ['Thirds', 'Centre'] }
+  const draft = { presets: [thirds, centre], selected: null, applied: null, deleted: ['Thirds', 'Centre'] }
   // Unchanged: both go.
-  assert.deepEqual(manageDeletes([thirds, centre, { name: 'New', guides: [] }], draft), { templates: [{ name: 'New', guides: [] }], dropped: 0 })
+  assert.deepEqual(manageDeletes([thirds, centre, { name: 'New', guides: [] }], draft), { presets: [{ name: 'New', guides: [] }], dropped: 0 })
   // Thirds re-saved elsewhere since: it stays, and the drop is counted; one already gone is no drop.
   const resaved = { name: 'Thirds', guides: [{ vertical: true, position: 1 }] }
-  assert.deepEqual(manageDeletes([resaved, centre], draft), { templates: [resaved], dropped: 1 })
-  assert.deepEqual(manageDeletes([centre], draft), { templates: [], dropped: 0 })
+  assert.deepEqual(manageDeletes([resaved, centre], draft), { presets: [resaved], dropped: 1 })
+  assert.deepEqual(manageDeletes([centre], draft), { presets: [], dropped: 0 })
 })

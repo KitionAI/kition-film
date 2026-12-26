@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-razor-locked-track
+feature: film.agent.act
+intent: >-
+  `timeline.razor` names in `uncut` the linked clip it left whole because its track is locked, and
+  refuses to cut a clip or a track that is locked. It answered success for both.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (a picture and its linked sound, the sound track locked)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_cut_says_which_linked_clip_it_left_whole_and_cuts_no_locked_one"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

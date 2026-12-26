@@ -1,0 +1,28 @@
+format: 1
+id: regressions/issue-insert-names-what-it-cut
+feature: film.agent.act
+intent: >-
+  `timeline.place` and `timeline.move` with `insert` answer in `cut` each clip on another track the
+  insert cut in two, the clip that goes on with the rest of it, and where and how long nothing is
+  left between them. The song under a film was cut and fell silent for the length of what was put
+  in, and the answer did not say so. A locked track is not cut.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (a shot put into a film with a song and a title)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "an_insert_names_what_it_cut_on_the_other_tracks"
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_locked_track_keeps_its_music_whole_under_an_insert"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-22"

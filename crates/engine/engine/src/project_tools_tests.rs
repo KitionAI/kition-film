@@ -45,7 +45,6 @@ fn file_edit_clip_menu_order_and_shortcuts() {
             "file.closeAllOtherProjects",
             "file.save",
             "file.saveCopy",
-            "file.saveAsTemplate",
             "file.saveAll",
             "file.revert",
             "media.makeOffline",
@@ -181,28 +180,17 @@ fn find_and_find_next_in_the_project_and_timeline() {
 }
 
 #[test]
-fn close_commands_and_templates() {
+fn close_commands() {
     let mut s = demo();
     let seq = s.state.active_sequence.unwrap();
     s.execute("file.close", json!({})).unwrap();
     assert!(!s.state.open_sequences.contains(&seq));
     assert!(!s.is_enabled("file.closeAllOtherProjects"));
     assert!(s.execute("file.closeAllOtherProjects", json!({})).is_err());
-    // template round trip
-    let dir = tmp_dir("templates");
-    let path = dir.join("Doc Template.kfilm").to_string_lossy().to_string();
-    let r = s.execute("file.saveAsTemplate", json!({"path": path, "name": "Doc Template"})).unwrap();
-    assert_eq!(r["path"], path);
-    let n = s.project.items.len();
     s.execute("bin.add", json!({"name": "Unsaved"})).unwrap();
     assert!(s.execute("file.closeAllProjects", json!({})).is_err(), "dirty: needs force");
     s.execute("file.closeAllProjects", json!({"force": true})).unwrap();
     assert!(s.project.items.is_empty());
-    s.execute("file.newProjectFromTemplate", json!({"template": path, "name": "Ep 2"})).unwrap();
-    assert!(s.project.items.values().any(|i| i.name == "Main Edit"));
-    assert_eq!(s.project.items.len(), n);
-    assert_eq!(s.project.name, "Ep 2");
-    assert!(s.path.is_none() && !s.is_dirty());
 }
 
 #[test]
@@ -257,18 +245,18 @@ fn media_properties_settings_and_scratch_disks() {
     assert!(s.execute("file.mediaPropertiesFile", json!({"path": dir.join("missing.mp4").to_string_lossy()})).is_err());
     // Project Settings ▸ General
     let g = s.execute("file.projectSettings.general", json!({})).unwrap();
-    assert_eq!(g["titleSafe"], json!({"horizontal": 20.0, "vertical": 20.0}));
+    assert_eq!(g["titleSafe"], json!({"horizontal": 0.2, "vertical": 0.2}));
     let n = s.history.undo.len();
     s.execute(
         "file.projectSettings.general",
-        json!({"renderer": "software", "videoDisplay": "frames", "audioDisplay": "milliseconds", "titleSafe": {"horizontal": 15, "vertical": 12}, "captureFormat": "hdv"}),
+        json!({"renderer": "software", "videoDisplay": "frames", "audioDisplay": "milliseconds", "titleSafe": {"horizontal": 0.15, "vertical": 0.12}, "captureFormat": "hdv"}),
     )
     .unwrap();
     let st = &s.project.settings;
     assert_eq!(st.renderer, kition_film_project::Renderer::Software);
     assert_eq!(st.video_display, kition_media_time::TimeDisplay::Frames);
     assert!(!st.audio_display_samples);
-    assert_eq!((st.title_safe, st.capture_format), ((15.0, 12.0), kition_film_project::CaptureFormat::Hdv));
+    assert_eq!((st.title_safe, st.capture_format), ((0.15, 0.12), kition_film_project::CaptureFormat::Hdv));
     assert_eq!(s.history.undo.len(), n + 1);
     assert!(s.execute("file.projectSettings.general", json!({"renderer": "quantum"})).is_err());
     s.execute("edit.undo", json!({})).unwrap();
@@ -483,9 +471,9 @@ fn the_project_epoch_moves_only_when_the_project_is_replaced() {
     s.execute("file.save", json!({})).unwrap();
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(epoch(&s), start, "edits, undo, and saves keep the project");
-    let template = dir.join("T.kfilm").to_string_lossy().to_string();
-    s.execute("file.saveAsTemplate", json!({"path": template, "name": "T"})).unwrap();
-    assert_eq!(epoch(&s), start, "writing a template keeps the project");
+    let copy = dir.join("T.kfilm").to_string_lossy().to_string();
+    s.execute("file.saveCopy", json!({"path": copy})).unwrap();
+    assert_eq!(epoch(&s), start, "writing a copy keeps the project");
     let mut steps = vec![];
     s.execute("file.newProject", json!({"name": "N"})).unwrap();
     steps.push(epoch(&s));
@@ -493,7 +481,7 @@ fn the_project_epoch_moves_only_when_the_project_is_replaced() {
     steps.push(epoch(&s));
     s.execute("file.openDemoProject", json!({})).unwrap();
     steps.push(epoch(&s));
-    s.execute("file.newProjectFromTemplate", json!({"template": template, "name": "From T", "force": true})).unwrap();
+    s.execute("file.open", json!({"path": copy})).unwrap();
     steps.push(epoch(&s));
     s.execute("file.closeProject", json!({"force": true})).unwrap();
     steps.push(epoch(&s));
@@ -507,7 +495,7 @@ fn inspect_names_the_projects_safe_areas() {
     let mut s = Session::default();
     s.execute("file.newProject", json!({"name": "Safe"})).unwrap();
     let shown = crate::commands::inspect_project(&s);
-    assert_eq!(shown["safeAreas"], json!({"title": {"horizontal": 20.0, "vertical": 20.0}, "action": {"horizontal": 10.0, "vertical": 10.0}}));
-    s.execute("file.projectSettings.general", json!({"actionSafe": {"horizontal": 15, "vertical": 12}})).unwrap();
-    assert_eq!(crate::commands::inspect_project(&s)["safeAreas"]["action"], json!({"horizontal": 15.0, "vertical": 12.0}));
+    assert_eq!(shown["safeAreas"], json!({"title": {"horizontal": 0.2, "vertical": 0.2}, "action": {"horizontal": 0.1, "vertical": 0.1}}));
+    s.execute("file.projectSettings.general", json!({"actionSafe": {"horizontal": 0.15, "vertical": 0.12}})).unwrap();
+    assert_eq!(crate::commands::inspect_project(&s)["safeAreas"]["action"], json!({"horizontal": 0.15, "vertical": 0.12}));
 }

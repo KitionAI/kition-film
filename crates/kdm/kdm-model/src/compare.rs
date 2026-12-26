@@ -1,7 +1,7 @@
 //! [`normalize`]: an id-blind form of a [`Project`] for tests. `BinId`/`ItemId`/`TrackId`/
 //! `ClipId`/`TransitionId` are minted fresh by every `read_document` (never a stable identity
-//! across replicas or reloads, like `kition_photo_doc::LayerId` is for Photo), so two `Project`s
-//! that hold the very same content — a round trip through a replica, or two sessions that
+//! across KDM states or reloads, like `kition_photo_doc::LayerId` is for Photo), so two `Project`s
+//! that hold the very same content — a round trip through a KDM state, or two sessions that
 //! converged — almost never share them. Comparing `Project`s directly would see every id as a
 //! difference; `normalize` renumbers every one of the five id types from a deterministic
 //! traversal (the bin tree for bins/items, each sequence's own tracks/clips/transitions for the

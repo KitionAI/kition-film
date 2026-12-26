@@ -73,6 +73,14 @@ pub fn complete(session: &Session, command: &str, params: &Value, under: Option<
         }
     }
     if movement {
+        // A track the move adds goes after the last one of its kind and is numbered by its place.
+        let sent = |item: &&Value| item.get("track").and_then(Value::as_str) == Some("new");
+        for item in params.get("moves").and_then(Value::as_array).into_iter().flatten().filter(sent) {
+            if let Some((owner, _)) = commands::clip_p(item, "clip").and_then(|id| q.find_item(id)) {
+                let names = if q.track(owner).is_some_and(|track| track.kind == TrackKind::Video) { "~videoTrackNames" } else { "~audioTrackNames" };
+                answer.premises.push(leaf(sequence.0, &[names]));
+            }
+        }
         for item in params.get("moves").and_then(Value::as_array).into_iter().flatten() {
             if let Some((owner, _)) = commands::clip_p(item, "clip").and_then(|id| q.find_item(id)) {
                 answer.premises.push(leaf(owner.0, &["props.kind"]));

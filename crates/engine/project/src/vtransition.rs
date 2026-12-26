@@ -19,8 +19,8 @@ pub const VIDEO_TRANSITION_FOLDERS: &[&str] =
 
 /// Category of the legacy transitions (`Legacy > Video Transitions`).
 pub const LEGACY_VIDEO_TRANSITIONS: &[&str] = &["Legacy", "Video Transitions"];
-/// Category of transitions no longer listed (kept so old projects still render; not shown
-/// in the Effects panel).
+/// Category of the Obsolete transitions: current transitions that `effect.list` lists and
+/// `sequence.applyVideoTransition` applies, but that the Effects panel does not show.
 pub const OBSOLETE_VIDEO_TRANSITIONS: &[&str] = &["Obsolete", "Video Transitions"];
 
 const ANIMATION: &[&str] = &["Video Transitions", "Animation"];
@@ -429,7 +429,7 @@ pub(crate) fn video_transition_defs() -> Vec<EffectDef> {
         tr("splitLegacy", "Split (Legacy)", LEGACY_VIDEO_TRANSITIONS, A, vec![]),
         tr("whipLegacy", "Whip (Legacy)", LEGACY_VIDEO_TRANSITIONS, A32Yuv, vec![direction()]),
         tr("wipe", "Wipe", LEGACY_VIDEO_TRANSITIONS, AYuv, vec![direction()]),
-        // ---- Obsolete (hidden; still render in old projects) ----
+        // ---- Obsolete (listed and applied by command; not shown in the Effects panel) ----
         tr("bandSlide", "Band Slide", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
         tr("checkerWipe", "Checker Wipe", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),
         tr("cubeSpin", "Cube Spin", OBSOLETE_VIDEO_TRANSITIONS, A, vec![]),

@@ -439,7 +439,7 @@ fn background_tracking_survives_the_next_commands_undo() {
     let (mut s, _) = tracking_session();
     let c = truth(0.0).apply(kition_film_geom::Vec2::ZERO);
     s.execute("mask.add", json!({"effect": "opacity", "shape": "ellipse", "center": [c.x, c.y], "size": [90, 90]})).unwrap();
-    assert!(s.kdm().is_some(), "replica-backed");
+    assert!(s.kdm().is_some(), "KDM-state-backed");
     s.execute("mask.track", json!({"direction": "forward", "frames": 12})).unwrap();
     let t0 = std::time::Instant::now();
     while !s.mask_jobs.is_empty() && t0.elapsed().as_secs() < 60 {

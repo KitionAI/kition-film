@@ -65,7 +65,7 @@ test('Add Tracks with 0, 0, 0 sends nothing and previews nothing; otherwise all 
 test("Add Tracks' placement options list the current tracks, Before First Track first; with none of a kind it is greyed", async () => {
   const draft = await opened('sequence.addTracks')
   const rows = rowsOf('sequence.addTracks')
-  // Upstream's `tlf!("After {name}")`: the template is translated, then the track's name filled in.
+  // Upstream's `tlf!("After {name}")`: the pattern is translated, then the track's name filled in.
   const shown = (options) => options.map((option) => [option[0], optionText(option, (text) => text)])
   assert.deepEqual(optionsOf(rows.get('video.placement').options, draft, context())[1], ['1', 'After {name}', { name: 'Video 1' }])
   assert.equal(optionText(optionsOf(rows.get('video.placement').options, draft, context())[1], (text) => (text === 'After {name}' ? '[after] {name}' : text)), '[after] Video 1')

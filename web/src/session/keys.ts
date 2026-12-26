@@ -1,5 +1,5 @@
 import { isHiddenCommand } from '../menus/hidden.ts'
-import { kitCommand } from '../../parity/renames.ts'
+import { filmLabel, kitCommand } from '../../parity/renames.ts'
 import { focusedPanel } from '../panels/projectModel.ts'
 
 /**
@@ -39,12 +39,14 @@ export type ExternalCommand = { id: string; label: string; menu?: string[]; shor
 export function externalCommands(manifest: KeyManifest): ExternalCommand[] {
   const out = new Map<string, ExternalCommand>()
   for (const row of manifest.menus) {
-    if (row.origin === 'engine' || row.command.startsWith('kit:') || out.has(row.command)) continue
-    out.set(row.command, { id: row.command, label: row.label ?? row.command, ...(row.path?.length ? { menu: [...row.path] } : {}), ...(row.shortcut ? { shortcut: row.shortcut } : {}) })
+    const id = kitCommand(row.command)
+    if (row.origin === 'engine' || row.command.startsWith('kit:') || out.has(id)) continue
+    out.set(id, { id, label: row.label == null ? id : filmLabel(row.label), ...(row.path?.length ? { menu: row.path.map(filmLabel) } : {}), ...(row.shortcut ? { shortcut: row.shortcut } : {}) })
   }
   for (const key of manifest.keys) {
-    if (key.origin !== 'ui' || out.has(key.command)) continue
-    out.set(key.command, { id: key.command, label: key.label ?? key.command, ...(key.shortcut ? { shortcut: key.shortcut } : {}) })
+    const id = kitCommand(key.command)
+    if (key.origin !== 'ui' || out.has(id)) continue
+    out.set(id, { id, label: key.label == null ? id : filmLabel(key.label), ...(key.shortcut ? { shortcut: key.shortcut } : {}) })
   }
   return [...out.values()]
 }
@@ -147,14 +149,14 @@ export function reservedKeys(reserved: Iterable<string>, mac: boolean): (keys: s
  */
 export function keyTable(shortcuts: readonly ShortcutRow[], manifest: KeyManifest, mac: boolean, reserved: Iterable<string> = []): KeyTable {
   const isReserved = reservedKeys(reserved, mac)
-  const panelIds = new Map(manifest.panels.map((panel) => [panel.title, panel.id]))
+  const panelIds = new Map(manifest.panels.map((panel) => [filmLabel(panel.title), panel.id]))
   const raw: Array<{ keys: string; command: string; panel: string | null }> = []
   for (const row of shortcuts) for (const binding of row.shortcuts) raw.push({ keys: binding.keys, command: row.id, panel: binding.panel ?? null })
   // A UI command the engine lists (registered, `externalCommands`) has the engine's bindings, its
   // panel tables' and a person's rebinding included; until the engine lists it, the manifest's.
   const listed = new Set(shortcuts.map((row) => row.id))
-  for (const row of manifest.menus) if (row.origin !== 'engine' && row.shortcut && !listed.has(row.command)) raw.push({ keys: row.shortcut, command: row.command, panel: null })
-  for (const key of manifest.keys) if (key.origin === 'ui' && !listed.has(key.command)) for (const binding of key.bindings) raw.push({ keys: binding.keys, command: key.command, panel: binding.panel })
+  for (const row of manifest.menus) if (row.origin !== 'engine' && row.shortcut && !listed.has(kitCommand(row.command))) raw.push({ keys: row.shortcut, command: kitCommand(row.command), panel: null })
+  for (const key of manifest.keys) if (key.origin === 'ui' && !listed.has(kitCommand(key.command))) for (const binding of key.bindings) raw.push({ keys: binding.keys, command: kitCommand(key.command), panel: binding.panel })
   const bindings: KeyBinding[] = []
   for (const item of raw) {
     const chord = parseShortcut(item.keys, mac)

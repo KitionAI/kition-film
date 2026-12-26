@@ -1,6 +1,7 @@
 // Imports carry `.ts` and the JSON its import attribute so `node --test` loads this module as it is.
 import type { MenuRow } from '@kition/sdk/editor'
 import upstream from '../../parity/film-upstream.json' with { type: 'json' }
+import { removedReason } from '../../parity/renames.ts'
 
 const HOST_FILE = 'The host opens, saves, and closes documents.'
 const HOST_OPENS = 'Opens another project; the host opens documents.'
@@ -33,8 +34,6 @@ const HIDDEN: Readonly<Record<string, string>> = {
   'app.quit': 'The host owns the window and quitting.',
   'file.newProject': HOST_OPENS,
   'file.openDemoProject': HOST_OPENS,
-  'file.newProjectFromTemplate': HOST_OPENS,
-  'file.saveAsTemplate': 'Writes a project template to a local folder.',
   'file.recover': 'Recovers from autosave files in a local folder.',
   'file.importFromMediaBrowser': 'Imports from local folders through the Media Browser.',
   'file.importImageSequence': 'Imports a numbered image sequence from a local folder.',
@@ -87,7 +86,7 @@ const DEAD_ENDS: Readonly<Record<string, string>> = {
   // Export mode (File ▸ Export ▸ Export, Cmd+M) is not drawn; File ▸ Export… opens the one export dialog.
   'mode.export': 'Export mode is not drawn yet; File ▸ Export… exports the sequence.',
   'graphics.newFromFile': 'Places a picture file at a path no dialog asks for; File ▸ Import brings pictures into the project.',
-  'graphics.template.install': 'Installs a Motion Graphics template from a path no dialog asks for; templates are not in scope before the launch.',
+  'graphics.preset.install': 'Installs a graphics preset from a path no dialog asks for; presets are not in scope before the launch.',
   'file.replaceFonts': 'Needs the font to replace, which no dialog asks for; not in scope before the launch.',
   'clip.remix.enable': REMIX,
   'clip.remix.properties': REMIX,
@@ -120,7 +119,7 @@ const HIDDEN_PANELS: Readonly<Record<string, string>> = {
 const HIDDEN_WORKSPACES: Readonly<Record<string, string>> = {
   Color: 'Its panels (Color, Scopes) are not drawn; without them it is Assembly.',
   Audio: 'Its Audio Clip Mixer and Audio Mixing panels are not drawn; the Audio Track Mixer opens from Window ▸ Audio Track Mixer.',
-  'Captions and Graphics': 'Its panels (Text, Graphics Templates) are not drawn; without them it is Editing.',
+  'Captions and Graphics': 'Its panels (Text, Graphics Presets) are not drawn; without them it is Editing.',
 }
 
 /** `window.panel.<Kind>` (upstream's Window rows) and `window.workspace.<slug>` of what is hidden, with the reason. */
@@ -141,7 +140,7 @@ export function hiddenWorkspaceReason(name: string): string | null {
 
 /** Why a browser editor hides `command`, or null when it shows it. */
 export function hiddenReason(command: string): string | null {
-  const reason = HIDDEN[command] ?? DEAD_ENDS[command] ?? HIDDEN_WINDOW_ROWS[command]
+  const reason = HIDDEN[command] ?? DEAD_ENDS[command] ?? HIDDEN_WINDOW_ROWS[command] ?? removedReason(command)
   if (reason) return reason
   return HIDDEN_PREFIXES.find(([prefix]) => command.startsWith(prefix))?.[1] ?? null
 }

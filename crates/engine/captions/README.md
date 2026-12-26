@@ -47,7 +47,7 @@ Inline `<b>`, `<i>` and `<u>` are drawn. A caption with WebVTT word timestamps
 draws the word being sung (from its timestamp to the next) in the style's highlight colour and
 scale, the line reflowing around it; karaoke lines break between words, never inside one.
 
-Text is set in **Inter SemiBold** (`assets/fonts/Inter-SemiBold.ttf`, SIL OFL 1.1, attributed in
+Text is set in **Inter SemiBold** (SIL OFL 1.1, one of the files the kit brings, attributed in
 `docs/attribution.md`) by the `kition-film-text` engine: shaped with kerning and ligatures, bidi-ordered,
 and drawn from its sub-pixel positioned glyph cache.
 

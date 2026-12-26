@@ -102,7 +102,7 @@
     },
     "Comment": {
       "batchOps": {"*":{"direct":true}},
-      "fields": {"author":{"kind":"string"},"name":{"kind":"string","optional":true},"body":{"kind":"text"},"created":{"kind":"string"}}
+      "fields": {"author":{"kind":"string"},"name":{"kind":"string","optional":true},"body":{"kind":"text"},"created":{"kind":"string"},"mentions":{"kind":"json","type":"kdm.CommentMentions","optional":true,"description":"The people the comment's text mentions, each where its body says `@` and their name; left out: none."}}
     },
     "SearchBin": {
       "batchIndependent": true,
@@ -385,7 +385,7 @@
     }
   },
   "definitions": {
-    "AspectRatio": {"description":"A pixel aspect ratio, `num / den`: a pixel's width over its height (`{\"num\": 1, \"den\": 1}` for square pixels).","members":{"num":{"kind":"integer","minimum":0},"den":{"kind":"integer","minimum":0}}},
+    "AspectRatio": {"description":"A pixel aspect ratio, `numerator / denominator`: a pixel's width over its height (`{\"numerator\": 1, \"denominator\": 1}` for square pixels).","members":{"numerator":{"kind":"integer","minimum":0},"denominator":{"kind":"integer","minimum":0}}},
     "AudioMixing": {
       "description": "A clip’s Audio Mixing settings: its audio type and each section’s controls.",
       "members": {
@@ -576,18 +576,30 @@
       }
     },
     "GraphicMeta": {
-      "description": "A graphic’s timing and the template it came from.",
+      "description": "A graphic’s timing and the graphics preset it came from.",
       "members": {
         "roll": {"type":"Roll","description":"Left out when the graphic neither rolls nor crawls.","optional":true},
         "intro": {"type":"kdm.Tick","description":"The length of the protected intro."},
         "outro": {"type":"kdm.Tick","description":"The length of the protected outro."},
         "designIn": {"type":"kdm.Tick"},
         "designDuration": {"type":"kdm.Tick"},
-        "template": {
-          "description": "The motion graphics template the graphic was made from.",
-          "members": {"id":{"kind":"string"},"name":{"kind":"string"},"controls":{"items":{"type":"TemplateControl"}}},
+        "graphicPreset": {
+          "description": "The graphics preset the graphic was made from.",
+          "members": {"id":{"kind":"string"},"name":{"kind":"string"},"controls":{"items":{"type":"GraphicControl"}}},
           "optional": true
         }
+      }
+    },
+    "GraphicControl": {
+      "description": "One editable control of a graphics preset, bound to a layer’s parameter.",
+      "members": {
+        "id": {"kind":"string"},
+        "name": {"kind":"string"},
+        "kind": {"values":["text","color","slider","checkbox","font","position"]},
+        "layer": {"kind":"integer","description":"The layer’s `uid`.","minimum":0},
+        "param": {"kind":"string","description":"The parameter’s id."},
+        "min": {"kind":"number","description":"A slider’s lowest value, in the parameter’s unit.","optional":true},
+        "max": {"kind":"number","description":"A slider’s highest value, in the parameter’s unit.","optional":true}
       }
     },
     "Interpretation": {
@@ -637,7 +649,7 @@
           "description": "The label colour."
         },
         "metadata": {"description":"Metadata fields, each a text: the built-in log fields by their column key (`description`, `scene`, `shot`, `logNote`, `comment`, `tapeName`, `client`, `cameraAngle`, `good`), a field a person adds by its own name.","members":{"*":{"kind":"string"}}},
-        "created": {"kind":"integer","description":"The import counter when the item was added, for ordering by date created; not a clock time.","minimum":0},
+        "importOrder": {"kind":"integer","description":"The import counter when the item was added, for ordering by date created; not a clock time.","minimum":0},
         "split": {"type":"SplitMarks"}
       }
     },
@@ -689,7 +701,7 @@
     "LayerExtra": {
       "description": "What a graphic layer holds beside its parameters: its stable id, its text’s style runs and its pin.",
       "members": {
-        "uid": {"kind":"integer","description":"The layer’s stable id within its clip, which pins and template controls name.","minimum":1,"optional":true},
+        "uid": {"kind":"integer","description":"The layer’s stable id within its clip, which pins and preset controls name.","minimum":1,"optional":true},
         "runs": {
           "items": {
             "type": "CharStyle",
@@ -867,12 +879,12 @@
           }
         },
         "titleSafe": {
-          "members": {"horizontal":{"kind":"number","description":"Horizontal percent."},"vertical":{"kind":"number","description":"Vertical percent."}},
-          "description": "The title-safe margin, in percent of the frame, horizontal and vertical."
+          "members": {"horizontal":{"kind":"number","unit":"ratio","minimum":0,"maximum":0.5,"description":"The horizontal margin, a ratio of the frame's width."},"vertical":{"kind":"number","unit":"ratio","minimum":0,"maximum":0.5,"description":"The vertical margin, a ratio of the frame's height."}},
+          "description": "The title-safe margin, horizontal and vertical, each a ratio of the frame."
         },
         "actionSafe": {
-          "members": {"horizontal":{"kind":"number","description":"Horizontal percent."},"vertical":{"kind":"number","description":"Vertical percent."}},
-          "description": "The action-safe margin, in percent of the frame, horizontal and vertical."
+          "members": {"horizontal":{"kind":"number","unit":"ratio","minimum":0,"maximum":0.5,"description":"The horizontal margin, a ratio of the frame's width."},"vertical":{"kind":"number","unit":"ratio","minimum":0,"maximum":0.5,"description":"The vertical margin, a ratio of the frame's height."}},
+          "description": "The action-safe margin, horizontal and vertical, each a ratio of the frame."
         },
         "captureFormat": {"values":["dv","hdv"],"description":"The capture format (informational: there is no tape capture)."},
         "scratch": {
@@ -956,18 +968,6 @@
         "videoOut": {"type":"kdm.Tick","optional":true},
         "audioIn": {"type":"kdm.Tick","optional":true},
         "audioOut": {"type":"kdm.Tick","optional":true}
-      }
-    },
-    "TemplateControl": {
-      "description": "One editable control of a motion graphics template, bound to a layer’s parameter.",
-      "members": {
-        "id": {"kind":"string"},
-        "name": {"kind":"string"},
-        "kind": {"values":["text","color","slider","checkbox","font","position"]},
-        "layer": {"kind":"integer","description":"The layer’s `uid`.","minimum":0},
-        "param": {"kind":"string","description":"The parameter’s id."},
-        "min": {"kind":"number","description":"A slider’s lowest value, in the parameter’s unit.","optional":true},
-        "max": {"kind":"number","description":"A slider’s highest value, in the parameter’s unit.","optional":true}
       }
     },
     "TrackProps": {

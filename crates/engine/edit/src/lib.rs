@@ -386,6 +386,30 @@ fn ripple_delete_spans(seq: &Sequence, items: &[ClipId]) -> Vec<TimeRange> {
     spans
 }
 
+/// What a ripple delete of `items` leaves open, by track: the time of a deleted item that a clip
+/// staying on another of the tracks they are on keeps from closing, where it lies once the rest
+/// has closed. Nothing is open where no clip of the track follows.
+pub fn ripple_delete_gaps(seq: &Sequence, items: &[ClipId]) -> Vec<(TrackId, TimeRange)> {
+    let closed = ripple_delete_spans(seq, items);
+    let mut out = Vec::new();
+    for tr in seq.all_tracks().filter(|t| !t.locked) {
+        let mut open = Vec::new();
+        for r in merged(tr.items.iter().filter(|i| items.contains(&i.id)).map(TrackItem::range).collect()) {
+            let mut at = r.start;
+            for c in closed.iter().filter(|c| c.overlaps(&r)) {
+                open.push((at, c.start));
+                at = c.end();
+            }
+            open.push((at, r.end()));
+        }
+        let up = |t: Tick| closed.iter().filter(|c| c.end() <= t).fold(t, |t, c| t - c.duration);
+        let left = open.into_iter().filter(|(from, to)| to > from).map(|(from, to)| TimeRange::new(up(from), to - from));
+        let last = tr.items.iter().filter(|i| !items.contains(&i.id)).map(|i| up(i.start)).max();
+        out.extend(merged(left.collect()).into_iter().filter(|r| last.is_some_and(|start| start >= r.end())).map(|r| (tr.id, r)));
+    }
+    out
+}
+
 /// How the UI names a track: `V1`, `A2` (by position), else its name.
 pub fn track_label(seq: &Sequence, id: TrackId) -> String {
     if let Some(i) = seq.video_tracks.iter().position(|t| t.id == id) {
@@ -393,6 +417,9 @@ pub fn track_label(seq: &Sequence, id: TrackId) -> String {
     }
     if let Some(i) = seq.audio_tracks.iter().position(|t| t.id == id) {
         return format!("A{}", i + 1);
+    }
+    if let Some(i) = seq.caption_tracks.iter().position(|t| t.id == id) {
+        return format!("C{}", i + 1);
     }
     seq.track(id).map(|t| t.name.clone()).unwrap_or_else(|| format!("track {}", id.0))
 }
@@ -480,14 +507,18 @@ pub fn close_gap(seq: &mut Sequence, track: TrackId, t: Tick) -> Result<()> {
 }
 
 /// Move items by (track, time) offsets with overwrite (default drag) or insert (Cmd-drag) semantics.
-/// `moves`: (item, destination track, new start).
+/// `moves`: (item, destination track, new start), each item once. A locked track neither gives up
+/// an item nor takes one: such a move is refused whole.
 pub fn move_items(seq: &mut Sequence, moves: &[(ClipId, TrackId, Tick)], insert_mode: bool, ctx: &mut EditCtx) -> Result<()> {
     let mut work = seq.clone();
     let mut placed = Vec::new();
-    for (c, dest, start) in moves {
-        let (_, it) = work.find_item(*c).ok_or(EditError::NoItem(*c))?;
+    for (n, (c, dest, start)) in moves.iter().enumerate() {
+        let (from, it) = work.find_item(*c).ok_or(EditError::NoItem(*c))?;
         let mut it = it.clone();
-        if work.track(*dest).ok_or(EditError::NoTrack(*dest))?.locked {
+        if moves[..n].iter().any(|m| m.0 == *c) {
+            return Err(EditError::Other(format!("track item {} is moved twice", c.0)));
+        }
+        if work.track(from).is_some_and(|t| t.locked) || work.track(*dest).ok_or(EditError::NoTrack(*dest))?.locked {
             return Err(EditError::Locked);
         }
         it.start = (*start).max(Tick::ZERO);
@@ -568,6 +599,14 @@ fn head(ctx: &EditCtx, item: &TrackItem) -> Tick {
     (item.source_in - (ctx.media_start)(item.item)).max(Tick::ZERO)
 }
 
+/// How much longer a clip can get at its Out before its media ends (None: no end). A clip may
+/// already run a little past it (its length is in sequence frames, its media's is not): it cannot
+/// grow, and an edit that would lengthen it leaves it as it is.
+fn tail(ctx: &EditCtx, item: &TrackItem) -> Option<Tick> {
+    let speed = item.speed.abs().max(1e-9);
+    media_len(ctx, item).map(|m| Tick(((m - item.source_out()).0 as f64 / speed).floor() as i64).max(Tick::ZERO))
+}
+
 fn src_of(dur: Tick, speed: f64) -> Tick {
     Tick((dur.0 as f64 * speed.abs()).round() as i64)
 }
@@ -585,7 +624,6 @@ pub fn clamp_trim(seq: &Sequence, clip: ClipId, edge: Edge, mode: TrimMode, delt
     let (tid, it) = seq.find_item(clip).ok_or(EditError::NoItem(clip))?;
     let tr = seq.track(tid).ok_or(EditError::NoTrack(tid))?;
     let (prev_end, next_start) = neighbours(tr, clip);
-    let media = media_len(ctx, it);
     let speed = it.speed.abs().max(1e-9);
     let mut d = delta;
     match edge {
@@ -599,8 +637,7 @@ pub fn clamp_trim(seq: &Sequence, clip: ClipId, edge: Edge, mode: TrimMode, delt
         Edge::Out => {
             let lo = -(it.duration - ctx.min_duration);
             let mut hi = if mode == TrimMode::Regular { next_start - it.end() } else { Tick::MAX };
-            if let Some(m) = media {
-                let remain = Tick(((m - it.source_out()).0 as f64 / speed).floor() as i64);
+            if let Some(remain) = tail(ctx, it) {
                 hi = hi.min(remain);
             }
             d = d.clamp(lo, hi.max(lo));
@@ -804,8 +841,9 @@ pub fn ripple_trim_group(seq: &mut Sequence, clips: &[ClipId], edge: Edge, delta
     Ok(d)
 }
 
-/// Rolling edit between two adjacent items on one track: moves the cut by `delta`.
-pub fn roll(seq: &mut Sequence, left: ClipId, right: ClipId, delta: Tick, ctx: &mut EditCtx) -> Result<Tick> {
+/// The delta a [`roll`] of `delta` applies: the cut stops at the media of both clips and leaves
+/// each at least one frame.
+pub fn clamp_roll(seq: &Sequence, left: ClipId, right: ClipId, delta: Tick, ctx: &EditCtx) -> Result<Tick> {
     let (lt, l) = seq.find_item(left).ok_or(EditError::NoItem(left))?;
     let (rt, r) = seq.find_item(right).ok_or(EditError::NoItem(right))?;
     if lt != rt || left == right || l.end() != r.start {
@@ -814,14 +852,20 @@ pub fn roll(seq: &mut Sequence, left: ClipId, right: ClipId, delta: Tick, ctx: &
     let mut d = delta;
     // left out-point limits
     d = d.max(-(l.duration - ctx.min_duration)).min(r.duration - ctx.min_duration);
-    if let Some(m) = media_len(ctx, l) {
-        d = d.min(Tick(((m - l.source_out()).0 as f64 / l.speed.abs()).floor() as i64));
+    if let Some(remain) = tail(ctx, l) {
+        d = d.min(remain);
     }
-    d = d.max(-Tick((head(ctx, r).0 as f64 / r.speed.abs()).floor() as i64));
+    Ok(d.max(-Tick((head(ctx, r).0 as f64 / r.speed.abs()).floor() as i64)))
+}
+
+/// Rolling edit between two adjacent items on one track: moves the cut by `delta`.
+pub fn roll(seq: &mut Sequence, left: ClipId, right: ClipId, delta: Tick, ctx: &mut EditCtx) -> Result<Tick> {
+    let d = clamp_roll(seq, left, right, delta, ctx)?;
     if d == Tick::ZERO {
         return Ok(d);
     }
-    let (ls, rs) = (l.speed.abs(), r.speed.abs());
+    let (_, r) = seq.find_item(right).ok_or(EditError::NoItem(right))?;
+    let rs = r.speed.abs();
     let before = seq.clone();
     {
         let (_, l) = seq.find_item_mut(left).ok_or(EditError::NoItem(left))?;
@@ -833,50 +877,70 @@ pub fn roll(seq: &mut Sequence, left: ClipId, right: ClipId, delta: Tick, ctx: &
         r.duration -= d;
         r.source_in += src_of(d, rs);
     }
-    let _ = ls;
     transitions_follow_cuts(&before, seq);
     Ok(d)
 }
 
-/// Slip: change which part of the media an item shows without moving it.
-pub fn slip(seq: &mut Sequence, clip: ClipId, delta_media: Tick, ctx: &mut EditCtx) -> Result<Tick> {
+/// The media delta a [`slip`] of `delta_media` applies: the clip stays inside its media.
+pub fn clamp_slip(seq: &Sequence, clip: ClipId, delta_media: Tick, ctx: &EditCtx) -> Result<Tick> {
     let (_, it) = seq.find_item(clip).ok_or(EditError::NoItem(clip))?;
     let used = src_of(it.duration, it.speed);
-    let max_in = media_len(ctx, it).map(|m| m - used).unwrap_or(Tick::MAX);
+    // A clip that already runs past its media's end stays where it is rather than being pulled back.
+    let max_in = media_len(ctx, it).map(|m| (m - used).max(it.source_in)).unwrap_or(Tick::MAX);
     let lo = if it.frame_hold.is_some() { Tick::ZERO } else { (ctx.media_start)(it.item) };
-    let new_in = (it.source_in + delta_media).clamp(lo, max_in.max(lo));
-    let d = new_in - it.source_in;
+    Ok((it.source_in + delta_media).clamp(lo, max_in.max(lo)) - it.source_in)
+}
+
+/// Slip: change which part of the media an item shows without moving it.
+pub fn slip(seq: &mut Sequence, clip: ClipId, delta_media: Tick, ctx: &mut EditCtx) -> Result<Tick> {
+    let d = clamp_slip(seq, clip, delta_media, ctx)?;
     let (_, it) = seq.find_item_mut(clip).ok_or(EditError::NoItem(clip))?;
-    it.source_in = new_in;
+    it.source_in += d;
     Ok(d)
 }
 
-/// Slide: move an item between its neighbours, trimming them to keep the gapless span.
-pub fn slide(seq: &mut Sequence, clip: ClipId, delta: Tick, ctx: &mut EditCtx) -> Result<Tick> {
+/// The clips a slide of `clip` trims: the ones that touch it on its track, before and after.
+fn slide_neighbours(track: &Track, clip: ClipId) -> Result<(Option<&TrackItem>, Option<&TrackItem>)> {
+    let idx = track.items.iter().position(|i| i.id == clip).ok_or(EditError::NoItem(clip))?;
+    let it = &track.items[idx];
+    let prev = idx.checked_sub(1).and_then(|i| track.items.get(i)).filter(|p| p.end() == it.start);
+    let next = track.items.get(idx + 1).filter(|n| n.start == it.end());
+    Ok((prev, next))
+}
+
+/// The delta a [`slide`] of `delta` applies: the clip stays between its neighbours, which keep a
+/// frame each and stay inside their media.
+pub fn clamp_slide(seq: &Sequence, clip: ClipId, delta: Tick, ctx: &EditCtx) -> Result<Tick> {
     let (tid, it) = seq.find_item(clip).ok_or(EditError::NoItem(clip))?;
-    let it = it.clone();
     let tr = seq.track(tid).ok_or(EditError::NoTrack(tid))?;
-    let idx = tr.items.iter().position(|i| i.id == clip).ok_or(EditError::NoItem(clip))?;
-    let prev = idx.checked_sub(1).map(|i| tr.items[i].clone()).filter(|p| p.end() == it.start);
-    let next = tr.items.get(idx + 1).cloned().filter(|n| n.start == it.end());
+    let (prev, next) = slide_neighbours(tr, clip)?;
     let mut d = delta;
-    if let Some(p) = &prev {
+    if let Some(p) = prev {
         d = d.max(-(p.duration - ctx.min_duration));
-        if let Some(m) = media_len(ctx, p) {
-            d = d.min(Tick(((m - p.source_out()).0 as f64 / p.speed.abs()).floor() as i64));
+        if let Some(remain) = tail(ctx, p) {
+            d = d.min(remain);
         }
     } else {
         d = d.max(-(it.start - neighbours(tr, clip).0));
     }
-    if let Some(n) = &next {
+    if let Some(n) = next {
         d = d.min(n.duration - ctx.min_duration);
         d = d.max(-Tick((head(ctx, n).0 as f64 / n.speed.abs()).floor() as i64));
     } else {
         d = d.min(neighbours(tr, clip).1 - it.end());
     }
+    Ok(d)
+}
+
+/// Slide: move an item between its neighbours, trimming them to keep the gapless span.
+pub fn slide(seq: &mut Sequence, clip: ClipId, delta: Tick, ctx: &mut EditCtx) -> Result<Tick> {
+    let d = clamp_slide(seq, clip, delta, ctx)?;
     if d == Tick::ZERO {
         return Ok(d);
     }
+    let (tid, _) = seq.find_item(clip).ok_or(EditError::NoItem(clip))?;
+    let (prev, next) = slide_neighbours(seq.track(tid).ok_or(EditError::NoTrack(tid))?, clip)?;
+    let (prev, next) = (prev.cloned(), next.cloned());
     let before = seq.clone();
     let t = seq.track_mut(tid).ok_or(EditError::NoTrack(tid))?;
     if let Some(p) = prev {
@@ -895,16 +959,22 @@ pub fn slide(seq: &mut Sequence, clip: ClipId, delta: Tick, ctx: &mut EditCtx) -
     Ok(d)
 }
 
-/// Rate stretch: change an item's duration by dragging an edge, adjusting speed to keep the same media.
-pub fn rate_stretch(seq: &mut Sequence, clip: ClipId, edge: Edge, delta: Tick, ctx: &mut EditCtx) -> Result<f64> {
+/// The delta a [`rate_stretch`] of `delta` applies: the edge stops at the neighbour and leaves a frame.
+pub fn clamp_stretch(seq: &Sequence, clip: ClipId, edge: Edge, delta: Tick, ctx: &EditCtx) -> Result<Tick> {
     let (tid, it) = seq.find_item(clip).ok_or(EditError::NoItem(clip))?;
     let tr = seq.track(tid).ok_or(EditError::NoTrack(tid))?;
     let (prev_end, next_start) = neighbours(tr, clip);
-    let src_len = it.source_out() - it.source_in;
-    let d = match edge {
+    Ok(match edge {
         Edge::Out => delta.clamp(-(it.duration - ctx.min_duration), next_start - it.end()),
         Edge::In => delta.clamp(-(it.start - prev_end), it.duration - ctx.min_duration),
-    };
+    })
+}
+
+/// Rate stretch: change an item's duration by dragging an edge, adjusting speed to keep the same media.
+pub fn rate_stretch(seq: &mut Sequence, clip: ClipId, edge: Edge, delta: Tick, ctx: &mut EditCtx) -> Result<f64> {
+    let d = clamp_stretch(seq, clip, edge, delta, ctx)?;
+    let (_, it) = seq.find_item(clip).ok_or(EditError::NoItem(clip))?;
+    let src_len = it.source_out() - it.source_in;
     let new_dur = match edge {
         Edge::Out => it.duration + d,
         Edge::In => it.duration - d,

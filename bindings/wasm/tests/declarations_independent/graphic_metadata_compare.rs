@@ -1,8 +1,8 @@
-//! graphic_templates.rs (set_controls to grouped_edit, dur_p to set_responsive_time): template controls use stable layer
+//! graphic_presets.rs (set_controls to grouped_edit, dur_p to set_responsive_time): preset controls use stable layer
 //! UIDs; partial metadata assignments preserve old leaves. Frame durations
 //! consume the sequence timebase, while seconds and ticks do not.
-//! Re-reviewed (task kit-github-ci): graphic_templates.rs (commands) now writes
-//! graphics.template.set's two forms with `|`, so its schema admits `values`;
+//! Re-reviewed (task kit-github-ci): graphic_presets.rs (commands) now writes
+//! graphics.preset.set's two forms with `|`, so its schema admits `values`;
 //! the handler is unchanged, and the `values` form is the one compared below.
 use super::{graphics_compare, sync_compare::normalized};
 use kition_film_kit::FilmDocument;
@@ -10,18 +10,18 @@ use kition_kit::{EditorState, KitDocument, Premise};
 use serde_json::json;
 
 pub const PATHS: &[(&str, &str)] = &[
-    ("graphics.template.set", "control name/id -> layer UID"),
+    ("graphics.preset.set", "control name/id -> layer UID"),
     ("graphics.setRoll", "partial metadata"),
     ("graphics.setResponsiveTime", "first time or established metadata"),
-    ("graphics.template.set", graphics_compare::POST_DISPATCH),
+    ("graphics.preset.set", graphics_compare::POST_DISPATCH),
     ("graphics.setRoll", graphics_compare::POST_DISPATCH),
     ("graphics.setResponsiveTime", graphics_compare::POST_DISPATCH),
 ];
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/graphic_templates.rs")) == 0x570cbeaade36af0c
-        && hash(include_str!("../../../../crates/engine/engine/src/graphics.rs")) == 0xe4013027b9e844f3
+        && hash(include_str!("../../../../crates/engine/engine/src/graphic_presets.rs")) == 0x4c9e74c5c8bd2293
+        && hash(include_str!("../../../../crates/engine/engine/src/graphics.rs")) == 0xf8954b9fc133eb87
 }
 pub fn more(path: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-selection-state", "coarse-source-profile", "whole-graphic-target", "graphic-layer-profile"];
@@ -31,12 +31,12 @@ pub fn more(path: &str) -> Vec<&'static str> {
     out
 }
 #[test]
-fn graphic_metadata_compares_partial_assignments_duration_spellings_template_controls_and_shared_peers() {
+fn graphic_metadata_compares_partial_assignments_duration_spellings_preset_controls_and_shared_peers() {
     for shared in [false, true] {
         for established in [false, true] {
             let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
             let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-            let target = doc.execute("graphics.template.apply", json!({"template":"builtin:title-centered","track":0,"time":0})).unwrap()["clip"]
+            let target = doc.execute("graphics.preset.apply", json!({"preset":"builtin:title-centered","track":0,"time":0})).unwrap()["clip"]
                 .as_u64()
                 .unwrap();
             if established {
@@ -87,13 +87,13 @@ fn graphic_metadata_compares_partial_assignments_duration_spellings_template_con
                                     if mask & 4 != 0 {
                                         params["endOffScreen"] = json!(false);
                                     }
-                                } else if command == "graphics.template.set" {
+                                } else if command == "graphics.preset.set" {
                                     params = if explicit { json!({"clip":target}) } else { json!({}) };
                                     params["values"] =
                                         if mask & 1 != 0 { json!({"title":"Assigned","subtitle":"Other"}) } else { json!({"Title":"Assigned"}) };
                                 }
                                 let mut want = graphics_compare::expected(&project, command, target, sequence, &selected, explicit);
-                                if command != "graphics.template.set" && form == "Frames" && mask & ((1 << names.len()) - 1) != 0 {
+                                if command != "graphics.preset.set" && form == "Frames" && mask & ((1 << names.len()) - 1) != 0 {
                                     want.premises.push(
                                         Premise::on(json!(sequence)).fields(["sequence.settings.settings.frameRate"]).positions(Vec::<String>::new()),
                                     );

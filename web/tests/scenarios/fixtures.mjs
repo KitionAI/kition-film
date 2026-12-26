@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs'
 
 // The manifest's menu rows with their commands under the engine's ids (`parity/renames.json`: the manifest's id -> the engine's).
 const renames = JSON.parse(readFileSync(new URL('../../parity/renames.json', import.meta.url), 'utf8'))
-const menuRows = JSON.parse(readFileSync(new URL('../../parity/film-upstream.json', import.meta.url), 'utf8')).menus.map(row => ({ ...row, command: renames[row.command] ?? row.command }))
+// The menu names Film words otherwise (`parity/labels.json`), as the menu bar draws them.
+const labels = JSON.parse(readFileSync(new URL('../../parity/labels.json', import.meta.url), 'utf8'))
+const menuRows = JSON.parse(readFileSync(new URL('../../parity/film-upstream.json', import.meta.url), 'utf8')).menus.map(row => ({ ...row, command: renames[row.command] ?? row.command, path: row.path.map(name => labels[name] ?? name) }))
 
 export { expect }
 export const TICKS = 254_016_000_000

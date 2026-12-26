@@ -1,6 +1,6 @@
-//! Bridges the Film engine's [`Project`] ([`kition_film_project`]) to a `kit.film` KDM replica.
+//! Bridges the Film engine's [`Project`] ([`kition_film_project`]) to a `kit.film` KDM state.
 //!
-//! [`FilmModel`] implements [`KitModel`]: it is the engine's materialised view of a replica, the
+//! [`FilmModel`] implements [`KitModel`]: it is the engine's materialised view of a KDM state, the
 //! same [`Project`] the rest of the engine already knows. Bins, items, tracks, clips, transitions
 //! and effects become KDM objects with their own identity, so a draft's edits and the document's
 //! made meanwhile to different ones merge finely (rules D1 to D9); [`write_document`] and [`write::write_changes`] are the engine command bridge's
@@ -48,7 +48,7 @@ mod write;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use kition_kit::kdm::{ActorId, KdmError, ObjectId, Replica, Schema, Tx};
+use kition_kit::kdm::{ActorId, KdmError, KdmState, ObjectId, Schema, Tx};
 use kition_kit::session::{BlobSink, BlobSource, Damage, KitError, KitModel};
 
 pub use compare::normalize;
@@ -72,10 +72,10 @@ type Result<T> = kition_kit::session::Result<T>;
 /// that both lengthened a sequence would otherwise collide on it (data model rule D3) although
 /// their clips merge, and the merge would be refused. The repair inside the merge step sets the
 /// length from the merged clips (`validate`). Bytes that are not JSON pass as they are, for the
-/// replica to refuse.
-pub fn draft_changes(replica: &Replica, bytes: &[u8]) -> Result<Vec<u8>> {
+/// KDM state to refuse.
+pub fn draft_changes(kdm_state: &KdmState, bytes: &[u8]) -> Result<Vec<u8>> {
     let Ok(mut value) = serde_json::from_slice::<serde_json::Value>(bytes) else { return Ok(bytes.to_vec()) };
-    let sequences: std::collections::HashSet<String> = replica.objects_of_type("Sequence").into_iter().map(|id| id.as_str().to_owned()).collect();
+    let sequences: std::collections::HashSet<String> = kdm_state.objects_of_type("Sequence").into_iter().map(|id| id.as_str().to_owned()).collect();
     let mut dropped = false;
     if let Some(changes) = value.get_mut("changes").and_then(serde_json::Value::as_array_mut) {
         for change in changes {
@@ -93,7 +93,7 @@ pub fn draft_changes(replica: &Replica, bytes: &[u8]) -> Result<Vec<u8>> {
 
 const SCHEMA: &str = include_str!("../model/schema.json");
 
-/// The `Project` object's id: one per replica, minted by [`write_document`] with
+/// The `Project` object's id: one per KDM state, minted by [`write_document`] with
 /// [`kition_kit::kdm::Tx::create_with_id`], so every reader finds it without an index.
 pub(crate) fn project_id() -> ObjectId {
     ObjectId::from_string("project")
@@ -124,13 +124,13 @@ fn kit_err(error: impl std::fmt::Display) -> KitError {
 }
 
 /// Wraps anything `Display`s (a `serde_json::Error`, a `ParseIntError`, …) as a [`KdmError`], for
-/// the helper modules that write and read through a `Tx`/`Replica` and so return [`KdmError`]
+/// the helper modules that write and read through a `Tx`/`KdmState` and so return [`KdmError`]
 /// directly (this crate's `KitModel` methods then convert it once with [`kit_err`]).
 pub(crate) fn kdm_err(error: impl std::fmt::Display) -> KdmError {
     KdmError::Engine(error.to_string())
 }
 
-/// The engine's view of a `kit.film` replica: the same [`kition_film_project::Project`] the rest of
+/// The engine's view of a `kit.film` KDM state: the same [`kition_film_project::Project`] the rest of
 /// the engine knows, plus the id maps [`write::write_changes`] needs to find each object again.
 pub struct FilmModel {
     pub project: kition_film_project::Project,
@@ -148,7 +148,7 @@ impl FilmModel {
         Self { project, ids, nodes, known }
     }
 
-    /// Replaces the view after the caller wrote `project` to the replica itself (a diff bridge's
+    /// Replaces the view after the caller wrote `project` to the KDM state itself (a diff bridge's
     /// `write_changes`), with the maps that write left.
     pub fn adopt(&mut self, project: kition_film_project::Project, ids: Ids, nodes: Nodes) {
         self.known.remember(&project, &ids);
@@ -160,7 +160,7 @@ impl FilmModel {
     /// The id maps, current as of the last `load`/`apply`. `KitSession::execute` hands the bridge
     /// only `&FilmModel`, so a diff bridge clones this (and [`FilmModel::nodes`]) into its own
     /// working copy to mutate while building a `write_changes` transaction; `apply` rebuilds both
-    /// from the replica after the transaction commits, so nothing needs writing back.
+    /// from the KDM state after the transaction commits, so nothing needs writing back.
     pub fn ids(&self) -> &Ids {
         &self.ids
     }
@@ -189,8 +189,8 @@ impl KitModel for FilmModel {
         Arc::new(Schema::parse(SCHEMA).expect("model/schema.json is a fixed, tested file"))
     }
 
-    fn load(replica: &Replica, blobs: &dyn BlobSource) -> Result<Self> {
-        let (project, ids, nodes) = read::read_document_known(replica, &Known::default(), blobs).map_err(kit_err)?;
+    fn load(kdm_state: &KdmState, blobs: &dyn BlobSource) -> Result<Self> {
+        let (project, ids, nodes) = read::read_document_known(kdm_state, &Known::default(), blobs).map_err(kit_err)?;
         Ok(Self::from_parts(project, ids, nodes))
     }
 
@@ -201,12 +201,12 @@ impl KitModel for FilmModel {
     /// session's own state. The engine command bridge can tighten this to real
     /// incremental damage if it turns out to matter for interactive performance.
     ///
-    /// The id counter never goes down within this actor's slot: an id this replica handed out may
+    /// The id counter never goes down within this actor's slot: an id this KDM state handed out may
     /// be gone from the view (deleted by a merged draft or an import, or undone) yet still live in an
     /// undo or redo step, so minting it again would give two things one id.
-    fn apply(&mut self, replica: &Replica, _changed: &BTreeSet<ObjectId>, blobs: &dyn BlobSource) -> Result<Damage> {
-        let (mut project, ids, nodes) = read::read_document_known(replica, &self.known, blobs).map_err(kit_err)?;
-        let slot = slot_base(replica.actor());
+    fn apply(&mut self, kdm_state: &KdmState, _changed: &BTreeSet<ObjectId>, blobs: &dyn BlobSource) -> Result<Damage> {
+        let (mut project, ids, nodes) = read::read_document_known(kdm_state, &self.known, blobs).map_err(kit_err)?;
+        let slot = slot_base(kdm_state.actor());
         if (slot..slot.saturating_add(session::SLOT_SIZE)).contains(&self.project.next_id) {
             project.next_id = project.next_id.max(self.project.next_id);
         }
@@ -222,13 +222,13 @@ impl KitModel for FilmModel {
     }
 
     /// The document a `.kfilm` file holds, with its docId and object ids ([`file::import_file`]).
-    fn import(_name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
+    fn import(_name: &str, bytes: &[u8], blobs: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
         file::import_file(bytes, blobs, actor)
     }
 
-    /// The replica as a `.kfilm` file: its content (no history, no asset bytes: the host packs a
+    /// The KDM state as a `.kfilm` file: its content (no history, no asset bytes: the host packs a
     /// copy sent to someone).
-    fn export(&self, replica: &Replica, _name: &str, blobs: &dyn BlobSource) -> Result<Vec<u8>> {
-        file::save_replica(replica, blobs, None)
+    fn export(&self, kdm_state: &KdmState, _name: &str, blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+        file::save_kdm_state(kdm_state, blobs, None)
     }
 }

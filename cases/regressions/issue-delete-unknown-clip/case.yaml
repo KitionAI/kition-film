@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-delete-unknown-clip
+feature: film.agent.act
+intent: >-
+  `edit.delete` with the id of a clip there is none of is refused, naming it, and deletes none of the
+  others. It answered success as if it had deleted it.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs (clips that touch)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_delete_of_a_clip_there_is_none_of_is_refused_and_deletes_nothing"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

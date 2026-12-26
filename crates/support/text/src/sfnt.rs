@@ -125,15 +125,16 @@ mod tests {
 
     #[test]
     fn reads_bundled_names() {
-        let f = read_faces_bytes(crate::fonts::INTER_BOLD);
+        let read = |family: &str, style: &str| read_faces_bytes(&crate::fonts::face(crate::resolve(family, style).face).data().unwrap());
+        let f = read("Inter", "Bold");
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].family, "Inter");
         assert_eq!(f[0].style, "Bold");
         assert_eq!(f[0].weight, 700);
         assert!(!f[0].italic);
-        let i = read_faces_bytes(crate::fonts::INTER_ITALIC);
+        let i = read("Inter", "Italic");
         assert!(i[0].italic, "{:?}", i[0]);
-        let n = read_faces_bytes(crate::fonts::NOTO_SERIF_REGULAR);
+        let n = read("Noto Serif", "Regular");
         assert_eq!(n[0].family, "Noto Serif");
         assert!(read_faces_bytes(b"not a font").is_empty());
     }

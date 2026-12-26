@@ -178,7 +178,7 @@ fn act(root: &Path) -> Vec<String> {
 
     let info = KitInfo::from_manifest(include_str!("../../../kit.json"), &["file.import"], kition_film_kit::EDITOR_STATE).unwrap();
     let mut agent =
-        Agent { kit: Headless::<FilmDocument>::with_replica_port(info), folder: HostFolder::new(&workspace).unwrap(), answers: Vec::new() };
+        Agent { kit: Headless::<FilmDocument>::with_kdm_state_port(info), folder: HostFolder::new(&workspace).unwrap(), answers: Vec::new() };
     agent.kit.set_host(agent.folder.host());
     let id = agent.open(NAME);
 
@@ -223,7 +223,6 @@ fn act(root: &Path) -> Vec<String> {
     let _ = agent.run(&id, "media.addProxies", json!({ "items": [clip], "destination": at("proxies"), "wait": true }));
     let _ = agent.run(&id, "project.ingestSettings", json!({ "enabled": true, "action": "copy", "destination": at("ingested") }));
     let _ = agent.run(&id, "file.import", json!({ "path": "clip.mov" }));
-    let _ = agent.run(&id, "file.newProjectFromTemplate", json!({ "template": at("planted.kfilm") }));
     let _ = agent.run(&id, "transcript.models", json!({}));
 
     // Commands the agent is not offered, inside model.batch: as a script (no origin), as the

@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-comment-list-ids
+feature: film.review.comments
+intent: >-
+  What `comment.list` answers an agent names a thread's place as every other command takes it: the
+  clips of its anchor still there as `clip:<n>`, its sequence as `sequence:<n>`, its time in seconds, and
+  an anchor read is one `comment.add` takes as it is. It gave the project's stored object ids, a bare
+  number for the sequence and ticks. The comment commands mark what a call has to give, a call
+  without it is refused by its name, and `comment.resolve` answers `{}`.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs (two mattes, a thread on both and one at a time)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: one_way
+      filter: a_thread_names_its_clips_and_its_sequence_by_the_ids_every_command_takes
+  - cargo-test:
+      package: kition-film
+      test: one_way
+      filter: the_comment_commands_mark_what_a_call_has_to_give
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-23"

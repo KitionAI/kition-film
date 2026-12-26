@@ -267,7 +267,7 @@ fn item_fields(a: &ProjectItem, b: &ProjectItem, bin_a: Option<&u64>, bin_b: Opt
         }
         (x, y) => pairs.push(("settings", x != y && std::mem::discriminant(x) == std::mem::discriminant(y))),
     }
-    // `created` is an import counter, never edited; anything else lands in `other`.
+    // `importOrder` is an import counter, never edited; anything else lands in `other`.
     fields(a != b, &pairs)
 }
 

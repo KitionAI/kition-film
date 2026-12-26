@@ -12,7 +12,7 @@ async fn assert_refused_for_an_agent(f: &Fixture, basis: &str, step: Value, labe
     let error = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
     assert_eq!(error["error"]["code"], "unknown-command", "{label}: {error}");
     assert!(
-        error["error"]["message"].as_str().is_some_and(|message| message.contains("use nothing in the agent's set: clip.set {ids")),
+        error["error"]["message"].as_str().is_some_and(|message| message.contains("For an agent there is nothing in the agent's set: clip.set {ids")),
         "{label}: {error}"
     );
     assert_eq!(std::fs::read(f.file()).unwrap(), before, "{label}");

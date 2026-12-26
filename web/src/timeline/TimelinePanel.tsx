@@ -38,7 +38,8 @@ import {
 } from './layout'
 import type { TimelineMedia } from './media'
 import { useTimelineView, type TimelineViewStore } from './view'
-import { editPointMarks, emptyDropCommand, type Row as GestureRow } from './gestures'
+import { createClipSelection, withSelection } from '../session/clipSelection'
+import { editPointMarks, emptyDropCommand, withSource, type Row as GestureRow } from './gestures'
 import { FILM_DRAG_TYPE, endFilmDrag, filmDrag } from './drop'
 import { useDragView, type DragViewStore } from './dragView'
 import { ClipMenu } from './ClipMenu'
@@ -324,6 +325,7 @@ type HalfProps = {
 /** One half of the track area: its headers and lanes, clipped to it, the clips in view drawn on each lane's scrolling layer. */
 function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth, view, film, session, colors, items, revision, targeting, transitions, media, dpr, dragView, clipsById, editMarks, run, onResize, onToggleHeight, phrase, preview, previewing, pictures, pictureItems, previewOnly }: HalfProps) {
   const previews = useDragView(dragView, (shown) => shown.previews)
+  const sources = useDragView(dragView, (shown) => shown.sources)
   const resized = useDragView(dragView, (shown) => shown.transition)
   const chosenTransition = useLocalSelection((selection) => selection.transition)
   const chosenKey = useLocalSelection((selection) => selection.keyframe)
@@ -405,7 +407,11 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                   const sequenceItem = item?.kind === 'sequence'
                   const inRange = inOut != null && start < inOut.to && start + duration > inOut.from
                   const clipX = xOf(view, start)
+                  const edited = copy ? undefined : sources.get(clip.id)
                   const ownPictures = pictures && pictureItems.has(clip.item) ? pictures : undefined
+                  // A nested sequence's pictures change with every edit: its first and last only, not a strip to read again each time.
+                  const thumbnailMode = sequenceItem && view.thumbnailMode === 'continuous' ? 'headAndTail' : view.thumbnailMode
+                  const strip = kind === 'video' && view.showThumbnails && thumbnailMode === 'continuous'
                   // The waveform's window moves in 64 px steps, so scrolling redraws a waveform only every 64 px.
                   const from = Math.floor(-clipX / WAVE_STEP) * WAVE_STEP - WAVE_STEP
                   const to = Math.ceil((contentWidth - clipX) / WAVE_STEP) * WAVE_STEP + WAVE_STEP
@@ -413,6 +419,7 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                     <ClipView
                       key={copy ? `copy-${clip.id}` : clip.id}
                       clip={clip}
+                      heard={edited && (kind === 'audio' || strip) ? withSource(clip, edited, tps) : clip}
                       copy={copy}
                       kind={kind}
                       track={track.id}
@@ -425,12 +432,13 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                       noTail={item != null && item.duration > 0 && clip.sourceOut >= item.duration - film.frame}
                       thumbnail={kind === 'video' && view.showThumbnails}
                       thumbnailWidth={thumbnailWidth}
+                      thumbnailMode={thumbnailMode}
                       waveform={kind === 'audio' && view.showWaveforms}
                       dynamicWaveform={view.dynamicWaveforms}
                       revision={sequenceItem ? revision : null}
                       stamp={item?.stamp ?? null}
-                      from={kind === 'audio' ? from : 0}
-                      to={kind === 'audio' ? to : 0}
+                      from={kind === 'audio' || strip ? from : 0}
+                      to={kind === 'audio' || strip ? to : 0}
                       animating={animating}
                       dpr={dpr}
                       start={start}
@@ -558,7 +566,15 @@ export function TimelinePanel(props: TimelinePanelProps) {
     if (highlight) return previewTimeline(documentFilm, documentFilm, null, ['selection'], { highlight })
     return loaded ? previewTimeline(documentFilm, loaded.film, loaded.diff, loaded.kinds, { copies: loaded.copies, highlight: loaded.highlight }) : null
   }, [loaded, documentFilm, highlight])
-  const film = preview?.film ?? documentFilm
+  // The document's clips as they will be selected once the engine has answered the clicks sent to it.
+  const clipSelection = useMemo(createClipSelection, [])
+  const selecting = useSyncExternalStore(clipSelection.subscribe, clipSelection.get)
+  useLayoutEffect(() => clipSelection.reset(), [clipSelection, doc, documentFilm?.activeSequence])
+  useLayoutEffect(() => {
+    if (documentFilm) clipSelection.read(documentFilm.selection)
+  }, [clipSelection, documentFilm])
+  const selectedFilm = useMemo(() => (documentFilm ? withSelection(documentFilm, selecting) : null), [documentFilm, selecting])
+  const film = preview?.film ?? selectedFilm
   // What it draws: the shown sequence's tracks and clips (the strip lists those of other sequences
   // and the captions, drawn on their own), that sequence's own markers, and its clip selection.
   const shownSequence = preview?.sequence ?? documentFilm?.activeSequence ?? null
@@ -711,7 +727,8 @@ export function TimelinePanel(props: TimelinePanelProps) {
 
   const gestureGeometry = useRef<GestureGeometry>({ headerWidth, contentWidth, rows: [], maxVideo: 0 })
   const geometryOf = useCallback(() => gestureGeometry.current, [])
-  const gestures = useGestures({ film, session, store, tool, invoke, scrub, rollRipple: prefs.rollRipple, still: prefs.still, transitionDurations: prefs.transitions, items, geometry: geometryOf, root, doc, previewClips: documentClips, dropFiles, query })
+  const dragLimits = useCallback((drag: Record<string, unknown>) => media.engine('dragLimits', JSON.stringify(drag)), [media])
+  const gestures = useGestures({ film, session, store, tool, invoke, scrub, rollRipple: prefs.rollRipple, still: prefs.still, transitionDurations: prefs.transitions, items, geometry: geometryOf, root, doc, previewClips: documentClips, dropFiles, query, dragLimits, clipSelection })
   const { scene } = gestures
   const editMarks = useMemo(() => {
     const byTrack = new Map<number, ReturnType<typeof editPointMarks>>()
@@ -840,7 +857,7 @@ export function TimelinePanel(props: TimelinePanelProps) {
       if (row && row.top + row.height > 0 && row.top < height) gestureRows.push({ track: track.id, kind: track.kind, index: row.index, top: top + row.top, height: row.height })
     })
   }
-  gestureGeometry.current = { headerWidth, contentWidth, rows: gestureRows, maxVideo: rows.maxVideoScroll }
+  gestureGeometry.current = { headerWidth, contentWidth, rows: gestureRows, maxVideo: rows.maxVideoScroll, area: { top: tracksTop, bottom: audioTop + audioHeight } }
   const halfProps = { headerWidth, contentWidth, view, film, session, colors, items, revision, targeting, transitions, media, dpr, dragView: gestures.dragView, clipsById, editMarks, run, onResize, onToggleHeight, phrase, preview, previewing: previewState.open, pictures, pictureItems, previewOnly }
   const showThroughEdits = session?.showThroughEdits ?? false
 
@@ -928,6 +945,9 @@ function GestureOverlay({ dragView, left, width, top, bottom, phrase }: { dragVi
   return (
     <div className="film-tl-gesture" style={{ left, width, top: 0, height: bottom }}>
       {shown.snapX != null && inside(shown.snapX) ? <span className="film-tl-snap" style={{ left: shown.snapX, top: top + RULER_H, height: Math.max(0, bottom - top - RULER_H) }} data-testid="film-timeline-snap-line" /> : null}
+      {shown.newTrack.map((place) => (
+        <span key={place.clip} className="film-tl-drop" style={{ left: place.x, width: Math.max(2, place.width), top: place.top + 1, height: Math.max(0, place.height - 2) }} data-testid={`film-timeline-new-track-${place.clip}`} />
+      ))}
       {shown.marquee ? <span className="film-tl-marquee" style={shown.marquee} data-testid="film-timeline-marquee" /> : null}
       {shown.razor && inside(shown.razor.x) ? <span className="film-tl-razor" style={{ left: shown.razor.x, top: shown.razor.top, height: shown.razor.height }} /> : null}
       {shown.brackets.map((bracket) => (
@@ -963,6 +983,13 @@ function GestureOverlay({ dragView, left, width, top, bottom, phrase }: { dragVi
   )
 }
 
+/** Which pictures the video clips show, while they show any. */
+const THUMBNAIL_CHOICES = [
+  { mode: 'head', label: 'Video Head Thumbnails', uiId: 'control:timeline.settings.headThumbnails', testId: 'film-timeline-thumbnails-head' },
+  { mode: 'headAndTail', label: 'Video Head and Tail Thumbnails', uiId: 'control:timeline.settings.headAndTailThumbnails', testId: 'film-timeline-thumbnails-head-and-tail' },
+  { mode: 'continuous', label: 'Continuous Video Thumbnails', uiId: 'control:timeline.settings.continuousThumbnails', testId: 'film-timeline-thumbnails-continuous' },
+] as const
+
 /** The wrench (upstream's Timeline Display Settings): thumbnails, waveforms, through edits, and all tracks' heights. */
 function TimelineSettings({ view, store, showThroughEdits, run, phrase }: { view: TimelineView; store: TimelineViewStore; showThroughEdits: boolean; run: (command: string, params: Record<string, unknown>) => void; phrase: Phrases }) {
   const state = useUi().state('control:timeline.toggle.settings')
@@ -976,6 +1003,10 @@ function TimelineSettings({ view, store, showThroughEdits, run, phrase }: { view
       )}
     >
       <MenuItem label={phrase('Show Video Thumbnails')} checked={view.showThumbnails} onSelect={() => store.set({ showThumbnails: !view.showThumbnails })} uiId="control:timeline.settings.showVideoThumbnails" testId="film-timeline-show-thumbnails" />
+      {THUMBNAIL_CHOICES.map(({ mode, label, uiId, testId }) => (
+        <MenuItem key={mode} label={phrase(label)} checked={view.thumbnailMode === mode} disabled={!view.showThumbnails} onSelect={() => store.set({ thumbnailMode: mode })} uiId={uiId} testId={testId} />
+      ))}
+      <MenuSeparator />
       <MenuItem label={phrase('Show Audio Waveform')} checked={view.showWaveforms} onSelect={() => store.set({ showWaveforms: !view.showWaveforms })} uiId="control:timeline.settings.showAudioWaveform" testId="film-timeline-show-waveforms" />
       {readOnly ? null : (
         <>
