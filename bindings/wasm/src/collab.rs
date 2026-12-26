@@ -74,7 +74,7 @@ impl FilmDocument {
     /// `None` (`undefined` in JS, through [`crate::web`]) before the project has made a KDM state
     /// yet ([`FilmDocument::has_kdm_state`]).
     pub fn doc_id(&self) -> Option<String> {
-        self.session.kdm().map(|kdm| kdm.kdm_state().doc_id().to_string())
+        self.session.held_kdm().map(|kdm| kdm.kdm_state().doc_id().to_string())
     }
 
     /// The project's KDM state version (empty before it has made one).
@@ -104,9 +104,9 @@ impl FilmDocument {
     }
 
     /// Undoes the project's last local step on its KDM state. `done` is `false`, not an error, when
-    /// there is nothing to undo.
+    /// there is nothing to undo; a comment that can no longer be taken back is an error.
     pub fn undo(&mut self) -> Result<(bool, Damage), String> {
-        let done = self.session.undo().is_some();
+        let done = self.session.step_in(None, true).map_err(|error| error.to_string())?.is_some();
         if done {
             self.settle();
         }
@@ -114,7 +114,7 @@ impl FilmDocument {
     }
 
     pub fn redo(&mut self) -> Result<(bool, Damage), String> {
-        let done = self.session.redo().is_some();
+        let done = self.session.step_in(None, false).map_err(|error| error.to_string())?.is_some();
         if done {
             self.settle();
         }
@@ -391,6 +391,26 @@ mod tests {
         assert_eq!(doc.version().unwrap(), version, "asking twice makes no further KDM state");
         let snap = doc.snapshot().unwrap();
         assert!(!snap.is_empty());
+    }
+
+    /// A shared project with a matte larger than a frame may be, as an older version could make it: it
+    /// opens from the snapshot, and what it is saved to opens again with the matte as it was. The file was
+    /// refused as damaged, after a save that said nothing.
+    #[test]
+    fn a_shared_project_with_a_matte_larger_than_a_frame_is_saved_to_a_file_that_opens() {
+        use kition_film_engine::project::{ItemId, ItemKind};
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let matte = ItemId(doc.execute("item.newColorMatte", json!({"color": {"rgb": "#0000FF"}})).unwrap()["item"].as_u64().unwrap());
+        let mut project = (*doc.session.project).clone();
+        let Some(ItemKind::Media(media)) = project.item_mut(matte).map(|item| &mut item.kind) else { panic!("a matte is media") };
+        let video = media.info.video.as_mut().unwrap();
+        (video.width, video.height) = (32_769, 2);
+        let mut old = FilmDocument::open("Old.kfilm", &kdm_model::file::encode(&project)).unwrap();
+        let mut shared = FilmDocument::open_with_kdm_state("Edit.kfilm", &[], &old.snapshot().unwrap(), &[]).unwrap();
+        shared.execute("bin.add", json!({"name": "Unrelated"})).unwrap();
+        let saved = shared.save(None).unwrap();
+        let again = FilmDocument::open("Edit.kfilm", &saved).unwrap();
+        assert_eq!(again.session.project.source_size(matte), Some((32_769, 2)));
     }
 
     #[test]

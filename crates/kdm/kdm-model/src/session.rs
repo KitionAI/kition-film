@@ -19,8 +19,8 @@
 use std::sync::Arc;
 
 use kition_film_project::{BinEntry, ItemKind, Marker, Project};
-use kition_kit::kdm::{ActorId, DocId, KdmState, Origin, UndoOutcome, UndoScope, Version};
-use kition_kit::session::{BlobSink, Damage, KitError, KitModel, KitSession, MemoryBlobs};
+use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin, UndoOutcome, UndoScope, Version};
+use kition_kit::session::{BlobSink, Damage, KitError, KitModel, KitSession, MemoryBlobs, State, state, write_state};
 
 use crate::{FilmModel, Ids, Nodes, Result, normalize, objects, read_document, replace_document, write_changes, write_document};
 
@@ -182,6 +182,37 @@ pub fn decode_blobs(mut bytes: &[u8]) -> Result<MemoryBlobs> {
     Ok(blobs)
 }
 
+/// The comment threads and comments `session` holds, by object id.
+fn comments_of(session: &FilmSession) -> Result<State> {
+    let mut objects = state(session.kdm_state())?;
+    objects
+        .retain(|_, object| kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default()));
+    Ok(objects)
+}
+
+/// `comments` with the clips and the sequence each thread is on, named by `from`'s object ids, named
+/// by `to`'s ids of the same clips and sequence. One `to` does not hold keeps its name.
+fn placed(mut comments: State, from: &Ids, to: &Ids) -> State {
+    let place = |name: &mut serde_json::Value| {
+        let Some(object) = name.as_str().map(ObjectId::from_string) else { return };
+        let there = match from.clips.local(&object) {
+            Some(clip) => to.clips.object(clip),
+            None => from.items.local(&object).and_then(|item| to.items.object(item)),
+        };
+        if let Some(there) = there {
+            *name = serde_json::Value::from(there.as_str());
+        }
+    };
+    for (_, object) in comments.iter_mut() {
+        let Some(anchor) = object.get_mut("anchor").and_then(serde_json::Value::as_object_mut) else { continue };
+        anchor.get_mut("ids").and_then(serde_json::Value::as_array_mut).into_iter().flatten().for_each(place);
+        if let Some(page) = anchor.get_mut("page") {
+            place(page);
+        }
+    }
+    comments
+}
+
 impl FilmSession {
     /// A new KDM state holding `project`, written in its creating transaction (not an undo step).
     /// `project.next_id` is raised to this KDM state's own actor's id slot ([`slot_base`]) if it
@@ -231,6 +262,34 @@ impl FilmSession {
         Ok(Self { inner, group: None })
     }
 
+    /// The document this KDM state holds on a new line of changes, holding `project`: for a project
+    /// that left this KDM state. It is the same document with the same comment threads, and an object
+    /// both hold keeps its id (a thread stays on its clips); its undo history starts empty. When this
+    /// KDM state no longer reads back, the project is written whole, its objects under new ids.
+    pub fn continued(&self, project: &kition_film_project::Project) -> Result<Self> {
+        let go_on = || -> Result<Self> {
+            let mut session = Self::open_snapshot(&self.inner.kdm_state().content_snapshot()?, self.blobs())?;
+            let (mut view, ids, nodes) =
+                crate::read::read_document_known(session.inner.kdm_state(), self.inner.model().known(), session.inner.blobs())
+                    .map_err(KitError::from)?;
+            view.next_id = view.next_id.max(session.project().next_id);
+            session.inner.model_mut().adopt(view, ids, nodes);
+            session.record(&Origin::system("restart"), project)?;
+            Ok(session)
+        };
+        go_on().or_else(|_| {
+            let mut session = Self::create_as(project, self.inner.kdm_state().doc_id(), ActorId::random())?;
+            session.take_comments(self)?;
+            Ok(session)
+        })
+    }
+
+    /// How many undo (`undo`) or redo steps of `scope` this KDM state holds. It keeps fewer than the
+    /// engine's history does: the oldest go.
+    pub fn steps_held(&self, scope: UndoScope, undo: bool) -> usize {
+        if undo { self.inner.undo_depth(scope) } else { self.inner.redo_depth(scope) }
+    }
+
     /// The view: the project as of the last record, undo, redo or import.
     pub fn project(&self) -> &kition_film_project::Project {
         &self.inner.model().project
@@ -266,12 +325,19 @@ impl FilmSession {
         Ok(steps)
     }
 
-    /// Import only the file difference, retaining both undo histories and object identities.
-    pub fn reread(&mut self, after: &kition_film_project::Project) -> Result<()> {
+    /// Import only the difference to a file read again, retaining both undo histories and object
+    /// identities: `after` is its project, `file` its KDM state, whose comment threads replace this
+    /// one's in the same change ([`FilmSession::take_comments`]).
+    pub fn reread(&mut self, after: &kition_film_project::Project, file: &FilmSession) -> Result<()> {
         let mut ids = self.inner.model().ids().clone();
         let mut nodes = self.inner.model().nodes().clone();
+        let mine = comments_of(self)?;
+        let theirs = comments_of(file)?;
         put_luts(after, self.inner.blobs_mut());
-        self.inner.reread(|model, tx| write_changes(tx, &model.project, after, &mut ids, &mut nodes).map(|_| ()).map_err(KitError::from))?;
+        self.inner.reread(|model, tx| {
+            write_changes(tx, &model.project, after, &mut ids, &mut nodes).map_err(KitError::from)?;
+            write_state(tx, &FilmModel::schema(), &mine, &placed(theirs, file.model().ids(), &ids))
+        })?;
         self.inner.model_mut().adopt(after.clone(), ids, nodes);
         Ok(())
     }
@@ -297,13 +363,19 @@ impl FilmSession {
 
     /// Records `project` over the whole KDM state as one transaction of `origin` (see
     /// [`crate::replace_document`]: the KDM state keeps its document identity), then makes it the
-    /// view. For a file that must win over a stored KDM state that does not hold it.
+    /// view. For a file that must win over a stored KDM state that does not hold it. The objects are
+    /// new ones; the comment threads stay on what they were on.
     pub fn replace(&mut self, origin: &Origin, project: &kition_film_project::Project) -> Result<()> {
         self.end_undo_group();
         let mut ids = Ids::default();
         let mut nodes = self.inner.model().nodes().clone();
+        let was = self.inner.model().ids().clone();
+        let comments = comments_of(self)?;
         put_luts(project, self.inner.blobs_mut());
-        self.inner.record(origin, |tx| replace_document(tx, project, &mut ids, &mut nodes).map_err(KitError::from))?;
+        self.inner.record(origin, |tx| {
+            replace_document(tx, project, &mut ids, &mut nodes).map_err(KitError::from)?;
+            write_state(tx, &FilmModel::schema(), &comments, &placed(comments.clone(), &was, &ids))
+        })?;
         self.inner.model_mut().adopt(project.clone(), ids, nodes);
         Ok(())
     }
@@ -312,22 +384,17 @@ impl FilmSession {
     /// KDM state, of the same document): the threads `file` lacks are deleted, its own are written,
     /// as one `system` transaction labelled `import` that is no undo step. The project is
     /// untouched. What a host's reopen does when the file changed since the KDM state was stored: a
-    /// `.kfilm` holds its comments, and the file wins (data model 7.3). Answers whether anything
+    /// `.kfilm` holds its comments, and the file wins (data model 7.3). A thread's clips and
+    /// sequence are the ones this KDM state holds under the same tool ids: an object the two made
+    /// apart from each other has another object id here than in the file. Answers whether anything
     /// changed.
-    pub fn take_comments(&mut self, file: &KdmState) -> Result<bool> {
-        use kition_kit::session::{state, write_state};
-        let is_comment = |object: &serde_json::Value| {
-            kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default())
-        };
-        let before = state(self.inner.kdm_state())?;
-        let mut after = before.clone();
-        after.retain(|_, object| !is_comment(object));
-        after.extend(state(file)?.into_iter().filter(|(_, object)| is_comment(object)));
+    pub fn take_comments(&mut self, file: &FilmSession) -> Result<bool> {
+        let before = comments_of(self)?;
+        let after = placed(comments_of(file)?, file.model().ids(), self.model().ids());
         if before == after {
             return Ok(false);
         }
-        let schema = FilmModel::schema();
-        self.write(&Origin::system("import"), |tx| write_state(tx, &schema, &before, &after))?;
+        self.write(&Origin::system("import"), |tx| write_state(tx, &FilmModel::schema(), &before, &after))?;
         Ok(true)
     }
 

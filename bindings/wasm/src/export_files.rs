@@ -11,6 +11,10 @@ use kition_media_source::reader::SharedReader;
 
 use super::{KitServices, mime_of};
 
+/// The most bytes of finished pictures one export keeps here: a page's engine addresses 4 GiB in
+/// all, with the project, its media and the picture being made.
+pub(super) const EXPORT_ROOM: u64 = 2 * 1024 * 1024 * 1024;
+
 #[derive(Default)]
 pub(super) struct ExportFiles(Mutex<BTreeMap<String, Vec<u8>>>);
 
@@ -65,5 +69,9 @@ impl Services for ExportWriter {
 
     fn export_in_memory(&self) -> bool {
         true
+    }
+
+    fn export_room(&self) -> Option<u64> {
+        (!self.native).then_some(EXPORT_ROOM)
     }
 }

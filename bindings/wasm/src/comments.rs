@@ -214,7 +214,7 @@ impl FilmDocument {
     /// anchor's clips still there and its sequence, which are stored by the KDM state's object ids, and
     /// the sequence the thread shows on. A clip or a sequence that is gone has no id to give.
     fn name_places(&self, answer: &mut Value) {
-        let Some(kdm) = self.session.kdm() else { return };
+        let Some(kdm) = self.session.held_kdm() else { return };
         let ids = kdm.model().ids();
         for thread in answer.get_mut("threads").and_then(Value::as_array_mut).into_iter().flatten() {
             let present: Vec<Value> = (thread.get("clips").and_then(Value::as_array).into_iter().flatten())

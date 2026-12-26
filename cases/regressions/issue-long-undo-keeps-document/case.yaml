@@ -1,0 +1,33 @@
+format: 1
+id: regressions/issue-long-undo-keeps-document
+feature: film.edit.history
+intent: >-
+  Undoing past the hundred steps the project's KDM state keeps, up to the two hundred the editor
+  keeps, leaves the file the same document: its id, its comment threads and the entries the editor
+  does not know are in the next save. The editor left the KDM state at the first step it no longer
+  held, and the next save wrote a new document without them. An undo that could only go back by a
+  snapshot older than somebody else's change is refused, so it never takes that change back.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: comments
+      filter: undoing_past_the_kdm_states_steps_keeps_the_document
+  - cargo-test:
+      package: kition-film-kit
+      test: comments
+      filter: a_project_that_left_its_kdm_state_stays_the_same_document
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: an_agents_undo_past_the_kdm_states_steps_never_takes_the_persons_edit
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-25"

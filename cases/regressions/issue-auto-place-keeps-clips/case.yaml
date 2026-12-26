@@ -1,0 +1,32 @@
+format: 1
+id: regressions/issue-auto-place-keeps-clips
+feature: film.timeline.edit
+intent: >-
+  A sequence placed on the first tracks with room, while sequences edit in as their clips,
+  overwrites nothing. It goes as its clips where each of them has room for its own length, or,
+  when there is no such track, as one clip on tracks with room for that. Its sound overwrote the
+  first audio track when the picture alone lacked room, and clips of another frame rate cut into
+  the next clip by a part of a frame. What the placement rests on holds every track the clips had
+  no room on.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/nest_editing_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::a_sequence_that_goes_as_one_clip_for_want_of_room_overwrites_nothing"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::the_clips_of_a_sequence_of_another_rate_go_where_all_of_each_has_room"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "placement_compare::a_sequence_placed_as_one_clip_for_want_of_room_rests_on_every_track"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
