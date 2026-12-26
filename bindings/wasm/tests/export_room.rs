@@ -30,3 +30,21 @@ fn pictures_that_cannot_be_held_together_are_refused_before_the_first() {
     };
     assert_eq!(done["result"]["outputs"].as_array().map(Vec::len), Some(4), "{done}");
 }
+
+/// The queue's pictures wait in the same memory as those of an export asked for at once.
+#[test]
+fn queued_pictures_that_cannot_be_held_together_are_refused_too() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 3840, 2160).unwrap();
+    let queued = |doc: &mut FilmDocument, more: Value| {
+        let mut params = json!({ "format": "bmp", "path": "Edit.bmp", "timeSpan": "custom", "start": 0, "end": 4 * SECOND });
+        params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        doc.execute("export.queue.add", params).unwrap();
+        doc.execute("export.queue.start", json!({ "wait": true })).unwrap();
+        doc.execute("export.queue.list", json!({})).unwrap()["items"].as_array().unwrap().last().unwrap().clone()
+    };
+    let refused = queued(&mut doc, json!({ "fps": 24 }));
+    assert_eq!(refused["status"], "failed", "{refused}");
+    assert!(refused["error"].as_str().unwrap().contains("larger together than the editor can hold"), "{refused}");
+    let made = queued(&mut doc, json!({ "fps": 1, "width": 64, "height": 36 }));
+    assert_eq!(made["status"], "done", "{made}");
+}

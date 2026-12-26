@@ -61,7 +61,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use export_files::{ExportFiles, ExportWriter};
+use export_files::{EXPORT_ROOM, ExportFiles, ExportWriter};
 use kition_film_engine::{Services, Session, command_specs, font_needs};
 use kition_film_text::fonts;
 pub use kition_film_text::fonts::fonts_from_package;
@@ -205,6 +205,11 @@ impl Services for KitServices {
 
     fn export_in_memory(&self) -> bool {
         true
+    }
+
+    /// The export queue writes here, after the command that started it.
+    fn export_room(&self) -> Option<u64> {
+        Some(EXPORT_ROOM)
     }
 }
 

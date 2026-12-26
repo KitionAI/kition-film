@@ -3,14 +3,16 @@
 //! preset library; the export queue (order, cancel, retry, several sequences and time spans);
 //! presets through file.export; time spans and caption sidecars.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
 use kition_film_project::ItemId;
 use kition_media_time::FrameRate;
 
-use crate::Session;
+use crate::{Services, Session};
 
 #[test]
 fn hostile_export_ranges_are_rejected_without_panicking() {
@@ -653,6 +655,91 @@ fn ranges_resolve_and_sidecar_captions_are_written() {
     assert!(std::fs::read_to_string(dir.path("cap.vtt")).unwrap().starts_with("WEBVTT"));
     // a bad preset name is a clean error
     assert!(s.execute("file.export", json!({"format": "wav", "preset": "Nope", "path": out})).is_err());
+}
+
+/// A host whose exports wait in memory, with room for `room` bytes of numbered pictures.
+struct InMemory {
+    room: u64,
+    files: Mutex<BTreeMap<String, usize>>,
+}
+
+impl Services for InMemory {
+    fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>> {
+        Err(std::io::Error::new(std::io::ErrorKind::NotFound, path.to_string()))
+    }
+    fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
+        self.files.lock().unwrap().insert(path.into(), data.len());
+        Ok(())
+    }
+    fn export_in_memory(&self) -> bool {
+        true
+    }
+    fn export_room(&self) -> Option<u64> {
+        Some(self.room)
+    }
+}
+
+/// The demo project on such a host.
+fn demo_in_memory(room: u64) -> (Session, Arc<InMemory>) {
+    let host = Arc::new(InMemory { room, files: Mutex::default() });
+    let mut s = Session::new(host.clone());
+    s.execute("file.openDemoProject", json!({})).unwrap();
+    (s, host)
+}
+
+const HALF_SECOND: i64 = 127_008_000_000;
+
+/// A compressed picture says its size only when it is made: the export ends at the first one there
+/// is no room for, asked for at once or through the queue, and the pictures of another export are
+/// not counted with its own.
+#[test]
+fn numbered_pictures_of_one_export_have_the_room_there_is() {
+    let pictures = |format: &str| json!({"format": format, "path": "p", "width": 64, "height": 36, "timeSpan": "custom", "start": 0, "end": HALF_SECOND, "wait": true});
+    let too_many = |error: &str| assert!(error.contains("larger together than the editor can hold"), "{error}");
+    let queued = |s: &mut Session| {
+        s.execute("export.queue.add", pictures("png")).unwrap();
+        s.execute("export.queue.start", json!({"wait": true})).unwrap();
+        queue(s).pop().unwrap()
+    };
+    let (mut s, host) = demo_in_memory(u64::MAX);
+    s.execute("file.export", pictures("png")).unwrap();
+    let sizes: Vec<usize> = host.files.lock().unwrap().values().copied().collect();
+    assert!(sizes.len() > 2, "{sizes:?}");
+    let together = sizes.iter().sum::<usize>() as u64;
+
+    let (mut s, host) = demo_in_memory(together - 1);
+    too_many(&s.execute("file.export", pictures("png")).unwrap_err().to_string());
+    assert_eq!(host.files.lock().unwrap().len(), sizes.len() - 1, "all but the last found room");
+    let item = queued(&mut s);
+    assert_eq!(item["status"], "failed", "{item}");
+    too_many(item["error"].as_str().unwrap());
+
+    // Enough for one export is enough for the next ones too.
+    let (mut s, _) = demo_in_memory(together);
+    s.execute("file.export", pictures("png")).unwrap();
+    s.execute("file.export", pictures("png")).unwrap();
+    let item = queued(&mut s);
+    assert_eq!(item["status"], "done", "{item}");
+
+    // Uncompressed pictures are refused before the first.
+    let (mut s, host) = demo_in_memory(1000);
+    too_many(&s.execute("file.export", pictures("bmp")).unwrap_err().to_string());
+    assert!(host.files.lock().unwrap().is_empty());
+}
+
+/// A sound or a movie is one file, made in memory before it is kept: the captions written beside it
+/// first do not make it the picture too many.
+#[test]
+fn a_movie_or_a_sound_with_a_caption_file_has_no_limit_of_numbered_pictures() {
+    let (mut s, host) = demo_in_memory(10);
+    s.execute("caption.add", json!({"time": 0, "duration": HALF_SECOND / 2, "text": "A caption longer than the room"})).unwrap();
+    for format in ["wav", "mov"] {
+        let export = json!({"format": format, "path": format!("{format}/a.{format}"), "timeSpan": "custom", "start": 0, "end": HALF_SECOND / 4,
+                            "captionSidecar": "srt", "wait": true});
+        s.execute("file.export", export).unwrap();
+        let files = host.files.lock().unwrap();
+        assert!(files[&format!("{format}/a.srt")] > 10 && files[&format!("{format}/a.{format}")] > 10, "{files:?}");
+    }
 }
 
 /// A caption file beside an export holds the captions of its range: one that starts once the range

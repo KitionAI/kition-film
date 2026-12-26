@@ -22,7 +22,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use kition_film_export::presets::{DEFAULT_PRESET, preset_key};
 use kition_film_export::{ExportPreset, ExportSettings, Format, HardwareEncoding};
@@ -434,9 +434,21 @@ pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut set
     if s.host_files_only && settings.effects.image_overlay.enabled && !settings.effects.image_overlay.path.is_empty() {
         return Err(crate::host_files_only_error("An export's image overlay (it reads a picture by path)"));
     }
+    // Numbered pictures wait together for the end of their export; any other export is one file,
+    // already made in memory when it gets here.
+    let room = s.services.export_room().filter(|_| settings.is_image_sequence());
     if s.services.export_in_memory() || s.host_files_only {
         let services = s.services.clone();
-        settings.sink = Some(kition_film_export::OutputSink(Arc::new(move |path: &str, data: Vec<u8>| services.write_file(path, &data))));
+        let made = AtomicU64::new(0);
+        settings.sink = Some(kition_film_export::OutputSink(Arc::new(move |path: &str, data: Vec<u8>| {
+            // A compressed picture says its size only now; the first is kept whatever its size.
+            let bytes = data.len() as u64;
+            let before = made.fetch_add(bytes, Ordering::Relaxed);
+            if before > 0 && room.is_some_and(|room| before.saturating_add(bytes) > room) {
+                return Err(std::io::Error::other(NO_EXPORT_ROOM));
+            }
+            services.write_file(path, &data)
+        })));
     }
     if let Some(dir) =
         Path::new(&settings.path).parent().filter(|d| !d.as_os_str().is_empty() && !s.services.export_in_memory() && !s.host_files_only)
@@ -444,7 +456,7 @@ pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut set
         let _ = std::fs::create_dir_all(dir);
     }
     // Uncompressed pictures say their size ahead: too many of them are refused before the first.
-    if let Some(room) = s.services.export_room()
+    if let Some(room) = room
         && kition_film_export::pictures_size(&project, seq, &settings).map_err(|e| EngineError::Other(e.to_string()))?.is_some_and(|size| size > room)
     {
         return Err(EngineError::Other(NO_EXPORT_ROOM.into()));

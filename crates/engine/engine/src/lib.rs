@@ -141,8 +141,8 @@ pub trait Services: Send + Sync {
     fn export_in_memory(&self) -> bool {
         false
     }
-    /// How many bytes of finished files an export may leave here until it ends, where every file
-    /// waits in memory till then. `None`: each goes to its place as it is made.
+    /// How many bytes of numbered pictures one export may leave here until it ends, where every
+    /// file waits in memory till then. `None`: each goes to its place as it is made.
     fn export_room(&self) -> Option<u64> {
         None
     }
