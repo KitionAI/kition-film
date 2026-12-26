@@ -1047,7 +1047,7 @@ fn sequence_settings_tracks_and_mix_survive_save_and_reopen() {
     let settings = &cut["settings"];
     assert_eq!(
         [&settings["width"], &settings["height"], &settings["frameRate"], &settings["sampleRate"], &settings["audioMaster"]],
-        [&json!(48), &json!(18), &json!({ "num": 25, "den": 1 }), &json!(44100), &json!("mono")]
+        [&json!(48), &json!(18), &json!({ "numerator": 25, "denominator": 1 }), &json!(44100), &json!("mono")]
     );
     assert_eq!((settings["maxRenderQuality"].clone(), settings["preset"].clone()), (json!(true), json!("48x18 25")));
     assert_eq!(settings["color"], json!({ "working": "rec2100Hlg", "wideGamut": true, "autoToneMap": true }));
@@ -1058,7 +1058,7 @@ fn sequence_settings_tracks_and_mix_survive_save_and_reopen() {
     run(&mut doc, "sequence.settings", json!({ "fps": 29.97, "dropFrame": true }));
     run(&mut doc, "sequence.colorSettings", json!({ "workingSpace": "rec2100Pq", "wideGamut": true, "autoToneMap": false }));
     let settings = sequence(&doc)["settings"].clone();
-    assert_eq!((settings["frameRate"].clone(), settings["dropFrame"].clone()), (json!({ "num": 30000, "den": 1001 }), json!(true)));
+    assert_eq!((settings["frameRate"].clone(), settings["dropFrame"].clone()), (json!({ "numerator": 30000, "denominator": 1001 }), json!(true)));
     assert_eq!(settings["color"], json!({ "working": "rec2100Pq", "wideGamut": true, "autoToneMap": false }));
     let normalized = run(&mut doc, "sequence.normalizeMixTrack", json!({ "peak": -3.0 }));
     let gain = normalized["masterVolume"].as_f64().unwrap();
@@ -1490,7 +1490,7 @@ fn new_sequences_bins_and_generated_media_survive_save_and_reopen() {
     let settings = &active["settings"];
     assert_eq!(
         [&settings["width"], &settings["height"], &settings["frameRate"], &settings["sampleRate"], &settings["audioMaster"]],
-        [&json!(48), &json!(18), &json!({ "num": 25, "den": 1 }), &json!(44100), &json!("mono")]
+        [&json!(48), &json!(18), &json!({ "numerator": 25, "denominator": 1 }), &json!(44100), &json!("mono")]
     );
     assert_eq!((track_names(&doc, "video").len(), track_names(&doc, "audio").len()), (1, 3));
 
@@ -1526,10 +1526,10 @@ fn new_sequences_bins_and_generated_media_survive_save_and_reopen() {
     assert_eq!(generator(&doc, &matte), json!({ "kind": "colorMatte", "color": { "rgb": "#3366CC" } }));
     assert_eq!(generator(&doc, &leader)["kind"], "countingLeader");
     assert_eq!(generator(&doc, &clear)["kind"], "transparentVideo");
-    assert_eq!(stored_item(&doc, &bars)["kind"]["info"]["video"]["frameRate"], json!({ "num": 25, "den": 1 }));
+    assert_eq!(stored_item(&doc, &bars)["kind"]["info"]["video"]["frameRate"], json!({ "numerator": 25, "denominator": 1 }));
     assert_eq!(
         stored_item(&doc, &adjustment)["kind"],
-        json!({ "kind": "adjustmentLayer", "width": 48, "height": 18, "rate": { "num": 25, "den": 1 }, "duration": 4 * s })
+        json!({ "kind": "adjustmentLayer", "width": 48, "height": 18, "rate": { "numerator": 25, "denominator": 1 }, "duration": 4 * s })
     );
     let reel = stored_item(&doc, &offline);
     assert_eq!((reel["kind"]["offline"].clone(), reel["kind"]["info"]["startTimecode"].clone()), (json!(true), json!(90000)));
