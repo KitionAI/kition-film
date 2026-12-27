@@ -34,10 +34,10 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x66c130847c47de70
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x41c7eed3c33ee950
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
         && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == 0x0fc4940fc3c89936
-        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0x9df5610c0ed8d24d
+        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xc0728ebc54c904f1
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {

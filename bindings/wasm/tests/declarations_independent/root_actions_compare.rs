@@ -11,7 +11,7 @@ pub const PATHS: &[(&str, &str)] = &[("file.revert", "load"), ("file.saveAll", "
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x66c130847c47de70
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x41c7eed3c33ee950
         && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0x53944653217d39ae
 }
 pub fn more(command: &str) -> Vec<&'static str> {
