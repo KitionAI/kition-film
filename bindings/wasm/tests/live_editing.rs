@@ -102,7 +102,7 @@ fn a_comment_and_a_step_before_the_save_count() {
     assert!(doc.redo().unwrap().0);
     assert!(!doc.dirty(), "redone to it");
     let page = format!("sequence:{}", doc.inspect().unwrap()["sequence"]["id"]);
-    edit(&mut doc, "comment.add", json!({"anchor":{"page":page,"point":{"x":1.0}},"body":"Longer?"}));
+    edit(&mut doc, "comment.add", json!({"anchor":{"page":page,"time":254_016_000_000_i64},"body":"Longer?"}));
     name_track(&mut doc, "Second");
     assert!(doc.undo().unwrap().0);
     assert!(doc.dirty(), "the comment is not in the file");

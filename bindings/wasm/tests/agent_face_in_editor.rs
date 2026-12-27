@@ -55,10 +55,10 @@ fn an_agent_is_offered_only_its_own_commands_through_the_editor() {
     let mut doc = film();
     let offered = doc.agent_commands();
     let ids: Vec<&str> = offered.iter().map(|command| command.id.as_str()).collect();
-    for id in ["clip.set", "timeline.place", "timeline.razor", "marker.add", "edit.undo", "file.render", "comment.add"] {
+    for id in ["clip.set", "timeline.place", "timeline.razor", "marker.add", "edit.undo", "file.render", "comment.add", "comment.delete"] {
         assert!(ids.contains(&id), "{id} is offered: {ids:?}");
     }
-    for id in ["clip.rename", "clip.enable", "playhead.set", "sequence.addEdit", "history.list", "job.list", "file.newProject", "comment.delete"] {
+    for id in ["clip.rename", "clip.enable", "playhead.set", "sequence.addEdit", "history.list", "job.list", "file.newProject"] {
         assert!(!ids.contains(&id), "{id} is the editor's, not offered: {ids:?}");
     }
     let marker = offered.iter().find(|command| command.id == "marker.add").unwrap();

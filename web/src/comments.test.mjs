@@ -22,7 +22,7 @@ test('a new thread goes on the selected clips, else at the playhead, and nowhere
   // An audio clip selected with its linked video goes with the video.
   assert.deepEqual(anchorFor(source({ selection: [12, 20], follows: (clip) => (clip === 20 ? 12 : null) })), { ids: ['clip:12'], page: 'sequence:7', label: 'Clip: Interview' })
   assert.deepEqual(anchorFor(source({ selection: [20], follows: (clip) => (clip === 20 ? 12 : null) })).ids, ['clip:20'])
-  assert.deepEqual(anchorFor(source()), { page: 'sequence:7', point: { x: 3.5, y: 0 }, label: 'Sequence 01 at 3.5' })
+  assert.deepEqual(anchorFor(source()), { page: 'sequence:7', time: 3.5 * 254_016_000_000, label: 'Sequence 01 at 3.5' })
   assert.equal(anchorFor(source({ sequence: null })), null)
 })
 

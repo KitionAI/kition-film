@@ -52,6 +52,7 @@ fn film() -> (FilmDocument, Vec<(&'static str, Value)>) {
     let caption = agent(&mut doc, "caption.add", json!({ "track": captions, "text": "Hi", "start": 0, "duration": SECOND }))["id"].clone();
     let marker = agent(&mut doc, "marker.add", json!({ "sequence": sequence, "start": SECOND }))["id"].clone();
     let thread = agent(&mut doc, "comment.add", json!({ "anchor": { "ids": [clips[0]] }, "body": "Look" }));
+    let comment = agent(&mut doc, "comment.list", json!({}))["threads"][0]["comments"][0]["id"].clone();
     let calls = vec![
         ("file.import", json!({ "path": "beach.mp4" })),
         ("item.newColorMatte", json!({ "color": { "rgb": "#00FF00" } })),
@@ -90,9 +91,11 @@ fn film() -> (FilmDocument, Vec<(&'static str, Value)>) {
         ("file.render", json!({})),
         ("comment.list", json!({})),
         ("comment.add", json!({ "anchor": { "ids": [clips[1]] }, "body": "And this" })),
-        ("comment.reply", json!({ "id": thread["thread"], "body": "Yes" })),
-        ("comment.edit", json!({ "id": thread["thread"], "comment": thread["comment"], "body": "See" })),
-        ("comment.resolve", json!({ "id": thread["thread"] })),
+        ("comment.reply", json!({ "id": thread["id"], "body": "Yes" })),
+        ("comment.edit", json!({ "id": comment, "body": "See" })),
+        ("comment.resolve", json!({ "id": thread["id"] })),
+        ("comment.move", json!({ "id": thread["id"], "anchor": { "ids": [clips[2]] } })),
+        ("comment.delete", json!({ "id": comment })),
     ];
     (doc, calls)
 }

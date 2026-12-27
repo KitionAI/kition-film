@@ -235,8 +235,8 @@ fn a_project_of_a_selection_has_the_comments_on_its_sequences() {
     let rough = s.project.sequences().find(|item| item.name == "Rough Cut").unwrap().id;
     let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
     crate::comments::say(&mut s, clip, "On a clip");
-    crate::comments::say_on(&mut s, &json!({"page": format!("sequence:{}", main.0), "point": {"x": 1.5}}), "At a time");
-    crate::comments::say_on(&mut s, &json!({"page": format!("sequence:{}", rough.0), "point": {"x": 0.5}}), "Between us");
+    crate::comments::say_on(&mut s, &json!({"page": format!("sequence:{}", main.0), "time": 381_024_000_000_i64}), "At a time");
+    crate::comments::say_on(&mut s, &json!({"page": format!("sequence:{}", rough.0), "time": 127_008_000_000_i64}), "Between us");
     let dir = tmp_dir("export-sel-comments");
     let path = dir.join("Selection.kfilm").to_string_lossy().to_string();
     for (items, said) in [

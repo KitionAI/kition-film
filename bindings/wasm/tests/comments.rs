@@ -46,33 +46,33 @@ fn threads_on_a_clip_and_at_a_time_follow_the_edit_and_leave_it_unchanged() {
     let on_clip = run(
         &mut doc,
         "comment.add",
-        json!({ "anchor": { "ids": [format!("clip:{}", clips[1])], "point": { "x": 0.5 }, "label": "Blue" }, "body": "Too long?", "author": "user:ann", "name": "Ann" }),
+        json!({ "anchor": { "ids": [format!("clip:{}", clips[1])], "label": "Blue" }, "body": "Too long?", "author": "user:ann", "name": "Ann" }),
     );
     let at_time = run(
         &mut doc,
         "comment.add",
-        json!({ "anchor": { "page": format!("sequence:{sequence}"), "point": { "x": 1.25 } }, "body": "A beat here", "author": "user:ann" }),
+        json!({ "anchor": { "page": format!("sequence:{sequence}"), "time": 254_016_000_000_i64 + 63_504_000_000 }, "body": "A beat here", "author": "user:ann" }),
     );
     let listed = threads(&mut doc);
     assert_eq!(listed.len(), 2);
-    let first = listed.iter().find(|thread| thread["id"] == on_clip["thread"]).unwrap();
+    let first = listed.iter().find(|thread| thread["id"] == on_clip["id"]).unwrap();
     assert_eq!((first["clip"].as_u64(), first["sequence"].as_u64()), (Some(clips[1]), Some(sequence)));
     // `time` in ticks; the tolerance is 1e-6 s, 254,016 ticks.
-    assert!((first["time"].as_i64().unwrap() - 4 * 254_016_000_000 - 127_008_000_000).abs() < 254_016, "{first}");
+    assert!((first["time"].as_i64().unwrap() - 4 * 254_016_000_000).abs() < 254_016, "{first}");
     assert!(!first["anchor"]["ids"][0].as_str().unwrap().starts_with("clip:"), "stored by the KDM state's ids: {first}");
     assert_eq!(first["comments"][0]["name"], "Ann");
-    let second = listed.iter().find(|thread| thread["id"] == at_time["thread"]).unwrap();
+    let second = listed.iter().find(|thread| thread["id"] == at_time["id"]).unwrap();
     assert!(second.get("clip").is_none() && (second["time"].as_i64().unwrap() - 254_016_000_000 - 63_504_000_000).abs() < 254_016, "{second}");
     assert_eq!(edit(&doc), project_before, "comments change nothing of the edit");
     assert!(doc.inspect().unwrap()["sequence"]["markers"].as_array().is_none_or(Vec::is_empty), "and are no markers");
 
     // Replies, edits by the author only, resolving.
-    let thread = on_clip["thread"].as_str().unwrap().to_owned();
+    let thread = on_clip["id"].as_str().unwrap().to_owned();
     let reply = run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Trim it", "author": "user:ann" }));
     let bob = Origin::person("user:bob");
-    let refused = doc.execute_as("comment.edit", json!({ "id": thread, "comment": reply["comment"], "body": "mine now" }), &bob).unwrap_err();
+    let refused = doc.execute_as("comment.edit", json!({ "id": reply["id"], "body": "mine now" }), &bob).unwrap_err();
     assert!(refused.contains("only its author"), "{refused}");
-    run(&mut doc, "comment.edit", json!({ "id": thread, "comment": reply["comment"], "body": "Trim it by a second", "author": "user:ann" }));
+    run(&mut doc, "comment.edit", json!({ "id": reply["id"], "body": "Trim it by a second", "author": "user:ann" }));
     run(&mut doc, "comment.resolve", json!({ "id": thread }));
     let now = threads(&mut doc).into_iter().find(|t| t["id"] == thread.as_str()).unwrap();
     assert_eq!((now["resolved"].as_bool(), now["comments"][1]["body"].as_str()), (Some(true), Some("Trim it by a second")));
@@ -94,8 +94,8 @@ fn threads_on_a_clip_and_at_a_time_follow_the_edit_and_leave_it_unchanged() {
     let mut reopened = FilmDocument::open("Review.kfilm", &saved).unwrap();
     assert_eq!(threads(&mut reopened).len(), 2, "the threads are in the file");
 
-    run(&mut doc, "comment.delete", json!({ "id": at_time["thread"] }));
-    assert!(threads(&mut doc).iter().all(|t| t["id"] != at_time["thread"]));
+    run(&mut doc, "comment.delete", json!({ "id": at_time["id"] }));
+    assert!(threads(&mut doc).iter().all(|t| t["id"] != at_time["id"]));
 }
 
 #[test]
@@ -104,6 +104,8 @@ fn bad_anchors_and_texts_are_refused_and_thread_commands_hold_the_thread() {
     for (anchor, why) in [
         (json!({}), "no place"),
         (json!({ "page": format!("sequence:{sequence}") }), "a sequence without a time"),
+        (json!({ "page": format!("sequence:{sequence}"), "time": -1 }), "a time before the start"),
+        (json!({ "ids": [format!("clip:{}", clips[0])], "time": 0 }), "clips and a time"),
         (json!({ "ids": ["clip:999999"] }), "no such clip"),
         (json!({ "ids": [format!("clip:{}", clips[0])], "page": "sequence:999999" }), "no such sequence"),
         (json!({ "ids": [format!("clip:{}", clips[0])], "color": "red" }), "an unknown key"),
@@ -113,17 +115,24 @@ fn bad_anchors_and_texts_are_refused_and_thread_commands_hold_the_thread() {
     assert!(doc.execute("comment.add", json!({ "anchor": { "ids": [format!("clip:{}", clips[0])] }, "body": "   " })).is_err(), "a blank comment");
     assert!(threads(&mut doc).is_empty());
     let made = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [format!("clip:{}", clips[0])] }, "body": "ok" }));
-    let id = made["thread"].as_str().unwrap();
+    let id = made["id"].as_str().unwrap();
     assert_eq!(doc.lease_scopes("comment.add", json!({ "anchor": {}, "body": "x" })), Ok(Vec::<String>::new()), "a new thread takes no lease");
     assert!(id.starts_with("thread:"), "a thread's id is thread:<its KDM object id>: {id}");
     assert_eq!(doc.lease_scopes("comment.reply", json!({ "id": id, "body": "x" })), Ok(vec![id.to_owned()]));
+    // A comment's own commands name the comment, and hold its thread.
+    let comment = threads(&mut doc)[0]["comments"][0]["id"].clone();
+    assert_eq!(doc.lease_scopes("comment.edit", json!({ "id": comment, "body": "x" })), Ok(vec![id.to_owned()]));
+    assert_eq!(doc.lease_scopes("comment.delete", json!({ "id": comment })), Ok(vec![id.to_owned()]));
 }
 
 #[test]
 fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), String> {
     let (mut doc, _, sequence) = project();
     for x in [1, 2] {
-        doc.execute("comment.add", json!({"body":format!("Review {x}"), "anchor":{"page":format!("sequence:{sequence}"),"point":{"x":x}}}))?;
+        doc.execute(
+            "comment.add",
+            json!({"body":format!("Review {x}"), "anchor":{"page":format!("sequence:{sequence}"),"time":x * 254_016_000_000_i64}}),
+        )?;
     }
     let commands = doc.commands();
     for id in ["comment.goto", "comment.next", "comment.previous"] {
@@ -158,7 +167,7 @@ fn a_thread_on_several_clips_stays_until_all_of_them_are_gone() {
         "comment.add",
         json!({ "anchor": { "ids": [format!("clip:{}", clips[1]), format!("clip:{}", clips[0])], "label": "Two shots" }, "body": "Both too dark?" }),
     );
-    let thread = made["thread"].as_str().unwrap().to_owned();
+    let thread = made["id"].as_str().unwrap().to_owned();
     let listed = |doc: &mut FilmDocument| threads(doc).into_iter().find(|t| t["id"] == thread.as_str()).unwrap();
     let ticks = |value: &Value| value.as_i64().unwrap();
     const SECOND: i64 = 254_016_000_000;
@@ -213,11 +222,11 @@ fn bodies(doc: &mut FilmDocument) -> Vec<String> {
 fn a_changed_kfilm_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_states() {
     let (mut doc, _, sequence) = project();
     let page = format!("sequence:{sequence}");
-    run(&mut doc, "comment.add", json!({ "anchor": { "page": page, "point": { "x": 1.0 } }, "body": "In the file" }));
+    run(&mut doc, "comment.add", json!({ "anchor": { "page": page, "time": 254_016_000_000_i64 }, "body": "In the file" }));
     let saved = doc.save(None).unwrap();
     doc.mark_saved();
     // A commenter's thread: written to the KDM state the host stores, never to the file.
-    run(&mut doc, "comment.add", json!({ "anchor": { "page": page, "point": { "x": 2.0 } }, "body": "From the commenter" }));
+    run(&mut doc, "comment.add", json!({ "anchor": { "page": page, "time": 508_032_000_000_i64 }, "body": "From the commenter" }));
     let stored = doc.snapshot().unwrap();
 
     // The file is the one the KDM state was stored with: the commenter's thread stays.
@@ -229,7 +238,7 @@ fn a_changed_kfilm_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_st
     let mut other = FilmDocument::open("Review.kfilm", &saved).unwrap();
     let first = threads(&mut other)[0]["id"].clone();
     run(&mut other, "comment.delete", json!({ "id": first }));
-    run(&mut other, "comment.add", json!({ "anchor": { "page": page, "point": { "x": 3.0 } }, "body": "Saved elsewhere" }));
+    run(&mut other, "comment.add", json!({ "anchor": { "page": page, "time": 762_048_000_000_i64 }, "body": "Saved elsewhere" }));
     let changed = other.save(None).unwrap();
     for mut reopened in [
         FilmDocument::open_with_kdm_state_keeping("Review.kfilm", &changed, &stored, &[], false).unwrap(),

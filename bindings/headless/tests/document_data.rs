@@ -56,7 +56,7 @@ fn seeded() -> (Vec<u8>, Value) {
     let matte = doc.execute("item.newColorMatte", json!({ "color": {"rgb": "#ff0000"}, "duration": 508032000000_i64 })).unwrap();
     doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V1", "time": 0 })).unwrap();
     let sequence = doc.inspect().unwrap()["project"]["activeSequence"].as_u64().unwrap();
-    (doc.save(None).unwrap(), json!({ "page": format!("sequence:{sequence}"), "point": { "x": 1.0 } }))
+    (doc.save(None).unwrap(), json!({ "page": format!("sequence:{sequence}"), "time": 254_016_000_000_i64 }))
 }
 
 #[tokio::test(flavor = "multi_thread")]

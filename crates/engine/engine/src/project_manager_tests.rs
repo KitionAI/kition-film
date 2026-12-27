@@ -97,7 +97,7 @@ fn a_copy_of_one_sequence_has_only_its_comments() {
     let rough = s.project.sequences().find(|item| item.name == "Rough Cut").unwrap().id;
     let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
     crate::comments::say(&mut s, clip, "On a clip");
-    crate::comments::say_on(&mut s, &json!({"page": format!("sequence:{}", rough.0), "point": {"x": 0.5}}), "Between us");
+    crate::comments::say_on(&mut s, &json!({"page": format!("sequence:{}", rough.0), "time": 127_008_000_000_i64}), "Between us");
     for (name, sequences, said) in [("one", vec![main.0], vec!["On a clip"]), ("both", vec![main.0, rough.0], vec!["Between us", "On a clip"])] {
         let dest = root.join(name);
         let params = json!({"destination": dest.to_string_lossy(), "sequences": sequences, "wait": true});

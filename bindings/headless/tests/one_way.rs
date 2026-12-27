@@ -66,6 +66,8 @@ const OFFERED: &[&str] = &[
     "comment.reply",
     "comment.edit",
     "comment.resolve",
+    "comment.move",
+    "comment.delete",
 ];
 
 fn kit() -> &'static KitDefinition {
@@ -676,7 +678,7 @@ async fn a_thread_names_its_clips_and_its_sequence_by_the_ids_every_command_take
     }
     let at = |thread: &Value, seconds: f64| thread["time"].as_f64().is_some_and(|time| (time - seconds).abs() < 1e-6);
     let on_clips = json!({ "ids": clips });
-    let at_time = json!({ "page": sequence, "point": { "x": 4 } });
+    let at_time = json!({ "page": sequence, "time": 4 });
     w.step("p.kfilm", "comment.add", json!({ "anchor": on_clips, "body": "Both too dark?" })).await;
     w.step("p.kfilm", "comment.add", json!({ "anchor": at_time, "body": "A beat here" })).await;
 
@@ -716,8 +718,10 @@ async fn the_comment_commands_mark_what_a_call_has_to_give() {
     for (command, needs) in [
         ("comment.add", &["anchor", "body"][..]),
         ("comment.reply", &["id", "body"][..]),
-        ("comment.edit", &["id", "comment", "body"][..]),
+        ("comment.edit", &["id", "body"][..]),
         ("comment.resolve", &["id"][..]),
+        ("comment.move", &["id", "anchor"][..]),
+        ("comment.delete", &["id"][..]),
         ("comment.list", &[][..]),
     ] {
         let listed = w.ok("film_commands", json!({ "path": "p.kfilm", "query": command, "detail": true })).await;
