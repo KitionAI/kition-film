@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-moved-audio-preview
+feature: film.sequence.manage
+intent: >-
+  Render Audio must follow sequence automation when a clip or a retimed
+  nest moves. A preview from before a mute or fade must not replace the
+  new sound. Moving a clip on a static route can reuse its preview.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/render/render/src/mixer_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-render
+      filter: moved_audio_preview_
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"
