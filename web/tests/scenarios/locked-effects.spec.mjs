@@ -9,8 +9,8 @@ test('an effect of a clip on a locked track is kept, and the status bar says why
   await expect.poll(async () => (await film.sequence()).video[0].locked).toBe(true)
   const before = editState(await film.sequence()), history = await film.history()
 
-  // Properties: Reset Effect of Motion.
-  const reset = film.kit.getByTestId('film-props-motion-reset')
+  // Properties: Reset Effect of Motion (the Transform section).
+  const reset = film.kit.getByTestId('film-props-transform-reset')
   await reset.click()
   await expect(film.kit.getByTestId('film-message')).toContainText('track is locked')
   // What the Effects panel, Effect Controls and the mask tools run.
