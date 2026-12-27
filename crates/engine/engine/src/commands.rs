@@ -2175,6 +2175,7 @@ fn build() -> Vec<CommandSpec> {
             s.edit_sequence("Mark Clip", |q, _, _| {
                 q.mark_in = Some(r.start);
                 q.mark_out = Some(r.end() - fd);
+                q.split = Default::default();
                 Ok(())
             })?;
             Ok(Value::Null)
@@ -2189,6 +2190,7 @@ fn build() -> Vec<CommandSpec> {
             s.edit_sequence("Mark Selection", |q, _, _| {
                 q.mark_in = Some(a);
                 q.mark_out = Some(b - fd);
+                q.split = Default::default();
                 Ok(())
             })?;
             Ok(Value::Null)

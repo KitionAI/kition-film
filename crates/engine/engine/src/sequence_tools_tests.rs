@@ -316,6 +316,43 @@ fn delete_tracks_empty_and_specific() {
     assert_eq!(s.active_sequence().unwrap(), &q);
 }
 
+fn check_marked_range(command: &str, selection: bool) {
+    let (mut s, bars) = fresh();
+    let mut clips = place(&mut s, bars, "V1", 24, 0, 24);
+    if selection {
+        clips.extend(place(&mut s, bars, "V1", 72, 0, 24));
+    }
+    for side in ["Audio", "Video"] {
+        s.execute(&format!("marker.markSplit{side}In"), json!({"frame": 5})).unwrap();
+        s.execute(&format!("marker.markSplit{side}Out"), json!({"frame": 15})).unwrap();
+    }
+    s.execute("playhead.set", json!({"frame": 30})).unwrap();
+    s.execute("timeline.select", json!({"clips": clips})).unwrap();
+    let before = s.active_sequence().unwrap().clone();
+    assert_eq!(before.split.audio_in, Some(f(&s, 5)));
+    s.execute(command, json!({})).unwrap();
+    let q = s.active_sequence().unwrap();
+    assert_eq!((q.mark_in, q.mark_out), (Some(f(&s, 24)), Some(f(&s, if selection { 95 } else { 47 }))));
+    assert_eq!(q.split.audio_in_or(q.mark_in), q.mark_in, "{command} kept the old audio In");
+    assert!(q.split.is_empty());
+    assert!(!s.is_enabled("marker.goToSplitVideoOut"));
+    let after = q.clone();
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap(), &before);
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap(), &after);
+}
+
+#[test]
+fn marked_range_replaces_splits_for_a_clip() {
+    check_marked_range("marker.markClip", false);
+}
+
+#[test]
+fn marked_range_replaces_splits_for_a_selection() {
+    check_marked_range("marker.markSelection", true);
+}
+
 #[test]
 fn split_points_on_the_sequence() {
     let (mut s, bars) = fresh();

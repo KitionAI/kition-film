@@ -34,7 +34,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xbe23ba5096b79c45
+        && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x21bb4988db398659
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
         && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == 0x0fc4940fc3c89936
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xbf790b85dd869e89
@@ -90,6 +90,24 @@ fn private_source_tick_facts_keep_exact_values_and_honor_requested_names() {
 
 fn leaf(id: u64, fields: impl IntoIterator<Item = impl Into<String>>) -> Premise {
     Premise::on(json!(id)).fields(fields).positions(Vec::<String>::new())
+}
+
+#[test]
+fn marked_range_holds_all_four_split_points() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
+    let seq = doc.inspect().unwrap()["sequence"]["id"].clone();
+    let item = doc.execute("item.newColorMatte", json!({})).unwrap()["item"].clone();
+    let clip = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
+    doc.execute("marker.markSplitAudioIn", json!({"frame":2})).unwrap();
+    doc.execute("playhead.set", json!({"frame":0})).unwrap();
+    doc.execute("timeline.select", json!({"clips":[clip]})).unwrap();
+    for command in ["marker.markClip", "marker.markSelection"] {
+        let under = normalized(doc.under(command, &json!({})).unwrap().unwrap());
+        let fields = under.premises.iter().find(|p| p.id == seq).unwrap().fields.as_ref().unwrap();
+        for point in ["audioIn", "audioOut", "videoIn", "videoOut"] {
+            assert!(fields.contains(&format!("sequence.settings.split.{point}")), "{command} did not guard {point}");
+        }
+    }
 }
 
 #[test]
@@ -187,6 +205,9 @@ fn program_marker_writes_compare_times_ranges_presence_and_assignment_inputs() {
                                 sequence,
                                 ["sequence.settings.markIn", "sequence.settings.markOut", "sequence.settings.settings.frameRate"],
                             ));
+                            // Setting both ends of the range also replaces both channels' splits.
+                            let sides = ["videoIn", "videoOut", "audioIn", "audioOut"];
+                            want.premises.push(leaf(sequence, sides.map(|side| format!("sequence.settings.split.{side}"))));
                             if command == "marker.markClip" {
                                 want.premises.push(leaf(sequence, ["~videoTrackOrder", "~audioTrackOrder", "~submixTrackOrder"]));
                             }
