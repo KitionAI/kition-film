@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-fractional-rate-audio-end
+feature: film.export.media
+intent: >-
+  An MP4 export with AAC audio at 23.976 or 29.97 fps shows its sound up to the last sample that
+  was mixed. The length of the track was written in whole milliseconds, which cut the end off.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/formats/export/src/determinism_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-export, filter: fractional_rates_keep_the_last_audio_samples }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

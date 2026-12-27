@@ -56,6 +56,34 @@ fn aac_padding_does_not_extend_the_export() {
 }
 
 #[test]
+fn fractional_rates_keep_the_last_audio_samples() {
+    // The sound of these frames does not fill a whole number of milliseconds. The length
+    // that is shown must still reach the last sample that was mixed.
+    for (rate, sr, frames, samples) in
+        [(FrameRate::FPS_29_97, 44_100, 15, 22_072), (FrameRate::FPS_23_976, 48_000, 1, 2_002), (FrameRate::FPS_29_97, 48_000, 7, 11_211)]
+    {
+        let settings = ExportSettings {
+            format: Format::H264,
+            path: tmp(&format!("aac-fractional-{sr}-{frames}.mp4")),
+            range: Some(TimeRange::new(rate.tick_of(2), rate.tick_of(frames))),
+            frame_rate: Some(rate),
+            audio: AudioSettings { sample_rate: Some(sr), ..Default::default() },
+            ..Default::default()
+        };
+        let bytes = export_stepped(7, &settings);
+        let file = kition_media_isobmff::open(bytes.as_slice()).unwrap();
+        let audio = &file.tracks[file.track_of_kind(kition_media_isobmff::TrackKind::Audio).unwrap()];
+        assert_eq!(audio.timescale, sr);
+        assert_eq!(audio.duration, 1024 + samples, "{frames} frames mix {samples} samples");
+        let shown = audio.tkhd_duration * u64::from(sr) / u64::from(file.timescale);
+        assert_eq!(shown, samples, "the end of the sound was cut");
+        let video = &file.tracks[file.track_of_kind(kition_media_isobmff::TrackKind::Video).unwrap()];
+        assert_eq!(video.samples.len(), frames as usize);
+        assert!(file.duration >= audio.tkhd_duration);
+    }
+}
+
+#[test]
 fn same_file_whatever_the_core_count() {
     // 24 frames: one full interleave group and a partial one
     for (format, ext) in [(Format::ProRes, "mov"), (Format::H264, "mp4"), (Format::Mjpeg, "mov")] {
