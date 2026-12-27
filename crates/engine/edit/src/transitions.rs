@@ -390,6 +390,28 @@ mod tests {
     }
 
     #[test]
+    fn joining_a_cut_removes_its_fades_and_keeps_the_outer_edges() {
+        let mut q = seq();
+        let track = &mut q.video_tracks[0];
+        track.items[1].source_in = f(48);
+        track.transitions = vec![
+            transition(1, 0, 6, None, Some(1)),
+            transition(2, 42, 6, Some(1), None),
+            transition(3, 48, 6, None, Some(2)),
+            transition(4, 90, 6, Some(2), None),
+            transition(5, 96, 6, None, Some(3)),
+        ];
+        assert_eq!(crate::through::join_through_edits(&mut q, &[ClipId(1)]), 1);
+        let track = &q.video_tracks[0];
+        assert_eq!(track.items[0].end(), f(96));
+        let ids: Vec<_> = track.transitions.iter().map(|t| t.id.0).collect();
+        assert_eq!(ids, [1, 4, 5], "the fades at the healed cut must disappear");
+        assert_eq!(track.transitions[0], transition(1, 0, 6, None, Some(1)));
+        assert_eq!(track.transitions[1], transition(4, 90, 6, Some(1), None));
+        assert_eq!(track.transitions[2], transition(5, 96, 6, None, Some(3)));
+    }
+
+    #[test]
     fn remove_takes_only_the_named_transitions() {
         let mut q = seq();
         assert_eq!(remove(&mut q, &[TransitionId(1), TransitionId(3)]), Ok(2));

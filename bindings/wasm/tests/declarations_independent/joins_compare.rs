@@ -80,12 +80,14 @@ fn expected(project: &Project, seq: u64, selection: &[u64], linked: bool, p: &Va
     let mut want = Under::default();
     let only = if all { Vec::new() } else { operands(q, &named, linked, &mut want) };
     let mut removed = BTreeSet::new();
+    let mut extended = BTreeSet::new();
     for track in q.all_tracks().filter(|track| !track.locked) {
         let mut surviving = track.items.clone();
         let mut index = 0;
         while index + 1 < surviving.len() {
             let (left, right) = (&surviving[index], &surviving[index + 1]);
             if (only.is_empty() || only.contains(&left.id.0) || only.contains(&right.id.0)) && continues(left, right) {
+                extended.insert(left.id.0);
                 let right = surviving.remove(index + 1);
                 removed.insert(right.id.0);
                 surviving[index].duration += right.duration;
@@ -153,7 +155,8 @@ fn expected(project: &Project, seq: u64, selection: &[u64], linked: bool, p: &Va
                 .transitions
                 .iter()
                 .filter(|transition| {
-                    transition.from.is_some_and(|id| removed.contains(&id.0)) || transition.to.is_some_and(|id| removed.contains(&id.0))
+                    transition.from.is_some_and(|id| removed.contains(&id.0) || extended.contains(&id.0))
+                        || transition.to.is_some_and(|id| removed.contains(&id.0))
                 })
                 .map(|transition| Premise::on(json!(transition.id.0))),
         );
@@ -217,4 +220,28 @@ fn joins_compare_predicate_short_circuits_selection_links_chains_locks_and_fallb
             }
         }
     }
+}
+
+#[test]
+fn joining_a_cut_holds_the_fade_out_on_the_surviving_piece() {
+    let mut doc = FilmDocument::create("Join.kfilm", 64, 36).unwrap();
+    let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    let initial = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let span = initial.sequence(ItemId(seq)).unwrap().settings.frame_rate.tick_of(24).0;
+    let item = doc.execute("item.newColorMatte", json!({"duration": 6 * span})).unwrap()["item"].clone();
+    let placed = doc.execute("timeline.place", json!({"item": item, "track": "V1", "time": 0, "duration": 2 * span})).unwrap();
+    let first = &placed["clips"][0];
+    let fade = |edge| json!({"clip": first, "edge": edge, "duration": span / 2});
+    let outer = doc.execute("sequence.applyVideoTransition", fade("in")).unwrap()["transition"].clone();
+    let inner = doc.execute("sequence.applyVideoTransition", fade("out")).unwrap()["transition"].clone();
+    let next = json!({"item": item, "track": "V1", "time": 2 * span, "sourceIn": 2 * span, "duration": 2 * span});
+    doc.execute("timeline.place", next).unwrap();
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let params = json!({"clips": [first]});
+    let want = expected(&project, seq, &[], true, &params);
+    let guard = doc.under("sequence.joinThroughEdits", &params).unwrap().unwrap();
+    assert_eq!(doc.execute("sequence.joinThroughEdits", params).unwrap()["joined"], 1);
+    assert!(guard.premises.contains(&Premise::on(inner)), "the join deletes the left fade-out");
+    assert!(!guard.premises.iter().any(|p| p.id == outer), "the opening fade stays untouched");
+    assert_eq!(normalized(guard), normalized(want));
 }
