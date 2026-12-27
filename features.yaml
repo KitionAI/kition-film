@@ -383,7 +383,7 @@ features:
     paths: [crates/engine/engine/src/lib.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/shortcuts.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [film.trim.mode/save-reopen]
+    cases: [film.trim.mode/save-reopen, regressions/issue-playhead-ripple-markers]
     since: "2026-11-17"
   - id: film.sequence.manage
     title: "Sequences: tabs, settings, render, match frame, transitions, gaps, tracks, nesting and through edits"

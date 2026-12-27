@@ -469,6 +469,50 @@ fn trim_mode_roll_ripple_and_toggle() {
     assert!(s.execute("trim.forward", json!({})).is_err(), "disabled without edit points");
 }
 
+fn check_playhead_markers(command: &str, next: bool, move_markers: bool, ripple: bool) {
+    let mut s = demo_unlocked();
+    let rate = s.sequence_rate();
+    let (id, start, end) = v1(&s)[1];
+    let ph = start + rate.tick_of(10);
+    let (a, b) = if next { (ph, end) } else { (start, ph) };
+    s.execute("marker.clearAll", json!({})).unwrap();
+    for at in [a - rate.tick_of(1), a, b - rate.tick_of(1), b, b + rate.tick_of(3)] {
+        s.execute("marker.add", json!({"time":at.0})).unwrap();
+    }
+    s.execute("marker.rippleSequenceMarkers", json!({"on":move_markers})).unwrap();
+    s.execute("timeline.select", json!({"clips":[id]})).unwrap();
+    s.execute("playhead.set", json!({"time":ph.0})).unwrap();
+    let before = s.active_sequence().unwrap().markers.clone();
+    let mut expected = before.clone();
+    if move_markers && ripple {
+        // The first removed frame loses its marker, the first surviving one moves to the cut.
+        expected = vec![before[0].clone(), before[3].clone(), before[4].clone()];
+        expected[1].start = a;
+        expected[2].start = a + rate.tick_of(3);
+    }
+    let result = s.execute(command, json!({})).unwrap();
+    assert_eq!(result["range"], json!([a.0, b.0]));
+    assert_eq!(s.active_sequence().unwrap().markers, expected, "wrong markers after {command}");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().markers, before);
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().markers, expected);
+}
+
+#[test]
+fn playhead_markers_follow_ripple_previous() {
+    check_playhead_markers("trim.ripplePrevious", false, true, true);
+    check_playhead_markers("trim.ripplePrevious", false, false, true);
+    check_playhead_markers("trim.previous", false, true, false);
+}
+
+#[test]
+fn playhead_markers_follow_ripple_next() {
+    check_playhead_markers("trim.rippleNext", true, true, true);
+    check_playhead_markers("trim.rippleNext", true, false, true);
+    check_playhead_markers("trim.next", true, true, false);
+}
+
 #[test]
 fn ripple_trim_to_playhead_q_w() {
     let mut s = demo_unlocked();

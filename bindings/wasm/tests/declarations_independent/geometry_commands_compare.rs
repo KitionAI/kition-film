@@ -230,6 +230,24 @@ fn expected(
     want
 }
 #[test]
+fn playhead_markers_are_guarded_only_when_the_trim_ripples_them() {
+    let mut doc = FilmDocument::create("Trim.kfilm", 64, 36).unwrap();
+    let seq = doc.inspect().unwrap()["sequence"]["id"].clone();
+    let item = doc.execute("item.newColorMatte", json!({"duration":254016000000_i64})).unwrap()["item"].clone();
+    doc.execute("timeline.place", json!({"item":item,"track":"V1","frame":0})).unwrap();
+    doc.execute("playhead.set", json!({"frame":10})).unwrap();
+    for on in [false, true] {
+        doc.execute("marker.rippleSequenceMarkers", json!({"on":on})).unwrap();
+        for command in ["trim.ripplePrevious", "trim.rippleNext", "trim.previous", "trim.next"] {
+            let under = normalized(doc.under(command, &json!({})).unwrap().unwrap());
+            let fields = under.premises.iter().find(|p| p.id == seq).unwrap().fields.as_ref().unwrap();
+            let held = fields.iter().any(|field| field == "sequence.markers");
+            assert_eq!(held, on && command.starts_with("trim.ripple"), "unexpected marker guard for {command}");
+        }
+    }
+}
+
+#[test]
 fn geometry_commands_compare_empty_selections_link_modes_locked_lanes_and_explicit_targets() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();

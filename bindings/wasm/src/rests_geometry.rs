@@ -141,6 +141,9 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         if let Some(edge) = edge {
             let (start, end) = if next { (ph, edge) } else { (edge, ph) };
             let ripple = command.starts_with("trim.ripple");
+            if ripple && session.state.ripple_sequence_markers {
+                answer.premises.push(leaf(id.0, &["sequence.markers"]));
+            }
             for track in q.all_tracks().filter(|track| !track.locked && (tracks.contains(&track.id) || ripple && track.sync_lock)) {
                 answer
                     .premises

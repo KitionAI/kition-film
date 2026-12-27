@@ -276,9 +276,12 @@ pub fn to_playhead(s: &mut Session, p: &Value) -> Result<Value> {
         (true, false) => "Trim Next Edit to Playhead",
         (false, false) => "Trim Previous Edit to Playhead",
     };
-    s.edit_sequence(label, |q, ctx, _| {
+    s.edit_sequence(label, |q, ctx, state| {
         if ripple {
             kition_film_edit::extract(q, &tracks, range, ctx);
+            if state.ripple_sequence_markers {
+                crate::sequence_tools::ripple_markers(&mut q.markers, range.end(), -range.duration);
+            }
         } else {
             kition_film_edit::lift(q, &tracks, range, ctx);
         }
