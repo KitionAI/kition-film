@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-caption-word-times
+feature: film.captions.edit
+intent: >-
+  Moving a caption forward or backward with caption.setTimes keeps each word at the same
+  offset in the caption. Changing just the In or Out point leaves word times fixed in the
+  sequence. A move used to leave the WebVTT timestamps at the old position.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/captions.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-edit
+      filter: "captions::tests::set_times_moves_word_timestamps_only_when_moving_the_whole_caption"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

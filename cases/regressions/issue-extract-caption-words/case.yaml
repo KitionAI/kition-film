@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-extract-caption-words
+feature: film.captions.edit
+intent: >-
+  Extracting a range inside a caption moves the surviving words on the right
+  with the audio. Word times before the cut and styled text stay intact.
+  When several highlights meet at the join they share a single timestamp.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/captions.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: extract_caption_words_ }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

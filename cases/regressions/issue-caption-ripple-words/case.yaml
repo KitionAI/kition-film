@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-caption-ripple-words
+feature: film.captions.edit
+intent: >-
+  Karaoke highlights keep their millisecond offsets from the cue when a
+  ripple delete closes multiple gaps or the cue moves one frame at a time.
+  An insert followed by extraction restores the original word timestamps.
+  Preserve styling, leave ordinary deletes in place and reject locked or
+  missing selections before changing any track.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/captions.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: caption_ripple_words_ }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

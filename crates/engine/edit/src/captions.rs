@@ -5,6 +5,8 @@
 //! whole edit. Locked caption tracks refuse edits. Sync-locked caption tracks follow insert and
 //! extract edits on the media tracks (see [`crate::insert`] / [`crate::extract`]).
 
+use std::collections::HashMap;
+
 use kition_film_project::{Caption, CaptionTrack, ClipId, Sequence, TrackId};
 use kition_media_time::{Tick, TimeRange};
 
@@ -142,8 +144,14 @@ pub fn set_caption_times(seq: &mut Sequence, id: ClipId, start: Tick, end: Tick,
         return Err(EditError::Other("captions would overlap".into()));
     }
     let c = tr.caption_mut(id).ok_or(EditError::NoItem(id))?;
-    c.start = start;
-    c.duration = end - start;
+    // Moving both edges by the same amount carries the word times with the caption.
+    // A trim leaves the words at their original times in the sequence.
+    if start != c.start && end - start == c.duration {
+        c.shift(start - c.start);
+    } else {
+        c.start = start;
+        c.duration = end - start;
+    }
     tr.sort();
     Ok(())
 }
@@ -217,28 +225,38 @@ pub fn move_captions(seq: &mut Sequence, ids: &[ClipId], delta: Tick) -> Result<
 
 /// Delete captions. With `ripple`, later captions on the same track move left to close each gap.
 pub fn delete_captions(seq: &mut Sequence, ids: &[ClipId], ripple: bool) -> Result<usize> {
-    let mut n = 0;
-    for id in ids {
-        let tid = owner(seq, *id)?;
-        if seq.caption_track(tid).is_some_and(|t| t.locked) {
-            return Err(EditError::Locked);
-        }
-    }
-    for tr in seq.caption_tracks.iter_mut().filter(|t| !t.locked) {
-        let mut removed: Vec<TimeRange> = tr.captions.iter().filter(|c| ids.contains(&c.id)).map(Caption::range).collect();
-        if removed.is_empty() {
-            continue;
-        }
-        n += removed.len();
-        tr.captions.retain(|c| !ids.contains(&c.id));
-        if ripple {
-            removed.sort_by_key(|r| std::cmp::Reverse(r.start));
-            for r in removed {
-                shift_from(tr, r.end(), -r.duration);
+    // Validate the entire selection in request order before editing any track.
+    let mut selected: HashMap<_, _> = ids.iter().map(|&id| (id, None)).collect();
+    for tr in &seq.caption_tracks {
+        for c in &tr.captions {
+            if let Some(locked) = selected.get_mut(&c.id) {
+                *locked = Some(tr.locked);
             }
         }
     }
-    Ok(n)
+    for id in ids {
+        if selected[id].ok_or(EditError::NoItem(*id))? {
+            return Err(EditError::Locked);
+        }
+    }
+    // Cues are sorted and never overlap. Shift each survivor once by the exact time
+    // removed before it on its own track, even for a long list of disjoint cuts.
+    for tr in seq.caption_tracks.iter_mut().filter(|t| !t.locked) {
+        let mut delta = Tick::ZERO;
+        tr.captions.retain_mut(|c| {
+            if selected.contains_key(&c.id) {
+                if ripple {
+                    delta -= c.duration;
+                }
+                return false;
+            }
+            if delta != Tick::ZERO {
+                c.shift(delta);
+            }
+            true
+        });
+    }
+    Ok(selected.len())
 }
 
 /// Shift every caption starting at or after `at` by `delta`.
@@ -282,6 +300,22 @@ pub fn extract_range(tr: &mut CaptionTrack, range: TimeRange) {
             let left = (a - s).max(Tick::ZERO);
             let right = (e - b).max(Tick::ZERO);
             if left + right > Tick::ZERO {
+                if right > Tick::ZERO && range.duration > Tick::ZERO && c.text.contains('<') {
+                    use kition_film_project::caption::{format_timestamp, map_timestamps};
+                    // Times inside the cut meet at the join. Keep the words and styling,
+                    // but write only one highlight at that millisecond.
+                    let mut at_join = false;
+                    c.text = map_timestamps(&c.text, |time| {
+                        let time = if time < a { time } else { (time - range.duration).max(a) };
+                        if time.to_units_floor(1000) == a.to_units_floor(1000) {
+                            if at_join {
+                                return None;
+                            }
+                            at_join = true;
+                        }
+                        Some(format_timestamp(time))
+                    });
+                }
                 c.start = s.min(a);
                 c.duration = left + right;
                 out.push(c);
@@ -354,6 +388,51 @@ mod tests {
     }
 
     #[test]
+    fn set_times_moves_word_timestamps_only_when_moving_the_whole_caption() {
+        let ms = |n| Tick::from_units(n, 1000);
+        let words = "<00:00:01.000><i>one</i> <00:00:01.400>two<00:00:01.800>";
+        let (mut seq, _) = seq_with(&[(ms(1000).0, ms(800).0, words)]);
+        let id = ClipId(1000);
+        let mut next = 1;
+        let ctx = ctx(&mut next);
+
+        set_caption_times(&mut seq, id, ms(3000), ms(3800), &ctx).unwrap();
+        let moved = "<00:00:03.000><i>one</i> <00:00:03.400>two<00:00:03.800>";
+        assert_eq!(seq.find_caption(id).unwrap().1.text, moved, "moving both caption edges must shift the word timestamps");
+        set_caption_times(&mut seq, id, ms(1000), ms(1800), &ctx).unwrap();
+        assert_eq!(seq.find_caption(id).unwrap().1.text, words);
+
+        set_caption_times(&mut seq, id, ms(1080), ms(1800), &ctx).unwrap();
+        assert_eq!(seq.find_caption(id).unwrap().1.text, words, "trimming the In point must keep word times fixed");
+        set_caption_times(&mut seq, id, ms(1080), ms(1720), &ctx).unwrap();
+        assert_eq!(seq.find_caption(id).unwrap().1.text, words, "trimming the Out point must keep word times fixed");
+    }
+
+    #[test]
+    fn extract_caption_words_on_both_sides_of_a_gap() {
+        let ms = |n| Tick::from_units(n, 1000);
+        let words = "<00:00:01.500><i>one</i> <00:00:04.500>two";
+        let (mut seq, tid) = seq_with(&[(ms(1000).0, ms(4000).0, words)]);
+        let tr = seq.caption_track_mut(tid).unwrap();
+        extract_range(tr, TimeRange::new(ms(2000), ms(1000)));
+        let cue = &tr.captions[0];
+        assert_eq!((cue.start, cue.end()), (ms(1000), ms(4000)));
+        assert_eq!(cue.text, "<00:00:01.500><i>one</i> <00:00:03.500>two", "the second word is past the shortened cue");
+    }
+
+    #[test]
+    fn extract_caption_words_when_the_cue_starts_inside_the_cut() {
+        let ms = |n| Tick::from_units(n, 1000);
+        let words = "<00:00:02.500><b>one</b> <00:00:03.000>two <00:00:03.750>three";
+        let (mut seq, tid) = seq_with(&[(ms(2500).0, ms(2000).0, words)]);
+        let tr = seq.caption_track_mut(tid).unwrap();
+        extract_range(tr, TimeRange::new(ms(2000), ms(1000)));
+        let cue = &tr.captions[0];
+        assert_eq!((cue.start, cue.end()), (ms(2000), ms(3500)));
+        assert_eq!(cue.text, "<00:00:02.000><b>one</b> two <00:00:02.750>three", "the highlights did not follow the surviving audio");
+    }
+
+    #[test]
     fn trim_and_move_clamp() {
         let (mut seq, tid) = seq_with(&[(0, 100, "a"), (150, 50, "b"), (300, 50, "c")]);
         let n = &mut 1;
@@ -369,6 +448,94 @@ mod tests {
         assert_eq!(move_captions(&mut seq, &[ClipId(1001), ClipId(1002)], Tick(5)).unwrap(), Tick(5));
         assert_eq!(spans(&seq, tid)[1..], [(105, 115, "b".into()), (115, 165, "c".into())]);
         assert!(seq.check().is_ok());
+    }
+
+    #[test]
+    fn caption_ripple_words_match_one_move_and_round_trip_from_a_fractional_start() {
+        let frame = |n| Tick::from_units(n, 30);
+        let words = "<00:00:00.066><b>first</b> <00:00:00.266>next<00:00:00.566>";
+        let (mut seq, tid) = seq_with(&[(frame(2).0, frame(30).0, words)]);
+        let id = ClipId(1000);
+        let mut once = seq.clone();
+        move_captions(&mut once, &[id], frame(3)).unwrap();
+        assert_eq!(once.find_caption(id).unwrap().1.text, "<00:00:00.166><b>first</b> <00:00:00.366>next<00:00:00.666>");
+        for _ in 0..3 {
+            move_captions(&mut seq, &[id], frame(1)).unwrap();
+        }
+        assert_eq!(spans(&seq, tid), spans(&once, tid), "three one-frame moves must match a three-frame move");
+        let mut next = 1;
+        for start in [4, 3, 2] {
+            set_caption_times(&mut seq, id, frame(start), frame(start + 30), &ctx(&mut next)).unwrap();
+        }
+        assert_eq!(seq.find_caption(id).unwrap().1.text, words);
+    }
+
+    #[test]
+    fn caption_ripple_words_survive_inserting_and_extracting_one_frame() {
+        let frame = Tick::from_units(1, 30);
+        let words = "<00:00:00.066><u>sing</u>";
+        let (mut seq, tid) = seq_with(&[(Tick::from_units(2, 30).0, Tick::from_units(1, 1).0, words)]);
+        let track = seq.caption_track_mut(tid).unwrap();
+        let before = track.clone();
+        let mut next = 1;
+        insert_gap(track, Tick::ZERO, frame, &mut ctx(&mut next));
+        assert_eq!(track.captions[0].text, "<00:00:00.100><u>sing</u>", "the first word must follow the cue into its new millisecond");
+        extract_range(track, TimeRange::new(Tick::ZERO, frame));
+        assert_eq!(*track, before);
+    }
+
+    #[test]
+    fn caption_ripple_words_sum_only_the_cuts_before_each_cue() {
+        let frame = |n| Tick::from_units(n, 30).0;
+        let words = "<00:00:01.500><i>one</i> <00:00:01.800><b>two</b>";
+        let (mut seq, tid) = seq_with(&[
+            (0, frame(1), "cut"),
+            (frame(2), frame(1), "cut"),
+            (frame(3), frame(5), "<00:00:00.150>middle"),
+            (frame(9), frame(1), "cut"),
+            (frame(30), frame(30), words),
+        ]);
+        let cuts = [ClipId(1003), ClipId(1000), ClipId(1001), ClipId(1000)];
+        assert_eq!(delete_captions(&mut seq, &cuts, true).unwrap(), 3);
+        let cues = &seq.caption_track(tid).unwrap().captions;
+        assert_eq!((cues[0].start.0, cues[0].duration.0), (frame(1), frame(5)));
+        assert_eq!((cues[1].start.0, cues[1].duration.0), (frame(27), frame(30)));
+        assert_eq!(cues[1].text, "<00:00:01.400><i>one</i> <00:00:01.700><b>two</b>", "the three cuts remove exactly 100 ms");
+        assert_eq!(cues[0].text, "<00:00:00.083>middle");
+        assert!(seq.check().is_ok());
+    }
+
+    #[test]
+    fn caption_ripple_words_stay_in_sync_after_many_short_cuts() {
+        let frame = |n| Tick::from_units(n, 30).0;
+        let mut rows: Vec<_> = (0..150).map(|i| (frame(i), frame(1), "cut")).collect();
+        rows.push((frame(180), frame(30), "<00:00:06.500>sing"));
+        let (mut seq, tid) = seq_with(&rows);
+        let cuts: Vec<_> = (1000..1150).map(ClipId).collect();
+        assert_eq!(delete_captions(&mut seq, &cuts, true).unwrap(), 150);
+        let cue = &seq.caption_track(tid).unwrap().captions[0];
+        assert_eq!(cue.start.0, frame(30));
+        assert_eq!(cue.text, "<00:00:01.500>sing", "the highlight must stay half a second into the cue");
+    }
+
+    #[test]
+    fn caption_ripple_words_respect_locks_and_plain_deletes() {
+        let words = "<00:00:01.500>sing";
+        let second = Tick::from_units(1, 1).0;
+        let (mut seq, tid) = seq_with(&[(0, second, "cut"), (second, second, words)]);
+        let mut other = seq.caption_track(tid).unwrap().clone();
+        other.id = TrackId(901);
+        other.locked = true;
+        other.captions[0].id = ClipId(2000);
+        other.captions[1].id = ClipId(2001);
+        seq.caption_tracks.push(other);
+        let before = seq.caption_tracks.clone();
+        assert_eq!(delete_captions(&mut seq, &[ClipId(1000), ClipId(2000)], true), Err(EditError::Locked));
+        assert_eq!(delete_captions(&mut seq, &[ClipId(1000), ClipId(3000)], true), Err(EditError::NoItem(ClipId(3000))));
+        assert_eq!(seq.caption_tracks, before);
+        assert_eq!(delete_captions(&mut seq, &[ClipId(1000)], false).unwrap(), 1);
+        assert_eq!(seq.caption_tracks[0].captions[0], before[0].captions[1]);
+        assert_eq!(seq.caption_tracks[1], before[1]);
     }
 
     #[test]
