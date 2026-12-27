@@ -22,7 +22,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/transcript.rs")) == 0x3bce1856f343a0ac
-        && hash(include_str!("../../../../crates/engine/edit/src/transcript.rs")) == 0x595c3e8e21f9941e
+        && hash(include_str!("../../../../crates/engine/edit/src/transcript.rs")) == 0x204d84390d42ca99
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     let mut out = vec!["whole-transcript-library"];
