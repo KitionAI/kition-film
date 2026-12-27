@@ -30,6 +30,8 @@
   It counted from the wrong end and could refuse a match even at the last frame.
 - Inserting a clip at a cut or inside a transition removes the transition it interrupts. The old
   dissolve could hide the inserted frames and a crossfade could play over the new gap.
+- A video transition with all its clips disabled leaves lower tracks visible. A dip could still cover them
+  with a solid colour.
 - A recording with several sounds, or a sequence that edits in as its clips, placed without a track named goes
   where all of its tracks have room. Only the first track was looked at, and the others overwrote what was on
   the tracks after it.

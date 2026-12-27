@@ -249,6 +249,9 @@ fn push_tracks(project: &Project, seq: &Sequence, t: Tick, opts: RenderOptions, 
             let p = trn.progress(t) as f32;
             let a = trn.from.and_then(|id| tr.item(id)).filter(|i| i.enabled);
             let b = trn.to.and_then(|id| tr.item(id)).filter(|i| i.enabled);
+            if a.is_none() && b.is_none() {
+                continue;
+            }
             match trn.effect.effect.as_str() {
                 "push" => {
                     let mut inputs = [Vec::new(), Vec::new()];

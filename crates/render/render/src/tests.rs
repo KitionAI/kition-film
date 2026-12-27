@@ -96,6 +96,57 @@ fn motion_scale_and_position() {
     assert_eq!(img.get(200, 120)[3], 0.0, "rest transparent");
 }
 
+fn check_disabled_video_dips(planned: bool) {
+    use kition_film_project::{Transition, TransitionAlign, TransitionId, find_effect};
+
+    let rate = FrameRate::FPS_24;
+    for single in [false, true] {
+        let (mut p, red, _, seq, map) = setup();
+        let lower = place(&mut p, seq, 0, red, 0, 48);
+        let start = if single { 24 } else { 18 };
+        let middle = start + 6;
+        let frame = |p: &Project| {
+            let opts = RenderOptions { scale: 0.5, ..Default::default() };
+            let t = rate.tick_of(middle);
+            if planned { plan::execute_cpu(&plan::plan_frame(p, seq, t, opts, &map)) } else { render_sequence(p, seq, t, opts, &map) }
+        };
+        let background = frame(&p);
+        assert!(background.get(80, 45)[0] > 0.99 && background.get(80, 45)[1] < 0.01);
+        let from = (!single).then(|| place(&mut p, seq, 1, red, 0, 24));
+        let to = place(&mut p, seq, 1, red, 24, 24);
+        let upper = &mut p.sequence_mut(seq).unwrap().video_tracks[1];
+        upper.transitions.push(Transition {
+            id: TransitionId(999),
+            effect: find_effect("dipToWhite").unwrap().instance(),
+            start: rate.tick_of(start),
+            duration: rate.tick_of(12),
+            from,
+            to: Some(to),
+            align: if single { TransitionAlign::StartAtCut } else { Default::default() },
+            reverse: false,
+        });
+        for item in &mut upper.items {
+            item.enabled = false;
+        }
+        let segments = preview::video_segments(&p, seq);
+        assert_eq!(preview::segment_at(&segments, middle).unwrap().clips, [lower]);
+        assert!(frame(&p).px == background.px, "a disabled dip covered the lower track, planned={planned}, single={single}");
+        // A dip with an enabled input must still reach white at its midpoint.
+        p.sequence_mut(seq).unwrap().find_item_mut(to).unwrap().1.enabled = true;
+        assert!(frame(&p).get(80, 45).iter().all(|&x| x > 0.99));
+    }
+}
+
+#[test]
+fn disabled_video_dips_leave_the_rendered_picture_alone() {
+    check_disabled_video_dips(false);
+}
+
+#[test]
+fn disabled_video_dips_leave_the_frame_plan_alone() {
+    check_disabled_video_dips(true);
+}
+
 #[test]
 fn cross_dissolve_midpoint() {
     let (mut p, red, _o, seq, map) = setup();

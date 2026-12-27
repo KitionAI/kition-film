@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-disabled-video-dips
+feature: film.transitions.basics
+intent: >-
+  A Dip to White with every attached clip disabled leaves the lower video
+  track visible in both the rendered frame and the frame plan. Enabling
+  the incoming clip brings the dip back, including at a single clip's start.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/render/render/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-render, filter: disabled_video_dips_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 300
