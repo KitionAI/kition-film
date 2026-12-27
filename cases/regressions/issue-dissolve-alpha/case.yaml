@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-dissolve-alpha
+feature: film.sequence.manage
+intent: >-
+  Cross Dissolve and Morph Cut must mix the alpha of both pictures before compositing
+  onto lower tracks. A smaller, translucent incoming clip in a nested sequence should
+  reveal the underlying picture wherever the outgoing clip fades away.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/render/render/src/nest_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-render
+      filter: dissolve_alpha_in_a_nest
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

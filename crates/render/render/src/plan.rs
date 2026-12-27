@@ -11,10 +11,9 @@
 //! for that layer (or the whole frame) and handed over as a pre-composited image, so the GPU path
 //! is always exact with respect to the CPU reference.
 //!
-//! A Push transition is planned as ordered [`PlanStep`] operations on isolated clip inputs: each
-//! side is drawn into its own image, the two are pushed together, and the result is composited (Normal) over
-//! the canvas of the lower tracks, which is preserved for the blends above it. [`execute_cpu`]
-//! runs the same steps on the CPU and is the reference.
+//! Push and two-sided dissolves use [`PlanStep`] operations on isolated inputs. Each side
+//! is drawn into its own image. The transition mixes both pictures before compositing the
+//! result over the lower tracks. [`execute_cpu`] runs the same steps on the CPU as a reference.
 
 use std::sync::Arc;
 
@@ -245,7 +244,6 @@ fn push_tracks(project: &Project, seq: &Sequence, t: Tick, opts: RenderOptions, 
             continue;
         }
         if let Some(trn) = tr.transitions.iter().find(|x| x.range().contains(t)) {
-            // These dissolves are symmetric: Reverse (play B→A backwards) renders the same frames.
             let p = trn.progress(t) as f32;
             let a = trn.from.and_then(|id| tr.item(id)).filter(|i| i.enabled);
             let b = trn.to.and_then(|id| tr.item(id)).filter(|i| i.enabled);
@@ -253,22 +251,12 @@ fn push_tracks(project: &Project, seq: &Sequence, t: Tick, opts: RenderOptions, 
                 continue;
             }
             match trn.effect.effect.as_str() {
-                "push" => {
-                    let mut inputs = [Vec::new(), Vec::new()];
-                    for (slot, item) in inputs.iter_mut().zip([a, b]) {
-                        if let Some(item) = item {
-                            let mut input = PlanStack::default();
-                            push_item(project, seq, item, t, opts, sources, 1.0, Some(Blend::Normal), nest, &mut input);
-                            *slot = input.into_layers(w, h);
-                        }
+                "crossDissolve" | "morphCut" if a.is_none() || b.is_none() => {
+                    // A one-sided dissolve is just a fade to or from transparency.
+                    if let Some(it) = a.or(b) {
+                        let k = if a.is_some() { 1.0 - p } else { p };
+                        push_item(project, seq, it, t, opts, sources, k, Some(Blend::Normal), nest, layers);
                     }
-                    let progress = if trn.reverse {
-                        inputs.swap(0, 1);
-                        1.0 - p
-                    } else {
-                        p
-                    };
-                    layers.0.push(PlanStep::Transition { inputs, effect: trn.effect.clone(), progress, scale: opts.scale });
                 }
                 "dipToBlack" | "dipToWhite" => {
                     let col = if trn.effect.effect == "dipToBlack" { [0.0, 0.0, 0.0, 1.0] } else { [1.0, 1.0, 1.0, 1.0] };
@@ -284,13 +272,23 @@ fn push_tracks(project: &Project, seq: &Sequence, t: Tick, opts: RenderOptions, 
                     }
                 }
                 _ => {
-                    // cross dissolve: A at full, B over it at p (premultiplied over == linear mix when A is opaque)
-                    if let Some(it) = a {
-                        push_item(project, seq, it, t, opts, sources, 1.0 - if b.is_none() { p } else { 0.0 }, Some(Blend::Normal), nest, layers);
+                    // Push and two-sided dissolves need isolated inputs. Drawing B over A at
+                    // opacity p leaves too much A wherever B is partly or fully transparent.
+                    let mut inputs = [Vec::new(), Vec::new()];
+                    for (slot, item) in inputs.iter_mut().zip([a, b]) {
+                        if let Some(item) = item {
+                            let mut input = PlanStack::default();
+                            push_item(project, seq, item, t, opts, sources, 1.0, Some(Blend::Normal), nest, &mut input);
+                            *slot = input.into_layers(w, h);
+                        }
                     }
-                    if let Some(it) = b {
-                        push_item(project, seq, it, t, opts, sources, p, Some(Blend::Normal), nest, layers);
-                    }
+                    let progress = if trn.reverse {
+                        inputs.swap(0, 1);
+                        1.0 - p
+                    } else {
+                        p
+                    };
+                    layers.0.push(PlanStep::Transition { inputs, effect: trn.effect.clone(), progress, scale: opts.scale });
                 }
             }
             continue;
