@@ -386,7 +386,14 @@ fn frame_hold(session: &Session, params: &Value) -> Option<Under> {
     for id in kition_film_engine::commands::clips_p(session, params) {
         // Retain the default clip hold, including video-track eligibility.
         answer.premises.push(Premise::on(json!(id.0)));
-        let Some(clip) = q.video_tracks.iter().find_map(|track| track.item(id)).filter(|_| enabled) else { continue };
+        let Some(clip) = q.video_tracks.iter().find_map(|track| track.item(id)) else { continue };
+        if !enabled {
+            // Releasing a hold puts the source In back inside the media it may play.
+            if clip.frame_hold.is_some() {
+                super::rests_core::source_bounds(session, clip.item, &mut answer);
+            }
+            continue;
+        }
         source_rate(session, clip.item, mode == "sourceTimecode" && params.get("timecode").and_then(Value::as_str).is_some(), &mut answer);
     }
     if enabled && mode == "sequenceTime" && params.get("time").is_none_or(Value::is_null) {

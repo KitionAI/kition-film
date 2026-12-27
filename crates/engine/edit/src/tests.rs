@@ -1276,3 +1276,186 @@ fn close_gap_on_a_locked_track_is_refused() {
     assert_eq!(close_gap(&mut fx.seq, v, f(30)), Err(EditError::Locked));
     assert_eq!(fx.seq, before);
 }
+
+fn fade(id: u64, start: i64, duration: i64, from: Option<ClipId>, to: Option<ClipId>) -> Transition {
+    Transition {
+        id: TransitionId(id),
+        effect: kition_film_project::find_effect("crossDissolve").unwrap().instance(),
+        start: f(start),
+        duration: f(duration),
+        from,
+        to,
+        align: Default::default(),
+        reverse: false,
+    }
+}
+
+#[test]
+fn joining_a_through_edit_keeps_the_dissolve_after_it() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    let a = fx.put(v, 0, 48, 0);
+    let b = fx.put(v, 48, 48, 200);
+    fx.seq.track_mut(v).unwrap().transitions = vec![fade(1, 36, 24, Some(a), Some(b))];
+    let before = fx.seq.clone();
+    fx.next += 1;
+    // The dissolve starts before the cut, so it still names the left piece.
+    razor(&mut fx.seq, &[v], f(42), &mut Fx::ctx(&mut fx.next));
+    assert_eq!(through::join_through_edits(&mut fx.seq, &[a]), 1);
+    assert_eq!(fx.seq, before, "the dissolve to the next clip was lost");
+}
+
+#[test]
+fn healing_a_camera_cut_removes_its_two_fades() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    let a = fx.put(v, 0, 48, 0);
+    fx.seq.find_item_mut(a).unwrap().1.multicam = Some(multicam::default_sel(0));
+    fx.next += 1;
+    let b = razor(&mut fx.seq, &[v], f(24), &mut Fx::ctx(&mut fx.next))[0];
+    let outer = fade(3, 40, 8, Some(b), None);
+    fx.seq.track_mut(v).unwrap().transitions = vec![fade(1, 18, 6, Some(a), None), fade(2, 24, 6, None, Some(b)), outer.clone()];
+    multicam::heal_track(fx.seq.track_mut(v).unwrap(), TimeRange::from_bounds(f(0), f(48)));
+    let kept = Transition { from: Some(a), ..outer };
+    assert_eq!(fx.seq.track(v).unwrap().transitions, vec![kept]);
+}
+
+// A at 0..10 and B at 10..20, with a dissolve over their cut.
+fn dissolved(fx: &mut Fx, track: TrackId) -> (ClipId, ClipId) {
+    let a = fx.put(track, 0, 10, 20);
+    let b = fx.put(track, 10, 10, 20);
+    dissolve_at(fx, track, a, b, 10);
+    (a, b)
+}
+
+#[test]
+fn a_dissolve_goes_when_its_clips_no_longer_meet() {
+    type Edit = fn(&mut Fx, ClipId, ClipId);
+    let edits: [(&str, Edit, Vec<(i64, i64)>); 5] = [
+        ("trim out", |fx, a, _| drop(trim(&mut fx.seq, a, Edge::Out, TrimMode::Regular, -f(4), &mut Fx::ctx(&mut 1))), vec![(0, 6), (10, 10)]),
+        ("trim in", |fx, _, b| drop(trim(&mut fx.seq, b, Edge::In, TrimMode::Regular, f(1), &mut Fx::ctx(&mut 1))), vec![(0, 10), (11, 9)]),
+        ("stretch", |fx, a, _| drop(rate_stretch(&mut fx.seq, a, Edge::Out, -f(3), &mut Fx::ctx(&mut 1))), vec![(0, 7), (10, 10)]),
+        ("speed", |fx, a, _| set_speed(&mut fx.seq, a, 2.0, false, false, &mut Fx::ctx(&mut 1)).unwrap(), vec![(0, 5), (10, 10)]),
+        (
+            "uneven ripple speed",
+            |fx, a, _| {
+                let sound = fx.put(fx.a(0), 0, 14, 0);
+                set_speed_group(&mut fx.seq, &[a, sound], 0.5, false, true, &mut Fx::ctx(&mut 1)).unwrap();
+            },
+            vec![(0, 20), (24, 10)],
+        ),
+    ];
+    for (what, edit, spans) in edits {
+        let mut fx = Fx::new();
+        let v = fx.v(0);
+        let (a, b) = dissolved(&mut fx, v);
+        edit(&mut fx, a, b);
+        assert_eq!(fx.spans(v), spans, "{what}");
+        assert!(fx.seq.track(v).unwrap().transitions.is_empty(), "{what} left a dissolve over the gap");
+    }
+    // An edge away from the cut leaves it in place, on what is left of the clip.
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    let (a, _) = dissolved(&mut fx, v);
+    trim(&mut fx.seq, a, Edge::In, TrimMode::Regular, f(9), &mut Fx::ctx(&mut 1)).unwrap();
+    assert_eq!(fade_ranges(&fx, v), vec![(9, 12)]);
+}
+
+#[test]
+fn a_short_clip_shares_its_time_between_the_dissolves_at_its_ends() {
+    let build = |fx: &mut Fx, track| {
+        let (a, b) = dissolved(fx, track);
+        let c = fx.put(track, 20, 10, 20);
+        fx.seq.track_mut(track).unwrap().transitions = vec![fade(1, 6, 8, Some(a), Some(b)), fade(2, 16, 8, Some(b), Some(c))];
+        (a, b)
+    };
+    for (rolled, picture) in [(8, vec![(14, 19), (19, 24)]), (9, vec![(15, 20), (20, 24)])] {
+        let mut fx = Fx::new();
+        let (v, s) = (fx.v(0), fx.a(0));
+        for track in [v, s] {
+            let (a, b) = build(&mut fx, track);
+            roll(&mut fx.seq, a, b, f(rolled), &mut Fx::ctx(&mut 1)).unwrap();
+        }
+        assert_eq!(fade_ranges(&fx, v), picture, "whole frames for the picture");
+        let sound = &fx.seq.track(s).unwrap().transitions;
+        assert_eq!(sound[0].end(), sound[1].start, "the sound's two never play at once");
+        assert_eq!(sound[0].end() - f(10 + rolled), f(20) - sound[1].start, "and share the clip evenly");
+    }
+}
+
+#[test]
+fn a_fade_on_the_picture_keeps_a_whole_frame() {
+    for (left, want) in [(2, vec![(10, 11), (11, 12)]), (1, vec![(10, 11)])] {
+        let mut fx = Fx::new();
+        let v = fx.v(0);
+        let clip = faded_clip(&mut fx, v, "crossDissolve");
+        trim(&mut fx.seq, clip, Edge::Out, TrimMode::Regular, -f(20 - left), &mut Fx::ctx(&mut 1)).unwrap();
+        assert_eq!(fade_ranges(&fx, v), want, "{left} frames left");
+        for tr in &fx.seq.track(v).unwrap().transitions {
+            assert_eq!(tr.start, R.snap(tr.start));
+        }
+    }
+}
+
+#[test]
+fn a_roll_keeps_the_frames_of_a_slow_reversed_clip() {
+    // At 1/11 speed the rounded length of 14 frames is not that of 13 and one more.
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    let left = fx.put(v, 0, 13, 1);
+    let right = fx.put(v, 13, 10, 20);
+    let clip = fx.seq.find_item_mut(left).unwrap().1;
+    (clip.speed, clip.reverse) = (1.0 / 11.0, true);
+    let before = clip.clone();
+    assert_eq!(roll(&mut fx.seq, left, right, f(1), &mut Fx::ctx(&mut fx.next)).unwrap(), f(1));
+    let after = fx.seq.find_item(left).unwrap().1;
+    for frame in 0..13 {
+        assert_eq!(after.source_time_at(f(frame)), before.source_time_at(f(frame)), "frame {frame}");
+    }
+}
+
+#[test]
+fn the_clock_of_a_held_clip_stays_a_time_that_can_be_stored() {
+    let hour = f(24 * 3600);
+    let held = |reverse| {
+        let mut fx = Fx::new();
+        let v = fx.v(0);
+        let id = fx.put(v, 24 * 3600, 24, 0);
+        let clip = fx.seq.find_item_mut(id).unwrap().1;
+        (clip.speed, clip.reverse, clip.frame_hold) = (10.0, reverse, Some(f(3)));
+        (fx, v, id)
+    };
+    // An hour at ten times the speed is more than a time can count: the edge stops before that.
+    let (mut fx, _, id) = held(false);
+    let limit = clamp_trim(&fx.seq, id, Edge::In, TrimMode::Regular, -hour, &Fx::ctx(&mut 1)).unwrap();
+    assert!(-hour < limit && limit < Tick::ZERO);
+    assert_eq!(trim(&mut fx.seq, id, Edge::In, TrimMode::Regular, -hour, &mut Fx::ctx(&mut 1)).unwrap(), limit);
+    let clip = fx.seq.find_item(id).unwrap().1.clone();
+    assert!(clip.source_in >= Tick::MIN && clip.source_in < Tick::MIN + f(10));
+    // It can go back all the way.
+    trim(&mut fx.seq, id, Edge::In, TrimMode::Regular, -limit, &mut Fx::ctx(&mut 1)).unwrap();
+    assert_eq!(fx.seq.find_item(id).unwrap().1.source_in, Tick::ZERO);
+    // The Out of a reversed one, alone and with linked sound that could go on.
+    let (mut fx, _, id) = held(true);
+    let sound = fx.put(fx.a(0), 24 * 3600, 24, 0);
+    let mut next = fx.next;
+    let mut ctx = EditCtx { next_id: &mut next, media_duration: &|_| None, media_start: &|_| Tick::ZERO, min_duration: f(1) };
+    let d = ripple_trim_group(&mut fx.seq, &[sound, id], Edge::Out, hour, &mut ctx).unwrap();
+    assert!(d > Tick::ZERO && d < hour);
+    assert!(fx.seq.find_item(id).unwrap().1.source_in >= Tick::MIN);
+    // A held clip stops at its neighbour like any other.
+    let (mut fx, v, id) = held(false);
+    fx.put(v, 24 * 3600 - 4, 2, 0);
+    assert_eq!(clamp_trim(&fx.seq, id, Edge::In, TrimMode::Regular, -f(9), &Fx::ctx(&mut 1)).unwrap(), -f(2));
+}
+
+#[test]
+fn a_held_camera_plays_from_the_same_place_once_released() {
+    for reverse in [false, true] {
+        for hold in [None, Some(false), Some(true)] {
+            let (_, _, mut piece) = flatten_camera(reverse, hold);
+            piece.frame_hold = None;
+            assert_eq!(piece.source_in, f(if reverse { 154 } else { 130 }), "reverse {reverse} hold {hold:?}");
+        }
+    }
+}

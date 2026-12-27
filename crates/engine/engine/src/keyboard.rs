@@ -273,10 +273,19 @@ fn slip_selection(s: &mut Session, frames: i64) -> Result<Value> {
 
 fn slide_selection(s: &mut Session, frames: i64) -> Result<Value> {
     let d = s.sequence_rate().tick_of(frames);
-    let clips = with_links(s, &s.state.selection.clone());
+    // A clip and what is linked to it slide by what all of them can, as a drag does.
+    let mut groups: Vec<Vec<ClipId>> = Vec::new();
+    for c in &s.state.selection {
+        if !groups.iter().any(|clips| clips.contains(c)) {
+            groups.push(with_links(s, &[*c]));
+        }
+    }
     s.edit_sequence("Slide", |q, ctx, _| {
-        for c in &clips {
-            edit::slide(q, *c, d, ctx)?;
+        for clips in &groups {
+            let d = crate::drag_limits::slide_delta(q, clips, d, ctx)?;
+            for c in clips {
+                edit::slide(q, *c, d, ctx)?;
+            }
         }
         Ok(())
     })?;

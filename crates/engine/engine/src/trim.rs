@@ -170,7 +170,17 @@ pub fn toggle_type(s: &mut Session) -> Result<Value> {
 
 /// Trim every selected edit point by `delta` (edit point movement; positive = later).
 fn trim_all(s: &mut Session, delta: Tick) -> Result<Value> {
-    let applied = trim_all_raw(s, delta)?;
+    // Every selected edit point moves or none does: a later one can refuse (a caption or a sync-locked
+    // clip in the way) after the earlier ones were trimmed.
+    let (before, journal) = (crate::clip_ops::begin_history_group(s), s.journal.len());
+    let applied = match trim_all_raw(s, delta) {
+        Ok(applied) => applied,
+        Err(refused) => {
+            crate::clip_ops::rollback_history(s, before);
+            s.journal.truncate(journal);
+            return Err(refused);
+        }
+    };
     let first = applied.first().and_then(Value::as_i64).map(Tick).unwrap_or_default();
     add_shift(s, first);
     Ok(json!({"applied": applied}))

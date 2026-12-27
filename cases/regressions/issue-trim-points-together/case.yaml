@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-trim-points-together
+feature: film.trim.mode
+intent: >-
+  A trim of several edit points happens at all of them or at none, and a slide moves linked clips
+  by one amount. A refusal at the second point left the first one trimmed, in no undo step.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/trim_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: a_refused_edit_point_leaves_the_others_untrimmed }
+  - cargo-test: { package: kition-film-engine, filter: a_slide_moves_linked_clips_by_one_amount }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

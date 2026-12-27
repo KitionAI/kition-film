@@ -140,6 +140,15 @@
 - Several cuts inside one caption take exactly their own time from its word timestamps, and a word on the end of
   a caption stays on it.
 - Close Gap on a locked track is refused. It left the clips and moved the captions.
+- A trim of several edit points happens at all of them or at none. When the second was refused, the first one
+  stayed trimmed and Undo did not know it.
+- Sliding a clip moves its linked clips by one amount. The sound could stop at a limit the picture did not have.
+- Trimming, rolling or cutting a held clip can no longer give it a time that cannot be stored, which made the
+  project impossible to save. A held clip can be lengthened to the left past the start of its media, and once
+  released it plays from inside its media. A slow reversed clip keeps its last frame through a roll.
+- A dissolve goes when a trim or a speed change separates its clips; it played over the gap. Two dissolves
+  on a clip that got shorter share its time in whole frames, and each keeps at least one.
+- Join Through Edits keeps the dissolve to the next clip. Joining the clip before it deleted it.
 
 ## 0.2.2026122601
 

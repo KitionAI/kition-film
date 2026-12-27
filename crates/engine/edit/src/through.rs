@@ -172,19 +172,22 @@ pub fn join_through_edits(seq: &mut Sequence, only: &[ClipId]) -> usize {
                 left.source_in = b_source_in;
             }
             tr.items.remove(i + 1);
-            // The cut can have two separate fades instead of a single transition.
-            // Keep the outer edges, including the right piece's fade-out remapped below.
-            tr.transitions.retain(|t| t.from != Some(aid) && t.to != Some(bid));
-            for t in &mut tr.transitions {
-                if t.from == Some(bid) {
-                    t.from = Some(aid);
-                }
-            }
+            heal_transitions(tr, aid, bid);
             n += 1;
         }
         remove_orphan_transitions(tr);
     }
     n
+}
+
+/// The transitions of a track once piece `a` has taken in `b`, which followed it. What sat on their cut
+/// goes: a transition across it, or a fade out of `a` and a fade in to `b`. The others stay, those of
+/// `b` on `a`: a dissolve that reaches back over the healed cut may already name `a`.
+pub(crate) fn heal_transitions(track: &mut Track, a: ClipId, b: ClipId) {
+    track.transitions.retain(|t| t.to != Some(b) && !(t.from == Some(a) && t.to.is_none()));
+    for t in track.transitions.iter_mut().filter(|t| t.from == Some(b)) {
+        t.from = Some(a);
+    }
 }
 
 /// Start times of the gaps on one track: empty time from 0 or from the end of an item up to the
@@ -225,16 +228,9 @@ pub fn clip_item_to(it: &TrackItem, range: TimeRange) -> Option<TrackItem> {
     let mut c = it.clone();
     let head = a - it.start;
     let tail = it.end() - b;
-    let speed = it.speed.abs();
-    let src = |d: Tick| Tick((d.0 as f64 * speed).round() as i64);
-    // A held picture still uses moving media time for effects unless Hold Filters is on.
-    if it.frame_hold.is_none() || !it.hold_filters {
-        if it.reverse {
-            c.source_in += src(tail);
-        } else {
-            c.source_in += src(head);
-        }
-    }
+    // The source In follows the trim on a held picture too, whatever Hold Filters says: it is where
+    // the clip plays from once the hold is released.
+    c.source_in = crate::clock(c.source_in + crate::src_of(if it.reverse { tail } else { head }, it.speed));
     c.start = a;
     c.duration = b - a;
     Some(c)

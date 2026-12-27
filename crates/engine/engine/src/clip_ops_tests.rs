@@ -941,6 +941,36 @@ fn match_frame_respects_a_restricted_subclip_in() {
     }
 }
 
+/// A held clip can be made longer than its media. Released, it plays again from inside it.
+#[test]
+fn a_released_hold_plays_from_inside_its_media() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
+    let rate = s.sequence_rate();
+    let matte = s.execute("item.newColorMatte", json!({"duration": rate.tick_of(96).0})).unwrap()["item"].clone();
+    let subclip = |s: &mut Session, end: i64| {
+        let params = json!({"id": matte, "startFrame": 10, "endFrame": end, "restrictTrims": true});
+        s.execute("clip.makeSubclip", params).unwrap()["item"].clone()
+    };
+    let (long, short) = (subclip(&mut s, 90), subclip(&mut s, 30));
+    for (item, first, at) in [(matte, 0, 24), (long, 10, 84), (short, 10, 144)] {
+        let params = json!({"item": item, "track": "V1", "frame": at, "duration": rate.tick_of(20).0});
+        let id = s.execute("timeline.place", params).unwrap()["clips"][0].as_u64().unwrap();
+        select(&mut s, &[id]);
+        s.execute("clip.frameHoldOptions", json!({"holdOn": "in"})).unwrap();
+        s.execute("timeline.trim", json!({"clip": id, "edge": "in", "delta": rate.tick_of(-6).0})).unwrap();
+        let held = clip(&s, id);
+        assert_eq!((held.start, held.source_in, held.frame_hold), (rate.tick_of(at - 6), rate.tick_of(first - 6), Some(rate.tick_of(first))));
+        // the file keeps it as it is
+        let mut reopened = Session::default();
+        reopened.open_snapshot(&s.snapshot().unwrap()).unwrap();
+        assert!(reopened.project.items == s.project.items, "the held clip changed in the file");
+        s.execute("clip.frameHoldOptions", json!({"enabled": false})).unwrap();
+        let released = clip(&s, id);
+        assert_eq!((released.range(), released.source_in, released.frame_hold), (held.range(), rate.tick_of(first), None));
+    }
+}
+
 /// Replace With Clip ▸ From Bin restarts the clip at the new item's In point;
 /// `keepSourceIn` keeps the clip's place in the media instead.
 #[test]

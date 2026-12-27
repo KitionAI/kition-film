@@ -1484,12 +1484,28 @@ fn frame_hold_options(s: &mut Session, p: &Value) -> Result<Value> {
             .collect()
     };
     let raw_time = p.get("time").and_then(Value::as_i64).map(Tick);
+    let restricted: BTreeMap<ItemId, TimeRange> = s
+        .project
+        .items
+        .values()
+        .filter_map(|it| match &it.kind {
+            ItemKind::Subclip { range, restrict_trims: true, .. } => Some((it.id, *range)),
+            _ => None,
+        })
+        .collect();
     let held = s.edit_sequence("Frame Hold Options", |q, _, _| {
         let mut out = Vec::new();
         for c in &clips {
             let Some((_, it)) = q.find_item_mut(*c) else { continue };
             if !enabled {
-                it.frame_hold = None;
+                if it.frame_hold.take().is_some() {
+                    // A held clip can be extended past its media. It plays from its In again, so that one
+                    // goes back inside: after the first frame, and before the Out of a subclip that
+                    // restricts trims (past the end of plain media the last frame stays).
+                    let range = restricted.get(&it.item);
+                    let last_in = range.map_or(Tick::MAX, |r| r.end() - (it.source_out() - it.source_in));
+                    it.source_in = it.source_in.min(last_in).max(range.map_or(Tick::ZERO, |r| r.start));
+                }
                 it.hold_filters = false;
                 continue;
             }

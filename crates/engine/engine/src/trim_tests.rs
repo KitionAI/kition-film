@@ -252,3 +252,31 @@ fn trim_monitor_sides_and_shift_counters() {
     let seq = s.execute("sequence.inspect", json!({})).unwrap();
     assert!(!seq["video"][0]["transitions"].as_array().unwrap().is_empty());
 }
+
+/// Trims of several edit points are one edit: a later point that is refused takes back the earlier ones.
+#[test]
+fn a_refused_edit_point_leaves_the_others_untrimmed() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
+    let rate = s.sequence_rate();
+    let matte = s.execute("item.newColorMatte", json!({"duration": rate.tick_of(96).0})).unwrap()["item"].clone();
+    for frame in [0, 24] {
+        s.execute("timeline.place", json!({"item": matte, "track": "V1", "frame": frame, "duration": rate.tick_of(24).0})).unwrap();
+    }
+    s.execute("caption.newTrack", json!({})).unwrap();
+    s.execute("caption.add", json!({"track": "C1", "time": rate.tick_of(44).0, "duration": rate.tick_of(4).0, "text": "End"})).unwrap();
+    for (n, clip) in v1(&s).into_iter().enumerate() {
+        s.execute("trim.selectEditPoint", json!({"clip": clip.0, "edge": "out", "kind": "ripple", "add": n > 0})).unwrap();
+    }
+    assert_eq!(s.state.edit_points.len(), 2);
+    let (before, undo, shift) = (s.project.clone(), s.history.undo.len(), s.state.trim_shift);
+    // The first ripple moves the caption to 40, where the second would have to delete it.
+    let refused = s.execute("trim.nudge", json!({"frames": -4})).unwrap_err();
+    assert!(refused.to_string().contains("C1"), "{refused}");
+    assert_eq!(s.project, before, "the first edit point stayed trimmed");
+    assert_eq!((s.history.undo.len(), s.state.trim_shift), (undo, shift));
+    // Without the caption in the way both trim, as one step.
+    s.execute("caption.setTrack", json!({"track": "C1", "syncLock": false})).unwrap();
+    s.execute("trim.nudge", json!({"frames": -4})).unwrap();
+    assert_eq!(v1(&s).iter().map(|c| (c.1, c.2)).collect::<Vec<_>>(), [(rate.tick_of(0), rate.tick_of(20)), (rate.tick_of(20), rate.tick_of(40))]);
+}
