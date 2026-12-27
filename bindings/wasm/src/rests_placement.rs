@@ -316,19 +316,21 @@ fn snap_targets(session: &Session, command: &str, params: &Value, answer: &mut U
 
 /// `projectOrder` of every item: its index in the bins' order (`Bin::all_items`), which
 /// Automate to Sequence's `sort` ordering reads.
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition_kit::DerivedValues> {
-    if !names.is_empty() && !names.iter().any(|name| name == "projectOrder") {
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Vec<kition_kit::DerivedValues> {
+    if !request.named("projectOrder") {
         return Vec::new();
     }
     let mut order = Vec::new();
     session.project.root.all_items(&mut order);
-    order
-        .iter()
-        .enumerate()
-        .filter(|(_, id)| ids.is_empty() || ids.iter().any(|value| value.as_u64() == Some(id.0) || value.as_str() == Some(id.0.to_string().as_str())))
-        .map(|(index, id)| kition_kit::DerivedValues {
+    let positions: std::collections::HashMap<_, _> = order.into_iter().enumerate().map(|(index, id)| (id, index)).collect();
+    session
+        .project
+        .items
+        .keys()
+        .filter(|id| request.wants(id.0))
+        .map(|id| kition_kit::DerivedValues {
             id: json!(id.0),
-            values: serde_json::Map::from_iter([("projectOrder".to_owned(), json!(index))]),
+            values: serde_json::Map::from_iter([("projectOrder".to_owned(), json!(positions.get(id)))]),
         })
         .collect()
 }

@@ -102,15 +102,15 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     }
     Some(answer)
 }
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<DerivedValues> {
-    if !names.is_empty() && !names.iter().any(|name| name == "offlineEligible") {
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Vec<DerivedValues> {
+    if !request.named("offlineEligible") {
         return Vec::new();
     }
     session
         .project
         .items
         .keys()
-        .filter(|id| ids.is_empty() || ids.iter().any(|value| value == &json!(id.0) || value.as_str() == Some(id.0.to_string().as_str())))
+        .filter(|id| request.wants(id.0))
         .map(|id| DerivedValues { id: json!(id.0), values: serde_json::Map::from_iter([("offlineEligible".into(), json!(offline(session, *id)))]) })
         .collect()
 }

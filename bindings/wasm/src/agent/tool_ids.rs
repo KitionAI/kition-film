@@ -13,8 +13,9 @@
 //! that has no tool id of its own (markers, captions) are named `sequence:<n>`.
 
 use kition_film_engine::Session;
-use kition_film_engine::project::{ClipId, ItemId, TrackId, TransitionId};
+use kition_film_engine::project::ItemId;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 /// The prefixes of the model's tool ids, by the kind word an agent writes.
 const PREFIXED: &[&str] = &["item", "sequence", "track", "clip", "transition"];
@@ -25,32 +26,28 @@ fn kind_of(s: &Session, n: u64) -> Option<&'static str> {
     if let Some(item) = s.project.item(ItemId(n)) {
         return Some(if item.as_sequence().is_some() { "sequence" } else { "item" });
     }
-    for item in s.project.items.values() {
-        let Some(q) = item.as_sequence() else { continue };
-        for track in q.video_tracks.iter().chain(&q.audio_tracks).chain(&q.submix_tracks) {
-            if track.id == TrackId(n) {
-                return Some("track");
-            }
-            if track.items.iter().any(|clip| clip.id == ClipId(n)) {
-                return Some("clip");
-            }
-            if track.transitions.iter().any(|transition| transition.id == TransitionId(n)) {
-                return Some("transition");
-            }
-        }
-    }
-    None
+    timeline_kinds(s).find_map(|(id, kind)| (n == id).then_some(kind))
 }
 
-/// A number as the guard reads it: `json!(9)` or `"9"` of a clip is `"clip:9"`; any other value
-/// (a typed id, an object id, a key) stays.
-pub(crate) fn typed_id(s: &Session, hints: &[(String, u64)], value: &mut Value) {
-    let n = match value {
+fn timeline_kinds(s: &Session) -> impl Iterator<Item = (u64, &'static str)> + '_ {
+    s.project.items.values().filter_map(|item| item.as_sequence()).flat_map(|q| q.all_tracks().chain(&q.submix_tracks)).flat_map(|track| {
+        std::iter::once((track.id.0, "track"))
+            .chain(track.items.iter().map(|clip| (clip.id.0, "clip")))
+            .chain(track.transitions.iter().map(|tr| (tr.id.0, "transition")))
+    })
+}
+
+pub(crate) fn number(value: &Value) -> Option<u64> {
+    match value {
         Value::Number(number) => number.as_u64(),
         Value::String(text) if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) => text.parse().ok(),
         _ => None,
-    };
-    let Some(n) = n else { return };
+    }
+}
+
+/// Turn a clip id like `9` or `"9"` into `"clip:9"`. Keep other keys as they are.
+pub(crate) fn typed_id(s: &Session, hints: &[(String, u64)], value: &mut Value) {
+    let Some(n) = number(value) else { return };
     let kind = kind_of(s, n).or_else(|| {
         hints.iter().find(|(kind, number)| *number == n && PREFIXED.contains(&kind.as_str())).map(|(kind, _)| match kind.as_str() {
             "sequence" => "sequence",
@@ -109,8 +106,15 @@ pub(crate) fn typed_covered(s: &Session, mut at: kition_kit::CoveredAt) -> kitio
 
 /// Derived values keyed by each object's tool id, the id change sets name it by.
 pub(crate) fn typed_derived(s: &Session, mut values: Vec<kition_kit::DerivedValues>) -> Vec<kition_kit::DerivedValues> {
+    // A full answer has one row per object. Walk the timelines once for the whole batch.
+    let items = s.project.items.values().map(|item| (item.id.0, if item.as_sequence().is_some() { "sequence" } else { "item" }));
+    let kinds: HashMap<_, _> = items.chain(timeline_kinds(s)).collect();
     for object in &mut values {
-        typed_id(s, &[], &mut object.id);
+        if let Some(id) = number(&object.id)
+            && let Some(kind) = kinds.get(&id)
+        {
+            object.id = json!(format!("{kind}:{id}"));
+        }
     }
     values
 }

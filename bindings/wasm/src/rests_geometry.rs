@@ -167,16 +167,17 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     Some(answer)
 }
 
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<DerivedValues> {
-    if !names.is_empty() && !names.iter().any(|name| name == "editEdges") {
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Vec<DerivedValues> {
+    if !request.named("editEdges") {
         return Vec::new();
     }
     session
         .project
-        .sequences()
-        .filter_map(|item| session.project.sequence(item.id))
-        .flat_map(|q| q.all_tracks())
-        .filter(|track| ids.is_empty() || ids.iter().any(|id| id == &json!(track.id.0)))
+        .items
+        .values()
+        .filter_map(|item| item.as_sequence())
+        .flat_map(|q| q.all_tracks().chain(&q.submix_tracks))
+        .filter(|track| request.wants(track.id.0))
         .map(|track| DerivedValues {
             id: json!(track.id.0),
             values: serde_json::Map::from_iter([(

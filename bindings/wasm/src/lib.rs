@@ -640,31 +640,33 @@ impl FilmDocument {
     /// The derived values of the objects `ids` ([`KitDocument::derived`]), by the bare numbers the
     /// kit's own code reads.
     fn derived_values(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        let mut values: std::collections::BTreeMap<String, kition_kit::DerivedValues> = Default::default();
-        for more in rests_media::derived(&self.session, ids, names)
+        let request = facts::Request::new(ids, names.iter().map(String::as_str));
+        let mut values: Vec<kition_kit::DerivedValues> = Vec::new();
+        let mut rows = HashMap::<Value, usize>::new();
+        for more in rests_media::derived(&self.session, &request)
             .into_iter()
-            .chain(rests_sequences::derived(&self.session, ids, names))
-            .chain(rests_navigation::derived(&self.session, ids, names))
-            .chain(rests_fonts::derived(&self.session, ids, names))
-            .chain(rests_effects::derived(&self.session, ids, names))
-            .chain(rests_search::derived(&self.session, ids, names))
-            .chain(facts::derived(&self.session, ids, names))
-            .chain(rests_composites::derived(&self.session, ids, names))
-            .chain(rests_geometry::derived(&self.session, ids, names))
-            .chain(rests_project_sources::derived(&self.session, ids, names))
-            .chain(rests_project_management::derived(&self.session, ids, names))
-            .chain(rests_placement::derived(&self.session, ids, names))
+            .chain(rests_sequences::derived(&self.session, &request))
+            .chain(rests_navigation::derived(&self.session, &request))
+            .chain(rests_fonts::derived(&self.session, &request))
+            .chain(rests_effects::derived(&self.session, &request))
+            .chain(rests_search::derived(&self.session, &request))
+            .chain(facts::derived(&self.session, &request))
+            .chain(rests_composites::derived(&self.session, &request))
+            .chain(rests_geometry::derived(&self.session, &request))
+            .chain(rests_project_sources::derived(&self.session, &request))
+            .chain(rests_project_management::derived(&self.session, &request))
+            .chain(rests_placement::derived(&self.session, &request))
         {
             // The protocol indexes responses by id. Merge every provider before
             // returning, including the media/sequence pair, so no facts are lost.
-            match values.entry(more.id.to_string()) {
-                std::collections::btree_map::Entry::Occupied(mut entry) => entry.get_mut().values.extend(more.values),
-                std::collections::btree_map::Entry::Vacant(entry) => {
-                    entry.insert(more);
-                }
+            if let Some(&index) = rows.get(&more.id) {
+                values[index].values.extend(more.values);
+            } else {
+                rows.insert(more.id.clone(), values.len());
+                values.push(more);
             }
         }
-        Ok(values.into_values().collect())
+        Ok(values)
     }
 
     /// What Extract's place named at `basis` (kition-sdk `KitDocument::covered`):
@@ -2427,7 +2429,7 @@ impl FilmDocument {
             facts::scope(&mut under);
             facts::selection(&self.session, command, params, &mut under);
             let mut under = rests_core::coalesce(under);
-            facts::assignments(&mut under, command, params);
+            facts::assignments(&self.session, &mut under, command, params);
             under
         }))
     }
@@ -2541,6 +2543,16 @@ pub(crate) mod tests {
             doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V2", "time": 0 })).map(|_| ())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn an_item_outside_the_bins_has_no_project_order() {
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let project = Arc::make_mut(&mut doc.session.project);
+        let id = project.items.keys().next().unwrap().0;
+        project.root.children.clear();
+        let rows = doc.derived(&[json!(id)], &["projectOrder".into()]).unwrap();
+        assert_eq!(json!(rows), json!([{"id":id, "values":{"projectOrder":null}}]));
     }
 
     #[test]
