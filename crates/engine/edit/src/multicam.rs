@@ -160,28 +160,15 @@ pub fn record(seq: &mut Sequence, tracks: &[TrackId], source: ItemId, cuts: &[Cu
 /// The clips a multi-camera (or any nested) clip shows, as track items of the outer sequence:
 /// the parts of `source_track`'s items inside the clip's source range, moved to timeline time.
 /// Inner links are remapped through `links` (so a flattened video/audio pair stays linked).
-/// Fails for clips with a speed change, reverse or frame hold (no exact flattening).
+/// Fails when the outer clip has a speed change, reverse or frame hold (no exact flattening).
 pub fn flatten_items(outer: &TrackItem, source_track: &Track, ctx: &mut EditCtx, links: &mut HashMap<u64, u64>) -> Result<Vec<TrackItem>> {
     if (outer.speed - 1.0).abs() > 1e-9 || outer.reverse || outer.frame_hold.is_some() {
         return Err(EditError::Other("can't flatten a clip with a speed change, reverse or frame hold".into()));
     }
-    let (s0, s1) = (outer.source_in, outer.source_out());
+    let range = TimeRange::from_bounds(outer.source_in, outer.source_out());
     let mut out = Vec::new();
-    for ni in source_track.items.iter().filter(|i| i.start < s1 && i.end() > s0) {
-        let mut it = ni.clone();
-        if it.start < s0 {
-            let cut = s0 - it.start;
-            it.source_in += Tick((cut.0 as f64 * it.speed.abs()).round() as i64);
-            it.duration -= cut;
-            it.start = s0;
-        }
-        if it.end() > s1 {
-            it.duration = s1 - it.start;
-        }
-        if it.duration <= Tick::ZERO {
-            continue;
-        }
-        it.start = outer.start + (it.start - s0);
+    for mut it in source_track.items.iter().filter_map(|camera| crate::through::clip_item_to(camera, range)) {
+        it.start = outer.start + (it.start - range.start);
         it.id = ClipId(ctx.alloc());
         it.link = it.link.map(|l| *links.entry(l).or_insert_with(|| ctx.alloc()));
         it.group = None;
