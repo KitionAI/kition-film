@@ -50,6 +50,8 @@
   was two, and the export was refused.
 - A custom export span in frames or timecodes is read at the rate and in the drop-frame counting of the
   sequence that is exported. It was read at the open sequence's.
+- Closing gaps in Simplify Sequence moves karaoke highlights with their captions. The words in the copy
+  kept lighting up at their original times.
 - The caption file beside an export of part of a sequence has no captions from after that part, and a caption
   that crosses its start or its end is cut there. One that crossed the end lasted longer than the movie. A
   caption whose start and end are then the same millisecond after rounding is left out. The word timestamps

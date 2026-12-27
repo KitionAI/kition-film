@@ -397,14 +397,23 @@ pub fn simplify_sequence(proj: &kition_film_project::Project, q: &mut Sequence, 
             }
             cursor = cursor.max(r.end());
         }
+        // Gaps and captions are in time order. Shift each caption once so its word
+        // timestamps are rounded to milliseconds only after summing the gaps before it.
+        for track in &mut q.caption_tracks {
+            let mut remaining = gaps.iter().peekable();
+            let mut delta = Tick::ZERO;
+            for caption in &mut track.captions {
+                while let Some(gap) = remaining.next_if(|gap| gap.end() <= caption.start) {
+                    delta -= gap.duration;
+                }
+                if delta != Tick::ZERO {
+                    caption.shift(delta);
+                }
+            }
+        }
         for g in gaps.iter().rev() {
             for t in q.video_tracks.iter_mut().chain(q.audio_tracks.iter_mut()) {
                 edit::shift_track_from(t, g.end(), Tick::ZERO - g.duration);
-            }
-            for t in &mut q.caption_tracks {
-                for c in t.captions.iter_mut().filter(|c| c.start >= g.end()) {
-                    c.start -= g.duration;
-                }
             }
             crate::sequence_tools::ripple_markers(&mut q.markers, g.end(), Tick::ZERO - g.duration);
             closed += g.duration;

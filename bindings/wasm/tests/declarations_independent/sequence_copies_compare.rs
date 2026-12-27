@@ -13,7 +13,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
-        && hash(include_str!("../../../../crates/engine/engine/src/sequence_extras.rs")) == 0x0699f0c723e13b61
+        && hash(include_str!("../../../../crates/engine/engine/src/sequence_extras.rs")) == 0x2d80fd2b9ebefcc5
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     if command == "sequence.simplify" {
@@ -148,5 +148,50 @@ fn sequence_copy_paths_compare_selection_range_settings_layout_transitions_and_f
                 }
             }
         }
+    }
+}
+
+#[test]
+fn simplify_holds_both_caption_tracks_and_retimes_only_the_copy() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
+    // FilmDocument::create already opened the source. Give it an exact frame rate.
+    let source = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    doc.execute("sequence.settings", json!({"fps":24})).unwrap();
+    let beat = 31_752_000_000_i64; // Three frames at 24 fps.
+    for (frame, words) in [(3, "<00:00:00.150>one"), (9, "<00:00:00.400><i>two</i>")] {
+        let track = doc.execute("caption.newTrack", json!({})).unwrap()["track"].clone();
+        doc.execute("caption.add", json!({"track":track,"frame":frame,"duration":beat,"text":words})).unwrap();
+    }
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let original = &project.sequence(ItemId(source)).unwrap().caption_tracks;
+    assert_eq!(original.len(), 2);
+    for (close, remove) in [(false, false), (true, false), (true, true)] {
+        let params = json!({"closeGaps":close,"removeText":remove});
+        let want = expected(&project, source, "sequence.simplify", &[], false, &params);
+        assert_eq!(normalized(doc.under("sequence.simplify", &params).unwrap().unwrap()), normalized(want));
+
+        let result = doc.execute("sequence.simplify", params).unwrap();
+        let copy = ItemId(result["sequence"].as_u64().unwrap());
+        let saved = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        assert_eq!(&saved.sequence(ItemId(source)).unwrap().caption_tracks, original);
+        let tracks = &saved.sequence(copy).unwrap().caption_tracks;
+        if remove {
+            assert!(tracks.is_empty());
+        } else {
+            assert_eq!(tracks.len(), 2);
+            for (i, shifted) in ["<00:00:00.025>one", "<00:00:00.150><i>two</i>"].into_iter().enumerate() {
+                let cue = &tracks[i].captions[0];
+                let old = &original[i].captions[0];
+                assert_ne!(cue.id, old.id);
+                assert_eq!(cue.duration, old.duration);
+                assert_eq!(cue.start.0, if close { i as i64 * beat } else { old.start.0 });
+                assert_eq!(cue.text, if close { shifted } else { old.text.as_str() });
+            }
+        }
+        assert!(doc.undo().unwrap().0);
+        assert_eq!(doc.inspect().unwrap()["sequence"]["id"], source);
+        let restored = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        assert!(restored.sequence(copy).is_none());
+        assert_eq!(&restored.sequence(ItemId(source)).unwrap().caption_tracks, original);
     }
 }

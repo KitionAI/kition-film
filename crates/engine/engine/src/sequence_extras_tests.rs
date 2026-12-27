@@ -180,6 +180,32 @@ fn simplify_sequence_makes_a_clean_copy() {
 }
 
 #[test]
+fn simplify_closes_gaps_before_karaoke_words() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"name": "Song", "fps": 24, "width": 320, "height": 180, "video": 1, "audio": 1})).unwrap();
+    let original = s.state.active_sequence.unwrap();
+    let rate = s.sequence_rate();
+    // Three single-frame gaps add up to exactly 125 ms. Rounding each one separately loses a millisecond.
+    for frame in [1, 3] {
+        s.execute("caption.add", json!({"frame": frame, "duration": rate.tick_of(1).0, "text": "Beat"})).unwrap();
+    }
+    let words = "<00:00:00.250><i>One</i> <00:00:00.750>two";
+    s.execute("caption.add", json!({"frame": 5, "duration": rate.tick_of(24).0, "text": words})).unwrap();
+
+    let report = s.execute("sequence.simplify", json!({"closeGaps": true})).unwrap();
+    assert_eq!(report["closedGaps"], rate.tick_of(3).0);
+    let cues = &s.active_sequence().unwrap().caption_tracks[0].captions;
+    assert_eq!((cues[0].start, cues[1].start, cues[2].start), (Tick::ZERO, rate.tick_of(1), rate.tick_of(2)));
+    assert_eq!(cues[2].text, "<00:00:00.125><i>One</i> <00:00:00.625>two", "word times must follow the simplified caption");
+    assert_eq!(cues[2].duration, rate.tick_of(24));
+    let source = &s.project.sequence(original).unwrap().caption_tracks[0].captions[2];
+    assert_eq!(source.start, rate.tick_of(5));
+    assert_eq!(source.text, words);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.state.active_sequence, Some(original));
+}
+
+#[test]
 fn simplify_moves_clips_down_where_they_fit() {
     let s = demo();
     let mut q = s.active_sequence().unwrap().clone();
