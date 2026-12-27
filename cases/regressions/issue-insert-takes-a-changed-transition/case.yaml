@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-insert-takes-a-changed-transition
+feature: film.agent.act
+intent: >-
+  An insert at a cut takes the transition on that cut away. When somebody changed the transition after
+  the agent read the project, the agent's insert is refused and names the transition. It was put in, and
+  the other person's change was gone with the transition.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/premises.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: premises
+      filter: "an_insert_rests_on_the_transition_it_takes_away"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

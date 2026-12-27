@@ -270,13 +270,15 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 answer.premises.push(Premise::on(json!(clip.id.0)).positions(["start", "clipId"]));
             }
         }
-        let starts = after
-            .and_then(|q| q.track(track.id))
-            .map(|track| track.transitions.iter().map(|t| (t.id, t.start)).collect::<BTreeMap<_, _>>())
-            .unwrap_or_default();
+        let Some(after) = after.and_then(|q| q.track(track.id)) else { continue };
+        let starts = after.transitions.iter().map(|t| (t.id, t.start)).collect::<BTreeMap<_, _>>();
         for transition in &track.transitions {
-            if starts.get(&transition.id).is_some_and(|at| *at != transition.start) {
-                answer.premises.push(leaf(json!(transition.id.0), &["start"]));
+            match starts.get(&transition.id) {
+                Some(at) if *at != transition.start => answer.premises.push(leaf(json!(transition.id.0), &["start"])),
+                Some(_) => {}
+                // It goes with the cut it was on (edit/src/lib.rs, `insert_track_gap`), and with it whatever
+                // somebody else has just set on it.
+                None => answer.objects.push(json!(transition.id.0)),
             }
         }
     }

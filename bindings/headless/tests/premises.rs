@@ -368,6 +368,34 @@ async fn a_place_that_adds_sound_tracks_rests_on_the_track_they_copy() {
     }
 }
 
+/// An insert at a cut takes the transition on that cut away. The colleague turned the transition round
+/// after the agent read the project: the agent's insert there is refused, naming the transition, and it
+/// stays in the file as the colleague left it.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_insert_rests_on_the_transition_it_takes_away() {
+    let mut doc = <kition_film_kit::FilmDocument as kition_kit::KitDocument>::open(FILE, &project(CLIPS)).unwrap();
+    let cut = v1(&kition_kit::KitDocument::inspect(&doc).unwrap()["sequence"])[2];
+    let fade = json!({ "clip": cut, "edge": "in", "duration": SECOND / 2 });
+    kition_kit::KitDocument::execute(&mut doc, "sequence.applyVideoTransition", fade).unwrap();
+    let f = Fixture::from_bytes(&kition_kit::KitDocument::save(&doc, None).unwrap(), Default::default());
+    let (sequence, basis) = f.inspect().await;
+    let id = kition_film_project::ItemId(sequence["id"].as_u64().unwrap());
+    let mut held = 0;
+    rewrite(&f.file(), |p| {
+        let transitions = &mut p.sequence_mut(id).unwrap().video_tracks.iter_mut().find(|t| !t.transitions.is_empty()).unwrap().transitions;
+        transitions[0].reverse = true;
+        held = transitions[0].id.0;
+    });
+    let before = std::fs::read(f.file()).unwrap();
+    let item = item_id(&sequence["video"][0]["items"][0]["item"]);
+    let track = f.track("V1").await;
+    let step = json!({ "command": "timeline.place", "params": { "item": item, "track": track, "start": 2, "insert": true } });
+    let refused = f.refused("run", json!({ "basis": basis, "steps": [step] })).await;
+    assert_conflict(&refused, &format!("transition:{held}"), "changed");
+    assert_eq!(std::fs::read(f.file()).unwrap(), before, "nothing written");
+    f.shutdown().await;
+}
+
 /// The start of `agent.editorOnly`'s kept way for `clip.automateToSequence`.
 const AUTOMATE_KEPT_WAY: &str = "nothing in the agent's set";
 

@@ -87,6 +87,8 @@
   the tracks after it.
 - An agent's `timeline.place` that needs new audio tracks is refused when somebody changed the track they copy
   (its volume, pan, effects or channels) after the agent read the project. The new tracks took the change over.
+- An agent's insert at a cut is refused when somebody changed the transition on that cut after the agent read
+  the project. The insert takes the transition away, and the change went with it.
 - An agent's `timeline.place` without `sourceIn` starts at the item's own start. It started at the In point a
   person had marked on the item, which an agent does not see. Without `duration` it goes to the item's end,
   past a marked Out point too.
@@ -96,7 +98,6 @@
   before the In and cuts off the last selected sample.
 - The sounds an AAF or OMF carries are written beside the project when it is imported. They were kept in
   memory only, so the clips were offline once the project was opened again. Where they cannot be written, as
-  for a script's `file.importAaf`, it is not imported and the message says why and what to do.
   for a script's `file.importAaf`, or are not the ones the document has by then, it is not imported and the
   message says why and what to do.
 - Trimming a reversed clip stops at the correct end of its media, including on a restricted subclip.
