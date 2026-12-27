@@ -276,9 +276,8 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             match starts.get(&transition.id) {
                 Some(at) if *at != transition.start => answer.premises.push(leaf(json!(transition.id.0), &["start"])),
                 Some(_) => {}
-                // It goes with the cut it was on (edit/src/lib.rs, `insert_track_gap`), and with it whatever
-                // somebody else has just set on it.
-                None => answer.objects.push(json!(transition.id.0)),
+                // One the gap interrupts goes, whatever it is by then.
+                None => answer.premises.push(Premise::on(json!(transition.id.0))),
             }
         }
     }

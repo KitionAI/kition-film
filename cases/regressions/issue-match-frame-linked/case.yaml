@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-match-frame-linked
+feature: film.clip.properties
+intent: >-
+  Replace With Clip with Match Frame uses one anchor for a reversed picture and its linked sound,
+  and refuses media outside a trim-restricted subclip. The two played different moments.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/clip_ops_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: match_frame_moves_a_reversed_picture_and_its_sound_together }
+  - cargo-test: { package: kition-film-engine, filter: match_frame_respects_a_restricted_subclip_out }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

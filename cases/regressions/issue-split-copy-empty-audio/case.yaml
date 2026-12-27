@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-split-copy-empty-audio
+feature: film.source.playhead
+intent: >-
+  Insert and Overwrite of a sequence as its clips ignore the split points of a sound channel with
+  nothing in the copied range, and the playhead ends at least one frame after the edit.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/sequence_tools_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: single_patch_split_copy_ignores_an_empty_audio_track }
+  - cargo-test: { package: kition-film-engine, filter: single_patch_split_of_less_than_a_frame_moves_the_playhead_past_it }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

@@ -582,3 +582,92 @@ fn a_slow_clip_repeats_only_the_selected_source_frames() {
         }
     }
 }
+
+/// A cut in slow playback leaves a clip whose In is inside a source frame, and Add Frame Hold there
+/// holds such a time. Both show the frame that was there before.
+#[test]
+fn a_cut_or_a_hold_inside_a_source_frame_shows_that_frame() {
+    let r = FrameRate::FPS_30;
+    let (mut p, item, seq, map, src) = sampling_setup(r, 1);
+    let mut clip = p.make_track_item(item, TrackKind::Video, Tick::ZERO, TimeRange::new(r.tick_of(3), r.tick_of(6)), r).unwrap();
+    (clip.speed, clip.duration) = (0.5, r.tick_of(12));
+    let half = r.tick_of(8) + Tick(r.frame_duration().0 / 2);
+    assert_eq!(clip.source_time_at(r.tick_of(11)), half);
+    let (mut cut, mut held) = (clip.clone(), clip.clone());
+    (cut.start, cut.duration, cut.source_in) = (r.tick_of(11), r.tick_of(1), half);
+    held.frame_hold = Some(half);
+    for clip in [clip, cut, held] {
+        p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![clip];
+        for planned in [false, true] {
+            assert_eq!(src.shown(&p, seq, r.tick_of(11), &map, planned), [8], "planned {planned}");
+        }
+    }
+}
+
+/// The length of a clip at 3.25x is rounded to a tick, which puts the Out read back from it one tick
+/// late. Reversed, it still starts on its last frame.
+#[test]
+fn a_fast_reversed_clip_starts_on_its_last_frame() {
+    let r = FrameRate::FPS_24;
+    let (mut p, item, seq, map, src) = sampling_setup(r, 512);
+    let mut clip = p.make_track_item(item, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, r.tick_of(24)), r).unwrap();
+    (clip.speed, clip.reverse, clip.duration) = (3.25, true, Tick((TICKS_PER_SECOND as f64 / 3.25).round() as i64));
+    assert_eq!(clip.source_out(), r.tick_of(24) + Tick(1));
+    p.sequence_mut(seq).unwrap().video_tracks[0].items.push(clip);
+    for planned in [false, true] {
+        let shown: Vec<_> = (0..8).flat_map(|f| src.shown(&p, seq, r.tick_of(f), &map, planned)).collect();
+        assert_eq!(shown, [23, 20, 17, 14, 10, 7, 4, 1], "planned {planned}");
+    }
+}
+
+/// A nested sequence played slowly or backwards shows whole frames of itself, so its clips are not asked
+/// for a time between two frames.
+#[test]
+fn a_retimed_nested_sequence_shows_its_whole_frames() {
+    let r = FrameRate::FPS_30;
+    let (mut p, item, inner, map, src) = sampling_setup(r, 1);
+    let clip = p.make_track_item(item, TrackKind::Video, Tick::ZERO, TimeRange::new(r.tick_of(3), r.tick_of(6)), r).unwrap();
+    p.sequence_mut(inner).unwrap().video_tracks[0].items.push(clip);
+    let outer = p.new_sequence("outer", SequenceSettings { width: 64, height: 64, frame_rate: r, ..Default::default() }, 1, 0, None);
+    for (speed, reverse, want) in [
+        (0.5, false, vec![3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8]),
+        (1.0, true, vec![8, 7, 6, 5, 4, 3]),
+        (0.5, true, vec![8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3]),
+    ] {
+        let mut nest = p.make_track_item(inner, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, r.tick_of(6)), r).unwrap();
+        (nest.speed, nest.reverse, nest.duration) = (speed, reverse, r.tick_of(want.len() as i64));
+        p.sequence_mut(outer).unwrap().video_tracks[0].items = vec![nest];
+        for planned in [false, true] {
+            let shown: Vec<_> = (0..want.len() as i64).flat_map(|f| src.shown(&p, outer, r.tick_of(f), &map, planned)).collect();
+            assert_eq!(shown, want, "speed {speed}, reversed {reverse}, planned {planned}");
+        }
+    }
+}
+
+/// Frame Blending backwards mirrors it forwards: a frame blends into the one played next, and nothing
+/// past either end of the clip is mixed in.
+#[test]
+fn a_reversed_clip_blends_towards_the_frame_it_plays_next() {
+    let r = FrameRate::FPS_30;
+    let (mut p, item, seq, map, src) = sampling_setup(r, 1);
+    let mut clip = p.make_track_item(item, TrackKind::Video, Tick::ZERO, TimeRange::new(r.tick_of(3), r.tick_of(3)), r).unwrap();
+    clip.time_interpolation = kition_film_project::TimeInterpolation::FrameBlending;
+    (clip.speed, clip.reverse, clip.duration) = (0.5, true, r.tick_of(6));
+    let blends = |clip: &TrackItem, frames: i64| -> Vec<Option<(i64, i32)>> {
+        (0..frames).map(|f| interpolation_blend(clip, r.tick_of(f), r).map(|(t, w)| (r.frame_at(t), (w * 100.0).round() as i32))).collect()
+    };
+    assert_eq!(blends(&clip, 6), [None, Some((4, 50)), None, Some((3, 50)), None, None]);
+    p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![clip.clone()];
+    let shown: Vec<_> = (0..6).map(|f| src.shown(&p, seq, r.tick_of(f), &map, true)).collect();
+    assert_eq!(shown, [vec![5], vec![5, 4], vec![4], vec![4, 3], vec![3], vec![3]]);
+    // twice as fast, each frame shown is a whole one: the last of the pair it passes
+    (clip.speed, clip.duration) = (2.0, r.tick_of(1));
+    clip.source_in = r.tick_of(3);
+    assert_eq!(blends(&clip, 1), [None]);
+    p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![clip.clone()];
+    assert_eq!(src.shown(&p, seq, Tick::ZERO, &map, true), [4]);
+    // forwards the first of the two is the frame that contains the time
+    (clip.speed, clip.reverse, clip.duration) = (0.5, false, r.tick_of(6));
+    p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![clip];
+    assert_eq!(src.shown(&p, seq, r.tick_of(1), &map, true), [3, 4]);
+}

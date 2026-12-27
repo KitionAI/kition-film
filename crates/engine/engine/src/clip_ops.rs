@@ -1484,12 +1484,28 @@ fn frame_hold_options(s: &mut Session, p: &Value) -> Result<Value> {
             .collect()
     };
     let raw_time = p.get("time").and_then(Value::as_i64).map(Tick);
+    let restricted: BTreeMap<ItemId, TimeRange> = s
+        .project
+        .items
+        .values()
+        .filter_map(|it| match &it.kind {
+            ItemKind::Subclip { range, restrict_trims: true, .. } => Some((it.id, *range)),
+            _ => None,
+        })
+        .collect();
     let held = s.edit_sequence("Frame Hold Options", |q, _, _| {
         let mut out = Vec::new();
         for c in &clips {
             let Some((_, it)) = q.find_item_mut(*c) else { continue };
             if !enabled {
-                it.frame_hold = None;
+                if it.frame_hold.take().is_some() {
+                    // A held clip can be extended past its media. It plays from its In again, so that one
+                    // goes back inside: after the first frame, and before the Out of a subclip that
+                    // restricts trims (past the end of plain media the last frame stays).
+                    let range = restricted.get(&it.item);
+                    let last_in = range.map_or(Tick::MAX, |r| r.end() - (it.source_out() - it.source_in));
+                    it.source_in = it.source_in.min(last_in).max(range.map_or(Tick::ZERO, |r| r.start));
+                }
                 it.hold_filters = false;
                 continue;
             }
@@ -1807,16 +1823,34 @@ fn replace_with(s: &mut Session, p: &Value, how: Replace) -> Result<Value> {
         ItemKind::Subclip { range, restrict_trims: true, .. } => Some((range.start, (range.end() - rate.frame_duration()).max(range.start))),
         _ => None,
     };
+    let keep_out = match &pi.kind {
+        ItemKind::Subclip { range, restrict_trims: true, .. } => Some(range.end()),
+        _ => None,
+    };
     let src_ph = s.state.source_playhead;
     let ph = s.playhead();
     let targets = with_links(s, &clips_p(s, p));
     let src_channels = media.and_then(|m| m.interpret.audio_channels.as_ref()).and_then(|a| a.clips.first().cloned()).unwrap_or_default();
+    let frame = s.sequence_rate().frame_duration();
     let (replaced, clamped) = s.edit_sequence("Replace With Clip", |q, _, _| {
         // Validate the whole linked selection before changing either stream. A replacement
         // must not bypass a locked track or leave a linked pair using different source media.
         if targets.iter().filter_map(|c| q.find_item(*c)).any(|(tid, _)| q.track(tid).is_some_and(|track| track.locked)) {
             return Err(kition_film_edit::EditError::Locked.into());
         }
+        // How far past its In a clip is at the playhead, in its old media
+        let past_in = |it: &TrackItem| it.moving_source_time_at(ph) - it.source_in;
+        // Match Frame: what every reversed clip plays at the playhead. A reversed clip samples one tick
+        // before the mirrored boundary, so match the frame containing that tick: its last timeline
+        // frame at 1x can then match frame zero at the same frame rate. Its In is on a source frame;
+        // linked sound goes by the same moment, not by a frame of its own, or it would drift from the
+        // picture.
+        let reversed = |kind: TrackKind| {
+            let tracks = q.all_tracks().filter(|t| t.kind == kind);
+            tracks.flat_map(|t| &t.items).find(|it| it.reverse && targets.contains(&it.id)).map(past_in)
+        };
+        let picture = reversed(TrackKind::Video).filter(|_| has_v).or_else(|| reversed(TrackKind::Audio));
+        let shown = picture.map(|past| rate.tick_of(rate.frame_at(src_ph) - rate.frame_at(past)) + past);
         let (mut out, mut clamped) = (Vec::new(), Vec::new());
         for c in &targets {
             let Some((tid, _)) = q.find_item(*c) else { continue };
@@ -1826,13 +1860,8 @@ fn replace_with(s: &mut Session, p: &Value, how: Replace) -> Result<Value> {
             }
             let Some((_, it)) = q.find_item_mut(*c) else { continue };
             let src_in = match how {
-                Replace::MatchFrame => {
-                    // Replacement clears the old hold. A reversed clip samples one tick before
-                    // the mirrored boundary, so match the frame containing that tick. Its last
-                    // timeline frame at 1x can then match frame zero at the same frame rate.
-                    let offset = it.moving_source_time_at(ph) - it.source_in;
-                    if it.reverse { rate.tick_of(rate.frame_at(src_ph) - rate.frame_at(offset)) } else { src_ph - offset }
-                }
+                // Replacement clears the old hold, so the moving time decides.
+                Replace::MatchFrame => shown.filter(|_| it.reverse).unwrap_or(src_ph) - past_in(it),
                 _ if keep_in => {
                     let kept = keep_within.map(|(first, last)| it.source_in.clamp(first, last)).unwrap_or(it.source_in);
                     if kept != it.source_in {
@@ -1845,6 +1874,15 @@ fn replace_with(s: &mut Session, p: &Value, how: Replace) -> Result<Value> {
             // Clamping the In to a restricted subclip would change the matched frame.
             if src_in < Tick::ZERO || (how == Replace::MatchFrame && keep_within.is_some_and(|(first, _)| src_in < first)) {
                 return Err(EngineError::Other("not enough media before the Source monitor playhead to match the frame".into()));
+            }
+            // Nor may it show what comes after one: the clip is on its matched frame and can't move back.
+            if how == Replace::MatchFrame
+                && let Some(end) = keep_out
+            {
+                let last = if it.reverse { it.start } else { (it.end() - frame).max(it.start) };
+                if src_in + (it.moving_source_time_at(last) - it.source_in) >= end {
+                    return Err(EngineError::Other("not enough media after the Source monitor playhead to match the frame".into()));
+                }
             }
             it.item = new_item;
             it.name = pi.name.clone();

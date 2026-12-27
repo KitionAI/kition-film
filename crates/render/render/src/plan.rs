@@ -337,8 +337,12 @@ fn push_item(
     nest: u32,
     out: &mut PlanStack,
 ) {
-    // frame time (`ft`) vs. effect time (`mt`): they differ inside a frame hold without Hold Filters
-    let ft = item.source_time_at(t);
+    // frame time (`ft`, of a nested sequence) vs. effect time (`mt`): they differ inside a frame hold
+    // without Hold Filters
+    let ft = match project.item(item.item).map(|p| &p.kind) {
+        Some(ItemKind::Sequence(nested)) => crate::nested_time(item, t, nested),
+        _ => item.source_time_at(t),
+    };
     let mt = item.effect_time_at(t);
     let (op, own) = crate::opacity_blend(item, mt);
     let bl = blend.unwrap_or(own);
@@ -406,7 +410,7 @@ fn push_item(
         let motion = motion_matrix(seq, item, size, mt);
         let lin = ((motion.a * motion.a + motion.b * motion.b).sqrt()).max((motion.c * motion.c + motion.d * motion.d).sqrt());
         let want = (lin * opts.scale as f64).clamp(1.0 / 64.0, 1.0) as f32;
-        let time = crate::video_source_time(item, t, src.info().frame_rate());
+        let time = crate::video_source_time(seq, item, t, src.info().frame_rate());
         let Ok(frame) = src.video_frame(FrameRequest { time, scale: want }) else { return };
         let cs = crate::colorman::source_space(project, item.item, &frame);
         // log / HDR / wide-gamut media is converted on the CPU (below), and so are blended

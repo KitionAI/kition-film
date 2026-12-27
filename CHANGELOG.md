@@ -173,6 +173,37 @@
   after inspection, the removal reports a conflict and preserves that edit.
 - Editing the text on either half of a split title with `graphics.set` now preserves the
   original animation when its keys are returned unchanged from `film_inspect`.
+- Deleting clips and captions together with ripple closes their time once. Later captions moved twice, and
+  with several captions some moved by the wrong amount. A ripple that a caption blocks names the caption's
+  track; the message named no track.
+- `caption.set` with words and a start or duration keeps the word timestamps as given. It shifted them again.
+- Several cuts inside one caption take exactly their own time from its word timestamps, and a word on the end of
+  a caption stays on it.
+- Close Gap on a locked track is refused. It left the clips and moved the captions.
+- A trim of several edit points happens at all of them or at none. When the second was refused, the first one
+  stayed trimmed and Undo did not know it.
+- Sliding a clip moves its linked clips by one amount. The sound could stop at a limit the picture did not have.
+- Trimming, rolling or cutting a held clip can no longer give it a time that cannot be stored, which made the
+  project impossible to save. A held clip can be lengthened to the left past the start of its media, and once
+  released it plays from inside its media. A slow reversed clip keeps its last frame through a roll.
+- The Timeline marks the exhausted end of a reversed clip on the side where a trim stops. It marked the other end.
+- A dissolve goes when a trim or a speed change separates its clips; it played over the gap. Two dissolves
+  on a clip that got shorter share its time in whole frames, and each keeps at least one.
+- Join Through Edits keeps the dissolve to the next clip. Joining the clip before it deleted it.
+- An agent's insert is refused when somebody changed a transition on another track that the insert would
+  delete, after the agent read the project.
+- A cut, a frame hold or a reversed start inside a source frame shows that frame. Some MP4 files showed the
+  next one, in retimed nested sequences too. Frame Blending on a reversed clip blends towards the frame it
+  plays next and no longer mixes in a frame outside the cut.
+- Sound plays on over a through edit that falls between two samples; one sample was lost or repeated. A fast
+  reversed clip starts on the last sample before its Out.
+- Replace With Clip with Match Frame keeps a reversed picture and its linked sound together. It refuses a
+  match that would need media after a trim-restricted subclip ends.
+- Synchronize lines up reversed clips by the edge, marker or timecode they show, and faster clips by their
+  timecode. A clip keeps its fades at its new place.
+- Insert and Overwrite of a sequence as its clips ignore the split points of a sound channel with nothing in the
+  copied range. An overwrite shorter than a frame of the sequence moves the playhead one frame on.
+- Mark Selection without a clip of the open sequence is refused. It stored a range that ends before it starts.
 
 ## 0.2.2026122601
 

@@ -6,8 +6,8 @@
 //!
 //! | method | anchor |
 //! |---|---|
-//! | `in` | the In point (project items: the source In mark, else the start; timeline clips: their source In) |
-//! | `out` | the Out point (exclusive end) |
+//! | `in` | the In point (project items: the source In mark, else the start; timeline clips: what they start on) |
+//! | `out` | the Out point (exclusive end; timeline clips: their end) |
 //! | `timecode` | −(start timecode), optionally ignoring hours |
 //! | `marker` | the first clip marker (or the first one named `marker`) |
 //! | `audio` | from the waveform cross-correlation against the reference clip ([`kition_media_audio_dsp::sync`]) |
@@ -111,12 +111,14 @@ pub fn timeline_clip(p: &Project, ti: &TrackItem) -> SyncClip {
     if let Some((_, m, _)) = media {
         markers.extend(m.markers.iter().map(|k| (k.start, k.name.clone())));
     }
+    // a reversed clip starts on the last instant of its range and ends just before the first
+    let (in_point, out_point) = if ti.reverse { (range.end() - Tick(1), range.start - Tick(1)) } else { (range.start, range.end()) };
     SyncClip {
         item: ti.item,
         name: ti.name.clone(),
         range,
-        in_point: range.start,
-        out_point: range.end(),
+        in_point,
+        out_point,
         timecode: media.map(|(_, m, _)| start_timecode(m)).unwrap_or(Tick::ZERO),
         markers,
     }

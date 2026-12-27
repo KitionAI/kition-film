@@ -386,19 +386,21 @@ fn raw_channels(item: &TrackItem, src: SourceAudio, x0: i64, len: usize, sr: u32
     let buf = if remixed.is_some() {
         remixed
     } else if (speed - 1.0).abs() < 1e-9 && !item.reverse {
-        // The mixer floors the timeline cut to item_s0. Subtracting the exact start
-        // from that sample can send the first read one sample before the source In.
+        // Cuts fall between samples. How far the media is from the timeline does not change at a
+        // through edit, so one whole number of samples taken from that plays on across it. Rounded
+        // up, it reads neither the sample before the source In nor the one after the Out.
         let sample = match item.frame_hold {
             Some(hold) => hold.to_units_floor(sr as i64),
-            None => item.source_in.to_units_floor(sr as i64) + (a0 - item_s0),
+            None => a0 - (item.start - item.source_in).to_units_floor(sr as i64),
         };
         src(sample, n)
     } else {
         // Measure from the clip start so seeking and splitting a read preserve the
-        // interpolation phase. The last tick before the Out already selects the last
-        // sample to play in reverse. Hold either edge instead of mixing across the cut.
+        // interpolation phase. The last sample to play starts before the Out, which the
+        // rounded duration can put a few ticks late. Hold either edge instead of mixing
+        // across the cut.
         let first = item.source_in.to_units_floor(sr as i64);
-        let last = (item.source_out() - Tick(1)).to_units_floor(sr as i64);
+        let last = (item.source_out() - crate::time_rounding(item)).to_units_floor(sr as i64);
         let limit = (last - first).max(0) as f64;
         let position = |i: usize| {
             let offset = ((a0 - item_s0 + i as i64) as f64 * speed).min(limit);

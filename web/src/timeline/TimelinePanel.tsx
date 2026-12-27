@@ -39,7 +39,7 @@ import {
 import type { TimelineMedia } from './media'
 import { useTimelineView, type TimelineViewStore } from './view'
 import { createClipSelection, withSelection } from '../session/clipSelection'
-import { editPointMarks, emptyDropCommand, withSource, type Row as GestureRow } from './gestures'
+import { atMediaEnds, editPointMarks, emptyDropCommand, withSource, type Row as GestureRow } from './gestures'
 import { FILM_DRAG_TYPE, endFilmDrag, filmDrag } from './drop'
 import { useDragView, type DragViewStore } from './dragView'
 import { ClipMenu } from './ClipMenu'
@@ -408,6 +408,7 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                   const inRange = inOut != null && start < inOut.to && start + duration > inOut.from
                   const clipX = xOf(view, start)
                   const edited = copy ? undefined : sources.get(clip.id)
+                  const ends = atMediaEnds(clip, item?.duration ?? null, film.frame)
                   const ownPictures = pictures && pictureItems.has(clip.item) ? pictures : undefined
                   // A nested sequence's pictures change with every edit: its first and last only, not a strip to read again each time.
                   const thumbnailMode = sequenceItem && view.thumbnailMode === 'continuous' ? 'headAndTail' : view.thumbnailMode
@@ -428,8 +429,8 @@ function TrackHalf({ kind, tracks, rows, top, height, headerWidth, contentWidth,
                       rowHeight={row.height}
                       color={colors[clip.label.toLowerCase()] ?? '#5645d4'}
                       inRange={inRange}
-                      noHead={clip.sourceIn <= 0}
-                      noTail={item != null && item.duration > 0 && clip.sourceOut >= item.duration - film.frame}
+                      noHead={ends.head}
+                      noTail={ends.tail}
                       thumbnail={kind === 'video' && view.showThumbnails}
                       thumbnailWidth={thumbnailWidth}
                       thumbnailMode={thumbnailMode}

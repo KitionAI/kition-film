@@ -597,6 +597,15 @@ export function sourceEdits(scene: Scene, drag: Drag | null, limits: Limits = NO
   return out
 }
 
+/**
+ * Whether a clip has no media left before its start and after its end, all in seconds. A reversed clip
+ * starts at the end of its media. `media`: how long that is, or null when it has no end.
+ */
+export function atMediaEnds(clip: { sourceIn: number; sourceOut: number; reverse: boolean }, media: number | null, frame: number): { head: boolean; tail: boolean } {
+  const [first, last] = [clip.sourceIn <= 0, media != null && media > 0 && clip.sourceOut >= media - frame]
+  return clip.reverse ? { head: last, tail: first } : { head: first, tail: last }
+}
+
 /** `clip` (seconds) with the media a drag leaves it, `edit` in ticks. */
 export function withSource<T extends { start: number; duration: number; sourceIn: number; sourceOut: number; speed: number; reverse: boolean }>(clip: T, edit: SourceEdit, tps: number): T {
   const [head, tail, slip] = [edit.head / tps, edit.tail / tps, edit.slip / tps]

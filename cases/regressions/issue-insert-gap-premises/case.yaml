@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-insert-gap-premises
+feature: film.agent.premises
+intent: >-
+  An agent's insert rests on the transitions its gap deletes or moves on the other tracks: a person's
+  change to one of them after the agent read the project refuses the insert.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/agent_premises.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: agent_premises, filter: an_insert_rests_on_the_transitions_its_gap_deletes_on_other_tracks }
+  - cargo-test: { package: kition-film-kit, test: declarations_independent, filter: an_insert_rests_on_the_transitions_its_gap_deletes_on_other_tracks }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

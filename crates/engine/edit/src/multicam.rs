@@ -82,15 +82,7 @@ pub fn heal_track(track: &mut Track, range: TimeRange) -> Vec<ClipId> {
             let dur = b.duration;
             track.items[i].duration += dur;
             track.items.remove(i + 1);
-            track.transitions.retain(|tr| !(tr.from == Some(aid) && tr.to == Some(bid)));
-            for tr in &mut track.transitions {
-                if tr.from == Some(bid) {
-                    tr.from = Some(aid);
-                }
-                if tr.to == Some(bid) {
-                    tr.to = Some(aid);
-                }
-            }
+            crate::through::heal_transitions(track, aid, bid);
             removed.push(bid);
         } else {
             i += 1;

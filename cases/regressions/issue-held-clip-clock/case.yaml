@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-held-clip-clock
+feature: film.clip.properties
+intent: >-
+  Trims, rolls and slides of a held clip keep its clock a time that can be stored, so the project
+  can be saved, and a released hold plays from inside its media. A reversed slow clip keeps its
+  last frame through a roll.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: the_clock_of_a_held_clip_stays_a_time_that_can_be_stored }
+  - cargo-test: { package: kition-film-edit, filter: a_held_camera_plays_from_the_same_place_once_released }
+  - cargo-test: { package: kition-film-edit, filter: a_roll_keeps_the_frames_of_a_slow_reversed_clip }
+  - cargo-test: { package: kition-film-engine, filter: a_released_hold_plays_from_inside_its_media }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

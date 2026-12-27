@@ -262,6 +262,18 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
                 for clip in track.items.iter().filter(|c| c.start.0 >= starts[0]) {
                     want.premises.push(leaf(json!(clip.id.0), &["start", "~assignedStart"]));
                 }
+                // edit/src/lib.rs (insert_track_gap): on every track it opens on, the gap deletes the
+                // transitions it separates or falls into, and moves the later ones.
+                let gap = starts[0];
+                let next = track.items.iter().find(|c| c.start.0 == gap).map(|c| c.id);
+                for transition in &track.transitions {
+                    let separated = transition.from.is_some() && transition.to.is_some() && transition.to == next;
+                    if separated || transition.start.0 < gap && gap < transition.start.0 + transition.duration.0 {
+                        want.premises.push(Premise::on(json!(transition.id.0)));
+                    } else if transition.start.0 >= gap {
+                        want.premises.push(leaf(json!(transition.id.0), &["start", "~assignedStart"]));
+                    }
+                }
             } else {
                 for (at, duration) in starts.iter().zip(&durations) {
                     window(track, *at, at + duration, &mut want);
@@ -458,4 +470,36 @@ fn a_named_track_for_several_sounds_rests_on_the_tracks_below_it() {
     assert_eq!(looked(&doc, true).1, [true, true, false, false], "an insert opens the track below");
     doc.execute("timeline.setTrack", json!({"track":"A3","locked":true})).unwrap();
     assert_eq!(looked(&doc, false), (vec![false, true, true, true], vec![true, false, false, true]), "past the locked A3");
+}
+
+/// An insert on V1 and A1 opens its gap on every sync-locked track: V2 loses a dissolve to it, and A2
+/// the crossfade at its time, and what comes later moves.
+#[test]
+fn an_insert_rests_on_the_transitions_its_gap_deletes_on_other_tracks() {
+    const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+    let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
+    let seq = doc.execute("sequence.new", json!({"width":64,"height":36,"fps":24,"video":2,"audio":2})).unwrap()["sequence"].as_u64().unwrap();
+    let bars = doc.execute("item.newBarsAndTone", json!({"duration":4 * SECOND})).unwrap()["item"].clone();
+    let mut clips = Vec::new();
+    for at in 0..4 {
+        let p = json!({"item":bars,"track":"V2","audioTrack":"A2","time":at * SECOND,"sourceIn":SECOND,"duration":SECOND});
+        clips.push(doc.execute("timeline.place", p).unwrap()["clips"].clone());
+    }
+    for at in 1..4 {
+        doc.execute("sequence.applyVideoTransition", json!({"clip":clips[at][0],"edge":"in","duration":SECOND / 4})).unwrap();
+        doc.execute("sequence.applyAudioTransition", json!({"clip":clips[at][1],"edge":"in","duration":SECOND / 2})).unwrap();
+    }
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let q = project.sequence(ItemId(seq)).unwrap();
+    assert_eq!((q.video_tracks[1].transitions.len(), q.audio_tracks[1].transitions.len()), (3, 3));
+    let mut held = Vec::new();
+    // in a clip clear of both, in the crossfade alone, and on the cut
+    for time in [SECOND + SECOND / 2, SECOND + SECOND / 6, 2 * SECOND] {
+        let p = json!({"item":bars,"track":"V1","time":time,"insert":true});
+        let under = normalized(doc.under("timeline.place", &p).unwrap().unwrap());
+        assert_eq!(under, normalized(expected(&project, seq, "timeline.place", &p, 0, false)), "{p}");
+        let whole = |id: u64| under.premises.iter().any(|need| need.id == json!(id) && need.fields.is_none());
+        held.push(q.all_tracks().flat_map(|track| &track.transitions).filter(|transition| whole(transition.id.0)).count());
+    }
+    assert_eq!(held, [0, 1, 2], "transitions deleted");
 }

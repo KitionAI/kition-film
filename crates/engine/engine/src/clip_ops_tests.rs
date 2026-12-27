@@ -941,6 +941,101 @@ fn match_frame_respects_a_restricted_subclip_in() {
     }
 }
 
+/// A split edit reversed over media of another frame rate: picture and sound match one moment, not a
+/// source frame each.
+#[test]
+fn match_frame_moves_a_reversed_picture_and_its_sound_together() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24_000.0 / 1001.0, "video": 1, "audio": 1})).unwrap();
+    let source_rate = s.sequence_rate();
+    let film = s.execute("item.newBarsAndTone", json!({"duration": source_rate.tick_of(240).0})).unwrap()["item"].clone();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 30_000.0 / 1001.0, "video": 1, "audio": 1})).unwrap();
+    let rate = s.sequence_rate();
+    let old = s.execute("item.newBarsAndTone", json!({"duration": rate.tick_of(240).0})).unwrap()["item"].clone();
+    let params = json!({"item": old, "frame": 24, "sourceIn": rate.tick_of(48).0, "duration": rate.tick_of(24).0});
+    let clips = s.execute("timeline.place", params).unwrap()["clips"].clone();
+    s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
+    s.execute("timeline.trim", json!({"clip": clips[1], "edge": "out", "delta": rate.tick_of(-3).0})).unwrap();
+    s.execute("sequence.linkedSelection", json!({"on": true})).unwrap();
+    s.execute("timeline.select", json!({"clips": clips})).unwrap();
+    s.execute("clip.speedDuration", json!({"speed": 1, "reverse": true})).unwrap();
+    let ph = rate.tick_of(30);
+    s.execute("playhead.set", json!({"time": ph.0})).unwrap();
+    s.execute("source.open", json!({"id": film})).unwrap();
+    s.execute("source.setPlayhead", json!({"frame": 100})).unwrap();
+    s.execute("clip.replaceFromSourceMatchFrame", json!({})).unwrap();
+    let [video, audio] = [0, 1].map(|n| clip(&s, clips[n].as_u64().unwrap()));
+    assert!(video.reverse && audio.reverse && audio.duration < video.duration, "{video:?} {audio:?}");
+    assert_eq!(source_rate.frame_at(video.source_time_at(ph)), 100, "the picture shows the matched frame");
+    assert_eq!(audio.source_time_at(ph), video.source_time_at(ph), "the sound left the picture");
+}
+
+#[test]
+fn match_frame_respects_a_restricted_subclip_out() {
+    for reverse in [false, true] {
+        let mut s = demo();
+        let rate = s.sequence_rate();
+        let id = v1(&s)[3].id.0;
+        let forest = item_named(&s, "Misty_Forest.mp4");
+        s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
+        select(&mut s, &[id]);
+        s.execute("clip.speedDuration", json!({"speed": 1, "reverse": reverse})).unwrap();
+        let before = clip(&s, id);
+        let frames = rate.frame_at(before.duration);
+        // The subclip is as long as the clip: at the clip's second frame only its own second fits (its
+        // last but one, reversed).
+        s.execute("playhead.set", json!({"time": (before.start + rate.tick_of(1)).0})).unwrap();
+        let second = if reverse { 10 + frames - 2 } else { 11 };
+        for restricted in [true, false] {
+            let params = json!({"id": forest.0, "startFrame": 10, "endFrame": 10 + frames, "restrictTrims": restricted});
+            let sub = s.execute("clip.makeSubclip", params).unwrap()["item"].clone();
+            s.execute("source.open", json!({"id": sub})).unwrap();
+            select(&mut s, &[id]);
+            s.execute("source.setPlayhead", json!({"frame": second + 1})).unwrap();
+            let result = s.execute("clip.replaceFromSourceMatchFrame", json!({}));
+            assert_eq!(result.is_err(), restricted, "one frame after the subclip Out (reversed: {reverse}): {result:?}");
+            if restricted {
+                assert_eq!(clip(&s, id), before);
+                s.execute("source.setPlayhead", json!({"frame": second})).unwrap();
+                s.execute("clip.replaceFromSourceMatchFrame", json!({})).unwrap();
+                assert_eq!(clip(&s, id).source_in, rate.tick_of(10));
+            }
+            s.execute("edit.undo", json!({})).unwrap();
+            assert_eq!(clip(&s, id), before);
+        }
+    }
+}
+
+/// A held clip can be made longer than its media. Released, it plays again from inside it.
+#[test]
+fn a_released_hold_plays_from_inside_its_media() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
+    let rate = s.sequence_rate();
+    let matte = s.execute("item.newColorMatte", json!({"duration": rate.tick_of(96).0})).unwrap()["item"].clone();
+    let subclip = |s: &mut Session, end: i64| {
+        let params = json!({"id": matte, "startFrame": 10, "endFrame": end, "restrictTrims": true});
+        s.execute("clip.makeSubclip", params).unwrap()["item"].clone()
+    };
+    let (long, short) = (subclip(&mut s, 90), subclip(&mut s, 30));
+    for (item, first, at) in [(matte, 0, 24), (long, 10, 84), (short, 10, 144)] {
+        let params = json!({"item": item, "track": "V1", "frame": at, "duration": rate.tick_of(20).0});
+        let id = s.execute("timeline.place", params).unwrap()["clips"][0].as_u64().unwrap();
+        select(&mut s, &[id]);
+        s.execute("clip.frameHoldOptions", json!({"holdOn": "in"})).unwrap();
+        s.execute("timeline.trim", json!({"clip": id, "edge": "in", "delta": rate.tick_of(-6).0})).unwrap();
+        let held = clip(&s, id);
+        assert_eq!((held.start, held.source_in, held.frame_hold), (rate.tick_of(at - 6), rate.tick_of(first - 6), Some(rate.tick_of(first))));
+        // the file keeps it as it is
+        let mut reopened = Session::default();
+        reopened.open_snapshot(&s.snapshot().unwrap()).unwrap();
+        assert!(reopened.project.items == s.project.items, "the held clip changed in the file");
+        s.execute("clip.frameHoldOptions", json!({"enabled": false})).unwrap();
+        let released = clip(&s, id);
+        assert_eq!((released.range(), released.source_in, released.frame_hold), (held.range(), rate.tick_of(first), None));
+    }
+}
+
 /// Replace With Clip ▸ From Bin restarts the clip at the new item's In point;
 /// `keepSourceIn` keeps the clip's place in the media instead.
 #[test]

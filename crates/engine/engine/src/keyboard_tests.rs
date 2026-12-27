@@ -397,3 +397,28 @@ fn n38_subclip_poster_frame_uses_the_parent_rate_and_survives_history() {
     let reopened: kition_film_project::Project = serde_json::from_slice(&serde_json::to_vec(&s.project).unwrap()).unwrap();
     assert_eq!(keyboard::poster_frame(reopened.item(id).unwrap()), Some(Tick(frame.0 * 2)));
 }
+
+/// A picture and its linked sound slide by what both can, so they stay in step.
+#[test]
+fn a_slide_moves_linked_clips_by_one_amount() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 1})).unwrap();
+    let rate = s.sequence_rate();
+    let bars = s.execute("item.newBarsAndTone", json!({"duration": rate.tick_of(96).0})).unwrap()["item"].clone();
+    let place = |s: &mut Session, frame: i64, frames: i64, streams: serde_json::Value| {
+        let mut p = json!({"item": bars, "frame": frame, "sourceIn": rate.tick_of(24).0, "duration": rate.tick_of(frames).0});
+        p.as_object_mut().unwrap().extend(streams.as_object().unwrap().clone());
+        s.execute("timeline.place", p).unwrap()["clips"].clone()
+    };
+    place(&mut s, 0, 24, json!({}));
+    let pair = place(&mut s, 24, 24, json!({}));
+    place(&mut s, 48, 24, json!({"audio": false}));
+    // the sound after it can give up two of its three frames only
+    place(&mut s, 48, 3, json!({"video": false}));
+    s.execute("timeline.select", json!({"clips": pair})).unwrap();
+    s.execute("timeline.slideRight5", json!({})).unwrap();
+    let q = s.active_sequence().unwrap();
+    let starts = [&q.video_tracks[0], &q.audio_tracks[0]].map(|t| t.items[1].start);
+    assert_eq!(starts, [rate.tick_of(26); 2], "the picture left its sound behind");
+    assert_eq!((q.video_tracks[0].items[2].start, q.audio_tracks[0].items[2].start), (rate.tick_of(50), rate.tick_of(50)));
+}

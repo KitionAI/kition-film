@@ -472,12 +472,7 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                 .all_tracks()
                 .flat_map(|track| {
                     kition_film_engine::sequence_tools::all_join_plan(track).into_iter().map(move |(survivor, removed)| {
-                        let mut transitions: Vec<_> = track
-                            .transitions
-                            .iter()
-                            .filter(|t| t.from.is_some_and(|id| removed.contains(&id)) || t.to.is_some_and(|id| removed.contains(&id)))
-                            .map(|t| t.id.0)
-                            .collect();
+                        let mut transitions = joined_transitions(track, survivor, &removed);
                         let mut removed: Vec<_> = removed.iter().map(|id| id.0).collect();
                         removed.sort_unstable();
                         transitions.sort_unstable();
@@ -555,12 +550,7 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                     if let Some(kition_film_engine::sequence_tools::SingleJoinPlan::Complete(survivor, removed)) =
                         kition_film_engine::sequence_tools::single_join_plan(track, index, DETAILED_JOIN_LIMIT)
                     {
-                        let transitions: Vec<_> = track
-                            .transitions
-                            .iter()
-                            .filter(|t| t.from.is_some_and(|id| removed.contains(&id)) || t.to.is_some_and(|id| removed.contains(&id)))
-                            .map(|t| t.id.0)
-                            .collect();
+                        let transitions = joined_transitions(track, survivor, &removed);
                         values.insert(
                             "singleJoinPlan".to_owned(),
                             json!({"survivor":survivor.0,"removed":removed.iter().map(|id| id.0).collect::<Vec<_>>(),"transitions":transitions}),
@@ -959,6 +949,15 @@ fn camera_dependencies(session: &Session, command: &str, params: &Value) -> Opti
     Some(answer)
 }
 
+/// The transitions a join of `removed` into `survivor` deletes or moves to it: those of the pieces that go,
+/// and a fade out of the survivor, which sits on the first healed cut.
+fn joined_transitions(track: &kition_film_engine::project::Track, survivor: ClipId, removed: &[ClipId]) -> Vec<u64> {
+    let gone: std::collections::HashSet<ClipId> = removed.iter().copied().collect();
+    let taken = |id: Option<ClipId>| id.is_some_and(|id| gone.contains(&id));
+    let healed = |t: &kition_film_engine::project::Transition| !gone.is_empty() && t.from == Some(survivor) && t.to.is_none();
+    track.transitions.iter().filter(|t| taken(t.from) || taken(t.to) || healed(t)).map(|t| t.id.0).collect()
+}
+
 fn join_through(session: &Session, params: &Value) -> Option<Under> {
     let sequence = session.active_sequence()?;
     let all = params.get("all").and_then(Value::as_bool) == Some(true)
@@ -1049,7 +1048,7 @@ fn join_through(session: &Session, params: &Value) -> Option<Under> {
             answer.premises.push(premise);
         }
         for transition in &track.transitions {
-            if transition.from.is_some_and(|id| removed.contains(&id) || joined_ends.contains(&id))
+            if transition.from.is_some_and(|id| removed.contains(&id) || transition.to.is_none() && joined_ends.contains(&id))
                 || transition.to.is_some_and(|id| removed.contains(&id))
             {
                 answer.premises.push(Premise::on(json!(transition.id.0)));

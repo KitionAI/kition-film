@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-dissolves-on-their-cuts
+feature: film.timeline.transitions
+intent: >-
+  A dissolve goes when its clips no longer meet, two dissolves on a shortened clip share its time
+  in whole frames, and joining a cut keeps the dissolve to the next clip.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: dissolve }
+  - cargo-test: { package: kition-film-edit, filter: a_fade_on_the_picture_keeps_a_whole_frame }
+  - cargo-test: { package: kition-film-edit, filter: healing_a_camera_cut_removes_its_two_fades }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

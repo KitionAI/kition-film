@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-caption-words-several-cuts
+feature: film.captions.edit
+intent: >-
+  Several cuts inside one caption take exactly their own time from its word timestamps, and a word
+  on the end of a caption stays on it. Rounding each cut by itself moved later words off the
+  speech.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/captions.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: words_lose_no_time_to_several_cuts_inside_one_caption }
+  - cargo-test: { package: kition-film-edit, filter: a_word_on_the_end_of_a_caption_stays_on_it }
+  - cargo-test: { package: kition-film-edit, filter: captions_deleted_beside_clips_close_only_what_the_clips_did_not }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

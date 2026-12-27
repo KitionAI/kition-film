@@ -230,6 +230,39 @@ fn audio_between_samples_keeps_the_selected_range() {
     assert_eq!(rig.mix_cut(first - 1, 6, &[2, 1, 3], None), reference);
 }
 
+/// A cut that no trim follows changes no sound, wherever between two samples it falls.
+#[test]
+fn audio_plays_on_across_a_through_edit_between_samples() {
+    let rate = FrameRate::FPS_29_97;
+    let mut rig = Rig::new(&[|sample, _| sample as f32 / 16_384.0]);
+    let whole = &mut rig.track(0).items[0];
+    (whole.start, whole.source_in, whole.duration) = (Tick::ZERO, rate.tick_of(1), rate.tick_of(2));
+    let expected = trimmed_signal(&rig, 0, 3203);
+    // whole samples, one after the other, from the first that starts inside the clip's range
+    assert_eq!(expected[..3], [1602.0, 1603.0, 1604.0].map(|v| v / 16_384.0));
+    assert!(expected.windows(2).all(|w| w[1] - w[0] == 1.0 / 16_384.0));
+    let left = &mut rig.track(0).items[0];
+    let mut right = left.clone();
+    left.duration = rate.tick_of(1);
+    (right.start, right.source_in, right.duration) = (rate.tick_of(1), rate.tick_of(2), rate.tick_of(1));
+    let mut joined = trimmed_signal(&rig, 0, 3203);
+    rig.track(0).items[0] = right;
+    joined.iter_mut().zip(trimmed_signal(&rig, 0, 3203)).for_each(|(sample, after)| *sample += after);
+    assert_eq!(joined, expected, "the cut lost or repeated a sample");
+}
+
+/// The length of a clip at 3.25x is rounded to a tick, which puts the Out read back from it one tick
+/// late. The sample after the cut stays out of it.
+#[test]
+fn fast_reversed_audio_starts_before_the_out() {
+    let mut rig = Rig::new(&[|sample, _| if sample == 48_000 { 1.0 } else { sample as f32 / 65_536.0 }]);
+    let clip = &mut rig.track(0).items[0];
+    (clip.start, clip.source_in, clip.speed, clip.reverse) = (Tick::ZERO, Tick::ZERO, 3.25, true);
+    clip.duration = Tick((TICKS_PER_SECOND as f64 / 3.25).round() as i64);
+    assert_eq!(clip.source_out(), Tick(TICKS_PER_SECOND + 1));
+    assert_eq!(trimmed_signal(&rig, 0, 1), [47_999.0 / 65_536.0]);
+}
+
 #[test]
 fn retimed_audio_respects_both_cuts_in_reverse() {
     let rig = trimmed_ramp(1.0, true);
