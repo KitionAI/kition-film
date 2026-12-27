@@ -178,6 +178,9 @@
   the styles of single characters and its pin. They were lost, and a white shape came back red. The other
   titles of the same source graphic change with it, as in the editor. They kept the old layers.
   `film_inspect` always gives a shape's fill, so a white one read and added again with `graphics.add` is white.
+- Generate Ducking leaves a clip over which no dialogue is heard as it is, with the level keyframes written by
+  hand, and its answer says that no trigger sound was found. It cleared them. Of several clips, each is ducked
+  or left for itself.
 
 ## 0.2.2026122601
 

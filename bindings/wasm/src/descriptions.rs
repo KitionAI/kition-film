@@ -334,7 +334,7 @@ pub fn description(id: &str) -> &'static str {
         "audioMixing.clearType" => "Clears the audio type of the selected or listed `clips`, removing their audio mixing effects.",
         "audioMixing.deletePreset" => "Deletes saved audio mixing preset `name`.",
         "audioMixing.generateDucking" => {
-            "Writes volume keyframes on the selected music `clips` that duck them under dialogue clips, per their ducking settings."
+            "Writes volume keyframes on the selected music `clips` that duck them under dialogue clips, per their ducking settings, in place of the ones they have. A clip over which no trigger sound is found keeps its keyframes: the answer gives it as `skipped`."
         }
         "audioMixing.inspect" => {
             "Reads the audio mixing settings of the selected or listed audio `clips`: `kind` (the audio type), repair, clarity, creative, ducking and loudness."
