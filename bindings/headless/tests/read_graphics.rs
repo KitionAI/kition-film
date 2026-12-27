@@ -5,7 +5,7 @@ use common::*;
 use kition_film_kit::FilmDocument;
 use kition_film_project::{ClipId, ItemId, ParamValue, Project};
 use kition_kit::KitDocument;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn graphics() -> (Fixture, u64, u64, u64, u64, u64) {
     let mut doc = FilmDocument::create(FILE, 320, 180).unwrap();
@@ -108,4 +108,54 @@ async fn setting_text_ignores_source_geometry_and_rate_but_protects_the_assigned
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn split_title_keeps_inspected_animation_when_only_text_changes() {
+    fn v1_clips(details: &Value) -> &Value {
+        let tracks = details["sequences"][0]["tracks"].as_array().unwrap();
+        &tracks.iter().find(|track| track["label"] == "V1").unwrap()["clips"]
+    }
+
+    let f = Fixture::new(0);
+    let track = f.track("V1").await;
+    let layer = json!({"kind":"text","text":"A","position":{"keys":[{"time":0,"value":[120,180]},{"time":2,"value":[420,180]}]}});
+    let add = json!({"command":"graphics.add","params":{"track":track,"start":0,"duration":2,"layers":[layer]}});
+    let made = f.ok("run", json!({"steps":[add]})).await;
+    let title = &made["completed"][0]["result"]["id"];
+    let cut = json!({"command":"timeline.razor","params":{"id":title,"time":1}});
+    let (_, basis) = f.read().await;
+    f.ok("run", json!({"basis":basis,"steps":[cut]})).await;
+
+    for half in [0usize, 1] {
+        let (seen, basis) = f.read().await;
+        let clips = v1_clips(&seen);
+        assert_eq!(clips.as_array().unwrap().len(), 2);
+        let id = &clips[half]["id"];
+        let mut layers = clips[half]["layers"].clone();
+        assert_eq!(layers[0]["text"], "A");
+        assert_eq!(layers[0]["position"]["keys"].as_array().unwrap().len(), 2);
+        layers[0]["text"] = json!("B");
+        let expected = layers.clone();
+        if half == 0 {
+            // A JSON client may write whole coordinates as 120 instead of 120.0.
+            layers[0]["position"]["keys"][0]["value"] = json!([120, 180]);
+            layers[0]["position"]["keys"][1]["value"] = json!([420, 180]);
+        }
+        let edit = json!({"command":"graphics.set","params":{"id":id,"layers":layers}});
+        let result = f.call("run", json!({"basis":basis,"steps":[edit]})).await;
+        assert!(result.is_ok(), "unchanged keys rejected on half {half}: {result:?}");
+        let (after, basis) = f.read().await;
+        let saved = v1_clips(&after);
+        assert_eq!(saved[half]["layers"], expected);
+        assert_eq!(saved[1 - half], clips[1 - half]);
+
+        // Changing the hidden key is still an out-of-range write.
+        layers[0]["position"]["keys"][1 - half]["value"] = json!([90, 90]);
+        let invalid = json!({"command":"graphics.set","params":{"id":id,"layers":layers}});
+        let error = f.refused("run", json!({"basis":basis,"steps":[invalid]})).await;
+        assert!(error.to_string().contains("a key lies within its clip"), "{error}");
+        assert_eq!(v1_clips(&f.read().await.0), saved);
+    }
+    f.shutdown().await;
 }

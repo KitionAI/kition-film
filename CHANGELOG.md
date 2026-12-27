@@ -116,6 +116,8 @@
   A muted dialogue track no longer stops `audio.bed` from finding an untyped voice on another track.
 - An agent can remove an effect from a freshly inspected clip. If someone edits the effects
   after inspection, the removal reports a conflict and preserves that edit.
+- Editing the text on either half of a split title with `graphics.set` now preserves the
+  original animation when its keys are returned unchanged from `film_inspect`.
 
 ## 0.2.2026122601
 

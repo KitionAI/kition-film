@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-split-title-keys
+feature: film.graphics.titles
+intent: >-
+  A text-only edit on either half of a split title preserves the complete animation
+  returned by inspection. A change to a key outside that half is still refused.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/read_graphics.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: {package: kition-film, test: read_graphics, filter: split_title_keeps_inspected_animation_when_only_text_changes}
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"
