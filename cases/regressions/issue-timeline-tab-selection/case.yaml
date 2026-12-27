@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-timeline-tab-selection
+feature: film.sequence.manage
+intent: >-
+  After a Timeline tab switch, commands use only selections in the new sequence.
+  Closing a tab preserves what was copied. A simplified copy edits its own
+  caption. A deleted sequence leaves no trim point behind. Masks and graphic
+  layers stay with their clips. Temporary calls restore the editor selection,
+  and creating a sequence from media keeps its newly placed clips selected.
+  A reread declines a selection moved to another sequence or a removed mask.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/sequence_tabs_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "sequence_tabs_tests::tab_context_"
+  - cargo-test:
+      package: kition-film-kit
+      test: reread_continuity
+      filter: "tab_context_reread"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

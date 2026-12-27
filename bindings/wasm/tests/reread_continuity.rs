@@ -111,3 +111,41 @@ fn a_reread_of_another_document_is_declined() {
     assert!(!live.reconcile_reread(&fresh).unwrap());
     assert_eq!(live.save(None).unwrap(), before);
 }
+
+#[test]
+fn tab_context_reread_refuses_a_clip_moved_inside_a_nest() {
+    for trim in [false, true] {
+        let (mut live, clips) = fixture();
+        if trim {
+            live.execute("trim.selectEditPoint", json!({"clip":clips[0],"edge":"out"})).unwrap();
+        } else {
+            live.execute("timeline.select", json!({"clips":[clips[0]]})).unwrap();
+        }
+        live.mark_saved();
+        let saved = live.editor_state();
+        let bytes = live.save(None).unwrap();
+        let mut fresh = FilmDocument::open("Edit.kfilm", &bytes).unwrap();
+        fresh.execute("timeline.select", json!({"clips":[clips[0]]})).unwrap();
+        fresh.execute("clip.nest", json!({"name":"Nested elsewhere"})).unwrap();
+        fresh.carry_kdm_state_objects(&live).unwrap();
+        assert!(fresh.restore_editor_state(&saved).is_err(), "a nested clip passed as a target of its old sequence");
+        assert_eq!(live.save(None).unwrap(), bytes);
+        assert_eq!(live.editor_state(), saved);
+    }
+}
+
+#[test]
+fn tab_context_reread_refuses_a_missing_mask_on_a_surviving_clip() {
+    let (mut live, clips) = fixture();
+    live.execute("mask.add", json!({"clip":clips[0],"shape":"ellipse","center":[32,18],"size":[30,20]})).unwrap();
+    live.mark_saved();
+    let saved = live.editor_state();
+    assert!(saved["filmState"]["selectedMask"].is_object());
+    let bytes = live.save(None).unwrap();
+    let mut fresh = FilmDocument::open("Edit.kfilm", &bytes).unwrap();
+    fresh.execute("mask.remove", json!({"clip":clips[0],"mask":0})).unwrap();
+    fresh.carry_kdm_state_objects(&live).unwrap();
+    assert!(fresh.restore_editor_state(&saved).is_err(), "a deleted mask passed as a live selection");
+    assert_eq!(live.save(None).unwrap(), bytes);
+    assert_eq!(live.editor_state(), saved);
+}

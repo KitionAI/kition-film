@@ -223,3 +223,144 @@ fn tab_fallback_after_batch_delete_skips_all_removed_tabs() {
     assert_eq!(s.state.open_sequences, [b]);
     assert_eq!(s.state.active_sequence, Some(b));
 }
+
+#[test]
+fn tab_context_close_cannot_erase_the_cross_sequence_clipboard() {
+    let (mut s, [main, b, c]) = three_tabs();
+    s.execute("sequence.open", json!({"id":main.0})).unwrap();
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id;
+    s.execute("timeline.select", json!({"clips":[clip.0], "linked":false})).unwrap();
+    s.execute("sequence.close", json!({"id":c.0})).unwrap();
+    assert_eq!(s.state.selection, [clip], "closing an inactive tab keeps the selection");
+    s.execute("edit.copy", json!({})).unwrap();
+    let copied = s.state.clipboard.len();
+    assert!(copied > 0);
+    s.execute("sequence.close", json!({"id":main.0})).unwrap();
+    assert_eq!(s.state.active_sequence, Some(b));
+    let copy = s.execute("edit.copy", json!({}));
+    assert_eq!(s.state.clipboard.len(), copied, "a stale selection erased the clipboard");
+    assert!(copy.is_err());
+    assert!(s.state.selection.is_empty());
+}
+
+#[test]
+fn tab_context_simplify_targets_the_caption_at_the_new_playhead() {
+    let (mut s, [_, _, source]) = three_tabs();
+    s.execute("caption.add", json!({"time":0,"text":"Source"})).unwrap();
+    let old = s.state.caption_selection[0];
+    s.execute("sequence.simplify", json!({})).unwrap();
+    let fresh = s.active_sequence().unwrap().caption_tracks[0].captions[0].id;
+    assert_ne!(fresh, old);
+    s.execute("caption.setText", json!({"text":"Copy"})).expect("the source caption hid the copy under the playhead");
+    assert_eq!(s.active_sequence().unwrap().find_caption(fresh).unwrap().1.text, "Copy");
+    assert_eq!(s.project.sequence(source).unwrap().find_caption(old).unwrap().1.text, "Source");
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.state.active_sequence, Some(source));
+    assert_eq!(s.active_sequence().unwrap().find_caption(old).unwrap().1.text, "Source");
+}
+
+#[test]
+fn tab_context_deleted_sequence_releases_its_trim_monitor() {
+    let (mut s, [main, b, c]) = three_tabs();
+    s.execute("sequence.open", json!({"id":main.0})).unwrap();
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id;
+    s.execute("trim.selectEditPoint", json!({"clip":clip.0,"edge":"out"})).unwrap();
+    assert_eq!(s.execute("trim.monitor", json!({})).unwrap()["active"], true);
+    s.execute("project.delete", json!({"items":[main.0,c.0]})).unwrap();
+    assert_eq!(s.state.active_sequence, Some(b));
+    assert_eq!(s.execute("trim.monitor", json!({})).unwrap()["active"], false, "deleted trim point stayed active");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(s.project.sequence(main).is_some() && s.project.sequence(c).is_some());
+    assert_eq!(s.state.active_sequence, Some(b));
+    assert!(s.state.edit_points.is_empty());
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(s.state.active_sequence, Some(b));
+    assert!(s.state.edit_points.is_empty());
+}
+
+#[test]
+fn tab_context_open_and_close_others_do_not_carry_caption_selection() {
+    for switch in ["sequence.open", "sequence.closeOthers", "sequence.close", "sequence.new"] {
+        let (mut s, [_, b, c]) = three_tabs();
+        s.execute("caption.add", json!({"time":0,"text":"Source"})).unwrap();
+        assert_eq!(s.state.caption_selection.len(), 1);
+        let params = match switch {
+            "sequence.new" => json!({"name":"Another"}),
+            "sequence.close" => json!({"id":c.0}),
+            _ => json!({"id":b.0}),
+        };
+        s.execute(switch, params).unwrap();
+        assert_ne!(s.state.active_sequence, Some(c));
+        assert!(s.state.caption_selection.is_empty(), "{switch} retained a caption from another sequence");
+        assert!(!s.is_enabled("edit.delete"));
+    }
+}
+
+#[test]
+fn tab_context_mask_is_private_to_its_timeline() {
+    let (mut s, [main, b, _]) = three_tabs();
+    s.execute("sequence.open", json!({"id":main.0})).unwrap();
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id;
+    s.execute("timeline.select", json!({"clips":[clip.0], "linked":false})).unwrap();
+    s.execute("effect.apply", json!({"effect":"invert"})).unwrap();
+    s.execute("mask.add", json!({"effect":"invert","shape":"ellipse","center":[480,540],"size":[600,600]})).unwrap();
+    assert!(s.state.selected_mask.is_some());
+    let saved = s.call_state();
+    s.set_call_context(Some(b.0), None, &[]).unwrap();
+    assert!(s.state.selected_mask.is_none(), "a temporary call saw the old mask");
+    s.restore_call_state(&saved);
+    assert_eq!(s.call_state(), saved, "a temporary call must restore the editor selection");
+    s.execute("sequence.open", json!({"id":b.0})).unwrap();
+    assert!(s.state.selected_mask.is_none(), "the new tab retained the source mask");
+    s.execute("project.delete", json!({"items":[main.0]})).unwrap();
+    s.restore_call_state(&saved);
+    assert!(s.state.selected_mask.is_none(), "restoring a removed tab revived its mask");
+}
+
+#[test]
+fn tab_context_new_sequence_keeps_its_placed_clips_without_inheriting_graphic_layers() {
+    let (mut s, [_, _, source]) = three_tabs();
+    s.execute("graphics.newText", json!({"text":"Card"})).unwrap();
+    assert_eq!(s.state.graphic_layers, [0]);
+    let media = s.project.items.values().find(|it| it.name == "Desert_Dunes.mp4").unwrap().id;
+    s.execute("sequence.new", json!({"name":"From media","fromItem":media.0})).unwrap();
+    let q = s.active_sequence().unwrap();
+    assert!(!s.state.selection.is_empty());
+    assert!(s.state.selection.iter().all(|id| q.find_item(*id).is_some()));
+    assert!(s.state.graphic_layers.is_empty(), "a graphic layer followed the tab change");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.state.active_sequence, Some(source));
+    assert!(s.state.selection.is_empty());
+}
+
+#[test]
+fn tab_context_temporary_switch_preserves_the_trim_monitor_counters() {
+    let mut s = Session::default();
+    s.execute("file.openDemoProject", json!({})).unwrap();
+    for track in ["V2", "V3", "A2", "A3"] {
+        s.execute("timeline.setTrack", json!({"track":track,"syncLock":false})).unwrap();
+    }
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[1].id;
+    s.execute("trim.selectEditPoint", json!({"clip":clip.0,"edge":"in","kind":"ripple"})).unwrap();
+    s.execute("trim.forward", json!({})).unwrap();
+    let info = s.execute("trim.monitor", json!({})).unwrap();
+    assert_eq!(info["inShift"], 1);
+    let saved = s.call_state();
+    s.execute("sequence.new", json!({"name":"Temporary"})).unwrap();
+    s.restore_call_state(&saved);
+    assert_eq!(s.execute("trim.monitor", json!({})).unwrap(), info, "switching away lost the trim shift");
+
+    // A temporary command can also clear the point before changing focus.
+    s.execute("trim.clear", json!({})).unwrap();
+    s.restore_call_state(&saved);
+    assert_eq!(s.execute("trim.monitor", json!({})).unwrap(), info, "restoring the cut lost the trim shift");
+
+    // Opaque snapshots from before the counters were included still restore the cut.
+    let mut older = serde_json::to_value(&saved).unwrap();
+    older.as_object_mut().unwrap().remove("trimShift");
+    s.restore_call_state(&serde_json::from_value(older).unwrap());
+    let restored = s.execute("trim.monitor", json!({})).unwrap();
+    assert_eq!(restored["incoming"]["clip"], clip.0);
+    assert_eq!(restored["inShift"], 0);
+}
