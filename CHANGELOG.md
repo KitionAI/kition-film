@@ -28,7 +28,8 @@
   or outside a subclip's range. An empty source range could overwrite a frame or insert one.
 - A locked track now protects titles from an agent's `graphics.set` and clips from changes to
   their names, labels and enabled state through `clip.set`. The disabled clip check offers the
-  agent a fix only when the track is unlocked.
+  agent a fix only when the track is unlocked. `effect.remove` leaves the clips of a locked track
+  alone too, for an agent and in the editor.
 - With Ripple Sequence Markers on, Q and W now remove markers in the trimmed range and move
   later markers with the clips. Undo restores the markers and clips together.
 - Mark Clip and Mark Selection clear earlier video and audio split points on the sequence.

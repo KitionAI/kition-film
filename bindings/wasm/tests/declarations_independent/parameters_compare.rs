@@ -374,3 +374,25 @@ fn effect_value_paths_compare_index_defaults_animation_mask_and_time_precedence(
         }
     }
 }
+
+/// commands.rs refuses effect.remove on a locked track, so the lock is held there. The effect goes
+/// with its clip to another track, so the lock of an open one is not.
+#[test]
+fn removing_an_effect_holds_a_lock_only_where_it_is_locked() {
+    let (mut doc, sequence, _, clips) = fixture();
+    let clip = clips[0];
+    let params = json!({"clip":clip,"index":0});
+    for locked in [false, true] {
+        doc.execute("timeline.setTrack", json!({"track":"V1","locked":locked})).unwrap();
+        let project: Project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        let q = project.sequence(ItemId(sequence)).unwrap();
+        let (track, _) = q.find_item(kition_film_engine::project::ClipId(clip)).unwrap();
+        assert_eq!((track, q.track(track).unwrap().locked), (q.video_tracks[0].id, locked));
+        let mut expected = Under::default();
+        expected.premises.push(leaf(clip, &["effects"]));
+        if locked {
+            expected.premises.push(leaf(track.0, &["props.locked"]));
+        }
+        assert_eq!(normalized(doc.under("effect.remove", &params).unwrap().unwrap()), normalized(expected), "locked={locked}");
+    }
+}

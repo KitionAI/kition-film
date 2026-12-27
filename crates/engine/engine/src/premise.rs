@@ -8,7 +8,8 @@
 //! |---|---|---|---|
 //! | `effect.setParam` by `clip`, no `time`/`frame`/`seconds`/`timecode`, no `mask`, on a clip with no keyframe | the clip | `effects` | none |
 //! | `effect.setKeyframe`, `effect.deleteKeyframe`, `effect.moveKeyframe`, `effect.setInterpolation` with `mediaTime` | the clip | `effects` | none |
-//! | `effect.toggleEnabled`, `effect.remove` | the clip | `effects` | none |
+//! | `effect.toggleEnabled` | the clip | `effects` | none |
+//! | `effect.remove` | the clip; its track while that is locked | `effects`; `props.locked` | none |
 //! | `clip.enable` | each clip and, with Linked Selection, its linked clips | `props.enabled`, `link` | none |
 //! | `clip.rename` | the clip, or the project item `id` | `props.name` (`name` for an item) | none |
 //! | `caption.setTrack`, `.deleteTrack`, `.setStyle` | the open sequence's item | `sequence.captionTracks[id=<id>]` (`.deleteTrack` also its captions, `sequence.captions[track=<id>]`); an ordinal also holds its indexed id | none |
@@ -81,6 +82,11 @@ fn given(params: &Value, key: &str) -> bool {
 
 fn whole(params: &Value, key: &str) -> Option<u64> {
     params.get(key).and_then(Value::as_u64)
+}
+
+/// The clip an effect command names, read as the command reads it (`9`, and `9.0` from some clients).
+fn effect_clip(params: &Value) -> Option<u64> {
+    crate::commands::clip_p(params, "clip").map(|clip| clip.0)
 }
 
 /// The ids a list parameter `many` or a single one `one` holds; empty when neither is given.
@@ -772,7 +778,7 @@ impl Session {
                         .and_then(|sequence| sequence.find_item(ClipId(clip)))
                         .is_some_and(|(_, found)| found.effects.iter().all(|effect| effect.params.values().all(|param| !param.is_animated())))
                 };
-                if let Some(clip) = whole(params, "clip")
+                if let Some(clip) = effect_clip(params)
                     && !TIME_KEYS.iter().any(|key| given(params, key))
                     && !given(params, "mask")
                     && unkeyed(clip)
@@ -781,17 +787,26 @@ impl Session {
                 }
             }
             "effect.setKeyframe" | "effect.deleteKeyframe" | "effect.moveKeyframe" | "effect.setInterpolation" => {
-                if let Some(clip) = whole(params, "clip")
+                if let Some(clip) = effect_clip(params)
                     && given(params, "mediaTime")
                 {
                     out.push(Premise::content(clip, &["effects"]));
                 }
             }
-            "effect.toggleEnabled" | "effect.remove" => out.extend(whole(params, "clip").map(|clip| Premise::content(clip, &["effects"]))),
+            "effect.toggleEnabled" => out.extend(effect_clip(params).map(|clip| Premise::content(clip, &["effects"]))),
+            "effect.remove" => {
+                if let Some(clip) = effect_clip(params) {
+                    out.push(Premise::content(clip, &["effects"]));
+                    // Refused on a locked track. The effect goes with its clip to a track somebody made
+                    // since, so the lock of an open track is not held: it may be a new one.
+                    let track = sequence.and_then(|sequence| sequence.find_item(ClipId(clip)).and_then(|(track, _)| sequence.track(track)));
+                    out.extend(track.filter(|track| track.locked).map(|track| Premise::content(track.id.0, &["props.locked"])));
+                }
+            }
             "effect.move" => {
                 // It reorders the clip's effects (reading which are standard ones) and is refused on
                 // a locked track.
-                if let Some(clip) = whole(params, "clip") {
+                if let Some(clip) = effect_clip(params) {
                     out.push(Premise::content(clip, &["effects"]));
                     if let Some((track, _)) = sequence.and_then(|sequence| sequence.find_item(ClipId(clip))) {
                         out.push(Premise::content(track.0, &["props.locked"]));

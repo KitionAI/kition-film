@@ -1199,6 +1199,24 @@ fn effects_move_reorders_standard_effects() {
     }
 }
 
+/// `effect.remove` leaves the clips of a locked track alone, as `effect.move` does.
+#[test]
+fn effects_on_a_locked_track_are_not_removed() {
+    let mut s = demo();
+    let q = s.active_sequence().unwrap();
+    let c = q.video_tracks[0].items[1].id;
+    s.execute("effect.apply", json!({"clips": [c.0], "effect": "Gaussian Blur"})).unwrap();
+    s.execute("timeline.setTrack", json!({"track": "V1", "locked": true})).unwrap();
+    let effects = |s: &Session| s.active_sequence().unwrap().find_item(c).unwrap().1.effects.clone();
+    let (before, undo) = (effects(&s), s.history.undo.len());
+    let refused = s.execute("effect.remove", json!({"clip": c.0, "index": 0})).unwrap_err().to_string();
+    assert!(refused.contains("locked"), "{refused}");
+    assert_eq!((effects(&s), s.history.undo.len()), (before.clone(), undo));
+    s.execute("timeline.setTrack", json!({"track": "V1", "locked": false})).unwrap();
+    s.execute("effect.remove", json!({"clip": c.0, "index": 0})).unwrap();
+    assert_eq!(effects(&s), before[1..]);
+}
+
 /// A drag that changes two parameters (the Program monitor's edge handles: Scale Height and
 /// Width; the anchor point: Anchor Point and Position) is one undo step with a shared `merge` key.
 #[test]

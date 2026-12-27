@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-effect-removal-on-locked-track
+feature: film.agent.act
+intent: >-
+  `effect.remove` leaves the clips of a locked track alone, whether the track was locked before the
+  agent read the film or after. It follows its clip to a track somebody made since, unless that
+  track is locked.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/read_effect_inputs_pin.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: read_effect_inputs_pin, filter: effect_removal_is_refused_on_a_locked_track }
+  - cargo-test: { package: kition-film, test: read_effect_inputs_pin, filter: effect_removal_follows_its_clip_to_a_new_track_unless_that_is_locked }
+  - cargo-test: { package: kition-film-engine, filter: effects_on_a_locked_track_are_not_removed }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

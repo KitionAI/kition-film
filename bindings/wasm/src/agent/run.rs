@@ -1258,7 +1258,12 @@ fn effect_set(s: &mut Session, p: &Value) -> Res {
 
 fn effect_remove(s: &mut Session, p: &Value) -> Res {
     const C: &str = "effect.remove";
-    let (seq, _, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
+    let (seq, track, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
+    // As clip.set: it rests on a lock that stops it, not on that of an open track, which somebody may
+    // have made since and moved the clip to.
+    if track_in(s, seq, track).is_some_and(|track| track.locked) {
+        unlocked(s, C, seq, &[id], &[id])?;
+    }
     let it = clip_in(s, seq, id).ok_or_else(|| bad(C, "no such clip"))?;
     let at = effect_index(C, it, need(C, p, "effect")?)?;
     if it.effects[at].def().is_some_and(|d| d.intrinsic) {
