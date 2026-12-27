@@ -202,6 +202,8 @@ tool id `clip:` + `clipId`.
 
 ### `Comment`
 
+tool id `comment:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `author` | string |  |  |
@@ -211,6 +213,8 @@ tool id `clip:` + `clipId`.
 | `name` | string |  | optional |
 
 ### `CommentThread`
+
+tool id `thread:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |

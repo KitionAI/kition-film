@@ -170,6 +170,9 @@ export function installFilmLeases(host: HostConnection, parents: () => Parents) 
   }
 }
 
+/** What a comment command that wrote nothing is answered with, the person told why already. */
+const unwrittenComment = (message: string, reason: 'read-only' | 'cancelled') => new KitRpcError(-32000, message, { reason })
+
 /** How long a drag keeps its leases after its last step (ms): its release lands well within it. */
 const GESTURE_IDLE_MS = 1500
 
@@ -212,6 +215,8 @@ export function useLeasedSession<S extends { doc: KitEngine | null; run: unknown
     } catch {
       // The engine cannot say what this edit touches, so nobody's lease can be checked: refused (L4).
       host.notify({ level: 'warning', title: unknownScope() })
+      // Nor was a comment written, its thread gone meanwhile: nobody it mentions hears of it.
+      if (command.startsWith('comment.')) throw unwrittenComment('This comment thread cannot be changed now', 'cancelled')
       return null
     }
     if (!key) return plain()
@@ -255,7 +260,7 @@ export function useLeasedSession<S extends { doc: KitEngine | null; run: unknown
     // A comment that was not written is no comment: nobody it mentions hears of it. The person was told
     // who holds the thread.
     if (!outcome.granted && comment) {
-      throw new KitRpcError(-32000, 'Someone else is changing this comment thread', { reason: outcome.reason === 'read-only' ? 'read-only' : 'cancelled' })
+      throw unwrittenComment('Someone else is changing this comment thread', outcome.reason === 'read-only' ? 'read-only' : 'cancelled')
     }
     return outcome.granted ? result : null
   }, [host, plainRun, unknownScope])
