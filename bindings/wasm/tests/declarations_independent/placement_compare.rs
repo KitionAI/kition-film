@@ -262,20 +262,16 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
                 for clip in track.items.iter().filter(|c| c.start.0 >= starts[0]) {
                     want.premises.push(leaf(json!(clip.id.0), &["start", "~assignedStart"]));
                 }
-                // edit/src/lib.rs (insert_track_gap): the gap cuts the clip it opens in on every track it
-                // opens on, deletes the transitions it separates, and moves the later ones.
+                // edit/src/lib.rs (insert_track_gap): on every track it opens on, the gap deletes the
+                // transitions it separates or falls into, and moves the later ones.
                 let gap = starts[0];
-                for clip in track.items.iter().filter(|c| !target && c.start.0 < gap && gap < c.end().0) {
-                    want.objects.push(json!(clip.id.0));
-                    want.premises.push(Premise::on(json!(clip.id.0)).positions(["start", "clipId"]));
-                }
                 let next = track.items.iter().find(|c| c.start.0 == gap).map(|c| c.id);
                 for transition in &track.transitions {
                     let separated = transition.from.is_some() && transition.to.is_some() && transition.to == next;
                     if separated || transition.start.0 < gap && gap < transition.start.0 + transition.duration.0 {
                         want.premises.push(Premise::on(json!(transition.id.0)));
                     } else if transition.start.0 >= gap {
-                        want.premises.push(leaf(json!(transition.id.0), &["start"]));
+                        want.premises.push(leaf(json!(transition.id.0), &["start", "~assignedStart"]));
                     }
                 }
             } else {
@@ -448,17 +444,17 @@ fn a_sequence_placed_as_one_clip_for_want_of_room_rests_on_every_track() {
     assert_eq!((&placed["track"], placed["clips"].as_array().unwrap().len()), (&json!("V1"), 1), "one clip, on the track with room for it");
 }
 
-/// An insert on V2 opens its gap on every sync-locked track: V1 loses a dissolve to it, and A1 the
-/// crossfade at its time, each has a clip cut, and what comes later moves.
+/// An insert on V1 and A1 opens its gap on every sync-locked track: V2 loses a dissolve to it, and A2
+/// the crossfade at its time, and what comes later moves.
 #[test]
-fn an_insert_rests_on_the_clips_and_transitions_its_gap_cuts_on_other_tracks() {
+fn an_insert_rests_on_the_transitions_its_gap_deletes_on_other_tracks() {
     const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
     let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
-    let seq = doc.execute("sequence.new", json!({"width":64,"height":36,"fps":24,"video":2,"audio":1})).unwrap()["sequence"].as_u64().unwrap();
+    let seq = doc.execute("sequence.new", json!({"width":64,"height":36,"fps":24,"video":2,"audio":2})).unwrap()["sequence"].as_u64().unwrap();
     let bars = doc.execute("item.newBarsAndTone", json!({"duration":4 * SECOND})).unwrap()["item"].clone();
     let mut clips = Vec::new();
     for at in 0..4 {
-        let p = json!({"item":bars,"track":"V1","audioTrack":"A1","time":at * SECOND,"sourceIn":SECOND,"duration":SECOND});
+        let p = json!({"item":bars,"track":"V2","audioTrack":"A2","time":at * SECOND,"sourceIn":SECOND,"duration":SECOND});
         clips.push(doc.execute("timeline.place", p).unwrap()["clips"].clone());
     }
     for at in 1..4 {
@@ -467,16 +463,15 @@ fn an_insert_rests_on_the_clips_and_transitions_its_gap_cuts_on_other_tracks() {
     }
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let q = project.sequence(ItemId(seq)).unwrap();
-    assert_eq!((q.video_tracks[0].transitions.len(), q.audio_tracks[0].transitions.len()), (3, 3));
+    assert_eq!((q.video_tracks[1].transitions.len(), q.audio_tracks[1].transitions.len()), (3, 3));
     let mut held = Vec::new();
     // in a clip clear of both, in the crossfade alone, and on the cut
     for time in [SECOND + SECOND / 2, SECOND + SECOND / 6, 2 * SECOND] {
-        let p = json!({"item":bars,"track":"V2","audio":false,"time":time,"insert":true});
+        let p = json!({"item":bars,"track":"V1","time":time,"insert":true});
         let under = normalized(doc.under("timeline.place", &p).unwrap().unwrap());
         assert_eq!(under, normalized(expected(&project, seq, "timeline.place", &p, 0, false)), "{p}");
         let whole = |id: u64| under.premises.iter().any(|need| need.id == json!(id) && need.fields.is_none());
-        let transitions = q.all_tracks().flat_map(|track| &track.transitions).filter(|transition| whole(transition.id.0)).count();
-        held.push((transitions, q.all_tracks().flat_map(|track| &track.items).filter(|clip| whole(clip.id.0)).count()));
+        held.push(q.all_tracks().flat_map(|track| &track.transitions).filter(|transition| whole(transition.id.0)).count());
     }
-    assert_eq!(held, [(0, 2), (1, 2), (2, 0)], "transitions deleted and clips cut");
+    assert_eq!(held, [0, 1, 2], "transitions deleted");
 }

@@ -230,11 +230,11 @@ async fn a_sequence_write_rests_on_the_sequence_it_names() {
     f.shutdown().await;
 }
 
-/// `timeline.place` with `insert` on V2 opens its gap on V1 too, where it cuts a clip and deletes the
-/// dissolve at that time: refused after another made a dissolve longer so that the gap would delete it, or
-/// renamed the clip it cuts; applied after another changed a dissolve well before it.
+/// `timeline.place` with `insert` on V2 opens its gap on V1 too, where it deletes the dissolve at that
+/// time: refused after another made a dissolve longer so that the gap would delete it; applied after
+/// another changed a dissolve well before it.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_insert_rests_on_what_its_gap_cuts_on_other_tracks() {
+async fn an_insert_rests_on_the_transitions_its_gap_deletes_on_other_tracks() {
     let f = Fixture::new(4);
     let (details, _) = read(&f).await;
     let clips: Vec<Value> = track(&details, "V1")["clips"].as_array().unwrap().iter().map(|c| c["id"].clone()).collect();
@@ -245,7 +245,6 @@ async fn an_insert_rests_on_what_its_gap_cuts_on_other_tracks() {
     };
     f.ok("run", json!({ "steps": [dissolve(0), dissolve(1)] })).await;
     let (details, basis) = read(&f).await;
-    let sequence = sequence_id(&details);
     let on_v1 = |details: &Value| track(details, "V1")["transitions"].as_array().unwrap().iter().map(|t| number(&t["id"])).collect::<Vec<_>>();
     let [early, late] = on_v1(&details)[..] else { panic!("two dissolves: {details}") };
     let params = json!({ "item": item, "track": track(&details, "V2")["id"], "start": 2.25, "duration": 0.5, "insert": true });
@@ -256,10 +255,6 @@ async fn an_insert_rests_on_what_its_gap_cuts_on_other_tracks() {
     refused_naming(&f, &basis, step.clone(), format!("transition:{late}")).await;
 
     longer(late, SECOND / 4);
-    let (_, basis) = read(&f).await;
-    rename_clip(&f, sequence, number(&clips[2]), "Theirs");
-    refused_naming(&f, &basis, step.clone(), clips[2].as_str().unwrap().to_owned()).await;
-
     let (_, basis) = read(&f).await;
     longer(early, SECOND / 2);
     f.ok("run", json!({ "basis": basis, "steps": step })).await;
