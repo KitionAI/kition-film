@@ -151,6 +151,11 @@
 - Join Through Edits keeps the dissolve to the next clip. Joining the clip before it deleted it.
 - An agent's insert is refused when somebody changed a clip or a transition on another track that the insert
   would cut, after the agent read the project.
+- A cut, a frame hold or a reversed start inside a source frame shows that frame. Some MP4 files showed the
+  next one, in retimed nested sequences too. Frame Blending on a reversed clip blends towards the frame it
+  plays next and no longer mixes in a frame outside the cut.
+- Sound plays on over a through edit that falls between two samples; one sample was lost or repeated. A fast
+  reversed clip starts on the last sample before its Out.
 
 ## 0.2.2026122601
 

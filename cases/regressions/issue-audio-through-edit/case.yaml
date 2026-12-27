@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-audio-through-edit
+feature: film.audio.mixing
+intent: >-
+  Sound plays on over a through edit that falls between two samples, and a fast reversed clip
+  starts on the last sample before its Out. One sample was lost or repeated at the cut.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/render/render/src/mixer_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-render, filter: audio_plays_on_across_a_through_edit_between_samples }
+  - cargo-test: { package: kition-film-render, filter: fast_reversed_audio_starts_before_the_out }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

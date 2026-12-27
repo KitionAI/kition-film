@@ -435,7 +435,7 @@ pub(crate) fn item_layer_ex(
         && !item.effect("opacity").is_some_and(|e| e.enabled && !e.masks.is_empty());
     let mut fetched = None;
     if allow_region && plain_media {
-        let (src, frame, n) = media_frame(item, t, sources, want, src_size)?;
+        let (src, frame, n) = media_frame(seq, item, t, sources, want, src_size)?;
         let (lw, lh) = frame.decimated_size(n);
         let px_scale = lw as f32 / src_size.0.max(1) as f32;
         let m = Affine::scale(opts.scale as f64, opts.scale as f64)
@@ -504,6 +504,7 @@ fn plain_layer(frame: &VideoFrame, n: usize, opacity: f32, blend: Blend) -> Laye
 /// The source frame of a media clip at timeline `t` (at `want` of its size), and the decimation to
 /// convert it with.
 fn media_frame(
+    seq: &Sequence,
     item: &TrackItem,
     t: Tick,
     sources: &dyn SourceProvider,
@@ -511,22 +512,50 @@ fn media_frame(
     src_size: (u32, u32),
 ) -> Option<(SharedSource, Arc<VideoFrame>, usize)> {
     let src = sources.source(item.item)?;
-    let frame = src.video_frame(FrameRequest { time: video_source_time(item, t, src.info().frame_rate()), scale: want }).ok()?;
+    let frame = src.video_frame(FrameRequest { time: video_source_time(seq, item, t, src.info().frame_rate()), scale: want }).ok()?;
     let n = decimation(frame.width as f32, src_size.0 as f32 * want);
     Some((src, frame, n))
 }
 
-/// The media time to ask a source for the video frame a clip shows at timeline `t`.
-/// A reversed clip samples just before its mirrored position. Slow forward playback
-/// can also land partway through a source frame. With a coarse MP4 timescale, rounding
-/// either request can show the next shot. Ask for the start of the containing frame.
-pub(crate) fn video_source_time(item: &TrackItem, t: Tick, media_rate: kition_media_time::FrameRate) -> Tick {
+/// How far the media times of a clip can be off. Its duration is a whole number of ticks, so all it
+/// plays can end late by half its speed, and each time is rounded once more.
+pub(crate) fn time_rounding(item: &TrackItem) -> Tick {
+    Tick(((item.speed.abs() / 2.0).ceil() as i64).saturating_add(1))
+}
+
+/// The start of the frame a clip shows at timeline `t`, of a source with frames at `rate`; the exact
+/// time where no reader can round it to another frame. A reversed clip samples just before its mirrored position, and slow Frame Sampling
+/// lands partway through a frame. The reader of a file with a coarse timescale rounds such a time to the
+/// next frame, which can be the next shot, so ask for the start of the frame that contains it. The
+/// clip's own In can lie inside a frame too (after a cut in slow playback), and so can a held time.
+pub(crate) fn frame_time(item: &TrackItem, t: Tick, rate: kition_media_time::FrameRate) -> Tick {
     let ft = item.source_time_at(t);
     let slow_sampling = item.speed.abs() < 1.0 && item.time_interpolation == kition_film_project::TimeInterpolation::FrameSampling;
-    if (!item.reverse && !slow_sampling) || item.frame_hold.is_some() || media_rate.frame_duration().0 <= 0 {
+    if !(item.reverse || slow_sampling) || rate.frame_duration().0 <= 0 {
         return ft;
     }
-    media_rate.tick_of(media_rate.frame_at(ft)).clamp(item.source_in.min(ft), ft)
+    // A reversed clip starts on the last instant it may show: a tick more is the frame after its Out.
+    let within = if item.reverse && item.frame_hold.is_none() { (ft - time_rounding(item)).max(item.source_in.min(ft)) } else { ft };
+    rate.tick_of(rate.frame_at(within))
+}
+
+/// The time of the nested sequence `nested` that `item` shows at timeline `t`. It can lie between two
+/// frames of it ([`video_source_time`] samples its media so), but never past the last frame a reversed
+/// clip may show.
+pub(crate) fn nested_time(item: &TrackItem, t: Tick, nested: &Sequence) -> Tick {
+    let (rate, ft) = (nested.settings.frame_rate, item.source_time_at(t));
+    let start = frame_time(item, t, rate);
+    if rate.frame_at(start) == rate.frame_at(ft) { ft } else { start }
+}
+
+/// The media time to ask a source for the video frame a clip of `seq` shows at timeline `t`:
+/// [`frame_time`], and the start of the frame that contains it where frames are blended (the first of
+/// the two, [`interpolation_blend`]) or where `t` is between two frames of `seq`, as it is inside a
+/// nested sequence that is slowed down or reversed.
+pub(crate) fn video_source_time(seq: &Sequence, item: &TrackItem, t: Tick, media_rate: kition_media_time::FrameRate) -> Tick {
+    let time = frame_time(item, t, media_rate);
+    let between = seq.settings.frame_rate.snap(t) != t || interpolation_blend(item, t, media_rate).is_some();
+    if between && media_rate.frame_duration().0 > 0 { media_rate.tick_of(media_rate.frame_at(time)) } else { time }
 }
 
 /// The linear image of a media clip's `frame`, colour managed, and blended with the next frame when
@@ -557,18 +586,17 @@ pub(crate) fn base_layer(
     sources: &dyn SourceProvider,
     want: f32,
 ) -> Option<Image> {
-    // `ft`: the media time of the frame shown
-    let ft = item.source_time_at(t);
     let mt = item.effect_time_at(t);
     let src_size = source_size(project, item.item)?;
     let pi = project.item(item.item)?;
     Some(match &pi.kind {
         ItemKind::Media(_) | ItemKind::Subclip { .. } => {
-            let (src, frame, n) = media_frame(item, t, sources, want, src_size)?;
+            let (src, frame, n) = media_frame(seq, item, t, sources, want, src_size)?;
             media_image(project, seq, item, t, &src, &frame, n, want)
         }
         ItemKind::Sequence(nested) => {
             let sub = RenderOptions { scale: want, effects: opts.effects, depth: opts.depth + 1, captions: false, working_output: true };
+            let ft = nested_time(item, t, nested);
             match item.multicam_angle(nested) {
                 // a multi-camera clip shows its angle's track only (nothing for an audio-only angle)
                 Some(angle) => match nested.angle_video_track_index(angle) {
@@ -610,9 +638,10 @@ pub fn render_clip(
     item_layer(project, seq, item, t, opts, sources, &tc).map(|(img, _, _)| img)
 }
 
-/// Frame Blending / Optical Flow on a speed-changed clip: the later source frame to mix in and
-/// its weight (0..1) at timeline `t`, or None when the exact media time falls on a source frame
-/// (or the clip plays at 100 %, is frame-held, or uses Frame Sampling).
+/// Frame Blending / Optical Flow on a speed-changed clip: the source frame to mix in (the one the
+/// clip plays next: the later one, or the earlier one reversed) and its weight (0..1) at timeline
+/// `t`, or None when the exact media time falls on a source frame (or the clip plays at 100 %, is
+/// frame-held, or uses Frame Sampling).
 ///
 /// TODO(optical flow): motion-compensated interpolation; Optical Flow renders as Frame Blending.
 pub fn interpolation_blend(item: &TrackItem, t: Tick, src_rate: kition_media_time::FrameRate) -> Option<(Tick, f32)> {
@@ -626,15 +655,16 @@ pub fn interpolation_blend(item: &TrackItem, t: Tick, src_rate: kition_media_tim
     if src_rate.frame_duration().0 <= 0 {
         return None;
     }
-    // position in source frames from the media origin
-    let f = src_rate.frame_at(mt);
-    let f0 = src_rate.tick_of(f);
-    let frac = (mt - f0).0 as f64 / (src_rate.tick_of(f + 1) - f0).0.max(1) as f64;
-    if frac <= 1e-6 {
+    // the frame shown, and how far playback is towards the one it plays next
+    let f = src_rate.frame_at(if item.reverse { frame_time(item, t, src_rate) } else { mt });
+    let (start, end) = (src_rate.tick_of(f), src_rate.tick_of(f + 1));
+    let (next, passed) = if item.reverse { (f - 1, end - Tick(1) - mt) } else { (f + 1, mt - start) };
+    let frac = passed.0 as f64 / (end - start).0.max(1) as f64;
+    // a reversed clip ends on the frame of its In: the one before is not part of it
+    if frac <= 1e-6 || item.reverse && next < src_rate.frame_at(item.source_in) {
         return None;
     }
-    // the mix depends only on the media position, so reversed clips blend the same pair
-    Some((src_rate.tick_of(f + 1), frac.clamp(0.0, 1.0) as f32))
+    Some((src_rate.tick_of(next), frac.clamp(0.0, 1.0) as f32))
 }
 
 /// Largest power-of-two box decimation that keeps at least `target_w` pixels of width.
