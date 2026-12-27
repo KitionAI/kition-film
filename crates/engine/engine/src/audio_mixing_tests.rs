@@ -306,6 +306,41 @@ fn auto_match_measures_a_mono_clip_as_one_channel() {
 }
 
 #[test]
+fn ducking_ignores_muted_tracks_when_choosing_triggers() {
+    // Offline placeholders let us test membership independently of signal levels.
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"name": "duck", "audio": 3, "video": 1})).unwrap();
+    let mut place = |track: &str, start: i64, seconds: i64| {
+        let duration = Tick::from_units(seconds, 1).0;
+        let item = s.execute("item.newOfflineFile", json!({"video": false, "audio": true, "duration": duration})).unwrap();
+        let p = json!({"item": item["item"], "audioTrack": track, "time": Tick::from_units(start, 1).0});
+        s.execute("timeline.place", p).unwrap()["clips"][0].clone()
+    };
+    let cue = place("A1", 1, 1);
+    let bed = place("A2", 0, 3);
+    place("A3", 1, 1);
+    s.execute("audioMixing.setType", json!({"clips": [cue], "kind": "dialogue"})).unwrap();
+    s.execute("audioMixing.setType", json!({"clips": [bed], "kind": "music"})).unwrap();
+    let triggers = |s: &mut Session| {
+        let answer = s.execute("audioMixing.generateDucking", json!({"clips": [bed]})).unwrap();
+        answer["clips"][0]["triggers"].clone()
+    };
+    assert_eq!(triggers(&mut s), json!([cue]));
+    s.execute("mixer.setStrip", json!({"strip": "A1", "muted": true})).unwrap();
+    assert_eq!(triggers(&mut s), json!([]), "muted track still triggers ducking");
+
+    // A muted dialogue clip must not block the fallback to an untyped clip on A3.
+    let request = json!({"clip": bed, "duck": {"against": "dialogue"}, "fadeIn": 0, "fadeOut": 0});
+    let quiet = s.execute("audio.bed", request.clone()).unwrap_err().to_string();
+    assert!(quiet.contains("too quiet"), "{quiet}");
+    s.execute("mixer.setStrip", json!({"strip": "A3", "muted": true})).unwrap();
+    let absent = s.execute("audio.bed", request).unwrap_err().to_string();
+    assert!(absent.contains("Place the voice first"), "{absent}");
+    s.execute("mixer.setStrip", json!({"strip": "A1", "muted": false})).unwrap();
+    assert_eq!(triggers(&mut s), json!([cue]));
+}
+
+#[test]
 fn ducking_generates_volume_keyframes_under_dialogue() {
     // dialogue in [2, 4] and [6, 7.5] s; music for 10 s
     let dlg = speech(10.0, 0.4, |t| (2.0..4.0).contains(&t) || (6.0..7.5).contains(&t));

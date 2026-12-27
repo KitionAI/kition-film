@@ -24,7 +24,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/audio_mixing.rs")) == 0xb1baebaba7de2598
+        && hash(include_str!("../../../../crates/engine/engine/src/audio_mixing.rs")) == 0x60754b3a18b2ac52
         && hash(include_str!("../../../../crates/engine/engine/src/mixer.rs")) == 0xabfef10174b9533f
 }
 
@@ -94,7 +94,7 @@ fn expected(project: &Project, sequence: u64, q: &Sequence, command: &str, param
         want.premises.push(leaf(sequence, ["sequence.settings.settings.sampleRate"]));
     }
     if command == "audioMixing.generateDucking" {
-        want.premises.push(leaf(sequence, ["~audioClipIds"]));
+        want.premises.push(leaf(sequence, ["~audioClipIds", "~duckingSourceIds"]));
         for clip in q.audio_tracks.iter().flat_map(|track| &track.items) {
             want.premises.push(
                 leaf(
@@ -207,4 +207,7 @@ fn sound_paths_compare_target_precedence_link_closure_gain_modes_reconciliation_
     let ids = q.audio_tracks.iter().flat_map(|track| &track.items).map(|clip| clip.id.0).collect::<Vec<_>>();
     let facts = doc.derived(&[json!(sequence)], &["audioClipIds".into()]).unwrap();
     assert_eq!(facts.iter().find(|fact| fact.id == json!(sequence)).unwrap().values["audioClipIds"], json!(ids));
+    doc.execute("mixer.setStrip", json!({"strip":"A1","muted":true})).unwrap();
+    let facts = doc.derived(&[json!(sequence)], &["duckingSourceIds".into()]).unwrap();
+    assert_eq!(facts.iter().find(|fact| fact.id == json!(sequence)).unwrap().values["duckingSourceIds"], json!([clips[3]]));
 }

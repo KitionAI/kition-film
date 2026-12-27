@@ -106,6 +106,8 @@
   including its pre-fader sends. A disabled track could still be heard in WAV and MP4 files.
   Render Audio also picks up clip edits heard through a pre-fader send, a solo-safe
   submix or mute automation. It could keep playing the previous mix.
+- Muting a track now keeps its clips from triggering ducking when the mixer silences the track.
+  A muted dialogue track no longer stops `audio.bed` from finding an untyped voice on another track.
 
 ## 0.2.2026122601
 
