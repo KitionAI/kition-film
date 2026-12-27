@@ -379,10 +379,14 @@ fn place(s: &mut Session, p: &Value) -> Res {
     let insert = bool_of(C, p, "insert")?.unwrap_or(false);
     // The In and Out points a person marked on the item are theirs, for what they place: here it plays
     // from its own start (a subclip's in its media) to its own end.
-    let (own_start, marked) = match s.project.item(it).map(|item| &item.kind) {
-        Some(ItemKind::Subclip { range, .. }) => (range.start, false),
-        Some(ItemKind::Media(media)) => (Tick::ZERO, media.mark_out.is_some()),
-        _ => (Tick::ZERO, false),
+    let (own_start, own_end, marked) = match s.project.item(it).map(|item| &item.kind) {
+        Some(ItemKind::Subclip { range, .. }) => (range.start, Some(range.end()), false),
+        Some(ItemKind::Media(media)) => {
+            // Stills and generators without a length use the editor's default duration.
+            let finite = !matches!(media.info.kind, kition_media_source::MediaKind::Still) && media.duration() > Tick::ZERO;
+            (Tick::ZERO, finite.then_some(media.duration()), media.mark_out.is_some())
+        }
+        _ => (Tick::ZERO, None, false),
     };
     let source_in = match p.get("sourceIn").filter(|v| !v.is_null()) {
         Some(v) => time_of(v, "sourceIn").map_err(|why| bad(C, why))?,
@@ -391,6 +395,12 @@ fn place(s: &mut Session, p: &Value) -> Res {
     let mut engine = json!({ "item": it.0, "track": tid.0, "time": on_frame(rate, start).0, "insert": insert, "sourceIn": source_in.0 });
     if let Some(d) = frame_length(C, p, "duration", rate, start)? {
         engine["duration"] = json!(d.0);
+    } else if let Some(end) = own_end
+        && (source_in < own_start || source_in >= end)
+    {
+        // The editor gives even an empty source range a frame, replacing what is there.
+        let range = format!("at least {} and less than {}", time_text(own_start), time_text(end));
+        return Err(bad(C, format!("without a `duration`, `sourceIn` must be {range}. Got {}", time_text(source_in))));
     }
     let (picture, sounds) = plays(&s.project, it).ok_or_else(|| bad(C, format!("the media {} is a part of is missing", p["item"])))?;
     if kind == TrackKind::Video && !picture {
