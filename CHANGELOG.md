@@ -7,6 +7,10 @@
   Adding a corner also keeps curved edges intact at the other keyframes.
 - Join Through Edits removes the fade-out and fade-in on the cut it heals. They used to play in
   the middle of the joined clip. Fades at the outer edges stay in place.
+- Trims, rolls, slides and speed changes keep audio and video fades on the new clip edges. If both
+  fades no longer fit, they shorten in proportion. A dissolve that moves with the cut now stops at the
+  edges of the two clips it joins, keeping the next shot clear.
+
 - Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new
   document without them. An undo that could only go back past somebody else's later change is refused, and so
   is the undo of a comment once more than 100 steps came after it: the message says to delete the comment itself.
