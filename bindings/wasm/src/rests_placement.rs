@@ -216,6 +216,12 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             for clip in track.items.iter().filter(|clip| clip.start.0 >= at) {
                 answer.premises.push(leaf(json!(clip.id.0), &["start"]));
             }
+            // The gap cuts the clip it opens in, also on a track that nothing goes on: the piece
+            // after it is a copy of the clip.
+            for clip in track.items.iter().filter(|clip| !target && clip.start.0 < at && clip.start.0.saturating_add(clip.duration.0) > at) {
+                answer.objects.push(json!(clip.id.0));
+                answer.premises.push(Premise::on(json!(clip.id.0)).positions(["start", "clipId"]));
+            }
         }
         let intervals = if insert {
             first.filter(|_| target).map(|at| vec![(at, at.saturating_add(1))]).unwrap_or_default()
@@ -252,8 +258,11 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             .map(|track| track.transitions.iter().map(|t| (t.id, t.start)).collect::<BTreeMap<_, _>>())
             .unwrap_or_default();
         for transition in &track.transitions {
-            if starts.get(&transition.id).is_some_and(|at| *at != transition.start) {
-                answer.premises.push(leaf(json!(transition.id.0), &["start"]));
+            match starts.get(&transition.id) {
+                Some(at) if *at != transition.start => answer.premises.push(leaf(json!(transition.id.0), &["start"])),
+                Some(_) => {}
+                // One the gap interrupts goes, whatever it is by then.
+                None => answer.premises.push(Premise::on(json!(transition.id.0))),
             }
         }
     }
