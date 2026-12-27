@@ -3,6 +3,8 @@
 //! when that snapshot is older than a change somebody else made, or is a comment's step, which is in no
 //! snapshot (kdm_bridge.rs, step_in and lost_comment to step_kdm).
 //! After the step, fix_state chooses among surviving open tabs if the active sequence disappeared.
+//! Only then does it filter the Timeline selections against the destination. These checks cannot
+//! change the step chosen by history or its contents.
 //! Neither resolves an edit from Program time. previews.rs (bar_json) deletes cached files;
 //! host sessions use PreviewStore::off_disk, whose file set stays empty.
 use super::direct_media_compare::program;
@@ -19,7 +21,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x03ec1c10f36bbe42
+        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x96600d58f6b09bc7
         && hash(include_str!("../../../../crates/engine/engine/src/previews.rs")) == 0x8191f10050a26155
 }
 pub fn more(command: &str) -> Vec<&'static str> {

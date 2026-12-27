@@ -18,8 +18,9 @@ use crate::{EngineError, Result, Session, Targeting};
 
 /// The editor state a call may read and must not leave behind: which sequence is open (and the
 /// open timeline tabs), each sequence's playhead, the Source monitor's item and playhead, the
-/// timeline, caption and Project panel selections, the selected edit points, graphic layers and
-/// mask, track targets, timeline/marker switches and multicamera view modes.
+/// timeline, caption and Project panel selections, the selected edit points and their trim
+/// counters, graphic layers and mask, track targets, timeline/marker switches and multicamera
+/// view modes.
 /// Opaque to hosts.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +34,7 @@ pub struct CallState {
     caption_selection: Vec<ClipId>,
     project_selection: Vec<ItemId>,
     edit_points: Vec<crate::trim::EditPoint>,
+    trim_shift: Option<crate::trim::TrimShift>,
     graphic_layers: Vec<usize>,
     selected_mask: Option<crate::masks::MaskSel>,
     targeting: BTreeMap<ItemId, Targeting>,
@@ -91,13 +93,23 @@ impl Session {
                 return Err(missing("active target", id.0));
             }
         }
-        for id in saved.selection.iter().chain(&saved.caption_selection).chain(saved.edit_points.iter().map(|point| &point.clip)) {
-            if !self.project.sequences().filter_map(|item| self.project.sequence(item.id)).any(|sequence| {
-                sequence.find_item(*id).is_some()
-                    || sequence.caption_tracks.iter().any(|track| track.captions.iter().any(|caption| caption.id == *id))
-            }) {
+        // Nesting can move a clip without changing its ID. Resolve the same targets
+        // that restore_call_state can keep in the saved Timeline.
+        let seq = saved.active_sequence.and_then(|id| self.project.sequence(id));
+        for id in saved.selection.iter().chain(saved.edit_points.iter().map(|point| &point.clip)) {
+            if seq.and_then(|q| q.find_item(*id)).is_none() {
                 return Err(missing("selected target", id.0));
             }
+        }
+        for id in &saved.caption_selection {
+            if seq.and_then(|q| q.find_caption(*id)).is_none() {
+                return Err(missing("selected target", id.0));
+            }
+        }
+        if let Some(mask) = saved.selected_mask
+            && !Self::has_mask(seq, mask)
+        {
+            return Err(missing("selected mask on clip", mask.clip.0));
         }
         Ok(())
     }
@@ -115,6 +127,7 @@ impl Session {
             caption_selection: st.caption_selection.clone(),
             project_selection: st.project_selection.clone(),
             edit_points: st.edit_points.clone(),
+            trim_shift: st.edit_points.first().map(|_| st.trim_shift),
             graphic_layers: st.graphic_layers.clone(),
             selected_mask: st.selected_mask,
             targeting: st.targeting.clone(),
@@ -142,12 +155,6 @@ impl Session {
         let before = (self.epoch, self.state.active_sequence);
         let project = self.project.clone();
         let is_sequence = |id: &ItemId| project.sequence(*id).is_some();
-        let clip_exists = |id: &ClipId| {
-            project
-                .sequences()
-                .filter_map(|item| project.sequence(item.id))
-                .any(|q| q.find_item(*id).is_some() || q.caption_tracks.iter().any(|track| track.captions.iter().any(|caption| caption.id == *id)))
-        };
         let item_exists = |id: &ItemId| {
             project.item(*id).is_some()
                 || (kition_film_project::BinId(id.0) != project.root.id && project.root.find_bin(kition_film_project::BinId(id.0)).is_some())
@@ -165,10 +172,11 @@ impl Session {
         st.playheads = saved.playheads.iter().filter(|(id, _)| is_sequence(id)).map(|(id, t)| (*id, *t)).collect();
         st.source_item = saved.source_item.filter(item_exists);
         st.source_playhead = saved.source_playhead;
-        st.selection = saved.selection.iter().copied().filter(clip_exists).collect();
-        st.caption_selection = saved.caption_selection.iter().copied().filter(clip_exists).collect();
+        st.selection.clone_from(&saved.selection);
+        st.caption_selection.clone_from(&saved.caption_selection);
         st.project_selection = saved.project_selection.iter().copied().filter(item_exists).collect();
-        st.edit_points = saved.edit_points.iter().copied().filter(|point| clip_exists(&point.clip)).collect();
+        st.edit_points.clone_from(&saved.edit_points);
+        st.trim_shift = saved.trim_shift.unwrap_or_default();
         st.graphic_layers.clone_from(&saved.graphic_layers);
         st.selected_mask = saved.selected_mask;
         st.targeting = saved.targeting.iter().filter(|(id, _)| is_sequence(id)).map(|(id, t)| (*id, t.clone())).collect();
@@ -195,6 +203,9 @@ impl Session {
             })
             .map(|(track, mode)| (*track, *mode))
             .collect();
+        // Keep only targets still in the restored tab. If the primary cut disappeared,
+        // its counters must not follow a different cut.
+        self.retain_timeline_selection(saved.active_sequence);
         if before != (self.epoch, self.state.active_sequence) {
             self.left_editing_context();
         }
@@ -282,14 +293,11 @@ impl Session {
         if let Some(id) = sequence.map(ItemId)
             && self.state.active_sequence != Some(id)
         {
-            self.state.active_sequence = Some(id);
+            let previous = self.state.active_sequence.replace(id);
             if !self.state.open_sequences.contains(&id) {
                 self.state.open_sequences.push(id);
             }
-            // As opening it in the Timeline does: the clips selected were another sequence's.
-            self.state.selection.clear();
-            self.state.caption_selection.clear();
-            self.state.edit_points.clear();
+            self.retain_timeline_selection(previous);
             self.left_editing_context();
         }
         if let Some(playhead) = playhead {

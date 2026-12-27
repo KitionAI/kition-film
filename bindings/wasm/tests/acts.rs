@@ -50,6 +50,8 @@ const ACTIVE: &[&str] = &[
     "st.source_playhead",
     "state.edit_points",
     "st.edit_points",
+    "state.trim_shift",
+    "st.trim_shift",
     "state.selected_mask",
     "st.selected_mask",
     "state.open_sequences",
@@ -1020,7 +1022,7 @@ fn scanner_classifies_selected_graphic_layers_as_active_input() {
 
 #[test]
 fn scanner_classifies_restored_object_contexts_as_active() {
-    for field in ["source_item", "source_playhead", "edit_points", "selected_mask", "open_sequences"] {
+    for field in ["source_item", "source_playhead", "edit_points", "trim_shift", "selected_mask", "open_sequences"] {
         for receiver in ["s.state", "st"] {
             let source = format!("let previous = {receiver}.{field};");
             let found = reach(&code_only(&source), &source, &BTreeSet::new());

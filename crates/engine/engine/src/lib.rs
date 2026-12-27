@@ -957,6 +957,11 @@ impl Session {
         self.exec_depth -= 1;
         if editing_context != (self.epoch, self.state.active_sequence) {
             self.left_editing_context();
+            // A command can switch tabs without a project edit. A temporary call context
+            // restores its own selection separately.
+            if editing_context.0 == self.epoch {
+                self.retain_timeline_selection(editing_context.1);
+            }
         }
         // source graphics: an edited instance updates the shared layers and the other instances
         if r.is_ok()
@@ -1249,16 +1254,7 @@ impl Session {
     /// Drop dangling references after undo/redo/delete.
     pub fn fix_state(&mut self) {
         let p = self.project.clone();
-        if let Some(m) = self.state.selected_mask {
-            let ok = self
-                .active_sequence()
-                .and_then(|q| q.find_item(m.clip))
-                .and_then(|(_, it)| it.effects.get(m.effect))
-                .is_some_and(|e| m.mask < e.masks.len());
-            if !ok {
-                self.state.selected_mask = None;
-            }
-        }
+        let previous = self.state.active_sequence;
         self.state.open_sequences.retain(|s| p.sequence(*s).is_some());
         if let Some(s) = self.state.active_sequence
             && p.sequence(s).is_none()
@@ -1272,14 +1268,31 @@ impl Session {
         {
             self.state.source_item = None;
         }
-        if let Some(seq) = self.state.active_sequence.and_then(|s| p.sequence(s)) {
-            self.state.selection.retain(|c| seq.find_item(*c).is_some());
-            self.state.caption_selection.retain(|c| seq.find_caption(*c).is_some());
-        } else {
-            self.state.selection.clear();
-            self.state.caption_selection.clear();
-        }
+        self.retain_timeline_selection(previous);
         self.state.project_selection.retain(|i| p.item(*i).is_some());
+    }
+
+    /// A command such as New Sequence From Clip can select clips in the destination.
+    /// Keep those IDs. Graphic layer indices have meaning only in the previous clip.
+    fn retain_timeline_selection(&mut self, previous: Option<ItemId>) {
+        let st = &mut self.state;
+        let seq = st.active_sequence.and_then(|id| self.project.sequence(id));
+        let contains = |id| seq.is_some_and(|q| q.find_item(id).is_some());
+        st.selection.retain(|id| contains(*id));
+        st.caption_selection.retain(|id| seq.is_some_and(|q| q.find_caption(*id).is_some()));
+        if previous != st.active_sequence {
+            st.graphic_layers.clear();
+        }
+        let primary = st.edit_points.first().copied();
+        st.edit_points.retain(|point| contains(point.clip));
+        if primary != st.edit_points.first().copied() {
+            st.trim_shift = Default::default();
+        }
+        st.selected_mask = st.selected_mask.filter(|m| Self::has_mask(seq, *m));
+    }
+
+    fn has_mask(seq: Option<&Sequence>, m: masks::MaskSel) -> bool {
+        seq.and_then(|q| q.find_item(m.clip)).and_then(|(_, it)| it.effects.get(m.effect)).is_some_and(|e| m.mask < e.masks.len())
     }
 
     fn bump(&mut self) {
