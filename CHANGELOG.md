@@ -17,6 +17,8 @@
   past a marked Out point too.
 - Reversed audio starts on the last selected sample. Slowing a clip keeps sound from outside the cut out
   of the mix, and playback and export use the same samples even when they read in different block sizes.
+  At normal speed a clip starting between audio samples, as at 29.97 fps, no longer plays the sample
+  before the In and cuts off the last selected sample.
 - The sounds an AAF or OMF carries are written beside the project when it is imported. They were kept in
   memory only, so the clips were offline once the project was opened again. Where they cannot be written, as
   for a script's `file.importAaf`, or are not the ones the document has by then, it is not imported and the

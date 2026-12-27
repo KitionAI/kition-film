@@ -386,8 +386,13 @@ fn raw_channels(item: &TrackItem, src: SourceAudio, x0: i64, len: usize, sr: u32
     let buf = if remixed.is_some() {
         remixed
     } else if (speed - 1.0).abs() < 1e-9 && !item.reverse {
-        let src_start_ticks = item.source_time_at(Tick::from_units(a0, sr as i64));
-        src(src_start_ticks.to_units_floor(sr as i64), n)
+        // The mixer floors the timeline cut to item_s0. Subtracting the exact start
+        // from that sample can send the first read one sample before the source In.
+        let sample = match item.frame_hold {
+            Some(hold) => hold.to_units_floor(sr as i64),
+            None => item.source_in.to_units_floor(sr as i64) + (a0 - item_s0),
+        };
+        src(sample, n)
     } else {
         // Measure from the clip start so seeking and splitting a read preserve the
         // interpolation phase. The last tick before the Out already selects the last
