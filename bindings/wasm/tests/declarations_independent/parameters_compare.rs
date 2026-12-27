@@ -396,3 +396,60 @@ fn removing_an_effect_holds_a_lock_only_where_it_is_locked() {
         assert_eq!(normalized(doc.under("effect.remove", &params).unwrap().unwrap()), normalized(expected), "locked={locked}");
     }
 }
+
+/// effect_locks.rs refuses each command that writes a clip's effects while its track is locked: there,
+/// and only there, the call also rests on that lock, beside all it rests on where the track is open.
+#[test]
+fn a_change_of_effects_holds_a_lock_only_where_it_is_locked() {
+    let (mut doc, _, _, clips) = fixture();
+    let clip = clips[0];
+    for (command, params) in [
+        ("effect.apply", json!({"clips":[clip],"effect":"gaussianBlur"})),
+        ("color.setSection", json!({"clip":clip,"section":"basic","on":false})),
+        ("mask.add", json!({"clip":clip,"effect":"opacity"})),
+    ] {
+        doc.execute(command, params).unwrap();
+    }
+    let q = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let (picture, sound) = {
+        let q = q.sequences().next().unwrap().as_sequence().unwrap();
+        (q.video_tracks[0].id.0, q.audio_tracks[0].id.0)
+    };
+    let value = |more: Value| {
+        let mut params = json!({"clip":clip,"effect":"motion","param":"scale"});
+        params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        params
+    };
+    for (command, params, track) in [
+        ("effect.apply", json!({"clips":[clip],"effect":"invert"}), picture),
+        // a video effect passes over the sound, whose own lock counts for nothing
+        ("effect.apply", json!({"clips":clips,"effect":"invert"}), picture),
+        ("effect.setParam", value(json!({"value":0.5})), picture),
+        ("effect.setParam", value(json!({"value":0.5,"time":0})), picture),
+        ("effect.toggleAnimation", value(json!({})), picture),
+        ("effect.toggleEnabled", json!({"clip":clip,"index":0}), picture),
+        ("effect.reset", json!({"clip":clip,"index":0}), picture),
+        ("effect.addKeyframe", value(json!({"time":0})), picture),
+        ("effect.deleteKeyframe", value(json!({"mediaTime":0})), picture),
+        ("effect.moveKeyframe", value(json!({"mediaTime":0,"to":1})), picture),
+        ("effect.setInterpolation", value(json!({"mediaTime":0,"interpolation":"hold"})), picture),
+        ("effect.setKeyframe", value(json!({"mediaTime":0,"value":0.5})), picture),
+        ("edit.removeAttributes", json!({"clips":[clip]}), picture),
+        ("clip.fitToFrame", json!({"clips":[clip]}), picture),
+        ("color.applyPreset", json!({"clips":[clip],"name":"Neutral Mono"}), picture),
+        ("color.setSection", json!({"clip":clip,"section":"basic","on":true}), picture),
+        ("mask.set", json!({"clip":clip,"effect":"opacity","mask":0,"inverted":true}), picture),
+        ("audioMixing.setType", json!({"clips":[clips[1]],"kind":"music"}), sound),
+    ] {
+        let mut expected = doc.under(command, &params).unwrap().unwrap_or_default();
+        assert!(!format!("{expected:?}").contains("props.locked"), "{command}: an open track's lock is held: {expected:?}");
+        for track in ["V1", "A1"] {
+            doc.execute("timeline.setTrack", json!({"track":track,"locked":true})).unwrap();
+        }
+        expected.premises.push(leaf(track, &["props.locked"]));
+        assert_eq!(normalized(doc.under(command, &params).unwrap().unwrap()), normalized(expected), "{command}/{params}");
+        for track in ["V1", "A1"] {
+            doc.execute("timeline.setTrack", json!({"track":track,"locked":false})).unwrap();
+        }
+    }
+}

@@ -23,6 +23,7 @@ pub mod comments;
 pub mod context;
 pub mod demo;
 pub mod drag_limits;
+pub mod effect_locks;
 pub mod export_tools;
 pub mod font_needs;
 pub mod graphic_presets;
@@ -952,8 +953,12 @@ impl Session {
         // Last-resort guard: a panic in a command (a bug that escaped the never-crash rules)
         // becomes an error for the caller (the editor or an agent) instead of taking the session
         // and its unsaved project down.
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, &params)))
-            .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{id}`; the command did not complete"))));
+        let r = if self.effect_locks(id, &params).is_empty() {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, &params)))
+                .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{id}`; the command did not complete"))))
+        } else {
+            Err(kition_film_edit::EditError::Locked.into())
+        };
         self.exec_depth -= 1;
         if editing_context != (self.epoch, self.state.active_sequence) {
             self.left_editing_context();
@@ -1465,6 +1470,8 @@ mod clip_ops_tests;
 mod color_tests;
 #[cfg(test)]
 mod drag_limits_tests;
+#[cfg(test)]
+mod effect_locks_tests;
 #[cfg(test)]
 mod explicit_targets_tests;
 #[cfg(test)]

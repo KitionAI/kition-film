@@ -183,6 +183,9 @@
   or left for itself.
 - Synchronize refuses to put a clip over the reference clip on the same track, and says which clip and track.
   It cut the reference or replaced it. With an offset that keeps the two apart it works as before.
+- A locked track keeps the effects of its clips. Applying, changing, keyframing, resetting and turning off
+  an effect, masks, colour, presets, pasted attributes, Fit to Frame, clip volume and Audio Mixing are refused
+  there, for an agent and in the editor. Only removing and reordering an effect were.
 
 ## 0.2.2026122601
 

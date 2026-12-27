@@ -2381,6 +2381,12 @@ impl FilmDocument {
         Ok(rests_search::complete(&self.session, command, params, result).map(|mut under| {
             facts::scope(&mut under);
             facts::selection(&self.session, command, params, &mut under);
+            under.premises.extend(
+                self.session
+                    .effect_locks(command, params)
+                    .into_iter()
+                    .map(|track| kition_kit::Premise::on(json!(track.0)).fields(["props.locked"]).positions(Vec::<String>::new())),
+            );
             let mut under = rests_core::coalesce(under);
             facts::assignments(&mut under, command, params);
             under

@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-effects-on-a-locked-track
+feature: film.effects.basics
+intent: >-
+  The effects of the clips on a locked track stay as they are: applying, changing, keyframing,
+  resetting and turning off an effect, masks, colour, presets, pasted attributes, clip volume and
+  Audio Mixing are refused, for an agent and in the editor. A lock counts only where the command
+  changes a clip, and an effect goes with its clip to an open track made since. Unlocked, the same
+  commands work.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/effect_locks_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: a_locked_track_keeps_the_effects_of_its_clips }
+  - cargo-test: { package: kition-film-engine, filter: a_lock_stops_only_the_effect_commands_that_change_its_clips }
+  - cargo-test: { package: kition-film-engine, filter: ducking_leaves_music_on_a_locked_track_alone }
+  - cargo-test: { package: kition-film, test: read_effect_inputs_pin, filter: effect_changes_are_refused_on_a_locked_track }
+  - cargo-test: { package: kition-film, test: read_effect_inputs_pin, filter: an_effect_value_follows_its_clip_to_a_new_track_unless_that_is_locked }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

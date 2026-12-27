@@ -672,3 +672,23 @@ fn perf_full_dialogue_chain_realtime_factor() {
     assert!(rms(&out[0]) > 0.0);
     println!("full Dialogue chain (9 effects), 60 s stereo 48 kHz: {el:.2} s → {:.1}× realtime", secs_len / el);
 }
+
+/// The lock of a track protects the levels ducking would write there. A locked voice is only listened to.
+#[test]
+fn ducking_leaves_music_on_a_locked_track_alone() {
+    let dialogue = speech(6.0, 0.4, |t| (2.0..4.0).contains(&t));
+    let (mut s, c) = session_with(&[(dialogue, 0.0), (tone(6.0, 220.0, 0.2), 0.0)]);
+    s.execute("audioMixing.setType", json!({"clips": [c[0].0], "kind": "dialogue"})).unwrap();
+    s.execute("audioMixing.setType", json!({"clips": [c[1].0], "kind": "music"})).unwrap();
+    let both = json!({"clips": [c[0].0, c[1].0]});
+    s.execute("timeline.setTrack", json!({"track": "A2", "locked": true})).unwrap();
+    let (music, undo) = (item(&s, c[1]), s.history.undo.len());
+    let refused = s.execute("audioMixing.generateDucking", both.clone()).unwrap_err().to_string();
+    assert_eq!(refused, "edit failed: track is locked");
+    assert_eq!((item(&s, c[1]), s.history.undo.len()), (music, undo));
+    for (track, locked) in [("A2", false), ("A1", true)] {
+        s.execute("timeline.setTrack", json!({"track": track, "locked": locked})).unwrap();
+    }
+    s.execute("audioMixing.generateDucking", both).unwrap();
+    assert_eq!(item(&s, c[1]).effect("volume").unwrap().param("level").unwrap().keyframes.len(), 4);
+}

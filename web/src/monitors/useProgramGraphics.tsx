@@ -1115,7 +1115,7 @@ export function useProgramGraphics(options: Options) {
           return
         }
         if (clipBoxes.current.locked.has(frame.clip)) {
-          // The engine sets Motion on a locked track's clip; the editor refuses it as it refuses other edits there.
+          // The engine refuses Motion on a locked track's clip; this says so before anything is drawn moved.
           latest.current.errorStatus?.('command `effect.setParam` is not available right now: track is locked')
           return
         }

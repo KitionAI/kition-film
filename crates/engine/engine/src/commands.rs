@@ -2978,10 +2978,6 @@ fn build() -> Vec<CommandSpec> {
             let c = clip_p(p, "clip").ok_or_else(|| bad("effect.remove", "need `clip`"))?;
             let idx = u64_p(p, "index").ok_or_else(|| bad("effect.remove", "need `index`"))? as usize;
             s.edit_sequence("Remove Effect", |q, _, _| {
-                let (track, _) = q.find_item(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
-                if q.track(track).is_some_and(|t| t.locked) {
-                    return Err(kition_film_edit::EditError::Locked.into());
-                }
                 let (_, it) = q.find_item_mut(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
                 if it.effects.get(idx).and_then(|e| e.def()).is_some_and(|d| d.intrinsic) {
                     return Err(EngineError::Other("intrinsic effects cannot be removed".into()));
@@ -2999,10 +2995,7 @@ fn build() -> Vec<CommandSpec> {
             let from = u64_p(p, "index").ok_or_else(|| bad(CMD, "need `index`"))?;
             let to = u64_p(p, "to").ok_or_else(|| bad(CMD, "need `to`"))?;
             s.edit_sequence("Move Effect", |q, _, _| {
-                let (track, it) = q.find_item(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
-                if q.track(track).is_some_and(|t| t.locked) {
-                    return Err(kition_film_edit::EditError::Locked.into());
-                }
+                let (_, it) = q.find_item(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
                 let n = it.effects.len();
                 let order = move_effect_order(&it.effects, from, to).ok_or_else(|| {
                     bad(

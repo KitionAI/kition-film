@@ -184,20 +184,29 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"path": path, "bytes": text.len()}))
 }
 
-/// The target clip and the index of its Color effect (applying the Color effect when missing).
-pub(crate) fn color_clip(s: &mut Session, p: &Value, cmd: &str) -> Result<(ClipId, usize)> {
+fn has_color(seq: &kition_film_project::Sequence, clip: ClipId) -> bool {
+    seq.find_item(clip).is_some_and(|(_, it)| it.effects.iter().any(|e| e.effect == "color"))
+}
+
+/// The video clip whose Color effect a command changes: the one named, else the first selected one
+/// that has the effect, else the first selected one.
+pub(crate) fn target_clip(s: &Session, p: &Value, cmd: &str) -> Result<ClipId> {
     let seq = s.active_sequence().ok_or_else(|| bad(cmd, "no active sequence"))?;
     let video = |c: &ClipId| seq.find_item(*c).is_some_and(|(t, _)| seq.track(t).is_some_and(|t| t.kind == TrackKind::Video));
-    let has = |c: &ClipId| seq.find_item(*c).is_some_and(|(_, it)| it.effects.iter().any(|e| e.effect == "color"));
-    let clip = match clip_p(p, "clip") {
-        Some(c) if video(&c) => c,
-        Some(_) => return Err(bad(cmd, "not a video clip")),
+    match clip_p(p, "clip") {
+        Some(c) if video(&c) => Ok(c),
+        Some(_) => Err(bad(cmd, "not a video clip")),
         None => {
             let sel: Vec<ClipId> = s.state.selection.iter().copied().filter(video).collect();
-            sel.iter().copied().find(has).or(sel.first().copied()).ok_or_else(|| bad(cmd, "select a video clip"))?
+            sel.iter().copied().find(|c| has_color(seq, *c)).or(sel.first().copied()).ok_or_else(|| bad(cmd, "select a video clip"))
         }
-    };
-    if !has(&clip) {
+    }
+}
+
+/// The target clip and the index of its Color effect (applying the Color effect when missing).
+pub(crate) fn color_clip(s: &mut Session, p: &Value, cmd: &str) -> Result<(ClipId, usize)> {
+    let clip = target_clip(s, p, cmd)?;
+    if !s.active_sequence().is_some_and(|seq| has_color(seq, clip)) {
         s.execute("effect.apply", json!({"clips": [clip.0], "effect": "color"}))?;
     }
     let seq = s.active_sequence().ok_or_else(|| bad(cmd, "no active sequence"))?;

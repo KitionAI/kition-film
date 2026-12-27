@@ -1176,9 +1176,20 @@ fn edit_clip<T>(
     })
 }
 
+/// Refuses a change of the effects of `id`, a clip of `track`, while that is locked. As clip.set: the
+/// change rests on a lock that stops it, not on that of an open track, which somebody may have made
+/// since and moved the clip to.
+fn effects_unlocked(s: &Session, command: &str, seq: ItemId, track: TrackId, id: ClipId) -> Result<(), EngineError> {
+    if track_in(s, seq, track).is_some_and(|track| track.locked) {
+        unlocked(s, command, seq, &[id], &[id])?;
+    }
+    Ok(())
+}
+
 fn effect_apply(s: &mut Session, p: &Value) -> Res {
     const C: &str = "effect.apply";
-    let (seq, _, id, kind) = clip(s, C, need(C, p, "id")?, "id")?;
+    let (seq, track, id, kind) = clip(s, C, need(C, p, "id")?, "id")?;
+    effects_unlocked(s, C, seq, track, id)?;
     let effect = need(C, p, "effect")?.as_object().ok_or_else(|| bad(C, "`effect` is an object {kind, <parameter>: value, …}"))?.clone();
     let kind_word = effect
         .get("kind")
@@ -1215,7 +1226,8 @@ fn effect_apply(s: &mut Session, p: &Value) -> Res {
 
 fn effect_set(s: &mut Session, p: &Value) -> Res {
     const C: &str = "effect.setParam";
-    let (seq, _, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
+    let (seq, track, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
+    effects_unlocked(s, C, seq, track, id)?;
     let param =
         str_of(C, p, "param")?.ok_or_else(|| bad(C, "`param` is missing: the parameter's id, as film_inspect reads it in the effect"))?.to_owned();
     let (value, keys) = (p.get("value").filter(|v| !v.is_null()), p.get("keys").filter(|v| !v.is_null()));
@@ -1258,11 +1270,7 @@ fn effect_set(s: &mut Session, p: &Value) -> Res {
 fn effect_remove(s: &mut Session, p: &Value) -> Res {
     const C: &str = "effect.remove";
     let (seq, track, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
-    // As clip.set: it rests on a lock that stops it, not on that of an open track, which somebody may
-    // have made since and moved the clip to.
-    if track_in(s, seq, track).is_some_and(|track| track.locked) {
-        unlocked(s, C, seq, &[id], &[id])?;
-    }
+    effects_unlocked(s, C, seq, track, id)?;
     let it = clip_in(s, seq, id).ok_or_else(|| bad(C, "no such clip"))?;
     let at = effect_index(C, it, need(C, p, "effect")?)?;
     if it.effects[at].def().is_some_and(|d| d.intrinsic) {
