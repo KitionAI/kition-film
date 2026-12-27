@@ -378,6 +378,23 @@ pub fn active_audio_tracks(seq: &Sequence) -> impl Iterator<Item = &Track> {
     seq.audio_tracks.iter().zip(plan.strips).filter_map(|(track, strip)| (track.enabled && !strip.silent).then_some(track))
 }
 
+/// Audio tracks that can be heard in the Mix, whatever is soloed: a solo is for listening and says
+/// nothing of the sequence. The output is on, and some way to the Mix has neither a muted strip
+/// after its tap nor a muted send. An automated mute counts as open.
+pub fn heard_audio_tracks(seq: &Sequence) -> impl Iterator<Item = &Track> {
+    let live = HashMap::new();
+    let plan = Plan::build(seq, &live);
+    let mut heard: Vec<bool> = plan.strips.iter().map(|s| s.kind == Kind::Master).collect();
+    // Routes are in strip order and only feed later strips, ending at the Mix.
+    for r in plan.routes.iter().rev() {
+        let track = &plan.strips[r.src].track;
+        let muted = r.tap != Tap::Pre && Lane::new(track, track.id, LANE_MUTE, &live).constant().is_some_and(|m| m >= 0.5);
+        let open = !muted && !r.send.is_some_and(|i| track.mixer.sends[i].muted);
+        heard[r.src] |= open && heard[r.target];
+    }
+    seq.audio_tracks.iter().zip(heard).filter_map(|(track, heard)| (track.enabled && heard).then_some(track))
+}
+
 fn inserts<'a>(track: &'a Track, post: bool) -> Vec<Insert<'a>> {
     let reads = track.mixer.mode.reads();
     track

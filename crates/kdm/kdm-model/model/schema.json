@@ -123,6 +123,10 @@
         "clipIds": {"description":"Ordered sequence clip identities selected by Select All.","premiseOnly":true},
         "offlineEligible": {"description":"Whether this source resolves to offline media for Edit Offline target selection.","premiseOnly":true},
         "audioClipIds": {"description":"Ordered audio clip identities considered for ducking triggers, independent of empty lanes and clip names.","premiseOnly":true},
+        "duckingSourceIds": {
+          "description": "Ordered audio clip identities on the tracks that are heard in the Mix whatever is soloed: the clips that can trigger ducking.",
+          "premiseOnly": true
+        },
         "cameraMap": {
           "description": "Effective ordered camera video/audio identities and enabled flags, independent of inferred or explicit representation and display names.",
           "premiseOnly": true

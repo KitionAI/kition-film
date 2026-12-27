@@ -515,7 +515,7 @@ features:
     paths: [crates/engine/engine/src/mixer.rs, crates/engine/engine/src/audio_mixing.rs, crates/engine/engine/src/voiceover.rs, crates/engine/engine/src/promo.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen. No host installs an audio input yet, so a voice-over cannot be recorded."
-    cases: [regressions/issue-music-bed-ducks, regressions/issue-voiceover-without-input, film.audio.mixing/save-reopen, regressions/issue-kition-film-12, regressions/issue-audio-preview-routing, regressions/issue-muted-ducking-triggers, regressions/issue-audio-preview-keys, regressions/issue-retimed-audio-samples, regressions/issue-audio-between-samples, regressions/issue-audio-through-edit]
+    cases: [regressions/issue-music-bed-ducks, regressions/issue-voiceover-without-input, film.audio.mixing/save-reopen, regressions/issue-kition-film-12, regressions/issue-audio-preview-routing, regressions/issue-muted-ducking-triggers, regressions/issue-ducking-heard-triggers, regressions/issue-audio-preview-keys, regressions/issue-retimed-audio-samples, regressions/issue-audio-between-samples, regressions/issue-audio-through-edit]
     since: "2026-11-17"
   - id: film.project.panel
     title: "Project panel: bins, views, columns, freeform layout, metadata and the media browser"

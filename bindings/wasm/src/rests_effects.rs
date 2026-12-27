@@ -170,7 +170,8 @@ fn audio(session: &Session, command: &str, params: &Value) -> Option<Under> {
     }
     if command == "audioMixing.generateDucking" {
         under.premises.push(content(session.state.active_sequence?.0, &["~audioClipIds", "~duckingSourceIds"]));
-        // The trigger set is selected from every audio clip, not the clip targets.
+        // The trigger set is selected from every audio clip, not the clip targets, and the sound of
+        // the triggers is measured: with their gain and effects.
         for track in &q.audio_tracks {
             for clip in &track.items {
                 let mut held = content(
@@ -178,6 +179,8 @@ fn audio(session: &Session, command: &str, params: &Value) -> Option<Under> {
                     &[
                         "props.enabled",
                         "props.audioMixing",
+                        "gain",
+                        "effects",
                         "item",
                         "sourceIn",
                         "speed",

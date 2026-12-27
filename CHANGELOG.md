@@ -132,6 +132,7 @@
   submix or mute automation. It could keep playing the previous mix.
 - Muting a track now keeps its clips from triggering ducking when the mixer silences the track.
   A muted dialogue track no longer stops `audio.bed` from finding an untyped voice on another track.
+  Generating ducking while the music is soloed finds its triggers. It cleared the keyframes.
 - An agent can remove an effect from a freshly inspected clip. If someone edits the effects
   after inspection, the removal reports a conflict and preserves that edit.
 - Editing the text on either half of a split title with `graphics.set` now preserves the

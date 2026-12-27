@@ -114,6 +114,8 @@ fn expected(project: &Project, sequence: u64, q: &Sequence, command: &str, param
                 )
                 .positions(["start", "duration"]),
             );
+            // the level of a trigger is measured with its gain and effects
+            want.premises.push(leaf(clip.id.0, ["gain", "effects"]));
             source(&mut want, project, clip.item);
         }
     }
@@ -211,4 +213,9 @@ fn sound_paths_compare_target_precedence_link_closure_gain_modes_reconciliation_
     doc.execute("mixer.setStrip", json!({"strip":"A1","muted":true})).unwrap();
     let facts = doc.derived(&[json!(sequence)], &["duckingSourceIds".into()]).unwrap();
     assert_eq!(facts.iter().find(|fact| fact.id == json!(sequence)).unwrap().values["duckingSourceIds"], json!([clips[3]]));
+    // Both are facts a call rests on, not something a read gives.
+    let schema: Value = serde_json::from_str(include_str!("../../../../crates/kdm/kdm-model/model/schema.json")).unwrap();
+    for name in ["audioClipIds", "duckingSourceIds"] {
+        assert_eq!(schema["types"]["Item"]["derived"][name]["premiseOnly"], true, "{name}");
+    }
 }
