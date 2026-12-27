@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-single-patch-split
+feature: film.source.playhead
+intent: >-
+  Insert and Overwrite from the Source monitor on just one patched channel.
+  Split points on an unpatched or absent channel must not move the cut away
+  from the sequence In or playhead, or move the playhead past the placed clip.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/sequence_tools_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: single_patch_split_ }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-27"

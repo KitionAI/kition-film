@@ -415,6 +415,63 @@ fn source_split_points_make_l_and_j_cuts() {
     assert!(s.project.item(ItemId(bars)).unwrap().split.audio_in.is_none());
 }
 
+fn split_source(s: &mut Session, item: u64, side: &str) {
+    let r = s.sequence_rate();
+    s.execute("source.open", json!({"id": item})).unwrap();
+    s.execute("project.setMarks", json!({"id": item, "markIn": r.tick_of(48).0, "markOut": r.tick_of(95).0})).unwrap();
+    s.execute(&format!("marker.markSplit{side}In"), json!({"target": "source", "time": r.tick_of(36).0})).unwrap();
+    s.execute(&format!("marker.markSplit{side}Out"), json!({"target": "source", "time": r.tick_of(107).0})).unwrap();
+}
+
+#[test]
+fn single_patch_split_video_overwrites_at_sequence_in() {
+    let (mut s, bars) = fresh();
+    split_source(&mut s, bars, "Audio");
+    s.execute("timeline.toggleAllSourceAudio", json!({})).unwrap();
+    s.execute("marker.markIn", json!({"frame": 24})).unwrap();
+    s.execute("source.overwrite", json!({})).unwrap();
+    let q = s.active_sequence().unwrap();
+    assert!(q.audio_tracks[0].items.is_empty());
+    let clip = &q.video_tracks[0].items[0];
+    assert_eq!(clip.start, f(&s, 24), "unpatched audio shifted the overwrite");
+    assert_eq!((clip.source_in, clip.duration, s.playhead()), (f(&s, 48), f(&s, 48), f(&s, 72)));
+    let after = q.clone();
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(s.active_sequence().unwrap().video_tracks[0].items.is_empty());
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap(), &after);
+}
+
+#[test]
+fn single_patch_split_audio_inserts_at_playhead() {
+    let (mut s, bars) = fresh();
+    split_source(&mut s, bars, "Video");
+    s.execute("timeline.toggleAllSourceVideo", json!({})).unwrap();
+    s.execute("marker.rippleSequenceMarkers", json!({"on": true})).unwrap();
+    s.execute("marker.add", json!({"frame": 24})).unwrap();
+    s.execute("playhead.set", json!({"frame": 24})).unwrap();
+    s.execute("source.insert", json!({})).unwrap();
+    let q = s.active_sequence().unwrap();
+    assert!(q.video_tracks[0].items.is_empty());
+    let clip = &q.audio_tracks[0].items[0];
+    assert_eq!(clip.start, f(&s, 24), "unpatched video shifted the insert");
+    assert_eq!((clip.source_in, clip.duration, s.playhead()), (f(&s, 48), f(&s, 48), f(&s, 72)));
+    assert_eq!(q.markers[0].start, clip.end());
+}
+
+#[test]
+fn single_patch_split_video_only_source_stops_at_picture_end() {
+    let (mut s, _) = fresh();
+    let matte = s.execute("item.newColorMatte", json!({})).unwrap()["item"].as_u64().unwrap();
+    split_source(&mut s, matte, "Audio");
+    s.execute("source.overwrite", json!({})).unwrap();
+    let q = s.active_sequence().unwrap();
+    assert!(q.audio_tracks[0].items.is_empty());
+    let clip = &q.video_tracks[0].items[0];
+    assert_eq!(s.playhead(), clip.end(), "missing audio extended the edit");
+    assert_eq!((clip.start, clip.source_in, clip.duration), (Tick::ZERO, f(&s, 48), f(&s, 48)));
+}
+
 #[test]
 fn range_and_chapter_markers() {
     let mut s = demo();
