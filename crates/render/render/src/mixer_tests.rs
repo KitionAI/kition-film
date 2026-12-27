@@ -785,6 +785,47 @@ fn a_nest_plays_its_sequence_as_it_sounds_there() {
 }
 
 #[test]
+fn nested_audio_preview_follows_a_muted_inner_track() {
+    use crate::preview::audio_segments;
+
+    let (mut p, outer, map, _) = nested_tone(48_000);
+    let inner = p.sequence(outer).unwrap().audio_tracks[0].items[0].item;
+    let mix = |p: &Project| mix_graph(p, p.sequence(outer).unwrap(), 0, 480, &map, None);
+    let before = audio_segments(&p, outer);
+    assert!(mix(&p).channels[0].iter().any(|s| s.abs() > 0.4));
+
+    p.sequence_mut(inner).unwrap().audio_tracks[0].muted = true;
+    assert!(mix(&p).channels[0].iter().all(|s| *s == 0.0));
+    let muted = audio_segments(&p, outer);
+    assert_ne!(before[0].hash, muted[0].hash, "muting a nest left its old audio preview in use");
+    p.sequence_mut(inner).unwrap().audio_tracks[0].muted = false;
+    assert_eq!(audio_segments(&p, outer), before);
+}
+
+#[test]
+fn nested_audio_preview_follows_two_levels_of_sound_edits_only() {
+    use crate::preview::audio_segments;
+
+    let (mut p, outer, _, _) = nested_tone(44_100);
+    let inner = p.sequence(outer).unwrap().audio_tracks[0].items[0].item;
+    let parent = p.new_sequence("parent", SequenceSettings::default(), 1, 1, None);
+    let range = TimeRange::new(Tick::ZERO, Tick(TICKS_PER_SECOND));
+    let nest = p.make_track_item(outer, TrackKind::Audio, Tick::ZERO, range, FrameRate::FPS_24).unwrap();
+    p.sequence_mut(parent).unwrap().audio_tracks[0].items.push(nest);
+    let before = audio_segments(&p, parent);
+    p.sequence_mut(inner).unwrap().audio_tracks[0].items[0].gain = -9.0;
+    let quieter = audio_segments(&p, parent);
+    assert_ne!(before[0].hash, quieter[0].hash, "the deep clip gain was missing from the audio preview");
+    p.sequence_mut(inner).unwrap().master_volume = -3.0;
+    let master = audio_segments(&p, parent);
+    assert_ne!(quieter[0].hash, master[0].hash);
+    let seq = p.sequence_mut(inner).unwrap();
+    seq.video_tracks[0].enabled = false;
+    seq.audio_tracks[0].items[0].name = "renamed".into();
+    assert_eq!(audio_segments(&p, parent), master);
+}
+
+#[test]
 fn a_nest_at_another_sample_rate_keeps_its_pitch_and_timing() {
     // the nested sequence used to be read sample for sample: a 44.1 kHz nest in a 48 kHz
     // sequence played 8.8% fast and sharp

@@ -392,7 +392,7 @@ features:
     paths: [crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/sequence_extras.rs, bindings/wasm/src/dialogs.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-14]
+    cases: [regressions/issue-14, regressions/issue-nested-audio-preview]
     since: "2026-11-17"
   - id: film.source.playhead
     title: "Source monitor and playhead navigation"
