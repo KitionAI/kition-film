@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-multicam-opacity-mask
+feature: film.multicam.edit
+intent: >-
+  A multi-camera clip's Opacity mask applies to the selected angle in the frame
+  plan just as it does in the reference compositor. Switching angles and inverting
+  the mask preserve the correct transparent half at full and half resolution.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/render/render/src/nest_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-render
+      filter: multicam_plan_keeps_the_outer_opacity_mask
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"
