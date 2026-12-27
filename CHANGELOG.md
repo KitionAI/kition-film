@@ -4,7 +4,8 @@
 
 - Adding a vertex to make a second Mask Path keyframe moves it smoothly from the original edge.
   The mask used to hold its first shape and jump to the new one at the second keyframe.
-  Adding a corner also keeps curved edges intact at the other keyframes.
+  Adding a corner also keeps curved edges intact at the other keyframes, and the outline between two
+  of them where the edge is straight on the one and curved on the other.
 - Join Through Edits removes the fade-out and fade-in on the cut it heals. They used to play in
   the middle of the joined clip. Fades at the outer edges stay in place.
 - Trims, rolls, slides and speed changes keep audio and video fades on the new clip edges. If both

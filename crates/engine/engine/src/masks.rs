@@ -440,12 +440,20 @@ fn translate(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
-/// Insert a matching vertex on an unedited key. At the end of the path the edge wraps to vertex zero.
-fn split_mask_edge(path: &mut MaskPath, index: usize) {
+/// Whether the edge a new vertex at `index` would split has no handles. At the end of the path the
+/// edge wraps to vertex zero.
+fn straight_mask_edge(path: &MaskPath, index: usize) -> bool {
+    path.vertices[index - 1].t_out == Vec2::ZERO && path.vertices[index % path.vertices.len()].t_in == Vec2::ZERO
+}
+
+/// Insert a matching vertex on an unedited key. `straight` when the edge is straight on every
+/// unedited key: the vertex is then a corner. Otherwise all of them are cut as curves, a straight
+/// one too, so that the shapes between two keys stay as they were.
+fn split_mask_edge(path: &mut MaskPath, index: usize, straight: bool) {
     let next = index % path.vertices.len();
     let a = path.vertices[index - 1];
     let b = path.vertices[next];
-    if a.t_out == Vec2::ZERO && b.t_in == Vec2::ZERO {
+    if straight {
         path.vertices.insert(index, MaskVertex::corner(a.p.lerp(b.p, 0.5)));
         return;
     }
@@ -468,22 +476,25 @@ fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
     edit_mask(s, p, "Add Mask Vertex", move |m, t, to_clip| {
         let at = to_clip.apply(at);
         let mut path = m.path_at(t);
-        // Split the edge on every other key, even when this edit creates the second key.
-        // Otherwise the paths have different vertex counts and the first shape holds.
-        for k in &mut m.path.keyframes {
-            if let ParamValue::Path(other) = &mut k.value {
-                let len = other.vertices.len();
-                if len == 0 {
+        let index = |path: &MaskPath| after.saturating_add(1).min(path.vertices.len());
+        let mut straight = true;
+        for k in &m.path.keyframes {
+            if let ParamValue::Path(other) = &k.value {
+                if other.vertices.is_empty() {
                     return Err(bad("mask.addVertex", "an animated mask keyframe has no vertices"));
                 }
-                if k.time == t {
-                    continue;
-                }
-                split_mask_edge(other, after.saturating_add(1).min(len));
+                straight &= k.time == t || straight_mask_edge(other, index(other));
             }
         }
-        let i = after.saturating_add(1).min(path.vertices.len());
-        path.vertices.insert(i, MaskVertex::corner(at));
+        // Split the edge on every other key, even when this edit creates the second key.
+        // Otherwise the paths have different vertex counts and the first shape holds.
+        for k in m.path.keyframes.iter_mut().filter(|k| k.time != t) {
+            if let ParamValue::Path(other) = &mut k.value {
+                let i = index(other);
+                split_mask_edge(other, i, straight);
+            }
+        }
+        path.vertices.insert(index(&path), MaskVertex::corner(at));
         set_path_at(m, t, path);
         Ok(())
     })?;
