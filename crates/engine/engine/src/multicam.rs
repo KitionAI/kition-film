@@ -425,16 +425,24 @@ fn synchronize(s: &mut Session, p: &Value) -> Result<Value> {
     let clips: Vec<SyncClip> = units.iter().map(|u| sync::timeline_clip(&s.project, &u.rep)).collect();
     let offset = offset_p(p, cmd)?;
     let mut anchors = sync::anchors(s, &clips, reference, &method, Tick::ZERO)?;
+    if matches!(method, Method::Timecode { .. }) {
+        // Clips of different speeds or directions line up at one timecode only: the one the reference
+        // starts on. The start of the day would put them apart by hours.
+        let first = clips[reference].in_point - anchors[reference].anchor;
+        anchors.iter_mut().for_each(|a| a.anchor += first);
+    }
     // timeline time of each unit's anchor must equal the reference's
-    let at = |u: &Unit, a: Tick| u.rep.start + Tick(((a - u.rep.source_in).0 as f64 / u.rep.speed.abs().max(1e-9)).round() as i64);
+    let at = |u: &Unit, a: Tick| crate::commands::timeline_time_of(&u.rep, a);
     let t_ref = at(&units[reference], anchors[reference].anchor);
     let mut deltas = Vec::with_capacity(units.len());
     for (i, (unit, anchor)) in units.iter().zip(&mut anchors).enumerate() {
         let mut delta = t_ref - at(unit, anchor.anchor);
         if i != reference && offset != Tick::ZERO {
-            // The delay is in sequence ticks. Only the reported media anchor scales with speed.
+            // The delay is in sequence ticks. Only the reported media anchor scales with speed, and a
+            // reversed clip shows later media before its anchor.
             delta += offset;
-            anchor.anchor -= Tick((offset.0 as f64 * unit.rep.speed.abs()).round() as i64);
+            let media = Tick((offset.0 as f64 * unit.rep.speed.abs()).round() as i64);
+            anchor.anchor = if unit.rep.reverse { anchor.anchor + media } else { anchor.anchor - media };
         }
         deltas.push(delta);
     }
@@ -450,38 +458,36 @@ fn synchronize(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let mut moved = 0usize;
     let mut placements: Vec<(TrackId, TrackItem)> = Vec::new();
-    let mut remove: Vec<ClipId> = Vec::new();
+    let mut starts: Vec<Tick> = Vec::with_capacity(units.len());
     for (u, d) in units.iter().zip(&deltas) {
         if *d == Tick::ZERO {
+            starts.push(u.rep.start);
             continue;
         }
         moved += 1;
         // frame-aligned start, sub-frame remainder taken from the source In
         let (start, shift) = frame_align(u.rep.start + *d, rate);
+        starts.push(start);
         let dd = start - u.rep.start;
         for m in &u.members {
             let Some((tid, it)) = q.find_item(*m) else { continue };
             let mut it = it.clone();
             it.start += dd;
             if shift > Tick::ZERO {
-                it.source_in += Tick((shift.0 as f64 * it.speed.abs()).round() as i64);
-                it.duration = (it.duration - rate.frame_duration()).max(rate.frame_duration());
+                // the clip loses `shift` at its head, and at its tail what is less than a frame
+                let duration = rate.snap(it.duration - shift).max(rate.frame_duration());
+                let lost = if it.reverse { it.duration - duration - shift } else { shift };
+                it.source_in = (it.source_in + Tick((lost.0 as f64 * it.speed.abs()).round() as i64)).max(it.source_in.min(Tick::ZERO));
+                it.duration = duration;
             }
-            remove.push(*m);
             placements.push((tid, it));
         }
     }
-    let starts: Vec<Tick> = units.iter().zip(&deltas).map(|(u, d)| u.rep.start + *d).collect();
     let rep = sync::report(&clips, &anchors, &starts);
     if moved > 0 {
         let media = s.media.clone();
         s.edit(&format!("Synchronize ({})", method.name()), |pr, st| {
-            seq_edit(pr, seq_id, &media, |seq, ctx| {
-                edit::delete_items(seq, &remove);
-                let ids = edit::overwrite(seq, placements, ctx)?;
-                Ok(ids)
-            })
-            .map(|ids| {
+            seq_edit(pr, seq_id, &media, |seq, ctx| Ok(edit::relocate(seq, placements, ctx)?)).map(|ids| {
                 st.selection = ids;
             })
         })?;

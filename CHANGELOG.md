@@ -158,6 +158,8 @@
   reversed clip starts on the last sample before its Out.
 - Replace With Clip with Match Frame keeps a reversed picture and its linked sound together. It refuses a
   match that would need media after a trim-restricted subclip ends.
+- Synchronize lines up reversed clips by the edge, marker or timecode they show, and faster clips by their
+  timecode. A clip keeps its fades at its new place.
 
 ## 0.2.2026122601
 

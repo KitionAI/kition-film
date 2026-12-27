@@ -314,6 +314,115 @@ fn synchronize_offset_advances_the_out_point_in_sequence_frames() {
     check_sync_offset(0.5, "out", 0, 48);
 }
 
+/// A 24 fps sequence with a reference clip [96, 144) on V1 and a target clip of `frames` source frames
+/// at 240 on V2, and both selected. Returns the session, the target and the reference.
+fn sync_pair(frames: i64, speed: f64, reverse: bool) -> (Session, serde_json::Value, serde_json::Value) {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 2, "audio": 1})).unwrap();
+    let rate = s.sequence_rate();
+    let mut place = |track: &str, frame: i64, frames: i64| {
+        let item = s.execute("item.newOfflineFile", json!({"audio": false, "duration": rate.tick_of(96).0})).unwrap()["item"].clone();
+        let params = json!({"item": item, "track": track, "frame": frame, "duration": rate.tick_of(frames).0});
+        s.execute("timeline.place", params).unwrap()["clips"][0].clone()
+    };
+    let (reference, target) = (place("V1", 96, 48), place("V2", 240, frames));
+    s.execute("clip.speedDuration", json!({"clips": [target], "speed": speed, "reverse": reverse})).unwrap();
+    s.execute("timeline.select", json!({"clips": [target, reference]})).unwrap();
+    (s, target, reference)
+}
+
+fn mark(s: &mut Session, track: usize, at: Tick) {
+    let mut p = (*s.project).clone();
+    let id = MarkerId(p.alloc_id());
+    let q = p.sequence_mut(s.state.active_sequence.unwrap()).unwrap();
+    let color = kition_film_project::Label::Rose;
+    let marker = Marker { id, start: at, duration: Tick::ZERO, name: "clap".into(), comment: String::new(), kind: MarkerKind::Comment, color };
+    q.video_tracks[track].items[0].markers.push(marker);
+    s.project = std::sync::Arc::new(p);
+    s.reset_kdm();
+}
+
+/// A reversed clip plays its marker as long before its end as the marker is after its source In.
+#[test]
+fn synchronize_lines_up_the_marker_of_a_reversed_clip() {
+    let (mut s, target, reference) = sync_pair(48, 2.0, true);
+    let frame = |n: i64| s.sequence_rate().tick_of(n);
+    let (at, twelve, start) = (frame(18) - Tick(1), frame(12), frame(93));
+    mark(&mut s, 0, Tick::ZERO);
+    mark(&mut s, 1, at);
+    let params = json!({"method": "marker", "marker": "clap", "clips": [target, reference], "reference": reference, "offset": twelve.0});
+    let r = s.execute("clip.synchronize", params).unwrap();
+    let q = s.active_sequence().unwrap();
+    let rate = q.settings.frame_rate;
+    assert_eq!(q.video_tracks[0].items[0].start, rate.tick_of(96));
+    let moved = &q.video_tracks[1].items[0];
+    assert_eq!(moved.start, start, "the marker plays 15 frames in, 12 after the reference's");
+    assert_eq!(moved.source_time_at(rate.tick_of(108)), at);
+    assert_eq!(r["clips"][0]["anchor"], (rate.tick_of(42) - Tick(1)).0, "what would play with the reference's marker");
+}
+
+/// In and Out of a timeline clip are where it starts and ends, whichever way it plays.
+#[test]
+fn synchronize_puts_the_ends_of_a_reversed_clip_on_the_reference() {
+    for (method, start) in [("in", 96), ("out", 120)] {
+        let (mut s, target, reference) = sync_pair(48, 2.0, true);
+        s.execute("clip.synchronize", json!({"method": method, "clips": [target, reference], "reference": reference})).unwrap();
+        let q = s.active_sequence().unwrap();
+        assert_eq!(q.video_tracks[1].items[0].start, q.settings.frame_rate.tick_of(start), "{method}");
+    }
+}
+
+/// A clip that ends between frames: 49 source frames at 2x last 24.5. It keeps its Out where it was asked
+/// for, and the answer has the start it got.
+#[test]
+fn synchronize_keeps_the_out_of_a_clip_that_ends_between_frames() {
+    let (mut s, target, reference) = sync_pair(49, 2.0, false);
+    let rate = s.sequence_rate();
+    let params = json!({"method": "out", "clips": [target, reference], "reference": reference, "offset": rate.tick_of(12).0});
+    let r = s.execute("clip.synchronize", params).unwrap();
+    let moved = &s.active_sequence().unwrap().video_tracks[1].items[0];
+    assert_eq!((moved.start, moved.end(), moved.source_in), (rate.tick_of(132), rate.tick_of(156), rate.tick_of(1)));
+    assert_eq!(r["clips"][0]["start"], moved.start.0);
+}
+
+/// Timecodes line up on the reference, not at the start of the day, where a clip at another speed would
+/// be hours away.
+#[test]
+fn synchronize_lines_up_the_timecode_of_a_faster_clip() {
+    let (mut s, target, reference) = sync_pair(48, 2.0, false);
+    let rate = s.sequence_rate();
+    let mut p = (*s.project).clone();
+    let q = p.sequence(s.state.active_sequence.unwrap()).unwrap().clone();
+    // the target's first frame has the timecode of the reference's frame 12
+    for (track, first) in [(0, 86_400), (1, 86_412)] {
+        p.item_mut(q.video_tracks[track].items[0].item).unwrap().as_media_mut().unwrap().info.start_timecode = Some(first);
+    }
+    s.project = std::sync::Arc::new(p);
+    s.reset_kdm();
+    s.execute("clip.synchronize", json!({"method": "timecode", "clips": [target, reference], "reference": reference})).unwrap();
+    let q = s.active_sequence().unwrap();
+    // At 2x the target plays 12 source frames in 6: its start, 12 frames after the first timecode of the
+    // reference, is 6 sequence frames after the reference's start.
+    assert_eq!([0, 1].map(|n| q.video_tracks[n].items[0].start), [rate.tick_of(96), rate.tick_of(102)]);
+}
+
+#[test]
+fn synchronize_moves_the_fades_of_a_clip_with_it() {
+    let (mut s, target, reference) = sync_pair(48, 1.0, false);
+    let rate = s.sequence_rate();
+    for edge in ["in", "out"] {
+        let params = json!({"clip": target, "edge": edge, "effect": "crossDissolve", "duration": rate.tick_of(6).0});
+        s.execute("sequence.applyVideoTransition", params).unwrap();
+    }
+    s.execute("timeline.select", json!({"clips": [target, reference]})).unwrap();
+    let fades = |s: &Session| s.active_sequence().unwrap().video_tracks[1].transitions.iter().map(|t| (t.start, t.duration)).collect::<Vec<_>>();
+    let six = rate.tick_of(6);
+    assert_eq!(fades(&s), [(rate.tick_of(240), six), (rate.tick_of(282), six)]);
+    s.execute("clip.synchronize", json!({"method": "in", "clips": [target, reference], "reference": reference})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().video_tracks[1].items[0].start, rate.tick_of(96));
+    assert_eq!(fades(&s), [(rate.tick_of(96), six), (rate.tick_of(138), six)], "the clip lost its fades");
+}
+
 #[test]
 fn timeline_synchronize_by_audio_and_timecode() {
     let Some((a, b, rec)) = fixtures() else { return };

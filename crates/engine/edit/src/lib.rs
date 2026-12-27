@@ -308,6 +308,30 @@ pub fn overwrite(seq: &mut Sequence, placements: Vec<(TrackId, TrackItem)>, ctx:
     Ok(ids)
 }
 
+/// Put clips of the sequence at a new place on their own tracks: `placements` are the clips as they
+/// are then. They replace the material there, as an overwrite does, and keep their fades.
+pub fn relocate(seq: &mut Sequence, placements: Vec<(TrackId, TrackItem)>, ctx: &mut EditCtx) -> Result<Vec<ClipId>> {
+    let before = seq.clone();
+    let moved: HashSet<ClipId> = placements.iter().map(|p| p.1.id).collect();
+    let mut taken = Vec::new();
+    for t in seq.all_tracks_mut().filter(|t| !t.locked) {
+        t.items.retain(|i| !moved.contains(&i.id));
+        let of_moved = |tr: &Transition| [tr.from, tr.to].into_iter().flatten().any(|clip| moved.contains(&clip));
+        taken.extend(t.transitions.iter().filter(|tr| of_moved(tr)).cloned().map(|tr| (t.id, tr)));
+        t.transitions.retain(|tr| !of_moved(tr));
+    }
+    let ids = overwrite(seq, placements, ctx)?;
+    for (track, tr) in taken {
+        track_mut(seq, track)?.transitions.push(tr);
+    }
+    for t in seq.all_tracks_mut() {
+        remove_orphan_transitions(t);
+        t.sort();
+    }
+    transitions_follow_cuts(&before, seq, ctx.min_duration);
+    Ok(ids)
+}
+
 /// Insert edits: open a gap on target tracks and all sync-locked unlocked tracks, then place.
 pub fn insert(seq: &mut Sequence, placements: Vec<(TrackId, TrackItem)>, ctx: &mut EditCtx) -> Result<Vec<ClipId>> {
     if placements.is_empty() {

@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-synchronize-reversed
+feature: film.clip.properties
+intent: >-
+  Synchronize lines up the In, Out, marker or timecode of a reversed, faster or fractional clip
+  with the reference, and the clip keeps its fades at its new place.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/multicam_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: synchronize_lines_up_the_ }
+  - cargo-test: { package: kition-film-engine, filter: synchronize_puts_the_ends_of_a_reversed_clip_on_the_reference }
+  - cargo-test: { package: kition-film-engine, filter: synchronize_keeps_the_out_of_a_clip_that_ends_between_frames }
+  - cargo-test: { package: kition-film-engine, filter: synchronize_moves_the_fades_of_a_clip_with_it }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"
