@@ -98,6 +98,10 @@
   Some MP4 files showed the first frame of the next shot in both preview and export.
 - Ripple Delete, Close Gap and ripple trims keep later captions and their word timestamps in
   sync with the picture. A caption on a sync-locked track blocks closing time it occupies.
+- Disabling an audio track with `timeline.setTrack` now silences it in previews and exports,
+  including its pre-fader sends. A disabled track could still be heard in WAV and MP4 files.
+  Render Audio also picks up clip edits heard through a pre-fader send, a solo-safe
+  submix or mute automation. It could keep playing the previous mix.
 
 ## 0.2.2026122601
 

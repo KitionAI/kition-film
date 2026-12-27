@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-audio-preview-routing
+feature: film.audio.mixing
+intent: >-
+  Render Audio follows the same tracks as playback. Changing clip gain
+  changes the preview key for a muted track with a pre-fader send, a
+  source of a solo-safe submix, and a track unmuted by automation.
+  Disabling track output removes its signal even on these routes.
+layer: gate
+source: { kind: synthetic, from: crates/render/render/src/mixer_tests.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-film-render, filter: audio_preview_routing_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

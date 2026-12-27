@@ -353,7 +353,7 @@ struct Strip<'a> {
     width: usize,
     pre: Vec<Insert<'a>>,
     post: Vec<Insert<'a>>,
-    /// Silent (solo-muted, or muted with nothing tapping before the mute).
+    /// Silent (disabled, solo-muted, or muted with nothing tapping before the mute).
     silent: bool,
 }
 
@@ -369,6 +369,13 @@ struct RouteSpec {
 struct Plan<'a> {
     strips: Vec<Strip<'a>>,
     routes: Vec<RouteSpec>,
+}
+
+/// Audio tracks the mixer can read, including a muted track with a pre-fader send.
+/// The plan lists the sequence's audio tracks first, in timeline order.
+pub fn active_audio_tracks(seq: &Sequence) -> impl Iterator<Item = &Track> {
+    let plan = Plan::build(seq, &HashMap::new());
+    seq.audio_tracks.iter().zip(plan.strips).filter_map(|(track, strip)| (track.enabled && !strip.silent).then_some(track))
 }
 
 fn inserts<'a>(track: &'a Track, post: bool) -> Vec<Insert<'a>> {
@@ -405,7 +412,8 @@ impl<'a> Plan<'a> {
                 width: width_of(t.channels),
                 pre: inserts(t, false),
                 post: inserts(t, true),
-                silent: false,
+                // Track output gates the entire strip, including sends before the mute control.
+                silent: !t.enabled,
             });
         }
         for t in &seq.submix_tracks {

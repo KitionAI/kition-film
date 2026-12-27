@@ -222,7 +222,7 @@ pub struct AudioSegment {
 }
 
 /// Audio segments of sequence `seq_id`: cut at every audio clip and audio transition edge. The
-/// hash covers the mix-wide state (master volume/effects, every track's mute/solo/volume/pan/
+/// hash covers the mix-wide state (master volume/effects, every track's output/mute/solo/volume/pan/
 /// effects) and, per track, the clip or transition heard, relative to the segment start. Effect
 /// tails (delay, reverb) carried across a cut from the previous segment are not part of the hash.
 pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
@@ -245,11 +245,14 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
     }
     cuts.sort_unstable();
     cuts.dedup();
+    // A muted strip can still send audio before its fader, and solo-safe buses
+    // keep their sources. Resolve routing once for all the preview segments.
+    let active: Vec<_> = crate::mixer::active_audio_tracks(seq).collect();
     let any_solo = seq.audio_tracks.iter().any(|t| t.solo);
     let mut global = Fnv128::new();
     global.json(&(HASH_VERSION, "audio", sr, seq.master_volume, &seq.master_effects, &seq.master_mixer, any_solo));
     for (ti, tr) in seq.audio_tracks.iter().enumerate() {
-        global.json(&(ti, tr.muted, tr.solo, tr.volume, tr.pan, tr.channels, &tr.effects, &tr.mixer));
+        global.json(&(ti, tr.enabled, tr.muted, tr.solo, tr.volume, tr.pan, tr.channels, &tr.effects, &tr.mixer));
     }
     // submixes (routing, inserts, automation) affect every segment
     global.json(&seq.submix_tracks);
@@ -263,10 +266,7 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
         let mut h = Fnv128(global.0);
         h.json(&(b - a));
         let mut heard = false;
-        for (ti, tr) in seq.audio_tracks.iter().enumerate() {
-            if tr.muted || (any_solo && !tr.solo) {
-                continue;
-            }
+        for (ti, &tr) in active.iter().enumerate() {
             if let Some(x) = tr.transitions.iter().find(|x| x.range().contains(t)) {
                 let mut xc = x.clone();
                 xc.id = Default::default();

@@ -354,6 +354,82 @@ fn solo_and_mute_logic() {
     assert!(close(x[4], 0.7, 1e-6) && close(x[5], 0.3, 1e-6), "{x:?}");
 }
 
+// A2 stays audible, so omitting A1 from the key would reuse a preview with its old gain.
+fn check_preview_gain(mut r: Rig, route: &str) {
+    use crate::preview::audio_segments;
+
+    assert!(close(level(&r), 0.3, 1e-6));
+    let before = audio_segments(&r.p, r.seq);
+    assert_eq!(before.len(), 1);
+    r.track(0).items[0].gain = -6.0;
+    assert!(close(level(&r), 0.25012, 1e-5));
+    assert_ne!(audio_segments(&r.p, r.seq), before, "stale preview for {route}");
+
+    r.track(0).enabled = false;
+    let off = audio_segments(&r.p, r.seq);
+    r.track(0).items[0].gain = 0.0;
+    assert!(close(level(&r), 0.2, 1e-6));
+    assert_eq!(audio_segments(&r.p, r.seq), off);
+    r.track(0).enabled = true;
+    assert_eq!(audio_segments(&r.p, r.seq), before);
+}
+
+#[test]
+fn audio_preview_routing_pre_fader_send() {
+    let mut r = Rig::new(&[dc1, dc2]);
+    let mut send = TrackSend::new(r.add_submix("Reverb"));
+    send.pre_fader = true;
+    send.level = 0.0;
+    r.track(0).mixer.sends.push(send);
+    r.track(0).muted = true;
+    check_preview_gain(r, "pre-fader send");
+}
+
+#[test]
+fn audio_preview_routing_solo_safe_submix() {
+    let mut r = Rig::new(&[dc1, dc2]);
+    let bus = r.add_submix("Dialogue");
+    r.track(0).mixer.output = Some(bus);
+    r.submix(bus).mixer.solo_safe = true;
+    r.track(1).solo = true;
+    check_preview_gain(r, "solo-safe bus");
+}
+
+#[test]
+fn audio_preview_routing_mute_automation() {
+    let mut r = Rig::new(&[dc1, dc2]);
+    r.track(0).muted = true;
+    r.track(0).lane_mut(LANE_MUTE).unwrap().keyframes = vec![kf(0, 0.0), kf(4000, 1.0)];
+    check_preview_gain(r, "automated mute");
+}
+
+#[test]
+fn disabled_tracks_silence_output_and_sends() {
+    use crate::preview::audio_segments;
+
+    let mut r = Rig::new(&[dc1, dc2]);
+    let both = audio_segments(&r.p, r.seq);
+    assert!(close(level(&r), 0.3, 1e-6));
+    r.track(0).enabled = false;
+    assert!(close(level(&r), 0.2, 1e-6), "disabled track still in the mix");
+    assert_ne!(audio_segments(&r.p, r.seq), both);
+    r.track(1).enabled = false;
+    assert!(r.mix(0, 128).iter().flatten().all(|&s| s == 0.0));
+    assert!(audio_segments(&r.p, r.seq).is_empty());
+
+    // Mute leaves a pre-fader send audible. Disabling the track cuts it too.
+    let mut send = TrackSend::new(r.add_submix("Reverb"));
+    send.pre_fader = true;
+    send.level = 0.0;
+    r.track(0).mixer.sends.push(send);
+    r.track(0).muted = true;
+    assert_eq!(level(&r), 0.0);
+    r.track(0).enabled = true;
+    assert!(close(level(&r), 0.1, 1e-6));
+    r.track(0).muted = false;
+    assert!(close(level(&r), 0.2, 1e-6));
+}
+
 #[test]
 fn sends_route_to_submixes() {
     let mut r = Rig::new(&[dc]);
