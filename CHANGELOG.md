@@ -156,6 +156,8 @@
   plays next and no longer mixes in a frame outside the cut.
 - Sound plays on over a through edit that falls between two samples; one sample was lost or repeated. A fast
   reversed clip starts on the last sample before its Out.
+- Replace With Clip with Match Frame keeps a reversed picture and its linked sound together. It refuses a
+  match that would need media after a trim-restricted subclip ends.
 
 ## 0.2.2026122601
 
