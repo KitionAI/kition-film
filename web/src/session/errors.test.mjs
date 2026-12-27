@@ -25,6 +25,12 @@ test('a sync-lock refusal says which track header to change, in both locales', (
   assert.match(say(en, text), /^This edit would put V2 out of sync: .*Turn off sync lock on the V2 track header/)
 })
 
+test('Synchronize over its own reference clip says which clip, where, and what to do, in both locales', () => {
+  const text = 'invalid parameters for `clip.synchronize`: "Close 1" would cover "Wide", the clip it is synchronized to, on V1: move one of them to another track first, or give an `offset` that keeps them apart'
+  assert.equal(say(zh, text), '无法完成：“Close 1”会盖住 V1 上的参考剪辑“Wide”。请先把其中一个移到别的轨道，或设置能让两者错开的偏移。')
+  assert.equal(say(en, text), 'Could not do that: "Close 1" would cover "Wide", the clip it is synchronized to, on V1. Move one of them to another track first, or set an Offset that keeps them apart.')
+})
+
 test('a locked track, offline media, bad parameters, and the editor\'s own refusals read in Chinese', () => {
   assert.equal(say(zh, 'edit failed: track is locked'), '没有完成这次编辑：轨道已锁定：请先在轨道头上解锁')
   assert.equal(say(zh, 'media: media offline: clips/a.mp4'), '媒体脱机：clips/a.mp4')

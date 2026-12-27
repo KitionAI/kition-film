@@ -278,7 +278,9 @@ pub struct CommandSpec {
   `sequence.*`, `marker.*`, `timeline.*`, `effect.*`… Where the menus show a command is its
   spec's menu path, not its id (`sequence.new` is File ▸ New ▸ Sequence…).
 - `Session::execute(id, params)` finds the spec, checks `enabled`, runs it and appends it to the
-  journal.
+  journal. A command that would write the effects of a clip on a locked track (values, keyframes,
+  masks, colour, volume, Audio Mixing) is refused there before it runs: `effect_locks.rs` says whose
+  effects each command writes.
 - **Undo.** Edits go through `Session::edit(label, |project, state| …)` or
   `Session::edit_sequence(label, |seq, ctx, state| …)`. These clone the project, apply the closure,
   and on success push the old `Arc<Project>` with the label onto the undo stack (200 entries).
@@ -501,7 +503,8 @@ audioMixing.generateDucking   trigger clips' summed level (10 ms hops) → activ
 - **Ducking.** Sensitivity 0…10 maps to a threshold −20 − 4·s dBFS on the summed trigger signal (50 ms
   window); regions shorter than 100 ms are dropped and pauses under 250 ms bridged; each region gets a
   fade-down before it and a fade-up after it (`audio_dsp::ducking::duck_keyframes`), written as Volume
-  level keyframes that replace earlier ones.
+  level keyframes that replace earlier ones. A clip with no region keeps its keyframes: nothing is
+  written to it, and the answer gives it as `skipped`.
 - **Presets** (our own names and values) per type; user presets are saved in preferences
   (`audioMixing.userPresets`). Music remixing to a duration is Clip ▸ Remix (§5.1.3).
 - **Enhance Speech** is a DSP chain (high-pass, de-mud, presence and air EQ, expander, compressor), not a
@@ -606,7 +609,8 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
 
 ```text
 clips ──sync (in | out | timecode[±hours] | marker | audio)──► anchors (media time ↔ common instant)
-  ├─ clip.synchronize        moves selected timeline clips (link groups together) onto the reference
+  ├─ clip.synchronize        lines selected timeline clips (link groups together) up with the reference;
+  │                          one that would cover it on its own track is refused
   ├─ clip.mergeClips         video + ≤16 audio clips → a merged-clip sequence
   └─ clip.addMulticam     cameras → a multi-camera source sequence (one video track per angle)
 multi-camera clip = nested source + TrackItem::multicam {enabled, angle}

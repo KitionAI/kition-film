@@ -13,7 +13,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && include_str!("../../../../crates/engine/engine/src/clip_ops.rs")
             .bytes()
             .fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3))
-            == 0x9df5610c0ed8d24d
+            == 0xc0728ebc54c904f1
 }
 pub fn more(_: &str) -> Vec<&'static str> {
     vec!["whole-frame-hold-target", "coarse-selection-state", "coarse-time-state"]

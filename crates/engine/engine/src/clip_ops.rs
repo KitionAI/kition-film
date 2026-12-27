@@ -1101,6 +1101,24 @@ fn wants_effect(sel: &AttrSel, e: &kition_film_project::EffectInstance) -> bool 
     sel.effects.as_ref().is_none_or(|ids| ids.contains(&e.effect))
 }
 
+/// The clips Paste or Remove Attributes changes, linked ones included: those that get one of the chosen
+/// attributes from the clipboard, or that have one to remove.
+pub(crate) fn attribute_targets(s: &Session, command: &str, p: &Value) -> Vec<ClipId> {
+    let Some(q) = s.active_sequence() else { return Vec::new() };
+    let sel = attr_sel(p);
+    let chosen = |it: &TrackItem| it.effects.iter().any(|e| sel.intrinsic.contains(&e.effect.as_str()) || (is_standard(e) && wants_effect(&sel, e)));
+    let changed = |clip: &ClipId| {
+        let Some((track, it)) = q.find_item(*clip) else { return false };
+        if command == "edit.pasteAttributes" {
+            let kind = q.track(track).map(|t| t.kind).unwrap_or_default();
+            s.state.clipboard.iter().find(|copied| copied.0 == kind).is_some_and(|copied| chosen(&copied.2))
+        } else {
+            chosen(it)
+        }
+    };
+    with_links(s, &clips_p(s, p)).into_iter().filter(changed).collect()
+}
+
 fn paste_attributes(s: &mut Session, p: &Value) -> Result<Value> {
     let sel = attr_sel(p);
     let scale = bool_p(p, "scaleTimes").unwrap_or(true);

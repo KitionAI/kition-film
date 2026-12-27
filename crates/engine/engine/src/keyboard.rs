@@ -500,6 +500,13 @@ fn align_text(s: &mut Session, choice: u32) -> Result<Value> {
     edit_layers(s, "Text Alignment", "align", true, move |_| Some(ParamValue::Choice(choice)))
 }
 
+/// Whether Nudge Selected Object moves layers of a title rather than clips: a graphic is targeted, and
+/// nothing else is selected.
+pub(crate) fn nudges_layers(s: &Session) -> bool {
+    crate::graphics::target_clip(s, &Value::Null).is_some()
+        && s.state.selection.iter().all(|c| s.active_sequence().is_some_and(|q| crate::graphics::is_graphic(s, q, *c)))
+}
+
 /// Nudge Selected Object: graphic layers when a graphic is targeted, else the Motion position of
 /// the selected video clips.
 fn nudge_object(s: &mut Session, dx: f64, dy: f64) -> Result<Value> {
@@ -507,9 +514,7 @@ fn nudge_object(s: &mut Session, dx: f64, dy: f64) -> Result<Value> {
         ParamValue::Vec2(p) => Some(ParamValue::Vec2(Vec2::new(p.x + dx, p.y + dy))),
         _ => None,
     };
-    if crate::graphics::target_clip(s, &Value::Null).is_some()
-        && s.state.selection.iter().all(|c| s.active_sequence().is_some_and(|q| crate::graphics::is_graphic(s, q, *c)))
-    {
+    if nudges_layers(s) {
         return edit_layers(s, "Nudge", "position", false, shift);
     }
     let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;

@@ -153,7 +153,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `effect` string, Only this one: an effect's id, like push, or its name.
   - `folder` string, Only those in this folder, like Video Transitions/Wipe.
   - `kind` string, one of `video` | `audio` | `videoTransition` | `audioTransition`, Only these.
-- `graphics.set` (writes): Replaces a title's whole list of layers with `layers`, written as film_inspect reads them; a member left out of a layer is its default.
+- `graphics.set` (writes): Sets a title's whole list of layers to `layers`, back to front, written as film_inspect reads them. A layer the title has already keeps each member that is left out (write a default to set it back), and the styles of single characters and the pins, which are not read; a layer that is new starts at the defaults, and one that is not in the list is removed. The other titles that show the same source graphic change with it.
   - `id` string, required, The title's clip.
   - `layers` object[], its times in seconds, required, The title's layers, back to front.
 - `font.list` (reads): Lists the available font families and styles (bundled plus system fonts when `system`).

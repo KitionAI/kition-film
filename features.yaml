@@ -26,7 +26,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [film.agent.act/trim-frames, film.agent.act/written-beats, film.agent.act/new-song-version, film.agent.act/new-item-whole, regressions/issue-beats-tempo-at-speed, regressions/issue-touching-shots-touch-in-frames, regressions/issue-insert-names-what-it-cut, regressions/issue-insert-takes-a-changed-transition, regressions/issue-roll-moves-one-track, regressions/issue-refused-ripple-for-agents, regressions/issue-effect-list-unknown, regressions/issue-locked-track-for-agents, regressions/issue-caption-track-for-agents, regressions/issue-linked-clips-follow-agents, regressions/issue-insert-keeps-linked-sound, regressions/issue-new-item-keeps-heard-channels, regressions/issue-clips-deleted-together, regressions/issue-half-frame-one-way, regressions/issue-placed-sounds-as-they-are, regressions/issue-added-caption-as-stored, regressions/issue-agent-state-refresh, regressions/issue-schema-additional-properties, regressions/issue-delete-on-locked-track, regressions/issue-delete-unknown-clip, regressions/issue-ripple-gap-left-open, regressions/issue-razor-locked-track, regressions/issue-agent-place-own-start, regressions/issue-host-steps-refused, regressions/issue-empty-placement-range, regressions/issue-locked-title-edits, regressions/issue-guard-effect-removal, regressions/issue-empty-placement-generated-items, regressions/issue-effect-removal-on-locked-track]
+    cases: [film.agent.act/trim-frames, film.agent.act/written-beats, film.agent.act/new-song-version, film.agent.act/new-item-whole, regressions/issue-beats-tempo-at-speed, regressions/issue-touching-shots-touch-in-frames, regressions/issue-insert-names-what-it-cut, regressions/issue-insert-takes-a-changed-transition, regressions/issue-roll-moves-one-track, regressions/issue-refused-ripple-for-agents, regressions/issue-effect-list-unknown, regressions/issue-locked-track-for-agents, regressions/issue-caption-track-for-agents, regressions/issue-linked-clips-follow-agents, regressions/issue-insert-keeps-linked-sound, regressions/issue-new-item-keeps-heard-channels, regressions/issue-clips-deleted-together, regressions/issue-half-frame-one-way, regressions/issue-placed-sounds-as-they-are, regressions/issue-added-caption-as-stored, regressions/issue-agent-state-refresh, regressions/issue-schema-additional-properties, regressions/issue-delete-on-locked-track, regressions/issue-delete-unknown-clip, regressions/issue-ripple-gap-left-open, regressions/issue-razor-locked-track, regressions/issue-agent-place-own-start, regressions/issue-host-steps-refused, regressions/issue-empty-placement-range, regressions/issue-locked-title-edits, regressions/issue-guard-effect-removal, regressions/issue-empty-placement-generated-items, regressions/issue-effect-removal-on-locked-track, regressions/issue-title-edit-keeps-the-rest, regressions/issue-source-graphic-copies-follow-agents, regressions/issue-effects-on-a-locked-track]
     since: "2026-11-17"
   - id: film.agent.recover
     title: An agent fixes what the check reports
@@ -245,7 +245,7 @@ features:
     commands: [effect.apply, effect.setParam, effect.addKeyframe, mask.add]
     paths: [bindings/wasm/tests/round_trip.rs]
     target: "Premiere Pro"
-    cases: [film.effects.basics/save-reopen, regressions/issue-5, regressions/issue-1, regressions/issue-effect-menu-stale-order]
+    cases: [film.effects.basics/save-reopen, regressions/issue-5, regressions/issue-1, regressions/issue-effect-menu-stale-order, regressions/issue-effects-on-a-locked-track]
     since: "2026-11-17"
   - id: film.audio.basics
     title: "Clip gain, clip volume keyframes, track volume and pan, and the mix level survive saving and reopening"
@@ -427,7 +427,7 @@ features:
     paths: [crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/project_tools.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [film.clip.properties/save-reopen, regressions/issue-slow-frame-sampling, regressions/issue-match-frame-reverse, regressions/issue-subclip-match-in, regressions/issue-synchronize-offset, regressions/issue-disabled-clip-fades, regressions/issue-held-clip-clock, regressions/issue-sample-inside-a-frame, regressions/issue-match-frame-linked, regressions/issue-synchronize-reversed]
+    cases: [film.clip.properties/save-reopen, regressions/issue-slow-frame-sampling, regressions/issue-match-frame-reverse, regressions/issue-subclip-match-in, regressions/issue-synchronize-offset, regressions/issue-synchronize-covers-its-reference, regressions/issue-disabled-clip-fades, regressions/issue-held-clip-clock, regressions/issue-sample-inside-a-frame, regressions/issue-match-frame-linked, regressions/issue-synchronize-reversed]
     since: "2026-11-17"
   - id: film.multicam.edit
     title: "Multi-camera editing"
@@ -515,7 +515,7 @@ features:
     paths: [crates/engine/engine/src/mixer.rs, crates/engine/engine/src/audio_mixing.rs, crates/engine/engine/src/voiceover.rs, crates/engine/engine/src/promo.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen. No host installs an audio input yet, so a voice-over cannot be recorded."
-    cases: [regressions/issue-music-bed-ducks, regressions/issue-voiceover-without-input, film.audio.mixing/save-reopen, regressions/issue-kition-film-12, regressions/issue-audio-preview-routing, regressions/issue-muted-ducking-triggers, regressions/issue-ducking-heard-triggers, regressions/issue-audio-preview-keys, regressions/issue-retimed-audio-samples, regressions/issue-audio-between-samples, regressions/issue-audio-through-edit]
+    cases: [regressions/issue-music-bed-ducks, regressions/issue-voiceover-without-input, film.audio.mixing/save-reopen, regressions/issue-kition-film-12, regressions/issue-audio-preview-routing, regressions/issue-muted-ducking-triggers, regressions/issue-ducking-heard-triggers, regressions/issue-audio-preview-keys, regressions/issue-retimed-audio-samples, regressions/issue-audio-between-samples, regressions/issue-audio-through-edit, regressions/issue-ducking-without-a-trigger]
     since: "2026-11-17"
   - id: film.project.panel
     title: "Project panel: bins, views, columns, freeform layout, metadata and the media browser"

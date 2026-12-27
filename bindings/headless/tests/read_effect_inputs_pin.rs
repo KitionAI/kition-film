@@ -258,3 +258,92 @@ async fn effect_removal_follows_its_clip_to_a_new_track_unless_that_is_locked() 
         f.shutdown().await;
     }
 }
+
+/// Steps that change the effects of `clip` other than by removing one: another effect, a value of the
+/// first, and keys for it.
+fn effect_changes(clip: u64) -> [Value; 3] {
+    let id = clip_id(clip);
+    let keys = json!([{"time":0,"value":2},{"time":0.5,"value":10}]);
+    [
+        json!({"command":"effect.apply","params":{"id":id,"effect":{"kind":"brightnessContrast","contrast":20}}}),
+        json!({"command":"effect.setParam","params":{"id":id,"effect":0,"param":"blurriness","value":10}}),
+        json!({"command":"effect.setParam","params":{"id":id,"effect":0,"param":"blurriness","keys":keys}}),
+    ]
+}
+
+/// The effects saved on `clip`, whichever track it is on, with their values and keyframes.
+fn effects_saved(f: &Fixture, clip: u64) -> Vec<kition_film_project::EffectInstance> {
+    let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
+    saved.sequences().find_map(|item| item.as_sequence()?.find_item(ClipId(clip))).unwrap().1.effects.clone()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn effect_changes_are_refused_on_a_locked_track() {
+    for after_reading in [false, true] {
+        let f = Fixture::new(1);
+        let (sequence, _) = f.inspect().await;
+        let clip = v1(&sequence)[0];
+        let lock = |locked: bool| ("timeline.setTrack", json!({"track":"V1","locked":locked}));
+        f.colleague(&[("effect.apply", json!({"clips":[clip],"effect":"gaussianBlur"}))]);
+        for step in effect_changes(clip) {
+            if !after_reading {
+                f.colleague(&[lock(true)]);
+            }
+            let (_, basis) = f.read().await;
+            if after_reading {
+                f.colleague(&[lock(true)]);
+            }
+            let kept = std::fs::read(f.file()).unwrap();
+            let refusal = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+            let (message, track) = (refusal["error"]["message"].as_str().unwrap(), f.track("V1").await);
+            assert!(message.contains(&track), "{step}: the refusal does not name the track: {refusal}");
+            if after_reading {
+                assert_eq!(refusal["error"]["code"], "conflict", "{step}: {refusal}");
+            } else {
+                for word in [&clip_id(clip), "is on V1", "locked: false"] {
+                    assert!(message.contains(word), "{step}: the refusal does not say {word}: {refusal}");
+                }
+            }
+            assert_eq!(std::fs::read(f.file()).unwrap(), kept, "{step}: a refused change changed the film");
+            // unlocked again, the same step works
+            f.colleague(&[lock(false)]);
+            let before = effects_saved(&f, clip);
+            let (_, basis) = f.read().await;
+            f.ok("run", json!({"basis":basis,"steps":[step]})).await;
+            assert_ne!(effects_saved(&f, clip), before, "{step}");
+        }
+        f.shutdown().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_effect_value_follows_its_clip_to_a_new_track_unless_that_is_locked() {
+    for locked in [false, true] {
+        let f = Fixture::new(1);
+        let (sequence, _) = f.inspect().await;
+        let clip = v1(&sequence)[0];
+        f.colleague(&[("effect.apply", json!({"clips":[clip],"effect":"gaussianBlur"}))]);
+        let (_, basis) = f.read().await;
+        // Somebody moves the clip to a track that was not there when the agent looked.
+        rewrite(&f.file(), |project| {
+            let sequence = project.sequences().next().unwrap().id;
+            let item = project.sequence_mut(sequence).unwrap().video_tracks[0].items.remove(0);
+            let mut track = Track::new(TrackId(project.alloc_id()), TrackKind::Video, "Colleague lane".into());
+            track.items.push(item);
+            track.locked = locked;
+            project.sequence_mut(sequence).unwrap().video_tracks.push(track);
+        });
+        let kept = std::fs::read(f.file()).unwrap();
+        let [_, value, _] = effect_changes(clip);
+        let run = json!({"basis":basis,"steps":[value]});
+        if locked {
+            f.refused("run", run).await;
+            assert_eq!(std::fs::read(f.file()).unwrap(), kept, "a refused change changed the film");
+        } else {
+            f.ok("run", run).await;
+        }
+        let blur = effects_saved(&f, clip)[0].param("blurriness").unwrap().value.as_f64();
+        assert_eq!(blur == Some(10.0), !locked, "{blur:?}");
+        f.shutdown().await;
+    }
+}

@@ -78,6 +78,11 @@ pub(crate) fn hold_clip(clip: kition_film_engine::project::ClipId, fields: impl 
     hold(clip.0, fields);
 }
 
+/// [`hold_clip`] of the source graphic `item` is, and of the clips that show it.
+pub(crate) fn hold_source_graphic(item: kition_film_engine::project::ItemId) {
+    hold(item.0, ["~sourceGraphic".to_owned()]);
+}
+
 /// [`hold_clip`] of whether `track` is locked.
 pub(crate) fn hold_lock(track: kition_film_engine::project::TrackId) {
     hold(track.0, ["props.locked".to_owned()]);

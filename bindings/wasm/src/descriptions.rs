@@ -189,7 +189,7 @@ pub fn description(id: &str) -> &'static str {
             "Changes the selected or listed `clips`' `speed`, a ratio (1 = normal speed; length scales by 1/speed), `reverse`, `ripple` (move later clips) and time `interpolation`."
         }
         "clip.synchronize" => {
-            "Aligns the selected timeline clips to a `reference` clip by in, out, timecode, a named clip `marker` or audio waveform, plus `offset` (a time: ticks)."
+            "Aligns the selected timeline clips to a `reference` clip by in, out, timecode, a named clip `marker` or audio waveform, plus `offset` (a time: ticks). A clip that would cover the reference on its track is refused, and nothing changes."
         }
         "clip.timeInterpolation.frameBlending" => {
             "Sets the selected clips' time interpolation to Frame Blending (blends neighbouring frames when speed changes)."
@@ -334,7 +334,7 @@ pub fn description(id: &str) -> &'static str {
         "audioMixing.clearType" => "Clears the audio type of the selected or listed `clips`, removing their audio mixing effects.",
         "audioMixing.deletePreset" => "Deletes saved audio mixing preset `name`.",
         "audioMixing.generateDucking" => {
-            "Writes volume keyframes on the selected music `clips` that duck them under dialogue clips, per their ducking settings."
+            "Writes volume keyframes on the selected music `clips` that duck them under dialogue clips, per their ducking settings, in place of the ones they have. A clip over which no trigger sound is found keeps its keyframes: the answer gives it as `skipped`."
         }
         "audioMixing.inspect" => {
             "Reads the audio mixing settings of the selected or listed audio `clips`: `kind` (the audio type), repair, clarity, creative, ducking and loudness."

@@ -399,6 +399,8 @@ pub fn ducking_sources(seq: &Sequence) -> impl Iterator<Item = &TrackItem> {
     kition_film_render::mixer::heard_audio_tracks(seq).flat_map(|track| &track.items)
 }
 
+/// Writes the level keyframes that duck each music or ambience clip under the clips it hears over it,
+/// in place of the ones it has. A clip with nothing to duck under is left alone, and the answer says so.
 fn generate_ducking(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "audioMixing.generateDucking";
     let clips = targets(s, p);
@@ -435,16 +437,26 @@ fn generate_ducking(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let kfs = kition_media_audio_dsp::ducking::duck_keyframes(&abs, start_s, end_s, base, d.reduce, d.fade.seconds());
         let ticks: Vec<(Tick, f64)> = kfs.iter().map(|(t, v)| (Tick::from_seconds_f64(*t).clamp(it.start, it.end()), *v)).collect();
-        report.push(json!({
+        let mut found = json!({
             "clip": it.id.0,
             "triggers": triggers.iter().map(|t| t.id.0).collect::<Vec<_>>(),
             "regions": abs.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>(),
             "keyframes": ticks.iter().map(|(t, v)| json!({"time": t.0, "level": v})).collect::<Vec<_>>(),
-        }));
-        plans.push((it.id, ticks, base));
+        });
+        // Nothing is heard to duck under: the level keyframes the clip has, written by hand maybe,
+        // stay as they are.
+        if ticks.is_empty() {
+            found["skipped"] = json!("no trigger sound was found");
+        } else {
+            plans.push((it.id, ticks, base));
+        }
+        report.push(found);
+    }
+    if report.is_empty() {
+        return Err(bad(cmd, "select Music or Ambience clips (ducking applies to those types)"));
     }
     if plans.is_empty() {
-        return Err(bad(cmd, "select Music or Ambience clips (ducking applies to those types)"));
+        return Ok(json!({"clips": report}));
     }
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
     s.edit("Generate Ducking Keyframes", |pr, _| {

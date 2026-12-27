@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-synchronize-covers-its-reference
+feature: film.clip.properties
+intent: >-
+  Synchronizing a clip on the reference clip's own track so that it would land on the reference
+  is refused with both names and the track, and changes nothing. The same holds for its sound
+  where the reference track asked for is that of the sound. With an offset that puts it right
+  after the reference it moves there and the reference stays whole.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/multicam_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: synchronize_does_not_cover_the_clip_it_lines_up_with }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

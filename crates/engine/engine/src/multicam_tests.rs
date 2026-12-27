@@ -423,6 +423,80 @@ fn synchronize_moves_the_fades_of_a_clip_with_it() {
     assert_eq!(fades(&s), [(rate.tick_of(96), six), (rate.tick_of(138), six)], "the clip lost its fades");
 }
 
+/// Two clips on V1, each with its sound on A1 when `sound`: the reference "Wide" [96, 144) and, at 240,
+/// "Close" of 48 source frames at half speed. Returns the session, "Close" and "Wide".
+fn same_track_pair(sound: bool, track: &str) -> (Session, serde_json::Value, serde_json::Value) {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 2, "audio": 1})).unwrap();
+    let rate = s.sequence_rate();
+    let mut place = |name: &str, track: &str, frame: i64| {
+        let item = s.execute("item.newOfflineFile", json!({"audio": sound, "duration": rate.tick_of(96).0})).unwrap()["item"].clone();
+        let params = json!({"item": item, "track": track, "audioTrack": "A1", "frame": frame, "duration": rate.tick_of(48).0});
+        let clips = s.execute("timeline.place", params).unwrap()["clips"].clone();
+        for clip in clips.as_array().unwrap() {
+            s.execute("clip.rename", json!({"clip": clip, "name": name})).unwrap();
+        }
+        clips[0].clone()
+    };
+    let (reference, target) = (place("Wide", "V1", 96), place("Close", track, 240));
+    s.execute("clip.speedDuration", json!({"clips": [target], "speed": 0.5})).unwrap();
+    (s, target, reference)
+}
+
+/// On the reference's track a clip that would land on it is refused, whole or in part; beside it, it goes
+/// where it is asked for. The reference's sound counts where it is on the reference track asked for.
+#[test]
+fn synchronize_does_not_cover_the_clip_it_lines_up_with() {
+    for (method, offset, sound, track, on) in [
+        ("in", 24, false, "V1", "V1"),
+        ("in", 0, false, "V1", "V1"),
+        ("out", 0, false, "V1", "V1"),
+        ("in", 24, true, "V1", "V1"),
+        ("in", 24, true, "V2", "A1"),
+    ] {
+        let (mut s, target, reference) = same_track_pair(sound, track);
+        let offset = s.sequence_rate().tick_of(offset).0;
+        let (project, undo) = (s.project.clone(), s.history.undo.len());
+        // the first clip on the reference track asked for is the reference
+        let params = json!({"method": method, "clips": [reference, target], "track": on, "offset": offset});
+        let refused = s.execute("clip.synchronize", params).unwrap_err().to_string();
+        for word in ["\"Close\" would cover \"Wide\"", &format!("on {on}:"), "another track", "`offset`"] {
+            assert!(refused.contains(word), "{method} {offset}: {word}: {refused}");
+        }
+        assert_eq!(*s.project, *project, "{method} {offset}: nothing is changed");
+        assert_eq!(s.history.undo.len(), undo);
+    }
+    // over the reference on a track of its own, whose sounds share A1
+    let (mut s, target, reference) = same_track_pair(true, "V2");
+    let rate = s.sequence_rate();
+    let params = json!({"method": "in", "clips": [target, reference], "reference": reference, "offset": rate.tick_of(24).0});
+    s.execute("clip.synchronize", params).unwrap();
+    let picture = |track: usize| s.active_sequence().unwrap().video_tracks[track].items.iter().map(|it| (it.start, it.duration)).collect::<Vec<_>>();
+    assert_eq!(picture(0), [(rate.tick_of(96), rate.tick_of(48))]);
+    assert_eq!(picture(1), [(rate.tick_of(120), rate.tick_of(96))]);
+    // the sounds alone: the first is the reference, and stays whole
+    let (mut s, ..) = same_track_pair(true, "V2");
+    s.state.linked_selection = false;
+    let sounds: Vec<u64> = s.active_sequence().unwrap().audio_tracks[0].items.iter().map(|it| it.id.0).collect();
+    let refused = s.execute("clip.synchronize", json!({"method": "in", "clips": sounds})).unwrap_err().to_string();
+    assert!(refused.contains("\"Close\" would cover \"Wide\"") && refused.contains("on A1:"), "{refused}");
+
+    let (mut s, target, reference) = same_track_pair(false, "V1");
+    let rate = s.sequence_rate();
+    let frames = |start: i64, duration: i64| (rate.tick_of(start), rate.tick_of(duration));
+    let params = json!({"method": "in", "clips": [target, reference], "reference": reference, "offset": rate.tick_of(48).0});
+    s.execute("clip.synchronize", params).unwrap();
+    let on_v1 = |s: &Session| s.active_sequence().unwrap().video_tracks[0].items.iter().map(|it| (it.start, it.duration)).collect::<Vec<_>>();
+    assert_eq!(on_v1(&s), [frames(96, 48), frames(144, 96)], "right after the reference, which stays whole");
+
+    // Asked for before the start of the sequence, all of them move later: what counts is where the
+    // reference is then.
+    s.execute("timeline.move", json!({"moves": [{"clip": reference, "track": "V1", "time": 0}]})).unwrap();
+    let params = json!({"method": "in", "clips": [target, reference], "reference": reference, "offset": -rate.tick_of(96).0});
+    s.execute("clip.synchronize", params).unwrap();
+    assert_eq!(on_v1(&s), [frames(0, 96), frames(96, 48)]);
+}
+
 #[test]
 fn timeline_synchronize_by_audio_and_timecode() {
     let Some((a, b, rec)) = fixtures() else { return };

@@ -47,11 +47,11 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let (source, reviewed) = match command {
         id if id.starts_with("shortcut.") => (include_str!("../../../../crates/engine/engine/src/shortcuts.rs"), 0x46bc7ea19964974c),
         id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0xff73867d4cdaa764),
-        "audio.toggleScrubbing" => (include_str!("../../../../crates/engine/engine/src/keyboard.rs"), 0x03fa45aa131b7539),
+        "audio.toggleScrubbing" => (include_str!("../../../../crates/engine/engine/src/keyboard.rs"), 0x6944fd6ec05526d6),
         "audio.voiceover.settings" => (include_str!("../../../../crates/engine/engine/src/voiceover.rs"), 0x6fdf2a17895efc63),
-        "audioMixing.deletePreset" => (include_str!("../../../../crates/engine/engine/src/audio_mixing.rs"), 0xe26f2a9a48cf09ee),
-        "multicam.gridLayout" => (include_str!("../../../../crates/engine/engine/src/multicam.rs"), 0xe5cfc76fe7770902),
-        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0x6c182b32c913fa8a),
+        "audioMixing.deletePreset" => (include_str!("../../../../crates/engine/engine/src/audio_mixing.rs"), 0x098b61aee5310f22),
+        "multicam.gridLayout" => (include_str!("../../../../crates/engine/engine/src/multicam.rs"), 0x296c79604ea278e4),
+        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0xd73e19656bdbde26),
     };
     source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)) == reviewed
 }

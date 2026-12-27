@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-source-graphic-copies-follow-agents
+feature: film.agent.act
+intent: >-
+  Two titles show one source graphic. What an agent writes to one of them is in the other and in
+  the source graphic too, as after an edit in the editor. Somebody's change of the other title
+  since the read is a conflict, and a locked track under the other title refuses the change.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/read_graphics.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: read_graphics, filter: an_agent_changes_every_title_of_a_source_graphic }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"
