@@ -173,3 +173,53 @@ fn n31_history_restores_a_sequence_to_an_empty_timeline_without_reopening_closed
     assert!(s.state.active_sequence.is_none(), "an ordinary history edit must respect a deliberately closed tab");
     assert!(s.state.open_sequences.is_empty());
 }
+
+#[test]
+fn tab_fallback_after_undo_follows_tab_order() {
+    let (mut s, [main, b, c]) = three_tabs();
+    s.execute("sequence.moveTab", json!({"id": b.0, "index": 2})).unwrap();
+    let d = ItemId(s.execute("sequence.new", json!({"name": "D"})).unwrap()["sequence"].as_u64().unwrap());
+    assert_eq!(s.state.open_sequences, [main, c, b, d]);
+    assert_eq!(s.state.active_sequence, Some(d));
+
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.state.open_sequences, [main, c, b]);
+    assert_eq!(s.state.active_sequence, Some(b), "undo bypassed the last open tab");
+    // Redo brings back the project item without displacing the tab the user chose.
+    s.execute("sequence.open", json!({"id": c.0})).unwrap();
+    s.execute("edit.redo", json!({})).unwrap();
+    assert!(s.project.sequence(d).is_some());
+    assert_eq!(s.state.open_sequences, [main, c, b]);
+    assert_eq!(s.state.active_sequence, Some(c));
+}
+
+#[test]
+fn tab_fallback_after_deleting_the_only_open_tab() {
+    let (mut s, [main, b, c]) = three_tabs();
+    s.execute("sequence.closeOthers", json!({})).unwrap();
+    s.execute("project.delete", json!({"items": [c.0]})).unwrap();
+    assert!(s.project.sequence(main).is_some() && s.project.sequence(b).is_some());
+    assert!(s.state.open_sequences.is_empty());
+    assert!(s.state.active_sequence.is_none(), "deletion activated a deliberately closed sequence");
+
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.state.open_sequences, [c]);
+    assert_eq!(s.state.active_sequence, Some(c));
+    s.execute("edit.redo", json!({})).unwrap();
+    assert!(s.state.open_sequences.is_empty());
+    assert!(s.state.active_sequence.is_none());
+}
+
+#[test]
+fn tab_fallback_after_batch_delete_skips_all_removed_tabs() {
+    let (mut s, [main, b, c]) = three_tabs();
+    s.execute("sequence.close", json!({"id": main.0})).unwrap();
+    let d = ItemId(s.execute("sequence.new", json!({"name": "D"})).unwrap()["sequence"].as_u64().unwrap());
+    s.execute("project.delete", json!({"items": [c.0, d.0]})).unwrap();
+    assert_eq!(s.state.open_sequences, [b]);
+    assert_eq!(s.state.active_sequence, Some(b), "batch deletion activated a closed tab");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(s.project.sequence(c).is_some() && s.project.sequence(d).is_some());
+    assert_eq!(s.state.open_sequences, [b]);
+    assert_eq!(s.state.active_sequence, Some(b));
+}

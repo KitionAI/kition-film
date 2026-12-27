@@ -68,3 +68,29 @@ fn history_and_off_disk_cache_paths_compare_empty_and_populated_sequences() {
         }
     }
 }
+
+#[test]
+fn tab_fallback_after_simplify_keeps_the_next_edit_on_the_open_source() {
+    use kition_film_engine::project::ItemId;
+
+    let mut doc = FilmDocument::create("History.kfilm", 64, 36).unwrap();
+    let first = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    let source = doc.execute("sequence.new", json!({"name":"Lyrics"})).unwrap()["sequence"].as_u64().unwrap();
+    doc.execute("sequence.close", json!({"id":first})).unwrap();
+    let copy = doc.execute("sequence.simplify", json!({"closeGaps":true})).unwrap()["sequence"].as_u64().unwrap();
+    assert_eq!(doc.inspect().unwrap()["sequence"]["id"], copy);
+
+    assert_eq!(doc.under("edit.undo", &json!({})).unwrap(), Some(Under::default()));
+    assert!(doc.undo().unwrap().0);
+    assert_eq!(doc.inspect().unwrap()["sequence"]["id"], source, "undoing Simplify switched to a closed sequence");
+    assert_eq!(doc.under("edit.redo", &json!({})).unwrap(), Some(Under::default()));
+    assert!(doc.redo().unwrap().0);
+    assert_eq!(doc.inspect().unwrap()["sequence"]["id"], source);
+    assert!(doc.undo().unwrap().0);
+
+    doc.execute("caption.newTrack", json!({})).unwrap();
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    assert!(project.sequence(ItemId(copy)).is_none());
+    assert!(project.sequence(ItemId(first)).unwrap().caption_tracks.is_empty());
+    assert_eq!(project.sequence(ItemId(source)).unwrap().caption_tracks.len(), 1);
+}
