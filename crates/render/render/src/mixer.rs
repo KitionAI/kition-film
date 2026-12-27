@@ -371,6 +371,13 @@ struct Plan<'a> {
     routes: Vec<RouteSpec>,
 }
 
+/// Audio tracks the mixer can read, including a muted track with a pre-fader send.
+/// The plan lists the sequence's audio tracks first, in timeline order.
+pub fn active_audio_tracks(seq: &Sequence) -> impl Iterator<Item = &Track> {
+    let plan = Plan::build(seq, &HashMap::new());
+    seq.audio_tracks.iter().zip(plan.strips).filter_map(|(track, strip)| (track.enabled && !strip.silent).then_some(track))
+}
+
 fn inserts<'a>(track: &'a Track, post: bool) -> Vec<Insert<'a>> {
     let reads = track.mixer.mode.reads();
     track

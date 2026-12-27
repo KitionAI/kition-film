@@ -61,6 +61,8 @@
 - `NOTICE` names the sound decoders the kit is built with. It named two that were gone and left out three.
 - Disabling an audio track with `timeline.setTrack` now silences it in previews and exports,
   including its pre-fader sends. A disabled track could still be heard in WAV and MP4 files.
+  Render Audio also picks up clip edits heard through a pre-fader send, a solo-safe
+  submix or mute automation. It could keep playing the previous mix.
 
 ## 0.2.2026122601
 
