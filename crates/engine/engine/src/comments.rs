@@ -596,10 +596,28 @@ pub fn now() -> String {
 /// Writes `body` as a new thread on `clip` of the active sequence, for a test.
 #[cfg(test)]
 pub(crate) fn say(s: &mut Session, clip: u64, body: &str) {
+    say_on(s, &json!({ "ids": [format!("clip:{clip}")] }), body);
+}
+
+/// Writes `body` as a new thread at `anchor`, for a test.
+#[cfg(test)]
+pub(crate) fn say_on(s: &mut Session, anchor: &Value, body: &str) {
     let me = Origin::person("person:local");
     let caller = Caller { principal: &me.principal, local: true, now: "2026-12-26T10:00:00Z", role: Role::Edit, name: None };
-    let params = json!({ "anchor": { "ids": [format!("clip:{clip}")] }, "body": body });
+    let params = json!({ "anchor": anchor, "body": body });
     s.comment("comment.add", &params, &me, &caller).unwrap_or_else(|error| panic!("{error}"));
+}
+
+/// The first comment of every thread of the project saved at `path`, sorted, for a test.
+#[cfg(test)]
+pub(crate) fn said_in(path: &str) -> Vec<String> {
+    let mut s = Session::default();
+    s.execute("file.open", json!({ "path": path })).unwrap_or_else(|error| panic!("{path}: {error}"));
+    let threads = s.listed_comments(&json!({})).unwrap_or_else(|error| panic!("{path}: {error}"))["threads"].clone();
+    let first = |thread: &Value| thread["comments"][0]["body"].as_str().unwrap_or_default().to_owned();
+    let mut said: Vec<String> = threads.as_array().into_iter().flatten().map(first).collect();
+    said.sort();
+    said
 }
 
 #[cfg(test)]

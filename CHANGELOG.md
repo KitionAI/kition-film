@@ -28,7 +28,9 @@
   captions they cut in two and which go on with the rest, and their descriptions say that an insert opens room on
   every unlocked track with its sync lock on. Only an agent's `timeline.place` and `timeline.move` said so.
 - An auto-save, the copy kept for recovery and a project copied with the Project Manager have the project's
-  comments. They were left out, and an auto-save set to save the project too took them out of its file.
+  comments, and so has a project made of a selection. They were left out, and an auto-save set to save the project
+  too took them out of its file. A copy of some of the sequences has the comments on those only. When the comments
+  cannot be read, no auto-save is written without them: the editor says so and tries again.
 - A recording with several sounds placed on a track you choose overwrites that track only: its further sounds go
   on the next tracks below that have room for them, or on new ones. They overwrote what was on the tracks below.
 - Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new

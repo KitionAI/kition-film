@@ -463,6 +463,11 @@ pub struct Session {
     pub prefs_revision: u64,
     /// Auto-save ring + crash-recovery journal (native frontends start it; None = off).
     pub persistence: Option<autosave::Persistence>,
+    /// The comments the worker was last given, and the KDM state's version they were read at.
+    read_comments: Option<(Version, Option<kdm_model::Comments>)>,
+    /// The comments cannot be read, for a test of what is then not written.
+    #[cfg(test)]
+    unreadable_comments: bool,
     /// Render preview files + render-bar segments (shared with the frontend's frame workers).
     pub previews: Arc<previews::PreviewStore>,
     /// Audio Track Mixer automation pass in progress.
@@ -650,6 +655,9 @@ impl Session {
             prefs_path: None,
             prefs_revision: 0,
             persistence: None,
+            read_comments: None,
+            #[cfg(test)]
+            unreadable_comments: false,
             previews: Arc::new(if host_files_only { previews::PreviewStore::off_disk() } else { previews::PreviewStore::temp() }),
             mixrec: Default::default(),
             mcrec: Default::default(),
@@ -716,6 +724,9 @@ impl Session {
             prefs_path: None,
             prefs_revision: self.prefs_revision,
             persistence: None,
+            read_comments: None,
+            #[cfg(test)]
+            unreadable_comments: false,
             previews: Arc::new(if self.host_files_only { previews::PreviewStore::off_disk() } else { previews::PreviewStore::default() }),
             mixrec: Default::default(),
             mcrec: Default::default(),
@@ -845,24 +856,55 @@ impl Session {
         self.persistence.as_ref().map(|p| p.candidates.as_slice()).unwrap_or(&[])
     }
 
-    /// Tell the worker about the current project state if it changed (cheap: an `Arc` clone and a
-    /// channel send; serialization happens on the worker). Called after every command.
+    /// Tell the worker about the current project state if it changed (cheap: an `Arc` clone, a read of
+    /// the comments when the KDM state changed, and a channel send; serialization happens on the
+    /// worker). Called after every command. A state whose comments cannot be read is not sent, as
+    /// what the worker wrote of it would lack them: it is tried again, and the editor told once.
     pub fn sync_persistence(&mut self) {
         let cur = autosave::Sent { revision: self.revision, saved_revision: self.saved_revision, path: self.path.clone() };
-        if self.persistence.as_ref().is_none_or(|p| p.last_sent.as_ref() == Some(&cur)) {
+        if self.persistence.as_ref().is_none_or(|p| p.last_sent.as_ref() == Some(&cur) || p.waits(&cur)) {
             return;
         }
-        let dirty = self.is_dirty();
-        let kdm = self.held_kdm().filter(|_| dirty);
-        let doc = kdm.map(|kdm| kdm.kdm_state().doc_id().to_string());
-        let comments = kdm.and_then(|kdm| kdm.comments().inspect_err(|e| log::warn!("auto-save: the comments: {e}")).ok().flatten());
-        let Some(p) = self.persistence.as_mut() else { return };
-        if dirty {
-            p.send_dirty(self.project.clone(), self.revision, self.path.clone(), doc, comments);
-        } else {
-            p.send_clean();
+        if !self.is_dirty() {
+            if let Some(p) = self.persistence.as_mut() {
+                p.send_clean();
+                (p.last_sent, p.unread) = (Some(cur), None);
+            }
+            return;
         }
-        p.last_sent = Some(cur);
+        let doc = self.held_kdm().map(|kdm| kdm.kdm_state().doc_id().to_string());
+        let comments = self.latest_comments();
+        let Some(p) = self.persistence.as_mut() else { return };
+        match comments {
+            Ok(comments) => {
+                p.send_dirty(self.project.clone(), self.revision, self.path.clone(), doc, comments);
+                (p.last_sent, p.unread) = (Some(cur), None);
+            }
+            Err(why) => {
+                let told = p.unread.replace(autosave::Unread::new(cur, &why)).is_some();
+                if !told {
+                    self.error_toast("autosave", autosave::unread_comments(&why));
+                }
+            }
+        }
+    }
+
+    /// The project's comments for the worker, read again only when the KDM state changed.
+    fn latest_comments(&mut self) -> std::result::Result<Option<kdm_model::Comments>, String> {
+        #[cfg(test)]
+        if self.unreadable_comments {
+            return Err("made unreadable by the test".into());
+        }
+        let Some(kdm) = self.held_kdm() else { return Ok(None) };
+        let version = kdm.version();
+        if let Some((read, comments)) = &self.read_comments
+            && *read == version
+        {
+            return Ok(comments.clone());
+        }
+        let comments = kdm.comments().map_err(|e| e.to_string())?;
+        self.read_comments = Some((version, comments.clone()));
+        Ok(comments)
     }
 
     /// Apply worker notifications (call regularly, e.g. once per UI frame). Also applies the

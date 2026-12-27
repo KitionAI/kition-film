@@ -16,11 +16,13 @@
 //! hands them over before the changes that reference them, [`FilmSession::blobs`] on the other
 //! side).
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use kition_film_project::{BinEntry, ItemKind, Marker, Project};
-use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin, UndoOutcome, UndoScope, Version};
-use kition_kit::session::{BlobSink, Damage, KitError, KitModel, KitSession, MemoryBlobs, State, state, write_state};
+use kition_kit::kdm::comment::{COMMENT_THREAD_TYPE, COMMENT_TYPE};
+use kition_kit::kdm::{ActorId, DocId, FieldKind, KdmState, ObjectId, Origin, UndoOutcome, UndoScope, Version};
+use kition_kit::session::{BlobSink, Damage, KitError, KitModel, KitSession, MemoryBlobs, State, write_state};
 
 use crate::{FilmModel, Ids, Nodes, Result, normalize, objects, read_document, replace_document, write_changes, write_document};
 
@@ -183,11 +185,39 @@ pub fn decode_blobs(mut bytes: &[u8]) -> Result<MemoryBlobs> {
 }
 
 /// The comment threads and comments `session` holds, by object id.
+///
+/// Only they are read: the state of the whole document
+/// ([`state`](kition_kit::session::state)), which holds the same of them, is made of all its clips.
 fn comments_of(session: &FilmSession) -> Result<State> {
-    let mut objects = state(session.kdm_state())?;
-    objects
-        .retain(|_, object| kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default()));
+    let kdm = session.kdm_state();
+    let mut objects = State::new();
+    for ty in [COMMENT_THREAD_TYPE, COMMENT_TYPE] {
+        let fields = &kdm.schema().type_def(ty).map_err(KitError::from)?.fields;
+        for id in kdm.objects_of_type(ty) {
+            let mut object = State::new();
+            object.insert("$type".into(), ty.into());
+            for (name, field) in fields {
+                let value: serde_json::Value = match field.kind {
+                    FieldKind::Text => kdm.text(&id, name).map_err(KitError::from)?.into(),
+                    FieldKind::List => {
+                        let items = kdm.list(&id, name).map_err(KitError::from)?;
+                        items.iter().map(|item| serde_json::Value::from(item.as_str())).collect()
+                    }
+                    _ => kdm.get(&id, name).map_err(KitError::from)?,
+                };
+                object.insert(name.clone(), value);
+            }
+            objects.insert(id.as_str().to_owned(), object.into());
+        }
+    }
     Ok(objects)
+}
+
+/// The names of the clips and the sequence a comment object is on: a thread's `anchor`.
+fn anchored(object: &serde_json::Value) -> impl Iterator<Item = &serde_json::Value> {
+    let anchor = object.get("anchor");
+    let ids = anchor.and_then(|anchor| anchor.get("ids")).and_then(serde_json::Value::as_array);
+    ids.into_iter().flatten().chain(anchor.and_then(|anchor| anchor.get("page")))
 }
 
 /// `comments` with the clips and the sequence each thread is on, named by `from`'s object ids, named
@@ -220,6 +250,34 @@ fn placed(mut comments: State, from: &Ids, to: &Ids) -> State {
 pub struct Comments {
     objects: State,
     ids: Ids,
+}
+
+impl Comments {
+    /// The ones that go with `part`, a copy of some of `whole`'s sequences: the threads on those
+    /// sequences and on the clips in them, with their comments. A copy of every sequence has all of
+    /// them, also what is on something `whole` no longer holds.
+    pub fn of_part(mut self, whole: &Project, part: &Project) -> Self {
+        if whole.sequences().all(|item| part.sequence(item.id).is_some()) {
+            return self;
+        }
+        let is_in = |name: &serde_json::Value| {
+            let Some(object) = name.as_str().map(ObjectId::from_string) else { return false };
+            if let Some(item) = self.ids.items.local(&object) {
+                return part.sequence(item).is_some();
+            }
+            let clip = self.ids.clips.local(&object);
+            clip.is_some_and(|clip| part.sequences().filter_map(|item| item.as_sequence()).any(|sequence| sequence.find_item(clip).is_some()))
+        };
+        let threads = self.objects.iter().filter(|(_, object)| object.get("anchor").is_some() && anchored(object).any(is_in));
+        let mut kept: BTreeSet<String> = BTreeSet::new();
+        for (id, thread) in threads {
+            kept.insert(id.clone());
+            let comments = thread.get("comments").and_then(serde_json::Value::as_array);
+            kept.extend(comments.into_iter().flatten().filter_map(serde_json::Value::as_str).map(str::to_owned));
+        }
+        self.objects.retain(|id, _| kept.contains(id));
+        self
+    }
 }
 
 impl FilmSession {
@@ -403,10 +461,20 @@ impl FilmSession {
 
     /// The comments this KDM state holds; `None` when it holds no thread.
     pub fn comments(&self) -> Result<Option<Comments>> {
-        if self.inner.kdm_state().objects_of_type(kition_kit::kdm::comment::COMMENT_THREAD_TYPE).is_empty() {
+        let objects = comments_of(self)?;
+        if objects.is_empty() {
             return Ok(None);
         }
-        Ok(Some(Comments { objects: comments_of(self)?, ids: self.model().ids().clone() }))
+        let (all, mut ids) = (self.model().ids(), Ids::default());
+        for name in objects.values().flat_map(anchored) {
+            let Some(object) = name.as_str().map(ObjectId::from_string) else { continue };
+            if let Some(clip) = all.clips.local(&object) {
+                ids.clips.insert(object, clip);
+            } else if let Some(item) = all.items.local(&object) {
+                ids.items.insert(object, item);
+            }
+        }
+        Ok(Some(Comments { objects, ids }))
     }
 
     /// [`FilmSession::take_comments`] of comments kept apart ([`FilmSession::comments`]).
@@ -608,5 +676,43 @@ impl FilmSession {
     /// The bytes the session keeps (the text of the project's LUTs), by hash.
     pub fn blob_source(&self) -> &dyn kition_kit::session::BlobSource {
         self.inner.blobs()
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use kition_kit::kdm::comment::{self, CommentAnchor, NewComment};
+
+    use super::*;
+
+    /// The comments are read without the rest of the document, as the state of the whole of it has them:
+    /// every field of a thread and of a comment, the ones left out too.
+    // regressions/issue-backup-keeps-comments
+    #[test]
+    fn comments_are_read_as_the_whole_state_has_them() {
+        let mut session = FilmSession::create(&Project::new("Notes")).unwrap();
+        let person = Origin::person("person:local");
+        let said = |body: &str, name: Option<&str>| NewComment {
+            author: "person:local".into(),
+            name: name.map(str::to_owned),
+            body: body.into(),
+            created: Some("2026-12-26T10:00:00Z".into()),
+        };
+        let place = CommentAnchor { page: Some("project".into()), ..CommentAnchor::default() };
+        session
+            .write(&person, |tx| {
+                let (thread, _) = comment::add_thread(tx, &place, &said("Trim this", Some("Ann")))?;
+                comment::reply(tx, &thread, &said("Done", None))?;
+                comment::set_resolved(tx, &thread, true)?;
+                comment::add_thread(tx, &place, &said("", None))?;
+                Ok(())
+            })
+            .unwrap();
+        let mut whole = kition_kit::session::state(session.kdm_state()).unwrap();
+        assert!(whole.len() > 5);
+        whole.retain(|_, object| object.get("$type").and_then(serde_json::Value::as_str).is_some_and(comment::is_comment_type));
+        assert_eq!(whole.len(), 5);
+        assert_eq!(comments_of(&session).unwrap(), whole);
     }
 }

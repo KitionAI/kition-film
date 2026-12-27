@@ -706,8 +706,9 @@ fn export_selection(s: &mut Session, p: &Value) -> Result<Value> {
     let name = std::path::Path::new(&path).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| sub.name.clone());
     sub.name = name.clone();
     sub.root.name = name;
+    let comments = s.comments_of_part(&sub)?;
     s.services
-        .write_file(&path, &kdm_model::file::encode_project(&sub).map_err(|e| EngineError::Other(format!("{path}: {e}")))?)
+        .write_file(&path, &kdm_model::file::encode_as(&sub, None, comments.as_ref()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?)
         .map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     Ok(json!({"path": path, "items": keep.iter().map(|i| i.0).collect::<Vec<_>>()}))
 }

@@ -91,6 +91,13 @@ impl Session {
         self.kdm.as_ref().or(self.left_kdm.as_ref())
     }
 
+    /// The comments a copy of `part` of the project has: those on the sequences it holds
+    /// ([`kdm_model::Comments::of_part`]).
+    pub(crate) fn comments_of_part(&self, part: &Project) -> Result<Option<kdm_model::Comments>> {
+        let comments = self.held_kdm().map_or(Ok(None), FilmSession::comments).map_err(kdm_error)?;
+        Ok(comments.map(|comments| comments.of_part(&self.project, part)))
+    }
+
     /// A KDM state of `project`: the one the project left, gone on from on a new line of changes
     /// ([`FilmSession::continued`]), else a new document's.
     fn new_kdm(&self, project: &Project) -> kdm_model::kition_kit::session::Result<FilmSession> {

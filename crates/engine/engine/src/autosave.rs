@@ -628,6 +628,29 @@ pub(crate) struct Sent {
     pub path: Option<String>,
 }
 
+/// How long a state whose comments could not be read waits before they are read again.
+const UNREAD_AGAIN: Duration = Duration::from_secs(5);
+
+/// A state the session did not tell the worker, as its comments could not be read.
+pub(crate) struct Unread {
+    state: Sent,
+    tried: Instant,
+    why: String,
+}
+
+impl Unread {
+    pub fn new(state: Sent, why: &str) -> Self {
+        Self { state, tried: Instant::now(), why: why.to_owned() }
+    }
+}
+
+/// What the editor says of comments that could not be read, and `why`.
+pub(crate) fn unread_comments(why: &str) -> String {
+    format!(
+        "Auto-save and the recovery copy wait: the project's comments cannot be read, and a copy without them would lose them ({why}). The next change tries again"
+    )
+}
+
 struct Snapshot {
     project: Arc<Project>,
     revision: u64,
@@ -708,6 +731,7 @@ pub struct Persistence {
     pub candidates: Vec<RecoveryCandidate>,
     pub status: Status,
     pub(crate) last_sent: Option<Sent>,
+    pub(crate) unread: Option<Unread>,
     lock: Option<File>,
     tx: Sender<Msg>,
     events: Receiver<WorkerEvent>,
@@ -757,11 +781,17 @@ impl Persistence {
             candidates,
             status: Status::default(),
             last_sent: None,
+            unread: None,
             lock: Some(lock),
             tx,
             events,
             thread: Some(thread),
         })
+    }
+
+    /// Whether the comments of `state` could not be read a moment ago: they are read again in a while.
+    pub(crate) fn waits(&self, state: &Sent) -> bool {
+        self.unread.as_ref().is_some_and(|unread| unread.state == *state && unread.tried.elapsed() < UNREAD_AGAIN)
     }
 
     pub(crate) fn send_dirty(
@@ -793,6 +823,9 @@ impl Persistence {
 
     /// Write an auto-save now (if there are unsaved changes) and wait for the result.
     pub fn auto_save_now(&self) -> Result<Option<PathBuf>, String> {
+        if let Some(unread) = &self.unread {
+            return Err(unread_comments(&unread.why));
+        }
         let (tx, rx) = channel();
         self.tx.send(Msg::AutoSaveNow(tx)).map_err(|_| "auto-save worker stopped".to_string())?;
         match rx.recv_timeout(Duration::from_secs(60)) {

@@ -5,7 +5,10 @@ intent: >-
   Every copy of a project Film writes on its own has the project's comments, on the clips they
   are on: an auto-save, the journal kept for recovery, the project file auto-save writes over,
   and the project the Project Manager copies with its media. Comments are in the project's file
-  but not in the project, so these copies were written without them.
+  but not in the project, so these copies were written without them. A copy of some of its
+  sequences, by the Project Manager or File > Export > Selection, has the comments on those and
+  none of the others'. A state whose comments cannot be read is not written without them: the
+  last whole copy stays, the editor says so once, and the next change tries again.
 layer: gate
 source:
   kind: synthetic
@@ -19,6 +22,18 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "project_manager_tests::a_collected_project_keeps_its_comments"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "autosave_tests::a_state_whose_comments_cannot_be_read_waits"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "project_manager_tests::a_copy_of_one_sequence_has_only_its_comments"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "project_tools::tests::a_project_of_a_selection_has_the_comments_on_its_sequences"
+  - cargo-test:
+      package: kdm-model
+      filter: "session::tests::comments_are_read_as_the_whole_state_has_them"
 expected:
   - actual: out:cargo-test
     compare: exit

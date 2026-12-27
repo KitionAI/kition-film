@@ -211,7 +211,7 @@ pub fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let (prog, res) = (job.progress.clone(), job.result.clone());
     let prev_dst = crate::previews::dir_for_project(&project_path);
     let services = s.services.clone();
-    let comments = s.held_kdm().map_or(Ok(None), |kdm| kdm.comments()).map_err(crate::kdm_bridge::kdm_error)?;
+    let comments = s.comments_of_part(&proj)?;
     let run = move || {
         let t0 = web_time::Instant::now();
         let r = execute(proj, comments, work, sources, previews.map(|d| (d, prev_dst)), &project_path, pr, &prog, &*services);
