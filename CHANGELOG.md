@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Deleting the active sequence or undoing its creation returns to the last open Timeline tab.
+  If no tabs remain, the Timeline stays empty. Previously the next edit could land on a
+  sequence whose tab you had closed.
 - Adding a vertex to make a second Mask Path keyframe moves it smoothly from the original edge.
   The mask used to hold its first shape and jump to the new one at the second keyframe.
   Adding a corner also keeps curved edges intact at the other keyframes, and the outline between two

@@ -19,7 +19,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0x66c130847c47de70
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0x03fa45aa131b7539
-        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x7cc1a0d66f1713ad
+        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x03ec1c10f36bbe42
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-mode-state"];

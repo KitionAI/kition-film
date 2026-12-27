@@ -1259,12 +1259,13 @@ impl Session {
                 self.state.selected_mask = None;
             }
         }
+        self.state.open_sequences.retain(|s| p.sequence(*s).is_some());
         if let Some(s) = self.state.active_sequence
             && p.sequence(s).is_none()
         {
-            self.state.active_sequence = p.sequences().next().map(|i| i.id);
+            // Match sequence.close after pruning every removed tab. The first project sequence may be closed.
+            self.state.active_sequence = self.state.open_sequences.last().copied();
         }
-        self.state.open_sequences.retain(|s| p.sequence(*s).is_some());
         self.state.timeline_views.retain(|s, _| p.sequence(*s).is_some());
         if let Some(s) = self.state.source_item
             && p.item(s).is_none()
