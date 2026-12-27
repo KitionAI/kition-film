@@ -116,6 +116,9 @@ fn expected(project: &Project, sequence: u64, point: u64, out: bool, kind: &str,
                 want.premises.push(Premise::on(json!(transition.id.0)));
             }
         }
+        if kind == "ripple" {
+            super::placement_compare::caption_inputs(q, sequence, &mut want);
+        }
         if markers {
             want.premises.push(leaf(sequence, ["sequence.markers"]));
         }

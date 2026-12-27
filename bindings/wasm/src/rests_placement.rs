@@ -1,7 +1,7 @@
 //! Source inputs and actual destination lanes for placement commands.
 use kition_film_engine::{
     Session, commands,
-    project::{ItemId, ItemKind, TrackKind},
+    project::{ItemId, ItemKind, Sequence, TrackKind},
 };
 use kition_kit::{Premise, TimeSpan, Under, Within};
 use serde_json::{Value, json};
@@ -9,6 +9,19 @@ use std::collections::{BTreeMap, BTreeSet};
 
 fn leaf(id: Value, fields: &[&str]) -> Premise {
     Premise::on(id).fields(fields.iter().copied()).positions(Vec::<String>::new())
+}
+/// Insert and ripple edits read every caption track's locks. Only participating tracks
+/// can move captions, including the word timestamps stored within their text.
+pub(super) fn caption_inputs(q: &Sequence, seq: u64, answer: &mut Under) {
+    answer.premises.push(leaf(json!(seq), &["~captionTrackOrder"]));
+    for track in &q.caption_tracks {
+        let path = format!("sequence.captionTracks[id={}]", track.id.0);
+        let mut fields = vec![format!("{path}.locked"), format!("{path}.syncLock")];
+        if !track.locked && track.sync_lock {
+            fields.push(format!("sequence.captions[track={}]", track.id.0));
+        }
+        answer.premises.push(Premise::on(json!(seq)).fields(fields).positions(Vec::<String>::new()));
+    }
 }
 /// `explicit_length`: Place Clip's `duration` is given, so a sequence source's own length is not
 /// read (commands.rs:2292).
@@ -153,18 +166,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     // alone and then overwrites (project_tools.rs:1200-1225).
     let marked = params.get("placement").and_then(Value::as_str) == Some("unnumberedMarkers");
     if insert && (!automated || marked) && first.is_some() {
-        answer.premises.push(leaf(json!(seq.0), &["~captionTrackOrder"]));
-        for track in &q.caption_tracks {
-            let path = format!("sequence.captionTracks[id={}]", track.id.0);
-            let mut fields = vec![format!("{path}.locked"), format!("{path}.syncLock")];
-            if !track.locked && track.sync_lock {
-                // It shifts or splits the captions from the insert's time on; the track's
-                // captions are held whole, as the engine's premise holds them (premise.rs), so a
-                // change of them refuses as `changed`.
-                fields.push(format!("sequence.captions[track={}]", track.id.0));
-            }
-            answer.premises.push(Premise::on(json!(seq.0)).fields(fields).positions(Vec::<String>::new()));
-        }
+        caption_inputs(q, seq.0, &mut answer);
     }
     let targets = placed.iter().map(|(owner, _)| *owner).collect::<BTreeSet<_>>();
     // A sequence that would go as its clips and went as one clip (commands.rs, `free_tracks`): its clips

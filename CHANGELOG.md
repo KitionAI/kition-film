@@ -86,6 +86,8 @@
 - `NOTICE` names the sound decoders the kit is built with. It named two that were gone and left out three.
 - A slowed clip using Frame Sampling repeats the last selected frame through the end of the cut.
   Some MP4 files showed the first frame of the next shot in both preview and export.
+- Ripple Delete, Close Gap and ripple trims keep later captions and their word timestamps in
+  sync with the picture. A caption on a sync-locked track blocks closing time it occupies.
 
 ## 0.2.2026122601
 
