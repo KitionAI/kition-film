@@ -83,3 +83,15 @@ fn an_agent_reads_each_fix_in_its_own_words_and_it_repairs() {
         assert!(!doc.agent_check().iter().any(|d| d.code == code), "{fixture}: {:?}", doc.agent_check());
     }
 }
+
+/// Close Gap refuses a locked track, so the check does not offer it there. It still reports the gap.
+#[test]
+fn a_gap_on_a_locked_track_is_reported_without_a_fix() {
+    let bytes = std::fs::read(repo().join("conformance/check-gap.kfilm")).unwrap();
+    let mut doc = FilmDocument::open("check-gap.kfilm", &bytes).unwrap();
+    let gap = |doc: &FilmDocument| doc.check().into_iter().find(|d| d.code == "film.gap").unwrap();
+    let fix = gap(&doc).fix.unwrap();
+    doc.execute("timeline.setTrack", serde_json::json!({ "track": "V1", "locked": true })).unwrap();
+    assert!(doc.execute(&fix.command, fix.params.unwrap()).is_err(), "Close Gap edits a locked track");
+    assert!(gap(&doc).fix.is_none(), "{:?}", gap(&doc));
+}

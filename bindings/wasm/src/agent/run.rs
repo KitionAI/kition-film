@@ -956,23 +956,44 @@ fn delete(s: &mut Session, p: &Value) -> Res {
             None => clips.push((seq, vec![id.0])),
         }
     }
+    // The captions go at once too, each where the call found it. What they leave open beside clips that
+    // ripple closes with the clips: time that both covered closes once.
+    let mut captions: Vec<(ItemId, Vec<ClipId>)> = Vec::new();
+    for (_, _, v) in named.iter().filter(|(_, kind, _)| kind == "caption") {
+        let (seq, id) = caption(s, C, v, "ids")?;
+        match captions.iter_mut().find(|(of, _)| *of == seq) {
+            Some((_, list)) if list.contains(&id) => {}
+            Some((_, list)) => list.push(id),
+            None => captions.push((seq, vec![id])),
+        }
+    }
+    let mut left: Vec<(ItemId, Vec<(TrackId, TimeRange)>)> = Vec::new();
     let mut open = Vec::new();
     for (_, kind, v) in named {
         match kind.as_str() {
             "clip" => {
                 for (seq, mut list) in std::mem::take(&mut clips) {
                     list.retain(|id| clip_in(s, seq, ClipId(*id)).is_some());
+                    let mut closed = Vec::new();
                     if !list.is_empty() {
                         focus(s, seq);
                         let these: Vec<ClipId> = list.iter().copied().map(ClipId).collect();
                         let deleted = with_links(s, &these);
                         unlocked(s, C, seq, &these, &deleted)?;
                         if let Some(q) = s.project.sequence(seq).filter(|_| ripple) {
+                            closed = kition_film_edit::ripple_delete_spans(q, &deleted);
                             open.extend(kition_film_edit::ripple_delete_gaps(q, &deleted).into_iter().map(|(track, gap)| {
                                 json!({ "track": typed("track", track.0), "start": tick_json(gap.start), "duration": tick_json(gap.duration) })
                             }));
                         }
                         super::premises::inner(s, if ripple { "edit.rippleDelete" } else { "edit.delete" }, json!({ "clips": list }))?;
+                    }
+                    for (_, times) in left.iter().filter(|(of, _)| *of == seq) {
+                        s.edit("Ripple Delete Captions", |project, _| {
+                            let q = project.sequence_mut(seq).ok_or(EngineError::NoSequence)?;
+                            kition_film_edit::captions::close_deleted(q, times, &closed);
+                            Ok(())
+                        })?;
                     }
                 }
             }
@@ -999,10 +1020,19 @@ fn delete(s: &mut Session, p: &Value) -> Res {
                 })?;
             }
             "caption" => {
-                let (seq, id) = caption(s, C, v, "ids")?;
-                caption_unlocked(s, C, seq, id)?;
-                focus(s, seq);
-                super::premises::inner(s, "caption.delete", json!({ "captions": [id.0], "ripple": ripple }))?;
+                for (seq, list) in std::mem::take(&mut captions) {
+                    for id in &list {
+                        caption_unlocked(s, C, seq, *id)?;
+                    }
+                    focus(s, seq);
+                    let with_clips = ripple && clips.iter().any(|(of, _)| *of == seq);
+                    if let Some(q) = s.project.sequence(seq).filter(|_| with_clips) {
+                        let times = list.iter().filter_map(|id| q.find_caption(*id)).map(|(track, caption)| (track, caption.range()));
+                        left.push((seq, times.collect()));
+                    }
+                    let ids: Vec<u64> = list.iter().map(|id| id.0).collect();
+                    super::premises::inner(s, "caption.delete", json!({ "captions": ids, "ripple": ripple && !with_clips }))?;
+                }
             }
             _ => {
                 let it = item(s, C, v, "ids")?;
@@ -1427,6 +1457,15 @@ fn caption_set(s: &mut Session, p: &Value) -> Res {
     caption_unlocked(s, C, seq, id)?;
     let rate = rate_of_sequence(s, seq);
     focus(s, seq);
+    // The times first: they move the words the caption has, and a `text` given with them has its own.
+    let written = written_time(C, p, "start")?;
+    let current = caption_times(s, C, seq, id)?;
+    let duration = frame_length(C, p, "duration", rate, written.unwrap_or(current.0))?;
+    if written.is_some() || duration.is_some() {
+        let start = written.map_or(current.0, |start| on_frame(rate, start));
+        let end = start + duration.unwrap_or(current.1);
+        super::premises::inner(s, "caption.setTimes", json!({ "caption": id.0, "start": start.0, "end": end.0 }))?;
+    }
     let text_given = p.get("text").is_some_and(|v| !v.is_null());
     let speaker_given = p.get("speaker").is_some();
     if text_given || speaker_given {
@@ -1438,14 +1477,6 @@ fn caption_set(s: &mut Session, p: &Value) -> Res {
             engine["speaker"] = p["speaker"].clone();
         }
         super::premises::inner(s, "caption.setText", engine)?;
-    }
-    let written = written_time(C, p, "start")?;
-    let current = caption_times(s, C, seq, id)?;
-    let duration = frame_length(C, p, "duration", rate, written.unwrap_or(current.0))?;
-    if written.is_some() || duration.is_some() {
-        let start = written.map_or(current.0, |start| on_frame(rate, start));
-        let end = start + duration.unwrap_or(current.1);
-        super::premises::inner(s, "caption.setTimes", json!({ "caption": id.0, "start": start.0, "end": end.0 }))?;
     }
     let (start, duration) = caption_times(s, C, seq, id)?;
     Ok(json!({ "start": tick_json(start), "duration": tick_json(duration) }))

@@ -1249,3 +1249,30 @@ fn transition_clip_bounds_ripple_speed() {
     assert_eq!(fx.spans(track), vec![(10, 5), (15, 10)]);
     assert_eq!(fade_ranges(&fx, track), vec![(10, 12), (12, 15)], "fit fades after ripple speed change");
 }
+
+#[test]
+fn ripple_delete_of_several_clips_moves_words_once() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    let gone = [0, 4, 8].map(|at| fx.put(v, at, 1, 0));
+    for at in [1, 5, 9] {
+        fx.put(v, at, if at == 9 { 20 } else { 3 }, 0);
+    }
+    let cue = add_cue(&mut fx, 11, 12, "<00:00:00.500>sing");
+    assert_eq!(ripple_delete_items(&mut fx.seq, &gone).unwrap().len(), 3);
+    let cue = fx.seq.find_caption(cue).unwrap().1;
+    assert_eq!((cue.start, cue.text.as_str()), (f(8), "<00:00:00.375>sing"), "three frames at 24 fps are exactly 125 ms");
+}
+
+#[test]
+fn close_gap_on_a_locked_track_is_refused() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    fx.put(v, 0, 24, 0);
+    fx.put(v, 48, 24, 0);
+    add_cue(&mut fx, 53, 10, "SEA");
+    fx.seq.track_mut(v).unwrap().locked = true;
+    let before = fx.seq.clone();
+    assert_eq!(close_gap(&mut fx.seq, v, f(30)), Err(EditError::Locked));
+    assert_eq!(fx.seq, before);
+}

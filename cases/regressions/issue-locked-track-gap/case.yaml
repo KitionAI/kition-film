@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-locked-track-gap
+feature: film.timeline.edit
+intent: >-
+  Close Gap on a locked track is refused and changes nothing, captions included. A person is not
+  offered a fix that cannot run.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: close_gap_on_a_locked_track_is_refused }
+  - cargo-test: { package: kition-film-kit, test: checks, filter: a_gap_on_a_locked_track_is_reported_without_a_fix }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

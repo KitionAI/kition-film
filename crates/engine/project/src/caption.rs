@@ -171,14 +171,17 @@ impl Caption {
     }
     /// Move the caption by `delta`, its karaoke word timestamps with it.
     pub fn shift(&mut self, delta: Tick) {
-        let old_start = self.start;
+        let (start, end) = (self.start, self.end());
         self.start += delta;
         if self.text.contains('<') {
             // WebVTT stores whole milliseconds. Move each word by the difference between
-            // the two cue timestamps so fractional frames do not lose time on every edit.
-            let ms = self.start.to_units_floor(1000) - old_start.to_units_floor(1000);
-            if ms != 0 {
-                self.text = shift_timestamps(&self.text, Tick::from_units(ms, 1000));
+            // the two cue timestamps so fractional frames do not lose time on every edit. The
+            // start and the end can round differently: a word on the end stays on the end.
+            let moved = |from: Tick, to: Tick| Tick::from_units(to.to_units_floor(1000) - from.to_units_floor(1000), 1000);
+            let (with_start, with_end) = (moved(start, self.start), moved(end, self.end()));
+            if with_start != Tick::ZERO || with_end != Tick::ZERO {
+                let last = Tick::from_units(end.to_units_floor(1000), 1000);
+                self.text = map_timestamps(&self.text, |time| Some(format_timestamp(time + if time == last { with_end } else { with_start })));
             }
         }
     }
@@ -219,11 +222,6 @@ pub fn parse_timestamp(tag: &str) -> Option<Tick> {
 pub fn format_timestamp(t: Tick) -> String {
     let ms = t.to_units_floor(1000).max(0);
     format!("{:02}:{:02}:{:02}.{:03}", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
-}
-
-/// Move every karaoke timestamp of caption text by `delta`.
-pub fn shift_timestamps(text: &str, delta: Tick) -> String {
-    map_timestamps(text, |t| Some(format_timestamp(t + delta)))
 }
 
 /// Caption text with every karaoke timestamp written as `write` answers for its time, or left out where

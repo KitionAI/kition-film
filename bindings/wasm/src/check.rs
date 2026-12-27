@@ -120,9 +120,11 @@ fn sequence_check(project: &Project, id: u64, name: &str, sequence: &Sequence, f
                 let length = seconds(next - end);
                 let said = format!("{} has {length} s of black between \"{}\" and \"{}\" at {} s", track.name, before.name, after.name, seconds(end));
                 // For an agent (`Found::agent`) a fix that may leave every other cut where it is; for the
-                // person's editor, its Close Gap.
+                // person's editor, its Close Gap, which a locked track refuses.
                 let (text, fix) = if found.agent {
                     gap_fix(project, sequence, &said, (before, after), &items, found)
+                } else if track.locked {
+                    (format!("{said}, on a locked track."), None)
                 } else {
                     (format!("{said}."), Some(("sequence.closeGap", json!({ "track": format!("V{}", index + 1), "time": end }))))
                 };

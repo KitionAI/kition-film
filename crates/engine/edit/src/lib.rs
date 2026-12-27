@@ -375,6 +375,13 @@ pub fn lift(seq: &mut Sequence, tracks: &[TrackId], range: TimeRange, ctx: &mut 
 
 /// Extract: remove `range` on targeted and sync-locked tracks and close the gap.
 pub fn extract(seq: &mut Sequence, tracks: &[TrackId], range: TimeRange, ctx: &mut EditCtx) -> Vec<ClipId> {
+    let removed = extract_media(seq, tracks, range, ctx);
+    extract_captions(seq, &[range]);
+    removed
+}
+
+/// [`extract`] on the media tracks alone.
+fn extract_media(seq: &mut Sequence, tracks: &[TrackId], range: TimeRange, ctx: &mut EditCtx) -> Vec<ClipId> {
     let mut links = HashMap::new();
     let mut removed = Vec::new();
     for tr in seq.all_tracks_mut() {
@@ -384,10 +391,14 @@ pub fn extract(seq: &mut Sequence, tracks: &[TrackId], range: TimeRange, ctx: &m
         removed.extend(clear_track_range(tr, range, ctx, &mut links));
         shift_track_from(tr, range.end(), -range.duration);
     }
-    for ct in seq.caption_tracks.iter_mut().filter(|c| !c.locked && c.sync_lock) {
-        captions::extract_range(ct, range);
-    }
     removed
+}
+
+/// [`extract`] of `cuts` (in time order, apart from each other) on the caption tracks that follow.
+fn extract_captions(seq: &mut Sequence, cuts: &[TimeRange]) {
+    for ct in seq.caption_tracks.iter_mut().filter(|c| !c.locked && c.sync_lock) {
+        captions::extract_ranges(ct, cuts);
+    }
 }
 
 /// Delete track items (leaving gaps).
@@ -411,7 +422,7 @@ pub fn delete_items(seq: &mut Sequence, items: &[ClipId]) -> usize {
 /// nothing is overwritten. A clip and its linked sound with a split edit have different edges;
 /// closing each one's own range would move the tracks twice. Locked tracks lose nothing and do
 /// not count.
-fn ripple_delete_spans(seq: &Sequence, items: &[ClipId]) -> Vec<TimeRange> {
+pub fn ripple_delete_spans(seq: &Sequence, items: &[ClipId]) -> Vec<TimeRange> {
     let (mut deleted, mut kept) = (Vec::new(), Vec::new());
     for tr in seq.all_tracks().filter(|t| !t.locked && t.items.iter().any(|i| items.contains(&i.id))) {
         for i in &tr.items {
@@ -547,7 +558,11 @@ pub fn ripple_delete_items(seq: &mut Sequence, items: &[ClipId]) -> Result<Vec<T
             }
             shift_track_from(tr, span.end(), -span.duration);
         }
-        ripple_captions(&mut work, span.end(), -span.duration)?;
+    }
+    for (i, track) in work.caption_tracks.iter_mut().enumerate() {
+        if !track.locked && track.sync_lock && !captions::close_cuts(track, &spans) {
+            return Err(EditError::SyncLockConflict(format!("C{}", i + 1)));
+        }
     }
     *seq = work;
     Ok(spans)
@@ -556,6 +571,9 @@ pub fn ripple_delete_items(seq: &mut Sequence, items: &[ClipId]) -> Result<Vec<T
 /// Close the gap containing `t` on a track (Ripple Delete on a gap).
 pub fn close_gap(seq: &mut Sequence, track: TrackId, t: Tick) -> Result<()> {
     let tr = seq.track(track).ok_or(EditError::NoTrack(track))?;
+    if tr.locked {
+        return Err(EditError::Locked);
+    }
     if tr.item_at(t).is_some() {
         return Err(EditError::Nothing);
     }

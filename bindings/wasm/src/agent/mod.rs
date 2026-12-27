@@ -75,16 +75,19 @@ pub(crate) fn run_linked(command: &Spec, s: &mut Session, params: &Value) -> Res
     result
 }
 
-/// The refusal of a ripple that would move a clip of the track `name` (`A2`) away from what it goes
-/// with, in what an agent can do about it: the editor's own names the track's sync lock, which only a
-/// person takes off. It is never a track the call itself takes a clip from: clips deleted together ripple
-/// as one.
+/// The refusal of a ripple that would move a clip of the track `name` (`A2`), or a caption of `C1`, away
+/// from what it goes with, in what an agent can do about it: the editor's own names the track's sync lock,
+/// which only a person takes off. It is never a track the call itself takes a clip from: clips deleted
+/// together ripple as one.
 fn out_of_sync(s: &Session, name: &str) -> EngineError {
-    let sequence = s.active_sequence();
-    let track = sequence.and_then(|q| q.all_tracks().find(|track| kition_film_edit::track_label(q, track.id) == name));
-    let id = track.map_or(Value::Null, |track| typed("track", track.id.0));
+    let track = s.active_sequence().and_then(|q| {
+        let (mut media, mut captions) = (q.all_tracks().map(|track| track.id), q.caption_tracks.iter().map(|track| track.id));
+        let named = |id: &TrackId| kition_film_edit::track_label(q, *id) == name;
+        media.find(named).map(|id| (id, "clip")).or_else(|| captions.find(named).map(|id| (id, "caption")))
+    });
+    let (id, what) = track.map_or((Value::Null, "clip"), |(id, what)| (typed("track", id.0), what));
     EngineError::Other(format!(
-        "nothing was changed: {name} ({id}) has a clip in the time this would close, and it would no longer go with what moves. To close \
+        "nothing was changed: {name} ({id}) has a {what} in the time this would close, and it would no longer go with what moves. To close \
          the gap and leave {name} as it is, lock it, run this again and unlock it: timeline.setTrack {{ids: [{id}], locked: true}}. Else run \
          this without rippling (edit.delete without `ripple`, timeline.trim with mode regular), which leaves a gap"
     ))

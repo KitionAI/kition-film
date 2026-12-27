@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-ripple-delete-captions
+feature: film.captions.edit
+intent: >-
+  Deleting clips and captions in one ripple closes their time once: later clips, captions and
+  words stay together. A caption given words and a start keeps the words as given, and a refusal
+  names the caption track in the way.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/agent_captions.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: agent_captions }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

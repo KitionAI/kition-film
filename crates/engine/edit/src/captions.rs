@@ -259,6 +259,23 @@ pub fn delete_captions(seq: &mut Sequence, ids: &[ClipId], ripple: bool) -> Resu
     Ok(selected.len())
 }
 
+/// Close the time of deleted captions beside clips that were ripple deleted with them. `deleted`: the
+/// track and time of each caption, `closed`: the time the clips' delete closed, both where they were
+/// before either (`closed` in time order). A track that follows the clips closes only what is left.
+pub fn close_deleted(seq: &mut Sequence, deleted: &[(TrackId, TimeRange)], closed: &[TimeRange]) {
+    for tr in &mut seq.caption_tracks {
+        let closed: &[TimeRange] = if tr.locked || !tr.sync_lock { &[] } else { closed };
+        let mut open: Vec<TimeRange> = deleted
+            .iter()
+            .filter(|(track, _)| *track == tr.id)
+            .map(|(_, r)| TimeRange::from_bounds(closed_up(closed, r.start), closed_up(closed, r.end())))
+            .filter(|r| !r.is_empty())
+            .collect();
+        open.sort_by_key(|r| r.start);
+        close_cuts(tr, &open);
+    }
+}
+
 /// Shift every caption starting at or after `at` by `delta`.
 pub fn shift_from(tr: &mut CaptionTrack, at: Tick, delta: Tick) {
     for c in tr.captions.iter_mut().filter(|c| c.start >= at) {
@@ -283,47 +300,92 @@ pub fn insert_gap(tr: &mut CaptionTrack, at: Tick, dur: Tick, ctx: &mut EditCtx)
     shift_from(tr, at, dur);
 }
 
+/// Close `cuts` (in time order, apart from each other) on a caption track. Each caption moves once,
+/// by all the time that closes before it, so its words are rounded once however many cuts there are.
+/// False, with nothing changed, when a caption is in the way of one.
+pub fn close_cuts(tr: &mut CaptionTrack, cuts: &[TimeRange]) -> bool {
+    if tr.captions.iter().any(|c| cuts.iter().any(|cut| cut.overlaps(&c.range()))) {
+        return false;
+    }
+    for c in &mut tr.captions {
+        let closed = c.start - closed_up(cuts, c.start);
+        if closed > Tick::ZERO {
+            c.shift(-closed);
+        }
+    }
+    true
+}
+
+/// Where `t` is once `cuts` have closed; a time inside a cut is at its join.
+fn closed_up(cuts: &[TimeRange], t: Tick) -> Tick {
+    cuts.iter().filter(|cut| cut.start < t).fold(t, |at, cut| at - cut.duration.min(t - cut.start))
+}
+
 /// Remove `range` from a caption track (captions inside go, captions across it are cut) and close
 /// the gap (extract).
 pub fn extract_range(tr: &mut CaptionTrack, range: TimeRange) {
-    let (a, b) = (range.start, range.end());
-    let mut out = Vec::with_capacity(tr.captions.len());
-    for mut c in tr.captions.drain(..) {
+    extract_ranges(tr, &[range]);
+}
+
+/// [`extract_range`] of `cuts` (in time order, apart from each other) in one step: a caption that
+/// loses material in several places has its words moved, and rounded, once.
+pub fn extract_ranges(tr: &mut CaptionTrack, cuts: &[TimeRange]) {
+    tr.captions.retain_mut(|c| {
         let (s, e) = (c.start, c.end());
-        if e <= a {
-            out.push(c);
-        } else if s >= b {
-            c.shift(-range.duration);
-            out.push(c);
-        } else {
-            // overlaps the range: keep what lies outside it, joined across the closed gap
-            let left = (a - s).max(Tick::ZERO);
-            let right = (e - b).max(Tick::ZERO);
-            if left + right > Tick::ZERO {
-                if right > Tick::ZERO && range.duration > Tick::ZERO && c.text.contains('<') {
-                    use kition_film_project::caption::{format_timestamp, map_timestamps};
-                    // Times inside the cut meet at the join. Keep the words and styling,
-                    // but write only one highlight at that millisecond.
-                    let mut at_join = false;
-                    c.text = map_timestamps(&c.text, |time| {
-                        let time = if time < a { time } else { (time - range.duration).max(a) };
-                        if time.to_units_floor(1000) == a.to_units_floor(1000) {
-                            if at_join {
-                                return None;
-                            }
-                            at_join = true;
-                        }
-                        Some(format_timestamp(time))
-                    });
-                }
-                c.start = s.min(a);
-                c.duration = left + right;
-                out.push(c);
+        let (start, end) = (closed_up(cuts, s), closed_up(cuts, e));
+        if !cuts.iter().any(|cut| cut.overlaps(&c.range())) {
+            if start != s {
+                c.shift(start - s);
             }
+            return true;
         }
-    }
-    tr.captions = out;
+        if end <= start {
+            return false;
+        }
+        if c.text.contains('<') {
+            c.text = words_after_cuts(&c.text, s, e, cuts);
+        }
+        c.start = start;
+        c.duration = end - start;
+        true
+    });
     tr.sort();
+}
+
+/// Caption text whose words follow what stays of the caption `[s, e)` once `cuts` have closed. Times
+/// inside a cut meet at its join: the words and styling stay, with one highlight at that
+/// millisecond. A cut that takes the caption's own end has no words after it to move.
+fn words_after_cuts(text: &str, s: Tick, e: Tick, cuts: &[TimeRange]) -> String {
+    use kition_film_project::caption::{format_timestamp, map_timestamps};
+    let ms = |t: Tick| t.to_units_floor(1000);
+    let inside: Vec<TimeRange> = cuts.iter().copied().filter(|cut| cut.end() < e).collect();
+    let tail = cuts.iter().find(|cut| cut.end() >= e && cut.start < e).map_or(e, |cut| cut.start);
+    let mut joined = Vec::new();
+    map_timestamps(text, |time| {
+        let at = match inside.iter().find(|cut| cut.start <= time && time < cut.end()) {
+            Some(cut) => ms(closed_up(&inside, cut.start)),
+            None => {
+                // Words move with the moment nearest them that is not rounded: the end of the
+                // caption, the end of the cut before them, or the caption's start. The end is the
+                // same moment for every cut before it, so cutting twice loses nothing either.
+                let before = inside.iter().rfind(|cut| cut.end() <= time).filter(|cut| cut.end() > s);
+                let from = match before {
+                    Some(_) if tail == e && !inside.iter().any(|cut| cut.start > time) => e,
+                    Some(cut) => cut.end(),
+                    None => s,
+                };
+                let at = ms(time) + ms(closed_up(&inside, from)) - ms(from);
+                before.map_or(at, |cut| at.max(ms(closed_up(&inside, cut.start))))
+            }
+        };
+        if inside.iter().any(|cut| ms(closed_up(&inside, cut.start)) == at) {
+            if joined.contains(&at) {
+                return None;
+            }
+            joined.push(at);
+        }
+        Some(format_timestamp(Tick::from_units(at, 1000)))
+    })
 }
 
 #[cfg(test)]
@@ -536,6 +598,51 @@ mod tests {
         assert_eq!(delete_captions(&mut seq, &[ClipId(1000)], false).unwrap(), 1);
         assert_eq!(seq.caption_tracks[0].captions[0], before[0].captions[1]);
         assert_eq!(seq.caption_tracks[1], before[1]);
+    }
+
+    #[test]
+    fn words_lose_no_time_to_several_cuts_inside_one_caption() {
+        let frame = |n| Tick::from_units(n, 30);
+        let cut = |n| TimeRange::new(frame(n), frame(1));
+        let words = "<00:00:00.500>one <00:00:01.500>two<00:00:02.000>";
+        let after = "<00:00:00.400>one <00:00:01.400>two<00:00:01.900>";
+        let (mut seq, tid) = seq_with(&[(0, frame(60).0, words)]);
+        let mut apart = seq.clone();
+        extract_ranges(seq.caption_track_mut(tid).unwrap(), &[cut(3), cut(6), cut(9)]);
+        assert_eq!(spans(&seq, tid), vec![(0, frame(57).0, after.into())], "three frames are exactly 100 ms");
+        // one at a time, as three edits
+        for at in [9, 6, 3] {
+            extract_range(apart.caption_track_mut(tid).unwrap(), cut(at));
+        }
+        assert_eq!(spans(&apart, tid), spans(&seq, tid));
+        // a word between two cuts follows the first of them only
+        let (mut seq, tid) = seq_with(&[(0, frame(60).0, "<00:00:00.700>one <00:00:01.500>two")]);
+        extract_ranges(seq.caption_track_mut(tid).unwrap(), &[cut(3), cut(30)]);
+        assert_eq!(seq.caption_track(tid).unwrap().captions[0].text, "<00:00:00.667>one <00:00:01.433>two");
+    }
+
+    #[test]
+    fn a_word_on_the_end_of_a_caption_stays_on_it() {
+        let frame = |n| Tick::from_units(n, 30);
+        let (mut seq, tid) = seq_with(&[(frame(2).0, frame(31).0, "<00:00:00.066>sing<00:00:01.100>")]);
+        let before = seq.clone();
+        move_captions(&mut seq, &[ClipId(1000)], frame(1)).unwrap();
+        // the caption ends at 1133.3 ms: a word at 1134 would be past it
+        assert_eq!(spans(&seq, tid), vec![(frame(3).0, frame(34).0, "<00:00:00.100>sing<00:00:01.133>".into())]);
+        move_captions(&mut seq, &[ClipId(1000)], -frame(1)).unwrap();
+        assert_eq!(seq, before);
+    }
+
+    #[test]
+    fn captions_deleted_beside_clips_close_only_what_the_clips_did_not() {
+        // captions at 0..100 and 100..150 go; the clips' delete closed 0..100 and moved the last one
+        for (sync, start) in [(true, 150), (false, 100)] {
+            let (mut seq, tid) = seq_with(&[(if sync { 200 } else { 250 }, 50, "last")]);
+            seq.caption_track_mut(tid).unwrap().sync_lock = sync;
+            let gone = [(tid, TimeRange::new(Tick(100), Tick(50))), (tid, TimeRange::new(Tick::ZERO, Tick(100)))];
+            close_deleted(&mut seq, &gone, &[TimeRange::new(Tick::ZERO, Tick(100))]);
+            assert_eq!(spans(&seq, tid), vec![(start, start + 50, "last".into())], "sync lock {sync}");
+        }
     }
 
     #[test]

@@ -133,6 +133,13 @@
   after inspection, the removal reports a conflict and preserves that edit.
 - Editing the text on either half of a split title with `graphics.set` now preserves the
   original animation when its keys are returned unchanged from `film_inspect`.
+- Deleting clips and captions together with ripple closes their time once. Later captions moved twice, and
+  with several captions some moved by the wrong amount. A ripple that a caption blocks names the caption's
+  track; the message named no track.
+- `caption.set` with words and a start or duration keeps the word timestamps as given. It shifted them again.
+- Several cuts inside one caption take exactly their own time from its word timestamps, and a word on the end of
+  a caption stays on it.
+- Close Gap on a locked track is refused. It left the clips and moved the captions.
 
 ## 0.2.2026122601
 
